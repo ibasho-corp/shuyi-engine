@@ -55,10 +55,14 @@ None.
   with their rust-cache step logging a restored cache (each leg's log is
   checked). A failed leg's shorter time never enters the median. Push
   again until the branch's last `n` runs all count.
-- Only the `eval` row changes: `--measure` rewrites every job's row, so
-  the commit keeps the `eval` row's new seconds and puts every other row
-  back as `main` has it (`git diff tools/ci-jobs.ron` shows one row), and
-  `cargo xtask ci-jobs --check` passes.
+- Only the `eval` row changes: `--measure` rewrites every job's row and
+  the header's `measured` date and `runs` count, all of which describe
+  the other rows' earlier measure. The commit keeps `main`'s header and
+  every other row as they are, and takes from `--measure` only the
+  `eval` row's seconds. A `//` comment above that row records its own
+  provenance: the date, the runs' ids and how many. `git diff
+  tools/ci-jobs.ron` shows that row and its comment alone, and `cargo
+  xtask ci-jobs --check` passes.
 - The branch must make `eval` run: a ticket-only push is `docs` in
   `changes.yml` and skips it. Its first push changes `tools/ci-jobs.ron`
   (a `code` path today), or another of the eval's inputs if 3553's
@@ -88,7 +92,8 @@ None.
    completion notes, beside 3924's cold ones above.
 3. Write `tools/ci-jobs.ron`'s `eval` row with `cargo xtask ci-jobs
    --measure --runs <n> --branch <this branch>` over those runs, and
-   keep only that row's change.
+   keep only that row's seconds, with its provenance in a comment above
+   it (the header stays `main`'s).
 4. Over 16 minutes: the ticket that divides the slow leg's work.
 
 ## Acceptance criteria
@@ -96,8 +101,9 @@ None.
 - [ ] Each leg's warm time over at least three runs is in the notes, and
       the longest is 16 minutes or less, or a ticket divides the slow
       leg's work.
-- [ ] `tools/ci-jobs.ron`'s `eval` row is the measured longest leg, and
-      no other row changed.
+- [ ] `tools/ci-jobs.ron`'s `eval` row is the measured longest leg, with
+      a comment naming its runs, and neither the header nor any other row
+      changed.
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
