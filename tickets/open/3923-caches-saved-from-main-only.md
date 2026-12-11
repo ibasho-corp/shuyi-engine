@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -66,11 +66,12 @@ None.
 ## Scope
 
 **In:**
-- `save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}`
+- `save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}`
   on every `Swatinem/rust-cache` step of the root's workflows and of the
   template's (the default branch, not `main`: a game's may be named
-  otherwise). A pull request then restores `main`'s caches and saves
-  none.
+  otherwise; a scheduled run always runs on the default branch, and its
+  event isn't known to carry `repository`). A pull request then
+  restores `main`'s caches and saves none.
 - **The guard**, a new gate `cargo xtask check-workflows`
   (`crates/xtask/src/workflows.rs`), listed in `gates.rs` beside
   `check-pins` (fast, no network). It reads every `*.yml` and `*.yaml`

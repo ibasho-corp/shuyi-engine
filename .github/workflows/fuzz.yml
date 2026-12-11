@@ -81,6 +81,7 @@ jobs:
         run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           workspaces: fuzz
           shared-key: fuzz-${{ env.FUZZ_TOOLCHAIN }}
       # cargo-fuzz 0.13.2 (MIT OR Apache-2.0): a tool, not a dependency.
@@ -153,9 +154,10 @@ jobs:
             echo "::error::cargo fuzz cmin failed to minimize the corpus"
             exit 1
           fi
-      # A pull request's run never saves: only the weekly corpus is kept.
+      # A pull request's run never saves: only the weekly corpus is kept, and
+      # only from the default branch (ticket 3923).
       - name: Save the corpus
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule')
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: fuzz/corpus/${{ matrix.target }}
