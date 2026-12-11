@@ -102,6 +102,8 @@ mod paths;
 mod pins;
 mod platform_facts;
 mod pr_size;
+#[cfg(test)]
+mod pr_title_rerun;
 mod publish;
 mod rustdoc_index;
 mod script;

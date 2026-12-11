@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -80,9 +80,14 @@ None.
     decides;
   - the run belongs to no pull request (a push, a fork's empty
     `pull_requests`): `none`;
+  - a run for a commit that is no longer the pull request's head: `none`
+    (the head's run reads the title as it is);
   - otherwise, the *stale* jobs are those whose latest execution (by
     `started_at`, over `gh api …/runs/<id>/jobs?filter=all`, every
-    attempt's) has a `pr-title` annotation (`gh api
+    attempt's; an attempt copies each job it doesn't re-run, with a new
+    id, the same times and no annotations, so the record is the
+    original's and a re-run takes the latest attempt's copy) has a
+    `pr-title` annotation (`gh api
     …/check-runs/<job id>/annotations`) unlike the pull request's title
     now. None: `none`. One that failed: `failed` (`gh run rerun
     --failed`, which re-runs it among the failed jobs). Else the first
@@ -109,13 +114,17 @@ None.
   `flaky-rerun.yml` gets a last step, `if: ${{ !cancelled() }}`, that
   runs the same script on the run it handled: after its own re-run the
   run is going, so the script says `wait`; with none, it decides.
-- **Where the script comes from.** No job runs the pull request's code
-  with the write token: each job checks out only
+- **Where the script comes from.** No job runs code the pull request
+  could not already run with the write token: each job checks out only
   `scripts/pr-title-rerun.sh` (`actions/checkout`, `sparse-checkout`,
-  `persist-credentials: false`) at the default branch
-  (`ref: ${{ github.event.repository.default_branch }}`), or, on the
-  dispatch, at the dispatched ref. `flaky-rerun.yml` checks out `main`
-  already.
+  `persist-credentials: false`): the completion job at the default
+  branch (`ref: ${{ github.event.repository.default_branch }}`), never
+  the pull request's code; the dispatch at the dispatched ref; the
+  `edited` job at the pull request's merge ref, the ref its workflow file
+  already runs from under `pull_request` (a fork's pull request gets a
+  read-only token), so this ticket's own PR can try it (settled by agent:
+  the default branch has no script before the merge). `flaky-rerun.yml`
+  checks out `main` already.
 - The event's values reach the script through `env:` only, never inline
   in `run:`. It prints the bare decision on standard output and exits 0;
   notices go to standard error. `DRY_RUN=1` decides and acts on nothing.
@@ -191,6 +200,12 @@ None.
 - Unit: the script's decisions over fixtures, `--notice`, and the guard
   (step 4).
 - CI: the retitle of step 5.
+
+## Progress
+
+- Steps 1–4 done: `--notice` and its four calls, `scripts/pr-title-rerun.sh`,
+  the workflows, the tests (the script's skip locally without `jq`; CI runs
+  them). zizmor passes. Next: push, open the PR, step 5's retitle and dispatch.
 
 ## Completion notes
 
