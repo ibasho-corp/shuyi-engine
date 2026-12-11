@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: done
+status: in-progress
 blocked_by: []
 nick_input: none
-completed: 2026-12-11
+completed:
 ---
 
 # 3925 — CI's `test` job runs its test binaries in parallel with nextest, its doctests with cargo, and the flaky ledger reads both
@@ -136,19 +136,23 @@ docs 150).
       `cargo test` log as before (tests).
 - [ ] Each leg's test phase (without the compile) is at least 40%
       shorter than the Context's, measured over three runs and written in
-      the notes. (not done: this PR's CI runs measure it)
+      the notes.
 - [x] Every test that failed only under nextest is fixed, not skipped,
       and named in the notes.
 - [x] The ADR and the `run-gates` lines are written.
 - [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass. (not done: CI runs the full gates on this PR)
+- [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit (`flaky.rs`): nextest's failure lines and `cargo test`'s.
 - CI: this PR's three legs, green, measured.
+
+## Progress
+
+- Steps 1-4 done (see the notes' draft below); nothing failed only under nextest locally. Next: step 5, three CI runs of this PR measured, then archive.
 
 ## Completion notes
 
