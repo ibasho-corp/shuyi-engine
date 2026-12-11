@@ -7,12 +7,16 @@
 //!   apart (the study of 2026-11-28: 61% of the conflicts at 12.6% of the
 //!   pairs held);
 //! - **3568's predictor**: `pair` on the two tickets' footprints, from
-//!   their text in `tickets/done/`. That is the text after the work, an
-//!   approximation of the text before it.
+//!   their text before the work where the report has it (ticket 3599),
+//!   else their text in `tickets/done/`, an approximation of it. It scores
+//!   both halves with the priors (`tools/resources.ron` alone), and the
+//!   later half with the weights learned on the earlier half
+//!   ([`crate::tickets::weights::Weights`]).
 //!
-//! An `apart` the predictor gives on the later half counts toward each
-//! kind of reason it gives: an `Exclusive` resource, a word over the hold,
-//! or the score. Their precisions are what the switching rule reads
+//! An `apart` the predictor gives on the later half, with the learned
+//! weights when there are, as `tickets conflicts` runs it, counts toward
+//! each kind of reason it gives: an `Exclusive` resource, a word over the
+//! hold, or the score. Their precisions are what the switching rule reads
 //! ([`crate::tickets::conflicts::Precision`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -68,6 +72,9 @@ pub struct Backtest {
     /// The earlier half, then the later.
     pub registry: [Score; 2],
     pub predictor: [Score; 2],
+    /// The later half, scored with the weights learned on the earlier;
+    /// `None` without them.
+    pub learned: Option<Score>,
     /// The pairs left out of the predictor's count: a ticket without text.
     pub unpredicted: usize,
     /// On the later half, each kind of reason an `apart` gave: `exclusive`,
@@ -112,17 +119,23 @@ pub fn reason_kinds(verdict: &conflicts::Verdict) -> BTreeSet<String> {
     kinds
 }
 
-/// The backtest of `history`'s pairs. `footprint` gives a ticket's, from
-/// its text, or `None` when it has none.
+/// The backtest of `history`'s pairs, with the priors (`resources`) and,
+/// when given, the weights learned on the earlier half (`learned`).
+/// `footprint` gives a ticket's with some resources, from its text, or
+/// `None` when it has none.
 pub fn backtest(
     history: &History,
     resources: &Resources,
-    footprint: &dyn Fn(&str) -> Option<Footprint>,
+    learned: Option<&Resources>,
+    footprint: &dyn Fn(&str, &Resources) -> Option<Footprint>,
 ) -> Backtest {
     let prs = history.by_number();
     let cut = history.pairs.len() / 2;
-    let mut footprints: HashMap<&str, Option<Footprint>> = HashMap::new();
-    let mut result = Backtest::default();
+    let mut footprints: HashMap<(&str, bool), Option<Footprint>> = HashMap::new();
+    let mut result = Backtest {
+        learned: learned.map(|_| Score::default()),
+        ..Backtest::default()
+    };
     for (k, pair) in history.pairs.iter().enumerate() {
         let (Some(a), Some(b)) = (prs.get(&pair.a), prs.get(&pair.b)) else {
             continue;
@@ -133,24 +146,38 @@ pub fn backtest(
         }
         let conflict = !pair.conflicted.is_empty();
         result.registry[half].add(registry_rule(&a.files, &b.files, resources), conflict);
-        for ticket in [&a.ticket, &b.ticket] {
-            footprints
-                .entry(ticket)
-                .or_insert_with(|| footprint(ticket));
-        }
-        let (Some(Some(x)), Some(Some(y))) = (
-            footprints.get(a.ticket.as_str()),
-            footprints.get(b.ticket.as_str()),
-        ) else {
+        let mut verdict_with = |with: &Resources, is_learned: bool| {
+            for ticket in [&a.ticket, &b.ticket] {
+                footprints
+                    .entry((ticket, is_learned))
+                    .or_insert_with(|| footprint(ticket, with));
+            }
+            match (
+                &footprints[&(a.ticket.as_str(), is_learned)],
+                &footprints[&(b.ticket.as_str(), is_learned)],
+            ) {
+                (Some(x), Some(y)) => Some(conflicts::pair(x, y, with)),
+                _ => None,
+            }
+        };
+        let Some(verdict) = verdict_with(resources, false) else {
             result.unpredicted += 1;
             continue;
         };
-        let verdict = conflicts::pair(x, y, resources);
         result.predictor[half].add(!verdict.together, conflict);
-        if half == 1 {
-            for kind in reason_kinds(&verdict) {
-                result.reasons.entry(kind).or_default().add(true, conflict);
-            }
+        if half == 0 {
+            continue;
+        }
+        // The later half as `tickets conflicts` runs it: with the weights.
+        let run = match learned {
+            Some(with) => verdict_with(with, true).unwrap_or(verdict),
+            None => verdict,
+        };
+        if let Some(score) = &mut result.learned {
+            score.add(!run.together, conflict);
+        }
+        for kind in reason_kinds(&run) {
+            result.reasons.entry(kind).or_default().add(true, conflict);
         }
     }
     result
@@ -165,34 +192,48 @@ fn ratio(permille: usize) -> String {
 pub fn render(backtest: &Backtest) -> String {
     let mut out = format!(
         "## Backtest\n\nThe replayed pairs in the order their later PR merged, halved: the \
-         later half starts on {}. 3568's verdicts read the tickets' text after the work \
-         (`tickets/done/`), an approximation of the text before it.\n\n| Check | Half | Pairs \
-         | Conflicted | Held apart | Caught | Recall | Precision | Held |\n| --- | --- | --: | \
-         --: | --: | --: | --: | --: | --: |\n",
+         later half starts on {}. 3568's verdicts read the tickets' text before the work \
+         (`tickets/open/` at the parent of the PR's squash commit), else after it \
+         (`tickets/done/`). Its *priors* are `tools/resources.ron` alone; its *learned \
+         weights* were learned on the earlier half, and score the later half out of \
+         sample.\n\n| Check | Half | Pairs | Conflicted | Held apart | Caught | Recall | \
+         Precision | Held |\n| --- | --- | --: | --: | --: | --: | --: | --: | --: |\n",
         backtest.cut
     );
+    let mut rows: Vec<(&str, &str, &Score)> = Vec::new();
     for (name, scores) in [
         ("registry rule", &backtest.registry),
-        ("3568's predictor", &backtest.predictor),
+        ("3568's predictor, priors", &backtest.predictor),
     ] {
-        for (half, score) in ["earlier", "later"].iter().zip(scores) {
-            let _ = writeln!(
-                out,
-                "| {name} | {half} | {} | {} | {} | {} | {} | {} | {} |",
-                score.pairs,
-                score.conflicts,
-                score.held,
-                score.caught,
-                ratio(score.recall_permille()),
-                ratio(score.precision_permille()),
-                ratio(score.held_permille())
-            );
+        for (half, score) in ["earlier", "later"].into_iter().zip(scores) {
+            rows.push((name, half, score));
         }
     }
+    if let Some(score) = &backtest.learned {
+        rows.push(("3568's predictor, learned weights", "later", score));
+    }
+    for (name, half, score) in rows {
+        let _ = writeln!(
+            out,
+            "| {name} | {half} | {} | {} | {} | {} | {} | {} | {} |",
+            score.pairs,
+            score.conflicts,
+            score.held,
+            score.caught,
+            ratio(score.recall_permille()),
+            ratio(score.precision_permille()),
+            ratio(score.held_permille())
+        );
+    }
+    let with = if backtest.learned.is_some() {
+        "with the learned weights"
+    } else {
+        "with the priors"
+    };
     let _ = writeln!(
         out,
         "\n{} pairs had a ticket without text, left out of the predictor's rows.\n\n\
-         ### Each reason of an `apart`, on the later half\n\n| Reason | Held apart | \
+         ### Each reason of an `apart`, on the later half {with}\n\n| Reason | Held apart | \
          Conflicted | Precision |\n| --- | --: | --: | --: |",
         backtest.unpredicted
     );
@@ -214,8 +255,10 @@ pub fn precision_text(backtest: &Backtest, to: &str) -> String {
     let mut out = format!(
         "// The precision of each kind of reason `cargo xtask tickets conflicts` gives\n\
          // for an `apart`, measured on the later half of the replayed pairs (ticket\n\
-         // 3571): of the pairs it held apart (`support`), the share in permille that\n\
-         // conflicted. An `apart` is `trusted` when its kind is at 500 or more and,\n\
+         // 3571), with the weights learned on the earlier half\n\
+         // (tools/conflict-weights.ron, ticket 3599): of the pairs it held apart\n\
+         // (`support`), the share in permille that conflicted. An `apart` is\n\
+         // `trusted` when its kind is at 500 or more and,\n\
          // for an `Exclusive` resource, that resource's own support is at least 4.\n\
          // Written by `cargo xtask conflict-report --write-precision`: do not edit.\n\
          (\n    report: {},\n    reasons: [\n",

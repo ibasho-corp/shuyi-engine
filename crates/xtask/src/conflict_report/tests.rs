@@ -1,6 +1,7 @@
 //! The tests of `conflict-report` (ticket 3571): its parts on fixed data,
 //! the replay in a repository made here, and the backtest on the fixture.
 
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -132,8 +133,8 @@ fn the_options_take_a_day_and_refuse_anything_else() {
     );
     assert_eq!(Options::parse(&args(&["--since", "Monday"])), None);
     assert_eq!(Options::parse(&args(&["--weights"])), None);
-    // The fixture and the precisions are the whole history's.
-    for write in ["--write-fixture", "--write-precision"] {
+    // The fixture, the precisions and the weights are the whole history's.
+    for write in ["--write-fixture", "--write-precision", "--write-weights"] {
         assert_eq!(
             Options::parse(&args(&["--since", "2026-11-01", write])),
             None
@@ -171,7 +172,7 @@ fn the_backtest_halves_the_pairs_in_the_order_they_merged() {
         ],
         ..History::default()
     };
-    let result = backtest::backtest(&history, &resources(), &|_| None);
+    let result = backtest::backtest(&history, &resources(), None, &|_, _| None);
     assert_eq!(result.cut, "2026-11-04");
     let earlier = backtest::Score {
         pairs: 2,
@@ -327,7 +328,7 @@ const REGISTRY_RECALL: usize = 333;
 const REGISTRY_HELD: usize = 143;
 
 fn registry(history: &History, resources: &Resources) -> backtest::Score {
-    let result = backtest::backtest(history, resources, &|_| None);
+    let result = backtest::backtest(history, resources, None, &|_, _| None);
     let [mut score, later] = result.registry;
     score.pairs += later.pairs;
     score.conflicts += later.conflicts;
@@ -411,9 +412,9 @@ fn the_predictor_keeps_its_measured_recall_on_the_fixture() {
         template,
         history: history.commit_areas.clone(),
     };
-    let result = backtest::backtest(&history, &resources, &|id| {
+    let result = backtest::backtest(&history, &resources, None, &|id, with| {
         let (touches, body) = footprint::read_ticket(&root(), id).ok()?;
-        Some(footprint::predict(id, &touches, &body, &resources, &repo))
+        Some(footprint::predict(id, &touches, &body, with, &repo))
     });
     assert_eq!(result.unpredicted, 0);
     let [earlier, later] = result.predictor;
@@ -447,7 +448,7 @@ fn small_history() -> History {
 #[test]
 fn the_report_counts_the_pairs_and_renders_each_section() {
     let history = small_history();
-    let result = backtest::backtest(&history, &resources(), &|_| None);
+    let result = backtest::backtest(&history, &resources(), None, &|_, _| None);
     let unreplayable = vec![Unreplayable {
         a: 1,
         b: 3,
@@ -459,6 +460,7 @@ fn the_report_counts_the_pairs_and_renders_each_section() {
         unreplayable,
         weeks,
         Some("2026-11-02".to_string()),
+        WordTable::default(),
         result,
     );
     // Only #2 and #3 merged from 2026-11-02.
@@ -478,6 +480,7 @@ fn the_report_counts_the_pairs_and_renders_each_section() {
         "- 2026-11-02: 1\n",
         "| registry rule | earlier | 1 | 1 | 1 | 1 | 1.000 | 1.000 | 1.000 |\n",
         "| registry rule | later | 1 | 0 | 0 | 0 | 0.000 | 0.000 | 0.000 |\n",
+        "## Words\n",
         "2 pairs had a ticket without text",
     ] {
         assert!(text.contains(line), "{line:?} not in:\n{text}");
@@ -569,6 +572,7 @@ fn the_report_replays_a_repository_and_writes_its_fixture_and_precisions() {
         clone: Some(clone_dir.to_string_lossy().into_owned()),
         write_fixture: true,
         write_precision: true,
+        write_weights: true,
         ..Options::default()
     };
     let url = dir.to_string_lossy().into_owned();
@@ -582,15 +586,266 @@ fn the_report_replays_a_repository_and_writes_its_fixture_and_precisions() {
     assert!(written.tracked.contains(&"f".to_string()), "{written:?}");
     let precision = fs::read_to_string(dir.join(crate::tickets::conflicts::PRECISION)).unwrap();
     assert!(crate::tickets::conflicts::Precision::parse(&precision).is_ok());
+    let weights = fs::read_to_string(dir.join(WEIGHTS)).unwrap();
+    assert!(Weights::parse(&weights).is_ok(), "{weights}");
+    assert!(
+        text.contains("| 3568's predictor, learned weights | later |"),
+        "{text}"
+    );
     // The JSON says the same, from the kept clone.
     let json = Options {
         json: true,
         write_fixture: false,
         write_precision: false,
+        write_weights: false,
         ..options
     };
     let out = report_on(&dir, &json, &prs, &url, &|_| Ok(Vec::new())).unwrap();
     assert!(out.contains("\"replayed\": 2"), "{out}");
     let _ = fs::remove_dir_all(&clone_dir);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// Texts by PR number, each its words.
+fn texts(of: &[(u64, &str)]) -> HashMap<u64, BTreeSet<String>> {
+    of.iter()
+        .map(|(n, text)| (*n, words::words_of(text)))
+        .collect()
+}
+
+#[test]
+fn a_words_lift_is_its_pairs_rate_over_the_base_rate() {
+    assert_eq!(
+        words::words_of("Two Sprites, a sprite-sheet, 3571's id, `pack.rs` and ok."),
+        ["and", "pack", "sprite-sheet", "sprites", "two"]
+            .map(str::to_string)
+            .into(),
+    );
+    // #1–#4 say "sprite" or "sprites"; #5 and #6 don't. Eight pairs, two
+    // conflicted, both among the three where both tickets say it.
+    let texts = texts(&[
+        (1, "A sprite."),
+        (2, "Sprites."),
+        (3, "The sprite again."),
+        (4, "Classes and a sprite."),
+        (5, "A class."),
+        (6, "Nothing."),
+    ]);
+    let pairs = [
+        pair(1, 2, &["a.rs"]),
+        pair(2, 3, &["a.rs"]),
+        pair(3, 4, &[]),
+        pair(4, 5, &[]),
+        pair(5, 6, &[]),
+        pair(1, 5, &[]),
+        pair(2, 6, &[]),
+        pair(3, 6, &[]),
+        // #7 has no text: left out.
+        pair(1, 7, &["a.rs"]),
+    ];
+    let lifts = words::word_lifts(&pairs, &texts);
+    assert_eq!((lifts.pairs, lifts.conflicts), (8, 2));
+    let word = |w: &str| lifts.words.iter().find(|x| x.word == w).unwrap();
+    // "sprites" is counted as "sprite"; "classes" isn't "class" and an
+    // `s`, as `says` reads a plural, so #4 and #5 share no word.
+    assert!(lifts.words.iter().all(|w| w.word != "sprites"));
+    assert!(lifts.words.iter().all(|w| !w.word.starts_with("class")));
+    let sprite = word("sprite");
+    assert_eq!((sprite.conflicts, sprite.support), (2, 3));
+    // (2 / 3) / (2 / 8) = 2.666.
+    assert_eq!(lifts.lift_permille(sprite), 2666);
+    // Three pairs are under the support the weights need.
+    assert!(!lifts.significant(sprite));
+}
+
+#[test]
+fn a_word_is_learned_only_when_its_conflicts_are_unlikely_by_chance() {
+    // 2 of 4 at a base rate of 0.146: about one word in ten does as well.
+    let tail = words::upper_tail(2, 4, 146, 1000);
+    assert!((0.10..0.11).contains(&tail), "{tail}");
+    assert!((words::upper_tail(0, 4, 146, 1000) - 1.0).abs() < 1e-12);
+    // 4 of 4: 0.146⁴, under 1 in 1,000.
+    let all = words::upper_tail(4, 4, 146, 1000);
+    assert!((all - 0.000_454).abs() < 1e-6, "{all}");
+    assert!(words::upper_tail(5, 4, 146, 1000) < f64::EPSILON);
+    // Over 20 pairs at 0.5, 10 or more is a bit over half.
+    let half = words::upper_tail(10, 20, 1, 2);
+    assert!((half - 0.588).abs() < 0.001, "{half}");
+}
+
+/// A history of ten PRs whose earlier half's pairs all say "sprite" and
+/// all conflicted in `a.rs`, and whose later half's say "book".
+fn learning_history() -> (History, HashMap<u64, BTreeSet<String>>) {
+    let mut prs = Vec::new();
+    let mut pairs = Vec::new();
+    let mut of = Vec::new();
+    for n in 1..=10 {
+        prs.push(facts(n, &["a.rs"]));
+        of.push((n, if n <= 5 { "A sprite." } else { "A book." }));
+    }
+    for n in 1..5 {
+        pairs.push(pair(n, n + 1, &["a.rs"]));
+    }
+    for n in 6..10 {
+        pairs.push(pair(n, n + 1, &[]));
+    }
+    let history = History {
+        to: "2026-11-10".to_string(),
+        prs,
+        pairs,
+        ..History::default()
+    };
+    (history, texts(&of))
+}
+
+#[test]
+fn the_weights_are_the_earlier_halfs_and_write_the_same_twice() {
+    let (history, texts) = learning_history();
+    let seeded = resources().lift_words;
+    let weights = learn(&history, 4, &texts, &seeded);
+    assert_eq!(weights.learned_before, "2026-11-07");
+    assert_eq!(
+        weights.paths,
+        [PathWeight {
+            path: "a.rs".to_string(),
+            permille: 1000,
+            support: 4,
+        }]
+    );
+    // Over the earlier half every pair conflicted: no word lifts there,
+    // but `sprite` is seeded and measured over 4 pairs, so it is listed.
+    let words: Vec<(&str, u32, u32)> = weights
+        .words
+        .iter()
+        .map(|w| (w.word.as_str(), w.lift_permille, w.support))
+        .collect();
+    assert_eq!(words, [("sprite", 1000, 4)]);
+    let text = weights.text();
+    assert_eq!(learn(&history, 4, &texts, &seeded).text(), text);
+    assert!(
+        text.contains("(path: \"a.rs\", permille: 1000, support: 4),"),
+        "{text}"
+    );
+    let back = Weights::parse(&text).unwrap();
+    assert_eq!(back, weights);
+    // A rate over 1000 is refused.
+    assert!(Weights::parse(&text.replace("permille: 1000,", "permille: 1001,")).is_err());
+}
+
+#[test]
+fn the_word_table_lists_the_seeded_words_against_the_study() {
+    let (history, texts) = learning_history();
+    let lifts = words::word_lifts(&history.pairs, &texts);
+    let seeded = resources().lift_words;
+    let table = word_table(&lifts, &seeded, &Weights::default());
+    let sprite = table.rows.iter().find(|r| r.word == "sprite").unwrap();
+    // 4 of 4 against 4 of 8: 2.0.
+    assert_eq!((sprite.support, sprite.lift_permille), (4, 2000));
+    let report = Report {
+        words: table,
+        ..report(
+            &history,
+            Vec::new(),
+            BTreeMap::new(),
+            None,
+            WordTable::default(),
+            backtest::Backtest::default(),
+        )
+    };
+    let text = render(&report);
+    for line in [
+        "| `sprite` | 4 | 4 | 2.00 |  |\n",
+        "- `sprite`: 2.00 over 4 pairs here, against the study's 4.80 over 13.\n",
+        "- `skin`: never said by both tickets of a pair here, against the study's 3.10 over 16.\n",
+    ] {
+        assert!(text.contains(line), "{line:?} not in:\n{text}");
+    }
+}
+
+#[test]
+fn the_later_half_is_scored_with_the_learned_weights_beside_the_priors() {
+    let (history, _) = learning_history();
+    let priors = resources();
+    // Learned: `a.rs` conflicts in every pair, so two tickets both naming
+    // it are apart (1000), where the prior (350) keeps them together.
+    let learned = Resources {
+        learned: Weights {
+            paths: vec![PathWeight {
+                path: "a.rs".to_string(),
+                permille: 1000,
+                support: 4,
+            }],
+            ..Weights::default()
+        },
+        ..priors.clone()
+    };
+    let repo = Repo {
+        tracked: vec!["a.rs".to_string()],
+        ..Repo::default()
+    };
+    let result = backtest::backtest(&history, &priors, Some(&learned), &|id, with| {
+        Some(footprint::predict(
+            id,
+            &[],
+            "## Context\n\nIn a.rs.\n",
+            with,
+            &repo,
+        ))
+    });
+    assert_eq!(result.predictor[1].held, 0);
+    let later = result.learned.unwrap();
+    assert_eq!((later.pairs, later.held, later.caught), (4, 4, 0));
+    // The reasons are the learned run's, as `tickets conflicts` runs it.
+    assert_eq!(result.reasons["score"].held, 4);
+    let table = backtest::render(&result);
+    for line in [
+        "| 3568's predictor, priors | later | 4 | 0 | 0 | 0 |",
+        "| 3568's predictor, learned weights | later | 4 | 0 | 4 | 0 |",
+        "on the later half with the learned weights",
+    ] {
+        assert!(table.contains(line), "{line:?} not in:\n{table}");
+    }
+}
+
+#[test]
+fn the_text_before_the_work_is_the_open_ticket_at_the_squash_commits_parent() {
+    let dir = std::env::temp_dir().join(format!("xtask-conflict-before-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(dir.join("tickets/open")).unwrap();
+    run(&dir, &["init", "-q", "-b", "main"]);
+    run(&dir, &["config", "user.name", "t"]);
+    run(&dir, &["config", "user.email", "t@example.com"]);
+    run(&dir, &["config", "commit.gpgsign", "false"]);
+    let open = "tickets/open/2001-draw.md";
+    fs::write(
+        dir.join(open),
+        "---\nid: \"2001\"\n---\n\n## Context\n\nA sprite.\n",
+    )
+    .unwrap();
+    run(&dir, &["add", "."]);
+    run(&dir, &["commit", "-q", "-m", "Ticket 2001"]);
+    // The squash commit moves it to done/ and rewrites it.
+    fs::create_dir_all(dir.join("tickets/done")).unwrap();
+    run(&dir, &["mv", open, "tickets/done/2001-draw.md"]);
+    fs::write(
+        dir.join("tickets/done/2001-draw.md"),
+        "---\nid: \"2001\"\n---\n\nDone.\n",
+    )
+    .unwrap();
+    // And writes ticket 2002, which had no text before it.
+    fs::write(
+        dir.join("tickets/open/2002-next.md"),
+        "---\nid: \"2002\"\n---\n",
+    )
+    .unwrap();
+    run(&dir, &["add", "-A"]);
+    run(&dir, &["commit", "-q", "-m", "[2001] Draw (#1)"]);
+    let squash = run(&dir, &["rev-parse", "HEAD"]);
+    let before = words::ticket_before(&dir, &squash, "2001").unwrap();
+    assert!(before.contains("A sprite."), "{before}");
+    let (_, body) = footprint::parse_ticket(&before).unwrap();
+    assert_eq!(footprint::text_of(&body, ""), "\nA sprite.\n");
+    assert_eq!(words::ticket_before(&dir, &squash, "2002"), None);
+    assert_eq!(words::ticket_before(&dir, &squash, "200"), None);
     let _ = fs::remove_dir_all(&dir);
 }

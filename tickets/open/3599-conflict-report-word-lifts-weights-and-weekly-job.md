@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3571"]
 nick_input: none
 completed:
@@ -71,6 +71,36 @@ None.
   `lift_words`. The weights are learned on the earlier half of the
   pairs, and the backtest's later half is scored with them, beside the
   priors' row.
+- **How the words are read and chosen** (settled by agent, 2026-12-11):
+  - A word is a run of letters and `-` in the lower-cased text, as
+    `has_phrase` bounds one, of at least 3 letters and no digit (a
+    ticket's id lifts nothing it means). A pair both say a word as
+    `footprint::says` reads it, the word or its plural, so a word
+    ending in `s` whose stem is a word counts as the stem.
+  - The base rate is the pairs' whose two PRs both have text before the
+    work; a ticket the PR itself wrote has none.
+  - The template stripped is today's `tickets/TEMPLATE.md`: an older
+    template's lines are in most tickets of their time, and lift
+    nothing.
+  - The weights list a word when its support is at least
+    `MIN_SUPPORT` and its conflicts are unlikely by chance: the chance
+    of as many or more at the base rate, binomially, is under 1 in
+    1,000. At support 4, 2 conflicts lift 3.4 at today's base rate,
+    the hold, and about one word in ten of that support gets there by
+    chance; thousands of words have it. A seeded lift word measured
+    over at least `MIN_SUPPORT` pairs is listed too, so its measure
+    replaces the study's.
+  - `pair`, through `Resources`: a listed word lifting over 1000 is a
+    lift word (held at `hold_lift_permille`, else a term at its
+    `p_permille`); one at or under 1000 is none, seeded or not; a word
+    of a resource is left out, as `Resources::check` keeps a word in
+    one list. A file both name scores its listed rate, else its kind's
+    prior. A resource's own rate is unchanged.
+  - The weights written are the earlier half's, so the backtest's later
+    half is their own out-of-sample score. Its predictor reads the text
+    before the work where the clone has it, else `tickets/done/` as
+    3571 did; the reasons' precisions (`--write-precision`) are
+    measured with the weights, as `tickets conflicts` now runs.
 - `.github/workflows/conflict-report.yml`: weekly and on
   `workflow_dispatch`, read-only token, the report (Markdown, as
   `conflict-report` prints it) as the job summary. Pinned actions,
@@ -115,5 +145,12 @@ docs 50).
   written twice is the same; `pair` with a weights file.
 - Integration: the text before the work read at a parent commit in a
   temporary repository.
+
+## Progress
+
+- Steps 1 and 2: the word table (`conflict_report/words.rs`), the
+  weights (`tickets/weights.rs`, `Resources::learned`), `pair` reading
+  them, and the backtest's learned row are done and tested. Next: run the
+  report on the history and write `tools/conflict-weights.ron`.
 
 ## Completion notes
