@@ -13,7 +13,7 @@
 7798fc67608aa8a1 .gitignore
 0963eb6ab207d17f AGENTS.md
 affd7179f0813dc2 CLAUDE.md
-8d734404fcd59bd9 Cargo.toml
+a23b8c4a55fd6746 Cargo.toml
 c73cd6e53b0e6812 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml
@@ -54,7 +54,7 @@ c3c371288a292ea9 shuyi.ron
 7798fc67608aa8a1 .gitignore
 0963eb6ab207d17f AGENTS.md
 affd7179f0813dc2 CLAUDE.md
-2cfcb88ab26a3ab9 Cargo.toml
+05ebe663f8e29b66 Cargo.toml
 c73cd6e53b0e6812 README.md
 b7bf83dcce2fb717 clippy.toml
 17abcbb9db382a95 crates/game/Cargo.toml
@@ -105,7 +105,7 @@ f40f9293286d0c58 .github/actions/private-files/action.yml
 49ee40e211c25cec .gitignore
 32fb7421ef1a4301 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
-8d734404fcd59bd9 Cargo.toml
+a23b8c4a55fd6746 Cargo.toml
 ef12aa049b5398f1 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml

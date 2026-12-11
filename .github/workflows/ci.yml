@@ -779,6 +779,16 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Give up, in this checkout
         run: cargo xtask sound-parity give-up --apply
+      # The book's project is games of their own, each with its lock: giving up
+      # takes the sound crates out of them, and Cargo drops what only those needed
+      # as each resolves again, as the root's does in the next step (ticket 3084).
+      - name: The book's project resolves again without it
+        run: |
+          for step in site/tutorial/*/; do
+            (cd "$step" && cargo metadata --format-version 1 > /dev/null)
+          done
+          cargo xtask tutorial-steps --locks
+          cargo xtask tutorial-steps --check
       - name: What is left builds, for the desktop and the web
         run: |
           cargo check --workspace --all-targets
@@ -798,7 +808,7 @@ jobs:
         run: |
           if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
             -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
-            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'; then
+            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
             echo "::error::Giving up left these behind"
             exit 1
           fi

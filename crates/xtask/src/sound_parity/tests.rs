@@ -538,10 +538,11 @@ fn the_corpus_is_what_its_manifest_pins() {
     }
 }
 
-/// ADR-0068's fence: going back stays possible. 3084 takes out the default's
-/// check when it makes the new backend the default; 3079 takes out the rest.
+/// ADR-0068's fence: going back stays possible. 3084 took out the default's
+/// check when it made the new backend the default (ADR-0203); 3079 takes out
+/// the rest.
 #[test]
-fn quad_snd_stays_and_stays_the_default() {
+fn quad_snd_stays_selectable() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let table = |path: &str| -> toml::Table {
         let text = fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
@@ -551,22 +552,59 @@ fn quad_snd_stays_and_stays_the_default() {
     let quad_snd = app["dependencies"].get("quad-snd");
     assert!(
         quad_snd.is_some_and(|dep| dep.get("optional").is_none()),
-        "only 3079 removes quad-snd or makes it optional (ADR-0068)"
+        "only 3079 removes quad-snd; an optional one comes back with no feature (ADR-0203)"
     );
     let has = |list: Option<&toml::Value>, name: &str| {
         list.and_then(toml::Value::as_array)
             .is_some_and(|items| items.iter().any(|item| item.as_str() == Some(name)))
     };
-    assert!(
-        !has(app["features"].get("default"), "in-house-sound"),
-        "only 3084 makes the new backend the default (ADR-0068)"
-    );
     let workspace = table("Cargo.toml");
     let macroquad = &workspace["workspace"]["dependencies"]["macroquad"];
     assert!(
         has(macroquad.get("features"), "audio"),
         "only 3079 removes macroquad's audio (ADR-0068)"
     );
+}
+
+/// 3084's default reaches a game by either door: `shuyi-app`'s own default
+/// features, and `shuyi`'s `in-house-sound`, on by default, which turns that
+/// one on; and the example games, which pick their kits, name it (ADR-0203).
+#[test]
+fn the_in_house_sound_is_the_default_by_either_door() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let feature = |path: &str, name: &str| -> Vec<String> {
+        let text = fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let table: toml::Table = toml::from_str(&text).unwrap_or_else(|e| panic!("{path}: {e}"));
+        table["features"]
+            .get(name)
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|item| item.as_str().map(str::to_owned))
+            .collect()
+    };
+    let has = |list: &[String], item: &str| list.iter().any(|one| one == item);
+    assert!(has(
+        &feature("crates/app/Cargo.toml", "default"),
+        "in-house-sound"
+    ));
+    let shuyi = "crates/shuyi/Cargo.toml";
+    assert!(has(&feature(shuyi, "default"), "in-house-sound"));
+    let own = feature(shuyi, "in-house-sound");
+    assert!(has(&own, "shuyi-app?/in-house-sound"), "{own:?}");
+    for game in ["hello-grid", "snake", "trails"] {
+        let window = feature(&format!("examples/{game}/Cargo.toml"), "window");
+        assert!(has(&window, "shuyi/in-house-sound"), "{game}: {window:?}");
+    }
+    // docs.rs builds the API check's list alone in both, as the default's backend
+    // doesn't build outside this workspace.
+    for path in ["crates/app/Cargo.toml", "crates/shuyi/Cargo.toml"] {
+        let text = fs::read_to_string(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+        let table = crate::docs_rs::table(&text)
+            .unwrap_or_else(|e| panic!("{path}: {e}"))
+            .unwrap_or_else(|| panic!("{path}: no docs.rs table"));
+        assert!(table.no_default_features, "{path}");
+    }
 }
 
 // -- the decoder stage --

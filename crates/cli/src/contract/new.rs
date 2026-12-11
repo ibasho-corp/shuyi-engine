@@ -308,8 +308,18 @@ fn check_private(answers: &Answers, private_url: Option<&str>) -> Result<(), Str
 /// The dependency on engine crate `krate` (a folder of `crates/`), as a
 /// TOML inline table.
 fn dependency(engine: &Engine, root: Option<&str>, krate: &str) -> String {
+    source(engine, root, &format!("crates/{krate}"))
+}
+
+/// The folder of the engine's `quad-alsa-sys`, which the game's root
+/// patches in while quad-snd and CPAL share a build (ADR-0142, ADR-0203).
+const QUAD_ALSA_SYS: &str = "tools/sound-parity/quad-alsa-sys-held";
+
+/// The engine's package in `folder` (from the engine's root), as a TOML
+/// inline table: Cargo finds a package of a git source by its name.
+fn source(engine: &Engine, root: Option<&str>, folder: &str) -> String {
     match (engine, root) {
-        (Engine::Path { .. }, Some(root)) => format!("{{ path = '{root}/crates/{krate}' }}"),
+        (Engine::Path { .. }, Some(root)) => format!("{{ path = '{root}/{folder}' }}"),
         (Engine::Rev { rev }, _) => format!("{{ git = \"{ENGINE_GIT}\", rev = \"{rev}\" }}"),
         _ => format!("{{ git = \"{ENGINE_GIT}\", branch = \"main\" }}"),
     }
@@ -383,6 +393,10 @@ pub fn fill_for(name: &str, krate: &str, engine: &Engine, root: Option<&str>) ->
         engine: ENGINE_CRATES
             .iter()
             .map(|krate| ((*krate).to_owned(), dependency(engine, root, krate)))
+            .chain([(
+                "quad-alsa-sys".to_owned(),
+                source(engine, root, QUAD_ALSA_SYS),
+            )])
             .collect(),
         engine_ref: engine_ref(engine).unwrap_or("main").to_owned(),
         engine_docs: engine_docs(engine, root),
