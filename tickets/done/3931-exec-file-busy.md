@@ -88,7 +88,9 @@ None.
   fails on a mode literal with an execute bit (`from_mode(0o7…)`,
   `set_mode(…)`, `.mode(…)`) or a `fs::copy` of `CARGO_BIN_EXE_…` in test
   code (a file named `tests.rs` or `*_tests.rs`, a file under a `tests/`
-  folder, or what follows a file's first `#[cfg(test)]`), outside
+  folder, a module a file declares under `#[cfg(test)]` (`#[cfg(test)]
+  mod name;`, whose own file names no test), or what follows a file's
+  first `#[cfg(test)]`), outside
   `test_exe.rs`. It names the file, the line and the helper to use.
 
 **Out (do not do):**
@@ -168,8 +170,16 @@ copied back into the tree: it named all five old writes (three
 `from_mode(0o755)` lines, two copies of `CARGO_BIN_EXE_shuyi`), and
 passes on this branch.
 
-Deviation: none from the steps. The first draft of the scope had a
-second function, `copy_executable`; one function keeps each includer
+Deviation: the guard's first version read only test files by name and
+what follows a file's first `#[cfg(test)]`. Ticket 3927's #874 showed the
+gap: `crates/xtask/src/pr_title_rerun.rs` is a module `main.rs` declares
+under `#[cfg(test)]`, and writes a stub `gh` with `from_mode(0o700)` in
+a file that never says `cfg(test)`. The guard now follows each
+`#[cfg(test)] mod name;` (and its `#[path]`) to the module's file and
+folder, and was checked against #874's file: it names line 351.
+
+The first draft of the scope had a second
+function, `copy_executable`; one function keeps each includer
 using all of the file, so none needs an `allow(dead_code)`.
 
 The Unix half of the helper runs only on Linux and macOS, which CI's
@@ -182,4 +192,6 @@ Guard: `test_exe_guard::no_test_writes_a_program_in_its_own_process` reads every
 Book: none, a helper of the engine's own tests: nothing a game uses changes.
 Skills: none, no schema, template, format or problem code changes.
 Follow-ups: none
+Coordinated: 3927 (#874's stub `gh` in `crates/xtask/src/pr_title_rerun.rs` is of this class; whichever lands second moves it onto `test_exe::write_executable(path, bytes, 0o700)`, which this guard then demands)
+Coordinated: 3925 (#872 moves CI's `test` job to nextest, a process per test, where this race can't happen; local `cargo test` and the jobs still on cargo can, so the guard stays the class's check)
 Coordinated: 3923 (#873 adds `mod workflows;` after `mod tutorial_steps;` in `crates/xtask/src/main.rs`, where this ticket adds `mod test_exe;`: whichever lands second keeps both)
