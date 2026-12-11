@@ -70,12 +70,7 @@ impl Remote {
     /// Installs `script` as the bare repository's `pre-receive` hook.
     pub(crate) fn pre_receive(&self, script: &str) {
         let hook = self.hooks().join("pre-receive");
-        fs::write(&hook, script).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        crate::test_exe::write_executable(&hook, script.as_bytes(), 0o755);
     }
 }
 
@@ -268,18 +263,7 @@ fn a_pre_push_hook_does_not_run_for_a_ref() {
     let hooks = a.join(".git").join("refuse");
     fs::create_dir_all(&hooks).unwrap();
     let hook = hooks.join("pre-push");
-    fs::write(
-        &hook,
-        "#!/bin/sh
-exit 1
-",
-    )
-    .unwrap();
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
-    }
+    crate::test_exe::write_executable(&hook, b"#!/bin/sh\nexit 1\n", 0o755);
     run(&a, &["config", "core.hooksPath", hooks.to_str().unwrap()]);
     let won = create(&a, NAME, "o/r:ta").expect("no hook runs");
     delete(&a, NAME, &won.commit).expect("no hook runs");
