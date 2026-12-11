@@ -45,6 +45,8 @@ None.
 - `cargo xtask pr-title --hook`: reads the `PreToolUse` input on stdin;
   when the command is `gh pr create` or `gh pr edit` with a `--title`
   (or `-t`) it can read, it runs `pr_kind(Some(title), branch)` with the
+  PR's head branch (CI reads the head): `gh pr create`'s `--head` or
+  `-H` when given (its part after an `owner:` prefix), otherwise the
   current branch (`git branch --show-current` in the hook's `cwd`) and,
   on an error, answers with a `deny` decision carrying `pr_kind`'s
   message. It is silent (no answer, as `pr-size --hook`) on any other
@@ -78,8 +80,11 @@ None.
 
 ## Implementation steps
 
-1. Add `crates/xtask/src/pr_title.rs` with `pub fn check(title: &str,
-   branch: &str) -> Result<(), String>` over `tickets::pr::pr_kind`, and
+1. `tickets::pr` is a private module (`crates/xtask/src/tickets.rs`:
+   `mod pr;`, re-exporting only `Pr` and `PrKind`): re-export `pr_kind`
+   beside them (`pub use pr::{Pr, PrKind, pr_kind};`). Then add
+   `crates/xtask/src/pr_title.rs` with `pub fn check(title: &str,
+   branch: &str) -> Result<(), String>` over `tickets::pr_kind`, and
    `pub fn hook_answer(stdin: &str) -> String`, reusing
    `pr_size::hook_input` for the JSON and the same `hookSpecificOutput`
    shape with `permissionDecision: "deny"` and the reason.
@@ -96,7 +101,7 @@ None.
 ## Acceptance criteria
 
 - [ ] `gh pr create --title "[advisory] x"` on branch `advisory/x` is refused by the hook, with `pr_kind`'s message; `--title "[advisory #1] x"` passes.
-- [ ] `gh pr create --title "[3918] x"` on branch `t3917-y` is refused (the branch names another ticket).
+- [ ] `gh pr create --title "[3918] x"` on branch `t3917-y` is refused (the branch names another ticket); the same command with `--head t3918-y` passes.
 - [ ] A command whose title the hook can't read, and `gh pr view`, get no answer.
 - [ ] `cargo xtask pr-title "<title>" --branch <b>` exits 1 with the message on a bad pair, 0 on a good one.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

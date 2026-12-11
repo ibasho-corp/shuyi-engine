@@ -44,17 +44,23 @@ None.
   `cargo update -p <spec>` (with `--precise` when given; `<spec>` may be
   `name@version` when a lock holds two versions, as cargo takes it) in
   every kept lock (`kept_locks`: a tracked `Cargo.lock` with a
-  `Cargo.toml` beside it) whose packages hold the crate's name, then
+  `Cargo.toml` beside it) that holds the spec: the name for a bare name,
+  that exact version for `name@version` (a lock holding the name at
+  other versions only is skipped and listed, never an error), then
   `tutorial-steps --locks` (which rewrites
   `site/tutorial-steps/locks/` from the steps) and `--check`. It fails,
   naming the lock, when any other `(name, version)` is added, removed or
   moved, unless `--allow-others`. Cargo's own errors (offline, an
-  unknown spec) pass through.
+  unknown spec) pass through. The baseline is each lock's bytes when the
+  run starts: on a refusal or any error, every kept lock (and
+  `site/tutorial-steps/locks/`) is written back as it was, so a refused
+  run leaves no change to commit.
 - CI runs `cargo deny check advisories` on each tutorial step's lock:
   one step in `ci.yml`'s `lint` job that installs `cargo-deny` with
   `taiki-e/install-action` at the pin `ci.yml` already uses for
   `cargo-machete`, then loops over `site/tutorial/*/` with
-  `--manifest-path <step>/Cargo.toml --config deny.toml`.
+  `cargo deny --manifest-path <step>/Cargo.toml --config deny.toml
+  check advisories` (`--config` before `check`).
 - The `dependency-upkeep` skill's *An `advisory` issue* step 1 and its
   step 3 (*A requirement change*) name `update-locks`.
 
@@ -83,7 +89,8 @@ not, add `kept_locks` in `crates/xtask/src/locks.rs` (every tracked
 ## Acceptance criteria
 
 - [ ] `cargo xtask update-locks -p serde_json --precise <v>` moves `serde_json` in every kept lock that holds it, and `tutorial-steps --check` passes after.
-- [ ] A lock where another package would move fails with its path and the packages, unless `--allow-others`.
+- [ ] A lock where another package would move fails with its path and the packages, unless `--allow-others`, and leaves every lock as it was before the run.
+- [ ] `-p <name>@<version>` moves the locks holding that version and lists, without failing, a lock holding the name at another version.
 - [ ] CI's `lint` job fails on a tutorial step's lock that holds a crate under an advisory (shown once on a scratch branch, its run linked in the completion notes).
 - [ ] The `dependency-upkeep` skill names `update-locks`, and `sync-agent-skills.ps1 -Check` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -92,7 +99,8 @@ not, add `kept_locks` in `crates/xtask/src/locks.rs` (every tracked
 
 ## Tests required
 
-- Unit: `packages` over a small lock; the "other packages moved" check over two package sets.
+- Unit: `packages` over a small lock; the "other packages moved" check over two package sets; selecting locks for a bare name and for `name@version`.
+- Integration: a refused run (a fixture lock where another package must move, in a temporary folder) leaves the lock files' bytes unchanged.
 - Integration: `kept_locks` lists the root, `fuzz/` and every `site/tutorial/*/` lock of the checkout.
 
 ## Completion notes

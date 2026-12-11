@@ -44,6 +44,12 @@ None.
   name and text), the generated `docs/adr/README.md` row, and every
   "weekly" about Dependabot or Scorecard.
 
+**Either order with 3919:** if 3919 is done, the issue's title and body
+live in `tools/advisory-issue.md` and the label's description beside
+them (3919's steps say where): change "weekly" there too, and add
+`tools` to the grep; if not, nothing to do (3919 carries this ticket's
+text into the file when it moves it).
+
 **Out (do not do):**
 - A local check (3920), the issue's filing (3919), the tutorial locks
   (3921).
@@ -61,7 +67,7 @@ None.
 ## Acceptance criteria
 
 - [ ] `security.yml` runs daily at 06:00 UTC.
-- [ ] No page calls the advisory check weekly (`grep` above, the matches listed in the completion notes).
+- [ ] No page calls the advisory check weekly (`grep` above, the matches listed in the completion notes), apart from the records Scope keeps: ADR-0037 and its generated `docs/adr/README.md` row.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.

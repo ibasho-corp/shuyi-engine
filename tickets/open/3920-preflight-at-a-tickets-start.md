@@ -36,8 +36,9 @@ None.
 
 **In:**
 - `cargo xtask preflight`, warnings only, exit 0 unless it can't run:
-  - `cargo deny --manifest-path <m> --format json check advisories
-    --config deny.toml` (the root's `deny.toml`) over every kept
+  - `cargo deny --manifest-path <m> --format json --config deny.toml
+    check advisories` (the root's `deny.toml`; `--config` before
+    `check`, where newer cargo-deny reads it) over every kept
     `Cargo.lock`: a tracked `Cargo.lock` with a `Cargo.toml` beside it
     (17 on 2026-12-11: the root, `fuzz/`, the ten `site/tutorial/*/`
     steps, `research/ecs/`, `tools/export-check/lune-cafe/`; the three
@@ -47,8 +48,15 @@ None.
     and any open PR on an `advisory/` branch (`gh`), or, when neither
     exists, that one must be filed and worked first (the
     `dependency-upkeep` skill's *An `advisory` issue*, which says how to
-    file it), and that this PR's `lint` and `fuzz` jobs will fail until
-    it lands (fixed text: those are the jobs that run cargo-deny);
+    file it), and which of this PR's jobs will fail until it lands, by
+    the lock: the root's fails `lint` (`ci.yml`), `fuzz/`'s the `fuzz`
+    jobs (`fuzz.yml`); any other lock fails no job today (3921 adds the
+    tutorial steps to `lint`), and the report says so;
+  - when a kept lock differs from `origin/main`'s (`git diff --quiet
+    origin/main -- <lock>` fails: `main` moved since the branch was
+    made), it doesn't report that lock clean: it says to merge
+    `origin/main` and run again, as the branch's lock may miss an
+    advisory `main`'s holds;
   - the jobs whose conclusion is `failure` (not cancelled or skipped)
     in `main`'s latest finished `ci.yml` run (`gh run list --branch
     main --workflow ci.yml --status completed --limit 1`, then `gh run
@@ -83,8 +91,10 @@ None.
    with `advisory/`, and `main`'s latest finished CI run's failed jobs.
 4. Print one short report; wire `preflight` into `main.rs`.
 5. Update the `work-ticket` skill's §2, right after the branch is made:
-   an advisory with an issue or PR: go on, and expect red `lint` and
-   `fuzz` until it merges; none: file the issue and work it first (its
+   an advisory with an issue or PR: if the issue or the PR doesn't name
+   this advisory, comment it on the issue (and on the PR), so the fix
+   covers it; then go on, and expect the jobs the report names red until
+   it merges; none: file the issue and work it first (its
    own PR), then the ticket; a red job on `main`: don't spend a CI run
    or a fix of this PR on it. Run `pwsh -File
    scripts/sync-agent-skills.ps1`.

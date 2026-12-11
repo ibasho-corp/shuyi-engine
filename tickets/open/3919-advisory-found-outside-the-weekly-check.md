@@ -38,16 +38,22 @@ None.
 ## Scope
 
 **In:**
-- `cargo xtask advisory-issue [--found <text>]`: prints the open
-  `advisory` issue's number (the first, as `security.yml`'s `.[0]`), or
-  files one and prints its number. Filing needs `--found` (where it was
-  found: a run's URL, a PR); without it the command fails, naming the
-  flag. Before filing it runs the same `gh label create advisory --force
-  …` as `security.yml`. It calls `gh` with no `--repo`, so it acts on
-  this clone's `origin` only (`AGENTS.md` rule 12).
+- `cargo xtask advisory-issue [--found <text>]`: when an `advisory`
+  issue is open, prints its number (the first, as `security.yml`'s
+  `.[0]`) and, given `--found`, comments the finding on it (`Found
+  again: <text>`, as `security.yml`'s "failed again" comment), so a
+  newer advisory isn't lost behind an older issue. Otherwise it files
+  one and prints its number; filing needs `--found` (where it was found:
+  a run's URL, a PR), and without it the command fails, naming the flag.
+  Before filing it runs the same `gh label create advisory --force …` as
+  `security.yml`, with the same description. Every `gh` call passes
+  `--repo <owner>/<name>` read from `origin`'s URL (`git remote get-url
+  origin`): without it `gh` may pick another remote, such as an
+  `upstream` (`AGENTS.md` rule 12).
 - `security.yml` and the command keep one title and body, in
-  `tools/advisory-issue.md`: the title on its first line, a blank line,
-  then the body, with `{found}` where the run's URL or `--found`'s text
+  `tools/advisory-issue.md`: the title on its first line, `label:
+  <the label's description>` on its second, a blank line, then the
+  body, with `{found}` where the run's URL or `--found`'s text
   goes. xtask reads it with `include_str!`. The workflow substitutes
   `{found}` with `awk -v found="$RUN_URL"` (a URL's `&` and `/` break a
   `sed` replacement), keeping `RUN_URL` in `env`. A test checks the
@@ -61,6 +67,11 @@ None.
   comment. ADR-0037 is unchanged: it doesn't say the weekly check is the
   only source.
 
+**Either order with 3922:** if 3922 is done, `security.yml`'s text
+already says daily, and the file and the label description carry it as
+they are; if not, nothing to do (3922 updates `tools/advisory-issue.md`
+and the label description where this ticket put them).
+
 **Out (do not do):**
 - Checking the PR's title before the PR (3918).
 - Checking advisories locally at a ticket's start (3920).
@@ -72,9 +83,12 @@ None.
    with `{found}` where the run's URL goes, and have the workflow
    substitute it (`sed`, through `env`, never into the script itself, as
    it does now).
-2. Add `crates/xtask/src/advisory_issue.rs`: `gh issue list --label
-   advisory --state open --json number`; when empty, `gh issue create
-   --label advisory --title … --body-file …`.
+2. Add `crates/xtask/src/advisory_issue.rs`: `gh issue list --repo …
+   --label advisory --state open --json number`; when one is open and
+   `--found` is given, `gh issue comment`; when empty, `gh issue create
+   --repo … --label advisory --title … --body-file …`. The label's
+   description is the file's `label:` line, which the workflow reads
+   too, so the two can't drift.
 3. Update the skill and run `pwsh -File scripts/sync-agent-skills.ps1`.
 
 ## Acceptance criteria
@@ -89,7 +103,7 @@ None.
 
 ## Tests required
 
-- Unit: the body's substitution; choosing between an open issue and filing one, over `gh`'s JSON.
+- Unit: the body's substitution; choosing between commenting on an open issue and filing one, over `gh`'s JSON; the `--repo` value read from an `origin` URL (HTTPS and SSH forms).
 - Integration: a test reads `security.yml` and checks it uses `tools/advisory-issue.md`.
 
 ## Completion notes
