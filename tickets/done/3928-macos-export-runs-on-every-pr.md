@@ -5,7 +5,7 @@ type: bug
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: low
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
 completed: 2026-12-11
@@ -93,7 +93,7 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On this PR's CI run, `export` runs `windows`, `linux` and `web`,
+- [x] On this PR's CI run, `export` runs `windows`, `linux` and `web`,
       and no `export (macos)` (the run in the notes).
 - [x] `export (linux)` still builds in the sniper image, and
       `export (web)` on Linux.
@@ -134,6 +134,10 @@ None.
   `every_games_workflows_are_the_same_and_the_engines_export_is_theirs`,
   which reads the sniper `container:` line of `ci.yml`, passes.
 - The `run-gates` skill's `check-pins` line names the new rule.
+- **This PR's run** (CI run 48726999740) has `export (windows)` on
+  `windows-latest`, `export (linux)` on `ubuntu-latest` in its
+  container (its "Initialize containers" step) and `export (web)` on
+  `ubuntu-latest`, and no `export (macos)`.
 - No deviation from the steps.
 
 Guard: `cargo xtask check-pins` (a gate, run by `cargo xtask gates --fast` and in CI) fails any workflow matrix whose `include` adds back a combination its `exclude` drops, in every workflow folder.
