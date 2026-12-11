@@ -348,13 +348,9 @@ impl Fixture {
         let _ = std::fs::remove_dir_all(&dir);
         self.write(&dir);
         std::fs::create_dir_all(dir.join("bin")).unwrap();
-        std::fs::write(dir.join("bin/gh"), STUB_GH).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let gh = dir.join("bin/gh");
-            std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o700)).unwrap();
-        }
+        // Written by a child process, so no fork of this one holds it open
+        // when bash runs it (ticket 3931).
+        crate::test_exe::write_executable(&dir.join("bin/gh"), STUB_GH.as_bytes(), 0o700);
         let path = std::env::var_os("PATH").unwrap_or_default();
         let path = std::env::join_paths(
             std::iter::once(dir.join("bin")).chain(std::env::split_paths(&path)),
