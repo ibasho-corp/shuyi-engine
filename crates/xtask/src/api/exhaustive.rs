@@ -195,7 +195,7 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
                 at += end;
             }
             b'/' if rest.starts_with("/*") => {
-                at += rest[2..].find("*/").map_or(rest.len(), |end| end + 4);
+                at += block_comment_len(rest);
                 starts_line = false;
             }
             b'"' => {
@@ -229,6 +229,31 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
     out
 }
 
+/// The length of the `/* */` comment `rest` starts with, the comments
+/// nested in it included, as RON reads them: to its end if it never closes.
+fn block_comment_len(rest: &str) -> usize {
+    let bytes = rest.as_bytes();
+    let mut depth = 0_usize;
+    let mut at = 0;
+    while let Some(pair) = bytes.get(at..at + 2) {
+        match pair {
+            b"/*" => {
+                depth += 1;
+                at += 2;
+            }
+            b"*/" => {
+                depth = depth.saturating_sub(1);
+                at += 2;
+                if depth == 0 {
+                    return at;
+                }
+            }
+            _ => at += 1,
+        }
+    }
+    bytes.len()
+}
+
 /// What a comment block starting with `text` covers its paths with.
 fn cover_of(text: &str) -> Cover {
     let text = text.trim();
@@ -257,7 +282,11 @@ fn entries(text: &str) -> Vec<Entry> {
     let mut newlines = 0;
     let mut after_comment = false;
     for (at, &token) in tokens.iter().enumerate() {
-        let mut ahead = tokens[at + 1..].iter().filter(|t| **t != Token::Newline);
+        // The shape looks past newlines and comments: `plain: // …` then
+        // `[` on the next line is still a list.
+        let mut ahead = tokens[at + 1..]
+            .iter()
+            .filter(|t| !matches!(t, Token::Newline | Token::Comment { .. }));
         let follows = [ahead.next(), ahead.next()];
         let opens = |open: char| follows == [Some(&Token::Punct(':')), Some(&Token::Punct(open))];
         if token == Token::Newline {
@@ -898,6 +927,28 @@ mod tests {
         let many = "(crates: {\"shuyi-core\": (plain: [\n// Plain values.\n\"shuyi_core::Pos\", \
                     \"shuyi_core::Rect\"], closed: [\"shuyi_core::Dir\"])})";
         assert_eq!(failed(many, None), no_reason(&["shuyi_core::Dir"]));
+    }
+
+    #[test]
+    fn a_nested_block_comment_hides_the_line_comments_in_it() {
+        let file = "(crates: {\"shuyi-core\": (plain: [\n    /* outer /* inner */\n    // \
+                    Unit type.\n    */\n    \"shuyi_core::Pos\",\n])})";
+        ron::from_str::<Listed>(file).unwrap();
+        assert_eq!(failed(file, None), no_reason(&["shuyi_core::Pos"]));
+        // One never closed runs to the end of the text.
+        assert_eq!(block_comment_len("/* a /* b */ c"), "/* a /* b */ c".len());
+        assert_eq!(block_comment_len("/* a */ b"), "/* a */".len());
+    }
+
+    #[test]
+    fn a_comment_between_a_kind_and_its_list_hides_neither() {
+        let file = "(crates: {\"shuyi-core\": // the core\n    (plain: // values\n    \
+                    [\"shuyi_core::Pos\"])})";
+        ron::from_str::<Listed>(file).unwrap();
+        let read = entries(file);
+        assert_eq!(read.len(), 1, "{read:?}");
+        assert_eq!(read[0].krate, "shuyi-core");
+        assert_eq!(failed(file, None), no_reason(&["shuyi_core::Pos"]));
     }
 
     #[test]

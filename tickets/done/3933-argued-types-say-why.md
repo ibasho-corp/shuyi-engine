@@ -189,6 +189,13 @@ Deviations:
   beside `Option`); an empty `//` block covers as no comment.
 - Five fixtures of `api/tests.rs` gained a reason, as the check now asks
   of them; one test asserts `run` reports a missing reason.
+- From CodeRabbit's review: the tokenizer reads nested `/* */` comments
+  to their outer end, and the reader finds a crate or a list with a
+  comment between its `:` and its bracket (a test each). And CI's
+  `changes` filter now sets `crates` (the `api` job) for a PR that
+  changes only `tools/exhaustive.ron` or `tools/constructors.ron`: such a
+  PR skipped the job, so neither the marker's base rule nor the `open`
+  list's ran on it (`.github/workflows/changes.yml`).
 
 Guard: `the_real_file_gives_every_argued_path_a_reason` and the `api` job's `exhaustive::reasons` fail an argued path with no reason, and a marked path the base had reasoned
 Book: none, an xtask check of the repository's own list; no game-facing item changed.

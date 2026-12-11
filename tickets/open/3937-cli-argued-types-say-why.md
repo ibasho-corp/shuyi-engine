@@ -70,8 +70,8 @@ constructor, its test and its literals' fixes.
 ## Acceptance criteria
 
 - [ ] `shuyi-cli`'s lists in `tools/exhaustive.ron` hold no
-      `// Not argued yet` comment, and every path in them sits under a
-      reason.
+      `// Not argued yet` comment, and every `plain`, `closed` or `private`
+      path in them sits under a reason (an `open` path is 3904's).
 - [ ] Each moved type has a constructor test and a `Breaking:` line with
       a `migration` block; or the notes say none moved.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

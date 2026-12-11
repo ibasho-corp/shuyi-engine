@@ -21,7 +21,7 @@ completed:
 comment above it saying why it can't grow. 3933 made `cargo xtask api`
 fail an argued path with no comment, and put the paths argued before
 ADR-0195 under a comment `// Not argued yet (ADR-0209): 3935 …`, a group
-that only shrinks (ADR-0209). This ticket empties `shuyi-assets`'s: 52
+that only shrinks (ADR-0209). This ticket empties `shuyi-assets`': 52
 paths, 49 type names, when 3933 merged.
 
 The rule of a comment's reach (ADR-0209, the file's header): a block of
@@ -46,7 +46,7 @@ None. Arguing or moving a type is technical (ADR-0195).
   - **move it**, when no such reason is true: `#[non_exhaustive]` with a
     constructor (ADR-0039, ADR-0151), out of the file, with a `Breaking:`
     line and a `migration` block, as 3904's steps 3 to 5 say.
-- At the end `shuyi-assets`'s lists hold no `// Not argued yet` comment.
+- At the end `shuyi-assets`' lists hold no `// Not argued yet` comment.
 
 **Out (do not do):**
 
@@ -69,9 +69,9 @@ constructor, its test and its literals' fixes.
 
 ## Acceptance criteria
 
-- [ ] `shuyi-assets`'s lists in `tools/exhaustive.ron` hold no
-      `// Not argued yet` comment, and every path in them sits under a
-      reason.
+- [ ] `shuyi-assets`' lists in `tools/exhaustive.ron` hold no
+      `// Not argued yet` comment, and every `plain`, `closed` or `private`
+      path in them sits under a reason (an `open` path is 3904's).
 - [ ] Each moved type has a constructor test and a `Breaking:` line with
       a `migration` block; or the notes say none moved.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
