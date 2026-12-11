@@ -230,5 +230,6 @@ Nick input: none.
 
 Coordinated: 3901 (it edits site/content/learn/book/games-and-screens.md too; this PR changes one line there, the TOML example of a game that picks its kits, which gains `in-house-sound`; whoever lands second keeps both)
 Coordinated: 3921 (#869 changes no lock file; its `update-locks` re-records the tutorial locks with `tutorial-steps --locks` and `--check`, and `gates --fast`'s sound footprint gate holds the footprint's quotes of them; the `ci.yml` hunks are apart, so either lands first)
+Coordinated: 3926 (its `ci.yml` keeps `ci-result`'s line the footprint quotes, `web-render, sound-parity, sound-give-up, templates,`, as it is and puts its new export jobs outside the footprint's Cut of the sound jobs; its sound footprint gate passed)
 
 Follow-ups: none
