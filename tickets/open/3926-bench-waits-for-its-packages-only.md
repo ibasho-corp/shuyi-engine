@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: low
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -90,16 +90,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `bench` needs `export-web` and `export-linux` and not `export`,
+- [x] `bench` needs `export-web` and `export-linux` and not `export`,
       and still downloads `package-web` and `package-linux`.
 - [ ] On this PR's run, `bench` starts within a minute of the later of
       the two jobs' ends (the times in the notes).
-- [ ] `ci-result` needs both; `cargo xtask gates --list` lists them as
+- [x] `ci-result` needs both; `cargo xtask gates --list` lists them as
       CI-only; `cargo xtask ci-jobs --check` passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -107,8 +107,40 @@ None.
   `ci_jobs.rs` check, with the new job.
 - CI: this PR's run (step 4).
 
+## Progress
+
+- Steps 1-3 done: jobs split, ledger, gates, renames; xtask tests and `ci-jobs --check` pass. Next: step 4, the PR run's times, then archive.
+
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+The `export` matrix keeps `windows` and `macos`. The web and Linux legs
+are now jobs of their own, `export-web` and `export-linux`. They call
+`export.yml` with the matrix's `dir` and `check`, and the Linux job uses
+the sniper container. `bench` needs `[changes, export-web, export-linux]`,
+and `ci-result` needs both. `gates.rs` has a CI-only gate for each,
+`tools/ci-jobs.ron` has a row for each (504 s and 582 s, from the
+2026-12-11 run), and the comment above `export:` says why the two jobs
+are separate. The new jobs' checks are `export-web / export (web)` and
+`export-linux / export (linux)`. `flaky.ron`, the skills and `docs/` named
+neither old check. Four lines named the `export` job for a package that
+only one of the new jobs makes: the comment over `eval` (the sniper
+image), `docs/targets/desktop.md` (the pinned digest),
+`docs/targets/README.md` (the web package `bench` reads) and
+`tools/export-check/launcher.sh`. They now name `export-web` or
+`export-linux`.
+
+Deviations:
+- The ledger rows have no `alone` reason. Both jobs run well over the
+  90 seconds under which a job needs one (`ci_jobs.rs`'s `SHORT`), and
+  `export`'s own row has none either, so the ticket's note about one was
+  wrong.
+- `ci_jobs.rs`' `a_name_maps_to_its_key` used the old web check's name.
+  It now maps `export (windows) / export (windows)` to `export` and
+  `export-web / export (web)` to `export-web`.
+
+Timings on this PR's run: see the PR's comment with the run's times.
+
+Book: none, CI's job graph only; no public item, format or chapter changed.
+Skills: none, no schema, template, format or problem code changed.
+Coordinated: told 3921, 3084, 3918, 3767, 3901, 3571, 3928 (no overlap answered)
+Follow-ups: none

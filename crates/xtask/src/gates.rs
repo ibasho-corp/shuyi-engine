@@ -533,7 +533,11 @@ pub const GATES: &[Gate] = &[
         "release builds of `trails-server` for Linux on x86_64 and aarch64 runners; `cargo test -p trails` runs its tests here",
     ),
     gate("export", "export", CODE)
-        .ci_only("exports on each OS's runner and the Steam runtime"),
+        .ci_only("exports on the Windows and macOS runners"),
+    gate("export web", "export-web", CODE)
+        .ci_only("exports the web package that `bench` reads, with Binaryen"),
+    gate("export linux", "export-linux", CODE)
+        .ci_only("exports in the Steam runtime's image the Linux package that `bench` reads"),
     gate("eval", "eval", CODE).ci_only(
         "grades the eval's references in the Steam runtime's image, where `Export(\"linux\")` builds; `cargo xtask eval-reference <id>` grades one here",
     ),
