@@ -136,14 +136,14 @@ docs 150).
       `cargo test` log as before (tests).
 - [ ] Each leg's test phase (without the compile) is at least 40%
       shorter than the Context's, measured over three runs and written in
-      the notes.
+      the notes. (not done: this PR's CI runs measure it)
 - [x] Every test that failed only under nextest is fixed, not skipped,
       and named in the notes.
 - [x] The ADR and the `run-gates` lines are written.
 - [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [ ] All gates in the `run-gates` skill pass. (not done: CI runs the full gates on this PR)
 
 ## Tests required
 
