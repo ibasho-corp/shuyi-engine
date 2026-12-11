@@ -156,3 +156,4 @@ Book: none, `tickets peers` is the engine repository's own tooling, which the bo
 Skills: none, the skill pack for games is untouched; the repository's `work-ticket` skill says what the command now reads (§2).
 Coordinated: local_d800664e-7b8f-4d25-89e7-e94ada619436 (3084) and local_99eb5867-9965-4dc1-bf07-eb887f1c8194 (3901) told, delivered; no overlap answered.
 Coordinated: 3571 (#855) answered `me too`: it rewrites a bullet of the `work-ticket` skill's §1, this PR a sentence of §2; #855 lands first and this PR merges `main` after it.
+Coordinated: 3918 told us it edits the `work-ticket` skill's §6; this PR changes a sentence of §2, no shared lines, and whichever lands second merges `main`.
