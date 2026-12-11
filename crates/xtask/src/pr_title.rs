@@ -95,12 +95,18 @@ enum Token {
 
 /// The words of `command`, split as a shell splits them as far as the hook
 /// needs: whitespace between words; `;`, `&`, `|`, `(`, `)` and new lines
-/// between commands; single and double quotes joined into their word.
-fn tokens(command: &str) -> Vec<Token> {
+/// between commands; single and double quotes joined into their word; a
+/// backslash and a new line removed (a continued line); a heredoc's body
+/// left out, its `<<` and delimiter too. `None` when a heredoc's end can't
+/// be found: no word of the command can then be told from its body.
+fn tokens(command: &str) -> Option<Vec<Token>> {
     let mut tokens = Vec::new();
     let mut text = String::new();
     let mut in_word = false;
     let mut readable = true;
+    // The delimiters of the heredocs opened on this line, and whether each
+    // strips leading tabs (`<<-`).
+    let mut heredocs: Vec<(String, bool)> = Vec::new();
     let mut chars = command.chars();
     let end =
         |tokens: &mut Vec<Token>, text: &mut String, in_word: &mut bool, readable: &mut bool| {
@@ -118,9 +124,27 @@ fn tokens(command: &str) -> Vec<Token> {
             c if c.is_whitespace() && c != '\n' => {
                 end(&mut tokens, &mut text, &mut in_word, &mut readable);
             }
-            ';' | '&' | '|' | '(' | ')' | '\n' => {
+            ';' | '&' | '|' | '(' | ')' => {
                 end(&mut tokens, &mut text, &mut in_word, &mut readable);
                 tokens.push(Token::Break);
+            }
+            '\n' => {
+                end(&mut tokens, &mut text, &mut in_word, &mut readable);
+                tokens.push(Token::Break);
+                for (delimiter, strip_tabs) in heredocs.drain(..) {
+                    skip_heredoc_body(&mut chars, &delimiter, strip_tabs)?;
+                }
+            }
+            '<' if chars.clone().next() == Some('<') => {
+                end(&mut tokens, &mut text, &mut in_word, &mut readable);
+                chars.next();
+                match chars.clone().next() {
+                    // `<<<`: a here-string, whose word is an argument.
+                    Some('<') => {
+                        chars.next();
+                    }
+                    _ => heredocs.push(heredoc_delimiter(&mut chars)?),
+                }
             }
             '\'' => {
                 in_word = true;
@@ -136,42 +160,21 @@ fn tokens(command: &str) -> Vec<Token> {
             }
             '"' => {
                 in_word = true;
-                let mut closed = false;
-                while let Some(q) = chars.next() {
-                    match q {
-                        '"' => {
-                            closed = true;
-                            break;
-                        }
-                        '\\' => match chars.next() {
-                            Some(next @ ('"' | '\\')) => text.push(next),
-                            Some(next) => {
-                                readable &= !matches!(next, '$' | '`');
-                                text.push('\\');
-                                text.push(next);
-                            }
-                            None => break,
-                        },
-                        '$' | '`' => {
-                            readable = false;
-                            text.push(q);
-                        }
-                        _ => text.push(q),
-                    }
-                }
-                readable &= closed;
+                readable &= double_quoted(&mut chars, &mut text);
             }
             '$' | '`' => {
                 in_word = true;
                 readable = false;
                 text.push(c);
             }
-            '\\' => {
-                in_word = true;
-                if let Some(next) = chars.next() {
+            '\\' => match chars.next() {
+                // A continued line: the pair is removed, and starts no word.
+                Some('\n') | None => {}
+                Some(next) => {
+                    in_word = true;
                     text.push(next);
                 }
-            }
+            },
             _ => {
                 in_word = true;
                 text.push(c);
@@ -179,7 +182,91 @@ fn tokens(command: &str) -> Vec<Token> {
         }
     }
     end(&mut tokens, &mut text, &mut in_word, &mut readable);
-    tokens
+    // A heredoc opened on the last line has no body to end it.
+    heredocs.is_empty().then_some(tokens)
+}
+
+/// Reads a double-quoted part whose opening `"` was just read into `text`,
+/// and says whether it is readable: closed, with no `$` or backtick.
+fn double_quoted(chars: &mut std::str::Chars<'_>, text: &mut String) -> bool {
+    let mut readable = true;
+    while let Some(q) = chars.next() {
+        match q {
+            '"' => return readable,
+            '\\' => match chars.next() {
+                Some('\n') => {}
+                Some(next @ ('"' | '\\')) => text.push(next),
+                Some(next) => {
+                    readable &= !matches!(next, '$' | '`');
+                    text.push('\\');
+                    text.push(next);
+                }
+                None => break,
+            },
+            '$' | '`' => {
+                readable = false;
+                text.push(q);
+            }
+            _ => text.push(q),
+        }
+    }
+    false
+}
+
+/// The delimiter of a heredoc whose `<<` was just read, with its quotes
+/// removed, and whether it strips leading tabs (`<<-`). `None` when there
+/// is none.
+fn heredoc_delimiter(chars: &mut std::str::Chars<'_>) -> Option<(String, bool)> {
+    let strip_tabs = chars.clone().next() == Some('-');
+    if strip_tabs {
+        chars.next();
+    }
+    while chars.clone().next().is_some_and(|c| c == ' ' || c == '\t') {
+        chars.next();
+    }
+    let mut delimiter = String::new();
+    while let Some(c) = chars.clone().next() {
+        if c.is_whitespace() || ";&|()<>".contains(c) {
+            break;
+        }
+        chars.next();
+        if !matches!(c, '\'' | '"' | '\\') {
+            delimiter.push(c);
+        }
+    }
+    (!delimiter.is_empty()).then_some((delimiter, strip_tabs))
+}
+
+/// Skips a heredoc's body, up to and with the line that is `delimiter`.
+/// `None` when no line is.
+fn skip_heredoc_body(
+    chars: &mut std::str::Chars<'_>,
+    delimiter: &str,
+    strip_tabs: bool,
+) -> Option<()> {
+    loop {
+        let mut line = String::new();
+        let mut ended = false;
+        for c in chars.by_ref() {
+            if c == '\n' {
+                ended = true;
+                break;
+            }
+            line.push(c);
+        }
+        let line = line.trim_end_matches('\r');
+        let line = if strip_tabs {
+            line.trim_start_matches('\t')
+        } else {
+            line
+        };
+        if line == delimiter {
+            return Some(());
+        }
+        if !ended {
+            return None;
+        }
+    }
 }
 
 /// The flags of `gh pr create` and `gh pr edit` that take no value. Every
@@ -213,12 +300,108 @@ fn readable(token: Option<&Token>) -> Option<&str> {
 
 /// The `gh pr create` and `gh pr edit` steps of `command` whose title the
 /// hook can read, in order.
-pub fn steps(command: &str) -> Vec<Step> {
-    let tokens = tokens(command);
-    tokens
-        .split(|token| *token == Token::Break)
-        .filter_map(step)
+#[cfg(test)]
+fn steps(command: &str) -> Vec<Step> {
+    located_steps(command, Path::new("."))
+        .into_iter()
+        .map(|(step, _)| step)
         .collect()
+}
+
+/// [`steps`], each with the directory its branch is read in: `cwd`, or
+/// where an earlier `cd` (`pushd`, `Set-Location`, …) of the command moved.
+/// `None` when that can't be told: a `cd` the hook can't follow, or an
+/// earlier `git switch`, `git checkout`, `git branch -m` or `gh pr checkout`
+/// that moves the branch before the step runs.
+fn located_steps(command: &str, cwd: &Path) -> Vec<(Step, Option<PathBuf>)> {
+    let Some(tokens) = tokens(command) else {
+        return Vec::new();
+    };
+    let mut here = Some(cwd.to_path_buf());
+    let mut located = Vec::new();
+    for words in tokens.split(|token| *token == Token::Break) {
+        if let Some(step) = step(words) {
+            located.push((step, here.clone()));
+            continue;
+        }
+        match moves(words, here.as_deref()) {
+            Move::Stays => {}
+            Move::To(dir) => here = Some(dir),
+            Move::Lost => here = None,
+        }
+    }
+    located
+}
+
+/// What one command does to the directory and branch the steps after it
+/// run in.
+enum Move {
+    /// Neither moves.
+    Stays,
+    /// A `cd` to this directory.
+    To(PathBuf),
+    /// A move the hook can't follow.
+    Lost,
+}
+
+/// What one command's words do to where the steps after it run.
+fn moves(words: &[Token], here: Option<&Path>) -> Move {
+    let texts: Vec<&str> = words
+        .iter()
+        .map(|token| match token {
+            Token::Word { text, .. } => text.as_str(),
+            Token::Break => "",
+        })
+        .collect();
+    match texts.as_slice() {
+        [
+            "cd" | "chdir" | "pushd" | "Set-Location" | "sl" | "Push-Location",
+            ..,
+        ] => {
+            let target = words[1..].iter().find(|word| {
+                !matches!(word, Token::Word { text, readable: true } if text.starts_with('-'))
+            });
+            match (target, here) {
+                (
+                    Some(Token::Word {
+                        text,
+                        readable: true,
+                    }),
+                    Some(here),
+                ) if !text.starts_with('~') => Move::To(here.join(native_path(text))),
+                _ => Move::Lost,
+            }
+        }
+        ["git", rest @ ..] => {
+            let moves_branch = rest
+                .iter()
+                .any(|word| matches!(*word, "switch" | "checkout"))
+                || rest
+                    .windows(2)
+                    .any(|pair| pair[0] == "branch" && matches!(pair[1], "-m" | "-M" | "--move"));
+            if moves_branch {
+                Move::Lost
+            } else {
+                Move::Stays
+            }
+        }
+        ["gh", "pr", "checkout", ..] => Move::Lost,
+        _ => Move::Stays,
+    }
+}
+
+/// `path` as this system reads it: Git Bash's `/d/x` is `d:/x` on Windows.
+fn native_path(path: &str) -> PathBuf {
+    let bytes = path.as_bytes();
+    let drive = bytes.len() >= 2
+        && bytes[0] == b'/'
+        && bytes[1].is_ascii_alphabetic()
+        && (bytes.len() == 2 || bytes[2] == b'/');
+    if cfg!(windows) && drive {
+        PathBuf::from(format!("{}:/{}", &path[1..2], path.get(3..).unwrap_or("")))
+    } else {
+        PathBuf::from(path)
+    }
 }
 
 /// The step one command's words make, when it is a `gh pr create` or `gh
@@ -291,7 +474,8 @@ fn deny_json(reason: &str) -> String {
 }
 
 /// The hook's answer for its input `stdin`: nothing, or a refusal carrying
-/// `pr_kind`'s message. Branches are read in the session's `cwd`.
+/// `pr_kind`'s message. Branches are read in the session's `cwd`, or where
+/// the command's own `cd` moved.
 pub fn hook_answer(stdin: &str) -> String {
     answer(stdin, current_branch, pr_head)
 }
@@ -305,14 +489,14 @@ fn answer(
 ) -> String {
     let input = hook_input(stdin);
     let dir = input.cwd.unwrap_or_else(|| PathBuf::from("."));
-    for step in steps(&input.command) {
+    for (step, place) in located_steps(&input.command, &dir) {
         let (title, branch) = match step {
             Step::Create {
                 title,
                 head: Some(head),
             } => (title, Some(head)),
-            Step::Create { title, head: None } => (title, current(&dir)),
-            Step::Edit { title } => (title, pr_head(&dir)),
+            Step::Create { title, head: None } => (title, place.as_deref().and_then(&current)),
+            Step::Edit { title } => (title, place.as_deref().and_then(&pr_head)),
         };
         let Some(branch) = branch.filter(|branch| !branch.is_empty()) else {
             continue;

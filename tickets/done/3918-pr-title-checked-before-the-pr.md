@@ -127,6 +127,12 @@ None.
   `$` or a backtick or an open quote, `--fill`/`-f`, no `--title`, `gh
   pr edit` with a positional argument, an empty branch, and a `gh pr
   view` that fails.
+- The reader removes a continued line (a backslash and a new line),
+  leaves a heredoc's body out (silent when its end can't be found), and
+  reads the branch where an earlier `cd` of the command moved; after a
+  `cd` it can't follow, or a `git switch`, `git checkout`, `git branch
+  -m` or `gh pr checkout`, only a `--head` is checked (CodeRabbit's
+  review).
 - `cargo xtask pr-title "<title>" [--branch <b>]`, `--note [--branch
   <b>]` and `--hook` in `main.rs`, its header list and its usage.
 - Four Claude Code hook entries in `.claude/settings.json`; the

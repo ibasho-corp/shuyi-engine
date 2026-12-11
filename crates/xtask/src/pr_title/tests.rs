@@ -180,6 +180,105 @@ fn the_hook_is_silent_on_what_it_cannot_read() {
 }
 
 #[test]
+fn a_continued_line_is_one_command() {
+    let command = "gh pr create \\\n  --title '[advisory] x'";
+    assert_eq!(steps(command), vec![create("[advisory] x", None)]);
+    assert!(refusal(&answer_on(command, "advisory/x", None)).is_some());
+    assert_eq!(
+        steps("gh pr create --title \"[3918] \\\nx\""),
+        vec![create("[3918] x", None)]
+    );
+}
+
+#[test]
+fn a_heredocs_body_is_not_read_as_commands() {
+    let command = "gh pr create --title '[advisory #1] x' --body-file - <<'EOF'\n\
+                   gh pr create --title '[advisory] x'\n\
+                   EOF\n\
+                   echo done";
+    assert_eq!(steps(command), vec![create("[advisory #1] x", None)]);
+    assert_eq!(answer_on(command, "advisory/x", None), "");
+    let dashed = "cat <<-END > b.md\n\tgh pr create -t 'x'\n\tEND\ngh pr create -t 'y'";
+    assert_eq!(steps(dashed), vec![create("y", None)]);
+    // A here-string's word is an argument, and opens no body.
+    assert_eq!(
+        steps("cat <<< x; gh pr create -t 'y'"),
+        vec![create("y", None)]
+    );
+    // A heredoc with no end: nothing can be told from its body.
+    for command in [
+        "gh pr create -t 'x' --body-file - <<EOF\ngh pr create -t 'y'",
+        "gh pr create -t 'x' --body-file - <<EOF",
+        "gh pr create -t 'x' <<",
+    ] {
+        assert_eq!(steps(command), vec![], "{command}");
+    }
+}
+
+/// The hook's answer to `command` run in `D:/w`, where the branch of a
+/// directory ending in `other` is `t3918-y` and of any other `t3917-y`.
+fn answer_in_worktrees(command: &str) -> String {
+    let branch_of = |dir: &Path| {
+        Some(if dir.ends_with("other") {
+            "t3918-y".to_owned()
+        } else {
+            "t3917-y".to_owned()
+        })
+    };
+    answer(&input(command), branch_of, branch_of)
+}
+
+#[test]
+fn the_branch_is_read_where_the_command_moved() {
+    for command in [
+        "cd ../other && gh pr create --title '[3918] x'",
+        "cd D:/other; gh pr edit --title '[3918] x'",
+        "Set-Location -Path ../other; gh pr create -t '[3918] x'",
+    ] {
+        assert_eq!(answer_in_worktrees(command), "", "{command}");
+    }
+    assert!(
+        refusal(&answer_in_worktrees(
+            "cd ../w2 && gh pr create -t '[3918] x'"
+        ))
+        .is_some()
+    );
+    assert!(refusal(&answer_in_worktrees("gh pr create -t '[3918] x'")).is_some());
+}
+
+#[test]
+fn a_move_the_hook_cannot_follow_leaves_only_the_head_checked() {
+    for command in [
+        "cd \"$W\" && gh pr create -t '[3918] x'",
+        "cd && gh pr create -t '[3918] x'",
+        "cd ~/w && gh pr create -t '[3918] x'",
+        "git switch t3918-y && gh pr create -t '[3918] x'",
+        "git checkout -b t3918-y; gh pr create -t '[3918] x'",
+        "git branch -m t3918-y && gh pr edit -t '[3918] x'",
+        "gh pr checkout 1 && gh pr edit -t '[3918] x'",
+    ] {
+        assert_eq!(answer_in_worktrees(command), "", "{command}");
+    }
+    // `--head` names the branch whatever moved.
+    let why = refusal(&answer_in_worktrees(
+        "git switch t3917-y && gh pr create -t '[3918] x' --head t3917-y",
+    ));
+    assert!(why.is_some());
+}
+
+#[test]
+fn a_git_bash_drive_path_is_read_on_windows() {
+    let path = native_path("/d/shuyi");
+    if cfg!(windows) {
+        assert_eq!(path, PathBuf::from("d:/shuyi"));
+    } else {
+        assert_eq!(path, PathBuf::from("/d/shuyi"));
+    }
+    assert_eq!(native_path("../w"), PathBuf::from("../w"));
+    assert_eq!(native_path("/dev/x"), PathBuf::from("/dev/x"));
+}
+
+#[test]
 fn check_matches_ci() {
     assert!(check("[3918] x", "t3918-y").is_ok());
     assert!(check("[3918] x", "claude/x-1a2b").is_ok());
