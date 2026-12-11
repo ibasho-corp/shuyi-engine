@@ -235,6 +235,99 @@ fn the_harness_pr_number_finds_the_pr_of_a_renamed_branch() {
     assert_eq!(verdict(&s, &repositories), "done: its PR #827 is merged");
 }
 
+// -- 3767: the worktree's own branch, not the harness's first name --
+
+const OWN: &str = r"D:\shuyi-engine\.claude\worktrees\hooks-1a2b3c";
+
+/// The engine with a worktree at [`OWN`] on `branch`.
+fn engine_with_worktree(branch: &str) -> Repository {
+    let mut repository = engine();
+    repository.worktrees.push(OWN.into());
+    repository.branches.insert(normalize(OWN), branch.into());
+    repository
+}
+
+/// 2026-12-05: five sessions ran at once, each listed on its first
+/// `claude/…` name with an app-made title, and each found no peers.
+#[test]
+fn a_session_alone_in_its_worktree_is_read_on_the_worktrees_branch() {
+    let s = at(OWN, "claude/hooks-1a2b3c", "Hooks deliver session messages");
+    assert_eq!(
+        verdict(&s, &[engine_with_worktree("t3731-hooks")]),
+        "tell: ticket 3731 is open, no PR yet"
+    );
+    // Without the worktree's branch, the same session names no ticket.
+    assert!(verdict(&s, &[engine()]).starts_with("no-ticket: "));
+}
+
+#[test]
+fn a_shared_worktrees_branch_is_no_sessions_own() {
+    let repositories = [engine_with_worktree("t3731-hooks")];
+    let sessions = [
+        session("a", Some(OWN), "claude/hooks-1a2b3c", "Hooks"),
+        session("b", Some(OWN), "claude/other-4d5e6f", "Other"),
+    ];
+    let report = eligible(&sessions, &repositories, None, false);
+    assert_eq!(under(&report, Some(Reason::NoTicket)), ["a", "b"]);
+    // A session's own `t<NNNN>-` still names its ticket there.
+    let sessions = [
+        session("a", Some(OWN), "t3755-owner", "Owner"),
+        session("b", Some(OWN), "claude/other-4d5e6f", "Other"),
+    ];
+    let report = eligible(&sessions, &repositories, None, false);
+    assert_eq!(under(&report, None), ["a"]);
+}
+
+#[test]
+fn the_worktrees_branch_finds_its_pr_with_no_pr_number() {
+    let mut repository = engine_with_worktree("t3739-x");
+    let merged = pr(832, "t3739-x", PrState::Merged, "Something");
+    repository.prs.as_mut().unwrap().push(merged);
+    let s = at(OWN, "claude/x-1a2b3c", "Something");
+    assert_eq!(verdict(&s, &[repository]), "done: its PR #832 is merged");
+}
+
+#[test]
+fn the_porcelain_gives_each_worktree_its_branch() {
+    let porcelain = "worktree D:/shuyi-engine\nHEAD 01\nbranch refs/heads/main\n\n\
+                     worktree D:/shuyi-engine/.claude/worktrees/a\nHEAD 02\nbranch refs/heads/t3767-x\n\n\
+                     worktree E:/b\nHEAD 03\ndetached\n\n";
+    let (worktrees, branches) = parse_worktrees(porcelain);
+    assert_eq!(
+        worktrees,
+        [
+            "D:/shuyi-engine",
+            "D:/shuyi-engine/.claude/worktrees/a",
+            "E:/b"
+        ]
+    );
+    assert_eq!(
+        branches.get("d:/shuyi-engine").map(String::as_str),
+        Some("main")
+    );
+    assert_eq!(
+        branches
+            .get("d:/shuyi-engine/.claude/worktrees/a")
+            .map(String::as_str),
+        Some("t3767-x")
+    );
+    assert_eq!(branches.get("e:/b"), None);
+}
+
+#[test]
+fn the_command_reads_a_stale_harness_branch_from_its_worktree() {
+    // The harness lists the hooks session on its first name; its worktree,
+    // its alone, is on `t3731-hooks`.
+    let input = r#"[
+        {"sessionId": "local_hooks", "title": "Hooks deliver session messages",
+         "cwd": "E:\\wt\\hooks", "branch": "claude/hooks-1a2b3c"}
+    ]"#;
+    let (out, _) = run(&root(), input, &options(true), &engine_fake()).unwrap();
+    let report: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(report["tell"][0]["address"], "local_hooks", "{out}");
+    assert_eq!(report["tell"][0]["ticket"], "3731");
+}
+
 /// 2026-12-04, 2231 → 3598: `SendMessage` refused `ListAgents`' `[a8215c]`.
 /// The address is the `sessionId` whenever there is one, even beside a
 /// `name`; with neither, the session is `unknown`, never told.
@@ -372,6 +465,30 @@ fn title_ids_skip_game_ids_pr_numbers_and_longer_runs() {
     );
 }
 
+/// 2026-12-11: "Fix the `serde_json` advisories
+/// (RUSTSEC-2026-0649/0650/0659)" was left out as ticket 2026, done.
+#[test]
+fn title_ids_skip_identifiers_and_dates_but_read_ranges() {
+    assert_eq!(
+        title_ids("advisories (RUSTSEC-2026-0649/0650/0659)"),
+        ["0650", "0659"]
+    );
+    assert_eq!(
+        title_ids("CVE-2026-1234 on 2026-12-05, t3754-peers, 3754-peers, 3754_x"),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        title_ids("Tickets 3717-3718 and 3758"),
+        ["3717", "3718", "3758"]
+    );
+    // A known id after the advisory's is still found.
+    let s = at(HERE, "claude/x", "RUSTSEC-2026-0649 for 3730");
+    assert_eq!(
+        verdict(&s, &[engine()]),
+        "tell: ticket 3730 is open, no PR yet"
+    );
+}
+
 #[test]
 fn the_32_sessions_of_2026_12_03_tell_only_open_engine_tickets() {
     let report = eligible(&fixture(), &[engine()], Some("local_3556"), false);
@@ -454,19 +571,23 @@ impl Fake {
         self
     }
 
-    /// A repository at `root` named `slug`, with `worktrees`, its tickets
-    /// on `origin/main`, and `prs` (`gh api`'s lines).
+    /// A repository at `root` named `slug`, with `worktrees` (each a root
+    /// and the branch it is on), its tickets on `origin/main`, and `prs`
+    /// (`gh api`'s lines).
     fn repository(
         self,
         root: &str,
         slug: &str,
-        worktrees: &[&str],
+        worktrees: &[(&str, &str)],
         tickets: &str,
         prs: Ran,
     ) -> Self {
         let mut list = String::new();
-        for w in worktrees {
-            let _ = write!(list, "worktree {w}\nHEAD 0123\nbranch refs/heads/x\n\n");
+        for (w, branch) in worktrees {
+            let _ = write!(
+                list,
+                "worktree {w}\nHEAD 0123\nbranch refs/heads/{branch}\n\n"
+            );
         }
         self.answer(&format!("{root}: git worktree list"), ok(&list))
             .answer(&format!("{root}: git ls-tree"), ok(tickets))
@@ -475,7 +596,7 @@ impl Fake {
                 ok(&format!("https://github.com/{slug}.git\n")),
             )
             .answer(
-                &format!("{}: gh api --paginate repos/{slug}/pulls", worktrees[0]),
+                &format!("{}: gh api --paginate repos/{slug}/pulls", worktrees[0].0),
                 prs,
             )
     }
@@ -505,11 +626,15 @@ fn engine_prs() -> Ran {
     ok(&(gh_lines(ENGINE_PRS, ENGINE) + &fork + "\n"))
 }
 
+/// The engine's worktrees in the fake, each on its own branch.
+const ENGINE_WORKTREES: &[(&str, &str)] =
+    &[("D:/shuyi-engine", "main"), ("E:/wt/hooks", "t3731-hooks")];
+
 fn engine_fake() -> Fake {
     Fake::new().repository(
         "D:/shuyi-engine",
         ENGINE,
-        &["D:/shuyi-engine", "E:/wt/hooks"],
+        ENGINE_WORKTREES,
         &tree(ENGINE_OPEN, ENGINE_DONE),
         engine_prs(),
     )
@@ -613,7 +738,7 @@ fn a_listed_repository_tells_its_open_tickets_and_not_its_merged_ones() {
         .repository(
             "D:/visions-of-shuyi",
             GAME,
-            &["D:/visions-of-shuyi"],
+            &[("D:/visions-of-shuyi", "main")],
             &tree(GAME_OPEN, GAME_DONE),
             ok(&gh_lines(GAME_PRS, GAME)),
         );
@@ -640,7 +765,7 @@ fn gh_failing_makes_the_open_tickets_unknown_with_one_warning() {
     let fake = Fake::new().repository(
         "D:/shuyi-engine",
         ENGINE,
-        &["D:/shuyi-engine", "E:/wt/hooks"],
+        ENGINE_WORKTREES,
         &tree(ENGINE_OPEN, ENGINE_DONE),
         failed("HTTP 401: Bad credentials"),
     );
