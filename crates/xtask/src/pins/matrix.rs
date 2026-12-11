@@ -114,8 +114,11 @@ fn dropped(exclude: &Value) -> Result<Vec<Entry>, String> {
         }
         Value::String(expression) => {
             let literals = json_literals(expression);
-            let calls = expression.matches("fromJSON(").count();
-            let opaque = OPAQUE_CONTEXTS.iter().find(|c| expression.contains(*c));
+            // The calls and the contexts are read outside the quoted
+            // strings: a literal's own text is data, not a reference.
+            let code = unquoted(expression);
+            let calls = code.matches("fromJSON(").count();
+            let opaque = OPAQUE_CONTEXTS.iter().find(|c| code.contains(*c));
             if literals.is_empty() || literals.len() != calls || opaque.is_some() {
                 return Err(format!(
                     "the matrix's `exclude` expression `{expression}` may give entries other \
@@ -138,6 +141,30 @@ fn dropped(exclude: &Value) -> Result<Vec<Entry>, String> {
         }
         _ => Ok(Vec::new()),
     }
+}
+
+/// `expression` with each single-quoted string (where `''` is a quote)
+/// left as an empty `''`.
+fn unquoted(expression: &str) -> String {
+    let mut out = String::new();
+    let mut chars = expression.chars().peekable();
+    while let Some(c) = chars.next() {
+        out.push(c);
+        if c != '\'' {
+            continue;
+        }
+        while let Some(inner) = chars.next() {
+            if inner == '\'' {
+                if chars.peek() == Some(&'\'') {
+                    chars.next();
+                } else {
+                    out.push('\'');
+                    break;
+                }
+            }
+        }
+    }
+    out
 }
 
 /// The text of each `fromJSON('…')` in `expression`, with `''` read as `'`.
@@ -298,6 +325,18 @@ mod tests {
         let errors = check("w.yml", &text);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("can't be read"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn a_context_name_inside_a_literal_is_data() {
+        let text = job(
+            "target: [a, env.production]\nexclude: ${{ fromJSON('[{\"target\":\"env.production\"}]') }}",
+        );
+        assert_eq!(check("w.yml", &text), Vec::<String>::new());
+        assert_eq!(
+            unquoted("github.x && fromJSON('[{\"a\":\"it''s needs.b\"}]') || env.c"),
+            "github.x && fromJSON('') || env.c"
+        );
     }
 
     #[test]
