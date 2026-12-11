@@ -134,16 +134,18 @@ Deviations:
   It now maps `export (windows) / export (windows)` to `export` and
   `export-web / export (web)` to `export-web`.
 
-Timings on this PR's first run (48733692332, head d3b0c137c, times UTC):
-`export-linux` ended at 07:13:56 and `export-web` at 07:15:55.
-GitHub created the `bench` job at 07:15:56, one second after the later
-of the two, while `export (windows)` was still running (it ended at
-07:20:18) and `export (macos)` was still queued (the 3928 bug: it runs on
-PRs until #866 merges). A runner picked `bench` up at 07:22:35. That
-6.6-minute wait is a queue for the account's runners, with nine other
-PRs' runs going at once; no `needs` caused it. So `bench` starts as soon
-as its two packages are made, and the start a runner allows is the only
-wait left.
+Timings on this PR's second run (48736068835, head 90bf1232c, times UTC):
+`export-linux` ended at 07:34:33 and `export-web` at 07:37:07. A runner
+started `bench` at 07:37:18, 11 seconds after the later of the two, while
+`export (windows)` was still running and `export (macos)` was still queued
+(the 3928 bug: it runs on PRs until #866 merges).
+
+On the first run (48733692332, head d3b0c137c), GitHub created `bench` at
+07:15:56, one second after `export-web` ended (07:15:55). But a runner only
+picked it up at 07:22:35, after 6.6 minutes in the account's runner queue
+with nine other PRs' runs going at once. That run alone didn't meet the
+criterion, which counts the start; CodeRabbit said so on the PR, and the
+second run is the evidence.
 
 Book: none, CI's job graph only; no public item, format or chapter changed.
 Skills: none, no schema, template, format or problem code changed.
