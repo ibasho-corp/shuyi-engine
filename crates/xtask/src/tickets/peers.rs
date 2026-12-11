@@ -13,7 +13,10 @@
 //!   `shuyi.peers.repository` (off by default; Nick's decision of
 //!   2026-12-03);
 //! - **no ticket:** its branch (`t<NNNN>-`), its branch's PR's title and its
-//!   own title name no ticket of its repository;
+//!   own title name no ticket of its repository. Its branch is its
+//!   worktree's own, from `git worktree list --porcelain`, when no other
+//!   listed session shares that worktree: the harness keeps a session's
+//!   first branch name after a rename (ticket 3767);
 //! - **done:** its ticket is in `tickets/done/` on `origin/main`, or its
 //!   PRs (its branch's, and the one `prNumber` names) are all merged or
 //!   closed;
@@ -26,7 +29,7 @@
 //! outside this file, so the journal's addressing (3730) can take it whole. [`run`] reads
 //! the repositories around it through a [`Runner`].
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -104,7 +107,10 @@ pub enum PrState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pr {
     pub number: u32,
+    /// Its head branch when it is this repository's, else empty.
     pub branch: String,
+    /// Its head branch's name wherever it lives: a fork's too.
+    pub head: String,
     pub state: PrState,
     pub title: String,
 }
@@ -117,6 +123,9 @@ pub struct Repository {
     pub slug: String,
     /// Its worktrees' roots, the main one first.
     pub worktrees: Vec<String>,
+    /// The branch each worktree is on, by its root as [`normalize`] gives
+    /// it; a detached worktree has none.
+    pub branches: BTreeMap<String, String>,
     /// The ids in `tickets/open/` on `origin/main`.
     pub open: BTreeSet<String>,
     /// The ids in `tickets/done/` on `origin/main`.
@@ -211,8 +220,25 @@ pub fn eligible(
             .collect(),
         ..Report::default()
     };
+    // The sessions in each worktree: a worktree's branch is a session's
+    // own only when no other listed session works in it (the main
+    // checkout's branch is the last switcher's).
+    let worktree = |s: &Session| {
+        s.cwd
+            .as_deref()
+            .and_then(|cwd| worktree_of(cwd, repositories))
+    };
+    let mut held: BTreeMap<(&str, String), usize> = BTreeMap::new();
+    for (repository, root) in sessions.iter().filter_map(worktree) {
+        *held.entry((repository.slug.as_str(), root)).or_default() += 1;
+    }
     for session in sessions {
-        let (bucket, repository, ticket, why) = judge(session, repositories, me, all_repositories);
+        let own_branch = worktree(session).and_then(|(repository, root)| {
+            let branch = repository.branches.get(&root)?;
+            (held.get(&(repository.slug.as_str(), root)) == Some(&1)).then_some(branch.as_str())
+        });
+        let (bucket, repository, ticket, why) =
+            judge(session, own_branch, repositories, me, all_repositories);
         let line = Line {
             address: session.address(),
             name: session.label(),
@@ -241,9 +267,11 @@ enum Bucket {
 }
 
 /// One session's verdict: where it goes, its repository, its ticket, and
-/// why.
+/// why. `live` is the branch its worktree is on, when the worktree is its
+/// alone.
 fn judge<'a>(
     session: &Session,
+    live: Option<&str>,
     repositories: &'a [Repository],
     me: Option<&str>,
     all_repositories: bool,
@@ -274,15 +302,19 @@ fn judge<'a>(
         };
     };
     let here = Some(repository);
-    let branch = session.branch.as_deref().unwrap_or_default();
+    // Its branch: its worktree's own when known, which then alone finds its
+    // ticket and PRs. The harness's first name for it, and the `prNumber`
+    // it keeps, may be an earlier ticket's, merged since: with a live
+    // branch, `prNumber` counts only for a PR whose head (a fork's too)
+    // has that branch's name.
+    let branch = live.or(session.branch.as_deref()).unwrap_or_default();
+    let numbered = |pr: &Pr| session.pr == Some(pr.number) && live.is_none_or(|b| pr.head == b);
     let prs: Option<Vec<&Pr>> = repository.prs.as_ref().map(|prs| {
         prs.iter()
-            .filter(|pr| {
-                (!branch.is_empty() && pr.branch == branch) || session.pr == Some(pr.number)
-            })
+            .filter(|pr| (!branch.is_empty() && pr.branch == branch) || numbered(pr))
             .collect()
     });
-    let Some(ticket) = ticket_of(session, repository, prs.as_deref()) else {
+    let Some(ticket) = ticket_of(session, branch, repository, prs.as_deref()) else {
         return if prs.is_none() {
             let why = format!(
                 "no ticket in its branch or title, and {}'s PRs were not read",
@@ -330,13 +362,21 @@ fn judge<'a>(
 
 /// The repository whose worktree holds `cwd`: the deepest such worktree's.
 pub fn repository_of<'a>(cwd: &str, repositories: &'a [Repository]) -> Option<&'a Repository> {
+    worktree_of(cwd, repositories).map(|(r, _)| r)
+}
+
+/// The deepest worktree that holds `cwd`: its repository, and its root as
+/// [`normalize`] gives it.
+pub fn worktree_of<'a>(
+    cwd: &str,
+    repositories: &'a [Repository],
+) -> Option<(&'a Repository, String)> {
     let cwd = normalize(cwd);
     repositories
         .iter()
-        .flat_map(|r| r.worktrees.iter().map(move |w| (normalize(w), r)))
-        .filter(|(w, _)| !w.is_empty() && (cwd == *w || cwd.starts_with(&format!("{w}/"))))
-        .max_by_key(|(w, _)| w.len())
-        .map(|(_, r)| r)
+        .flat_map(|r| r.worktrees.iter().map(move |w| (r, normalize(w))))
+        .filter(|(_, w)| !w.is_empty() && (cwd == *w || cwd.starts_with(&format!("{w}/"))))
+        .max_by_key(|(_, w)| w.len())
 }
 
 /// A path to compare: `/` for `\`, no `\\?\` prefix, no trailing `/`; and
@@ -356,12 +396,18 @@ pub fn normalize(path: &str) -> String {
     out
 }
 
-/// The ticket `session` works in `repository`: its branch's `t<NNNN>-`, else
-/// its newest PR's title (`[NNNN] …`, `Ticket NNNN: …`), else the
-/// first id of its own title that is a ticket of `repository`.
-fn ticket_of(session: &Session, repository: &Repository, prs: Option<&[&Pr]>) -> Option<String> {
+/// The ticket `session` works in `repository`: `branch`'s `t<NNNN>-` (its
+/// worktree's when known, else the harness's), else its newest PR's title
+/// (`[NNNN] …`, `Ticket NNNN: …`), else the first id of its own title that
+/// is a ticket of `repository`.
+fn ticket_of(
+    session: &Session,
+    branch: &str,
+    repository: &Repository,
+    prs: Option<&[&Pr]>,
+) -> Option<String> {
     let known = |id: &String| repository.open.contains(id) || repository.done.contains(id);
-    if let Some(id) = session.branch.as_deref().and_then(branch_ticket) {
+    if let Some(id) = branch_ticket(branch) {
         // This repository's branch convention: its id is its own, on
         // `main` or not yet.
         return Some(id);
@@ -407,30 +453,43 @@ fn pr_title_ticket(title: &str) -> Option<String> {
     (four_digits(id) && matches!(next, Some(':' | ',' | ' '))).then(|| id.to_string())
 }
 
-/// The four-digit ids a session's title names, in order: a run of exactly
-/// four digits, not after `#` (`game#0265`, a PR's `#1234`) nor after the
-/// word `game`.
+/// The four-digit ids a session's title names, in order. A word (letters,
+/// digits, `-`, `/` and `_`) names ids when it is four digits, or several
+/// joined by `-` or `/` (`3717-3718`, `3717/3718`); one joined to letters or
+/// other numbers names none (`RUSTSEC-2026-0649/0650`, `2026-12-05`,
+/// `t3754-peers`, `a1234`; ticket 3767). Nor does one after `#` (`game#0265`, a PR's `#1234`) or after the
+/// word `game`, a range included (`Game 0334-0335` is the game's); a word
+/// that only ends in `game` (`Minigame 3730`) is no such word.
 fn title_ids(title: &str) -> Vec<String> {
     let chars: Vec<char> = title.chars().collect();
+    let in_word = |c: char| c.is_alphanumeric() || matches!(c, '-' | '/' | '_');
     let mut ids = Vec::new();
     let mut i = 0;
     while i < chars.len() {
-        if !chars[i].is_ascii_digit() {
+        if !in_word(chars[i]) {
             i += 1;
             continue;
         }
         let start = i;
-        while i < chars.len() && chars[i].is_ascii_digit() {
+        while i < chars.len() && in_word(chars[i]) {
             i += 1;
         }
-        let before = start.checked_sub(1).map(|b| chars[b]);
-        let after = chars.get(i).copied();
-        let word = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+        let word: String = chars[start..i].iter().collect();
         let head: String = chars[..start].iter().collect::<String>().to_lowercase();
-        let game = head.trim_end().ends_with("game") || head.ends_with("game#");
-        if i - start == 4 && !word(before) && !word(after) && before != Some('#') && !game {
-            ids.push(chars[start..i].iter().collect());
+        let head = head.trim_end().trim_end_matches('#');
+        // The word `game` itself, not one that ends in it.
+        let game = head.strip_suffix("game").is_some_and(|before| {
+            !before
+                .chars()
+                .next_back()
+                .is_some_and(char::is_alphanumeric)
+        });
+        let after_hash = chars[..start].last() == Some(&'#');
+        let parts: Vec<&str> = word.split(['-', '/']).collect();
+        if after_hash || game || !parts.iter().all(|p| four_digits(p)) {
+            continue;
         }
+        ids.extend(parts.into_iter().map(str::to_string));
     }
     ids
 }
@@ -614,11 +673,8 @@ fn git(runner: &dyn Runner, dir: &Path, args: &[&str]) -> Result<String, String>
 
 /// A repository's worktrees, tickets and origin, from git in `path`.
 fn read_repository(runner: &dyn Runner, path: &Path, listed: bool) -> Result<Repository, String> {
-    let worktrees: Vec<String> = git(runner, path, &["worktree", "list", "--porcelain"])?
-        .lines()
-        .filter_map(|l| l.strip_prefix("worktree "))
-        .map(|w| w.trim().to_string())
-        .collect();
+    let (worktrees, branches) =
+        parse_worktrees(&git(runner, path, &["worktree", "list", "--porcelain"])?);
     if worktrees.is_empty() {
         return Err(format!("{} lists no worktree", path.display()));
     }
@@ -641,11 +697,32 @@ fn read_repository(runner: &dyn Runner, path: &Path, listed: bool) -> Result<Rep
             |url| crate::ids::repo_of(&url),
         ),
         worktrees,
+        branches,
         listed,
         ..Repository::default()
     };
     add_tickets(&mut repository, &tree);
     Ok(repository)
+}
+
+/// `git worktree list --porcelain`'s worktrees, the main one first, and the
+/// branch each is on (by its root as [`normalize`] gives it; a `detached`
+/// one has none).
+fn parse_worktrees(porcelain: &str) -> (Vec<String>, BTreeMap<String, String>) {
+    let mut worktrees: Vec<String> = Vec::new();
+    let mut branches = BTreeMap::new();
+    for line in porcelain.lines() {
+        if let Some(w) = line.strip_prefix("worktree ") {
+            worktrees.push(w.trim().to_string());
+        } else if let Some(branch) = line.strip_prefix("branch ")
+            && let Some(w) = worktrees.last()
+        {
+            let branch = branch.trim();
+            let branch = branch.strip_prefix("refs/heads/").unwrap_or(branch);
+            branches.insert(normalize(w), branch.to_string());
+        }
+    }
+    (worktrees, branches)
 }
 
 /// The open and done ids of `tree`, `git ls-tree --name-only`'s lines.
@@ -697,7 +774,7 @@ fn parse_prs(lines: &str, slug: &str) -> Result<Vec<Pr>, String> {
         // name matches no session's branch, but its number is still the
         // PR a session's `prNumber` may name.
         let branch = if row.repo.as_deref() == Some(slug) {
-            row.branch
+            row.branch.clone()
         } else {
             String::new()
         };
@@ -709,6 +786,7 @@ fn parse_prs(lines: &str, slug: &str) -> Result<Vec<Pr>, String> {
         prs.push(Pr {
             number: row.number,
             branch,
+            head: row.branch,
             state,
             title: row.title,
         });
