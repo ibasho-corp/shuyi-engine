@@ -107,13 +107,38 @@ enum Sep {
     Close,
 }
 
-/// The words of `command`, split as a shell splits them as far as the hook
+/// The shell a command is written for: Claude Code's `Bash` tool runs bash,
+/// its `PowerShell` tool PowerShell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Shell {
+    Bash,
+    PowerShell,
+}
+
+impl Shell {
+    /// The shell of a `PreToolUse` input's `tool_name`.
+    fn of_tool(tool_name: &str) -> Self {
+        if tool_name == "PowerShell" {
+            Shell::PowerShell
+        } else {
+            Shell::Bash
+        }
+    }
+}
+
+/// The words of `command`, split as `shell` splits them as far as the hook
 /// needs: whitespace between words; `;`, `&`, `|`, `(`, `)` and new lines
-/// between commands; single and double quotes joined into their word; a
-/// backslash and a new line removed (a continued line); a heredoc's body
-/// left out, its `<<` and delimiter too. `None` when a heredoc's end can't
-/// be found: no word of the command can then be told from its body.
-fn tokens(command: &str) -> Option<Vec<Token>> {
+/// between commands; single and double quotes joined into their word.
+///
+/// - In bash: a backslash escapes the next character, and with a new line
+///   is removed (a continued line); a heredoc's body is left out, its `<<`
+///   and delimiter too, and `None` when its end can't be found: no word of
+///   the command can then be told from its body.
+/// - In PowerShell: a backslash is a plain character (a path's), a doubled
+///   quote inside quotes is one quote, parentheses open no scope, and a
+///   here-string (`@'`, `@"`) makes the whole command `None`.
+fn tokens(command: &str, shell: Shell) -> Option<Vec<Token>> {
+    let bash = shell == Shell::Bash;
     let mut tokens = Vec::new();
     let mut text = String::new();
     let mut in_word = false;
@@ -145,11 +170,12 @@ fn tokens(command: &str) -> Option<Vec<Token>> {
                     chars.next();
                 }
                 tokens.push(Token::Sep(match c {
-                    ';' => Sep::Then,
-                    '&' if doubled => Sep::Then,
-                    '(' => Sep::Open,
-                    ')' => Sep::Close,
-                    _ => Sep::Apart,
+                    '|' => Sep::Apart,
+                    '&' if !doubled => Sep::Apart,
+                    '(' if bash => Sep::Open,
+                    ')' if bash => Sep::Close,
+                    // `;`, `&&`, and PowerShell's parentheses.
+                    _ => Sep::Then,
                 }));
             }
             '\n' => {
@@ -159,7 +185,8 @@ fn tokens(command: &str) -> Option<Vec<Token>> {
                     skip_heredoc_body(&mut chars, &delimiter, strip_tabs)?;
                 }
             }
-            '<' if chars.clone().next() == Some('<') => {
+            '@' if !bash && matches!(chars.clone().next(), Some('\'' | '"')) => return None,
+            '<' if bash && chars.clone().next() == Some('<') => {
                 end(&mut tokens, &mut text, &mut in_word, &mut readable);
                 chars.next();
                 match chars.clone().next() {
@@ -172,19 +199,15 @@ fn tokens(command: &str) -> Option<Vec<Token>> {
             }
             '\'' => {
                 in_word = true;
-                let mut closed = false;
-                for q in chars.by_ref() {
-                    if q == '\'' {
-                        closed = true;
-                        break;
-                    }
-                    text.push(q);
-                }
-                readable &= closed;
+                readable &= single_quoted(&mut chars, &mut text, shell);
             }
             '"' => {
                 in_word = true;
-                readable &= double_quoted(&mut chars, &mut text);
+                readable &= double_quoted(&mut chars, &mut text, shell);
+            }
+            '\\' if !bash => {
+                in_word = true;
+                text.push(c);
             }
             '$' | '`' => {
                 in_word = true;
@@ -210,13 +233,36 @@ fn tokens(command: &str) -> Option<Vec<Token>> {
     heredocs.is_empty().then_some(tokens)
 }
 
+/// Reads a single-quoted part whose opening `'` was just read into `text`,
+/// and says whether it closed. PowerShell's `''` inside is one `'`.
+fn single_quoted(chars: &mut std::str::Chars<'_>, text: &mut String, shell: Shell) -> bool {
+    while let Some(q) = chars.next() {
+        if q != '\'' {
+            text.push(q);
+        } else if shell == Shell::PowerShell && chars.clone().next() == Some('\'') {
+            chars.next();
+            text.push('\'');
+        } else {
+            return true;
+        }
+    }
+    false
+}
+
 /// Reads a double-quoted part whose opening `"` was just read into `text`,
 /// and says whether it is readable: closed, with no `$` or backtick.
-fn double_quoted(chars: &mut std::str::Chars<'_>, text: &mut String) -> bool {
+/// PowerShell's `""` is one `"`, and its backslash a plain character.
+fn double_quoted(chars: &mut std::str::Chars<'_>, text: &mut String, shell: Shell) -> bool {
+    let bash = shell == Shell::Bash;
     let mut readable = true;
     while let Some(q) = chars.next() {
         match q {
+            '"' if !bash && chars.clone().next() == Some('"') => {
+                chars.next();
+                text.push('"');
+            }
             '"' => return readable,
+            '\\' if !bash => text.push(q),
             '\\' => match chars.next() {
                 Some('\n') => {}
                 Some(next @ ('"' | '\\')) => text.push(next),
@@ -341,11 +387,17 @@ fn readable(token: Option<&Token>) -> Option<&str> {
     }
 }
 
-/// The `gh pr create` and `gh pr edit` steps of `command` whose title the
-/// hook can read, in order.
+/// The `gh pr create` and `gh pr edit` steps of a bash `command` whose
+/// title the hook can read, in order.
 #[cfg(test)]
 fn steps(command: &str) -> Vec<Step> {
-    located_steps(command, Path::new("."))
+    steps_in(command, Shell::Bash)
+}
+
+/// The steps of `command` written for `shell`.
+#[cfg(test)]
+fn steps_in(command: &str, shell: Shell) -> Vec<Step> {
+    located_steps(command, Path::new("."), shell)
         .into_iter()
         .map(|(step, _)| step)
         .collect()
@@ -353,13 +405,14 @@ fn steps(command: &str) -> Vec<Step> {
 
 /// The `gh pr create` and `gh pr edit` steps of `command`, each with the
 /// directory its branch is read in: `cwd`, or where an earlier `cd`
-/// (`pushd`, `Set-Location`, …) of the command moved, within its subshell.
+/// (`pushd`, `Set-Location`, …) of the command moved, within its bash
+/// subshell (PowerShell's parentheses keep no directory of their own).
 /// `None` when that can't be told: a `cd` the hook can't follow (`popd`, a
 /// `$` in its path, one in a pipeline or behind `||`), or an earlier `git
 /// switch`, `git checkout`, `git branch -m` or `gh pr checkout`, which moves
 /// the branch even from a subshell.
-fn located_steps(command: &str, cwd: &Path) -> Vec<(Step, Option<PathBuf>)> {
-    let Some(tokens) = tokens(command) else {
+fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<PathBuf>)> {
+    let Some(tokens) = tokens(command, shell) else {
         return Vec::new();
     };
     let mut here = Some(cwd.to_path_buf());
@@ -555,7 +608,9 @@ fn answer(
 ) -> String {
     let input = hook_input(stdin);
     let dir = input.cwd.unwrap_or_else(|| PathBuf::from("."));
-    for (step, place) in located_steps(&input.command, &dir) {
+    let tool: serde_json::Value = serde_json::from_str(stdin).unwrap_or_default();
+    let shell = Shell::of_tool(tool["tool_name"].as_str().unwrap_or_default());
+    for (step, place) in located_steps(&input.command, &dir, shell) {
         let (title, branch) = match step {
             Step::Create {
                 title,

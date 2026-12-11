@@ -215,17 +215,61 @@ fn a_heredocs_body_is_not_read_as_commands() {
     }
 }
 
-/// The hook's answer to `command` run in `D:/w`, where the branch of a
-/// directory ending in `other` is `t3918-y` and of any other `t3917-y`.
+/// The hook's answer to a bash `command` run in `D:/w`, where the branch of
+/// a directory ending in `other` is `t3918-y` and of any other `t3917-y`.
 fn answer_in_worktrees(command: &str) -> String {
+    answer_in_worktrees_by("Bash", command)
+}
+
+/// [`answer_in_worktrees`], with Claude Code's tool `tool`.
+fn answer_in_worktrees_by(tool: &str, command: &str) -> String {
+    // As text: on Linux a PowerShell path's `\` is no separator.
     let branch_of = |dir: &Path| {
-        Some(if dir.ends_with("other") {
+        Some(if dir.to_string_lossy().ends_with("other") {
             "t3918-y".to_owned()
         } else {
             "t3917-y".to_owned()
         })
     };
-    answer(&input(command), branch_of, branch_of)
+    let input = serde_json::json!({
+        "cwd": "D:/w",
+        "tool_name": tool,
+        "tool_input": { "command": command },
+    })
+    .to_string();
+    answer(&input, branch_of, branch_of)
+}
+
+#[test]
+fn powershell_keeps_its_own_rules() {
+    let ps = |command: &str| answer_in_worktrees_by("PowerShell", command);
+    // Parentheses keep no directory of their own.
+    assert_eq!(
+        ps("gh pr edit --add-label r; (Set-Location ../other); gh pr edit -t '[3918] x'"),
+        ""
+    );
+    assert!(refusal(&ps("(Set-Location ../other); gh pr edit -t '[3917] x'")).is_some());
+    // A backslash is a path's.
+    assert_eq!(ps("cd D:\\other; gh pr create -t '[3918] x'"), "");
+    // Doubled quotes inside quotes.
+    assert_eq!(
+        steps_in("gh pr create -t 'it''s [3918]'", Shell::PowerShell),
+        vec![create("it's [3918]", None)]
+    );
+    assert_eq!(
+        steps_in("gh pr create -t \"say \"\"hi\"\"\"", Shell::PowerShell),
+        vec![create("say \"hi\"", None)]
+    );
+    // A here-string's body can't be told from commands.
+    let here = "$b = @'\ngh pr create -t '[advisory] x'\n'@\ngh pr create -t 'y' --body $b";
+    assert_eq!(steps_in(here, Shell::PowerShell), vec![]);
+    // Bash keeps the subshell's scope.
+    assert!(
+        refusal(&answer_in_worktrees(
+            "gh pr edit --add-label r; (cd ../other); gh pr edit -t '[3918] x'"
+        ))
+        .is_some()
+    );
 }
 
 #[test]

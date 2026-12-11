@@ -133,7 +133,10 @@ None.
   subshell; after a `cd` it can't follow (`popd`, a `$`, one in a
   pipeline or behind `||` or `&`), or a `git switch`, `git checkout`,
   `git branch -m` or `gh pr checkout`, only a `--head` is checked. A
-  heredoc's delimiter keeps the quotes bash keeps (CodeRabbit's
+  heredoc's delimiter keeps the quotes bash keeps. A PowerShell command
+  (the hook's `tool_name`) is read by PowerShell's rules: a backslash is
+  a path's, `''` and `""` inside quotes are one quote, parentheses keep
+  no directory, and a here-string makes the hook silent (CodeRabbit's
   reviews).
 - `cargo xtask pr-title "<title>" [--branch <b>]`, `--note [--branch
   <b>]` and `--hook` in `main.rs`, its header list and its usage.
