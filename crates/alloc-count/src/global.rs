@@ -21,7 +21,7 @@
 //! It counts the whole process: every thread's allocations, not only the
 //! game's. [`thread_reading`] gives the calling thread's own calls: what a
 //! test reads to say that what it runs allocates nothing, as a test
-//! harness's own thread allocates beside it (ticket 3929).
+//! harness's own thread allocates beside it.
 
 #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
 use std::alloc::System;
@@ -117,7 +117,7 @@ mod tests {
     }
 
     /// Another thread allocates and frees all the while, and this
-    /// thread's reading counts only its own calls (ticket 3929).
+    /// thread's reading counts only its own calls.
     #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
     #[test]
     fn a_threads_reading_counts_only_its_own_calls() {

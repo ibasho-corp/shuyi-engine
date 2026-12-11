@@ -1,4 +1,4 @@
-//! Each thread's own calls to a [`CountingAlloc`] (ticket 3929): what a
+//! Each thread's own calls to a [`CountingAlloc`]: what a
 //! test reads to say that what it runs allocates nothing, whatever other
 //! threads do meanwhile. A counter's own counts are the whole process's,
 //! and a test always has another thread beside it: the test harness's

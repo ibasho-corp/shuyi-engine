@@ -17,7 +17,7 @@
 //! allocations count, not only the game's. Each thread's own calls are
 //! counted too ([`calls`]): a test that says what it runs allocates
 //! nothing reads those, since the test harness's own thread allocates
-//! beside it (ticket 3929).
+//! beside it.
 //!
 //! **Debug builds count; release builds don't.** `shuyi-app` and
 //! `shuyi-cli` turn on `global`, so a game's debug build and its tool
