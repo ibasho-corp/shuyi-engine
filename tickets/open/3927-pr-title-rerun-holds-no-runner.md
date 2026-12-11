@@ -94,6 +94,11 @@ None.
     by name: `job:<id>` (`gh run rerun --job`, it and the jobs that need
     it). Its completion decides again, so a second stale job is taken
     then;
+  - no `pr-title` record in the run at all (no title-reading step ran,
+    or its commit predates the records): `none`, with a `::warning`
+    saying to re-run by hand (settled by agent, from review: what it read
+    is unknown, and a re-run of such a commit records nothing, so the
+    no-loop rule couldn't stop it);
   - **no loop:** a job whose executions since the latest retitle (the
     timeline's latest `renamed` event, read with `--paginate`) already
     number two, and still read another title, is not re-run a third
@@ -130,10 +135,12 @@ None.
   notices go to standard error. `DRY_RUN=1` decides and acts on nothing.
 - `timeout-minutes: 10` on each job: none waits.
 - The concurrency group is `pr-title-${{
-  github.event.pull_request.number ||
-  github.event.workflow_run.pull_requests[0].number || github.run_id
-  }}`, `cancel-in-progress` as today: every decision is recomputed from
-  GitHub's state, so a cancelled one loses nothing.
+  github.event.pull_request.head.sha ||
+  github.event.workflow_run.head_sha || github.run_id }}`,
+  `cancel-in-progress` as today: every decision is recomputed from
+  GitHub's state, so a cancelled one loses nothing, and a completion for
+  an older head never cancels the decision for the head the PR has now
+  (settled by agent, from review: keyed by PR number, it could).
 - The workflow's header comment, `flaky-rerun.yml`'s, ADR-0092's line
   about the re-run (an amendment note, `write-adr`), and
   `tickets/README.md`'s "A retitle is safe, and re-runs CI's ticket

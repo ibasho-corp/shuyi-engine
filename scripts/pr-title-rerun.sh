@@ -98,11 +98,13 @@ fetch checks "commits/$run_head/check-runs?filter=all&per_page=100" --paginate
 annotated=$(jq -s '[.[].check_runs[] | select(.output.annotations_count > 0) | .id]' <<<"$checks")
 
 stale='[]'
+records=0
 # `<id>:<check>`: each annotated copy of a latest execution.
 for pair in $(jq -r --argjson annotated "$annotated" '.[] | .id as $id | .checks[]
   | select(. as $check | $annotated | index($check)) | "\($id):\(.)"' <<<"$latest"); do
   id=${pair%%:*}
   fetch notes "check-runs/${pair#*:}/annotations?per_page=100" --paginate
+  records=$((records + $(jq -s '[.[][] | select(.title == "pr-title")] | length' <<<"$notes")))
   read_title=$(jq -rs --arg now "$title" '[.[][] | select(.title == "pr-title") | .message
     | select(. != $now)] | first // empty' <<<"$notes")
   [ -n "$read_title" ] || continue
@@ -110,8 +112,16 @@ for pair in $(jq -r --argjson annotated "$annotated" '.[] | .id as $id | .checks
   job=$(jq --argjson id "$id" '.[] | select(.id == $id) | del(.checks)' <<<"$latest")
   stale=$(jq --argjson job "$job" --arg read "$read_title" '. + [$job + {read: $read}]' <<<"$stale")
 done
+if [ "$records" = 0 ]; then
+  # No step that reads the title ran, or the commit predates the records
+  # (ticket 3927): what its jobs read is unknown, and a re-run of a commit
+  # from before the records records nothing either, so nothing here could
+  # tell when to stop. Said, not guessed.
+  note "::warning::CI run $RUN_ID recorded no title its jobs read (none read it, or its commit predates the records); if #$pr's title changed after its ticket checks ran, re-run them by hand or push."
+  decide none
+fi
 if [ "$(jq length <<<"$stale")" = 0 ]; then
-  note "Every job of CI run $RUN_ID read #$pr's title as it is."
+  note "Every job of CI run $RUN_ID that read #$pr's title read it as it is."
   decide none
 fi
 

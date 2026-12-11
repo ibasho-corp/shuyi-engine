@@ -9,8 +9,9 @@
 //!   recorded, and `pr-title.yml`'s `completed` job never starts on a CI
 //!   completion `flaky-rerun.yml`'s `rerun` job acts on.
 //!
-//! The script needs `bash` and `jq`. CI's Linux image has both; a machine
-//! without them skips the script's tests and says so, and CI fails instead.
+//! The script needs `bash` and `jq`, and runs on Linux runners: its tests
+//! run on Unix, where CI's images have both (a machine without them skips
+//! them and says so, and CI fails instead); Windows skips them.
 
 use serde_json::{Value, json};
 use serde_norway::Value as Yaml;
@@ -157,15 +158,27 @@ fn no_job_of_pr_title_waits_for_ci() {
     }
 }
 
-/// Whether `bash` and `jq` run here. Under CI they must.
+/// `bash`: Git's on Windows, not WSL's.
+fn bash() -> Command {
+    Command::new(crate::gates::program_path("bash"))
+}
+
+/// Whether the decision's script can run here: on Unix, with `bash` and
+/// `jq` on PATH, which CI's Linux and macOS images have, so there a missing
+/// one fails. It runs on Linux runners only, so Windows (whose `jq` may end
+/// its lines with CR) skips it.
 fn script_tools() -> bool {
-    let runs = |tool: &str| {
-        Command::new(tool)
+    if cfg!(not(unix)) {
+        eprintln!("skipped: scripts/pr-title-rerun.sh runs on Linux runners only");
+        return false;
+    }
+    let runs = |mut command: Command| {
+        command
             .arg("--version")
             .output()
             .is_ok_and(|out| out.status.success())
     };
-    if runs("bash") && runs("jq") {
+    if runs(bash()) && runs(Command::new("jq")) {
         return true;
     }
     assert!(
@@ -178,10 +191,8 @@ fn script_tools() -> bool {
 
 #[test]
 fn notice_escapes_what_workflow_commands_read() {
-    if !script_tools() {
-        return;
-    }
-    let out = Command::new("bash")
+    // Bash alone: Git's on Windows.
+    let out = bash()
         .arg(root().join(PR_TITLE_SH))
         .args(["--notice", "[3927] 100% \"done\"\r\nsecond line"])
         .output()
@@ -340,7 +351,7 @@ impl Fixture {
             std::iter::once(dir.join("bin")).chain(std::env::split_paths(&path)),
         )
         .unwrap();
-        let mut command = Command::new("bash");
+        let mut command = bash();
         command
             .arg(root().join(RERUN_SH))
             .env("PATH", path)
@@ -560,5 +571,26 @@ fn a_copy_is_not_another_execution() {
         fixture.dry().0,
         "job:7
 "
+    );
+}
+
+#[test]
+fn a_run_with_no_records_is_said_unknown() {
+    if !script_tools() {
+        return;
+    }
+    // A head from before the records: nothing says which title was read.
+    let fixture = Fixture::completed("success")
+        .job(1, "tickets", "2026-12-11T05:03:22Z", "success")
+        .job(2, "api", "2026-12-11T05:03:22Z", "success");
+    let (out, err) = fixture.dry();
+    assert_eq!(
+        out,
+        "none
+"
+    );
+    assert!(
+        err.contains("::warning::CI run 42 recorded no title"),
+        "{err}"
     );
 }

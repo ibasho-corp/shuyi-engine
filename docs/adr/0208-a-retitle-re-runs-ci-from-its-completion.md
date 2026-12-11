@@ -4,7 +4,7 @@
 - **Date:** 2026-12-11
 - **Related tickets:** 3927 (this), 2051, 2064
 - **Amends:** ADR-0092 §5 (no job waits for CI's run: each title read is recorded, and CI's completion decides which jobs to re-run)
-- **Governs:** `.github/workflows/pr-title.yml`, `.github/workflows/flaky-rerun.yml`, `scripts/pr-title-rerun.sh`, `scripts/pr-title.sh`, `crates/xtask/src/pr_title_rerun.rs`
+- **Governs:** `.github/workflows/pr-title.yml`, `.github/workflows/ci.yml`, `.github/workflows/flaky-rerun.yml`, `scripts/pr-title-rerun.sh`, `scripts/pr-title.sh`, `crates/xtask/src/pr_title_rerun.rs`
 
 ## Context
 
@@ -54,17 +54,30 @@ Two more facts, read on run 48717782882's two attempts:
    negation of `flaky-rerun.yml`'s `rerun` job's, and that job's last step
    (`if: !cancelled()`) runs the script instead: one of the two decides on
    each completion.
-4. **The token never meets the PR's code.** Each job checks out
-   `scripts/pr-title-rerun.sh` alone, without credentials: `completed` from
-   the default branch; `retitled` from the PR's merge ref, whose workflow
-   file it already runs (a fork's PR gets a read-only token); `dispatched`
-   from the ref it was run on. Event values reach the script through `env:`.
+4. **Where the script comes from.** Each job checks out
+   `scripts/pr-title-rerun.sh` alone, without credentials. The `completed`
+   job, which `workflow_run` gives a write token on any PR's completion,
+   runs the default branch's copy, never the PR's code. The `retitled` job
+   runs the PR's own copy with `actions: write`, from the merge ref whose
+   workflow file it already runs under `pull_request`: a PR from this
+   repository could change that file as easily, and a fork's PR gets a
+   read-only token. `dispatched` runs the ref it was run on. Event values
+   reach the script through `env:`.
+5. **Runs are grouped by head commit**, cancelling: a newer decision for a
+   head replaces an older one, and a completion for an older head never
+   cancels the decision for the head the PR has now.
+6. **A run with no record** (no title-reading step ran, or its commit
+   predates the records) decides `none` with a warning: what its jobs read
+   is unknown, and a re-run of such a commit records nothing either, so no
+   record could say when to stop.
 
 ## Consequences
 
 - A retitle holds a runner for seconds, not for CI's length.
 - Every decision is made again from GitHub's state, so the concurrency
   group cancels a superseded one and loses nothing.
+- A PR open when this lands is re-run by hand after a retitle until its
+  next push, whose CI records its reads; the warning says so.
 - `ci.yml`'s title-reading jobs carry one more notice each.
 - The completion path runs only from the default branch: a branch tries it
   by dispatch.

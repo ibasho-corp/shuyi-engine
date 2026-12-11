@@ -1116,7 +1116,7 @@ fn spawn(root: &Path, command: &StepCommand) -> Result<std::process::Child, Stri
 
 /// Where `program` is: on Windows, `bash` is Git's (beside its `git`), as
 /// the one in System32 is WSL's.
-fn program_path(program: &str) -> PathBuf {
+pub(crate) fn program_path(program: &str) -> PathBuf {
     if cfg!(windows) && program == "bash" {
         // `git --exec-path` is …/Git/mingw64/libexec/git-core.
         if let Ok(exec) = git(Path::new("."), &["--exec-path"]) {
