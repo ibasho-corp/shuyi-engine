@@ -151,7 +151,7 @@ parallel batch of 2026-12-05 (#851, #853, #854, #856, #857) each wrote
 `Coordinated: no peers`.
 
 Follow-ups: none
-Guard: `a_session_alone_in_its_worktree_is_read_on_the_worktrees_branch`, `a_shared_worktrees_branch_is_no_sessions_own`, `the_worktrees_branch_finds_its_pr_with_no_pr_number`, `the_harness_branchs_merged_pr_never_marks_the_worktrees_ticket_done`, `the_command_reads_a_stale_harness_branch_from_its_worktree` and `title_ids_skip_identifiers_and_dates_but_read_ranges` in `crates/xtask/src/tickets/peers/tests.rs` fail if a session's ticket is read from the harness's stale branch again, or an identifier's year is read as a ticket.
+Guard: `a_session_alone_in_its_worktree_is_read_on_the_worktrees_branch`, `a_shared_worktrees_branch_is_no_sessions_own`, `the_worktrees_branch_finds_its_pr_with_no_pr_number`, `a_merged_pr_of_the_harness_branch_never_marks_the_worktrees_ticket_done`, `the_command_reads_a_stale_harness_branch_from_its_worktree` and `title_ids_skip_identifiers_and_dates_but_read_ranges` in `crates/xtask/src/tickets/peers/tests.rs` fail if a session's ticket is read from the harness's stale branch again, or an identifier's year is read as a ticket.
 No break: `xtask` is internal, and no game crate changes.
 Book: none, `tickets peers` is the engine repository's own tooling, which the book doesn't cover.
 Skills: none, the skill pack for games is untouched; the repository's `work-ticket` skill says what the command now reads (§2).

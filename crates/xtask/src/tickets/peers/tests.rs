@@ -292,7 +292,7 @@ fn the_worktrees_branch_finds_its_pr_with_no_pr_number() {
 /// The harness's first branch name, and the `prNumber` it keeps, are the
 /// merged ticket's.
 #[test]
-fn the_harness_branchs_merged_pr_never_marks_the_worktrees_ticket_done() {
+fn a_merged_pr_of_the_harness_branch_never_marks_the_worktrees_ticket_done() {
     let mut repository = engine_with_worktree("t3731-next");
     let merged = pr(833, "t3739-first", PrState::Merged, "[3739] First");
     repository.prs.as_mut().unwrap().push(merged);
