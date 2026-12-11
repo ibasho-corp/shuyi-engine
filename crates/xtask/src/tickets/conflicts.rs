@@ -22,12 +22,20 @@
 //!
 //! [`pair`] reads nothing and keeps no float, so the planner (3701) takes it
 //! as it is. An open PR's footprint is its diff ([`pr_footprint`]).
+//!
+//! An `apart` is **trusted** ([`Precision::trust`]) when the kind of its
+//! reason measured a precision of at least [`TRUST_PERMILLE`] on the later
+//! half of the replayed history ([`PRECISION`], ticket 3571), and, for an
+//! `Exclusive` resource, that resource held at least [`TRUST_SUPPORT`]
+//! pairs apart there. Only a trusted `apart` switches tickets (the
+//! `work-ticket` skill, §1).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
+use std::fs;
 use std::path::Path;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use super::footprint::{self, Footprint, Kind, PathEntry, ResourceEntry, Resources};
 use crate::docs_rules::matches;
@@ -41,13 +49,138 @@ pub const RS: u16 = 350;
 pub const MARKDOWN: u16 = 300;
 /// Of CI's workflow, outside the `registry:gates` resource.
 pub const CI: u16 = 100;
-/// Of any other file (data, a manifest, a lock file). Not measured: 3571's
+/// Of any other file (data, a manifest, a lock file). Not measured: 3599's
 /// learned weights replace it.
 pub const OTHER_FILE: u16 = 200;
 /// Of a folder or a glob both write in, without naming one file both
 /// write. Not measured either: low, as most of these are areas co-change
 /// adds, and two tickets in one crate mostly change different files.
 pub const FOLDER: u16 = 50;
+
+/// The measured precision of each kind of reason (ticket 3571).
+pub const PRECISION: &str = "tools/conflict-precision.ron";
+/// The least precision, in permille, of a kind of reason that is trusted.
+pub const TRUST_PERMILLE: u16 = 500;
+/// The least support of an `Exclusive` resource that is trusted.
+pub const TRUST_SUPPORT: u32 = 4;
+
+/// What held an `apart`: a rule, or the score.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hold {
+    /// Both write this `Exclusive` resource.
+    Exclusive(String),
+    /// Both say this word, lifting at or over the hold.
+    Word(String),
+    Score,
+}
+
+/// What held `verdict` apart, read from its reasons ([`pair`] writes them):
+/// its rules, else the score. Nothing when it is together.
+pub fn holds_of(verdict: &Verdict) -> Vec<Hold> {
+    if verdict.together {
+        return Vec::new();
+    }
+    let rules: Vec<Hold> = verdict
+        .reasons
+        .iter()
+        .filter_map(|reason| {
+            if let Some(id) = reason
+                .strip_prefix("both write ")
+                .and_then(|r| r.strip_suffix(" (exclusive)"))
+            {
+                return Some(Hold::Exclusive(id.to_string()));
+            }
+            // A word under the hold is a term of the score: `(lift x, P p)`.
+            let word = reason.strip_prefix("both say \"")?;
+            if reason.contains(", P ") {
+                return None;
+            }
+            Some(Hold::Word(word.split('"').next()?.to_string()))
+        })
+        .collect();
+    if rules.is_empty() {
+        vec![Hold::Score]
+    } else {
+        rules
+    }
+}
+
+/// A kind of reason, as [`PRECISION`] lists it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum ReasonKind {
+    Exclusive,
+    Word,
+    Score,
+}
+
+/// [`PRECISION`]: what the weekly report measured.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Precision {
+    /// The day of the newest PR the report replayed.
+    pub report: String,
+    pub reasons: Vec<KindPrecision>,
+    /// Each `Exclusive` resource that held a pair apart.
+    pub exclusive: Vec<ResourcePrecision>,
+}
+
+/// A kind of reason's precision, and the pairs it held apart.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindPrecision {
+    pub kind: ReasonKind,
+    pub precision_permille: u16,
+    pub support: u32,
+}
+
+/// An `Exclusive` resource's precision, and the pairs it held apart.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourcePrecision {
+    pub resource: String,
+    pub precision_permille: u16,
+    pub support: u32,
+}
+
+impl Precision {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        ron::from_str(text).map_err(|e| format!("{PRECISION}: {e}"))
+    }
+
+    /// Why an `apart` is trusted, if it is: one of its reasons' kind is
+    /// listed at [`TRUST_PERMILLE`] or more, and, for an `Exclusive`
+    /// resource, the resource's own support is at least [`TRUST_SUPPORT`].
+    pub fn trust(&self, verdict: &Verdict) -> Option<String> {
+        holds_of(verdict).iter().find_map(|hold| {
+            let (kind, resource) = match hold {
+                Hold::Exclusive(id) => (ReasonKind::Exclusive, Some(id)),
+                Hold::Word(_) => (ReasonKind::Word, None),
+                Hold::Score => (ReasonKind::Score, None),
+            };
+            let listed = self
+                .reasons
+                .iter()
+                .find(|r| r.kind == kind && r.precision_permille >= TRUST_PERMILLE)?;
+            let mut why = format!(
+                "{kind:?} at {} permille over {} pairs",
+                listed.precision_permille, listed.support
+            );
+            if let Some(id) = resource {
+                let own = self
+                    .exclusive
+                    .iter()
+                    .find(|e| &e.resource == id && e.support >= TRUST_SUPPORT)?;
+                let _ = write!(
+                    why,
+                    ", {id} at {} over {}",
+                    own.precision_permille, own.support
+                );
+            }
+            let _ = write!(why, " (the report to {})", self.report);
+            Some(why)
+        })
+    }
+}
 
 /// Whether two tickets may run together, their score, and why.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -357,6 +490,12 @@ pub struct Row {
     pub pr_ticket: Option<String>,
     #[serde(flatten)]
     pub verdict: Verdict,
+    /// An `apart` whose reason measured precise enough to switch tickets
+    /// ([`Precision::trust`]).
+    pub trusted: bool,
+    /// Why it is trusted.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub trust: Option<String>,
 }
 
 /// The report: the holds it used and every pair.
@@ -368,8 +507,15 @@ pub struct Report {
 }
 
 /// The report on `tickets` (each footprint, in any order) against each
-/// other and against `prs`, sorted.
-pub fn report(tickets: &[Footprint], prs: &[OpenPr], resources: &Resources) -> Report {
+/// other and against `prs`, sorted, each `apart` marked trusted or not by
+/// `precision`.
+pub fn report(
+    tickets: &[Footprint],
+    prs: &[OpenPr],
+    resources: &Resources,
+    precision: Option<&Precision>,
+) -> Report {
+    let trust = |v: &Verdict| precision.and_then(|p| p.trust(v));
     let mut tickets: Vec<&Footprint> = tickets.iter().collect();
     tickets.sort_by(|x, y| x.ticket.cmp(&y.ticket));
     tickets.dedup_by(|x, y| x.ticket == y.ticket);
@@ -378,31 +524,40 @@ pub fn report(tickets: &[Footprint], prs: &[OpenPr], resources: &Resources) -> R
     let mut pairs = Vec::new();
     for (i, a) in tickets.iter().enumerate() {
         for b in &tickets[i + 1..] {
+            let verdict = pair(a, b, resources);
             pairs.push(Row {
                 a: a.ticket.clone(),
                 b: b.ticket.clone(),
                 pr_ticket: None,
-                verdict: pair(a, b, resources),
+                trusted: trust(&verdict).is_some(),
+                trust: trust(&verdict),
+                verdict,
             });
         }
     }
     for a in &tickets {
         for pr in &prs {
             let ticket = pr_ticket(&pr.title);
-            let verdict = if ticket.as_deref() == Some(a.ticket.as_str()) {
-                Verdict {
+            // Its own PR is no conflict: nothing measured trusts it.
+            let (verdict, trust) = if ticket.as_deref() == Some(a.ticket.as_str()) {
+                let open = Verdict {
                     together: false,
                     score_permille: 1000,
                     reasons: vec![format!("already open as #{}", pr.number)],
-                }
+                };
+                (open, None)
             } else {
-                pair(a, &pr_footprint(pr, resources), resources)
+                let verdict = pair(a, &pr_footprint(pr, resources), resources);
+                let trust = trust(&verdict);
+                (verdict, trust)
             };
             pairs.push(Row {
                 a: a.ticket.clone(),
                 b: format!("#{}", pr.number),
                 pr_ticket: ticket,
                 verdict,
+                trusted: trust.is_some(),
+                trust,
             });
         }
     }
@@ -460,10 +615,10 @@ pub fn render(report: &Report) -> String {
             Some(ticket) => format!("{} ({ticket})", row.b),
             None => row.b.clone(),
         };
-        let verdict = if row.verdict.together {
-            "together"
-        } else {
-            "apart"
+        let verdict = match (row.verdict.together, &row.trust) {
+            (true, _) => "together".to_string(),
+            (false, Some(why)) => format!("apart (trusted: {why})"),
+            (false, None) => "apart".to_string(),
         };
         let _ = write!(
             out,
@@ -514,7 +669,14 @@ pub fn run(
     } else {
         Vec::new()
     };
-    let report = report(&tickets, &prs, &resources);
+    let precision = match fs::read_to_string(root.join(PRECISION)) {
+        Ok(text) => Some(Precision::parse(&text)?),
+        Err(e) => {
+            warnings.push(format!("{PRECISION}: {e}: no `apart` is trusted"));
+            None
+        }
+    };
+    let report = report(&tickets, &prs, &resources, precision.as_ref());
     let out = if json {
         serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n"
     } else {

@@ -150,9 +150,12 @@ pub fn classify(path: &str) -> Kind {
 /// loaders (`scripts/sync-agent-skills.ps1`), a font's atlas (`cargo shuyi
 /// font-atlas`), a game's identity (`cargo shuyi app-info`, outside the
 /// engine's own crates), and the book's project's steps after the first
-/// (`cargo xtask tutorial-steps --write`, ticket 2858).
+/// (`cargo xtask tutorial-steps --write`, ticket 2858), and the conflict
+/// report's fixture and precisions (`cargo xtask conflict-report`, 3571).
 fn is_generated(path: &str, name: &str) -> bool {
     path.starts_with(".agents/skills/")
+        || path == crate::conflict_report::FIXTURE
+        || path == crate::tickets::conflicts::PRECISION
         || path.ends_with("/font/atlas.ron")
         || (name == "app_info.rs" && !path.starts_with("crates/"))
         || is_made_step(path)

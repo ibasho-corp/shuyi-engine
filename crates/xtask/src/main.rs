@@ -77,6 +77,7 @@ mod ci_jobs;
 mod compile_messages;
 mod compile_times;
 mod compress;
+mod conflict_report;
 mod contract;
 mod devcontainers;
 mod doc_examples;
@@ -192,7 +193,21 @@ usage:
       hold_at_permille. With --open, each named ticket against every open
       PR too, a PR's footprint its diff (`gh pr list`; a warning when gh
       fails). Text prints the tickets' matrix (* apart), then each pair's
-      reasons (ticket 3568).
+      reasons (ticket 3568). An apart whose kind of reason measured a
+      precision of at least 500 permille in tools/conflict-precision.ron
+      (an exclusive resource's own support at least 4) is marked trusted
+      (ticket 3571).
+  cargo xtask conflict-report [--since YYYY-MM-DD] [--json] [--clone <dir>]
+                              [--write-fixture] [--write-precision]
+      Replay the merged ticket PRs' concurrent pairs from their own heads
+      in a bare clone (kept in <dir> with --clone), and report the pairs
+      that conflicted, P(conflict | both touch it) per file, the renumber
+      commits, and the registry rule's and 3568's backtest on the earlier
+      and later half, with each kind of reason's precision (ticket 3571).
+      --since counts the pairs whose later PR merged from that day, and
+      can't be given with the --write flags.
+      --write-fixture writes crates/xtask/tests/fixtures/conflict-pairs.ron,
+      --write-precision tools/conflict-precision.ron.
   cargo xtask tickets doubt [<NNNN>...] [--json]
       Doubt the open tickets' blocked_by, warnings only (ticket 3570): a
       ticket naming a `name` another one's steps create (after new, add,
@@ -688,6 +703,7 @@ fn main() -> ExitCode {
         Some("template-lines") => template_lines(&root, &args[1..]),
         Some("gates") => gates(&root, &args[1..]),
         Some("pr-size") => pr_size(&root, &args[1..]),
+        Some("conflict-report") => conflict_report(&root, &args[1..]),
         Some("pr-title") => pr_title(&args[1..]),
         Some("docs-rules") => docs_rules(&root, &args[1..]),
         Some("trim-targets") => trim_targets(&root, &args[1..]),
@@ -1430,6 +1446,21 @@ fn pr_size(root: &Path, args: &[String]) -> ExitCode {
     // A report that can't be printed leaves the verdict as it is.
     let _ = write!(std::io::stdout().lock(), "{}", outcome.report);
     report("pr-size", &outcome.errors, &outcome.warnings)
+}
+
+/// `conflict-report` (ticket 3571).
+fn conflict_report(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = conflict_report::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    match conflict_report::run(root, &options) {
+        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report("conflict-report", &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report("conflict-report", &[e], &[]),
+    }
 }
 
 fn pr_title(args: &[String]) -> ExitCode {

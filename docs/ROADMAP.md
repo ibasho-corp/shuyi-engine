@@ -579,8 +579,9 @@ tickets above and the amendments to open tickets its PR lists:
 | 2642 | An idle native WebSocket link costs no periodic wakeups |
 | 2878 | The tutorial keeps a save it can read but can't use |
 
-3571 (the conflict check's backtest) comes before 3569 and 3572; until
-it lands, `conflicts` is advice.
+3571 (the conflict check's backtest) comes before 3569 and 3572: only
+an `apart` that `conflicts` marks trusted switches tickets, and on its
+report to 2026-12-05 none is.
 
 ### CI's long jobs on PR #860 (2026-12-11)
 

@@ -851,6 +851,7 @@ jobs:
         run: |
           if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
             -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
+            ':!crates/xtask/tests/fixtures/conflict-pairs.ron' \
             | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
             echo "::error::Giving up left these behind"
             exit 1

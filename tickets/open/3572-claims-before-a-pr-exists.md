@@ -35,7 +35,15 @@ current branch (`ids::checkout_owner`), which a claim can reuse.
 
 **From the retro of PRs #720–#830 (2026-12-04):** a claimed ticket
 holds other tickets back through 3568's `apart`, whose priors nothing
-has measured yet. So this ticket waits for 3571's backtest.
+has measured yet. 3571's backtest measured them.
+
+**From 3571 (done):** `tickets conflicts` marks an `apart` `trusted`
+(`trusted: true` in its JSON, `apart (trusted: …)` in its text) by
+`tools/conflict-precision.ron`, which `cargo xtask conflict-report
+--write-precision` writes. On the report to 2026-12-05 (1,496 replayed
+pairs, 219 conflicted) no kind reached 500 permille (`Exclusive` 130 over
+169 pairs held apart, a word 178 over 28, the score 178 over 285), so no
+`apart` is trusted today and the `work-ticket` skill switches on none.
 
 ## Nick input
 
@@ -83,7 +91,7 @@ None.
 
 - [ ] A second `claim` of one ticket fails, naming the first's branch.
 - [ ] A claimed ticket is not listed by `tickets ready`.
-- [ ] A claimed ticket holds a conflicting ready ticket in `--parallel`.
+- [ ] A claimed ticket holds a ready ticket in `--parallel` only on a trusted `apart`; an untrusted `apart` lets it join, as 3569 says.
 - [ ] A claim on a done ticket is deleted by the next `claim`.
 - [ ] A four-day-old claim with no PR is listed stale and not counted.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

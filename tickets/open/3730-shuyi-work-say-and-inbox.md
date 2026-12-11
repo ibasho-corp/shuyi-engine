@@ -42,7 +42,7 @@ delivers it (3731).
 The prediction (3568's score, 3570's doubts, the planner's
 `InferredExclusive` and `Soft` edges, ADR-0187 §2) catches an overlap
 before a run starts; this catches the one it missed, while both runs
-can change course. A missed overlap is evidence for 3571's weights.
+can change course. A missed overlap is evidence for 3599's weights.
 
 **From 3729 (done):** the `work-ticket` skill's §2 *Tell the other
 sessions* and §3 *Keep the other sessions told* carry the protocol
@@ -170,14 +170,14 @@ None.
   The hook reads concerns when it runs; a concern written after that
   holds the next commit, not the one already admitted.
 - **The learning:** an `overlap` between two runs the planner let run
-  together is a journal fact 3571's weights read as a missed pair.
-  **Either order with 3571:** if 3571 is done, its learner counts these
+  together is a journal fact 3599's weights read as a missed pair.
+  **Either order with 3599:** if 3599 is done, its learner counts these
   as conflicts of the resources each `overlap` names, once per pair and
-  resource; if not, nothing to do (3571 reads them). Since the journal
+  resource; if not, nothing to do (3599 reads them). Since the journal
   stays in its clone, `shuyi work inbox --pr-lines` prints one line per
   overlap thread of the run, `Overlap: <other item> on <resources>`,
   and the skill parts put them in the PR body beside `Coordinated:`,
-  where 3571's weekly job reads them.
+  where 3599's weekly job reads them.
 - **An ADR amending ADR-0187** (`write-adr`): §1's live-state list gains
   the messages; §6's matrix gains the row "message a running session"
   (Claude Code: `SendMessage` between local sessions, agent teams'
