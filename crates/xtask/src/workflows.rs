@@ -11,7 +11,8 @@
 //!    as one of its top-level `&&` terms (an `if:` with a top-level `||`
 //!    fails, as it may save on another ref);
 //! 3. a `Swatinem/rust-cache` step whose `workspaces:` names a matrix value
-//!    (`matrix.<name>`) that its effective key doesn't name: `shared-key:`
+//!    (`matrix.<name>` or `matrix['<name>']` inside a `${{ }}`) that its
+//!    effective key doesn't name the same way: `shared-key:`
 //!    when it is set and not empty (the pinned rust-cache then ignores
 //!    `key:`), `key:` otherwise. Legs that build different workspaces under
 //!    one key overwrite each other's cache.
@@ -244,26 +245,49 @@ fn split_top_level<'a>(text: &'a str, operator: &str) -> Vec<&'a str> {
     parts
 }
 
-/// The matrix values `text` names (`matrix.<name>`), sorted, once each.
+/// The matrix values `text`'s expressions (`${{ … }}`) name, as
+/// `matrix.<name>` or `matrix['<name>']`, sorted, once each. Text outside
+/// an expression is literal, so it names none.
 fn matrix_names(text: &str) -> Vec<String> {
     let mut names = Vec::new();
     let mut rest = text;
-    while let Some(at) = rest.find("matrix.") {
+    while let Some(open) = rest.find("${{") {
+        let inside = &rest[open + "${{".len()..];
+        let (expression, after) = inside.split_once("}}").unwrap_or((inside, ""));
+        names.extend(matrix_references(expression));
+        rest = after;
+    }
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The matrix values one expression names, by `.` or by `['…']`.
+fn matrix_references(expression: &str) -> Vec<String> {
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    let mut names = Vec::new();
+    let mut rest = expression;
+    while let Some(at) = rest.find("matrix") {
         let before = rest[..at].chars().next_back();
-        rest = &rest[at + "matrix.".len()..];
-        if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.') {
+        rest = &rest[at + "matrix".len()..];
+        if before.is_some_and(|c| is_name(c) || c == '.') {
             continue;
         }
-        let name: String = rest
-            .chars()
-            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-            .collect();
+        let name: String = if let Some(dotted) = rest.strip_prefix('.') {
+            dotted.chars().take_while(|c| is_name(*c)).collect()
+        } else if let Some(indexed) = rest.trim_start().strip_prefix('[') {
+            let indexed = indexed.trim_start();
+            let quote = indexed.chars().next().filter(|c| *c == '\'' || *c == '"');
+            quote
+                .and_then(|quote| indexed[1..].split_once(quote))
+                .map_or_else(String::new, |(name, _)| name.to_string())
+        } else {
+            String::new()
+        };
         if !name.is_empty() {
             names.push(name);
         }
     }
-    names.sort();
-    names.dedup();
     names
 }
 
@@ -456,6 +480,34 @@ mod tests {
             matrix_names("${{ inputs.matrix.step }}"),
             Vec::<String>::new()
         );
+    }
+
+    #[test]
+    fn matrix_names_are_read_by_index_and_only_inside_expressions() {
+        assert_eq!(
+            matrix_names("${{ matrix['step'] }}-${{ matrix[ \"os\" ] }}"),
+            ["os", "step"]
+        );
+        assert_eq!(matrix_names("tutorial-matrix.step"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn workspaces_indexed_from_the_matrix_need_a_key_that_names_it() {
+        let found = errors(&rust_cache(&format!(
+            "{}\nworkspaces: ${{{{ matrix['step'] }}}}\nkey: tutorial",
+            save_if()
+        )));
+        assert_eq!(found.len(), 1, "{found:?}");
+        let literal = errors(&rust_cache(&format!(
+            "{}\nworkspaces: ${{{{ matrix.step }}}}\nkey: tutorial-matrix.step",
+            save_if()
+        )));
+        assert_eq!(literal.len(), 1, "{literal:?}");
+        let indexed_key = errors(&rust_cache(&format!(
+            "{}\nworkspaces: ${{{{ matrix.step }}}}\nkey: step-${{{{ matrix['step'] }}}}",
+            save_if()
+        )));
+        assert_eq!(indexed_key, Vec::<String>::new());
     }
 
     #[test]
