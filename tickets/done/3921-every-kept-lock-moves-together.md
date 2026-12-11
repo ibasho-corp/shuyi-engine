@@ -141,6 +141,12 @@ ticket's CI step); if not, nothing to do (3920 maps it to `lint`).
   metadata only when given, and a prerelease only when named. A lock that
   can't be written back is named with the `git checkout` that restores it,
   instead of the run saying every lock is as it was.
+  And before anything runs, each kept lock that differs from `HEAD` is
+  held to the same guard against its committed text: cargo resolves the
+  root's lock as `cargo xtask` starts, so a manifest edited for a
+  requirement change could otherwise move other packages before the run's
+  own baseline is read. Tried on the checkout: `serde` moved by hand in
+  the root's lock refused `-p serde_json`, and nothing ran.
 - The `dependency-upkeep` skill's *An `advisory` issue* step 1 and
   step 3 (*A requirement change*) name `update-locks`.
 

@@ -520,3 +520,23 @@ fn a_lock_not_written_back_is_named_with_how_to_restore_it() {
     );
     fs::remove_dir_all(&root).unwrap();
 }
+
+/// A lock that already moved before the run (cargo resolving the root's
+/// lock as `cargo xtask` starts) is held to its committed text: only the
+/// spec's own move passes.
+#[test]
+fn a_lock_already_moved_from_head_is_held_to_the_guard() {
+    let spec = Spec::parse("serde_json").unwrap();
+    let committed = lock(&[("serde_json", "1.0.154"), ("a", "1.0.0")]);
+    assert_eq!(drifted(&spec, "Cargo.lock", &committed, &committed), None);
+    let own = lock(&[("serde_json", "1.0.157"), ("a", "1.0.0")]);
+    assert_eq!(drifted(&spec, "Cargo.lock", &committed, &own), None);
+    let other = lock(&[("serde_json", "1.0.157"), ("a", "1.1.0")]);
+    let error = drifted(&spec, "Cargo.lock", &committed, &other).unwrap();
+    assert!(
+        error.starts_with("Cargo.lock: already differs from HEAD")
+            && error.contains("- a 1.0.0")
+            && error.contains("+ a 1.1.0"),
+        "{error}"
+    );
+}

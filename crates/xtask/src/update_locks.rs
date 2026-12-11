@@ -204,7 +204,52 @@ pub fn run(root: &Path, options: &Options) -> Result<Vec<String>, Vec<String>> {
         kept: locks.0,
         all: locks.1,
     };
+    if !options.allow_others {
+        let mut errors = Vec::new();
+        for lock in &locks.kept {
+            let committed = crate::merges::git(root, &["show", &format!("HEAD:{lock}")])
+                .map_err(|e| vec![e])?;
+            let current =
+                fs::read_to_string(root.join(lock)).map_err(|e| vec![format!("{lock}: {e}")])?;
+            errors.extend(drifted(&options.spec, lock, &committed, &current));
+        }
+        if !errors.is_empty() {
+            errors.push(
+                "nothing was run: commit or discard those changes, or pass --allow-others"
+                    .to_owned(),
+            );
+            return Err(errors);
+        }
+    }
     run_with(root, options, &locks, &cargo, &tutorial_steps_after)
+}
+
+/// The lock `lock` held to its committed text before the run starts: an
+/// error when a package other than the spec's already moved. Cargo
+/// resolves the root's lock as `cargo xtask` starts, before this command
+/// reads its arguments, so a manifest edited for a requirement change can
+/// move other packages there that the run's own baseline would never
+/// show.
+pub fn drifted(spec: &Spec, lock: &str, committed: &str, current: &str) -> Option<String> {
+    if committed == current {
+        return None;
+    }
+    let before = match locks::packages(lock, committed) {
+        Ok(before) => before,
+        Err(e) => return Some(format!("{e} (at HEAD)")),
+    };
+    let after = match locks::packages(lock, current) {
+        Ok(after) => after,
+        Err(e) => return Some(e),
+    };
+    let others = others_moved(spec, &before, &after);
+    (!others.is_empty()).then(|| {
+        format!(
+            "{lock}: already differs from HEAD in packages other than {} (cargo resolves it as `cargo xtask` starts, after a manifest edit):\n  {}",
+            spec.raw,
+            others.join("\n  ")
+        )
+    })
 }
 
 /// [`run`] with the locks, cargo and what follows given.
