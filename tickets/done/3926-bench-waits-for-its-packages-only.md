@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: low
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3926 — `bench` starts when the packages it reads are made: the web and Linux exports are jobs of their own, and `bench` waits for them alone
@@ -92,7 +92,7 @@ None.
 
 - [x] `bench` needs `export-web` and `export-linux` and not `export`,
       and still downloads `package-web` and `package-linux`.
-- [ ] On this PR's run, `bench` starts within a minute of the later of
+- [x] On this PR's run, `bench` starts within a minute of the later of
       the two jobs' ends (the times in the notes).
 - [x] `ci-result` needs both; `cargo xtask gates --list` lists them as
       CI-only; `cargo xtask ci-jobs --check` passes.
@@ -106,10 +106,6 @@ None.
 - Unit: `gates.rs`' `every_ci_job_is_a_gate_with_its_filter`, and the
   `ci_jobs.rs` check, with the new job.
 - CI: this PR's run (step 4).
-
-## Progress
-
-- Steps 1-3 done: jobs split, ledger, gates, renames; xtask tests and `ci-jobs --check` pass. Next: step 4, the PR run's times, then archive.
 
 ## Completion notes
 
@@ -138,9 +134,21 @@ Deviations:
   It now maps `export (windows) / export (windows)` to `export` and
   `export-web / export (web)` to `export-web`.
 
-Timings on this PR's run: see the PR's comment with the run's times.
+Timings on this PR's first run (48733692332, head d3b0c137c, times UTC):
+`export-linux` ended at 07:13:56 and `export-web` at 07:15:55.
+GitHub created the `bench` job at 07:15:56, one second after the later
+of the two, while `export (windows)` was still running (it ended at
+07:20:18) and `export (macos)` was still queued (the 3928 bug: it runs on
+PRs until #866 merges). A runner picked `bench` up at 07:22:35. That
+6.6-minute wait is a queue for the account's runners, with nine other
+PRs' runs going at once; no `needs` caused it. So `bench` starts as soon
+as its two packages are made, and the start a runner allows is the only
+wait left.
 
 Book: none, CI's job graph only; no public item, format or chapter changed.
 Skills: none, no schema, template, format or problem code changed.
-Coordinated: told 3921, 3084, 3918, 3767, 3901, 3571, 3928 (no overlap answered)
+Coordinated: 3928 (#866 also edits the `export` matrix and lands first; this branch merges main after it, keeping its `exclude`, no `include`, `host: ${{ matrix.target }}` and the exact `container: <SNIPER>` line in `export-linux`)
+Coordinated: 3084 (footprint.ron quotes `ci-result`'s needs and a Cut of ci.yml: the quoted line is kept and the new jobs lie outside the Cut)
+Coordinated: 3571, 3921, 3923 (other hunks of ci.yml and gates.rs; the one that lands second merges main)
+Coordinated: 3918, 3767, 3901 told, no overlap answered
 Follow-ups: none
