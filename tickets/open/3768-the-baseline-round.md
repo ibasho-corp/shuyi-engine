@@ -1,5 +1,5 @@
 ---
-id: "3766"
+id: "3768"
 title: "The baseline round: the long brief runs three times on plain Claude Code with no Shuyi Crew, graded, and a report says which traps a plain harness still falls into and which of Shuyi Crew's tickets that evidence supports"
 type: research
 milestone: "Engine: studio"
@@ -12,7 +12,7 @@ nick_input: none
 completed:
 ---
 
-# 3766 — The baseline round: the long brief on a plain harness
+# 3768 — The baseline round: the long brief on a plain harness
 
 ## Context
 
@@ -84,7 +84,7 @@ point.
   defines one; otherwise a `run.ron` with those fields, and the report
   says which it used. The game repositories are not committed: only
   their grades and records.
-- **The report**, `docs/research/3766-the-baseline-round.md`:
+- **The report**, `docs/research/3768-the-baseline-round.md`:
   - per run and per score of 3716's grader, the value or `unavailable`;
   - per trap, whether each run fell into it, with the evidence (the
     commit, file or moment), and what the harness did instead where it

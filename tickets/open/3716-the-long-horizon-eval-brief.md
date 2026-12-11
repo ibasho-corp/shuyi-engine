@@ -17,7 +17,7 @@ completed:
 > measures a plain harness too, so it should be the first studio ticket
 > unparked.
 
-> **Its first use is the baseline round** (3766; `docs/decisions.md`,
+> **Its first use is the baseline round** (3768; `docs/decisions.md`,
 > 2026-12-11, *Shuyi Crew is measured before its extras*): the brief run
 > three times on a plain harness, before any of Shuyi Crew is built. So
 > the grader must grade a run with no journal, as *In* says

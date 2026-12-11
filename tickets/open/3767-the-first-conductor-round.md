@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3708", "3766"]
+blocked_by: ["3708", "3768"]
 nick_input: decision
 completed:
 ---
@@ -31,7 +31,7 @@ measures the core against a plain harness, and **Nick decides the stop
 point** from it: whether Crew goes on to its extras, shrinks, or
 something between.
 
-3766 ran the plain arm: 3716's brief three times on plain Claude Code,
+3768 ran the plain arm: 3716's brief three times on plain Claude Code,
 with the engine's skill pack and MCP and nothing of Crew, graded by
 3716's grader, its setup in `evals/long/arms/plain.md`. This ticket runs
 the same brief with the same arm file plus the conductor, so the two
@@ -50,7 +50,7 @@ this ticket, and reuses its arm file.
 ## Nick input
 
 **Decision:** once the report is written, Nick reads its side-by-side
-table and its per-ticket table (3766's, with this round's column) and
+table and its per-ticket table (3768's, with this round's column) and
 chooses, with the `ask-nick` skill, in the repository this ticket lives
 in by then:
 
@@ -69,7 +69,7 @@ costs; the choice is Nick's.
 
 **In:**
 - **The conductor arm's file:** `evals/long/arms/conductor.md`, a copy
-  of 3766's `plain.md` (same harness version where it is still
+  of 3768's `plain.md` (same harness version where it is still
   offered, model, effort, prompt and level) plus Crew installed as its
   README says and 3708's conduct skill, with a cap of 3 workers. Any
   difference from `plain.md` other than Crew is listed in the file,
@@ -108,13 +108,13 @@ costs; the choice is Nick's.
 - **The report**, `docs/research/3767-the-first-conductor-round.md` (or
   the research folder of the repository it lives in): the side-by-side
   table (both arms' three runs, the medians, the verdict per measure);
-  per trap, what each arm did; 3766's per-ticket table with a column
+  per trap, what each arm did; 3768's per-ticket table with a column
   for this round; the recommendation and what each option costs; the
   harness versions.
 - **Settled by the cold read** (2026-12-11):
   - **Where its files live:** in Shuyi Crew's repository, under its own
     `evals/long/` (arms, runs, the report in its research folder).
-    3766's `plain.md` is copied there with the engine revision it came
+    3768's `plain.md` is copied there with the engine revision it came
     from; the brief and the grader stay the engine's (3716), run from an
     engine checkout at a revision the report names, the same for both
     arms' grading.
@@ -139,7 +139,7 @@ costs; the choice is Nick's.
   - **A grader bug** found here is fixed with a test that fails without
     the fix, and **both** arms are regraded with the fixed grader; the
     report gives both arms' old and new values.
-  - **The per-ticket table's conductor column** uses 3766's three
+  - **The per-ticket table's conductor column** uses 3768's three
     labels (*seen*, *not seen*, *not measured*), plus each measure's
     verdict.
   - **The decision** is recorded in Shuyi Crew's `docs/decisions.md`
@@ -157,7 +157,7 @@ costs; the choice is Nick's.
 
 ## Implementation steps
 
-1. Read 3766's report and `plain.md`, 3716's grader, and 3708's conduct
+1. Read 3768's report and `plain.md`, 3716's grader, and 3708's conduct
    skill and `shuyi-crew.ron` as built.
 2. Write `conductor.md`; set up the brief's items for the conductor if
    needed (*In*).

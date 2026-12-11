@@ -427,7 +427,7 @@ Until the long-horizon eval runs, every line here is a plan, not a
 result.
 
 **Measured before the extras (Nick, 2026-12-11,** [`decisions.md`](decisions.md)**).**
-A plain harness runs the long brief first (3766), as soon as its brief
+A plain harness runs the long brief first (3768), as soon as its brief
 and grader exist (3716). Shuyi Crew's core (3701, 3703–3706, 3708) is
 built, and the conductor runs the same brief (3767), on measures fixed
 before either arm ran. Crew's extras (3720, 3721, 3730–3732, 3736,
@@ -436,7 +436,7 @@ Crew goes on past its core. 3717 then repeats both arms on a schedule.
 
 | Ticket | What |
 | ------ | ---- |
-| 3766 | The baseline round: the long brief three times on plain Claude Code, and which traps it still falls into |
+| 3768 | The baseline round: the long brief three times on plain Claude Code, and which traps it still falls into |
 | 3767 | The first conductor round: the same brief through Crew's conductor, compared, and Nick's stop point |
 
 ### Guardrails from the retro of the last 60 PRs

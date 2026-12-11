@@ -3678,7 +3678,7 @@ and grader first), then answered:
 
 **Rules:**
 
-- **The baseline comes early.** 3766 runs 3716's long brief three times
+- **The baseline comes early.** 3768 runs 3716's long brief three times
   on plain Claude Code, with the engine's skill pack and MCP and nothing
   of Crew, as soon as 3716 lands. It waits on no Crew ticket.
 - **Crew's core is built, then measured.** The core is 3701, 3703–3706

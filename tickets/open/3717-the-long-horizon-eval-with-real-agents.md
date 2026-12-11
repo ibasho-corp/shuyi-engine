@@ -52,11 +52,11 @@ The difference between the arms is the only evidence that the studio
 helps.
 
 **The first comparison is not this ticket's** (`docs/decisions.md`,
-2026-12-11, *Shuyi Crew is measured before its extras*). 3766 runs the
+2026-12-11, *Shuyi Crew is measured before its extras*). 3768 runs the
 plain arm by hand and 3767 the conductor arm, three runs each, on
 measures fixed before either ran, and Nick decides from them whether
 Crew goes on past its core. This ticket comes after: it runs the same
-two arms on a schedule, from 3766's `evals/long/arms/plain.md` and
+two arms on a schedule, from 3768's `evals/long/arms/plain.md` and
 3767's `conductor.md` unchanged, and puts them in the benchmark's
 tables, so a later change that makes either arm worse shows.
 
@@ -75,14 +75,14 @@ settles the spend. How often a round runs is a technical choice.
 
 **In:**
 - The long brief as a run of 2525's code, each arm, k runs, from the
-  arm files of 3766 and 3767 unchanged.
+  arm files of 3768 and 3767 unchanged.
 - Its rows on 3432's results page, with 3433's `follow_ups` and
   `minutes_to_design`, plus 3716's scores.
 - The setup step timed from a clean runner to the first playable build.
 
 **Out (do not do):**
 - Running it on Nick's machine.
-- The first comparison and the stop point: 3766 and 3767.
+- The first comparison and the stop point: 3768 and 3767.
 
 **Estimated size:** about 800 lines (code 400, tests 250, docs 150).
 
