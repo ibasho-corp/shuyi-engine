@@ -459,7 +459,7 @@ mod tests {
     }
 
     #[test]
-    fn the_repositorys_own_workflows_pass() {
+    fn the_repository_own_workflows_pass() {
         let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(Path::parent)
