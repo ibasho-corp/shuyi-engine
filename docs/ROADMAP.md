@@ -348,7 +348,8 @@ also on disk, so losing it loses nothing.
    and Cursor: skills, MCP, and plugins and mods that change the
    harness's own UI and behaviour (3721), not skills and MCP alone.
    Tickets 2923 (the architecture), 2925, 3701–3721, 3729–3733 and
-   3766 (the free tools beside it).
+   3766 (the free tools beside it) and 3768 (watching the harnesses'
+   release notes for a feature that makes a part redundant).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, 3718, is parked.
 
