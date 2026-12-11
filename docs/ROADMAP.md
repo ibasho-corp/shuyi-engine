@@ -42,16 +42,14 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*25 tickets are left before the first release (2005).*
+*22 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table | ready |
-| 2176 | An angle's sine and cosine are `Fixed<16>`: `Angle::sin` and `cos` return the fraction type, and `Angle::UNIT` goes | ready |
 | 2359 | Animated tiles and unit frames as data in the grid kit: terrain pictures that move by the screen's clock, and idle and walk clips | ready |
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack | ready |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
-| 2877 | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships, and a public API change asks for a `Skills:` line | ready |
 | 3284 | A module's debug entries and a short-path game's modules are made by closures, so they can carry what the game loaded | ready |
 | 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
 | 3292 | Adding an item to the frame doesn't scan the other layer's items: draw order appends in constant time | ready |
@@ -65,12 +63,11 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
 | 3901 | Before the first release, shuyi-ui's growable types are under ADR-0039: its `open` types moved or argued | ready |
-| 3902 | Before the first release, shuyi-assets' growable types are under ADR-0039: its `open` types moved or argued | ready |
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled | ready |
 | 3907 | The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line | ready |
 | 3916 | The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
-| 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | after 3901, 3902 |
+| 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | after 3901 |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -275,10 +272,10 @@ These tickets, in order:
 | 2173 (done) | One pixel rectangle and one clock for a clip, and noise as `Fixed<16>`, before animated tiles build on them |
 | 2359 | Animated tiles and unit frames as data in the grid kit |
 | 2172 (done) | `Fx` products that round toward zero, so a speed slowed by friction stops both ways; directions that mirror; `F` at most 30 |
-| 2176 | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
+| 2176 (done) | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
 | 3907 | The first release ships no `#[deprecated]` item, and `api-text --check` fails one |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive |
-| 2877 | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
+| 2877 (done) | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
 | 3580 | A red `main` opens an issue, and the next session fixes `main` before its own ticket |
@@ -351,7 +348,8 @@ also on disk, so losing it loses nothing.
 1. **Harnesses first, tier 2.** The studio rides on Claude Code, Codex
    and Cursor: skills, MCP, and plugins and mods that change the
    harness's own UI and behaviour (3721), not skills and MCP alone.
-   Tickets 2923 (the architecture), 2925, 3701–3721 and 3729–3733.
+   Tickets 2923 (the architecture), 2925, 3701–3721, 3729–3733 and
+   3766 (the free tools beside it).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, 3718, is parked.
 
@@ -565,6 +563,11 @@ tickets above and the amendments to open tickets its PR lists:
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
 | 3913 | Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
 | 3914 | Research: the coordination tools show their worth over the 50 PRs after #830, and each that doesn't pay becomes advisory or is cut |
+| 3918 | A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI |
+| 3919 | An advisory CI finds before the weekly check gets its issue first, and the dependency-upkeep skill says how |
+| 3920 | A preflight at a ticket's start finds advisories and red jobs on main before the first push |
+| 3921 | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
+| 3922 | The advisory check runs daily, not weekly |
 | 3763 | A smoke run that never reaches the docs is a break; the grade skips what the host can't run; two runs |
 | 3814 | Every walk over a `.dlg` scene's steps names every kind of step |
 | 3815 | A warning from a game's check is a warning everywhere: printed as one, decided through one helper |
@@ -579,6 +582,23 @@ tickets above and the amendments to open tickets its PR lists:
 
 3571 (the conflict check's backtest) comes before 3569 and 3572; until
 it lands, `conflicts` is advice.
+
+### CI's long jobs on PR #860 (2026-12-11)
+
+A look at CI run 48717782882 (about 50 minutes) found every job building
+cold, because pull requests' caches had evicted all of `main`'s; the
+`eval` and `test` jobs running their parts one after another; `bench`
+waiting for exports it doesn't read; and the retitle's re-run holding a
+runner while CI runs. 3502, 3508, 3553, 3908 and 3909 were amended with
+the new measurements.
+
+| Ticket | What |
+| ------ | ---- |
+| 3923 | A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only |
+| 3924 | The eval grades its references in parallel legs, and a plain template only on the checks that prove it fails |
+| 3925 | CI's `test` job runs its test binaries in parallel with nextest |
+| 3926 | `bench` starts when the web and Linux packages it reads are made |
+| 3927 | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
 
 ### Where a release publishes (Nick, 2026-11-18)
 
@@ -746,7 +766,7 @@ is done.
 | 2253 (done) | Picking the game's language that fits the system's languages |
 | 2349 (done) | The player's language: a setting per profile, an options row, the system's languages at first start |
 | 2278 (done) | A language's own copies of files: a pack's `files/`, `localized_path` and `Ctx::localized` (game#0831, after 2349) |
-| 2346 | Typing names in any language: letters the font draws, accented pages, the IME in the name box |
+| 2346 (done) | Typing names in any language: letters the font draws, accented pages, the IME in the name box |
 | 2353 | A generated pseudo-language and a Harness walk over every screen for cut text |
 | 2347 (done) | Styled text: key names that stand out, and colour roles inside a line |
 | 2785 (done) | Key names stand out in the template's and Hello, Grid's hints, with a key colour in their palettes (after 2347) |

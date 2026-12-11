@@ -52,11 +52,7 @@ impl Screen<Toy> for Steps {
             ctx.audio.play_sound("click");
         }
         if input.actions.contains(&Action::CursorUp) {
-            ctx.system_keyboard.ask(TextAsk {
-                prompt: "Name".into(),
-                text: String::new(),
-                max_chars: 8,
-            });
+            ctx.system_keyboard.ask(TextAsk::new("Name", 8));
         }
         if input.actions.contains(&Action::Cancel) {
             return Transition::Quit;

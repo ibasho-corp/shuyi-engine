@@ -151,8 +151,13 @@ fn the_docs_rs_table_is_read_and_a_missing_one_is_none() {
             features: vec!["one".into(), "two".into()],
             rustdoc_args: vec!["--cfg".into(), "docsrs".into()],
             targets: vec!["x86_64-unknown-linux-gnu".into()],
+            no_default_features: false,
         })
     );
+    let alone = "[package.metadata.docs.rs]\nno-default-features = true\n";
+    assert!(table(alone).unwrap().unwrap().no_default_features);
+    let wrong = "[package.metadata.docs.rs]\nno-default-features = \"yes\"\n";
+    assert!(table(wrong).unwrap_err().contains("no boolean"));
     assert_eq!(table("[package]\nname = \"x\"\n").unwrap(), None);
     let metadata_only = "[package]\nname = \"x\"\n\n[package.metadata.shuyi]\nkind = 1\n";
     assert_eq!(table(metadata_only).unwrap(), None);

@@ -1,6 +1,6 @@
 ---
 id: "3508"
-title: CI has a timeout on every job, caches saved from main only and pruned, and a weekly budget check
+title: CI has a timeout on every job, its superseded caches pruned, and a weekly budget check
 type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3508 — CI has a timeout on every job, caches saved from main only and pruned, and a weekly budget check
+# 3508 — CI has a timeout on every job, its superseded caches pruned, and a weekly budget check
 
 ## Context
 
@@ -62,6 +62,12 @@ them macOS, on GitHub's Free plan), and the wall time an agent waits for
 before it can merge. Every new target, template, example and tutorial
 step adds a full build, so all three grow with the backlog.
 
+**Split, 2026-12-11.** Saving caches from the default branch only (this
+ticket's old step 1 rules 2–4, step 4 and step 5) moved to 3923, measured
+again on PR #860: no cache of `main`'s was left at all, and every job of
+the run built cold. This ticket keeps the timeouts, the composite setup
+step, and the budget with its prune.
+
 The patterns to follow: `cargo xtask check-pins`
 (`crates/xtask/src/pins.rs`, ADR-0037) walks every `.github/workflows`
 folder and checks the `uses:` lines; `tools/flaky.ron` with `cargo xtask
@@ -78,15 +84,12 @@ None.
 ## Scope
 
 **In:**
-- `cargo xtask check-workflows`, a new gate: every job has a timeout,
-  every cache is saved from the default branch only, and a matrix leg that
-  builds its own workspace has a cache key of its own. The lint covers
-  `launch.yml`'s jobs (3336), which set their own `timeout-minutes`.
+- `cargo xtask check-workflows`'s timeout rule: every job has a
+  timeout. The lint covers `launch.yml`'s jobs (3336), which set their
+  own `timeout-minutes`.
 - A `timeout-minutes` on every job of the root's workflows and of the
   template's (`templates/shuyi-default/**/.github/workflows/`), set from
   measured times.
-- `save-if` on every `Swatinem/rust-cache` step there, and a `key:` per
-  leg for the `tutorial` job, whose legs build different workspaces.
 - `cargo xtask ci-budget`: measures a week of `main`'s CI runs and the
   cache, and holds them to `tools/ci-budget.ron`; `cargo xtask ci-budget
   prune` deletes `main`'s superseded cache entries.
@@ -95,7 +98,7 @@ None.
 - An ADR for the policy; the docs map's row for the ledger; the
   `run-gates` skill's line for the new gate.
 - What changes for a game: a new game's `ci.yml` and `export.yml` get
-  timeouts and `save-if` (the template). No public API changes; the
+  timeouts (the template). No public API changes; the
   game's own workflows are its own.
 
 **Out (do not do):**
@@ -105,19 +108,28 @@ None.
 - Merging two jobs' caches under one shared key. Measure first; the
   ledger's numbers say whether it is worth it.
 - Moving the tutorial's web builds out of `web-render`: 3502 does it.
+- Saving caches from the default branch only, and `check-workflows`'
+  cache rules: 3923 (done). **From 3923 (done):** `check-workflows`
+  exists with its cache rules (`crates/xtask/src/workflows.rs`, ADR-0207)
+  and every rust-cache step has its `save-if` (`workflows.rs`' `SAVE_IF`):
+  add the timeout rule to `workflows.rs`, move the `save-if` into the
+  composite of *One Rust setup step first*, extend rule 1 to read the
+  composite as well as each workflow, and give the composite a
+  `shared-key` input (mutants' `pr` and `weekly` share `mutants`,
+  `adapters` and `weekly-adapters` share `mutants-adapters`).
 - Changing what any job checks, or its runner.
 - Opening a GitHub issue from the budget run: a failing budget is a red
   scheduled run, and the session that sees it writes a ticket
   (`write-ticket`).
 
 **Either order with 3502:** if 3502 is done, its `web-tutorial` job gets
-its timeout and `save-if` in step 3 like every other job; if not, nothing
-to do here (`check-workflows` makes 3502's new job carry both).
+its timeout in step 3 like every other job; if not, nothing to do here
+(`check-workflows` makes 3502's new job carry one).
 
 **From 3593 (done):** `ci.yml`'s short jobs are its `lint` and `checks`
 jobs, and the `tutorial` job is two legs of five steps whose rust-cache
 key is already the leg's (`tutorial-<index>`): give those jobs their
-timeouts and `save-if` (`checks` has 45 minutes, `layers`' 20 plus the
+timeouts (`checks` has 45 minutes, `layers`' 20 plus the
 steps it gained), and read runs for `ci-budget` through
 `crates/xtask/src/ci_jobs.rs`' `--measure` code where it can.
 `tools/ci-jobs.ron` holds each job's measured seconds: step 2's table
@@ -130,49 +142,39 @@ have timeouts of 1 to 120 minutes: keep them (step 3's "`mutants.yml`'s
 stay"). If not, give each a `timeout-minutes: 120` so `check-workflows`
 passes, and leave their sharding to 3553, which keeps or lowers them.
 
-**Estimated size:** about 1,400 lines (code 650, tests 500, docs 250).
+**Estimated size:** about 1,100 lines (code 520, tests 380, docs 200),
+since the cache rules went to 3923.
 
 **Split:** past 1,100 lines, split off steps 6–8 (the `ci-budget`
 command, its ledger and the scheduled workflow) into a new ticket.
 
 **One Rust setup step first** (the redundancy sweep of 2026-11-28): `rustup show`,
 `Swatinem/rust-cache` and `scripts/setup-linux.sh` begin about 38
-jobs. Add `.github/actions/rust-setup/` (a composite action with the
-cache's `save-if` written once, and inputs for the cache key and whether
-to run the setup script), and call it from every engine job before
-adding the timeouts. Step 1's check 2 reads the composite as well as
-each workflow. `export.yml` keeps its own steps: it is byte-identical to
+jobs. Add `.github/actions/rust-setup/` (a composite action with
+inputs for the cache key, the `shared-key` and whether to run the setup
+script, and the `save-if` written once, as 3923 (done) left it: its line in
+**Out**), and call it from every engine job before adding the
+timeouts. `export.yml` keeps its own steps: it is byte-identical to
 the template's and runs in games, which have no such local action.
 
 ## Implementation steps
 
 1. **The gate.** Add `crates/xtask/src/workflows.rs`, run as `cargo
    xtask check-workflows` (`main.rs`, its usage text and module list) and
-   listed in `gates.rs` beside `check-pins` (fast, no network). It reads
+   listed in `gates.rs` beside `check-pins` (fast, no network), and run
+   by a step of `ci.yml`'s `tickets` job beside `cargo xtask check-pins`
+   (CI runs no `cargo xtask gates`; 3923 added the step).
+   It reads
    each `*.yml` and `*.yaml` in every `.github/workflows` folder that
    `check-pins` walks (reuse its walk), parses it with `serde_norway`,
    and fails, naming the file, job and step:
-   1. a job with `runs-on` and no `timeout-minutes`. The value is an
-      integer from 1 to 120, or `${{ inputs.<name> }}` where the input
-      has a number default from 1 to 120 (`playtest.yml`). A job that
-      calls a workflow (`uses:`) is skipped: GitHub allows no timeout
-      there, and the called workflow's jobs carry it.
-   2. a `Swatinem/rust-cache` step whose `with:` lacks exactly
-      `save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}`.
-      The default branch, not `main`: a game's may be named otherwise.
-      The text is one constant in the module.
-   3. an `actions/cache` step (it saves on every ref), or an
-      `actions/cache/save` step whose `if:` lacks the same condition as
-      one of its `&&` terms. ADR-0130's guard stays beside it where the
-      job has the private files.
-   4. a `Swatinem/rust-cache` step whose `workspaces:` names a
-      `matrix.` value that its `key:` or `shared-key:` doesn't name. Why:
-      such legs build different workspaces, `ci-budget prune` groups
-      entries by key, and legs under one key look like generations of
-      one cache. Legs that build the same thing (`mutants.yml`'s shards,
-      the `skills` shards keyed by `strategy.job-index`, a matrix over
-      `os`, which the key already holds) are not refused.
-   A file that doesn't parse is a failure too.
+   a job with `runs-on` and no `timeout-minutes`. The value is an
+   integer from 1 to 120, or `${{ inputs.<name> }}` where the input has
+   a number default from 1 to 120 (`playtest.yml`). A job that calls a
+   workflow (`uses:`) is skipped: GitHub allows no timeout there, and
+   the called workflow's jobs carry it. A file that doesn't parse is a
+   failure too. 3923 made the module: this is a rule beside its three,
+   reusing its walk and parse.
 2. **Measure the timeouts.** For each job, take its longest duration
    over the last 20 successful push runs of its workflow on `main` (`gh
    api repos/ibasho-corp/shuyi-engine/actions/runs/<id>/jobs`), or over the
@@ -190,20 +192,9 @@ the template's and runs in games, which have no such local action.
    none today (3415's Out leaves it here): if 3415 is done, its
    completion notes give the job's time with the new lib and rules
    measures, and that time goes in step 2's table; if not, measure it
-   as the others. Run `check-workflows` until it
-   passes rule 1.
-4. **The cache.** Add the `save-if` of step 1 to every
-   `Swatinem/rust-cache` step (35 in the root's workflows, and the
-   template's). Give the `tutorial` job's step `key: ${{ matrix.step }}`
-   beside its `workspaces:`. Keep every `cache-targets` guard of
-   ADR-0130 as it is; the test
-   `every_job_with_the_private_files_caches_no_build_and_uploads_none`
-   (`crates/cli/src/contract/new/tests.rs`) must still pass. Update the
-   template's snapshots if they hold the workflows.
-5. **Check it on a pull request.** On this ticket's own PR, the jobs
-   restore `main`'s caches and save none: the rust-cache step's log says
-   it skips the save, and `gh api …/actions/caches?ref=refs/pull/<n>/merge`
-   lists no entry the PR's run made. Put both in the completion notes.
+   as the others. Run `check-workflows` until it passes.
+4. (The cache's `save-if`: moved to 3923.)
+5. (Its check on a pull request: moved to 3923.)
 6. **The ledger.** `tools/ci-budget.ron`, read by
    `crates/xtask/src/ci_budget.rs` with `serde` and `ron` (as
    `flaky.rs` reads `flaky.ron`), with a header comment saying what reads
@@ -244,11 +235,12 @@ the template's and runs in games, which have no such local action.
      `workflow_dispatch` on the PR's branch with `--dry-run`, and put
      what it printed in the completion notes.
 9. **The ADR** (`write-adr`): CI's own budget. A timeout on every job,
-   twice its longest; caches saved from the default branch only and the
-   superseded ones pruned daily; a leg that builds its own workspace keyed by its leg;
-   the ceilings and why (the 10 GB limit, concurrent jobs, the wall time
+   twice its longest; the superseded caches pruned daily; the ceilings
+   and why (the 10 GB limit, concurrent jobs, the wall time
    agents wait for, minutes free on a public repository). It names
-   ADR-0130 as the rule it sits beside, and amends nothing.
+   ADR-0130 as a rule it sits beside, and amends nothing. It names
+   ADR-0207 (3923's: caches saved from the default branch only) beside
+   ADR-0130.
 10. **The docs** (`document`): a row in `docs/README.md` for
     `tools/ci-budget.ron`, beside `tools/flaky.ron`'s; a line for
     `cargo xtask check-workflows` in the `run-gates` skill's list beside
@@ -258,18 +250,13 @@ the template's and runs in games, which have no such local action.
 
 - [ ] `cargo xtask check-workflows` passes on the repository and is a
       gate of `cargo xtask gates`.
-- [ ] Each of its four rules has a fixture it refuses: a job with no
-      timeout, one with `timeout-minutes: 200`, a rust-cache step with no
-      `save-if`, a `save-if` naming `refs/heads/main`, an `actions/cache`
-      step, a rust-cache step with `workspaces: ${{ matrix.step }}` and no
-      key naming it; and it passes a job that calls a workflow with no
-      timeout, a `${{ inputs.<name> }}` timeout with a default of 30, a
-      matrix over `os` only, and shards under one key.
+- [ ] The timeout rule has fixtures it refuses: a job with no timeout,
+      one with `timeout-minutes: 200`; and it passes a job that calls a
+      workflow with no timeout, and a `${{ inputs.<name> }}` timeout with
+      a default of 30.
 - [ ] Every job on a runner in the root's and the template's workflows
       has a timeout, at least twice its longest measured duration; the
       table is in the completion notes.
-- [ ] This ticket's PR's run saved no cache under its own ref (step 5,
-      in the notes).
 - [ ] ADR-0130's test passes unchanged.
 - [ ] `cargo xtask ci-budget` fails a fixture of a week whose slowest run
       took 61 minutes and passes one whose slowest took 60; the same at
@@ -288,14 +275,14 @@ the template's and runs in games, which have no such local action.
 
 ## Tests required
 
-- Unit: `workflows.rs`, each rule's refusal and pass over small YAML
-  fixtures in the test module, and a test that runs it over the
-  repository's own workflows.
+- Unit: `workflows.rs`, the timeout rule's refusals and passes over
+  small YAML fixtures in the test module, and a test that runs it over
+  the repository's own workflows.
 - Unit: `ci_budget.rs`, the ledger parses; the measures from a jobs-API
   JSON fixture (skipped jobs not counted, the median of an even count);
   each ceiling's edge; the prune's grouping, from a caches-API fixture.
-- Integration: the PR's own CI run (step 5) and one `workflow_dispatch`
-  run of `ci-budget.yml` (step 8).
+- Integration: one `workflow_dispatch` run of `ci-budget.yml`
+  (step 8).
 
 ## Completion notes
 

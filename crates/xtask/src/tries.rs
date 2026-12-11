@@ -154,9 +154,9 @@ pub fn apply(text: &str, edit: &Edit) -> Result<String, String> {
 /// The manifest of a copy of the book's game, which leaves the workspace it
 /// inherits from: its own text, given as `crate_toml`, and the workspace's,
 /// `root_toml`, without the members, making the copy its own one-crate
-/// workspace with the same versions, lints and profiles. Without the patches too:
-/// their paths are from the root, and it builds with what the engine builds by default.
-pub fn book_manifest(crate_toml: &str, root_toml: &str) -> String {
+/// workspace with the same versions, lints, profiles and patches
+/// ([`root_patches`], from `root_dir`).
+pub fn book_manifest(crate_toml: &str, root_toml: &str, root_dir: &str) -> String {
     let mut in_patch = false;
     let root: Vec<&str> = root_toml
         .lines()
@@ -167,7 +167,36 @@ pub fn book_manifest(crate_toml: &str, root_toml: &str) -> String {
             !in_patch && !line.starts_with("members = ")
         })
         .collect();
-    format!("{crate_toml}\n{}\n", root.join("\n"))
+    format!(
+        "{crate_toml}\n{}\n{}",
+        root.join("\n"),
+        root_patches(root_toml, root_dir)
+    )
+}
+
+/// The `[patch.*]` tables of the engine's root manifest `root_toml`, for a
+/// workspace of its own elsewhere that builds the engine's crates: each path
+/// written from `root_dir` (`/`-separated), as the root's are from it. Cargo
+/// reads a patch from a build's root alone, and a default build needs the
+/// root's while two crates say `links = "alsa"` (ADR-0142, ADR-0203).
+pub fn root_patches(root_toml: &str, root_dir: &str) -> String {
+    // Inside a TOML basic string, as the root's paths are.
+    let root_dir = root_dir.replace('\\', "\\\\").replace('"', "\\\"");
+    let mut in_patch = false;
+    let mut out = String::new();
+    for line in root_toml.lines() {
+        if line.starts_with('[') {
+            in_patch = line.starts_with("[patch");
+            if in_patch {
+                out.push('\n');
+            }
+        }
+        if in_patch {
+            out.push_str(&line.replace("path = \"", &format!("path = \"{root_dir}/")));
+            out.push('\n');
+        }
+    }
+    out
 }
 
 /// Every try no page shows with the `try_it` shortcode, given the pages'
@@ -467,9 +496,14 @@ impl Renderer {
         let read = |path: PathBuf| {
             fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))
         };
+        let root_dir = std::path::absolute(&self.root)
+            .map_err(|e| format!("{}: {e}", self.root.display()))?
+            .to_string_lossy()
+            .replace('\\', "/");
         let manifest = book_manifest(
             &read(to.join("Cargo.toml"))?,
             &read(self.root.join("Cargo.toml"))?,
+            &root_dir,
         );
         fs::write(to.join("Cargo.toml"), manifest).map_err(|e| format!("{}: {e}", to.display()))?;
         fs::copy(self.root.join("Cargo.lock"), to.join("Cargo.lock"))

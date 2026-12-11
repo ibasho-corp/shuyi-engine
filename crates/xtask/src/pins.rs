@@ -111,7 +111,7 @@ pub fn run(root: &Path) -> Vec<String> {
 }
 
 /// Every file under `dir`, but in the folders `check-links` skips too.
-fn all_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+pub(crate) fn all_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     for entry in fs::read_dir(dir)? {
         let entry = entry?;
         let path = entry.path();
@@ -127,7 +127,7 @@ fn all_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> std::io::Result
 }
 
 /// Whether `display`, a path from the root, is a workflow file.
-fn is_workflow(display: &str) -> bool {
+pub(crate) fn is_workflow(display: &str) -> bool {
     let Some((folder, name)) = display.rsplit_once('/') else {
         return false;
     };

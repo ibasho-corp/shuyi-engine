@@ -451,6 +451,14 @@ keeps the volume it is given and sounds at it when it is released, and
 holds, a muted one's runs. quad-snd can't pause, so `shuyi-app` mutes on it (its
 `in-house-sound` backend pauses), and the headless `Speaker` does as it does.
 
+**Which sound `shuyi-app` plays through** (ADR-0068, ADR-0203): its
+`in-house-sound` feature, on by default in `shuyi-app` and in `shuyi`, is
+`shuyi-sound`'s mixer on `shuyi-sound-out`. With the default features off it is
+quad-snd, which CI's `sound-parity` job still records with every cell mandatory,
+until 3079 removes it. No feature is named for quad-snd. While both are in the
+engine, every build's root patches `quad-alsa-sys` (ADR-0142), as the engine's
+root and a game from `shuyi new` do.
+
 **Play what you are told.** Which file of a cue plays, at what volume, and
 which plays are dropped are the cue rules', which `App` applies before the
 device (`shuyi_platform::audio::cues`, ADR-0139), so every backend plays the

@@ -22,6 +22,7 @@ pub const LARGE_CORNER_ARM: i32 = 4;
 /// how many pixels at a tile's foot its lower arms keep clear of (a game's
 /// HP bar).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CursorInk {
     /// At full brightness.
     pub color: Rgb,

@@ -50,6 +50,7 @@ pub struct GlyphStyle {
 
 /// How a range shows on its tiles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RangeLook {
     /// Each range in turn, the first laid on undermost, tints the tile's
     /// background toward its color ([`OVERLAY_BLEND`]).
@@ -68,6 +69,7 @@ pub enum RangeLook {
 
 /// How a tile whose terrain just changed shows while it flashes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum FlashLook {
     /// Its background tinted toward its glyph color by the flash's
     /// strength, each flash in turn, fading out.
@@ -81,6 +83,7 @@ pub enum FlashLook {
 
 /// How the cursor shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum CursorLook {
     /// Corner marks fading toward the background as it pulses, or a glow
     /// tinting its tile ([`cursor::draw_cursor`]).
@@ -94,6 +97,7 @@ pub enum CursorLook {
 
 /// The colors of the threat arrows and marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ThreatLook {
     /// The arrows in the skin's threat color, the marks in the engine's
     /// highlight color, both edged in its background color.

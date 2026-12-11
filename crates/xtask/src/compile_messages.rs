@@ -116,8 +116,9 @@ pub fn verdict(name: &str, expected: &[String], diagnostics: &[String]) -> Optio
     Some(message)
 }
 
-/// The package's `Cargo.toml`, its path dependencies at `root`'s crates.
-pub fn manifest(root: &Path) -> String {
+/// The package's `Cargo.toml`, its path dependencies at `root`'s crates, with
+/// the patches of `root`'s manifest, `root_toml` ([`crate::tries::root_patches`]).
+pub fn manifest(root: &Path, root_toml: &str) -> String {
     let crate_path = |name: &str| {
         root.join("crates")
             .join(name)
@@ -147,6 +148,8 @@ pub fn manifest(root: &Path) -> String {
     ] {
         let _ = writeln!(text, "{package} = {{ path = \"{}\" }}", crate_path(folder));
     }
+    let root_dir = root.to_string_lossy().replace('\\', "/");
+    text.push_str(&crate::tries::root_patches(root_toml, &root_dir));
     text
 }
 
@@ -186,7 +189,9 @@ fn write_package(
     let write = |path: PathBuf, text: &str| {
         fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
     };
-    write(dir.join("Cargo.toml"), &manifest(root))?;
+    let root_toml =
+        fs::read_to_string(root.join("Cargo.toml")).map_err(|e| format!("Cargo.toml: {e}"))?;
+    write(dir.join("Cargo.toml"), &manifest(root, &root_toml))?;
     let lock =
         fs::read_to_string(root.join("Cargo.lock")).map_err(|e| format!("Cargo.lock: {e}"))?;
     write(dir.join("Cargo.lock"), &lock)?;

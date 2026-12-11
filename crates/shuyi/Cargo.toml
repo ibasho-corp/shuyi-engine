@@ -27,6 +27,9 @@ features = [
 ]
 rustdoc-args = ["--cfg", "docsrs"]
 targets = ["x86_64-unknown-linux-gnu"]
+# The list alone: the default features turn on a backend docs.rs can't build
+# outside this workspace (ADR-0203).
+no-default-features = true
 
 [lints]
 workspace = true
@@ -40,10 +43,17 @@ workspace = true
 # the Playdate, turns the default features off (ADR-0062). So are the
 # default engine's kits, `grid`, `dialogue`, `cinematic` and `bots`, on by
 # default (ADR-0173).
+# So is `in-house-sound`, the sound the backend plays through.
 [features]
-default = ["std", "app", "system-languages", "grid", "dialogue", "cinematic", "bots"]
+default = ["std", "app", "system-languages", "grid", "dialogue", "cinematic", "bots", "in-house-sound"]
 std = ["shuyi-core/std", "shuyi-assets/std", "shuyi-ui/std", "shuyi-platform/std", "shuyi-procgen?/std"]
 app = ["std", "dep:shuyi-app"]
+# `in-house-sound`: the backend plays sound through the engine's own mixer and
+# output (`shuyi-app`'s `in-house-sound`, ADR-0068, ADR-0203), in place of
+# quad-snd. On by default: a game that turns the default features off names it
+# with the kits it keeps, or plays on quad-snd. The name stays for good, and
+# does nothing once quad-snd is gone; no feature is ever named for quad-snd.
+in-house-sound = ["app", "shuyi-app?/in-house-sound"]
 # `system-languages`: the macroquad backend reads the system's preferred
 # languages on a desktop (`sys-locale`, ticket 2349), so a new player starts
 # in the system's language when the game has it. On by default; a game

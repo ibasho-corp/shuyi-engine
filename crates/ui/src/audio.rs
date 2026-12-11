@@ -73,6 +73,7 @@ pub use samples::{Samples, SamplesError, SharedSamples};
 /// The sounds the engine's widgets and screens play: the same cue means
 /// the same thing on every screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MenuSound {
     /// The highlight moved.
     Move,
@@ -90,6 +91,7 @@ pub enum MenuSound {
 /// are (`ui_move`, `ui_select`, `ui_cancel`, `ui_cursor`), with Denied
 /// playing `ui_cancel`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AudioConfig {
     /// [`MenuSound::Move`]'s cue.
     pub move_cue: &'static str,
@@ -114,6 +116,41 @@ impl AudioConfig {
         denied_cue: "ui_cancel",
         cursor_cue: "ui_cursor",
     };
+
+    /// The same cues, with [`MenuSound::Move`]'s `cue`.
+    #[must_use]
+    pub const fn with_move_cue(mut self, cue: &'static str) -> Self {
+        self.move_cue = cue;
+        self
+    }
+
+    /// The same cues, with [`MenuSound::Select`]'s `cue`.
+    #[must_use]
+    pub const fn with_select_cue(mut self, cue: &'static str) -> Self {
+        self.select_cue = cue;
+        self
+    }
+
+    /// The same cues, with [`MenuSound::Cancel`]'s `cue`.
+    #[must_use]
+    pub const fn with_cancel_cue(mut self, cue: &'static str) -> Self {
+        self.cancel_cue = cue;
+        self
+    }
+
+    /// The same cues, with [`MenuSound::Denied`]'s `cue`.
+    #[must_use]
+    pub const fn with_denied_cue(mut self, cue: &'static str) -> Self {
+        self.denied_cue = cue;
+        self
+    }
+
+    /// The same cues, with the cursor's `cue`.
+    #[must_use]
+    pub const fn with_cursor_cue(mut self, cue: &'static str) -> Self {
+        self.cursor_cue = cue;
+        self
+    }
 
     /// The cue of `sound`.
     pub const fn cue(&self, sound: MenuSound) -> &'static str {
@@ -1944,5 +1981,32 @@ mod tests {
                 .collect();
             proptest::prop_assert_eq!(picked.len(), pool.len());
         }
+    }
+
+    /// Each `with_*_cue` sets its own cue and keeps the others, in a `const`.
+    #[test]
+    fn each_cue_is_set_by_its_name() {
+        const CUES: AudioConfig = AudioConfig::DEFAULT
+            .with_move_cue("m")
+            .with_select_cue("s")
+            .with_cancel_cue("c")
+            .with_denied_cue("d")
+            .with_cursor_cue("k");
+        let literal = AudioConfig {
+            move_cue: "m",
+            select_cue: "s",
+            cancel_cue: "c",
+            denied_cue: "d",
+            cursor_cue: "k",
+        };
+        assert_eq!(CUES, literal);
+        let one = AudioConfig::DEFAULT.with_select_cue("s");
+        assert_eq!(
+            one,
+            AudioConfig {
+                select_cue: "s",
+                ..AudioConfig::DEFAULT
+            }
+        );
     }
 }
