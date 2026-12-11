@@ -61,7 +61,10 @@ None.
   comment path ("failed again") is unchanged.
 - The `dependency-upkeep` skill's *An `advisory` issue* gains a first
   step for an advisory with no issue: run `cargo xtask advisory-issue
-  --found …`, then work the issue it names. Its front-matter description
+  --found …`, then work the issue it names. Its step 1 reads the
+  issue's comments as well as the run it links, and the PR fixes every
+  advisory named in either (or ignores it with a reason, as step 2
+  says) before it says `Closes`. Its front-matter description
   and the line "The weekly check … opens it" say an advisory issue may
   come from a local or CI run too; so does `security.yml`'s header
   comment. ADR-0037 is unchanged: it doesn't say the weekly check is the

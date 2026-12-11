@@ -46,8 +46,11 @@ None.
   when the command is `gh pr create` or `gh pr edit` with a `--title`
   (or `-t`) it can read, it runs `pr_kind(Some(title), branch)` with the
   PR's head branch (CI reads the head): `gh pr create`'s `--head` or
-  `-H` when given (its part after an `owner:` prefix), otherwise the
-  current branch (`git branch --show-current` in the hook's `cwd`) and,
+  `-H` when given (its part after an `owner:` prefix); for `gh pr
+  create` without it, the current branch (`git branch --show-current`
+  in the hook's `cwd`); for `gh pr edit`, the head of the PR `gh` would
+  select (`gh pr view --json headRefName` in the hook's `cwd`, which
+  follows a branch's `merge` ref to its PR), silent when that fails; and,
   on an error, answers with a `deny` decision carrying `pr_kind`'s
   message. It is silent (no answer, as `pr-size --hook`) on any other
   command, on a title it can't read (one holding `$` or a backtick,

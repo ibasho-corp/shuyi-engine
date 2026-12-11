@@ -59,7 +59,7 @@ None.
   one step in `ci.yml`'s `lint` job that installs `cargo-deny` with
   `taiki-e/install-action` at the pin `ci.yml` already uses for
   `cargo-machete`, then loops over `site/tutorial/*/` with
-  `cargo deny --manifest-path <step>/Cargo.toml --config deny.toml
+  `cargo deny --all-features --manifest-path <step>/Cargo.toml --config deny.toml
   check advisories` (`--config` before `check`).
 - The `dependency-upkeep` skill's *An `advisory` issue* step 1 and its
   step 3 (*A requirement change*) name `update-locks`.

@@ -36,7 +36,7 @@ None.
 
 **In:**
 - `cargo xtask preflight`, warnings only, exit 0 unless it can't run:
-  - `cargo deny --manifest-path <m> --format json --config deny.toml
+  - `cargo deny --all-features --manifest-path <m> --format json --config deny.toml
     check advisories` (the root's `deny.toml`; `--config` before
     `check`, where newer cargo-deny reads it) over every kept
     `Cargo.lock`: a tracked `Cargo.lock` with a `Cargo.toml` beside it
@@ -48,10 +48,12 @@ None.
     and any open PR on an `advisory/` branch (`gh`), or, when neither
     exists, that one must be filed and worked first (the
     `dependency-upkeep` skill's *An `advisory` issue*, which says how to
-    file it), and which of this PR's jobs will fail until it lands, by
-    the lock: the root's fails `lint` (`ci.yml`), `fuzz/`'s the `fuzz`
-    jobs (`fuzz.yml`); any other lock fails no job today (3921 adds the
-    tutorial steps to `lint`), and the report says so;
+    file it), and which of this PR's jobs will fail until it lands, if
+    they run (CI's path filters skip them for some diffs, a ticket-only
+    PR's among them), by the lock: the root's fails `lint` (`ci.yml`),
+    `fuzz/`'s the `fuzz` jobs (`fuzz.yml`); any other lock fails no job
+    today (3921 adds the tutorial steps to `lint`), and the report says
+    so;
   - when a kept lock differs from `origin/main`'s (`git diff --quiet
     origin/main -- <lock>` fails: `main` moved since the branch was
     made), it doesn't report that lock clean: it says to merge
@@ -79,9 +81,12 @@ None.
 
 ## Implementation steps
 
-1. `crates/xtask/src/preflight.rs`: `git fetch origin main` (warn and go
-   on offline), then for each kept lock run `cargo deny --manifest-path
-   <m> check advisories` in the checkout. At a ticket's start the branch
+1. `crates/xtask/src/preflight.rs`: fetch `main` into `origin/main`
+   whatever `origin`'s fetch refspec maps (`git fetch --no-tags -q origin
+   +refs/heads/main:refs/remotes/origin/main`, as `fetch_main` in
+   `crates/xtask/src/ids.rs` does; reuse it), warning and going on
+   offline; then for each kept lock run the cargo-deny command above in
+   the checkout. At a ticket's start the branch
    is fresh from `origin/main`, so its locks are `main`'s; when a lock
    differs from `origin/main`'s (`git diff --quiet origin/main -- <lock>`
    fails), say so beside its result.
@@ -91,9 +96,11 @@ None.
    with `advisory/`, and `main`'s latest finished CI run's failed jobs.
 4. Print one short report; wire `preflight` into `main.rs`.
 5. Update the `work-ticket` skill's §2, right after the branch is made:
-   an advisory with an issue or PR: if the issue or the PR doesn't name
-   this advisory, comment it on the issue (and on the PR), so the fix
-   covers it; then go on, and expect the jobs the report names red until
+   an advisory with an issue or PR: if they don't name this advisory,
+   record it where the fix is tracked: a comment on the issue when one
+   is open (and on the PR when there is one); when only a PR exists, a
+   comment on the PR, and an issue filed as the `dependency-upkeep`
+   skill says, which the PR's body then names; then go on, and expect the jobs the report names red until
    it merges; none: file the issue and work it first (its
    own PR), then the ticket; a red job on `main`: don't spend a CI run
    or a fix of this PR on it. Run `pwsh -File
