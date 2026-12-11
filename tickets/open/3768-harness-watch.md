@@ -88,8 +88,10 @@ does no I/O):
   `closed_if`: what a harness would have to ship to close it, and
   `measures`: the 3716/3717 scores or `docs/ROADMAP.md` targets that
   show it helping), and a `not_parts` list: studio tickets that build no
-  part (the evals 3716 and 3717, the research 3766, the parked research
-  of the tier-3 app 3718, this ticket), each with why. Engine tickets
+  part (the evals 3716 and 3717, the research 3766 and 3721, the parked
+  research of the tier-3 app 3718, this ticket), each with why. The mod's
+  entry names the build tickets 3721's report files; until they exist it
+  names none, and the ledger check passes it. Engine tickets
   that stay in the engine (3707's answers with a ref and `--since`, for
   one) are in neither: they are no Crew part. Seeded from the table under *Implementation steps*, step 2.
 - **The sources**, `watch/sources.ron`: each feed or page, its kind
@@ -194,14 +196,14 @@ weekly digest and the backfill (steps 6–7) into a new Crew ticket.
    | planner | 3701, 3720 | nothing says which tickets may run now, holds apart two that write the same thing, or doubts a blocker | a task graph over the repository's own work items with ready lists and conflict edges |
    | claims and live state | 3703 | sessions in different worktrees can't see what the others hold | shared claims or locks between sessions on one repository |
    | landing | 3704 | nothing lands parallel branches one by one, each tested on the last | a local merge queue |
-   | status and the charter | 3705 | a compaction drops a standing decision silently | state that survives compaction and refuses a change against a dropped decision |
+   | status and the charter | 3705 | a compaction drops the work's status (what runs, what is claimed, what is blocked, what is next) and a standing decision silently | both: the work's status rebuilt after a compaction in one answer, and a change against a dropped decision refused |
    | context packs | 3706 | a worker starts from too much or too little | context chosen per task within a budget |
    | conductor | 3708, 3719 | one chat can't run several workers, one ticket each, up to the user's agent count | sessions that start, track and gather sessions, with one branch each |
    | messages between runs | 3730, 3731, 3751, 3752 | a running session can't tell another what it found, or wait on its merge | messages between running sessions, and a wake on another's merge |
    | the loop | 3732, 3742 | nothing runs work in idle time or learns from finished runs | scheduled or background agents, retros over past sessions |
    | a project's items and questions | 3709, 3710, 3712, 3715, 3736, 3737 | the harness asks questions in code words at one level for everyone | questions routed by the user's chosen level; a memory of taste |
    | evidence and protocols | 3714, 3739 | "done" isn't checked against each acceptance line | a verifier of acceptance criteria |
-   | the mod | 3721 | the harness's pane can't show the work graph or the game | plugin surfaces for panes, bands and hooks |
+   | the mod | its build tickets, which 3721's report files | the harness's pane can't show the work graph or the game | plugin surfaces for panes, bands and hooks |
 
 3. `watch fetch` and its cursor, for the four source kinds.
 4. The triage prompt, `watch/verdict.schema.json`, and the check that
