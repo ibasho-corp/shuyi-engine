@@ -230,4 +230,5 @@ Coordinated: 3571 (#855 also edits `ci.yml`'s `sound-give-up` job and `main.rs`,
 Coordinated: 3084 (#852 also edits `ci.yml`'s `sound-give-up` job, apart from `eval`; whichever lands second merges `main`)
 Coordinated: 3928 (#866 also edits `ci.yml`'s `export` job, apart from `eval`; whichever lands second merges `main`)
 Coordinated: 3921 (#869 also edits `ci.yml`'s `lint` job and `main.rs`, apart from `eval`'s; whichever lands second merges `main`)
+Coordinated: 3931 (it also edits `crates/xtask/src/main.rs`, one `#[cfg(test)]` mod line apart from `eval-reference`'s; whichever lands second merges `main`)
 Follow-ups: 3930
