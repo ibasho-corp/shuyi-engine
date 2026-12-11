@@ -139,6 +139,10 @@ None.
   go there, and `shuyi-cli` gets `symbols = ["shuyi-contract/symbols"]`
   so a game names one crate; if not, put them on `shuyi-cli`, and 3517
   moves them with `crash.rs` and keeps the forwarding feature.
+- How the eval's job runs once it runs (its legs, the plain templates'
+  checks): 3924. **Either order with 3924:** if 3924 is done, `eval` is
+  a matrix of legs: put the `if:` on `needs.changes.outputs.eval` on the
+  matrix job; if not, put it on the single job, and 3924 keeps it.
 - Changing what the eval grades, or what the weekly run mutates
   (`.cargo/mutants.toml`).
 - A check of PR bodies against the printed block.
