@@ -123,7 +123,9 @@ mod tests {
     fn a_threads_reading_counts_only_its_own_calls() {
         use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
         let (stop, made) = (AtomicBool::new(false), AtomicU64::new(0));
-        std::thread::scope(|scope| {
+        // Read inside the scope, checked after it: the worker is stopped
+        // before any assertion can fail, so a failure never hangs the scope.
+        let (idle, own) = std::thread::scope(|scope| {
             scope.spawn(|| {
                 while !stop.load(Ordering::Relaxed) {
                     drop(std::hint::black_box(vec![1u8; 64]));
@@ -136,15 +138,14 @@ mod tests {
             while made.load(Ordering::Relaxed) < 1000 {
                 std::hint::spin_loop();
             }
-            assert_eq!(thread_reading().unwrap(), ThreadCalls::new());
-            let block = std::hint::black_box(vec![1u8; 32]);
-            drop(block);
-            assert_eq!(
-                thread_reading().unwrap(),
-                ThreadCalls::new().with_allocs(1).with_frees(1)
-            );
+            let idle = thread_reading();
+            drop(std::hint::black_box(vec![1u8; 32]));
+            let own = thread_reading();
             stop.store(true, Ordering::Relaxed);
+            (idle, own)
         });
+        assert_eq!(idle, Some(ThreadCalls::new()));
+        assert_eq!(own, Some(ThreadCalls::new().with_allocs(1).with_frees(1)));
     }
 
     /// The tag of `name`, a span's, unique to the test that asks.

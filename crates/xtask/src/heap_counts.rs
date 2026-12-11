@@ -16,10 +16,13 @@ const WHOLE_PROCESS: &str = concat!("global::", "reading(");
 const ROOTS: &[&str] = &["crates", "examples", "templates"];
 
 /// Whether `path` is a test file: under a `tests` folder, or a
-/// `tests.rs`.
+/// `tests.rs` or `*_tests.rs`.
 fn is_test_file(path: &Path) -> bool {
     path.extension().is_some_and(|e| e == "rs")
-        && (path.file_name().is_some_and(|n| n == "tests.rs")
+        && (path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n == "tests.rs" || n.ends_with("_tests.rs"))
             || path.components().any(|c| c.as_os_str() == "tests"))
 }
 
@@ -93,12 +96,17 @@ mod tests {
         )
         .unwrap();
         fs::write(src.join("tests.rs"), format!("\n\n{call}")).unwrap();
+        fs::write(src.join("chain_tests.rs"), &call).unwrap();
         fs::write(src.join("lib.rs"), &call).unwrap();
         let found = offenders(&dir);
         fs::remove_dir_all(&dir).unwrap();
         assert_eq!(
             found,
-            ["crates/a/src/tests.rs:3", "crates/a/tests/alloc.rs:2"]
+            [
+                "crates/a/src/chain_tests.rs:1",
+                "crates/a/src/tests.rs:3",
+                "crates/a/tests/alloc.rs:2"
+            ]
         );
     }
 }
