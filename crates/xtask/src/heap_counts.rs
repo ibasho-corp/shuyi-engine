@@ -1,0 +1,104 @@
+//! The guard of ticket 3929: no test of the workspace counts the heap's
+//! calls with the global counter's whole-process reading. A test always
+//! has another thread beside it (the test harness's main thread, which
+//! allocates while the test runs), so an exact count of the process's
+//! calls fails when that thread's work lands inside the window: on Linux
+//! CI, "a render allocated", 4 for 0 (PR #870). A test counts its own
+//! thread's calls with `global::thread_reading` instead.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// What a test file must not call: built here, so this file isn't one.
+const WHOLE_PROCESS: &str = concat!("global::", "reading(");
+
+/// The folders whose test files are read, from the repository's root.
+const ROOTS: &[&str] = &["crates", "examples", "templates"];
+
+/// Whether `path` is a test file: under a `tests` folder, or a
+/// `tests.rs`.
+fn is_test_file(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e == "rs")
+        && (path.file_name().is_some_and(|n| n == "tests.rs")
+            || path.components().any(|c| c.as_os_str() == "tests"))
+}
+
+/// Every `.rs` file under `dir`, `target` folders left out.
+fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            if path.file_name().is_some_and(|n| n != "target") {
+                rust_files(&path, found);
+            }
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            found.push(path);
+        }
+    }
+}
+
+/// The test files under `root`'s [`ROOTS`] that call the whole-process
+/// reading, each with its first line that does, as `path:line` with `/`
+/// between its folders.
+pub fn offenders(root: &Path) -> Vec<String> {
+    let mut files = Vec::new();
+    for dir in ROOTS {
+        rust_files(&root.join(dir), &mut files);
+    }
+    files.sort();
+    files
+        .iter()
+        .filter(|path| is_test_file(path.strip_prefix(root).unwrap_or(path)))
+        .filter_map(|path| {
+            let text = fs::read_to_string(path).ok()?;
+            let line = text.lines().position(|l| l.contains(WHOLE_PROCESS))?;
+            let shown = path.strip_prefix(root).unwrap_or(path).display();
+            let shown = shown.to_string().replace('\\', "/");
+            Some(format!("{shown}:{}", line + 1))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn no_test_counts_every_threads_calls() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let found = offenders(&root);
+        assert!(
+            found.is_empty(),
+            "a test counts the whole process's heap calls, which the test harness's \
+             own thread adds to: count this thread's with `global::thread_reading` \
+             (ticket 3929): {found:?}"
+        );
+    }
+
+    #[test]
+    fn a_test_file_that_reads_the_whole_process_is_found() {
+        let dir = std::env::temp_dir().join(format!("xtask-heap-counts-{}", std::process::id()));
+        let tests = dir.join("crates/a/tests");
+        fs::create_dir_all(&tests).unwrap();
+        let src = dir.join("crates/a/src");
+        fs::create_dir_all(&src).unwrap();
+        let call = format!("    let n = {WHOLE_PROCESS}).unwrap().allocs;\n");
+        fs::write(tests.join("alloc.rs"), format!("fn f() {{\n{call}}}\n")).unwrap();
+        fs::write(
+            tests.join("fine.rs"),
+            "fn f() { global::thread_reading(); }\n",
+        )
+        .unwrap();
+        fs::write(src.join("tests.rs"), format!("\n\n{call}")).unwrap();
+        fs::write(src.join("lib.rs"), &call).unwrap();
+        let found = offenders(&dir);
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            found,
+            ["crates/a/src/tests.rs:3", "crates/a/tests/alloc.rs:2"]
+        );
+    }
+}

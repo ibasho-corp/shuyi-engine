@@ -14,7 +14,10 @@
 //!   ([`CountingAlloc::take_allocs`]) gives the calls since the last.
 //!
 //! A global allocator counts the **whole process**: every thread's
-//! allocations count, not only the game's.
+//! allocations count, not only the game's. Each thread's own calls are
+//! counted too ([`calls`]): a test that says what it runs allocates
+//! nothing reads those, since the test harness's own thread allocates
+//! beside it (ticket 3929).
 //!
 //! **Debug builds count; release builds don't.** `shuyi-app` and
 //! `shuyi-cli` turn on `global`, so a game's debug build and its tool
@@ -63,7 +66,7 @@ mod counter;
 #[cfg(feature = "global")]
 pub mod global;
 
-pub use counter::{CountingAlloc, Tagged, Untagged, tags};
+pub use counter::{CountingAlloc, Tagged, Untagged, calls, tags};
 
 /// What a [`CountingAlloc`] counted, read at once
 /// ([`CountingAlloc::counts`]). Build it with [`Counts::new`] (ADR-0039).
@@ -101,6 +104,43 @@ impl Counts {
     #[must_use]
     pub const fn with_allocs(mut self, allocs: u32) -> Self {
         self.allocs = allocs;
+        self
+    }
+}
+
+/// One thread's calls to a [`CountingAlloc`] since its last reading
+/// ([`calls::take`]): never another thread's. Build it with
+/// [`ThreadCalls::new`] (ADR-0039).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ThreadCalls {
+    /// Its calls to `alloc`, `alloc_zeroed` and `realloc`.
+    pub allocs: u32,
+    /// Its calls to `dealloc`.
+    pub frees: u32,
+}
+
+impl ThreadCalls {
+    /// No call.
+    pub const fn new() -> Self {
+        Self {
+            allocs: 0,
+            frees: 0,
+        }
+    }
+
+    /// The same calls, with `allocs` to `alloc`, `alloc_zeroed` and
+    /// `realloc`.
+    #[must_use]
+    pub const fn with_allocs(mut self, allocs: u32) -> Self {
+        self.allocs = allocs;
+        self
+    }
+
+    /// The same calls, with `frees` to `dealloc`.
+    #[must_use]
+    pub const fn with_frees(mut self, frees: u32) -> Self {
+        self.frees = frees;
         self
     }
 }
@@ -154,7 +194,17 @@ impl TagCounts {
 
 #[cfg(test)]
 mod tests {
-    use super::{Counts, TagCounts, tags};
+    use super::{Counts, TagCounts, ThreadCalls, tags};
+
+    #[test]
+    fn thread_calls_build_what_a_literal_built() {
+        let literal = ThreadCalls {
+            allocs: 3,
+            frees: 2,
+        };
+        assert_eq!(ThreadCalls::new().with_allocs(3).with_frees(2), literal);
+        assert_eq!(ThreadCalls::new(), ThreadCalls::default());
+    }
 
     #[test]
     fn counts_build_what_a_literal_built() {

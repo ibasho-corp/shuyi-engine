@@ -1,16 +1,17 @@
 //! What walking a message costs (ticket 2268): a select on `device` and a
 //! `{name}` filled with text allocate nothing when their values are lent
 //! ([`Message::walk_lent`]), nor do a number, a character and an integer
-//! too big for an `i64`. One test: the heap counter is the whole
-//! process's, so nothing runs beside it.
+//! too big for an `i64`. It counts this thread's own calls
+//! (`global::thread_reading`): the test harness's thread allocates beside
+//! it (ticket 3929).
 
 use shuyi_alloc_count::global;
 use shuyi_assets::message::{Message, Piece, ToArg};
 
-/// The heap's calls since the last reading: only a build that counts runs
-/// this test.
+/// This thread's calls to the heap since the last reading: only a build
+/// that counts runs this test.
 fn allocs() -> u32 {
-    global::reading()
+    global::thread_reading()
         .unwrap_or_else(|| panic!("this build doesn't count"))
         .allocs
 }
