@@ -296,17 +296,23 @@ fn split_expressions(text: &str) -> (Vec<&str>, String) {
     (expressions, literal)
 }
 
-/// The matrix values one expression names, by `.` or by `['…']`.
+/// The matrix values one expression names, by `.` or by `['…']`. A
+/// `matrix` inside a quoted string is text, not a reference.
 fn matrix_references(expression: &str) -> Vec<String> {
     let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-';
+    let masked = mask_strings(expression);
     let mut names = Vec::new();
-    let mut rest = expression;
-    while let Some(at) = rest.find("matrix") {
-        let before = rest[..at].chars().next_back();
-        rest = &rest[at + "matrix".len()..];
+    let mut from = 0;
+    while let Some(found) = masked[from..].find("matrix") {
+        let at = from + found;
+        from = at + "matrix".len();
+        let before = masked[..at].chars().next_back();
         if before.is_some_and(|c| is_name(c) || c == '.') {
             continue;
         }
+        // The name is read from the expression itself: an index's quoted
+        // name is masked.
+        let rest = &expression[from..];
         let name: String = if let Some(dotted) = rest.strip_prefix('.') {
             dotted.chars().take_while(|c| is_name(*c)).collect()
         } else if let Some(indexed) = rest.trim_start().strip_prefix('[') {
@@ -323,6 +329,24 @@ fn matrix_references(expression: &str) -> Vec<String> {
         }
     }
     names
+}
+
+/// `expression` with the text of its single-quoted strings blanked, each
+/// character by as many spaces as its bytes, so offsets stay the same.
+fn mask_strings(expression: &str) -> String {
+    let mut masked = String::with_capacity(expression.len());
+    let mut quoted = false;
+    for c in expression.chars() {
+        if c == '\'' {
+            quoted = !quoted;
+            masked.push(c);
+        } else if quoted {
+            masked.extend(std::iter::repeat_n(' ', c.len_utf8()));
+        } else {
+            masked.push(c);
+        }
+    }
+    masked
 }
 
 /// A scalar's text: a string as it is, a number or a bool as written.
@@ -531,6 +555,12 @@ mod tests {
             ["step"]
         );
         assert_eq!(matrix_names("${{ format('it''s }}', matrix.os) }}"), ["os"]);
+        // A quoted string's text is a constant, not a reference.
+        assert_eq!(
+            matrix_names("${{ '}}matrix.step' }}-${{ format('matrix.os') }}"),
+            Vec::<String>::new()
+        );
+        assert_eq!(matrix_names("${{ matrix['step'] }}"), ["step"]);
     }
 
     #[test]
