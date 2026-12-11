@@ -35,10 +35,18 @@ docs don't say how it detects shared files or whether it says why).
 **From the retro of PRs #720–#830 (2026-12-04):** a wave holds tickets
 back on 3568's `apart`, whose priors nothing has measured yet. On its
 own trial (3568's notes) it held 0 of 500 ticket-and-PR pairs apart and
-17 of 45 ticket pairs. So this ticket waits for 3571, whose backtest
-says which `apart` reasons can be trusted. 3571 lists them in
+17 of 45 ticket pairs. 3571's backtest says which `apart` reasons can
+be trusted. 3571 lists them in
 `tools/conflict-precision.ron` and marks an `apart` with such a reason
 `trusted`.
+
+**From 3571 (done):** `tickets conflicts` marks an `apart` `trusted`
+(`trusted: true` in its JSON, `apart (trusted: …)` in its text) by
+`tools/conflict-precision.ron`, which `cargo xtask conflict-report
+--write-precision` writes. On the report to 2026-12-05 (1,496 replayed
+pairs, 219 conflicted) no kind reached 500 permille (`Exclusive` 130 over
+169 pairs held apart, a word 178 over 28, the score 178 over 285), so no
+`apart` is trusted today and the `work-ticket` skill switches on none.
 
 ## Nick input
 

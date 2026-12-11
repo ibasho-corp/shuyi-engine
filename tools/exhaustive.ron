@@ -16,9 +16,18 @@
 //     `closed` or `private` (ADR-0195, ticket 3556 and the tickets it split
 //     off, one a crate); the last of them takes the kind away. This list
 //     only shrinks: the check fails an `open` path the base's file lacks.
-// - A type argued out of `open` has a `//` comment above its line saying
-//   why it can't grow, in words a reader can check: its fields are its whole
-//   meaning, the set is closed, no game builds it.
+// - Each `plain`, `closed` or `private` path sits under a `//` comment
+//   saying why it can't grow, in words a reader can check: its fields are
+//   its whole meaning, the set is closed, no game builds it (ADR-0195 §1).
+//   The check fails one that doesn't (`exhaustive::reasons`, ADR-0209): a
+//   block of `//` lines, each starting its line, covers every path after
+//   it up to the next block, a blank line or the list's `]`, so one reason
+//   may head a group of like types. A comment at a line's end covers
+//   nothing.
+// - `// Not argued yet` marks the paths argued before ADR-0195 asked for a
+//   reason, and names the ticket that gives them one (3934 to 3938). It is
+//   no reason, and its paths only shrink: the check fails a path under it
+//   that the base's file gave a reason, listed `open` or didn't list.
 // - A new type that may grow is `#[non_exhaustive]` with a constructor, and
 //   stays out of this file. A `private` type's constructors are held to
 //   ADR-0151 as a `#[non_exhaustive]` type's are (tools/constructors.ron).
@@ -31,6 +40,7 @@
     crates: {
         "shuyi-core": (
             plain: [
+                // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
                 "shuyi_core::ActionId", "shuyi_core::Angle", "shuyi_core::CharacterId", "shuyi_core::ContentHash",
                 "shuyi_core::Fixed", "shuyi_core::FxRect", "shuyi_core::FxVec2", "shuyi_core::angle::Angle",
                 "shuyi_core::fx::Fixed", "shuyi_core::fx::FxRect", "shuyi_core::fx::FxVec2",
@@ -47,6 +57,7 @@
                 "shuyi_core::prelude::tick::ActionId", "shuyi_core::tick::ActionId",
             ],
             closed: [
+                // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
                 "shuyi_core::Dir", "shuyi_core::Part", "shuyi_core::Solve", "shuyi_core::bots::playtest::GapVerdict",
                 "shuyi_core::bots::playtest::MedianVerdict", "shuyi_core::bots::playtest::Want",
                 "shuyi_core::grid::Dir", "shuyi_core::made::Part", "shuyi_core::prelude::Dir",
@@ -55,6 +66,7 @@
                 "shuyi_core::toy::DotEvent",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
                 "shuyi_core::Arena", "shuyi_core::Id", "shuyi_core::arena::Arena", "shuyi_core::arena::Id",
                 "shuyi_core::arena::Ids", "shuyi_core::arena::Iter", "shuyi_core::arena::IterMut",
                 "shuyi_core::prelude::Arena", "shuyi_core::prelude::Id",
@@ -99,6 +111,7 @@
                 // 2231: a frame is what it shows and for how long, its whole
                 // meaning; the set's format is a unit struct.
                 "shuyi_assets::anim::AnimationSetRon", "shuyi_assets::anim::ClipFrame",
+                // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::ContentErrors", "shuyi_assets::atlas::Placed", "shuyi_assets::audio::AudioManifestRon",
                 "shuyi_assets::audio::Flac", "shuyi_assets::audio::Mp3", "shuyi_assets::audio::OggVorbis",
                 "shuyi_assets::audio::Track", "shuyi_assets::audio::Wav", "shuyi_assets::bitmap::OneBitFile",
@@ -120,12 +133,14 @@
                 // 2231: a clip's orders (forward, reverse, ping-pong) and its
                 // repeats (for ever, once, n times), the sets ADR-0004 §3 names.
                 "shuyi_assets::anim::Direction", "shuyi_assets::anim::Repeat",
+                // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::cinematic::Length", "shuyi_assets::dialogue::NoDirective",
                 "shuyi_assets::dialogue::Present", "shuyi_assets::dialogue::Side", "shuyi_assets::grid_map::NoFeature",
                 "shuyi_assets::lang::LineText", "shuyi_assets::lang::MadeBy", "shuyi_assets::onebit::Severity",
                 "shuyi_assets::pack::Content", "shuyi_assets::voice::MadeBy",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
                 "shuyi_assets::atlas::Page", "shuyi_assets::bitmap::Bitmap", "shuyi_assets::bitmap::OneBitPicture",
@@ -151,6 +166,7 @@
         ),
         "shuyi-ui": (
             plain: [
+                // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
                 "shuyi_ui::dialogue::Plain", "shuyi_ui::dialogue::player::Plain", "shuyi_ui::frame::Cell",
                 "shuyi_ui::frame::ConsoleSpec", "shuyi_ui::frame::Rect", "shuyi_ui::frame::Rgb",
@@ -166,6 +182,7 @@
                 "shuyi_ui::toy::Menu", "shuyi_ui::toy::grid::Letters", "shuyi_ui::toy::grid::Terrain",
             ],
             closed: [
+                // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::FileDrops", "shuyi_ui::FilePicker", "shuyi_ui::IdleMotion", "shuyi_ui::KeyPrompt",
                 "shuyi_ui::Keyboard", "shuyi_ui::ctx::IdleMotion", "shuyi_ui::ctx::KeyPrompt",
                 "shuyi_ui::ctx::Keyboard", "shuyi_ui::dialogue::Step", "shuyi_ui::dialogue::text_box::Step",
@@ -181,6 +198,7 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::BasicData", "shuyi_ui::Ctx", "shuyi_ui::FrameInput", "shuyi_ui::Game",
                 "shuyi_ui::HurryClock", "shuyi_ui::ScreenResult", "shuyi_ui::ScreenStack",
                 "shuyi_ui::audio::AudioQueue", "shuyi_ui::audio::DuckState", "shuyi_ui::audio::Gain",
@@ -240,14 +258,17 @@
         ),
         "shuyi-platform": (
             plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_platform::Millis", "shuyi_platform::Silent", "shuyi_platform::audio::Silent",
                 "shuyi_platform::audio::player::Unsupported", "shuyi_platform::platform::Millis",
             ],
             closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_platform::FrameOutcome", "shuyi_platform::app::FrameOutcome",
                 "shuyi_platform::prelude::test::Stamps", "shuyi_platform::session::Stamps",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_platform::App", "shuyi_platform::BasicGame", "shuyi_platform::app::App",
                 "shuyi_platform::audio::CopyId", "shuyi_platform::audio::cues::CopyId",
                 "shuyi_platform::audio::cues::Cues", "shuyi_platform::audio::player::Player",
@@ -264,12 +285,14 @@
         ),
         "shuyi-app": (
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_app::OpenedPack", "shuyi_app::capture::Report", "shuyi_app::pads::PadInput",
                 "shuyi_app::net::WsClient", "shuyi_app::render::Renderer", "shuyi_app::storage::FileStorage",
             ],
         ),
         "shuyi-cli": (
             plain: [
+                // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.
                 "shuyi_cli::GameArg", "shuyi_cli::app_info::Icon", "shuyi_cli::check_text::Hit",
                 "shuyi_cli::contract::SchemaFile", "shuyi_cli::contract::VersionLine",
                 "shuyi_cli::contract::changes::Curl", "shuyi_cli::contract::doctor::ThisMachine", "shuyi_cli::contract::export::FileSize",
@@ -291,12 +314,14 @@
             closed: [
                 // RFC 6902's operations the scene's patch uses: add, remove, replace.
                 "shuyi_cli::contract::diff::PatchOp",
+                // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.
                 "shuyi_cli::contract::export::Ci", "shuyi_cli::contract::target::Level", "shuyi_cli::export::InCi",
                 "shuyi_cli::export::disclosure::Panic", "shuyi_cli::mcp::ShownScene", "shuyi_cli::prelude::Level",
                 "shuyi_cli::private_assets::Mode",
                 "shuyi_cli::project::WasmOptRule", "shuyi_cli::refs::NotCreated", "shuyi_cli::template::Pick", "shuyi_cli::template::When",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.
                 "shuyi_cli::BasicTools", "shuyi_cli::basic::BasicTools", "shuyi_cli::contract::attach::serve::Bridge",
                 "shuyi_cli::contract::clip::Pick",
                 "shuyi_cli::contract::docs::index::Index",
@@ -310,12 +335,15 @@
         ),
         "shuyi-sound": (
             plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_sound::mix::Full",
             ],
             closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_sound::Channels", "shuyi_sound::pcm::Channels",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_sound::Pcm", "shuyi_sound::PcmSource", "shuyi_sound::SharedSource",
                 "shuyi_sound::flac::FlacSource", "shuyi_sound::mix::Mixer", "shuyi_sound::mix::Region",
                 "shuyi_sound::mix::SoundId", "shuyi_sound::mix::StreamId", "shuyi_sound::mix::VoiceId",
@@ -327,15 +355,18 @@
         ),
         "shuyi-sound-out": (
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_sound_out::HandOut", "shuyi_sound_out::HandTo", "shuyi_sound_out::Output",
                 "shuyi_sound_out::convert::Boundary",
             ],
         ),
         "shuyi-playdate": (
             closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_playdate::audio::Clip", "shuyi_playdate::audio::Playing",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_playdate::Driver", "shuyi_playdate::Playdate", "shuyi_playdate::audio::FileClip",
                 "shuyi_playdate::audio::Speaker", "shuyi_playdate::backend::Playdate",
                 "shuyi_playdate::display::Screen", "shuyi_playdate::driver::Driver", "shuyi_playdate::input::PadInput",
@@ -344,17 +375,21 @@
         ),
         "shuyi-alloc-count": (
             plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_alloc_count::Untagged",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_alloc_count::CountingAlloc", "shuyi_alloc_count::Tagged",
             ],
         ),
         "shuyi-embed": (
             plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_embed::Entry",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_embed::Table",
             ],
             open: [
@@ -363,6 +398,7 @@
         ),
         "shuyi-script": (
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_script::Runtime", "shuyi_script::Script",
             ],
             open: [
@@ -371,13 +407,16 @@
         ),
         "shuyi-net": (
             plain: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::PeerId", "shuyi_net::director::RoomId", "shuyi_net::room::Full",
                 "shuyi_net::room::testing::Dot", "shuyi_net::room::testing::Dots",
             ],
             closed: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::Channel", "shuyi_net::room::testing::DotEvent",
             ],
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::MemoryEndpoint", "shuyi_net::MemoryNetwork", "shuyi_net::director::Director",
                 "shuyi_net::room::Room", "shuyi_net::room::RoomClient",
             ],
@@ -387,11 +426,13 @@
         ),
         "shuyi-procgen": (
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_procgen::Noise", "shuyi_procgen::noise::Noise",
             ],
         ),
         "shuyi-server": (
             private: [
+                // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_server::Handle", "shuyi_server::Server",
             ],
         ),

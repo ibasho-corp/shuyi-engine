@@ -95,12 +95,36 @@ so discipline here is the whole quality system.
   for. Neither `docs/ROADMAP.md` nor `tickets/README.md` needs reading
   whole for the pick.
 - **Check it may run beside the open PRs** before starting: `cargo xtask
-  tickets conflicts <picked> --open` (ticket 3568). When it says `apart`
-  against a PR, pick another ready ticket and tell the user why in one
-  sentence, from its reason (`apart from #812: both write
-  registry:contract-version`). A ticket the user named is still worked:
-  tell the user what it said, in one sentence. A warning that `gh`
-  failed leaves the PRs out: say so.
+  tickets conflicts <picked> --open` (ticket 3568). An `apart` switches
+  tickets only when it is marked `trusted`: its kind of reason measured a
+  precision of at least 0.5 on the later half of the replayed history
+  (`tools/conflict-precision.ron`, written by `cargo xtask
+  conflict-report --write-precision`, ticket 3571), and an `Exclusive`
+  resource held at least 4 pairs apart there. Then pick another ready
+  ticket and tell the user why in one sentence, from its reason and its
+  precision. Any other `apart` is reported, with its reason, in the one
+  sentence about the pick (`apart from #812: both write
+  registry:contract-version, not trusted`), and the session keeps its
+  pick. The kinds, as the report to 2026-12-05 measured them (1,496
+  replayed pairs, 219 conflicted; the later half's base rate 0.146):
+  - an `Exclusive` resource: 0.130 over 169 pairs held apart;
+  - a word over `hold_lift_permille`: 0.178 over 28;
+  - a score at or over `hold_at_permille`: 0.178 over 285.
+
+  None reaches 0.5, so today no `apart` switches tickets. A ticket the
+  user named is worked even on a trusted `apart`: tell the user what it
+  said, in one sentence. `already open as #N` is no conflict: the ticket
+  is being worked in PR #N, so never start a second branch for it.
+  Pick another ready ticket and say so; for a ticket the user named,
+  ask whether to continue PR #N or leave it. To continue it, first leave
+  the ticket file here as it was: the PR's branch has its own version,
+  and §0 is redone there if it still needs it. If the file has
+  uncommitted changes, ask the user before discarding any of them. Then
+  check out its branch (`gh pr checkout <N>`) and skip §2's new
+  branch. Resume as §0.5 says from the ticket's `## Progress`; a ticket
+  already in `tickets/done/` has none, as it passed §5: read the PR's
+  body, its CI and its review comments, and resume at §6. A warning
+  that `gh` failed leaves the PRs out: say so.
 - **Never start a `Parked:` ticket** unless Nick has unparked it. If the
   user asks for one, say it's parked and why (its **Parked** note). Ask
   whether Nick wants it unparked.
@@ -390,7 +414,8 @@ overlap shows while both can still change course, not at the merge
   new public struct or enum left exhaustive is listed in
   `tools/exhaustive.ron` with its kind (`plain`, `closed` or `private`;
   ticket 2096), with a `//` comment saying why it can't grow:
-  `cargo xtask api` fails one that isn't listed. Before a crate's first
+  `cargo xtask api` fails one that isn't listed, or that no comment
+  covers (ADR-0209, the file's header). Before a crate's first
   release no exhaustive type stays `open`, and a rename keeps no
   deprecated alias (ADR-0195).
 

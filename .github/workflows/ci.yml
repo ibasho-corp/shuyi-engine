@@ -64,6 +64,28 @@ jobs:
       # Licenses, advisories, bans and sources (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2.1.3
         if: ${{ !cancelled() }}
+      # The tutorial steps' locks hold their own versions, which the
+      # workspace's `cargo deny` never sees (ticket 3921). Each step is
+      # checked against the root's deny.toml; one failing fails the step,
+      # after every step has run.
+      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+        if: ${{ !cancelled() }}
+        with:
+          tool: cargo-deny
+      - name: Tutorial steps' advisories
+        if: ${{ !cancelled() }}
+        run: |
+          failed=0
+          for step in site/tutorial/*/; do
+            [ -f "$step/Cargo.toml" ] || continue
+            echo "::group::$step"
+            if ! cargo deny --all-features --manifest-path "$step/Cargo.toml" --config deny.toml check advisories; then
+              echo "::error::${step}Cargo.lock holds a crate under an advisory"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
 
   # Pedantic: the workspace's lints (Cargo.toml) turn it on.
   clippy:
@@ -299,11 +321,18 @@ jobs:
   # the same public package for both, each copy's three marks naming its
   # recipient, none in the public package). `windows`, `linux` and `web` on every PR, `macos` on pushes to
   # main. Each leg runs export.yml, the byte-equal copy of the file a
-  # game's release runs (ticket 3050), so every PR runs it; the matrix is
+  # game's release runs (ticket 3050), so every PR runs it; the legs are
   # what `export --plan` says of each exporter (`host`, `container`). The
-  # Linux package builds in Valve's Steam Linux Runtime 3.0 ("sniper") SDK,
-  # Debian 11's glibc 2.31 the floor: `shuyi_cli::export::SNIPER`, which a
-  # test keeps equal to the image here.
+  # web and Linux exporters run in jobs of their own, `export-web` and
+  # `export-linux` (ticket 3926): `bench` reads their packages, and a
+  # job's `needs` on a matrix waits for every leg, Windows' and macOS's
+  # too. The Linux package builds in Valve's Steam Linux Runtime 3.0
+  # ("sniper") SDK, Debian 11's glibc 2.31 the floor:
+  # `shuyi_cli::export::SNIPER`, which a test keeps equal to the image here.
+  # The matrix has no `include`: each leg's host is its target, and GitHub
+  # applies `include` after `exclude`, so an entry for `macos` would add
+  # the leg back on every PR (ticket 3928; `cargo xtask check-pins`
+  # refuses such an entry).
   export:
     name: export (${{ matrix.target }})
     needs: changes
@@ -311,23 +340,37 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [windows, linux, web, macos]
+        target: [windows, macos]
         exclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON('[{"target":"macos"}]') }}
-        include:
-          - target: windows
-            host: windows
-          - target: linux
-            host: linux
-            container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
-          - target: web
-            host: linux
-          - target: macos
-            host: macos
     uses: ./.github/workflows/export.yml
     with:
       target: ${{ matrix.target }}
-      host: ${{ matrix.host }}
-      container: ${{ matrix.container || '' }}
+      host: ${{ matrix.target }}
+      container: ''
+      dir: examples/hello-grid
+      check: tools/export-check/ci.sh
+
+  export-web:
+    name: export-web
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/export.yml
+    with:
+      target: web
+      host: linux
+      container: ''
+      dir: examples/hello-grid
+      check: tools/export-check/ci.sh
+
+  export-linux:
+    name: export-linux
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    uses: ./.github/workflows/export.yml
+    with:
+      target: linux
+      host: linux
+      container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
       dir: examples/hello-grid
       check: tools/export-check/ci.sh
 
@@ -845,6 +888,7 @@ jobs:
         run: |
           if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
             -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
+            ':!crates/xtask/tests/fixtures/conflict-pairs.ron' \
             | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
             echo "::error::Giving up left these behind"
             exit 1
@@ -1276,8 +1320,8 @@ jobs:
   # every task with a reference graded on fresh games, so a change that
   # breaks one shows, and box-pushing's and tic-tac-toe's plain templates
   # graded to show their checks can fail (`Check` passes, every `Scene`
-  # fails; ticket 3422). It runs in the image the `export` job's `linux`
-  # leg builds in (`shuyi_cli::export::SNIPER`), so the `Export("linux")`
+  # fails; ticket 3422). It runs in the image the `export-linux` job
+  # builds in (`shuyi_cli::export::SNIPER`), so the `Export("linux")`
   # checks build, with that image's glibc floor. git and jq are installed
   # before the checkout: with git there, it clones (the line count diffs
   # with git, and the grader reads the commit with `git rev-parse`). In a
@@ -1544,7 +1588,7 @@ jobs:
   # The performance budgets (ticket 3008, ADR-0008 §6, ADR-0081): `shuyi
   # bench` plays Hello, Grid's scenarios under Valgrind's Callgrind and
   # gates each frame's instructions, the heap's peak and the web package
-  # (the `export` job's) against every target it ships on. Wall time is
+  # (the `export-web` job's) against every target it ships on. Wall time is
   # never a gate. It runs twice, and every frame's count must be the same
   # both times. The table goes in the job's summary. Then the toy's
   # fixtures: a frame that burns instructions fails on the Playdate naming
@@ -1553,11 +1597,11 @@ jobs:
   # twice, a leak fails naming its tag, loops never stopped fail naming
   # the counts, and a process id in the state fails `--twice` at the first
   # sample. Hello, Grid's long run is weekly (long-run.yml). Then the Linux
-  # package's launcher (tools/export-check/launcher.sh), on the `export`
-  # job's package.
+  # package's launcher (tools/export-check/launcher.sh), on the
+  # `export-linux` job's package.
   bench:
     name: bench
-    needs: [changes, export]
+    needs: [changes, export-web, export-linux]
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
@@ -1575,7 +1619,7 @@ jobs:
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: bench
-      - name: The web package the export job made
+      - name: The web package the export-web job made
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: package-web
@@ -1632,11 +1676,11 @@ jobs:
           expect 1 "pid: the second run differs from the first at frame 100" --twice --scenario pid --out dist/bench/pid-twice
           expect 0 "" --scenario pid --out dist/bench/pid
       # The Linux package's launcher (ticket 3361, ADR-0193), hosted here as
-      # this job needs `export` on an Ubuntu runner (ADR-0188): in Debian's
+      # this job needs `export-linux` on an Ubuntu runner (ADR-0188): in Debian's
       # slim image without ALSA's library it names it and exits 127, in a
       # dialog too; on the runner, with it, the packed release runs through
       # it and reads its pack and music folder beside its program.
-      - name: The Linux package the export job made
+      - name: The Linux package the export-linux job made
         if: ${{ !cancelled() }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1771,6 +1815,7 @@ jobs:
           RUSTFLAGS: ""
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask api --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title" --summary "$GITHUB_STEP_SUMMARY" --verdict "$RUNNER_TEMP/api-verdict"
       # Appendix A's table and the doc aliases held to the crates' rustdoc
       # (ticket 3413), on the nightly this job has.
@@ -1907,12 +1952,15 @@ jobs:
         run: ./scripts/sync-agent-skills.ps1 -Check
       # The PR's ticket is read from its title first (ticket 2051), as the
       # title is now: pr-title.yml re-runs this job after a retitle. Each
+      # read is recorded (`--notice`), so it can tell a job read an old one
+      # (ticket 3927). Each
       # ticket or ADR whose number HEAD^1 lacks needs its reservation's ref
       # on origin (ticket 3564): read anonymously, the repository is public.
       - name: Run ticket lint
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             title=$(bash scripts/pr-title.sh)
+            bash scripts/pr-title.sh --notice "$title"
             cargo xtask ticket-lint --pr-branch "$HEAD_REF" --pr-head-repo "$PR_HEAD_REPO" --pr-title "$title" --base HEAD^1
           else
             cargo xtask ticket-lint
@@ -1930,6 +1978,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
       # The docs map's rows as rules (ticket 3534, ADR-0149): a change to a
       # schema, the template, a format or a problem code changes its homes
@@ -1939,6 +1988,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
       - name: Check Markdown links
         run: cargo xtask check-links
@@ -2107,7 +2157,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, lint, clippy, test, checks, wasm, export, render, web-render, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site]
+    needs: [changes, lint, clippy, test, checks, wasm, export, export-web, export-linux, render, web-render, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:

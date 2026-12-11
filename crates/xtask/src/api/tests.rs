@@ -1291,7 +1291,10 @@ fn a_run_compares_every_crate_and_removes_the_base() {
     assert_eq!(
         ran[ran.len() - 2..],
         [
-            "head: git worktree remove --force target/api-base".to_string(),
+            format!(
+                "head: git worktree remove --force {}",
+                root.join(BASE_DIR).display()
+            ),
             "head: git worktree prune".to_string(),
         ]
     );
@@ -2437,6 +2440,72 @@ fn the_system_runner_runs_a_command() {
 }
 
 #[test]
+fn the_system_runner_names_a_folder_that_is_gone() {
+    let gone = std::env::temp_dir().join(format!("xtask-api-gone-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&gone);
+    let error = System.run(&gone, "git", &["--version"]).unwrap_err();
+    assert!(error.contains("is gone"), "{error}");
+    assert!(error.contains(&gone.display().to_string()), "{error}");
+}
+
+/// Ticket 3939: git finds the worktree `git worktree remove` names by the
+/// end of its path, among every worktree of the repository. The cleanup
+/// that starts a run must remove this checkout's base tree only, never
+/// another worktree's that is in the middle of its own run.
+#[test]
+fn the_cleanup_leaves_another_worktrees_base_alone() {
+    let scratch = std::env::temp_dir().join(format!("xtask-api-suffix-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&scratch);
+    let main = scratch.join("main");
+    let other = scratch.join("other");
+    fs::create_dir_all(&main).unwrap();
+    let git = |dir: &Path, args: &[&str]| {
+        let ran = System.run(dir, "git", args).unwrap();
+        assert!(ran.ok, "git {}: {}", args.join(" "), ran.stderr);
+    };
+    git(&main, &["init", "-q"]);
+    git(
+        &main,
+        &[
+            "-c",
+            "user.name=xtask",
+            "-c",
+            "user.email=xtask@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "start",
+        ],
+    );
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            &other.to_string_lossy(),
+        ],
+    );
+    git(&other, &["worktree", "add", "-q", "--detach", BASE_DIR]);
+
+    // `main` has no base tree: only `other`'s path ends in `target/api-base`.
+    remove_worktree(&main, &System);
+    assert!(
+        other.join(BASE_DIR).join(".git").exists(),
+        "another worktree's base tree was removed"
+    );
+
+    // Its own is still removed, the other's still left.
+    git(&main, &["worktree", "add", "-q", "--detach", BASE_DIR]);
+    remove_worktree(&main, &System);
+    assert!(!main.join(BASE_DIR).exists());
+    assert!(other.join(BASE_DIR).join(".git").exists());
+    let _ = fs::remove_dir_all(&scratch);
+}
+
+#[test]
 fn ci_installs_the_pinned_tools_and_nightly() {
     let ci = include_str!("../../../../.github/workflows/ci.yml");
     for pinned in [
@@ -2842,7 +2911,7 @@ fn list_image_rect(root: &Path) {
     fs::create_dir_all(root.join("tools")).unwrap();
     fs::write(
         root.join(exhaustive::FILE),
-        "(crates: {\"shuyi-assets\": (plain: [\"shuyi_assets::ImageRect\"])})",
+        "(crates: {\"shuyi-assets\": (plain: [\n    // Its four fields are its whole meaning.\n    \"shuyi_assets::ImageRect\",\n])})",
     )
     .unwrap();
 }
@@ -2944,14 +3013,20 @@ fn a_run_judges_a_private_types_constructor_that_returns_a_result() {
     // Listed `plain`, its constructor isn't judged.
     write_exhaustive(
         &root,
-        r#"(crates: {"shuyi-ui": (plain: ["shuyi_ui::audio::Samples"])})"#,
+        r#"(crates: {"shuyi-ui": (plain: [
+            // Its fields are its whole meaning.
+            "shuyi_ui::audio::Samples",
+        ])})"#,
     );
     let outcome = run(&root, &Options::default(), &fake);
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
     // Listed `private`, it is (ticket 3556).
     write_exhaustive(
         &root,
-        r#"(crates: {"shuyi-ui": (private: ["shuyi_ui::audio::Samples"])})"#,
+        r#"(crates: {"shuyi-ui": (private: [
+            // A private field: no game builds it by literal.
+            "shuyi_ui::audio::Samples",
+        ])})"#,
     );
     let outcome = run(&root, &Options::default(), &fake);
     assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
@@ -3003,6 +3078,14 @@ fn a_run_with_a_new_unlisted_exhaustive_type_fails_and_shows_its_path() {
         "{:?}",
         outcome.errors
     );
+    // And the listed one has no reason (ticket 3933).
+    assert!(
+        outcome.errors[0].contains(
+            "`shuyi_core::grid::Pos` is listed `plain` in tools/exhaustive.ron with no `//` comment"
+        ),
+        "{:?}",
+        outcome.errors
+    );
     assert!(
         outcome
             .summary
@@ -3023,7 +3106,8 @@ fn a_run_passes_with_every_exhaustive_type_listed() {
     let root = temp_root("exhaustive-listed");
     write_exhaustive(
         &root,
-        r#"(crates: {"shuyi-core": (plain: ["shuyi_core::grid::Pos", "shuyi_core::gauge::Gauge"])})"#,
+        "(crates: {\"shuyi-core\": (plain: [\n    // Plain values: the fields are the whole \
+         meaning.\n    \"shuyi_core::grid::Pos\", \"shuyi_core::gauge::Gauge\",\n])})",
     );
     let outcome = run(&root, &Options::default(), &exhaustive_run(&root));
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
@@ -3039,7 +3123,10 @@ fn a_run_passes_with_every_exhaustive_type_listed() {
 fn a_run_fails_an_open_path_the_bases_file_lacks() {
     let root = temp_root("exhaustive-open");
     let head = r#"(crates: {"shuyi-core": (
-        plain: ["shuyi_core::grid::Pos"],
+        plain: [
+            // Its two fields are its whole meaning.
+            "shuyi_core::grid::Pos",
+        ],
         open: ["shuyi_core::gauge::Gauge"],
     )})"#;
     write_exhaustive(&root, head);

@@ -8,7 +8,8 @@
 //! the web and the Steam Deck.
 //!
 //! On desktop, `read_folder` reads a folder on disk (a player's mod) into
-//! a bundle layer the game lays over its own files. The web has no
+//! a bundle layer the game lays over its own files, and
+//! `read_folder_keeping` one without the files a filter refuses. The web has no
 //! folders, so it isn't there: there [`page::page_layer`] reads the files
 //! the page holds into one instead. In a build with debug tools the folders it
 //! reads are watched, and `watched_layer` gives the one `cargo shuyi run
@@ -260,7 +261,9 @@ pub use crate::audio::voice::read_manifest as read_voice_manifest;
 use crate::backend::Macroquad;
 pub use crate::crash::CrashReports;
 #[cfg(not(target_arch = "wasm32"))]
-pub use crate::folder::{FolderError, read_folder, read_watched_folder, watched_layer};
+pub use crate::folder::{
+    FolderError, read_folder, read_folder_keeping, read_watched_folder, watched_layer,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use crate::folder::{Watched, watched_file, watched_layers};
 use crate::pacing::{Pacer, WebFrame};

@@ -38,6 +38,9 @@ pub(crate) struct Watched {
     seen: BTreeMap<String, Stamp>,
     /// Whether it is watched in every build, not only with debug tools.
     always: bool,
+    /// Whether a file at a path in the layer is one of the folder's
+    /// ([`read_folder_keeping`](crate::read_folder_keeping)).
+    keep: fn(&str) -> bool,
 }
 
 impl Watched {
@@ -47,7 +50,7 @@ impl Watched {
     /// once.
     fn poll(&mut self, disk: &impl Disk, out: &mut Vec<String>) {
         for (path, stamp) in disk.scan(&self.root) {
-            if self.seen.get(&path) == Some(&stamp) {
+            if !(self.keep)(&path) || self.seen.get(&path) == Some(&stamp) {
                 continue;
             }
             match disk.read(&self.root, &path, self.max_file_bytes) {
@@ -73,13 +76,15 @@ static READ: Mutex<Vec<Watched>> = Mutex::new(Vec::new());
 static ALWAYS: AtomicBool = AtomicBool::new(false);
 
 /// Notes the folder at `root`, read into `layer` after its files were seen
-/// as `seen`, for the backend's [`Poller`]: in every build if `always`.
+/// as `seen`, for the backend's [`Poller`]: in every build if `always`,
+/// with only the files whose path `keep` accepts.
 pub(crate) fn note_folder(
     root: &Path,
     layer: Layer,
     max_file_bytes: u64,
     seen: BTreeMap<String, Stamp>,
     always: bool,
+    keep: fn(&str) -> bool,
 ) {
     let watched = Watched {
         root: root.to_path_buf(),
@@ -87,6 +92,7 @@ pub(crate) fn note_folder(
         max_file_bytes,
         seen,
         always,
+        keep,
     };
     if always {
         ALWAYS.store(true, Ordering::Relaxed);
@@ -304,6 +310,16 @@ mod tests {
     /// A poller, on if `on`, watching a layer that holds what `disk` holds,
     /// in every build if `always`, and a bundle of the layer.
     fn watching_with(disk: &FakeDisk, on: bool, always: bool) -> (Poller, Bundle) {
+        watching_keeping(disk, on, always, |_| true)
+    }
+
+    /// [`watching_with`], with only the files whose path `keep` accepts.
+    fn watching_keeping(
+        disk: &FakeDisk,
+        on: bool,
+        always: bool,
+        keep: fn(&str) -> bool,
+    ) -> (Poller, Bundle) {
         let files = disk
             .files
             .borrow()
@@ -318,6 +334,7 @@ mod tests {
             max_file_bytes: 8,
             seen: disk.scan(Path::new("root")),
             always,
+            keep,
         });
         (poller, Bundle::new(vec![layer]))
     }
@@ -347,6 +364,20 @@ mod tests {
         disk.write("c.txt", 2, b"c");
         assert_eq!(poll_at(&mut poller, &disk, 4000), ["c.txt"]);
         assert_eq!(bundle.file("c.txt").as_deref(), Some("c"));
+    }
+
+    #[test]
+    fn a_file_the_filter_refuses_is_never_read_or_told() {
+        let disk = FakeDisk::default();
+        disk.write("a.txt", 1, b"a");
+        let (mut poller, bundle) =
+            watching_keeping(&disk, true, false, |path| !path.ends_with("README.md"));
+        disk.write("README.md", 2, b"about");
+        disk.write("data/README.md", 2, b"too long for the limit");
+        disk.write("a.txt", 2, b"new");
+        assert_eq!(poll_at(&mut poller, &disk, 0), ["a.txt"]);
+        assert_eq!(bundle.file("README.md"), None);
+        assert_eq!(bundle.files_under(""), ["a.txt"]);
     }
 
     #[test]

@@ -102,7 +102,7 @@ Each of these makes a skill in the collections unnecessary here:
   it (Pocock's `implement-spec`, Tan's noodle).
 - **Collisions are predicted, not only avoided.** Footprints come from
   ticket text (3567), pairs are scored (3568), weights are learned
-  weekly (3571), and blockers are doubted (3570, 3720).
+  weekly (3571, 3599), and blockers are doubted (3570, 3720).
 - **Claims and ids are compare-and-swap git refs** (3564, 3572, 3703),
   so two clones never take one ticket or one number.
 - **Questions are routed per control level with provisional

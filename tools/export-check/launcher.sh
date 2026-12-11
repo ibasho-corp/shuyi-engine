@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The Linux package's launcher, started as players start it (ticket 3361,
-# ADR-0193), on the package CI's `export` job made, as the `bench` job runs
+# ADR-0193), on the package CI's `export-linux` job made, as the `bench` job runs
 # it on its Ubuntu runner:
 #
 # - in Debian 12's slim image, which lacks `libasound.so.2`, with no

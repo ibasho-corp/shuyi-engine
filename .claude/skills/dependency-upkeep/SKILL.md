@@ -85,6 +85,11 @@ the bot (`AGENTS.md` rule 11). An `ignore` entry in
      reads the file, the walk stays. Drop the ignored test. No ADR names
      the walk: supersede nothing.
 3. **A requirement change:**
+   - move the crate in every kept lock with `cargo xtask update-locks -p
+     <crate>` (with `--precise <version>` for a version of your choice),
+     not `cargo update` in the root alone: the tutorial steps and `fuzz/`
+     keep locks of their own, and CI's `lint` job checks the steps'
+     advisories;
    - make the template's requirement follow (every `Cargo.toml.tmpl` under
      `templates/shuyi-default/`, the parts' pieces too: the grid part's
      `stages/top-down-grid/Cargo.toml.tmpl` holds `serde` and `ron`;
@@ -135,8 +140,15 @@ The weekly check (`.github/workflows/security.yml`) opens it, or comments
 on it, when `cargo deny check advisories` fails.
 
 1. Read the run it links. For each advisory, if a fixed version exists,
-   move to it (`cargo update -p <crate> --precise <version>`, or the
-   requirement in a `Cargo.toml`, then step 3 above).
+   move to it in every kept lock at once: `cargo xtask update-locks -p
+   <crate> --precise <version>` (ticket 3921) runs `cargo update` in the
+   root, `fuzz/`, each tutorial step and every other tracked lock with a
+   manifest that holds it, then `tutorial-steps --locks` and `--check`.
+   It refuses, leaving every lock as it was, when another package would
+   move; read what it names, then rerun with `--allow-others` if that
+   move is wanted. A lock holding two versions takes `-p
+   <crate>@<version>`. Or move the requirement in a `Cargo.toml`, then
+   step 3 above.
 2. If none exists, add an `ignore` to `deny.toml` with a reason that ends
    "revisit on `<crate>` upgrade", the shape of the ignores there.
 3. Work on an `advisory/<id>` branch (`ticket-lint` ignores it). The PR

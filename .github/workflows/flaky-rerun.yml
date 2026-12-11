@@ -6,6 +6,11 @@ name: Flaky re-run
 # a warning, so a re-run never passes without a trace. A run can only be
 # re-run once it has finished, so this runs after it, from main: it checks out
 # main's code, never the run's, and reads the run's logs and matrix as data.
+#
+# pr-title.yml's `completed` job doesn't run when this job does (its `if:` is
+# this one's negation), as GitHub refuses a re-run while the run runs again:
+# this job's last step decides for it instead (ticket 3927). After a re-run
+# here the run is going, and the decision waits for its completion.
 
 on:
   workflow_run:
@@ -50,3 +55,12 @@ jobs:
             failed) gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY" ;;
             *) gh run rerun "$RUN" --job "$decision" --repo "$GITHUB_REPOSITORY" ;;
           esac
+      # A retitle's re-run (ticket 3927): `wait` after a re-run above, as the
+      # run is going again; else it decides, as pr-title.yml would have.
+      - name: Re-run CI's jobs that read an old title
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: bash scripts/pr-title-rerun.sh

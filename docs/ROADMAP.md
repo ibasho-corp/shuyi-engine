@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*21 tickets are left before the first release (2005).*
+*26 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -66,7 +66,12 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled | ready |
 | 3907 | The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line | ready |
 | 3916 | The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run | ready |
+| 3934 | Before the first release, each of shuyi-core's argued exhaustive types says why it can't grow | ready |
+| 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow | ready |
+| 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow | ready |
+| 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
+| 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone | after 3934, 3935, 3936, 3937 |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -262,6 +267,12 @@ These tickets, in order:
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
 | 3551 (done) | A release can't be tagged until Visions of Shuyi, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both |
 | 3556 (done) | Before the first release, the constructor check reads `Result<Self>`, `Option<Self>` and private-field types, no item ships deprecated, and the errors and the contract's answers are under ADR-0039 (the other `open` types: 3901–3904) |
+| 3933 (done) | `cargo xtask api` fails an argued exhaustive type with no `//` reason, and the ones argued before ADR-0195 are marked in a group that only shrinks |
+| 3934 | Before the first release, each of shuyi-core's argued exhaustive types says why it can't grow |
+| 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow |
+| 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow |
+| 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow |
+| 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone |
 | 2161 (done) | The level solver dedupes on a key the game gives, and the template's check warns instead of failing when a search hits its limit |
 | 3560 | Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps |
 | 2099 (done) | The ticket lint fails an open MVP ticket the first release doesn't wait for, and the roadmap lists what is left before the release |
@@ -348,7 +359,8 @@ also on disk, so losing it loses nothing.
    and Cursor: skills, MCP, and plugins and mods that change the
    harness's own UI and behaviour (3721), not skills and MCP alone.
    Tickets 2923 (the architecture), 2925, 3701–3721, 3729–3733 and
-   3766 (the free tools beside it).
+   3766 (the free tools beside it) and 3768 (watching the harnesses'
+   release notes for a feature that makes a part redundant).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, 3718, is parked.
 
@@ -565,7 +577,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3918 (done) | A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI |
 | 3919 | An advisory CI finds before the weekly check gets its issue first, and the dependency-upkeep skill says how |
 | 3920 | A preflight at a ticket's start finds advisories and red jobs on main before the first push |
-| 3921 | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
+| 3921 (done) | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
 | 3922 | The advisory check runs daily, not weekly |
 | 3763 | A smoke run that never reaches the docs is a break; the grade skips what the host can't run; two runs |
 | 3814 | Every walk over a `.dlg` scene's steps names every kind of step |
@@ -579,8 +591,9 @@ tickets above and the amendments to open tickets its PR lists:
 | 2642 | An idle native WebSocket link costs no periodic wakeups |
 | 2878 | The tutorial keeps a save it can read but can't use |
 
-3571 (the conflict check's backtest) comes before 3569 and 3572; until
-it lands, `conflicts` is advice.
+3571 (the conflict check's backtest) comes before 3569 and 3572: only
+an `apart` that `conflicts` marks trusted switches tickets, and on its
+report to 2026-12-05 none is.
 
 ### CI's long jobs on PR #860 (2026-12-11)
 
@@ -596,8 +609,8 @@ the new measurements.
 | 3923 (done) | A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only |
 | 3924 | The eval grades its references in parallel legs, and a plain template only on the checks that prove it fails |
 | 3925 | CI's `test` job runs its test binaries in parallel with nextest |
-| 3926 | `bench` starts when the web and Linux packages it reads are made |
-| 3927 | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
+| 3926 (done) | `bench` starts when the web and Linux packages it reads are made |
+| 3927 (done) | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
 
 ### Where a release publishes (Nick, 2026-11-18)
 
