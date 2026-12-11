@@ -53,5 +53,18 @@ Budget(
     // WebSocket server `tungstenite` (sync, its handshake alone, no TLS),
     // with `bytes`, `http`, `httparse`, `data-encoding`, `sha1`,
     // `const-oid`, `rand`, `rand_core` and `chacha20`.
-    dependencies: 189,
+    // 229: plus 40 for the in-house sound, the default sound since ticket 3084
+    // (ADR-0203), in the game itself: `shuyi-sound` and `shuyi-sound-out`, CPAL
+    // and its systems' crates (`alsa`, `alsa-sys`, `coreaudio-rs`, `objc2`,
+    // `objc2-encode`, `objc2-foundation`, `objc2-audio-toolbox`,
+    // `objc2-avf-audio`, `objc2-core-audio`, `objc2-core-audio-types`, `block2`,
+    // `dispatch2`, `mach2`, and Android's `jni`, `jni-macros`, two `jni-sys`,
+    // `jni-sys-macros`, `ndk`, `ndk-context`, `ndk-sys`, `num_enum`,
+    // `num_enum_derive`, `proc-macro-crate`, `combine`, `simd_cesu8`,
+    // `simdutf8`, `rustc_version`, `walkdir`, `same-file`, `winapi-util`,
+    // `thiserror` 1 and `thiserror-impl` 1, which the lock holds for every
+    // platform), the FLAC and MP3 decoders (`claxon`, `nanomp3`,
+    // `nanomp3-core`) and `num-derive`. A game turning the default features off
+    // goes back to quad-snd and builds none of them.
+    dependencies: 229,
 )

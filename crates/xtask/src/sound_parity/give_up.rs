@@ -26,14 +26,18 @@ const HISTORY: [&str; 5] = [
     "docs/decisions.md",
     "docs/ROADMAP.md",
 ];
-/// The lines that name the chain and stay, file and text: `shuyi-app` keeps
-/// its feature, doing nothing, so a game that turned it on still builds, and
+/// The lines that name the chain and stay, file and text: `shuyi-app` and
+/// `shuyi` keep their features, doing nothing, so a game that turned one on
+/// still builds (`check-modules` knows `shuyi`'s), and
 /// the API check chooses it, so its name is held (ADR-0068 §8, ticket 2091),
 /// and docs.rs's list is the API check's (ticket 2872). The API check's
 /// lists of `shuyi-app`'s features are one name a line, so the kept line is
 /// the name alone. CI's `sound-give-up` job allows the same lines.
-pub(crate) const KEPT: [(&str, &str); 4] = [
+pub(crate) const KEPT: [(&str, &str); 7] = [
     ("crates/app/Cargo.toml", "in-house-sound = []"),
+    ("crates/shuyi/Cargo.toml", "in-house-sound = []"),
+    ("crates/shuyi/Cargo.toml", r#"    "in-house-sound","#),
+    ("crates/xtask/src/modules.rs", r#"    "in-house-sound","#),
     (
         "crates/app/Cargo.toml",
         r#"features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]"#,

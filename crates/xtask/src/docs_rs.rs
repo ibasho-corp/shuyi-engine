@@ -46,11 +46,18 @@ pub const TARGETS: &[&str] = &["x86_64-unknown-linux-gnu"];
 
 /// Each feature a crate's copy leaves out, with why: its crate, the feature,
 /// the reason. The API check leaves out the same (`api/tests.rs`).
-pub const LEFT_OUT: &[(&str, &str, &str)] = &[(
-    "shuyi-app",
-    "in-house-sound",
-    "its optional dependencies bring CPAL beside quad-snd: only the root's patch allows both",
-)];
+pub const LEFT_OUT: &[(&str, &str, &str)] = &[
+    (
+        "shuyi-app",
+        "in-house-sound",
+        "its optional dependencies bring CPAL beside quad-snd: only the root's patch allows both",
+    ),
+    (
+        "shuyi",
+        "in-house-sound",
+        "it turns on `shuyi-app`'s, whose dependencies only the root's patch allows",
+    ),
+];
 
 /// The crate whose page is checked for a label, the page, and the feature.
 const LABELLED: (&str, &str, &str) = (
@@ -89,6 +96,9 @@ pub struct DocsRs {
     pub features: Vec<String>,
     pub rustdoc_args: Vec<String>,
     pub targets: Vec<String>,
+    /// `no-default-features = true`: docs.rs builds the list alone, without
+    /// the crate's default features (ADR-0203).
+    pub no_default_features: bool,
 }
 
 /// The docs.rs table of `manifest`, or `None` if it has none.
@@ -119,10 +129,17 @@ pub fn table(manifest: &str) -> Result<Option<DocsRs>, String> {
             })
             .collect()
     };
+    let no_default_features = match table.get("no-default-features") {
+        None => false,
+        Some(item) => item
+            .as_bool()
+            .ok_or("`no-default-features` is no boolean")?,
+    };
     Ok(Some(DocsRs {
         features: strings("features")?,
         rustdoc_args: strings("rustdoc-args")?,
         targets: strings("targets")?,
+        no_default_features,
     }))
 }
 
@@ -468,6 +485,9 @@ pub fn run(root: &Path, wanted: &[String], runner: &dyn Runner) -> Vec<String> {
             "--offline",
             "--locked",
         ];
+        if table.no_default_features {
+            args.push("--no-default-features");
+        }
         if !features.is_empty() {
             args.extend(["--features", features.as_str()]);
         }

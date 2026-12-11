@@ -74,6 +74,17 @@ jobs:
       # the backend's own tests run on the null output.
       - name: The in-house backend on Linux, with the null output
         run: cargo test -p shuyi-app --features in-house-sound --locked in_house
+      # The in-house sound is the default (ticket 3084, ADR-0203): a build with the
+      # default features off is on quad-snd alone, the old probe's and a game's
+      # that goes back, and its tests pass there too.
+      - name: quad-snd stays selectable, and its build passes
+        run: |
+          if cargo tree -p shuyi-app --no-default-features --features sound-probe --target all -i shuyi-sound-out --locked; then
+            echo "::error::a build of shuyi-app without its default features still brings the in-house sound"
+            exit 1
+          fi
+          cargo tree -p shuyi-app --features sound-probe --target all -i shuyi-sound-out --locked
+          cargo test -p shuyi-app --no-default-features --locked
       - name: The corpus and what a separate decoder makes of it
         run: cargo xtask sound-parity corpus --out target/sound-parity --oracle
       # The workspace's clippy gate never builds the probe (it needs its
@@ -81,21 +92,21 @@ jobs:
       # among them (ticket 3576), are read here.
       - name: The probe's lints, natively and for the web
         run: |
-          cargo clippy -p shuyi-app --example sound_probe --features sound-probe --locked -- -D warnings
+          cargo clippy -p shuyi-app --example sound_probe --no-default-features --features sound-probe --locked -- -D warnings
           cargo clippy -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --locked -- -D warnings
-          cargo clippy -p shuyi-app --example sound_probe --features sound-probe --target wasm32-unknown-unknown --locked -- -D warnings
+          cargo clippy -p shuyi-app --example sound_probe --no-default-features --features sound-probe --target wasm32-unknown-unknown --locked -- -D warnings
           cargo clippy -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --target wasm32-unknown-unknown --locked -- -D warnings
       - name: Build the probe, natively and for the web
         run: |
           mkdir -p target/sound-parity-bin
           start=$SECONDS
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
           echo "NATIVE_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
           cp target/release/examples/sound_probe target/sound-parity-bin/probe-old
           cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
           cp target/release/examples/sound_probe target/sound-parity-bin/probe-new
           start=$SECONDS
-          cargo build -p shuyi-app --example sound_probe --features sound-probe \
+          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe \
             --target wasm32-unknown-unknown --release --locked
           echo "WEB_BUILD=$((SECONDS - start))" >> "$GITHUB_ENV"
           page=target/sound-parity-page
@@ -249,7 +260,7 @@ jobs:
         run: cargo xtask sound-parity corpus --out target/sound-parity
       - name: Build the probe of each backend
         run: |
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
           cp target/release/examples/sound_probe.exe target/sound-parity/probe-old.exe
           cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
           cp target/release/examples/sound_probe.exe target/sound-parity/probe-new.exe
@@ -335,7 +346,7 @@ jobs:
         run: cargo xtask sound-parity corpus --out target/sound-parity
       - name: Build the probe of each backend
         run: |
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
           cp target/release/examples/sound_probe target/sound-parity/probe-old
           cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
           cp target/release/examples/sound_probe target/sound-parity/probe-new
@@ -391,7 +402,7 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Build the probe of each backend
         run: |
-          cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+          cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
           cp target/release/examples/sound_probe "$RUNNER_TEMP/probe-old"
           cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked
           cp target/release/examples/sound_probe "$RUNNER_TEMP/probe-new"
