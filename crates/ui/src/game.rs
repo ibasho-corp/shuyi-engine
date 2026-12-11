@@ -215,11 +215,19 @@ pub struct FrameOutput<'a, V> {
 }
 
 /// A screen the engine opens for the game, by name.
+#[non_exhaustive]
 pub struct ScreenHook<G: GameData> {
     /// The screen's [`name`](Screen::name).
     pub name: &'static str,
     /// Makes the screen.
     pub open: fn(&Ctx<G>) -> Box<dyn Screen<G>>,
+}
+
+impl<G: GameData> ScreenHook<G> {
+    /// The screen named `name`, made by `open`.
+    pub const fn new(name: &'static str, open: fn(&Ctx<G>) -> Box<dyn Screen<G>>) -> Self {
+        Self { name, open }
+    }
 }
 
 impl<G: GameData> Clone for ScreenHook<G> {
@@ -239,6 +247,7 @@ impl<G: GameData> fmt::Debug for ScreenHook<G> {
 
 /// Where the game has a say in the frame loop. [`Default`] has none.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct GameHooks<G: GameData> {
     /// What the first key press opens while no layout is chosen, on a
     /// platform with a keyboard (a layout picker): it opens over whatever

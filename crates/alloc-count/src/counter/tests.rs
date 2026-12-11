@@ -63,6 +63,24 @@ fn the_calls_are_taken_once() {
     assert_eq!(heap.take_allocs(), 0);
 }
 
+/// The calling thread's calls count too, each `alloc`, `realloc` and
+/// `dealloc` once (ticket 3929). Nothing else on this thread allocates
+/// between the takes.
+#[test]
+fn this_threads_calls_are_counted_and_taken() {
+    let heap = CountingAlloc::new(System);
+    calls::take();
+    let block = alloc(&heap, 64);
+    let block = realloc(&heap, block, 64, 128);
+    free(&heap, block, 128);
+    let taken = calls::take();
+    assert_eq!(
+        taken,
+        crate::ThreadCalls::new().with_allocs(2).with_frees(1)
+    );
+    assert_eq!(calls::take(), crate::ThreadCalls::new());
+}
+
 #[test]
 fn zeroed_blocks_count_as_blocks() {
     let heap = CountingAlloc::new(System);
@@ -281,6 +299,22 @@ mod tagged {
         }
         assert_eq!(heap.live_bytes(), 0, "the headers are never counted");
         assert_eq!(heap.peak_bytes(), 3);
+    }
+
+    /// A tagged counter counts the calling thread's calls as an untagged
+    /// one does (ticket 3929).
+    #[test]
+    fn this_threads_calls_are_counted() {
+        let heap = Heap::with_tags(System);
+        super::super::calls::take();
+        let block = alloc_in(&heap, 3, 64, 8, true);
+        let block = realloc_in(&heap, 3, block, (64, 8), 128);
+        free_in(&heap, block, 128, 8);
+        let taken = super::super::calls::take();
+        assert_eq!(
+            taken,
+            crate::ThreadCalls::new().with_allocs(2).with_frees(1)
+        );
     }
 
     #[test]

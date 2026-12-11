@@ -44,6 +44,7 @@ pub const HELP_CHANGE: &str = "layout_picker.help_change";
 
 /// Which keys a line of the legend names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LegendKeys<A> {
     /// The cursor keys: the line that is flagged as movement.
     Cursor,

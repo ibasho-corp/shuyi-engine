@@ -109,6 +109,7 @@ const CONTINUATION: char = '\u{ffff}';
 /// ([`GlyphBuffer::glyph_style`]), and anything that replaces the cell
 /// makes it plain again.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
+#[non_exhaustive]
 pub struct GlyphStyle {
     /// Console pixels to the right (negative: to the left).
     pub dx: i8,
@@ -618,6 +619,7 @@ pub(crate) fn subtract(r: Rect, hole: Rect) -> Vec<Rect> {
 /// Border style for [`GlyphBuffer::draw_box`]: single for panels,
 /// double for focus or a modal.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+#[non_exhaustive]
 pub enum BoxStyle {
     /// `┌─┐│└┘`
     Single,

@@ -314,3 +314,15 @@ fn the_camera_declares_its_actions() {
         ])
     );
 }
+
+/// A layout a game writes in a `const`, through its constructor.
+#[test]
+fn a_layout_is_its_window_and_its_text_box() {
+    const LAYOUT: CameraLayout =
+        CameraLayout::new(Rect::new(26, 4, 48, 14), Rect::new(62, 15, 24, 5));
+    let literal = CameraLayout {
+        window: Rect::new(26, 4, 48, 14),
+        text_box: Rect::new(62, 15, 24, 5),
+    };
+    assert_eq!(LAYOUT, literal);
+}

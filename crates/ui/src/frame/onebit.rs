@@ -79,6 +79,7 @@ pub fn is_white(frame: &Frame, x: i32, y: i32) -> bool {
 /// How a colour is drawn: an 8 × 8 pattern fixed to the screen, and
 /// what a role's `edge` and `invert` do besides (ADR-0089).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Shade {
     /// The pattern: screen pixel `(x, y)` takes bit `x % 8` (from the
     /// highest) of row `y % 8`, a set bit white. Every pattern repeats
@@ -381,6 +382,7 @@ impl Images for shuyi_assets::Bundle {
 /// The steps of a render, in order, for timing them on the device
 /// ([`render_marked`]).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Phase {
     /// The white ground.
     Ground,

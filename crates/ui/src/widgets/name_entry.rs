@@ -68,6 +68,7 @@ pub const HELP_GRID: &str = "name_entry.help.grid";
 
 /// What a name may hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NameRules {
     /// The most cells it takes, a wide letter two
     /// ([`text_width`] over [`Ctx::widths`]).
@@ -77,6 +78,22 @@ pub struct NameRules {
 }
 
 impl NameRules {
+    /// Up to `max_chars` cells, letters only: [`with_digits`](Self::with_digits)
+    /// allows digits.
+    pub const fn new(max_chars: usize) -> Self {
+        Self {
+            max_chars,
+            digits: false,
+        }
+    }
+
+    /// The same rules, with digits allowed or not.
+    #[must_use]
+    pub const fn with_digits(mut self, digits: bool) -> Self {
+        self.digits = digits;
+        self
+    }
+
     /// Whether `c` may go at the end of `name`, typed in `ctx`: a letter
     /// of any language ([`char::is_alphabetic`]) the game's font draws
     /// ([`Ctx::font_draws`]), `-`, `'`, an ASCII digit if the rules allow

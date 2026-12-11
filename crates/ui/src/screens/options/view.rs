@@ -12,6 +12,7 @@ use crate::widgets::AskView;
 
 /// The whole screen, as it is this frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct OptionsView {
     /// The screen's title.
     pub title: String,
@@ -45,6 +46,7 @@ impl OptionsView {
 
 /// One row.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RowView {
     /// Which row it is: the text key of its label.
     pub key: &'static str,
@@ -60,6 +62,7 @@ pub struct RowView {
 
 /// What a row shows beside its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ValueView {
     /// Nothing: the row only does something.
     None,

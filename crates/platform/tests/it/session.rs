@@ -640,14 +640,11 @@ fn a_screens_state_hash_goes_in_the_frames_through_the_game() {
 /// The toy at its [`Home`], its Debug action opening the debug menu.
 fn with_a_debug_menu() -> Start<Toy> {
     Start::new(Card::text("Toy"), look, |setup| {
-        let hooks = GameHooks {
-            debug: Some(ScreenHook {
-                name: DebugMenuScreen::<Toy>::NAME,
-                open: |ctx| Box::new(DebugMenuScreen::new(ctx, Vec::new())),
-            }),
-            debug_screens: &[DebugMenuScreen::<Toy>::NAME],
-            ..GameHooks::default()
-        };
+        let mut hooks = GameHooks::default();
+        hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Toy>::NAME, |ctx| {
+            Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+        }));
+        hooks.debug_screens = &[DebugMenuScreen::<Toy>::NAME];
         Ok(Game::new(
             setup.ctx(toy::ctx()),
             Box::new(Home::default()),
