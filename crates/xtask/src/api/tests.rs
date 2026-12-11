@@ -2842,7 +2842,7 @@ fn list_image_rect(root: &Path) {
     fs::create_dir_all(root.join("tools")).unwrap();
     fs::write(
         root.join(exhaustive::FILE),
-        "(crates: {\"shuyi-assets\": (plain: [\"shuyi_assets::ImageRect\"])})",
+        "(crates: {\"shuyi-assets\": (plain: [\n    // Its four fields are its whole meaning.\n    \"shuyi_assets::ImageRect\",\n])})",
     )
     .unwrap();
 }
@@ -2944,14 +2944,20 @@ fn a_run_judges_a_private_types_constructor_that_returns_a_result() {
     // Listed `plain`, its constructor isn't judged.
     write_exhaustive(
         &root,
-        r#"(crates: {"shuyi-ui": (plain: ["shuyi_ui::audio::Samples"])})"#,
+        r#"(crates: {"shuyi-ui": (plain: [
+            // Its fields are its whole meaning.
+            "shuyi_ui::audio::Samples",
+        ])})"#,
     );
     let outcome = run(&root, &Options::default(), &fake);
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
     // Listed `private`, it is (ticket 3556).
     write_exhaustive(
         &root,
-        r#"(crates: {"shuyi-ui": (private: ["shuyi_ui::audio::Samples"])})"#,
+        r#"(crates: {"shuyi-ui": (private: [
+            // A private field: no game builds it by literal.
+            "shuyi_ui::audio::Samples",
+        ])})"#,
     );
     let outcome = run(&root, &Options::default(), &fake);
     assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
@@ -3003,6 +3009,14 @@ fn a_run_with_a_new_unlisted_exhaustive_type_fails_and_shows_its_path() {
         "{:?}",
         outcome.errors
     );
+    // And the listed one has no reason (ticket 3933).
+    assert!(
+        outcome.errors[0].contains(
+            "`shuyi_core::grid::Pos` is listed `plain` in tools/exhaustive.ron with no `//` comment"
+        ),
+        "{:?}",
+        outcome.errors
+    );
     assert!(
         outcome
             .summary
@@ -3023,7 +3037,8 @@ fn a_run_passes_with_every_exhaustive_type_listed() {
     let root = temp_root("exhaustive-listed");
     write_exhaustive(
         &root,
-        r#"(crates: {"shuyi-core": (plain: ["shuyi_core::grid::Pos", "shuyi_core::gauge::Gauge"])})"#,
+        "(crates: {\"shuyi-core\": (plain: [\n    // Plain values: the fields are the whole \
+         meaning.\n    \"shuyi_core::grid::Pos\", \"shuyi_core::gauge::Gauge\",\n])})",
     );
     let outcome = run(&root, &Options::default(), &exhaustive_run(&root));
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
@@ -3039,7 +3054,10 @@ fn a_run_passes_with_every_exhaustive_type_listed() {
 fn a_run_fails_an_open_path_the_bases_file_lacks() {
     let root = temp_root("exhaustive-open");
     let head = r#"(crates: {"shuyi-core": (
-        plain: ["shuyi_core::grid::Pos"],
+        plain: [
+            // Its two fields are its whole meaning.
+            "shuyi_core::grid::Pos",
+        ],
         open: ["shuyi_core::gauge::Gauge"],
     )})"#;
     write_exhaustive(&root, head);

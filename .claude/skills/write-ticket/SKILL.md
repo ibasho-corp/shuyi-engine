@@ -72,8 +72,9 @@ them without asking questions.
      `#[non_exhaustive]` with a constructor that takes no two
      neighbouring numbers (ADR-0151), and a new field on such a type is
      additive. One left exhaustive is listed in `tools/exhaustive.ron`
-     with its kind (`plain`, `closed` or `private`) and a comment saying
-     why it can't grow, which `cargo xtask api` checks; a `private`
+     with its kind (`plain`, `closed` or `private`) and a `//` comment
+     saying why it can't grow, both of which `cargo xtask api` checks
+     (ADR-0209); a `private`
      type's constructors are held to ADR-0151 too (ADR-0195). Say which
      in the Scope.
 5. **Keep it small:** one PR's worth, about 1,500 counted lines or fewer,

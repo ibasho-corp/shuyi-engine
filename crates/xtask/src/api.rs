@@ -633,7 +633,11 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
     let allowed = fs::read_to_string(root.join(constructors::FILE)).ok();
     let problems = constructors::check(allowed.as_deref(), &private, &crates);
     errors.extend(constructors::error(&problems));
-    let unlisted = exhaustive::check(listed.as_deref(), base_listed.as_deref(), &crates);
+    let mut unlisted = exhaustive::check(listed.as_deref(), base_listed.as_deref(), &crates);
+    unlisted.extend(exhaustive::reasons(
+        listed.as_deref(),
+        base_listed.as_deref(),
+    ));
     errors.extend(exhaustive::error(&unlisted));
     let mut summary = summary(&base, &crates, &warnings, verdict.as_ref(), book.as_ref());
     summary.push_str(&skills_section(skills.as_ref()));

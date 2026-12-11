@@ -16,6 +16,18 @@
 //! - an `open` path (a type that may grow but hasn't moved yet) that the
 //!   base's file lacks: that list only shrinks.
 //!
+//! [`reasons`] reads the file's comments, which `ron` drops (ticket 3933,
+//! ADR-0209), and fails:
+//!
+//! - a `plain`, `closed` or `private` path that no `//` comment covers: an
+//!   argued type says why it can't grow (ADR-0195 §1). A block of `//`
+//!   lines, each starting its line, covers every path after it up to the
+//!   next such block, a blank line or the list's `]`;
+//! - a path under the [`UNARGUED`] marker that the base's file gave a
+//!   reason, listed `open` or didn't list: that group only shrinks. A base
+//!   with an argued path no comment covers is from before the check, and
+//!   holds the marker to nothing.
+//!
 //! A type re-exported at another path is listed again there, and [`FILE`]
 //! lists it at each of its paths.
 
@@ -112,6 +124,229 @@ pub fn private(file: &str) -> BTreeSet<String> {
     })
 }
 
+/// The first words of the comment that marks the paths argued before
+/// ADR-0195 asked for a reason (ADR-0209): it covers them as a reason
+/// would, it is no reason, and the paths it covers only shrink.
+pub const UNARGUED: &str = "Not argued yet";
+
+/// The kinds whose paths are argued, and so need a reason.
+const ARGUED: [&str; 3] = ["plain", "closed", "private"];
+
+/// What covers a path of [`FILE`]: the comment block over its group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cover {
+    /// A comment that says why the type can't grow.
+    Reason,
+    /// The [`UNARGUED`] marker.
+    Unargued,
+    /// No comment, or an empty one.
+    Bare,
+}
+
+/// A path of [`FILE`] as its text reads: its crate, its kind's list and
+/// what covers it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Entry {
+    krate: String,
+    kind: String,
+    path: String,
+    cover: Cover,
+}
+
+/// A token of [`FILE`]'s text, as far as [`entries`] needs one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Token<'a> {
+    /// A string's text, between its quotes.
+    Str(&'a str),
+    /// A `//` comment's text after the slashes, and whether nothing came
+    /// before it on its line.
+    Comment {
+        text: &'a str,
+        starts_line: bool,
+    },
+    Newline,
+    /// A run of letters, digits and `_`.
+    Word(&'a str),
+    /// Any other character but white space.
+    Punct(char),
+}
+
+/// `text`'s tokens. A `/* */` comment is skipped, as no reason.
+fn tokens(text: &str) -> Vec<Token<'_>> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut at = 0;
+    let mut starts_line = true;
+    while let Some(&byte) = bytes.get(at) {
+        let rest = &text[at..];
+        match byte {
+            b'\n' => {
+                out.push(Token::Newline);
+                starts_line = true;
+                at += 1;
+            }
+            b' ' | b'\t' | b'\r' => at += 1,
+            b'/' if rest.starts_with("//") => {
+                let end = rest.find('\n').unwrap_or(rest.len());
+                out.push(Token::Comment {
+                    text: &rest[2..end],
+                    starts_line,
+                });
+                at += end;
+            }
+            b'/' if rest.starts_with("/*") => {
+                at += rest[2..].find("*/").map_or(rest.len(), |end| end + 4);
+                starts_line = false;
+            }
+            b'"' => {
+                let mut end = 1;
+                while let Some(&b) = rest.as_bytes().get(end)
+                    && b != b'"'
+                {
+                    end += if b == b'\\' { 2 } else { 1 };
+                }
+                let end = end.min(rest.len());
+                out.push(Token::Str(&rest[1..end]));
+                at += (end + 1).min(rest.len());
+                starts_line = false;
+            }
+            b if b.is_ascii_alphanumeric() || b == b'_' => {
+                let end = rest
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(rest.len());
+                out.push(Token::Word(&rest[..end]));
+                at += end;
+                starts_line = false;
+            }
+            _ => {
+                let c = rest.chars().next().unwrap_or_default();
+                out.push(Token::Punct(c));
+                at += c.len_utf8().max(1);
+                starts_line = false;
+            }
+        }
+    }
+    out
+}
+
+/// What a comment block starting with `text` covers its paths with.
+fn cover_of(text: &str) -> Cover {
+    let text = text.trim();
+    if text.is_empty() {
+        Cover::Bare
+    } else if text.starts_with(UNARGUED) {
+        Cover::Unargued
+    } else {
+        Cover::Reason
+    }
+}
+
+/// Each path of `text`, the text of [`FILE`], with its crate, its kind and
+/// its cover. A crate is a string followed by `:` and `(`; a list is a word
+/// followed by `:` and `[`, up to its `]`. In a list, a block of `//` lines
+/// that each start their line covers the paths after it, up to the next
+/// block, a blank line or the `]` (ticket 3933, ADR-0209).
+fn entries(text: &str) -> Vec<Entry> {
+    let tokens = tokens(text);
+    let mut out = Vec::new();
+    let mut krate = "";
+    let mut list: Option<&str> = None;
+    let mut cover = Cover::Bare;
+    // Newlines since the last other token, and whether that token was a
+    // comment starting its line (a block goes on over one newline).
+    let mut newlines = 0;
+    let mut after_comment = false;
+    for (at, &token) in tokens.iter().enumerate() {
+        let mut ahead = tokens[at + 1..].iter().filter(|t| **t != Token::Newline);
+        let follows = [ahead.next(), ahead.next()];
+        let opens = |open: char| follows == [Some(&Token::Punct(':')), Some(&Token::Punct(open))];
+        if token == Token::Newline {
+            newlines += 1;
+            if newlines >= 2 {
+                cover = Cover::Bare;
+                after_comment = false;
+            }
+            continue;
+        }
+        let blocks_on = after_comment && newlines == 1;
+        newlines = 0;
+        after_comment = false;
+        match (token, list) {
+            (
+                Token::Comment {
+                    text,
+                    starts_line: true,
+                },
+                Some(_),
+            ) => {
+                if !blocks_on || cover == Cover::Bare {
+                    cover = cover_of(text);
+                }
+                after_comment = true;
+            }
+            (Token::Str(path), Some(kind)) => out.push(Entry {
+                krate: krate.to_string(),
+                kind: kind.to_string(),
+                path: path.to_string(),
+                cover,
+            }),
+            (Token::Punct(']'), Some(_)) => list = None,
+            (Token::Str(name), None) if opens('(') => krate = name,
+            (Token::Word(kind), None) if opens('[') => {
+                list = Some(kind);
+                cover = Cover::Bare;
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The problems of `file`'s comments, the head's text of [`FILE`] (`None`:
+/// there is none, and nothing is listed): each `plain`, `closed` or
+/// `private` path needs a `//` comment over it saying why it can't grow,
+/// and a path under the [`UNARGUED`] marker must have been under it in
+/// `base`, the base's text. That rule doesn't apply when there is no base
+/// (`None`), nor to a base with an argued path no comment covers: such a
+/// base is from before this check (ticket 3933), and its comments were no
+/// measure of what the marker holds. An `open` path needs no reason.
+pub fn reasons(file: Option<&str>, base: Option<&str>) -> Vec<Problem> {
+    let Some(file) = file else {
+        return Vec::new();
+    };
+    let argued = |entry: &Entry| ARGUED.contains(&entry.kind.as_str());
+    let marked: Option<BTreeSet<(String, String)>> = base
+        .map(|base| entries(base).into_iter().filter(argued).collect::<Vec<_>>())
+        .filter(|base| base.iter().all(|entry| entry.cover != Cover::Bare))
+        .map(|base| {
+            base.into_iter()
+                .filter(|entry| entry.cover == Cover::Unargued)
+                .map(|entry| (entry.krate, entry.path))
+                .collect()
+        });
+    let mut problems = Vec::new();
+    for Entry {
+        krate,
+        kind,
+        path,
+        cover,
+    } in entries(file).into_iter().filter(argued)
+    {
+        match cover {
+            Cover::Reason => {}
+            Cover::Bare => problems.push(Problem::NoReason { krate, kind, path }),
+            Cover::Unargued => {
+                if let Some(marked) = &marked
+                    && !marked.contains(&(krate.clone(), path.clone()))
+                {
+                    problems.push(Problem::NewlyUnargued { krate, path });
+                }
+            }
+        }
+    }
+    problems
+}
+
 /// What the check found wrong.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Problem {
@@ -126,6 +361,15 @@ pub enum Problem {
     Gone { krate: String, path: String },
     /// An `open` path that the base's file lacks.
     NewOpen { krate: String, path: String },
+    /// A `plain`, `closed` or `private` path that no `//` comment covers.
+    NoReason {
+        krate: String,
+        kind: String,
+        path: String,
+    },
+    /// A path under the [`UNARGUED`] marker that the base's file gave a
+    /// reason, listed `open` or didn't list.
+    NewlyUnargued { krate: String, path: String },
 }
 
 /// The problems of `crates`' types against `file`, the head's text of
@@ -229,6 +473,17 @@ impl Problem {
                  there: the `open` list only shrinks. Make it `#[non_exhaustive]` with a \
                  constructor (ADR-0039), or list it as `plain`, `closed` or `private` if it \
                  never grows"
+            ),
+            Self::NoReason { krate, kind, path } => format!(
+                "{krate}: `{path}` is listed `{kind}` in {FILE} with no `//` comment saying why \
+                 it can't grow (ADR-0195): write one above its line or its group (a comment \
+                 covers the paths after it up to a blank line, the next comment or the list's \
+                 end), or make it `#[non_exhaustive]` with a constructor (ADR-0039)"
+            ),
+            Self::NewlyUnargued { krate, path } => format!(
+                "{krate}: `{path}` is under `// {UNARGUED}` in {FILE}, and the base's file gave \
+                 it a reason, listed it `open` or didn't list it: that group only shrinks \
+                 (ADR-0209). Write a `//` comment above it saying why it can't grow"
             ),
         }
     }
@@ -517,6 +772,201 @@ mod tests {
             ]
         );
         assert!(private("(crates: {\"a\": (wide: [])})").is_empty());
+    }
+
+    /// The paths `reasons` fails, each as `(path, problem's name)`.
+    fn failed(file: &str, base: Option<&str>) -> Vec<(String, &'static str)> {
+        reasons(Some(file), base)
+            .into_iter()
+            .map(|problem| match problem {
+                Problem::NoReason { path, .. } => (path, "no reason"),
+                Problem::NewlyUnargued { path, .. } => (path, "newly unargued"),
+                other => panic!("{other:?}"),
+            })
+            .collect()
+    }
+
+    fn no_reason(paths: &[&str]) -> Vec<(String, &'static str)> {
+        paths
+            .iter()
+            .map(|path| ((*path).to_string(), "no reason"))
+            .collect()
+    }
+
+    #[test]
+    fn an_argued_path_with_no_comment_fails_in_each_kind() {
+        let bare = r#"(crates: {"shuyi-core": (
+            plain: ["shuyi_core::Pos"],
+            closed: ["shuyi_core::Dir"],
+            private: ["shuyi_core::Grid"],
+        )})"#;
+        let problems = reasons(Some(bare), None);
+        assert_eq!(
+            problems,
+            [
+                ("plain", "shuyi_core::Pos"),
+                ("closed", "shuyi_core::Dir"),
+                ("private", "shuyi_core::Grid"),
+            ]
+            .map(|(kind, path)| Problem::NoReason {
+                krate: "shuyi-core".to_string(),
+                kind: kind.to_string(),
+                path: path.to_string(),
+            })
+        );
+        let error = error(&problems).unwrap();
+        assert!(
+            error.contains(
+                "shuyi-core: `shuyi_core::Dir` is listed `closed` in tools/exhaustive.ron with \
+                 no `//` comment saying why it can't grow"
+            ),
+            "{error}"
+        );
+        let argued = r#"(crates: {"shuyi-core": (
+            plain: [
+                // Its two fields are its whole meaning.
+                "shuyi_core::Pos",
+            ],
+            closed: [
+                // The four directions of a square grid.
+                "shuyi_core::Dir",
+            ],
+            private: [
+                // A private field: no game builds it by literal.
+                "shuyi_core::Grid",
+            ],
+        )})"#;
+        assert_eq!(reasons(Some(argued), None), []);
+        assert_eq!(reasons(None, Some(bare)), []);
+    }
+
+    #[test]
+    fn an_open_path_needs_no_reason() {
+        let file = r#"(crates: {"shuyi-core": (open: ["shuyi_core::Report"])})"#;
+        assert_eq!(reasons(Some(file), None), []);
+    }
+
+    #[test]
+    fn a_comment_covers_its_group_up_to_a_blank_line_a_new_comment_or_the_end() {
+        let file = r#"(crates: {
+            "shuyi-ui": (
+                plain: ["shuyi_ui::Ash",
+                    // Units: no field to grow.
+                    "shuyi_ui::Birch", "shuyi_ui::Cedar",
+                    "shuyi_ui::Dogwood",
+
+                    "shuyi_ui::Elm",
+                    // A value
+                    // over two lines.
+                    "shuyi_ui::Fir",
+                    //
+                    "shuyi_ui::Gum", // A comment at a line's end covers nothing.
+                    "shuyi_ui::Hazel",
+                ],
+                closed: [
+                    "shuyi_ui::Ivy", /* Nor does a block comment. */ "shuyi_ui::Juniper",
+                ],
+            ),
+            "shuyi-net": (plain: ["shuyi_net::Kauri"]),
+        })"#;
+        assert_eq!(
+            failed(file, None),
+            no_reason(&[
+                "shuyi_ui::Ash",
+                "shuyi_ui::Elm",
+                "shuyi_ui::Gum",
+                "shuyi_ui::Hazel",
+                "shuyi_ui::Ivy",
+                "shuyi_ui::Juniper",
+                "shuyi_net::Kauri",
+            ])
+        );
+        let crates: BTreeSet<String> = entries(file).into_iter().map(|e| e.krate).collect();
+        assert_eq!(
+            crates.into_iter().collect::<Vec<_>>(),
+            ["shuyi-net", "shuyi-ui"]
+        );
+    }
+
+    #[test]
+    fn a_list_on_one_line_reads_as_one_over_many() {
+        let one = r#"(crates: {"shuyi-core": (plain: ["shuyi_core::Pos", "shuyi_core::Rect"], closed: ["shuyi_core::Dir"])})"#;
+        assert_eq!(
+            failed(one, None),
+            no_reason(&["shuyi_core::Pos", "shuyi_core::Rect", "shuyi_core::Dir"])
+        );
+        let many = "(crates: {\"shuyi-core\": (plain: [\n// Plain values.\n\"shuyi_core::Pos\", \
+                    \"shuyi_core::Rect\"], closed: [\"shuyi_core::Dir\"])})";
+        assert_eq!(failed(many, None), no_reason(&["shuyi_core::Dir"]));
+    }
+
+    #[test]
+    fn the_marker_covers_only_what_the_base_had_marked() {
+        let head = r#"(crates: {"shuyi-core": (plain: [
+            // Not argued yet (ADR-0209): 3934 gives each a reason.
+            "shuyi_core::Pos", "shuyi_core::Rect",
+        ])})"#;
+        let marked = head;
+        let bare = r#"(crates: {"shuyi-core": (plain: ["shuyi_core::Pos", "shuyi_core::Rect"])})"#;
+        // A base from before the check: one path bare, the other under what
+        // it read as a reason.
+        let before = r#"(crates: {"shuyi-core": (plain: [
+            // Its two fields are its whole meaning.
+            "shuyi_core::Pos",
+        ], closed: ["shuyi_core::Dir"])})"#;
+        for base in [None, Some(marked), Some(bare), Some(before)] {
+            assert_eq!(reasons(Some(head), base), [], "{base:?}");
+        }
+        let argued = r#"(crates: {"shuyi-core": (
+            plain: [
+                // Its two fields are its whole meaning.
+                "shuyi_core::Pos",
+            ],
+            open: ["shuyi_core::Rect"],
+        )})"#;
+        let problems = reasons(Some(head), Some(argued));
+        assert_eq!(
+            failed(head, Some(argued)),
+            [
+                ("shuyi_core::Pos".to_string(), "newly unargued"),
+                ("shuyi_core::Rect".to_string(), "newly unargued"),
+            ]
+        );
+        let error = error(&problems).unwrap();
+        assert!(
+            error.contains("is under `// Not argued yet`") && error.contains("only shrinks"),
+            "{error}"
+        );
+        let lacked = r#"(crates: {"shuyi-core": (plain: [
+            // Not argued yet (ADR-0209): 3934 gives each a reason.
+            "shuyi_core::Pos",
+        ])})"#;
+        assert_eq!(
+            failed(head, Some(lacked)),
+            [("shuyi_core::Rect".to_string(), "newly unargued")]
+        );
+        // The same path under another crate is another entry.
+        let elsewhere = r#"(crates: {"shuyi-ui": (plain: [
+            // Not argued yet (ADR-0209): 3936 gives each a reason.
+            "shuyi_core::Pos", "shuyi_core::Rect",
+        ])})"#;
+        assert_eq!(failed(head, Some(elsewhere)).len(), 2);
+    }
+
+    #[test]
+    fn the_real_file_gives_every_argued_path_a_reason() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/exhaustive.ron");
+        let file = std::fs::read_to_string(path).unwrap();
+        ron::from_str::<Listed>(&file).unwrap();
+        let problems = reasons(Some(&file), Some(&file));
+        assert_eq!(problems, [], "{}", error(&problems).unwrap_or_default());
+        let listed = ron::from_str::<Listed>(&file).unwrap();
+        let paths: usize = listed
+            .crates
+            .values()
+            .map(|kinds| kinds.each().count())
+            .sum();
+        assert_eq!(entries(&file).len(), paths, "the reader reads every path");
     }
 
     #[test]

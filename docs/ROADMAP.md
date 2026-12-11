@@ -262,6 +262,12 @@ These tickets, in order:
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
 | 3551 (done) | A release can't be tagged until Visions of Shuyi, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both |
 | 3556 (done) | Before the first release, the constructor check reads `Result<Self>`, `Option<Self>` and private-field types, no item ships deprecated, and the errors and the contract's answers are under ADR-0039 (the other `open` types: 3901–3904) |
+| 3933 | `cargo xtask api` fails an argued exhaustive type with no `//` reason, and the ones argued before ADR-0195 are marked in a group that only shrinks |
+| 3934 | Before the first release, each of shuyi-core's argued exhaustive types says why it can't grow |
+| 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow |
+| 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow |
+| 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow |
+| 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone |
 | 2161 (done) | The level solver dedupes on a key the game gives, and the template's check warns instead of failing when a search hits its limit |
 | 3560 | Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps |
 | 2099 (done) | The ticket lint fails an open MVP ticket the first release doesn't wait for, and the roadmap lists what is left before the release |
