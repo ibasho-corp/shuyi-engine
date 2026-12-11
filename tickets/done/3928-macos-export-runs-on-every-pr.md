@@ -132,14 +132,14 @@ None.
   `include` entry that gives every key of a dropped entry its value. On
   `main`'s `ci.yml` it fails: "job `export`: the matrix's `include`
   entry {host: macos, target: macos} adds back {target: macos}, which
-  its `exclude` drops"; on the fixed one it passes. Thirteen unit tests
+  its `exclude` drops"; on the fixed one it passes. Fourteen unit tests
   cover the criterion's cases and, after the review of #866, what the
   rule can't read: an `exclude` expression with a `fromJSON` of no
   literal beside a literal one, or naming a context other than
   `github` (`needs.`, `inputs.`, …); a listed `exclude` entry holding an
   expression; an `include` value that is an expression on a dropped
   key; and an `include` that is itself an expression. Each fails. A context's
-  name inside a quoted literal is data, and passes.
+  name or a `fromJSON('…')` inside a quoted string is data, and passes.
 - `shuyi-cli`'s
   `every_games_workflows_are_the_same_and_the_engines_export_is_theirs`,
   which reads the sniper `container:` line of `ci.yml`, passes.

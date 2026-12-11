@@ -168,33 +168,51 @@ fn unquoted(expression: &str) -> String {
 }
 
 /// The text of each `fromJSON('…')` in `expression`, with `''` read as `'`.
+/// Only a call outside the quoted strings counts, as [`unquoted`] reads
+/// them: `fromJSON('` inside a string is data.
 fn json_literals(expression: &str) -> Vec<String> {
     const OPEN: &str = "fromJSON('";
     let mut out = Vec::new();
     let mut rest = expression;
-    while let Some(at) = rest.find(OPEN) {
-        rest = &rest[at + OPEN.len()..];
-        let mut literal = String::new();
-        let mut chars = rest.char_indices().peekable();
-        let mut end = None;
-        while let Some((i, c)) = chars.next() {
-            if c == '\'' {
-                if chars.peek().is_some_and(|&(_, next)| next == '\'') {
-                    literal.push('\'');
-                    chars.next();
-                } else {
-                    end = Some(i + 1);
-                    break;
-                }
-            } else {
-                literal.push(c);
-            }
+    loop {
+        let call = rest.find(OPEN);
+        let quote = rest.find('\'');
+        let (start, is_call) = match (call, quote) {
+            // A call's own quote comes after its name, so a call found
+            // before any other quote opens a literal.
+            (Some(c), Some(q)) if c < q => (c + OPEN.len(), true),
+            (_, Some(q)) => (q + 1, false),
+            (Some(c), None) => (c + OPEN.len(), true),
+            (None, None) => break,
+        };
+        let Some((string, end)) = quoted_from(&rest[start..]) else {
+            break;
+        };
+        if is_call {
+            out.push(string);
         }
-        let Some(end) = end else { break };
-        out.push(literal);
-        rest = &rest[end..];
+        rest = &rest[start + end..];
     }
     out
+}
+
+/// The single-quoted string whose opening quote is just before `rest`
+/// (`''` read as `'`), and how far into `rest` its closing quote ends;
+/// `None` when it never closes.
+fn quoted_from(rest: &str) -> Option<(String, usize)> {
+    let mut string = String::new();
+    let mut chars = rest.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        if c != '\'' {
+            string.push(c);
+        } else if chars.peek().is_some_and(|&(_, next)| next == '\'') {
+            string.push('\'');
+            chars.next();
+        } else {
+            return Some((string, i + 1));
+        }
+    }
+    None
 }
 
 /// A YAML mapping as an entry; `None` for anything else.
@@ -337,6 +355,18 @@ mod tests {
             unquoted("github.x && fromJSON('[{\"a\":\"it''s needs.b\"}]') || env.c"),
             "github.x && fromJSON('') || env.c"
         );
+    }
+
+    #[test]
+    fn a_call_inside_a_quoted_string_is_data() {
+        assert_eq!(
+            json_literals("github.head_ref == 'x fromJSON(''[1]'') y' && fromJSON('[]')"),
+            vec!["[]".to_owned()]
+        );
+        let text = job(
+            "target: [a, b]\nexclude: ${{ github.head_ref == 'fromJSON(''[]'')' && fromJSON('[]') || fromJSON('[{\"target\":\"b\"}]') }}\ninclude:\n  - target: a\n    host: x",
+        );
+        assert_eq!(check("w.yml", &text), Vec::<String>::new());
     }
 
     #[test]
