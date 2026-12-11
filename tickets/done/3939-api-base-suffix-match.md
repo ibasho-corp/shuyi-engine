@@ -133,13 +133,17 @@ What was done:
 - `System::run_with_env` checks its folder first: "`cargo` did not run:
   its folder … is gone, removed by another program while this one ran".
 - The guard refuses `git worktree remove` or `move` whose path starts
-  with text that isn't absolute (`/…`, `\…`, `C:/…`, `C:\…`). A path
-  that starts with a variable or a command's output (`"$S"`,
-  `"$(pwd -W)/…"`) passes: it is only known when it runs, and is almost
-  always absolute. A `~…` path is refused: the splitter removes quotes,
-  and a quoted `'~x'` reaches git as a relative name. After `--` every
-  word is a path, so `-- -backup` is checked too (both from CodeRabbit's
-  review of #882).
+  with text that isn't absolute for the host it runs on, which is the
+  host git runs on: `/…` everywhere, and on Windows also `\…`, `C:/…` and
+  `C:\…` (elsewhere those are relative names). A path that starts with a
+  variable or a command's output (`"$S"`, `"$(pwd -W)/…"`) passes: it is
+  only known when it runs, and is almost always absolute. A `~…` path is
+  refused: the splitter removes quotes, and a quoted `'~x'` reaches git
+  as a relative name. After `--` every word is a path, so `-- -backup` is
+  checked too. A variable may hold an option (`"$FLAG"` as `--force`), so
+  every written-out word of a `remove` is checked, and of a `move` every
+  one but its last, the new place. (The last four from CodeRabbit's
+  reviews of #882.)
 - Docs: `run-gates`' *The public API* says each worktree removes only
   its own base tree, and why.
 - Ruled out by reading the code and git's: `git worktree prune`, the

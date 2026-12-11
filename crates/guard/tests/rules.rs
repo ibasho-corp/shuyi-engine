@@ -163,6 +163,12 @@ fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
         "git worktree move -- -backup elsewhere",
         "git worktree remove --force '~backup'",
         "git worktree remove ~/engine/target/api-base",
+        // A variable may hold an option: the word after it is still checked.
+        "git worktree remove \"$FLAG\" target/api-base",
+        "git worktree remove target/api-base \"$FLAG\"",
+        "git worktree move \"$FLAG\" target/api-base /work/elsewhere",
+        // Its new place can't be told from an option after it.
+        "git worktree move target/api-base \"$FLAG\"",
     ] {
         let message = refused("Bash", command);
         assert!(
@@ -170,14 +176,29 @@ fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
             "{command}: {message}"
         );
     }
-    for command in [
+    // A Windows drive or backslash is absolute only on Windows; elsewhere
+    // it is a relative name git can match.
+    let windows_forms = [
         "git worktree remove --force D:/work/engine/target/api-base",
         "git worktree remove 'C:\\Users\\me\\engine\\target\\api-base'",
+        "git worktree remove '\\victim'",
+    ];
+    for command in windows_forms {
+        if cfg!(windows) {
+            passes("Bash", command);
+        } else {
+            refused("Bash", command);
+        }
+    }
+    for command in [
         "git worktree remove /c/work/engine/target/api-base",
         "git worktree remove /work/engine/target/api-base",
         "git worktree remove --force -- /work/engine/target/api-base",
         "git worktree remove \"$S\"",
+        "git worktree remove --force -- \"$S\"",
         "git worktree remove \"$(pwd -W)/target/api-base\"",
+        "git worktree move /work/engine/target/api-base elsewhere",
+        "git worktree move \"$S\" elsewhere",
         "git worktree add --detach target/api-base HEAD",
         "git worktree prune",
         "git worktree list --porcelain",

@@ -1365,30 +1365,41 @@ fn stash(args: &[Word]) -> Result<(), Refusal> {
 /// output is let through: what it holds is only known when it runs, and
 /// it is almost always an absolute path. After `--` every word is a path,
 /// even one that starts with `-`.
+///
+/// A word that starts with a variable may be an option (`"$FLAG"` holding
+/// `--force`), so which word is the worktree can't always be known: every
+/// word written out is checked, for `remove` (which takes one path), and
+/// every one but the last for `move` (whose last is the new place, which
+/// may be relative). A move whose last word is a variable then has its
+/// new place checked too: refused, as the guard does with what it can't
+/// read.
 fn worktree(args: &[Word]) -> Result<(), Refusal> {
     let mut words = positional(args).into_iter();
     let Some(sub) = words.next().and_then(Word::literal) else {
         return Ok(());
     };
-    if sub != "remove" && sub != "move" {
-        return Ok(());
+    let mut paths: Vec<&Word> = words.collect();
+    match sub.as_str() {
+        "remove" => {}
+        "move" => {
+            paths.pop();
+        }
+        _ => return Ok(()),
     }
-    let Some(path) = words.next() else {
-        return Ok(());
-    };
-    let Some(Part::Text(start)) = path.parts.first() else {
-        return Ok(());
-    };
-    if is_absolute(start) {
-        return Ok(());
+    let relative = paths.into_iter().find(|path| match path.parts.first() {
+        Some(Part::Text(start)) => !is_absolute(start, cfg!(windows)),
+        _ => false,
+    });
+    match relative {
+        None => Ok(()),
+        Some(path) => Err(refuse(
+            format!(
+                "`git worktree {sub} {}`, a path git may match to another worktree",
+                path.shown()
+            ),
+            WORKTREE,
+        )),
     }
-    Err(refuse(
-        format!(
-            "`git worktree {sub} {}`, a path git may match to another worktree",
-            path.shown()
-        ),
-        WORKTREE,
-    ))
 }
 
 /// The words of `args` that aren't options: those not starting with `-`,
@@ -1408,14 +1419,18 @@ fn positional(args: &[Word]) -> Vec<&Word> {
     out
 }
 
-/// Whether `text` starts an absolute path on any system: `/…` (Git Bash's
-/// `/c/…` too), `\\server\…` or `\…`, or a drive's `C:/…`, `C:\…`. Not
-/// `~…`: the splitter has removed the quotes, and a quoted `'~x'` reaches
-/// git as the relative name `~x`.
-fn is_absolute(text: &str) -> bool {
+/// Whether `text` starts a path git reads as absolute, on Windows or not:
+/// the host the guard runs on, as a pre-tool hook runs where the command
+/// will. `/…` everywhere (Git Bash's `/c/…` too); on Windows also
+/// `\\server\…`, `\…` and a drive's `C:/…` or `C:\…`, which elsewhere are
+/// relative names. Never `~…`: the splitter has removed the quotes, and a
+/// quoted `'~x'` reaches git as the relative name `~x`.
+fn is_absolute(text: &str, windows: bool) -> bool {
     let bytes = text.as_bytes();
-    matches!(bytes.first(), Some(b'/' | b'\\'))
-        || matches!(bytes, [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())
+    bytes.first() == Some(&b'/')
+        || (windows
+            && (bytes.first() == Some(&b'\\')
+                || matches!(bytes, [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())))
 }
 
 /// A path as this system writes it: Git Bash's `/c/Users` is `C:/Users` on
@@ -1479,5 +1494,20 @@ mod tests {
         assert_eq!(git_bash_drive("/1/x"), None);
         assert_eq!(git_bash_drive("c/x"), None);
         assert_eq!(git_bash_drive("/"), None);
+    }
+
+    #[test]
+    fn absolute_paths_are_the_hosts() {
+        for windows in [true, false] {
+            assert!(is_absolute("/work/engine", windows));
+            assert!(is_absolute("/c/work/engine", windows));
+            for relative in ["target/api-base", "~backup", "~/x", "C:", "./x", ""] {
+                assert!(!is_absolute(relative, windows), "{relative}");
+            }
+        }
+        for windows_only in [r"C:\work", "D:/work", r"\\server\share", r"\victim"] {
+            assert!(is_absolute(windows_only, true), "{windows_only}");
+            assert!(!is_absolute(windows_only, false), "{windows_only}");
+        }
     }
 }
