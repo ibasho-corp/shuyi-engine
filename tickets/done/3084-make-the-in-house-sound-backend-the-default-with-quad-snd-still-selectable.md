@@ -229,5 +229,6 @@ template's patch line carries its own comment saying why it is there.
 Nick input: none.
 
 Coordinated: 3901 (it edits site/content/learn/book/games-and-screens.md too; this PR changes one line there, the TOML example of a game that picks its kits, which gains `in-house-sound`; whoever lands second keeps both)
+Coordinated: 3921 (#869 changes no lock file; its `update-locks` re-records the tutorial locks with `tutorial-steps --locks` and `--check`, and `gates --fast`'s sound footprint gate holds the footprint's quotes of them; the `ci.yml` hunks are apart, so either lands first)
 
 Follow-ups: none
