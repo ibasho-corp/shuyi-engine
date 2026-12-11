@@ -210,8 +210,10 @@ that changes more than resolving its parents needs (ticket 2065).
 - The command guard, `shuyi-guard` (`crates/guard`, ticket 3741), reads
   each shell command an agent runs, before it runs. It refuses a forced
   push, a bare `git stash pop`, `drop` or `clear` of the stash every
-  worktree shares, a rename of an open PR's branch, `--no-verify`, a
-  change to `core.hooksPath`, and `git reset --hard` or `git clean -f`
+  worktree shares, a `git worktree remove` or `move` of a relative path
+  (git may match another worktree's, ticket 3939), a rename of an open
+  PR's branch, `--no-verify`, a change to `core.hooksPath`, and
+  `git reset --hard` or `git clean -f`
   outside a scratch folder, and says the allowed form. Claude Code
   (`.claude/settings.json`), Codex (`.codex/config.toml`, once the
   project is trusted) and Cursor (`.cursor/hooks.json`) run it through
