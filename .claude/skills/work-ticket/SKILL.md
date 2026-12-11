@@ -414,7 +414,8 @@ overlap shows while both can still change course, not at the merge
   new public struct or enum left exhaustive is listed in
   `tools/exhaustive.ron` with its kind (`plain`, `closed` or `private`;
   ticket 2096), with a `//` comment saying why it can't grow:
-  `cargo xtask api` fails one that isn't listed. Before a crate's first
+  `cargo xtask api` fails one that isn't listed, or that no comment
+  covers (ADR-0209, the file's header). Before a crate's first
   release no exhaustive type stays `open`, and a rename keeps no
   deprecated alias (ADR-0195).
 
