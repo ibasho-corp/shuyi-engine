@@ -144,6 +144,11 @@ ticket's CI step); if not, nothing to do (3920 maps it to `lint`).
 - The `dependency-upkeep` skill's *An `advisory` issue* step 1 and
   step 3 (*A requirement change*) name `update-locks`.
 
+At 1,166 counted lines (`cargo xtask pr-size`), past the 1,000 planned,
+mostly the tests of the refusal and the restore: it would split cleanly
+into the `update-locks` command (`locks.rs`, `update_locks/`, `main.rs`,
+the skill) and the CI step (`ci.yml`), which share no file.
+
 Book: none, `cargo xtask` is repository tooling; the book teaches no lock upkeep.
 Skills: none, no schema, template, format or problem code changed; the skill pack (`skills/`) teaches games, not this repository's upkeep.
 No break: `xtask` is not published.
