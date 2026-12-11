@@ -125,8 +125,14 @@ fn a_fixture_with_no_text_fails() {
 
 #[test]
 fn the_package_is_its_own_workspace_on_the_engines_crates() {
-    let text = manifest(Path::new("D:\\shuyi"));
+    let root_toml = "[workspace]\nmembers = [\"crates/*\"]\n\n[patch.crates-io]\nsome-sys = { path = \"tools/held\" }\n";
+    let text = manifest(Path::new("D:\\shuyi"), root_toml);
     assert!(text.contains("\n[workspace]\n"), "{text}");
+    // The root's patches, from the root (ADR-0203).
+    assert!(
+        text.contains("[patch.crates-io]\nsome-sys = { path = \"D:/shuyi/tools/held\" }\n"),
+        "{text}"
+    );
     assert!(text.contains("edition = \"2024\""), "{text}");
     assert!(text.contains("serde = { version = \"1\", features = [\"derive\"] }"));
     for line in [

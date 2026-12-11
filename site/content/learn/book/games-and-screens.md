@@ -420,7 +420,7 @@ has them all, and needs to know nothing more. A game that doesn't use one, a puz
 game in real time with no map, say, turns the defaults off and names what it keeps:
 
 ```toml
-shuyi = { version = "0.1", default-features = false, features = ["std", "app", "system-languages", "dialogue"] }
+shuyi = { version = "0.1", default-features = false, features = ["std", "app", "system-languages", "in-house-sound", "dialogue"] }
 ```
 
 Its build then compiles none of the other kits, and their names stay out of its docs.

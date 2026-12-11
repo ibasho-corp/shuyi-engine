@@ -134,6 +134,7 @@ fn a_copy_of_the_books_game_is_its_own_workspace() {
     let manifest = book_manifest(
         "[package]\nname = \"book-snippets\"\nversion.workspace = true\n",
         "[workspace]\nmembers = [\"crates/*\"]\nresolver = \"3\"\n\n[workspace.package]\nversion = \"0.1.0\"\n",
+        "/engine",
     );
     assert!(!manifest.contains("members"), "{manifest}");
     assert!(manifest.starts_with("[package]\n"), "{manifest}");
@@ -145,16 +146,30 @@ fn a_copy_of_the_books_game_is_its_own_workspace() {
 }
 
 #[test]
-fn a_copy_of_the_books_game_leaves_the_roots_patches_behind() {
+fn a_copy_of_the_books_game_keeps_the_roots_patches_from_its_root() {
     let manifest = book_manifest(
         "[package]\nname = \"book-snippets\"\n",
         "[workspace]\nresolver = \"3\"\n\n[patch.crates-io]\nsome-sys = { path = \"tools/held\" }\n\n[workspace.lints.rust]\nunsafe_code = \"forbid\"\n",
+        "D:/engine",
     );
-    assert!(!manifest.contains("[patch"), "{manifest}");
-    assert!(!manifest.contains("some-sys"), "{manifest}");
+    assert!(manifest.contains("[patch.crates-io]"), "{manifest}");
     assert!(
-        manifest.contains("unsafe_code"),
-        "the section after it stays: {manifest}"
+        manifest.contains("some-sys = { path = \"D:/engine/tools/held\" }"),
+        "{manifest}"
+    );
+    assert!(
+        manifest.contains("unsafe_code = \"forbid\""),
+        "the section after it stays as it is: {manifest}"
+    );
+    // A root whose path holds a quote or a backslash still makes valid TOML.
+    let odd = root_patches(
+        "[patch.crates-io]\nsome-sys = { path = \"tools/held\" }\n",
+        "/tmp/engine\"copy\\x",
+    );
+    let parsed: toml::Table = toml::from_str(&odd).unwrap_or_else(|e| panic!("{e}\n{odd}"));
+    assert_eq!(
+        parsed["patch"]["crates-io"]["some-sys"]["path"].as_str(),
+        Some("/tmp/engine\"copy\\x/tools/held")
     );
 }
 

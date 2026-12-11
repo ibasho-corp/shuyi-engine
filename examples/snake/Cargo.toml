@@ -30,7 +30,7 @@ required-features = ["tools"]
 [features]
 default = ["window"]
 # `window`: the binary, which opens the game in macroquad's window.
-window = ["shuyi/app", "shuyi/system-languages"]
+window = ["shuyi/app", "shuyi/system-languages", "shuyi/in-house-sound"]
 # `tools`: the engine's tools for the game (`snake::tools`) and its
 # Harness, for its tool program and its tests; the scene's data describes
 # its shape for `scene --shape`, and the engine's pilots play its playtest.
