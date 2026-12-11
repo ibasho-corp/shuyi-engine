@@ -27,6 +27,7 @@
 //! - `cargo xtask check-publish [--order | --index]`
 //! - `cargo xtask check-modules`
 //! - `cargo xtask check-pins`
+//! - `cargo xtask check-workflows`
 //! - `cargo xtask check-toolchain`
 //! - `cargo xtask check-devcontainers`
 //! - `cargo xtask book-pad [--out <dir>] [--no-build]`
@@ -120,6 +121,7 @@ mod toolchain;
 mod tries;
 mod trim;
 mod tutorial_steps;
+mod workflows;
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -319,6 +321,11 @@ usage:
       Check that every workflow's actions are pinned by commit SHA, one SHA per
       action, every template's workflows in .github/dependabot.yml, and the
       templates' requirements equal to the root's (ADR-0037).
+  cargo xtask check-workflows
+      Check that every cache of CI's workflows is saved from the default
+      branch only: each Swatinem/rust-cache step's save-if, no actions/cache
+      step, each actions/cache/save step's if, and a key that names each
+      matrix value its workspaces name (ADR-0207).
   cargo xtask check-toolchain
       Check that the pinned Rust is the same everywhere (the bump-rust skill):
       the root's exact channel, the templates' channels, every workspace's
@@ -632,6 +639,9 @@ fn main() -> ExitCode {
             report("check-modules", &errors, &[])
         }
         Some("check-pins") if args.len() == 1 => report("check-pins", &pins::run(&root), &[]),
+        Some("check-workflows") if args.len() == 1 => {
+            report("check-workflows", &workflows::run(&root), &[])
+        }
         Some("check-toolchain") if args.len() == 1 => {
             report("check-toolchain", &toolchain::run(&root), &[])
         }

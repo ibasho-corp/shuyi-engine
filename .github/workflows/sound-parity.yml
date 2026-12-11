@@ -48,6 +48,8 @@ jobs:
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Install the capture's tools and Chromium
@@ -249,6 +251,8 @@ jobs:
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: The output and the backend, with the null output
         run: |
           cargo test -p shuyi-sound-out --locked
@@ -329,6 +333,8 @@ jobs:
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: The recorder, and what this runner offers as sound
         run: |
           mkdir -p target/sound-parity
@@ -437,6 +443,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: The output and the backend, on this architecture
         run: |
           cargo test -p shuyi-sound-out --locked
