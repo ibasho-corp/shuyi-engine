@@ -287,6 +287,23 @@ fn the_worktrees_branch_finds_its_pr_with_no_pr_number() {
     assert_eq!(verdict(&s, &[repository]), "done: its PR #832 is merged");
 }
 
+/// The review of #862: a session that merged one ticket's PR and went on to
+/// another in the same worktree is judged on the worktree's branch alone.
+/// The harness's first branch name, and the `prNumber` it keeps, are the
+/// merged ticket's.
+#[test]
+fn the_harness_branchs_merged_pr_never_marks_the_worktrees_ticket_done() {
+    let mut repository = engine_with_worktree("t3731-next");
+    let merged = pr(833, "t3739-first", PrState::Merged, "[3739] First");
+    repository.prs.as_mut().unwrap().push(merged);
+    let mut s = at(OWN, "t3739-first", "First");
+    s.pr = Some(833);
+    assert_eq!(
+        verdict(&s, &[repository]),
+        "tell: ticket 3731 is open, no PR yet"
+    );
+}
+
 #[test]
 fn the_porcelain_gives_each_worktree_its_branch() {
     let porcelain = "worktree D:/shuyi-engine\nHEAD 01\nbranch refs/heads/main\n\n\
@@ -469,10 +486,13 @@ fn title_ids_skip_game_ids_pr_numbers_and_longer_runs() {
 /// (RUSTSEC-2026-0649/0650/0659)" was left out as ticket 2026, done.
 #[test]
 fn title_ids_skip_identifiers_and_dates_but_read_ranges() {
+    // An advisory's numbers after a `/` are its own too (CodeRabbit on
+    // #862: `RUSTSEC-2026-0649/3905` read 3905, an open ticket).
     assert_eq!(
-        title_ids("advisories (RUSTSEC-2026-0649/0650/0659)"),
-        ["0650", "0659"]
+        title_ids("advisories (RUSTSEC-2026-0649/0650/3905)"),
+        Vec::<String>::new()
     );
+    assert_eq!(title_ids("Tickets 3717/3718"), ["3717", "3718"]);
     assert_eq!(
         title_ids("CVE-2026-1234 on 2026-12-05, t3754-peers, 3754-peers, 3754_x"),
         Vec::<String>::new()

@@ -299,18 +299,20 @@ fn judge<'a>(
         };
     };
     let here = Some(repository);
-    // Its branches: its worktree's own, and the harness's first name for it.
-    let branches: Vec<&str> = [live, session.branch.as_deref()]
-        .into_iter()
-        .flatten()
-        .filter(|b| !b.is_empty())
-        .collect();
+    // Its branch: its worktree's own when known, which then alone finds its
+    // ticket and PRs. The harness's first name for it, and the `prNumber`
+    // it keeps, may be an earlier ticket's, merged since.
+    let branch = live.or(session.branch.as_deref()).unwrap_or_default();
+    let by_number = live.is_none();
     let prs: Option<Vec<&Pr>> = repository.prs.as_ref().map(|prs| {
         prs.iter()
-            .filter(|pr| branches.contains(&pr.branch.as_str()) || session.pr == Some(pr.number))
+            .filter(|pr| {
+                (!branch.is_empty() && pr.branch == branch)
+                    || (by_number && session.pr == Some(pr.number))
+            })
             .collect()
     });
-    let Some(ticket) = ticket_of(session, &branches, repository, prs.as_deref()) else {
+    let Some(ticket) = ticket_of(session, branch, repository, prs.as_deref()) else {
         return if prs.is_none() {
             let why = format!(
                 "no ticket in its branch or title, and {}'s PRs were not read",
@@ -392,18 +394,18 @@ pub fn normalize(path: &str) -> String {
     out
 }
 
-/// The ticket `session` works in `repository`: the `t<NNNN>-` of the first
-/// of `branches` (its worktree's, then the harness's), else its newest PR's
-/// title (`[NNNN] …`, `Ticket NNNN: …`), else the first id of its own title
-/// that is a ticket of `repository`.
+/// The ticket `session` works in `repository`: `branch`'s `t<NNNN>-` (its
+/// worktree's when known, else the harness's), else its newest PR's title
+/// (`[NNNN] …`, `Ticket NNNN: …`), else the first id of its own title that
+/// is a ticket of `repository`.
 fn ticket_of(
     session: &Session,
-    branches: &[&str],
+    branch: &str,
     repository: &Repository,
     prs: Option<&[&Pr]>,
 ) -> Option<String> {
     let known = |id: &String| repository.open.contains(id) || repository.done.contains(id);
-    if let Some(id) = branches.iter().find_map(|b| branch_ticket(b)) {
+    if let Some(id) = branch_ticket(branch) {
         // This repository's branch convention: its id is its own, on
         // `main` or not yet.
         return Some(id);
@@ -450,15 +452,15 @@ fn pr_title_ticket(title: &str) -> Option<String> {
 }
 
 /// The four-digit ids a session's title names, in order. A word (letters,
-/// digits, `-` and `_`) names ids when it is four digits, or a range of
-/// them (`3717-3718`); one joined to letters or other numbers names none
-/// (`RUSTSEC-2026-0649`, `2026-12-05`, `t3754-peers`, `a1234`; ticket
-/// 3767). Nor does one after `#` (`game#0265`, a PR's `#1234`) or after the
+/// digits, `-`, `/` and `_`) names ids when it is four digits, or several
+/// joined by `-` or `/` (`3717-3718`, `3717/3718`); one joined to letters or
+/// other numbers names none (`RUSTSEC-2026-0649/0650`, `2026-12-05`,
+/// `t3754-peers`, `a1234`; ticket 3767). Nor does one after `#` (`game#0265`, a PR's `#1234`) or after the
 /// word `game`, a range included (`Game 0334-0335` is the game's); a word
 /// that only ends in `game` (`Minigame 3730`) is no such word.
 fn title_ids(title: &str) -> Vec<String> {
     let chars: Vec<char> = title.chars().collect();
-    let in_word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    let in_word = |c: char| c.is_alphanumeric() || matches!(c, '-' | '/' | '_');
     let mut ids = Vec::new();
     let mut i = 0;
     while i < chars.len() {
@@ -481,7 +483,7 @@ fn title_ids(title: &str) -> Vec<String> {
                 .is_some_and(char::is_alphanumeric)
         });
         let after_hash = chars[..start].last() == Some(&'#');
-        let parts: Vec<&str> = word.split('-').collect();
+        let parts: Vec<&str> = word.split(['-', '/']).collect();
         if after_hash || game || !parts.iter().all(|p| four_digits(p)) {
             continue;
         }

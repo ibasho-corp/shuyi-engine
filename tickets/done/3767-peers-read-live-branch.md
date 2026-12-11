@@ -73,16 +73,17 @@ None.
     more sessions share (the main checkout, when sessions work in it
     without a worktree of their own) gives none: its branch is the last
     switcher's.
-  - The ticket is read from the live branch first, then the harness's
-    branch, then the PR titles, then the title; a PR matches the live
-    branch, the harness's branch or `prNumber`.
+  - A session with a live branch is judged on it alone: its ticket is
+    the live branch's `t<NNNN>-`, then its PRs' titles, then its title,
+    and a PR matches the live branch only. The harness's branch and its
+    `prNumber` may be an earlier ticket's, merged since, so they count
+    only for a session with no live branch (a shared worktree, a
+    detached one), which keeps its own `t<NNNN>-` branch.
   - `title_ids` reads an id only from a word that is four digits alone,
-    or four-digit runs joined by ASCII `-` (`3717-3718`); a word joined
-    by `-` or `_` to letters or to other numbers (`RUSTSEC-2026-0649`,
-    `CVE-2026-1234`, `2026-12-05`, `t3754-peers`, `3754-peers`) names
-    none. A `/` ends a word: `0650` in `RUSTSEC-2026-0649/0650` is read,
-    and dropped unless it is a ticket of the repository. A session in a
-    shared worktree keeps its own `t<NNNN>-` branch.
+    or four-digit runs joined by ASCII `-` or `/` (`3717-3718`,
+    `3717/3718`); a word joined by `-`, `/` or `_` to letters or to
+    other numbers (`RUSTSEC-2026-0649/0650`, `CVE-2026-1234`,
+    `2026-12-05`, `t3754-peers`, `3754-peers`) names none.
 - The skill's sentence on what the command reads (`work-ticket` §2).
 
 **Out (do not do):**
@@ -150,7 +151,7 @@ parallel batch of 2026-12-05 (#851, #853, #854, #856, #857) each wrote
 `Coordinated: no peers`.
 
 Follow-ups: none
-Guard: `a_session_alone_in_its_worktree_is_read_on_the_worktrees_branch`, `a_shared_worktrees_branch_is_no_sessions_own`, `the_worktrees_branch_finds_its_pr_with_no_pr_number`, `the_command_reads_a_stale_harness_branch_from_its_worktree` and `title_ids_skip_identifiers_and_dates_but_read_ranges` in `crates/xtask/src/tickets/peers/tests.rs` fail if a session's ticket is read from the harness's stale branch again, or an identifier's year is read as a ticket.
+Guard: `a_session_alone_in_its_worktree_is_read_on_the_worktrees_branch`, `a_shared_worktrees_branch_is_no_sessions_own`, `the_worktrees_branch_finds_its_pr_with_no_pr_number`, `the_harness_branchs_merged_pr_never_marks_the_worktrees_ticket_done`, `the_command_reads_a_stale_harness_branch_from_its_worktree` and `title_ids_skip_identifiers_and_dates_but_read_ranges` in `crates/xtask/src/tickets/peers/tests.rs` fail if a session's ticket is read from the harness's stale branch again, or an identifier's year is read as a ticket.
 No break: `xtask` is internal, and no game crate changes.
 Book: none, `tickets peers` is the engine repository's own tooling, which the book doesn't cover.
 Skills: none, the skill pack for games is untouched; the repository's `work-ticket` skill says what the command now reads (§2).
