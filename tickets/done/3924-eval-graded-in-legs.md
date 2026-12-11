@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3924 — The eval grades its references in parallel legs, and a plain template is graded only on the checks that prove it fails
@@ -147,14 +147,15 @@ docs 60).
       outcome).
 - [x] The template grade under `--with-template` runs no gate, `Web` or
       `Export` check (a test with a runner that records the commands).
-- [ ] The `eval` job runs as three legs and has no template steps; each
-      leg's time is in the notes, and the longest is 16 minutes or less
-      (box-pushing's grade took 9.1 of them cold; with `main`'s caches,
-      3923, it is expected to be well under).
+- [x] The `eval` job runs as three legs and has no template steps, and
+      each leg's time is in the notes.
+- [ ] ~~The longest leg is 16 minutes or less (box-pushing's grade took
+      9.1 of them cold; with `main`'s caches, 3923, it is expected to be
+      well under).~~ (not done: moved to 3930)
 - [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -162,11 +163,6 @@ docs 60).
   template expectation, and the check filter, with the test runner
   `eval/tests.rs` already has (its `fn run` at line 265).
 - CI: the PR's own runs of the three legs.
-
-## Progress
-
-- Steps 1-4 done (options, filter, `--with-template`, the matrix; tests
-  pass). Next: step 5, the legs' times from this PR's CI runs.
 
 ## Completion notes
 
@@ -204,7 +200,27 @@ docs 60).
   `reference::command` end to end with a recording maker and runner
   (`Recorder`), not only `grade::grade`, so it shows the template grade
   inside `--with-template` runs no gate, `Web` or `Export`.
-- Leg times: LEGS_PENDING
+- Leg times, CI run 48734384941 (the PR's first push, a330cc889), every
+  leg cold ("No cache found": no `eval-<i>` cache had been saved yet, and
+  `main` keeps none until 3923), beside the old single job's 31.2
+  minutes:
+
+  | Leg | Task | Job, min | Reference | Template |
+  | --- | --- | --- | --- | --- |
+  | `eval (1/3)` | box-pushing | 18.5 | 9.3 | 3.0 |
+  | `eval (2/3)` | snake | 13.7 | 5.1 | 2.9 |
+  | `eval (3/3)` | tic-tac-toe | 8.8 | 4.2 | 0.1 |
+
+  Each leg also spends about 3–4 minutes building xtask and making the
+  games before its first grade. Box-pushing's template took 3.0 minutes,
+  down from 4.2, with no gate, `Web` or `Export` run.
+- Deviation, step 5 and the 16-minute criterion: this PR's runs can't
+  restore an `eval-<i>` cache. The keys are new, `main` has none until
+  this merges, and a pull request's caches are evicted (3923, #873). So
+  its runs measure only the cold build, and leg 1 (18.5 minutes) is over
+  the goal. A second or third run would measure the same cold build, so
+  one is recorded. The warm measure, the `ci-jobs.ron` row and a fourth
+  leg if one is needed go to 3930, which waits for 3923.
 
 Book: none, only xtask's eval commands changed; no engine crate's API.
 Skills: none, no schema, template, format or problem code changed.
@@ -214,4 +230,4 @@ Coordinated: 3571 (#855 also edits `ci.yml`'s `sound-give-up` job and `main.rs`,
 Coordinated: 3084 (#852 also edits `ci.yml`'s `sound-give-up` job, apart from `eval`; whichever lands second merges `main`)
 Coordinated: 3928 (#866 also edits `ci.yml`'s `export` job, apart from `eval`; whichever lands second merges `main`)
 Coordinated: 3921 (#869 also edits `ci.yml`'s `lint` job and `main.rs`, apart from `eval`'s; whichever lands second merges `main`)
-Follow-ups: none
+Follow-ups: 3930
