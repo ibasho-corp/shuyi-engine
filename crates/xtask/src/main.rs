@@ -57,6 +57,7 @@
 //! - `cargo xtask tutorial-tries [--check] [<name>...]`
 //! - `cargo xtask exercises [--copy] [<step>...]`
 //! - `cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)`
+//! - `cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]`
 //! - `cargo xtask golden --bless`
 //! - `cargo xtask seed-target --into <worktree>`
 //! - `cargo xtask sound-parity corpus --out <dir> [--oracle]`
@@ -76,6 +77,7 @@ mod ci_jobs;
 mod compile_messages;
 mod compile_times;
 mod compress;
+mod conflict_report;
 mod contract;
 mod devcontainers;
 mod doc_examples;
@@ -100,6 +102,7 @@ mod layers;
 mod links;
 mod lint_copy;
 mod llms;
+mod locks;
 mod merges;
 mod modules;
 mod no_std;
@@ -121,6 +124,11 @@ mod toolchain;
 mod tries;
 mod trim;
 mod tutorial_steps;
+mod update_locks;
+// A program a test writes and runs: `shuyi-cli`'s helper (ticket 3931).
+#[cfg(test)]
+#[path = "../../cli/src/test_exe.rs"]
+mod test_exe;
 mod workflows;
 
 use std::io::Write as _;
@@ -185,7 +193,21 @@ usage:
       hold_at_permille. With --open, each named ticket against every open
       PR too, a PR's footprint its diff (`gh pr list`; a warning when gh
       fails). Text prints the tickets' matrix (* apart), then each pair's
-      reasons (ticket 3568).
+      reasons (ticket 3568). An apart whose kind of reason measured a
+      precision of at least 500 permille in tools/conflict-precision.ron
+      (an exclusive resource's own support at least 4) is marked trusted
+      (ticket 3571).
+  cargo xtask conflict-report [--since YYYY-MM-DD] [--json] [--clone <dir>]
+                              [--write-fixture] [--write-precision]
+      Replay the merged ticket PRs' concurrent pairs from their own heads
+      in a bare clone (kept in <dir> with --clone), and report the pairs
+      that conflicted, P(conflict | both touch it) per file, the renumber
+      commits, and the registry rule's and 3568's backtest on the earlier
+      and later half, with each kind of reason's precision (ticket 3571).
+      --since counts the pairs whose later PR merged from that day, and
+      can't be given with the --write flags.
+      --write-fixture writes crates/xtask/tests/fixtures/conflict-pairs.ron,
+      --write-precision tools/conflict-precision.ron.
   cargo xtask tickets doubt [<NNNN>...] [--json]
       Doubt the open tickets' blocked_by, warnings only (ticket 3570): a
       ticket naming a `name` another one's steps create (after new, add,
@@ -574,6 +596,14 @@ usage:
       differs, naming its first file; --record NN writes the patches of step
       NN and the step after it from the folders as edited; --locks keeps the
       steps' locks after a refresh.
+  cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]
+      Move one crate in every kept lock (ticket 3921): `cargo update -p
+      <spec>` in each tracked Cargo.lock with a Cargo.toml beside it that
+      holds <spec> (a name, or name@version where a lock holds two; a lock
+      holding the name at other versions only is skipped and listed), then
+      tutorial-steps --locks and --check. Fails, naming the lock, when any
+      other package is added, removed or moved, unless --allow-others. On
+      a failure every tracked lock is written back as it was.
   cargo xtask golden --bless
       Write the golden tables (shuyi_assets::golden, ticket 2116): run every
       test with `golden` in its name with SHUYI_BLESS=1, write each table a
@@ -679,6 +709,7 @@ fn main() -> ExitCode {
         Some("template-lines") => template_lines(&root, &args[1..]),
         Some("gates") => gates(&root, &args[1..]),
         Some("pr-size") => pr_size(&root, &args[1..]),
+        Some("conflict-report") => conflict_report(&root, &args[1..]),
         Some("pr-title") => pr_title(&args[1..]),
         Some("docs-rules") => docs_rules(&root, &args[1..]),
         Some("trim-targets") => trim_targets(&root, &args[1..]),
@@ -695,6 +726,7 @@ fn main() -> ExitCode {
         Some("tutorial-tries") => tutorial_tries(&root, &args[1..]),
         Some("exercises") => exercises(&root, &args[1..]),
         Some("tutorial-steps") => tutorial_steps(&root, &args[1..]),
+        Some("update-locks") => update_locks(&root, &args[1..]),
         Some("golden") if args[1..] == ["--bless"] => bless(&root),
         Some("sound-parity") => report("sound-parity", &sound_parity::run(&root, &args[1..]), &[]),
         Some("seed-target") => seed_target(&root, &args[1..]),
@@ -1422,6 +1454,21 @@ fn pr_size(root: &Path, args: &[String]) -> ExitCode {
     report("pr-size", &outcome.errors, &outcome.warnings)
 }
 
+/// `conflict-report` (ticket 3571).
+fn conflict_report(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = conflict_report::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    match conflict_report::run(root, &options) {
+        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report("conflict-report", &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report("conflict-report", &[e], &[]),
+    }
+}
+
 fn pr_title(args: &[String]) -> ExitCode {
     let Some(options) = pr_title::Options::parse(args) else {
         eprintln!("{USAGE}");
@@ -1566,6 +1613,24 @@ fn tutorial_steps(root: &Path, args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     };
     report("tutorial-steps", &tutorial_steps::run(root, &mode), &[])
+}
+
+/// `update-locks -p <spec> [--precise <version>] [--allow-others]`: one
+/// crate moved in every kept lock.
+fn update_locks(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = update_locks::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    match update_locks::run(root, &options) {
+        Ok(done) => {
+            for line in done {
+                eprintln!("{line}");
+            }
+            report("update-locks", &[], &[])
+        }
+        Err(errors) => report("update-locks", &errors, &[]),
+    }
 }
 
 /// `cli-notices --target <triple> --out <dir>`: `NOTICES.txt` for the

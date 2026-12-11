@@ -151,6 +151,67 @@ fn a_plain_push_and_text_about_force_pass() {
 }
 
 #[test]
+fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
+    for command in [
+        "git worktree remove --force target/api-base",
+        "git worktree remove api-base",
+        "git worktree remove ./target/api-base",
+        "git -C sub worktree move target/api-base elsewhere",
+        "git worktree remove \"target/$NAME\"",
+        "git worktree remove -f ../other",
+        "git worktree remove --force -- -backup",
+        "git worktree move -- -backup elsewhere",
+        "git worktree remove --force '~backup'",
+        "git worktree remove ~/engine/target/api-base",
+        // A variable may hold an option: the word after it is still checked.
+        "git worktree remove \"$FLAG\" target/api-base",
+        "git worktree remove target/api-base \"$FLAG\"",
+        "git worktree move \"$FLAG\" target/api-base /work/elsewhere",
+        // Its new place can't be told from an option after it.
+        "git worktree move target/api-base \"$FLAG\"",
+        // A lone `-` is a name, here the new place: the source is checked.
+        "git worktree move target/api-base -",
+        "git worktree remove -",
+    ] {
+        let message = refused("Bash", command);
+        assert!(
+            message.contains("by its absolute path"),
+            "{command}: {message}"
+        );
+    }
+    // A Windows drive or backslash is absolute only on Windows; elsewhere
+    // it is a relative name git can match.
+    let windows_forms = [
+        "git worktree remove --force D:/work/engine/target/api-base",
+        "git worktree remove 'C:\\Users\\me\\engine\\target\\api-base'",
+        "git worktree remove '\\victim'",
+    ];
+    for command in windows_forms {
+        if cfg!(windows) {
+            passes("Bash", command);
+        } else {
+            refused("Bash", command);
+        }
+    }
+    for command in [
+        "git worktree remove /c/work/engine/target/api-base",
+        "git worktree remove /work/engine/target/api-base",
+        "git worktree remove --force -- /work/engine/target/api-base",
+        "git worktree remove \"$S\"",
+        "git worktree remove --force -- \"$S\"",
+        "git worktree remove \"$(pwd -W)/target/api-base\"",
+        "git worktree move /work/engine/target/api-base elsewhere",
+        "git worktree move \"$S\" elsewhere",
+        "git worktree add --detach target/api-base HEAD",
+        "git worktree prune",
+        "git worktree list --porcelain",
+        "git commit -m 'never git worktree remove target/x'",
+    ] {
+        passes("Bash", command);
+    }
+}
+
+#[test]
 fn the_shared_stash_is_never_popped_bare() {
     for command in [
         "git stash pop",

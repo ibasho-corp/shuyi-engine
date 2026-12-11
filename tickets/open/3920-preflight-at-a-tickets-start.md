@@ -52,7 +52,7 @@ None.
     they run (CI's path filters skip them for some diffs, a ticket-only
     PR's among them), by the lock: the root's fails `lint` (`ci.yml`),
     `fuzz/`'s the `fuzz` jobs (`fuzz.yml`), the tutorial steps' locks
-    `lint` once CI checks them (3921, by the clause below), and any
+    `lint` (its *Tutorial steps' advisories* step, 3921), and any
     other lock no job, which the report says;
   - when a kept lock differs from `origin/main`'s (`git diff --quiet
     origin/main -- <lock>` fails: `main` moved since the branch was
@@ -76,12 +76,9 @@ None.
 - Updating the locks (3921).
 - Checking the tutorial locks in CI (3921).
 
-**Either order with 3921:** if 3921 is done, list the locks with its
-`kept_locks`, and report a tutorial step's advisory as failing `lint`;
-if not, add `kept_locks` in `crates/xtask/src/locks.rs` (every tracked
-`Cargo.lock` with its manifest) and 3921 uses it, and report a tutorial
-step's advisory as failing no job (3921 changes that mapping when it
-adds the CI step).
+**From 3921 (done):** `kept_locks` in `crates/xtask/src/locks.rs`
+lists the locks (every tracked `Cargo.lock` with a `Cargo.toml` beside
+it): use it, and report a tutorial step's advisory as failing `lint`.
 
 ## Implementation steps
 

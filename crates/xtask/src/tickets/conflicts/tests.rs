@@ -215,7 +215,7 @@ fn a_ticket_predicting_versions_json_is_apart_from_a_pr_changing_it() {
         ticket("2001", "Change crates/cli/src/contract.rs."),
         ticket("2002", "In crates/x/src/a.rs."),
     ];
-    let report = report(&tickets, &prs, &resources());
+    let report = report(&tickets, &prs, &resources(), None);
     let row = |a: &str, b: &str| report.pairs.iter().find(|r| r.a == a && r.b == b).unwrap();
     let held = row("2001", "#9");
     assert_eq!(held.pr_ticket.as_deref(), Some("3567"));
@@ -241,8 +241,13 @@ fn the_report_is_the_same_whatever_the_order() {
     let b = ticket("2002", "In crates/x/src/a.rs and a sprite.");
     let c = ticket("2003", "A sprite.");
     let prs = [pr(9, "x", &["crates/x/src/a.rs"]), pr(3, "y", &[])];
-    let first = report(&[a.clone(), b.clone(), c.clone()], &prs, &resources());
-    let second = report(&[c, a, b], &[prs[1].clone(), prs[0].clone()], &resources());
+    let first = report(&[a.clone(), b.clone(), c.clone()], &prs, &resources(), None);
+    let second = report(
+        &[c, a, b],
+        &[prs[1].clone(), prs[0].clone()],
+        &resources(),
+        None,
+    );
     assert_eq!(first, second);
     assert_eq!(
         serde_json::to_string_pretty(&first).unwrap(),
@@ -282,8 +287,14 @@ fn the_command_reads_a_repository_and_warns_when_gh_fails() {
         "{text}"
     );
     assert_eq!(
-        warnings,
-        ["the open PRs are left out: `gh` is not available (no such file)"]
+        warnings[0],
+        "the open PRs are left out: `gh` is not available (no such file)"
+    );
+    // No precision measured in that repository: nothing is trusted.
+    assert!(
+        warnings[1].starts_with("tools/conflict-precision.ron: ")
+            && warnings[1].ends_with(": no `apart` is trusted"),
+        "{warnings:?}"
     );
     let none = || Ok(Vec::new());
     let (first, _) = run(&root, &ids, false, true, &none).unwrap();
@@ -373,4 +384,101 @@ fn globs_overlap_only_where_one_file_can_match_both() {
     };
     let v = pair(&a, &b, &resources());
     assert_eq!((v.together, v.score_permille), (true, 493), "{v:?}");
+}
+
+/// A precision file: `Exclusive` and `Word` trusted, the score not;
+/// `registry:contract-version` with the support to be trusted, and
+/// `registry:api-listing` with only 3 pairs.
+const PRECISION_FILE: &str = r#"(
+    report: "2026-12-05",
+    reasons: [
+        (kind: Exclusive, precision_permille: 600, support: 20),
+        (kind: Word, precision_permille: 500, support: 9),
+        (kind: Score, precision_permille: 499, support: 300),
+    ],
+    exclusive: [
+        (resource: "registry:contract-version", precision_permille: 700, support: 4),
+        (resource: "registry:api-listing", precision_permille: 666, support: 3),
+    ],
+)"#;
+
+#[test]
+fn an_apart_is_trusted_only_for_a_measured_kind_and_a_supported_resource() {
+    let precision = Precision::parse(PRECISION_FILE).unwrap();
+    // An exclusive resource with support 4.
+    let contract = verdict(
+        "Add an op to `crates/cli/src/contract.rs`.",
+        "Rename one in crates/cli/src/contract.rs.",
+    );
+    assert_eq!(
+        holds_of(&contract),
+        [Hold::Exclusive("registry:contract-version".to_string())]
+    );
+    assert_eq!(
+        precision.trust(&contract).as_deref(),
+        Some(
+            "Exclusive at 600 permille over 20 pairs, registry:contract-version at 700 over 4 \
+             (the report to 2026-12-05)"
+        )
+    );
+    // Its kind is over 500, but the resource has support 3.
+    let listing = Verdict {
+        together: false,
+        score_permille: 1000,
+        reasons: vec!["both write registry:api-listing (exclusive)".to_string()],
+    };
+    assert_eq!(precision.trust(&listing), None);
+    // A word over the hold, its kind at 500.
+    let sprite = verdict(
+        "Draw a sprite in crates/x/src/a.rs.",
+        "Sprites in crates/y/src/d.rs.",
+    );
+    assert_eq!(holds_of(&sprite), [Hold::Word("sprite".to_string())]);
+    assert!(precision.trust(&sprite).is_some());
+    // The score, at 499: reported, not trusted.
+    let score = verdict(
+        "The schema in crates/x/src/a.rs and crates/x/src/b.rs.",
+        "A schema in crates/x/src/a.rs and crates/x/src/b.rs.",
+    );
+    assert!(!score.together, "{score:?}");
+    assert_eq!(holds_of(&score), [Hold::Score]);
+    assert_eq!(precision.trust(&score), None);
+    // Together is never trusted, and has no hold.
+    let together = verdict("In crates/x/src/a.rs.", "In crates/y/src/d.rs.");
+    assert_eq!(holds_of(&together), []);
+    assert_eq!(precision.trust(&together), None);
+}
+
+#[test]
+fn the_report_marks_a_trusted_apart_and_never_a_tickets_own_pr() {
+    let precision = Precision::parse(PRECISION_FILE).unwrap();
+    let tickets = [
+        ticket("2001", "Change crates/cli/src/contract.rs."),
+        ticket("2002", "Change crates/cli/src/contract.rs too."),
+    ];
+    let prs = [pr(5, "[2001] Its own PR", &["crates/z.rs"])];
+    let report = report(&tickets, &prs, &resources(), Some(&precision));
+    assert!(report.pairs[0].trusted);
+    assert!(!report.pairs[1].trusted, "{:?}", report.pairs[1]);
+    let text = render(&report);
+    assert!(
+        text.contains("2001 2002: apart (trusted: Exclusive at 600 permille"),
+        "{text}"
+    );
+    assert!(
+        text.contains("2001 #5 (2001): apart, 1000: already open as #5"),
+        "{text}"
+    );
+}
+
+#[test]
+fn the_precision_file_in_the_repository_reads() {
+    let text = fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(PRECISION),
+    )
+    .unwrap();
+    let precision = Precision::parse(&text).unwrap();
+    assert_eq!(precision.reasons.len(), 3);
 }

@@ -502,7 +502,8 @@ mod tests {
     fn a_name_maps_to_its_key() {
         assert_eq!(key_of("tutorial (1/2)"), "tutorial");
         assert_eq!(key_of("fuzz / fuzz (pack)"), "fuzz");
-        assert_eq!(key_of("export (web) / export (web)"), "export");
+        assert_eq!(key_of("export (windows) / export (windows)"), "export");
+        assert_eq!(key_of("export-web / export (web)"), "export-web");
         assert_eq!(key_of("changes / detect"), "changes");
         assert_eq!(key_of("ci-result"), "ci-result");
     }

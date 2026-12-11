@@ -276,7 +276,7 @@ cargo shuyi export linux --release
 A game made with `shuyi new` has `scripts/setup-linux.sh`, which
 installs Rust and the libraries; the package lands in
 `dist/export/linux/` on the host. The engine's CI pins the same image
-by its digest (`.github/workflows/ci.yml`, the `export` job).
+by its digest (`.github/workflows/ci.yml`, the `export-linux` job).
 
 ## Budgets
 

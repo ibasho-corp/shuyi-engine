@@ -74,6 +74,15 @@ added to this ticket's scope (Gas Town, Freehand, as Nick picked); if
 not, nothing to do (3766 adds the arms Nick picks to this scope, or
 files a ticket for each if this one is done first).
 
+**Either order with 3768:** if 3768 is done, take every open
+`harness-change` issue labelled `awaits-eval` in Shuyi Crew's
+repository: this ticket's first round runs on the harness versions they
+name, with, for each issue whose part can be switched off in Crew's
+config, one more arm, the conductor with that part off on that version,
+as 3768 defines it; its result goes on each issue, which closes with
+*keep*, *thin* or *retire* as 3768 says; if not, nothing to do (3768
+starts later rounds itself from its issues).
+
 The arms run on Nick's subscription, not on 2525's API key and its
 budget (ADR-0187 §7). 2525 stays a blocker for its adapter and grader
 code. Where the runs execute is this ticket's to settle against each

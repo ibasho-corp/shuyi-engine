@@ -192,7 +192,7 @@ Hello, Grid's are in [`examples/hello-grid/bench/`](../../examples/hello-grid/be
 ## In CI
 
 The `bench` job runs `shuyi bench` on Hello, Grid on every pull request,
-on Linux, with the web package the `export` job made. It runs twice and
+on Linux, with the web package the `export-web` job made. It runs twice and
 checks that every frame's count is the same both times, posts the table
 as the job's summary, and fails on any number over its budget. It also
 checks the toy's fixtures in `crates/cli/toy/bench/`: a frame that burns
