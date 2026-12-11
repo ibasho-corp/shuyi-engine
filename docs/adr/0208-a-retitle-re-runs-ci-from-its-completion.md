@@ -37,8 +37,9 @@ Two more facts, read on run 48717782882's two attempts:
    fallback included. A test fails a read left unrecorded.
 2. **`scripts/pr-title-rerun.sh` decides** from GitHub's state alone, and
    prints `wait`, `none`, `failed` or `job:<id>`:
-   - a run still going: `wait`; one for no open PR, or for a commit that is
-     no longer the PR's head: `none`;
+   - a run still going: `wait`; one for no open PR, for a commit that is
+     no longer the PR's head, or not the PR's newest run at its head (a late
+     completion of a superseded run): `none`;
    - a job's latest execution is the jobs of its name with the latest start
      time: their annotations are the original's, and its copy in the latest
      attempt is the one a re-run takes. It is *stale* when a `pr-title`

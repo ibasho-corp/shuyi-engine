@@ -85,6 +85,17 @@ if [ "$(jq -r .head.sha <<<"$pull")" != "$run_head" ]; then
   note "CI run $RUN_ID is for $run_head, no longer #$pr's head: its head's run reads the title as it is."
   decide none
 fi
+# Only the PR's newest run at its head owns its checks: a late completion of
+# an older one re-runs nothing.
+if [ -z "${runs:-}" ]; then
+  fetch runs "actions/workflows/ci.yml/runs?head_sha=$run_head&event=pull_request&per_page=100" --paginate
+fi
+newest=$(jq -rs --arg pr "$pr" '[.[].workflow_runs[]
+  | select(any(.pull_requests[]; .number == ($pr | tonumber)))][0].id // empty' <<<"$runs")
+if [ -n "$newest" ] && [ "$newest" != "$RUN_ID" ]; then
+  note "CI run $RUN_ID is not #$pr's newest at $run_head ($newest is): that one owns the checks."
+  decide none
+fi
 
 # Every job of every attempt. An attempt copies each job it doesn't re-run, with
 # a new id and the same times but none of its annotations: one execution is

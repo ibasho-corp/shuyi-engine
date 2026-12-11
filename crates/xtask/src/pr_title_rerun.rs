@@ -215,6 +215,8 @@ const RETITLED: &str = "2026-12-11T05:08:17Z";
 /// each job's `pr-title` annotations, and the pull request's retitles.
 struct Fixture {
     run: Value,
+    /// The head's CI runs, newest first, as the runs' list gives them.
+    runs: Vec<Value>,
     title: &'static str,
     jobs: Vec<Value>,
     notes: Vec<(u64, &'static str)>,
@@ -232,6 +234,11 @@ impl Fixture {
             jobs: Vec::new(),
             notes: Vec::new(),
             head: SHA,
+            // Another pull request's run at the same commit comes first.
+            runs: vec![
+                json!({"id": 41, "pull_requests": [{"number": 8}]}),
+                json!({"id": RUN, "pull_requests": [{"number": PR}]}),
+            ],
         }
     }
 
@@ -282,11 +289,7 @@ impl Fixture {
             &format!(
                 "actions/workflows/ci.yml/runs?head_sha={SHA}&event=pull_request&per_page=100"
             ),
-            // Another pull request's run at the same commit comes first.
-            &json!({"workflow_runs": [
-                {"id": 41, "pull_requests": [{"number": 8}]},
-                {"id": RUN, "pull_requests": [{"number": PR}]},
-            ]}),
+            &json!({"workflow_runs": self.runs}),
         );
         answer(&format!("actions/runs/{RUN}"), &self.run);
         answer(
@@ -602,4 +605,26 @@ fn a_run_with_no_records_is_said_unknown() {
         err.contains("::warning::CI run 42 recorded no title"),
         "{err}"
     );
+}
+
+#[test]
+fn a_superseded_run_of_the_same_head_reruns_nothing() {
+    if !script_tools() {
+        return;
+    }
+    // A later run of the same head (a re-run by hand, a re-opened PR) owns
+    // the checks now: the older run's late completion leaves them alone.
+    let mut fixture = Fixture::completed("failure")
+        .job(1, "tickets", "2026-12-11T05:03:22Z", "failure")
+        .read(1, OLD);
+    fixture
+        .runs
+        .insert(0, json!({"id": 43, "pull_requests": [{"number": PR}]}));
+    let (out, err) = fixture.dry();
+    assert_eq!(
+        out,
+        "none
+"
+    );
+    assert!(err.contains("43 is"), "{err}");
 }

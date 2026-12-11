@@ -272,8 +272,8 @@ Deviations:
   default branch (Scope's *Where the script comes from*): the workflow
   file already runs from there under `pull_request`, and the default
   branch has no script until the merge, so step 5 couldn't have run.
-- Added from review: a run for a commit that is no longer the PR's head
-  decides `none`; a run with no `pr-title` record at all decides `none`
+- Added from review: a run for a commit that is no longer the PR's head,
+  or that is not the PR's newest run at its head, decides `none`; a run with no `pr-title` record at all decides `none`
   with a warning (a PR open when this lands is re-run by hand after a
   retitle until its next push); the concurrency group is the PR and its
   head commit, not the PR alone, and an edit of the body alone has a
