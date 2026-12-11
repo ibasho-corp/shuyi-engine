@@ -62,9 +62,11 @@ None.
 ## Scope
 
 **In:**
-- `test`'s step becomes `cargo nextest run --workspace --locked
-  --no-fail-fast --profile ci`, then `cargo test --workspace --locked
-  --doc`, each failing the job. nextest is installed as `mutants.yml`
+- `test`'s step becomes two: `cargo nextest run --workspace --locked
+  --no-fail-fast --profile ci`, then a step `cargo test --workspace
+  --locked --doc --no-fail-fast` with `if: ${{ !cancelled() }}`, so the
+  doctests still run after a test fails, as `cargo test --no-fail-fast`
+  runs them today. Each fails the job. nextest is installed as `mutants.yml`
   installs it (the same pinned `taiki-e/install-action`).
 - A `[profile.ci]` in `.config/nextest.toml`: `fail-fast = false`,
   `retries = 0` (a retry would hide a flake from the ledger), and

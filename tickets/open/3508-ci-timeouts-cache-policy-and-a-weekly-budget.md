@@ -161,7 +161,10 @@ the template's and runs in games, which have no such local action.
 
 1. **The gate.** Add `crates/xtask/src/workflows.rs`, run as `cargo
    xtask check-workflows` (`main.rs`, its usage text and module list) and
-   listed in `gates.rs` beside `check-pins` (fast, no network). It reads
+   listed in `gates.rs` beside `check-pins` (fast, no network), and run
+   by a step of `ci.yml`'s `tickets` job beside `cargo xtask check-pins`
+   (CI runs no `cargo xtask gates`; if 3923 is done, the step exists).
+   It reads
    each `*.yml` and `*.yaml` in every `.github/workflows` folder that
    `check-pins` walks (reuse its walk), parses it with `serde_norway`,
    and fails, naming the file, job and step:
@@ -235,8 +238,10 @@ the template's and runs in games, which have no such local action.
    twice its longest; the superseded caches pruned daily; the ceilings
    and why (the 10 GB limit, concurrent jobs, the wall time
    agents wait for, minutes free on a public repository). It names
-   3923's ADR (caches saved from the default branch only) and ADR-0130
-   as the rules it sits beside, and amends nothing.
+   ADR-0130 as a rule it sits beside, and amends nothing. **Either order
+   with 3923:** if 3923 is done, it names 3923's ADR (caches saved from
+   the default branch only) beside ADR-0130; if not, it names none, and
+   3923's ADR names this one.
 10. **The docs** (`document`): a row in `docs/README.md` for
     `tools/ci-budget.ron`, beside `tools/flaky.ron`'s; a line for
     `cargo xtask check-workflows` in the `run-gates` skill's list beside

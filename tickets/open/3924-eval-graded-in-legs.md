@@ -85,7 +85,9 @@ None.
   checks and never builds the gates, `Web` or `Export`. `--template-only`
   alone keeps grading every check, as today, for a person who wants the
   whole picture.
-- **The job:** `eval` becomes a matrix of 3 legs (`shard: [1, 2, 3]`),
+- **The job:** `eval` becomes a matrix of 3 legs (`shard: [1, 2, 3]`,
+  `fail-fast: false`, so a failing leg leaves the others to grade and
+  report, as `--all` grades every task today before it fails),
   each running `cargo xtask eval-reference --all --shard ${{ matrix.shard }}/3
   --with-template --out eval-results`, its rust-cache key `eval-${{ matrix.shard }}`
   (the legs build different games), and its artifact

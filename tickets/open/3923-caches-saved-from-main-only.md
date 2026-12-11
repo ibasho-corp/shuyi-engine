@@ -85,8 +85,11 @@ None.
      stripped and split on top-level `&&`; an `if:` with a top-level
      `||` fails, since it may save on another ref);
   3. a `Swatinem/rust-cache` step whose `workspaces:` names a `matrix.`
-     value (the text `matrix.<name>`) that its `key:` or `shared-key:`
-     doesn't name, by the same text: legs that build
+     value (the text `matrix.<name>`) that its effective key doesn't
+     name, by the same text. The effective key is `shared-key:` when
+     the step sets it, since the pinned rust-cache then ignores `key:`
+     (its `src/config.ts`, lines 75–82), and `key:` otherwise. Legs that
+     build
      different workspaces under one key overwrite each other's cache.
      Legs that build the same thing (`mutants.yml`'s shards, the
      `skills` shards keyed by `strategy.job-index`, a matrix over `os`,
@@ -114,7 +117,9 @@ None.
 - An ADR (`write-adr`, its number from `cargo xtask next-id adr`): CI's
   caches are saved from the default branch only, and why (the 10 GB limit, the measured eviction above, a pull
   request restoring its base's caches). It names ADR-0130 as the rule it
-  sits beside, and amends nothing.
+  sits beside, and amends nothing. If 3508 is done, it names 3508's ADR
+  (CI's budget) beside it; if not, 3508's ADR names this one (3508's
+  step 9).
 - The `run-gates` skill's list of gates gets `check-workflows` beside
   `check-pins`; its *A new CI job, or a step of one* (ticket 3593) says a
   new rust-cache step carries the `save-if`. Run `pwsh -File
@@ -150,7 +155,11 @@ None.
 1. **The gate.** Add `crates/xtask/src/workflows.rs`, run as `cargo
    xtask check-workflows` (`main.rs`: its dispatch beside `check-pins`
    at line 621, its usage text and the module list at line 29), and its
-   gate in `gates.rs` beside `check-pins` (line 336). Rules 1–3 of
+   gate in `gates.rs` beside `check-pins` (line 336), and a step of
+   `ci.yml`'s `tickets` job beside `cargo xtask check-pins` (line 1901)
+   that runs `cargo xtask check-workflows`: CI runs no `cargo xtask
+   gates`, so without the step the rules hold only where someone runs
+   them. If 3508 made the module first, the step exists. Rules 1–3 of
    Scope, each failure naming the file, job and step.
 2. **The `save-if`.** Add it to every `Swatinem/rust-cache` step (35 in
    the root's workflows, 3 in the template's). Keep each ADR-0130
@@ -184,11 +193,13 @@ None.
 
 - [ ] `cargo xtask check-workflows` passes on the repository and is a
       gate of `cargo xtask gates`.
+- [ ] `ci.yml`'s `tickets` job runs `cargo xtask check-workflows`.
 - [ ] Each rule has a fixture it refuses: a rust-cache step with no
       `save-if`, one whose `save-if` names `refs/heads/main`, an
       `actions/cache` step, an `actions/cache/save` step without the
       condition, a rust-cache step with `workspaces: ${{ matrix.step }}`
-      and no key naming it, a file that doesn't parse; and it passes a
+      and no key naming it, one whose `key:` names the matrix value but
+      whose `shared-key:` doesn't, a file that doesn't parse; and it passes a
       matrix over `os` only, and shards under one key.
 - [ ] Every `Swatinem/rust-cache` step of the root's and the template's
       workflows has the `save-if`.
