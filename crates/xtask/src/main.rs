@@ -211,7 +211,8 @@ usage:
       can't be given with the --write flags.
       --write-fixture writes crates/xtask/tests/fixtures/conflict-pairs.ron,
       --write-precision tools/conflict-precision.ron, --write-weights
-      tools/conflict-weights.ron (read by tickets conflicts).
+      tools/conflict-weights.ron (read by tickets conflicts). The last two
+      go together: the precisions are measured with those weights.
   cargo xtask tickets doubt [<NNNN>...] [--json]
       Doubt the open tickets' blocked_by, warnings only (ticket 3570): a
       ticket naming a `name` another one's steps create (after new, add,

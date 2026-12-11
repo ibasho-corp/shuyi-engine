@@ -8,13 +8,13 @@
 (
     report: "2026-12-11",
     reasons: [
-        (kind: Exclusive, precision_permille: 171, support: 35),
+        (kind: Exclusive, precision_permille: 162, support: 37),
         (kind: Word, precision_permille: 176, support: 17),
-        (kind: Score, precision_permille: 216, support: 180),
+        (kind: Score, precision_permille: 240, support: 150),
     ],
     exclusive: [
-        (resource: "registry:api-listing", precision_permille: 666, support: 3),
-        (resource: "registry:contract-version", precision_permille: 103, support: 29),
+        (resource: "registry:api-listing", precision_permille: 500, support: 4),
+        (resource: "registry:contract-version", precision_permille: 100, support: 30),
         (resource: "registry:pack-version", precision_permille: 333, support: 3),
         (resource: "snapshot:pack", precision_permille: 333, support: 3),
     ],

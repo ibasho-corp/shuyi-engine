@@ -33,9 +33,9 @@ pub struct Weights {
     /// The day the backtest's later half starts: the weights were learned
     /// on the pairs before it.
     pub learned_before: String,
-    /// Sorted by path.
+    /// [`Weights::text`] writes them sorted by path.
     pub paths: Vec<PathWeight>,
-    /// Sorted by word.
+    /// And by word.
     pub words: Vec<LiftWord>,
 }
 
@@ -52,9 +52,7 @@ pub struct PathWeight {
 
 impl Weights {
     pub fn parse(text: &str) -> Result<Self, String> {
-        let mut weights: Self = ron::from_str(text).map_err(|e| format!("{WEIGHTS}: {e}"))?;
-        // [`Weights::path`] searches them.
-        weights.paths.sort_by(|x, y| x.path.cmp(&y.path));
+        let weights: Self = ron::from_str(text).map_err(|e| format!("{WEIGHTS}: {e}"))?;
         let rates = weights.paths.iter().map(|p| (p.path.as_str(), p.permille));
         let words = weights
             .words
@@ -68,12 +66,10 @@ impl Weights {
         Ok(weights)
     }
 
-    /// A file's learned rate, if the weights have one.
+    /// A file's learned rate, if the weights have one, in whatever order
+    /// they were built.
     pub fn path(&self, file: &str) -> Option<&PathWeight> {
-        self.paths
-            .binary_search_by(|p| p.path.as_str().cmp(file))
-            .ok()
-            .map(|at| &self.paths[at])
+        self.paths.iter().find(|p| p.path == file)
     }
 
     /// The file's text: one path or word a line, each list sorted, so two

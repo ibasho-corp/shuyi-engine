@@ -108,9 +108,9 @@ so discipline here is the whole quality system.
   registry:contract-version, not trusted`), and the session keeps its
   pick. The kinds, as the report to 2026-12-11 measured them (1,604
   replayed pairs, 226 conflicted; the later half's base rate 0.144):
-  - an `Exclusive` resource: 0.171 over 35 pairs held apart;
+  - an `Exclusive` resource: 0.162 over 37 pairs held apart;
   - a word over `hold_lift_permille`: 0.176 over 17;
-  - a score at or over `hold_at_permille`: 0.216 over 180.
+  - a score at or over `hold_at_permille`: 0.240 over 150.
 
   None reaches 0.5, so today no `apart` switches tickets. A ticket the
   user named is worked even on a trusted `apart`: tell the user what it

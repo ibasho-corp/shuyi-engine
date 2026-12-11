@@ -389,7 +389,7 @@ pub fn learn(
         ..History::default()
     };
     let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
-    let paths = file_rates(&earlier)
+    let mut paths: Vec<PathWeight> = file_rates(&earlier)
         .into_iter()
         .filter(|r| r.support >= MIN_SUPPORT)
         .map(|r| PathWeight {
@@ -398,6 +398,8 @@ pub fn learn(
             path: r.path,
         })
         .collect();
+    // As the file holds them, so the backtest scores what is written.
+    paths.sort_by(|x, y| x.path.cmp(&y.path));
     let lifts = words::word_lifts(&earlier.pairs, texts);
     let words = lifts
         .words
@@ -407,7 +409,12 @@ pub fn learn(
                 || (w.support >= MIN_SUPPORT && seeded.iter().any(|s| is_seed(&w.word, &s.word)))
         })
         .map(|w| LiftWord {
-            word: w.word.clone(),
+            // A seed keeps its spelling: learned as its plural, it would
+            // match no ticket saying the word alone.
+            word: seeded
+                .iter()
+                .find(|s| is_seed(&w.word, &s.word))
+                .map_or_else(|| w.word.clone(), |s| s.word.clone()),
             lift_permille: to_u32(lifts.lift_permille(w)),
             support: to_u32(w.support),
             p_permille: u16::try_from(w.conflicts * 1000 / w.support.max(1)).unwrap_or(1000),
@@ -776,7 +783,11 @@ impl Options {
         // The fixture, the precisions and the weights are the whole
         // history's: a report from a day on never replaces them.
         let writes = options.write.any();
-        (options.since.is_none() || !writes).then_some(options)
+        // The precisions are measured with the weights learned in the same
+        // run: written apart, `tickets conflicts` would trust one by the
+        // other's measure.
+        let together = options.write.precision == options.write.weights;
+        (together && (options.since.is_none() || !writes)).then_some(options)
     }
 }
 

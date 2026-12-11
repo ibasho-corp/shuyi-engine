@@ -134,12 +134,16 @@ fn the_options_take_a_day_and_refuse_anything_else() {
     assert_eq!(Options::parse(&args(&["--since", "Monday"])), None);
     assert_eq!(Options::parse(&args(&["--weights"])), None);
     // The fixture, the precisions and the weights are the whole history's.
-    for write in ["--write-fixture", "--write-precision", "--write-weights"] {
-        assert_eq!(
-            Options::parse(&args(&["--since", "2026-11-01", write])),
-            None
-        );
-        assert!(Options::parse(&args(&[write])).is_some());
+    let both = ["--write-precision", "--write-weights"];
+    for write in [&["--write-fixture"][..], &both] {
+        let with_since = [&["--since", "2026-11-01"][..], write].concat();
+        assert_eq!(Options::parse(&args(&with_since)), None);
+        assert!(Options::parse(&args(write)).is_some());
+    }
+    // The precisions are measured with the weights learned beside them:
+    // one is never written without the other.
+    for alone in both {
+        assert_eq!(Options::parse(&args(&[alone])), None);
     }
 }
 
@@ -747,6 +751,29 @@ fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
         .map(|w| (w.word.as_str(), w.lift_permille, w.support))
         .collect();
     assert_eq!(words, [("sprite", 1000, 4)]);
+    // Two paths, learned in rate order (b.rs conflicted, a.rs didn't): each
+    // is found at its own rate, as the written file finds it.
+    let mut two = history.clone();
+    for pr in &mut two.prs {
+        pr.files.push("b.rs".to_string());
+        pr.files.push("a.rs".to_string());
+        pr.files.retain(|f| f != "a.rs" || pr.number > 5);
+        pr.files.push("a.rs".to_string());
+    }
+    for pair in &mut two.pairs[..4] {
+        pair.conflicted = vec!["b.rs".to_string()];
+    }
+    let learned = learn(&two, 4, &texts, &seeded);
+    let rate = |w: &Weights, path: &str| w.path(path).map(|p| p.permille);
+    assert_eq!(
+        (rate(&learned, "a.rs"), rate(&learned, "b.rs")),
+        (Some(0), Some(1000))
+    );
+    let written = Weights::parse(&learned.text()).unwrap();
+    assert_eq!(
+        (rate(&written, "a.rs"), rate(&written, "b.rs")),
+        (Some(0), Some(1000))
+    );
     let text = weights.text();
     assert_eq!(learn(&history, 4, &texts, &seeded).text(), text);
     assert!(
@@ -757,6 +784,37 @@ fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
     assert_eq!(back, weights);
     // A rate over 1000 is refused.
     assert!(Weights::parse(&text.replace("permille: 1000,", "permille: 1001,")).is_err());
+}
+
+#[test]
+fn a_seed_learned_from_its_plural_keeps_its_spelling() {
+    // Learned on all eight pairs: the four whose tickets say "sprites",
+    // never "sprite", conflicted; the four saying "books" didn't. 2.0.
+    let (history, _) = learning_history();
+    let texts = texts(
+        &(1..=10)
+            .map(|n| (n, if n <= 5 { "Sprites." } else { "Books." }))
+            .collect::<Vec<_>>(),
+    );
+    let seeded = resources().lift_words;
+    let learned = learn(&history, 8, &texts, &seeded);
+    let words: Vec<(&str, u32)> = learned
+        .words
+        .iter()
+        .map(|w| (w.word.as_str(), w.lift_permille))
+        .collect();
+    assert_eq!(words, [("sprite", 2000)]);
+    // So a ticket saying the word alone still says it, and one saying its
+    // plural too.
+    let with = Resources {
+        learned,
+        ..resources()
+    };
+    let repo = Repo::default();
+    for text in ["## Context\n\nA sprite.\n", "## Context\n\nSprites.\n"] {
+        let footprint = footprint::predict("2001", &[], text, &with, &repo);
+        assert_eq!(footprint.lift_words, ["sprite"], "{text}");
+    }
 }
 
 #[test]

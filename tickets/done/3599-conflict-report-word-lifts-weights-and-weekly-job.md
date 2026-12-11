@@ -177,9 +177,9 @@ Done on 2026-12-11.
   `pair` and `predict` read it through `Resources::lift_words_in_use`
   and `Weights::path`. Two runs wrote the same bytes (weights,
   precisions and report).
-- **The backtest**, later half (783 pairs with text, 116 conflicted):
-  priors recall 0.344, precision 0.202, held 0.252; learned weights
-  recall 0.413, precision 0.207, held 0.295.
+- **The backtest**, later half (802 pairs, 116 conflicted): priors
+  recall 0.344, precision 0.192, held 0.259; learned weights recall
+  0.387, precision 0.221, held 0.253.
 - **The workflow** `.github/workflows/conflict-report.yml`: Mondays at
   05:00 UTC and on `workflow_dispatch`, `contents: read` and
   `pull-requests: read`, the report as the job summary. zizmor 1.31.1
@@ -195,13 +195,13 @@ Deviations:
 - **The predictor reads the text before the work** where the clone has
   it, else `tickets/done/` as 3571 did, so the priors' rows compare with
   the learned row on one text. It changed 3571's measures: `Exclusive`
-  held 35 pairs apart, not 169, as the done tickets' notes name the
+  held 37 pairs apart, not 169, as the done tickets' notes name the
   contract's files the work changed.
 - **The reasons' precisions are measured with the learned weights**, as
   `tickets conflicts` now runs, and `tools/conflict-precision.ron` is
   written again (the **Out** line left 3571's mechanism alone, not its
-  numbers): `Exclusive` 171 over 35, `Word` 176 over 17, `Score` 216
-  over 180. None reaches 500. The `work-ticket` skill's §1 numbers
+  numbers): `Exclusive` 162 over 37, `Word` 176 over 17, `Score` 240
+  over 150. None reaches 500. The `work-ticket` skill's §1 numbers
   follow.
 - **Two bars added to the words after the first runs** (technical,
   settled later than planned): with a word learned at 1 in 1,000 per
@@ -211,7 +211,16 @@ Deviations:
   With the most-said cut (a tenth of the tickets), 11 were, and
   `together` (8 of 10 earlier, 0 of 4 later) held the conflict check's
   own tickets apart. With the chance taken for the whole table, the
-  result above.
+  result above. (Those first runs also scored the earlier half's paths
+  out of order, a bug the review found: `Weights::path` searched them as
+  sorted. The words' story holds without it; the numbers above are after
+  the fix.)
+- After CodeRabbit's review: `Weights::path` finds a path in any order;
+  a seed learned from its plural keeps its spelling, so a ticket saying
+  the word alone still says it; and `--write-precision` and
+  `--write-weights` go together, as the precisions measure the weights
+  learned beside them. `docs/README.md`'s refresh condition is the
+  comparison the report makes, learned weights against the priors.
 - `pr-size` counts the weights file as generated, as 3571's two files,
   and the sound give-up's record (`give_up::HISTORY`, and CI's
   `sound-give-up` grep) keeps it as it keeps 3571's fixture: it lists
