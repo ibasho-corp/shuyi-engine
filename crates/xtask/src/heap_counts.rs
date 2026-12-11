@@ -9,8 +9,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// What a test file must not call: built here, so this file isn't one.
-const WHOLE_PROCESS: &str = concat!("global::", "reading(");
+/// What a test must not name: built here, so this file never names it.
+const WHOLE_PROCESS: &str = concat!("global::", "reading");
+/// A `use` group of the `global` module, which may name it too.
+const GROUP: &str = concat!("global::", "{");
 
 /// The folders whose test files are read, from the repository's root.
 const ROOTS: &[&str] = &["crates", "examples", "templates"];
@@ -43,9 +45,25 @@ fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// The test files under `root`'s [`ROOTS`] that call the whole-process
+/// Whether `line` names the whole-process reading: by its path (a call,
+/// or a `use` of it), or in a `use` group of `global`.
+fn names_whole_process(line: &str) -> bool {
+    if line.contains(WHOLE_PROCESS) {
+        return true;
+    }
+    line.split(GROUP).skip(1).any(|group| {
+        let group = group.split('}').next().unwrap_or(group);
+        group
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .any(|name| name == "reading")
+    })
+}
+
+/// The tests under `root`'s [`ROOTS`] that name the whole-process
 /// reading, each with its first line that does, as `path:line` with `/`
-/// between its folders.
+/// between its folders. A test file is read whole; any other file from
+/// its first `#[cfg(test)]` on, so its own code may read the process's
+/// counts and its inline tests may not.
 pub fn offenders(root: &Path) -> Vec<String> {
     let mut files = Vec::new();
     for dir in ROOTS {
@@ -54,10 +72,15 @@ pub fn offenders(root: &Path) -> Vec<String> {
     files.sort();
     files
         .iter()
-        .filter(|path| is_test_file(path.strip_prefix(root).unwrap_or(path)))
         .filter_map(|path| {
             let text = fs::read_to_string(path).ok()?;
-            let line = text.lines().position(|l| l.contains(WHOLE_PROCESS))?;
+            let lines: Vec<&str> = text.lines().collect();
+            let from = if is_test_file(path.strip_prefix(root).unwrap_or(path)) {
+                0
+            } else {
+                lines.iter().position(|l| l.trim() == "#[cfg(test)]")?
+            };
+            let line = from + lines[from..].iter().position(|l| names_whole_process(l))?;
             let shown = path.strip_prefix(root).unwrap_or(path).display();
             let shown = shown.to_string().replace('\\', "/");
             Some(format!("{shown}:{}", line + 1))
@@ -88,7 +111,12 @@ mod tests {
         fs::create_dir_all(&tests).unwrap();
         let src = dir.join("crates/a/src");
         fs::create_dir_all(&src).unwrap();
-        let call = format!("    let n = {WHOLE_PROCESS}).unwrap().allocs;\n");
+        let call = format!("    let n = {WHOLE_PROCESS}().unwrap().allocs;\n");
+        let imported = format!("use shuyi_alloc_count::{GROUP}rows, reading}};\nfn f() {{}}\n");
+        fs::write(tests.join("imported.rs"), imported).unwrap();
+        // Its own code may read the process's counts; its inline tests may not.
+        let inline = format!("{call}\n#[cfg(test)]\n{call}");
+        fs::write(src.join("inline.rs"), inline).unwrap();
         fs::write(tests.join("alloc.rs"), format!("fn f() {{\n{call}}}\n")).unwrap();
         fs::write(
             tests.join("fine.rs"),
@@ -104,8 +132,10 @@ mod tests {
             found,
             [
                 "crates/a/src/chain_tests.rs:1",
+                "crates/a/src/inline.rs:4",
                 "crates/a/src/tests.rs:3",
-                "crates/a/tests/alloc.rs:2"
+                "crates/a/tests/alloc.rs:2",
+                "crates/a/tests/imported.rs:1"
             ]
         );
     }

@@ -149,8 +149,9 @@ What was done:
   `#[non_exhaustive]`). None is left open.
 
 Guard: `xtask`'s `heap_counts::no_test_counts_every_threads_calls`
-fails on any test file under `crates/`, `examples/` or `templates/` that
-calls `global::reading(`; `global`'s
+fails on any test under `crates/`, `examples/` or `templates/` (a test
+file, a `*_tests.rs`, or an inline `#[cfg(test)]` module) that names
+`global::reading`, by path or in a `use global::{…}` group; `global`'s
 `a_threads_reading_counts_only_its_own_calls` fails if a thread's
 reading counts another thread's calls.
 
