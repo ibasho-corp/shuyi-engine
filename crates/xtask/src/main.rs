@@ -102,8 +102,6 @@ mod paths;
 mod pins;
 mod platform_facts;
 mod pr_size;
-#[cfg(test)]
-mod pr_title_rerun;
 mod publish;
 mod rustdoc_index;
 mod script;
@@ -1578,6 +1576,10 @@ fn annotation(warning: &str) -> String {
         .replace('\n', "%0A");
     format!("::warning::{text}")
 }
+
+// The retitle's re-run (ticket 3927): tests of a script and workflows only.
+#[cfg(test)]
+mod pr_title_rerun;
 
 #[cfg(test)]
 mod tests {
