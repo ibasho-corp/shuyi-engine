@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3927 — A retitle re-runs CI's ticket checks without holding a runner while CI runs: the re-run starts from CI's completion
@@ -188,22 +188,22 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No job of `pr-title.yml` runs longer than a minute (the notes give
+- [x] No job of `pr-title.yml` runs longer than a minute (the notes give
       the runs' times from step 5).
-- [ ] Every title-reading step of `ci.yml` records the title it read, and
+- [x] Every title-reading step of `ci.yml` records the title it read, and
       the guard test of step 4 fails a step that doesn't.
-- [ ] A retitle during a CI run gives, once it ends, `failed` when a
+- [x] A retitle during a CI run gives, once it ends, `failed` when a
       stale job failed and `job:<id>` when none did (step 5's dispatch).
-- [ ] The tests of step 4 pass, each case named there among them.
-- [ ] `pr-title.yml`'s completion job and `flaky-rerun.yml`'s `rerun`
+- [x] The tests of step 4 pass, each case named there among them.
+- [x] `pr-title.yml`'s completion job and `flaky-rerun.yml`'s `rerun`
       job never both start on one CI completion (the guard test), and
       `flaky-rerun.yml` runs the decision after its own.
-- [ ] `zizmor` passes the new triggers (a `workflow_run` job with a write
+- [x] `zizmor` passes the new triggers (a `workflow_run` job with a write
       token and a sparse checkout of the default branch).
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -211,14 +211,89 @@ None.
   (step 4).
 - CI: the retitle of step 5.
 
-## Progress
-
-- Steps 1–4 done: `--notice` and its four calls, `scripts/pr-title-rerun.sh`,
-  the workflows, the tests (the script's skip locally without `jq`; CI runs
-  them). zizmor passes. Next: push, open the PR, step 5's retitle and dispatch.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+What was done:
+
+- `scripts/pr-title.sh --notice <title>` prints `::notice
+  title=pr-title::<title>` with `%`, CR and LF escaped; the `api` job's
+  read and the `tickets` job's three each call it after reading.
+- `scripts/pr-title-rerun.sh` decides `wait`, `none`, `failed` or
+  `job:<id>` from GitHub's state alone, as Scope says, and acts unless
+  `DRY_RUN=1`.
+- `pr-title.yml`: three jobs, `retitled` (`edited`), `completed`
+  (`workflow_run`, the negation of `flaky-rerun.yml`'s `rerun` job's
+  `if:`) and `dispatched` (`run_id`, `dry_run`), each a sparse checkout
+  of the script, `timeout-minutes: 10`, no `gh run watch`.
+  `flaky-rerun.yml` runs the script last (`if: ${{ !cancelled() }}`).
+- ADR-0208 amends ADR-0092 §5. `.github/zizmor.yml` ignores the new
+  `workflow_run` line, with why (zizmor 1.31.1 passes locally), and its
+  `flaky-rerun.yml` line moved with that file's longer header.
+- Tests (`crates/xtask/src/pr_title_rerun.rs`, 17): each decision of
+  step 4 over a stub `gh` (`wait`, `none`, `failed`, `job:<id>`, the green
+  run with a stale `tickets`, the failed run with stale `api` and
+  `tickets`, the fallback, the no-loop case, a push run), plus a run for
+  an older head, the `HEAD_SHA` path, a stale job copied into a later
+  attempt, a copy not counted as an execution, and a run with no record;
+  `--notice` over a title with `%`, CR LF and a quote; the guards (every
+  read of `ci.yml` recorded, and one left out found; the two `if:`s;
+  no job of `pr-title.yml` waits). The script's tests run on Unix with
+  `bash` and `jq` (CI's Linux `test` job); this Windows machine has no
+  `jq`, so they skipped here and ran in CI.
+
+Step 5, on this PR (#874):
+
+- Retitles while CI ran: `edited` runs
+  [48734687486](https://github.com/ibasho-corp/shuyi-engine/actions/runs/48734687486)
+  (15 s, `wait`) and
+  [48739471478](https://github.com/ibasho-corp/shuyi-engine/actions/runs/48739471478)
+  (6 s, `wait`; 48739455589, the retitle a few seconds before it, was
+  cancelled by the group).
+- Dispatches: [48734852908](https://github.com/ibasho-corp/shuyi-engine/actions/runs/48734852908)
+  while CI ran (4 s, `wait`), and [48848119786](https://github.com/ibasho-corp/shuyi-engine/actions/runs/48848119786)
+  (10 s) after CI run
+  48737208399 ended, whose `tickets` (failed, on this ticket not yet in
+  `done/`) and `api` (passed) had read the title before the retitle:
+  `failed`, naming both as stale. A live `job:<id>` needs a stale job
+  that passed with none failed, which this PR's CI couldn't give before
+  its ticket was in `done/`; the tests decide it (the green run, the
+  fallback, the copies).
+- The `pr-title` notice is on the real jobs' check runs (`tickets`
+  149820714041: `notice pr-title | [3927] …`).
+
+Deviations:
+
+- Settled by agent, from facts read on run 48717782882's two attempts:
+  an attempt copies each job it doesn't re-run, with a new id, the same
+  times and none of its annotations. The record is read from the
+  original, a re-run takes the latest attempt's copy, and executions are
+  counted by start time. Folded into Scope.
+- The `edited` job checks out the script at the PR's merge ref, not the
+  default branch (Scope's *Where the script comes from*): the workflow
+  file already runs from there under `pull_request`, and the default
+  branch has no script until the merge, so step 5 couldn't have run.
+- Added from review: a run for a commit that is no longer the PR's head
+  decides `none`; a run with no `pr-title` record at all decides `none`
+  with a warning (a PR open when this lands is re-run by hand after a
+  retitle until its next push); the concurrency group is the PR and its
+  head commit, not the PR alone. `PR_NUMBER` may be passed, as a run's
+  `pull_requests` is empty for a fork's PR and after a merge.
+- The decision's tests run on Unix only: the script runs on Linux
+  runners, and a Windows `jq` may end its lines with CR. The `--notice`
+  test runs everywhere, with Git's bash (`gates::program_path`).
+
+Size: 1,016 counted lines, measured by `cargo xtask pr-size` before the
+notes; past 1,000 because of the tests' fixtures. A clean split would
+have been the tests apart from the workflows, but untested workflows
+can't land alone.
+
+Coordinated: 3084 (#852), 3571 (#855), 3921 (#869) and 3928 (#866) each
+edit another `ci.yml` job; either side merges `main` cleanly. 3918 (#867)
+adds `mod pr_title;` after `mod pr_size;` in `crates/xtask/src/main.rs`:
+this PR's test module line moved beside `mod tests` instead.
+
+Book: none, no public API, schema or format changed: CI workflows only.
+Skills: none, no schema, template, format or problem code changed.
+
+Follow-ups: none. No ticket: the `completed` path runs only once merged,
+and is tried here by dispatch, as step 5 says.
