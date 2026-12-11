@@ -11,6 +11,8 @@
   are plugins), ADR-0009 (modules, perspective markers), ADR-0011 §2
   and §5 (the *World drawing* concern, the 3D view), ADR-0015 §1 (the
   *Kind of game* concern)
+- **Governs:** `docs/modules.ron`, `docs/guides/dungeon-crawler.md`,
+  `docs/guides/party-rpg.md`, `tools/layers.ron`
 
 ## Context
 

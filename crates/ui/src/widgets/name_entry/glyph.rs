@@ -46,8 +46,9 @@ fn paint_box(buf: &mut GlyphBuffer, rect: Rect, title: &str, look: &PanelLook) {
 }
 
 /// The typing box at `rect` ([`TYPING_HEIGHT`] tall): the name so far
-/// with a cursor, and the hint to type, in [`look`]. The engine's screens
-/// paint with [`paint_typing_in`], which asks the game.
+/// with a cursor, and the hint to type, in [`look`]. The cursor's cell is
+/// the buffer's text caret ([`GlyphBuffer::set_text_caret`]). The engine's
+/// screens paint with [`paint_typing_in`], which asks the game.
 pub fn paint_typing(palette: &Palette, buf: &mut GlyphBuffer, rect: Rect, typing: &TypingView) {
     paint_typing_looking(palette, buf, (rect, &look(palette)), typing);
 }
@@ -77,6 +78,8 @@ fn paint_typing_looking(
     let shown = format!("{}_", typing.typed);
     let x = text_x(buf, rect, &shown);
     buf.print(x, rect.y + 2, &shown, c(EngineColor::Text), bg);
+    // Typed text goes where the `_` is: the cell after the name.
+    buf.set_text_caret(x + buf.text_cells(&typing.typed), rect.y + 2);
     let hint = &typing.hint;
     let x = text_x(buf, rect, hint);
     buf.print(x, rect.y + 4, hint, c(EngineColor::TextDim), bg);

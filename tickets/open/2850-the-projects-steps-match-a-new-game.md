@@ -104,6 +104,14 @@ row; if not, nothing to do (3557 then adds no rule and names this
 check). Either way, step 1's import is the template's when this ticket
 is done.
 
+**Either order with 2879:** if 2879 is done, check-imports reads
+`site/tutorial`: each deep import step 1's new files copy from the
+template needs an entry of `tools/imports.ron` whose `in` covers
+`site/tutorial` (as `shuyi::platform::AppInfo` and `shuyi::app` do once
+2879 is done), so run `cargo xtask check-imports` and add what it asks;
+if not, nothing to do (2879 gives step 1's files their entries, the
+template's copies included).
+
 **From 2858 (done):** steps 02–10 are made from `01-new` and a patch
 each (ADR-0168). Make this ticket's new-game files once in
 `site/tutorial/01-new`, run `cargo xtask tutorial-steps --write`, and

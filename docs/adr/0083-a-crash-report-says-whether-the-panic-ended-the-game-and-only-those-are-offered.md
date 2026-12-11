@@ -1,8 +1,11 @@
 # ADR-0083: A crash report says whether the panic ended the game, and only those are offered
 
-- **Status:** Accepted; extends ADR-0079 §6
+- **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 3095 (this), 3046 (ADR-0079)
+- **Extends:** ADR-0079 §6
+- **Governs:** `crates/app/src/crash.rs`, `crates/platform/src/crash.rs`,
+  `docs/crash-reports.md`
 
 ## Context
 

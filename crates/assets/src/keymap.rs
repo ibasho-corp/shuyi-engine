@@ -507,8 +507,13 @@ impl fmt::Display for ButtonChord {
 }
 
 /// Key-repeat timings for held repeatable actions.
+///
+/// Read from keymap files (ADR-0039, kind 5, built as kind 2): built from
+/// [`DEFAULT`](Self::DEFAULT) with the `with_` methods (no constructor takes
+/// both times, which a call could swap: ADR-0151).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct RepeatDef {
     /// Time from the press to the first repeat, in milliseconds.
     pub delay_ms: u32,
@@ -516,12 +521,32 @@ pub struct RepeatDef {
     pub interval_ms: u32,
 }
 
+impl RepeatDef {
+    /// The first repeat 300 ms after the press, then one every 55 ms.
+    /// Equal to `RepeatDef::default()`, for a `const`.
+    pub const DEFAULT: Self = Self {
+        delay_ms: 300,
+        interval_ms: 55,
+    };
+
+    /// The same timings, the first repeat `delay_ms` after the press.
+    #[must_use]
+    pub const fn with_delay_ms(mut self, delay_ms: u32) -> Self {
+        self.delay_ms = delay_ms;
+        self
+    }
+
+    /// The same timings, later repeats `interval_ms` apart.
+    #[must_use]
+    pub const fn with_interval_ms(mut self, interval_ms: u32) -> Self {
+        self.interval_ms = interval_ms;
+        self
+    }
+}
+
 impl Default for RepeatDef {
     fn default() -> Self {
-        Self {
-            delay_ms: 300,
-            interval_ms: 55,
-        }
+        Self::DEFAULT
     }
 }
 
@@ -579,15 +604,25 @@ impl Default for StickDef {
 /// (unless it waits for its release).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct ChordDef {
     /// How long, in milliseconds, two buttons pressed one after the other
     /// still count as pressed together.
     pub window_ms: u32,
 }
 
+impl ChordDef {
+    /// Two buttons pressed at most `window_ms` apart count as pressed
+    /// together.
+    #[must_use]
+    pub const fn new(window_ms: u32) -> Self {
+        Self { window_ms }
+    }
+}
+
 impl Default for ChordDef {
     fn default() -> Self {
-        Self { window_ms: 80 }
+        Self::new(80)
     }
 }
 
@@ -596,14 +631,23 @@ impl Default for ChordDef {
 /// `notch_degrees` wound.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CrankDef {
     /// How far, in degrees, the crank is wound for one notch (1 to 360).
     pub notch_degrees: u16,
 }
 
+impl CrankDef {
+    /// One notch for each `notch_degrees` the crank is wound (1 to 360).
+    #[must_use]
+    pub const fn new(notch_degrees: u16) -> Self {
+        Self { notch_degrees }
+    }
+}
+
 impl Default for CrankDef {
     fn default() -> Self {
-        Self { notch_degrees: 45 }
+        Self::new(45)
     }
 }
 

@@ -248,10 +248,7 @@ fn uncredited(
     let credits_file = &credited.file;
     let source =
         fs::read_to_string(root.join(credits_file)).map_err(|e| format!("{credits_file}: {e}"))?;
-    let places = Places {
-        audio_manifest: &credited.audio_manifest,
-        private_root: &credited.private_root,
-    };
+    let places = Places::new(&credited.audio_manifest, &credited.private_root);
     let file = credits::from_source(credits_file, &source, &places).map_err(|errors| {
         let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
         lines.join("\n")

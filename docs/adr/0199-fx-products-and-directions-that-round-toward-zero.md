@@ -5,10 +5,15 @@
 - **Related tickets:** 2172 (this), 2139 (the numeric core), 1119 (the
   dot's inertia), 1122 (the top-down controller's friction), 2173 (also
   amends ADR-0191)
-- **Amends:** [ADR-0191](0191-the-numeric-core-fixed-point-vectors-rects-and-angles.md)
-  §1 (`F` from 0 to 30 is checked when compiled), §2 (which products
-  floor and which round toward zero; its claim about the mirror is
-  corrected here) and §4 (the `Fx` sine and cosine round toward zero)
+- **Amends:**
+  [ADR-0191](0191-the-numeric-core-fixed-point-vectors-rects-and-angles.md)
+  §1 (`F` from 0 to 30 is checked when compiled), §2 (which products floor
+  and which round toward zero; its claim about the mirror is corrected here)
+  and §4 (the `Fx` sine and cosine round toward zero) (speeds slowed by a
+  factor use products that round toward zero, beside the floor of `*` and
+  `/`; the `Fx` sine, `from_angle` and `normalize` round toward zero and
+  mirror; `F` past 30 fails to compile; `FxVec2` has no order)
+- **Governs:** `crates/core/src/fx.rs`, `crates/core/src/fx/vec2.rs`
 
 ## Context
 

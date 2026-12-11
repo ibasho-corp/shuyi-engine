@@ -42,6 +42,7 @@ use crate::prelude::*;
 
 mod formats;
 mod forms;
+mod grid;
 mod lines;
 mod matching;
 mod messages;
@@ -67,6 +68,7 @@ use crate::ron::{parse_ron, parse_ron_implicit_some};
 use places::UiValue;
 
 pub use formats::LangPackRon;
+pub use grid::{GridPage, MAX_PAGES, MAX_ROW_CELLS, MAX_ROW_CHARS, MAX_ROWS};
 pub use lines::{LineEntry, LineText, Orphan};
 pub use matching::best_match;
 pub use places::{Overflow, Place, Places};
@@ -198,6 +200,11 @@ pub struct LangInfo {
     /// set, as Chinese writes it; narrow (`false`) by default.
     #[serde(default)]
     pub wide_punctuation: bool,
+    /// The pages of the letter grid a name is spelled on in this language
+    /// (a device with no keyboard), in order: `[Latin, Accented]` for
+    /// French. Empty, by default, for the engine's one `Latin` page.
+    #[serde(default)]
+    pub name_grid: Vec<GridPage>,
 }
 
 impl LangInfo {
@@ -210,6 +217,7 @@ impl LangInfo {
             made_by,
             wide_font: None,
             wide_punctuation: false,
+            name_grid: Vec::new(),
         }
     }
 
@@ -225,6 +233,7 @@ impl LangInfo {
 /// One piece of a pack's text.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct Entry {
     /// Which text this is.
     pub key: String,
@@ -668,6 +677,7 @@ pub type Source<'a> = (&'a str, &'a str);
 
 /// The files of one pack.
 #[derive(Debug, Clone, Default)]
+#[non_exhaustive]
 pub struct PackSources<'a> {
     /// Its `lang.ron`.
     pub info: Source<'a>,
@@ -677,6 +687,34 @@ pub struct PackSources<'a> {
     pub data: Option<Source<'a>>,
     /// Its `dialogue/*.ron` files.
     pub dialogue: Vec<Source<'a>>,
+}
+
+impl<'a> PackSources<'a> {
+    /// A pack of the files `info` (its `lang.ron`) and `ui` (its
+    /// `ui.ron`), each a path and its text, with no `data.ron` and no
+    /// dialogue.
+    #[must_use]
+    pub const fn new(info: Source<'a>, ui: Source<'a>) -> Self {
+        Self {
+            info,
+            ui,
+            data: None,
+            dialogue: Vec::new(),
+        }
+    }
+
+    /// These files and `data`, its `data.ron`.
+    #[must_use]
+    pub const fn with_data(mut self, data: Source<'a>) -> Self {
+        self.data = Some(data);
+        self
+    }
+
+    /// These files and `dialogue`, its `dialogue/*.ron` files.
+    #[must_use]
+    pub fn with_dialogue(self, dialogue: Vec<Source<'a>>) -> Self {
+        Self { dialogue, ..self }
+    }
 }
 
 /// Parses the entries of the pack file `file` (`source`) and checks each
@@ -790,6 +828,11 @@ fn pack_from_files_in(
     let widths = info
         .as_ref()
         .map_or_else(|| rules.widths.clone(), |i| i.widths(rules.widths));
+    if let Some(info) = &info {
+        for problem in grid::problems(&info.name_grid, &widths) {
+            errors.push(ContentError::new(info_file, problem));
+        }
+    }
     let rules = &PackRules {
         widths: &widths,
         ..*rules
@@ -830,11 +873,21 @@ fn pack_from_files_in(
 
 /// One file of the languages' directory.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct LangFile<'a> {
     /// Its path under the languages' directory (`en/ui.ron`).
     pub path: &'a str,
     /// Its text; `None` if it isn't UTF-8.
     pub source: Option<&'a str>,
+}
+
+impl<'a> LangFile<'a> {
+    /// The file at `path` under the languages' directory, its text
+    /// `source` (`None` if it isn't UTF-8).
+    #[must_use]
+    pub const fn new(path: &'a str, source: Option<&'a str>) -> Self {
+        Self { path, source }
+    }
 }
 
 /// Whether `name` (a path inside a pack's directory) is one of a pack's
@@ -1571,6 +1624,7 @@ mod tests {
             made_by: MadeBy::Machine,
             wide_font: None,
             wide_punctuation: false,
+            name_grid: Vec::new(),
         };
         assert_eq!(LangInfo::new("Test", MadeBy::Machine), info);
         let line = SourceLine {

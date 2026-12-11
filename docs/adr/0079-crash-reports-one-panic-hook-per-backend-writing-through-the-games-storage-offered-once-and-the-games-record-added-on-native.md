@@ -1,8 +1,11 @@
 # ADR-0079: Crash reports: one panic hook per backend, writing through the game's storage, offered once, and the game's record added on native
 
-- **Status:** Accepted; extends ADR-0024 and ADR-0030
+- **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 3046; 2520, 3041, 3047, 3060 follow from it
+- **Extends:** ADR-0024 (crash reports); ADR-0030
+- **Governs:** `crates/app/src/crash.rs`, `crates/platform/src/crash.rs`,
+  `docs/crash-reports.md`
 
 ## Context
 

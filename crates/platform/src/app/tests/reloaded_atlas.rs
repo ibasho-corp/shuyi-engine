@@ -57,4 +57,7 @@ fn a_reloaded_font_atlas_with_a_new_wide_glyph_prints_it_in_two_cells() {
         running(&app).ctx().widths().of_char('あ'),
         usize::from(cells)
     );
+    // Its text boxes take what the new atlas draws.
+    let takes_kana = running(&app).ctx().font_draws('あ');
+    assert_eq!(takes_kana, shuyi_ui::DEBUG_TOOLS);
 }

@@ -59,11 +59,12 @@ their steps. Until then, use what is below.
   skin draws its still below that: `tier.plays(lowest)`. The Playdate is
   `Reduced`. A debug build shows another tier with
   `SHUYI_GRAPHICS=reduced`.
-- **Animation clips.** `shuyi_assets::anim`: a sheet's frames, each
+- **Animation clips.** `AnimationClip`, `AnimationSet` and
+  `frame_at`, in `shuyi::prelude`: a sheet's frames, each
   with its time, played forward, backward or back and forth, looped,
   once or a number of times, read from a set file beside the picture
   (below).
-- **Ease curves and tweens.** `shuyi_core::ease`: a value from one
+- **Ease curves and tweens.** `shuyi::core::ease`: a value from one
   end to another over a time, along a named curve (below).
 - **Pans.** The cinematic player's `Pan` (a picture moved across the
   frame's backdrop) works outside a cinematic too (`shuyi-cinematic`).
@@ -165,7 +166,7 @@ let y = POP.value_at(ms_since_the_score_changed);
   The curves are integers, so the rules can tween too: store the tween
   and the step it started on.
 - **More of it:** `with_delay`, `with_repeat(Repeat::Times(3))` or
-  `Repeat::Loop` (`shuyi_core::ease::Repeat`), and `with_yoyo(true)` to
+  `Repeat::Loop` (`shuyi::core::ease::Repeat`), and `with_yoyo(true)` to
   come back each second play.
 - **"It landed"**: `tween.finished_between(prev, now)`, given the last
   frame's time and this one's, is true once. Keep no flag.
@@ -173,7 +174,7 @@ let y = POP.value_at(ms_since_the_score_changed);
   `u32`, `(i32, i32)` and a colour, `Rgb`. A type of your own
   implements `Lerp::mix`.
 - **A skin in floats** eases a fraction through
-  `shuyi_ui::ease::ease_f32(&Ease::Smooth, p)`, the same curve.
+  `shuyi::ui::ease::ease_f32(&Ease::Smooth, p)`, the same curve.
 - **Tweens are data:** `(from: 0, to: 10, duration: 300, ease:
   Out(Back))` in a game's RON file reads into a `Tween<i32>`; left-out
   fields take their defaults.

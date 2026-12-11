@@ -344,6 +344,7 @@ pub fn join(dir: &str, name: &str) -> String {
 /// How much a decoding may read, beyond each format's own
 /// [`max_bytes`](Format::max_bytes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Limits {
     /// The most bytes a file may have: lower it to refuse big files from
     /// mods or downloads. [`usize::MAX`] (no limit but the formats' own)
@@ -368,6 +369,7 @@ impl Default for Limits {
 /// bundle the file is in, for the files it names (a sidecar's picture, a
 /// manifest's sounds). Without a bundle, every file named is missing.
 #[derive(Debug, Clone, Copy, Default)]
+#[non_exhaustive]
 pub struct DecodeCx<'a> {
     /// The limits of this decoding.
     pub limits: Limits,

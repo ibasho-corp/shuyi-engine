@@ -1,6 +1,6 @@
 # ADR-0036: The short path: ready-made parts beside the long form
 
-- **Status:** Accepted; §6 amended by ADR-0161 (the domain preludes beside it); extends ADR-0019 and ADR-0024
+- **Status:** Accepted
 - **Date:** 2026-10-23
 - **Related tickets:** 2511 (this), 2512 (the line counter and its cap),
   2003 (the `shuyi` crate), 2013 (types that can grow), 2316 and 2357
@@ -8,6 +8,10 @@
   identity)
 - **Extends:** ADR-0019 (the format registry), ADR-0024 (the platform
   boundary)
+- **Governs:** `crates/ui/src/settings.rs`, `crates/ui/src/input.rs`,
+  `crates/ui/src/game.rs`, `crates/assets/src/keymap.rs`,
+  `crates/app/src/lib.rs`, `crates/platform/src/basic.rs`,
+  `crates/ui/src/basic.rs`
 
 ## Context
 

@@ -66,6 +66,7 @@ pub(super) fn paint<U>(
         match layer {
             Layer::Corners(layer) => ground.paint_corners(layer, buf),
             Layer::Tiles(layer) => ground.paint_singles(layer, buf),
+            _ => {}
         }
     }
     ground.paint_props(buf);

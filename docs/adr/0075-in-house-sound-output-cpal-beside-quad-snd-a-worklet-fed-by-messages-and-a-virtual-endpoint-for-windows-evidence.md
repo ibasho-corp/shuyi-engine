@@ -1,9 +1,11 @@
 # ADR-0075: In-house sound output: CPAL beside quad-snd, a worklet fed by messages, and a virtual endpoint for Windows' evidence
 
-- **Status:** Accepted; amended by ADR-0142 (its held `alsa-sys`: quad-snd's bindings are `alsa-sys`'s instead); extended by ADR-0179 (macOS's evidence, as Windows' is); its device watch amended by ADR-0202 (on Windows the endpoint itself opens where the default device refuses, and endpoints are compared by id)
+- **Status:** Accepted
 - **Date:** 2026-11-02
 - **Related tickets:** 3031 (this), 3032, 3084, 3079, 2573, 3030
 - **Extends:** ADR-0066, ADR-0067, ADR-0068, ADR-0073
+- **Governs:** `crates/sound-out/`, `tools/sound-parity/`,
+  `crates/app/src/audio/in_house.rs`, `.github/workflows/sound-parity.yml`
 
 ## Context
 

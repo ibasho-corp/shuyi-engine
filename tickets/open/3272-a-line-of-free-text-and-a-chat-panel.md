@@ -31,11 +31,12 @@ completed:
   role, a cap, repeats folded, the last lines in a rectangle, and a
   history screen. Chat lines are a log's lines with a speaker, a channel
   and the player's text as an argument, so the panel is built on it.
-- **Either order with 2346:** if 2346 (typing names in any language) is
-  done, the line takes every letter the font draws, with the IME while
-  it has focus, as 2346 gives the name box; if not, the line takes the
-  printable ASCII characters, and 2346 widens the line too when it
-  lands.
+- **From 2346 (done):** the line takes every letter the font draws, as
+  the name box does (`char::is_alphabetic` and `Ctx::font_draws`; a
+  wide letter two cells, `text_width` over `Ctx::widths`), and calls
+  `Ctx::takes_text` each frame it has focus, so the IME is on only
+  then; its skin sets the frame's text caret
+  (`GlyphBuffer::set_text_caret`) where the next letter goes.
 - `grep -rnw` over `tickets/open` for `TextLine`, `ChatPanel`,
   `TextEntry`: none.
 

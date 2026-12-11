@@ -1719,12 +1719,17 @@ fn drain(platform: &mut impl Platform, input: &mut Vec<RawInputEvent>) {
 }
 
 /// Has `game` print wide what the font atlas of its `look` has wide
-/// ([`Game::set_widths`]), which draws it again if that changed: once it
-/// has loaded, and after its files change, as the atlas may have.
+/// ([`Game::set_widths`]), which draws it again if that changed, and
+/// lets its text boxes take only the characters the atlas draws
+/// ([`Ctx::font_chars`](shuyi_ui::Ctx::font_chars)): once it has loaded,
+/// and after its files change, as the atlas may have.
 fn use_look_widths<G: GameData>(game: &mut Game<G>, look: Option<LookOf<G>>) {
     if let Some(look) = look {
-        let widths = CellWidths::of(look(&game.ctx().game).font);
+        let font = look(&game.ctx().game).font;
+        let widths = CellWidths::of(font);
+        let drawn = font.drawn().collect();
         game.set_widths(widths);
+        game.set_font_chars(Some(drawn));
     }
 }
 
@@ -1870,6 +1875,7 @@ fn present_game<G: GameData>(
     frame.frame_cap_serial = ctx.frame_cap_serial();
     frame.reload_errors = ctx.reload_errors();
     frame.scale = <G::Settings as GameSettings>::DEFAULT_SCALE;
+    frame.typing = ctx.is_taking_text();
     platform.present(&frame);
 }
 

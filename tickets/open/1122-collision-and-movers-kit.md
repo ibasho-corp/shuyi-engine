@@ -88,11 +88,10 @@ None.
   can't reach it) that builds a `TileCollision` from a named tile layer
   and a rule per tile id, tested on 1124's Tiled fixture. If 1124 isn't
   done, 1124 adds it.
-- **Either order with 2877:** if 2877 is done, the `movers` answer of
-  the bodies concern in `docs/modules.ron` is this kit's movers alone
-  (2231's clips are under `flat`'s tickets): set it to ready; if not,
-  set it to ready, and 2877 names it "movers" and moves 2231 to
-  `flat`.
+- **From 2877 (done):** the `movers` answer of the bodies concern in
+  `docs/modules.ron` is this kit's movers alone, named "movers" with
+  1122 its one ticket (2231's clips are under `flat`'s tickets): set it
+  to ready when the kit lands.
 - **Either order with 2122:** 2122 adds a second dot to 1119's tick
   example, patrolling a curve, beside the dot that walks this kit's
   room. If 2122 is done, keep that patrol and its snapshot as they are

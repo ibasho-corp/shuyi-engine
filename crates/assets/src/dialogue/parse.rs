@@ -16,6 +16,7 @@ use crate::error::ContentError;
 
 /// A scene as written in a file, with the source lines the checks point at.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ParsedScene<D = super::NoDirective> {
     /// The scene.
     pub scene: Scene<D>,
@@ -30,6 +31,7 @@ pub struct ParsedScene<D = super::NoDirective> {
 /// Where the steps of one list of steps (a scene's, a reaction's, one part
 /// of an `@if` block, of either kind) are in the file.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Lines {
     /// 1-based line where each step starts, in the order of the steps.
     pub steps: Vec<u32>,
@@ -40,15 +42,33 @@ pub struct Lines {
     pub blocks: Vec<Vec<PartLines>>,
 }
 
+impl Lines {
+    /// Steps starting at the lines `steps`, the parts of their blocks at
+    /// `blocks`.
+    #[must_use]
+    pub const fn new(steps: Vec<u32>, blocks: Vec<Vec<PartLines>>) -> Self {
+        Self { steps, blocks }
+    }
+}
+
 /// Where one part of a block is: an option of a `@choice`, or one of the
 /// two parts of an `@if` block.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PartLines {
     /// 1-based line that starts it: the option's `* tone: text`, the
     /// `@if`, or the `@else` (the `@if`'s line when it has no `@else`).
     pub line: u32,
     /// Where its steps are.
     pub lines: Lines,
+}
+
+impl PartLines {
+    /// A part starting at the line `line`, its steps at `lines`.
+    #[must_use]
+    pub const fn new(line: u32, lines: Lines) -> Self {
+        Self { line, lines }
+    }
 }
 
 /// A block being read.

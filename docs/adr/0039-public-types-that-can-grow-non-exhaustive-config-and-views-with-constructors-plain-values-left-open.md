@@ -1,13 +1,7 @@
 # ADR-0039: Public types that can grow: non-exhaustive config and views with constructors, plain values left open
 
-- **Status:** Accepted; kinds 2 to 5 amended by ADR-0151 (a constructor takes no
-  two neighbouring numbers, checked by `cargo xtask api` against
-  `tools/constructors.ron`); held by `cargo xtask api` against
-  `tools/exhaustive.ron` too (ticket 2096); *When* and *How it is held*
-  amended by ADR-0195 (every exhaustive type moved or argued before a
-  crate's first release, the `open` kind gone, the constructor check
-  wider); the table amended by ADR-0198 (`ImageRect` the one picture
-  rectangle, `AtlasRect` gone)
+- **Status:** Accepted; held by `cargo xtask api` against
+  `tools/exhaustive.ron` too (ticket 2096)
 - **Date:** 2026-10-23
 - **Related tickets:** 2013 (this), 2010 (the public API gate,
   ADR-0038), 2005
@@ -15,6 +9,9 @@
   `MapScene`, `BoxPlace` and `Window`), 2511 (`BasicGame`), 2803 (the
   tutorial's box-pushing puzzle), 3044, 3046 and 3048 (more on `Window`
   and `AppConfig`), 2024 and 2025 (the follow-ups)
+- **Governs:** `tools/exhaustive.ron`, `tools/constructors.ron`,
+  `crates/xtask/src/api/exhaustive.rs`,
+  `crates/xtask/src/api/constructors.rs`
 
 ## Context
 

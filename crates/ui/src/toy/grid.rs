@@ -194,12 +194,8 @@ pub fn layered(image: ImageId) -> TerrainTiles {
     let shore = CornerLayer::new(BTreeSet::from([WATER, BRIDGE]), shore);
     let mut sides = [None; MIXES];
     sides[0b0101] = Some(mix_rect(0));
-    let bridge = TileLayer {
-        of: BTreeSet::from([BRIDGE]),
-        tile: mix_rect(15),
-        beside: BTreeSet::from([WATER]),
-        sides,
-    };
+    let bridge = TileLayer::new(BTreeSet::from([BRIDGE]), mix_rect(15))
+        .with_sides(BTreeSet::from([WATER]), sides);
     tiles.look.layers = vec![TileLayerKind::Corners(shore), TileLayerKind::Tiles(bridge)];
     tiles
 }
@@ -278,12 +274,10 @@ impl Default for Kit {
 
 /// The toy's lights: noon, which changes nothing, and dusk.
 pub fn lights() -> Lighting {
-    Lighting {
-        lights: BTreeMap::from([
-            ("noon".to_owned(), Light::PLAIN),
-            ("dusk".to_owned(), Light::new(0.3, [1.0, 0.8, 0.6])),
-        ]),
-    }
+    Lighting::new(BTreeMap::from([
+        ("noon".to_owned(), Light::PLAIN),
+        ("dusk".to_owned(), Light::new(0.3, [1.0, 0.8, 0.6])),
+    ]))
 }
 
 /// A piece on the toy's map: a letter.

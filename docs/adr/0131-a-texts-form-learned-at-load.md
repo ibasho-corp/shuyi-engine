@@ -1,9 +1,12 @@
 # ADR-0131: A language text's form is learned when it loads and kept, a parse on byte ranges
 
-- **Status:** Accepted; amended by ADR-0132 (a fill copies none of its values); amends ADR-0127 §4 and §9
+- **Status:** Accepted
 - **Date:** 2026-11-17
 - **Related tickets:** 2266; 3219 (the plain check), 3218 (every fill parsed), 2268 (the walk's values lent)
 - **Amends:** ADR-0127 §4 and §9 (a fill reads the form its language learned; the parse is kept apart from its text)
+- **Governs:** `crates/assets/src/lang/forms.rs`,
+  `crates/assets/src/lang/forms/`, `crates/assets/src/message.rs`,
+  `crates/ui/src/ctx.rs`
 
 ## Context
 

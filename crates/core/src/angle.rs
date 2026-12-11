@@ -3,17 +3,18 @@
 //!
 //! An [`Angle`] turns clockwise on the screen, where y points down, as
 //! Godot's rotation does: [`Angle::QUARTER`] points straight down. Its
-//! sine and cosine come from a quarter wave of 65 values in 1/65,536
-//! ([`Angle::UNIT`]), written out below, and the other three quarters by
-//! symmetry, so every platform gives the same bits. [`Angle::sin_fx`] and
+//! sine and cosine are a [`Fixed<16>`], the type of a fraction in
+//! `-1..=1` (ADR-0198), from a quarter wave of 65 values in 1/65,536
+//! written out below, and the other three quarters by symmetry, so every
+//! platform gives the same bits. [`Angle::sin_fx`] and
 //! [`Angle::cos_fx`] give them as an [`Fx`]; [`Angle::atan2`] and
 //! [`Angle::acos`] go back, through [`atan2_turn16`].
 //!
 //! ```
-//! use shuyi_core::{Angle, Fx};
+//! use shuyi_core::{Angle, Fixed, Fx};
 //!
 //! let down = Angle::QUARTER;
-//! assert_eq!(down.sin(), Angle::UNIT);
+//! assert_eq!(down.sin(), Fixed::<16>::ONE);
 //! assert_eq!(down.sin_fx(), Fx::ONE);
 //! assert_eq!(Angle::atan2(Fx::ONE, Fx::ZERO), down);
 //! assert_eq!(Angle::HALF + Angle::HALF, Angle::ZERO);
@@ -27,7 +28,7 @@ use core::ops::{Add, Neg, Sub};
 
 use serde::{Deserialize, Serialize};
 
-use crate::fx::{Fx, int::atan2_turn16};
+use crate::fx::{Fixed, Fx, int::atan2_turn16};
 
 /// An angle in 256 steps a turn, clockwise on the screen ([module
 /// docs](self)). Its sums and differences wrap around the turn.
@@ -54,9 +55,6 @@ impl Angle {
     pub const QUARTER: Angle = Angle(64);
     /// A half turn: pointing left.
     pub const HALF: Angle = Angle(128);
-    /// The sine of a quarter turn: [`sin`](Self::sin) and
-    /// [`cos`](Self::cos) are in 1/65,536, as 3101's 3D table is.
-    pub const UNIT: i32 = 65_536;
 
     /// The angle of `steps` steps of 1/256 of a turn.
     #[must_use]
@@ -70,9 +68,22 @@ impl Angle {
         self.0
     }
 
-    /// Its sine, in 1/65,536 ([`UNIT`](Self::UNIT)), from the table.
+    /// Its sine, from the table: a [`Fixed<16>`], whose raw value is in
+    /// 1/65,536 as 3101's 3D table is, and whose
+    /// [`ONE`](Fixed::ONE) is the sine of a quarter turn.
     #[must_use]
-    pub const fn sin(self) -> i32 {
+    pub const fn sin(self) -> Fixed<16> {
+        Fixed::from_raw(self.sin_raw())
+    }
+
+    /// Its cosine: the sine a quarter turn on.
+    #[must_use]
+    pub const fn cos(self) -> Fixed<16> {
+        Angle(self.0.wrapping_add(64)).sin()
+    }
+
+    /// The table's sine in 1/65,536.
+    const fn sin_raw(self) -> i32 {
         let step = self.0 as usize;
         let into = step % 64;
         let quarter = step / 64;
@@ -86,37 +97,33 @@ impl Angle {
         if quarter >= 2 { -value } else { value }
     }
 
-    /// Its cosine, in 1/65,536: the sine a quarter turn on.
-    #[must_use]
-    pub const fn cos(self) -> i32 {
-        Angle(self.0.wrapping_add(64)).sin()
-    }
-
     /// `(x, y)` turned by this angle: `(x·cos − y·sin, x·sin + y·cos)`,
-    /// still scaled by [`UNIT`](Self::UNIT). The caller divides by it and
-    /// picks its rounding. Wraps past `i64`, which only a point past
+    /// still scaled by 65,536 (the raw values of [`sin`](Self::sin) and
+    /// [`cos`](Self::cos)). The caller divides by it and picks its
+    /// rounding. Wraps past `i64`, which only a point past
     /// 2^46 does.
     #[must_use]
     pub const fn rotate(self, x: i64, y: i64) -> (i64, i64) {
-        let (s, c) = (self.sin() as i64, self.cos() as i64);
+        let (s, c) = (self.sin().raw() as i64, self.cos().raw() as i64);
         (
             x.wrapping_mul(c).wrapping_sub(y.wrapping_mul(s)),
             x.wrapping_mul(s).wrapping_add(y.wrapping_mul(c)),
         )
     }
 
-    /// Its sine as an [`Fx`]: the table's 1/65,536 divided down to 1/256,
-    /// rounding toward zero, so that `(-a).sin_fx()` is `-(a.sin_fx())`
-    /// as the table's is (ADR-0199).
+    /// Its sine as an [`Fx`]: [`sin`](Self::sin)'s raw 1/65,536 divided
+    /// down to 1/256, rounding toward zero, so that `(-a).sin_fx()` is
+    /// `-(a.sin_fx())` as the table's is (ADR-0199). Not
+    /// `sin().convert::<8>()`, which floors.
     #[must_use]
     pub const fn sin_fx(self) -> Fx {
-        Fx::from_raw(self.sin() / 256)
+        Fx::from_raw(self.sin().raw() / 256)
     }
 
     /// Its cosine as an [`Fx`], rounded as [`sin_fx`](Self::sin_fx).
     #[must_use]
     pub const fn cos_fx(self) -> Fx {
-        Fx::from_raw(self.cos() / 256)
+        Fx::from_raw(self.cos().raw() / 256)
     }
 
     /// The angle of the point `(x, y)` from the origin, clockwise on the

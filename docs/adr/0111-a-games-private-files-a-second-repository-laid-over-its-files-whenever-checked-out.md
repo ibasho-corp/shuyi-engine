@@ -1,8 +1,13 @@
 # ADR-0111: A game's private files: a second repository, laid over its files whenever it is checked out
 
-- **Status:** Accepted; extended by ADR-0112 (§1 and §5: what `shuyi repos` makes); §5 amended by ADR-0114 (a release's packages may be uploaded), by ADR-0130 (no cache either; Dependabot gets no key; who can read the files) and by ADR-0133 (a public game's packages are uploaded only sealed); carries game ADR-0040 and game ADR-0117 into the template
+- **Status:** Accepted; carries game ADR-0040 and game ADR-0117 into the
+  template
 - **Date:** 2026-11-12
 - **Related tickets:** 2590, 2591, 2592, 2593, 2594, 2595, 3050
+- **Governs:** `crates/cli/src/private_assets.rs`,
+  `crates/cli/src/template.rs`, `docs/templates.md`,
+  `templates/shuyi-default/private-files/`,
+  `templates/shuyi-default/base/crates/game/build.rs`
 
 ## Context
 

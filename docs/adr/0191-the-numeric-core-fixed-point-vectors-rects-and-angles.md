@@ -1,13 +1,18 @@
 # ADR-0191: The numeric core: `Fixed<F>` with `Fx = Fixed<8>`, wide squares and lengths, one angle and one sine table, and `atan2` by CORDIC
 
-- **Status:** Accepted; §1, §2 and §4 amended by ADR-0199 (speeds slowed by a factor use products that round toward zero, beside the floor of `*` and `/`; the `Fx` sine, `from_angle` and `normalize` round toward zero and mirror; `F` past 30 fails to compile; `FxVec2` has no order); §7 amended by ADR-0198 (a noise sample is a `Fixed<16>`, and `noise::to_fx` is gone)
+- **Status:** Accepted
 - **Date:** 2026-12-03
 - **Related tickets:** 2139 (this), 2170 (the arena, split off it), 1119
   (real time), 2335 (rotated sprites), 2701 (procedural animation), 3101
   (3D), 2109 (`Lerp`), 2118 (noise)
 - **Amends:** ADR-0003 §3 (the numbers are this ADR's types) and §4 (the
-  arena is 2170's, on ADR-0189 §8); ADR-0011 §3 (`Fixed<F>` is written
-  here, and 3101 adds only `Fx12`)
+  arena is 2170's, on ADR-0189 §8) (the numbers are `Fixed<F>` with `Fx =
+  Fixed<8>`, squares and lengths wide, one `Angle` in `shuyi_core::angle`;
+  the arena is 2170's); ADR-0011 §3 (`Fixed<F>` is written here, and 3101
+  adds only `Fx12`; `Fixed<F>`, its square root and `atan2_turn16` are
+  written; 3101 adds `Fx12`, `Angle16` and 3D)
+- **Governs:** `crates/core/src/fx.rs`, `crates/core/src/angle.rs`,
+  `crates/core/src/fx/`
 
 ## Context
 

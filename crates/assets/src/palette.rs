@@ -52,12 +52,20 @@ impl TextFormat for PaletteRon {
 
 /// The validated palette: colour name → RGB.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct PaletteDef {
     /// Every colour in the file, by name.
     pub colors: BTreeMap<String, [u8; 3]>,
 }
 
 impl PaletteDef {
+    /// The palette of `colors`, by name. It isn't checked: a file is
+    /// ([`from_source`](Self::from_source)).
+    #[must_use]
+    pub const fn new(colors: BTreeMap<String, [u8; 3]>) -> Self {
+        Self { colors }
+    }
+
     /// Looks up a colour by name.
     pub fn get(&self, name: &str) -> Option<[u8; 3]> {
         self.colors.get(name).copied()

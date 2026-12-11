@@ -195,6 +195,7 @@ mod focus;
 #[cfg(not(target_arch = "wasm32"))]
 mod folder;
 mod image_textures;
+mod ime;
 pub mod keys;
 mod languages;
 #[cfg(all(feature = "link", not(target_arch = "wasm32")))]

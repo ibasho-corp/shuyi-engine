@@ -39,6 +39,7 @@ const FIXED_KEYS: [(Chord, Action); 1] = [(Chord::plain(Key::Escape), Action::Ca
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
 )]
+#[non_exhaustive]
 pub enum Action {
     /// Move the cursor one tile left.
     CursorLeft,
@@ -91,6 +92,7 @@ pub enum Action {
 /// different groups are used in different places. A key is on at most one
 /// action of each group.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[non_exhaustive]
 pub enum KeyGroup {
     /// The map, the menus and everything else.
     General,

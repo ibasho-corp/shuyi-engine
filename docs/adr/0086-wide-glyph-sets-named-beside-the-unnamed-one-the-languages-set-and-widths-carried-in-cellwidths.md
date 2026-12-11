@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 2303 (extends 2301's wide glyphs and 2302's line breaking)
+- **Governs:** `crates/assets/src/font.rs`, `crates/assets/src/lang.rs`,
+  `crates/ui/src/frame/atlas.rs`, `crates/assets/src/lang/formats.rs`
 
 ## Context
 

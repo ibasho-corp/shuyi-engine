@@ -90,6 +90,35 @@ fn the_window_shortcut_asks_for_full_screen_from_the_next_frame() {
     assert!(!h.fullscreen());
 }
 
+/// Ticket 2346: the last frame says whether a text box took typed text,
+/// and the typing box's skin puts the frame's text caret after the name.
+#[test]
+fn the_harness_says_when_a_text_box_takes_typed_text() {
+    use shuyi_ui::screens::profiles::ProfilesScreen;
+    let ctx = toy::ctx();
+    let screen = Box::new(ProfilesScreen::new(&ctx));
+    let mut h = Harness::new(shuyi_ui::Game::new(ctx, screen, toy::hooks()));
+    h.wait(FRAME_DT);
+    assert!(!h.typing(), "the list takes no typed text");
+    // Down to the row that adds a profile, and open its typing box.
+    h.act(Action::CursorDown).act(Action::Confirm);
+    h.wait(FRAME_DT);
+    assert!(h.typing(), "{}", h.snapshot());
+    h.type_text("Mei");
+    let (x, y) = h
+        .game()
+        .buffer()
+        .text_caret()
+        .unwrap_or_else(|| panic!("no caret"));
+    assert_eq!(
+        h.game().buffer().get(x, y).map(|cell| cell.glyph),
+        Some('_')
+    );
+    h.keys("Escape");
+    h.wait(FRAME_DT);
+    assert!(!h.typing());
+}
+
 #[test]
 fn the_games_hook_hears_the_system_and_a_suspend_stops_the_screens() {
     let mut h = Harness::new(toy::game()).with_system_hook(|game, event| {

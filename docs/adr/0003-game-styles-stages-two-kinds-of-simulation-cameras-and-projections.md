@@ -1,6 +1,8 @@
 # ADR-0003: Game styles: stages, two kinds of simulation, cameras and projections
 
-- **Status:** Accepted (Nick chose plan B, 2026-10-14; see `docs/decisions.md`). First proposed as the game repository's ADR-0064 (game ticket 1101). Its "without 3D" is lifted by ADR-0011 (Nick, 2026-10-17). §8 amended by ADR-0134 (pointing at UI and grid maps is turn-game input; only the pointer in `TickInput` and stick axes stay real time). §2 extended by ADR-0148 (a grid stage may run on tick rules). §5 extended by ADR-0163 (a panel's border may be a picture) and by ADR-0178 (its last line replaced: a game may draw text and UI off the cells); its tickets are parked; extended by ADR-0015 (command sims, and §4's spike for RTS units). §4 amended by ADR-0189 (the arena stays the default; `shuyi-ecs`, an ECS of our own, is an opt-in module). §3 and §4 amended by ADR-0191 (the numbers are `Fixed<F>` with `Fx = Fixed<8>`, squares and lengths wide, one `Angle` in `shuyi_core::angle`; the arena is 2170's)
+- **Status:** Accepted (Nick chose plan B, 2026-10-14; see
+  `docs/decisions.md`). First proposed as the game repository's ADR-0064
+  (game ticket 1101); its tickets are parked
 - **Date:** 2026-10-14
 - **Related tickets:** 1114 (turn rules), 1119–1125 (real time, the first
   free-movement example), 1126 (isometric), 1127 (side view), 0060 (free
@@ -8,6 +10,8 @@
 - **Extends:** game ADR-0004 (determinism, time is an argument), game ADR-0017
   (screens), game ADR-0035 (one flow screen hosts the others), game ADR-0038 and
   game ADR-0054 (a scene, a skin), game ADR-0039 (a battle is its history)
+- **Governs:** `crates/core/src/turn.rs`, `crates/core/src/tick.rs`,
+  `crates/core/src/history.rs`, `examples/`, `crates/core/src/fx.rs`
 
 ## Context
 

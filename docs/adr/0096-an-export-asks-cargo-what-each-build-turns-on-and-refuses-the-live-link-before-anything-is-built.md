@@ -1,9 +1,12 @@
 # ADR-0096: An export asks Cargo what each build turns on, and refuses the live link before anything is built
 
-- **Status:** Accepted; amends ADR-0058 §2
+- **Status:** Accepted
 - **Date:** 2026-11-08
 - **Related tickets:** 3085 (this), 3004 and 3075 (the exporters and
   their features), 3082 (editions, which go through the same check)
+- **Amends:** ADR-0058 §2 (each build resolved by Cargo for the live link)
+- **Governs:** `crates/cli/src/export/live_link.rs`,
+  `crates/cli/src/export.rs`
 
 ## Context
 

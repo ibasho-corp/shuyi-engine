@@ -3,7 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-12-04
 - **Related tickets:** 2174 (this), 2140 (the story state)
-- **Extends:** ADR-0184 §1 (`StoryState::reconcile` beside `complete`)
+- **Extends:** ADR-0184 §1 (`StoryState::reconcile` beside `complete`;
+  `StoryState::reconcile` after a load: a retyped value reset, an undeclared
+  one dropped, what changed returned)
+- **Governs:** `crates/core/src/story.rs`
 
 ## Context
 

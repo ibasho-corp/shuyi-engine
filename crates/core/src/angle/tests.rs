@@ -17,10 +17,10 @@ fn the_table_is_the_rounded_sine() {
         let exact = (f64::from(i) * 2.0 * PI / 256.0).sin() * 65_536.0;
         assert_eq!(f64::from(value), exact.round(), "entry {i}");
     }
-    assert_eq!(Angle::ZERO.sin(), 0);
-    assert_eq!(Angle::QUARTER.sin(), Angle::UNIT);
-    assert_eq!(Angle::HALF.cos(), -Angle::UNIT);
-    assert_eq!(Angle::ZERO.cos(), Angle::UNIT);
+    assert_eq!(Angle::ZERO.sin(), Fixed::<16>::ZERO);
+    assert_eq!(Angle::QUARTER.sin(), Fixed::<16>::ONE);
+    assert_eq!(Angle::HALF.cos(), -Fixed::<16>::ONE);
+    assert_eq!(Angle::ZERO.cos(), Fixed::<16>::ONE);
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn the_sine_keeps_its_symmetries() {
         assert_eq!((Angle::HALF - a).sin(), a.sin(), "{a:?}");
         assert_eq!(a.cos(), (a + Angle::QUARTER).sin(), "{a:?}");
         let exact = (f64::from(a.steps()) * 2.0 * PI / 256.0).sin() * 65_536.0;
-        assert_eq!(f64::from(a.sin()), exact.round(), "{a:?}");
+        assert_eq!(f64::from(a.sin().raw()), exact.round(), "{a:?}");
     }
 }
 
@@ -53,9 +53,21 @@ fn rotate_turns_clockwise_on_the_screen() {
 fn the_fx_sine_is_the_table_toward_zero() {
     for a in all() {
         let toward_zero = |v: i32| (f64::from(v) / 256.0).trunc();
-        assert_eq!(f64::from(a.sin_fx().raw()), toward_zero(a.sin()), "{a:?}");
-        assert_eq!(f64::from(a.cos_fx().raw()), toward_zero(a.cos()), "{a:?}");
+        assert_eq!(
+            f64::from(a.sin_fx().raw()),
+            toward_zero(a.sin().raw()),
+            "{a:?}"
+        );
+        assert_eq!(
+            f64::from(a.cos_fx().raw()),
+            toward_zero(a.cos().raw()),
+            "{a:?}"
+        );
     }
+    // Not `convert`, which floors: step 129's sine is −1,608, −7 floored.
+    assert_eq!(Angle::new(129).sin().raw(), -1608);
+    assert_eq!(Angle::new(129).sin().convert::<8>().raw(), -7);
+    assert_eq!(Angle::new(129).sin_fx().raw(), -6);
     assert_eq!(Angle::QUARTER.sin_fx(), Fx::ONE);
     assert_eq!(Angle::HALF.cos_fx(), -Fx::ONE);
     // 1,608 / 256 is 6.28: 6 either way, where the floor gave −7 below 0.

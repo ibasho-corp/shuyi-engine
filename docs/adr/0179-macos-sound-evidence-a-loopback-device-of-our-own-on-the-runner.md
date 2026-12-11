@@ -3,7 +3,10 @@
 - **Status:** Accepted
 - **Date:** 2026-11-30
 - **Related tickets:** 3348 (this), 3360, 3032, 2573, 3084
-- **Extends:** ADR-0067, ADR-0075
+- **Extends:** ADR-0067 (macOS's evidence, on a loopback device of our own),
+  ADR-0075 (macOS's evidence, as Windows' is)
+- **Governs:** `tools/sound-parity/`, `.github/workflows/sound-parity.yml`,
+  `crates/xtask/src/sound_parity.rs`
 
 ## Context
 

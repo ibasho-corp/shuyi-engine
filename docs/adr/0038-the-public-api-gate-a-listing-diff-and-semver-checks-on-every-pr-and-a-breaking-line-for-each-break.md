@@ -1,12 +1,15 @@
 # ADR-0038: The public API gate: a listing diff and semver checks on every PR, and a `Breaking:` line for each break
 
-- **Status:** Accepted; §6 amended by ADR-0108 (a `Behaviour:` line beside the `Breaking:` line); §6 extended by ADR-0169 (the change feed carries the lines to every game); extends ADR-0002 §7 and ADR-0017
+- **Status:** Accepted
 - **Date:** 2026-10-23
 - **Related tickets:** 2010; 2005 (the version policy, which cites this
   ADR), 2013 (`#[non_exhaustive]` and constructors), 2804 (the changelog
   that lists the `Breaking:` lines), 2116 (a moved golden value), 2012
   (moving the pinned toolchain), 2011 (Dependabot), 2014 (the game built
   against each PR; dropped 2026-10-26), 2030 (the verdict as a PR label)
+- **Extends:** ADR-0002 §7; ADR-0017
+- **Governs:** `crates/xtask/src/api.rs`, `crates/xtask/src/api_text.rs`,
+  `crates/xtask/src/tickets.rs`, `.github/workflows/changes.yml`
 
 ## Context
 

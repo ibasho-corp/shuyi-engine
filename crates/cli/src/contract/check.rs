@@ -479,10 +479,7 @@ mod tests {
             (info_path.as_str(), info),
             (ui_path.as_str(), ui.as_str()),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let rules = PackRules::new(
             |_, _| None,
             &shuyi_assets::dialogue::NoTokens,
@@ -566,18 +563,13 @@ mod tests {
         let source =
             format!(r#"(tips: [(id: "a", trigger: "jumped", title: {title:?}, text: "x")])"#);
         let widths = CellWidths::of(atlas);
-        let rules = TipRules {
-            limits: TipLimits {
-                text_lines: 1,
-                line_chars: 10,
-                title_chars: 6,
-                how_lines: 0,
-            },
-            widths: &widths,
-            placeholder: &|_| true,
-            face_problem: &|_| None,
-            default_face: "calm",
-        };
+        let rules = TipRules::new(
+            TipLimits::new(10, 1).with_title_chars(6),
+            &widths,
+            &|_| true,
+            &|_| None,
+            "calm",
+        );
         from_source::<String>("tips.ron", &source, &rules)
             .err()
             .unwrap_or_default()

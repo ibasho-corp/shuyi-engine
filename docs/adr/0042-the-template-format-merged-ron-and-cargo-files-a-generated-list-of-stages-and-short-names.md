@@ -1,12 +1,14 @@
 # ADR-0042: The template format: merged RON and Cargo files, a generated list of stages, and short names
 
-- **Status:** Accepted; extends ADR-0013 §3 and ADR-0036; §1 and §2 extended by ADR-0186 (a list's structs merge by `id`; several stages, their moves and a door)
+- **Status:** Accepted
 - **Date:** 2026-10-23
 - **Related tickets:** 2501 (templates as data and the composer), 2502
   (the wizard), 2503 (several perspectives), 2505 (templates from
   anywhere), 2511 (the short path), 1129 (`shuyi new`), 2003 (`shuyi add`)
 - **Extends:** ADR-0013 §3 (a template is a folder of data, made of
   parts), ADR-0036 (the short path)
+- **Governs:** `crates/cli/src/template.rs`, `crates/cli/src/template/`,
+  `templates/shuyi-default/`, `docs/templates.md`
 
 ## Context
 

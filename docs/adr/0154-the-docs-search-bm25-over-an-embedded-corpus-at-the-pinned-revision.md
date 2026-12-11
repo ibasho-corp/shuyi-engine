@@ -11,6 +11,9 @@
   (the skill pack), [ADR-0039](0039-public-types-that-can-grow-non-exhaustive-config-and-views-with-constructors-plain-values-left-open.md)
   (public types), [ADR-0150](0150-the-contracts-version-rises-only-on-a-break.md)
   (the contract's version)
+- **Governs:** `crates/cli/src/contract/docs.rs`,
+  `crates/cli/src/contract/docs/`, `crates/cli/build.rs`,
+  `site/data/how-do-i.toml`
 
 ## Context
 

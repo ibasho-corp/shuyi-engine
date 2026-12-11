@@ -234,9 +234,9 @@ None.
     signature, and the one with the frame is a new function beside it
     (`paint_framed` and the like), so a game's call doesn't break. The engine's callers pass
     `ctx.panel_frame(BoxStyle::Double)` (`BoxStyle::Single` for the
-    text box). **Either order with 2346:** it sets the IME caret in
-    `paint_typing`; the frame argument is added the same way whichever
-    lands first;
+    text box). **From 2346 (done):** `paint_typing` sets the frame's
+    text caret (`buf.set_text_caret`) on the cell after the name; the
+    framed function beside it sets it the same way;
   - the menu's note rule (`widgets/menu/glyph.rs`) leaves out its `├`
     and `┤` joins when its look has a frame; the rule's `─` stays.
   - **Either order with 2371** (the one-bit look): if 2371 is done, the
@@ -352,8 +352,7 @@ None.
    lines (fixtures and snapshots aside), leave the moves of the
    `draw_box` callers (text box, question, name boxes, profiles) out,
    and write a ticket for them too (After MVP, not parked). The
-   acceptance criteria on those painters, and the either-order clause
-   with 2346, then move to it.
+   acceptance criteria on those painters then move to it.
 
 ## Acceptance criteria
 

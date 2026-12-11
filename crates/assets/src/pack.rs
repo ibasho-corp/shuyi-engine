@@ -106,9 +106,10 @@ pub const MAGIC: [u8; 8] = *b"SHUYIPAK";
 /// (ADR-0157), version 26's audio manifest its volume curve
 /// (ADR-0158), version 27's sound cue its copy cap and priority and the
 /// audio manifest its voice limit (ADR-0139 §4), version 28 holds the
-/// proportional font kind (ADR-0178), and version 29's dialogue file its
-/// name and story variables (ADR-0184).
-pub const VERSION: u32 = 29;
+/// proportional font kind (ADR-0178), version 29's dialogue file its
+/// name and story variables (ADR-0184), and version 30's language pack
+/// its name grid's pages (`LangInfo::name_grid`).
+pub const VERSION: u32 = 30;
 
 /// The bytes a baked file in a pack starts with.
 pub const BAKED_MAGIC: [u8; 8] = *b"SHUYIBKD";
@@ -392,6 +393,7 @@ pub struct Pack<'a> {
 
 /// One file of a [`Pack`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PackFile<'a> {
     /// Its path in the bundle.
     pub path: String,

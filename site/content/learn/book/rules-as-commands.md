@@ -204,7 +204,7 @@ timed by it would change with the frame rate, and replays would stop agreeing.
 
 ## Rules in fixed steps
 
-A real-time game's rules implement `shuyi_core::tick::TickSim` instead of `TurnRules`.
+A real-time game's rules implement `shuyi_core::TickSim` instead of `TurnRules`.
 There are no commands: each step gets a `TickInput`, what each player pressed, held
 and let go of since the last step, and answers with what happened. Here a bee flies
 over the garden while Left or Right is held, a plot every 10 steps:
@@ -223,7 +223,7 @@ The contract is `TurnRules`' first one: the same state and input always give the
 events and the same new state. Events are also the only way out of a step: a sound or
 a picture comes from what `step` returns, never from inside it.
 
-A screen doesn't step the rules itself. It keeps a `TickDriver` (`shuyi_ui::tick`), and
+A screen doesn't step the rules itself. It keeps a `TickDriver` (`shuyi::ui::tick`), and
 its `update` calls `driver.update(&mut self.bee, input)` with the frame's input. The
 driver steps the rules as many times as the frame has steps due (`input.ticks()`, 0 to
 4) and hands back each step's events with its number. Frames and steps don't line up:
@@ -258,7 +258,7 @@ naming what differs: a new version of the rules may step the same inputs differe
 
 Rules have no floats: a float can round differently on another machine, and a replay
 would drift. A position, a speed or a size that isn't whole tiles is an `Fx`
-(`shuyi_core::Fx`), a number counting in steps of 1/256 of a pixel, and a point or a speed is an
+(`shuyi_core::Fx`), a **fixed-point** number counting in steps of 1/256 of a pixel, and a point or a speed is an
 `FxVec2`. An area is an `FxRect`, and a direction an `Angle`, 256 steps a turn,
 clockwise on the screen:
 
@@ -280,13 +280,15 @@ down to a 256th of a pixel, and only past about 8 million pixels does it stop at
 largest `Fx`. `Angle::atan2` gives the angle of a
 point (to the nearest of its 256 steps), and `sin_fx` and `cos_fx` the way back.
 `sin_fx`, `cos_fx` and `FxVec2::from_angle` round toward 0, so a shot fired at an angle
-and one at its mirror fly as mirrors. A screen draws an `Fx` at
+and one at its mirror fly as mirrors. `sin` and `cos` give the finer value they come
+from, a `Fixed<16>`: the type of a fraction between −1 and 1, counting in steps
+of 1/65,536, whose `Fixed::<16>::ONE` is the sine of a quarter turn. A screen draws an `Fx` at
 `floor_px()`, the pixel it is in. ADR-0191 has the details.
 
 ## Many things at once
 
 A real-time game keeps its things (motes, enemies, shots) as plain structs in an
-`Arena<T>` (`shuyi_core::Arena`), a field of its state. `insert` puts a thing in and
+**arena**, an `Arena<T>` (`shuyi_core::Arena`), a field of its state. `insert` puts a thing in and
 gives back its `Id<T>`, which another thing keeps to name it; `get` and `remove` take
 that id. A removed thing's id never names anything again, even when its place is reused,
 so a shot that kept the id of an enemy already gone finds nothing instead of a

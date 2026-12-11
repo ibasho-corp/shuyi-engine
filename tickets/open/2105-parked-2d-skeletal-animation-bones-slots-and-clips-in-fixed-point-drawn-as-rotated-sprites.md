@@ -53,7 +53,7 @@ None.
   a crate of its own, `no_std` with `alloc`).
   - **The catalog** (2003, ADR-0041): register it in
     `docs/modules.ron` under the `bodies` concern ("Bodies and motion"),
-    as an answer named "drawn bones" beside "movers and drawn clips",
+    as an answer named "drawn bones" beside "movers",
     `by: "shuyi-bones"`, with its row in `docs/modules.md` and its
     `[package.metadata.shuyi]`.
   - **An ADR** (the `write-adr` skill): bones in `Fx`, no scale or

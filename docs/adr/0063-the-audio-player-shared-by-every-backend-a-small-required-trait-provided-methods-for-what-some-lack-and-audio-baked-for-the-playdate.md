@@ -1,12 +1,16 @@
 # ADR-0063: The audio player shared by every backend: a small required trait, provided methods for what some lack, and audio baked for the Playdate
 
-- **Status:** Accepted; extends ADR-0004 §6, ADR-0024 §2 and ADR-0056; extended by ADR-0137 (a loop region, a provided method) and ADR-0139 (the player plays the file and volume the cue rules picked, with no picker of its own)
+- **Status:** Accepted
 - **Date:** 2026-10-31
 - **Related tickets:** 3029 (this), 3010 (the Playdate backend), 2394 (pause
   and suspend), 2344 (handles), 2341 (crossfades), 3027 and 3024 (GBA and DS
   sound, parked), 3017 (target capabilities, parked), 2363 (positional sound,
   parked), 2379 (cue pitch, parked), 3030 and 3031 (in-house sound, parked),
   game#1170
+- **Extends:** ADR-0004 §6; ADR-0024 §2; ADR-0056
+- **Governs:** `crates/platform/src/audio/player.rs`,
+  `crates/platform/src/audio.rs`, `crates/playdate/src/audio.rs`,
+  `crates/cli/src/export/playdate/audio.rs`
 
 ## Context
 

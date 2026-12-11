@@ -113,14 +113,17 @@ pub const WATCH_PRIVATE_VAR: &str = "SHUYI_WATCH_PRIVATE";
 pub const GRAPHICS_VAR: &str = "SHUYI_GRAPHICS";
 
 /// What a game on the short path names (ADR-0036), and the start types a
-/// game names when it leaves it. Anything else is named by its module's
+/// game names when it leaves it: with the glyph buffer, a painted item's
+/// `SortKey`, and the animation clips a screen draws (`AnimationClip`,
+/// `AnimationSet`, `frame_at`). Anything else is named by its module's
 /// path.
 pub mod prelude {
+    pub use shuyi_assets::anim::{AnimationClip, AnimationSet, frame_at};
     pub use shuyi_assets::bundle::Embedded;
     pub use shuyi_assets::keymap::{ActionSet, UiAction};
     pub use shuyi_assets::{Bundle, ContentError, Layer};
     pub use shuyi_core::{Bag, RandomSource};
-    pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
+    pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect, SortKey};
     pub use shuyi_ui::frame::{ConsoleSpec, EngineColor, Rgb};
     pub use shuyi_ui::module::{Hook, Install, Module};
     pub use shuyi_ui::screens::print_centered;

@@ -1,11 +1,16 @@
 # ADR-0181: Lossless where pixels must be exact
 
-- **Status:** Accepted; amends ADR-0007 §5
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Related tickets:** 2297 (this rule), 2203 (the JPEG XL format), 2285
   (JPEG XL past 4 GiB)
-- **Amends:** [ADR-0007](0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
-  §5 (a lossy float decoder proves it is deterministic with a fixture)
+- **Amends:**
+  [ADR-0007](0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
+  §5 (a lossy float decoder proves it is deterministic with a fixture; a
+  lossy decoder that picks its SIMD as it runs: lossless where pixels must
+  be exact)
+- **Governs:** `crates/assets/src/image/codecs.rs`,
+  `crates/assets/src/image.rs`, `skills/shuyi-import-art/SKILL.md`
 
 ## Context
 

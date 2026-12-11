@@ -106,7 +106,7 @@ top of `lib.rs` and `tests/layers.rs` turn these into errors, and
 
 ## The grid kit
 
-All in `shuyi_core` (`shuyi::core` from the game crate):
+All in `shuyi_core` (the game crate names it through `shuyi`):
 
 | Item | What it is |
 | ---- | ---------- |
@@ -196,7 +196,7 @@ and events it sent, for its tools. It never moves a piece itself.
 
 What it shows is plain data, and a skin paints it:
 
-- `MapScene<U>` (`shuyi::ui::grid`): the visible tiles' terrain
+- `MapScene<U>` (`shuyi::prelude::grid`): the visible tiles' terrain
   (`set_terrain`) and the units on them (`push_unit`), each a `MapUnit`
   of the game's (`id`, `pos`, `text`). `Camera::centered_on` picks the
   visible part.

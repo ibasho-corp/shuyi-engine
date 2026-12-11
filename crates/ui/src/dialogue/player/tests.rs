@@ -248,9 +248,9 @@ fn skipping_stops_at_each_choice_and_at_the_end() {
 
 #[test]
 fn a_choice_with_no_replies_is_passed_over() {
-    let scene = Scene::<NoDirective> {
-        id: "odd".into(),
-        steps: vec![
+    let scene = Scene::<NoDirective>::new(
+        "odd",
+        vec![
             Step::Choice {
                 options: Vec::<ChoiceOption>::new(),
             },
@@ -260,15 +260,12 @@ fn a_choice_with_no_replies_is_passed_over() {
                 line: LineId::default(),
             },
         ],
-    };
+    );
     let p = DialoguePlayer::new(&scene, Plain, &Present::Everyone);
     assert!(!p.is_choosing());
     assert_eq!(text(&p).as_deref(), Some("After."));
     // A scene with nothing to say is finished at once.
-    let empty = Scene::<NoDirective> {
-        id: "none".into(),
-        steps: vec![Step::Caption { text: "c".into() }],
-    };
+    let empty = Scene::<NoDirective>::new("none", vec![Step::Caption { text: "c".into() }]);
     let p = DialoguePlayer::new(&empty, Plain, &Present::Everyone);
     assert!(p.is_finished());
     assert_eq!(p.current().caption.as_deref(), Some("c"));
@@ -563,12 +560,7 @@ fn arb_step() -> impl Strategy<Value = Step<Lamp>> {
         arb_text(),
         proptest::collection::vec(arb_with_ifs(), 0..3),
     )
-        .prop_map(|(tone, text, steps)| ChoiceOption {
-            tone,
-            text,
-            line: LineId::default(),
-            steps,
-        });
+        .prop_map(|(tone, text, steps)| ChoiceOption::new(tone, text, steps));
     let choice =
         proptest::collection::vec(option, 1..4).prop_map(|options| Step::Choice { options });
     prop_oneof![4 => arb_with_ifs(), 1 => choice]
@@ -593,7 +585,7 @@ proptest::proptest! {
         text_box in 0..10_usize,
     ) {
         use shuyi_assets::dialogue::print_scene;
-        let written = Scene { id: "gen".into(), steps };
+        let written = Scene::new("gen", steps);
         let (parsed, errors) = parse_dlg::<Lamp>("gen.dlg", &print_scene(&written));
         proptest::prop_assert_eq!(errors, vec![]);
         let parsed = &parsed[0];

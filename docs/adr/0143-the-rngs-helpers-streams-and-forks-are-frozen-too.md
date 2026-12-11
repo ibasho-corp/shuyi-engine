@@ -1,9 +1,10 @@
 # ADR-0143: The seeded RNG's outputs are frozen: its helpers, named streams and forks too
 
-- **Status:** Accepted; extends ADR-0002 §2; extended by ADR-0185 (a noise value or a generated map is frozen for its seed and settings too)
+- **Status:** Accepted
 - **Date:** 2026-11-23
 - **Related tickets:** 2114
-- **Extends:** ADR-0002 §2
+- **Extends:** ADR-0002 §2 (the RNG's outputs are frozen)
+- **Governs:** `crates/core/src/rng.rs`, `crates/core/src/rng/`
 
 ## Context
 

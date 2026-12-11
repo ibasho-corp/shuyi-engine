@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-13
 - **Related tickets:** 2545, 2561, 2564, 2574
+- **Governs:** `crates/cli/src/mcp/aside.rs`
 
 ## Context
 

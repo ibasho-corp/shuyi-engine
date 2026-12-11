@@ -1,12 +1,15 @@
 # ADR-0085: The debug view: gizmos as data from screens, in channels turned on from the debug menu
 
-- **Status:** Accepted; extended by ADR-0153 (the pause, the step, slow motion and the readout); amends ADR-0082 (a `debug` step)
+- **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 2315 (this), 2316 (pause and step), 2317–2320
   (collision, world layers, skeletons, 3D), 2375 (the log), 1140 (the
   `net` channel), 2122 and 2106 (the `curve` and `nav` channels), 2336
   (drawn shapes, which build on this ADR's two pixel rules), 2506–2508
   (the editor's live view)
+- **Amends:** ADR-0082 (a `debug` step)
+- **Governs:** `crates/ui/src/debug.rs`, `crates/ui/src/debug/`,
+  `crates/ui/src/frame/gizmo.rs`, `crates/ui/src/screen.rs`
 
 ## Context
 

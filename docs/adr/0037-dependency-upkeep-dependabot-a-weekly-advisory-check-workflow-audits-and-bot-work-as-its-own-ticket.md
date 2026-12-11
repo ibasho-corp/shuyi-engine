@@ -1,10 +1,13 @@
 # ADR-0037: Dependency upkeep: Dependabot, a weekly advisory check, workflow audits, and bot work as its own ticket (game ADR-0008's supply-chain rows, adopted)
 
-- **Status:** Accepted; extends ADR-0017 §3
+- **Status:** Accepted
 - **Date:** 2026-10-23
 - **Related tickets:** 2011, 2005, 2012, 2016
 - **Adopts:** the supply-chain rows of [game ADR-0008](https://github.com/ibasho-corp/visions-of-shuyi/blob/main/docs/adr/0008-ci-quality-gates.md)
 - **Extends:** [ADR-0017](0017-sonar-backlog-becomes-batched-github-issues.md) §3
+- **Governs:** `.github/dependabot.yml`, `.github/zizmor.yml`,
+  `.github/workflows/security.yml`, `deny.toml`,
+  `.claude/skills/dependency-upkeep/`, `crates/xtask/src/pins.rs`
 
 ## Context
 

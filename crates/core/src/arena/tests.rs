@@ -329,3 +329,12 @@ mod unwind;
 
 #[cfg(feature = "schema")]
 mod schema;
+
+#[test]
+fn the_prelude_names_the_arena_and_its_ids() {
+    // Ticket 2877: a rules crate names them through the core's prelude.
+    use crate::prelude::{Arena, Id};
+    let mut things: Arena<Thing> = Arena::new();
+    let id: Id<Thing> = things.insert(thing("a", 1));
+    assert_eq!(things.get(id).map(|t| t.hp), Some(1));
+}

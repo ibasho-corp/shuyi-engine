@@ -1,8 +1,13 @@
 # ADR-0098: The reader's filter leaves a known audience's notes out whole, and show and hide are for the notes a reader sees
 
-- **Status:** Accepted; amends ADR-0090 §6
+- **Status:** Accepted
 - **Date:** 2026-11-09
 - **Related tickets:** 2826 (this), 2823 (ADR-0090), 2827 (quick checks)
+- **Amends:** ADR-0090 §6 (a known audience's passages left out whole, and
+  hide on every passage shown)
+- **Governs:** `site/content/learn/book/`,
+  `site/templates/book-macros.html`, `crates/xtask/src/book.rs`,
+  `site/static/book-filter.js`, `site/static/style.css`
 
 ## Context
 

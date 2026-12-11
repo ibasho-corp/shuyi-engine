@@ -1,6 +1,6 @@
 # ADR-0051: Stamped records: the engine's version, the game's word and a fingerprint of the content, and the tools refuse a mismatch
 
-- **Status:** Accepted; extends ADR-0006 §2, ADR-0007 §5 and ADR-0023 §1
+- **Status:** Accepted
 - **Date:** 2026-10-27
 - **Related tickets:** 2111 (this); 2116 (determinism fixtures, which
   pin the fingerprint); 2518 (session records) and 2520 (crash
@@ -9,6 +9,8 @@
 - **Extends:** ADR-0006 §2 (the handshake's hash of the loaded content),
   ADR-0007 §5 (content hashes in replays), ADR-0023 §1 (the pack's index
   holds the fingerprint of its sources)
+- **Governs:** `crates/core/src/made.rs`,
+  `crates/assets/src/bundle/fingerprint.rs`, `crates/assets/src/bundle.rs`
 
 ## Context
 

@@ -401,7 +401,9 @@ mentor: Still here.
 pub(crate) const MAP: &str = "(name: \"Field\", legend: {'.': \"plain\", '~': \"water\"}, look: (tiles: \"indoor\"))\n---\n.~\n~.\n";
 pub(crate) const FILM: &str = "(id: \"title\", length: Seconds(10.0), shots: [(at: 0.0, shot: Logo), (at: 6.0, shot: Card('A'))])";
 pub(crate) use crate::fuzz::{ENGLISH_UI, PACK_UI};
-pub(crate) const PACK_INFO: &str = r#"(name: "Test", made_by: Machine)"#;
+/// A pack's `lang.ron` with a name grid of every kind of page.
+pub(crate) const PACK_INFO: &str =
+    r#"(name: "Test", made_by: Machine, name_grid: [Latin, Accented, Rows(["ab-'"])])"#;
 pub(crate) const TABLE: &str = "(rows: [1, 2])";
 /// An animation set of three clips naming `water.png` beside it: at
 /// `anim/water.ron`, it reads with `fuzz::fixtures()`'s 32 × 32 picture.

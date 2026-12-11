@@ -250,6 +250,15 @@ pub struct Frame<'a> {
     /// [`place`](shuyi_ui::frame::console::place); a backend that shows
     /// its display 1:1 ignores it.
     pub scale: ScaleMode,
+    /// Whether a text box takes typed text on a game's frame
+    /// ([`FrameOutput::typing`](shuyi_ui::FrameOutput::typing)): a backend
+    /// with an input method (the IME a Japanese or Chinese player types
+    /// with) turns it on only while this holds, and off in play, so the
+    /// game's letter keys reach the game. It places the method's window
+    /// just under the frame's text caret
+    /// ([`GlyphBuffer::text_caret`](shuyi_ui::frame::GlyphBuffer::text_caret)).
+    /// `false` on a card's frame and the errors'.
+    pub typing: bool,
 }
 
 impl<'a> Frame<'a> {
@@ -266,6 +275,7 @@ impl<'a> Frame<'a> {
             reload_errors: &[],
             loading: None,
             scale: ScaleMode::Integer,
+            typing: false,
         }
     }
 

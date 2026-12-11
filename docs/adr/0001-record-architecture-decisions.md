@@ -1,8 +1,9 @@
 # ADR-0001: Record architecture decisions
 
-- **Status:** Accepted; extended by ADR-0182 (the index is generated from the ADR files on `main`)
+- **Status:** Accepted
 - **Date:** 2026-10-14
 - **Related tickets:** 2001
+- **Governs:** `docs/adr/`, `.claude/skills/write-adr/`, `crates/xtask/src/ids.rs`
 
 ## Context
 

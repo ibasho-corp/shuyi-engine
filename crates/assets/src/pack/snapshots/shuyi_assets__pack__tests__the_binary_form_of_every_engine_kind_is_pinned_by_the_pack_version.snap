@@ -2,7 +2,7 @@
 source: crates/assets/src/pack/tests.rs
 expression: out
 ---
-pack format version 29
+pack format version 30
 image:
     02 01
 image pixels:
@@ -80,7 +80,8 @@ keymap:
 cinematic:
     05 74 69 74 6c 65 01 00 00 20 41 00 02 00 00 00 00 00 00 00 c0 40 01 01 41
 language pack:
-    04 54 65 73 74 00 00 00 01 05 61 2e 6f 6e 65 05 61 2e 6f 6e 65 03 4f 6e 65 02 55 6e 00 00
+    04 54 65 73 74 00 00 00 03 00 01 02 01 04 61 62 2d 27 01 05 61 2e 6f 6e 65 05 61 2e 6f 6e 65 03
+    4f 6e 65 02 55 6e 00 00
 target profile:
     08 70 6c 61 79 64 61 74 65 00 01 00 90 03 f0 01 01 08 0a 00 00 00 00 00 80 20 1e 1e 08 06 44 70
     61 64 55 70 08 44 70 61 64 44 6f 77 6e 08 44 70 61 64 4c 65 66 74 09 44 70 61 64 52 69 67 68 74

@@ -14,7 +14,10 @@ so discipline here is the whole quality system.
 1. Read `AGENTS.md` and `docs/README.md` (the docs map).
 2. Read the ticket fully, then the docs that the map's *What each task
    reads* names for its block, then every ADR, decision and
-   game-repository page the ticket links.
+   game-repository page the ticket links. Then run `cargo xtask
+   adrs-for <path>...` on the files and folders the ticket's steps edit,
+   and read each ADR it lists with the ADRs that change it (ticket 3516):
+   an ADR's `Governs:` line says where its rule applies.
 3. **Check a ticket older than 7 days against the code.** Its age is the
    date of the commit that added it (`git log --diff-filter=A --format=%ad
    --date=short -- tickets/open/<file>.md`). Re-check every type,

@@ -1,11 +1,14 @@
 # ADR-0021: The platform layer in-house: written from specifications, in crates of their own, with wgpu and winit for graphics and the window
 
-- **Status:** Accepted; extended by ADR-0136 (§4: the renderer's crate is `shuyi-gpu`; §6: it needs no `unsafe`); §1's sound choice resolved by ADR-0066, its controllers choice resolved by ADR-0147, which also narrows §4's `shuyi-pads` and §6; §2 amended by ADR-0202 (a backend is read against the system's documentation of what its library calls, whose source may be read to find which); extends ADR-0002 §8 and §9 and ADR-0008 §2; its tickets are parked
+- **Status:** Accepted; its tickets are parked
 - **Date:** 2026-10-19
 - **Related tickets:** 2902, 2903 (research first); 2210–2215, 2402, 2403,
   3030–3034, 2008
 - **Extends:** ADR-0002 §8 (licenses) and §9 (`unsafe`), ADR-0008 §2
   (platform backends)
+- **Governs:** `Cargo.toml`, `crates/app/`, `crates/embed/`,
+  `crates/sound-out/`, `crates/sound/`, `tools/layers.ron`,
+  `THIRD_PARTY_ASSETS.md`
 
 ## Context
 

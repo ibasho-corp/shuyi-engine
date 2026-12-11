@@ -3,6 +3,9 @@
 - **Status:** Accepted
 - **Date:** 2026-11-23
 - **Related tickets:** 2225
+- **Governs:** `crates/assets/src/sfx.rs`, `crates/assets/src/sfx/`,
+  `docs/formats.md`, `crates/assets/src/audio.rs`,
+  `crates/assets/src/audio/decode.rs`
 
 ## Context
 

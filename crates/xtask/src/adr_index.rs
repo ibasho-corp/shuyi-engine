@@ -9,16 +9,19 @@
 //! sits between [`START`] and [`END`], and the text around it stays
 //! hand-written.
 //!
-//! - `--write` writes the block from the files;
-//! - `--check` fails when the block differs from what `--write` makes (the
+//! - `--write` writes the block from the files, and each ADR's changed-by
+//!   block ([`adrs`], ticket 3516);
+//! - `--check` fails when either differs from what `--write` makes (the
 //!   bot's run's last step);
-//! - `--untouched <base>` fails when the block differs from `<base>`'s: a
+//! - `--untouched <base>` fails when either differs from `<base>`'s: a
 //!   PR edited it. `check-docs` runs it, choosing the base from where it
 //!   runs ([`guard_base`]).
 
 use std::fs;
 use std::path::Path;
 
+use crate::adrs;
+use crate::generated;
 use crate::ids::{ADR_DIR, ADR_INDEX, leading_number};
 use crate::merges::git;
 
@@ -72,27 +75,33 @@ pub fn run(root: &Path, mode: &Mode) -> Vec<String> {
     result.err().unwrap_or_default()
 }
 
+/// Writes the index and every ADR's changed-by block (ticket 3516).
 fn write(root: &Path) -> Result<(), Vec<String>> {
     let index = read_index(root)?;
-    let rows = rows(root)?;
-    let new = replace_block(&index, &render(&rows)).map_err(|e| vec![e])?;
+    let adrs = adrs::load(root)?;
+    let new = replace_block(&index, &render(&rows_of(&adrs))).map_err(|e| vec![e])?;
     if new != index {
         fs::write(root.join(ADR_INDEX), new).map_err(|e| vec![format!("{ADR_INDEX}: {e}")])?;
     }
-    Ok(())
+    adrs::write_blocks(root, &adrs).map(|_| ())
 }
 
 fn check(root: &Path) -> Result<(), Vec<String>> {
     let index = read_index(root)?;
-    let rows = rows(root)?;
-    let new = replace_block(&index, &render(&rows)).map_err(|e| vec![e])?;
-    if normalized(&new) == normalized(&index) {
+    let adrs = adrs::load(root)?;
+    let new = replace_block(&index, &render(&rows_of(&adrs))).map_err(|e| vec![e])?;
+    let mut errors = Vec::new();
+    if normalized(&new) != normalized(&index) {
+        errors.push(format!(
+            "{ADR_INDEX}: the table differs from the ADR files; the adr-index bot writes it on \
+             `main` (`cargo xtask adrs --write`)"
+        ));
+    }
+    errors.extend(adrs::stale_blocks(&adrs));
+    if errors.is_empty() {
         Ok(())
     } else {
-        Err(vec![format!(
-            "{ADR_INDEX}: the table differs from the ADR files; the adr-index bot writes it on \
-             `main` (`cargo xtask adr-index --write`)"
-        )])
+        Err(errors)
     }
 }
 
@@ -102,7 +111,13 @@ fn untouched(root: &Path, base: &str) -> Result<(), Vec<String>> {
     let index = read_index(root)?;
     rows(root)?;
     let before = base_index(root, base).map_err(|e| vec![e])?;
-    compare_blocks(&before, &index).map_err(|e| vec![e])
+    let mut errors: Vec<String> = compare_blocks(&before, &index).err().into_iter().collect();
+    errors.extend(adrs::untouched_blocks(root, base));
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 /// The index at `base`: empty when `base` has no such file; an error when
@@ -226,27 +241,22 @@ fn read_index(root: &Path) -> Result<String, Vec<String>> {
 
 /// Every ADR file's row, sorted by number; the template (0000) is none.
 fn rows(root: &Path) -> Result<Vec<Row>, Vec<String>> {
-    let entries = fs::read_dir(root.join(ADR_DIR)).map_err(|e| vec![format!("{ADR_DIR}: {e}")])?;
-    let mut rows = Vec::new();
-    let mut errors = Vec::new();
-    for entry in entries.flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if leading_number(&name).is_none_or(|n| n == 0) {
-            continue;
-        }
-        match fs::read_to_string(entry.path()) {
-            Ok(text) => match parse(&name, &text) {
-                Ok(row) => rows.push(row),
-                Err(e) => errors.push(e),
-            },
-            Err(e) => errors.push(format!("{ADR_DIR}/{name}: {e}")),
-        }
-    }
-    if !errors.is_empty() {
-        return Err(errors);
-    }
-    rows.sort_by(|a, b| (a.number, &a.file).cmp(&(b.number, &b.file)));
-    Ok(rows)
+    Ok(rows_of(&adrs::load(root)?))
+}
+
+/// The rows of `adrs`: each Status cell is the file's `Status:` line and
+/// the changed-by list the newer ADRs' forward lines make (ticket 3516).
+fn rows_of(adrs: &[adrs::Adr]) -> Vec<Row> {
+    let changes = adrs::changes(adrs);
+    adrs.iter()
+        .map(|adr| Row {
+            status: adrs::row_status(
+                &adr.row.status,
+                changes.get(&adr.row.number).map_or(&[][..], Vec::as_slice),
+            ),
+            ..adr.row.clone()
+        })
+        .collect()
 }
 
 /// The row of the ADR file `name` whose text is `text`.
@@ -310,9 +320,7 @@ fn cell(text: &str) -> String {
 /// The text between [`START`]'s line and [`END`]'s, or `None` without
 /// both.
 fn block(index: &str) -> Option<&str> {
-    let start = index.find(START)? + START.len();
-    let end = start + index[start..].find(END)?;
-    Some(&index[start..end])
+    generated::block(index, START, END)
 }
 
 /// The lines of `index`, counted from 1, from [`START`]'s to [`END`]'s, or
@@ -329,13 +337,8 @@ pub fn block_lines(index: &str) -> Option<std::ops::RangeInclusive<usize>> {
 /// `index` with the block between the markers made `table`, the text
 /// around it kept byte for byte.
 pub fn replace_block(index: &str, table: &str) -> Result<String, String> {
-    let missing =
-        || format!("{ADR_INDEX}: no `{START}` line followed by a `{END}` line around the table");
-    let start = index.find(START).ok_or_else(missing)? + START.len();
-    let end = start + index[start..].find(END).ok_or_else(missing)?;
-    let newline = if index.contains("\r\n") { "\r\n" } else { "\n" };
-    let body = format!("\n\n{table}\n").replace('\n', newline);
-    Ok(format!("{}{body}{}", &index[..start], &index[end..]))
+    generated::replace_block(index, START, END, &format!("\n\n{table}\n"))
+        .map_err(|e| format!("{ADR_INDEX}: {e} around the table"))
 }
 
 /// `text` with CRLF read as LF, so a Windows checkout compares equal.

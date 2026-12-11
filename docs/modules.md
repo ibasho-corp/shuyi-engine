@@ -55,7 +55,7 @@ its `pick` and its `question`.
 
 ## Bodies and motion
 
-The default engine's movers and drawn clips, or one of these.
+The default engine's movers, or one of these.
 
 | Module | Serves | Status | Tickets |
 | ------ | ------ | ------ | ------- |

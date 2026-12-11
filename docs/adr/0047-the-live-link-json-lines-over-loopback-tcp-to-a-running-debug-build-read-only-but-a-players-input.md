@@ -1,7 +1,6 @@
 # ADR-0047: The live link: JSON lines over loopback TCP to a running debug build, read-only but a player's input
 
-- **Status:** Accepted; extended by ADR-0190 (the web page and the LAN); amended by ADR-0082 (§7: the steps are
-  `shuyi_platform::script::Step`, waits in seconds on the wire); extends ADR-0005 §2, ADR-0022 §3, ADR-0024, ADR-0028 and ADR-0030
+- **Status:** Accepted
 - **Date:** 2026-10-25
 - **Related tickets:** 2521 (this: the wire, the listener in `shuyi-app`,
   `shuyi attach`), 2560 (MCP's session over the link), 2522 (the web
@@ -12,6 +11,8 @@
 - **Extends:** ADR-0005 §2 (the contract's surfaces), ADR-0022 §3 (the
   session), ADR-0024 (the platform boundary), ADR-0028 (problem codes),
   ADR-0030 (the log)
+- **Governs:** `crates/platform/src/link.rs`, `crates/app/src/link.rs`,
+  `crates/cli/src/contract/attach.rs`, `docs/platform-backends.md`
 
 ## Context
 

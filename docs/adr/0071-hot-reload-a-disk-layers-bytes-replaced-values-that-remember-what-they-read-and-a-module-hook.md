@@ -1,12 +1,14 @@
 # ADR-0071: Hot reload: a disk layer's bytes replaced, values that remember what they read, and a module hook
 
-- **Status:** Accepted; §4 amended by ADR-0164 (a file reload of the short path); extends ADR-0004, ADR-0040; §1 amended by ADR-0095
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Related tickets:** 2220 (this), 2207 (disk layers), 2358 (modules), 2516
   (`bundle::recording`), 2518 (session records), 2221, 2327 and 2330 (use it)
 - **Extends:** ADR-0004 §1 (hot reload of disk layers in debug builds),
   ADR-0040 §2 (a new hook goes on `Module`), ADR-0040 §7 (`Platform`
   grows by defaulted methods)
+- **Governs:** `crates/assets/src/hot.rs`, `crates/assets/src/bundle.rs`,
+  `crates/ui/src/module.rs`
 
 ## Context
 

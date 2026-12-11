@@ -1,10 +1,12 @@
 # ADR-0121: A worktree's build output: incremental kept in the workspace, off in one-off builds, compressed everywhere, trimmed when idle
 
-- **Status:** Accepted; §4 extended by ADR-0123 (`--stale-hashes`); §4 amended by ADR-0166 (the full local run is now rare) and ADR-0167 (`--fast` starts the trim once a day in the background)
+- **Status:** Accepted
 - **Date:** 2026-11-16
 - **Related tickets:** 2076 (this), 2074 (the one-off builds without an
   incremental cache), 2075 (compression), 2092 (the stale hashes in
   `deps/`), 2078 (seeding a new worktree), 3403 (the same for a game)
+- **Governs:** `crates/xtask/src/trim.rs`, `crates/xtask/src/compress.rs`,
+  `scripts/git-hooks/`, `crates/cli/src/worktrees/trim.rs`
 
 ## Context
 

@@ -137,6 +137,26 @@ fn the_books_rules_name_the_folders_of_the_apis_book_rule() {
 }
 
 #[test]
+fn the_skills_rules_name_the_folder_of_the_apis_skills_rule() {
+    let rules: Vec<_> = real_rules()
+        .into_iter()
+        .filter(|rule| rule.mark == "Skills:")
+        .collect();
+    let Some(_) = rules.first() else {
+        panic!("no rule of tools/docs-rules.ron has the mark `Skills:`");
+    };
+    for rule in &rules {
+        for dir in crate::api::SKILLS_DIRS {
+            assert!(
+                rule.homes.iter().any(|glob| shown(glob) == *dir),
+                "rule `{}` lacks {dir}",
+                rule.name
+            );
+        }
+    }
+}
+
+#[test]
 fn a_glob_that_matches_no_tracked_file_fails() {
     let mut rules = vec![rule("contract-skills")];
     rules[0].homes.push("skils/**".to_owned());

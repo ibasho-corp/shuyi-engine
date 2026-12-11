@@ -1,11 +1,14 @@
 # ADR-0108: A `Behaviour:` line for a change a game sees without a break
 
-- **Status:** Accepted; extended by ADR-0169 (the change feed carries the lines to every game); amends ADR-0038 §6
+- **Status:** Accepted
 - **Date:** 2026-11-11
 - **Related tickets:** 2066, game#1254 (the game's pin review reads the
   line)
 - **Amends:** [ADR-0038](0038-the-public-api-gate-a-listing-diff-and-semver-checks-on-every-pr-and-a-breaking-line-for-each-break.md)
   §6 (the `Breaking:` line gets a sibling)
+- **Governs:** `crates/xtask/src/tickets.rs`,
+  `.github/workflows/notify-dependents.yml`, `.claude/skills/work-ticket/`,
+  `crates/xtask/src/changelog.rs`
 
 ## Context
 

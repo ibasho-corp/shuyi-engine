@@ -1,12 +1,15 @@
 # ADR-0186: Several stages in one new game: a flow screen that holds the stage, declared moves, and a door
 
-- **Status:** Accepted; extends ADR-0013 §4 and ADR-0042 §1 and §2
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Related tickets:** 2503 (several perspectives in one game), 2501
   (the composer), 2502 (the wizard), 1125 (the first real move), 1122,
   1126, 1127, 2771 (perspective parts to come)
-- **Extends:** ADR-0013 §4 (several perspectives make several stages and
-  a flow), ADR-0042 §1 (RON merge) and §2 (the generated list of stages)
+- **Extends:** ADR-0013 §4 (several perspectives make several stages and a
+  flow; the flow, declared moves and the door, as built), ADR-0042 §1 (RON
+  merge) and §2 (the generated list of stages) (a list's structs merge by
+  `id`; several stages, their moves and a door)
+- **Governs:** `templates/shuyi-default/`, `crates/cli/src/template.rs`
 
 ## Context
 

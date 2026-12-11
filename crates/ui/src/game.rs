@@ -206,6 +206,12 @@ pub struct FrameOutput<'a, V> {
     /// the platform reports it back once it has applied the cap
     /// ([`Game::set_pacing`]).
     pub frame_cap_serial: u32,
+    /// Whether a text box took typed text this frame
+    /// ([`Ctx::takes_text`]): a platform with an input method (IME) turns
+    /// it on only while this holds, so the game's letter keys reach it in
+    /// play. A frame that didn't update its screens (held or skipped by
+    /// the pace) keeps the last one's, unless a restart replaced them.
+    pub typing: bool,
 }
 
 /// A screen the engine opens for the game, by name.
@@ -528,6 +534,8 @@ impl<G: GameData> Game<G> {
             return;
         };
         self.stack.clear_in(&mut self.ctx);
+        // The text box that took typed text is gone with its stack.
+        self.ctx.clear_taking_text();
         let root = first(&mut self.ctx);
         self.stack.push(root);
         self.stack.own_top(&mut self.ctx);
@@ -591,6 +599,7 @@ impl<G: GameData> Game<G> {
             fullscreen: self.ctx.settings().fullscreen,
             frame_cap: self.ctx.settings().frame_cap,
             frame_cap_serial: self.ctx.frame_cap_serial(),
+            typing: self.ctx.is_taking_text(),
         }
     }
 
@@ -806,6 +815,11 @@ impl<G: GameData> Game<G> {
                 return None;
             }
         };
+        // A text box says again each frame its screens update that it
+        // takes typed text; a held frame keeps the last frame's answer.
+        if pace != Pace::Held {
+            self.ctx.clear_taking_text();
+        }
         let mut kept = core::mem::take(&mut self.slow_events);
         kept.extend_from_slice(events);
         Some((kept, dt, ticks))
@@ -931,6 +945,8 @@ impl<G: GameData> Game<G> {
         let held = self.held();
         let from_pad = matches!(self.ctx.device, Device::Pad(_));
         let input = FrameInput::new(vec![action], 0.0, held).with_pad(from_pad);
+        // As in a frame: a text box says again that it takes typed text.
+        self.ctx.clear_taking_text();
         self.quit = self.stack.update(&mut self.ctx, &input);
         self.sync_keymap();
         self.redraw();
@@ -976,6 +992,19 @@ impl<G: GameData> Game<G> {
     fn sync_keymap(&mut self) {
         if *self.input.keymap() != self.ctx.keymap {
             self.input.set_keymap(self.ctx.keymap.clone());
+        }
+    }
+
+    /// Lets text boxes take only the characters `drawn` holds (the font
+    /// atlas's, [`Ctx::font_chars`]; `None` for every one). The frame is
+    /// drawn again if that changed them, so the cells a grid leaves out,
+    /// and its hit areas, are gone before the next click. The platform
+    /// calls it once the game has loaded, with its look's atlas, and again
+    /// after its files change.
+    pub fn set_font_chars(&mut self, drawn: Option<alloc::collections::BTreeSet<char>>) {
+        if self.ctx.font_chars != drawn {
+            self.ctx.font_chars = drawn;
+            self.redraw();
         }
     }
 

@@ -5,12 +5,13 @@
 - **Related tickets:** 2173 (this), 2139 and 2170 (the numeric core,
   ADR-0191), 2231 (animation clips), 2359 (animated tiles, built on this),
   2176 (`Angle`'s sine as `Fixed<16>`), 2005 (the first release)
-- **Amends:** [ADR-0191](0191-the-numeric-core-fixed-point-vectors-rects-and-angles.md)
-  §7 (a noise sample is a `Fixed<16>`, and `to_fx` is gone),
-  [ADR-0039](0039-public-types-that-can-grow-non-exhaustive-config-and-views-with-constructors-plain-values-left-open.md)'s
-  table (`ImageRect` is the one picture rectangle; `AtlasRect` is gone), and
-  [ADR-0185](0185-shuyi-procgen-roguelikes-and-noise-in-integers.md) §3 (a
-  sample's type, its bits unchanged)
+- **Amends:** ADR-0039 (its table: `ImageRect` is the one picture rectangle;
+  `AtlasRect` is gone); ADR-0185 §3 (a sample's type, its bits unchanged; a
+  sample is a `Fixed<16>`, and `noise::ONE` is gone; its bits are the same);
+  ADR-0191 §7 (a noise sample is a `Fixed<16>`, and `to_fx` is gone)
+- **Governs:** `crates/assets/src/image.rs`, `crates/ui/src/ctx.rs`,
+  `crates/core/src/fx.rs`, `tools/exhaustive.ron`,
+  `crates/ui/src/frame/glyph_buffer.rs`
 
 ## Context
 

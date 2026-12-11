@@ -17,8 +17,9 @@ its town top-down and fight its battles on a grid.
 - **Perspective.** How is the world seen and walked: a top-down grid,
   top-down and free, isometric, from the side, on hexes, or in 3D from
   the eyes, from behind or from above?
-- **Bodies and motion.** How do things move: the engine's movers and
-  drawn clips, rigid-body physics, or procedural animation?
+- **Bodies and motion.** How do things move: the engine's movers,
+  rigid-body physics, or procedural animation? (Drawn clips are the
+  default engine's, ready in flat 2D.)
 - **Online play.** None, or lockstep, rollback or a referee server.
 - **World drawing.** Flat 2D, a diorama (2D sprites in a 3D world, HD-2D)
   or full 3D.

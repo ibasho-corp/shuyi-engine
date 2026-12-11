@@ -476,6 +476,7 @@ impl<A: ActionSet> InputState<A> {
         let RepeatDef {
             delay_ms,
             interval_ms,
+            ..
         } = self.keymap.repeat();
         if let Some(r) = &mut self.repeat {
             r.held_us = r.held_us.saturating_add(dt_us);

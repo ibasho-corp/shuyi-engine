@@ -1,7 +1,6 @@
 # ADR-0052: The raster is the reference picture: backends are checked against it in CI on software GL, through a capture mode
 
-- **Status:** Accepted; amended by ADR-0082 (a plan's input steps are
-  `shuyi_platform::script::Step`, `act` among them); extends ADR-0011 §5 and ADR-0008 §2
+- **Status:** Accepted
 - **Date:** 2026-10-29
 - **Related tickets:** 2018 (this); 2332 (the raster); 2019 (the web
   build's capture); 2392 (the render card, measured in §5); 2566 (one input script);
@@ -9,6 +8,9 @@
 - **Extends:** ADR-0011 §5 (GPU output is compared with the software
   reference only by eye or with a tolerance), ADR-0008 §2 (only
   backends touch devices)
+- **Governs:** `crates/app/src/render.rs`, `crates/app/src/capture.rs`,
+  `crates/ui/src/frame/raster.rs`, `docs/platform-backends.md`,
+  `.github/workflows/ci.yml`
 
 ## Context
 

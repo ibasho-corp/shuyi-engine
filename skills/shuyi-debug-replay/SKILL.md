@@ -88,7 +88,7 @@ hashes differ, and that step's command is where to look.
 
 - **A record is the game's.** Its tools read it in `GameTools::replay`
   and hand the rules' first state and the commands to
-  `shuyi_cli::contract::replay::turns`, which re-runs them over any
+  `shuyi_cli::prelude::turns`, which re-runs them over any
   `TurnRules` state and hashes each step. A refused command changes
   nothing and says why; the answer's `limits` count the refusals ("the
   record doesn't play as it was made").
@@ -178,7 +178,7 @@ clock, the store.
    (the last answer's `run` and `frames`), so a step planned before a
    `reset` plays nothing (`SH0009`).
 4. Fix the bug, then keep the file as a golden session, a test that plays it
-   (`shuyi::platform::harness::assert_session`) in a test with `golden` in its name.
+   (`shuyi::prelude::test::assert_session`) in a test with `golden` in its name.
    `SHUYI_BLESS=1 cargo test golden` writes it again when a change is meant.
 
 The game's tools need `session_from` (`SH3001` without it). A game on the short

@@ -1,11 +1,15 @@
 # ADR-0059: A game's identity once, in `shuyi.ron`: written as a Rust constant checked like generated files, and the storage name following the id
 
-- **Status:** Accepted; extends ADR-0036 and ADR-0039
+- **Status:** Accepted
 - **Date:** 2026-10-30
 - **Related tickets:** 3048 (this), 3072 (the icon), 3049 (the identity
   in every package), 3010 (Playdate's `pdxinfo`), 3046 (crash reports'
   version), 3050 (releases from a tag), 3015 (mobile, parked), 2502 (the
   wizard's id question), 2009 (fast compiles)
+- **Extends:** ADR-0036; ADR-0039
+- **Governs:** `crates/cli/src/export/identity.rs`,
+  `crates/cli/src/app_info.rs`, `tools/export-check/identity.sh`,
+  `crates/platform/src/app_info.rs`
 
 ## Context
 

@@ -116,11 +116,13 @@ None.
   research, ADR-0136) changes it. When that PR's tickets (3325–3333)
   replace the backend, the page's frame part is updated by the docs
   map's row, as with any other change.
-- ADR metadata, amended-by blocks and a generated standing-rules page
-  are 3516's. Part 5 here is a short hand-picked reading order.
-  **Either order with 3516:** if 3516 is done, part 5 links
-  `docs/standing-rules.md` and `cargo xtask adrs-for`; if not, nothing to
-  do (3516 adds the links to part 5).
+- ADR metadata and changed-by blocks are 3516's (done), and a generated
+  standing-rules page is 3917's. Part 5 here is a short hand-picked
+  reading order. **From 3516 (done):** part 5 links `cargo xtask
+  adrs-for`, which lists the ADRs whose `Governs:` line covers a path.
+  **Either order with 3917:** if 3917 is done, part 5 links
+  `docs/standing-rules.md` too; if not, nothing to do (3917 adds the
+  link to part 5).
 - A byte budget on the agents' required reading is 3513's.
 - The README as a front door is 2843's. It may link this page; this
   ticket doesn't edit `README.md`.
@@ -138,10 +140,11 @@ graph marked "until NNNN".
 two marker comments (CRLF read as LF, the file's line endings kept) are
 in `crates/xtask/src/tickets/release.rs` (`block_span`, `check_roadmap`,
 `rewrite`), and 3513 moves them to `crates/xtask/src/generated.rs`.
-**Either order with 3513 and 3516** (the redundancy sweep of
-2026-11-28): if 3513 or 3516 is done, use the `generated.rs` it wrote;
-if not, write `generated.rs` as 3513's Scope says, moving 2099's
-functions into it, and 3513 and 3516 use it.
+**From 3516 (done):** `crates/xtask/src/generated.rs` holds `block`,
+`replace_block`, `same` and `block_lines` (CRLF read as LF, the file's
+line endings kept; a marker counts only at the start of a line): use
+them, with 3513's `check_block` if it is done. 2099's functions stay in `release.rs`
+until 3513 moves them onto it.
 
 ## Implementation steps
 

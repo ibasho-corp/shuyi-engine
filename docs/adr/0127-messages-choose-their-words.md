@@ -1,9 +1,11 @@
 # ADR-0127: Messages choose their words: a subset of ICU MessageFormat 1, our own plural table, and typed arguments
 
-- **Status:** Accepted; §4 and §9 amended by ADR-0131 (a text's form learned when it loads); amends ADR-0020
+- **Status:** Accepted
 - **Date:** 2026-11-16
 - **Related tickets:** 2348; 3218 (typed arguments in `shuyi-ui`), 2261 (the load checks), game#1062
 - **Amends:** ADR-0020 (a label's values are typed, not "already text")
+- **Governs:** `crates/assets/src/message.rs`, `crates/assets/src/message/`,
+  `crates/assets/src/lang/messages.rs`, `deny.toml`
 
 ## Context
 

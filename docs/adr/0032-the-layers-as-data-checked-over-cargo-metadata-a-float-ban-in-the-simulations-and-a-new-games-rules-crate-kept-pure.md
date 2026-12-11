@@ -1,9 +1,14 @@
 # ADR-0032: The layers as data, checked over cargo metadata, a float ban in the simulations, and a new game's rules crate kept pure
 
-- **Status:** Accepted; extends ADR-0002 §1–§2 and ADR-0008 §2; amends ADR-0024 §1 (`shuyi-platform` may depend on `shuyi-core`)
+- **Status:** Accepted
 - **Date:** 2026-10-22
 - **Related tickets:** 2015; 2003 (its `check-modules` builds on this
   check), 2107 and 2118 (new simulation crates), 3101 (`shuyi-3d`)
+- **Extends:** ADR-0002 §1–§2; ADR-0008 §2
+- **Amends:** ADR-0024 §1 (`shuyi-platform` may depend on `shuyi-core`)
+- **Governs:** `tools/layers.ron`, `crates/xtask/src/layers.rs`,
+  `clippy.toml`, `deny.toml`,
+  `templates/shuyi-default/stages/top-down-grid/crates/rules/`
 
 ## Context
 

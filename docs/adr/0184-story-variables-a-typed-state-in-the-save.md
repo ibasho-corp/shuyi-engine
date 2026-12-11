@@ -1,12 +1,14 @@
 # ADR-0184: Story variables: a typed state the game keeps in its save, declared, set and tested in `.dlg`
 
-- **Status:** Accepted; §1 extended by ADR-0201 (`StoryState::reconcile` after a load: a retyped value reset, an undeclared one dropped, what changed returned)
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Related tickets:** 2140 (this), 2141 (event sequences and quests over
   it), 2202 (Yarn Spinner and Ink map onto it), 2721 (`VnState` keeps one),
   2728 and 2731 (the mystery module reads one)
 - **Amends:** ADR-0016 §2 (`VnState`'s variables are a `StoryState`) and
   §5 (the check is "never declared")
+- **Governs:** `crates/core/src/story.rs`, `crates/assets/src/dialogue.rs`,
+  `crates/ui/src/dialogue/player.rs`
 
 ## Context
 

@@ -10,7 +10,8 @@
 //! `--verdict`, it writes what the change did in one word (ticket 2030), for
 //! CI's `api:` label on the PR. With `--pr-branch` too, a change to the
 //! public API that changes no file of the book needs a `Book:` line in the
-//! PR's ticket (ticket 2815). A change to the contract's schemas that
+//! PR's ticket (ticket 2815), and one that changes no file of the skill
+//! pack a `Skills:` line (ticket 2877). A change to the contract's schemas that
 //! breaks a client raises its `VERSION` by exactly one over the base's,
 //! and any other leaves it ([`contract`], ticket 2052, ADR-0151); each such
 //! break is a finding of `shuyi-cli`, and needs its `Breaking:` line.
@@ -338,6 +339,10 @@ const SEMVER_TARGET_DIR: &str = "target/api-semver";
 /// API that changes a file under one of them needs no `Book:` line.
 pub const BOOK_DIRS: &[&str] = &["site/content/learn/", "site/snippets/"];
 
+/// The skill pack's folder. A change to the public API that changes a file
+/// under it needs no `Skills:` line.
+pub const SKILLS_DIRS: &[&str] = &["skills/"];
+
 /// The most diff lines the summary shows for one crate.
 const DIFF_LIMIT: usize = 200;
 
@@ -603,12 +608,16 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
         title: options.pr_title.as_deref(),
     });
     let verdict = pr.map(|pr| rule(&crates, &pr, &|id| done_ticket(root, id)));
-    let book = pr.map(|pr| {
-        changed_files(root, &base, runner).map_or_else(Verdict::Fail, |changed| {
-            book_rule(&crates, &pr, &changed, &|id| done_ticket(root, id))
-        })
+    let changed = pr.map(|_| changed_files(root, &base, runner));
+    let book = pr.zip(changed.as_ref()).map(|(pr, changed)| match changed {
+        Ok(changed) => book_rule(&crates, &pr, changed, &|id| done_ticket(root, id)),
+        Err(why) => Verdict::Fail(why.clone()),
     });
-    let mut errors: Vec<String> = [&verdict, &book]
+    // A diff git couldn't give is the book's failure already: said once.
+    let skills = pr
+        .zip(changed.as_ref().and_then(|changed| changed.as_ref().ok()))
+        .map(|(pr, changed)| skills_rule(&crates, &pr, changed, &|id| done_ticket(root, id)));
+    let mut errors: Vec<String> = [&verdict, &book, &skills]
         .into_iter()
         .filter_map(|verdict| match verdict {
             Some(Verdict::Fail(why)) => Some(why.clone()),
@@ -625,6 +634,7 @@ pub fn run(root: &Path, options: &Options, runner: &dyn Runner) -> Outcome {
     let unlisted = exhaustive::check(listed.as_deref(), base_listed.as_deref(), &crates);
     errors.extend(exhaustive::error(&unlisted));
     let mut summary = summary(&base, &crates, &warnings, verdict.as_ref(), book.as_ref());
+    summary.push_str(&skills_section(skills.as_ref()));
     summary.push_str(&constructors::section(&problems));
     summary.push_str(&exhaustive::section(&unlisted));
     Outcome {
@@ -1284,24 +1294,84 @@ pub fn book_rule(
     changed: &[String],
     done_ticket: &dyn Fn(&str) -> Option<String>,
 ) -> Verdict {
+    home_rule(&BOOK, crates, pr, changed, done_ticket)
+}
+
+/// The skill pack's rule (ticket 2877), [`book_rule`]'s twin: a change to
+/// the public API (a listing diff or a semver finding) that changes no file
+/// under [`SKILLS_DIRS`] needs a `Skills:` line in the done ticket of `pr`,
+/// saying why no skill teaches the change. A public item a game names is
+/// one the skills may teach, as the book does (`docs/README.md`'s row of
+/// the skill pack); `cargo xtask docs-rules` asks for a skill only on a
+/// schema, the template, a format or a problem code.
+pub fn skills_rule(
+    crates: &[CrateApi],
+    pr: &Pr,
+    changed: &[String],
+    done_ticket: &dyn Fn(&str) -> Option<String>,
+) -> Verdict {
+    home_rule(&SKILLS, crates, pr, changed, done_ticket)
+}
+
+/// A home of the docs a change to the public API asks for: the book or the
+/// skill pack.
+struct Home {
+    /// Its folders: a change under one is the home changed.
+    dirs: &'static [&'static str],
+    /// Its name in a sentence: "the book".
+    name: &'static str,
+    /// The part of it the docs map names for an item: "the chapter".
+    part: &'static str,
+    /// The line of the notes that says why it needs no change.
+    mark: &'static str,
+}
+
+const BOOK: Home = Home {
+    dirs: BOOK_DIRS,
+    name: "the book",
+    part: "the chapter",
+    mark: "Book:",
+};
+
+const SKILLS: Home = Home {
+    dirs: SKILLS_DIRS,
+    name: "the skill pack",
+    part: "the skill",
+    mark: "Skills:",
+};
+
+/// [`book_rule`] and [`skills_rule`], for `home`.
+fn home_rule(
+    home: &Home,
+    crates: &[CrateApi],
+    pr: &Pr,
+    changed: &[String],
+    done_ticket: &dyn Fn(&str) -> Option<String>,
+) -> Verdict {
+    let Home {
+        dirs,
+        name,
+        part,
+        mark,
+    } = home;
     if verdict(crates) == Label::None {
-        return Verdict::Pass("the public API didn't change, so the book needn't.".to_string());
+        return Verdict::Pass(format!("the public API didn't change, so {name} needn't."));
     }
-    let in_book = changed
+    let in_home = changed
         .iter()
-        .filter(|file| BOOK_DIRS.iter().any(|dir| file.starts_with(dir)))
+        .filter(|file| dirs.iter().any(|dir| file.starts_with(dir)))
         .count();
-    if in_book > 0 {
+    if in_home > 0 {
         return Verdict::Pass(format!(
-            "the book changed with the public API ({in_book} file(s) under {}).",
-            BOOK_DIRS.join(" or ")
+            "{name} changed with the public API ({in_home} file(s) under {}).",
+            dirs.join(" or ")
         ));
     }
     let id = match pr.kind() {
         Ok(PrKind::Work(id)) => id,
         Ok(_) => {
             return Verdict::Pass(format!(
-                "{} names no ticket's work, so no `Book:` line is asked for.",
+                "{} names no ticket's work, so no `{mark}` line is asked for.",
                 describe(pr)
             ));
         }
@@ -1314,10 +1384,21 @@ pub fn book_rule(
         .map(|c| c.name.as_str())
         .collect();
     let what = format!("The public API of {}", changed_crates.join(", "));
-    let ways = ways(&what, BOOK_DIRS, "the book", "the chapter", "Book:");
-    match waived(id, done_ticket(id).as_deref(), "Book:", &ways) {
+    let ways = ways(&what, dirs, name, part, mark);
+    match waived(id, done_ticket(id).as_deref(), mark, &ways) {
         Ok(said) => Verdict::Pass(said),
         Err(why) => Verdict::Fail(why),
+    }
+}
+
+/// The verdict of [`skills_rule`] as the summary's last section.
+fn skills_section(skills: Option<&Verdict>) -> String {
+    match skills {
+        Some(Verdict::Pass(why)) => format!("\n**Skills:** {why}\n"),
+        Some(Verdict::Fail(why)) => {
+            format!("\n**Skills, fail:**\n\n```text\n{}\n```\n", why.trim_end())
+        }
+        None => String::new(),
     }
 }
 

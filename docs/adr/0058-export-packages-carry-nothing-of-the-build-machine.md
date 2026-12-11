@@ -1,6 +1,6 @@
 # ADR-0058: Export packages carry nothing of the build machine: paths remapped and searched, the Linux floor in the sniper SDK, and a checked package per target
 
-- **Status:** Accepted; extends ADR-0008 (export targets); amended by ADR-0096 (§2: each build resolved by Cargo for the live link); extended by ADR-0110 (the search reaches a pack's index and every file it unpacks to)
+- **Status:** Accepted
 - **Date:** 2026-10-29
 - **Related tickets:** 3004 (this), 2520 (crash reports from the debug
   file), 3008 (the bench reads the report), 3010, 3012 and 3015 (the
@@ -8,6 +8,10 @@
   (the game's identity in the packages), 3050 (releases from a tag),
   3051 (signed packages, parked), 3071 (the library audit and
   `linux-arm64`)
+- **Extends:** ADR-0008 (export packages: paths remapped and searched, the
+  Linux floor)
+- **Governs:** `tools/export-check/`, `crates/cli/src/export/paths.rs`,
+  `crates/cli/src/export.rs`, `crates/cli/src/export/desktop.rs`
 
 ## Context
 

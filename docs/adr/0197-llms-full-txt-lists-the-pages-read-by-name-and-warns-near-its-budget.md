@@ -1,9 +1,12 @@
 # ADR-0197: llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget
 
-- **Status:** Accepted; amends ADR-0090 §5
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Related tickets:** 2876 (this), 2808 (`llms-full.txt` and its
   budget), 2823 (ADR-0090), 2509 (the problem codes), 3580 (a red `main`)
+- **Amends:** ADR-0090 §5 (`llms-full.txt` lists the problem codes' pages
+  rather than holding them)
+- **Governs:** `crates/xtask/src/llms.rs`, `site/errors.sh`
 
 ## Context
 

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-29
 - **Related tickets:** 3584, 3585
+- **Governs:** `.coderabbit.yaml`, `crates/xtask/src/pr_size.rs`
 
 ## Context
 

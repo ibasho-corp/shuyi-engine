@@ -13,8 +13,8 @@ Add to the imports of `bots.rs`:
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
-use shuyi::assets::grid_map::{GridMap, print};
-use shuyi::core::Knob;
+use shuyi::prelude::grid::{GridMap, grid_map::print};
+use shuyi::prelude::test::Knob;
 use shuyi_cli::{AutobalancePlan, Tunable};
 ```
 
@@ -114,7 +114,7 @@ And the method of the stage's `GameTools`, in `tools.rs`:
     fn autobalance_plan(
         &self,
         _: Option<&str>,
-        _: &shuyi_cli::contract::autobalance::AutobalanceInput,
+        _: &shuyi_cli::prelude::AutobalanceInput,
     ) -> Result<shuyi_cli::AutobalancePlan, String> {
         let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("files/stage.map");
         super::bots::tuning(self.map()?, file)

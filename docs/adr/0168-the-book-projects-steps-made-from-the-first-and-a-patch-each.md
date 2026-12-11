@@ -1,12 +1,16 @@
 # ADR-0168: The book's project's steps: the first written by hand, each later one made from a patch, the folders checked in and checked
 
-- **Status:** Accepted; amends ADR-0117 and ADR-0126
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Related tickets:** 2858; 2850 (a template change made once); 2803,
   2062 (the steps as whole projects, each with its lock)
 - **Amends:** ADR-0117 (the step folders the exercises copy are made, not
-  written) and ADR-0126 (the step folders the Codespace opens are made,
-  not written)
+  written; the step folders it copies are made from `01-new` and a patch
+  each) and ADR-0126 (the step folders the Codespace opens are made, not
+  written; the step folders it opens are made from `01-new` and a patch
+  each)
+- **Governs:** `crates/xtask/src/tutorial_steps.rs`, `site/tutorial-steps/`,
+  `site/tutorial/`
 
 ## Context
 

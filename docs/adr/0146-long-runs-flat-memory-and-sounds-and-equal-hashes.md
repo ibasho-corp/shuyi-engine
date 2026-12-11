@@ -1,9 +1,12 @@
 # ADR-0146: Long runs: the heap and the sounds alive stay flat over hundreds of thousands of frames, and a second run hashes the same
 
-- **Status:** Accepted; extends ADR-0081
+- **Status:** Accepted
 - **Date:** 2026-11-24
 - **Related tickets:** 3509 (this), 3008, 2527, 3221, 3319
-- **Extends:** ADR-0081
+- **Extends:** ADR-0081 (long runs: `bench --long`)
+- **Governs:** `.github/workflows/long-run.yml`,
+  `crates/cli/src/bench/long.rs`, `crates/cli/toy/long/`,
+  `crates/alloc-count/`, `crates/cli/src/contract/session.rs`
 
 ## Context
 

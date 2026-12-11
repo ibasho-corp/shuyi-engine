@@ -1,12 +1,17 @@
 # ADR-0056: Sounds paused under a menu by the screen that paused, the audio held on suspend, and a mute where a backend can't pause
 
-- **Status:** Accepted; extends ADR-0055, amends ADR-0024 §2 (the
-  `Audio` trait) and §5 (`Suspend` holds the audio)
+- **Status:** Accepted
 - **Date:** 2026-10-29
 - **Related tickets:** 2394 (this), 2344 (handles, ADR-0055), 2316 (the
   debug view's pause), 2408 (rumble, parked), 3029 (the player's rules
   for every backend), 3031 (in-house output, parked), 3042 (focus),
   3043 (the web's hidden tab)
+- **Extends:** ADR-0055
+- **Amends:** ADR-0024 §2 (`Audio::suspend` and `resume`), §5 (`Suspend`
+  holds the audio)
+- **Governs:** `crates/ui/src/audio.rs`, `crates/app/src/audio.rs`,
+  `crates/platform/src/audio.rs`, `crates/platform/src/app.rs`,
+  `crates/ui/src/audio/handles.rs`
 
 ## Context
 

@@ -155,7 +155,7 @@ want one? It can play your game a thousand times while you watch, finding the ru
 never ends, or telling you how often a player can win.
 {% end %}
 
-`shuyi_core::bots::play` lets bots play a game to its end, or to a turn limit:
+`shuyi_core::play` lets bots play a game to its end, or to a turn limit:
 
 {{ snippet(file="src/testing.rs", anchor="bot") }}
 
@@ -203,7 +203,7 @@ says the one that looks ahead eats more (`examples/snake/src/tools.rs`).
 ## Proving a level winnable
 
 A bot tells you how often a player wins. For a puzzle, you want more: that a level *can* be won
-at all. `shuyi_core::search::solve` tries every line of play, shortest first, until one reaches
+at all. `shuyi_core::solve` tries every line of play, shortest first, until one reaches
 an outcome you ask for:
 
 {{ snippet(file="src/testing.rs", anchor="solve") }}

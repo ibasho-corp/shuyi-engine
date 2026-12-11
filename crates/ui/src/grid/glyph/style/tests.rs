@@ -252,14 +252,13 @@ fn a_tile_flashes_inverted_while_its_flash_is_at_least_half() {
 /// flips, everything else of no role.
 fn toy_pattern_map(looks: &Looks) -> crate::frame::onebit::PatternMap {
     use crate::frame::onebit::{Pattern, PatternMap, PatternMapDef, RolePatterns};
-    let def = PatternMapDef {
-        roles: [(
+    let def = PatternMapDef::new(
+        [(
             "flash".to_owned(),
             RolePatterns::of(Pattern::new(crate::frame::onebit::Base::Black)).with_invert(true),
         )]
         .into(),
-        ..PatternMapDef::default()
-    };
+    );
     PatternMap::new(looks.palette.iter(), &def)
 }
 

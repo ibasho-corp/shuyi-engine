@@ -1,15 +1,17 @@
 # ADR-0169: The change feed: a pull on the site, an entry per build of first-parent commits, the live site its store
 
-- **Status:** Accepted; extended by ADR-0171 (a game reads the feed itself: `changes`); extends ADR-0038 §6 and ADR-0108
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Related tickets:** 3455; 3456 (a game reads the feed), 2523 (the
   `shuyi-upgrade` skill reads it through 3456)
-- **Extends:** [ADR-0038](0038-the-public-api-gate-a-listing-diff-and-semver-checks-on-every-pr-and-a-breaking-line-for-each-break.md)
-  §6 and [ADR-0108](0108-a-behaviour-line-for-a-change-a-game-sees-without-a-break.md)
-  (who reads the `Breaking:` and `Behaviour:` lines: any game, through
-  the feed). Stands beside
-  [ADR-0045](0045-a-push-to-main-starts-dependents-watchers-workflow-dispatch-with-an-actions-only-token-kept-in-an-environment-for-main.md),
-  which stays for Nick's own repositories.
+- **Extends:** ADR-0038 §6 (who reads the `Breaking:` lines: any game,
+  through the feed; ADR-0045 stays for Nick's own repositories; the change
+  feed carries the lines to every game); ADR-0108 (who reads the
+  `Behaviour:` lines, the same way; the change feed carries the lines to
+  every game)
+- **Governs:** `crates/xtask/src/changes.rs`, `docs/change-feed.md`,
+  `.github/workflows/changes.yml`, `.github/workflows/pages.yml`,
+  `site/fetch-changes.sh`
 
 ## Context
 

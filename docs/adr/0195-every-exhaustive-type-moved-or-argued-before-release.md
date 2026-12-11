@@ -4,11 +4,15 @@
 - **Date:** 2026-12-03
 - **Related tickets:** 3556 (this), 2096 (the exhaustive list), 3503 (the
   constructor check), 3442 (the US spellings), 2005 (the first release)
-- **Amends:** [ADR-0039](0039-public-types-that-can-grow-non-exhaustive-config-and-views-with-constructors-plain-values-left-open.md)
-  (*When* and *How it is held*: the `open` kind, and which constructors
-  the check reads) and
-  [ADR-0170](0170-identifiers-spelled-the-us-way.md) §2 (a rename before
-  the first release keeps no alias)
+- **Amends:**
+  [ADR-0039](0039-public-types-that-can-grow-non-exhaustive-config-and-views-with-constructors-plain-values-left-open.md)
+  (*When* and *How it is held*: the `open` kind, and which constructors the
+  check reads; every exhaustive type moved or argued before a crate's first
+  release, the `open` kind gone, the constructor check wider) and
+  [ADR-0170](0170-identifiers-spelled-the-us-way.md) §2 (a rename before the
+  first release keeps no alias)
+- **Governs:** `tools/exhaustive.ron`, `crates/xtask/src/api/exhaustive.rs`,
+  `crates/xtask/src/api/constructors.rs`, `tools/constructors.ron`
 
 ## Context
 

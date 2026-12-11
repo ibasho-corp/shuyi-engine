@@ -1,6 +1,6 @@
 # ADR-0013: Starting a game: a wizard over the catalog, and templates made of parts
 
-- **Status:** Accepted; its §1 sentences on the time concern are superseded by ADR-0148; §4 extended by ADR-0186 (the flow, declared moves and the door, as built)
+- **Status:** Accepted
 - **Date:** 2026-10-17
 - **Related tickets:** 2501 (templates as data and the composer), 2502
   (the wizard), 2503 (several perspectives in one game), 2504 (targets in
@@ -13,6 +13,9 @@
   ADR-0003 §1 (stages and the flow), ADR-0008 §1 (target profiles),
   ADR-0011 §2 (the direction menu of `shuyi new`), ADR-0012 §1
   (capabilities and needs)
+- **Governs:** `docs/modules.ron`, `docs/templates.md`,
+  `crates/cli/src/contract/new.rs`, `crates/cli/src/contract/new/`,
+  `templates/`
 
 ## Context
 

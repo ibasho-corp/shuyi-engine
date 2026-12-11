@@ -42,7 +42,7 @@ same report on every machine and every thread count.
    as a `PlayedTry`: the try, the commands applied and its record.
 
 2. **Name the bots.** A playtest's entrants are bots with names. Each is
-   an `Entrant<S, R>` (`shuyi_core::bots::playtest`): its `name`, the
+   an `Entrant<S, R>` (`shuyi::prelude::test::playtest`): its `name`, the
    stage as it plays it from a seed (`start`), one bot per side
    (`bots`), and a `Measure` of a try (`observe` each command, `finish`
    with the try's named measures, such as `won` 1 or 0 and `turns`).
@@ -230,7 +230,7 @@ A try's turns are its steps: `--turns 3600` is a minute.
 
 - **Targets by tier.** A game with tiers of stages (easy, hard) writes
   what each entrant should achieve once, as
-  `shuyi_core::bots::playtest::Targets`: `success` per entrant, `bands`
+  `shuyi::prelude::test::playtest::Targets`: `success` per entrant, `bands`
   per tier and entrant, `floors`, `medians`, and `gaps`, each
   `(entrant, than, success, most)` as a `Gap` check has them.
   `Targets::checks(&tier, &entrants)` gives a stage's checks, and

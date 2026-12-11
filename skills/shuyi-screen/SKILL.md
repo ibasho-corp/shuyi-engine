@@ -283,7 +283,9 @@ Before writing one, look for it in the engine:
   `BasicGame::pause_on_focus_lost("stage")`.
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
   `ListCursor` (a list's focus), `Ask` (a question over the screen),
-  `NameEntry` (a name typed or spelled on a letter grid) and
+  `NameEntry` (a name typed or spelled on a letter grid: any letter the
+  font draws, the grid's pages from the language's `lang.ron`,
+  `name_grid`) and
   `word_wrap` (in cells, with `ctx.widths()`: Japanese breaks between
   characters, never before `。` or after `「`; Chinese never splits `……`),
   `wrap_hanging` (a marker such as `"- "` on the first line, later lines

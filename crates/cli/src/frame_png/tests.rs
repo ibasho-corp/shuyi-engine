@@ -546,10 +546,7 @@ fn a_character_draws_from_the_set_its_language_names() {
         ),
         ("zh-Hans/ui.ron", zh_ui.as_str()),
     ]
-    .map(|(path, source)| LangFile {
-        path,
-        source: Some(source),
-    });
+    .map(|(path, source)| LangFile::new(path, Some(source)));
     let rules = PackRules::new(
         |_, _| None,
         &shuyi_assets::dialogue::NoTokens,

@@ -437,11 +437,13 @@ impl<G: GameData> ProfilesScreen<G> {
     }
 
     /// Opens the name box for `purpose`, starting from `name`: the letter
-    /// grid if a controller button opened it (`pad`), else the typing box.
-    /// It plays nothing: the key that opened it did.
-    fn open_name(&mut self, purpose: NamePurpose, name: &str, pad: bool) {
+    /// grid if a controller button opened it (`pad`), on the pages of
+    /// `ctx`'s language ([`Ctx::name_grid`]), else the typing box. It plays
+    /// nothing: the key that opened it did.
+    fn open_name(&mut self, ctx: &Ctx<G>, purpose: NamePurpose, name: &str, pad: bool) {
         let input = if pad {
-            NameInput::Grid(NameEntry::new(name, NAME_RULES).keyed(GRID_WIDGET))
+            let grid = NameEntry::new(name, NAME_RULES).with_pages(ctx.name_grid().to_vec());
+            NameInput::Grid(grid.keyed(GRID_WIDGET))
         } else {
             NameInput::Typing(NameBox::new(name, NAME_RULES))
         };
@@ -464,7 +466,7 @@ impl<G: GameData> ProfilesScreen<G> {
                 ctx.audio.menu(MenuSound::Select);
             }
             RowKind::Add if Self::can_add(ctx) => {
-                self.open_name(NamePurpose::Add, "", pad);
+                self.open_name(ctx, NamePurpose::Add, "", pad);
                 ctx.audio.menu(MenuSound::Select);
             }
             RowKind::Add => {
@@ -503,7 +505,7 @@ impl<G: GameData> ProfilesScreen<G> {
                     ProfileAction::Switch => return Self::switch(ctx, id),
                     ProfileAction::Rename => {
                         let name = profile_name(ctx, id);
-                        self.open_name(NamePurpose::Rename(id), &name, pad);
+                        self.open_name(ctx, NamePurpose::Rename(id), &name, pad);
                     }
                     ProfileAction::Delete => self.deleting = Some((id, DeleteChoice::ask())),
                 }
@@ -762,6 +764,32 @@ impl<G: GameData> Screen<G> for ProfilesScreen<G> {
     }
 
     fn update(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
+        let transition = self.frame(ctx, input);
+        // Each frame that ends with the typing box open takes typed text,
+        // whatever it did (opened it, refused a name, came back from the
+        // question): the IME stays on while the box is open.
+        let typing_box = self
+            .naming
+            .as_ref()
+            .is_some_and(|n| n.leaving.is_none() && matches!(n.input, NameInput::Typing(_)));
+        if typing_box && matches!(transition, Transition::None) {
+            ctx.takes_text();
+        }
+        transition
+    }
+
+    fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
+        (self.paint)(ctx, &self.view(ctx), buf);
+    }
+
+    fn as_any(&self) -> Option<&dyn core::any::Any> {
+        Some(self)
+    }
+}
+
+impl<G: GameData> ProfilesScreen<G> {
+    /// One frame of the screen ([`Screen::update`]).
+    fn frame(&mut self, ctx: &mut Ctx<G>, input: &FrameInput<G::Action>) -> Transition<G> {
         let typing = self.naming.as_ref().is_some_and(|n| n.leaving.is_none());
         if typing {
             // The game's keys do nothing while the box is open (on the
@@ -815,14 +843,6 @@ impl<G: GameData> Screen<G> for ProfilesScreen<G> {
             }
         }
         Transition::None
-    }
-
-    fn draw(&self, ctx: &Ctx<G>, buf: &mut GlyphBuffer) {
-        (self.paint)(ctx, &self.view(ctx), buf);
-    }
-
-    fn as_any(&self) -> Option<&dyn core::any::Any> {
-        Some(self)
     }
 }
 

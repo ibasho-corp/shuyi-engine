@@ -1,23 +1,13 @@
 # ADR-0008: Export targets: profiles as data, platform backends, controls that fit, 1-bit graphics, performance budgets
 
-- **Status:** Accepted; §1's `desktop` row ("any, integer scale")
-  amended by ADR-0140 (a frame may fill the window at a fraction, drawn
-  sharp); extended by ADR-0057 (§4's "an image's sidecar"
-  is its import settings file, `<image>.meta`); extended by ADR-0058
-  (export packages: paths remapped and searched, the Linux floor); §2's
-  "over the MIT `playdate` crates" changed by ADR-0062 (a C shim); §6
-  extended and narrowed by ADR-0081 (the bench measures per frame under
-  Callgrind, and gates only the profiles the game's `targets` lists, not
-  "every `supported` profile"); §6 extended by ADR-0128 (`startup_ms`
-  is to the game's first frame; what must not stay in memory on
-  `playdate` and `web`); the Switch, mobile and console tickets are parked; §2 amended by ADR-0155 (a headless server backend); extended by ADR-0012 (capabilities) and ADR-0024 (the platform boundary as built)
-- **Amended by [ADR-0155](0155-real-time-rooms-a-server-broadcasts-each-steps-inputs.md):** §2 gains a headless server backend,
-  `shuyi-server`, which touches sockets and the clock, never the rules
+- **Status:** Accepted; the Switch, mobile and console tickets are parked
 - **Date:** 2026-10-15
 - **Related tickets:** 3001–3016; game 1025 (the parked Playdate port),
   game 0903 (Steam readiness)
 - **Extends:** ADR-0002 §1 (crates), §2 (determinism), §4 (skins), §5
   (actions); ADR-0007 §4 (derived formats)
+- **Governs:** `targets/`, `crates/assets/src/target.rs`, `docs/targets/`,
+  `crates/cli/src/contract/target.rs`, `crates/cli/src/contract/export.rs`
 
 ## Context
 

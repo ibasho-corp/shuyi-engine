@@ -1,11 +1,15 @@
 # ADR-0173: The default engine's kits: parts of a default crate that some games don't use sit behind a default-on feature, forwarded by `shuyi`
 
-- **Status:** Accepted; amends ADR-0009 §1
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Related tickets:** 3520 (this: the grid kit, dialogue, cinematics
   and bots behind features), 2003 (the modules), 2005 (the first
   release), 3438 (the domain preludes)
-- **Amends:** ADR-0009 §1 (what the default engine holds)
+- **Amends:** ADR-0009 §1 (what the default engine holds; a part of a
+  default crate that some games don't use sits behind a default-on feature)
+- **Governs:** `crates/ui/Cargo.toml`, `crates/core/Cargo.toml`,
+  `crates/xtask/src/modules.rs`, `docs/modules.ron`,
+  `crates/platform/Cargo.toml`, `crates/shuyi/Cargo.toml`
 
 ## Context
 

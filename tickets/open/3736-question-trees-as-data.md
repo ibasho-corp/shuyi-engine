@@ -54,8 +54,8 @@ None.
   reason `unready`, beside 3701's other `why` codes.
 - **Journal events** (3703): `asked`, `answered` and `checked`. A
   `checked` event carries a digest of the ticket, of the decisions
-  and ADRs that govern its paths (3516's `Governs` lines where they
-  exist), and of every question file the game has when the check runs
+  and ADRs that govern its paths (the ADRs' `Governs:` lines, 3516,
+  where they exist), and of every question file the game has when the check runs
   (`design/questions/Q-NNNN.ron`, by path and content), so an added
   file changes it too. The pass is not run again until the digest
   changes.

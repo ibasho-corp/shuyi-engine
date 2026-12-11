@@ -1,9 +1,15 @@
 # ADR-0202: A backend is read against the system's documentation of what its library calls, its facts checked as data, and Windows' sound opens the endpoint itself when the default device refuses
 
-- **Status:** Accepted; amends ADR-0021 §2 and ADR-0075's device watch
+- **Status:** Accepted
 - **Date:** 2026-12-04
 - **Related tickets:** 3365 (this), 3031 (the Windows output), 3087 (the
   listening check that failed), 3366 and 3367 (the facts still to read)
+- **Amends:** ADR-0021 §2 (a backend is read against the system's
+  documentation of what its library calls, whose source may be read to find
+  which); ADR-0075 (its device watch: on Windows the endpoint itself opens
+  where the default device refuses, and endpoints are compared by id)
+- **Governs:** `crates/sound-out/`, `crates/app/`,
+  `tools/platform-facts.ron`, `crates/xtask/src/platform_facts.rs`
 
 ## Context
 

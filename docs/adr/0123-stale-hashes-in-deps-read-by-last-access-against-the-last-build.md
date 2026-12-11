@@ -1,9 +1,10 @@
 # ADR-0123: Stale hashes in `deps/`, read by last access against the worktree's last build
 
-- **Status:** Accepted; extends ADR-0121 §4
+- **Status:** Accepted
 - **Date:** 2026-11-16
 - **Related tickets:** 2092 (this), 2076, 3403
 - **Extends:** ADR-0121 §4
+- **Governs:** `crates/xtask/src/trim.rs`
 
 ## Context
 

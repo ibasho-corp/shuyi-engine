@@ -28,6 +28,7 @@ as the notes in the pages say.
 | Determinism, deterministic | Making games | The same state and command always give the same result, on every computer | [Step 5](@/learn/book/box-pusher/05-undo.md#history), [chapter 5](@/learn/book/rules-as-commands.md#determinism-and-the-hash) |
 | Seed | Making games | The number a game's luck starts from: the same seed gives the same luck | [Chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
 | Stream | Making games | One named run of the seed's luck, one per purpose, so a draw for one never changes another | [Chapter 5](@/learn/book/rules-as-commands.md#luck) |
+| Story variable | Making games | A value a dialogue scene declares, sets and tests (`@var`, `@set`, `@if`), kept in the game's save so later scenes remember | [Chapter 6](@/learn/book/games-and-screens.md#a-preview-for-your-writer) |
 | Outcome | Making games | How a game ends: a question asked of the state | [Step 4](@/learn/book/box-pusher/04-push.md#winning), [chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
 | Tween, ease curve | Making games | A value moving from one place to another over time; how fast it goes on the way | [Chapter 2](@/learn/book/frame-and-skins.md#things-that-move) |
 | Pixel | Making games | One dot of a picture | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
@@ -40,6 +41,7 @@ as the notes in the pages say.
 | Pilot | Making games | A bot for a game that steps in time: it gives one player's input every step | [Chapter 8](@/learn/book/testing.md#bots) |
 | Test | Programming | A small program that plays part of your game and checks what happened | [Step 1](@/learn/book/box-pusher/01-new.md#run-it), [chapter 8](@/learn/book/testing.md) |
 | Record, replay | Making games | A level and its commands, and playing it again | [Step 9](@/learn/book/box-pusher/09-test.md#a-replay), [chapter 8](@/learn/book/testing.md#records-and-replays) |
+| Fixed point, fixed-point | Programming | A number with a fraction kept as a whole number underneath (an `Fx` counts in steps of 1/256 of a pixel), so every computer adds and multiplies it the same | [Chapter 5](@/learn/book/rules-as-commands.md#positions-and-angles) |
 | Hash | Programming | A short number worked out from a whole value, which changes if any of it does | [Step 9](@/learn/book/box-pusher/09-test.md#a-replay), [chapter 5](@/learn/book/rules-as-commands.md#determinism-and-the-hash) |
 | Property test, property | Programming | Something that should hold for any input, tried on hundreds of random ones | [Chapter 8](@/learn/book/testing.md#the-rules) |
 | Flake | Programming | A test that passes one run and fails the next | [Chapter 8](@/learn/book/testing.md#the-rules) |
@@ -93,6 +95,7 @@ as the notes in the pages say.
 | Folder | Shuyi | A group of the pack's assets, which a game can name to load first | [Chapter 3](@/learn/book/assets-and-formats.md#the-pack) |
 | Grid kit, scene, camera | Shuyi | The engine's map painter; the plain data it paints; which part is in view | [Step 2](@/learn/book/box-pusher/02-board.md#the-skin), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
 | `TurnRules` | Shuyi | The trait of a turn game's rules: `check`, `apply`, `legal_commands`, `outcome` | [Step 3](@/learn/book/box-pusher/03-walk.md#the-rules), [chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
+| Arena | Shuyi | Where a real-time game keeps its things, each named by an id that never names another thing once it is removed | [Chapter 5](@/learn/book/rules-as-commands.md#many-things-at-once) |
 | `History` | Shuyi | The first state and every command since | [Step 5](@/learn/book/box-pusher/05-undo.md#history), [chapter 5](@/learn/book/rules-as-commands.md#history-and-undo) |
 | `Menu` | Shuyi | The engine's menu widget | [Step 6](@/learn/book/box-pusher/06-levels.md#the-menu), [chapter 6](@/learn/book/games-and-screens.md#the-engine-s-own-screens-and-widgets) |
 | Storage | Shuyi | Where saves go, whatever the machine | [Step 7](@/learn/book/box-pusher/07-save.md#where-saves-go), [chapter 7](@/learn/book/saves-and-settings.md#storage) |

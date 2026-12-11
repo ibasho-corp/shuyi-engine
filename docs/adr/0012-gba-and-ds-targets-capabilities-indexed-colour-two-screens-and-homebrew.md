@@ -1,13 +1,15 @@
 # ADR-0012: The GBA and the DS: target capabilities, indexed colour, two screens, and homebrew backends
 
-- **Status:** Accepted; its tickets are parked; extends ADR-0008
+- **Status:** Accepted; its tickets are parked
 - **Date:** 2026-10-17
 - **Related tickets:** 3017–3027; they build on 3001 (profiles), 3002
   (controls fit), 3003 (the platform boundary), 3005 (`no_std`), 3006
   and 3007 (1-bit, the pattern for indexed colour), 3008 (budgets), 2003
   (module metadata), 2204 (packs), 3103 (the 3D view)
-- **Extends:** ADR-0008 (profiles, backends, controls, budgets);
+- **Extends:** ADR-0008 (capabilities: profiles, backends, controls, budgets);
   ADR-0009 §4 (module metadata); ADR-0011 §8 (3D per target)
+- **Governs:** `crates/assets/src/target.rs`, `docs/targets/README.md`,
+  `docs/modules.ron`, `targets/`
 
 ## Context
 

@@ -9,6 +9,8 @@
 - **Related ADRs:** ADR-0032 (the layers, checked over `cargo metadata`
   in the same CI job), ADR-0038 (one version on both sides of a PR),
   ADR-0075 (the `alsa-sys` patch)
+- **Governs:** `Cargo.toml`, `crates/xtask/src/publish.rs`,
+  `crates/xtask/src/api.rs`, `docs/releasing.md`
 
 ## Context
 

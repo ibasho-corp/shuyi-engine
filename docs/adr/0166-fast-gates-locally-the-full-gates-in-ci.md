@@ -1,11 +1,13 @@
 # ADR-0166: Fast gates locally, the full gates in CI
 
-- **Status:** Accepted; §4 amended by ADR-0167 (`--fast` starts the trim once a day in the background); amends ADR-0121 §4
+- **Status:** Accepted
 - **Date:** 2026-11-27
 - **Related tickets:** 3544 (this), 2054 (`cargo xtask gates` and its
   `--fast`), 2076 (the trim), 3545 (the trim after `--fast`)
 - **Amends:** ADR-0121 §4 (the trim runs by itself after a full local
   run, which is now rare)
+- **Governs:** `.claude/skills/run-gates/`, `crates/xtask/src/gates.rs`,
+  `scripts/git-hooks/pre-push`, `.claude/skills/work-ticket/SKILL.md`
 
 ## Context
 

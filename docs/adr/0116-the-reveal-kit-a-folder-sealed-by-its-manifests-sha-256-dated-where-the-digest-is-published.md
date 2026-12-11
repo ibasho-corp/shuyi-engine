@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-11-13
 - **Related tickets:** 2816, 3301, 3302; research 2917 (sections 9 to 11)
+- **Governs:** `crates/cli/src/reveal.rs`, `crates/cli/src/reveal/`,
+  `crates/cli/src/sha256.rs`
 
 ## Context
 

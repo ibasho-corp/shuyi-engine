@@ -410,9 +410,7 @@ pub(crate) mod tests {
 
     /// A palette file of `pairs`.
     pub(crate) fn def(pairs: &[(&str, [u8; 3])]) -> PaletteDef {
-        PaletteDef {
-            colors: pairs.iter().map(|&(n, c)| (n.to_owned(), c)).collect(),
-        }
+        PaletteDef::new(pairs.iter().map(|&(n, c)| (n.to_owned(), c)).collect())
     }
 
     /// A palette with the engine's names and a little more: what the

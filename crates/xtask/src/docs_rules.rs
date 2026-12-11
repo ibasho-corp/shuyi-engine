@@ -14,10 +14,11 @@
 //! ticket's small change) is reported, not failed, as `pr-size` does; so is
 //! a local run, which reads the ticket from `tickets/open/` too.
 //!
-//! The public API's rule for the book stays CI's `api` job
-//! ([`crate::api::book_rule`], ticket 2815). It says what this check says,
-//! in the same words: both build them with [`ways`] and judge the ticket's
-//! notes with [`waived`].
+//! The public API's rules for the book and the skill pack stay CI's `api`
+//! job ([`crate::api::book_rule`], ticket 2815, and
+//! [`crate::api::skills_rule`], ticket 2877). They say what this check
+//! says, in the same words: all build them with [`ways`] and judge the
+//! ticket's notes with [`waived`].
 
 use std::fmt::Write as _;
 use std::fs;

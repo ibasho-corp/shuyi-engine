@@ -13,7 +13,7 @@
 //! [`install`](crate::module::Module::install) and listed.
 
 use crate::prelude::*;
-use alloc::collections::BTreeMap;
+use alloc::collections::{BTreeMap, BTreeSet};
 use core::any::Any;
 use core::fmt::Debug;
 
@@ -22,7 +22,7 @@ use shuyi_assets::dialogue::LineId;
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
-use shuyi_assets::lang::{Lang, LangCode, best_match};
+use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
 use shuyi_assets::message;
 use shuyi_assets::palette::PaletteDef;
 use shuyi_assets::voice::{ClipVariant, Playable};
@@ -491,6 +491,19 @@ pub struct Ctx<G: GameData> {
     /// the Steam Deck), if the platform has one: absent here, and the
     /// platform's `App` says so before every frame.
     pub system_keyboard: SystemKeyboard,
+    /// The characters the game's font draws, for a text box to refuse a
+    /// letter that would show as the atlas's fallback glyph: `None`, the
+    /// default, draws every one. The platform's `App` fills it from its
+    /// look's font atlas once the game has loaded, and again when its
+    /// files change ([`FontAtlasDef::drawn`]), through
+    /// [`Game::set_font_chars`](crate::Game::set_font_chars), which draws
+    /// the frame again; a test that needs a font sets it.
+    ///
+    /// [`FontAtlasDef::drawn`]: shuyi_assets::font::FontAtlasDef::drawn
+    pub font_chars: Option<BTreeSet<char>>,
+    /// Whether a text box takes typed text this frame
+    /// ([`takes_text`](Self::takes_text)).
+    taking_text: bool,
     /// The language screen text is shown in: the one the player picked
     /// ([`Settings::language`]), else the game's pick at start
     /// ([`GameData::first_language`]: by default the game's language that
@@ -565,6 +578,8 @@ impl<G: GameData> Ctx<G> {
             crank_docked: false,
             platform: PlatformFacts::default(),
             system_keyboard: SystemKeyboard::default(),
+            font_chars: None,
+            taking_text: false,
             lang,
             modules: module::States::default(),
             reload_errors: module::ReloadErrors::default(),
@@ -604,6 +619,54 @@ impl<G: GameData> Ctx<G> {
                 chain.iter().find_map(|code| self.lang_widths.get(code))
             })
             .unwrap_or(&self.widths)
+    }
+
+    /// Whether the game's font draws `c` ([`font_chars`](Self::font_chars)):
+    /// always, without a set.
+    pub fn font_draws(&self, c: char) -> bool {
+        self.font_chars
+            .as_ref()
+            .is_none_or(|chars| chars.contains(&c))
+    }
+
+    /// The pages of the name grid in the language text is shown in
+    /// ([`effective_lang`](Self::effective_lang)): the `name_grid` of the
+    /// first pack along its chain ([`Lang::chain`]) that has one, else the
+    /// one `Latin` page (the source's, English's).
+    pub fn name_grid(&self) -> &[GridPage] {
+        const LATIN: &[GridPage] = &[GridPage::Latin];
+        let lang = self.game.lang();
+        lang.chain(self.effective_lang())
+            .iter()
+            .filter_map(|code| lang.pack(code))
+            .map(|pack| pack.info.name_grid.as_slice())
+            .find(|pages| !pages.is_empty())
+            .unwrap_or(LATIN)
+    }
+
+    /// Marks that a text box takes typed text this frame: a platform with
+    /// an input method (the IME a Japanese or Chinese player types with)
+    /// turns it on only then ([`FrameOutput::typing`]). A text box calls
+    /// it each frame it is open and typed in, as
+    /// [`NameBox::handle`](crate::widgets::name_entry::NameBox::handle)
+    /// does; the [`Game`](crate::Game) clears it before the screens
+    /// update.
+    ///
+    /// [`FrameOutput::typing`]: crate::FrameOutput::typing
+    pub fn takes_text(&mut self) {
+        self.taking_text = true;
+    }
+
+    /// Whether a text box took typed text this frame
+    /// ([`takes_text`](Self::takes_text)).
+    pub fn is_taking_text(&self) -> bool {
+        self.taking_text
+    }
+
+    /// Clears the [`takes_text`](Self::takes_text) mark, before the
+    /// screens update.
+    pub(crate) fn clear_taking_text(&mut self) {
+        self.taking_text = false;
     }
 
     /// The look the engine's box of `kind` is drawn in, from the `look`

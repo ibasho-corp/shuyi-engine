@@ -257,6 +257,16 @@ mod tests {
     }
 
     #[test]
+    fn the_prelude_names_a_clip_its_frame_and_a_sort_key() {
+        // Ticket 2877: what the book and the skills teach a screen that
+        // draws a clip, by the prelude's path.
+        use crate::prelude::{AnimationClip, AnimationSet, SortKey, frame_at};
+        let _: fn(&AnimationClip<u16>, u64) -> Option<&u16> = frame_at::<u16>;
+        let _: Option<&AnimationSet> = None;
+        assert_eq!(SortKey::band(1).z, 1);
+    }
+
+    #[test]
     #[cfg(all(feature = "app", not(target_os = "wasi")))]
     fn the_prelude_names_the_short_path_and_run_game() {
         use crate::prelude::{BasicGame, UiAction, run_game};

@@ -1,11 +1,16 @@
 # ADR-0082: One input script: the steps and their frames in shuyi-platform, for the Harness, the contract, the live link and capture plans
 
-- **Status:** Accepted; amends ADR-0047 §7 (the link's steps and waits)
-  and ADR-0052 (a plan's input steps)
+- **Status:** Accepted
 - **Date:** 2026-11-04
 - **Related tickets:** 2566 (this), 2521 (the live link, ADR-0047), 2018
   (capture plans, ADR-0052), 2540 (the crank step), 2524 (the agent
   eval, which builds on it), 2353, 2356 (later kinds of step)
+- **Amends:** ADR-0047 §7 (the link's steps are
+  `shuyi_platform::script::Step`, waits in seconds on the wire); ADR-0052 (a
+  plan's input steps are `shuyi_platform::script::Step`, `act` among them)
+- **Governs:** `crates/platform/src/script.rs`,
+  `crates/platform/src/harness.rs`, `crates/platform/src/link.rs`,
+  `crates/platform/src/capture.rs`
 
 ## Context
 

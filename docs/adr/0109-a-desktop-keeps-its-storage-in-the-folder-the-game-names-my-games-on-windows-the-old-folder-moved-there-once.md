@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-11-11
 - **Related tickets:** 3310, game#0875
+- **Governs:** `crates/app/src/storage/desktop.rs`,
+  `crates/app/src/storage/`
 
 ## Context
 

@@ -22,6 +22,7 @@ pub fn names_key(id: &str) -> String {
 
 /// What kind of dialogue text a key is for: its length limit depends on it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LineKind {
     /// A speech or narration line (one text box).
     Speech,
@@ -69,6 +70,7 @@ impl SourceLine {
 /// Today's English for everything `data.ron` and `dialogue/*.ron` can
 /// translate, by key.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct SourceText {
     /// Data text by key: `names.<id>` for the names table, and whatever
     /// else the game hands over (`items.<id>.name`, say).

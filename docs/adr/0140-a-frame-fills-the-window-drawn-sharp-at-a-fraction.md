@@ -1,12 +1,15 @@
 # ADR-0140: A frame may fill the window at a fraction of a pixel, drawn sharp, from one placement the window and the check share
 
-- **Status:** Accepted; amends ADR-0008 §1
+- **Status:** Accepted
 - **Date:** 2026-11-23
 - **Related tickets:** 2333; 3240 (the player's pick), 3241 (the capture
   of a filled frame), 3242 (the check compares the game's default);
   game#1320 (the request)
-- **Amends:** ADR-0008 §1 (the `desktop` row's "any, integer scale"), and
-  for the engine game ADR-0012's integer-only rule
+- **Amends:** ADR-0008 §1 (the `desktop` row's "any, integer scale": a frame
+  may fill the window at a fraction, drawn sharp; for the engine, game
+  ADR-0012's integer-only rule too)
+- **Governs:** `crates/ui/src/frame/console.rs`,
+  `crates/ui/src/frame/console/`, `crates/app/src/render/target.rs`
 
 ## Context
 

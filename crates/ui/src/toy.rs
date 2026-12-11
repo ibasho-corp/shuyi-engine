@@ -454,9 +454,7 @@ fn palette(base: u8) -> PaletteDef {
     let map = grid::MAP_PALETTE
         .iter()
         .map(|&(name, rgb)| (name.to_owned(), rgb));
-    PaletteDef {
-        colors: engine.chain(map).collect(),
-    }
+    PaletteDef::new(engine.chain(map).collect())
 }
 
 /// The size of [`CARD`].
@@ -675,7 +673,7 @@ impl Toy {
     ///
     /// If its own data doesn't load.
     pub fn new() -> Self {
-        Self::with_debug_info(r#"(name: "Debug", made_by: Machine)"#)
+        Self::with_debug_info(r#"(name: "Debug", made_by: Machine, name_grid: [Latin, Accented])"#)
     }
 
     /// The toy game, written in `source`.

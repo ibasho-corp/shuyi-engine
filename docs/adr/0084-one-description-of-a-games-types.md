@@ -1,13 +1,16 @@
 # ADR-0084: One description of a game's types: serde for values, `schemars` for shapes in the tools, names given at registration, and views as the game's own types
 
-- **Status:** Accepted; extends ADR-0005 §1 (the `scene` dump), ADR-0009
-  §8 (named in types) and ADR-0022 §5 (schemas with `schemars`)
+- **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 2907 (this), 2581 (the follow-up: `Scene.data`
   derived, paths and shapes in the contract), 2101 (scripts), 2221
   (scenes), 2107 (the ECS's dump), 2113 and 2125 (bots), 2515 (a file's
   schema), 2524 (the agent eval), 2356 (debug commands), 1133 (MCP),
   1135, 2506, 2507, 2232 and 1146 (parked)
+- **Extends:** ADR-0005 §1 (the `scene` dump); ADR-0009 §8 (named in types);
+  ADR-0022 §5 (schemas of a game's types, with `schemars`)
+- **Governs:** `crates/cli/src/contract/session.rs`,
+  `crates/cli/src/contract.rs`, `crates/cli/schemas/`
 
 ## Context
 

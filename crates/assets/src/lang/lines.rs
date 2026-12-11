@@ -156,6 +156,7 @@ impl LineText {
 
 /// One dialogue line or caption of a pack.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct LineEntry {
     /// The line id, or the caption key.
     pub key: String,
@@ -167,6 +168,7 @@ pub struct LineEntry {
 
 /// A pack entry for a dialogue line that English no longer has.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Orphan {
     /// The entry's key: the id the line had.
     pub key: String,

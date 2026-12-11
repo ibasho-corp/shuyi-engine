@@ -608,6 +608,7 @@ fn yes() -> bool {
 
 /// Who made a sound or a track.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[non_exhaustive]
 pub enum CreditRef {
     /// We made it.
     Own,
@@ -631,6 +632,7 @@ impl CreditRef {
 
 /// One third-party work, for the credits screen (`audio.md` rule 3).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Credit {
     /// The work's title.
     pub title: String,

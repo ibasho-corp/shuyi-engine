@@ -97,8 +97,9 @@ for the plan by its id, the file's path with or without its extension:
 
 The same kind can come from JSON too, or from a spreadsheet's CSV file. Turn on the
 `json` or `csv` feature of `shuyi-assets` in the game's `Cargo.toml`, and register
-`Json::<Plan>::new()`, or `Csv::<Plan, Row>::new()` for a kind made from a list of rows
-(`From<Vec<Row>>`), beside the RON one: each reads its own extension, and the code that
+`Json::<Plan>::new()` (`shuyi::assets::json::Json`), or `Csv::<Plan, Row>::new()`
+(`shuyi::assets::csv::Csv`) for a kind made from a list of rows (`From<Vec<Row>>`),
+beside the RON one: each reads its own extension, and the code that
 loads `"garden"` stays as it is. The engine's own files stay RON.
 
 {% newcomer(to="rust", topic="`let mut`") %}
@@ -239,6 +240,12 @@ its quotes, ellipsis and dash (`“ ” ‘ ’ … —`) are wide, as Chinese w
 (name: "简体中文", made_by: Machine, wide_font: Some("zh-Hans"), wide_punctuation: true)
 ```
 
+A pack's `lang.ron` also lists the pages of the letter grid a name is spelled on where the
+player has no keyboard (`name_grid`): `[Latin, Accented]` for French (A to Z, then `À` to
+`ÿ`), or its own letters, one string a row (`Rows(["あいうえお", "かきくけこ"])`). Without
+one the grid has a single `Latin` page. A name typed on a keyboard takes any letter the
+font draws, so "Zoë" and "José" need no page of their own.
+
 The source language has no `lang.ron`: a game written in Chinese says the same in its
 code, where it declares the source:
 
@@ -249,7 +256,7 @@ names for it (`{"ja": "..."}`). A wide character is drawn from the language's ow
 first, then from any other, so a pack's own name shows in its shapes whatever language is
 on; `cargo shuyi check` fails on a pack character its set lacks. A font in JIS X 0208, as many Japanese bitmap fonts are,
 needs `shuyi-cli`'s `jis` feature in the game's `tools`. Text measured for a layout counts a wide character as
-two: `shuyi::assets::lang::text_width` does, with the widths of the frame
+two: `shuyi::prelude::text::text_width` does, with the widths of the frame
 (`buf.widths()`), and `buf.text_cells(text)` gives the same as a column count.
 To lay text out in columns, measure and pad it in cells too, never with
 `format!("{name:<w$}")`, which counts characters and breaks the columns in Chinese:
@@ -277,7 +284,7 @@ Each language has its own plural forms: Russian picks among `one`, `few` and `ma
 French counts 0 as `one`. A message follows the rules of the language it is written in,
 and `lang.text_in(code, key)` gives a text with that language's tag. Every choice has an
 `other` branch, and an apostrophe is a letter (`l'arrosoir`); `'{'` writes a brace.
-`shuyi::assets::message::Message` reads one (`Message::parse`) and fills it
+`shuyi::prelude::text::Message` reads one (`Message::parse`) and fills it
 (`Message::format`). The languages read each text once, as they load, and keep what it is:
 `lang.form_in(code, key)` gives it as a `Form` (plain, a message with its parse, or not a
 message), which every `ctx.text_with` fills from, so no frame parses a text.

@@ -1,7 +1,6 @@
 # ADR-0043: The skill pack: skills at the root, worked examples run by the xtask, `check-skills` in the CLI, and the pack's folder as the plugin
 
-- **Status:** Accepted; §3 amended by ADR-0113 (no worked example asked
-  of a skill whose game was made without them); extends ADR-0005 §2 and §3, ADR-0041 §5 and ADR-0042
+- **Status:** Accepted
 - **Date:** 2026-10-24
 - **Related tickets:** 1134 (the skill pack), 2501 (the composer), 2003
   (`shuyi add` and a module's skill), 2524 and 2525 (the agent eval),
@@ -10,6 +9,8 @@
   contract, and the first fifteen), ADR-0041 §5 (a module's skill comes
   from its package or the pack beside it), ADR-0042 (the template
   format)
+- **Governs:** `skills/`, `crates/xtask/src/skills.rs`,
+  `crates/xtask/src/script.rs`, `crates/cli/src/skills.rs`
 
 ## Context
 

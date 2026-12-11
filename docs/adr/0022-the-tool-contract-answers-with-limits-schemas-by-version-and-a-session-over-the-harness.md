@@ -1,14 +1,16 @@
 # ADR-0022: The tool contract: answers with limits, schemas by version, and a session over the Harness
 
-- **Status:** Accepted; §5 amended by ADR-0150 (the version rises only on a break); extended by ADR-0171 (`changes`, an op that reads the network); extends ADR-0005 §1–§2; extended by ADR-0084 (§5: schemas of a game's types)
+- **Status:** Accepted
 - **Date:** 2026-10-20
 - **Related tickets:** 1129 (the contract and `shuyi new`), 1133 (the MCP
   server), 1134 (the skills), 2501 (templates made of parts), 2207
   (folders on disk in the bundle), 1140 and 1119 (lockstep and tick
   records, which compare state hashes)
-- **Extends:** ADR-0005 §1–§2 (one contract, three surfaces), ADR-0019
+- **Extends:** ADR-0005 §1–§2 (the contract as built: one contract, three surfaces), ADR-0019
   (the format registry, which `import` runs over), ADR-0003 §2 (a match
   is its seed and its commands)
+- **Governs:** `crates/cli/src/contract.rs`, `crates/cli/schemas/`,
+  `crates/cli/build.rs`, `crates/xtask/src/contract.rs`, `docs/contract.md`
 
 ## Context
 

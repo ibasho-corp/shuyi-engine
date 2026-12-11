@@ -1,14 +1,16 @@
 # ADR-0148: A grid stage may run in real time
 
-- **Status:** Accepted; supersedes two sentences of ADR-0013 §1, extends ADR-0003 §2 and ADR-0009 §2; extended by ADR-0183 (pilots and `playtest` for tick games)
+- **Status:** Accepted
 - **Date:** 2026-11-24
 - **Related tickets:** 2739 (`examples/snake` and `replay::ticks`), 2137
   (`TickSim` and the driver), 2115 (`Every`), 2501 (templates made of
   parts), 2004 (the top-down grid guide), and the follow-up that adds the
   template's `time` question and its `stage-arcade-grid` part
-- **Supersedes:** two sentences of ADR-0013 §1 on the time concern (below)
+- **Supersedes:** ADR-0013 §1 (two sentences on the time concern)
 - **Extends:** ADR-0003 §2 (turn rules and tick rules), ADR-0009 §2 (the
-  Time concern)
+  Time concern; a grid stage takes turns or ticks)
+- **Governs:** `crates/ui/src/tick.rs`, `crates/core/src/timer.rs`,
+  `crates/ui/src/grid.rs`, `crates/cli/src/contract/replay.rs`
 
 ## Context
 

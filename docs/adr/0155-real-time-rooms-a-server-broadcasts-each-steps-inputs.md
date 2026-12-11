@@ -1,15 +1,20 @@
 # ADR-0155: Real-time rooms: an authoritative server broadcasts each step's inputs, with bots in empty seats and quick play without accounts
 
-- **Status:** Accepted; amends ADR-0006 §1, §5 and §6, and ADR-0008 §2
+- **Status:** Accepted
 - **Date:** 2026-11-26
 - **Related tickets:** 2613 (this, and `shuyi-net`'s transport), 2614
   (rooms), 2615 (the director and quick play), 2616 (`shuyi-server`),
   2617 (the native client), 2618 (the host), 2619 (watching it), 2788–2791
   (trails), 2854–2856 (the book and the skill pack), 1140–1148 (what stays
   parked)
-- **Amends:** [ADR-0006](0006-networking-in-layers-transports-sessions-sync-models-services.md)
-  §1, §5 and §6; [ADR-0008](0008-export-targets-profiles-as-data-platform-backends-controls-that-fit-one-bit-and-budgets.md)
-  §2 (a headless server backend)
+- **Amends:** ADR-0006 §1 (the Transport row's order, and
+  server-authoritative input broadcast as the first sync model for ticks),
+  §5 (a systemd service on a free host beside Docker images), §6 (real time
+  over WebSocket in the browser is built now, not left to 1147); ADR-0008 §2
+  (a headless server backend, `shuyi-server`, which touches sockets and the
+  clock, never the rules)
+- **Governs:** `crates/net/`, `crates/server/`, `crates/core/src/tick.rs`,
+  `crates/app/src/net.rs`
 
 ## Context
 

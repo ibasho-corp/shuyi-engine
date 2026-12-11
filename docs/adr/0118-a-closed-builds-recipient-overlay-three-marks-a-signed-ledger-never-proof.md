@@ -1,12 +1,17 @@
 # ADR-0118: A closed build's recipient overlay: one code in three marks, a ledger signed with the game's SSH key, never proof
 
-- **Status:** Accepted; extends ADR-0023 §1 and §3
+- **Status:** Accepted
 - **Date:** 2026-11-14
 - **Related tickets:** 3302 (this); 2917 (the research); 3300 (the pack beside
   the program); 2816 (the reveal kit); 3050 (a release's attestations); 3081
   and 3099 (the gates an export passes)
 - **Extends:** ADR-0023 §1 and §3 (a pack's files' bytes may be laid in any
-  order, with bytes between them: `pack::VERSION` 15)
+  order, with bytes between them: `pack::VERSION` 15; a file's bytes may lie
+  in any order, with bytes between them, so a closed build's pack carries
+  its recipient's code in its layout; `VERSION` 15)
+- **Governs:** `crates/cli/src/export/recipient.rs`,
+  `crates/assets/src/recipient.rs`, `crates/app/src/recipient.rs`,
+  `tools/export-check/recipient.sh`, `crates/cli/src/export/recipient/`
 
 ## Context
 

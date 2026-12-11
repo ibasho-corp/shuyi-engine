@@ -11,6 +11,8 @@
   transform pass), 2169 (parked: scenes for the arena)
 - **Amends:** ADR-0003 §4 (the arena stays the default; an ECS of our
   own is an opt-in module)
+- **Governs:** `docs/research/ecs.md`, `docs/modules.ron`,
+  `crates/core/src/arena.rs`
 
 ## Context
 

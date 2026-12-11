@@ -67,6 +67,7 @@ fn pack(
             made_by: MadeBy::Machine,
             wide_font: None,
             wide_punctuation: false,
+            name_grid: Vec::new(),
         },
         ui: entries(ui),
         data: entries(data),

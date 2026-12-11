@@ -1,12 +1,14 @@
 # ADR-0030: The log: plain lines with a level, a category and a frame, kept per App, output only, and handed to the backend's sinks
 
-- **Status:** Accepted; extends ADR-0022 and ADR-0024
+- **Status:** Accepted
 - **Date:** 2026-10-22
 - **Related tickets:** 3040 (this), 3041 (the shipped build's sinks), 1133
   (the MCP server), 2325 (timing spans, parked), 3010 (the Playdate
   backend)
 - **Extends:** ADR-0022 (the contract's answers), ADR-0024 (the platform
   boundary)
+- **Governs:** `crates/ui/src/log.rs`, `crates/app/src/log_sink.rs`,
+  `crates/platform/src/app.rs`
 
 ## Context
 

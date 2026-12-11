@@ -1,11 +1,11 @@
 # ADR-0170: Identifiers spelled the US way, the UK names kept one release as deprecated aliases, and a spelling check in `api-text`
 
-- **Status:** Accepted; §2 amended by ADR-0195 (before the first release
-  a rename keeps no alias)
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Related tickets:** 3442 (this), 3438 (the domain preludes, ADR-0161),
   3413 (`cargo xtask api-text`), 2226 (the precedent for a deprecated
   alias)
+- **Governs:** `crates/xtask/src/api_text.rs`, `_typos.toml`
 
 ## Context
 

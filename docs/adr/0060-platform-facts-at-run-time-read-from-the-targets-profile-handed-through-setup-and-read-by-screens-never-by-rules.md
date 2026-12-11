@@ -1,13 +1,16 @@
 # ADR-0060: Platform facts at run time: read from the target's profile, handed through `Setup`, and read by screens, never by rules
 
-- **Status:** Accepted; extends ADR-0008 §1, ADR-0024 §2, §3 and §6, and
-  ADR-0040 §7
+- **Status:** Accepted
 - **Date:** 2026-10-30
 - **Related tickets:** 3053 (this), 2778 (the template's title), 3012
   (the Steam Deck's build), 3010 (the Playdate's backend), 3007
   (per-target asset layers), 2349 (the system's languages), 2348
   (messages' `target`), 2518 (session records), 2371 (a default painter
   per target), 2407 (touch controls, parked)
+- **Extends:** ADR-0008 §1; ADR-0024 §2, §3 and §6; ADR-0040 §7
+- **Governs:** `tools/platform-facts.ron`,
+  `crates/xtask/src/platform_facts.rs`, `crates/app/src/facts.rs`,
+  `crates/ui/src/platform_facts.rs`, `crates/assets/src/target.rs`
 
 ## Context
 

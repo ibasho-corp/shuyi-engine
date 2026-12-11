@@ -304,7 +304,8 @@ fn temp_root(name: &str) -> PathBuf {
 
 const TICKET_2100: &str = "---\nid: \"2100\"\n---\n\n# 2100 — A\n\n## Completion notes\n\n\
                            Breaking: shuyi-core: `shuyi_core::state_hash`: hash with `StateHash::of`.\n\
-                           Book: none, the hash is not in the book.\n";
+                           Book: none, the hash is not in the book.\n\
+                           Skills: none, no skill names the hash.\n";
 
 // -- the options --
 
@@ -813,6 +814,74 @@ fn no_api_change_asks_nothing_of_the_book() {
 }
 
 #[test]
+fn an_api_change_without_a_skill_or_a_skills_line_fails() {
+    // Ticket 2877: 2139 merged a public item with neither.
+    let changed = lines(&["crates/ui/src/lib.rs", "site/content/learn/book/a.md"]);
+    let Verdict::Fail(why) = skills_rule(
+        &added_ui(),
+        &pr("t2100-a"),
+        &changed,
+        &done_with("Book: none, x."),
+    ) else {
+        panic!("passed");
+    };
+    assert!(
+        why.starts_with("ticket 2100's `## Completion notes` have no `Skills:` line."),
+        "{why}"
+    );
+    assert!(why.contains("The public API of shuyi-ui changed"), "{why}");
+    assert!(why.contains("change the skill the docs map"), "{why}");
+    assert!(why.ends_with("\n\n    Skills: none, <why>"), "{why}");
+}
+
+#[test]
+fn an_api_change_with_a_skill_or_a_skills_line_passes() {
+    let changed = lines(&["crates/ui/src/lib.rs", "skills/shuyi-screen/SKILL.md"]);
+    let verdict = skills_rule(&added_ui(), &pr("t2100-a"), &changed, &done_with("Done."));
+    assert!(
+        matches!(&verdict, Verdict::Pass(why) if why.starts_with("the skill pack changed")),
+        "{verdict:?}"
+    );
+    // A shared workflow's skill is not the pack a game gets.
+    let shared = lines(&["crates/ui/src/lib.rs", ".claude/skills/a/SKILL.md"]);
+    assert!(matches!(
+        skills_rule(&added_ui(), &pr("t2100-a"), &shared, &done_with("Done.")),
+        Verdict::Fail(_)
+    ));
+    let verdict = skills_rule(
+        &added_ui(),
+        &titled("[2100] A"),
+        &[],
+        &done_with("- Skills: none, a helper the tests call."),
+    );
+    assert_eq!(
+        verdict,
+        Verdict::Pass(
+            "ticket 2100's notes say: Skills: none, a helper the tests call.".to_string()
+        )
+    );
+}
+
+#[test]
+fn no_api_change_or_no_ticket_asks_nothing_of_the_skills() {
+    let listing = lines(&["pub fn a()"]);
+    let same = [CrateApi::new(
+        "shuyi-ui",
+        Some(&listing),
+        &listing,
+        Vec::new(),
+    )];
+    assert!(matches!(
+        skills_rule(&same, &pr("t2100-a"), &[], &no_ticket),
+        Verdict::Pass(why) if why.contains("didn't change")
+    ));
+    assert!(matches!(
+        skills_rule(&added_ui(), &pr("sonar/312-lifetimes"), &[], &no_ticket),
+        Verdict::Pass(why) if why.contains("no `Skills:` line is asked for")
+    ));
+}
+
+#[test]
 fn an_api_change_on_a_ticket_not_done_fails() {
     let Verdict::Fail(why) = book_rule(&added_ui(), &pr("t2100-a"), &[], &no_ticket) else {
         panic!("passed");
@@ -1243,7 +1312,8 @@ fn a_break_with_its_line_in_the_done_ticket_passes() {
     assert!(
         outcome.summary.ends_with(
             "**Pass:** ticket 2100 has a `Breaking:` line for shuyi-core.\n\n\
-             **Book:** ticket 2100's notes say: Book: none, the hash is not in the book.\n"
+             **Book:** ticket 2100's notes say: Book: none, the hash is not in the book.\n\n\
+             **Skills:** ticket 2100's notes say: Skills: none, no skill names the hash.\n"
         ),
         "{}",
         outcome.summary
@@ -1266,10 +1336,16 @@ fn a_break_without_its_line_fails() {
         ..Options::default()
     };
     let outcome = run(&root, &options, &breaking_run(&root));
-    // Its notes have no `Book:` line either.
-    assert_eq!(outcome.errors.len(), 2, "{:?}", outcome.errors);
+    // Its notes have no `Book:` or `Skills:` line either.
+    assert_eq!(outcome.errors.len(), 3, "{:?}", outcome.errors);
     assert!(outcome.errors[0].contains("no `Breaking:` line naming shuyi-core"));
     assert!(outcome.errors[1].contains("have no `Book:` line"));
+    assert!(outcome.errors[2].contains("have no `Skills:` line"));
+    assert!(
+        outcome.summary.contains("**Skills, fail:**"),
+        "{}",
+        outcome.summary
+    );
     assert!(outcome.summary.contains("**Fail:**"), "{}", outcome.summary);
     assert!(
         outcome.summary.contains("**Book, fail:**"),
@@ -1291,7 +1367,8 @@ fn a_break_of_the_contracts_schemas_needs_a_line_naming_shuyi_cli() {
     .unwrap();
     fs::write(
         root.join("tickets/done/2100-a.md"),
-        "## Completion notes\n\nBreaking: shuyi-core: state_hash: gone\n\nBook: none, a test\n",
+        "## Completion notes\n\nBreaking: shuyi-core: state_hash: gone\n\nBook: none, a test\n\
+         Skills: none, a test\n",
     )
     .unwrap();
     let options = Options {
@@ -1336,14 +1413,17 @@ fn a_run_reads_the_books_change_from_git() {
     };
     let fake = breaking_run(&root).answer(
         "head: git diff --name-only abc123",
-        Ok(ok("crates/core/src/lib.rs\nsite/snippets/src/rules.rs\n")),
+        Ok(ok(
+            "crates/core/src/lib.rs\nsite/snippets/src/rules.rs\nskills/shuyi-test/SKILL.md\n",
+        )),
     );
     let outcome = run(&root, &options, &fake);
     assert!(outcome.errors.is_empty(), "{:?}", outcome.errors);
     assert!(
         outcome.summary.ends_with(
             "**Book:** the book changed with the public API (1 file(s) under \
-             site/content/learn/ or site/snippets/).\n"
+             site/content/learn/ or site/snippets/).\n\n\
+             **Skills:** the skill pack changed with the public API (1 file(s) under skills/).\n"
         ),
         "{}",
         outcome.summary
@@ -2233,7 +2313,8 @@ fn a_break_in_an_added_crate_needs_its_line_and_the_books() {
         .unwrap();
         let outcome = run(&root, &options, &break_in(&root, krate, item));
         assert_eq!(outcome.label, Some(Label::Breaking));
-        assert_eq!(outcome.errors.len(), 2, "{:?}", outcome.errors);
+        // The break, the book and the skills.
+        assert_eq!(outcome.errors.len(), 3, "{:?}", outcome.errors);
         assert!(
             outcome.errors[0].contains(&format!("no `Breaking:` line naming {krate}")),
             "{:?}",
@@ -2250,7 +2331,8 @@ fn a_break_in_an_added_crate_needs_its_line_and_the_books() {
             root.join("tickets/done/2100-a.md"),
             format!(
                 "## Completion notes\n\nBreaking: {krate}: `{item}`: call another.\n\
-                 Book: none, the book doesn't name it.\n"
+                 Book: none, the book doesn't name it.\n\
+                 Skills: none, no skill names it.\n"
             ),
         )
         .unwrap();
@@ -2282,9 +2364,14 @@ fn an_addition_to_an_added_crate_needs_the_book() {
             .with_listing("head", krate, &format!("pub fn {item}()\n"));
         let outcome = run(&root, &options, &fake);
         assert_eq!(outcome.label, Some(Label::Added));
-        assert_eq!(outcome.errors.len(), 1, "{:?}", outcome.errors);
+        assert_eq!(outcome.errors.len(), 2, "{:?}", outcome.errors);
         assert!(
             outcome.errors[0].contains("have no `Book:` line"),
+            "{:?}",
+            outcome.errors
+        );
+        assert!(
+            outcome.errors[1].contains("have no `Skills:` line"),
             "{:?}",
             outcome.errors
         );

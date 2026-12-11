@@ -1,10 +1,14 @@
 # ADR-0062: The Playdate backend: a C shim, a one-bit look in the frame's `Look`, and a game's library built as a static library
 
-- **Status:** Accepted; extends ADR-0008 §2 and ADR-0024
+- **Status:** Accepted
 - **Date:** 2026-10-30
 - **Related tickets:** 3010 (this), 3006 (one-bit frames), 3007 (the
   pack's one-bit pictures), 3011 (the device), 3028 (the stack), 3029
   (audio), 2410 (the buttons' names)
+- **Extends:** ADR-0024
+- **Amends:** ADR-0008 §2 (its "over the MIT `playdate` crates": a C shim)
+- **Governs:** `crates/playdate/`, `docs/platform-backends.md`,
+  `crates/cli/src/export/playdate.rs`
 
 ## Context
 

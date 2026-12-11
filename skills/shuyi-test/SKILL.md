@@ -197,7 +197,7 @@ colours or the frame's text.
 
 A puzzle's levels are proved in the game's tools' `check`, so
 `cargo shuyi check` fails on a level no line wins. The engine's level
-solver, `shuyi::core::solve(&start, goal, Limits::DEFAULT)`, searches
+solver, `shuyi::core::prelude::solve(&start, goal, Limits::DEFAULT)`, searches
 every line from the level's start, shortest first, for an outcome `goal`
 accepts (the state must be `Clone + Eq + Serialize`). It answers:
 
@@ -212,7 +212,7 @@ accepts (the state must be `Clone + Eq + Serialize`). It answers:
   than in `Exhausted`.
 
 A state with a turn number and no luck gets a key: implement
-`shuyi::core::SearchKey` (`type Key: Serialize + Eq`, ordered maps and
+`shuyi::core::prelude::SearchKey` (`type Key: Serialize + Eq`, ordered maps and
 sets only; `fn search_key(&self) -> Self::Key`) with everything
 `legal_commands`, `apply` and `outcome` read and nothing they don't, and
 call `solve_keyed` with the same arguments. Each place is searched once,

@@ -1,8 +1,11 @@
 # ADR-0002: Inherited rules: layers, determinism, skins, actions, tests, licenses
 
-- **Status:** Accepted; §2 extended by ADR-0143 (the RNG's outputs are frozen); extended by ADR-0008 (platform backends)
+- **Status:** Accepted
 - **Date:** 2026-10-14
 - **Related tickets:** 2001; the game's 1101–1118, 1131
+- **Governs:** `tools/layers.ron`, `crates/xtask/src/layers.rs`,
+  `crates/core/`, `crates/assets/`, `crates/ui/`, `crates/app/`,
+  `crates/cli/`, `deny.toml`, `THIRD_PARTY_ASSETS.md`
 
 ## Context
 

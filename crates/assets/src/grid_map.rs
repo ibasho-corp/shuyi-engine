@@ -170,6 +170,7 @@ impl MapLook {
 /// A map's legend: tile character → terrain id as written, and what each
 /// resolved to.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Legend<T> {
     /// Character → terrain id, as written in the file.
     pub names: BTreeMap<char, String>,
@@ -213,6 +214,7 @@ impl<T: Copy + PartialEq> Legend<T> {
 /// legend it was written with (for printing it back) and its look.
 #[doc(alias = "TileMap")]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct GridMap<T, F> {
     /// The map's display name.
     pub name: String,
@@ -225,6 +227,33 @@ pub struct GridMap<T, F> {
     /// How the map looks.
     #[serde(with = "look_in_full")]
     pub look: MapLook,
+}
+
+impl<T, F> GridMap<T, F> {
+    /// The map `name` of the terrains `tiles` and the features `features`,
+    /// with an empty legend and the default look.
+    #[must_use]
+    pub fn new(name: impl Into<String>, tiles: Grid<T>, features: BTreeMap<Pos, F>) -> Self {
+        Self {
+            name: name.into(),
+            tiles,
+            features,
+            legend: Legend::default(),
+            look: MapLook::default(),
+        }
+    }
+
+    /// This map, its legend `legend`.
+    #[must_use]
+    pub fn with_legend(self, legend: Legend<T>) -> Self {
+        Self { legend, ..self }
+    }
+
+    /// This map, its look `look`.
+    #[must_use]
+    pub fn with_look(self, look: MapLook) -> Self {
+        Self { look, ..self }
+    }
 }
 
 /// A map's look in a map's serde form (a baked map, `pack`): every field,

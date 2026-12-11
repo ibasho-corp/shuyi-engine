@@ -1,11 +1,14 @@
 # ADR-0041: The module catalog: concerns as data, metadata answers as pairs, and `modules` and `add` reading the engine the game builds with
 
-- **Status:** Accepted; §2 extended by ADR-0192 (a module's engine versions are its `shuyi` requirement, not a metadata field); extends ADR-0009 §2, §4 and §6 and ADR-0040 §5
+- **Status:** Accepted
 - **Date:** 2026-10-23
 - **Related tickets:** 2003 (this), 2501 (the composer), 2502 (the wizard),
   2526 (outside crates), 1134 (the skill pack), 3017 (`needs`)
 - **Extends:** ADR-0009 §2, §4 and §6 (concerns, what a module ships with,
   turning one on), ADR-0040 §5 (formats are the game's call)
+- **Governs:** `docs/modules.ron`, `docs/modules.md`,
+  `crates/cli/src/catalog.rs`, `crates/xtask/src/modules.rs`,
+  `crates/cli/src/contract/modules.rs`, `crates/cli/src/contract/add.rs`
 
 ## Context
 

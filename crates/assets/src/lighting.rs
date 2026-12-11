@@ -134,12 +134,19 @@ fn to_channel(v: f32) -> u8 {
 
 /// Every light, by name.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Lighting {
     /// The lights by name.
     pub lights: BTreeMap<String, Light>,
 }
 
 impl Lighting {
+    /// The lights `lights`, by name.
+    #[must_use]
+    pub const fn new(lights: BTreeMap<String, Light>) -> Self {
+        Self { lights }
+    }
+
     /// The light called `name`.
     pub fn get(&self, name: &str) -> Option<Light> {
         self.lights.get(name).copied()

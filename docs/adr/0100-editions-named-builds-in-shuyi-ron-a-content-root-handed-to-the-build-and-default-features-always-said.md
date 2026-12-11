@@ -1,8 +1,14 @@
 # ADR-0100: Editions: named builds in shuyi.ron, a content root handed to the build, and default features always said
 
-- **Status:** Accepted; builds on ADR-0070 and ADR-0096
+- **Status:** Accepted; builds on ADR-0070
 - **Date:** 2026-11-10
 - **Related tickets:** 3082, 3081, 3075, 3085
+- **Extends:** ADR-0096 (its Cargo resolution also refuses an edition's
+  `never_features`)
+- **Governs:** `crates/cli/src/export.rs`,
+  `crates/cli/src/export/identity.rs`,
+  `templates/shuyi-default/base/crates/game/src/lib.rs`,
+  `templates/shuyi-default/base/crates/game/build.rs`
 
 ## Context
 

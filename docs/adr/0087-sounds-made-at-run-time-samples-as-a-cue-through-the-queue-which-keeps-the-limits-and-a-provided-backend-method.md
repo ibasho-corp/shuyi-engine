@@ -1,11 +1,14 @@
 # ADR-0087: Sounds made at run time: samples as a cue through the queue, which keeps the limits, and a provided backend method
 
-- **Status:** Accepted; extends ADR-0063 (the shared player's `Backend`)
+- **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 2249 (this), 2780 (the DOOM port, its first user),
   2225 (sound effects rendered at load, as an asset), 3079 (removing
   quad-snd, parked), 2363 and 2379 (positional sound and pitch per play,
   parked)
+- **Extends:** ADR-0063 (the shared player's `Backend`)
+- **Governs:** `crates/ui/src/audio/samples.rs`,
+  `crates/platform/src/audio.rs`, `crates/ui/src/audio/added.rs`
 
 ## Context
 

@@ -3,7 +3,11 @@
 // book's snippets (site/snippets/) and the skill pack's worked examples
 // (skills/). `cargo xtask check-imports` (crates/xtask/src/imports.rs)
 // reads each `.rs` file's `use` trees and the paths in its code, and CI's
-// `layers` job runs it.
+// `layers` job runs it. It reads the words a game learns from too (ticket
+// 2877): each code span and `rust` block of the book's pages
+// (site/content/learn/book/) and the skill pack's (skills/), where a crate's
+// root and one name its prelude re-exports (`shuyi_core::Arena`) passes as
+// well. An entry's `in` names a page as it names a file.
 //
 // A path under a prelude passes. Any other engine path passes only under an
 // entry of `allowed`, in the files or folders of its `in` (every file read,
@@ -40,8 +44,9 @@
                 "examples/hello-grid/src/app_info.rs",
                 "examples/snake/src/app_info.rs",
                 "examples/trails/src/app_info.rs",
+                "site/content/learn/book/targets-and-export.md",
             ],
-            why: "`cargo shuyi app-info` writes these files and checks them equal: a new spelling there would mark every game's file out of date",
+            why: "`cargo shuyi app-info` writes these files and checks them equal: a new spelling there would mark every game's file out of date, and the targets chapter says what it writes",
         ),
         // The backend and the targets' entry points.
         (
@@ -50,13 +55,19 @@
                 "examples/hello-grid/src",
                 "templates/shuyi-default/base/crates/game/src/lib.rs",
                 "site/snippets/src/preview.rs",
+                "site/content/learn/book/assets-and-formats.md",
+                "site/content/learn/book/games-and-screens.md",
+                "site/content/learn/book/targets-and-export.md",
+                "skills/shuyi-dialogue",
+                "skills/shuyi-new-game",
+                "skills/shuyi-ship",
             ],
-            why: "the macroquad backend's start and its options (a window, the page, the watched files): a program's `main` and its preview name it; a game's screens never do",
+            why: "the macroquad backend's start and its options (a window, the page, the watched files, the pack beside the program, the recipient's code): a program's `main` and its preview name it, and the pages that teach a program's start; a game's screens never do",
         ),
         (
             path: "shuyi_playdate",
-            in: ["examples/hello-grid/src/playdate.rs"],
-            why: "the Playdate backend's entry point, in the one file a Playdate build adds",
+            in: ["examples/hello-grid/src/playdate.rs", "site/content/learn/book/targets-and-export.md"],
+            why: "the Playdate backend's entry point, in the one file a Playdate build adds and the targets chapter that shows it",
         ),
         (
             path: "shuyi_alloc_count",
@@ -79,6 +90,14 @@
             path: "shuyi::assets::ron",
             in: ["examples/hello-grid/src/lib.rs", "examples/snake/src/lib.rs", "examples/trails/src/lib.rs", "site/snippets/src/assets.rs"],
             why: "the RON format a game's own file kind is read with, where it registers that kind",
+        ),
+        (
+            path: "shuyi::assets::json",
+            why: "a table of the game's own kind read from JSON (`Json<T>`), behind the assets' `json` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
+        ),
+        (
+            path: "shuyi::assets::csv",
+            why: "a table of the game's own kind read from CSV or TSV rows (`Csv<T, R>`), behind the assets' `csv` feature a game turns on itself, named by its module where it registers that kind, as `shuyi::assets::ron` is",
         ),
         (
             path: "shuyi::assets::palette",
@@ -131,8 +150,8 @@
         ),
         (
             path: "shuyi_assets::grid_map",
-            in: ["templates/shuyi-default/stages/top-down-grid/crates/rules"],
-            why: "the map file a rules crate reads its board from: the rules crate depends on `shuyi-core` and `shuyi-assets`, not on `shuyi`, so the grid prelude is out of its reach and `shuyi-assets` has no prelude",
+            in: ["templates/shuyi-default/stages/top-down-grid/crates/rules", "skills/shuyi-stage-grid"],
+            why: "the map file a rules crate reads its board from, as the shuyi-stage-grid skill teaches: the rules crate depends on `shuyi-core` and `shuyi-assets`, not on `shuyi`, so the grid prelude is out of its reach and `shuyi-assets` has no prelude",
         ),
         (
             path: "shuyi_assets::ContentError",
@@ -141,7 +160,7 @@
         ),
         (
             path: "shuyi_assets::golden",
-            in: ["examples/hello-grid/tests/golden.rs", "examples/snake/tests/golden.rs", "examples/trails/tests/golden.rs", "examples/trails/tests/room.rs"],
+            in: ["examples/hello-grid/tests/golden.rs", "examples/snake/tests/golden.rs", "examples/trails/tests/golden.rs", "examples/trails/tests/room.rs", "site/content/learn/book/testing.md"],
             why: "the golden table, behind the assets' `golden` feature a game's golden test turns on",
         ),
         // Online play (ticket 2789, ADR-0155).
@@ -183,7 +202,7 @@
         ),
         (
             path: "shuyi::ui::dialogue",
-            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "skills/shuyi-dialogue"],
+            in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
             why: "the dialogue player, its text box and its preview, named by their module where a game talks",
         ),
         (
@@ -198,23 +217,43 @@
         ),
         (
             path: "shuyi::ui::widgets",
-            in: ["examples/hello-grid/src", "skills/shuyi-dialogue"],
-            why: "the menu widget and its views, named by their module in the screens that show a menu",
+            in: [
+                "examples/hello-grid/src",
+                "site/content/learn/book/assets-and-formats.md",
+                "site/content/learn/book/box-pusher/06-levels.md",
+                "site/content/learn/book/games-and-screens.md",
+                "skills/shuyi-dialogue",
+                "skills/shuyi-screen",
+            ],
+            why: "the menu widget and its views, a list's focus, a question box, name entry and word wrap, named by their module in the screens that show them and the pages that list them",
         ),
         (
             path: "shuyi::ui::screens",
-            in: ["examples/hello-grid"],
-            why: "the engine's ready-made options, key and profile screens, which a game that keeps its own menu builds on",
+            in: [
+                "examples/hello-grid",
+                "site/content/learn/book/actions.md",
+                "site/content/learn/book/games-and-screens.md",
+                "site/content/learn/book/saves-and-settings.md",
+                "skills/shuyi-input",
+                "skills/shuyi-screen",
+            ],
+            why: "the engine's ready-made options, key and profile screens, which a game that keeps its own menu builds on and the pages that list them name",
         ),
         (
             path: "shuyi::ui::settings",
-            in: ["examples/hello-grid", "site/snippets/src/saves.rs"],
+            in: ["examples/hello-grid", "site/snippets/src/saves.rs", "site/content/learn/book/saves-and-settings.md"],
             why: "the settings' file and its fields, where a game keeps settings of its own, as the saves chapter shows",
         ),
         (
             path: "shuyi::ui::storage",
-            in: ["examples/hello-grid/tests/it/options.rs", "site/snippets/src/saves.rs"],
-            why: "the storage and its save bundle, which the saves chapter and a test of a save name",
+            in: [
+                "examples/hello-grid/tests/it/options.rs",
+                "site/snippets/src/saves.rs",
+                "site/content/learn/book/box-pusher/07-save.md",
+                "site/content/learn/book/saves-and-settings.md",
+                "skills/shuyi-screen",
+            ],
+            why: "the storage and its save bundle, which the saves chapter, the tutorial's save step and a test of a save name",
         ),
         (
             path: "shuyi::ui::profiles",
@@ -229,9 +268,13 @@
                 "examples/trails/src/screens.rs",
                 "examples/trails/tests/it/snapshot.rs",
                 "site/snippets/src/frame.rs",
+                "site/content/learn/book/actions.md",
+                "site/content/learn/book/frame-and-skins.md",
+                "skills/shuyi-input",
+                "skills/shuyi-screen",
                 "templates/shuyi-default",
             ],
-            why: "the frame's painted items, the palette and the one-bit raster: a skin and a test of a look name them (graphics are a skin, ADR-0002 §4); a screen paints through the prelude's glyph buffer",
+            why: "the frame's painted items, the palette, the key caps, the atlas and the one-bit raster: a skin, a test of a look and the pages on skins name them (graphics are a skin, ADR-0002 §4); a screen paints through the prelude's glyph buffer",
         ),
         (
             path: "shuyi::ui::debug",
@@ -249,8 +292,11 @@
                 "examples/hello-grid/src",
                 "site/snippets",
                 "templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs",
+                "site/content/learn/book/actions.md",
+                "skills/shuyi-input",
+                "skills/shuyi-screen",
             ],
-            why: "how the controls fit a target and a key's name: a game's tools and the actions chapter name them (rule 8: text names keys through the keymap)",
+            why: "how the controls fit a target, a key's name and the UI actions a screen reacts to: a game's tools and the actions chapter name them (rule 8: text names keys through the keymap)",
         ),
         (
             path: "shuyi::ui::tick",
@@ -261,6 +307,8 @@
                 "examples/trails/src/screens.rs",
                 "examples/trails/src/rules.rs",
                 "site/snippets/src/rules.rs",
+                "site/content/learn/book/rules-as-commands.md",
+                "skills/shuyi-stage-field",
             ],
             why: "the tick driver, which a tick game's one screen of play runs its steps through, and `ActionIds`, the id a step's input gives an action, which its rules read and its playtest's pilots give",
         ),
@@ -357,13 +405,13 @@
         // exercise.
         (
             path: "shuyi_cli::frame_png",
-            in: ["examples/hello-grid", "examples/snake/tests/it/files.rs", "examples/trails/tests/it/files.rs"],
-            why: "`frame-png`'s own functions (its arguments and its run), which the tests of the tools call; its scripts and shots are in `shuyi_cli::prelude`",
+            in: ["examples/hello-grid", "examples/snake/tests/it/files.rs", "examples/trails/tests/it/files.rs", "site/content/learn/book/testing.md", "skills/shuyi-ship"],
+            why: "`frame-png`'s own functions (and its preview's and its kept shots' checks) (its arguments and its run), which the tests of the tools call; its scripts and shots are in `shuyi_cli::prelude`",
         ),
         (
             path: "shuyi_cli::contract",
-            in: ["examples/hello-grid/tests/it/contract.rs", "examples/hello-grid/tests/it/playtest.rs"],
-            why: "the contract's own test: it reads each operation's module (`new`, `doctor`, `perf`, `Op`), past the operations a game's tests call",
+            in: ["examples/hello-grid/tests/it/contract.rs", "examples/hello-grid/tests/it/playtest.rs", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-test"],
+            why: "the contract's own test: it reads each operation's module (`new`, `doctor`, `perf`, `Op`), past the operations a game's tests call; the pages on the contract name the module whole",
         ),
         (
             path: "shuyi_cli::font_atlas",
@@ -379,6 +427,98 @@
             path: "shuyi_cli::app_info",
             in: ["site/snippets/src/targets.rs"],
             why: "`app-info`'s check, which the targets chapter shows",
+        ),
+        // Modules and items the book's pages and the skills name in their
+        // words (ticket 2877): read as code, each allowed where a page names
+        // it, with why no prelude holds it.
+        (
+            path: "shuyi::core",
+            in: [
+                "site/content/learn/book/box-pusher/03-walk.md",
+                "site/content/learn/book/box-pusher/04-push.md",
+                "site/content/learn/book/box-pusher/05-undo.md",
+            ],
+            why: "the tutorial's steps (`site/tutorial/`, which the check doesn't read yet) import `Pos`, `TurnRules` and `History` from the core's root, and each chapter says the line to add as its step's code writes it: the two move to the prelude together (2879)",
+        ),
+        (
+            path: "shuyi::assets::ron_text",
+            in: ["site/content/learn/book/assets-and-formats.md"],
+            why: "edits to a RON file that keep its comments, a tool's job (adding a level to a list): no screen or rule names it",
+        ),
+        (
+            path: "shuyi::assets::credits",
+            in: ["skills/shuyi-ship"],
+            why: "the credits file and the licenses it allows, which a game's credits screen and its ship check read, named by their module",
+        ),
+        (
+            path: "shuyi::assets::corners",
+            in: ["site/content/learn/book/frame-and-skins.md", "skills/shuyi-import-art"],
+            why: "a tileset's corner pieces built from a recipe, behind the assets' `corners` feature a game turns on itself, named by their module where a game's tools build the sheet",
+        ),
+        (
+            path: "shuyi::assets::parts",
+            in: ["skills/shuyi-import-art"],
+            why: "a picture built from parts, behind the assets' `parts` feature, named by its module whose docs hold a file",
+        ),
+        (
+            path: "shuyi_cli::corners",
+            in: ["site/content/learn/book/frame-and-skins.md", "skills/shuyi-import-art"],
+            why: "the check a game's test keeps a corner sheet equal to its recipe with, one tool's module as `shuyi_cli::frame_png` is",
+        ),
+        (
+            path: "shuyi::core::ease",
+            in: ["site/content/learn/book/frame-and-skins.md", "skills/shuyi-animate"],
+            why: "the ease curves' module, whose docs list every curve beside other engines' names, and a tween's `Repeat`; `Ease`, `Family` and `Tween` are in the core's prelude",
+        ),
+        (
+            path: "shuyi::ui::ease",
+            in: ["skills/shuyi-animate"],
+            why: "the same curves in floats, for a skin that eases a fraction: no rule names it",
+        ),
+        (
+            path: "shuyi_core::timer",
+            in: [
+                "site/content/learn/book/rules-as-commands.md",
+                "skills/shuyi-animate",
+                "skills/shuyi-stage-field",
+                "skills/shuyi-stage-grid",
+            ],
+            why: "the timers' module, the home of `Countdown` and `Every` (in the core's prelude) and of `ms_from_steps`, which a skin turns a step into time with",
+        ),
+        (
+            path: "shuyi_core::bots::weigh",
+            in: ["skills/shuyi-balance-bots"],
+            why: "a persona's weights, which only a game whose bots play as kinds of player names",
+        ),
+        (
+            path: "shuyi_core::threat",
+            in: ["skills/shuyi-balance-bots"],
+            why: "the tactics of a planning bot (what a foe can strike next turn, the forecasts), which only a game whose bots plan names",
+        ),
+        (
+            path: "shuyi::core::story",
+            in: ["skills/shuyi-dialogue"],
+            why: "a story's tests (`Test::parse`, `holds`), which a game's own code that tests a story names beside `StoryState`, in the prelude",
+        ),
+        (
+            path: "shuyi::procgen",
+            in: ["skills/shuyi-procgen"],
+            why: "the procgen module, a game's own choice behind its feature, named by its module as the dialogue's is",
+        ),
+        (
+            path: "shuyi_core::Fixed",
+            in: ["skills/shuyi-procgen"],
+            why: "a fixed-point number of another scale than `Fx` (in the prelude), which a noise sample is (`Fixed<16>`)",
+        ),
+        (
+            path: "shuyi_core::rng::mix_at",
+            in: ["skills/shuyi-procgen"],
+            why: "the seed mixer a level generator draws a floor's seed with: no rule of play names it",
+        ),
+        (
+            path: "shuyi::ui::PlatformFacts",
+            in: ["site/content/learn/book/targets-and-export.md"],
+            why: "the target's facts, which a screen reads as `ctx.platform` and never names: the targets chapter names the type to say what it holds",
         ),
     ],
 )

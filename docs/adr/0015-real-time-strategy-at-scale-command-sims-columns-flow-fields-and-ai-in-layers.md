@@ -8,10 +8,12 @@
   (lockstep), 2003 (the catalog), 2004 (guides), 2201 (formats), 2501
   (templates), 3008 (budgets), 3009 (bots think in slices), 3013 (the
   Steam Deck), 3017 (capabilities and needs)
-- **Extends:** ADR-0003 §2 (two kinds of simulation) with a third shape,
-  and answers ADR-0003 §4's open question for this module; ADR-0006
-  (lockstep over a tick game); ADR-0008 §6 (budgets, thinking in work
-  units); ADR-0009 (modules)
+- **Extends:** ADR-0003 §2 (a third shape of simulation: command sims), §4
+  (its open question answered for this module); ADR-0006 (lockstep over a
+  tick game); ADR-0008 §6 (budgets, thinking in work units); ADR-0009
+  (modules; the *Kind of game* concern)
+- **Governs:** `docs/modules.ron`, `docs/guides/rts.md`,
+  `crates/core/src/path.rs`
 
 ## Context
 

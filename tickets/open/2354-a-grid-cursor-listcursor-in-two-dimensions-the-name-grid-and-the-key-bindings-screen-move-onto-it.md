@@ -136,11 +136,11 @@ None.
   `focus`, `is_on_switch`, `view` and `row_view` read the cursor's
   focus, and the hand-written `Debug` and `Clone` impls show and copy
   the cursor in place of `row` and `slot`.
-- **Either order with 2346** (names in any language): if 2346 is done,
-  `NameEntry` has pages, rows with cells left out (so of different
-  widths) and a Page cell. Turning a page calls `set_widths` with the
-  new page's widths, then `set_focus` on its Page cell. If 2346 is not
-  done, it puts its pages on `GridCursor` (its text says so).
+- **From 2346 (done):** `NameEntry` has pages (`with_pages`, `page`),
+  rows with cells left out (so of different widths) and a Page cell,
+  and keeps its own cursor (`at`). Its page turn (`turn_page`) moves
+  onto `GridCursor`: `set_widths` with the new page's widths, then
+  `set_focus` on its Page cell.
 - The `widgets` module docs (`crates/ui/src/widgets.rs`) name the grid
   cursor.
 
@@ -175,8 +175,8 @@ ADR-0039: `GridCursor` has private fields and constructors, as
 1. Read `widgets/list.rs` and its tests, `name_entry.rs` and its tests,
    and `key_bindings.rs` (`move_row`, `move_across`, `restore_row`,
    `switch_row`, `focus`, `is_on_switch`, `view`, `row_view`, and the
-   `Debug` and `Clone` impls) and its tests. Check whether 2355 and
-   2346 are done.
+   `Debug` and `Clone` impls) and its tests. Check whether 2355 is
+   done.
 2. Add `UiAction::dir` with a unit test, unless 2355 added it, and use
    it in `toy/grid.rs`.
 3. Write `GridCursor` and `GoalColumn` in `widgets/grid_cursor.rs`,
@@ -186,7 +186,7 @@ ADR-0039: `GridCursor` has private fields and constructors, as
 4. Move `NameEntry` onto it, then `KeyBindingsScreen`, running their
    tests after each. A test that fails means the move changed
    behaviour: fix the code, not the test.
-5. If 2346 is done, move its page turn onto `set_widths` and
+5. Move `NameEntry::turn_page` (2346) onto `set_widths` and
    `set_focus`.
 6. Update `widgets.rs`'s docs, and run the gates.
 

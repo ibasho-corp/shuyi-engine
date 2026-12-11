@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3703", "3516"]
+blocked_by: ["3703", "3516", "3917"]
 nick_input: none
 completed:
 ---
@@ -54,7 +54,7 @@ gets a read id, and a call that changes state must quote one. A read id
 expires at the next `compacted` journal event (written by the harness's
 compaction hook) and after 25 state-changing calls, so a summary that
 kept an old id is still refused, and a client with no hook rereads at
-least every 25 calls (ADR-0187 §4). 3516 gives the engine's decisions ids and a
+least every 25 calls (ADR-0187 §4). 3917 gives the engine's decisions ids and a
 standing-rules page; this ticket reads it.
 
 **Either order with 3730:** if 3730 is done, `status` shows the

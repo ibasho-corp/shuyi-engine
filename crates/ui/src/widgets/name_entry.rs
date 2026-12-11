@@ -7,9 +7,22 @@
 //! letter grid instead ([`NameEntry`]) with the cursor and Confirm, like
 //! a console's naming screen.
 //!
-//! Name rules for both ([`NameRules`]): letters (A-Z, a-z), `-`, `'`,
-//! digits where the rules allow them, and single spaces between words, at
-//! most so many characters, not blank.
+//! Name rules for both ([`NameRules`]): letters of any language that the
+//! game's font draws ([`Ctx::font_chars`]: "Zoë", "José", "ゆき"), `-`,
+//! `'`, digits where the rules allow them, and single spaces between words,
+//! at most so many cells (a wide letter counts two), not blank. Symbols and
+//! punctuation (`×`, `÷`, `!`) are refused. A name already saved is kept as
+//! it is: the rules apply only to what is typed.
+//!
+//! The grid shows the pages of the language's pack
+//! ([`Ctx::name_grid`]: `Latin`, `Accented`, a pack's own letters), turned
+//! by its Page cell; a cell whose letter the font doesn't draw is left out.
+//!
+//! The typing box marks that it takes typed text ([`Ctx::takes_text`]), so
+//! a platform turns its input method (IME) on only then, and its skin says
+//! where the caret is ([`GlyphBuffer::set_text_caret`]).
+//!
+//! [`GlyphBuffer::set_text_caret`]: crate::frame::GlyphBuffer::set_text_caret
 //!
 //! Neither decides what Cancel means: they report it ([`NameEvent::Cancel`])
 //! and the screen closes the box, or asks first. The name is the screen's
@@ -31,6 +44,7 @@ pub mod glyph;
 use crate::prelude::*;
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
+use shuyi_assets::lang::{GridPage, text_width};
 
 use crate::audio::MenuSound;
 use crate::ctx::{Ctx, GameData};
@@ -45,6 +59,8 @@ pub const SPACE: &str = "name_entry.grid.blank";
 pub const DELETE: &str = "name_entry.grid.delete";
 /// The text key of the cell that closes the name grid.
 pub const DONE: &str = "name_entry.grid.done";
+/// The text key of the cell that turns to the grid's next page.
+pub const PAGE: &str = "name_entry.grid.page";
 /// The text key of the typing box's hint.
 pub const TYPE_HINT: &str = "name_entry.type_hint";
 /// The text key of the help line while the name grid is open.
@@ -53,27 +69,36 @@ pub const HELP_GRID: &str = "name_entry.help.grid";
 /// What a name may hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct NameRules {
-    /// The most characters.
+    /// The most cells it takes, a wide letter two
+    /// ([`text_width`] over [`Ctx::widths`]).
     pub max_chars: usize,
     /// Whether digits are allowed (and the grid has a row of them).
     pub digits: bool,
 }
 
 impl NameRules {
-    /// Whether `c` may go at the end of `name`.
-    fn allows(self, name: &str, c: char) -> bool {
-        match c {
-            _ if name.chars().count() >= self.max_chars => false,
+    /// Whether `c` may go at the end of `name`, typed in `ctx`: a letter
+    /// of any language ([`char::is_alphabetic`]) the game's font draws
+    /// ([`Ctx::font_draws`]), `-`, `'`, an ASCII digit if the rules allow
+    /// digits, or a space after a word; and the name then no wider than
+    /// [`max_chars`](Self::max_chars) cells ([`Ctx::widths`]).
+    pub fn allows<G: GameData>(self, name: &str, c: char, ctx: &Ctx<G>) -> bool {
+        let kind_ok = match c {
             ' ' => !name.is_empty() && !name.ends_with(' '),
+            '-' | '\'' => true,
             c if c.is_ascii_digit() => self.digits,
-            c => c.is_ascii_alphabetic() || c == '-' || c == '\'',
-        }
+            c => c.is_alphabetic() && ctx.font_draws(c),
+        };
+        let mut one = [0; 4];
+        let widths = ctx.widths();
+        let width = text_width(name, widths) + text_width(c.encode_utf8(&mut one), widths);
+        kind_ok && width <= self.max_chars
     }
 }
 
-/// Adds `c` to `name` if `rules` allow it.
-fn add_char(name: &mut String, c: char, rules: NameRules) -> bool {
-    let ok = rules.allows(name, c);
+/// Adds `c` to `name` if `rules` allow it in `ctx`.
+fn add_char<G: GameData>(name: &mut String, c: char, rules: NameRules, ctx: &Ctx<G>) -> bool {
+    let ok = rules.allows(name, c, ctx);
     if ok {
         name.push(c);
     }
@@ -121,14 +146,25 @@ impl NameBox {
 
     /// One frame: the characters typed, then the text box's keys. Actions
     /// are ignored. A character the rules refuse sounds denied; typing
-    /// makes no sound. Cancel makes none either: it is the screen's.
+    /// makes no sound. Cancel makes none either: it is the screen's. While
+    /// the box stays open it marks that it takes typed text
+    /// ([`Ctx::takes_text`]).
     pub fn handle<G: GameData>(
         &mut self,
         input: &FrameInput<G::Action>,
         ctx: &mut Ctx<G>,
     ) -> NameEvent {
+        let event = self.typed(input, ctx);
+        if event == NameEvent::Open {
+            ctx.takes_text();
+        }
+        event
+    }
+
+    /// [`handle`](Self::handle) without the mark.
+    fn typed<G: GameData>(&mut self, input: &FrameInput<G::Action>, ctx: &mut Ctx<G>) -> NameEvent {
         for &c in input.text() {
-            if !add_char(&mut self.name, c, self.rules) {
+            if !add_char(&mut self.name, c, self.rules, ctx) {
                 ctx.audio.menu(MenuSound::Denied);
             }
         }
@@ -164,15 +200,6 @@ impl NameBox {
     }
 }
 
-/// The letters of the name grid, one row each.
-// check-text: not player text
-const LETTER_ROWS: [&str; 4] = [
-    "ABCDEFGHIJKLM",
-    "NOPQRSTUVWXYZ",
-    "abcdefghijklm",
-    "nopqrstuvwxyz",
-];
-
 /// The grid's row of digits, when the rules allow them.
 // check-text: not player text
 const DIGIT_ROW: &str = "0123456789";
@@ -191,6 +218,9 @@ pub enum GridCell {
     Delete,
     /// Closes the grid, keeping the name.
     Done,
+    /// Turns to the grid's next page (after the last, the first): only on
+    /// a grid of more than one page.
+    Page,
 }
 
 impl GridCell {
@@ -201,26 +231,47 @@ impl GridCell {
             GridCell::Space => SPACE,
             GridCell::Delete => DELETE,
             GridCell::Done => DONE,
+            GridCell::Page => PAGE,
         };
         ctx.text(key).to_owned()
     }
 }
 
-/// The name grid's rows: four rows of letters, a row of digits if `rules`
-/// allow them, then `-`, `'`, Blank, Delete and Done.
+/// The name grid's rows: the four rows of the `Latin` page
+/// ([`GridPage::Latin`]), a row of digits if `rules` allow them, then `-`,
+/// `'`, Blank, Delete and Done.
 pub fn grid(rules: NameRules) -> Vec<Vec<GridCell>> {
-    let chars = |row: &str| row.chars().map(GridCell::Char).collect();
-    let mut rows: Vec<Vec<GridCell>> = LETTER_ROWS.iter().map(|r| chars(r)).collect();
+    page_grid(&GridPage::Latin, rules, false, |_| true)
+}
+
+/// The rows of `page`: its letters, a row of digits if `rules` allow them,
+/// then `-`, `'`, Blank, Delete, Page (if `paged`) and Done. A character
+/// `draws` refuses is left out of its row, and a row left empty is left
+/// out.
+fn page_grid(
+    page: &GridPage,
+    rules: NameRules,
+    paged: bool,
+    draws: impl Fn(char) -> bool,
+) -> Vec<Vec<GridCell>> {
+    let chars = |row: &str| -> Vec<GridCell> {
+        row.chars()
+            .filter(|&c| draws(c))
+            .map(GridCell::Char)
+            .collect()
+    };
+    let mut rows: Vec<Vec<GridCell>> = page.rows().into_iter().map(chars).collect();
     if rules.digits {
         rows.push(chars(DIGIT_ROW));
     }
-    rows.push(vec![
-        GridCell::Char('-'),
-        GridCell::Char('\''),
-        GridCell::Space,
-        GridCell::Delete,
-        GridCell::Done,
-    ]);
+    rows.retain(|row| !row.is_empty());
+    let mut bottom = chars("-'");
+    bottom.extend([GridCell::Space, GridCell::Delete]);
+    if paged {
+        bottom.push(GridCell::Page);
+    }
+    bottom.push(GridCell::Done);
+    rows.push(bottom);
     rows
 }
 
@@ -234,6 +285,9 @@ pub struct NameEntry {
     rules: NameRules,
     /// The key its skin records its hit areas under.
     widget: WidgetKey,
+    /// Its pages (at least one), and the one shown.
+    pages: Vec<GridPage>,
+    page: usize,
 }
 
 impl NameEntry {
@@ -242,14 +296,43 @@ impl NameEntry {
     /// ([`Screen::actions`](crate::screen::Screen::actions)).
     pub const ACTIONS: &[UiAction] = crate::input::NAVIGATION;
 
-    /// The grid for `name`, on its first letter.
+    /// The grid for `name`, on its first letter, with one `Latin` page
+    /// ([`with_pages`](Self::with_pages) gives it others).
     pub fn new(name: &str, rules: NameRules) -> Self {
         Self {
             name: name.to_owned(),
             at: (0, 0),
             rules,
             widget: WidgetKey::default(),
+            pages: vec![GridPage::Latin],
+            page: 0,
         }
+    }
+
+    /// The same grid with `pages`, on the first one (the language's:
+    /// [`Ctx::name_grid`]). With more than one, its bottom row has a Page
+    /// cell that turns them; with none, it keeps its one `Latin` page.
+    #[must_use]
+    pub fn with_pages(mut self, pages: Vec<GridPage>) -> Self {
+        if !pages.is_empty() {
+            self.pages = pages;
+            self.page = 0;
+        }
+        self
+    }
+
+    /// The page shown: its place in the pages, from 0.
+    pub fn page(&self) -> usize {
+        self.page
+    }
+
+    /// The rows of the page shown, in `ctx` (its font leaves out what it
+    /// doesn't draw).
+    fn rows<G: GameData>(&self, ctx: &Ctx<G>) -> Vec<Vec<GridCell>> {
+        let page = &self.pages[self.page];
+        page_grid(page, self.rules, self.pages.len() > 1, |c| {
+            ctx.font_draws(c)
+        })
     }
 
     /// The same grid with the widget key `widget` (0 by default): its
@@ -282,7 +365,8 @@ impl NameEntry {
     /// asks to close the grid). Plays the menu sounds, but not Cancel's
     /// closing one: that is the screen's.
     pub fn handle<G: GameData>(&mut self, action: G::Action, ctx: &mut Ctx<G>) -> NameEvent {
-        let rows = grid(self.rules);
+        let rows = self.rows(ctx);
+        self.at = focus_in(self.at, &rows);
         let (row, col) = self.at;
         let width = |r: usize| rows[r].len();
         let moved = match action.ui() {
@@ -329,7 +413,7 @@ impl NameEntry {
         let Some(pointer) = pointer else {
             return NameEvent::Open;
         };
-        let rows = grid(self.rules);
+        let rows = self.rows(ctx);
         let cell_at = |hit: Option<Hit>| {
             let hit = hit.filter(|h| h.widget == self.widget)?;
             let (row, col) = grid_cell(hit.item)?;
@@ -351,11 +435,16 @@ impl NameEntry {
 
     /// Confirm on `cell`. A character the rules refuse (past the most
     /// characters, a space at the start or after another) and Done on a
-    /// blank name are refused.
+    /// blank name are refused. Page turns to the next page, the focus on
+    /// its Page cell.
     fn confirm<G: GameData>(&mut self, cell: GridCell, ctx: &mut Ctx<G>) -> NameEvent {
         let ok = match cell {
-            GridCell::Char(c) => add_char(&mut self.name, c, self.rules),
-            GridCell::Space => add_char(&mut self.name, ' ', self.rules),
+            GridCell::Char(c) => add_char(&mut self.name, c, self.rules, ctx),
+            GridCell::Space => add_char(&mut self.name, ' ', self.rules, ctx),
+            GridCell::Page => {
+                self.turn_page(ctx);
+                true
+            }
             GridCell::Delete => self.name.pop().is_some(),
             GridCell::Done => {
                 if let Some(name) = finished(&self.name) {
@@ -374,19 +463,37 @@ impl NameEntry {
         NameEvent::Open
     }
 
+    /// Shows the next page (after the last, the first), the focus on its
+    /// Page cell.
+    fn turn_page<G: GameData>(&mut self, ctx: &Ctx<G>) {
+        self.page = (self.page + 1) % self.pages.len();
+        let rows = self.rows(ctx);
+        let last = rows.len() - 1;
+        let col = rows[last].iter().position(|&c| c == GridCell::Page);
+        self.at = (last, col.unwrap_or(0));
+    }
+
     /// What the grid shows, titled `title`, for a skin to paint.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>, title: &str) -> GridView {
+        let rows = self.rows(ctx);
         GridView {
             title: title.to_owned(),
             spelled: self.name.clone(),
-            rows: grid(self.rules)
+            rows: rows
                 .iter()
                 .map(|row| row.iter().map(|g| g.label(ctx)).collect())
                 .collect(),
-            focus: self.at,
+            focus: focus_in(self.at, &rows),
             widget: self.widget,
         }
     }
+}
+
+/// `at` kept inside `rows` (none empty): a focus past them, when a font
+/// change left cells out, keeps to the last row and that row's last cell.
+fn focus_in((row, col): (usize, usize), rows: &[Vec<GridCell>]) -> (usize, usize) {
+    let row = row.min(rows.len() - 1);
+    (row, col.min(rows[row].len() - 1))
 }
 
 /// The typing box.
@@ -463,3 +570,6 @@ mod tests;
 
 #[cfg(test)]
 mod pointer_tests;
+
+#[cfg(test)]
+mod lang_tests;

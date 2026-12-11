@@ -12,8 +12,7 @@ metadata:
 **Not built yet.** Shuyi Engine runs rules in fixed steps (`cargo shuyi
 modules` lists `fixed ticks`, under Time, as `ready`), but its free
 movement is planned: it lists `top-down free` and `side view`
-(Perspective) and `movers and drawn clips` (Bodies and motion) as
-`parked`. When they are `ready`, this skill gets its steps and a worked
+(Perspective) and `movers` (Bodies and motion) as `parked`. When they are `ready`, this skill gets its steps and a worked
 example. Until then, don't build a game that needs them without telling
 the person who asked for it.
 
@@ -36,7 +35,7 @@ the person who asked for it.
   this frame as `FrameInput::ticks()`: 0 to 4, and 0 while the game is
   suspended.
 - **Rules in steps.** A stage's rules implement `TickSim`
-  (`shuyi::core::tick`): each step gets a `TickInput`, what the player
+  (`shuyi_core::tick`): each step gets a `TickInput`, what the player
   pressed, held and released, and answers with events. A `TickDriver`
   (`shuyi::ui::tick`) steps them `ticks()` times a frame and gives each
   press and release to one step (`shuyi-input`). A `TickRecord`, a run's
@@ -47,6 +46,17 @@ the person who asked for it.
   state whose maps are ordered.
 - **Tile maps.** `Grid`, `Pos` and `Dir`, and the `.map` text format
   for a map's tiles (`shuyi-stage-grid`).
+- **Fixed point.** Whole numbers with a fraction of a pixel, never
+  floats, in `shuyi_core::prelude`: `Fx`, 1/256 of a pixel, for a
+  position, a speed or a size (`Fx::from_px(3)`, and `floor_px()` for
+  the pixel it lies in); `FxVec2`, a point or a speed (`length`,
+  `normalize`, `scale_toward_zero` for friction); `FxRect`, an area
+  (`overlaps`, `contains`); and `Angle`, a direction in 256 steps a turn,
+  clockwise on the screen (`FxVec2::from_angle`, `Angle::atan2`). The
+  book's *Positions and angles* (`rules-as-commands.md`) says how they
+  round.
+- **Things by id.** `Arena<T>` and `Id<T>`, in `shuyi_core::prelude`:
+  plain structs named by generational ids (step 4).
 - **The tools.** `run`, `scene` and `frame-png` work on any screen.
   `replay` runs a record by the game's own code: a game's tools give it
   with `GameTools::replay`, a hash per step in a `ReplayRun`. The engine
@@ -57,10 +67,9 @@ the person who asked for it.
 
 ## What is coming
 
-Fixed-point numbers for those steps' positions and speeds (whole numbers
-with a fraction of a pixel, never floats). Beside them: tile collision and boxes, movers that step a pixel at a time
-and say what they hit, triggers, a top-down controller as data, and a
-camera that follows with a dead zone and parallax.
+Tile collision and boxes, movers that step a pixel at a time and say
+what they hit, triggers, a top-down controller as data, and a camera
+that follows with a dead zone and parallax.
 
 ## Steps, meanwhile
 
@@ -76,13 +85,17 @@ shape the engine's simulation will take:
    read `dt`: `input.dt()` is how long a frame took, which differs from
    machine to machine. Only a skin reads it, to show motion between
    steps.
-3. **Count in whole numbers.** Positions in pixels, or in parts of a pixel
-   (256 to the pixel) in an `i32`; speeds in those units per step. Time a rule
-   with `shuyi_core::timer`'s `Countdown` and `Every` in the state, advanced by
-   one in each step of `FrameInput::ticks()`: a cooldown of 30 steps is half a
-   second.
+3. **Count in fixed point.** A position is an `FxVec2` and a speed an
+   `FxVec2` per step (`FxVec2::from_px(2, 0)` is two pixels a step), added
+   each step; slow one with `scale_toward_zero`, never `*`, so a speed
+   going left stops as one going right does. A box is an `FxRect`, and a
+   skin draws a thing at `pos.floor_px()`. Time a rule with
+   `shuyi_core::timer`'s `Countdown` and `Every` in the state, advanced by
+   one in each step of `FrameInput::ticks()`: a cooldown of 30 steps is
+   half a second.
 4. **Keep the world's things in an arena.** Motes, enemies and shots are
-   plain structs in a `shuyi_core::Arena<T>`, a field of the state: one
+   plain structs in an `Arena<T>` (`use shuyi_core::prelude::*;` in the
+   rules crate names it), a field of the state: one
    thing names another by the `Id<T>` that `insert` gave, an id of a
    removed thing never names anything again, and `iter` visits them in id
    order on every machine. It saves with the state and hands out the same

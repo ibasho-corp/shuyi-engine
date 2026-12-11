@@ -1,6 +1,6 @@
 # ADR-0040: Modules join a running game: a library first, a `Module` trait with declared hooks, and state by type on the context
 
-- **Status:** Accepted; §3 amended by ADR-0164 (a file reload in a build with debug tools); extended by ADR-0192 (how the extension traits are versioned); extends ADR-0009 §6 and §8 and ADR-0024 §2 and §5
+- **Status:** Accepted
 - **Date:** 2026-10-23
 - **Related tickets:** 2358 (this), 2372 (debug entries), 2220 (hot reload, the first new
   hook), 2003 (the catalog, `shuyi add` and the modules a feature turns
@@ -10,6 +10,8 @@
   parked), 2526 (other people's crates)
 - **Extends:** ADR-0009 §6 and §8 (turning a module on; named, not
   hidden), ADR-0024 §2 and §5 (the platform trait; the system's events)
+- **Governs:** `crates/ui/src/module.rs`, `crates/ui/src/game.rs`,
+  `crates/ui/src/ctx.rs`
 
 ## Context
 

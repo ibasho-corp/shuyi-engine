@@ -303,6 +303,7 @@ impl fmt::Debug for Bake {
 
 /// What [`Bake::bake`] made: the pack, and what went into it.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Baked {
     /// The pack's bytes.
     pub bytes: Vec<u8>,

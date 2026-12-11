@@ -21,9 +21,19 @@ use crate::ron::parse_ron;
 
 /// Every display name, by name id.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Names {
     /// Display names by id.
     pub names: BTreeMap<String, String>,
+}
+
+impl Names {
+    /// The display names `names`, by id. They aren't checked: a file is
+    /// ([`from_source`]).
+    #[must_use]
+    pub const fn new(names: BTreeMap<String, String>) -> Self {
+        Self { names }
+    }
 }
 
 impl AssetKind for Names {

@@ -22,10 +22,7 @@ const PLAYDATE: PadKind = PadKind::Playdate;
 const WINDOW_MS: u32 = 80;
 
 /// The repeat timings of [`playdate`].
-const REPEAT: RepeatDef = RepeatDef {
-    delay_ms: 300,
-    interval_ms: 55,
-};
+const REPEAT: RepeatDef = RepeatDef::DEFAULT.with_delay_ms(300).with_interval_ms(55);
 
 fn pair(a: Button, b: Button) -> ButtonChord {
     ButtonChord::pair(a, b).unwrap_or(ButtonChord::single(a))
@@ -45,9 +42,7 @@ fn playdate_keymap() -> Keymap {
             (pair(West, DpadLeft), PrevUnit),
             (pair(West, DpadRight), NextUnit),
         ])
-        .with_chord(ChordDef {
-            window_ms: WINDOW_MS,
-        })
+        .with_chord(ChordDef::new(WINDOW_MS))
 }
 
 fn playdate() -> InputState {
@@ -112,7 +107,7 @@ fn the_keymap_looks_chords_up_in_either_order() {
     assert_eq!(km.pad_actions(East), [Confirm]);
     assert_eq!(km.buttons_for(EndTurn), [pair(East, West)]);
     assert_eq!(km.primary_button(PrevUnit), Some(pair(West, DpadLeft)));
-    assert_eq!(km.chord(), ChordDef { window_ms: 80 });
+    assert_eq!(km.chord(), ChordDef::new(80));
     assert_eq!(Keymap::new([], REPEAT).chord(), ChordDef::default());
     // The cursor's name leaves the chords out.
     assert_eq!(km.cursor_buttons_name(PLAYDATE).as_deref(), Some("D-pad"));
@@ -524,7 +519,7 @@ fn a_taken_press_gives_nothing() {
 /// The window is the keymap's, not a fixed 80 ms.
 #[test]
 fn the_window_is_the_keymaps() {
-    let slow = ChordDef { window_ms: 300 };
+    let slow = ChordDef::new(300);
     let km = playdate_keymap().with_chord(slow);
     assert_eq!(km.chord(), slow);
     let mut s = InputState::new(km);

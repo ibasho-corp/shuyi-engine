@@ -1,12 +1,15 @@
 # ADR-0055: Sounds by a handle the queue gives, owned by the screen that started them, and one playback each in shuyi-app
 
-- **Status:** Accepted; extends ADR-0004 §6 and ADR-0024 §2
+- **Status:** Accepted
 - **Date:** 2026-10-29
 - **Related tickets:** 2344 (this), 2394 (pauses under a menu and the
   audio held on `Suspend`, the follow-up), 2378 (one copy stopped
   alone), 2342 (sound groups), 2345 (cue rules), 3029 (the player's
   rules for every backend), 2367 (overlays that keep the screen below
   running, parked), 2363 (positional sound, parked)
+- **Extends:** ADR-0004 §6; ADR-0024 §2
+- **Governs:** `crates/ui/src/audio/handles.rs`, `crates/app/src/audio.rs`,
+  `crates/platform/src/audio.rs`
 
 ## Context
 

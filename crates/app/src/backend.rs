@@ -45,6 +45,7 @@ use shuyi_ui::{Game, GameData, PlatformFacts, RawInputEvent};
 use crate::audio;
 use crate::drops;
 use crate::focus::WindowFocus;
+use crate::ime::{Ime, ImeCall, caret_px};
 use crate::languages;
 use crate::pacing::Held;
 use crate::pads::PadInput;
@@ -127,6 +128,9 @@ pub(crate) struct Macroquad {
     picture_errors: PictureErrors,
     /// The files the game hands the player, and the one it asks for.
     player_files: PlayerFiles,
+    /// What the IME was last told: on only while a text box takes typed
+    /// text ([`ime`](crate::ime)).
+    ime: Ime,
 }
 
 impl Macroquad {
@@ -155,6 +159,7 @@ impl Macroquad {
             broken: None,
             card_picture: None,
             card_stretch: Stretch::default(),
+            ime: Ime::new(),
             fullscreen: opened.fullscreen,
             refresh_fullscreen: cfg!(windows) && opened.fullscreen,
             memory: WindowMemory::new(opened),
@@ -360,6 +365,31 @@ impl Macroquad {
             renderer.set_scale(frame.scale);
             renderer.draw(buffer);
             self.pointer.1 = Some((buffer.spec(), frame.scale));
+        }
+    }
+
+    /// Turns the IME on while a game frame's text box takes typed text
+    /// and off otherwise, its window under the frame's text caret
+    /// ([`Ime::frame`]), and off while the renderer shows its errors in
+    /// the game's place. On Windows; elsewhere miniquad 0.4.11 does
+    /// nothing with these calls.
+    fn tell_ime(&mut self, frame: &Frame<'_>) {
+        let caret = match frame.show {
+            Show::Game { buffer, .. } if frame.typing => buffer.text_caret().map(|caret| {
+                let window = ((screen_width(), screen_height()), screen_dpi_scale());
+                caret_px(buffer.spec(), frame.scale, window, caret)
+            }),
+            _ => None,
+        };
+        // A game frame the renderer couldn't draw shows its errors: no box
+        // is on screen to type in.
+        let drawn = self.broken.is_none() && self.renderer.is_some();
+        let typing = drawn && frame.typing && matches!(frame.show, Show::Game { .. });
+        for call in self.ime.frame(typing, caret) {
+            match call {
+                ImeCall::Enable(on) => miniquad::window::set_ime_enabled(on),
+                ImeCall::Position(x, y) => miniquad::window::set_ime_position(x, y),
+            }
         }
     }
 
@@ -604,6 +634,7 @@ impl Platform for Macroquad {
             } => self.draw_game(frame, buffer, background, look),
             _ => clear_background(BLACK),
         }
+        self.tell_ime(frame);
         if !self.picture_errors.is_empty() {
             let mut errors = frame.reload_errors.to_vec();
             errors.extend(self.picture_errors.lines());

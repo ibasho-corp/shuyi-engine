@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn the_keymap_sets_the_notch() {
         let mut p = pad();
-        p.set_crank(CrankDef { notch_degrees: 90 });
+        p.set_crank(CrankDef::new(90));
         assert_eq!(p.poll(0, 0, 90.0, false), notches(Button::CrankForward, 1));
     }
 

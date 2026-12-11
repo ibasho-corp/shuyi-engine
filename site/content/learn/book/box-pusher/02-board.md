@@ -282,7 +282,7 @@ skin asks `TERRAINS` for its look.
 ### The skin
 
 {% newcomer(to="shuyi", topic="the grid kit, scenes and skins") %}
-The **grid kit** (`shuyi::ui::grid`) paints maps for you. You build a
+The **grid kit** (`shuyi::prelude::grid`) paints maps for you. You build a
 **scene**, plain data saying which terrain and which pieces are where, and a **skin**
 paints it. A `GlyphSkin` paints with characters, and a sprite skin paints with pictures.
 They take the same scene. So your rules and your scene are already ready for art.

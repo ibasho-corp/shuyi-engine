@@ -8,6 +8,7 @@
 - **Related ADRs:** [ADR-0007](0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
   (the `Atlas` kind), [ADR-0078](0078-pictures-a-skin-paints-at-run-time-kept-in-the-frames-buffer-with-a-revision-rgba-indexed-or-one-bit-and-dithered-at-paint-time.md)
   (painted pictures), [ADR-0128](0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md) §5
+- **Governs:** `crates/assets/src/atlas.rs`, `crates/ui/src/frame/atlas.rs`
 
 ## Context
 

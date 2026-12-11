@@ -7,9 +7,13 @@
   crate, checked against crates.io), 2526 (outside modules in `shuyi
   add`), 2552 (`shuyi module new`), 3335 (an outside exporter's
   protocol), 3284, 3285, 3595, 3811, 3812 (the friction 3518 found)
-- **Extends:** ADR-0009 §4 (*All crates share one workspace version
-  until 1.0*: outside modules build against that one version), ADR-0040
-  (the `Module` trait), ADR-0041 §2 (a module's metadata)
+- **Extends:** ADR-0009 §4 (*All crates share one workspace version until
+  1.0*: outside modules build against that one version; outside modules
+  build against the one version, and say which in their `shuyi`
+  requirement), ADR-0040 (the `Module` trait; how the extension traits are
+  versioned), ADR-0041 §2 (a module's metadata; a module's engine versions
+  are its `shuyi` requirement, not a metadata field)
+- **Governs:** `tools/outside-module/`, `crates/xtask/src/api.rs`
 
 ## Context
 

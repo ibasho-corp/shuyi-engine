@@ -474,10 +474,7 @@ mod tests {
             ("xx/lang.ron", r#"(name: "Xx", made_by: Machine)"#),
             ("xx/ui.ron", ui),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let lang = from_files(&files, None, str::to_owned, &RULES).unwrap();
         let wide = CellWidths::wide("にばん".chars());
         let said = super::report(&lang, &ONE_TEXT, &wide, "xx", &Options::default()).unwrap();
@@ -524,10 +521,7 @@ mod tests {
             ("fr/lang.ron", info),
             ("fr/ui.ron", &fr),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let lang = from_files(&files, None, str::to_owned, &RULES).unwrap();
         assert_eq!(
             report(&lang, "ru", &Options::default()).unwrap(),
@@ -634,10 +628,7 @@ mod tests {
                 ("xx/ui.ron", "[]"),
                 ("xx/dialogue/t.ron", pack.as_str()),
             ]
-            .map(|(path, source)| LangFile {
-                path,
-                source: Some(source),
-            });
+            .map(|(path, source)| LangFile::new(path, Some(source)));
             from_files(&files, Some(data), str::to_owned, &RULES).unwrap()
         };
         assert_eq!(
@@ -719,10 +710,7 @@ mod tests {
             ),
             ("xx/dialogue/ch01.ron", dialogue.as_str()),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         from_files(&files, Some(data), str::to_owned, &RULES).unwrap()
     }
 
@@ -802,10 +790,7 @@ mod tests {
             ("test/ui.ron", "[]"),
             ("test/dialogue/t.ron", entry.as_str()),
         ]
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        });
+        .map(|(path, source)| LangFile::new(path, Some(source)));
         let lang = from_files(&files, Some(after.clone()), str::to_owned, &rules).unwrap();
         let said = super::report(
             &lang,

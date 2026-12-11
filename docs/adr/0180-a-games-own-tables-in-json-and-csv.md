@@ -1,11 +1,13 @@
 # ADR-0180: A game's own tables in JSON and CSV: `Json<T>` and `Csv<T, R>` beside `Ron<T>`, behind features, never for the engine's kinds
 
-- **Status:** Accepted; extends ADR-0019 §7
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Related tickets:** 2230 (this, and `Json<T>`); 3805 (`Csv<T, R>`,
   split from 2230 for size); 2515 (each kind's schema, which gives these
   two theirs); 2227 (a language pack in CSV, parked, not this)
 - **Extends:** ADR-0019 §7 (what is standard: a game's own data table)
+- **Governs:** `crates/assets/src/json.rs`, `crates/assets/src/csv.rs`,
+  `crates/assets/src/ron.rs`, `crates/assets/Cargo.toml`
 
 ## Context
 

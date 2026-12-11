@@ -668,6 +668,9 @@ pub struct GlyphBuffer {
     key_caps: Option<Rc<KeyCaps>>,
     /// Where the pointer can land, in the order painted.
     hits: Hits,
+    /// The cell where typed text goes, while a text box takes it
+    /// ([`set_text_caret`](Self::set_text_caret)).
+    text_caret: Option<(i32, i32)>,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -702,6 +705,7 @@ impl GlyphBuffer {
             styles: BTreeMap::new(),
             key_caps: None,
             hits: Hits::default(),
+            text_caret: None,
         }
     }
 
@@ -872,6 +876,21 @@ impl GlyphBuffer {
     /// Removes the backdrop.
     pub fn clear_backdrop(&mut self) {
         self.backdrop = None;
+    }
+
+    /// Says that typed text goes at the cell `x`, `y` (column, row): the
+    /// caret of the text box the skin painted, where a platform places its
+    /// input method's window (just under it). Filling the whole buffer with
+    /// a solid cell (how a frame is cleared) clears it, as it clears the
+    /// backdrop. The text form of a frame doesn't show it.
+    pub fn set_text_caret(&mut self, x: i32, y: i32) {
+        self.text_caret = Some((x, y));
+    }
+
+    /// The cell where typed text goes ([`set_text_caret`](Self::set_text_caret)),
+    /// if a skin said one this frame.
+    pub fn text_caret(&self) -> Option<(i32, i32)> {
+        self.text_caret
     }
 
     /// Records that `rect`, in console pixels, is `widget`'s `item` (or
@@ -1361,8 +1380,8 @@ impl GlyphBuffer {
 
     /// Sets every cell of `rect` to `cell`, removing the parts of items
     /// (rectangles and sprites) over it. Filling the whole buffer with a
-    /// solid cell (how a frame is cleared) also removes the backdrop and
-    /// the hit areas ([`hits`](Self::hits)).
+    /// solid cell (how a frame is cleared) also removes the backdrop, the
+    /// text caret and the hit areas ([`hits`](Self::hits)).
     pub fn fill_rect(&mut self, rect: Rect, cell: Cell) {
         self.unpair_rect(rect);
         self.for_each_in(rect, |_, _, c| *c = cell);
@@ -1371,6 +1390,7 @@ impl GlyphBuffer {
         if !cell.see_through && rect.intersect(&self.bounds()) == Some(self.bounds()) {
             self.backdrop = None;
             self.hits.0.clear();
+            self.text_caret = None;
         }
     }
 

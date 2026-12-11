@@ -1,9 +1,12 @@
 # ADR-0049: Fast compiles: a new game's rebuild timed in CI against a budget, no debug info in `dev`, and no dynamic engine
 
-- **Status:** Accepted; §2 superseded by ADR-0120 (the rebuild budgeted as a ratio of a reference build, not in seconds)
+- **Status:** Accepted
 - **Date:** 2026-10-27
 - **Related tickets:** 2009; 2905 and 2907 (they time builds with its
   tool), 2512 (a second budget under `tools/`)
+- **Governs:** `crates/xtask/src/compile_times.rs`,
+  `tools/compile-budget.ron`, `.github/workflows/compile-times.yml`,
+  `.cargo/config.toml`
 
 ## Context
 

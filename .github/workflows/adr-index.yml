@@ -4,6 +4,9 @@ name: Indexes
 # a merge, never by a PR:
 # - the table of docs/adr/README.md, from the ADR files (ticket 3565,
 #   ADR-0182), so two PRs that each add an ADR no longer conflict in it;
+# - each ADR's changed-by block, from the newer ADRs' forward lines
+#   (ticket 3516, ADR-0205), so two PRs that each extend one old ADR touch
+#   only their own new files;
 # - docs/ROADMAP.md's `(done)` marks and its list *Left before the
 #   release*, from tickets/ (ticket 3906, ADR-0182's amendment), so a PR
 #   merged beside another no longer leaves them stale on `main`.
@@ -33,6 +36,8 @@ on:
       - "docs/ROADMAP.md"
       # A change to how the rows, marks or list are made writes them again.
       - "crates/xtask/src/adr_index.rs"
+      - "crates/xtask/src/adrs.rs"
+      - "crates/xtask/src/generated.rs"
       - "crates/xtask/src/ids.rs"
       - "crates/xtask/src/tickets/release.rs"
       - "crates/xtask/src/tickets/marks.rs"
@@ -128,11 +133,11 @@ jobs:
             rm -rf "$ssh_dir"
             return "$status"
           }
-          files=(docs/adr/README.md docs/ROADMAP.md)
+          files=(docs/adr docs/ROADMAP.md)
 
           for attempt in $(seq 1 "$tries"); do
             base=$(git rev-parse --short HEAD)
-            env -u KEY cargo xtask adr-index --write
+            env -u KEY cargo xtask adrs --write
             env -u KEY cargo xtask roadmap
             if git diff --quiet -- "${files[@]}"; then
               echo "The indexes already match $base; nothing to push."
@@ -169,7 +174,7 @@ jobs:
       - name: Check the indexes
         if: steps.key.outputs.ready == 'true'
         run: |
-          cargo xtask adr-index --check
+          cargo xtask adrs --check
           cargo xtask roadmap --check
 
   # `main` moved under every push: start this workflow once more on `main`.

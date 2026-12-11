@@ -1,11 +1,13 @@
 # ADR-0028: Problem codes: a stable code by class, a help line, a page, and exit code 3 for the setup
 
-- **Status:** Accepted; extends ADR-0022 §1
+- **Status:** Accepted
 - **Date:** 2026-10-21
 - **Related tickets:** 2509 (this), 1133 (the MCP server), 1134 (the
   skills), 2005 (the first release), 2802 (the book), 3040 (the log in
   the answers)
 - **Extends:** ADR-0022 §1 (every answer is an `Answer<T>`)
+- **Governs:** `crates/cli/src/contract/codes.rs`,
+  `crates/cli/src/contract/explain.rs`, `crates/cli/errors/`
 
 ## Context
 

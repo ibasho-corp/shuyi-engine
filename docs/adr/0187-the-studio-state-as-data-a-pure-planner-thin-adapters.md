@@ -5,6 +5,9 @@
 - **Related tickets:** 2923 (this), 3701–3712 and 3714–3721 (the studio),
   3564–3573 (the engine's own ticket tools)
 - **Evidence:** [`docs/research/2923-studio-architecture.md`](../research/2923-studio-architecture.md)
+- **Governs:** `docs/research/2923-studio-architecture.md`,
+  `crates/xtask/src/tickets.rs`, `crates/xtask/src/ids.rs`,
+  `crates/cli/src/refs.rs`, `tools/resources.ron`
 
 ## Context
 

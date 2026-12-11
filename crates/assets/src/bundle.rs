@@ -350,6 +350,7 @@ fn check_path(path: &str) -> Result<(), BadPath> {
 
 /// One layer of the bundle.
 #[derive(Debug, Clone, Copy)]
+#[non_exhaustive]
 pub struct Layer {
     /// The prefix its files are shown with (`base` shows `data/x.ron` as
     /// `base/data/x.ron`).
@@ -906,6 +907,7 @@ impl Bundle {
 
 /// One file of a folder, as [`Bundle::load_each`] hands it to a parser.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LoadFile<'a> {
     /// The file's name without its folder and extension (`data/a.ron` is `a`).
     pub stem: &'a str,

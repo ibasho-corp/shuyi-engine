@@ -45,6 +45,7 @@
         (path: "shuyi_ui::frame::onebit::Image::new", why: "a width then a height"),
         (path: "shuyi_ui::dialogue::text_box::TextBox::new", why: "a line's width then the lines a page: a width then a height"),
         (path: "shuyi_cli::font_atlas::BitmapFont::new", why: "a cell's width then its height (from 3903)"),
+        (path: "shuyi_assets::tip::TipLimits::new", why: "a line's cells then the box's lines: a width then a height, as `DialogueLimits::new` (from 3902)"),
         (path: "shuyi_core::toy::Dot::new", why: "an x then a y"),
         (path: "shuyi_ui::grid::glyph::Layout::fitted", why: "a corner then a size, in the order a `Rect`'s fields read: an x and a y, then a width and a height"),
         (

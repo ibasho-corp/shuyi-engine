@@ -919,6 +919,17 @@ impl<G: GameData> Harness<G> {
         )
     }
 
+    /// Whether a text box took typed text in the last frame
+    /// ([`Frame::typing`](crate::Frame::typing)): where a platform turns
+    /// its input method (IME) on. Where the typed text goes is the frame's
+    /// text caret (`harness.game().buffer().text_caret()`).
+    pub fn typing(&self) -> bool {
+        matches!(
+            self.platform.last_frame(),
+            Some(Presented::Game { typing: true, .. })
+        )
+    }
+
     /// How the last game frame asked to fill a window ([`Frame::scale`](crate::Frame::scale)):
     /// the game's [`DEFAULT_SCALE`](shuyi_ui::settings::GameSettings::DEFAULT_SCALE);
     /// `None` before one.

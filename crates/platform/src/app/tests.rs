@@ -341,6 +341,25 @@ fn the_game_is_shown_with_its_look_and_its_background() {
     assert_eq!(looks.borrow().looked, Some(false));
 }
 
+/// Ticket 2346: the game's text boxes take only what its look's font
+/// draws; a running App a test made has no look, and refuses nothing.
+#[test]
+fn the_look_says_which_characters_the_text_boxes_take() {
+    let start = Start::new(
+        Card::text("A toy"),
+        |toy: &Toy| toy.look(),
+        |setup| Ok(toy::game_on(setup.ctx(toy::ctx()))),
+    );
+    let mut app = App::new(start);
+    let mut p = HeadlessPlatform::new();
+    let _ = app.frame(&mut p, Millis(0));
+    let _ = app.frame(&mut p, Millis(16));
+    let drawn: alloc::collections::BTreeSet<char> = FONT.drawn().collect();
+    assert_eq!(running(&app).ctx().font_chars, Some(drawn));
+    let app = App::running(toy::game());
+    assert_eq!(running(&app).ctx().font_chars, None);
+}
+
 #[test]
 fn the_card_and_the_game_ask_for_the_games_scale() {
     let start = Start::new(

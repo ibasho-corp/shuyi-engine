@@ -80,6 +80,7 @@ fn rows_where(black: impl Fn(usize, usize) -> bool) -> Rows {
 /// One of the fixed patterns, before any inversion: black and white
 /// solids, three ordered dithers, four kinds of line, a checker and dots.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[non_exhaustive]
 pub enum Base {
     /// Every pixel black.
     Black,
@@ -415,6 +416,7 @@ impl AssetKind for PatternMapDef {
 /// in.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct PatternMapDef {
     /// Each role's patterns, by the palette's name for it.
     pub roles: BTreeMap<String, RolePatterns>,
@@ -430,6 +432,17 @@ pub struct PatternMapDef {
 }
 
 impl PatternMapDef {
+    /// The map of `roles`' patterns, with no distinct group and no text
+    /// role.
+    #[must_use]
+    pub const fn new(roles: BTreeMap<String, RolePatterns>) -> Self {
+        Self {
+            roles,
+            distinct: Vec::new(),
+            text: Vec::new(),
+        }
+    }
+
     /// The patterns of `role`, if the map has them.
     pub fn get(&self, role: &str) -> Option<&RolePatterns> {
         self.roles.get(role)
@@ -505,6 +518,7 @@ pub enum Severity {
 
 /// Which rule a [`Problem`] breaks.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Rule {
     /// A role of the palette has no patterns.
     Missing,

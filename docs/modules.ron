@@ -65,7 +65,7 @@
             question: "How do bodies move?",
             serves: ["top-down", "isometric", "side-view", "first-person", "third-person", "top-down-3d"],
             answers: [
-                (id: "movers", name: "movers and drawn clips", by: "default", status: parked, tickets: ["1122", "2231"]),
+                (id: "movers", name: "movers", by: "default", status: parked, tickets: ["1122"]),
                 (id: "rigid-body", name: "rigid-body physics", by: "shuyi-physics", status: parked, tickets: ["1128"]),
                 (id: "procedural", name: "procedural animation", by: "shuyi-procanim", status: parked, tickets: ["2701", "2702", "2703", "2704"]),
             ],
@@ -91,7 +91,7 @@
             pick: Many,
             question: "How is the world drawn?",
             answers: [
-                (id: "flat", name: "flat 2D", by: "default", status: ready, tickets: []),
+                (id: "flat", name: "flat 2D", by: "default", status: ready, tickets: ["2231"]),
                 (id: "diorama", name: "diorama (HD-2D)", by: "shuyi-diorama", status: parked, tickets: ["3107"]),
                 (id: "full-3d", name: "full 3D", by: "shuyi-3d", status: parked, tickets: ["3101", "3104"]),
             ],

@@ -1,10 +1,11 @@
 # ADR-0093: Scripted rules: Rhai, integer only, with no clock, no luck, no files, and limits; views in and values out by serde
 
-- **Status:** Accepted; extends ADR-0084 §7 (2101's part) and ADR-0009
-  (the first module crate)
+- **Status:** Accepted
 - **Date:** 2026-11-08
 - **Related tickets:** 2101 (this), 2102 (its example), game#1017 (the
   game's scripted rules), 1135 (visual scripting), 2905, 2020
+- **Extends:** ADR-0009 (the first module crate); ADR-0084 §7 (2101's part)
+- **Governs:** `crates/script/`, `deny.toml`
 
 ## Context
 

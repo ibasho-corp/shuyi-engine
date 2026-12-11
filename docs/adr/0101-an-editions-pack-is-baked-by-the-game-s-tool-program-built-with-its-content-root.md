@@ -1,8 +1,11 @@
 # ADR-0101: An edition's pack is baked by the game's tool program built with its content root
 
-- **Status:** Accepted; extended by ADR-0110 (§4: the packed desktop and web exports bake through it); amends ADR-0100 §7
+- **Status:** Accepted
 - **Date:** 2026-11-10
 - **Related tickets:** 3304, 3082, 3300
+- **Amends:** ADR-0100 §7
+- **Governs:** `crates/cli/src/contract/bake.rs`,
+  `crates/cli/src/contract/bake/`, `crates/cli/src/export/playdate.rs`
 
 ## Context
 

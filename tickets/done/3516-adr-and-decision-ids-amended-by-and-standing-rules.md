@@ -1,17 +1,17 @@
 ---
 id: "3516"
-title: ADRs say what they amend, supersede and govern, their amended-by links are generated, and decisions get ids and a standing-rules page
+title: ADRs say what they amend, supersede and govern, and their changed-by links and index rows are generated
 type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3034", "3565"]
 nick_input: none
-completed:
+completed: 2026-12-05
 ---
 
-# 3516 — ADRs say what they amend, supersede and govern, their amended-by links are generated, and decisions get ids and a standing-rules page
+# 3516 — ADRs say what they amend, supersede and govern, and their changed-by links and index rows are generated
 
 ## Context
 
@@ -82,6 +82,11 @@ ticket adds ids and links only to the rules (the `**Rule:**` lines and
 the `**Rules:**` bullets), which the agent writes.
 
 ## Scope
+
+**Split (done):** the decisions (steps 7–9 below, the bullets *Decision
+ids*, *`docs/standing-rules.md`* and *The ticket lint*, the decisions'
+part of *The migration*, and the `ask-nick` and `work-ticket` reading
+changes) moved to 3917 at its split point, below.
 
 **In:**
 - **Forward lines are the source.** A newer ADR says what it changes, in
@@ -264,33 +269,34 @@ functions into it, and 3513 and 2844 use it.
 
 ## Acceptance criteria
 
-- [ ] Every link from an old ADR to a newer one that changes it is a
+- [x] Every link from an old ADR to a newer one that changes it is a
       forward line in the newer ADR, and the old ADR's changed-by block
       and index row are generated from those lines.
-- [ ] ADR-0008's block and row name the same ADRs (0012, 0024, 0057,
+- [x] ADR-0008's block and row name the same ADRs (0012, 0024, 0057,
       0058, 0062, 0081 and 0128, or what reading them shows is true), and
       ADR-0020's name 0127, not 0129.
-- [ ] Editing a generated block or index row by hand fails
+- [x] Editing a generated block or index row by hand fails
       `cargo xtask check-docs`, and `cargo xtask adrs --write` restores
       it.
-- [ ] A forward line naming a missing ADR, a `Governs:` path with no
+- [x] A forward line naming a missing ADR, a `Governs:` path with no
       tracked file under it, and an ADR with no `Governs:` line each fail
       `check-docs` with the file and line.
-- [ ] `cargo xtask adrs-for crates/xtask/src/ids.rs` lists at least one
+- [x] `cargo xtask adrs-for crates/xtask/src/ids.rs` lists at least one
       ADR, and a path no ADR governs says so.
-- [ ] Every rule in `docs/decisions.md` (each `**Rule:**` line and each
+- [ ] ~~Every rule in `docs/decisions.md` (each `**Rule:**` line and each
       `**Rules:**` bullet) has a unique id and known topics, and Nick's
       quoted words and the headings are byte-for-byte unchanged (a diff
       of the file adds only ids, topics, `**Revised by:**` and the topic
-      list).
-- [ ] `docs/standing-rules.md` lists each topic's unrevised rules, and
-      `check-docs` fails it when stale.
-- [ ] A ticket naming an unknown `D-…` id fails `cargo xtask ticket-lint`.
-- [ ] The `write-adr`, `ask-nick` and `work-ticket` skills say the new
-      steps, and `scripts/sync-agent-skills.ps1 -Check` passes.
-- [ ] The ADR is in `docs/adr/` and in the generated index.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+      list).~~ (not done: moved to 3917)
+- [ ] ~~`docs/standing-rules.md` lists each topic's unrevised rules, and
+      `check-docs` fails it when stale.~~ (not done: moved to 3917)
+- [ ] ~~A ticket naming an unknown `D-…` id fails `cargo xtask ticket-lint`.~~ (not done: moved to 3917)
+- [x] The `write-adr` and `work-ticket` skills say the new steps (the
+      `ask-nick` part moved to 3917), and
+      `scripts/sync-agent-skills.ps1 -Check` passes.
+- [x] The ADR is in `docs/adr/` and in the generated index (the bot adds its row after the merge).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass (locally `gates --fast` and xtask's clippy and tests; CI runs the rest).
 
 ## Tests required
 
@@ -310,5 +316,76 @@ functions into it, and 3513 and 2844 use it.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+**What was done.** `crates/xtask/src/adrs.rs` reads each ADR's forward
+lines (`Extends:`, `Amends:`, `Narrows:`, `Supersedes:`; wrapped lines,
+link-form references, `§` lists, notes, `game ADR-NNNN` skipped) and its
+`Governs:` line, builds who changes whom, and renders each changed ADR's
+changed-by block and its index row (`crates/xtask/src/adr_index.rs`
+now takes its rows from it). `cargo xtask adrs [--write | --check |
+--untouched <base>]` (`adr-index` stays as its other name) and
+`cargo xtask adrs-for <path>...` are in `main.rs`; `check-docs` runs the
+lint in every mode and the base guard on a branch, which now also holds
+each changed ADR file's block to the base's. `check-links` leaves the
+blocks' links to the bot. `crates/xtask/src/generated.rs` holds the
+marker-block helpers (`block`, `replace_block`, `same`, `block_lines`).
+The bot's workflow runs `adrs --write`, commits `docs/adr` with the
+roadmap, and runs on the new files. ADR-0205 records the format; the
+template, `docs/adr/README.md`'s text, the docs map, and the `write-adr`
+(steps 4 and 5) and `work-ticket` (§0, `adrs-for`) skills say it.
+
+**The migration.** All 202 ADRs: every link the old Status lines held
+(148, of which 26 had no forward line in the newer ADR) is now a forward
+line in the newer ADR; 19 forward lines were rewritten into the item
+form (words moved into the note); `Lifts:` (0011), `Resolves:` (0066,
+0147) and the hand-written `Amended by [ADR-0155]` bullets (0006, 0008)
+became forward lines; the Status lines keep only their state and
+hand-written notes; every ADR has a `Governs:` line, each path checked
+tracked by the lint. `adrs --write`, run on the branch and diffed: every
+ADR number each old row named is on the new row of the ADR it links
+(the newer ADR's own "extends ADR-X" now shows on X's row), and no link
+was lost. ADR-0008's row names 0011, 0012, 0013, 0015, 0021, 0024, 0025,
+0026, 0027, 0032, 0052, 0057, 0058, 0060, 0062, 0081 (extended and
+narrowed), 0128, 0140 and 0155; ADR-0020's names 0127.
+
+**Deviations.**
+- Split at the ticket's split point: the decisions (steps 7–9, their
+  criteria and tests, the `ask-nick` change and `work-ticket`'s reading
+  of `docs/standing-rules.md`) are 3917, blocked by this one. The PR was
+  past 2,000 counted lines without them.
+- No generated text is in this PR. `check-docs` fails a PR whose index
+  rows differ from its base's (3565), so the index, and with it the
+  blocks, are written by the bot's first run after the merge. The
+  integration test checks instead that the repository passes the lint
+  and that writing the blocks is a fixed point, in memory.
+- A Status line's own "extends ADR-X" is dropped too, not only "extended
+  by": the forward line holds it, and the index shows each link once, on
+  the older ADR's row.
+- `generated.rs` has no `check_block` (unused here; 3513 adds it), and
+  2099's functions stay in `tickets/release.rs` for 3513 to move, as its
+  clause now says.
+- The ticket's counts were from 137 ADRs; there are 202, and the counts
+  above are today's.
+- A row of an ADR superseded whole reads `Superseded` in place of its
+  leading `Accepted` or `Proposed`. No ADR is superseded whole today.
+
+**After CodeRabbit's review.** Where an old Status line's note said
+more than the newer ADR's forward note, the forward item now carries it
+(49 ADRs; a script compared every link's old note with the generated
+row's), since the generated line would otherwise have lost it (ADR-0097's
+from ADR-0128 was the one found). Forward lines added that the Status
+lines never named: ADR-0067 and ADR-0068 extend ADR-0066, ADR-0100
+extends ADR-0096, ADR-0178 amends ADR-0163. 91 `Governs:` lines gained
+the implementing files the review named. `adrs-for` on a folder also
+lists the ADRs that govern a path under it. A marker counts only at the
+start of a line, as ADR-0205 quotes the markers in its text.
+
+**For Nick.** Nothing to decide. The `Governs:` lines were drafted per
+ADR from what each decides and the files it names; a parked ADR whose
+crate doesn't exist yet governs the nearest existing files (its guide,
+`docs/modules.ron`, or the core module it would build on). A wrong path
+is fixed by editing the ADR's own line.
+
+Follow-ups: 3917
+Book: none, no public item changes: `xtask` is not published, and the change is to how ADRs are written
+Size: 2,793 counted lines, finished and tested before the split point was reached past the decisions; the generator, the Status lines' migration and the `Governs:` lint can't land apart (the bot would drop the links the Status lines hold, and the lint fails every ADR without its line)
+Coordinated: no peers

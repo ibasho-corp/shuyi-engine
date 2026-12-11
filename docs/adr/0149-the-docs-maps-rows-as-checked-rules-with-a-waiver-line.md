@@ -1,10 +1,12 @@
 # ADR-0149: The docs map's rows as checked rules, with a waiver line
 
-- **Status:** Accepted; extends ADR-0038's `api` job
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Related tickets:** 3534; 2815 (the book's rule on the public API);
   the docs audit of 2026-11-25 (2850, 2851, 3352, 3426–3428, 3533)
-- **Extends:** ADR-0038's `api` job, whose `Book:` rule stays as it is
+- **Extends:** ADR-0038 (its `api` job, whose `Book:` rule stays as it is)
+- **Governs:** `tools/docs-rules.ron`, `crates/xtask/src/docs_rules.rs`,
+  `docs/README.md`
 
 ## Context
 

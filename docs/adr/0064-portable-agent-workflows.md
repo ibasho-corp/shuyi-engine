@@ -1,8 +1,10 @@
 # ADR-0064: Portable agent workflows and capability routing
 
-- **Status:** Accepted; model routing amended by ADR-0065
+- **Status:** Accepted
 - **Date:** 2026-10-31
 - **Related tickets:** 2037
+- **Governs:** `AGENTS.md`, `CLAUDE.md`, `scripts/sync-agent-skills.ps1`,
+  `.claude/skills/`, `.agents/skills/`
 
 ## Context
 

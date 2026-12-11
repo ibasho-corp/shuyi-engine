@@ -98,10 +98,7 @@ const RULES: PackRules<'static> = PackRules::new(
 fn load(files: &[(String, String)]) -> Lang {
     let files: Vec<LangFile<'_>> = files
         .iter()
-        .map(|(path, source)| LangFile {
-            path,
-            source: Some(source),
-        })
+        .map(|(path, source)| LangFile::new(path, Some(source)))
         .collect();
     let source = SourceLang::default();
     from_files_in(&source, &files, None, ToOwned::to_owned, &RULES)

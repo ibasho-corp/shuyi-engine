@@ -32,10 +32,9 @@ fn test_keymap(delay_ms: u32, interval_ms: u32) -> Keymap {
     .map(|(c, a)| (chord(c), a));
     Keymap::new(
         bindings,
-        RepeatDef {
-            delay_ms,
-            interval_ms,
-        },
+        RepeatDef::DEFAULT
+            .with_delay_ms(delay_ms)
+            .with_interval_ms(interval_ms),
     )
 }
 
@@ -94,18 +93,12 @@ fn keymap_lookup_with_and_without_shift() {
     assert_eq!(km.action(chord("z")), None);
     assert_eq!(
         km.repeat(),
-        RepeatDef {
-            delay_ms: 170,
-            interval_ms: 55
-        }
+        RepeatDef::DEFAULT.with_delay_ms(170).with_interval_ms(55)
     );
     let custom = state_with(400, 40);
     assert_eq!(
         custom.keymap().repeat(),
-        RepeatDef {
-            delay_ms: 400,
-            interval_ms: 40
-        }
+        RepeatDef::DEFAULT.with_delay_ms(400).with_interval_ms(40)
     );
 }
 

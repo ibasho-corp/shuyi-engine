@@ -1,6 +1,6 @@
 # ADR-0046: Perf traces: measured by the backend, kept by App beside the log, and read by agents as JSON lines
 
-- **Status:** Accepted; extends ADR-0002, ADR-0009 §4, ADR-0024, ADR-0030 and ADR-0039
+- **Status:** Accepted
 - **Date:** 2026-10-25
 - **Related tickets:** 3063 (this: frame times and spans), 2553 (the
   trace agents read), 3064 (the heap counter), 3065 (memory tags), 2554
@@ -10,6 +10,8 @@
 - **Extends:** ADR-0002 §1 and §9 (the layers, `unsafe`), ADR-0009 §4
   (the default engine's crates), ADR-0024 (the platform boundary),
   ADR-0030 (the log), ADR-0039 (public types that can grow)
+- **Governs:** `crates/ui/src/perf.rs`, `crates/app/src/perf_file.rs`,
+  `crates/cli/src/contract/perf.rs`, `crates/alloc-count/`
 
 ## Context
 

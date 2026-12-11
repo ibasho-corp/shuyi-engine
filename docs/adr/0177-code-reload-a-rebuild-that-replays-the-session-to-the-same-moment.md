@@ -6,6 +6,8 @@
   hand-over it builds on); 3724 (the desktop), 3725 (the web), 3726 (the
   MCP session), 3281 (a data reload that keeps the place); 2145 (scripts);
   2528 (`web --serve`), 3414 (the MCP session's staleness)
+- **Governs:** `crates/platform/src/session.rs`,
+  `crates/platform/src/app.rs`, `crates/app/src/lib.rs`
 
 ## Context
 

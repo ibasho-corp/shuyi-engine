@@ -9,6 +9,9 @@
   and 3013 (the Steam Deck), 2617 (the native WebSocket client)
 - **Extends:** ADR-0047 §2 (its two later transports) and §5 (loopback
   and a token)
+- **Governs:** `crates/cli/src/contract/attach/serve.rs`,
+  `crates/app/src/web_socket.rs`, `crates/app/src/link.rs`,
+  `crates/platform/src/link.rs`, `crates/cli/web/net.js`
 
 ## Context
 

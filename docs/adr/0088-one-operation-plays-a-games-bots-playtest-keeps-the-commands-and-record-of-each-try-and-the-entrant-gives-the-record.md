@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-11-06
 - **Related tickets:** 2544 (2126, 2532, 2533; game#1240)
+- **Governs:** `crates/core/src/bots/playtest.rs`,
+  `crates/cli/src/contract/playtest.rs`, `docs/contract.md`
 
 ## Context
 

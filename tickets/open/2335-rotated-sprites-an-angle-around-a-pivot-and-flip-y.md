@@ -101,15 +101,17 @@ and follow the MVP.
     `QUARTER` (64) and `HALF` (128), and wrapping `Add`, `Sub` and
     `Neg`. It derives `Copy`, `Eq`, `Ord`, `Hash`, `Debug` and
     `Default`, and serde as a plain number (`#[serde(transparent)]`).
-  - `Angle::UNIT: i32 = 65_536`, the sine of a quarter turn. `sin()`
-    and `cos()` return an `i32` scaled by `UNIT`. The units match
-    3101's 3D table (1/65 536).
+  - `sin()` and `cos()` return a `Fixed<16>` (ADR-0198), whose raw
+    value is in 1/65 536, as 3101's 3D table is, and whose
+    `Fixed::<16>::ONE` is the sine of a quarter turn. **From 2176
+    (done):** `Angle::UNIT` is gone; a game writes `Fixed::<16>::ONE`.
   - The table: a quarter wave of 65 `i32` values,
     `round(sin(i × 2π / 256) × 65 536)` for `i` in `0..=64`, written out
     in `angle.rs`. The other three quarters come from symmetry.
-    `sin(QUARTER) == UNIT` and `cos(HALF) == -UNIT` exactly.
+    `sin(QUARTER) == Fixed::<16>::ONE` and `cos(HALF) == -Fixed::<16>::ONE`
+    exactly.
   - `Angle::rotate(self, x: i64, y: i64) -> (i64, i64)`:
-    `(x·cos − y·sin, x·sin + y·cos)`, still scaled by `UNIT`. The
+    `(x·cos − y·sin, x·sin + y·cos)`, still scaled by 65 536. The
     caller divides and picks its rounding.
   - Re-exported as `shuyi_core::Angle`. `Fx` sine and cosine,
     `atan2` and `acos` (2139), 2105's bones and 2103's particles use
@@ -307,8 +309,8 @@ and follow the MVP.
 
 - [ ] An ADR records the design, and ADR-0010's status line points to
       it.
-- [ ] `Angle`: `sin(ZERO) == 0`, `sin(QUARTER) == UNIT`,
-      `cos(HALF) == -UNIT`; `sin(-a) == -sin(a)` and
+- [ ] `Angle`: `sin(ZERO) == 0`, `sin(QUARTER) == Fixed::<16>::ONE`,
+      `cos(HALF) == -Fixed::<16>::ONE`; `sin(-a) == -sin(a)` and
       `sin(HALF - a) == sin(a)` for every `a`; each table value equals
       `round(sin × 65 536)` computed in `f64` in the test.
 - [ ] A sprite at angle 0, with no pivot and no `flip_y`, draws exactly

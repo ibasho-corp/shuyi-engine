@@ -1217,7 +1217,7 @@ fn pad_changes_become_events_of_each_pad_with_its_id() {
 /// nothing and forgets a part notch.
 #[test]
 fn crank_notches_become_presses_and_releases_of_the_crank_buttons() {
-    let mut crank = crate::input::Crank::new(shuyi_assets::keymap::CrankDef { notch_degrees: 30 });
+    let mut crank = crate::input::Crank::new(shuyi_assets::keymap::CrankDef::new(30));
     let kind = PadKind::Playdate;
     // Ticket 2412: the crank's pad comes with each event.
     let pad = 2;
@@ -1379,4 +1379,112 @@ fn a_crank_turned_in_steps_presses_as_one_turned_in_degrees() {
         RawInputEvent::from_crank_steps(&mut crank, 1, false, kind, 0),
         []
     );
+}
+
+/// A text box open while its cell holds `true`: it marks each frame that
+/// it takes typed text.
+struct TextBox(Rc<core::cell::Cell<bool>>);
+
+impl Screen<Toy> for TextBox {
+    fn name(&self) -> &'static str {
+        "text box"
+    }
+    fn update(&mut self, ctx: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        if self.0.get() {
+            ctx.takes_text();
+        }
+        Transition::None
+    }
+    fn draw(&self, _: &ToyCtx, _: &mut GlyphBuffer) {}
+}
+
+/// Ticket 2346: a frame says whether a text box took typed text in it, and
+/// the mark is cleared before each frame's screens update.
+#[test]
+fn a_frame_says_whether_a_text_box_took_text_in_it() {
+    let open = Rc::new(core::cell::Cell::new(false));
+    let screen = Box::new(TextBox(Rc::clone(&open)));
+    let mut game = Game::new(ctx(), screen, GameHooks::default());
+    assert!(!game.frame(&[], 0.0).typing);
+    open.set(true);
+    assert!(game.frame(&[], 0.0).typing);
+    assert!(game.frame(&[], 0.0).typing, "while it stays open");
+    open.set(false);
+    assert!(!game.frame(&[], 0.0).typing, "cleared once it closed");
+    assert!(!game.ctx().is_taking_text());
+}
+
+/// An action played from outside a frame (`Game::act`) clears the mark
+/// before the screens update, as a frame does.
+#[test]
+fn an_action_played_outside_a_frame_clears_the_typing_mark_first() {
+    let open = Rc::new(core::cell::Cell::new(true));
+    let screen = Box::new(TextBox(Rc::clone(&open)));
+    let mut game = Game::new(ctx(), screen, GameHooks::default());
+    assert!(game.frame(&[], 0.0).typing);
+    open.set(false);
+    game.act(Action::Confirm);
+    assert!(!game.ctx().is_taking_text(), "the box closed");
+    open.set(true);
+    game.act(Action::Confirm);
+    assert!(game.ctx().is_taking_text());
+}
+
+/// A frame the debug pause holds updates no screen, and keeps the last
+/// frame's answer; a restart drops the text box with its stack.
+#[test]
+fn a_held_frame_keeps_the_typing_mark_and_a_restart_clears_it() {
+    let open = Rc::new(core::cell::Cell::new(true));
+    let screen = Box::new(TextBox(Rc::clone(&open)));
+    let mut c = ctx();
+    c.debug_tools = true;
+    let mut game = Game::new(c, screen, GameHooks::default());
+    assert!(game.frame(&[], 0.0).typing);
+    game.ctx_mut().debug_view.set_paused(true);
+    open.set(false);
+    assert!(game.frame(&[], 0.0).typing, "held: the box is still open");
+    game.ctx_mut().restart(|_| Box::new(Home::default()));
+    assert!(!game.frame(&[], 0.0).typing, "restarted: the box is gone");
+    assert_eq!(game.screens(), ["home"]);
+}
+
+/// A screen that prints whether the font draws `é`, and counts its draws.
+struct DrawsE(Rc<core::cell::Cell<u32>>);
+
+impl Screen<Toy> for DrawsE {
+    fn name(&self) -> &'static str {
+        "draws e"
+    }
+    fn update(&mut self, _: &mut ToyCtx, _: &FrameInput<Action>) -> Transition<Toy> {
+        Transition::None
+    }
+    fn draw(&self, ctx: &ToyCtx, buf: &mut GlyphBuffer) {
+        self.0.set(self.0.get() + 1);
+        let mark = if ctx.font_draws('é') { "yes" } else { "no" };
+        let white = crate::frame::color::Rgb::new(255, 255, 255);
+        buf.print(0, 0, mark, white, white);
+    }
+}
+
+/// Ticket 2346: a new set of drawn characters draws the frame again at
+/// once (a grid's cells and hit areas follow it before the next click);
+/// the same set draws nothing.
+#[test]
+fn a_new_set_of_drawn_characters_draws_the_frame_again() {
+    let draws = Rc::new(core::cell::Cell::new(0));
+    let screen = Box::new(DrawsE(Rc::clone(&draws)));
+    let mut game = Game::new(ctx(), screen, GameHooks::default());
+    game.frame(&[], 0.0);
+    let shown = |game: &Game<Toy>| game.buffer().get(0, 0).map(|c| c.glyph);
+    assert_eq!(shown(&game), Some('y'));
+    let ascii: alloc::collections::BTreeSet<char> = (' '..='~').collect();
+    let before = draws.get();
+    game.set_font_chars(Some(ascii.clone()));
+    assert_eq!(game.ctx().font_chars, Some(ascii.clone()));
+    assert_eq!(shown(&game), Some('n'), "drawn again, no frame needed");
+    assert_eq!(draws.get(), before + 1);
+    game.set_font_chars(Some(ascii));
+    assert_eq!(draws.get(), before + 1, "the same set draws nothing");
+    game.set_font_chars(None);
+    assert_eq!(shown(&game), Some('y'));
 }

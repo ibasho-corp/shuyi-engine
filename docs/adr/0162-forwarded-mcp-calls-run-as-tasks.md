@@ -1,10 +1,12 @@
 # ADR-0162: A forwarded MCP call runs as a task: the other workspace's server built and its call answered off the loop
 
-- **Status:** Accepted; amends ADR-0159 §1; extends ADR-0035 §2
+- **Status:** Accepted
 - **Date:** 2026-11-27
 - **Related tickets:** 3440 (this); 3436 (tasks)
 - **Amends:** ADR-0159 §1 (a forwarded call answered as it was)
 - **Extends:** ADR-0035 §2 (the forwarded server per workspace)
+- **Governs:** `crates/cli/src/mcp/forward.rs`,
+  `crates/cli/src/mcp/server.rs`, `crates/cli/src/mcp/tasks.rs`
 
 ## Context
 

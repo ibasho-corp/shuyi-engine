@@ -1,10 +1,13 @@
 # ADR-0091: Sound groups: the player's volumes as a tree of groups on a loudness curve, worked out before any backend
 
-- **Status:** Accepted; extends ADR-0004 §6 and ADR-0063; extended by ADR-0099 (ducking) and by ADR-0158 (a game's volume curve)
+- **Status:** Accepted
 - **Date:** 2026-11-08
 - **Related tickets:** 2342 (this), 2343 (ducking), 3030 (a mixer of our
   own, parked), and the follow-up that adds a game's own groups to the
   audio manifest
+- **Extends:** ADR-0004 §6; ADR-0063
+- **Governs:** `crates/ui/src/audio/groups.rs`,
+  `crates/ui/src/audio/loudness.rs`, `crates/assets/src/audio/groups.rs`
 
 ## Context
 

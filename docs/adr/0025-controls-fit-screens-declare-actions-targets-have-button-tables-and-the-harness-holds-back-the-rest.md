@@ -1,10 +1,13 @@
 # ADR-0025: Controls that fit: screens declare their actions, targets have button tables, and the Harness holds back the rest
 
-- **Status:** Accepted; extends ADR-0008 §3
+- **Status:** Accepted
 - **Date:** 2026-10-20
 - **Related tickets:** 3002; game 1034 and 1035 (the Playdate's buttons,
   crank and system menu)
 - **Extends:** ADR-0008 §3
+- **Governs:** `crates/ui/src/screen.rs`, `crates/assets/src/keymap.rs`,
+  `crates/assets/src/target.rs`, `crates/platform/src/harness.rs`,
+  `crates/ui/src/input.rs`
 
 ## Context
 

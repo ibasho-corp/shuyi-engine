@@ -1,9 +1,11 @@
 # ADR-0073: The mixer's seams: commands as words in a safe ring, streams through a worker's ring, and a bank of sounds
 
-- **Status:** Accepted; extends ADR-0066
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Related tickets:** 3030 (this), 3031, 3032, 2397, 3027, 2573
-- **Extends:** ADR-0066, which chose the owned integer mixer
+- **Extends:** ADR-0066 (it chose the owned integer mixer)
+- **Governs:** `crates/sound/src/mix.rs`, `crates/sound/src/mix/`,
+  `crates/sound-out/src/lib.rs`
 
 ## Context
 

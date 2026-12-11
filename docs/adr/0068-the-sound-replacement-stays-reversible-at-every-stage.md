@@ -1,8 +1,14 @@
 # ADR-0068: The sound replacement stays reversible at every stage
 
-- **Status:** Accepted; amended by ADR-0136 (3034's research ran before 3079; the tickets it wrote wait for 3079); extended by ADR-0142 (the held `quad-alsa-sys` leaves with quad-snd)
+- **Status:** Accepted
 - **Date:** 2026-10-31
 - **Related tickets:** 2573, 2210, 3030, 3031, 3032, 2397, 3084, 3079, 3034, 2084
+- **Extends:** ADR-0066 (its replacement of quad-snd stays reversible at
+  every stage)
+- **Governs:** `tools/sound-parity/footprint.ron`,
+  `crates/xtask/src/sound_parity/give_up.rs`,
+  `.claude/skills/give-up-sound-replacement/`, `crates/app/Cargo.toml`,
+  `.github/workflows/ci.yml`
 
 ## Context
 

@@ -1,11 +1,14 @@
 # ADR-0150: The contract's version rises only on a break, and every other schema change is a fingerprint under it
 
-- **Status:** Accepted; amends ADR-0022 §5
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Related tickets:** 2088, 2052 (the version raised by exactly one), 2086
   (the contract's Rust types under ADR-0039), 2005 (the first release on
   crates.io), 2082 (Nick's words on breaking versions)
-- **Amends:** ADR-0022 §5 (what a change to the schemas raises)
+- **Amends:** ADR-0022 §5 (what a change to the schemas raises; the version
+  rises only on a break)
+- **Governs:** `crates/cli/src/contract.rs`, `crates/xtask/src/contract.rs`,
+  `crates/cli/tests/it/schemas.rs`
 
 ## Context
 

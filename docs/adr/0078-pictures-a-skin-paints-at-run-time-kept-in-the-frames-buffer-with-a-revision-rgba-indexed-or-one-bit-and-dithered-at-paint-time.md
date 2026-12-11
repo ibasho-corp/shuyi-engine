@@ -1,9 +1,12 @@
 # ADR-0078: Pictures a skin paints at run time: kept in the frame's buffer with a revision, RGBA, indexed or one-bit, and dithered at paint time
 
-- **Status:** Accepted; extends ADR-0002 §4, ADR-0026
+- **Status:** Accepted
 - **Date:** 2026-11-04
 - **Related tickets:** 2399 (this), 2248, 2779, 2780, 3056, 3103, 2335, 2337, 2222
 - **Extends:** ADR-0002 §4, ADR-0026
+- **Governs:** `crates/ui/src/frame/painted.rs`,
+  `crates/app/src/painted.rs`, `crates/app/src/pictures.rs`,
+  `crates/ui/src/frame/raster.rs`
 
 ## Context
 

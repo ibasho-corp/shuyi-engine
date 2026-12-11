@@ -1,6 +1,6 @@
 # ADR-0171: A game reads the change feed itself: `changes`, the first op on the network, through `curl`, from the game's pin
 
-- **Status:** Accepted; extends ADR-0169 and ADR-0022
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Related tickets:** 3456; 3722 (a new game's weekly workflow); 3455 (the feed), 2523 (the `shuyi-upgrade`
   skill runs `changes` first)
@@ -8,6 +8,9 @@
   (who reads the feed: every game, by itself) and
   [ADR-0022](0022-the-tool-contract-answers-with-limits-schemas-by-version-and-a-session-over-the-harness.md)
   (an op that reads the network)
+- **Governs:** `crates/cli/src/contract/changes.rs`,
+  `crates/cli/src/contract/changes/`, `docs/change-feed.md`,
+  `templates/shuyi-default/base/.github/workflows/engine-changes.yml`
 
 ## Context
 

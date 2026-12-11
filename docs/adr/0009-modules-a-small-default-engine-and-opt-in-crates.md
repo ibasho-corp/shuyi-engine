@@ -1,6 +1,6 @@
 # ADR-0009: Modules: a small default engine, a direction per stage, and opt-in crates that say what they are for
 
-- **Status:** Accepted; §1 amended by ADR-0173 (a part of a default crate that some games don't use sits behind a default-on feature); §2's Time concern extended by ADR-0148 (a grid stage takes turns or ticks); §4 extended by ADR-0160 (a tool a game opts into is a feature of a default crate) and ADR-0185 (a module's simulation part in integers, not `Fx`, where it needs no fraction finer than a tile); extends ADR-0003 §6 with perspective markers; extended by ADR-0013 (templates made of parts), ADR-0015 (the *Kind of game* concern), ADR-0084 (§8: how a game's types are described) and ADR-0192 (§4: outside modules build against the one version, and say which in their `shuyi` requirement)
+- **Status:** Accepted
 - **Date:** 2026-10-16
 - **Related tickets:** 2003 (the catalog and opting in), 2004 (guides
   per direction and per move), 1120, 1122, 1126, 1127 (perspective
@@ -9,6 +9,8 @@
 - **Extends:** ADR-0002 §1 (crates and layers), ADR-0003 §1 and §6
   (stages, examples, projections), ADR-0005 (the contract and the
   skills), ADR-0007 (formats are plugins)
+- **Governs:** `docs/modules.md`, `docs/modules.ron`,
+  `crates/xtask/src/modules.rs`, `docs/guides/`
 
 ## Context
 

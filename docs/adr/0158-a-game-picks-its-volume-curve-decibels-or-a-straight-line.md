@@ -1,9 +1,13 @@
 # ADR-0158: A game picks its volume curve: decibels by default, or a straight line
 
-- **Status:** Accepted; extends ADR-0091
+- **Status:** Accepted
 - **Date:** 2026-11-26
 - **Related tickets:** 3248 (this), 2342 (the curve), 2343 (ducking);
   game#0882 (the request)
+- **Extends:** ADR-0091 (a game's volume curve)
+- **Governs:** `crates/assets/src/audio.rs`,
+  `crates/ui/src/audio/loudness.rs`, `crates/ui/src/audio/groups.rs`,
+  `crates/ui/src/audio/duck.rs`
 
 ## Context
 

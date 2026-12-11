@@ -1,16 +1,20 @@
 # ADR-0178: Text off the cell grid: proportional fonts as a kind of their own, BMFont read directly, TTF and OTF baked by the tools, and text runs of shaped glyphs
 
-- **Status:** Accepted; extends ADR-0003 §5, ADR-0004 §2 and ADR-0007 §3
+- **Status:** Accepted
 - **Date:** 2026-11-29
 - **Related tickets:** 2224 (this: the ADR, the kind and its formats),
   3804 (TTF and OTF baked by `font-atlas` and `text-font`), 2334 (text
   runs and fonts by id), 2908 (parked: right-to-left and shaped scripts),
   2350 (the characters an atlas keeps), 2301 and 2303 (wide cells)
-- **Extends:** [ADR-0003](0003-game-styles-stages-two-kinds-of-simulation-cameras-and-projections.md)
-  §5, after [ADR-0163](0163-a-panels-border-may-be-a-picture-its-text-stays-glyph-cells.md);
-  [ADR-0004](0004-assets-standard-files-in-the-engines-own-data-out-and-a-deterministic-movement-kit.md)
-  §2 (the Fonts row); [ADR-0007](0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
-  §3 (an exception, as BDF is)
+- **Extends:** ADR-0003 §5 (its last line replaced, after ADR-0163: a game
+  may draw text and UI off the cells); ADR-0004 §2 (the Fonts row: TTF and
+  OTF through the tools, BMFont read directly); ADR-0007 §3 (TTF and OTF
+  baked by the tools, an exception as BDF is; BMFont read directly)
+- **Amends:** ADR-0163 (its text, kept on glyph cells, may be drawn off the
+  cells too)
+- **Governs:** `crates/assets/src/font/proportional.rs`,
+  `crates/ui/src/text.rs`, `crates/ui/src/frame/glyph_buffer.rs`,
+  `crates/assets/src/font/`
 
 ## Context
 

@@ -1,9 +1,11 @@
 # ADR-0135: The bots' data as files: personas are a planner's, every settings type refuses unknown fields and has a schema, and a try's bots draw from a seed of their own
 
-- **Status:** Accepted; supersedes ADR-0027's sentences on personas (§4 and §8)
+- **Status:** Accepted
 - **Date:** 2026-11-21
 - **Related tickets:** 2133 (this), 2125 (the rollout bot), 2126 (the playtest runner), 2127 (autobalance), 2128 (the turn planner), 2129 (targets by tier), 2130 (weighted features and personas), 2113 (minimax and MCTS)
-- **Supersedes:** [ADR-0027](0027-bots-that-plan-see-a-determinized-copy-integer-rollouts-shared-seeds-and-work-units.md)'s sentences on personas (§4 and §8)
+- **Supersedes:** ADR-0027 §4 and §8 (their sentences on personas; with §4's
+  sentence on a persona's settings)
+- **Governs:** `crates/core/src/bots.rs`, `crates/core/src/bots/`
 
 ## Context
 

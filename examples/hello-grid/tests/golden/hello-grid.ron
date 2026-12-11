@@ -1,5 +1,5 @@
 {
-    "asset en.ron": "ef2ba285cd7d6c07",
+    "asset en.ron": "26af6d8a4da269c3",
     "asset font/atlas.png": "8e2913e3e43e6fce",
     "asset font/atlas.ron": "7d44de3e1aa1749b",
     "asset intro.dlg": "90fe81ee3e4fff65",
@@ -7,7 +7,7 @@
     "asset palette.ron": "09ed5b50424d6b9d",
     "asset stage.map": "ac1ec1bd402a8e1e",
     "asset tiles.png": "5b09c4634d404040",
-    "fingerprint files": "b4a47c0751869c99",
+    "fingerprint files": "7fbb3bbc4dfe1fb9",
     "outcome": "Caught { turn: 43 }",
     "step 000": "4aa0bf5fbdac7ff3",
     "step 001": "9c6cd60f01df1498",

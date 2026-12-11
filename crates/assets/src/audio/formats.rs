@@ -78,6 +78,7 @@ impl AssetKind for Sound {
 
 /// A music track's header, and how long it plays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct MusicTrack {
     /// 1 or 2.
     pub channels: u16,

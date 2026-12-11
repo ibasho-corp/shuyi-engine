@@ -1,12 +1,17 @@
 # ADR-0057: Import settings: a `.meta` file beside a file and folder defaults, typed sections, the nearest wins
 
-- **Status:** Accepted; extends ADR-0007 and ADR-0019 §5
+- **Status:** Accepted
 - **Date:** 2026-10-29
 - **Related tickets:** 2229 (this); 3007 (`onebit`), 3019 (`indexed`,
   parked), 3025 (`ds`, parked), 2328 (`lit`, parked), which register
   sections; 2220 (hot reload), 2516 (the files no load reads), 2349 and
   2238 (the language readers), which meet the settings files; 3008
   (budgets), which may leave them out of packs
+- **Extends:** ADR-0007; ADR-0008 §4 (an image's sidecar is its import
+  settings file, `<image>.meta`); ADR-0019 §5 (import settings per file and
+  per folder, beside the game-wide choices)
+- **Governs:** `crates/assets/src/import_settings.rs`, `docs/formats.md`,
+  `crates/assets/src/format.rs`
 
 ## Context
 

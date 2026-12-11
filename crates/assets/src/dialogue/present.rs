@@ -112,6 +112,7 @@ fn tests<'a, D>(steps: &'a [Step<D>], found: &mut Vec<&'a Test>) {
 
 /// One text box of a scene as it plays: where its line is, and the line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct TextBoxAt<'a, D> {
     /// The 1-based line of the file where its step starts.
     pub line: u32,

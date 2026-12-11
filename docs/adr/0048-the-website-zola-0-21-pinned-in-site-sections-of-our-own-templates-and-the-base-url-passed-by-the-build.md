@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-10-26
 - **Related tickets:** 2801, 2802–2809, 2811
+- **Governs:** `site/`, `.github/workflows/pages.yml`,
+  `.github/actions/setup-zola/`
 
 ## Context
 

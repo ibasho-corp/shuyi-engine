@@ -1,8 +1,10 @@
 # ADR-0027: Bots that plan see a determinized copy: integer rollouts, shared seeds and work units
 
-- **Status:** Accepted; §8's personas superseded by ADR-0135 (with §4's sentence on a persona's settings); extends ADR-0008 §6; extended by ADR-0029 (the turn planner) and ADR-0183 (pilots for tick games plan on clones that share the luck)
+- **Status:** Accepted
 - **Date:** 2026-10-21
 - **Related tickets:** 2125 (this), 2113 (minimax and MCTS), 2126 (the playtest runner), 2127 (autobalance), 3009 (thinking in slices), game 0506
+- **Extends:** ADR-0008 §6
+- **Governs:** `crates/core/src/bots.rs`, `crates/core/src/bots/`
 
 ## Context
 

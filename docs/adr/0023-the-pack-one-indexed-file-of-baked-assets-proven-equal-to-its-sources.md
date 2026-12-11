@@ -1,12 +1,14 @@
 # ADR-0023: The pack: one indexed file of baked assets, a bundle layer, proven equal to its sources
 
-- **Status:** Accepted; extended by ADR-0110 (packs are the shipping form on every target, beside the program on the desktop and the web; the embedded folder is the development form); extended by ADR-0118 (§1 and §3: a file's bytes may lie in any order, with bytes between them, so a closed build's pack carries its recipient's code in its layout; `VERSION` 15); extended by ADR-0128 (§3: a pack is also read file by file through a source, its index alone and a check per file; folders laid in an order the bake names); extends ADR-0007 §4 and ADR-0019
+- **Status:** Accepted
 - **Date:** 2026-10-20
 - **Related tickets:** 2204 (the pack); 3005 and 3010 (the Playdate,
   which loads only packs); 3001 and 3007 (targets, and a bake per
   target); 2207 (bundle layers from outside the binary)
 - **Extends:** ADR-0007 §4 (text stays the source; optimized formats are
   derived), ADR-0019 (the format registry)
+- **Governs:** `crates/assets/src/pack.rs`, `crates/assets/src/pack/`,
+  `docs/formats.md`, `crates/app/src/pack_file.rs`
 
 ## Context
 

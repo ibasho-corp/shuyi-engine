@@ -1,11 +1,14 @@
 # ADR-0090: One book: the project folded into the chapters, a `newcomer` mark around a passage, and the reader's filter kept in the browser
 
-- **Status:** Accepted; amended by ADR-0098 (§6: a known audience's passages left out whole, and hide on every passage shown); §8 extended by ADR-0117 (what an exercise is and how the game checks it); §5 amended by ADR-0197 (`llms-full.txt` lists the problem codes' pages rather than holding them)
+- **Status:** Accepted
 - **Date:** 2026-11-08
 - **Related tickets:** 2823 (this), 2824 (the move), 2825 (the marks),
   2826 (the filter), 2827 (quick checks), 2828 (exercises), 2829 (what
   changed since a version), 2830 (the follow-up project), 2004 (the
   guides), 2814 and 2820 (the playground)
+- **Governs:** `site/content/learn/book/`,
+  `site/templates/shortcodes/newcomer.md`, `crates/xtask/src/book.rs`,
+  `crates/xtask/src/llms.rs`, `site/static/book-filter.js`
 
 ## Context
 

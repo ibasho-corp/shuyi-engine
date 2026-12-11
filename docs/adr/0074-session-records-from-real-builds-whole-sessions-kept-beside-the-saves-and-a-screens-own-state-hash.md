@@ -1,12 +1,14 @@
 # ADR-0074: Session records from real builds: whole sessions kept beside the saves, and a screen's own state hash
 
-- **Status:** Accepted; extends ADR-0072, ADR-0036, ADR-0022, ADR-0051
+- **Status:** Accepted
 - **Date:** 2026-11-02
 - **Related tickets:** 2519 (this), 2518 and 2575 (the record and the Harness's
   part), 2357 (rewind), 3060 (a crash report naming its session), 3047 (parked:
   sending a report)
 - **Extends:** ADR-0072 (session records), ADR-0036 (the short path), ADR-0022
   (the contract), ADR-0051 (stamps)
+- **Governs:** `crates/app/src/sessions/`, `crates/platform/src/session.rs`,
+  `crates/ui/src/screen.rs`, `crates/app/src/sessions.rs`
 
 ## Context
 

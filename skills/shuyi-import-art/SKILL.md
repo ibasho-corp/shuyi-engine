@@ -74,7 +74,7 @@ sheet (8 × 2 pictures, mix `m` at column `m % 8`, row `m / 8`); the
 `terrain-tiles` file's corner layer names it as its own `image:
 "tiles/water-corners.png"`, its cells counted in the sheet, rather than
 pasting it into the tileset's PNG. A test keeps it equal to its recipe with `shuyi_cli::corners::check`. The
-`corners` module's docs (`shuyi_assets::corners::recipe`) have a recipe.
+`corners` module's docs (`shuyi::assets::corners::recipe`) have a recipe.
 
 Named pictures for one id (a person's faces, a card's front and back)
 are a picture set: a `picture-set` RON file per id, named as its `id`,
@@ -95,7 +95,7 @@ the kinds that roll them. Draw the parts in exactly the key greys:
 The rules keep a seed and a kind; the skin rolls the look (a part per
 slot, a colour per key) with `PartSet::appearance` and paints it into a
 `Painted` picture of the set's size with `frame::parts::paint`. The
-`parts` module's docs (`shuyi_assets::parts`) have a file.
+`parts` module's docs (`shuyi::assets::parts`) have a file.
 
 ## Steps
 

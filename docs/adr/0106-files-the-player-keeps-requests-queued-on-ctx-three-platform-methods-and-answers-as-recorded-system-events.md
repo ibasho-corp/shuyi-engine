@@ -3,6 +3,9 @@
 - **Status:** Accepted; builds on ADR-0050, ADR-0072 and ADR-0103
 - **Date:** 2026-11-11
 - **Related tickets:** 3309, game#0872, game#0873
+- **Governs:** `crates/ui/src/player_files.rs`,
+  `crates/app/src/player_files.rs`, `crates/app/src/player_files/`,
+  `crates/platform/src/platform.rs`
 
 ## Context
 

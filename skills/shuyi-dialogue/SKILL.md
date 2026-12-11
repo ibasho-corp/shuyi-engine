@@ -187,7 +187,7 @@ map) with a type that implements `Directive`: the parser hands it every
      test, a switch each; `parsed.text_boxes(&present, &replies)` lists
      each text box's source line and step, and `parsed.text_box_at(line,
      &present, &replies)` which one a typed line falls in. A preview
-     program reads its folder with `shuyi_app::read_watched_folder`, so
+     program reads its folder with `shuyi::app::read_watched_folder`, so
      an optimized build plays each file the writer saves.
    - `TextBox::new(&text, width, lines, ctx.widths())` pages and types
      a line out, wrapped in cells (a wide character is two; Japanese

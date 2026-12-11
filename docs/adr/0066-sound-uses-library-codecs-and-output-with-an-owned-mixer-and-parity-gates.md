@@ -1,9 +1,12 @@
 # ADR-0066: Sound uses library codecs and output, with an owned mixer and staged parity gates
 
-- **Status:** Accepted; extended by ADR-0142 (CPAL's output on Linux and macOS); resolves ADR-0021's sound choice
+- **Status:** Accepted
 - **Date:** 2026-10-31
 - **Related tickets:** 2902, 2573, 2210, 3030–3032, 2397, 3079
-- **Resolves:** ADR-0021 §1's delegated sound choice; its other decisions remain accepted
+- **Extends:** ADR-0021 §1 (the sound choice it left open; its other
+  decisions stand)
+- **Governs:** `crates/sound/`, `crates/sound-out/`, `tools/sound-parity/`,
+  `crates/app/src/audio/in_house.rs`
 
 ## Context
 

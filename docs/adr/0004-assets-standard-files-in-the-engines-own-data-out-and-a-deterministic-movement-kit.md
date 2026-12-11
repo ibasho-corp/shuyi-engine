@@ -1,6 +1,8 @@
 # ADR-0004: Assets: standard files in, the engine's own data out; a deterministic movement kit, physics optional
 
-- **Status:** Accepted (Nick chose plan B, 2026-10-14; see `docs/decisions.md`). First proposed as the game repository's ADR-0065 (game ticket 1101); its §3 sentence on easing is superseded by ADR-0080; §6 extended by ADR-0139 (cue rules, decided in `App`); §2's Fonts row extended by ADR-0178 (TTF and OTF through the tools, BMFont read directly); extended by ADR-0007 and by ADR-0091
+- **Status:** Accepted (Nick chose plan B, 2026-10-14; see
+  `docs/decisions.md`). First proposed as the game repository's ADR-0065
+  (game ticket 1101)
 - **Date:** 2026-10-14
 - **Related tickets:** 1103–1105 (asset types move), 1122 (collision and
   movers), 1123 (animation and Aseprite), 1124 (Tiled and LDtk), 1128
@@ -9,6 +11,10 @@
   game ADR-0013 (licenses), game ADR-0026 (audio cues), game ADR-0049, game ADR-0052 and
   game ADR-0056 (pictures from their own files), game ADR-0060 (drawn from the time
   alone), ADR-0003 (fixed-point simulation)
+- **Governs:** `crates/assets/src/bundle.rs`, `crates/assets/src/hot.rs`,
+  `crates/assets/src/atlas.rs`, `crates/assets/src/anim.rs`,
+  `crates/assets/src/tileset.rs`, `crates/assets/src/audio.rs`,
+  `crates/assets/src/image.rs`, `crates/core/src/character.rs`
 
 ## Context
 

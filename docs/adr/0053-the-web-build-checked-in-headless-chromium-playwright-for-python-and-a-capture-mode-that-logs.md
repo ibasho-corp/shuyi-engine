@@ -1,8 +1,11 @@
 # ADR-0053: The web build checked in headless Chromium: Playwright for Python, and a capture mode that logs
 
-- **Status:** Accepted; extends ADR-0052
+- **Status:** Accepted
 - **Date:** 2026-10-29
 - **Related tickets:** 2019
+- **Extends:** ADR-0052
+- **Governs:** `tools/web-check/`, `.github/workflows/pages.yml`,
+  `crates/app/src/capture.rs`, `.github/workflows/ci.yml`
 
 ## Context
 

@@ -1,14 +1,19 @@
 # ADR-0110: Desktop and web exports ship a baked pack beside the program
 
-- **Status:** Accepted; extends ADR-0023, ADR-0058 and ADR-0101 §4
+- **Status:** Accepted
 - **Date:** 2026-11-11
 - **Related tickets:** 3300; 2204 (the pack); 3081 (the disclosure gate);
   3304 (an edition's pack); 2215 (the embedded files' table, parked);
   2917 (the research on what a pack protects)
 - **Extends:** ADR-0023 (packs are the shipping form on every target; the
-  embedded folder is the development form), ADR-0058 (the build-path search
-  reaches into a pack), ADR-0101 §4 (the packed export bakes an edition's
-  pack through `bake --content`)
+  embedded folder is the development form; packs are the shipping form on
+  every target, beside the program on the desktop and the web; the embedded
+  folder is the development form), ADR-0058 (the build-path search reaches
+  into a pack; the search reaches a pack's index and every file it unpacks
+  to), ADR-0101 §4 (the packed export bakes an edition's pack through `bake
+  --content`)
+- **Governs:** `crates/cli/src/export.rs`, `crates/cli/src/export/`,
+  `crates/assets/src/pack.rs`, `crates/cli/web/pack-file.js`
 
 ## Context
 

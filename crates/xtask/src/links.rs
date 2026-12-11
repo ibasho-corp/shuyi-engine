@@ -3,7 +3,8 @@
 //! path under `docs/` a Rust comment under `crates/` or `examples/` names in
 //! backticks. Links to the web are not fetched (no network); a link's
 //! `#anchor` is not checked. The links of the ADR index's table are the
-//! bot's ([`adr_index::block_lines`]).
+//! bot's ([`adr_index::block_lines`]), and so are an ADR's changed-by
+//! block's ([`adrs::BEGIN`]).
 //!
 //! It also reads the rustdoc (`//!` and `///`) of every crate's source but
 //! `xtask`'s and the tests', for the words that name this repository's
@@ -16,6 +17,8 @@ use std::path::{Component, Path, PathBuf};
 use pulldown_cmark::{Event, Parser, Tag};
 
 use crate::adr_index;
+use crate::adrs;
+use crate::generated;
 use crate::ids::ADR_INDEX;
 
 /// Folders never searched for Markdown, by name.
@@ -43,14 +46,15 @@ pub fn run(repo_root: &Path) -> Vec<String> {
         let display = display_path(repo_root, &file);
         match fs::read_to_string(&file) {
             Ok(text) => {
-                let generated = (display == ADR_INDEX)
+                let mut generated: Vec<_> = (display == ADR_INDEX)
                     .then(|| adr_index::block_lines(&text))
-                    .flatten();
+                    .flatten()
+                    .into_iter()
+                    .collect();
+                // An ADR's changed-by block is the bot's too (ticket 3516).
+                generated.extend(generated::block_lines(&text, adrs::BEGIN, adrs::END));
                 for (line, dest) in relative_links(&text) {
-                    if generated
-                        .as_ref()
-                        .is_some_and(|lines| lines.contains(&line))
-                    {
+                    if generated.iter().any(|lines| lines.contains(&line)) {
                         continue;
                     }
                     if !link_exists(repo_root, &file, &dest) {

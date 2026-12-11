@@ -1,11 +1,14 @@
 # ADR-0167: The trim after `--fast` gates, once a day in the background
 
-- **Status:** Accepted; amends ADR-0121 §4 and ADR-0166 §4
+- **Status:** Accepted
 - **Date:** 2026-11-28
 - **Related tickets:** 3545 (this), 2076 (the trim), 3544 (fast gates
   locally)
-- **Amends:** ADR-0121 §4 (the trim's run at the end of the gates) and
-  ADR-0166 §4 (the trim after a full local run only)
+- **Amends:** ADR-0121 §4 (the trim's run at the end of the gates; `--fast`
+  starts the trim once a day in the background) and ADR-0166 §4 (the trim
+  after a full local run only; `--fast` starts the trim once a day in the
+  background)
+- **Governs:** `crates/xtask/src/trim.rs`, `crates/xtask/src/gates.rs`
 
 ## Context
 

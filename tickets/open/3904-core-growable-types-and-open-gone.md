@@ -55,9 +55,9 @@ names `DotsSim` and builds no literal of it. The game names
 `PlaytestReport` and matches `Found::Rate { … }` in its
 `crates/tools/src/playtest.rs` (3556's Context).
 
-This ticket is the last of 3556's split: it waits for 3901 and 3902,
-and then no crate has an `open` list. **From 3903 (done):**
-`shuyi-cli`'s `open` list is gone.
+This ticket is the last of 3556's split: it waits for 3901, and then
+no crate has an `open` list. **From 3903 (done):** `shuyi-cli`'s `open`
+list is gone. **From 3902 (done):** `shuyi-assets`' `open` list is gone.
 
 ## Nick input
 

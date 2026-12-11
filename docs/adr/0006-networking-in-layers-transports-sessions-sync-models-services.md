@@ -1,17 +1,16 @@
 # ADR-0006: Networking in layers: transports, sessions, sync models, services; determinism is the contract
 
-- **Status:** Accepted (Nick chose plan B, 2026-10-14; see `docs/decisions.md`). First proposed as the game repository's ADR-0067 (game ticket 1101); amended by ADR-0155 (§1, §5, §6); its tickets other than 2613–2619 are parked
-- **Amended by [ADR-0155](0155-real-time-rooms-a-server-broadcasts-each-steps-inputs.md):** §1 (the Transport row's order, and
-  server-authoritative input broadcast as the first sync model for
-  ticks), §5 (a systemd service on a free host beside Docker images) and
-  §6 (real time over WebSocket in the browser is built now, not left to
-  1147)
+- **Status:** Accepted (Nick chose plan B, 2026-10-14; see
+  `docs/decisions.md`). First proposed as the game repository's ADR-0067
+  (game ticket 1101); its tickets other than 2613–2619 are parked
 - **Date:** 2026-10-14
 - **Related tickets:** 1140–1150; 0053 (which multiplayer modes our game
   has, after launch)
 - **Extends:** game ADR-0004 (a pure core), game ADR-0013 (licenses), game ADR-0034
   (the web build's own JS plugins), game ADR-0039 (a battle is its history),
   ADR-0003 (turn and tick simulations)
+- **Governs:** `crates/net/`, `crates/server/`, `crates/shuyi/src/net.rs`,
+  `skills/shuyi-net/`
 
 ## Context
 

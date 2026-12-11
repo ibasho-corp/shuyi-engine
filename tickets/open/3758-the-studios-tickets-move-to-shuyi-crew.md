@@ -39,7 +39,7 @@ tickets may have changed since.
 | 3701 | the pure planner | crate `shuyi-crew-plan`; its engine blockers 3568 (done) and 3569 dropped; it reads conflicts through the engine's `tickets conflicts` command when the host offers it |
 | 3703 | live state, claims, watcher | the pre-commit claim hook in the engine's `scripts/git-hooks/` is cut (it would make the engine run Shuyi Crew); the playtest history's move goes to 3707; its blocker 3572 becomes a note: Shuyi Crew may read the engine's claims through a command later; its state moves to Shuyi Crew's own places (*In*: `refs/shuyi-crew/claims/res/<h>`, `<git common dir>/shuyi-crew/journal.jsonl`) |
 | 3704 | `land`, a local merge queue | its checks and regeneration steps come from the host's config, and so does every engine-specific step: assigning the contract and pack `VERSION` and its `versions.json` line (ADR-0150), renumbering an ADR and its links, re-blessing goldens. The copy turns each into a command `shuyi-crew.ron` names (`land: (renumber, regenerate, bless, checks)`), and its tests use a temporary repository with a host config of its own, never the engine's `VERSION`. The engine's commands for those steps are asked of the engine as a request when Shuyi Crew's 0002 plans the engine; blocker 3564 (done) dropped; its land ref is `refs/shuyi-crew/land` |
-| 3705 | `status`, the charter, the refusal | `shuyi://status` in the engine's MCP is cut: the mod shows status; blocker 3516 becomes `engine#3516` |
+| 3705 | `status`, the charter, the refusal | `shuyi://status` in the engine's MCP is cut: the mod shows status; blockers 3516 and 3917 become `engine#3516` and `engine#3917` |
 | 3706 | context packs | engine sections come from engine commands (`shuyi docs`); blocker 3513 becomes `engine#3513` |
 | 3708 | the conductor | its step that edits the engine's `AGENTS.md` is cut |
 | 3709, 3710, 3712, 3715 | a project's items, design, questions by level, taste memory | the control level lives in `shuyi-crew.ron`, not the engine's `shuyi.ron` (3710's title and its `direction:` field change to match); every step, criterion and test of 3709 and 3710 that changes `shuyi new`, `shuyi check` or `shuyi.ron` is cut, and each copy gains a last step instead: "file the engine's half as a request (`AGENTS.md`, *Sibling repositories*) once this format is settled: `shuyi new` writes these folders and `shuyi-crew.ron` when asked, and `shuyi check` lints them". The engine has no ticket for it until then, as it never waits on Shuyi Crew |
@@ -77,7 +77,7 @@ studio work (3723–3726, 3728, 3734, 3744–3750).
 
 **Engine tickets that name moved ones in their text** (found
 2026-12-03; 3756's lint finds the rest once `tools/moved-tickets.ron`
-lists the moved ids): 2525 (3717), 3433 (3717), 3513 (3706), 3516 (3705
+lists the moved ids): 2525 (3717), 3433 (3717), 3513 (3706), 3917 (3705
 and 3706), 3526 (3718), 3569 (3701), 3571 (3730 and 3704), 3572 (3739
 and 3703), 3754 (3730, 3731 and 3751), 3755 (3730 and 3752). No open engine ticket outside the moved set has a moved id in
 its `blocked_by` but 3707 and 3711 (rewritten above). The game names

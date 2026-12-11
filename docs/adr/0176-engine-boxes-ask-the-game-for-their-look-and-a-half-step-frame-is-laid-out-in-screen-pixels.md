@@ -1,13 +1,14 @@
 # ADR-0176: Engine boxes ask the game for their look by kind, and a half-step frame is laid out in screen pixels
 
-- **Status:** Accepted; extends ADR-0163, amends its §5
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Related tickets:** 3280 (this), 3249 (picture frames on panels),
   2338 (tiled pictures, which builds on this hook), game#1433 (the
   first game to use it)
-- **Extends:** [ADR-0163](0163-a-panels-border-may-be-a-picture-its-text-stays-glyph-cells.md)
-  (a panel's border may be a picture); **amends** its §5 ("every
-  backend draws them unchanged")
+- **Extends:** ADR-0163 (a panel's border may be a picture)
+- **Amends:** ADR-0163 §5 ("every backend draws them unchanged")
+- **Governs:** `crates/ui/src/ctx.rs`, `crates/ui/src/frame/draw.rs`,
+  `crates/ui/src/game.rs`
 
 ## Context
 

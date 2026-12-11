@@ -139,7 +139,7 @@ mod tests {
     use crate::prelude::*;
 
     fn crank(notch_degrees: u16) -> Crank {
-        Crank::new(CrankDef { notch_degrees })
+        Crank::new(CrankDef::new(notch_degrees))
     }
 
     #[test]

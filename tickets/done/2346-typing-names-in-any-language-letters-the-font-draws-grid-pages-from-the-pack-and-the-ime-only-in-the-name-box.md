@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-05
 ---
 
 # 2346 — Typing names in any language
@@ -322,41 +322,42 @@ as `Rows` (wide glyphs are there: 2301, done).
 
 ## Acceptance criteria
 
-- [ ] Typing "Zoë", "José" and "Jürgen" in the name box keeps them with
+- [x] Typing "Zoë", "José" and "Jürgen" in the name box keeps them with
       no Denied sound; `×` and `÷` are refused (unit tests).
-- [ ] With `font_chars` lacking `ë`, typing it sounds Denied and leaves
+- [x] With `font_chars` lacking `ë`, typing it sounds Denied and leaves
       the name as it was. With a set holding `ゆ` and `き`, typing "ゆき"
       keeps it; with `font_chars` set from Hello, Grid's atlas
       (`Hello::font.drawn()`) it is refused (tests).
-- [ ] `App::load` with a look fills `Ctx::font_chars` with the look's
+- [x] `App::load` with a look fills `Ctx::font_chars` with the look's
       glyphs; `App::running` leaves it `None` (unit test in
       `crates/platform`).
-- [ ] A `lang.ron` without `name_grid` reads as before; one with
+- [x] A `lang.ron` without `name_grid` reads as before; one with
       `[Latin, Accented, Rows([...])]` reads; each validation rule
       (9 pages, 7 rows, 14 characters in a row, a symbol, a character
       twice in a page) has a failing case whose error names the page,
       and the row for a row's rule (unit tests).
-- [ ] A pack with a `name_grid` reads the same from a baked pack as
+- [x] A pack with a `name_grid` reads the same from a baked pack as
       from its source, and `pack::VERSION` is one more than before.
-- [ ] `GridPage::Accented` holds exactly the 62 Latin-1 letters, each
+- [x] `GridPage::Accented` holds exactly the 62 Latin-1 letters, each
       `is_alphabetic`, in six rows of at most 13 (unit test).
-- [ ] In English the grid has one page and no Page cell, and every
+- [x] In English the grid has one page and no Page cell, and every
       existing snapshot is unchanged.
-- [ ] In the toy's debug language (with `debug_tools` on) the Page cell
+- [x] In the toy's debug language (with `debug_tools` on) the Page cell
       turns to the accented page and back with the focus on it, and
       "Zoë" is spelled across the pages (unit test). A snapshot of the
       accented page is committed and reviewed.
-- [ ] A cell the font doesn't draw is left out of its page (unit test).
-- [ ] In Hello, Grid, `Harness::typing()` is false on the title, true in
+- [x] A cell the font doesn't draw is left out of its page (unit test).
+- [x] In Hello, Grid, `Harness::typing()` is false on the title, true in
       the typing name box with the text caret on the cell after the name,
       false on the grid, and false again after Done
       (`examples/hello-grid/tests/it/profiles.rs`).
-- [ ] `shuyi-app`'s IME function turns the IME off on the first frame,
-      on with a position when typing starts, moves only the position
-      when the caret moves, turns it off when typing ends, and calls
-      nothing when nothing changed (unit test).
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-app`'s IME function turns the IME off on the first frame,
+      on with a position when typing starts, places it again each
+      typing frame (moved or not: a deviation below), turns it off when
+      typing ends, and calls nothing in play when nothing changed (unit
+      test).
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -375,4 +376,137 @@ as `Rows` (wide glyphs are there: 2301, done).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done, all four parts in one PR:
+
+- **Letters of any language.** `NameRules::allows` (now public, taking
+  the `Ctx`, so 2380 checks a whole name with the same rule) takes a
+  letter (`char::is_alphabetic`) the font draws (`Ctx::font_draws`),
+  `-`, `'`, ASCII digits where allowed and single spaces, the name at
+  most `max_chars` cells by `text_width` over `Ctx::widths()`.
+  `Ctx::font_chars` (`Option<BTreeSet<char>>`, `None` draws all); `App`
+  fills it from the look's atlas (`FontAtlasDef::drawn`) in
+  `use_look_widths`, so after a reloaded atlas too. `App::running` (the
+  Harness) leaves it `None`.
+- **Grid pages as data.** `GridPage` (`Latin`, `Accented`,
+  `Rows(Vec<String>)`, `#[non_exhaustive]`) in
+  `crates/assets/src/lang/grid.rs`, with `rows()` and the checks
+  (at most 8 pages; a `Rows` page 1 to 6 rows of 1 to 13 letters, `-`
+  or `'`, none twice), each an error on the pack's `lang.ron` naming
+  the page and the row. `LangInfo::name_grid`, `#[serde(default)]`.
+  `pack::VERSION` 29 → 30. `Lang::texts` lists each page's rows as
+  `TextPart::NameGrid` (from 2350's handoff), so `shuyi check` fails on
+  a grid cell the atlas lacks and the font-atlas tool keeps it.
+- **Pages on the grid.** `Ctx::name_grid` (the first pack along the
+  chain with a `name_grid`, else `[Latin]`), `NameEntry::with_pages`
+  and `page()`, `GridCell::Page` (text key `name_entry.grid.page`,
+  "Page", in the toy's and Hello, Grid's English, as 2351 isn't done),
+  before Done on a grid of two or more pages; Confirm or a click turns
+  to the next page with the focus on its Page cell. A cell the font
+  doesn't draw is left out, and a row left empty. `open_name` takes the
+  `Ctx`. The toy's debug pack has `[Latin, Accented]`.
+- **The IME on only in a typing box.** `Ctx::takes_text` /
+  `is_taking_text`, cleared by `Game` before the screens update (a
+  frame the pace holds keeps the last answer); `NameBox::handle` marks
+  it while the box stays open (not on the frame it is done or
+  cancelled). `FrameOutput::typing`, `Frame::typing`,
+  `Presented::Game`'s `typing`, `Harness::typing()`.
+  `GlyphBuffer::set_text_caret` / `text_caret` (cleared by a full solid
+  fill; part of the buffer's equality, so the headless backend keeps
+  it; not in the snapshot text), set by `paint_typing` on the `_` cell.
+  `shuyi-app`'s `ime.rs`: `Ime::frame` (pure, tested) starts from
+  miniquad's default (on), so the first frame turns the IME off, and
+  `caret_px` places it under the caret cell as `render::placement`
+  places the frame, in physical pixels. `docs/platform-backends.md`
+  says what a backend does; on macOS, Linux and the web miniquad
+  0.4.11 does nothing with the calls.
+- Docs: `docs/formats.md` (the `name_grid` field), the book's
+  language-pack section, `shuyi-screen`'s widgets line, the module's
+  docs.
+
+Deviations:
+
+- The IME's window is placed every frame while typing, not only when
+  the caret moves: miniquad 0.4.11's `WM_IME_STARTCOMPOSITION` puts it
+  back at the system's caret (`GetCaretPos`) when a composition starts,
+  and nothing tells the game (CodeRabbit's review). In play it still
+  calls nothing.
+- A `Rows` row is also refused past 40 cells drawn
+  (`MAX_ROW_CELLS`: each letter with a space either side, with the
+  pack's widths): 13 kana passed the 13-character rule but overflow the
+  46-cell box. 13 narrow letters (39) and 10 wide ones (40) fit, as the
+  ticket's Out planned (CodeRabbit's review).
+- The profiles screen marks every frame that ends with its typing box
+  open (`ProfilesScreen::update`): the frame that opens it, so the IME
+  is on before the player types, and the frames that keep it open after
+  a refused name or Back from the leave question; a frame the
+  debug pause holds keeps the last frame's typing mark, and a restart
+  clears it with the stack; `App` sets the drawn characters through
+  `Game::set_font_chars`, which draws the frame again when they change,
+  so a grid's hit areas follow a reloaded atlas before the next click;
+  `Game::act` clears the typing mark before the screens update, as a
+  frame does; `shuyi-app` keeps the IME off while its renderer shows
+  errors in the game's place;
+  the grid's focus is kept inside
+  its rows when the font leaves cells out, in the view and the keys
+  alike (CodeRabbit's review).
+
+- Step 5 of the Scope said part 4 goes to a follow-up past about 600
+  changed lines. The PR was 1,372 counted lines when opened, but part 4
+  was finished and tested before it was measured, and work-ticket §3
+  keeps finished work: it stays here. The review's fixes then took it
+  past 1,500 (the `Size:` line below).
+- `TextAt::key` is a borrowed `&str`, so every grid row is listed under
+  the one key `name_grid`, not one key a row.
+- "The caret's window pixel from a `Layout`": since 2333 the window
+  places the frame with a `Placement` (`render::placement`), so
+  `caret_px` maps through it, fitted scales included.
+- The new text key went in the toy's and Hello, Grid's English (2351
+  not done); 2351's text now says it moves it.
+- Hand test with an IME: not tried. This machine has no Japanese or
+  Chinese IME installed. The MCP session showed Hello, Grid's English
+  grid as before (one page, no Page cell); it plays no typed text, so
+  the typed names are checked by the Harness tests.
+- The bug "the IME is on during play" is fixed for the one backend
+  that has an IME call (`shuyi-app`); its guard is
+  `the_first_frame_turns_the_ime_off_and_play_leaves_it_off`
+  (`crates/app/src/ime.rs`). Other backends get it from `Frame::typing`
+  when they gain an IME (3329 on winit).
+
+Size: 1,680 counted lines, not split: part 4 (the IME) was finished and tested before the size was measured (work-ticket §3 keeps finished work), and the rest is the review's fixes to this PR's own code, which land with it.
+
+Coordinated: no peers (`cargo xtask tickets peers` listed none to tell).
+
+Follow-ups: none
+
+Nick input: none.
+
+Game: nothing to adopt, the game's next pin move takes it with no code
+change: its lead name box (`lead_select.rs`) keeps `NameEntry::new`'s
+one `Latin` page and gains the wider letters on its own; a kana grid
+waits on its answer to game#0042 (a `Rows` page in its Japanese pack).
+Searched: `gh search code --repo ibasho-corp/visions-of-shuyi` for
+`NameRules`, `NameEntry`, `NameBox`, `GridCell`, `FrameOutput`,
+`Presented::Game`, `LangInfo`, `name_entry.grid` and `Frame::new`.
+
+Breaking: shuyi-assets: `pack::VERSION` and `formats.ron` "language pack: lang-pack": a language pack's binary form has `name_grid`, and a baked pack is of version 30; a pack baked before is refused, so a game bakes again with `shuyi bake`.
+
+```migration
+since: 0.1.0
+what: The pack format is version 30, its language packs with a name grid; a pack of version 29 is refused.
+old: "pack::VERSION == 29"
+new: "pack::VERSION == 30"
+before: |
+  cargo shuyi bake   # with the engine before 2346
+after: |
+  cargo shuyi bake   # again, with this engine
+```
+
+Behaviour: shuyi-ui: `NameBox` and `NameEntry` take any letter the font draws (`Zoë`, `José`, kana in a font with them), not only A to Z; a letter `Ctx::font_chars` lacks is refused with the Denied sound; the length counts cells, a wide letter two. The game's lead name box sees this.
+Behaviour: shuyi-ui: a language whose pack lists two or more `name_grid` pages shows a Page cell before Done on the letter grid, labelled by `name_entry.grid.page`, which a game's English gives ("Page").
+Behaviour: shuyi-ui: `GlyphBuffer`'s equality includes its text caret.
+Behaviour: shuyi-platform: `App` with a look sets `Ctx::font_chars` from the look's atlas once the game loads and after its files change.
+Behaviour: shuyi-app: on Windows the IME is off from the first frame and on only while a text box takes typed text, its window under the caret.
+Behaviour: shuyi-assets: `Lang::texts` lists each pack's name grid rows (`TextPart::NameGrid`), so `shuyi check` fails on a grid cell the atlas doesn't draw, and the font-atlas tool keeps them.
+
+Book: the language-pack section of `assets-and-formats.md` says `name_grid`.
+Skills: `shuyi-screen`'s widgets line says the name box's letters and the grid's pages.

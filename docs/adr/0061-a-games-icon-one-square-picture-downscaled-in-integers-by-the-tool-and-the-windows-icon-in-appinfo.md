@@ -1,9 +1,13 @@
 # ADR-0061: A game's icon: one square picture downscaled in integers by the tool, and the window's icon in `AppInfo`
 
-- **Status:** Accepted; extends ADR-0059
+- **Status:** Accepted
 - **Date:** 2026-10-30
 - **Related tickets:** 3072 (this), 3048 (the identity), 3049 (the
   identity in every package)
+- **Extends:** ADR-0059
+- **Governs:** `crates/cli/src/app_info.rs`,
+  `crates/platform/src/app_info.rs`, `crates/cli/src/export/identity.rs`,
+  `crates/app/src/lib.rs`
 
 ## Context
 

@@ -34,28 +34,30 @@ fn sounds(c: &mut ToyCtx) -> Vec<String> {
 
 #[test]
 fn digits_are_allowed_only_where_the_rules_say() {
+    let c = ctx();
     let mut name = "Player ".to_owned();
-    assert!(add_char(&mut name, '3', PROFILE));
+    assert!(add_char(&mut name, '3', PROFILE, &c));
     assert_eq!(name, "Player 3");
     let mut name = "Ab".to_owned();
-    assert!(!add_char(&mut name, '3', LETTERS));
-    assert!(!add_char(&mut name, '!', PROFILE));
+    assert!(!add_char(&mut name, '3', LETTERS, &c));
+    assert!(!add_char(&mut name, '!', PROFILE, &c));
     assert_eq!(name, "Ab");
-    assert!(add_char(&mut name, '-', LETTERS));
-    assert!(add_char(&mut name, '\'', LETTERS));
+    assert!(add_char(&mut name, '-', LETTERS, &c));
+    assert!(add_char(&mut name, '\'', LETTERS, &c));
     assert_eq!(name, "Ab-'");
 }
 
 #[test]
 fn the_rules_cap_the_length_and_refuse_a_leading_or_double_space() {
+    let c = ctx();
     let mut name = String::new();
-    assert!(!add_char(&mut name, ' ', LETTERS));
-    for c in "Ab c".chars() {
-        assert!(add_char(&mut name, c, LETTERS), "{c}");
+    assert!(!add_char(&mut name, ' ', LETTERS, &c));
+    for ch in "Ab c".chars() {
+        assert!(add_char(&mut name, ch, LETTERS, &c), "{ch}");
     }
-    assert!(!add_char(&mut name, 'd', LETTERS));
+    assert!(!add_char(&mut name, 'd', LETTERS, &c));
     let mut name = "A ".to_owned();
-    assert!(!add_char(&mut name, ' ', PROFILE));
+    assert!(!add_char(&mut name, ' ', PROFILE, &c));
 }
 
 #[test]

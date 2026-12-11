@@ -308,12 +308,14 @@ fn the_platform_keeps_the_last_frame_it_was_shown() {
     };
     frame.fullscreen = true;
     frame.scale = ScaleMode::Fit;
+    frame.typing = true;
     p.present(&frame);
     let kept = Presented::Game {
         buffer: b,
         background: Rgb::new(1, 2, 3),
         fullscreen: true,
         scale: ScaleMode::Fit,
+        typing: true,
     };
     assert_eq!(p.last_frame(), Some(&kept));
     p.present(&Frame::new(Show::Errors("no font")));
@@ -586,6 +588,7 @@ fn the_game_constructor_builds_what_a_literal_built() {
         background: Rgb::new(1, 2, 3),
         fullscreen: true,
         scale: ScaleMode::Integer,
+        typing: false,
     };
     assert_eq!(Presented::game(glyphs, Rgb::new(1, 2, 3), true), literal);
 }

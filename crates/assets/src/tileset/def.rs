@@ -114,6 +114,7 @@ impl PropAt {
 /// pictures by cell.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub enum LayerDef {
     /// A [`CornerLayer`].
     Corners {
@@ -165,6 +166,7 @@ pub enum LayerDef {
 /// The picture of one mix of a corner layer, as written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct CornersAt {
     /// The mix: four of [`MIX_IN`] and [`MIX_OUT`] (`"..##"`).
     pub corners: String,
@@ -175,6 +177,7 @@ pub struct CornersAt {
 /// The picture of one mix of a tile layer's sides, as written.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[non_exhaustive]
 pub struct SidesAt {
     /// The mix: four of [`MIX_IN`] and [`MIX_OUT`] (`".#.#"`).
     pub sides: String,

@@ -1,10 +1,6 @@
 # ADR-0024: The platform boundary as built: App runs a frame, time in milliseconds, storage handed over, and the Harness on the headless backend
 
-- **Status:** Accepted; amended by ADR-0056 (§2: `Audio::suspend` and
-  `resume`; §5: `Suspend` holds the audio); §6 extended by ADR-0128
-  (the bundle's reads hand out `Cow` bytes; the card shows the load's
-  count; textures made when first drawn); §2 extended by ADR-0139 (a
-  sound request carries the file and volume the cue rules picked); extends ADR-0008 §2 and ADR-0003 §2; extended by ADR-0076 (focus) and ADR-0079 (crash reports)
+- **Status:** Accepted
 - **Date:** 2026-10-20
 - **Related tickets:** 3003; 3005 (`no_std`), 3006 (1-bit output), 3010
   (the Playdate backend), 3012 (the Steam Deck), 3023 (surfaces), 3029
@@ -12,6 +8,8 @@
   game 1170 (the Playdate front end)
 - **Extends:** ADR-0008 §2 (platform backends), ADR-0003 §2 (the frame
   driver's accumulator)
+- **Governs:** `crates/platform/`, `crates/app/src/backend.rs`,
+  `crates/playdate/src/driver.rs`, `docs/platform-backends.md`
 
 ## Context
 

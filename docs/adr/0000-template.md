@@ -1,8 +1,11 @@
 # ADR-NNNN: Title in imperative or noun form
 
-- **Status:** Proposed | Accepted | Superseded by ADR-NNNN
+- **Status:** Proposed | Accepted
 - **Date:** YYYY-MM-DD
 - **Related tickets:** NNNN
+- **Extends:** ADR-NNNN §N (what this adds); one line per verb, each
+  only if it applies: `Extends:`, `Amends:`, `Narrows:`, `Supersedes:`
+- **Governs:** `crates/<crate>/src/<file>.rs`, `a/folder/`
 
 ## Context
 

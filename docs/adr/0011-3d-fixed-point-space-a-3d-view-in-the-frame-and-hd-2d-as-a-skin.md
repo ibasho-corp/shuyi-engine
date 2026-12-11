@@ -1,6 +1,6 @@
 # ADR-0011: 3D: a fixed-point space, a 3D view in the frame, four directions, and HD-2D as a skin
 
-- **Status:** Accepted; its tickets are parked. §3 amended by ADR-0191 (`Fixed<F>`, its square root and `atan2_turn16` are written; 3101 adds `Fx12`, `Angle16` and 3D)
+- **Status:** Accepted; its tickets are parked
 - **Date:** 2026-10-17
 - **Related tickets:** 3101–3109; they build on 1119 (tick simulation),
   1120 (world layers, perspective markers), 1121 (pointer and analog
@@ -11,8 +11,11 @@
   ADR-0004 (assets in, data out); ADR-0007 (formats are plugins);
   ADR-0008 §1–§2 (profiles, backends); ADR-0009 (modules, directions,
   perspective markers)
-- **Lifts:** ADR-0003's "without 3D" (its *Alternatives considered*:
-  "3D or 2.5D … out of scope by Nick's word")
+- **Amends:** ADR-0003 (its *Alternatives considered* put 3D out of scope;
+  Nick lifted that, 2026-10-17)
+- **Governs:** `docs/modules.ron`, `docs/guides/first-person.md`,
+  `docs/guides/third-person.md`, `docs/guides/top-down-3d.md`,
+  `docs/guides/hd-2d.md`
 
 ## Context
 

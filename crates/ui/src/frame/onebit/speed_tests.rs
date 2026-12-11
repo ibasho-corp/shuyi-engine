@@ -578,8 +578,8 @@ fn roles() -> PatternMap {
         .flat_map(|&base| [Pattern::new(base), Pattern::new(base).inverted()])
         .collect();
     let names: Vec<String> = (0..6).map(|i| format!("role.{i}")).collect();
-    let def = PatternMapDef {
-        roles: (0..)
+    let def = PatternMapDef::new(
+        (0..)
             .zip(&names)
             .map(|(i, name)| {
                 let fg = patterns[(2 * i + 3) % patterns.len()];
@@ -587,8 +587,7 @@ fn roles() -> PatternMap {
                 (name.clone(), RolePatterns::new(fg, bg))
             })
             .collect(),
-        ..PatternMapDef::default()
-    };
+    );
     PatternMap::new(names.iter().map(String::as_str).zip(colors()), &def)
 }
 

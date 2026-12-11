@@ -1,11 +1,14 @@
 # ADR-0151: Constructors take no two neighbouring numbers, checked by `cargo xtask api`
 
-- **Status:** Accepted; amends ADR-0039 kinds 2 to 5
+- **Status:** Accepted
 - **Date:** 2026-11-25
 - **Related tickets:** 3503 (this), 3537 (the constructors it left), 2096
   (the same listing, for exhaustive types), 2095 (`FontAtlasDef::new`)
-- **Amends:** [ADR-0039](0039-public-types-that-can-grow-non-exhaustive-config-and-views-with-constructors-plain-values-left-open.md)
-  kinds 2 to 5 (what their constructors may take)
+- **Amends:** ADR-0039 (kinds 2 to 5: what their constructors may take; a
+  constructor takes no two neighbouring numbers, checked by `cargo xtask
+  api` against `tools/constructors.ron`)
+- **Governs:** `crates/xtask/src/api/constructors.rs`,
+  `tools/constructors.ron`
 
 ## Context
 

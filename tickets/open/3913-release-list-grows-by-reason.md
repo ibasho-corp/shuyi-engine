@@ -174,7 +174,7 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
 - Whether 3901–3904 stay in the release (ADR-0195 against the 12-01
   rule): they pass as splits here. That question is Nick's, asked from
   the retro, not by this lint.
-- Giving decisions ids (3516): the reason names a date.
+- Giving decisions ids (3917): the reason names a date.
 - Capping the skills' bytes (3513): this ticket only keeps the two
   skills from growing.
 - The roadmap's *Left before the release* block and its done marks.

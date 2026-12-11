@@ -3,7 +3,7 @@
  made: Some((
   engine: "0.1.0",
   game: "hello-grid 0.1.0",
-  content: "b4a47c0751869c99",
+  content: "7fbb3bbc4dfe1fb9",
  )),
  display: (
   width: 1280,

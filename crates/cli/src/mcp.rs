@@ -1221,7 +1221,8 @@ fn description(op: Op, session: bool) -> &'static str {
              whether it succeeded as often as its band wants (with no checks, a plain bot run, \
              nothing is judged), and each bot's time per try, outcomes counted and the spread \
              of its turns and measures. Each try has its commands and, if the game keeps one, \
-             its `record` for `replay`."
+             its `record` for `replay`. A game that steps in time plays pilots, one a seat, \
+             each try's turns and commands its steps."
         }
         (Op::Autobalance, _) => {
             "Change a `stage` with the game's knobs, never its bots, until each of its named \

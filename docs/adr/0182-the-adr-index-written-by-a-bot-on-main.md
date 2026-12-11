@@ -1,11 +1,14 @@
 # ADR-0182: The ADR index is written by a bot on main from the ADR files, and no PR edits its table
 
-- **Status:** Accepted; §3 and §5 amended by ADR-0200 (the bot writes the roadmap's done marks and list too)
+- **Status:** Accepted
 - **Date:** 2026-11-30
 - **Related tickets:** 3565 (this); 3516 (the changed-by lists, which the
   same bot will write)
 - **Extends:** [ADR-0001](0001-record-architecture-decisions.md) (how ADRs
-  are recorded and indexed)
+  are recorded and indexed; the index is generated from the ADR files on
+  `main`)
+- **Governs:** `crates/xtask/src/adr_index.rs`,
+  `.github/workflows/adr-index.yml`, `docs/adr/README.md`
 
 ## Context
 

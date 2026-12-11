@@ -55,8 +55,8 @@ parked) and the editor's inspector (2507, parked). 1149 and 2507 both
 plan their own paste today. A farming game's "name your farm" box and
 a puzzle game's "enter a level code" box are the same widget.
 
-**What this builds on.** 2346 (open, a blocker) makes the name box
-take any letter the font draws, adds `Ctx::takes_text` (the IME on only
+**What this builds on.** 2346 (done) made the name box
+take any letter the font draws, and added `Ctx::takes_text` (the IME on only
 while a box takes text), `Frame::typing`, and the buffer's text caret
 (`GlyphBuffer::set_text_caret`). This ticket puts the caret where the
 field's caret is, not always at the end. 3230 (open, the other

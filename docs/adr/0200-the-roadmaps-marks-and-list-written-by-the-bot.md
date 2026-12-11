@@ -4,8 +4,12 @@
 - **Date:** 2026-12-04
 - **Related tickets:** 3906 (this); 2099 (the list), 3514 (the marks),
   3565 (the bot), 3580 (the red `main` issue)
-- **Amends:** [ADR-0182](0182-the-adr-index-written-by-a-bot-on-main.md)
-  §3 and §5 (the bot writes a second file, guarded the same way)
+- **Amends:** [ADR-0182](0182-the-adr-index-written-by-a-bot-on-main.md) §3
+  and §5 (the bot writes a second file, guarded the same way; the bot writes
+  the roadmap's done marks and list too)
+- **Governs:** `.github/workflows/adr-index.yml`,
+  `crates/xtask/src/tickets/release.rs`,
+  `crates/xtask/src/tickets/marks.rs`, `docs/ROADMAP.md`
 
 ## Context
 

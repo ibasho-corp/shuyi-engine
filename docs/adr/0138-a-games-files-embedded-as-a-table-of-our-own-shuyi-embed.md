@@ -1,10 +1,12 @@
 # ADR-0138: A game's files embedded as a table of our own: `shuyi-embed` for build scripts, and `files!` over it with no build script
 
-- **Status:** Accepted; amends ADR-0119 §3
+- **Status:** Accepted
 - **Date:** 2026-11-22
 - **Related tickets:** 2215; 2087 (`files!` and `Embedded`), 3300 (the
   packed build), 2204 (the pack)
 - **Amends:** ADR-0119 §3 (what `files!` expands to)
+- **Governs:** `crates/embed/`, `crates/embed-macros/`,
+  `crates/assets/src/bundle.rs`
 
 ## Context
 

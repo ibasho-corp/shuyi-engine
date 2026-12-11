@@ -1,8 +1,6 @@
 # ADR-0016: Visual novels and detective games: a story stage, a case file, and a fair-play check
 
-- **Status:** Accepted; its tickets are parked until after the game launches;
-  §2 and §5 amended by ADR-0184 (`VnState`'s variables are a `StoryState`;
-  the check is "a variable never declared")
+- **Status:** Accepted; its tickets are parked until after the game launches
 - **Date:** 2026-10-18
 - **Related tickets:** 2721–2726 (visual novels), 2727–2732 (detective
   games), all parked until after Visions of Shuyi launches; 1121
@@ -12,6 +10,9 @@
 - **Extends:** ADR-0003 §1–§2 (stages, turn rules), ADR-0007 (formats
   are plugins), ADR-0009 (modules), ADR-0015 §1 (the *Kind of game*
   concern)
+- **Governs:** `docs/modules.ron`, `docs/guides/visual-novel.md`,
+  `docs/guides/mystery.md`, `crates/core/src/story.rs`,
+  `crates/assets/src/dialogue.rs`
 
 ## Context
 

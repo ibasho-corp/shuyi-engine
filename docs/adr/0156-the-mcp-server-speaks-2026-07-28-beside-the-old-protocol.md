@@ -1,12 +1,15 @@
 # ADR-0156: The MCP server speaks 2026-07-28 beside the old protocol: a version per request, the folder by `input_required`, and list changes by subscription
 
-- **Status:** Accepted; extended by ADR-0159 (tasks); extends ADR-0031; amends ADR-0035 §1 and §4
+- **Status:** Accepted
 - **Date:** 2026-11-26
 - **Related tickets:** 3435 (this); 3434 (skills), 3436 (tasks) and 3437
   (elicitation), which need it
 - **Amends:** ADR-0035 §1 (the session's folder) and §4 (the tool list
-  follows)
-- **Extends:** ADR-0031 (the MCP server)
+  follows) (on protocol 2026-07-28: the folder by `input_required`, list
+  changes by subscription)
+- **Extends:** ADR-0031 (the MCP server; protocol 2026-07-28 beside the old
+  one)
+- **Governs:** `crates/cli/src/mcp/server.rs`, `crates/cli/src/mcp.rs`
 
 ## Context
 

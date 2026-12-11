@@ -3,6 +3,8 @@
 - **Status:** Accepted
 - **Date:** 2026-12-03
 - **Related tickets:** 3361, 3351, 3071
+- **Governs:** `crates/cli/src/export/launcher.rs`,
+  `crates/cli/src/export/launcher.sh`
 
 ## Context
 

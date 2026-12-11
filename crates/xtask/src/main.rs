@@ -9,7 +9,8 @@
 //! - `cargo xtask tickets peers [--me <session>] [--json] [--all-repositories]`
 //! - `cargo xtask check-links`
 //! - `cargo xtask check-docs`
-//! - `cargo xtask adr-index (--write | --check | --untouched <base-ref>)`
+//! - `cargo xtask adrs [--write | --check | --untouched <base-ref>]` (alias `adr-index`)
+//! - `cargo xtask adrs-for <path>...`
 //! - `cargo xtask check-paths`
 //! - `cargo xtask check-install`
 //! - `cargo xtask cli-notices --target <triple> --out <dir>`
@@ -62,6 +63,7 @@
 //! - `cargo xtask sound-parity give-up [--apply]`
 
 mod adr_index;
+mod adrs;
 mod api;
 mod api_text;
 mod book;
@@ -84,6 +86,7 @@ mod exercises;
 mod flaky;
 mod game_green;
 mod gates;
+mod generated;
 mod golden;
 mod guides;
 mod ids;
@@ -220,14 +223,23 @@ usage:
       the links of the ADR index's table, which the bot writes from the files.
   cargo xtask check-docs
       Check that the docs map (docs/README.md) links every Markdown file, and
-      that no two ADR files share a number, and that a branch other than main leaves the ADR index's table as its
-      base has it (`adr-index --untouched`; ticket 3565), and the roadmap's
-      list and marks too (`roadmap --untouched`; ticket 3906).
-  cargo xtask adr-index (--write | --check | --untouched <base-ref>)
-      Write the table of docs/adr/README.md from the ADR files' headings and
-      Status lines (--write, the adr-index bot on main), fail when it differs
-      from them (--check), or fail when it differs from <base-ref>'s (a PR
-      edited it). ADR-0182.
+      that no two ADR files share a number, and the ADRs' forward and
+      Governs lines (`adrs`), and that a branch other than main leaves the
+      ADR index's table and the changed-by blocks as its base has them
+      (`adrs --untouched`; tickets 3565, 3516), and the roadmap's list and
+      marks too (`roadmap --untouched`; ticket 3906).
+  cargo xtask adrs [--write | --check | --untouched <base-ref>]
+      Check the ADRs' forward lines (Extends, Amends, Narrows, Supersedes)
+      and Governs lines, and with no flag, that a branch other than main
+      leaves the generated text as its base has it. --write writes each
+      ADR's changed-by block and the table of docs/adr/README.md from the
+      files (the adr-index bot on main), --check fails when they differ from
+      it, --untouched fails when they differ from <base-ref>'s (a PR edited
+      them). `adr-index` is the same command. ADR-0182, ADR-0205.
+  cargo xtask adrs-for <path>...
+      List each ADR whose Governs line covers each path, or names a path
+      under it (a folder), oldest first, with the ADRs that change it, or
+      say no ADR governs the path (ticket 3516).
   cargo xtask check-install
       Check that the book's quick start, llms.txt's header, the README and
       the shuyi-new-game skill give the same install lines, which the
@@ -590,7 +602,8 @@ fn main() -> ExitCode {
         Some("tickets") => tickets_command(&root, &args[1..]),
         Some("check-links") if args.len() == 1 => report("check-links", &links::run(&root), &[]),
         Some("check-docs") if args.len() == 1 => check_docs(&root),
-        Some("adr-index") => adr_index_command(&root, &args[1..]),
+        Some("adrs" | "adr-index") => adrs_command(&root, &args[1..]),
+        Some("adrs-for") => adrs_for(&root, &args[1..]),
         Some("check-paths") if args.len() == 1 => report("check-paths", &paths::run(&root), &[]),
         Some("check-install") if args.len() == 1 => {
             report("check-install", &install_lines::run(&root), &[])
@@ -693,6 +706,7 @@ fn check_docs(root: &Path) -> ExitCode {
     let mut errors = docs::run(root);
     errors.extend(docs::crate_docs(root));
     errors.extend(ids::duplicate_adrs(root));
+    errors.extend(adrs::lint_repo(root));
     let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
         let mut errors = adr_index::run(root, &adr_index::Mode::Untouched(base.into()));
         errors.extend(tickets::roadmap_guard::untouched(root, base));
@@ -718,13 +732,42 @@ fn roadmap(root: &Path, args: &[String]) -> ExitCode {
     report("roadmap", &errors, &[])
 }
 
-/// `adr-index (--write | --check | --untouched <base-ref>)` (ticket 3565).
-fn adr_index_command(root: &Path, args: &[String]) -> ExitCode {
+/// `adrs [--write | --check | --untouched <base-ref>]`, alias `adr-index`
+/// (tickets 3565, 3516): the lint, then the mode; with no flag, the guard
+/// `check-docs` runs.
+fn adrs_command(root: &Path, args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        let mut errors = adrs::lint_repo(root);
+        let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
+            adr_index::run(root, &adr_index::Mode::Untouched(base.into()))
+        });
+        errors.extend(guard_errors);
+        return report("adrs", &errors, &warnings);
+    }
     let Some(mode) = adr_index::Mode::parse(args) else {
         eprintln!("{USAGE}");
         return ExitCode::FAILURE;
     };
-    report("adr-index", &adr_index::run(root, &mode), &[])
+    let mut errors = adr_index::run(root, &mode);
+    if mode != adr_index::Mode::Write {
+        errors.extend(adrs::lint_repo(root));
+    }
+    report("adrs", &errors, &[])
+}
+
+/// `adrs-for <path>...` (ticket 3516).
+fn adrs_for(root: &Path, args: &[String]) -> ExitCode {
+    if args.is_empty() {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    }
+    match adrs::adrs_for_repo(root, args) {
+        Ok(text) => {
+            let _ = write!(std::io::stdout().lock(), "{text}");
+            ExitCode::SUCCESS
+        }
+        Err(errors) => report("adrs-for", &errors, &[]),
+    }
 }
 
 /// `check-publish [--order | --index]` (ticket 3510).

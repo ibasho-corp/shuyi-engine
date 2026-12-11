@@ -8,6 +8,8 @@
 - **Extends:** ADR-0003 §2–§5 (tick simulation, `Fx`, the frame's world
   layers), ADR-0004 §3–§5 (animation clips, the collision kit, physics
   optional), ADR-0009 (modules)
+- **Governs:** `docs/modules.ron`, `crates/core/src/fx.rs`,
+  `docs/modules.md`
 
 ## Context
 

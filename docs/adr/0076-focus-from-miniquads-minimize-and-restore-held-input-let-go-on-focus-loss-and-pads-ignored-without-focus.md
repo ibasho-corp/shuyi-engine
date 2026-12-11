@@ -1,9 +1,11 @@
 # ADR-0076: Focus from miniquad's minimize and restore, held input let go on focus loss, and pads ignored without focus
 
-- **Status:** Accepted; extends ADR-0024 §5; extended by ADR-0077 (background policy)
+- **Status:** Accepted
 - **Date:** 2026-11-04
 - **Related tickets:** 3042 (this), 2411, 3093, 3043, 3034, 3037
 - **Extends:** ADR-0024 §5
+- **Governs:** `crates/app/src/focus.rs`, `crates/app/src/keys.rs`,
+  `crates/app/src/pads.rs`, `crates/platform/src/app.rs`
 
 ## Context
 

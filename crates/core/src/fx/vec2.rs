@@ -132,7 +132,7 @@ impl FxVec2 {
     }
 
     /// The vector of length `len` at `angle`: `len` times its cosine and
-    /// its sine (in 1/65,536), rounded toward zero, so that
+    /// its sine (each a [`Fixed<16>`]), rounded toward zero, so that
     /// `from_angle(-angle, len)` is `from_angle(angle, len)` with y
     /// negated, for every `len` but [`Fx::MIN`] (a part of 2^31 raw
     /// saturates at [`Fx::MAX`], which `-` doesn't take back to
@@ -170,8 +170,8 @@ const fn scaled(part: Fx, len: Fx, wide: i128) -> Fx {
 }
 
 /// `len · trig / 65,536`, rounded toward zero.
-const fn along(trig: i32, len: Fx) -> Fx {
-    Fixed(saturate((trig as i64 * len.raw() as i64) / 65_536))
+const fn along(trig: Fixed<16>, len: Fx) -> Fx {
+    Fixed(saturate((trig.raw() as i64 * len.raw() as i64) / 65_536))
 }
 
 impl Add for FxVec2 {

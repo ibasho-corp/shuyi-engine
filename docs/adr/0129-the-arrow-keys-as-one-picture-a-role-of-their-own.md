@@ -1,8 +1,12 @@
 # ADR-0129: The cursor's arrow keys as one picture: a role of their own, a picture in the key caps' style
 
-- **Status:** Accepted; extends ADR-0124
+- **Status:** Accepted
 - **Date:** 2026-11-17
 - **Related tickets:** 3217 (this); 3215 (key caps); game#0250, game#0254, game#0255
+- **Extends:** ADR-0124 (the arrow keys as one picture)
+- **Governs:** `crates/ui/src/frame/key_cap.rs`,
+  `crates/ui/src/frame/key_cap/`, `crates/ui/src/frame/glyph_buffer.rs`,
+  `crates/ui/src/input/help_keys.rs`
 
 ## Context
 

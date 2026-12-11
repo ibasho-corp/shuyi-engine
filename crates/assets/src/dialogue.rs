@@ -266,6 +266,7 @@ pub trait Directive: Clone + fmt::Debug + PartialEq + Eq {
 
 /// What [`Directive::parse`] read from one line.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Parsed<D> {
     /// The step, if the line makes one.
     pub step: Option<D>,
@@ -434,6 +435,7 @@ pub enum Step<D = NoDirective> {
 
 /// What a `@music` line asks for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum MusicLine {
     /// `@music <cue>`: switch to this music cue.
     Cue(String),
@@ -456,6 +458,7 @@ impl MusicLine {
 
 /// One reply the player can pick: `* <tone>: <text>`, then its reaction.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct ChoiceOption<D = NoDirective> {
     /// The reply's tone (`earnest`, `wry`…), for writers; not shown.
     pub tone: String,
@@ -465,6 +468,27 @@ pub struct ChoiceOption<D = NoDirective> {
     pub line: LineId,
     /// The reaction: steps played after picking this option (no choices).
     pub steps: Vec<Step<D>>,
+}
+
+impl<D> ChoiceOption<D> {
+    /// The reply `text`, of tone `tone`, whose reaction is `steps`; its
+    /// id is the default [`LineId`] until a pass of the
+    /// languages gives it one.
+    #[must_use]
+    pub fn new(tone: impl Into<String>, text: impl Into<String>, steps: Vec<Step<D>>) -> Self {
+        Self {
+            tone: tone.into(),
+            text: text.into(),
+            line: LineId::default(),
+            steps,
+        }
+    }
+
+    /// This reply, its id `line`.
+    #[must_use]
+    pub fn with_line(self, line: LineId) -> Self {
+        Self { line, ..self }
+    }
 }
 
 impl<D> Step<D> {
@@ -502,11 +526,23 @@ impl<D> Step<D> {
 
 /// One scene: `@scene <id>` … `@end`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Scene<D = NoDirective> {
     /// Scene id, unique across every dialogue file.
     pub id: String,
     /// Its steps, in order.
     pub steps: Vec<Step<D>>,
+}
+
+impl<D> Scene<D> {
+    /// The scene `id`, its steps `steps`.
+    #[must_use]
+    pub fn new(id: impl Into<String>, steps: Vec<Step<D>>) -> Self {
+        Self {
+            id: id.into(),
+            steps,
+        }
+    }
 }
 
 impl<D> Default for Scene<D> {

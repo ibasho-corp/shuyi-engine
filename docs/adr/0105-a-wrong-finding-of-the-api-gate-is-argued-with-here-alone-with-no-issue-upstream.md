@@ -1,8 +1,10 @@
 # ADR-0105: A wrong finding of the API gate is argued with here alone, with no issue upstream
 
-- **Status:** Accepted; amends ADR-0038 §7
+- **Status:** Accepted
 - **Date:** 2026-11-10
 - **Related tickets:** 3307, 2028, 2061
+- **Amends:** ADR-0038 §7
+- **Governs:** `crates/xtask/src/api.rs`, `crates/xtask/src/api/`
 
 ## Context
 

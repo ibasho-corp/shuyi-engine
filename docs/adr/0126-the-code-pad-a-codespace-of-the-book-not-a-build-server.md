@@ -1,11 +1,15 @@
 # ADR-0126: The code pad: a Codespace of the book's project, prebuilt once, with a command for an exercise's check, and no build server
 
-- **Status:** Accepted; amended by ADR-0168 (the step folders it opens are made from `01-new` and a patch each); extends ADR-0117
+- **Status:** Accepted
 - **Date:** 2026-11-17
 - **Related tickets:** 2916; 2837 and 2838 (they build it), 2094 (the dev
   container's first boot); 2905 (hot reload of code), 2528 (`shuyi web
   --serve`), 2828 (exercises)
-- **Extends:** ADR-0117 (an exercise's check, run outside the page)
+- **Extends:** ADR-0117 (an exercise's check, run outside the page; an
+  exercise's check run as a command, for exercises that edit Rust)
+- **Governs:** `crates/xtask/src/book_pad.rs`, `crates/xtask/src/book_pad/`,
+  `site/tutorial/`, `site/exercises/`,
+  `.devcontainer/book/devcontainer.json`
 
 ## Context
 

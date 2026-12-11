@@ -1,12 +1,14 @@
 # ADR-0072: Session records: App notes what the platform gives, a hash per frame of what happened, and RON that is never migrated
 
-- **Status:** Accepted; extends ADR-0024, ADR-0022
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Related tickets:** 2518 (this), 2575 (the Harness's part), 2519 (records
   from real builds), 2357 (rewind), 2029 (a capture plan that plays one),
   2111 (the stamp), 2220 (hot reload), 2321 (the frame cap), 2356 (debug
   commands), 3053 (platform facts), 2521 (the live link)
 - **Extends:** ADR-0024 (the platform boundary), ADR-0022 §4 (the state hash)
+- **Governs:** `crates/platform/src/session.rs`,
+  `crates/app/src/sessions.rs`, `crates/platform/src/app.rs`
 
 ## Context
 

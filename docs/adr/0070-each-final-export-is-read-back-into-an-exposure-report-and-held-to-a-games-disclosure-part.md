@@ -1,10 +1,14 @@
 # ADR-0070: Each final export is read back into an exposure report and held to a game's disclosure part
 
-- **Status:** Accepted; extends ADR-0058 (what an export package carries)
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Related tickets:** 3081 (this), 3080 (the web's clean staging), 2912 (the
   extraction measurement behind it), 3082 (named demo editions, which build on
   it)
+- **Extends:** ADR-0058 (what an export package carries)
+- **Governs:** `crates/cli/src/export/disclosure.rs`,
+  `crates/assets/src/pack/bake.rs`, `crates/cli/src/export.rs`,
+  `crates/cli/src/export/desktop.rs`
 
 ## Context
 

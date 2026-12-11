@@ -1,9 +1,14 @@
 # ADR-0081: The bench: Callgrind dumps at each frame's end, a profile of its own, and scenarios as test inputs
 
-- **Status:** Accepted; extended by ADR-0146 (long runs: `bench --long`); extends ADR-0008 §6
+- **Status:** Accepted
 - **Date:** 2026-11-05
 - **Related tickets:** 3008 (this), 3064, 3006, 3004, 3011, 3013, 2566
-- **Extends:** ADR-0008 §6
+- **Extends:** ADR-0008 §6 (the bench measures per frame under Callgrind,
+  and gates only the profiles the game's `targets` lists, not "every
+  `supported` profile")
+- **Narrows:** ADR-0008 §6 (the bench gates only the profiles the game's
+  `targets` lists, not "every `supported` profile")
+- **Governs:** `crates/cli/src/bench.rs`, `crates/cli/src/bench/`
 
 ## Context
 

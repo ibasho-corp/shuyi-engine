@@ -260,6 +260,18 @@ the window opaque, not blended: a half-transparent item drawn into it
 blended its colour there but left its alpha under 1, which a blended
 draw would show darker (ticket 3291; `shuyi-app`'s every render target
 goes through `render/target.rs`).
+`frame.typing` says whether a text box takes typed text on a game's
+frame (`Ctx::takes_text`, which the engine's name box calls): a backend
+with an input method (the IME a Japanese or Chinese player types with)
+turns it on only while it holds, and off otherwise, from its first frame,
+so the game's letter keys reach the game in play. While typing it places
+the IME's window just under the frame's text caret
+(`GlyphBuffer::text_caret`, a cell, set by the box's skin), placed as the
+frame is. `shuyi-app` does this on Windows (`miniquad::window::set_ime_enabled`
+and `set_ime_position`, from a pure function, `ime.rs`); on macOS, Linux
+and the web miniquad 0.4.11 does nothing with these calls (3329 does them
+on winit). The headless backend keeps it (`Presented::Game`'s `typing`),
+and `Harness::typing()` reads it.
 `frame.frame_cap` and `frame.frame_cap_serial` are the frame cap the
 backend paces the next frames to (*The frame cap*, above).
 `Show`, `Frame` and `DisplayInfo` are `#[non_exhaustive]`: match with a

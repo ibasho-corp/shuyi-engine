@@ -1,10 +1,13 @@
 # ADR-0136: Replacing macroquad: shuyi-gpu, our 2D batcher over wgpu; winit in shuyi-app behind a feature; the web build on wasm-bindgen
 
-- **Status:** Accepted; extends ADR-0021; amends ADR-0068
+- **Status:** Accepted
 - **Date:** 2026-11-22
 - **Related tickets:** 3034 (this research); 3325–3333 (the build); 3079, 3104, 3106, 2326–2328, 2331, 2337, 2346, 2382, 2908, 2911, 3035, 3043, 3052, 3071, 1149, 2008
-- **Extends:** ADR-0021 (names the renderer's crate, §2; finds no `unsafe` needed in it, §2)
+- **Extends:** ADR-0021 §4 (the renderer's crate is `shuyi-gpu`), §6 (it
+  needs no `unsafe`)
 - **Amends:** ADR-0068 (3034's research runs before 3079; the tickets it writes wait for 3079)
+- **Governs:** `docs/platform-backends.md`, `crates/app/src/render.rs`,
+  `crates/app/src/render/`, `crates/cli/src/contract/doctor/`
 
 ## Context
 

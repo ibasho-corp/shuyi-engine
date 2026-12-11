@@ -8,6 +8,7 @@
 - **Extends:** ADR-0004 §6 (audio stays as it is: cues by id), ADR-0007
   (formats are plugins), ADR-0009 (modules), ADR-0002 §2 and §8 (layers
   and licenses)
+- **Governs:** `docs/modules.ron`, `crates/sound/`, `crates/sound-out/`
 
 ## Context
 

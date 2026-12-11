@@ -136,7 +136,7 @@ over everything recorded before it.
 
 ### A picture that moves
 
-A clip (`shuyi_assets::anim`) is frames of a picture, each shown for some milliseconds.
+A clip (`AnimationClip`, in `shuyi::prelude`) is frames of a picture, each shown for some milliseconds.
 `frame_at(&clip, elapsed_ms)` gives the rectangle shown at a time, worked out from that
 time alone. The time is the game's clock in whole milliseconds, `ctx.clock_ms()`: keep
 its value when the clip starts, and pass the difference. Every rectangle of a picture is
@@ -183,7 +183,7 @@ Nothing else in the game knows. And a color doesn't need code at all:
 
 A second skin of the same view (sprites in place of glyphs, a one-bit look for a
 handheld) is a second function, picked by a setting, and nothing else in the game
-changes. The grid kit's map (`shuyi::ui::grid`) works this way: a **scene** of the
+changes. The grid kit's map (`shuyi::prelude::grid`) works this way: a **scene** of the
 visible tiles, painted by a glyph skin or a sprite skin, with the game's units by a
 painter of its own. Hello, Grid shows both. Here is the same view of its stage, the same
 turn, painted by the glyph skin and by the sprite skin, which its options switch between:
@@ -225,7 +225,7 @@ A game may draw them, or make them from the water's one tile with a tool it opts
 that the game draws as it draws a drawn one. The corners sit round the point, so their edges
 come out rounded and meet without a seam. The tileset's corner layer names the sheet as an
 image of its own, `image: "tiles/water-corners.png"`, its 15 pictures the sheet's cells
-(`shuyi_assets::corners::sheet_layer` builds it in code), so nothing is pasted into the
+(`shuyi::assets::corners::sheet_layer` builds it in code), so nothing is pasted into the
 tileset's picture. A test keeps the sheet equal to its recipe:
 `shuyi_cli::corners::check`, which fails naming the file and the command that remakes it.
 The sheet is a plain picture, so a game can make it once, touch it up by hand and drop the
@@ -235,7 +235,7 @@ A shore drawn by hand needs only 5 of the 15: one corner of water, two side by s
 across, three, and all four. The other 10 are their quarter turns. A recipe of
 `make: Rotated(image: "tiles/shore.png", size: (16, 16), pieces: [(0, 0), (16, 0), (32, 0),
 (48, 0), (64, 0)])` names the 5 square pieces in that order, and the same command turns
-them into the sheet (`shuyi_assets::corners::rotated` in code). The turns are baked into the
+them into the sheet (`shuyi::assets::corners::rotated` in code). The turns are baked into the
 sheet, so the painter draws it as any other.
 
 A bought kit has the 15 pictures already, laid out its own way, and a recipe cuts them into
@@ -427,7 +427,7 @@ game. The garden's own channel boxes each plot:
 {{ snippet(file="src/frame.rs", anchor="gizmos") }}
 
 The grid kit offers its own channel, `grid`: a map screen calls
-`shuyi::ui::grid::debug::layout_gizmos` from its `debug_draw`, and the cell lines, the
+`shuyi::prelude::grid::layout_gizmos` from its `debug_draw`, and the cell lines, the
 map's edges, the cursor's cell and each unit's appear. Hello, Grid's stage and the stage
 of a `shuyi new --template grid` game offer it already. A test reads the gizmos as it
 reads a view, never their pixels:

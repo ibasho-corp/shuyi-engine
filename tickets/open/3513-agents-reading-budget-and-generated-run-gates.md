@@ -110,7 +110,7 @@ Related open tickets:
   differs. This ticket needs the same helper for the `run-gates` table.
 - 3514 replaces "read `docs/ROADMAP.md`" in `work-ticket` §1 with a
   command that lists the ready tickets.
-- 3516 gives the decisions ids and a standing-rules page.
+- 3917 gives the decisions ids and a standing-rules page.
 - 3517 ratchets the size of Rust files and crates.
 - 2844 adds `docs/architecture.md` (300 lines or fewer) to the *Read
   first* cells of the `20xx`, `21xx`, `23xx`, `30xx`, `32xx`, `33xx` and
@@ -195,7 +195,7 @@ cap).
 - The command that lists ready tickets, and the `work-ticket` skill's
   §1 pick that uses it: 3514.
 - `docs/decisions.md`: a report-only row. Its ids and a standing-rules
-  page short enough to read whole are 3516's.
+  page short enough to read whole are 3917's.
 - Size ratchets on Rust files and crates: 3517.
 - Editing `docs/ROADMAP.md` or `docs/decisions.md` in any way.
 - Shortening `AGENTS.md`, `work-ticket`, `write-ticket`,
@@ -224,9 +224,13 @@ gates --list`, so generate only what is left. If not, nothing to do:
 this ticket's generated block replaces them, and 3548 trims only what
 remains.
 
-**Either order with 3516 and 2844:** if one of them is done, move its
-marker-block splice onto `generated.rs`. If not, nothing to do (they use
-`generated.rs`, their clauses say so).
+**From 3516 (done):** `crates/xtask/src/generated.rs` exists with
+`block`, `replace_block`, `same` and `block_lines`; 3516's changed-by
+blocks use it. Step 1 adds `check_block` there and moves 2099's
+functions in `tickets/release.rs` onto it, rather than writing the
+file. **Either order with
+2844:** if 2844 is done, move its marker-block splice onto
+`generated.rs`. If not, nothing to do (its clause says to use it).
 
 ## Implementation steps
 
@@ -248,9 +252,11 @@ marker-block splice onto `generated.rs`. If not, nothing to do (they use
    `document`, and `docs/architecture.md` as the clause with 2844
    says. Each cap is the file's size after this PR times 1.05,
    rounded up to the next 100 bytes. The total is the sum of those sizes
-   times 1.05, rounded the same way. Report rows: `docs/decisions.md`, and
+   times 1.05, rounded the same way. Report rows: `docs/decisions.md`,
    `.claude/skills/run-gates/reference.md` ("read a section, when that
-   gate fails"). With the sizes of 2026-12-04, the caps would be:
+   gate fails"), and, if 3917 is done, `docs/standing-rules.md`
+   (`work-ticket` reads it first, but only the bot on `main` writes it,
+   so no PR could keep it under a cap). With the sizes of 2026-12-04, the caps would be:
    - `work-ticket` 33,600 (31,989 bytes);
    - `write-ticket` 17,000 (16,100);
    - `AGENTS.md` 13,800 (13,056);

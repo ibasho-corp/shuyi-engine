@@ -158,5 +158,6 @@
     "name_entry.grid.blank": "Blank",
     "name_entry.grid.delete": "Delete",
     "name_entry.grid.done": "Done",
+    "name_entry.grid.page": "Page",
     "name_entry.help.grid": "{Cursor} choose · {Confirm} type · {Cancel} delete",
 }

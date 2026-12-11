@@ -1,10 +1,14 @@
 # ADR-0050: A setting the platform applies: a request with a serial, confirmed by a report before the frame
 
-- **Status:** Accepted; extends ADR-0024 and ADR-0039 §3
+- **Status:** Accepted
 - **Date:** 2026-10-27
 - **Related tickets:** 2321 (this, the frame cap), 2518 (session
   records), 3010 (the Playdate), 3043 (fewer frames in the background),
   2316 and 2325 (the debug readout and profiler)
+- **Extends:** ADR-0024; ADR-0039 §3
+- **Governs:** `crates/ui/src/frame_cap.rs`, `crates/app/src/pacing.rs`,
+  `crates/platform/src/app.rs`, `docs/platform-backends.md`,
+  `crates/ui/src/ctx.rs`
 
 ## Context
 

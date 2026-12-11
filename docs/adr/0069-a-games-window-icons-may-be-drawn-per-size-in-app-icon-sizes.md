@@ -1,9 +1,12 @@
 # ADR-0069: A game's window icons may be drawn per size, in `app.icon_sizes`
 
-- **Status:** Accepted; extends ADR-0061
+- **Status:** Accepted
 - **Date:** 2026-11-01
 - **Related tickets:** 3113 (this), 3072 (the icon), 3049 (the packages'
   sizes)
+- **Extends:** ADR-0061
+- **Governs:** `crates/cli/src/app_info.rs`,
+  `crates/platform/src/app_info.rs`, `crates/cli/src/project.rs`
 
 ## Context
 

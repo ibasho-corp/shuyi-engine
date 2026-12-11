@@ -68,6 +68,7 @@ impl fmt::Display for LineId {
 
 /// One line that shows text, as [`Scene::lines`] lists it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Line<'a> {
     /// Its id.
     pub id: &'a LineId,
