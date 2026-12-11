@@ -155,11 +155,9 @@ after the first.
 **Either order with 3508:** if 3508 is done, the new `web-tutorial` job
 carries `timeout-minutes`, or `cargo xtask check-workflows` fails it; if not, nothing to do (3508 adds one to every job).
 
-**Either order with 3923:** if 3923 is done, the new job's rust-cache
-step carries the `save-if` that `cargo xtask check-workflows` requires
-(`${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}`),
-or that gate fails it; if not, nothing to do (3923 adds it to every
-rust-cache step).
+**From 3923 (done):** the new job's rust-cache step carries the
+`save-if` that `cargo xtask check-workflows` requires
+(`${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}`, `workflows.rs`' `SAVE_IF`), or that gate fails it.
 
 **Estimated size:** about 250 lines (the workflow 90, gates.rs 10, the
 ADR amendments and docs 150).

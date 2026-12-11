@@ -4,6 +4,7 @@
 
 use alloc::rc::Rc;
 
+use super::layout::Grid;
 use super::scene::MapScene;
 use super::skin::{GridSkin, Looks, UnitPainter};
 use crate::frame::console::ConsoleSpec;
@@ -14,6 +15,7 @@ pub const ROOMY: Rect = Rect::new(0, 0, 64, 64);
 
 /// A whole map as a skin painted it, to pan over.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct MapPicture {
     /// The picture: just big enough for the map.
     pub scene: Rc<GlyphBuffer>,
@@ -36,26 +38,22 @@ impl MapPicture {
     ) -> Option<Self> {
         let tile = skin.tile_px(scene, ROOMY, scene.origin)?;
         let paint = |buf: &mut GlyphBuffer| skin.paint(looks, scene, buf.bounds(), units, buf);
-        Some(Self::painted(
-            (tile.w, tile.h),
-            scene.size,
-            console,
-            blank,
-            paint,
-        ))
+        let grid = Grid::top_down(scene.origin, (tile.w, tile.h)).with_tiles(scene.size);
+        Some(Self::painted(&grid, console, blank, paint))
     }
 
-    /// A picture of `tiles` tiles (across × down) of `tile_px` pixels each,
-    /// painted by `paint` into a buffer of `console`'s cells just big
-    /// enough (rounded up to whole cells), cleared to `blank` first: for a
-    /// painter that isn't a [`GridSkin`].
+    /// A picture of `grid`'s [`tiles`](Grid::tiles) (across × down) of its
+    /// [`tile`](Grid::tile) pixels each, painted by `paint` into a buffer of
+    /// `console`'s cells just big enough (rounded up to whole cells),
+    /// cleared to `blank` first: for a painter that isn't a [`GridSkin`].
+    /// The grid names the two sizes, which a call could swap (ADR-0151).
     pub fn painted(
-        tile_px: (i32, i32),
-        tiles: (i32, i32),
+        grid: &Grid,
         console: ConsoleSpec,
         blank: Cell,
         paint: impl FnOnce(&mut GlyphBuffer),
     ) -> Self {
+        let (tile_px, tiles) = (grid.tile, grid.tiles);
         let cells = |tiles: i32, tile_px: i32, cell_px: u16| {
             let cell_px = i32::from(cell_px);
             u16::try_from((tiles * tile_px + cell_px - 1) / cell_px).unwrap_or(0)
@@ -172,7 +170,8 @@ mod tests {
         let (ink, paper) = (Rgb::new(1, 2, 3), Rgb::new(4, 5, 6));
         let blank = Cell::new('.', ink, paper);
         let mut seen = None;
-        let shown = MapPicture::painted((24, 24), (3, 2), CONSOLE, blank, |buf| {
+        let grid = Grid::top_down(Pos::new(0, 0), (24, 24)).with_tiles((3, 2));
+        let shown = MapPicture::painted(&grid, CONSOLE, blank, |buf| {
             seen = buf.get(8, 2).copied();
             buf.set(0, 0, Cell::new('#', paper, ink));
         });

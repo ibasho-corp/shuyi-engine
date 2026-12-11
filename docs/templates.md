@@ -525,7 +525,11 @@ A tag's release is a draft unless the developer asks for a public one,
 and its debug files are in a draft of their own. A pull request's run, a fork's too, may
 restore its base branch's caches, so with the part's action there the
 base's `ci.yml` caches only the cargo registry, not `target/`
-(`rust-cache`'s `cache-targets`). The grid stage's
+(`rust-cache`'s `cache-targets`). Each of the base's caches is saved
+from the default branch only (`rust-cache`'s `save-if`): a pull
+request's run restores them and saves none, so its copies never evict
+them from GitHub's 10 GB
+([ADR-0207](adr/0207-ci-caches-saved-from-the-default-branch-only.md)). The grid stage's
 `playtest.yml` passes the same secret to the engine's playtest
 workflow, which runs the part's action before the bots' build when the
 game has it ([`contract.md`](contract.md), *The playtest in CI*). The private

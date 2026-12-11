@@ -112,6 +112,7 @@ pub enum RowKind {
 
 /// What can be done to a profile.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ProfileAction {
     /// Use it (not offered for the one in use).
     Switch,

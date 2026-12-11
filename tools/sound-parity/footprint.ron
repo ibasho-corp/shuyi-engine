@@ -1391,6 +1391,9 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          shared-key: mutants-adapters
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - uses: taiki-e/install-action@

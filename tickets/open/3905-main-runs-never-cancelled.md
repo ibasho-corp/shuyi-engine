@@ -90,6 +90,14 @@ refresh after <sha>`, by `shuyi-bot`) now follow most merges, as they
 write the roadmap's marks and list too. They are pushes like any other
 and each gets its own run: count them in the notes' measurement.
 
+**From 3923 (done):** a cancelled run of `main` also saves no cache, and
+since 3923 only the default branch saves one. On 2026-12-11, six of
+`main`'s last nine runs of `ci.yml` were cancelled, `main` held no
+`test` job's cache, and PR #873's `test (windows-latest)` built cold
+(12 min 20 s of compiling). Once runs on `main` finish, each saves its
+jobs' caches; measure a pull request's `test (windows-latest)` after
+this ticket's first green run on `main`.
+
 ## Nick input
 
 None. Nick picked this in the retro of 2026-12-04.

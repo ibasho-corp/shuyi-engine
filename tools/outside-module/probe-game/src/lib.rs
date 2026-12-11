@@ -173,14 +173,11 @@ pub fn game() -> Game<Data> {
         .unwrap_or_else(|errors| panic!("the game's files:\n{errors}"));
     let def = ctx.game.own.clone();
     let first = Box::new(Greeter::default());
-    let hooks = GameHooks {
-        debug: Some(ScreenHook {
-            name: DebugMenuScreen::<Data>::NAME,
-            open: |ctx| Box::new(DebugMenuScreen::new(ctx, Vec::new())),
-        }),
-        debug_screens: &[DebugMenuScreen::<Data>::NAME],
-        ..GameHooks::default()
-    };
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Data>::NAME, |ctx| {
+        Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<Data>::NAME];
     ctx.debug_tools = true;
     Game::new(ctx, first, hooks)
         .with_module(Probe::new(def))

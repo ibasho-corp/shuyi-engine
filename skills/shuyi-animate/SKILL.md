@@ -42,7 +42,8 @@ their steps. Until then, use what is below.
 - **A walk on a grid map.** The grid kit's skins show a unit's step
   over time at `WalkSpeeds` (tiles a second: `normal`, with the
   player's fast animations, and while a key hurries another side's
-  turn). The move itself happened at once, in the rules.
+  turn; in a `const`, `WalkSpeeds::of(6.0).with_fast(8.0).with_held(12.0)`).
+  The move itself happened at once, in the rules.
 - **Text typing out.** The dialogue text box types a page at the
   player's text speed and shows it whole on a press (`shuyi-dialogue`).
 - **The hurry clock.** `HurryClock`: the time of something the player

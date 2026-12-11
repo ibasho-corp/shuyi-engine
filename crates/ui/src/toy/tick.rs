@@ -30,6 +30,7 @@ pub fn made() -> Made {
 
 /// The dot, the driver stepping it, and Cancel to open the menu.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct DotStage {
     /// The rules.
     pub dot: Dot,

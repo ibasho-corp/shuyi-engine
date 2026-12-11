@@ -577,6 +577,13 @@ the PR.
   that only writes or edits tickets is `Ticket NNNN: …` instead (the
   `write-ticket` skill). **No bare `@word`** in a title, body, commit
   message or comment. Use backticks.
+  The title is checked against the head branch before the PR exists
+  (ticket 3918): in Claude Code a hook runs `cargo xtask pr-title
+  --hook` on `gh pr create` and `gh pr edit` and refuses a `--title`
+  CI's `tickets` job would fail. Codex, Cursor and any harness without
+  that hook run `cargo xtask pr-title "<title>"` before `gh pr create`
+  (exit 1 says why). The pre-push hook notes the forms a title may take
+  when the branch names no ticket.
 - Body: summary bullets, the acceptance criteria (checked), the
   ticket's `Follow-ups:` line (§5, `none` included), a bug's `Guard:`
   line, its `Breaking:` lines (or "No break"), its

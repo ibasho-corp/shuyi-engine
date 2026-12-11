@@ -1200,3 +1200,15 @@ fn each_volume_row_moves_its_own_group() {
         press(&mut s, &mut c, &[CursorDown]);
     }
 }
+
+/// A question a game builds, through its constructor.
+#[test]
+fn a_question_is_its_key_and_what_a_yes_does() {
+    fn done(_: &mut ToyCtx) -> &'static str {
+        "options.done"
+    }
+    let question = Question::<Toy>::new("options.ask", done);
+    let mut c = ctx();
+    assert_eq!(question.key, "options.ask");
+    assert_eq!((question.yes)(&mut c), "options.done");
+}

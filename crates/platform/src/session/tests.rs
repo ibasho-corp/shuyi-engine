@@ -89,11 +89,7 @@ impl Screen<Toy> for Probe {
 
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         if input.actions.contains(&Action::Confirm) {
-            ctx.system_keyboard.ask(TextAsk {
-                prompt: "Name".into(),
-                text: String::new(),
-                max_chars: 8,
-            });
+            ctx.system_keyboard.ask(TextAsk::new("Name", 8));
         }
         if input.actions.contains(&Action::Cancel) {
             ctx.audio.play_music("theme");
@@ -924,11 +920,7 @@ fn a_keyboards_answer_plays_back_with_no_keyboard_given() {
 
 #[test]
 fn a_recorded_keyboard_is_there_on_its_frames_and_answers_as_recorded() {
-    let ask = TextAsk {
-        prompt: String::new(),
-        text: String::new(),
-        max_chars: 1,
-    };
+    let ask = TextAsk::new("", 1);
     let mut p = HeadlessPlatform::from_session(&SessionRecord::new());
     let mut frame = FrameRecord::default();
     p.push_frame(&frame);

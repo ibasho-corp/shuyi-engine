@@ -121,6 +121,7 @@ impl<G: GameData> fmt::Debug for DebugEntry<G> {
 
 /// What the debug menu shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct DebugMenuView {
     /// Its title.
     pub title: String,
