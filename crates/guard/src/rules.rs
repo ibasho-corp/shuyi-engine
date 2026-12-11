@@ -1363,9 +1363,10 @@ fn stash(args: &[Word]) -> Result<(), Refusal> {
 /// so the name can match another worktree's tree, as `target/api-base`
 /// did. A path that starts with a variable or a command's
 /// output is let through: what it holds is only known when it runs, and
-/// it is almost always an absolute path.
+/// it is almost always an absolute path. After `--` every word is a path,
+/// even one that starts with `-`.
 fn worktree(args: &[Word]) -> Result<(), Refusal> {
-    let mut words = args.iter().filter(|w| w.first_char() != Some('-'));
+    let mut words = positional(args).into_iter();
     let Some(sub) = words.next().and_then(Word::literal) else {
         return Ok(());
     };
@@ -1390,11 +1391,30 @@ fn worktree(args: &[Word]) -> Result<(), Refusal> {
     ))
 }
 
+/// The words of `args` that aren't options: those not starting with `-`,
+/// and every word after the first `--`.
+fn positional(args: &[Word]) -> Vec<&Word> {
+    let mut out = Vec::new();
+    let mut options_done = false;
+    for word in args {
+        if options_done {
+            out.push(word);
+        } else if word.literal().as_deref() == Some("--") {
+            options_done = true;
+        } else if word.first_char() != Some('-') {
+            out.push(word);
+        }
+    }
+    out
+}
+
 /// Whether `text` starts an absolute path on any system: `/…` (Git Bash's
-/// `/c/…` too), `\\server\…` or `\…`, `~…`, or a drive's `C:/…`, `C:\…`.
+/// `/c/…` too), `\\server\…` or `\…`, or a drive's `C:/…`, `C:\…`. Not
+/// `~…`: the splitter has removed the quotes, and a quoted `'~x'` reaches
+/// git as the relative name `~x`.
 fn is_absolute(text: &str) -> bool {
     let bytes = text.as_bytes();
-    matches!(bytes.first(), Some(b'/' | b'\\' | b'~'))
+    matches!(bytes.first(), Some(b'/' | b'\\'))
         || matches!(bytes, [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())
 }
 

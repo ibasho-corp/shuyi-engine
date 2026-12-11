@@ -159,6 +159,10 @@ fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
         "git -C sub worktree move target/api-base elsewhere",
         "git worktree remove \"target/$NAME\"",
         "git worktree remove -f ../other",
+        "git worktree remove --force -- -backup",
+        "git worktree move -- -backup elsewhere",
+        "git worktree remove --force '~backup'",
+        "git worktree remove ~/engine/target/api-base",
     ] {
         let message = refused("Bash", command);
         assert!(
@@ -171,6 +175,7 @@ fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
         "git worktree remove 'C:\\Users\\me\\engine\\target\\api-base'",
         "git worktree remove /c/work/engine/target/api-base",
         "git worktree remove /work/engine/target/api-base",
+        "git worktree remove --force -- /work/engine/target/api-base",
         "git worktree remove \"$S\"",
         "git worktree remove \"$(pwd -W)/target/api-base\"",
         "git worktree add --detach target/api-base HEAD",

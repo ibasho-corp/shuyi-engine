@@ -122,14 +122,20 @@ None.
      working tree against the base) plus the untracked files; `dirty`
      stays `git diff HEAD` or untracked files not empty.
 4. The guard test, in `pr_base.rs`'s tests: it reads every `.rs` file
-   under `crates/xtask/src` except test files (`tests.rs`, `*/tests/…`)
-   and the code after a `#[cfg(test)]` line, skips comment lines, and
-   fails on a line that holds `"merge-base"` and, on it or the next two
-   lines, `"HEAD"` or `head`, unless the file is on an allowed list
-   with a reason each: `pr_base.rs` (the one place), `api.rs`
-   (committed trees), `adr_index.rs` and `changelog.rs` (committed
-   history), `docs_rules.rs` (the `Some(head)` branch). A second test
-   plants a bad line in a string and checks the scan catches it.
+   under `crates/xtask/src` except test files (`tests.rs`, `*/tests/…`),
+   skips comment lines and the one item after a `#[cfg(test)]` line (a
+   `mod tests;` line, or a block up to its matching closing brace; the
+   scan goes on after it, as `gates.rs` has a `#[cfg(test)]` constant with
+   code below it), and fails on a line that holds `"merge-base"` and, on
+   it or the next two lines, `"HEAD"` or `head`, unless the call is on an
+   allowed list. The list names calls, not files: each entry is a file and
+   the trimmed text of the line holding `"merge-base"`, with a reason:
+   `pr_base.rs`'s own call (the one place), `api.rs`'s `base_revision`
+   (committed trees), `adr_index.rs`'s and `changelog.rs`'s (committed
+   history), and `docs_rules.rs`'s `Some(head)` call (committed trees; write
+   it on its own line in step 3). A new call in an allowed file fails like
+   any other. A second test plants a bad line in a string and checks the
+   scan catches it, in an allowed file too.
 
 ## Acceptance criteria
 
