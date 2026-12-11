@@ -1800,6 +1800,7 @@ jobs:
           RUSTFLAGS: ""
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask api --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title" --summary "$GITHUB_STEP_SUMMARY" --verdict "$RUNNER_TEMP/api-verdict"
       # Appendix A's table and the doc aliases held to the crates' rustdoc
       # (ticket 3413), on the nightly this job has.
@@ -1936,12 +1937,15 @@ jobs:
         run: ./scripts/sync-agent-skills.ps1 -Check
       # The PR's ticket is read from its title first (ticket 2051), as the
       # title is now: pr-title.yml re-runs this job after a retitle. Each
+      # read is recorded (`--notice`), so it can tell a job read an old one
+      # (ticket 3927). Each
       # ticket or ADR whose number HEAD^1 lacks needs its reservation's ref
       # on origin (ticket 3564): read anonymously, the repository is public.
       - name: Run ticket lint
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
             title=$(bash scripts/pr-title.sh)
+            bash scripts/pr-title.sh --notice "$title"
             cargo xtask ticket-lint --pr-branch "$HEAD_REF" --pr-head-repo "$PR_HEAD_REPO" --pr-title "$title" --base HEAD^1
           else
             cargo xtask ticket-lint
@@ -1959,6 +1963,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
       # The docs map's rows as rules (ticket 3534, ADR-0149): a change to a
       # schema, the template, a format or a problem code changes its homes
@@ -1968,6 +1973,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           title=$(bash scripts/pr-title.sh)
+          bash scripts/pr-title.sh --notice "$title"
           cargo xtask docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
       - name: Check Markdown links
         run: cargo xtask check-links
