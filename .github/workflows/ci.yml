@@ -307,13 +307,16 @@ jobs:
   # main. Each leg runs export.yml, the byte-equal copy of the file a
   # game's release runs (ticket 3050), so every PR runs it; the legs are
   # what `export --plan` says of each exporter (`host`, `container`). The
-  # Linux package builds in Valve's Steam Linux Runtime 3.0 ("sniper") SDK,
-  # Debian 11's glibc 2.31 the floor: `shuyi_cli::export::SNIPER`, which a
-  # test keeps equal to the image here. A target's host is the target
-  # itself, but the web's: the `include` gives only what differs, and
-  # never names `macos`, since GitHub applies `include` after `exclude` and
-  # an entry for `macos` would add the leg back on every PR (ticket 3928;
-  # `cargo xtask check-pins` refuses such an entry).
+  # web and Linux exporters run in jobs of their own, `export-web` and
+  # `export-linux` (ticket 3926): `bench` reads their packages, and a
+  # job's `needs` on a matrix waits for every leg, Windows' and macOS's
+  # too. The Linux package builds in Valve's Steam Linux Runtime 3.0
+  # ("sniper") SDK, Debian 11's glibc 2.31 the floor:
+  # `shuyi_cli::export::SNIPER`, which a test keeps equal to the image here.
+  # The matrix has no `include`: each leg's host is its target, and GitHub
+  # applies `include` after `exclude`, so an entry for `macos` would add
+  # the leg back on every PR (ticket 3928; `cargo xtask check-pins`
+  # refuses such an entry).
   export:
     name: export (${{ matrix.target }})
     needs: changes
@@ -323,16 +326,11 @@ jobs:
       matrix:
         target: [windows, macos]
         exclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON('[{"target":"macos"}]') }}
-        include:
-          - target: linux
-            container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
-          - target: web
-            host: linux
     uses: ./.github/workflows/export.yml
     with:
       target: ${{ matrix.target }}
-      host: ${{ matrix.host || matrix.target }}
-      container: ${{ matrix.container || '' }}
+      host: ${{ matrix.target }}
+      container: ''
       dir: examples/hello-grid
       check: tools/export-check/ci.sh
 
