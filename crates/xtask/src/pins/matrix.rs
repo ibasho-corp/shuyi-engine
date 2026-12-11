@@ -39,11 +39,33 @@ pub(super) fn check(display: &str, text: &str) -> Vec<String> {
                 continue;
             }
         };
-        let Some(include) = matrix.get("include").and_then(Value::as_sequence) else {
+        let Some(include) = matrix.get("include") else {
+            continue;
+        };
+        let Some(include) = include.as_sequence() else {
+            if !dropped.is_empty() {
+                errors.push(format!(
+                    "{display}: job `{job_name}`: the matrix's `include` is an expression, so \
+                     whether it adds back what its `exclude` drops can't be read (ticket 3928)"
+                ));
+            }
             continue;
         };
         for added in include.iter().filter_map(entry_of) {
             for drop in &dropped {
+                if let Some(key) = drop
+                    .keys()
+                    .find(|key| added.get(*key).is_some_and(|value| value.contains("${{")))
+                {
+                    errors.push(format!(
+                        "{display}: job `{job_name}`: the matrix's `include` entry {} gives `{key}` \
+                         an expression, so whether it adds back {}, which its `exclude` drops, \
+                         can't be read (ticket 3928)",
+                        shown(&added),
+                        shown(drop),
+                    ));
+                    continue;
+                }
                 if !drop.is_empty() && drop.iter().all(|(k, v)| added.get(k) == Some(v)) {
                     errors.push(format!(
                         "{display}: job `{job_name}`: the matrix's `include` entry {} adds back \
@@ -60,18 +82,45 @@ pub(super) fn check(display: &str, text: &str) -> Vec<String> {
     errors
 }
 
+/// The contexts whose values an `exclude` expression could choose its
+/// entries from, beyond its literals: one that names any can't be read.
+/// (`github` is let through: it chooses between the literals, as
+/// `github.event_name` does in `ci.yml`.)
+const OPAQUE_CONTEXTS: [&str; 7] = [
+    "needs.", "inputs.", "vars.", "env.", "steps.", "matrix.", "secrets.",
+];
+
 /// The entries an `exclude` drops: its list's mappings, or, for an
 /// expression, every mapping in its `fromJSON('…')` literals, which may be
-/// the ones it chooses. An expression with no such literal can't be read.
+/// the ones it chooses. An expression that could give anything else (a
+/// `fromJSON` of no literal, a context other than `github`, or no literal
+/// at all) can't be read, and neither can a listed entry whose value is an
+/// expression.
 fn dropped(exclude: &Value) -> Result<Vec<Entry>, String> {
     match exclude {
-        Value::Sequence(items) => Ok(items.iter().filter_map(entry_of).collect()),
+        Value::Sequence(items) => {
+            let entries: Vec<Entry> = items.iter().filter_map(entry_of).collect();
+            if let Some(entry) = entries
+                .iter()
+                .find(|entry| entry.values().any(|value| value.contains("${{")))
+            {
+                return Err(format!(
+                    "the matrix's `exclude` entry {} holds an expression, so what its \
+                     `include` may add back can't be read",
+                    shown(entry)
+                ));
+            }
+            Ok(entries)
+        }
         Value::String(expression) => {
             let literals = json_literals(expression);
-            if literals.is_empty() {
+            let calls = expression.matches("fromJSON(").count();
+            let opaque = OPAQUE_CONTEXTS.iter().find(|c| expression.contains(*c));
+            if literals.is_empty() || literals.len() != calls || opaque.is_some() {
                 return Err(format!(
-                    "the matrix's `exclude` expression `{expression}` names no entry in a \
-                     `fromJSON('…')` literal, so what its `include` may add back can't be read"
+                    "the matrix's `exclude` expression `{expression}` may give entries other \
+                     than those of its `fromJSON('…')` literals, so what its `include` may add \
+                     back can't be read"
                 ));
             }
             let mut entries = Vec::new();
@@ -225,6 +274,66 @@ mod tests {
         let errors = check("w.yml", &text);
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("can't be read"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn an_exclude_expression_with_one_branch_unread_fails() {
+        let text = job(
+            "target: [a, macos]\nexclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON(needs.plan.outputs.drop) }}\ninclude:\n  - target: macos\n    host: macos",
+        );
+        let errors = check("w.yml", &text);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("may give entries other than"),
+            "{}",
+            errors[0]
+        );
+    }
+
+    #[test]
+    fn an_exclude_expression_naming_another_context_fails() {
+        let text = job(
+            "target: [a, b]\nexclude: ${{ inputs.all && fromJSON('[]') || fromJSON('[{\"target\":\"b\"}]') }}",
+        );
+        let errors = check("w.yml", &text);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("can't be read"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn a_listed_exclude_entry_holding_an_expression_fails() {
+        let text = job("os: [linux, mac]\nexclude:\n  - os: ${{ inputs.skip }}");
+        let errors = check("w.yml", &text);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("holds an expression"), "{}", errors[0]);
+    }
+
+    #[test]
+    fn an_include_value_that_is_an_expression_on_a_dropped_key_fails() {
+        let text = job(&format!(
+            "target: [windows, macos]\n{EXPRESSION}\ninclude:\n  - target: ${{{{ 'macos' }}}}\n    host: macos"
+        ));
+        let errors = check("ci.yml", &text);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("gives `target` an expression"),
+            "{}",
+            errors[0]
+        );
+    }
+
+    #[test]
+    fn an_include_expression_beside_an_exclude_fails() {
+        let text = job(&format!(
+            "target: [windows, macos]\n{EXPRESSION}\ninclude: ${{{{ fromJSON(needs.plan.outputs.add) }}}}"
+        ));
+        let errors = check("ci.yml", &text);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains("`include` is an expression"),
+            "{}",
+            errors[0]
+        );
     }
 
     #[test]

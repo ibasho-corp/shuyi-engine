@@ -41,7 +41,7 @@ changes code runs `export (macos)`:
   one of the account's five macOS runners and then ran 14.5;
 - `bench` needs the whole `export` matrix, so it started at 05:39:04,
   three seconds after `export (macos)` ended, 26 minutes after the
-  packages it reads were made (3926 has that chain);
+  packages it reads were made (3926, written in #865, has that chain);
 - run 48719665691 (a pull request) has an `export (macos)` job too.
 
 Nothing checks a matrix's `include` against its `exclude`. The class is
@@ -70,14 +70,18 @@ None.
   every mapping in a `fromJSON('…')` literal in it; an expression with
   none fails as unreadable. An `include` mapping that gives every key of
   a dropped entry that entry's value fails, naming the file, the job,
-  both entries and this ticket.
+  both entries and this ticket. What it can't read fails too, rather
+  than passing: an `exclude` expression that may give anything beyond
+  its literals, a listed `exclude` entry holding an expression, an
+  `include` that is an expression, or an `include` value that is an
+  expression on a key a dropped entry has.
 - The comment above `export:` says why the hosts come from the target.
 
 **Out (do not do):**
-- `bench`'s `needs`: 3926.
+- `bench`'s `needs`: 3926 (written in #865).
 - What the macOS leg checks, or running it on pull requests on purpose.
-- Moving the check into `cargo xtask check-workflows` (3923 creates that
-  gate); it stays in `check-pins` until a ticket moves it.
+- Moving the check into `cargo xtask check-workflows` (3923, written in
+  #865, creates that gate); it stays in `check-pins` until a ticket moves it.
 
 ## Implementation steps
 
@@ -128,8 +132,13 @@ None.
   `include` entry that gives every key of a dropped entry its value. On
   `main`'s `ci.yml` it fails: "job `export`: the matrix's `include`
   entry {host: macos, target: macos} adds back {target: macos}, which
-  its `exclude` drops"; on the fixed one it passes. Seven unit tests
-  cover the criterion's cases.
+  its `exclude` drops"; on the fixed one it passes. Twelve unit tests
+  cover the criterion's cases and, after the review of #866, what the
+  rule can't read: an `exclude` expression with a `fromJSON` of no
+  literal beside a literal one, or naming a context other than
+  `github` (`needs.`, `inputs.`, …); a listed `exclude` entry holding an
+  expression; an `include` value that is an expression on a dropped
+  key; and an `include` that is itself an expression. Each fails.
 - `shuyi-cli`'s
   `every_games_workflows_are_the_same_and_the_engines_export_is_theirs`,
   which reads the sniper `container:` line of `ci.yml`, passes.
@@ -140,7 +149,7 @@ None.
   `ubuntu-latest`, and no `export (macos)`.
 - No deviation from the steps.
 
-Guard: `cargo xtask check-pins` (a gate, run by `cargo xtask gates --fast` and in CI) fails any workflow matrix whose `include` adds back a combination its `exclude` drops, in every workflow folder.
+Guard: `cargo xtask check-pins` (run by CI's `tickets` job and by the full `cargo xtask gates`; `--fast` leaves it out) fails any workflow matrix whose `include` adds back a combination its `exclude` drops, or one it can't read, in every workflow folder.
 Follow-ups: none
 Coordinated: 3571 (both edit `ci.yml`, in different jobs: 3571 a pathspec in `sound-give-up`, this ticket the `export` matrix; #855 lands first, and a merge of `main` is clean either way)
 Coordinated: 3084 (both edit `ci.yml`, in different jobs: #852 the `sound-give-up` job, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
