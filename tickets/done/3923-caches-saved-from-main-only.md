@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3923 — A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only, and a gate keeps it so
@@ -66,11 +66,12 @@ None.
 ## Scope
 
 **In:**
-- `save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}`
+- `save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}`
   on every `Swatinem/rust-cache` step of the root's workflows and of the
   template's (the default branch, not `main`: a game's may be named
-  otherwise). A pull request then restores `main`'s caches and saves
-  none.
+  otherwise; a scheduled run always runs on the default branch, and its
+  event isn't known to carry `repository`). A pull request then
+  restores `main`'s caches and saves none.
 - **The guard**, a new gate `cargo xtask check-workflows`
   (`crates/xtask/src/workflows.rs`), listed in `gates.rs` beside
   `check-pins` (fast, no network). It reads every `*.yml` and `*.yaml`
@@ -198,10 +199,10 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask check-workflows` passes on the repository and is a
+- [x] `cargo xtask check-workflows` passes on the repository and is a
       gate of `cargo xtask gates`.
-- [ ] `ci.yml`'s `tickets` job runs `cargo xtask check-workflows`.
-- [ ] Each rule has a fixture it refuses: a rust-cache step with no
+- [x] `ci.yml`'s `tickets` job runs `cargo xtask check-workflows`.
+- [x] Each rule has a fixture it refuses: a rust-cache step with no
       `save-if`, one whose `save-if` names `refs/heads/main`, an
       `actions/cache` step, an `actions/cache/save` step without the
       condition, a rust-cache step with `workspaces: ${{ matrix.step }}`
@@ -209,21 +210,21 @@ None.
       whose `shared-key:` doesn't, a file that doesn't parse; and it passes
       a step with `shared-key: ''` whose `key:` names the matrix value, a
       matrix over `os` only, and shards under one key.
-- [ ] Every `Swatinem/rust-cache` step of the root's and the template's
+- [x] Every `Swatinem/rust-cache` step of the root's and the template's
       workflows has the `save-if`.
-- [ ] A run of this ticket's PR, after its ref's earlier caches were
+- [x] A run of this ticket's PR, after its ref's earlier caches were
       deleted, saved no cache under that ref: the cache API's list is
       empty after it (step 5, in the notes).
-- [ ] ADR-0130's test passes unchanged.
-- [ ] The PR-only jobs' twins and the jobs left cold are in the notes
+- [x] ADR-0130's test passes unchanged.
+- [x] The PR-only jobs' twins and the jobs left cold are in the notes
       (step 3), and step 6's times or why there are none.
-- [ ] `fuzz.yml`'s save step saves only on the default branch.
-- [ ] The ADR, and the `run-gates` lines, are written.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] `fuzz.yml`'s save step saves only on the default branch.
+- [x] The ADR, and the `run-gates` lines, are written.
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not (CI's own checks; a game's template
       changes only its workflows).
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -236,6 +237,104 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**What was done.**
+
+- `cargo xtask check-workflows` (`crates/xtask/src/workflows.rs`, ADR-0207)
+  reads every workflow file `check-pins` reads (its `all_files` and
+  `is_workflow`, now `pub(crate)`), parses it with `serde_norway`, and
+  fails on the three rules of Scope and on a file that doesn't parse,
+  naming the file, the job and the step. It is a step of the `tickets'
+  checks` gate beside `check-pins`, and of `ci.yml`'s `tickets` job.
+  Fifteen unit tests: each fixture of the criteria, and one over the
+  repository's own workflows.
+- The `save-if` on all 46 `Swatinem/rust-cache` steps: 43 in the root's
+  workflows (25 `ci.yml`, 6 `mutants.yml`, 4 `sound-parity.yml`, and one
+  each in `calibrate.yml`, `compile-times.yml`, `export.yml`,
+  `flaky-rerun.yml`, `fuzz.yml`, `long-run.yml`, `pages.yml` and
+  `playtest.yml`) and 3 in the template's. The ADR-0130 `cache-targets`
+  guards are as they were; `export.yml` is still byte-identical to the
+  template's. The template's golden plans
+  (`crates/cli/src/template/plans.golden`) hold the three workflows'
+  hashes, written again with `SHUYI_BLESS=1`; the first pushes left them
+  out, and mutants' baseline caught it.
+- `fuzz.yml`'s *Save the corpus* step: `if: github.event_name !=
+  'pull_request' && (<the condition>)`.
+- The PR-only jobs' twins (step 3):
+  - mutants' `pr` and `weekly`: `shared-key: mutants`. Both run `cargo
+    mutants` over the same tree, whose mutants build in their own copies
+    under `/tmp`; what the cache holds for them is the registry and the
+    tools' build.
+  - mutants' `adapters` and `weekly-adapters`: `shared-key:
+    mutants-adapters` (the same `--features wav,vorbis,flac,mp3` and
+    files).
+  - `fuzz.yml`'s legs already shared `fuzz-<nightly>` with the weekly run.
+  - **Left cold:** `api` (nightly rustdoc JSON, cargo-semver-checks and
+    cargo-public-api; no job of `main` builds that) and mutants'
+    `baseline` (`cargo nextest run --workspace --exclude shuyi-app`:
+    `test` runs `cargo test --workspace`, which unifies features
+    differently, and `coverage`'s `llvm-cov` instruments its build).
+- `tools/sound-parity/footprint.ron`'s quote of `weekly-adapters` carries
+  the new lines, so giving up the sound replacement still applies.
+- ADR-0207; the `run-gates` skill's list and its *A new CI job, or a step
+  of one*; a sentence in `docs/templates.md` on the base's caches.
+- 3508 and 3502: their *Either order with 3923* clauses now say what
+  holds (**From 3923 (done):** …).
+
+**Deviations.**
+
+- **The condition has a second term.** Scope's `save-if` was `github.ref
+  == format('refs/heads/{0}', github.event.repository.default_branch)`.
+  A `schedule` event's payload isn't known to carry `repository` (an
+  older report of a scheduled run reading the default branch as `null`,
+  and no documented field), and the weekly runs of `mutants.yml`,
+  `fuzz.yml` and the others are the only savers of their caches. So the
+  constant is `… || github.event_name == 'schedule'`: a scheduled run
+  always runs on the default branch. Rule 2 reads it as one `&&` term
+  in parentheses, or the whole `if:`. Settled by agent, in Scope and
+  ADR-0207.
+- **46 steps, not 38**: eight workflows beside `ci.yml`, `mutants.yml`
+  and `sound-parity.yml` have a rust-cache step too; each got the
+  `save-if`.
+- **The gate joins `tickets' checks`**, the gate `check-pins` is a step
+  of, which is not `--fast`: CI's `tickets` job runs it on every PR.
+
+**Step 5, this PR's own run.** The PR's first push already carried the
+`save-if`, so its ref never had a cache to delete. Before its first run,
+`gh api "…/actions/caches?ref=refs/pull/873/merge"` gave `total_count:
+0`. Run 48738410892 (head `3efd318da`, the fifth push, so the fifth run
+of the ref) ran every job but `test (macos-latest)`, which was still
+queued; after it the same call gave `total_count: 0` again: none
+of the PR's five runs saved a cache.
+
+**Step 6, warm builds.** Measured on run 48738410892:
+
+- `eval` restored `main`'s cache (`Restored from cache key
+  "v0-rust-eval-eval-Linux-x64-8b0dcfc0-f29b205b" full match: true`),
+  where PR #860's run found none. The job took 23.2 minutes, and grading
+  its first reference took 9 min 8 s, as cold (Context: 9 minutes). The
+  cache holds the engine's own build: each reference is graded in its
+  own folder under `target/eval/grade/`, which the cache doesn't keep.
+- `test (windows-latest)` found no cache ("No cache found"): `cargo test`
+  compiled for 12 min 20 s (cold: 12 min 17 s). `main` had no Windows
+  `test` cache to restore. Its push runs cancel one another
+  (`concurrency: ci-${{ github.ref }}`, `cancel-in-progress: true`):
+  six of its last nine runs of `ci.yml`, 2026-12-05 to 2026-12-11, were
+  cancelled, and a 23-minute job rarely finishes to save. Of `main`'s 28
+  caches at 08:15Z, none is a `test` job's. Ticket 3905 (runs on `main`
+  never cancelled) is the fix, and now says so (**From 3923
+  (done)**).
+
+Book: none, CI's own checks; a game's template changes only its
+workflows' `save-if`, which `docs/templates.md` now says.
+Skills: none, the shipped skill pack teaches no workflow; the template's
+change is one input of its cache steps.
+Nick input: none.
+Site: none, `pages.yml` builds and checks the site as before; only its cache step saves from the default branch alone.
+Coordinated: told 3084, 3571, 3767, 3901, 3918, 3921, 3926, 3928 (`[shuyi-intent]`, all delivered); 3767 and 3901 didn't answer.
+Coordinated: 3928 (#866 lands first; this PR merges `main` after it and keeps both sides in `pins.rs` and the `run-gates` lines; its matrix rule stays in `check-pins`)
+Coordinated: 3921 (#869's `mod update_locks;` and this PR's `mod workflows;` both follow `mod tutorial_steps;`: the second to land keeps both, in that order)
+Coordinated: 3918 (#867 edits `main.rs` beside `pr-size`, apart from `check-workflows`' lines; the second to land merges `main`)
+Coordinated: 3926 (#870 adds two jobs that call `export.yml` and two `ci_only` gates, other hunks of `ci.yml` and `gates.rs`; the second to land merges `main`)
+Coordinated: 3571 (#855 adds a line to `sound-give-up` and a command to `main.rs`, other hunks; it lands first)
+Coordinated: 3084 (#852 edits `footprint.ron`, `sound-parity.yml` and `sound-give-up` in other hunks; the second to land runs `cargo xtask sound-parity give-up` after merging `main`)
+Follow-ups: none

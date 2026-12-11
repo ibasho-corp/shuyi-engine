@@ -248,12 +248,9 @@ pub trait GameData: Debug + Sized + 'static {
     /// over the bar of cells its skin just painted there: a picture behind
     /// it, its text in other colours, a pointer beside it. It gets the
     /// whole `ctx`, so the look can follow the settings, the platform's
-    /// graphics tier and the clock. Returns whether it painted anything. By
-    /// default it paints nothing and returns `false`, so a game that sets
-    /// nothing keeps the engine's bar.
-    fn focus_row(_ctx: &Ctx<Self>, _buf: &mut GlyphBuffer, _row: &FocusRow) -> bool {
-        false
-    }
+    /// graphics tier and the clock. By default it paints nothing, so a game
+    /// that sets nothing keeps the engine's bar.
+    fn focus_row(_ctx: &Ctx<Self>, _buf: &mut GlyphBuffer, _row: &FocusRow) {}
 }
 
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]).
@@ -696,11 +693,12 @@ impl<G: GameData> Ctx<G> {
     /// let black = Rgb::new(0, 0, 0);
     /// let mut buf = GlyphBuffer::new(8, 1, Cell::new(' ', black, black));
     /// let row = FocusRow::new(PanelKind::Options, Rect::new(0, 0, 5, 1), black);
+    /// ctx.focus_row(&mut buf, &row);
     /// // A game that sets nothing keeps the engine's bar.
-    /// assert!(!ctx.focus_row(&mut buf, &row));
+    /// assert!(buf.items().is_empty());
     /// ```
-    pub fn focus_row(&self, buf: &mut GlyphBuffer, row: &FocusRow) -> bool {
-        G::focus_row(self, buf, row)
+    pub fn focus_row(&self, buf: &mut GlyphBuffer, row: &FocusRow) {
+        G::focus_row(self, buf, row);
     }
 
     /// `label` as the focused bar of a box of `kind` from column `x` of row

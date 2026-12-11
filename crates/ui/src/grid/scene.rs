@@ -189,6 +189,7 @@ impl MapEdges {
 
 /// One visible tile.
 #[derive(Debug, Clone, PartialEq, Default)]
+#[non_exhaustive]
 pub struct TileView {
     /// Its terrain; `None` = off the map.
     pub terrain: Option<TerrainId>,
@@ -199,6 +200,18 @@ pub struct TileView {
     /// The terrain it would turn into (a spell being aimed at it): shown
     /// in place of its own, so the tile reads as terrain, not as a target.
     pub becomes: Option<TerrainId>,
+}
+
+impl TileView {
+    /// A tile of `terrain` (`None` = off the map), not flashing and not
+    /// becoming another: assign the rest (ADR-0039, kind 3).
+    pub fn new(terrain: Option<TerrainId>) -> Self {
+        Self {
+            terrain,
+            flashes: Vec::new(),
+            becomes: None,
+        }
+    }
 }
 
 /// A kind of range a map shows (where a unit can move, what it can
@@ -219,11 +232,19 @@ impl RangeName {
 /// A range shown on the map: its kind, and the visible tiles in it in the
 /// order given.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct RangeLayer {
     /// Which range.
     pub kind: RangeName,
     /// Its visible tiles.
     pub tiles: Vec<Pos>,
+}
+
+impl RangeLayer {
+    /// The range `kind` over `tiles`.
+    pub fn new(kind: RangeName, tiles: Vec<Pos>) -> Self {
+        Self { kind, tiles }
+    }
 }
 
 /// The ranges each visible tile of a scene is in, in the order laid on:
@@ -254,6 +275,7 @@ impl Tints {
 /// How the cursor is drawn: corner marks by default; bigger corners and
 /// the tile glow are for players who need them.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[non_exhaustive]
 pub enum CursorStyle {
     /// Corner marks.
     #[default]
@@ -304,12 +326,20 @@ impl CursorView {
 /// Those that could attack a tile in their next turn: an arrow from each
 /// to the tile, and a mark over each.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ThreatView {
     /// The tile they could attack.
     pub tile: Pos,
     /// The tiles they stand on, in the game's order; never empty. They may
     /// lie outside the view.
     pub enemies: Vec<Pos>,
+}
+
+impl ThreatView {
+    /// `enemies` could attack `tile`.
+    pub fn new(tile: Pos, enemies: Vec<Pos>) -> Self {
+        Self { tile, enemies }
+    }
 }
 
 /// What a scene needs of a game's view of a unit: which unit it is, the
@@ -1107,6 +1137,34 @@ mod tests {
                 pos: Pos::new(2, 3),
                 brightness: 0.5,
                 style: CursorStyle::TileGlow,
+            }
+        );
+    }
+
+    /// The scene's parts a game builds, through their constructors.
+    #[test]
+    fn a_tile_a_range_and_a_threat_build_as_their_literals() {
+        assert_eq!(
+            TileView::new(Some(GRASS)),
+            TileView {
+                terrain: Some(GRASS),
+                flashes: Vec::new(),
+                becomes: None,
+            }
+        );
+        let range = RangeName("move");
+        assert_eq!(
+            RangeLayer::new(range, vec![p(1, 2)]),
+            RangeLayer {
+                kind: range,
+                tiles: vec![p(1, 2)],
+            }
+        );
+        assert_eq!(
+            ThreatView::new(p(3, 2), vec![p(5, 3)]),
+            ThreatView {
+                tile: p(3, 2),
+                enemies: vec![p(5, 3)],
             }
         );
     }

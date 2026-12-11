@@ -558,16 +558,18 @@ impl Screen<Toy> for Tool {
 
 fn hooks() -> GameHooks<Toy> {
     GameHooks {
-        first_key: Some(ScreenHook {
-            name: "picker",
-            open: |_| Box::new(Picker),
-        }),
-        debug: Some(ScreenHook {
-            name: "tools",
-            open: |_| Box::new(Tool("tools")),
-        }),
+        first_key: Some(ScreenHook::new("picker", |_| Box::new(Picker))),
+        debug: Some(ScreenHook::new("tools", |_| Box::new(Tool("tools")))),
         debug_screens: &["tools", "inspector"],
     }
+}
+
+#[test]
+fn a_screen_hook_is_its_name_and_its_screen() {
+    let hook = ScreenHook::<Toy>::new("tools", |_| Box::new(Tool("tools")));
+    let ctx = first_launch();
+    assert_eq!(hook.name, "tools");
+    assert_eq!((hook.open)(&ctx).name(), "tools");
 }
 
 fn hooked(ctx: ToyCtx) -> Game<Toy> {

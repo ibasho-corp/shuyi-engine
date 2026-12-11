@@ -6,6 +6,7 @@ use alloc::vec::Vec;
 use core::alloc::{GlobalAlloc, Layout};
 use core::ptr;
 
+use super::calls;
 use super::tags::{self, TAGS};
 use super::{CountingAlloc, Word};
 use crate::TagCounts;
@@ -158,6 +159,7 @@ impl<A: GlobalAlloc> CountingAlloc<A, Tagged> {
     /// `alloc`'s contract: `layout`'s size is above zero.
     unsafe fn alloc_tagged(&self, layout: Layout, zeroed: bool) -> *mut u8 {
         self.allocs.add(1);
+        calls::allocated();
         let Some((outer, header)) = outer(layout) else {
             return ptr::null_mut();
         };
@@ -199,6 +201,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A, Tagged> {
     }
 
     unsafe fn dealloc(&self, block: *mut u8, layout: Layout) {
+        calls::freed();
         // Never a block of this allocator's (the caller's contract), and
         // with no header in front of it to read.
         if block.is_null() {
@@ -220,6 +223,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A, Tagged> {
 
     unsafe fn realloc(&self, block: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         self.allocs.add(1);
+        calls::allocated();
         // As `dealloc`'s: no block, and no header to read.
         if block.is_null() {
             return ptr::null_mut();

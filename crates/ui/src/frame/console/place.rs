@@ -11,6 +11,7 @@ use alloc::string::{String, ToString};
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
 #[serde(rename_all = "lowercase")]
+#[non_exhaustive]
 pub enum ScaleMode {
     /// By the largest whole number that fits: pixels stay square and
     /// sharp, and the rest of the window is letterbox.

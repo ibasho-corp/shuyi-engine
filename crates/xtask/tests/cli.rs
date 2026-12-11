@@ -161,6 +161,33 @@ fn ticket_lint_fails_a_pr_that_names_no_ticket() {
 }
 
 #[test]
+fn pr_title_passes_a_good_pair_and_fails_a_bad_one() {
+    let (ok, err) = xtask(&["pr-title", "[3918] A thing", "--branch", "t3918-y"]);
+    assert!(ok, "{err}");
+    assert!(err.contains("pr-title: ok"), "{err}");
+
+    let (ok, err) = xtask(&["pr-title", "[3918] A thing", "--branch", "t3917-y"]);
+    assert!(!ok);
+    assert!(err.contains("names ticket 3917"), "{err}");
+    assert!(err.contains("pr-title: 1 error(s)"), "{err}");
+
+    let (ok, err) = xtask(&["pr-title", "[advisory] x", "--branch", "advisory/x"]);
+    assert!(!ok);
+    assert!(err.contains("`[advisory #N] …`"), "{err}");
+}
+
+#[test]
+fn pr_title_notes_a_branch_naming_no_ticket_and_never_fails() {
+    let (ok, err) = xtask(&["pr-title", "--note", "--branch", "claude/x-1a2b"]);
+    assert!(ok, "{err}");
+    assert!(err.contains("names no ticket"), "{err}");
+
+    let (ok, err) = xtask(&["pr-title", "--note", "--branch", "t3918-y"]);
+    assert!(ok, "{err}");
+    assert!(!err.contains("names no ticket"), "{err}");
+}
+
+#[test]
 fn ticket_lint_rejects_an_unknown_option() {
     for args in [
         &["ticket-lint", "--bogus", "x"][..],

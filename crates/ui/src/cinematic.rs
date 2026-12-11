@@ -41,6 +41,7 @@ pub struct ShotAt {
 
 /// Everything a shot is told about a moment of its cinematic.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Moment {
     /// Which shot, counted from 0.
     pub index: usize,

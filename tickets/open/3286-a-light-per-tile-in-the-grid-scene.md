@@ -62,9 +62,9 @@ darkness). Each could set this ticket's per-tile light when it lands.
 
 What the code has today (checked at `origin/main`, 2026-12-03):
 
-- `TileView { terrain, flashes, becomes }`, exhaustive and listed in
-  `tools/exhaustive.ron` (`crates/ui/src/grid/scene.rs`), until 3901
-  moves it under ADR-0039 (below);
+- `TileView { terrain, flashes, becomes }` (`crates/ui/src/grid/scene.rs`),
+  under ADR-0039 since 3901: `#[non_exhaustive]`, built with
+  `TileView::new(terrain)` and its other fields assigned;
 - `MapLook::light`, one light name for the whole map, read by the
   sprite skin's ground (`crates/ui/src/grid/sprite/ground.rs`,
   `looks.lights.get(&scene.look.light)` → `Paint::Shaded`); the glyph
@@ -103,21 +103,15 @@ None.
   `UnitPainter` to read (`paint_under`, `paint_over`). `MapScene::mark`
   adds one as `tint` adds a range, its tiles filtered to the view.
   `to_text` lists them after the ranges.
-- **`TileView`'s new field.** `TileView` is `open` in
-  `tools/exhaustive.ron`: a type that may grow, which moves under
-  ADR-0039 in the PR that grows it, with a `Breaking:` line (the file's
-  own rule). 3901 moves it too, as kind 3 (a view a skin reads):
-  `#[non_exhaustive]` with a constructor.
-  **Either order with 3901:** if 3901 is done, `TileView` is
-  `#[non_exhaustive]` already: add `light` as an additive field, set
-  through its constructor or a `with_light` builder (ADR-0151), with no
-  `Breaking:` line for it. If not, this ticket moves `TileView` under
-  ADR-0039 itself, as 3901 would (`#[non_exhaustive]`, a constructor,
-  out of the `open` list), with its new field and a `Breaking:` line in
-  the completion notes (ADR-0038 §6); 3901 then leaves `TileView` out.
-  Either way the game's finds are its struct literal in
-  `crates/ui/src/map_view/glyph/tests.rs` and its field-by-field
-  destructure in `crates/ui/src/map_view/sprite.rs`'s every-field test,
+- **`TileView`'s new field.** **From 3901 (done):** `TileView` is
+  `#[non_exhaustive]` (ADR-0039 kind 3, a view a skin reads), built with
+  `TileView::new(terrain)` and out of `tools/exhaustive.ron`. Add
+  `light` as an additive field, starting at none in `TileView::new` and
+  assigned (ADR-0151), with no `Breaking:` line for it. 3901's
+  `Breaking:` line carries the game's finds for the move: its struct
+  literal in `crates/ui/src/map_view/glyph/tests.rs` and its
+  field-by-field destructure in `crates/ui/src/map_view/sprite.rs`'s
+  every-field test,
   which the game's PR that moves the pin updates. Found on 2026-12-03,
   the game pinning engine `81ff016feb4c4c5dc6edb73a4df526f7b4c24128`
   (`gh api repos/ibasho-corp/visions-of-shuyi/contents/shuyi-engine.rev`):
@@ -152,10 +146,9 @@ None.
    tile's tints, shade its two cells by its light, if it has one.
 4. `MapScene::marks` and `MapScene::mark`; no skin paints them; the
    module docs say what they are for.
-5. `TileView` out of `tools/exhaustive.ron` (a `#[non_exhaustive]`
-   type isn't listed there), by 3901 or by this ticket (above), its
-   constructor taking no two neighbouring numbers (ADR-0151), so with
-   no entry in `tools/constructors.ron`, which lists only the
+5. `TileView` is out of `tools/exhaustive.ron` already (3901), and
+   `TileView::new` takes no two neighbouring numbers (ADR-0151), so it
+   has no entry in `tools/constructors.ron`, which lists only the
    exceptions; the book's grid chapter and
    the `shuyi-stage-grid` skill (the grid kit's table) say what a tile's
    light and the marks are.

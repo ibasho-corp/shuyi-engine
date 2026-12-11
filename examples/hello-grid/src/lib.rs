@@ -626,14 +626,11 @@ fn ctx_of(loaded: Result<Hello, Vec<ContentError>>, seed: u64) -> Ctx<Hello> {
 
 /// The game on `ctx`, at its title, its Debug action opening the debug menu.
 pub fn game(ctx: Ctx<Hello>) -> Game<Hello> {
-    let hooks = GameHooks {
-        debug: Some(ScreenHook {
-            name: DebugMenuScreen::<Hello>::NAME,
-            open: |ctx| Box::new(DebugMenuScreen::new(ctx, Vec::new())),
-        }),
-        debug_screens: &[DebugMenuScreen::<Hello>::NAME],
-        ..GameHooks::default()
-    };
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<Hello>::NAME, |ctx| {
+        Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<Hello>::NAME];
     Game::new(ctx, Box::new(screens::Title::new()), hooks)
 }
 

@@ -420,7 +420,7 @@ has them all, and needs to know nothing more. A game that doesn't use one, a puz
 game in real time with no map, say, turns the defaults off and names what it keeps:
 
 ```toml
-shuyi = { version = "0.1", default-features = false, features = ["std", "app", "system-languages", "dialogue"] }
+shuyi = { version = "0.1", default-features = false, features = ["std", "app", "system-languages", "in-house-sound", "dialogue"] }
 ```
 
 Its build then compiles none of the other kits, and their names stay out of its docs.
@@ -556,6 +556,17 @@ as the player left it: its last size and whether it filled the screen, kept on t
 computer. The mouse's arrow hides once the mouse has rested 2 seconds, and at once in
 fullscreen, and comes back when the mouse moves or clicks. The API docs of `shuyi_ui` and
 `shuyi_app` have the details.
+
+A game with a debug menu of its own sets its hook on the default hooks, field by field:
+
+{{ snippet(file="src/screens.rs", anchor="hooks") }}
+
+The engine's types that may gain a field or a variant later (hooks, configs, the views a
+skin paints, the choices of a setting) can't be built from outside the engine by naming
+every field, nor matched without a `_` arm. Each has a constructor for what it can't be
+without (`ScreenHook::new`, `MenuItemView::new`, `ThreatView::new`), and the rest is
+assigned, or set with a `with_` method in a `const` (`AudioConfig::DEFAULT.with_move_cue("tick")`).
+A new field or variant in a later engine is then never a change to your game.
 
 ## Check yourself
 

@@ -77,6 +77,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       # The capture mode and Hello, Grid's are behind features (ADR-0052).
@@ -97,6 +99,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         if: matrix.os == 'ubuntu-latest'
         run: bash scripts/setup-linux.sh
@@ -141,6 +145,8 @@ jobs:
       # `NIGHTLY` in crates/xtask/src/api.rs, the api job's: docs-rs's.
       - run: rustup toolchain install nightly-2026-08-16 --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # `shuyi-app`'s dependencies need them to be documented, and the
       # macroquad backend's build scripts need them (libudev for its
       # gamepads) for the compiler's messages, as clippy's do.
@@ -230,6 +236,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # `check --target` checks the controls in the game's tool program,
       # which builds natively.
       - name: Set up Linux
@@ -343,6 +351,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Install Xvfb and Mesa's software GL
@@ -467,6 +477,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Install the checker and Chromium
@@ -629,6 +641,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Install the client
@@ -681,6 +695,7 @@ jobs:
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: tutorial-${{ strategy.job-index }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
@@ -727,6 +742,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: cargo xtask tutorial-tries --check
@@ -746,6 +763,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: cargo xtask exercises
@@ -788,10 +807,22 @@ jobs:
           fetch-depth: 2
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Give up, in this checkout
         run: cargo xtask sound-parity give-up --apply
+      # The book's project is games of their own, each with its lock: giving up
+      # takes the sound crates out of them, and Cargo drops what only those needed
+      # as each resolves again, as the root's does in the next step (ticket 3084).
+      - name: The book's project resolves again without it
+        run: |
+          for step in site/tutorial/*/; do
+            (cd "$step" && cargo metadata --format-version 1 > /dev/null)
+          done
+          cargo xtask tutorial-steps --locks
+          cargo xtask tutorial-steps --check
       - name: What is left builds, for the desktop and the web
         run: |
           cargo check --workspace --all-targets
@@ -811,7 +842,7 @@ jobs:
         run: |
           if git grep -I -E 'sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound' \
             -- . ':!tickets' ':!docs/adr' ':!docs/research' ':!docs/decisions.md' ':!docs/ROADMAP.md' \
-            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'; then
+            | grep -v -x -F               -e 'crates/app/Cargo.toml:in-house-sound = []'               -e 'crates/app/Cargo.toml:features = ["link", "capture", "in-house-sound", "system-languages", "dialogue", "net"]'               -e 'crates/xtask/src/api.rs:            "in-house-sound",'               -e 'crates/xtask/src/api/tests.rs:            "in-house-sound",'               -e 'crates/shuyi/Cargo.toml:in-house-sound = []'               -e 'crates/shuyi/Cargo.toml:    "in-house-sound",'               -e 'crates/xtask/src/modules.rs:    "in-house-sound",'; then
             echo "::error::Giving up left these behind"
             exit 1
           fi
@@ -866,6 +897,7 @@ jobs:
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: template-${{ matrix.template }}
       - name: The engine's doctor passes
         run: cargo run -q -p shuyi-cli --locked -- doctor
@@ -1159,6 +1191,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - name: Make the games
@@ -1228,6 +1262,7 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: skills-${{ strategy.job-index }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
@@ -1267,6 +1302,7 @@ jobs:
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: eval
       - name: Grade every reference
         run: cargo xtask eval-reference --all --out eval-results
@@ -1356,6 +1392,8 @@ jobs:
       - run: rustup show
       - run: rustup target add thumbv7em-none-eabihf
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen --no-default-features --target thumbv7em-none-eabihf --locked
       # The default engine's kits, each `no_std` too (ADR-0173): the build
       # above has none of them.
@@ -1414,6 +1452,8 @@ jobs:
       - run: rustup show
       - run: rustup target add wasm32-wasip1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # The run-gates skill names this version for a local run.
       - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
         with:
@@ -1464,6 +1504,7 @@ jobs:
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: trails-server-${{ matrix.target }}
       - name: Build trails-server
         run: cargo build --release --locked -p trails --no-default-features --features server --bin trails-server --target "$TARGET"
@@ -1529,6 +1570,7 @@ jobs:
           valgrind --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
           key: bench
       - name: The web package the export job made
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -1627,6 +1669,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: cargo xtask check-modules
@@ -1701,6 +1745,8 @@ jobs:
       # crates/xtask/src/api.rs; they move with rust-toolchain.toml.
       - run: rustup toolchain install nightly-2026-08-16 --profile minimal
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # `shuyi-app`'s dependencies need them to be documented.
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
@@ -1796,6 +1842,8 @@ jobs:
       - run: rustup show
       - run: rustup component add llvm-tools-preview
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
@@ -1849,6 +1897,8 @@ jobs:
           fetch-depth: 0
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Check shared agent skill loaders
         shell: pwsh
         run: ./scripts/sync-agent-skills.ps1 -Check
@@ -1912,6 +1962,9 @@ jobs:
           fi
       - name: Check the actions' pins and the templates' requirements
         run: cargo xtask check-pins
+      # Every cache is saved from the default branch only (ticket 3923).
+      - name: Check the workflows' caches
+        run: cargo xtask check-workflows
       - name: Check the pinned Rust
         run: cargo xtask check-toolchain
       # Each job of this workflow has a row of tools/ci-jobs.ron, and a job
@@ -1963,6 +2016,8 @@ jobs:
           persist-credentials: false
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - uses: ./.github/actions/setup-zola
       - name: Write the problem codes' pages
         run: bash site/errors.sh
@@ -2066,6 +2121,8 @@ jobs:
       - if: github.run_attempt != '1'
         run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
         if: github.run_attempt != '1'
       - name: What the attempt before failed on
         if: github.run_attempt != '1'

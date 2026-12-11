@@ -5,7 +5,7 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084"]
 nick_input: none
 completed:
