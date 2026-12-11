@@ -277,9 +277,8 @@ pub fn load_jobs(failures: &Path) -> Result<Vec<Job>, String> {
 ///
 /// - `cargo test`: `… test a::b ... FAILED`;
 /// - `cargo nextest`: `FAIL [   0.123s] <binary-id> a::b`, the status
-///   `FAIL`, `TIMEOUT`, `EXECFAIL`, `LEAK-FAIL`, `ABORT` or a signal's name
-///   (`SIGSEGV`, …), possibly followed by `+ LEAK`, after `TRY <n> ` when
-///   it retries. Its closing summary repeats them.
+///   one of [`is_nextest_failure`]'s statuses, after `TRY <n> ` when it
+///   retries. Its closing summary repeats them.
 ///
 /// Both give the test's path without its binary, as `tools/flaky.ron`'s
 /// `Test` cells hold it. A doctest keeps `cargo test`'s whole name
@@ -312,19 +311,44 @@ fn cargo_test_failure(line: &str) -> Option<&str> {
     (!name.contains(char::is_whitespace) || name.contains(" - ")).then_some(name)
 }
 
-/// The statuses nextest gives a test that didn't pass (nextest's
-/// `write_status_line`): a failure, a timeout, a binary that couldn't run,
-/// a leak counted as a failure, or a Windows abort. A signal is its own
-/// name, [`is_signal`].
-const NEXTEST_FAILURES: [&str; 5] = ["FAIL", "TIMEOUT", "EXECFAIL", "LEAK-FAIL", "ABORT"];
+/// The statuses nextest 0.9.152 gives a test that didn't pass, as
+/// `status_str` and, after `TRY <n>`, `short_status_str` write them
+/// (`nextest-runner/src/reporter/displayer/imp.rs`): a failure, one that
+/// also leaked, a binary that couldn't run, a leak counted as a failure, a
+/// timeout, a Windows abort.
+const NEXTEST_FAILURES: [&str; 9] = [
+    "FAIL",
+    "FAIL + LEAK",
+    "FL+LK",
+    "XFAIL",
+    "LEAK-FAIL",
+    "LKFAIL",
+    "TIMEOUT",
+    "TMT",
+    "ABORT",
+];
 
-/// A signal's name as nextest writes it for a test it ended: `SIGSEGV`.
-fn is_signal(status: &str) -> bool {
-    status.len() > 3
-        && status.starts_with("SIG")
-        && status[3..]
-            .bytes()
-            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+/// The signals' names nextest writes bare after `TRY <n>` (`SEGV`), and
+/// after `SIG` on a status line (`SIGSEGV`).
+const SIGNALS: [&str; 14] = [
+    "ABRT", "BUS", "FPE", "HUP", "ILL", "INT", "KILL", "PIPE", "QUIT", "SEGV", "SYS", "TERM",
+    "TRAP", "XCPU",
+];
+
+/// Whether `status`, nextest's words before `[`, says a test didn't pass:
+/// one of [`NEXTEST_FAILURES`], a signal (`SIGSEGV`, or `SEGV` after a
+/// retry), or one with no name (`ABORT SIG 7`, `SIG 7`).
+fn is_nextest_failure(status: &str, retried: bool) -> bool {
+    let numbered = |rest: Option<&str>| {
+        rest.is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    NEXTEST_FAILURES.contains(&status)
+        || status
+            .strip_prefix("SIG")
+            .is_some_and(|name| SIGNALS.contains(&name))
+        || (retried && SIGNALS.contains(&status))
+        || numbered(status.strip_prefix("ABORT SIG "))
+        || numbered(status.strip_prefix("SIG "))
 }
 
 /// nextest's `[TRY <n> ]<status> [ <seconds>s] <binary-id> a::b`: `a::b`,
@@ -336,21 +360,20 @@ fn nextest_failure(line: &str) -> Option<&str> {
     {
         rest = after.trim_start();
     }
+    let mut retried = false;
     if let Some(after) = rest.strip_prefix("TRY ") {
         let (n, after) = after.split_once(' ')?;
         if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
             return None;
         }
         rest = after.trim_start();
+        retried = true;
     }
-    let (status, after) = rest.split_once(' ')?;
-    if !NEXTEST_FAILURES.contains(&status) && !is_signal(status) {
+    let (status, after) = rest.split_once('[')?;
+    if !is_nextest_failure(status.trim_end(), retried) {
         return None;
     }
-    // A failure that also leaked a child's handle: `FAIL + LEAK [ …`.
-    let after = after.trim_start();
-    let after = after.strip_prefix("+ LEAK ").unwrap_or(after);
-    let (time, after) = after.trim_start().strip_prefix('[')?.split_once(']')?;
+    let (time, after) = after.split_once(']')?;
     let seconds = time.trim().strip_suffix('s')?;
     if seconds.is_empty() || !seconds.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
         return None;

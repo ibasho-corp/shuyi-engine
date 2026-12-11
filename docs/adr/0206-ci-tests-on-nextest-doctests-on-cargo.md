@@ -60,9 +60,9 @@ names a failing test of a job from its log, and read only `cargo test`'s
    test group of one thread, `hello-grid-build`, with a high priority,
    so they start first and only one holds a thread at a time.
 4. **The ledger reads both runners.** `flaky::failed_tests` reads
-   nextest's failure lines (`FAIL`, `TIMEOUT`, `EXECFAIL`, `LEAK-FAIL`,
-   `ABORT` or a signal's name, possibly with `+ LEAK`, optionally after
-   `TRY <n>`) beside `cargo test`'s,
+   nextest's failure lines (each status nextest 0.9.152 writes for a test
+   that didn't pass: `FAIL`, `FAIL + LEAK`, `XFAIL`, `LEAK-FAIL`,
+   `TIMEOUT`, `ABORT`, a signal, and their short forms after `TRY <n>`) beside `cargo test`'s,
    and names the test by its path without the binary, as the ledger's
    `Test` cells hold it.
 5. **Locally `cargo test` stays.** The local gate (`gates.rs`'s `test`)
