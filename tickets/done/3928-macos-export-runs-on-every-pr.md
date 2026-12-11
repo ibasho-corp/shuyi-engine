@@ -155,5 +155,6 @@ Follow-ups: none
 Coordinated: 3571 (both edit `ci.yml`, in different jobs: 3571 a pathspec in `sound-give-up`, this ticket the `export` matrix; #855 lands first, and a merge of `main` is clean either way)
 Coordinated: 3084 (both edit `ci.yml`, in different jobs: #852 the `sound-give-up` job, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
 Coordinated: 3921 (both edit `ci.yml`, in different jobs: 3921 the `lint` job, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
+Coordinated: 3924 (both edit `ci.yml`, in different jobs: 3924 the `eval` job, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
 Book: none, CI's own workflow and check; nothing a game reads changed.
 Skills: none, no schema, template, format or problem code changed.
