@@ -650,7 +650,7 @@ cargo xtask ticket-lint --pr-branch "$(git branch --show-current)" --pr-title "[
 cargo xtask changelog > /dev/null   # every done ticket's Breaking: block parses (ticket 2804)
 cargo xtask check-links   # relative links in every *.md (but the ADR index's table, the bot's), and the docs/ paths Rust comments name under crates/ and examples/, resolve (no network); no crate's rustdoc but xtask's names a ticket, a game ADR or Nick (docs/README.md rule 4)
 cargo xtask template-lines --check   # a new `blank` game's code within tools/line-budget.ron's cap, and less than 10 under it (ticket 2512); prints each template's and example's code, tests, data and setup
-cargo xtask check-pins    # actions pinned by SHA, one SHA each, templates' workflows in dependabot.yml, templates' requirements = the root's
+cargo xtask check-pins    # actions pinned by SHA, one SHA each, templates' workflows in dependabot.yml, templates' requirements = the root's; no matrix `include` adds back what its `exclude` drops (ticket 3928)
 cargo xtask check-workflows   # every cache saved from the default branch only: each rust-cache step's save-if, no actions/cache, each actions/cache/save's if, a key naming each matrix value of workspaces: (ticket 3923, ADR-0207)
 cargo xtask check-toolchain   # one pinned Rust: the templates' channels, rust-version, Dependabot (the bump-rust skill)
 cargo xtask ci-jobs --check   # each job of ci.yml has a row of tools/ci-jobs.ron, and one under 90 seconds is a step of `lint` or `checks` or says why it stands alone (ticket 3593, ADR-0188); `--measure` writes the medians of the last runs

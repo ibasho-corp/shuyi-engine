@@ -27,7 +27,10 @@
 //!    file lacks its marker, a `crates/cli/web/*.js` that calls
 //!    `miniquad_add_plugin` with no plugin row (or a row whose file no
 //!    longer does), or a `.rs` under `crates/` that names the `sapp_jsutils`
-//!    crate and isn't a plugin row's Rust side marked as passing its objects.
+//!    crate and isn't a plugin row's Rust side marked as passing its objects;
+//! 7. a workflow matrix whose `include` adds back a combination its
+//!    `exclude` drops, or whose `exclude` expression it can't read
+//!    (ticket 3928).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -38,6 +41,7 @@ use serde::Deserialize;
 use crate::links::{display_path, is_skipped_dir};
 
 mod backend;
+mod matrix;
 
 /// Dependabot's configuration, from the repository's root.
 pub const DEPENDABOT: &str = ".github/dependabot.yml";
@@ -70,6 +74,9 @@ pub fn run(root: &Path) -> Vec<String> {
             Ok(text) => texts.push((display, text)),
             Err(e) => errors.push(format!("{display}: {e}")),
         }
+    }
+    for (display, text) in &texts {
+        errors.extend(matrix::check(display, text));
     }
     errors.extend(check_workflows(&texts));
 
