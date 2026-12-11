@@ -598,8 +598,8 @@ the new measurements.
 | 3923 (done) | A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only |
 | 3924 | The eval grades its references in parallel legs, and a plain template only on the checks that prove it fails |
 | 3925 | CI's `test` job runs its test binaries in parallel with nextest |
-| 3926 | `bench` starts when the web and Linux packages it reads are made |
-| 3927 | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
+| 3926 (done) | `bench` starts when the web and Linux packages it reads are made |
+| 3927 (done) | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
 
 ### Where a release publishes (Nick, 2026-11-18)
 
