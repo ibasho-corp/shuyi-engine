@@ -253,7 +253,10 @@ None.
   `flaky-rerun.yml`, `fuzz.yml`, `long-run.yml`, `pages.yml` and
   `playtest.yml`) and 3 in the template's. The ADR-0130 `cache-targets`
   guards are as they were; `export.yml` is still byte-identical to the
-  template's.
+  template's. The template's golden plans
+  (`crates/cli/src/template/plans.golden`) hold the three workflows'
+  hashes, written again with `SHUYI_BLESS=1`; the first pushes left them
+  out, and mutants' baseline caught it.
 - `fuzz.yml`'s *Save the corpus* step: `if: github.event_name !=
   'pull_request' && (<the condition>)`.
 - The PR-only jobs' twins (step 3):
@@ -296,14 +299,30 @@ None.
   of, which is not `--fast`: CI's `tickets` job runs it on every PR.
 
 **Step 5, this PR's own run.** The PR's first push already carried the
-`save-if`, so its ref had no earlier cache to delete: before run
-48734353517, `gh api "…/actions/caches?ref=refs/pull/873/merge"` gave
-`total_count: 0`. After it: (pending the run).
+`save-if`, so its ref never had a cache to delete. Before its first run,
+`gh api "…/actions/caches?ref=refs/pull/873/merge"` gave `total_count:
+0`. Run 48738410892 (head `3efd318da`, the fifth push, so the fifth run
+of the ref) ran every job but `test (macos-latest)`, which was still
+queued; after it the same call gave `total_count: 0` again: none
+of the PR's five runs saved a cache.
 
-**Step 6, warm builds.** `main` held 24 caches when the PR opened
-(`…/actions/caches?ref=refs/heads/main`; 27 caches, 15,311,312,367 bytes
-in all), so the run restores them: its `test (windows-latest)` and
-`eval` times go here once it ends (pending the run).
+**Step 6, warm builds.** Measured on run 48738410892:
+
+- `eval` restored `main`'s cache (`Restored from cache key
+  "v0-rust-eval-eval-Linux-x64-8b0dcfc0-f29b205b" full match: true`),
+  where PR #860's run found none. The job took 23.2 minutes, and grading
+  its first reference took 9 min 8 s, as cold (Context: 9 minutes). The
+  cache holds the engine's own build: each reference is graded in its
+  own folder under `target/eval/grade/`, which the cache doesn't keep.
+- `test (windows-latest)` found no cache ("No cache found"): `cargo test`
+  compiled for 12 min 20 s (cold: 12 min 17 s). `main` had no Windows
+  `test` cache to restore. Its push runs cancel one another
+  (`concurrency: ci-${{ github.ref }}`, `cancel-in-progress: true`):
+  six of its last nine runs of `ci.yml`, 2026-12-05 to 2026-12-11, were
+  cancelled, and a 23-minute job rarely finishes to save. Of `main`'s 28
+  caches at 08:15Z, none is a `test` job's. Ticket 3905 (runs on `main`
+  never cancelled) is the fix, and now says so (**From 3923
+  (done)**).
 
 Book: none, CI's own checks; a game's template changes only its
 workflows' `save-if`, which `docs/templates.md` now says.
@@ -311,5 +330,11 @@ Skills: none, the shipped skill pack teaches no workflow; the template's
 change is one input of its cache steps.
 Nick input: none.
 Site: none, `pages.yml` builds and checks the site as before; only its cache step saves from the default branch alone.
-Coordinated: told 3084, 3571, 3767, 3901, 3918, 3921, 3926, 3928 (`[shuyi-intent]`, all delivered); no answer before the push.
+Coordinated: told 3084, 3571, 3767, 3901, 3918, 3921, 3926, 3928 (`[shuyi-intent]`, all delivered); 3767 and 3901 didn't answer.
+Coordinated: 3928 (#866 lands first; this PR merges `main` after it and keeps both sides in `pins.rs` and the `run-gates` lines; its matrix rule stays in `check-pins`)
+Coordinated: 3921 (#869's `mod update_locks;` and this PR's `mod workflows;` both follow `mod tutorial_steps;`: the second to land keeps both, in that order)
+Coordinated: 3918 (#867 edits `main.rs` beside `pr-size`, apart from `check-workflows`' lines; the second to land merges `main`)
+Coordinated: 3926 (#870 adds two jobs that call `export.yml` and two `ci_only` gates, other hunks of `ci.yml` and `gates.rs`; the second to land merges `main`)
+Coordinated: 3571 (#855 adds a line to `sound-give-up` and a command to `main.rs`, other hunks; it lands first)
+Coordinated: 3084 (#852 edits `footprint.ron`, `sound-parity.yml` and `sound-give-up` in other hunks; the second to land runs `cargo xtask sound-parity give-up` after merging `main`)
 Follow-ups: none
