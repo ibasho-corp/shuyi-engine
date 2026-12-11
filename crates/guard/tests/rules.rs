@@ -169,6 +169,9 @@ fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
         "git worktree move \"$FLAG\" target/api-base /work/elsewhere",
         // Its new place can't be told from an option after it.
         "git worktree move target/api-base \"$FLAG\"",
+        // A lone `-` is a name, here the new place: the source is checked.
+        "git worktree move target/api-base -",
+        "git worktree remove -",
     ] {
         let message = refused("Bash", command);
         assert!(

@@ -1403,16 +1403,18 @@ fn worktree(args: &[Word]) -> Result<(), Refusal> {
 }
 
 /// The words of `args` that aren't options: those not starting with `-`,
-/// and every word after the first `--`.
+/// a lone `-` (a name to git, not an option), and every word after the
+/// first `--`.
 fn positional(args: &[Word]) -> Vec<&Word> {
     let mut out = Vec::new();
     let mut options_done = false;
     for word in args {
+        let literal = word.literal();
         if options_done {
             out.push(word);
-        } else if word.literal().as_deref() == Some("--") {
+        } else if literal.as_deref() == Some("--") {
             options_done = true;
-        } else if word.first_char() != Some('-') {
+        } else if word.first_char() != Some('-') || literal.as_deref() == Some("-") {
             out.push(word);
         }
     }
