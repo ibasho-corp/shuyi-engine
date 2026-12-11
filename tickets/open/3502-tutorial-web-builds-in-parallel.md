@@ -60,6 +60,14 @@ Steps 1 and 7 cost more again because their locks resolved other
 features of `serde` and `ron`. **From 2839 (done):** the ten steps now
 resolve one set (`cargo xtask check-devcontainers` fails otherwise).
 
+**Measured again on 2026-12-11** (PR #860, CI run 48717782882):
+`web-render` took 31.7 minutes, of which "Every tutorial step's web build
+boots" 15.7, "Every example's web build boots" 6.2 and "Hello, Grid's
+packed web export boots" 3.3. It built cold ("No cache found": 3923 is
+why). `coverage` waits for it (`needs: [changes, web-render]`) and then
+ran 14.6 minutes, so this chain was the run's critical path at about 46
+minutes; 3909 takes `coverage` off it.
+
 **After this ticket**, the critical path is expected to be `bench`. It
 waits for the whole `export` matrix (`needs: [changes, export]`, though it
 reads only `package-web`) and then runs for about 6–7.5 minutes. In the
@@ -129,8 +137,8 @@ None.
     note, as for ADR-0053).
 
 **Out (do not do):**
-- The `bench` chain (`bench` waiting for the whole `export` matrix). It
-  is the next critical path, and it needs its own ticket and measurement.
+- The `bench` chain (`bench` waiting for the whole `export` matrix):
+  3926.
 - Making the ten steps resolve one set of features: 2839 did it.
 - Changing `shuyi web`'s remapping (the `trim-paths` Cargo lacks on the
   pinned Rust; `crates/cli/src/export/paths.rs` says why it is rustc's
@@ -145,11 +153,13 @@ measure with it: steps 1 and 7 should take about as long as the others
 after the first.
 
 **Either order with 3508:** if 3508 is done, the new `web-tutorial` job
-carries `timeout-minutes`, and its rust-cache step the `save-if` that
-`cargo xtask check-workflows` requires
+carries `timeout-minutes`, or `cargo xtask check-workflows` fails it; if not, nothing to do (3508 adds one to every job).
+
+**Either order with 3923:** if 3923 is done, the new job's rust-cache
+step carries the `save-if` that `cargo xtask check-workflows` requires
 (`${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}`),
-or that gate fails it; if not, nothing to do (3508 adds them to every
-job).
+or that gate fails it; if not, nothing to do (3923 adds it to every
+rust-cache step).
 
 **Estimated size:** about 250 lines (the workflow 90, gates.rs 10, the
 ADR amendments and docs 150).

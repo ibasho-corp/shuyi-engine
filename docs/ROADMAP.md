@@ -583,6 +583,23 @@ tickets above and the amendments to open tickets its PR lists:
 3571 (the conflict check's backtest) comes before 3569 and 3572; until
 it lands, `conflicts` is advice.
 
+### CI's long jobs on PR #860 (2026-12-11)
+
+A look at CI run 48717782882 (about 50 minutes) found every job building
+cold, because pull requests' caches had evicted all of `main`'s; the
+`eval` and `test` jobs running their parts one after another; `bench`
+waiting for exports it doesn't read; and the retitle's re-run holding a
+runner while CI runs. 3502, 3508, 3553, 3908 and 3909 were amended with
+the new measurements.
+
+| Ticket | What |
+| ------ | ---- |
+| 3923 | A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only |
+| 3924 | The eval grades its references in parallel legs, and a plain template only on the checks that prove it fails |
+| 3925 | CI's `test` job runs its test binaries in parallel with nextest |
+| 3926 | `bench` starts when the web and Linux packages it reads are made |
+| 3927 | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
+
 ### Where a release publishes (Nick, 2026-11-18)
 
 A tag's release publishes nowhere until the developer picks where (3406,
