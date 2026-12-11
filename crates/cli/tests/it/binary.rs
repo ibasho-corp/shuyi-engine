@@ -715,7 +715,8 @@ fn a_running_server_moves_its_program_aside_so_a_build_can_write_a_fresh_one() {
     let dir = scratch("mcp-aside").join("debug");
     fs::create_dir_all(dir.join("deps")).unwrap();
     let twin = dir.join("deps/shuyi-0123abcd.exe");
-    fs::copy(env!("CARGO_BIN_EXE_shuyi"), &twin).unwrap();
+    let program = fs::read(env!("CARGO_BIN_EXE_shuyi")).unwrap();
+    crate::test_exe::write_executable(&twin, &program, 0o755);
     let exe = dir.join("shuyi.exe");
     fs::hard_link(&twin, &exe).unwrap();
     let mut server = Command::new(&exe)
@@ -794,7 +795,8 @@ fn a_project_in_another_workspace_is_answered_by_its_own_server_which_ends_with_
     let exe = game
         .join("bin")
         .join(Path::new(env!("CARGO_BIN_EXE_shuyi")).file_name().unwrap());
-    fs::copy(env!("CARGO_BIN_EXE_shuyi"), &exe).unwrap();
+    let program = fs::read(env!("CARGO_BIN_EXE_shuyi")).unwrap();
+    crate::test_exe::write_executable(&exe, &program, 0o755);
     let entry = serde_json::json!({ "mcpServers": { "shuyi": {
         "command": exe.display().to_string(), "args": ["mcp"] } } });
     fs::write(game.join(".mcp.json"), entry.to_string()).unwrap();

@@ -523,13 +523,8 @@ fn the_linux_package_is_a_tar_gz_with_the_launcher_and_the_program_runnable_and_
     let cx = cx("linux", "linux");
     let program = program_file(&cx, "hello-grid");
     let loader = "/lib64/ld-linux-x86-64.so.2";
-    fs::write(&program, launcher::tests::elf(&[1, 3], loader)).unwrap();
     // A build's program as the umask left it: the launcher takes its mode.
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-        fs::set_permissions(&program, fs::Permissions::from_mode(0o750)).unwrap();
-    }
+    crate::test_exe::write_executable(&program, &launcher::tests::elf(&[1, 3], loader), 0o750);
     let report = desktop::pack(&cx, System::Linux, "x86_64-unknown-linux-gnu", &program).unwrap();
     assert_eq!(report.package, "hello-grid-0.1.0-linux.tar.gz");
     // The report's program is the one beside the launcher.

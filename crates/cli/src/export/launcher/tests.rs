@@ -78,11 +78,11 @@ fn the_program_is_bin_beside_the_launcher() {
 #[cfg(unix)]
 mod run {
     use std::fs;
-    use std::os::unix::fs::PermissionsExt as _;
     use std::path::{Path, PathBuf};
     use std::process::{Command, Output};
 
     use super::super::text;
+    use crate::test_exe::write_executable;
 
     /// A fresh folder for `name` under the system's temporary folder.
     fn folder(name: &str) -> PathBuf {
@@ -95,8 +95,7 @@ mod run {
 
     /// Writes the script `body` at `path`, executable.
     fn script(path: &Path, body: &str) {
-        fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        write_executable(path, format!("#!/bin/sh\n{body}\n").as_bytes(), 0o755);
     }
 
     /// The environment the launcher runs the loader in, for its trace.
@@ -129,8 +128,7 @@ mod run {
         let loader = loader.unwrap_or(&ld).to_string_lossy().into_owned();
         let text = text("Lune Café", "game.bin", Some(&loader));
         assert_eq!(text.matches(TRACE).count(), 1, "{text}");
-        script(&launcher, "");
-        fs::write(&launcher, text.replace(TRACE, "")).unwrap();
+        write_executable(&launcher, text.replace(TRACE, "").as_bytes(), 0o755);
         launcher
     }
 
@@ -259,13 +257,11 @@ mod run {
         assert!(renamed > 0, "/bin/true names no libc.so.6");
         let shell = fs::read("/bin/sh").unwrap();
         for (name, bytes) in [("broken.bin", &broken), ("whole.bin", &shell)] {
-            fs::write(dir.join(name), bytes).unwrap();
-            fs::set_permissions(dir.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+            write_executable(&dir.join(name), bytes, 0o755);
         }
         for (launcher, program) in [("broken", "broken.bin"), ("whole", "whole.bin")] {
-            let path = dir.join(launcher);
-            fs::write(&path, text("Lune Café", program, Some(&loader))).unwrap();
-            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+            let text = text("Lune Café", program, Some(&loader));
+            write_executable(&dir.join(launcher), text.as_bytes(), 0o755);
         }
         let output = start(&dir.join("broken"), &dir, false, &[]);
         assert_eq!(output.status.code(), Some(127), "{output:?}");

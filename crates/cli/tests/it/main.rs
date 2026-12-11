@@ -23,6 +23,9 @@ mod preview;
 mod schemas;
 mod skills;
 mod targets;
+// A program a test writes and runs: the crate's helper (ticket 3931).
+#[path = "../../src/test_exe.rs"]
+mod test_exe;
 mod toy;
 
 use std::path::PathBuf;
