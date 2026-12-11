@@ -266,6 +266,8 @@ and registry backtests (step 5) and the switching rule built on them
   open ticket of this repository).
 - Coordinated: 3767 (3571 lands first; 3767 adds a sentence to §2 of the
   `work-ticket` skill, which 3571 leaves alone, after it).
+- Coordinated: 3918 (3571 lands first; #867 keeps `pr_kind`'s signature, which `tickets::conflicts::pr_ticket` calls, and edits §6 of the `work-ticket` skill, not §1).
+- Coordinated: 3921, 3923, 3924, 3925, 3926, 3927 and 3928 (told: each edits other jobs of `ci.yml` or other parts of `main.rs` than 3571's one pathspec and `conflict-report` command; 3571 lands first, and none answered with a concern).
 - Book: none, an xtask command and a skill: no public API changed.
 - Skills: none, no schema, template, format or problem code changed.
 - **The sound give-up scan** (`give_up::HISTORY` and CI's
