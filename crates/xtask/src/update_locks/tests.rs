@@ -570,6 +570,8 @@ fn a_lock_not_at_head_is_skipped_and_a_committed_one_still_checked() {
             "user.name=t",
             "-c",
             "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
             "commit",
             "-q",
             "-m",

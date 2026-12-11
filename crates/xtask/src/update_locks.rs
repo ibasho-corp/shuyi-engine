@@ -228,18 +228,41 @@ pub fn drifted_from_head(
 ) -> Result<Vec<String>, Vec<String>> {
     let mut errors = Vec::new();
     for lock in kept {
-        let at_head = crate::merges::git(root, &["ls-tree", "--name-only", "HEAD", "--", lock])
-            .map_err(|e| vec![e])?;
+        let at_head =
+            git_at(root, &["ls-tree", "--name-only", "HEAD", "--", lock]).map_err(|e| vec![e])?;
         if at_head.trim().is_empty() {
             continue;
         }
-        let committed =
-            crate::merges::git(root, &["show", &format!("HEAD:{lock}")]).map_err(|e| vec![e])?;
+        let committed = git_at(root, &["show", &format!("HEAD:{lock}")]).map_err(|e| vec![e])?;
         let current =
             fs::read_to_string(root.join(lock)).map_err(|e| vec![format!("{lock}: {e}")])?;
         errors.extend(drifted(spec, lock, &committed, &current));
     }
     Ok(errors)
+}
+
+/// `git <args>` in the checkout at `root`, whatever repository the
+/// environment points git at (`GIT_DIR` and its kin, set inside a hook):
+/// its output, or its error.
+fn git_at(root: &Path, args: &[&str]) -> Result<String, String> {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_PREFIX")
+        .output()
+        .map_err(|e| format!("git doesn't run: {e}"))?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(format!(
+            "`git {}` failed: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr).trim()
+        ))
+    }
 }
 
 /// The lock `lock` held to its committed text before the run starts: an
