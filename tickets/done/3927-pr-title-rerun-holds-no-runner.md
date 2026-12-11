@@ -294,6 +294,8 @@ Coordinated: 3084 (#852), 3571 (#855), 3921 (#869) and 3928 (#866) each
 edit another `ci.yml` job; either side merges `main` cleanly. 3918 (#867)
 adds `mod pr_title;` after `mod pr_size;` in `crates/xtask/src/main.rs`:
 this PR's test module line moved beside `mod tests` instead.
+Coordinated: 3931 (#880 builds `test_exe::write_executable`; this PR's
+stub `gh` write moves onto it in whichever of the two lands second).
 
 Book: none, no public API, schema or format changed: CI workflows only.
 Skills: none, no schema, template, format or problem code changed.
