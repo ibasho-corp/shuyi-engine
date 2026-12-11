@@ -33,20 +33,32 @@ time it held one of the account's 20 concurrent jobs (GitHub's Free plan;
 3508's Context), which another pull request's CI job could have used.
 
 GitHub can start the re-run instead: a `workflow_run` trigger on CI's
-completion runs a job only once CI is done. Two facts shape it, checked
-on that run:
+completion runs a job only once CI is done. What it must decide is
+whether a job read a title that is no longer the pull request's. Facts
+checked on that run:
 
 - the run's `display_title` already shows the new title (`gh api
   repos/ibasho-corp/shuyi-engine/actions/runs/48717782882 --jq
-  .display_title`), so it can't tell whether the run read the old one;
-- the pull request's timeline holds each retitle with its time (`gh api
-  "repos/ibasho-corp/shuyi-engine/issues/860/timeline" --jq '.[] |
-  select(.event=="renamed")'` gave `2026-12-11T05:08:17Z`, `rename.from`
-  and `rename.to`); the `tickets` job read the title when it started
-  (05:03:37 there). A retitle after the `tickets` job last started is
-  one CI hasn't read. Not the attempt's `run_started_at`: a retry by
+  .display_title`), so the run can't say which title it read;
+- a job's start time can't say it either: `scripts/pr-title.sh` falls
+  back to the event's title (the one from before a retitle) when
+  GitHub's answer fails (its lines 9–13), and a retry by
   `flaky-rerun.yml` re-runs only the failed jobs, so an attempt can
-  start after a retitle without running `tickets` again.
+  start after a retitle without any title-reading job running again;
+- four steps of `ci.yml` read the title with `scripts/pr-title.sh`: the
+  `api` job's (line 1711) and three of the `tickets` job's (lines 1849,
+  1866 and 1875).
+
+So each of those steps records the title it read, on its job, and the
+decision compares those records with the title now.
+
+`flaky-rerun.yml` (ticket 2064) runs on CI's completion too, when the
+run failed on its first attempt (`if: … conclusion == 'failure' &&
+… run_attempt == 1`), and re-runs the failed jobs once if
+`tools/flaky.ron` lists them. GitHub refuses a re-run request while the
+run is running again ("This workflow is already running"), so whichever
+of the two asked second would lose its re-run: the two take turns
+instead (Scope).
 
 ## Nick input
 
@@ -55,94 +67,120 @@ None.
 ## Scope
 
 **In:**
-- **The decision**, the same for every trigger: when the head commit's
-  latest CI run (any attempt) is still going, `wait`: its completion
-  decides. When it is done, and the pull request was retitled (the
-  timeline's latest `renamed` event) after the `tickets` job last
-  started (the latest `started_at` of the jobs named `tickets` in
-  `gh api …/runs/<id>/jobs?filter=all`, every attempt's), it re-runs
-  `tickets`: as one of the failed jobs (`gh run rerun --failed`) when
-  `tickets` failed, or alone (`gh run rerun --job`) when it passed,
-  whether the run succeeded or not. Otherwise `none`. A re-run of
-  `tickets` starts after the retitle, so its completion decides `none`:
-  it never loops.
-- `pr-title.yml` keeps its `edited` trigger, and its job no longer
-  waits: it takes the decision above and exits. No `gh run watch`.
-- A second trigger, `workflow_run` on the `CI` workflow's `completed`
-  runs whose `event` is `pull_request`. Its job (same `permissions:
-  actions: write`, no checkout, the token never meets the PR's code)
-  takes the decision above. A fork's pull request (empty
-  `pull_requests`) is skipped, as today's job can't re-run one either.
-- `flaky-rerun.yml` re-runs a failed CI run's first attempt from
-  `workflow_run` (its `if:` on `run_attempt == 1`), only its failed
-  jobs. While that retry runs, the decision is `wait`; at its
-  completion, a `tickets` job it didn't re-run still started before the
-  retitle, so `tickets` is re-run then.
-- A `workflow_dispatch` trigger with a `run_id` input and a `dry_run`
-  input (default true), calling the same script: `workflow_run` runs only
-  the workflow file of the default branch, so the dispatch is how the
-  completion path is tried on this ticket's branch.
-- The decision (which run, whether to re-run, which jobs) is one script,
-  `scripts/pr-title-rerun.sh`, that both triggers call, reading the
-  event's fields from the environment, so it can be run by hand with
-  fixtures.
-- `timeout-minutes: 10` on the job: it no longer waits.
-- The workflow's header comment and ADR-0092's line about the re-run (an
-  amendment note, `write-adr`), and `tickets/README.md`'s "A retitle is
-  safe, and re-runs CI's ticket checks", if it says how.
+- **The record.** `scripts/pr-title.sh` gains `--notice <title>`, which
+  prints `::notice title=pr-title::<title>` to standard output with `%`,
+  CR and LF escaped (`%25`, `%0D`, `%0A`) as GitHub's workflow commands
+  read them. Each of the four steps that reads the title calls it right
+  after (`bash scripts/pr-title.sh --notice "$title"`), so the job's
+  check run carries a `pr-title` annotation holding the title it used,
+  the event's fallback included.
+- **The decision**, one script, `scripts/pr-title-rerun.sh`, from a CI
+  run's id:
+  - the run is still going (any attempt): `wait`, and its completion
+    decides;
+  - the run belongs to no pull request (a push, a fork's empty
+    `pull_requests`): `none`;
+  - otherwise, the *stale* jobs are those whose latest execution (by
+    `started_at`, over `gh api …/runs/<id>/jobs?filter=all`, every
+    attempt's) has a `pr-title` annotation (`gh api
+    …/check-runs/<job id>/annotations`) unlike the pull request's title
+    now. None: `none`. One that failed: `failed` (`gh run rerun
+    --failed`, which re-runs it among the failed jobs). Else the first
+    by name: `job:<id>` (`gh run rerun --job`, it and the jobs that need
+    it). Its completion decides again, so a second stale job is taken
+    then;
+  - **no loop:** a job whose executions since the latest retitle (the
+    timeline's latest `renamed` event, read with `--paginate`) already
+    number two, and still read another title, is not re-run a third
+    time: the script decides `none` and prints a `::warning` naming the
+    job and the title it read.
+- **Who decides when.** `pr-title.yml` runs the script:
+  - on its `edited` trigger (the title changed): from the head commit's
+    latest CI run, at once. No `gh run watch`;
+  - on a new `workflow_run` trigger, CI's `completed` runs whose `event`
+    is `pull_request`, but not when `flaky-rerun.yml` will act on that
+    run: its job's `if:` is the negation of `flaky-rerun.yml`'s, so the
+    two never both start on one completion;
+  - on a `workflow_dispatch` trigger with `run_id` and `dry_run`
+    (default true) inputs: `workflow_run` runs only the default
+    branch's workflow file, so the dispatch is how the completion path
+    is tried on this ticket's branch.
+
+  `flaky-rerun.yml` gets a last step, `if: ${{ !cancelled() }}`, that
+  runs the same script on the run it handled: after its own re-run the
+  run is going, so the script says `wait`; with none, it decides.
+- **Where the script comes from.** No job runs the pull request's code
+  with the write token: each job checks out only
+  `scripts/pr-title-rerun.sh` (`actions/checkout`, `sparse-checkout`,
+  `persist-credentials: false`) at the default branch
+  (`ref: ${{ github.event.repository.default_branch }}`), or, on the
+  dispatch, at the dispatched ref. `flaky-rerun.yml` checks out `main`
+  already.
+- The event's values reach the script through `env:` only, never inline
+  in `run:`. It prints the bare decision on standard output and exits 0;
+  notices go to standard error. `DRY_RUN=1` decides and acts on nothing.
+- `timeout-minutes: 10` on each job: none waits.
+- The concurrency group is `pr-title-${{
+  github.event.pull_request.number ||
+  github.event.workflow_run.pull_requests[0].number || github.run_id
+  }}`, `cancel-in-progress` as today: every decision is recomputed from
+  GitHub's state, so a cancelled one loses nothing.
+- The workflow's header comment, `flaky-rerun.yml`'s, ADR-0092's line
+  about the re-run (an amendment note, `write-adr`), and
+  `tickets/README.md`'s "A retitle is safe, and re-runs CI's ticket
+  checks", if it says how.
 
 **Out (do not do):**
-- What `tickets` and `api` check, or how they read the title.
+- What `tickets` and `api` check, or how they read the title (they only
+  record it).
+- When `flaky-rerun.yml` re-runs, or what (`cargo xtask flaky rerun`).
 - Re-running on a body edit (the trigger reads `changes.title`, as
   today).
 - Timeouts of other workflows: 3508.
 
 ## Implementation steps
 
-1. Write `scripts/pr-title-rerun.sh`: from `RUN_ID` (or the head SHA to
-   find it), the run's status, its `tickets` job's latest `started_at`
-   and conclusion (`filter=all`), and the PR's latest `renamed` time,
-   decide one of `wait` (the run still going), `none` (no retitle after
-   `tickets` last started), `failed` (re-run the failed jobs, `tickets`
-   among them) or `tickets` (re-run that job alone), print it, and act
-   on it unless `DRY_RUN=1`. It reads the timeline and the jobs with
-   `--paginate`, and a retitle at the same second as `tickets`' start
-   counts as read. The
-   event's values reach it through `env:` only, never inline in `run:`.
-   It prints the bare decision on standard output and exits 0; notices
-   go to standard error.
-2. `pr-title.yml`: the `edited` job calls it with the head SHA; a new
-   `workflow_run` job (its `if:` on `event == 'pull_request'` and a
-   non-empty `pull_requests`) and the `workflow_dispatch` job call it
-   with a run's id. The group is `pr-title-${{
-   github.event.pull_request.number ||
-   github.event.workflow_run.pull_requests[0].number || github.run_id
-   }}`, `cancel-in-progress` as today: every decision is recomputed
-   from GitHub's state, so a cancelled one loses nothing.
-3. Test the script with `DRY_RUN=1` over saved API answers: a test in
-   `crates/xtask` runs it with `bash`, a stub `gh` first on `PATH` that
-   prints fixture files. Each decision; the loop case (a re-run of
-   `tickets` whose start follows the retitle gives `none`); a green run
-   retitled after `tickets` started (`tickets`); a failed run whose
-   `tickets` passed (`tickets`); and a flaky retry that didn't re-run
-   `tickets`: `wait` while it runs, `tickets` after.
-4. On this ticket's PR, retitle while CI runs: the `edited` run ends in
-   seconds saying it waits. After CI's end, dispatch the workflow on the
+1. `scripts/pr-title.sh --notice`, and the call after each of `ci.yml`'s
+   four reads.
+2. `scripts/pr-title-rerun.sh`, the decision of Scope, from `RUN_ID` or
+   from `HEAD_SHA` (the head commit's latest CI run).
+3. `pr-title.yml`: the three triggers, their jobs, the sparse checkout,
+   the group. `flaky-rerun.yml`: its last step.
+4. Tests in `crates/xtask`:
+   - the script with `DRY_RUN=1`, run with `bash` under a stub `gh`
+     first on `PATH` that prints fixture files: each decision (`wait`,
+     `none`, `failed`, `job:<id>`); a green run whose `tickets` read the
+     old title (`job:`); a failed run whose stale `api` passed and
+     `tickets` failed (`failed`); the fallback (a `tickets` that started
+     after the retitle but read the old title: `job:`); the no-loop case
+     (two executions since the retitle, still the old title: `none` and a
+     warning); a push run (`none`);
+   - `--notice` over a title with `%`, a newline and a quote;
+   - the guard: every `ci.yml` step that runs `scripts/pr-title.sh`
+     without `--notice` is followed in the same step by a `--notice`
+     call, and `pr-title.yml`'s `workflow_run` job's `if:` is the
+     negation of `flaky-rerun.yml`'s `rerun` job's (both read from the
+     files).
+5. On this ticket's PR, retitle while CI runs: the `edited` run ends in
+   seconds deciding `wait`. After CI's end, dispatch the workflow on the
    branch with that run's id and `dry_run: true`: it prints `failed` or
-   `tickets`. Put both run ids in the notes. The `workflow_run` path
+   `job:<id>`. Put both run ids in the notes. The `workflow_run` path
    itself runs only once merged.
 
 ## Acceptance criteria
 
 - [ ] No job of `pr-title.yml` runs longer than a minute (the notes give
-      both runs' times from step 4).
-- [ ] A retitle during a CI run gives, once it ends, `failed` when its
-      `tickets` job failed and `tickets` when it passed (step 4's
-      dispatch).
-- [ ] The script's four decisions, the no-loop case, a green run
-      retitled, and a flaky retry that skipped `tickets` are tested.
-- [ ] `zizmor` passes the new trigger (a `workflow_run` job with a write
-      token and no checkout).
+      the runs' times from step 5).
+- [ ] Every title-reading step of `ci.yml` records the title it read, and
+      the guard test of step 4 fails a step that doesn't.
+- [ ] A retitle during a CI run gives, once it ends, `failed` when a
+      stale job failed and `job:<id>` when none did (step 5's dispatch).
+- [ ] The tests of step 4 pass, each case named there among them.
+- [ ] `pr-title.yml`'s completion job and `flaky-rerun.yml`'s `rerun`
+      job never both start on one CI completion (the guard test), and
+      `flaky-rerun.yml` runs the decision after its own.
+- [ ] `zizmor` passes the new triggers (a `workflow_run` job with a write
+      token and a sparse checkout of the default branch).
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
@@ -150,8 +188,9 @@ None.
 
 ## Tests required
 
-- Unit: the script's decisions over fixtures (step 3).
-- CI: the retitle of step 4.
+- Unit: the script's decisions over fixtures, `--notice`, and the guard
+  (step 4).
+- CI: the retitle of step 5.
 
 ## Completion notes
 

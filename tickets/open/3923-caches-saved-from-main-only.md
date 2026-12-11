@@ -87,8 +87,10 @@ None.
   3. a `Swatinem/rust-cache` step whose `workspaces:` names a `matrix.`
      value (the text `matrix.<name>`) that its effective key doesn't
      name, by the same text. The effective key is `shared-key:` when
-     the step sets it, since the pinned rust-cache then ignores `key:`
-     (its `src/config.ts`, lines 75–82), and `key:` otherwise. Legs that
+     the step sets it to a non-empty value, since the pinned rust-cache
+     then ignores `key:` (its `src/config.ts`, lines 75–82: `if
+     (sharedKey)`), and `key:` otherwise, an empty `shared-key: ''`
+     included. Legs that
      build
      different workspaces under one key overwrite each other's cache.
      Legs that build the same thing (`mutants.yml`'s shards, the
@@ -199,7 +201,8 @@ None.
       `actions/cache` step, an `actions/cache/save` step without the
       condition, a rust-cache step with `workspaces: ${{ matrix.step }}`
       and no key naming it, one whose `key:` names the matrix value but
-      whose `shared-key:` doesn't, a file that doesn't parse; and it passes a
+      whose `shared-key:` doesn't, a file that doesn't parse; and it passes
+      a step with `shared-key: ''` whose `key:` names the matrix value, a
       matrix over `os` only, and shards under one key.
 - [ ] Every `Swatinem/rust-cache` step of the root's and the template's
       workflows has the `save-if`.
