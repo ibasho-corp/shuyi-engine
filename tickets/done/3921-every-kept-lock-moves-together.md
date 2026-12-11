@@ -155,4 +155,5 @@ No break: `xtask` is not published.
 Follow-ups: none
 Coordinated: 3084 (#852 adds the in-house sound's crates to every tutorial lock, which `tools/sound-parity/footprint.ron` quotes; this PR changes no lock, and `update-locks` runs `tutorial-steps --locks` itself, so a later run keeps them; `gates --fast`'s sound footprint gate checks the quotes before a push; separate `ci.yml` hunks)
 Coordinated: 3571 (#855 adds `conflict-report` to `crates/xtask/src/main.rs` and a pathspec to `ci.yml`'s `sound-give-up` job; separate hunks, #855 lands first and this PR merges `main`)
+Coordinated: 3924 (both edit `.github/workflows/ci.yml` and `crates/xtask/src/main.rs`: 3924 the `eval` job and the eval-reference usage, this PR the `lint` job and the `update-locks` command; separate hunks, the second to land merges `main`)
 Coordinated: 3928 (#866 and this PR both edit `.github/workflows/ci.yml`: #866 the `export` job, this one the `lint` job; separate hunks, either lands first and the other merges `main`)
