@@ -182,3 +182,4 @@ Guard: `test_exe_guard::no_test_writes_a_program_in_its_own_process` reads every
 Book: none, a helper of the engine's own tests: nothing a game uses changes.
 Skills: none, no schema, template, format or problem code changes.
 Follow-ups: none
+Coordinated: 3923 (#873 adds `mod workflows;` after `mod tutorial_steps;` in `crates/xtask/src/main.rs`, where this ticket adds `mod test_exe;`: whichever lands second keeps both)
