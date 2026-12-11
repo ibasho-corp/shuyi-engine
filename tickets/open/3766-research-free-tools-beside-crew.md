@@ -26,7 +26,7 @@ are never monetized; the mod leads to an app if billing allows*): Crew
 and Studio are free dev tools, and "afaik, such a graph based tool
 doesn't exist at least for free". Claude found on 2026-12-08 that free
 tools near Crew's ground do exist, and the decision asks Crew to study
-them before it is built further, as 2925
+them, as 2925
 (`docs/research/2925-skills-as-glue.md`) studied others' skills:
 
 - **Beads** (`github.com/steveyegge/beads`, Steve Yegge): a git-backed
@@ -105,6 +105,13 @@ they are.
   own subscription) and Freehand (on GPT through a ChatGPT plan, never
   an API key: the floor's money) can run as arms of the long-horizon
   eval under each vendor's terms on the day, and what each would show.
+  Among them, **an arm that varies only the harness's prompt and
+  tools**, holding the conductor, the skills and the reading list fixed,
+  with Freehand's prompt and tools as the candidate: 3717's arms can't
+  test Freehand's finding that a harness's own prompt and tools cost
+  frontier models points and spend, and 3717 leaves that arm to this
+  ticket. Propose it, or say why it can't be built, with the same
+  who-pays and vendor-terms statement as the other arms.
   **Either order with 3717:** if 3717 is done, each arm Nick picks is a
   new ticket that adds it to the eval's runs; if not, this ticket's PR
   adds the picked arms to 3717's scope.
@@ -148,6 +155,9 @@ they are.
       whether Beads, Gas Town or Freehand does it, citing where.
 - [ ] Each candidate arm says who pays for its tokens and whether the
       vendor's terms allow it, citing the page and date.
+- [ ] The report proposes an arm that varies only the harness's prompt
+      and tools (Freehand's as the candidate), or says why none can be
+      built, with its cost and vendor terms like the other arms.
 - [ ] No text of any tool appears in the report or the tickets, beyond
       a tool's or command's name.
 - [ ] Nick's sign-off is in the completion notes, with the amendments
