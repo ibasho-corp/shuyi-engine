@@ -48,8 +48,11 @@ if [ -z "${RUN_ID:-}" ]; then
     note "::error::Neither RUN_ID nor HEAD_SHA is set."
     exit 2
   fi
-  fetch runs "actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=1"
-  RUN_ID=$(jq -r '.workflow_runs[0].id // empty' <<<"$runs")
+  # The head's latest run of this pull request: two pull requests can share a
+  # head commit, and one's title never decides for the other's run.
+  fetch runs "actions/workflows/ci.yml/runs?head_sha=$HEAD_SHA&event=pull_request&per_page=20"
+  RUN_ID=$(jq -r --arg pr "${PR_NUMBER:-}" '[.workflow_runs[]
+    | select($pr == "" or any(.pull_requests[]; .number == ($pr | tonumber)))][0].id // empty' <<<"$runs")
   if [ -z "$RUN_ID" ]; then
     note "No CI run for $HEAD_SHA yet: it will read the title as it is."
     decide none

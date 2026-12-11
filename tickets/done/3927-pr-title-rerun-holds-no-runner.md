@@ -276,7 +276,10 @@ Deviations:
   decides `none`; a run with no `pr-title` record at all decides `none`
   with a warning (a PR open when this lands is re-run by hand after a
   retitle until its next push); the concurrency group is the PR and its
-  head commit, not the PR alone. `PR_NUMBER` may be passed, as a run's
+  head commit, not the PR alone, and an edit of the body alone has a
+  group of its own, so it cancels no decision; a retitle decides for its
+  own PR's latest run at the head, never another PR's at the same
+  commit. `PR_NUMBER` may be passed, as a run's
   `pull_requests` is empty for a fork's PR and after a merge.
 - The decision's tests run on Unix only: the script runs on Linux
   runners, and a Windows `jq` may end its lines with CR. The `--notice`

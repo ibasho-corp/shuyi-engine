@@ -66,7 +66,10 @@ Two more facts, read on run 48717782882's two attempts:
 5. **Runs are grouped by PR and head commit**, cancelling: a newer
    decision for a PR's head replaces an older one, a completion for an
    older head never cancels the decision for the head the PR has now, and
-   two PRs at one commit never cancel each other's.
+   two PRs at one commit never cancel each other's. An edit of the body
+   alone, whose jobs all skip, has a group of its own and cancels nothing.
+   A retitle decides for its own PR's latest run at the head, never
+   another PR's at the same commit.
 6. **A run with no record** (no title-reading step ran, or its commit
    predates the records) decides `none` with a warning: what its jobs read
    is unknown, and a re-run of such a commit records nothing either, so no

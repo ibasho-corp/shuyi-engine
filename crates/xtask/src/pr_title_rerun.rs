@@ -279,8 +279,12 @@ impl Fixture {
             std::fs::write(dir.join("api").join(name), value.to_string()).unwrap();
         };
         answer(
-            &format!("actions/workflows/ci.yml/runs?head_sha={SHA}&event=pull_request&per_page=1"),
-            &json!({"workflow_runs": [{"id": RUN}]}),
+            &format!("actions/workflows/ci.yml/runs?head_sha={SHA}&event=pull_request&per_page=20"),
+            // Another pull request's run at the same commit comes first.
+            &json!({"workflow_runs": [
+                {"id": 41, "pull_requests": [{"number": 8}]},
+                {"id": RUN, "pull_requests": [{"number": PR}]},
+            ]}),
         );
         answer(&format!("actions/runs/{RUN}"), &self.run);
         answer(
@@ -528,6 +532,9 @@ fn a_retitle_decides_from_the_heads_latest_run() {
     let (out, _, calls) =
         fixture.decide(&[("HEAD_SHA", SHA), ("PR_NUMBER", "7"), ("DRY_RUN", "1")]);
     assert_eq!(out, "wait\n");
+    // Its own pull request's run, not the other's at the same commit.
+    assert!(calls.contains(&format!("actions/runs/{RUN}\n")), "{calls}");
+    assert!(!calls.contains("actions/runs/41"), "{calls}");
     assert!(
         calls.contains("actions/workflows/ci.yml/runs?head_sha=abc123"),
         "{calls}"
