@@ -157,4 +157,5 @@ Coordinated: 3084 (#852 adds the in-house sound's crates to every tutorial lock,
 Coordinated: 3571 (#855 adds `conflict-report` to `crates/xtask/src/main.rs` and a pathspec to `ci.yml`'s `sound-give-up` job; separate hunks, #855 lands first and this PR merges `main`)
 Coordinated: 3924 (both edit `.github/workflows/ci.yml` and `crates/xtask/src/main.rs`: 3924 the `eval` job and the eval-reference usage, this PR the `lint` job and the `update-locks` command; separate hunks, the second to land merges `main`)
 Coordinated: 3925 (both edit `.github/workflows/ci.yml`: 3925 the `test` job, this PR the `lint` job; separate hunks, the second to land merges `main`)
+Coordinated: 3927 (both edit `.github/workflows/ci.yml`: 3927 the `api` and `tickets` jobs, this PR the `lint` job; separate hunks, the second to land merges `main`)
 Coordinated: 3928 (#866 and this PR both edit `.github/workflows/ci.yml`: #866 the `export` job, this one the `lint` job; separate hunks, either lands first and the other merges `main`)
