@@ -11,6 +11,8 @@
 //! - `git branch -m`/`-M` of a branch with an open PR (asked of `gh`, the
 //!   answer cached), and GitHub's own rename through `gh api`;
 //! - a bare `git stash pop` or `drop`, and `git stash clear`;
+//! - `git worktree remove` or `move` of a relative path or a bare name,
+//!   which git may match to another worktree;
 //! - `--no-verify` on a commit, a push or a merge (`git commit -n` too);
 //! - a change to `core.hooksPath`: `git config`, `git -c`, `--config-env`,
 //!   `GIT_CONFIG_PARAMETERS` and `GIT_CONFIG_COUNT`/`KEY_n`/`VALUE_n`;

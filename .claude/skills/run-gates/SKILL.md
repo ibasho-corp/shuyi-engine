@@ -825,6 +825,13 @@ build script's path there reached 260 characters from a long worktree's
 name, and Windows starts no program at such a path ("could not execute
 process … (never executed)"), even with long paths on.
 
+Several worktrees can run it at once: each removes only its own
+`target/api-base`, by its absolute path (ticket 3939). Named
+`target/api-base`, git matched another worktree's tree by the end of its
+path and removed it mid-run, which failed that run with "The directory
+name is invalid (os error 267)". A command whose folder is gone now says
+so, naming the folder.
+
 ## The docs as docs.rs builds them (CI's `checks` job, CI only)
 
 Not a local gate: it needs the api check's nightly (`NIGHTLY` in

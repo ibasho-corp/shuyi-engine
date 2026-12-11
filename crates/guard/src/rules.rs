@@ -59,6 +59,10 @@ const HOOKS_PATH: &str = "leave `core.hooksPath` at `scripts/git-hooks` (AGENTS.
 const DISCARD: &str = "set the work aside first (`git stash push -u -m <tag>`, or a \
     work-in-progress commit), `git restore <path>` for one file, or run it in a scratch \
     folder under the system's temporary folder";
+const WORKTREE: &str = "name the worktree by its absolute path (`git worktree list` prints \
+    them): git reads a relative path or a bare name as the end of any worktree's path, and \
+    every worktree shares the list, so `git worktree remove target/api-base` removed another \
+    session's tree (ticket 3939)";
 const UNKNOWN: &str = "write the value out, so the guard can read it";
 /// The allowed form of a command that can't be read.
 pub const PARSE: &str = "split it into simpler commands, or run a script file";
@@ -636,6 +640,7 @@ impl<'a> Walk<'a> {
             "push" => push(rest),
             "commit" => commit(rest),
             "stash" => stash(rest),
+            "worktree" => worktree(rest),
             "branch" => self.branch(rest),
             "config" => self.config(rest, alias_depth),
             "reset" if has(rest, "--hard") => self.discard("git reset --hard"),
@@ -1350,6 +1355,47 @@ fn stash(args: &[Word]) -> Result<(), Refusal> {
         )),
         _ => Ok(()),
     }
+}
+
+/// `git worktree remove` or `move` of a worktree named by a relative path
+/// or a bare name. Git finds the worktree by the end of its path first
+/// (`find_worktree_by_suffix`), among every worktree of the repository,
+/// so the name can match another worktree's tree, as `target/api-base`
+/// did. A path that starts with a variable or a command's
+/// output is let through: what it holds is only known when it runs, and
+/// it is almost always an absolute path.
+fn worktree(args: &[Word]) -> Result<(), Refusal> {
+    let mut words = args.iter().filter(|w| w.first_char() != Some('-'));
+    let Some(sub) = words.next().and_then(Word::literal) else {
+        return Ok(());
+    };
+    if sub != "remove" && sub != "move" {
+        return Ok(());
+    }
+    let Some(path) = words.next() else {
+        return Ok(());
+    };
+    let Some(Part::Text(start)) = path.parts.first() else {
+        return Ok(());
+    };
+    if is_absolute(start) {
+        return Ok(());
+    }
+    Err(refuse(
+        format!(
+            "`git worktree {sub} {}`, a path git may match to another worktree",
+            path.shown()
+        ),
+        WORKTREE,
+    ))
+}
+
+/// Whether `text` starts an absolute path on any system: `/…` (Git Bash's
+/// `/c/…` too), `\\server\…` or `\…`, `~…`, or a drive's `C:/…`, `C:\…`.
+fn is_absolute(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    matches!(bytes.first(), Some(b'/' | b'\\' | b'~'))
+        || matches!(bytes, [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())
 }
 
 /// A path as this system writes it: Git Bash's `/c/Users` is `C:/Users` on

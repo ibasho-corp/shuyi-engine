@@ -151,6 +151,38 @@ fn a_plain_push_and_text_about_force_pass() {
 }
 
 #[test]
+fn a_worktree_is_removed_or_moved_by_its_absolute_path() {
+    for command in [
+        "git worktree remove --force target/api-base",
+        "git worktree remove api-base",
+        "git worktree remove ./target/api-base",
+        "git -C sub worktree move target/api-base elsewhere",
+        "git worktree remove \"target/$NAME\"",
+        "git worktree remove -f ../other",
+    ] {
+        let message = refused("Bash", command);
+        assert!(
+            message.contains("by its absolute path"),
+            "{command}: {message}"
+        );
+    }
+    for command in [
+        "git worktree remove --force D:/work/engine/target/api-base",
+        "git worktree remove 'C:\\Users\\me\\engine\\target\\api-base'",
+        "git worktree remove /c/work/engine/target/api-base",
+        "git worktree remove /work/engine/target/api-base",
+        "git worktree remove \"$S\"",
+        "git worktree remove \"$(pwd -W)/target/api-base\"",
+        "git worktree add --detach target/api-base HEAD",
+        "git worktree prune",
+        "git worktree list --porcelain",
+        "git commit -m 'never git worktree remove target/x'",
+    ] {
+        passes("Bash", command);
+    }
+}
+
+#[test]
 fn the_shared_stash_is_never_popped_bare() {
     for command in [
         "git stash pop",
