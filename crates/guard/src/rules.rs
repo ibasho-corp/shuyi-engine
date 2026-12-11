@@ -59,6 +59,10 @@ const HOOKS_PATH: &str = "leave `core.hooksPath` at `scripts/git-hooks` (AGENTS.
 const DISCARD: &str = "set the work aside first (`git stash push -u -m <tag>`, or a \
     work-in-progress commit), `git restore <path>` for one file, or run it in a scratch \
     folder under the system's temporary folder";
+const WORKTREE: &str = "name the worktree by its absolute path (`git worktree list` prints \
+    them): git reads a relative path or a bare name as the end of any worktree's path, and \
+    every worktree shares the list, so `git worktree remove target/api-base` removed another \
+    session's tree (ticket 3939)";
 const UNKNOWN: &str = "write the value out, so the guard can read it";
 /// The allowed form of a command that can't be read.
 pub const PARSE: &str = "split it into simpler commands, or run a script file";
@@ -636,6 +640,7 @@ impl<'a> Walk<'a> {
             "push" => push(rest),
             "commit" => commit(rest),
             "stash" => stash(rest),
+            "worktree" => worktree(rest),
             "branch" => self.branch(rest),
             "config" => self.config(rest, alias_depth),
             "reset" if has(rest, "--hard") => self.discard("git reset --hard"),
@@ -1352,6 +1357,84 @@ fn stash(args: &[Word]) -> Result<(), Refusal> {
     }
 }
 
+/// `git worktree remove` or `move` of a worktree named by a relative path
+/// or a bare name. Git finds the worktree by the end of its path first
+/// (`find_worktree_by_suffix`), among every worktree of the repository,
+/// so the name can match another worktree's tree, as `target/api-base`
+/// did. A path that starts with a variable or a command's
+/// output is let through: what it holds is only known when it runs, and
+/// it is almost always an absolute path. After `--` every word is a path,
+/// even one that starts with `-`.
+///
+/// A word that starts with a variable may be an option (`"$FLAG"` holding
+/// `--force`), so which word is the worktree can't always be known: every
+/// word written out is checked, for `remove` (which takes one path), and
+/// every one but the last for `move` (whose last is the new place, which
+/// may be relative). A move whose last word is a variable then has its
+/// new place checked too: refused, as the guard does with what it can't
+/// read.
+fn worktree(args: &[Word]) -> Result<(), Refusal> {
+    let mut words = positional(args).into_iter();
+    let Some(sub) = words.next().and_then(Word::literal) else {
+        return Ok(());
+    };
+    let mut paths: Vec<&Word> = words.collect();
+    match sub.as_str() {
+        "remove" => {}
+        "move" => {
+            paths.pop();
+        }
+        _ => return Ok(()),
+    }
+    let relative = paths.into_iter().find(|path| match path.parts.first() {
+        Some(Part::Text(start)) => !is_absolute(start, cfg!(windows)),
+        _ => false,
+    });
+    match relative {
+        None => Ok(()),
+        Some(path) => Err(refuse(
+            format!(
+                "`git worktree {sub} {}`, a path git may match to another worktree",
+                path.shown()
+            ),
+            WORKTREE,
+        )),
+    }
+}
+
+/// The words of `args` that aren't options: those not starting with `-`,
+/// a lone `-` (a name to git, not an option), and every word after the
+/// first `--`.
+fn positional(args: &[Word]) -> Vec<&Word> {
+    let mut out = Vec::new();
+    let mut options_done = false;
+    for word in args {
+        let literal = word.literal();
+        if options_done {
+            out.push(word);
+        } else if literal.as_deref() == Some("--") {
+            options_done = true;
+        } else if word.first_char() != Some('-') || literal.as_deref() == Some("-") {
+            out.push(word);
+        }
+    }
+    out
+}
+
+/// Whether `text` starts a path git reads as absolute, on Windows or not:
+/// the host the guard runs on, as a pre-tool hook runs where the command
+/// will. `/…` everywhere (Git Bash's `/c/…` too); on Windows also
+/// `\\server\…`, `\…` and a drive's `C:/…` or `C:\…`, which elsewhere are
+/// relative names. Never `~…`: the splitter has removed the quotes, and a
+/// quoted `'~x'` reaches git as the relative name `~x`.
+fn is_absolute(text: &str, windows: bool) -> bool {
+    let bytes = text.as_bytes();
+    bytes.first() == Some(&b'/')
+        || (windows
+            && (bytes.first() == Some(&b'\\')
+                || matches!(bytes, [drive, b':', b'/' | b'\\', ..] if drive.is_ascii_alphabetic())))
+}
+
 /// A path as this system writes it: Git Bash's `/c/Users` is `C:/Users` on
 /// Windows.
 fn native(text: &str) -> PathBuf {
@@ -1413,5 +1496,20 @@ mod tests {
         assert_eq!(git_bash_drive("/1/x"), None);
         assert_eq!(git_bash_drive("c/x"), None);
         assert_eq!(git_bash_drive("/"), None);
+    }
+
+    #[test]
+    fn absolute_paths_are_the_hosts() {
+        for windows in [true, false] {
+            assert!(is_absolute("/work/engine", windows));
+            assert!(is_absolute("/c/work/engine", windows));
+            for relative in ["target/api-base", "~backup", "~/x", "C:", "./x", ""] {
+                assert!(!is_absolute(relative, windows), "{relative}");
+            }
+        }
+        for windows_only in [r"C:\work", "D:/work", r"\\server\share", r"\victim"] {
+            assert!(is_absolute(windows_only, true), "{windows_only}");
+            assert!(!is_absolute(windows_only, false), "{windows_only}");
+        }
     }
 }

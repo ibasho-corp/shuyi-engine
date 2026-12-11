@@ -391,6 +391,15 @@ impl Runner for System {
         args: &[&str],
         env: &[(&str, &str)],
     ) -> Result<Ran, String> {
+        // Windows' own words for it are "The directory name is invalid"
+        // (os error 267), which names neither the folder nor what happened.
+        if !dir.is_dir() {
+            return Err(format!(
+                "`{program}` did not run: its folder {} is gone, removed by another \
+                 program while this one ran",
+                dir.display()
+            ));
+        }
         let output = Command::new(program)
             .args(args)
             .envs(env.iter().copied())
@@ -739,10 +748,18 @@ fn add_worktree(root: &Path, base: &str, runner: &dyn Runner) -> Result<(), Stri
     .map(drop)
 }
 
-/// Removes the base's tree, if there is one.
+/// Removes the base's tree, if there is one: this checkout's, named by its
+/// absolute path. Git finds the worktree to remove by the end of its path
+/// first, among every worktree of the repository, and every worktree under
+/// `.claude/worktrees/` shares that list. Named `target/api-base`, the
+/// first removal of a run with no tree of its own matched another
+/// worktree's, whose `cargo xtask api` then failed with "The directory name
+/// is invalid" (ticket 3939).
 fn remove_worktree(root: &Path, runner: &dyn Runner) {
+    let dir = root.join(BASE_DIR);
+    let dir = dir.to_string_lossy();
     // With no tree to remove both fail, and nothing is left either way.
-    let _ = runner.run(root, "git", &["worktree", "remove", "--force", BASE_DIR]);
+    let _ = runner.run(root, "git", &["worktree", "remove", "--force", &dir]);
     let _ = runner.run(root, "git", &["worktree", "prune"]);
 }
 

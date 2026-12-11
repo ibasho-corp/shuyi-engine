@@ -1291,7 +1291,10 @@ fn a_run_compares_every_crate_and_removes_the_base() {
     assert_eq!(
         ran[ran.len() - 2..],
         [
-            "head: git worktree remove --force target/api-base".to_string(),
+            format!(
+                "head: git worktree remove --force {}",
+                root.join(BASE_DIR).display()
+            ),
             "head: git worktree prune".to_string(),
         ]
     );
@@ -2434,6 +2437,72 @@ fn the_system_runner_runs_a_command() {
             .run(Path::new("."), "no-such-program-xtask", &[])
             .is_err()
     );
+}
+
+#[test]
+fn the_system_runner_names_a_folder_that_is_gone() {
+    let gone = std::env::temp_dir().join(format!("xtask-api-gone-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&gone);
+    let error = System.run(&gone, "git", &["--version"]).unwrap_err();
+    assert!(error.contains("is gone"), "{error}");
+    assert!(error.contains(&gone.display().to_string()), "{error}");
+}
+
+/// Ticket 3939: git finds the worktree `git worktree remove` names by the
+/// end of its path, among every worktree of the repository. The cleanup
+/// that starts a run must remove this checkout's base tree only, never
+/// another worktree's that is in the middle of its own run.
+#[test]
+fn the_cleanup_leaves_another_worktrees_base_alone() {
+    let scratch = std::env::temp_dir().join(format!("xtask-api-suffix-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&scratch);
+    let main = scratch.join("main");
+    let other = scratch.join("other");
+    fs::create_dir_all(&main).unwrap();
+    let git = |dir: &Path, args: &[&str]| {
+        let ran = System.run(dir, "git", args).unwrap();
+        assert!(ran.ok, "git {}: {}", args.join(" "), ran.stderr);
+    };
+    git(&main, &["init", "-q"]);
+    git(
+        &main,
+        &[
+            "-c",
+            "user.name=xtask",
+            "-c",
+            "user.email=xtask@example.com",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "start",
+        ],
+    );
+    git(
+        &main,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            &other.to_string_lossy(),
+        ],
+    );
+    git(&other, &["worktree", "add", "-q", "--detach", BASE_DIR]);
+
+    // `main` has no base tree: only `other`'s path ends in `target/api-base`.
+    remove_worktree(&main, &System);
+    assert!(
+        other.join(BASE_DIR).join(".git").exists(),
+        "another worktree's base tree was removed"
+    );
+
+    // Its own is still removed, the other's still left.
+    git(&main, &["worktree", "add", "-q", "--detach", BASE_DIR]);
+    remove_worktree(&main, &System);
+    assert!(!main.join(BASE_DIR).exists());
+    assert!(other.join(BASE_DIR).join(".git").exists());
+    let _ = fs::remove_dir_all(&scratch);
 }
 
 #[test]

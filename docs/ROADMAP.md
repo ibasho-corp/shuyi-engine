@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*22 tickets are left before the first release (2005).*
+*21 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -62,12 +62,11 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3583 | The no-std gate's host tests run without std | ready |
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
-| 3901 | Before the first release, shuyi-ui's growable types are under ADR-0039: its `open` types moved or argued | ready |
+| 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | ready |
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled | ready |
 | 3907 | The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line | ready |
 | 3916 | The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
-| 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | after 3901 |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -349,7 +348,8 @@ also on disk, so losing it loses nothing.
    and Cursor: skills, MCP, and plugins and mods that change the
    harness's own UI and behaviour (3721), not skills and MCP alone.
    Tickets 2923 (the architecture), 2925, 3701–3721, 3729–3733 and
-   3766 (the free tools beside it).
+   3766 (the free tools beside it) and 3768 (watching the harnesses'
+   release notes for a feature that makes a part redundant).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, 3718, is parked.
 
@@ -563,10 +563,10 @@ tickets above and the amendments to open tickets its PR lists:
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
 | 3913 | Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
 | 3914 | Research: the coordination tools show their worth over the 50 PRs after #830, and each that doesn't pay becomes advisory or is cut |
-| 3918 | A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI |
+| 3918 (done) | A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI |
 | 3919 | An advisory CI finds before the weekly check gets its issue first, and the dependency-upkeep skill says how |
 | 3920 | A preflight at a ticket's start finds advisories and red jobs on main before the first push |
-| 3921 | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
+| 3921 (done) | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
 | 3922 | The advisory check runs daily, not weekly |
 | 3763 | A smoke run that never reaches the docs is a break; the grade skips what the host can't run; two runs |
 | 3814 | Every walk over a `.dlg` scene's steps names every kind of step |
@@ -580,8 +580,9 @@ tickets above and the amendments to open tickets its PR lists:
 | 2642 | An idle native WebSocket link costs no periodic wakeups |
 | 2878 | The tutorial keeps a save it can read but can't use |
 
-3571 (the conflict check's backtest) comes before 3569 and 3572; until
-it lands, `conflicts` is advice.
+3571 (the conflict check's backtest) comes before 3569 and 3572: only
+an `apart` that `conflicts` marks trusted switches tickets, and on its
+report to 2026-12-05 none is.
 
 ### CI's long jobs on PR #860 (2026-12-11)
 
@@ -594,7 +595,7 @@ the new measurements.
 
 | Ticket | What |
 | ------ | ---- |
-| 3923 | A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only |
+| 3923 (done) | A pull request's jobs build from `main`'s warm caches: every cache is saved from the default branch only |
 | 3924 | The eval grades its references in parallel legs, and a plain template only on the checks that prove it fails |
 | 3925 | CI's `test` job runs its test binaries in parallel with nextest |
 | 3926 | `bench` starts when the web and Linux packages it reads are made |

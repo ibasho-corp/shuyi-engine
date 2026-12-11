@@ -19,8 +19,9 @@
 //
 // The rates are the study of 2026-11-28: the pairs of concurrent PRs that
 // both touched the file, and how many of them conflicted
-// (docs/research/2923-studio-architecture.md, §3.3). 3571's weekly report
-// recomputes them.
+// (docs/research/2923-studio-architecture.md, §3.3). `cargo xtask
+// conflict-report` (3571) measures them again, and 3599's weights replace
+// them.
 (
     resources: [
         (
@@ -148,7 +149,7 @@
         ),
         (
             // The knock-on areas' rates aren't measured yet: 100 until
-            // 3571's report gives one, as for area:skills and area:template.
+            // 3599's weights give one, as for area:skills and area:template.
             id: "area:hello-grid",
             kind: Ordinary(100),
             paths: ["examples/hello-grid/**"],
@@ -182,7 +183,8 @@
     // both say a lift word whose lift is at least `hold_lift_permille`
     // (sprite and skin: about 29 of the history's 762 pairs), and else
     // when their score, 1000 − Π(1000 − p) over what they share, is at
-    // least `hold_at_permille`. 3571's weekly report tunes both.
+    // least `hold_at_permille`. A session that reads `cargo xtask
+    // conflict-report` (3571) may tune both, with its backtest in the PR.
     hold_at_permille: 500,
     hold_lift_permille: 3000,
 )

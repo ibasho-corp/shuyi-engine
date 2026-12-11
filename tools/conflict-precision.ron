@@ -1,0 +1,20 @@
+// The precision of each kind of reason `cargo xtask tickets conflicts` gives
+// for an `apart`, measured on the later half of the replayed pairs (ticket
+// 3571): of the pairs it held apart (`support`), the share in permille that
+// conflicted. An `apart` is `trusted` when its kind is at 500 or more and,
+// for an `Exclusive` resource, that resource's own support is at least 4.
+// Written by `cargo xtask conflict-report --write-precision`: do not edit.
+(
+    report: "2026-12-05",
+    reasons: [
+        (kind: Exclusive, precision_permille: 130, support: 169),
+        (kind: Word, precision_permille: 178, support: 28),
+        (kind: Score, precision_permille: 178, support: 285),
+    ],
+    exclusive: [
+        (resource: "registry:api-listing", precision_permille: 666, support: 3),
+        (resource: "registry:contract-version", precision_permille: 116, support: 163),
+        (resource: "registry:pack-version", precision_permille: 200, support: 5),
+        (resource: "snapshot:pack", precision_permille: 200, support: 5),
+    ],
+)

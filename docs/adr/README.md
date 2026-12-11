@@ -234,6 +234,7 @@ newer ADR's forward line.
 | [0202](0202-a-backend-is-read-against-the-systems-documentation-of-what-its-library-calls.md) | A backend is read against the system's documentation of what its library calls, its facts checked as data, and Windows' sound opens the endpoint itself when the default device refuses | Accepted |
 | [0203](0203-the-in-house-sound-is-the-default-by-either-door-quad-snd-a-plain-dependency-and-every-game-patches-its-alsa-bindings.md) | The in-house sound is the default by either door, quad-snd stays a plain dependency, and every game patches its ALSA bindings | Accepted |
 | [0205](0205-adrs-say-what-they-change-and-govern.md) | ADRs say what they change on the newer ADR, and where they apply on a Governs line; the older ADR's changed-by lines and the index are generated | Accepted |
+| [0207](0207-ci-caches-saved-from-the-default-branch-only.md) | CI's caches are saved from the default branch only, and `check-workflows` keeps it so | Accepted |
 
 <!-- /adr-index -->
 
