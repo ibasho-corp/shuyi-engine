@@ -42,16 +42,14 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*25 tickets are left before the first release (2005).*
+*22 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2035 | cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table | ready |
-| 2176 | An angle's sine and cosine are `Fixed<16>`: `Angle::sin` and `cos` return the fraction type, and `Angle::UNIT` goes | ready |
 | 2359 | Animated tiles and unit frames as data in the grid kit: terrain pictures that move by the screen's clock, and idle and walk clips | ready |
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack | ready |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
-| 2877 | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships, and a public API change asks for a `Skills:` line | ready |
 | 3284 | A module's debug entries and a short-path game's modules are made by closures, so they can carry what the game loaded | ready |
 | 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
 | 3292 | Adding an item to the frame doesn't scan the other layer's items: draw order appends in constant time | ready |
@@ -65,12 +63,11 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
 | 3901 | Before the first release, shuyi-ui's growable types are under ADR-0039: its `open` types moved or argued | ready |
-| 3902 | Before the first release, shuyi-assets' growable types are under ADR-0039: its `open` types moved or argued | ready |
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled | ready |
 | 3907 | The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line | ready |
 | 3916 | The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
-| 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | after 3901, 3902 |
+| 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | after 3901 |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -275,10 +272,10 @@ These tickets, in order:
 | 2173 (done) | One pixel rectangle and one clock for a clip, and noise as `Fixed<16>`, before animated tiles build on them |
 | 2359 | Animated tiles and unit frames as data in the grid kit |
 | 2172 (done) | `Fx` products that round toward zero, so a speed slowed by friction stops both ways; directions that mirror; `F` at most 30 |
-| 2176 | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
+| 2176 (done) | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
 | 3907 | The first release ships no `#[deprecated]` item, and `api-text --check` fails one |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive |
-| 2877 | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
+| 2877 (done) | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
 | 3580 | A red `main` opens an issue, and the next session fixes `main` before its own ticket |
@@ -751,7 +748,7 @@ is done.
 | 2253 (done) | Picking the game's language that fits the system's languages |
 | 2349 (done) | The player's language: a setting per profile, an options row, the system's languages at first start |
 | 2278 (done) | A language's own copies of files: a pack's `files/`, `localized_path` and `Ctx::localized` (game#0831, after 2349) |
-| 2346 | Typing names in any language: letters the font draws, accented pages, the IME in the name box |
+| 2346 (done) | Typing names in any language: letters the font draws, accented pages, the IME in the name box |
 | 2353 | A generated pseudo-language and a Harness walk over every screen for cut text |
 | 2347 (done) | Styled text: key names that stand out, and colour roles inside a line |
 | 2785 (done) | Key names stand out in the template's and Hello, Grid's hints, with a key colour in their palettes (after 2347) |
