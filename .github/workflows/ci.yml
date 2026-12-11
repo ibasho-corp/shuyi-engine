@@ -279,7 +279,11 @@ jobs:
   # what `export --plan` says of each exporter (`host`, `container`). The
   # Linux package builds in Valve's Steam Linux Runtime 3.0 ("sniper") SDK,
   # Debian 11's glibc 2.31 the floor: `shuyi_cli::export::SNIPER`, which a
-  # test keeps equal to the image here.
+  # test keeps equal to the image here. A target's host is the target
+  # itself, but the web's: the `include` gives only what differs, and
+  # never names `macos`, since GitHub applies `include` after `exclude` and
+  # an entry for `macos` would add the leg back on every PR (ticket 3928;
+  # `cargo xtask check-pins` refuses such an entry).
   export:
     name: export (${{ matrix.target }})
     needs: changes
@@ -290,19 +294,14 @@ jobs:
         target: [windows, linux, web, macos]
         exclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON('[{"target":"macos"}]') }}
         include:
-          - target: windows
-            host: windows
           - target: linux
-            host: linux
             container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
           - target: web
             host: linux
-          - target: macos
-            host: macos
     uses: ./.github/workflows/export.yml
     with:
       target: ${{ matrix.target }}
-      host: ${{ matrix.host }}
+      host: ${{ matrix.host || matrix.target }}
       container: ${{ matrix.container || '' }}
       dir: examples/hello-grid
       check: tools/export-check/ci.sh

@@ -8,7 +8,7 @@ effort: low
 status: in-progress
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3928 — The macOS export runs on pushes to `main` only, as meant: no matrix `include` adds back what its `exclude` drops, and check-pins refuses one that does
@@ -95,17 +95,17 @@ None.
 
 - [ ] On this PR's CI run, `export` runs `windows`, `linux` and `web`,
       and no `export (macos)` (the run in the notes).
-- [ ] `export (linux)` still builds in the sniper image, and
+- [x] `export (linux)` still builds in the sniper image, and
       `export (web)` on Linux.
-- [ ] `check-pins` fails the matrix as it was (an `include` entry
+- [x] `check-pins` fails the matrix as it was (an `include` entry
       `target: macos` beside an `exclude` expression dropping it), and a
       static `exclude` list with an `include` adding its entry back, and
       an `exclude` expression it can't read; it passes the fixed matrix,
       an `include` that only adds keys to a combination, and a matrix
       with no `exclude` (tests).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -114,11 +114,29 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+- **The fix.** `ci.yml`'s `export` matrix keeps an `include` only for
+  what a target can't say by itself: `linux`'s sniper `container` and
+  `web`'s `host: linux`. The caller passes `host: ${{ matrix.host ||
+  matrix.target }}`, so `windows` and `macos` need no entry, and no
+  entry adds back the `macos` leg the `exclude` drops on a pull request.
+  The comment above the job says why.
+- **The guard.** `check-pins` has a seventh rule
+  (`crates/xtask/src/pins/matrix.rs`), run over every workflow file
+  `check-pins` walks (the root's and the templates'). It reads what an
+  `exclude` drops, from its list or from the `fromJSON('…')` literals of
+  its expression, refuses an expression it can't read, and refuses an
+  `include` entry that gives every key of a dropped entry its value. On
+  `main`'s `ci.yml` it fails: "job `export`: the matrix's `include`
+  entry {host: macos, target: macos} adds back {target: macos}, which
+  its `exclude` drops"; on the fixed one it passes. Seven unit tests
+  cover the criterion's cases.
+- `shuyi-cli`'s
+  `every_games_workflows_are_the_same_and_the_engines_export_is_theirs`,
+  which reads the sniper `container:` line of `ci.yml`, passes.
+- The `run-gates` skill's `check-pins` line names the new rule.
+- No deviation from the steps.
 
-## Progress
-
-- Ticket written; next: step 1.
+Guard: `cargo xtask check-pins` (a gate, run by `cargo xtask gates --fast` and in CI) fails any workflow matrix whose `include` adds back a combination its `exclude` drops, in every workflow folder.
+Follow-ups: none
+Book: none, CI's own workflow and check; nothing a game reads changed.
+Skills: none, no schema, template, format or problem code changed.
