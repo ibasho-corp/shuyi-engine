@@ -39,11 +39,12 @@ on:
 
 permissions: {}
 
-# By head commit: a newer decision for one head cancels an older one, as each
-# is made again from GitHub's state, but a completion for an older head never
-# cancels the decision for the head the PR has now.
+# By PR and head commit: a newer decision for one PR's head cancels an older
+# one, as each is made again from GitHub's state, but a completion for an
+# older head never cancels the decision for the head the PR has now, nor one
+# PR's decision another's at the same commit.
 concurrency:
-  group: pr-title-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.run_id }}
+  group: pr-title-${{ github.event.pull_request.number || github.event.workflow_run.pull_requests[0].number || github.run_id }}-${{ github.event.pull_request.head.sha || github.event.workflow_run.head_sha || github.run_id }}
   cancel-in-progress: true
 
 jobs:

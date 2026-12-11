@@ -134,13 +134,16 @@ None.
   in `run:`. It prints the bare decision on standard output and exits 0;
   notices go to standard error. `DRY_RUN=1` decides and acts on nothing.
 - `timeout-minutes: 10` on each job: none waits.
-- The concurrency group is `pr-title-${{
-  github.event.pull_request.head.sha ||
-  github.event.workflow_run.head_sha || github.run_id }}`,
+- The concurrency group is `pr-title-<PR>-<head>`, the PR's number
+  (`github.event.pull_request.number ||
+  github.event.workflow_run.pull_requests[0].number || github.run_id`)
+  and its head commit (`github.event.pull_request.head.sha ||
+  github.event.workflow_run.head_sha || github.run_id`),
   `cancel-in-progress` as today: every decision is recomputed from
   GitHub's state, so a cancelled one loses nothing, and a completion for
-  an older head never cancels the decision for the head the PR has now
-  (settled by agent, from review: keyed by PR number, it could).
+  an older head never cancels the decision for the head the PR has now,
+  nor one PR's decision another's at the same commit (settled by agent,
+  from review: keyed by PR number alone, or head alone, it could).
 - The workflow's header comment, `flaky-rerun.yml`'s, ADR-0092's line
   about the re-run (an amendment note, `write-adr`), and
   `tickets/README.md`'s "A retitle is safe, and re-runs CI's ticket

@@ -63,9 +63,10 @@ Two more facts, read on run 48717782882's two attempts:
    repository could change that file as easily, and a fork's PR gets a
    read-only token. `dispatched` runs the ref it was run on. Event values
    reach the script through `env:`.
-5. **Runs are grouped by head commit**, cancelling: a newer decision for a
-   head replaces an older one, and a completion for an older head never
-   cancels the decision for the head the PR has now.
+5. **Runs are grouped by PR and head commit**, cancelling: a newer
+   decision for a PR's head replaces an older one, a completion for an
+   older head never cancels the decision for the head the PR has now, and
+   two PRs at one commit never cancel each other's.
 6. **A run with no record** (no title-reading step ran, or its commit
    predates the records) decides `none` with a warning: what its jobs read
    is unknown, and a re-run of such a commit records nothing either, so no
