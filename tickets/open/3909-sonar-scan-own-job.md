@@ -41,6 +41,12 @@ into the new `sonar` job unchanged, and leave the corrupt-profile retry
 in `coverage`. If not, nothing to do (3910 puts them in `sonar` if this
 is done).
 
+**Measured again on 2026-12-11** (PR #860, CI run 48717782882):
+`web-render` ended at 05:35:16, 31.7 minutes in; `coverage` started at
+05:35:19 and ran 14.6 minutes ("Generate coverage report" 10.5, the
+Clippy report 1.8, the scan 1.6). That chain, about 46 minutes, was the
+run's critical path.
+
 ## Nick input
 
 None.

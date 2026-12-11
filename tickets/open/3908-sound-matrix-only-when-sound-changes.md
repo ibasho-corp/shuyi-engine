@@ -67,6 +67,14 @@ Ticket 3508 (open) puts a timeout on every job and a weekly budget, and
 3553 (open) keeps the weekly and slow jobs in budget. Neither touches
 this filter or this job's shape.
 
+**Seen again on 2026-12-11** (PR #860, a `serde_json` bump that
+changed only `Cargo.lock` files, CI run 48717782882): the whole matrix
+ran. Its three macOS jobs waited 1.3, 10.5 and 32.0 minutes for one of
+the account's five macOS runners, `sound-parity-windows` took 28.9
+minutes, and the Linux leg `sound-parity`, which records only after the
+other recorders, started at 05:35:29, 32 minutes into the run, when
+`sound-parity-macos` ended.
+
 ## Nick input
 
 None.

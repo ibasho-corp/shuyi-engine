@@ -1979,7 +1979,7 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
 
 /// The features a crate's manifest has that its check leaves out, each for
 /// the reason `API_CRATES` gives.
-const LEFT_OUT: [(&str, &str); 1] = [("shuyi-app", "in-house-sound")];
+const LEFT_OUT: [(&str, &str); 2] = [("shuyi-app", "in-house-sound"), ("shuyi", "in-house-sound")];
 
 #[test]
 fn every_crate_has_one_configuration_on_both_sides_and_in_both_tools() {

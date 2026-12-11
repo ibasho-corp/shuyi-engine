@@ -134,13 +134,11 @@ None.
 **Split:** past 1,000 lines, split off steps 8–10 (the delay, the reverb
 and their goldens) into a new ticket, After MVP, blocked by this one.
 
-**Either order with 3084:** if 3084 is done, the in-house backend is the
-default and effects sound in a default build: say so in the ADR and in
-`docs/platform-backends.md`, and note that a build on quad-snd
-(`default-features = false`) plays the dry mix; if not, effects sound
-only with `shuyi-app`'s `in-house-sound` feature, and nothing in 3084
-changes (its matrix compares the dry mix, which this ticket keeps
-sample-for-sample).
+**From 3084 (done):** the in-house backend is the default (ADR-0203), so
+effects sound in a default build: say so in the ADR and in
+`docs/platform-backends.md`, and note that a build on quad-snd (the
+default features off) plays the dry mix, which the matrix compares and
+this ticket keeps sample-for-sample.
 
 **Either order with 3239:** if 3239 is done, the master bus's chain
 ends at its limiter: the buses add into master, then the limiter runs,

@@ -102,8 +102,8 @@ the null and headless audio, not by a check after merge.
   lifecycle): the same, in a sentence.
 
 **Out (do not do):**
-- Making quad-snd pause (it can't; 3079 removes it, and 3084 makes the
-  in-house backend the default), or muting its sounds already playing.
+- Making quad-snd pause (it can't; 3079 removes it, and since 3084 the
+  in-house backend is the default), or muting its sounds already playing.
 - The web's hidden tab and its own suspend (3043). **Either order with
   3043:** if 3043 is done, check its *Mute in background* row against this
   change and say in the notes whether its tests still hold; if not, nothing
