@@ -215,7 +215,7 @@ Deviations:
   resources' rates: this ticket's scope is per file and per word, so
   3941 learns them, and the comments name it.
 - Where it would split cleanly: the workflow and the docs row from the
-  rest (about 80 lines); 1,411 counted lines.
+  rest (about 80 lines); 1,418 counted lines.
 
 Coordinated: told 3924, 3933, 3925 and the advisory #861 session of the
 files (no overlap answered).
