@@ -45,6 +45,7 @@ tickets may have changed since.
 | 3709, 3710, 3712, 3715 | a project's items, design, questions by level, taste memory | the control level lives in `shuyi-crew.ron`, not the engine's `shuyi.ron` (3710's title and its `direction:` field change to match); every step, criterion and test of 3709 and 3710 that changes `shuyi new`, `shuyi check` or `shuyi.ron` is cut, and each copy gains a last step instead: "file the engine's half as a request (`AGENTS.md`, *Sibling repositories*) once this format is settled: `shuyi new` writes these folders and `shuyi-crew.ron` when asked, and `shuyi check` lints them". The engine has no ticket for it until then, as it never waits on Shuyi Crew |
 | 3714 | evidence per acceptance line, the validator | the engine-ticket check reads the engine's existing commands |
 | 3717 | the long-horizon eval with real agents | blockers 3716, 2525 and 3433 become `engine#` ids; it runs in Shuyi Crew's scheduled CI or locally, on the brief and grader of engine 3716; the engine's CI never runs it |
+| 3767 | the first conductor round and the stop point | its blocker 3766 becomes `engine#3766`; its report goes in Shuyi Crew's research folder; the extras it holds (3720, 3721, 3730–3732, 3736, 3737, 3739, 3742) keep 3767 in `blocked_by`, a Crew id there |
 | 3718 | Parked: the app | still parked: only Nick unparks it |
 | 3719 | a game's conductor | names `engine#3711`, `engine#3713` and `engine#3741`; its Shuyi half becomes a request later |
 | 3720, 3732, 3736, 3737, 3739, 3742 | stacked items, the loop, question trees, a goal to tickets, protocols checked, the loop learns | 3736 and 3737 name `engine#3735`; 3739 drops its blocker 3738 and its use of 3738's `check_invariant` (in `shuyi-core`, an engine crate Shuyi Crew may not depend on): its harness searches the interleavings itself, in its own crate, or with an outside crate whose license passes ADR-0002 §8 (checked and named in the ticket); 3742's blocker 3733 becomes Shuyi Crew's 0003 |
@@ -69,7 +70,9 @@ commands instead (3757's `shuyi-crew.ron` profile).
   lint and `tickets/TEMPLATE.md`; the cap is Shuyi Crew's 0003 (3757).
 
 **Stay in the engine as they are:** 3716 (built on the engine's eval
-grader, `crates/xtask/src/eval/`), 3735, 3738, 3740, 3741 (its
+grader, `crates/xtask/src/eval/`), 3766 (the baseline round, on 3716's
+brief and grader; it names 3767 only in its text, as `crew#3767` once
+moved), 3735, 3738, 3740, 3741 (its
 `shuyi-guard` guards this repository's own git through the engine's
 tracked hook), 3743, 3754 and 3755 (the engine's own `cargo xtask
 tickets peers` and `cargo xtask fix`), and every 37xx ticket that isn't
@@ -79,7 +82,8 @@ studio work (3723–3726, 3728, 3734, 3744–3750).
 2026-12-03; 3756's lint finds the rest once `tools/moved-tickets.ron`
 lists the moved ids): 2525 (3717), 3433 (3717), 3513 (3706), 3917 (3705
 and 3706), 3526 (3718), 3569 (3701), 3571 (3730 and 3704), 3572 (3739
-and 3703), 3754 (3730, 3731 and 3751), 3755 (3730 and 3752). No open engine ticket outside the moved set has a moved id in
+and 3703), 3754 (3730, 3731 and 3751), 3755 (3730 and 3752), 3766 (3767, and the extras its report lists; added
+2026-12-11). No open engine ticket outside the moved set has a moved id in
 its `blocked_by` but 3707 and 3711 (rewritten above). The game names
 none of them: `gh search code --repo ibasho-corp/visions-of-shuyi
 "engine#37"` found only `engine#3728`, which stays (game at engine

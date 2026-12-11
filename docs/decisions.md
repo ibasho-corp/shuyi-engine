@@ -3657,3 +3657,39 @@ ok lets get few more candidates". Offered eighteen short names, he chose
   roadmap, and the ticket lint's `crew#` and guard), 3757 (the
   repository, its seed and its first tickets) and 3758 (the studio's
   tickets leave the engine).
+
+## 2026-12-11: Shuyi Crew is measured before its extras, and Nick decides the stop point
+
+Source: Nick, in a Claude Code session on 2026-12-11. Asked whether
+Shuyi Crew and Shuyi Studio push the bar or add little ("software
+factory vs loop engineering"), the session found that most of Crew's
+plumbing overlaps what the harnesses now ship (subagents in worktrees,
+workflow scripts, sessions that message each other, scheduled loops),
+that its distinctive parts are the conflict prediction, the charter
+refusal after a compaction and the engine-side checks (replays, the
+asset graph), and that the one measurement of whether Crew helps, a
+plain harness against the conductor (3717), came after nearly all of it
+was built. Offered three options (measure first and Nick decides;
+measure first and park the extras without asking; keep the plan), Nick
+asked whether the baseline was ready (it isn't: it needs 3716's brief
+and grader first), then answered:
+
+> "ok write the tickets and amendments, I will decide stop point"
+
+**Rules:**
+
+- **The baseline comes early.** 3766 runs 3716's long brief three times
+  on plain Claude Code, with the engine's skill pack and MCP and nothing
+  of Crew, as soon as 3716 lands. It waits on no Crew ticket.
+- **Crew's core is built, then measured.** The core is 3701, 3703–3706
+  and 3708. 3767 runs the same brief through the conductor, on measures
+  fixed in its text before either arm ran, and compares the two.
+- **The extras wait on that round:** 3720, 3721, 3730, 3731, 3732,
+  3736, 3737, 3739 and 3742 have 3767 in `blocked_by` (and 3751 and
+  3752 wait through 3730 and 3732).
+- **Nick decides the stop point** from 3767's report: Crew goes on to
+  its extras, shrinks to its core, or goes on per extra. The report
+  recommends one; nothing is parked or cut without his answer.
+- **3717 runs after 3767:** the scheduled runs and the benchmark's
+  tables repeat the comparison, so a regression shows; it no longer
+  carries the first one.

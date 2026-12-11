@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3708"]
+blocked_by: ["3708", "3767"]
 nick_input: none
 completed:
 ---
@@ -16,6 +16,12 @@ completed:
 
 > **Moving to Shuyi Crew** (`ibasho-corp/shuyi-crew`) with 3758
 > (`docs/decisions.md`, 2026-12-03). Don't start it in the engine.
+
+> **Waits on the first conductor round** (3767; `docs/decisions.md`,
+> 2026-12-11, *Shuyi Crew is measured before its extras*): this is one of
+> Crew's extras, which start only after 3767 has compared the conductor
+> with a plain harness and Nick has decided whether Crew goes on past its
+> core.
 
 ## Context
 
