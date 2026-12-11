@@ -79,7 +79,31 @@ impl std::error::Error for FolderError {}
 /// A file over `max_file_bytes`, a file or folder that can't be read or
 /// whose name isn't UTF-8, each naming it, and a path the layer refuses.
 pub fn read_folder(path: &Path, name: &str, max_file_bytes: u64) -> Result<Layer, FolderError> {
-    read(path, name, max_file_bytes, false)
+    read(path, name, max_file_bytes, false, keep_all)
+}
+
+/// [`read_folder`], with only the files whose path in the layer `keep`
+/// accepts (`data/crops.ron`): a folder that holds files that aren't the
+/// game's, such as a `README.md`, an editor's backups or a `.git/`. A file
+/// `keep` refuses is never read, so one over the limit is no error, and
+/// when the folder is watched it is never read again, put in the layer or
+/// said to have changed.
+///
+/// # Errors
+///
+/// As [`read_folder`]'s, for the files `keep` accepts.
+pub fn read_folder_keeping(
+    path: &Path,
+    name: &str,
+    max_file_bytes: u64,
+    keep: fn(&str) -> bool,
+) -> Result<Layer, FolderError> {
+    read(path, name, max_file_bytes, false, keep)
+}
+
+/// Keeps every file: [`read_folder`]'s filter.
+fn keep_all(_: &str) -> bool {
+    true
 }
 
 /// [`read_folder`], watched in every build, not only one with debug tools
@@ -98,11 +122,17 @@ pub fn read_watched_folder(
     name: &str,
     max_file_bytes: u64,
 ) -> Result<Layer, FolderError> {
-    read(path, name, max_file_bytes, true)
+    read(path, name, max_file_bytes, true, keep_all)
 }
 
-/// [`read_folder`], watched in every build if `always`.
-fn read(path: &Path, name: &str, max_file_bytes: u64, always: bool) -> Result<Layer, FolderError> {
+/// [`read_folder_keeping`], watched in every build if `always`.
+fn read(
+    path: &Path,
+    name: &str,
+    max_file_bytes: u64,
+    always: bool,
+    keep: fn(&str) -> bool,
+) -> Result<Layer, FolderError> {
     // Before the files are read: one that changes meanwhile is seen as
     // changed, and read again.
     let seen = (always || shuyi_ui::DEBUG_TOOLS).then(|| watch::scan(path));
@@ -130,7 +160,7 @@ fn read(path: &Path, name: &str, max_file_bytes: u64, always: bool) -> Result<La
             })?;
             if kind.is_dir() {
                 pending.push((at, inner));
-            } else if fs::metadata(&at).is_ok_and(|meta| meta.is_file()) {
+            } else if keep(&inner) && fs::metadata(&at).is_ok_and(|meta| meta.is_file()) {
                 let bytes = read_file(&at, max_file_bytes)?;
                 files.insert(inner, bytes);
             }
@@ -138,7 +168,7 @@ fn read(path: &Path, name: &str, max_file_bytes: u64, always: bool) -> Result<La
     }
     let layer = Layer::owned(name.to_owned(), files).map_err(FolderError::Layer)?;
     if let Some(seen) = seen {
-        watch::note_folder(path, layer, max_file_bytes, seen, always);
+        watch::note_folder(path, layer, max_file_bytes, seen, always, keep);
     }
     Ok(layer)
 }
@@ -313,6 +343,20 @@ mod tests {
         let layer = read_folder(dir.path(), "mods/empty", 16).unwrap();
         let listed = Bundle::new(vec![layer]).files_under("");
         assert!(listed.is_empty(), "{listed:?}");
+    }
+
+    #[test]
+    fn a_folder_read_keeping_leaves_out_the_files_it_refuses() {
+        let dir = folder(&[
+            ("README.md", b"about"),
+            ("data/README.md", b"about data"),
+            ("data/crops.ron", b"crops"),
+            ("data/crops.ron~", b"over the limit"),
+        ]);
+        // An editor's backup ends in `~`.
+        let keep = |path: &str| !path.ends_with("README.md") && !path.ends_with('~');
+        let layer = read_folder_keeping(dir.path(), "mods/kept", 8, keep).unwrap();
+        assert_eq!(Bundle::new(vec![layer]).files_under(""), ["data/crops.ron"]);
     }
 
     /// Where a name may hold a backslash, the layer refuses it.

@@ -650,7 +650,8 @@ layer (`Layer::replace`). `App` asks once a frame the game runs, while debug
 tools are on or while `watches_files` (below) says so, so a build that ships asks only for a folder the game named. A backend with files to watch
 looks at them only every so often: `shuyi-app` compares the modification times
 and sizes of the folders `read_folder` read, once a second, with no clock read
-and no folder scanned when it has none. Keep what a frame shows of
+and no folder scanned when it has none; a file of a folder `read_folder_keeping`
+read whose path its filter refuses is never read or reported. Keep what a frame shows of
 `frame.reload_errors` too: a backend with a debug overlay draws them at the top
 of the frame until they clear; one without ignores them. A backend that made
 something from a file keeps it current itself: `shuyi-app` remakes the textures

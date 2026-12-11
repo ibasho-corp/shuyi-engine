@@ -333,7 +333,10 @@ the tool loads the files, plans, and does the work.
 A bundle is **layers** read in order: a file comes from the first layer that has it. So
 a layer laid over the game's files replaces a file at its path, and adds the ones only
 it has. A player's **mod**, a change a player makes to a game, is such a layer; on
-desktop, `shuyi::app::read_folder` reads a folder on disk into one. On the web, where
+desktop, `shuyi::app::read_folder` reads a folder on disk into one, and
+`read_folder_keeping` reads one leaving out the files a function of their path refuses
+(a `README.md`, an editor's backups), at the read and each time a debug build looks at
+the folder again. On the web, where
 there are no folders, `shuyi::app::page::page_layer` reads the text files the game's
 page hands it (a page that edits the game's data beside it, and runs it again, as the
 [playground](@/learn/playground.md) does with Hello, Grid), and `page::report` tells the
