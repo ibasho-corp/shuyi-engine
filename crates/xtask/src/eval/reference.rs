@@ -6,7 +6,8 @@
 //! job makes its games ([`skills::make_game`]): `target/eval/grade/<id>`,
 //! which an `Overlay` reference is laid over (a `Project` one is graded
 //! where it is), and `target/eval/base/<id>`, the base its lines are
-//! counted over; a plain template is made in `target/eval/template/<id>`.
+//! counted over; a plain template is made in `target/eval/template/<id>`,
+//! over its base in `target/eval/template-base/<id>`.
 //! No result folder may be under `target/eval/`. They build in [`BUILD`] with no incremental cache, unless
 //! `CARGO_TARGET_DIR` says where ([`skills::runners`]). The result is
 //! `<out>/<id>.json`, [`grade::to_file`]'s.
@@ -514,12 +515,17 @@ fn grade_one(
         return Err(why);
     }
     let games = root.join(GAMES);
-    // The plain template is made apart from the reference's game, so both
-    // stay to look at after `--with-template`.
-    let graded_in = if template_only { "template" } else { "grade" };
+    // The plain template and its base are made apart from the reference's,
+    // so both stay to look at after `--with-template`, and a template that
+    // fails to be made leaves the reference's games whole.
+    let (graded_in, base_in) = if template_only {
+        ("template", "template-base")
+    } else {
+        ("grade", "base")
+    };
     let (game, base) = (
         games.join(graded_in).join(&task.id),
-        games.join("base").join(&task.id),
+        games.join(base_in).join(&task.id),
     );
     let made = |dir: &Path| skills::make_game(root, dir, &task.template, &task.name, maker);
     made(&base).map_err(|e| format!("{}: {e}", base.display()))?;

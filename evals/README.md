@@ -63,7 +63,8 @@ cargo xtask eval-reference --all
 It makes two games with `shuyi new --template <template> --name <name>`
 on this checkout: `target/eval/grade/<id>`, which an `Overlay` is laid
 over (a `Project` is graded where it is), and `target/eval/base/<id>`,
-the base; a plain template is made in `target/eval/template/<id>`, and
+the base; a plain template is made in `target/eval/template/<id>`, over
+`target/eval/template-base/<id>`, and
 no result folder may be under `target/eval/`. They build in `target/eval-build`, unless `CARGO_TARGET_DIR`
 says where. It writes `eval-results/<id>.json` (`--out`). `--all`
 grades every task with a reference that waits for nothing, lists the

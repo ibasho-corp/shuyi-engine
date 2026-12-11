@@ -674,6 +674,8 @@ fn with_template_grades_the_template_on_check_and_scenes_alone_and_holds_it_to_f
     // The reference's game stays beside the template's.
     assert!(root.join("target/eval/grade/t/shuyi.ron").is_file());
     assert!(root.join("target/eval/template/t/shuyi.ron").is_file());
+    assert!(root.join("target/eval/base/t/shuyi.ron").is_file());
+    assert!(root.join("target/eval/template-base/t/shuyi.ron").is_file());
     let _ = fs::remove_dir_all(&root);
 }
 

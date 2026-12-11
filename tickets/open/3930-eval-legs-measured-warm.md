@@ -50,17 +50,25 @@ None.
   measure each leg over at least three runs that restored them.
 - `tools/ci-jobs.ron`'s `eval` row (its longest leg) from those runs
   alone: `cargo xtask ci-jobs --measure --runs <n> --branch <this
-  ticket's branch>`, its runs pushed only after `main`'s caches were
-  saved, each with every `eval (<i>/3)` leg run and its rust-cache step
-  logging a restored cache (checked in each leg's log first). A run that
-  skipped `eval`, or restored no cache, is left out by pushing again
-  until `n` such runs are the branch's last.
+  ticket's branch>`. A run counts only if it was pushed after `main`'s
+  caches were saved, and all three `eval (<i>/3)` legs ran and succeeded
+  with their rust-cache step logging a restored cache (each leg's log is
+  checked). A failed leg's shorter time never enters the median. Push
+  again until the branch's last `n` runs all count.
+- The branch must make `eval` run: a ticket-only push is `docs` in
+  `changes.yml` and skips it. Its first push changes `tools/ci-jobs.ron`
+  (a `code` path today), or another of the eval's inputs if 3553's
+  `eval` filter leaves the ledger out, before any run is counted.
 - If the longest leg is over 16 minutes warm, a fourth leg would not help:
   three tasks over four legs leave each on a leg of its own. Instead, the
   slow leg's work is divided. Write a ticket (`write-ticket`) that grades
-  the plain templates in a leg of their own (`--template-only` on `Check`
-  and the scenes, all tasks, apart from the references' legs), with the
-  measured times, and link it from the notes.
+  the plain templates in a leg of their own, apart from the references'
+  legs. `--template-only` won't do: it grades every check and counts the
+  scenes' expected failures as a failed grade. That ticket adds a mode
+  that grades only the templates, on `Check` and the scenes
+  (`grade::Checks::CheckAndScenes`), held to
+  `reference::template_holds`. Give it the measured times, and link it
+  from the notes.
 
 **Out (do not do):**
 - The caches' policy: 3923.

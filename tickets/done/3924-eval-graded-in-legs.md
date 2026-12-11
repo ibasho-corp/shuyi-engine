@@ -204,7 +204,8 @@ docs 60).
   `--template-out` naming one folder, no result folder may be under
   `target/eval/` (each grade makes its games there again, removing what
   was there), and the plain template is made in
-  `target/eval/template/<id>`, so the reference's game stays beside it
+  `target/eval/template/<id>` over `target/eval/template-base/<id>`, so
+  the reference's game and base stay beside it
   (tests: `no_result_folder_may_be_under_the_games_each_grade_makes_again`
   and the recording test).
 - Leg times, CI run 48734384941 (the PR's first push, a330cc889), every
