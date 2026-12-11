@@ -69,6 +69,7 @@ impl ProfileId {
 
 /// One profile in the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[non_exhaustive]
 pub struct Profile {
     /// Its number, which names its keys.
     pub id: ProfileId,

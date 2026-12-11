@@ -107,6 +107,7 @@ pub enum Theme {
 
 /// The toy's own setting.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Prefs {
     /// How fast something of the toy's goes.
     pub speed: u8,
@@ -519,7 +520,7 @@ type KeyText = fn(&str, HelpKeys<'_, Action>) -> Option<String>;
 pub type PanelLookHook = fn(&Toy, PanelKind, PanelLook) -> PanelLook;
 
 /// What [`GameData::focus_row`] does for the toy.
-pub type FocusRowHook = fn(&ToyCtx, &mut GlyphBuffer, &FocusRow) -> bool;
+pub type FocusRowHook = fn(&ToyCtx, &mut GlyphBuffer, &FocusRow);
 
 /// The whole tile of [`CARD`] for `kind` ([`kind_tile`]), in pixels: what
 /// [`marked_focus`] puts behind a focused row. A frame's sprites are cut
@@ -532,16 +533,15 @@ const fn whole_tile(kind: PanelKind) -> crate::frame::PxRect {
 /// The focused row of each engine box behind the whole tile of [`CARD`]
 /// for its kind ([`kind_tile`]), its cells kept: a hook for
 /// [`Toy::with_focus_row`], read back by [`marked_rows`].
-pub fn marked_focus(ctx: &ToyCtx, buf: &mut GlyphBuffer, row: &FocusRow) -> bool {
+pub fn marked_focus(ctx: &ToyCtx, buf: &mut GlyphBuffer, row: &FocusRow) {
     let r = row.cells;
     let spec = buf.spec();
     let px = crate::frame::glyph_buffer::cells_to_px(spec, r.x.into(), r.y.into(), r.w.into(), 1);
     let Some(dest) = px else {
-        return false;
+        return;
     };
     let card = ctx.game.card();
     buf.add_sprite(Sprite::new(card, whole_tile(row.kind), dest, Layer::Under));
-    true
 }
 
 /// Where [`marked_focus`] marked a focused row in `buf`, in cells, and
@@ -766,7 +766,7 @@ impl Toy {
             key_caps: None,
             key_text: crate::text::key_text,
             panel_look: engine_look,
-            focus_row: |_, _, _| false,
+            focus_row: |_, _, _| {},
         }
     }
 
@@ -923,8 +923,8 @@ impl GameData for Toy {
         (self.panel_look)(self, kind, look)
     }
 
-    fn focus_row(ctx: &Ctx<Self>, buf: &mut GlyphBuffer, row: &FocusRow) -> bool {
-        (ctx.game.focus_row)(ctx, buf, row)
+    fn focus_row(ctx: &Ctx<Self>, buf: &mut GlyphBuffer, row: &FocusRow) {
+        (ctx.game.focus_row)(ctx, buf, row);
     }
 
     fn key_text(&self, name: &str, keys: HelpKeys<'_, Action>) -> Option<String> {
@@ -1002,14 +1002,8 @@ pub fn launch(storage: Box<dyn Storage>) -> ToyCtx {
 /// [`Gallery`].
 pub fn hooks() -> GameHooks<Toy> {
     GameHooks {
-        first_key: Some(ScreenHook {
-            name: "picker",
-            open: |_| Box::new(Picker::default()),
-        }),
-        debug: Some(ScreenHook {
-            name: "gallery",
-            open: |_| Box::new(Gallery),
-        }),
+        first_key: Some(ScreenHook::new("picker", |_| Box::new(Picker::default()))),
+        debug: Some(ScreenHook::new("gallery", |_| Box::new(Gallery))),
         debug_screens: &["gallery"],
     }
 }
@@ -1035,6 +1029,7 @@ pub fn lobby() -> Game<Toy> {
 /// engine's screens offer: the options, the Key bindings screen, a talk
 /// ([`Talk`]) and quitting. Nothing cancels it.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Lobby {
     /// The menu.
     pub menu: crate::widgets::Menu<LobbyChoice>,
@@ -1148,6 +1143,7 @@ pub const TALK_BOX: BoxPlace = BoxPlace {
 /// page, then goes on; holding it types faster; Cancel leaves. Pops when
 /// the scene ends.
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct Talk {
     /// The scene playing.
     pub player: DialoguePlayer<Plain>,
@@ -1251,6 +1247,7 @@ impl Screen<Toy> for Talk {
 /// The toy's root screen: Confirm opens the [`Menu`] over it, Cancel quits.
 /// It draws `H` in its top-left cell.
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct Home {
     /// How many frames it has seen.
     pub frames: usize,
@@ -1340,6 +1337,7 @@ impl Screen<Toy> for Menu {
 /// closes; nothing cancels it. It draws `P` in the third cell and the
 /// chosen layout's name on the second row.
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct Picker {
     /// The layout the cursor is on: 0 right-handed, 1 left-handed.
     pub focus: usize,

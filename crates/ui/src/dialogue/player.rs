@@ -117,6 +117,7 @@ impl Placed {
 
 /// A portrait on screen: who, with which expression.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Portrait<'a> {
     /// The character.
     pub character: &'a CharacterId,
@@ -124,9 +125,20 @@ pub struct Portrait<'a> {
     pub expression: &'a str,
 }
 
+impl<'a> Portrait<'a> {
+    /// `character`'s portrait, with `expression`.
+    pub const fn new(character: &'a CharacterId, expression: &'a str) -> Self {
+        Self {
+            character,
+            expression,
+        }
+    }
+}
+
 /// What the screen shows for the current text box, with the game's tokens
 /// filled in.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct View<'a, S> {
     /// The left portrait, if any.
     pub left: Option<Portrait<'a>>,

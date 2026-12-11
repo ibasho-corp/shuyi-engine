@@ -332,6 +332,7 @@ impl<'a> Looks<'a> {
 /// How fast a unit's walk is shown, in tiles per second: how long the
 /// player watches a move, never what the move does. A skin's setting.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct WalkSpeeds {
     /// As a rule.
     pub normal: f32,
@@ -350,6 +351,20 @@ impl WalkSpeeds {
             fast: normal,
             held: 4.0 * normal,
         }
+    }
+
+    /// The same speeds, with fast animations at `fast`.
+    #[must_use]
+    pub const fn with_fast(mut self, fast: f32) -> Self {
+        self.fast = fast;
+        self
+    }
+
+    /// The same speeds, at `held` while a turn is hurried.
+    #[must_use]
+    pub const fn with_held(mut self, held: f32) -> Self {
+        self.held = held;
+        self
     }
 }
 
@@ -664,5 +679,23 @@ mod tests {
         assert!(core::ptr::eq(looks.palette, literal.palette));
         assert!(core::ptr::eq(looks.lights, literal.lights));
         assert!(core::ptr::addr_eq(looks.terrains, literal.terrains));
+    }
+
+    /// `with_fast` and `with_held` set one speed each, in a `const`.
+    #[test]
+    fn walk_speeds_are_set_by_name() {
+        const SPRITE: WalkSpeeds = WalkSpeeds::of(6.0).with_fast(8.0).with_held(12.0);
+        let literal = WalkSpeeds {
+            normal: 6.0,
+            fast: 8.0,
+            held: 12.0,
+        };
+        assert_eq!(SPRITE, literal);
+        let of = WalkSpeeds {
+            normal: 12.0,
+            fast: 12.0,
+            held: 48.0,
+        };
+        assert_eq!(WalkSpeeds::of(12.0), of);
     }
 }

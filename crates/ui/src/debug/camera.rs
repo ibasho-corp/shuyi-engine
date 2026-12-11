@@ -32,6 +32,7 @@ pub const BOX_TEXT: [&str; 3] = ["A text box drawn", "over the scene", "hides it
 
 /// Where the scene camera's window and text box go on the console.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct CameraLayout {
     /// The cells the scene shows through.
     pub window: Rect,
@@ -40,8 +41,16 @@ pub struct CameraLayout {
     pub text_box: Rect,
 }
 
+impl CameraLayout {
+    /// The scene through `window`, and the text box at `text_box`.
+    pub const fn new(window: Rect, text_box: Rect) -> Self {
+        Self { window, text_box }
+    }
+}
+
 /// What the scene camera shows.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct SceneCameraView {
     /// Its title.
     pub title: String,

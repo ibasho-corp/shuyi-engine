@@ -37,6 +37,7 @@ pub fn game_on(ctx: ToyCtx) -> Game<Toy> {
 
 /// The stage's view: how many steps have run. The skin paints from it.
 #[derive(Debug, Default)]
+#[non_exhaustive]
 pub struct PlasmaStage {
     /// Steps run, one a frame.
     pub step: u64,

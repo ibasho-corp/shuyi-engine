@@ -117,6 +117,7 @@ pub const PAINTED_MISSING: PaintedId = PaintedId::new("card/painted-missing");
 /// One fixed frame with every kind of thing a frame draws, and what
 /// paints it.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct RenderCard {
     /// The frame.
     pub buffer: GlyphBuffer,
