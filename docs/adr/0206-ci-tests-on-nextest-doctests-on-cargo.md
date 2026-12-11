@@ -48,7 +48,14 @@ names a failing test of a job from its log, and read only `cargo test`'s
 3. **The `ci` profile** (`.config/nextest.toml`): `fail-fast = false`;
    `retries = 0`, because a retried pass would hide a flake from the
    ledger; `slow-timeout = { period = "60s" }`, which reports a test
-   past 60 seconds, as `cargo test` did, and ends nothing.
+   past 60 seconds, as `cargo test` did, and ends nothing. The three
+   `shuyi-cli::it` tests that play hello-grid through `shuyi` build the
+   game's tools with the game's own features, which differ from the
+   workspace's test build in 22 units (about 170 s on a Windows runner).
+   Run together, one builds while the other two wait on cargo's lock,
+   each holding a test thread (the first run of PR #872). They form a
+   test group of one thread, `hello-grid-build`, with a high priority,
+   so they start first and only one holds a thread at a time.
 4. **The ledger reads both runners.** `flaky::failed_tests` reads
    nextest's failure lines (`FAIL`, `TIMEOUT`, `SIGSEGV`, `SIGABRT`,
    `SIGKILL`, `ABORT`, optionally after `TRY <n>`) beside `cargo test`'s,
