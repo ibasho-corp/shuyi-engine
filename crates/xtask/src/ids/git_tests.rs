@@ -84,12 +84,7 @@ impl Remote {
     /// Installs `script` as the bare repository's `pre-receive` hook.
     pub(crate) fn pre_receive(&self, script: &str) {
         let hook = self.hooks().join("pre-receive");
-        fs::write(&hook, script).unwrap();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
-        }
+        crate::test_exe::write_executable(&hook, script.as_bytes(), 0o755);
     }
 
     /// The names of the reserved refs on the remote.

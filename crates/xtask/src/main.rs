@@ -121,6 +121,10 @@ mod toolchain;
 mod tries;
 mod trim;
 mod tutorial_steps;
+// A program a test writes and runs: `shuyi-cli`'s helper (ticket 3931).
+#[cfg(test)]
+#[path = "../../cli/src/test_exe.rs"]
+mod test_exe;
 mod workflows;
 
 use std::io::Write as _;

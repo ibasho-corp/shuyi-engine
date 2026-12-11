@@ -84,6 +84,12 @@ pub mod toy;
 pub mod watch;
 pub mod web;
 pub mod worktrees;
+// A program a test writes and runs (ticket 3931), and the guard that
+// every test writes one through it.
+#[cfg(test)]
+pub(crate) mod test_exe;
+#[cfg(test)]
+mod test_exe_guard;
 
 use std::path::{Path, PathBuf};
 
