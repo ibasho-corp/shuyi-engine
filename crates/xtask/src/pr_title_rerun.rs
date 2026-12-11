@@ -344,7 +344,7 @@ impl Fixture {
         {
             use std::os::unix::fs::PermissionsExt;
             let gh = dir.join("bin/gh");
-            std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o755)).unwrap();
+            std::fs::set_permissions(&gh, std::fs::Permissions::from_mode(0o700)).unwrap();
         }
         let path = std::env::var_os("PATH").unwrap_or_default();
         let path = std::env::join_paths(
