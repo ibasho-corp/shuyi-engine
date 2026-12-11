@@ -279,7 +279,9 @@ impl Fixture {
             std::fs::write(dir.join("api").join(name), value.to_string()).unwrap();
         };
         answer(
-            &format!("actions/workflows/ci.yml/runs?head_sha={SHA}&event=pull_request&per_page=20"),
+            &format!(
+                "actions/workflows/ci.yml/runs?head_sha={SHA}&event=pull_request&per_page=100"
+            ),
             // Another pull request's run at the same commit comes first.
             &json!({"workflow_runs": [
                 {"id": 41, "pull_requests": [{"number": 8}]},
