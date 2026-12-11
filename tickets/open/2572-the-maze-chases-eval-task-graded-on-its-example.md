@@ -66,8 +66,12 @@ None.
 
 **From 3463 (done):** write the task's checks as 3463 wrote snake's:
 the prompt fixes a pellet's cell and the player's speed from the start,
-so a `Scene` check eats it and reads the score, and add a
-`--template-only` step for `maze-chase` to the `eval` job, as snake's is.
+so a `Scene` check eats it and reads the score.
+
+**From 3924 (done):** the `eval` job's legs grade every task's plain
+template with `--with-template` (`Check` passes, every `Scene` fails), and
+deal the tasks over the legs by id: `maze-chase` needs no step of its own,
+only at least one `Scene` check its plain template fails.
 
 ## Implementation steps
 

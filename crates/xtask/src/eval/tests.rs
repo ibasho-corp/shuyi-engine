@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
-use super::grade::{self, Lines, Over, left_out, numstat, web_dist, web_folder_holds};
+use super::grade::{self, Checks, Lines, Over, left_out, numstat, web_dist, web_folder_holds};
 use super::reference::{self, done_waits, places_engine_crate, refuse_overlay};
 use super::task::{After, GATES, Input, Kind, Reference, Task, input_args};
 use crate::script::{self, Expect, Ran, Runner, Step};
@@ -290,16 +290,18 @@ fn a_task_that_waits_or_a_missing_game_is_not_graded_and_the_result_has_every_fi
         waits_for: vec!["2739".to_owned()],
         ..task()
     };
-    let error = grade::to_file(&waits, &game, None, &root(), &out, &fake).unwrap_err();
+    let error = grade::to_file(&waits, &game, Checks::All, None, &root(), &out, &fake).unwrap_err();
     assert_eq!(error, "t waits for 2739: it isn't graded");
-    let error = grade::to_file(&task(), &game, None, &root(), &out, &fake).unwrap_err();
+    let error =
+        grade::to_file(&task(), &game, Checks::All, None, &root(), &out, &fake).unwrap_err();
     assert!(error.ends_with("no game (no shuyi.ron)"), "{error}");
     fs::write(game.join("shuyi.ron"), "()").unwrap();
     let only_check = Task {
         checks: vec![Kind::Check],
         ..task()
     };
-    let outcome = grade::to_file(&only_check, &game, None, &root(), &out, &fake).unwrap();
+    let outcome =
+        grade::to_file(&only_check, &game, Checks::All, None, &root(), &out, &fake).unwrap();
     assert!(outcome.passed);
     let written: Value = serde_json::from_str(&fs::read_to_string(&out).unwrap()).unwrap();
     assert_eq!(written, outcome.result);
@@ -345,7 +347,7 @@ fn a_failed_check_says_why_and_the_grader_goes_on() {
         ..task()
     };
     let out = temp("failed-out").join("r.json");
-    let outcome = grade::to_file(&task, &game, None, &root(), &out, &fake).unwrap();
+    let outcome = grade::to_file(&task, &game, Checks::All, None, &root(), &out, &fake).unwrap();
     assert!(!outcome.passed);
     let checks = &outcome.result["checks"];
     assert_eq!(
@@ -398,6 +400,230 @@ fn the_options_parse_and_refuse() {
             "{wrong:?}"
         );
     }
+}
+
+#[test]
+fn shard_and_with_template_parse_and_are_refused_where_they_mean_nothing() {
+    let args = |a: &[&str]| -> Vec<String> { a.iter().map(|s| (*s).to_owned()).collect() };
+    let legs = ["--all", "--shard", "2/3", "--with-template", "--out", "r"];
+    let legs = reference::Options::parse(&args(&legs)).unwrap();
+    assert_eq!(legs.shard, Some(reference::Shard { i: 2, n: 3 }));
+    assert!(legs.with_template && !legs.template_only);
+    assert_eq!(legs.template_out, PathBuf::from(reference::TEMPLATE_OUT));
+    assert_eq!(reference::TEMPLATE_OUT, "eval-template");
+    let elsewhere = ["--all", "--with-template", "--template-out", "t"];
+    let elsewhere = reference::Options::parse(&args(&elsewhere)).unwrap();
+    assert_eq!(
+        (elsewhere.template_out, elsewhere.shard),
+        (PathBuf::from("t"), None)
+    );
+    for (wrong, says) in [
+        (&["box-pushing", "--shard", "2/3"][..], "--shard"),
+        (&["--all", "--shard", "0/3"], "--shard"),
+        (&["--all", "--shard", "4/3"], "--shard"),
+        (&["--all", "--shard", "1/0"], "--shard"),
+        (&["--all", "--shard", "x"], "--shard"),
+        (&["--all", "--shard"], "--shard"),
+        (&["--all", "--template-out"], "--template-out"),
+        (
+            &["--all", "--with-template", "--template-only"],
+            "--with-template",
+        ),
+    ] {
+        let error = reference::Options::parse(&args(wrong)).unwrap_err();
+        assert!(error.contains(says), "{wrong:?}: {error}");
+    }
+}
+
+#[test]
+fn the_shares_together_grade_every_task_all_grades_each_once() {
+    let named = |id: &str, waits: bool| Task {
+        id: id.to_owned(),
+        waits_for: if waits {
+            vec!["9999".to_owned()]
+        } else {
+            vec![]
+        },
+        ..task()
+    };
+    let all = [
+        named("tic-tac-toe", false),
+        named("box-pushing", false),
+        named("platformer", true),
+        named("snake", false),
+        named("pong", false),
+    ];
+    let every = reference::pick(&all, None).unwrap();
+    let ids = |tasks: &[&Task]| -> Vec<String> { tasks.iter().map(|t| t.id.clone()).collect() };
+    let share = |i: usize| {
+        ids(&reference::shard(
+            every.clone(),
+            reference::Shard { i, n: 3 },
+        ))
+    };
+    // Sorted by id and dealt round-robin: box-pushing, pong, snake,
+    // tic-tac-toe.
+    assert_eq!(share(1), ["box-pushing", "tic-tac-toe"]);
+    assert_eq!(share(2), ["pong"]);
+    assert_eq!(share(3), ["snake"]);
+    let mut dealt: Vec<String> = (1..=3).flat_map(share).collect();
+    dealt.sort();
+    let mut whole = ids(&every);
+    whole.sort();
+    assert_eq!(dealt, whole);
+    // More shares than tasks: the last ones are empty.
+    let five = |i: usize| reference::shard(every.clone(), reference::Shard { i, n: 5 });
+    assert_eq!(five(5), Vec::<&Task>::new());
+    assert_eq!(
+        ids(&reference::shard(
+            every.clone(),
+            reference::Shard { i: 1, n: 1 }
+        ))
+        .len(),
+        4
+    );
+}
+
+#[test]
+fn a_plain_template_must_pass_check_and_fail_every_scene_of_at_least_one() {
+    let result = |rows: &[(&str, bool)]| {
+        let checks: Vec<Value> = (rows.iter())
+            .map(|(check, passed)| json!({ "check": check, "passed": passed }))
+            .collect();
+        json!({ "checks": checks })
+    };
+    let holds = |rows: &[(&str, bool)]| reference::template_holds(&result(rows));
+    assert_eq!(
+        holds(&[("Check", true), ("Scene 1", false), ("Scene 2", false)]),
+        Ok(())
+    );
+    assert_eq!(
+        holds(&[("Check", false), ("Scene 1", false)]),
+        Err("Check failed on the plain template: it must pass".to_owned())
+    );
+    assert_eq!(
+        holds(&[("Check", true), ("Scene 1", false), ("Scene 2", true)]),
+        Err("Scene 2 passed on the plain template: it must fail".to_owned())
+    );
+    assert_eq!(
+        holds(&[("Check", true), ("Gates 1: cargo fmt --all --check", false)]),
+        Err("no Scene check: nothing shows the task's checks can fail".to_owned())
+    );
+    assert_eq!(
+        holds(&[("Scene 1", false)]),
+        Err("0 Check rows, not one".to_owned())
+    );
+    assert_eq!(
+        reference::template_holds(&json!({})),
+        Err("0 Check rows, not one".to_owned())
+    );
+}
+
+#[test]
+fn the_check_filter_keeps_check_and_the_scenes() {
+    let kept: Vec<String> = (task().plan(Path::new("/s")).into_iter())
+        .map(|p| p.name)
+        .filter(|name| Checks::CheckAndScenes.keeps(name))
+        .collect();
+    assert_eq!(kept, ["Check", "Scene 1", "Scene 2"]);
+    assert!(Checks::All.keeps("Gates 1: cargo fmt --all --check"));
+    assert!(Checks::All.keeps("Web"));
+}
+
+/// A runner that writes each command into a log both it and its maker share,
+/// and answers as [`Fake`] does; `shuyi new <dir>` makes a game there.
+struct Recorder<'a> {
+    log: &'a std::sync::Mutex<Vec<String>>,
+    answer: fn(&str) -> Ran,
+}
+
+impl Runner for Recorder<'_> {
+    fn run(&self, _: &Path, program: &str, args: &[String]) -> Result<Ran, String> {
+        let command = format!("{program} {}", args.join(" "));
+        self.log.lock().unwrap().push(command.clone());
+        if let Some(at) = args.iter().position(|a| a == "new") {
+            let game = Path::new(&args[at + 1]);
+            fs::create_dir_all(game).unwrap();
+            fs::write(game.join("shuyi.ron"), "()").unwrap();
+            return Ok(ok(r#"{"ok": true, "result": {}}"#));
+        }
+        Ok((self.answer)(&command))
+    }
+}
+
+#[test]
+fn with_template_grades_the_template_on_check_and_scenes_alone_and_holds_it_to_failing() {
+    let root = temp("legs");
+    fs::create_dir_all(root.join("evals/tasks")).unwrap();
+    let task = r#"(
+        id: "t",
+        prompt: "Make me a game.",
+        template: "grid",
+        name: "T",
+        time_box_minutes: 60,
+        targets: ["desktop"],
+        checks: [Gates, Check, Web, Export("linux"), Scene(steps: [], has: [])],
+        reference: Overlay("evals/references/t"),
+    )"#;
+    fs::write(root.join("evals/tasks/t.ron"), task).unwrap();
+    fs::create_dir_all(root.join("evals/references/t/crates/game")).unwrap();
+    fs::write(root.join("evals/references/t/crates/game/build.rs"), "").unwrap();
+    let log = std::sync::Mutex::new(Vec::new());
+    // Every command passes but a scene, which has none: the template's
+    // Check passes and its Scene fails, as it must.
+    let answer = |command: &str| {
+        if command.starts_with("git rev-parse") {
+            ok("abc\n")
+        } else if command.starts_with("git") {
+            ok("")
+        } else {
+            ok(r#"{"ok": true, "result": {}}"#)
+        }
+    };
+    let (maker, runner) = (
+        Recorder { log: &log, answer },
+        Recorder { log: &log, answer },
+    );
+    let args: Vec<String> = ["--all", "--shard", "1/1", "--with-template"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    // The reference fails `Web` (the export's answer names no folder); the
+    // template holds.
+    assert_eq!(reference::command(&root, &args, &maker, &runner), 1);
+    let log = log.into_inner().unwrap();
+    let last_new = (log.iter())
+        .rposition(|c| c.contains(" new ") && c.contains("grade"))
+        .unwrap();
+    let template = &log[last_new + 1..];
+    assert!(
+        template.iter().any(|c| c == "cargo shuyi check --json"),
+        "{template:?}"
+    );
+    assert!(
+        template.iter().any(|c| c.starts_with("cargo shuyi scene")),
+        "{template:?}"
+    );
+    for command in template {
+        for built in ["fmt", "clippy", "test", "check-keys", "lint", "export"] {
+            assert!(!command.contains(built), "{command}");
+        }
+    }
+    // The reference's grade ran them all.
+    assert!(
+        log[..last_new].iter().any(|c| c.contains("clippy")),
+        "{log:?}"
+    );
+    let written: Value =
+        serde_json::from_str(&fs::read_to_string(root.join("eval-template/t.json")).unwrap())
+            .unwrap();
+    let names: Vec<&str> = (written["checks"].as_array().unwrap().iter())
+        .map(|c| c["check"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["Check", "Scene 1"]);
+    assert_eq!(written["limits"][0], "only the Check and Scene checks ran");
+    assert!(root.join("eval-results/t.json").is_file());
+    let _ = fs::remove_dir_all(&root);
 }
 
 #[test]

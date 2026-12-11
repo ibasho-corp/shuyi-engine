@@ -36,7 +36,7 @@
 //! - `cargo xtask api-text (--out <dir> [--plain <dir>] | --plain <dir> | --check)`
 //! - `cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]`
 //! - `cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]`
-//! - `cargo xtask eval-reference (<id> | --all) [--out <dir>] [--template-only]`
+//! - `cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>] [--template-only | --with-template [--template-out <dir>]]`
 //! - `cargo xtask compile-messages`
 //! - `cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]`
 //! - `cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]`
@@ -380,15 +380,21 @@ usage:
       its lines over it, by `git diff --no-index`. Writes <file> (by default
       eval-result.json). Exits 0 when every check passed, 1 when one failed,
       2 when it couldn't grade.
-  cargo xtask eval-reference (<id> | --all) [--out <dir>] [--template-only]
+  cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>]
+      [--template-only | --with-template [--template-out <dir>]]
       Grade a task's reference solution, or with --all every task's that has
       one (and list the ones that wait), with eval-grade, over a base: two
       games `shuyi new` makes in target/eval/, one the reference is laid over
       (a whole project is graded where it is), the other the base. Writes
-      <dir>/<id>.json (by default eval-results/). With --template-only, grade
-      the plain template instead, to show the checks can fail. The games build
-      in target/eval-build with no incremental cache unless CARGO_TARGET_DIR
-      is set. Exits as eval-grade, its worst over the tasks.
+      <dir>/<id>.json (by default eval-results/). --shard grades the <i>th of
+      <n> shares of --all's tasks, dealt round-robin by id (ticket 3924). With
+      --template-only, grade the plain template instead, on every check, to
+      show the checks can fail. With --with-template, grade each reference,
+      then its plain template on Check and the Scene checks alone into
+      <template-out>/<id>.json (by default eval-template/), and fail the task
+      unless Check passed and there is a Scene and every one failed. The games
+      build in target/eval-build with no incremental cache unless
+      CARGO_TARGET_DIR is set. Exits as eval-grade, its worst over the tasks.
   cargo xtask compile-messages
       Check that the compiler tells a game what it misses (ticket 2510): each
       fixture in crates/xtask/compile-messages/ misses one impl of an engine

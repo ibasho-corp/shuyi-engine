@@ -67,9 +67,15 @@ the base. They build in `target/eval-build`, unless `CARGO_TARGET_DIR`
 says where. It writes `eval-results/<id>.json` (`--out`). `--all`
 grades every task with a reference that waits for nothing, lists the
 ones that wait, and warns of a ticket they wait for that is done.
-`--template-only` grades the plain template instead, to show that a
-task's checks can fail: CI checks that box-pushing's, tic-tac-toe's and snake's
-`Check` passes on it and every `Scene` fails. An overlay's `Cargo.toml` may name the
+`--template-only` grades the plain template instead, on every check, to
+show that a task's checks can fail. `--with-template` grades each task's
+plain template after its reference, on `Check` and the `Scene` checks
+alone, into `eval-template/<id>.json` (`--template-out`), and fails the
+task unless `Check` passes on it and there is a `Scene` and every one
+fails. `--shard <i>/<n>` grades the `i`th of `n` shares of `--all`'s
+tasks, dealt round-robin by id: CI grades them in three legs, each
+`cargo xtask eval-reference --all --shard <i>/3 --with-template`, so a
+new task joins a leg with no list to keep (ticket 3924). An overlay's `Cargo.toml` may name the
 engine's crates only as the workspace's (`shuyi.workspace = true`):
 `--engine-path` says where they are, and one that says so itself is
 refused.
@@ -87,7 +93,8 @@ couldn't be graded. A result holds each check's verdict, seconds and
 why it failed, the lines added and removed and the files changed over
 the base (builds, `dist/` and `Cargo.lock` left out), and what is
 unmeasured. CI puts each task's checks passed, lines added and seconds
-in its summary, and uploads the results as the artifact `eval-results`.
+in each leg's summary, and uploads each leg's results as the artifact
+`eval-results-<i>`.
 
 **A `Project` reference counts only the files it has.** A whole project
 is made apart from the template, and never had what the template gained

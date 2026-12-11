@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -136,24 +136,24 @@ docs 60).
 
 ## Acceptance criteria
 
-- [ ] `eval-reference --all --shard 1/3`, `2/3` and `3/3` together grade
+- [x] `eval-reference --all --shard 1/3`, `2/3` and `3/3` together grade
       every task `--all` grades, each once (a test over a list of tasks,
       a waiting one among them).
-- [ ] `--shard 2/3` with a task id, `--shard 0/3` and `--shard 4/3` are
+- [x] `--shard 2/3` with a task id, `--shard 0/3` and `--shard 4/3` are
       refused with an error naming the flag (tests).
-- [ ] With `--with-template`, a template whose `Check` passes and whose
+- [x] With `--with-template`, a template whose `Check` passes and whose
       every `Scene` fails passes; one whose `Check` fails, one with a
       passing `Scene`, and one with no `Scene` fail (tests over the
       outcome).
-- [ ] The template grade under `--with-template` runs no gate, `Web` or
+- [x] The template grade under `--with-template` runs no gate, `Web` or
       `Export` check (a test with a runner that records the commands).
 - [ ] The `eval` job runs as three legs and has no template steps; each
       leg's time is in the notes, and the longest is 16 minutes or less
       (box-pushing's grade took 9.1 of them cold; with `main`'s caches,
       3923, it is expected to be well under).
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
@@ -163,8 +163,50 @@ docs 60).
   `eval/tests.rs` already has (its `fn run` at line 265).
 - CI: the PR's own runs of the three legs.
 
+## Progress
+
+- Steps 1-4 done (options, filter, `--with-template`, the matrix; tests
+  pass). Next: step 5, the legs' times from this PR's CI runs.
+
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `eval-reference` takes `--shard <i>/<n>` (with `--all` only; `1 <= i
+  <= n`, else an error naming `--shard`), `--with-template` (not with
+  `--template-only`) and `--template-out <dir>` (default
+  `eval-template`, relative to the root). `reference::shard` deals the
+  picked tasks, sorted by id, round-robin; an empty share says so and
+  passes.
+- `grade::Checks` (`All`, `CheckAndScenes`) is a new argument of
+  `grade::grade` and `grade::to_file`; the filter drops planned checks
+  by name before any runs, and a filtered result says so in its
+  `limits`. `eval-grade` and `--template-only` keep `All`.
+- With `--with-template`, `one` grades the reference, then the plain
+  template on `Check` and the `Scene` checks, writes it to
+  `<template-out>/<id>.json`, and holds it to `reference::template_holds`
+  (one `Check` row that passed, at least one `Scene` row, none passed),
+  the three `jq` lines in Rust. A broken expectation prints `the plain
+  template FAILED: <the row>`, a template that can't be graded
+  `UNGRADED`; the task's code is the worst of the two.
+- `ci.yml`'s `eval` is a matrix of three legs (`fail-fast: false`), named
+  `eval (<i>/3)` as `skills (<i>/3)` is, so `ci-jobs`' `key_of` reads
+  them as `eval`; each runs the one command, with its own rust-cache key
+  `eval-<i>` and artifact `eval-results-<i>`. The three template steps
+  are gone; the summary step stays per leg. The job's id, `ci-result`'s
+  `needs`, the `eval` gate and `tools/ci-jobs.ron`'s row are unchanged.
+- Docs: `reference.rs`' header, `main.rs`' module list and usage text,
+  and `evals/README.md`.
+- Handed over: 2572's **From 3463** line asked for a `--template-only`
+  step for `maze-chase`; it now says the legs grade every template
+  (**From 3924**). 1127 gets a **From 3924** line: the platformer's
+  plain template must fail its scenes too. 3553's clause on 3924 is
+  rewritten as what holds (the `if:` goes on the matrix job).
+- Deviation: the test of the recorded commands drives
+  `reference::command` end to end with a recording maker and runner
+  (`Recorder`), not only `grade::grade`, so it shows the template grade
+  inside `--with-template` runs no gate, `Web` or `Export`.
+- Leg times: LEGS_PENDING
+
+Book: none, only xtask's eval commands changed; no engine crate's API.
+Skills: none, no schema, template, format or problem code changed.
+No break: xtask isn't published.
+Follow-ups: none
