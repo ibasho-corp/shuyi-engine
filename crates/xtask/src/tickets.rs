@@ -71,7 +71,7 @@ pub mod reserved;
 pub mod roadmap_guard;
 mod size;
 use criteria::{check_done_boxes, check_done_progress};
-pub use pr::{Pr, PrKind};
+pub use pr::{Pr, PrKind, pr_kind, title_forms};
 pub(crate) use size::size_line;
 
 const REQUIRED_KEYS: &[&str] = &[

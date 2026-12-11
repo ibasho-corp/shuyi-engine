@@ -53,6 +53,34 @@
             "statusMessage": "Measuring the PR's size",
             "timeout": 180,
             "type": "command"
+          },
+          {
+            "command": "cargo xtask pr-title --hook",
+            "if": "Bash(gh pr create*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask pr-title --hook",
+            "if": "Bash(gh pr edit*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask pr-title --hook",
+            "if": "PowerShell(gh pr create*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
+          },
+          {
+            "command": "cargo xtask pr-title --hook",
+            "if": "PowerShell(gh pr edit*)",
+            "statusMessage": "Checking the PR's title",
+            "timeout": 180,
+            "type": "command"
           }
         ],
         "matcher": "Bash|PowerShell"
