@@ -98,6 +98,7 @@ pub enum Start {
 
 /// The colours of the arrows and marks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Colors {
     /// The arrow's line and barbs.
     pub arrow: Rgb,

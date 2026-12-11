@@ -47,6 +47,7 @@ impl<T: Copy> AskView<T> {
 
 /// One answer to a question.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct AnswerView<T> {
     /// Which answer it is.
     pub answer: T,
@@ -54,4 +55,31 @@ pub struct AnswerView<T> {
     pub label: String,
     /// Whether the cursor is on it.
     pub focused: bool,
+}
+
+impl<T> AnswerView<T> {
+    /// `answer`, named `label`, without the cursor.
+    pub fn new(answer: T, label: impl Into<String>) -> Self {
+        Self {
+            answer,
+            label: label.into(),
+            focused: false,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An answer a game's skin tests build, through its constructor.
+    #[test]
+    fn an_answer_starts_without_the_cursor() {
+        let literal = AnswerView {
+            answer: 3,
+            label: "Three".to_owned(),
+            focused: false,
+        };
+        assert_eq!(AnswerView::new(3, "Three"), literal);
+    }
 }

@@ -192,7 +192,9 @@ that changes more than resolving its parents needs (ticket 2065).
   hook refuses a forced update of any branch and the deletion of `main`
   (ticket 3741), runs `cargo xtask gates --fast` (fmt, typos, the ticket
   lint, the engine lint) and `cargo xtask check-merges`, and refuses a
-  push that fails one; git runs it, whatever the harness. A
+  push that fails one; git runs it, whatever the harness. On a branch
+  that names no ticket it then notes the titles the PR may take
+  (`cargo xtask pr-title --note`, ticket 3918). A
   work-in-progress push of an open ticket's branch is `SHUYI_WIP_PUSH=1
   git push` (the `run-gates` skill), never `--no-verify`. Its post-commit hook
   splits a merge commit that carries changes of its own into the merge
@@ -220,6 +222,13 @@ that changes more than resolving its parents needs (ticket 2065).
   Codex's `[features] hooks = false` or an untrusted project). There
   only the pre-push hook's refusal of a forced update holds, and
   `--no-verify` skips even that: keep those rules by hand.
+- Claude Code's hooks also run `cargo xtask pr-size --hook` before a
+  commit, a push or `gh pr create` (a warning past the size a session
+  finishes well, ticket 2053), and `cargo xtask pr-title --hook` before
+  `gh pr create` and `gh pr edit`, which refuses a `--title` CI's
+  `tickets` job would fail (ticket 3918). Codex and Cursor have no
+  per-command hook for them: run `cargo xtask pr-title "<title>"` before
+  `gh pr create` (the `work-ticket` skill, §6).
 - Never run mutation testing on Nick's machine (CI runs it).
 - The pinned Rust (`rust-toolchain.toml`) moves with the `bump-rust` skill.
 - The web build uses macroquad's own loader, not `wasm-bindgen`

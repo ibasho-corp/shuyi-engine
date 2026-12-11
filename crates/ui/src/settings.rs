@@ -148,6 +148,7 @@ pub fn language_from_text(text: Option<&str>) -> Option<LangCode> {
 
 /// How fast dialogue text is revealed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub enum TextSpeed {
     /// Half the normal speed.
     Slow,

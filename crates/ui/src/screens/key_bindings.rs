@@ -79,6 +79,7 @@ use crate::widgets::{Ask, AskView};
 
 /// What a row of the Key bindings screen sits under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum RowGroup {
     /// The actions that must keep a key (or a button), under the screen's
     /// own heading for them.

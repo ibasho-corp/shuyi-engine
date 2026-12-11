@@ -137,11 +137,11 @@ decision or a split):
   1.0 ships), which the smoke test before the release (3459) builds
   from.
 
-The release ships with quad-snd as the default sound backend. While
-quad-snd is in the graph, the in-house backend needs the root
+**From 3084 (done):** the in-house backend is the default sound backend,
+in `shuyi-app` and in `shuyi` (ADR-0203), and broke no game's code (2084,
+ADR-0068). While quad-snd is in the graph, every build needs the root
 `Cargo.toml`'s `[patch.crates-io]` of `quad-alsa-sys` (ADR-0142), which a
-published crate can't carry. Making the in-house backend the default
-later (3084) breaks no game's code (2084, ADR-0068).
+published crate can't carry and `shuyi new` writes into a game.
 
 ## Nick input
 
@@ -374,8 +374,8 @@ The sign-off also:
     it has `--exclude-lockfile`. `cargo publish` verifies each package
     with a build, which resolves every optional dependency, so it fails
     the same way. Settle it here before the publish: for example, give
-    the published `shuyi-app` no `in-house-sound` until 3084 or 3079
-    removes the conflict, or publish with `--no-verify` once CI's
+    the published `shuyi-app` no `in-house-sound` (since 3084, its
+    default and `shuyi`'s) until 3079 removes the conflict, or publish with `--no-verify` once CI's
     `cargo package` (with verification) has built the packages. Record
     the choice in the version ADR. **From 2872 (done):** docs.rs builds
     each crate as the root of its own build too, so a `shuyi-app`

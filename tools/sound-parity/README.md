@@ -37,7 +37,7 @@ cargo xtask sound-parity corpus --out target/sound-parity --oracle
 ```
 
 ```bash
-cargo build -p shuyi-app --example sound_probe --features sound-probe --release --locked
+cargo build -p shuyi-app --example sound_probe --no-default-features --features sound-probe --release --locked
 ```
 
 ```bash

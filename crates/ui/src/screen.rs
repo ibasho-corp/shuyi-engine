@@ -283,6 +283,7 @@ impl fmt::Debug for ScreenResult {
 #[doc(alias = "load_scene")]
 #[doc(alias = "NextState")]
 #[doc(alias = "room_goto")]
+#[non_exhaustive]
 pub enum Transition<G: GameData> {
     /// Stay on this screen.
     None,

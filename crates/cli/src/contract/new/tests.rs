@@ -2389,3 +2389,51 @@ fn questions_is_a_field_of_the_input_that_round_trips_and_makes_nothing() {
     assert!(!dir.join("g").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A new game patches quad-snd's ALSA bindings with the engine's, from the
+/// engine it builds with, as the engine's own root does (ADR-0142, ADR-0203):
+/// the in-house sound is its default, and Cargo reads a patch from the
+/// game's root alone.
+#[test]
+fn a_new_game_patches_quad_snds_alsa_bindings_from_its_engine() {
+    let template = built_in();
+    let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let engine_root: toml_edit::DocumentMut = fs::read_to_string(cwd.join("Cargo.toml"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let held = engine_root["patch"]["crates-io"]["quad-alsa-sys"]["path"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for engine in [
+        Engine::Main,
+        Engine::Rev {
+            rev: "abc1234".to_owned(),
+        },
+        Engine::Path {
+            path: ".".to_owned(),
+        },
+    ] {
+        let mut input = NewInput::new("g");
+        input.engine = engine.clone();
+        let (plan, _) = plan(&cwd, &template, &input, "Moon Garden", "moon-garden")
+            .unwrap_or_else(|(_, e)| panic!("{e}"));
+        let text = String::from_utf8_lossy(&plan.files[Path::new("Cargo.toml")]);
+        let manifest: toml_edit::DocumentMut = text.parse().unwrap_or_else(|e| panic!("{e}"));
+        let patched = &manifest["patch"]["crates-io"]["quad-alsa-sys"];
+        let shuyi = &manifest["workspace"]["dependencies"]["shuyi"];
+        if let Engine::Path { .. } = &engine {
+            let folder = patched["path"].as_str().unwrap();
+            assert!(folder.ends_with(&format!("/{held}")), "{folder}");
+        } else {
+            for key in ["git", "rev", "branch"] {
+                let value = |item: &toml_edit::Item| {
+                    item.get(key).and_then(|v| v.as_str().map(str::to_owned))
+                };
+                assert_eq!(value(patched), value(shuyi), "{key}");
+            }
+            assert!(patched.get("git").is_some(), "{text}");
+        }
+    }
+}

@@ -334,7 +334,7 @@
         ),
         (
             path: "shuyi::ui::ScreenHook",
-            in: ["examples/hello-grid/src/lib.rs"],
+            in: ["examples/hello-grid/src/lib.rs", "site/snippets/src/screens.rs"],
             why: "a hook on every screen, which a game installs once in its start",
         ),
         (

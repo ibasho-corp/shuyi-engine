@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3716", "3708", "2525", "3433"]
+blocked_by: ["3716", "3708", "3706", "2525", "3433"]
 nick_input: none
 completed:
 ---
@@ -51,6 +51,29 @@ plain harness, and the same harness with Shuyi's conductor and skills.
 The difference between the arms is the only evidence that the studio
 helps.
 
+**A third arm, added 2026-12-11:** the same harness with Shuyi's
+conductor, whose workers start from the engine's full reading list
+(3513's files, about 66k tokens by 2923's recount) instead of 3706's
+context pack (24,576 bytes). The two conductor arms share the harness,
+its prompt and tools, the conductor and the skills, and differ only in
+what each worker reads before it starts, so this pair measures that one
+thing: whether a large reading list given up front costs points and
+spend on our own work, as 3706 assumes.
+
+It does not test Microsoft's Freehand finding ("Freehand: The Bitter
+Lesson Comes to Agent Harnesses", arXiv 2612.02442, 2026-12-01) that a
+harness's own prompt and tools cost frontier models 2.5 to 3.8 points
+and 53 to 68% more spend: no arm here varies the harness's prompt or
+tools alone, and the plain-against-conductor pair changes the
+conductor, the skills and the packs together. The finding is only why
+the question is worth asking. An arm that varies the prompt and tools
+alone is 3766's to propose, with Freehand itself as the candidate.
+
+**Either order with 3766:** if 3766 is done, also run the arms its PR
+added to this ticket's scope (Gas Town, Freehand, as Nick picked); if
+not, nothing to do (3766 adds the arms Nick picks to this scope, or
+files a ticket for each if this one is done first).
+
 The arms run on Nick's subscription, not on 2525's API key and its
 budget (ADR-0187 §7). 2525 stays a blocker for its adapter and grader
 code. Where the runs execute is this ticket's to settle against each
@@ -65,7 +88,10 @@ settles the spend. How often a round runs is a technical choice.
 ## Scope
 
 **In:**
-- The long brief as a run of 2525's code, each arm, k runs.
+- The long brief as a run of 2525's code, each arm, k runs. The arms
+  are three per harness: the plain harness; the harness with Shuyi's
+  conductor and skills, its workers on 3706's context packs; and the
+  same with the packs off, each worker reading 3513's full list.
 - Its rows on 3432's results page, with 3433's `follow_ups` and
   `minutes_to_design`, plus 3716's scores.
 - The setup step timed from a clean runner to the first playable build.
@@ -73,7 +99,7 @@ settles the spend. How often a round runs is a technical choice.
 **Out (do not do):**
 - Running it on Nick's machine.
 
-**Estimated size:** about 800 lines (code 400, tests 250, docs 150).
+**Estimated size:** about 900 lines (code 450, tests 300, docs 150), the third arm included.
 
 ## Implementation steps
 
@@ -85,7 +111,8 @@ settles the spend. How often a round runs is a technical choice.
 
 ## Acceptance criteria
 
-- [ ] One round of both arms completes and is on the page.
+- [ ] One round of all three arms completes and is on the page, the
+      packs-off arm in a column of its own beside the conductor's.
 - [ ] Each north star target in `docs/ROADMAP.md` names the column it is
       read from.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -95,6 +122,7 @@ settles the spend. How often a round runs is a technical choice.
 
 ## Tests required
 
-- Unit: the arm config; the page rows from a fixed results file.
+- Unit: the arm config, the packs-off arm's included (its workers get
+  the reading list, not a pack); the page rows from a fixed results file.
 
 ## Completion notes

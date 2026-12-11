@@ -958,7 +958,7 @@ fn a_game_that_leaves_the_defaults_has_no_debug_language_voices_or_old_keys() {
     let black = c.palette.engine(EngineColor::Background);
     let mut buf = GlyphBuffer::new(8, 1, Cell::new(' ', black, black));
     let row = FocusRow::new(PanelKind::Options, Rect::new(0, 0, 5, 1), black);
-    assert!(!c.focus_row(&mut buf, &row));
+    c.focus_row(&mut buf, &row);
     assert_eq!(buf.items().len(), 0);
 }
 

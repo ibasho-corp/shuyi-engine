@@ -52,6 +52,7 @@ pub use crate::text::Label;
 /// One menu entry, standing for a `value` of the game's type (`()` for
 /// a menu whose screen only needs to know an item was chosen).
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct MenuItem<T = ()> {
     /// What the item stands for: what [`MenuEvent::Chosen`] gives back.
     pub value: T,

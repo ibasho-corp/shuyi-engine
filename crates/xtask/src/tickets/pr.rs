@@ -101,12 +101,20 @@ pub fn pr_kind(title: Option<&str>, branch: &str) -> Result<PrKind, String> {
         (None, Some(id)) => Ok(PrKind::Work(id.to_string())),
         (None, None) if branch.starts_with("sonar/") => Ok(PrKind::Sonar),
         (None, None) => Err(format!(
-            "neither the title `{title}` nor the branch `{branch}` names a ticket. Title a \
-             ticket's work `[NNNN] …`, a PR that only writes or edits tickets `Ticket NNNN: …` \
-             (or `Tickets NNNN, MMMM: …`), a game ticket's small change `Game NNNN: …`, \
-             and a post for News `Post: …` (tickets/README.md, *Pull requests*)."
+            "neither the title `{title}` nor the branch `{branch}` names a ticket. {}",
+            title_forms()
         )),
     }
+}
+
+/// The titles a PR whose branch names no ticket may take: the end of
+/// [`pr_kind`]'s error when neither names one, and what `cargo xtask
+/// pr-title --note` prints before a push (ticket 3918).
+pub fn title_forms() -> &'static str {
+    "Title a ticket's work `[NNNN] …`, a PR that only writes or edits tickets `Ticket NNNN: …` \
+     (or `Tickets NNNN, MMMM: …`), a game ticket's small change `Game NNNN: …`, an advisory's \
+     fix `[advisory #N] …` (N its issue's number), and a post for News `Post: …` \
+     (tickets/README.md, *Pull requests*)."
 }
 
 /// The kind of `pr` as the ticket lint reads it, given every ticket and the

@@ -56,3 +56,10 @@ debug = false
 [profile.dev.package."*"]
 opt-level = 2
 debug = false
+
+# The engine's sound and its old sound library each bring a crate that links
+# the system's ALSA library, which Cargo allows once in a build, on every
+# system. Until the old library leaves the engine, the engine gives it the
+# same bindings under its name, and Cargo reads that from here alone.
+[patch.crates-io]
+quad-alsa-sys = { path = "../../../tools/sound-parity/quad-alsa-sys-held" }
