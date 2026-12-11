@@ -148,4 +148,5 @@ None.
 Book: none, the change is to `xtask`, a tool of this repository that no game uses.
 Skills: none, no schema, template, format or problem code changed.
 Coordinated: 3767 (#862 edits the work-ticket skill's §2, this ticket its §6: no shared lines; whoever lands second merges main)
+Coordinated: 3571 (#855 adds a conflict-report command to main.rs, apart from these hunks, and calls `pr_kind(Some(title), "")`, whose signature this ticket keeps; #855 lands first)
 Follow-ups: none
