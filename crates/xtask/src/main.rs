@@ -88,6 +88,9 @@ mod gates;
 mod generated;
 mod golden;
 mod guides;
+// Ticket 3929's guard: a test, so only built for tests.
+#[cfg(test)]
+mod heap_counts;
 mod ids;
 mod imports;
 mod install_lines;
