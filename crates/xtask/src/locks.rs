@@ -165,7 +165,7 @@ version = "0.9.0"
         assert!(kept.contains(&"Cargo.lock".to_owned()), "{kept:?}");
         assert!(kept.contains(&"fuzz/Cargo.lock".to_owned()), "{kept:?}");
         let steps = crate::tutorial_steps::steps(&root).unwrap();
-        assert!(!steps.is_empty());
+        assert_ne!(steps.len(), 0);
         for step in steps {
             let lock = format!("{}/{step}/{LOCK}", crate::tutorial_steps::STEPS);
             assert!(kept.contains(&lock), "{lock} missing from {kept:?}");

@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3921 — Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories
@@ -90,14 +90,14 @@ ticket's CI step); if not, nothing to do (3920 maps it to `lint`).
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask update-locks -p serde_json --precise <v>` moves `serde_json` in every kept lock that holds it, and `tutorial-steps --check` passes after.
-- [ ] A lock where another package would move fails with its path and the packages, unless `--allow-others`, and leaves every lock as it was before the run.
-- [ ] `-p <name>@<version>` moves the locks holding that version and lists, without failing, a lock holding the name at another version.
-- [ ] CI's `lint` job fails on a tutorial step's lock that holds a crate under an advisory (shown once on a scratch branch, its run linked in the completion notes).
-- [ ] The `dependency-upkeep` skill names `update-locks`, and `sync-agent-skills.ps1 -Check` passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `cargo xtask update-locks -p serde_json --precise <v>` moves `serde_json` in every kept lock that holds it, and `tutorial-steps --check` passes after.
+- [x] A lock where another package would move fails with its path and the packages, unless `--allow-others`, and leaves every lock as it was before the run.
+- [x] `-p <name>@<version>` moves the locks holding that version and lists, without failing, a lock holding the name at another version.
+- [x] CI's `lint` job fails on a tutorial step's lock that holds a crate under an advisory (shown once on a scratch branch, its run linked in the completion notes).
+- [x] The `dependency-upkeep` skill names `update-locks`, and `sync-agent-skills.ps1 -Check` passes.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -107,3 +107,37 @@ ticket's CI step); if not, nothing to do (3920 maps it to `lint`).
 
 ## Completion notes
 
+- `crates/xtask/src/locks.rs`: `kept_locks` (3920 wasn't done, so it is
+  added here; 3920's clause now says to use it), `tracked_locks` and
+  `packages` (the `toml` crate). The checkout's kept locks are the root's,
+  `fuzz/`'s, the ten steps', `research/ecs/`'s and
+  `tools/export-check/lune-cafe/`'s; the three under
+  `site/tutorial-steps/locks/` have no manifest and are rewritten by
+  `tutorial-steps --locks`, but are saved and written back with the rest.
+- `crates/xtask/src/update_locks.rs`: `cargo update -p <spec>` in each
+  kept lock holding it, then `tutorial-steps --locks` and `--check`. A
+  refusal doesn't stop at the first lock: every refused lock is named
+  before all are written back. `name@version` matches a partial version
+  as cargo does (`serde_json@1.0` matches 1.0.154). A spec no kept lock
+  holds fails (`no kept lock holds <spec>`) rather than doing nothing.
+  The cargo and tutorial steps are passed in, so the tests drive refusals
+  and cargo errors in a temporary folder.
+- Run on the checkout: `-p serde_json --precise 1.0.155` moved the root,
+  `fuzz/` and the ten steps (and the three source locks) with
+  `tutorial-steps --check` passing, and `--precise 1.0.157` moved them
+  back; `-p serde --precise 1.0.228` was refused in every lock for
+  `serde_core` and `serde_derive`, and `git status` showed no lock
+  changed.
+- CI: `ci.yml`'s `lint` job installs `cargo-deny` with the
+  `taiki-e/install-action` pin it uses for `cargo-machete`, and checks
+  each `site/tutorial/*/` step's advisories against the root's
+  `deny.toml`, every step before failing. Shown on the scratch draft PR
+  #868 (the 02-board group's locks at `serde_json` 1.0.154): `lint` failed on exactly the five 02-board steps
+  (https://github.com/ibasho-corp/shuyi-engine/actions/runs/48729740022/job/149795959130).
+- The `dependency-upkeep` skill's *An `advisory` issue* step 1 and
+  step 3 (*A requirement change*) name `update-locks`.
+
+Book: none, `cargo xtask` is repository tooling; the book teaches no lock upkeep.
+Skills: none, no schema, template, format or problem code changed; the skill pack (`skills/`) teaches games, not this repository's upkeep.
+No break: `xtask` is not published.
+Follow-ups: none

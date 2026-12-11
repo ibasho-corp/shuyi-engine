@@ -25,9 +25,10 @@ fn options(text: &str) -> Options {
 fn lock(packages: &[(&str, &str)]) -> String {
     let mut text = String::from("version = 4\n");
     for (name, version) in packages {
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             "\n[[package]]\nname = \"{name}\"\nversion = \"{version}\"\n"
-        ));
+        );
     }
     text
 }
@@ -124,7 +125,7 @@ fn the_specs_own_move_is_no_other_package() {
     let spec = Spec::parse("serde_json").unwrap();
     let before = set(&[("serde_json", "1.0.154"), ("a", "1.0.0")]);
     let after = set(&[("serde_json", "1.0.157"), ("a", "1.0.0")]);
-    assert!(others_moved(&spec, &before, &after).is_empty());
+    assert_eq!(others_moved(&spec, &before, &after), Vec::<String>::new());
 }
 
 #[test]

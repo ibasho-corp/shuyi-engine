@@ -11,6 +11,7 @@
 //! a refused run leaves nothing to commit.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -270,7 +271,7 @@ fn move_locks(
             .collect();
         let mut note = format!("{lock}: {} now {}", spec.name, now.join(", "));
         if !others.is_empty() {
-            note.push_str(&format!(" (and {})", others.join(", ")));
+            let _ = write!(note, " (and {})", others.join(", "));
         }
         notes.push(note);
     }
