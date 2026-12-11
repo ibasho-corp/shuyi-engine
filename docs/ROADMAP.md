@@ -348,7 +348,8 @@ also on disk, so losing it loses nothing.
 1. **Harnesses first, tier 2.** The studio rides on Claude Code, Codex
    and Cursor: skills, MCP, and plugins and mods that change the
    harness's own UI and behaviour (3721), not skills and MCP alone.
-   Tickets 2923 (the architecture), 2925, 3701–3721 and 3729–3733.
+   Tickets 2923 (the architecture), 2925, 3701–3721, 3729–3733 and
+   3766 (the free tools beside it).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, 3718, is parked.
 
