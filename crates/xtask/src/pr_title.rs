@@ -136,7 +136,8 @@ impl Shell {
 ///   the command can then be told from its body.
 /// - In PowerShell: a backslash is a plain character (a path's), a doubled
 ///   quote inside quotes is one quote, parentheses open no scope, and a
-///   here-string (`@'`, `@"`) makes the whole command `None`.
+///   here-string (`@'`, `@"`) or a typographic quote (`‘’‚‛“”„`, which
+///   PowerShell reads as quotes) makes the whole command `None`.
 fn tokens(command: &str, shell: Shell) -> Option<Vec<Token>> {
     let bash = shell == Shell::Bash;
     let mut tokens = Vec::new();
@@ -186,6 +187,8 @@ fn tokens(command: &str, shell: Shell) -> Option<Vec<Token>> {
                 }
             }
             '@' if !bash && matches!(chars.clone().next(), Some('\'' | '"')) => return None,
+            // PowerShell's typographic quotes delimit as `'` and `"` do.
+            '\u{2018}'..='\u{201E}' if !bash => return None,
             '<' if bash && chars.clone().next() == Some('<') => {
                 end(&mut tokens, &mut text, &mut in_word, &mut readable);
                 chars.next();
@@ -431,7 +434,7 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<P
             words.push(token);
             continue;
         };
-        guarded |= words.iter().any(opens_a_block);
+        guarded |= words.first().is_some_and(opens_a_block);
         if let Some(step) = step(&words) {
             located.push((step, here.clone().filter(|_| !branch_moved)));
         } else {
@@ -476,10 +479,19 @@ const BLOCK_WORDS: [&str; 17] = [
     "esac", "switch", "function", "try", "catch",
 ];
 
-/// Whether a word opens or closes a block: a keyword, or a brace.
+/// Whether a command's first word opens or closes a block: a keyword, or a
+/// word starting with a brace (`{`, `{Set-Location`, `}`). Only the first
+/// word is read: a later one is an argument (`echo for`).
 fn opens_a_block(token: &Token) -> bool {
     matches!(token, Token::Word { text, .. }
-        if BLOCK_WORDS.contains(&text.as_str()) || text.contains(['{', '}']))
+        if BLOCK_WORDS.contains(&text.as_str()) || text.starts_with(['{', '}']))
+}
+
+/// Whether a word stands before a command's own word: a keyword or a lone
+/// brace (`then`, `do`, `{`).
+fn before_the_command(token: &Token) -> bool {
+    matches!(token, Token::Word { text, .. }
+        if BLOCK_WORDS.contains(&text.as_str()) || text.chars().all(|c| matches!(c, '{' | '}')))
 }
 
 /// The commands that move the directory.
@@ -494,8 +506,15 @@ const CDS: [&str; 8] = [
     "Pop-Location",
 ];
 
-/// What one command's words do to where the steps after it run.
+/// What one command's words do to where the steps after it run. Only the
+/// command's own word is read as a command (`git`, `cd`), after any keyword
+/// or brace before it: an argument never is (`cd git`, `echo cd`).
 fn moves(words: &[Token], here: Option<&Path>) -> Move {
+    // A command behind a keyword or a brace (`then cd x`, `{Set-Location
+    // x}`, `do git switch y`) may not run: its move can't be followed, and
+    // a branch's is taken as made.
+    let behind = words.first().is_some_and(opens_a_block);
+    let words = &words[words.iter().take_while(|w| before_the_command(w)).count()..];
     // Each word without its braces (`{Set-Location`, `x}`).
     let texts: Vec<&str> = words
         .iter()
@@ -504,23 +523,16 @@ fn moves(words: &[Token], here: Option<&Path>) -> Move {
             Token::Sep(_) => "",
         })
         .collect();
-    // A command behind a keyword or a brace (`then cd x`, `{Set-Location
-    // x}`, `do git switch y`) may not run: its move can't be followed, and
-    // a branch's is taken as made.
-    let behind = words.first().is_some_and(opens_a_block);
-    if let Some(at) = texts.iter().position(|word| *word == "git") {
-        return if moves_the_branch(&texts[at + 1..]) {
-            Move::Branch
-        } else {
-            Move::Stays
-        };
-    }
-    if texts.iter().skip(1).any(|word| CDS.contains(word))
-        || (behind && texts.first().is_some_and(|word| CDS.contains(word)))
-    {
-        return Move::Lost;
-    }
     match texts.as_slice() {
+        ["git", rest @ ..] => {
+            if moves_the_branch(rest) {
+                Move::Branch
+            } else {
+                Move::Stays
+            }
+        }
+        ["gh", "pr", "checkout", ..] => Move::Branch,
+        [first, ..] if behind && CDS.contains(first) => Move::Lost,
         ["popd" | "Pop-Location", ..] => Move::Lost,
         [
             "cd" | "chdir" | "pushd" | "Set-Location" | "sl" | "Push-Location",
@@ -539,12 +551,6 @@ fn moves(words: &[Token], here: Option<&Path>) -> Move {
                 ) if !text.starts_with('~') => Move::To(here.join(native_path(text))),
                 _ => Move::Lost,
             }
-        }
-        _ if texts
-            .windows(3)
-            .any(|three| three == ["gh", "pr", "checkout"]) =>
-        {
-            Move::Branch
         }
         _ => Move::Stays,
     }

@@ -137,7 +137,9 @@ None.
   heredoc's delimiter keeps the quotes bash keeps. A PowerShell command
   (the hook's `tool_name`) is read by PowerShell's rules: a backslash is
   a path's, `''` and `""` inside quotes are one quote, parentheses keep
-  no directory, and a here-string makes the hook silent (CodeRabbit's
+  no directory, and a here-string or a typographic quote makes the hook
+  silent. Only a command's own word (after any keyword or brace) is read
+  as `git`, `cd` or a block's keyword, never an argument (CodeRabbit's
   reviews).
 - `cargo xtask pr-title "<title>" [--branch <b>]`, `--note [--branch
   <b>]` and `--hook` in `main.rs`, its header list and its usage.

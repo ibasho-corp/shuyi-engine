@@ -414,6 +414,51 @@ fn a_cd_in_a_block_that_may_not_run_reads_no_branch() {
 }
 
 #[test]
+fn only_a_commands_own_word_is_read_as_a_command() {
+    // From `t3917-y`; a directory ending in `other` is on `t3918-y`.
+    // An argument `for` opens no block: the `cd` is still followed.
+    assert!(
+        refusal(&answer_in_worktrees(
+            "echo for; cd ../other; gh pr create -t '[3917] x'"
+        ))
+        .is_some()
+    );
+    assert!(
+        refusal(&answer_in_worktrees(
+            "echo '{'; cd ../other; gh pr create -t '[3917] x'"
+        ))
+        .is_some()
+    );
+    // A directory named `git`, or an argument `cd`, moves no branch.
+    assert_eq!(
+        answer_in_worktrees("cd git/other && gh pr create -t '[3918] x'"),
+        ""
+    );
+    assert!(
+        refusal(&answer_in_worktrees(
+            "echo cd ../other; gh pr create -t '[3918] x'"
+        ))
+        .is_some()
+    );
+    assert!(
+        refusal(&answer_in_worktrees(
+            "echo git switch t3918-y; gh pr create -t '[3918] x'"
+        ))
+        .is_some()
+    );
+}
+
+#[test]
+fn a_powershell_typographic_quote_leaves_the_hook_silent() {
+    for command in [
+        "gh pr create -t \u{2018}[3918] x\u{2019}",
+        "gh pr create -t \u{201C}[3918] x\u{201D}",
+    ] {
+        assert_eq!(steps_in(command, Shell::PowerShell), vec![], "{command}");
+    }
+}
+
+#[test]
 fn a_git_bash_drive_path_is_read_on_windows() {
     let path = native_path("/d/shuyi");
     if cfg!(windows) {
