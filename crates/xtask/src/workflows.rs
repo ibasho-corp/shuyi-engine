@@ -132,13 +132,22 @@ fn check_rust_cache(at: &str, with: Option<&Mapping>) -> Vec<String> {
         )),
     }
     if let Some(workspaces) = input("workspaces") {
-        let key = match input("shared-key") {
-            Some(shared) if !shared.trim().is_empty() => shared,
-            _ => input("key").unwrap_or_default(),
+        // The keys the step may run under. A `shared-key:` made only of
+        // expressions may evaluate empty, and rust-cache then uses `key:`.
+        let key = input("key").unwrap_or_default();
+        let keys = match input("shared-key") {
+            Some(shared) if !shared.trim().is_empty() => {
+                if split_expressions(&shared).1.trim().is_empty() {
+                    vec![shared, key]
+                } else {
+                    vec![shared]
+                }
+            }
+            _ => vec![key],
         };
-        let keyed = matrix_names(&key);
+        let keyed: Vec<Vec<String>> = keys.iter().map(|key| matrix_names(key)).collect();
         for name in matrix_names(&workspaces) {
-            if !keyed.contains(&name) {
+            if keyed.iter().any(|names| !names.contains(&name)) {
                 errors.push(format!(
                     "{at}: `workspaces:` names `matrix.{name}`, which its key \
                      doesn't: its legs would overwrite each other's cache"
@@ -249,17 +258,42 @@ fn split_top_level<'a>(text: &'a str, operator: &str) -> Vec<&'a str> {
 /// `matrix.<name>` or `matrix['<name>']`, sorted, once each. Text outside
 /// an expression is literal, so it names none.
 fn matrix_names(text: &str) -> Vec<String> {
-    let mut names = Vec::new();
-    let mut rest = text;
-    while let Some(open) = rest.find("${{") {
-        let inside = &rest[open + "${{".len()..];
-        let (expression, after) = inside.split_once("}}").unwrap_or((inside, ""));
-        names.extend(matrix_references(expression));
-        rest = after;
-    }
+    let (expressions, _) = split_expressions(text);
+    let mut names: Vec<String> = expressions
+        .into_iter()
+        .flat_map(matrix_references)
+        .collect();
     names.sort();
     names.dedup();
     names
+}
+
+/// `text`'s expressions (`${{ … }}`, without the braces) and its literal
+/// text outside them. An expression ends at the first `}}` outside its
+/// single-quoted strings (a `''` inside one is a quote, and toggles twice).
+fn split_expressions(text: &str) -> (Vec<&str>, String) {
+    let mut expressions = Vec::new();
+    let mut literal = String::new();
+    let mut rest = text;
+    while let Some(open) = rest.find("${{") {
+        literal.push_str(&rest[..open]);
+        let inside = &rest[open + "${{".len()..];
+        let mut quoted = false;
+        let mut end = None;
+        for (at, c) in inside.char_indices() {
+            if c == '\'' {
+                quoted = !quoted;
+            } else if !quoted && inside[at..].starts_with("}}") {
+                end = Some(at);
+                break;
+            }
+        }
+        let end = end.unwrap_or(inside.len());
+        expressions.push(&inside[..end]);
+        rest = inside.get(end + "}}".len()..).unwrap_or("");
+    }
+    literal.push_str(rest);
+    (expressions, literal)
 }
 
 /// The matrix values one expression names, by `.` or by `['…']`.
@@ -489,6 +523,33 @@ mod tests {
             ["os", "step"]
         );
         assert_eq!(matrix_names("tutorial-matrix.step"), Vec::<String>::new());
+        // A `}}` inside a quoted string doesn't end the expression.
+        assert_eq!(
+            matrix_names(
+                "${{ fromJSON('{\"paths\":{\"a\":\"one\",\"b\":\"two\"}}').paths[matrix.step] }}"
+            ),
+            ["step"]
+        );
+        assert_eq!(matrix_names("${{ format('it''s }}', matrix.os) }}"), ["os"]);
+    }
+
+    #[test]
+    fn a_shared_key_of_expressions_alone_may_be_empty_so_the_key_names_it_too() {
+        let fallback_missing = errors(&rust_cache(&format!(
+            "{}\nworkspaces: ${{{{ matrix.step }}}}\nkey: tutorial\nshared-key: ${{{{ matrix.step }}}}",
+            save_if()
+        )));
+        assert_eq!(fallback_missing.len(), 1, "{fallback_missing:?}");
+        let both = errors(&rust_cache(&format!(
+            "{}\nworkspaces: ${{{{ matrix.step }}}}\nkey: step-${{{{ matrix.step }}}}\nshared-key: ${{{{ matrix.step }}}}",
+            save_if()
+        )));
+        assert_eq!(both, Vec::<String>::new());
+        let literal_prefix = errors(&rust_cache(&format!(
+            "{}\nworkspaces: ${{{{ matrix.step }}}}\nkey: tutorial\nshared-key: step-${{{{ matrix.step }}}}",
+            save_if()
+        )));
+        assert_eq!(literal_prefix, Vec::<String>::new());
     }
 
     #[test]

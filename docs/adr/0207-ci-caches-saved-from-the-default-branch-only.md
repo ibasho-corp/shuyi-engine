@@ -56,7 +56,10 @@ nothing.
 4. **A key names each matrix value its `workspaces:` names**, so legs
    that build different workspaces don't overwrite each other's cache.
    The effective key is `shared-key:` when set and not empty (the pinned
-   rust-cache then ignores `key:`, `src/config.ts`), `key:` otherwise.
+   rust-cache then ignores `key:`, `src/config.ts`), `key:` otherwise; a
+   `shared-key:` made only of expressions may evaluate empty, so then
+   both must name it. A matrix value is named inside a `${{ }}`, as
+   `matrix.<name>` or `matrix['<name>']`.
 5. **The guard:** `cargo xtask check-workflows`
    (`crates/xtask/src/workflows.rs`) reads every workflow file that
    `check-pins` reads, parses it, and fails on a step that breaks 1, 2
