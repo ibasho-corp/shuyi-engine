@@ -12,7 +12,14 @@ rules:
       # a run can't re-run itself. It checks out main's code, never the run's,
       # runs nothing of it, and reads its logs and matrix.json as data; its
       # token may only re-run that run (`actions: write`, `contents: read`).
-      - flaky-rerun.yml:11
+      - flaky-rerun.yml:16
+      # The retitle's re-run (ticket 3927) decides on CI's completion, as a
+      # run can't be re-run while it runs. Its `completed` job checks out only
+      # scripts/pr-title-rerun.sh, from the default branch, with no
+      # credentials, and reads the run, its jobs and their annotations as
+      # data; its token may only re-run that run (`actions: write`,
+      # `contents: read`).
+      - pr-title.yml:26
   unpinned-images:
     ignore:
       # export.yml (ticket 3050; the engine's copy and the template's) builds

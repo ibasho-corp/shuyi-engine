@@ -45,7 +45,10 @@ name: Changes
 # changes the crates' code or what builds them (`crates/**`, the root
 # `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`), or the other engines'
 # words the job holds to their doc aliases (`site/data/engine-terms.toml`,
-# ticket 3413). Always 'true' on other events.
+# ticket 3413), or the lists the job holds the types to
+# (`tools/exhaustive.ron`, `tools/constructors.ron`, ticket 3933: a list
+# changed alone is compared with the base's too). Always 'true' on other
+# events.
 #
 # `assets` is narrower (ticket 2020, the fuzz jobs): a pull request that
 # changes what the fuzz targets build or check: the crates they fuzz
@@ -68,7 +71,7 @@ on:
         description: "'true' unless the event is a pull request that only changes docs-only paths"
         value: ${{ jobs.detect.outputs.code }}
       crates:
-        description: "'true' unless the event is a pull request that changes no crate, Cargo.toml, Cargo.lock, rust-toolchain.toml or site/data/engine-terms.toml"
+        description: "'true' unless the event is a pull request that changes no crate, Cargo.toml, Cargo.lock, rust-toolchain.toml, site/data/engine-terms.toml, tools/exhaustive.ron or tools/constructors.ron"
         value: ${{ jobs.detect.outputs.crates }}
       sound:
         description: "'true' unless the event is a pull request or a push that changes nothing the sound parity gates cover"
@@ -129,7 +132,7 @@ jobs:
           while IFS= read -r path; do
             [ -z "$path" ] && continue
             case "$path" in
-              crates/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|site/data/engine-terms.toml) crates=true ;;
+              crates/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|site/data/engine-terms.toml|tools/exhaustive.ron|tools/constructors.ron) crates=true ;;
             esac
             case "$path" in
               crates/assets/*|crates/core/*|crates/script/*|fuzz/*|Cargo.lock|deny.toml|.github/workflows/fuzz.yml|.github/workflows/changes.yml|.github/workflows/ci.yml) assets=true ;;

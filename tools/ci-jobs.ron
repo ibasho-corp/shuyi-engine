@@ -28,6 +28,8 @@
         "eval": (seconds: 1155),
         "exercises": (seconds: 280),
         "export": (seconds: 795),
+        "export-linux": (seconds: 504),
+        "export-web": (seconds: 582),
         "fuzz": (seconds: 228),
         "lint": (seconds: 60, alone: Some("the host of the checks that build nothing: alone they report in a minute, where as steps of `checks` they would wait about six")),
         "mcp-client": (seconds: 198),

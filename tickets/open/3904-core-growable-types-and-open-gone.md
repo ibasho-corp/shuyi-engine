@@ -77,6 +77,11 @@ breaking versions; how the types meet it is technical.
   the head's file refuses an `open` key: `check` still reads the base's
   with a reader that takes its `open` lists, since the base (`main`) has
   them until this PR merges.
+- **From 3933 (done):** each type argued out of `open` sits under a
+  reason that `cargo xtask api` checks (`exhaustive::reasons`), never
+  under its `// Not argued yet` marker, which refuses a path the base
+  listed `open`; removing the `open` kind drops that reader's skip of
+  `open` lists too.
 - Each constructor added follows ADR-0151, and each name is US-spelled
   (ADR-0170, `cargo xtask api-text --check`).
 - The book's chapter on public types and `skills/`' text on building

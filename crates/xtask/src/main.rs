@@ -1698,6 +1698,10 @@ fn annotation(warning: &str) -> String {
     format!("::warning::{text}")
 }
 
+// The retitle's re-run (ticket 3927): tests of a script and workflows only.
+#[cfg(test)]
+mod pr_title_rerun;
+
 #[cfg(test)]
 mod tests {
     use super::annotation;
