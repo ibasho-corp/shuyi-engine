@@ -1,0 +1,62 @@
+// What `cargo xtask conflict-report` learned from the replayed ticket PR
+// pairs before 2026-11-29 (ticket 3599), read by `cargo xtask tickets conflicts`
+// before its priors and the seeded `lift_words` of tools/resources.ron:
+// - per file both PRs changed, the share in permille of those pairs that
+//   conflicted in it, and their count (`support`);
+// - per word both tickets said before the work, its lift over the base
+//   rate (permille of it), its support and its rate (`p_permille`): the
+//   words whose conflicts are unlikely by chance, and the seeded words.
+// Only with support of at least 4. Written by
+// `cargo xtask conflict-report --write-weights`: do not edit.
+(
+    report: "2026-12-11",
+    learned_before: "2026-11-29",
+    paths: [
+        (path: ".cargo/mutants.toml", permille: 0, support: 5),
+        (path: ".claude/skills/run-gates/SKILL.md", permille: 111, support: 18),
+        (path: ".claude/skills/work-ticket/SKILL.md", permille: 111, support: 9),
+        (path: ".github/workflows/ci.yml", permille: 78, support: 38),
+        (path: "AGENTS.md", permille: 0, support: 4),
+        (path: "Cargo.lock", permille: 90, support: 11),
+        (path: "README.md", permille: 600, support: 5),
+        (path: "crates/app/src/lib.rs", permille: 0, support: 8),
+        (path: "crates/assets/src/pack.rs", permille: 875, support: 8),
+        (path: "crates/assets/src/pack/snapshots/shuyi_assets__pack__tests__a_pack_of_a_stored_a_compressed_and_a_baked_file_is_pinned.snap", permille: 0, support: 4),
+        (path: "crates/assets/src/pack/snapshots/shuyi_assets__pack__tests__the_binary_form_of_every_engine_kind_is_pinned_by_the_pack_version.snap", permille: 142, support: 7),
+        (path: "crates/assets/src/pack/tests.rs", permille: 166, support: 6),
+        (path: "crates/assets/tests/golden/formats.ron", permille: 250, support: 12),
+        (path: "crates/cli/schemas/versions.json", permille: 1000, support: 8),
+        (path: "crates/cli/src/contract.rs", permille: 125, support: 8),
+        (path: "crates/cli/src/export/playdate.rs", permille: 0, support: 4),
+        (path: "crates/cli/src/lib.rs", permille: 166, support: 6),
+        (path: "crates/cli/src/template/plans.golden", permille: 375, support: 8),
+        (path: "crates/ui/src/ctx.rs", permille: 166, support: 6),
+        (path: "crates/xtask/Cargo.toml", permille: 1000, support: 4),
+        (path: "crates/xtask/src/api.rs", permille: 100, support: 10),
+        (path: "crates/xtask/src/api/tests.rs", permille: 0, support: 5),
+        (path: "crates/xtask/src/gates.rs", permille: 125, support: 8),
+        (path: "crates/xtask/src/main.rs", permille: 111, support: 18),
+        (path: "docs/README.md", permille: 0, support: 7),
+        (path: "docs/ROADMAP.md", permille: 57, support: 140),
+        (path: "docs/adr/README.md", permille: 890, support: 73),
+        (path: "docs/contract.md", permille: 136, support: 22),
+        (path: "docs/formats.md", permille: 0, support: 23),
+        (path: "docs/platform-backends.md", permille: 0, support: 17),
+        (path: "examples/hello-grid/README.md", permille: 0, support: 4),
+        (path: "site/content/learn/book/assets-and-formats.md", permille: 0, support: 4),
+        (path: "site/content/learn/book/frame-and-skins.md", permille: 125, support: 8),
+        (path: "site/content/learn/book/saves-and-settings.md", permille: 0, support: 4),
+        (path: "site/content/learn/book/targets-and-export.md", permille: 117, support: 17),
+        (path: "tickets/open/2739-a-real-time-grid-the-arcade-template-part-and-a-snake-example.md", permille: 0, support: 6),
+        (path: "tools/sound-parity/footprint.ron", permille: 90, support: 11),
+        (path: "tools/unestimated-tickets.txt", permille: 111, support: 9),
+    ],
+    words: [
+        (word: "contract", lift_permille: 1813, support: 62, p_permille: 274),
+        (word: "golden", lift_permille: 2833, support: 7, p_permille: 428),
+        (word: "pack", lift_permille: 1290, support: 41, p_permille: 195),
+        (word: "schema", lift_permille: 2066, support: 16, p_permille: 312),
+        (word: "skin", lift_permille: 1322, support: 10, p_permille: 200),
+        (word: "sprite", lift_permille: 3306, support: 8, p_permille: 500),
+    ],
+)

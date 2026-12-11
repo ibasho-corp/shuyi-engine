@@ -263,19 +263,14 @@ pub fn pair(a: &Footprint, b: &Footprint, resources: &Resources) -> Verdict {
 
     let covered = |entry: &str| shared_globs.iter().any(|glob| inside(entry, glob));
     for file in files.iter().filter(|f| !covered(f)) {
-        terms.push(match resources.learned.path(file) {
-            Some(learned) => {
-                let (p, n) = (learned.permille, learned.support);
-                (
-                    p,
-                    format!("both write {file} ({p}, learned over {n} pairs)"),
-                )
-            }
-            None => {
-                let p = file_permille(file);
-                (p, format!("both write {file} ({p})"))
-            }
-        });
+        let (p, why) = if let Some(learned) = resources.learned.path(file) {
+            let p = learned.permille;
+            (p, format!("{p}, learned over {} pairs", learned.support))
+        } else {
+            let p = file_permille(file);
+            (p, p.to_string())
+        };
+        terms.push((p, format!("both write {file} ({why})")));
     }
     // Folders and globs: the broader of each overlap, the outermost once.
     let mut keys: Vec<&str> = Vec::new();

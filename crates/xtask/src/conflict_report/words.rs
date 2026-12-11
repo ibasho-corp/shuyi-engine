@@ -19,8 +19,20 @@ use super::{MIN_SUPPORT, Pair, replay};
 /// The least letters of a word.
 pub const MIN_LETTERS: usize = 3;
 
-/// The chance under which a word's conflicts are taken as no chance: of
-/// as many or more at the base rate, binomially, 1 in this many.
+/// The most tickets, in permille of those with text, that say a word the
+/// weights learn. A word more say is the language of tickets, not of what
+/// one touches: long tickets share more of such words and conflict more,
+/// so each of them lifts a little, significantly, and many together hold
+/// almost every pair apart (the report to 2026-12-11: 92% of the later
+/// half, at the base rate's precision).
+pub const MOST_SAID_PERMILLE: usize = 100;
+
+/// The chance under which the learned words' conflicts are taken as no
+/// chance: of as many or more at the base rate, binomially, 1 in this many
+/// for the whole table, so 1 in this many times the words tested for each
+/// (Bonferroni). Per word, thousands of words tested let a few through by
+/// luck, as `together` was on the report to 2026-12-11: 8 of 10 pairs
+/// conflicted on the earlier half, none of 4 on the later.
 pub const CHANCE_ONE_IN: u32 = 1000;
 
 /// The words of `text`.
@@ -31,7 +43,7 @@ pub fn words_of(text: &str) -> BTreeSet<String> {
         .filter(|w| {
             !w.starts_with('-')
                 && !w.ends_with('-')
-                && !w.chars().any(|c| c.is_numeric())
+                && !w.chars().any(char::is_numeric)
                 && w.chars().filter(|c| c.is_alphabetic()).count() >= MIN_LETTERS
         })
         .map(str::to_string)
@@ -44,6 +56,8 @@ pub struct WordCount {
     pub word: String,
     pub conflicts: usize,
     pub support: usize,
+    /// The tickets of the pairs' PRs that say it.
+    pub said_by: usize,
 }
 
 /// The words' counts over some pairs.
@@ -53,6 +67,10 @@ pub struct Lifts {
     pub pairs: usize,
     /// How many of them conflicted.
     pub conflicts: usize,
+    /// Their PRs with text.
+    pub texts: usize,
+    /// The words tested for the weights ([`Lifts::tested`]).
+    pub tested: usize,
     /// Each word both tickets of at least one pair say, sorted.
     pub words: Vec<WordCount>,
 }
@@ -64,13 +82,20 @@ impl Lifts {
         (word.conflicts * self.pairs * 1000) / (word.support * self.conflicts).max(1)
     }
 
-    /// Whether `word`'s conflicts are unlikely by chance: its support is at
-    /// least [`MIN_SUPPORT`], and as many conflicts or more at the base
-    /// rate come less than once in [`CHANCE_ONE_IN`].
+    /// Whether `word` is tested for the weights: at most
+    /// [`MOST_SAID_PERMILLE`] of the tickets say it, and its support is at
+    /// least [`MIN_SUPPORT`].
+    pub fn tested(&self, word: &WordCount) -> bool {
+        word.said_by * 1000 <= self.texts * MOST_SAID_PERMILLE && word.support >= MIN_SUPPORT
+    }
+
+    /// Whether `word` is one the weights learn: it is tested, and as many
+    /// conflicts or more at the base rate come less than once in
+    /// [`CHANCE_ONE_IN`] times the words tested.
     pub fn significant(&self, word: &WordCount) -> bool {
-        word.support >= MIN_SUPPORT
+        self.tested(word)
             && upper_tail(word.conflicts, word.support, self.conflicts, self.pairs)
-                < 1.0 / f64::from(CHANCE_ONE_IN)
+                < 1.0 / (f64::from(CHANCE_ONE_IN) * float(self.tested.max(1)))
     }
 }
 
@@ -148,8 +173,15 @@ pub fn word_lifts<'a>(
         .iter()
         .map(|n| (*n, said(&texts[n], &candidates)))
         .collect();
+    let mut said_by: BTreeMap<&str, usize> = BTreeMap::new();
+    for word in says.values().flatten() {
+        *said_by.entry(word).or_default() += 1;
+    }
     let mut counts: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
-    let mut lifts = Lifts::default();
+    let mut lifts = Lifts {
+        texts: numbers.len(),
+        ..Lifts::default()
+    };
     for pair in pairs {
         let conflict = !pair.conflicted.is_empty();
         lifts.pairs += 1;
@@ -166,8 +198,10 @@ pub fn word_lifts<'a>(
             word: word.to_string(),
             conflicts,
             support,
+            said_by: said_by[word],
         })
         .collect();
+    lifts.tested = lifts.words.iter().filter(|w| lifts.tested(w)).count();
     lifts
 }
 
@@ -183,9 +217,12 @@ pub fn ticket_before(dir: &Path, squash: &str, ticket: &str) -> Option<String> {
     .ok()?;
     let prefix = format!("{ticket}-");
     let path = listing.split('\0').find(|path| {
-        path.rsplit('/')
-            .next()
-            .is_some_and(|name| name.starts_with(&prefix) && name.ends_with(".md"))
+        path.rsplit('/').next().is_some_and(|name| {
+            name.starts_with(&prefix)
+                && Path::new(name)
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("md"))
+        })
     })?;
     replay::git(dir, &["show", &format!("{parent}:{path}")]).ok()
 }

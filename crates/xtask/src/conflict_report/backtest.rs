@@ -255,11 +255,10 @@ pub fn precision_text(backtest: &Backtest, to: &str) -> String {
     let mut out = format!(
         "// The precision of each kind of reason `cargo xtask tickets conflicts` gives\n\
          // for an `apart`, measured on the later half of the replayed pairs (ticket\n\
-         // 3571), with the weights learned on the earlier half\n\
-         // (tools/conflict-weights.ron, ticket 3599): of the pairs it held apart\n\
-         // (`support`), the share in permille that conflicted. An `apart` is\n\
-         // `trusted` when its kind is at 500 or more and,\n\
-         // for an `Exclusive` resource, that resource's own support is at least 4.\n\
+         // 3571), with the weights learned on the earlier half (ticket 3599): of the\n\
+         // pairs it held apart (`support`), the share in permille that conflicted. An\n\
+         // `apart` is `trusted` when its kind is at 500 or more and, for an\n\
+         // `Exclusive` resource, that resource's own support is at least 4.\n\
          // Written by `cargo xtask conflict-report --write-precision`: do not edit.\n\
          (\n    report: {},\n    reasons: [\n",
         ron_string(to)

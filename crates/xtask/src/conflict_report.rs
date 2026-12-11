@@ -736,9 +736,21 @@ pub struct Options {
     pub since: Option<String>,
     pub json: bool,
     pub clone: Option<String>,
-    pub write_fixture: bool,
-    pub write_precision: bool,
-    pub write_weights: bool,
+    pub write: Writes,
+}
+
+/// The files the command writes, each its `--write-` flag.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Writes {
+    pub fixture: bool,
+    pub precision: bool,
+    pub weights: bool,
+}
+
+impl Writes {
+    fn any(self) -> bool {
+        self.fixture || self.precision || self.weights
+    }
 }
 
 impl Options {
@@ -749,9 +761,9 @@ impl Options {
         while let Some(arg) = rest.next() {
             match arg.as_str() {
                 "--json" => options.json = true,
-                "--write-fixture" => options.write_fixture = true,
-                "--write-precision" => options.write_precision = true,
-                "--write-weights" => options.write_weights = true,
+                "--write-fixture" => options.write.fixture = true,
+                "--write-precision" => options.write.precision = true,
+                "--write-weights" => options.write.weights = true,
                 "--since" => {
                     let date = rest.next()?;
                     week_of(date)?;
@@ -763,7 +775,7 @@ impl Options {
         }
         // The fixture, the precisions and the weights are the whole
         // history's: a report from a day on never replaces them.
-        let writes = options.write_fixture || options.write_precision || options.write_weights;
+        let writes = options.write.any();
         (options.since.is_none() || !writes).then_some(options)
     }
 }
@@ -853,10 +865,10 @@ pub fn report_on(
         &priors.lift_words,
         &weights,
     );
-    if options.write_weights {
+    if options.write.weights {
         write(root, WEIGHTS, &weights.text())?;
     }
-    if options.write_fixture {
+    if options.write.fixture {
         history.tracked.clone_from(&repo_facts.tracked);
         history.crates.clone_from(&repo_facts.crates);
         history.commit_areas = repo_facts
@@ -869,7 +881,7 @@ pub fn report_on(
             .collect();
         write(root, FIXTURE, &fixture_text(&history))?;
     }
-    if options.write_precision {
+    if options.write.precision {
         write(
             root,
             crate::tickets::conflicts::PRECISION,
@@ -895,7 +907,7 @@ pub fn report_on(
 /// ticket, and each PR's words before the work, by number: of the PRs in
 /// `history`'s pairs, read in `clone` at the parent of their squash
 /// commits, the boilerplate of `template` stripped.
-type Befores = (
+type TextsBefore = (
     HashMap<String, (Vec<String>, String)>,
     HashMap<u64, BTreeSet<String>>,
 );
@@ -905,7 +917,7 @@ fn before_the_work(
     prs: &[TicketPr],
     history: &History,
     template: &str,
-) -> Befores {
+) -> TextsBefore {
     let numbers: BTreeSet<u64> = history.pairs.iter().flat_map(|p| [p.a, p.b]).collect();
     let wanted: Vec<&TicketPr> = prs.iter().filter(|p| numbers.contains(&p.number)).collect();
     let files = par_map(&wanted, |pr| {

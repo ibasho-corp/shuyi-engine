@@ -570,9 +570,11 @@ fn the_report_replays_a_repository_and_writes_its_fixture_and_precisions() {
     let _ = fs::remove_dir_all(&clone_dir);
     let options = Options {
         clone: Some(clone_dir.to_string_lossy().into_owned()),
-        write_fixture: true,
-        write_precision: true,
-        write_weights: true,
+        write: Writes {
+            fixture: true,
+            precision: true,
+            weights: true,
+        },
         ..Options::default()
     };
     let url = dir.to_string_lossy().into_owned();
@@ -595,9 +597,7 @@ fn the_report_replays_a_repository_and_writes_its_fixture_and_precisions() {
     // The JSON says the same, from the kept clone.
     let json = Options {
         json: true,
-        write_fixture: false,
-        write_precision: false,
-        write_weights: false,
+        write: Writes::default(),
         ..options
     };
     let out = report_on(&dir, &json, &prs, &url, &|_| Ok(Vec::new())).unwrap();
@@ -644,14 +644,17 @@ fn a_words_lift_is_its_pairs_rate_over_the_base_rate() {
         pair(1, 7, &["a.rs"]),
     ];
     let lifts = words::word_lifts(&pairs, &texts);
-    assert_eq!((lifts.pairs, lifts.conflicts), (8, 2));
+    assert_eq!((lifts.pairs, lifts.conflicts, lifts.texts), (8, 2, 6));
     let word = |w: &str| lifts.words.iter().find(|x| x.word == w).unwrap();
     // "sprites" is counted as "sprite"; "classes" isn't "class" and an
     // `s`, as `says` reads a plural, so #4 and #5 share no word.
     assert!(lifts.words.iter().all(|w| w.word != "sprites"));
     assert!(lifts.words.iter().all(|w| !w.word.starts_with("class")));
     let sprite = word("sprite");
-    assert_eq!((sprite.conflicts, sprite.support), (2, 3));
+    assert_eq!(
+        (sprite.conflicts, sprite.support, sprite.said_by),
+        (2, 3, 4)
+    );
     // (2 / 3) / (2 / 8) = 2.666.
     assert_eq!(lifts.lift_permille(sprite), 2666);
     // Three pairs are under the support the weights need.
@@ -671,6 +674,30 @@ fn a_word_is_learned_only_when_its_conflicts_are_unlikely_by_chance() {
     // Over 20 pairs at 0.5, 10 or more is a bit over half.
     let half = words::upper_tail(10, 20, 1, 2);
     assert!((half - 0.588).abs() < 0.001, "{half}");
+    // 8 of 8 against a base rate of 0.1 (1 in 100 million by chance), said
+    // by 2 of the 20 tickets: a tenth, learned; by 3, too common to say
+    // what a ticket touches.
+    let mut lifts = words::Lifts {
+        pairs: 100,
+        conflicts: 10,
+        texts: 20,
+        tested: 1,
+        words: Vec::new(),
+    };
+    let mut word = words::WordCount {
+        word: "playdate".to_string(),
+        conflicts: 8,
+        support: 8,
+        said_by: 2,
+    };
+    assert!(lifts.significant(&word));
+    word.said_by = 3;
+    assert!(!lifts.significant(&word));
+    // 1 in 1,000 is for the whole table: among a million words tested, 1
+    // in 100 million is luck.
+    word.said_by = 2;
+    lifts.tested = 1_000_000;
+    assert!(!lifts.significant(&word));
 }
 
 /// A history of ten PRs whose earlier half's pairs all say "sprite" and
@@ -699,7 +726,7 @@ fn learning_history() -> (History, HashMap<u64, BTreeSet<String>>) {
 }
 
 #[test]
-fn the_weights_are_the_earlier_halfs_and_write_the_same_twice() {
+fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
     let (history, texts) = learning_history();
     let seeded = resources().lift_words;
     let weights = learn(&history, 4, &texts, &seeded);

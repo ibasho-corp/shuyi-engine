@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["3571"]
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3599 — The conflict report's word lifts, its weights, and the weekly job
@@ -83,13 +83,16 @@ None.
     template's lines are in most tickets of their time, and lift
     nothing.
   - The weights list a word when its support is at least
-    `MIN_SUPPORT` and its conflicts are unlikely by chance: the chance
-    of as many or more at the base rate, binomially, is under 1 in
-    1,000. At support 4, 2 conflicts lift 3.4 at today's base rate,
-    the hold, and about one word in ten of that support gets there by
-    chance; thousands of words have it. A seeded lift word measured
-    over at least `MIN_SUPPORT` pairs is listed too, so its measure
-    replaces the study's.
+    `MIN_SUPPORT`, at most a tenth of the tickets say it
+    (`words::MOST_SAID_PERMILLE`), and its conflicts are unlikely by
+    chance: the chance of as many or more at the base rate, binomially,
+    is under 1 in 1,000 for the whole table, so 1 in 1,000 times the
+    words tested for each (`words::CHANCE_ONE_IN`). At support 4, 2
+    conflicts lift 3.4 at today's base rate, the hold, and about one
+    word in ten of that support gets there by chance; thousands of
+    words have it. A seeded lift word measured over at least
+    `MIN_SUPPORT` pairs is listed too, so its measure replaces the
+    study's.
   - `pair`, through `Resources`: a listed word lifting over 1000 is a
     lift word (held at `hold_lift_permille`, else a term at its
     `p_permille`); one at or under 1000 is none, seeded or not; a word
@@ -127,17 +130,17 @@ docs 50).
 
 ## Acceptance criteria
 
-- [ ] The word table lists `sprite` with its lift and support, and the
+- [x] The word table lists `sprite` with its lift and support, and the
       notes compare it with the study's 4.8 over 13 pairs.
-- [ ] `--write-weights` is stable across runs, and 3568's `pair` reads
+- [x] `--write-weights` is stable across runs, and 3568's `pair` reads
       it: a test on a fixed weights file changes a pair's score.
-- [ ] The backtest prints the later half scored with the learned
+- [x] The backtest prints the later half scored with the learned
       weights beside the priors.
-- [ ] The workflow runs on `workflow_dispatch` and writes the summary.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The workflow runs on `workflow_dispatch` and writes the summary.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -146,11 +149,82 @@ docs 50).
 - Integration: the text before the work read at a parent commit in a
   temporary repository.
 
-## Progress
-
-- Steps 1 and 2: the word table (`conflict_report/words.rs`), the
-  weights (`tickets/weights.rs`, `Resources::learned`), `pair` reading
-  them, and the backtest's learned row are done and tested. Next: run the
-  report on the history and write `tools/conflict-weights.ron`.
-
 ## Completion notes
+
+Done on 2026-12-11.
+
+- **The text before the work** (`conflict_report/words.rs`):
+  `ticket_before` reads the ticket's file in `tickets/open/` at the
+  parent of its PR's squash commit in the bare clone;
+  `footprint::parse_ticket` (split out of `read_ticket`) and
+  `footprint::text_of` (now public) strip it. `words_of` and
+  `word_lifts` count each word as the ticket's *How the words are read
+  and chosen* says.
+- **The report's `## Words`**: the 30 words that lift most with support
+  of at least 4, then the seeded words, and each seeded word against the
+  study. On the history to 2026-12-11 (1,604 replayed pairs, 226
+  conflicted; 1,305 pairs whose two tickets had text before the work,
+  207 conflicted, 15.8%): `sprite` lifts 2.10 over 21 pairs, against the
+  study's 4.8 over 13; `skin` 1.32 over 19 (study 3.1 over 16),
+  `schema` 1.98 over 35 (2.8 over 18), `golden` 2.01 over 47 (2.3 over
+  11), `contract` 1.35 over 135 (2.1 over 72), `pack` 1.07 over 76 (2.0
+  over 100). Every seeded word lifts less over more pairs than the study
+  measured.
+- **The weights** (`tickets/weights.rs`, `tools/conflict-weights.ron`):
+  `--write-weights` writes the earlier half's, 38 files and the 6 seeded
+  words re-measured; no other word passes the chance bar on this
+  history. `read_repo` reads the file into `Resources::learned`, and
+  `pair` and `predict` read it through `Resources::lift_words_in_use`
+  and `Weights::path`. Two runs wrote the same bytes (weights,
+  precisions and report).
+- **The backtest**, later half (783 pairs with text, 116 conflicted):
+  priors recall 0.344, precision 0.202, held 0.252; learned weights
+  recall 0.413, precision 0.207, held 0.295.
+- **The workflow** `.github/workflows/conflict-report.yml`: Mondays at
+  05:00 UTC and on `workflow_dispatch`, `contents: read` and
+  `pull-requests: read`, the report as the job summary. zizmor 1.31.1
+  finds nothing, the pedantic persona included; actionlint neither.
+
+Deviations:
+
+- **The predictor reads the text before the work** where the clone has
+  it, else `tickets/done/` as 3571 did, so the priors' rows compare with
+  the learned row on one text. It changed 3571's measures: `Exclusive`
+  held 35 pairs apart, not 169, as the done tickets' notes name the
+  contract's files the work changed.
+- **The reasons' precisions are measured with the learned weights**, as
+  `tickets conflicts` now runs, and `tools/conflict-precision.ron` is
+  written again (the **Out** line left 3571's mechanism alone, not its
+  numbers): `Exclusive` 171 over 35, `Word` 176 over 17, `Score` 216
+  over 180. None reaches 500. The `work-ticket` skill's §1 numbers
+  follow.
+- **Two bars added to the words after the first runs** (technical,
+  settled later than planned): with a word learned at 1 in 1,000 per
+  word, 49 words were learned, `when`, `already` and `through` among
+  them (long tickets share them and conflict more), and the learned
+  weights held 91.6% of the later half apart at a precision of 0.158.
+  With the most-said cut (a tenth of the tickets), 11 were, and
+  `together` (8 of 10 earlier, 0 of 4 later) held the conflict check's
+  own tickets apart. With the chance taken for the whole table, the
+  result above.
+- `pr-size` counts the weights file as generated, as 3571's two files,
+  and the sound give-up's record (`give_up::HISTORY`, and CI's
+  `sound-give-up` grep) keeps it as it keeps 3571's fixture: it lists
+  `tools/sound-parity/footprint.ron`'s learned rate.
+- `tools/resources.ron`'s comments said 3599's weights replace the
+  resources' rates: this ticket's scope is per file and per word, so
+  3941 learns them, and the comments name it.
+- Where it would split cleanly: the workflow and the docs row from the
+  rest (about 80 lines); 1,411 counted lines.
+
+Coordinated: told 3924, 3933, 3925 and the advisory #861 session of the
+files (no overlap answered).
+
+Follow-ups: 3941
+
+Book: none, `cargo xtask` only: no public item of a published crate
+changed.
+Skills: none, no schema, template, format or problem code changed.
+Sound parity: none, the gates are unchanged: the give-up keeps one more
+file of measured history, as it keeps the fixture.
+Nick input: none.
