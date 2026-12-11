@@ -565,6 +565,11 @@ tickets above and the amendments to open tickets its PR lists:
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
 | 3913 | Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
 | 3914 | Research: the coordination tools show their worth over the 50 PRs after #830, and each that doesn't pay becomes advisory or is cut |
+| 3918 | A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI |
+| 3919 | An advisory CI finds before the weekly check gets its issue first, and the dependency-upkeep skill says how |
+| 3920 | A preflight at a ticket's start finds advisories and red jobs on main before the first push |
+| 3921 | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
+| 3922 | The advisory check runs daily, not weekly |
 | 3763 | A smoke run that never reaches the docs is a break; the grade skips what the host can't run; two runs |
 | 3814 | Every walk over a `.dlg` scene's steps names every kind of step |
 | 3815 | A warning from a game's check is a warning everywhere: printed as one, decided through one helper |
