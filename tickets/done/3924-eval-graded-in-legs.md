@@ -200,6 +200,13 @@ docs 60).
   `reference::command` end to end with a recording maker and runner
   (`Recorder`), not only `grade::grade`, so it shows the template grade
   inside `--with-template` runs no gate, `Web` or `Export`.
+- From review (CodeRabbit): `--with-template` refuses `--out` and
+  `--template-out` naming one folder, no result folder may be under
+  `target/eval/` (each grade makes its games there again, removing what
+  was there), and the plain template is made in
+  `target/eval/template/<id>`, so the reference's game stays beside it
+  (tests: `no_result_folder_may_be_under_the_games_each_grade_makes_again`
+  and the recording test).
 - Leg times, CI run 48734384941 (the PR's first push, a330cc889), every
   leg cold ("No cache found": no `eval-<i>` cache had been saved yet, and
   `main` keeps none until 3923), beside the old single job's 31.2

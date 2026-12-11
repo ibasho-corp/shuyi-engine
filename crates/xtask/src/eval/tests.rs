@@ -429,10 +429,58 @@ fn shard_and_with_template_parse_and_are_refused_where_they_mean_nothing() {
             &["--all", "--with-template", "--template-only"],
             "--with-template",
         ),
+        // The template's result would replace the reference's.
+        (
+            &[
+                "--all",
+                "--with-template",
+                "--template-out",
+                "./eval-results",
+            ],
+            "--template-out",
+        ),
+        (
+            &[
+                "--all",
+                "--with-template",
+                "--out",
+                "r",
+                "--template-out",
+                "r",
+            ],
+            "--template-out",
+        ),
     ] {
         let error = reference::Options::parse(&args(wrong)).unwrap_err();
         assert!(error.contains(says), "{wrong:?}: {error}");
     }
+    // One folder for both is fine when no template is graded.
+    let alone = ["--all", "--template-out", "eval-results"];
+    assert!(reference::Options::parse(&args(&alone)).is_ok());
+}
+
+#[test]
+fn no_result_folder_may_be_under_the_games_each_grade_makes_again() {
+    let args = |a: &[&str]| -> Vec<String> { a.iter().map(|s| (*s).to_owned()).collect() };
+    let root = Path::new("/repo");
+    let options = |a: &[&str]| reference::Options::parse(&args(a)).unwrap();
+    let held = |a: &[&str]| reference::results_outside_games(root, &options(a));
+    assert_eq!(held(&["--all", "--with-template"]), Ok(()));
+    let error = held(&["snake", "--out", "target/eval/base/snake/results"]).unwrap_err();
+    assert!(
+        error.starts_with("--out target/eval/base/snake/results"),
+        "{error}"
+    );
+    let into = [
+        "snake",
+        "--with-template",
+        "--template-out",
+        "./target/eval/x",
+    ];
+    assert!(held(&into).unwrap_err().starts_with("--template-out"));
+    // Without --with-template, --template-out isn't written.
+    assert_eq!(held(&["snake", "--template-out", "target/eval/x"]), Ok(()));
+    assert_eq!(held(&["snake", "--out", "target/evals"]), Ok(()));
 }
 
 #[test]
@@ -593,7 +641,7 @@ fn with_template_grades_the_template_on_check_and_scenes_alone_and_holds_it_to_f
     assert_eq!(reference::command(&root, &args, &maker, &runner), 1);
     let log = log.into_inner().unwrap();
     let last_new = (log.iter())
-        .rposition(|c| c.contains(" new ") && c.contains("grade"))
+        .rposition(|c| c.contains(" new ") && c.contains("template"))
         .unwrap();
     let template = &log[last_new + 1..];
     assert!(
@@ -623,6 +671,9 @@ fn with_template_grades_the_template_on_check_and_scenes_alone_and_holds_it_to_f
     assert_eq!(names, ["Check", "Scene 1"]);
     assert_eq!(written["limits"][0], "only the Check and Scene checks ran");
     assert!(root.join("eval-results/t.json").is_file());
+    // The reference's game stays beside the template's.
+    assert!(root.join("target/eval/grade/t/shuyi.ron").is_file());
+    assert!(root.join("target/eval/template/t/shuyi.ron").is_file());
     let _ = fs::remove_dir_all(&root);
 }
 

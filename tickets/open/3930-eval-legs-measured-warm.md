@@ -48,19 +48,26 @@ None.
   `eval-2` and `eval-3` caches (`gh api
   "repos/ibasho-corp/shuyi-engine/actions/caches?ref=refs/heads/main"`),
   measure each leg over at least three runs that restored them.
-- `cargo xtask ci-jobs --measure` writes `tools/ci-jobs.ron`'s `eval`
-  row (its longest leg) from those runs.
-- If the longest leg is over 16 minutes warm, deal the tasks over four
-  legs (`shard: [1, 2, 3, 4]`, `--shard <i>/4`, the job's name `eval
-  (<i>/4)`), and measure again.
+- `tools/ci-jobs.ron`'s `eval` row (its longest leg) from those runs
+  alone: `cargo xtask ci-jobs --measure --runs <n> --branch <this
+  ticket's branch>`, its runs pushed only after `main`'s caches were
+  saved, each with every `eval (<i>/3)` leg run and its rust-cache step
+  logging a restored cache (checked in each leg's log first). A run that
+  skipped `eval`, or restored no cache, is left out by pushing again
+  until `n` such runs are the branch's last.
+- If the longest leg is over 16 minutes warm, a fourth leg would not help:
+  three tasks over four legs leave each on a leg of its own. Instead, the
+  slow leg's work is divided. Write a ticket (`write-ticket`) that grades
+  the plain templates in a leg of their own (`--template-only` on `Check`
+  and the scenes, all tasks, apart from the references' legs), with the
+  measured times, and link it from the notes.
 
 **Out (do not do):**
 - The caches' policy: 3923.
 - When `eval` runs: 3553.
 - What the eval grades.
 
-**Estimated size:** about 30 lines (the ledger's row, the notes, and
-the matrix if a fourth leg is needed).
+**Estimated size:** about 30 lines (the ledger's row and the notes).
 
 ## Implementation steps
 
@@ -68,13 +75,14 @@ the matrix if a fourth leg is needed).
 2. Measure at least three runs, and write each leg's time in the
    completion notes, beside 3924's cold ones above.
 3. Write `tools/ci-jobs.ron`'s `eval` row with `cargo xtask ci-jobs
-   --measure`.
-4. Over 16 minutes: the fourth leg, and measure again.
+   --measure --runs <n> --branch <this branch>` over those runs.
+4. Over 16 minutes: the ticket that divides the slow leg's work.
 
 ## Acceptance criteria
 
 - [ ] Each leg's warm time over at least three runs is in the notes, and
-      the longest is 16 minutes or less.
+      the longest is 16 minutes or less, or a ticket divides the slow
+      leg's work.
 - [ ] `tools/ci-jobs.ron`'s `eval` row is the measured longest leg.
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.

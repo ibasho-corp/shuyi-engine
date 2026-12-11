@@ -63,7 +63,8 @@ cargo xtask eval-reference --all
 It makes two games with `shuyi new --template <template> --name <name>`
 on this checkout: `target/eval/grade/<id>`, which an `Overlay` is laid
 over (a `Project` is graded where it is), and `target/eval/base/<id>`,
-the base. They build in `target/eval-build`, unless `CARGO_TARGET_DIR`
+the base; a plain template is made in `target/eval/template/<id>`, and
+no result folder may be under `target/eval/`. They build in `target/eval-build`, unless `CARGO_TARGET_DIR`
 says where. It writes `eval-results/<id>.json` (`--out`). `--all`
 grades every task with a reference that waits for nothing, lists the
 ones that wait, and warns of a ticket they wait for that is done.
@@ -72,7 +73,7 @@ show that a task's checks can fail. `--with-template` grades each task's
 plain template after its reference, on `Check` and the `Scene` checks
 alone, into `eval-template/<id>.json` (`--template-out`), and fails the
 task unless `Check` passes on it and there is a `Scene` and every one
-fails. `--shard <i>/<n>` grades the `i`th of `n` shares of `--all`'s
+fails; `--out` and `--template-out` must be two folders. `--shard <i>/<n>` grades the `i`th of `n` shares of `--all`'s
 tasks, dealt round-robin by id: CI grades them in three legs, each
 `cargo xtask eval-reference --all --shard <i>/3 --with-template`, so a
 new task joins a leg with no list to keep (ticket 3924). An overlay's `Cargo.toml` may name the

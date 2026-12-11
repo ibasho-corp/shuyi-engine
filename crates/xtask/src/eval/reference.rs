@@ -6,7 +6,8 @@
 //! job makes its games ([`skills::make_game`]): `target/eval/grade/<id>`,
 //! which an `Overlay` reference is laid over (a `Project` one is graded
 //! where it is), and `target/eval/base/<id>`, the base its lines are
-//! counted over. They build in [`BUILD`] with no incremental cache, unless
+//! counted over; a plain template is made in `target/eval/template/<id>`.
+//! No result folder may be under `target/eval/`. They build in [`BUILD`] with no incremental cache, unless
 //! `CARGO_TARGET_DIR` says where ([`skills::runners`]). The result is
 //! `<out>/<id>.json`, [`grade::to_file`]'s.
 //!
@@ -127,6 +128,12 @@ impl Options {
         if with_template && template_only {
             return Err("--with-template or --template-only, not both".to_owned());
         }
+        if with_template && same_folder(&out, &template_out) {
+            return Err(
+                "--out and --template-out name one folder: the template's result would replace the reference's"
+                    .to_owned(),
+            );
+        }
         Ok(Self {
             id,
             out,
@@ -136,6 +143,39 @@ impl Options {
             shard,
         })
     }
+}
+
+/// `p` without its `.` components: `./x/./y` is `x/y`.
+fn plain(p: &Path) -> PathBuf {
+    (p.components())
+        .filter(|c| *c != std::path::Component::CurDir)
+        .collect()
+}
+
+/// Whether the folders `a` and `b` are one, by their components (`./x` is
+/// `x`).
+fn same_folder(a: &Path, b: &Path) -> bool {
+    plain(a) == plain(b)
+}
+
+/// Nothing if no result folder `options` names, from `root`, is under
+/// [`GAMES`], whose games each grade makes again (removing what was there);
+/// or the one that is.
+pub fn results_outside_games(root: &Path, options: &Options) -> Result<(), String> {
+    let games = root.join(GAMES);
+    let mut folders = vec![("--out", &options.out)];
+    if options.with_template {
+        folders.push(("--template-out", &options.template_out));
+    }
+    for (flag, dir) in folders {
+        if plain(&root.join(dir)).starts_with(&games) {
+            return Err(format!(
+                "{flag} {}: under {GAMES}/, whose games each grade makes again",
+                dir.display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// The `shard`th share of `picked`: sorted by id, the `k`th task (from 0)
@@ -342,6 +382,10 @@ pub fn command(root: &Path, args: &[String], maker: &dyn Runner, runner: &dyn Ru
             return UNGRADED;
         }
     };
+    if let Err(e) = results_outside_games(root, &options) {
+        eprintln!("eval-reference: {e}");
+        return UNGRADED;
+    }
     let all = match tasks(root) {
         Ok(all) => all,
         Err(errors) => {
@@ -470,8 +514,11 @@ fn grade_one(
         return Err(why);
     }
     let games = root.join(GAMES);
+    // The plain template is made apart from the reference's game, so both
+    // stay to look at after `--with-template`.
+    let graded_in = if template_only { "template" } else { "grade" };
     let (game, base) = (
-        games.join("grade").join(&task.id),
+        games.join(graded_in).join(&task.id),
         games.join("base").join(&task.id),
     );
     let made = |dir: &Path| skills::make_game(root, dir, &task.template, &task.name, maker);
