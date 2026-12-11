@@ -107,7 +107,10 @@ pub enum PrState {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pr {
     pub number: u32,
+    /// Its head branch when it is this repository's, else empty.
     pub branch: String,
+    /// Its head branch's name wherever it lives: a fork's too.
+    pub head: String,
     pub state: PrState,
     pub title: String,
 }
@@ -301,15 +304,14 @@ fn judge<'a>(
     let here = Some(repository);
     // Its branch: its worktree's own when known, which then alone finds its
     // ticket and PRs. The harness's first name for it, and the `prNumber`
-    // it keeps, may be an earlier ticket's, merged since.
+    // it keeps, may be an earlier ticket's, merged since: with a live
+    // branch, `prNumber` counts only for a PR whose head (a fork's too)
+    // has that branch's name.
     let branch = live.or(session.branch.as_deref()).unwrap_or_default();
-    let by_number = live.is_none();
+    let numbered = |pr: &Pr| session.pr == Some(pr.number) && live.is_none_or(|b| pr.head == b);
     let prs: Option<Vec<&Pr>> = repository.prs.as_ref().map(|prs| {
         prs.iter()
-            .filter(|pr| {
-                (!branch.is_empty() && pr.branch == branch)
-                    || (by_number && session.pr == Some(pr.number))
-            })
+            .filter(|pr| (!branch.is_empty() && pr.branch == branch) || numbered(pr))
             .collect()
     });
     let Some(ticket) = ticket_of(session, branch, repository, prs.as_deref()) else {
@@ -772,7 +774,7 @@ fn parse_prs(lines: &str, slug: &str) -> Result<Vec<Pr>, String> {
         // name matches no session's branch, but its number is still the
         // PR a session's `prNumber` may name.
         let branch = if row.repo.as_deref() == Some(slug) {
-            row.branch
+            row.branch.clone()
         } else {
             String::new()
         };
@@ -784,6 +786,7 @@ fn parse_prs(lines: &str, slug: &str) -> Result<Vec<Pr>, String> {
         prs.push(Pr {
             number: row.number,
             branch,
+            head: row.branch,
             state,
             title: row.title,
         });

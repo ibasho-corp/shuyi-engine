@@ -90,6 +90,7 @@ fn pr(number: u32, branch: &str, state: PrState, title: &str) -> Pr {
     Pr {
         number,
         branch: branch.to_string(),
+        head: branch.to_string(),
         state,
         title: title.to_string(),
     }
@@ -686,9 +687,13 @@ fn a_forks_pr_matches_by_number_never_by_branch() {
         "someone/shuyi-engine",
     );
     let prs = parse_prs(&fork, ENGINE).unwrap();
-    assert_eq!(prs, [pr(700, "", PrState::Merged, "[3730] Fork")]);
+    let expected = Pr {
+        head: "t3730-work-say".into(),
+        ..pr(700, "", PrState::Merged, "[3730] Fork")
+    };
+    assert_eq!(prs, [expected]);
     let mut repository = engine();
-    repository.prs = Some(prs);
+    repository.prs = Some(prs.clone());
     let mut s = at(HERE, "t3730-work-say", "Say");
     let repositories = [repository];
     assert_eq!(
@@ -697,6 +702,24 @@ fn a_forks_pr_matches_by_number_never_by_branch() {
     );
     s.pr = Some(700);
     assert_eq!(verdict(&s, &repositories), "done: its PR #700 is merged");
+    // In a worktree of its own, `prNumber` still finds the fork's PR whose
+    // head has the worktree branch's name (the review of #862), and not one
+    // whose head has another's.
+    let mut repository = engine_with_worktree("t3730-work-say");
+    repository.prs = Some(prs);
+    let mut s = at(OWN, "claude/x-1a2b3c", "Say");
+    s.pr = Some(700);
+    assert_eq!(
+        verdict(&s, std::slice::from_ref(&repository)),
+        "done: its PR #700 is merged"
+    );
+    repository
+        .branches
+        .insert(normalize(OWN), "t3730-again".into());
+    assert_eq!(
+        verdict(&s, &[repository]),
+        "tell: ticket 3730 is open, no PR yet"
+    );
 }
 
 #[test]

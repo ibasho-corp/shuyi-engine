@@ -78,7 +78,9 @@ None.
     and a PR matches the live branch only. The harness's branch and its
     `prNumber` may be an earlier ticket's, merged since, so they count
     only for a session with no live branch (a shared worktree, a
-    detached one), which keeps its own `t<NNNN>-` branch.
+    detached one), which keeps its own `t<NNNN>-` branch; with a live
+    branch, `prNumber` still finds a PR whose head, a fork's too, has
+    the live branch's name.
   - `title_ids` reads an id only from a word that is four digits alone,
     or four-digit runs joined by ASCII `-` or `/` (`3717-3718`,
     `3717/3718`); a word joined by `-`, `/` or `_` to letters or to
@@ -104,8 +106,10 @@ None.
    `repository_of` calls it.
 3. In `eligible`, count sessions per worktree root; pass `judge` the
    live branch of a session alone in its worktree.
-4. `judge` matches PRs on either branch; `ticket_of` tries the live
-   branch first.
+4. `judge` uses the live branch alone when there is one: `ticket_of`
+   reads it, PRs match it, and `prNumber` counts only for a PR whose
+   head (a fork's too, `Pr::head`) has its name. With no live branch,
+   the harness's branch and `prNumber` count as before.
 5. `title_ids` over words (alphanumerics, `-`, `_`), as the Scope says.
 6. Update the `work-ticket` skill's sentence: the command reads the
    worktree's own branch too.
