@@ -224,7 +224,7 @@ newer ADR's forward line.
 | [0192](0192-extension-traits-share-the-engines-one-version.md) | The extension traits share the engine's one version, and an outside module states the engine versions it builds with | Accepted |
 | [0193](0193-a-linux-package-starts-through-a-launcher.md) | A Linux package starts through a launcher that names a missing library | Accepted |
 | [0194](0194-a-local-run-reads-a-ticket-branch-by-its-diff.md) | A local run with no title reads a `t<NNNN>-` branch by its diff too | Accepted |
-| [0195](0195-every-exhaustive-type-moved-or-argued-before-release.md) | Before a crate's first release, every exhaustive type is under ADR-0039 or argued, and no rename keeps an alias | Accepted |
+| [0195](0195-every-exhaustive-type-moved-or-argued-before-release.md) | Before a crate's first release, every exhaustive type is under ADR-0039 or argued, and no rename keeps an alias | Accepted; extended by ADR-0209 §1 (an argued type's `//` reason is held by `cargo xtask api`) |
 | [0196](0196-a-frame-keeps-its-items-in-draw-order-by-sort-key.md) | A frame keeps its items in draw order, by a sort key on each sprite and rectangle | Accepted |
 | [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted |
 | [0198](0198-one-type-per-concept-picture-rects-clip-clock-fractions.md) | One type per concept before 1.0: `ImageRect` for a picture's pixels, `PxRect` an alias of the frame's `Rect`, `Ctx::clock_ms` for a clip, and `Fixed<16>` for a fraction | Accepted |
@@ -236,6 +236,7 @@ newer ADR's forward line.
 | [0205](0205-adrs-say-what-they-change-and-govern.md) | ADRs say what they change on the newer ADR, and where they apply on a Governs line; the older ADR's changed-by lines and the index are generated | Accepted |
 | [0207](0207-ci-caches-saved-from-the-default-branch-only.md) | CI's caches are saved from the default branch only, and `check-workflows` keeps it so | Accepted |
 | [0208](0208-a-retitle-re-runs-ci-from-its-completion.md) | A retitle re-runs CI's ticket checks from CI's completion, by the title each job recorded | Accepted |
+| [0209](0209-argued-types-reason-checked.md) | An argued exhaustive type's reason is checked: a comment covers its group, and the types argued before ADR-0195 are marked in a group that only shrinks | Accepted |
 
 <!-- /adr-index -->
 

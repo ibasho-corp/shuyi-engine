@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*21 tickets are left before the first release (2005).*
+*26 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -66,7 +66,12 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled | ready |
 | 3907 | The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line | ready |
 | 3916 | The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run | ready |
+| 3934 | Before the first release, each of shuyi-core's argued exhaustive types says why it can't grow | ready |
+| 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow | ready |
+| 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow | ready |
+| 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
+| 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone | after 3934, 3935, 3936, 3937 |
 <!-- End of the list. -->
 
 The engine does everything the game needs today, from this repository,
@@ -262,7 +267,7 @@ These tickets, in order:
 | 2786 | A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack |
 | 3551 (done) | A release can't be tagged until Visions of Shuyi, pinned to that exact commit, has reported green and this repository's own CI passed on it: cargo xtask game-green reads both |
 | 3556 (done) | Before the first release, the constructor check reads `Result<Self>`, `Option<Self>` and private-field types, no item ships deprecated, and the errors and the contract's answers are under ADR-0039 (the other `open` types: 3901–3904) |
-| 3933 | `cargo xtask api` fails an argued exhaustive type with no `//` reason, and the ones argued before ADR-0195 are marked in a group that only shrinks |
+| 3933 (done) | `cargo xtask api` fails an argued exhaustive type with no `//` reason, and the ones argued before ADR-0195 are marked in a group that only shrinks |
 | 3934 | Before the first release, each of shuyi-core's argued exhaustive types says why it can't grow |
 | 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow |
 | 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow |
