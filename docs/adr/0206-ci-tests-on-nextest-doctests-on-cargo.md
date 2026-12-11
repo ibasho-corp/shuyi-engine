@@ -4,7 +4,8 @@
 - **Date:** 2026-12-11
 - **Related tickets:** 3925 (this), 3923 (the cold compile, the cache),
   2064 (the flaky ledger), 3593 (the ledger of job times)
-- **Governs:** `.config/nextest.toml`
+- **Governs:** `.config/nextest.toml`, `.github/workflows/ci.yml`,
+  `crates/xtask/src/flaky.rs`, `.claude/skills/run-gates/SKILL.md`
 
 ## Context
 
@@ -42,9 +43,11 @@ names a failing test of a job from its log, and read only `cargo test`'s
    --workspace --locked --no-fail-fast --profile ci`, installed as
    `mutants.yml` installs it.
 2. **The doctests on cargo.** A second step runs `cargo test --workspace
-   --locked --doc --no-fail-fast`, with `if: ${{ !cancelled() }}`, so the
-   doctests run after a failing test as they did under `cargo test
-   --no-fail-fast`. Either step fails the leg.
+   --locked --doc --no-fail-fast`, with `if: ${{ !cancelled() &&
+   steps.tests.outcome != 'skipped' }}`, so the doctests run after a
+   failing test as they did under `cargo test --no-fail-fast`, and not
+   when the tests never ran because a setup step failed. Either step
+   fails the leg.
 3. **The `ci` profile** (`.config/nextest.toml`): `fail-fast = false`;
    `retries = 0`, because a retried pass would hide a flake from the
    ledger; `slow-timeout = { period = "60s" }`, which reports a test
@@ -57,8 +60,9 @@ names a failing test of a job from its log, and read only `cargo test`'s
    test group of one thread, `hello-grid-build`, with a high priority,
    so they start first and only one holds a thread at a time.
 4. **The ledger reads both runners.** `flaky::failed_tests` reads
-   nextest's failure lines (`FAIL`, `TIMEOUT`, `SIGSEGV`, `SIGABRT`,
-   `SIGKILL`, `ABORT`, optionally after `TRY <n>`) beside `cargo test`'s,
+   nextest's failure lines (`FAIL`, `TIMEOUT`, `EXECFAIL`, `LEAK-FAIL`,
+   `ABORT` or a signal's name, possibly with `+ LEAK`, optionally after
+   `TRY <n>`) beside `cargo test`'s,
    and names the test by its path without the binary, as the ledger's
    `Test` cells hold it.
 5. **Locally `cargo test` stays.** The local gate (`gates.rs`'s `test`)

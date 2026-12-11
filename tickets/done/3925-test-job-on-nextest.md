@@ -164,8 +164,8 @@ What was done:
   where each profile runs.
 - `flaky::failed_tests` reads nextest's failure lines beside `cargo test`'s:
   ANSI colours stripped, an optional timestamp, `TRY <n> `, the statuses
-  `FAIL`, `TIMEOUT`, `SIGSEGV`, `SIGABRT`, `SIGKILL` and `ABORT`, the
-  `[ <seconds>s]`, and the last word as the test's path (nextest 0.9.152
+  `FAIL`, `TIMEOUT`, `EXECFAIL`, `LEAK-FAIL`, `ABORT` and any signal's
+  name (`SIGSEGV`, …), a `+ LEAK` after the status, the `[ <seconds>s]`, and the last word as the test's path (nextest 0.9.152
   puts a progress counter, `(   2/8387)`, between the binary id and the
   test). Three tests: a nextest log excerpt of every status with the
   closing summary's repeats, coloured and look-alike lines, and a log
@@ -177,6 +177,14 @@ What was done:
   failure (`cargo nextest run -p <crate> --profile ci`); `gates.rs`'s
   `test` gate keeps `cargo test`, with a comment. `tools/ci-jobs.ron`'s
   `test` row is unchanged, as the ticket says.
+
+Deviations: the scope's statuses grew by `EXECFAIL`, `LEAK-FAIL`, every
+`SIG…` name and `FAIL + LEAK`, all nextest's (CodeRabbit's review); and
+the doctest step's condition is `!cancelled() && steps.tests.outcome !=
+'skipped'`, not `!cancelled()` alone, after a run where the Linux setup
+failed (`packages.microsoft.com` answered 403), the tests step was
+skipped, and the doctests ran anyway and failed to link without
+`libudev`.
 
 Tests that failed only under nextest: none. The whole workspace under
 nextest 0.9.152 on Nick's machine (Windows, 24 cores): 8387 passed, 8

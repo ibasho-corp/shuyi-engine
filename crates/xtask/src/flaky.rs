@@ -277,8 +277,9 @@ pub fn load_jobs(failures: &Path) -> Result<Vec<Job>, String> {
 ///
 /// - `cargo test`: `… test a::b ... FAILED`;
 /// - `cargo nextest`: `FAIL [   0.123s] <binary-id> a::b`, the status
-///   `FAIL`, `TIMEOUT`, `SIGSEGV`, `SIGABRT`, `SIGKILL` or `ABORT`, after
-///   `TRY <n> ` when it retries. Its closing summary repeats them.
+///   `FAIL`, `TIMEOUT`, `EXECFAIL`, `LEAK-FAIL`, `ABORT` or a signal's name
+///   (`SIGSEGV`, …), possibly followed by `+ LEAK`, after `TRY <n> ` when
+///   it retries. Its closing summary repeats them.
 ///
 /// Both give the test's path without its binary, as `tools/flaky.ron`'s
 /// `Test` cells hold it.
@@ -307,8 +308,19 @@ fn cargo_test_failure(line: &str) -> Option<&str> {
 }
 
 /// The statuses nextest gives a test that didn't pass (nextest's
-/// `write_status_line`): a failure, a timeout, a signal or an abort.
-const NEXTEST_FAILURES: [&str; 6] = ["FAIL", "TIMEOUT", "SIGSEGV", "SIGABRT", "SIGKILL", "ABORT"];
+/// `write_status_line`): a failure, a timeout, a binary that couldn't run,
+/// a leak counted as a failure, or a Windows abort. A signal is its own
+/// name, [`is_signal`].
+const NEXTEST_FAILURES: [&str; 5] = ["FAIL", "TIMEOUT", "EXECFAIL", "LEAK-FAIL", "ABORT"];
+
+/// A signal's name as nextest writes it for a test it ended: `SIGSEGV`.
+fn is_signal(status: &str) -> bool {
+    status.len() > 3
+        && status.starts_with("SIG")
+        && status[3..]
+            .bytes()
+            .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+}
 
 /// nextest's `[TRY <n> ]<status> [ <seconds>s] <binary-id> a::b`: `a::b`,
 /// the last word. A timestamp may come first.
@@ -327,9 +339,12 @@ fn nextest_failure(line: &str) -> Option<&str> {
         rest = after.trim_start();
     }
     let (status, after) = rest.split_once(' ')?;
-    if !NEXTEST_FAILURES.contains(&status) {
+    if !NEXTEST_FAILURES.contains(&status) && !is_signal(status) {
         return None;
     }
+    // A failure that also leaked a child's handle: `FAIL + LEAK [ …`.
+    let after = after.trim_start();
+    let after = after.strip_prefix("+ LEAK ").unwrap_or(after);
     let (time, after) = after.trim_start().strip_prefix('[')?.split_once(']')?;
     let seconds = time.trim().strip_suffix('s')?;
     if seconds.is_empty() || !seconds.bytes().all(|b| b.is_ascii_digit() || b == b'.') {

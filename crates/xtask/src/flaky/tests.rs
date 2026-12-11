@@ -167,8 +167,13 @@ fn failed_tests_are_read_from_a_nextest_log() {
 2026-12-11T07:01:02.8Z      SIGKILL [   1.000s] shuyi-app audio::killed
 2026-12-11T07:01:02.9Z        ABORT [   1.000s] shuyi-app audio::windows_abort
 2026-12-11T07:01:03.0Z   TRY 2 FAIL [   0.200s] (   5/8387) trails::it net::retried
+2026-12-11T07:01:03.0Z  FAIL + LEAK [   0.300s] (   6/8387) shuyi-guard::hook leaks_and_fails
+2026-12-11T07:01:03.0Z    LEAK-FAIL [   0.300s] (   7/8387) shuyi-guard::hook leaks_only
+2026-12-11T07:01:03.0Z         LEAK [   0.300s] (   8/8387) shuyi-guard::hook leaks_but_passes
+2026-12-11T07:01:03.0Z     EXECFAIL [   0.000s] (   9/8387) shuyi-net::director cant_start
+2026-12-11T07:01:03.0Z       SIGILL [   0.100s] (  10/8387) shuyi-app audio::illegal
 2026-12-11T07:01:03.1Z ────────────
-2026-12-11T07:01:03.2Z      Summary [ 300.000s] 8387 tests run: 8380 passed, 7 failed, 12 skipped
+2026-12-11T07:01:03.2Z      Summary [ 300.000s] 8387 tests run: 8376 passed, 11 failed, 12 skipped
 2026-12-11T07:01:03.3Z         FAIL [   0.123s] (   2/8387) shuyi-core::it rules::fails
 2026-12-11T07:01:03.4Z      TIMEOUT [ 120.003s] (   3/8387) xtask flaky::hangs
 ";
@@ -182,6 +187,10 @@ fn failed_tests_are_read_from_a_nextest_log() {
             "audio::killed",
             "audio::windows_abort",
             "net::retried",
+            "leaks_and_fails",
+            "leaks_only",
+            "cant_start",
+            "audio::illegal",
         ]
     );
 }
@@ -194,6 +203,9 @@ fn nextest_failures_are_read_through_colours_and_nothing_else_is() {
                FAIL [ soon ] shuyi-ui list::no_time\n\
                FAILED [   0.1s] shuyi-ui list::not_a_status\n\
                TRY x FAIL [   0.1s] shuyi-ui list::bad_try\n\
+               SIG [   0.1s] shuyi-ui list::bare_sig\n\
+               SIGsegv [   0.1s] shuyi-ui list::lower_sig\n\
+               FAIL + LEAKY [   0.1s] shuyi-ui list::not_leak\n\
                error: test run failed\n";
     assert_eq!(failed_tests(log), vec!["list::scrolls"]);
 }
