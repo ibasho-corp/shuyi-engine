@@ -54,15 +54,20 @@ helps.
 **A third arm, added 2026-12-11:** the same harness with Shuyi's
 conductor, whose workers start from the engine's full reading list
 (3513's files, about 66k tokens by 2923's recount) instead of 3706's
-context pack (24,576 bytes). It tests, on our own work, what Microsoft's
-Freehand paper found on public benchmarks ("Freehand: The Bitter Lesson
-Comes to Agent Harnesses", arXiv 2612.02442, 2026-12-01): adding a
-harness's prompt and tools back to a minimal harness cost 2.5 to 3.8
-points and 53 to 68% more spend on frontier models, while letting the
-model manage its own context changed only the spend. Our standing rules
-(the layers, the licenses, nothing of the game in the engine) can't be
-inferred from the code as a generic harness's can, so the result may not
-carry over; the third arm says whether it does.
+context pack (24,576 bytes). The two conductor arms share the harness,
+its prompt and tools, the conductor and the skills, and differ only in
+what each worker reads before it starts, so this pair measures that one
+thing: whether a large reading list given up front costs points and
+spend on our own work, as 3706 assumes.
+
+It does not test Microsoft's Freehand finding ("Freehand: The Bitter
+Lesson Comes to Agent Harnesses", arXiv 2612.02442, 2026-12-01) that a
+harness's own prompt and tools cost frontier models 2.5 to 3.8 points
+and 53 to 68% more spend: no arm here varies the harness's prompt or
+tools alone, and the plain-against-conductor pair changes the
+conductor, the skills and the packs together. The finding is only why
+the question is worth asking. An arm that varies the prompt and tools
+alone is 3766's to propose, with Freehand itself as the candidate.
 
 **Either order with 3766:** if 3766 is done, also run the arms its PR
 added to this ticket's scope (Gas Town, Freehand, as Nick picked); if

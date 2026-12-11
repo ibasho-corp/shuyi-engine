@@ -3708,10 +3708,13 @@ touches, Nick answered: "go ahead".
   research first settles whether an app can run on the user's own
   subscription under the vendors' terms on the day; if it can't, the
   mod may be Shuyi Studio's final form, and Nick decides.
-- **Shuyi Crew studies the free tools beside it before it is built
-  further:** Beads, Gas Town and Freehand (3766), in its own words, as
-  2925 did for others' skills.
+- **Shuyi Crew studies the free tools beside it:** Beads, Gas Town and
+  Freehand (3766), in its own words, as 2925 did for others' skills.
+  Its findings amend the Crew tickets Nick picks; no Crew ticket waits
+  on it, since Nick set no order.
 - **The long-horizon eval gains a third arm** (3717): the conductor with
-  workers on the full reading list instead of 3706's context packs, to
-  test on our own work Freehand's finding that a harness's preset
-  prompt and tools cost frontier models points and spend.
+  workers on the full reading list instead of 3706's context packs. It
+  measures what a large up-front reading list costs on our own work;
+  Freehand's finding, that a harness's own prompt and tools cost
+  frontier models points and spend, is why the question is asked, and
+  an arm that tests that finding itself is 3766's to propose.
