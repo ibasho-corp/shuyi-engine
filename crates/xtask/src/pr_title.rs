@@ -408,7 +408,8 @@ fn steps_in(command: &str, shell: Shell) -> Vec<Step> {
 /// (`pushd`, `Set-Location`, …) of the command moved, within its bash
 /// subshell (PowerShell's parentheses keep no directory of their own).
 /// `None` when that can't be told: a `cd` the hook can't follow (`popd`, a
-/// `$` in its path, one in a pipeline or behind `||`), or an earlier `git
+/// `$` in its path, one in a pipeline or behind `||`, one after a block
+/// opened, as `if`'s or a brace's, whose commands may not run), or an earlier `git
 /// switch`, `git checkout`, `git branch -m` or `gh pr checkout`, which moves
 /// the branch even from a subshell.
 fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<PathBuf>)> {
@@ -419,6 +420,9 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<P
     // The directories of the enclosing shells, while in a subshell.
     let mut outer: Vec<Option<PathBuf>> = Vec::new();
     let mut branch_moved = false;
+    // Whether a block has opened (`if`, `for`, `{`, …), whose commands may
+    // not run: from then on a `cd` is never followed.
+    let mut guarded = false;
     let mut located = Vec::new();
     let mut words: Vec<Token> = Vec::new();
     let mut before = Sep::Then;
@@ -427,12 +431,15 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<P
             words.push(token);
             continue;
         };
+        guarded |= words.iter().any(opens_a_block);
         if let Some(step) = step(&words) {
             located.push((step, here.clone().filter(|_| !branch_moved)));
         } else {
             match moves(&words, here.as_deref()) {
                 Move::Stays => {}
-                Move::To(dir) if before != Sep::Apart && after != Sep::Apart => here = Some(dir),
+                Move::To(dir) if !guarded && before != Sep::Apart && after != Sep::Apart => {
+                    here = Some(dir);
+                }
                 Move::To(_) | Move::Lost => here = None,
                 Move::Branch => branch_moved = true,
             }
@@ -462,15 +469,57 @@ enum Move {
     Branch,
 }
 
+/// The words that open or close a block of bash or PowerShell whose
+/// commands may not run.
+const BLOCK_WORDS: [&str; 17] = [
+    "if", "then", "else", "elif", "fi", "for", "foreach", "while", "until", "do", "done", "case",
+    "esac", "switch", "function", "try", "catch",
+];
+
+/// Whether a word opens or closes a block: a keyword, or a brace.
+fn opens_a_block(token: &Token) -> bool {
+    matches!(token, Token::Word { text, .. }
+        if BLOCK_WORDS.contains(&text.as_str()) || text.contains(['{', '}']))
+}
+
+/// The commands that move the directory.
+const CDS: [&str; 8] = [
+    "cd",
+    "chdir",
+    "pushd",
+    "popd",
+    "Set-Location",
+    "sl",
+    "Push-Location",
+    "Pop-Location",
+];
+
 /// What one command's words do to where the steps after it run.
 fn moves(words: &[Token], here: Option<&Path>) -> Move {
+    // Each word without its braces (`{Set-Location`, `x}`).
     let texts: Vec<&str> = words
         .iter()
         .map(|token| match token {
-            Token::Word { text, .. } => text.as_str(),
+            Token::Word { text, .. } => text.trim_matches(['{', '}']),
             Token::Sep(_) => "",
         })
         .collect();
+    // A command behind a keyword or a brace (`then cd x`, `{Set-Location
+    // x}`, `do git switch y`) may not run: its move can't be followed, and
+    // a branch's is taken as made.
+    let behind = words.first().is_some_and(opens_a_block);
+    if let Some(at) = texts.iter().position(|word| *word == "git") {
+        return if moves_the_branch(&texts[at + 1..]) {
+            Move::Branch
+        } else {
+            Move::Stays
+        };
+    }
+    if texts.iter().skip(1).any(|word| CDS.contains(word))
+        || (behind && texts.first().is_some_and(|word| CDS.contains(word)))
+    {
+        return Move::Lost;
+    }
     match texts.as_slice() {
         ["popd" | "Pop-Location", ..] => Move::Lost,
         [
@@ -491,22 +540,24 @@ fn moves(words: &[Token], here: Option<&Path>) -> Move {
                 _ => Move::Lost,
             }
         }
-        ["git", rest @ ..] => {
-            let moves_branch = rest
-                .iter()
-                .any(|word| matches!(*word, "switch" | "checkout"))
-                || rest
-                    .windows(2)
-                    .any(|pair| pair[0] == "branch" && matches!(pair[1], "-m" | "-M" | "--move"));
-            if moves_branch {
-                Move::Branch
-            } else {
-                Move::Stays
-            }
+        _ if texts
+            .windows(3)
+            .any(|three| three == ["gh", "pr", "checkout"]) =>
+        {
+            Move::Branch
         }
-        ["gh", "pr", "checkout", ..] => Move::Branch,
         _ => Move::Stays,
     }
+}
+
+/// Whether `git`'s words `rest` move the branch: `switch`, `checkout`, or
+/// `branch -m`.
+fn moves_the_branch(rest: &[&str]) -> bool {
+    rest.iter()
+        .any(|word| matches!(*word, "switch" | "checkout"))
+        || rest
+            .windows(2)
+            .any(|pair| pair[0] == "branch" && matches!(pair[1], "-m" | "-M" | "--move"))
 }
 
 /// `path` as this system reads it: Git Bash's `/d/x` is `d:/x` on Windows.

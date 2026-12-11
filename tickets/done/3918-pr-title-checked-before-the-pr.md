@@ -131,7 +131,8 @@ None.
   leaves a heredoc's body out (silent when its end can't be found), and
   reads the branch where an earlier `cd` of the command moved, within its
   subshell; after a `cd` it can't follow (`popd`, a `$`, one in a
-  pipeline or behind `||` or `&`), or a `git switch`, `git checkout`,
+  pipeline, behind `||` or `&`, or after a block opened, as `if`'s or
+  a brace's, whose commands may not run), or a `git switch`, `git checkout`,
   `git branch -m` or `gh pr checkout`, only a `--head` is checked. A
   heredoc's delimiter keeps the quotes bash keeps. A PowerShell command
   (the hook's `tool_name`) is read by PowerShell's rules: a backslash is

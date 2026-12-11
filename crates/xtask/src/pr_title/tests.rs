@@ -363,6 +363,57 @@ fn a_cd_whose_reach_cannot_be_told_reads_no_branch() {
 }
 
 #[test]
+fn a_cd_in_a_block_that_may_not_run_reads_no_branch() {
+    // From `t3917-y`; `../other` is on `t3918-y`. Whether the block runs
+    // can't be told, so neither title is checked against a branch.
+    for title in ["[3917] x", "[3918] x"] {
+        for (tool, command) in [
+            (
+                "PowerShell",
+                "gh pr edit --add-label r; if ($false) { (Set-Location ../other) }; gh pr edit -t 'T'",
+            ),
+            (
+                "PowerShell",
+                "if ($x) {Set-Location ../other}; gh pr edit -t 'T'",
+            ),
+            (
+                "PowerShell",
+                "foreach ($d in $ds) { Set-Location $d }; gh pr edit -t 'T'",
+            ),
+            ("Bash", "if false; then cd ../other; fi; gh pr edit -t 'T'"),
+            ("Bash", "{ cd ../other; }; gh pr edit -t 'T'"),
+            (
+                "Bash",
+                "while false; do cd ../other; done; gh pr edit -t 'T'",
+            ),
+            (
+                "Bash",
+                "if true; then :; fi; cd ../other; gh pr edit -t 'T'",
+            ),
+        ] {
+            let command = command.replace('T', title);
+            assert_eq!(answer_in_worktrees_by(tool, &command), "", "{command}");
+        }
+    }
+    // A branch moved in a block is taken as moved.
+    for command in [
+        "if true; then git switch t3918-y; fi; gh pr create -t '[3917] x'",
+        "if true; then gh pr checkout 1; fi; gh pr create -t '[3917] x'",
+        "{ git checkout t3918-y; }; gh pr create -t '[3917] x'",
+    ] {
+        assert_eq!(answer_in_worktrees(command), "", "{command}");
+    }
+    // An unconditional parenthesized `Set-Location` is still followed.
+    assert!(
+        refusal(&answer_in_worktrees_by(
+            "PowerShell",
+            "(Set-Location ../other); gh pr edit -t '[3917] x'"
+        ))
+        .is_some()
+    );
+}
+
+#[test]
 fn a_git_bash_drive_path_is_read_on_windows() {
     let path = native_path("/d/shuyi");
     if cfg!(windows) {
