@@ -184,7 +184,11 @@ the doctest step's condition is `!cancelled() && steps.tests.outcome !=
 'skipped'`, not `!cancelled()` alone, after a run where the Linux setup
 failed (`packages.microsoft.com` answered 403), the tests step was
 skipped, and the doctests ran anyway and failed to link without
-`libudev`.
+`libudev`. A doctest's failure keeps its whole name in
+`failed_tests` (before, `cargo test`'s doctest lines were dropped for the
+spaces in their names), so a doctest that fails beside a listed test
+stops the re-run and is named in the report (CodeRabbit's review; test
+`a_doctest_beside_a_listed_test_stops_the_rerun`).
 
 Tests that failed only under nextest: none. The whole workspace under
 nextest 0.9.152 on Nick's machine (Windows, 24 cores): 8387 passed, 8

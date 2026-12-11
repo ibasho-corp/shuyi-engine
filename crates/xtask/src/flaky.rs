@@ -282,7 +282,11 @@ pub fn load_jobs(failures: &Path) -> Result<Vec<Job>, String> {
 ///   it retries. Its closing summary repeats them.
 ///
 /// Both give the test's path without its binary, as `tools/flaky.ron`'s
-/// `Test` cells hold it.
+/// `Test` cells hold it. A doctest keeps `cargo test`'s whole name
+/// (`crates/core/src/lib.rs - Grid (line 12)`): CI's `test` job runs the
+/// doctests in a step after nextest's, and a doctest that failed beside a
+/// listed test must stop the re-run, and be named in the report, as any
+/// test the ledger doesn't list does.
 pub fn failed_tests(log: &str) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
     for line in log.lines() {
@@ -290,21 +294,22 @@ pub fn failed_tests(log: &str) -> Vec<String> {
         let Some(name) = cargo_test_failure(&line).or_else(|| nextest_failure(&line)) else {
             continue;
         };
-        if !name.is_empty()
-            && !name.contains(char::is_whitespace)
-            && !seen.iter().any(|s| s == name)
-        {
+        if !name.is_empty() && !seen.iter().any(|s| s == name) {
             seen.push(name.to_string());
         }
     }
     seen
 }
 
-/// `cargo test`'s `test a::b ... FAILED`: `a::b`.
+/// `cargo test`'s `test a::b ... FAILED`: `a::b`, or a doctest's
+/// `crates/x/src/lib.rs - Item (line 12)`.
 fn cargo_test_failure(line: &str) -> Option<&str> {
     let rest = line.trim_end().strip_suffix(" ... FAILED")?;
-    let at = rest.rfind("test ")?;
-    Some(&rest[at + "test ".len()..])
+    let at = rest.find("test ")?;
+    let name = &rest[at + "test ".len()..];
+    // A doctest's name is a path, ` - `, the item and its line; a test's
+    // is one word.
+    (!name.contains(char::is_whitespace) || name.contains(" - ")).then_some(name)
 }
 
 /// The statuses nextest gives a test that didn't pass (nextest's

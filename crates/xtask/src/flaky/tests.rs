@@ -147,6 +147,7 @@ fn failed_tests_are_read_from_a_timestamped_log() {
                2026-11-08T17:51:33.2Z test a::c ... FAILED\n\
                2026-11-08T17:51:33.3Z test a::c ... FAILED\n\
                test d ... FAILED\r\n\
+               test a b c ... FAILED\n\
                failures:\n";
     assert_eq!(failed_tests(log), vec!["a::c", "d"]);
 }
@@ -211,14 +212,22 @@ fn nextest_failures_are_read_through_colours_and_nothing_else_is() {
 }
 
 /// A job's log may hold both runners' lines (CI's `test` job runs the
-/// doctests with `cargo test --doc` after nextest), read in order.
+/// doctests with `cargo test --doc` after nextest), read in order. A
+/// doctest keeps its whole name.
 #[test]
 fn both_runners_lines_are_read_from_one_log() {
     let log = "        FAIL [   0.123s] (1/2) shuyi-core::it rules::fails\n\
                test crates/core/src/lib.rs - Grid (line 12) ... FAILED\n\
                test a::b ... FAILED\n\
                \u{1b}[32m        PASS\u{1b}[0m [   0.1s] shuyi-core rules::fails_not\n";
-    assert_eq!(failed_tests(log), vec!["rules::fails", "a::b"]);
+    assert_eq!(
+        failed_tests(log),
+        vec![
+            "rules::fails",
+            "crates/core/src/lib.rs - Grid (line 12)",
+            "a::b"
+        ]
+    );
 }
 
 #[test]
@@ -339,8 +348,27 @@ fn a_listed_job_or_test_matches() {
     other.name = "determinism".into();
     assert_eq!(rerun(&ledger, &[other], 1).0, Rerun::None);
     // Nor is a second failed test beside it.
-    test.failed_tests.push("audio::tests::stops".into());
-    assert_eq!(rerun(&ledger, &[test], 1).0, Rerun::None);
+    let mut second = test.clone();
+    second.failed_tests.push("audio::tests::stops".into());
+    assert_eq!(rerun(&ledger, &[second], 1).0, Rerun::None);
+}
+
+/// A doctest that failed in the step after nextest's, beside a listed
+/// test, is named, so the leg gets no re-run and the report says it.
+#[test]
+fn a_doctest_beside_a_listed_test_stops_the_rerun() {
+    let ledger = ledger(TEST);
+    let mut test = job("test", 2, true);
+    test.failed_tests = failed_tests(
+        "        FAIL [   0.123s] (1/2) shuyi-app audio::tests::starts\n\
+         test crates/app/src/lib.rs - run_game (line 40) ... FAILED\n",
+    );
+    assert_eq!(rerun(&ledger, &[test.clone()], 1).0, Rerun::None);
+    let report = report(&ledger, &[test], 2).join("\n");
+    assert!(
+        report.contains("crates/app/src/lib.rs - run_game (line 40)"),
+        "{report}"
+    );
 }
 
 #[test]
