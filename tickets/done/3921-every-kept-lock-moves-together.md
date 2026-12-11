@@ -141,3 +141,4 @@ Book: none, `cargo xtask` is repository tooling; the book teaches no lock upkeep
 Skills: none, no schema, template, format or problem code changed; the skill pack (`skills/`) teaches games, not this repository's upkeep.
 No break: `xtask` is not published.
 Follow-ups: none
+Coordinated: 3928 (#866 and this PR both edit `.github/workflows/ci.yml`: #866 the `export` job, this one the `lint` job; separate hunks, either lands first and the other merges `main`)
