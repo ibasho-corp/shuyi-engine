@@ -57,6 +57,7 @@
 //! - `cargo xtask tutorial-tries [--check] [<name>...]`
 //! - `cargo xtask exercises [--copy] [<step>...]`
 //! - `cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)`
+//! - `cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]`
 //! - `cargo xtask golden --bless`
 //! - `cargo xtask seed-target --into <worktree>`
 //! - `cargo xtask sound-parity corpus --out <dir> [--oracle]`
@@ -100,6 +101,7 @@ mod layers;
 mod links;
 mod lint_copy;
 mod llms;
+mod locks;
 mod merges;
 mod modules;
 mod no_std;
@@ -121,6 +123,7 @@ mod toolchain;
 mod tries;
 mod trim;
 mod tutorial_steps;
+mod update_locks;
 // A program a test writes and runs: `shuyi-cli`'s helper (ticket 3931).
 #[cfg(test)]
 #[path = "../../cli/src/test_exe.rs"]
@@ -572,6 +575,14 @@ usage:
       differs, naming its first file; --record NN writes the patches of step
       NN and the step after it from the folders as edited; --locks keeps the
       steps' locks after a refresh.
+  cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]
+      Move one crate in every kept lock (ticket 3921): `cargo update -p
+      <spec>` in each tracked Cargo.lock with a Cargo.toml beside it that
+      holds <spec> (a name, or name@version where a lock holds two; a lock
+      holding the name at other versions only is skipped and listed), then
+      tutorial-steps --locks and --check. Fails, naming the lock, when any
+      other package is added, removed or moved, unless --allow-others. On
+      a failure every tracked lock is written back as it was.
   cargo xtask golden --bless
       Write the golden tables (shuyi_assets::golden, ticket 2116): run every
       test with `golden` in its name with SHUYI_BLESS=1, write each table a
@@ -693,6 +704,7 @@ fn main() -> ExitCode {
         Some("tutorial-tries") => tutorial_tries(&root, &args[1..]),
         Some("exercises") => exercises(&root, &args[1..]),
         Some("tutorial-steps") => tutorial_steps(&root, &args[1..]),
+        Some("update-locks") => update_locks(&root, &args[1..]),
         Some("golden") if args[1..] == ["--bless"] => bless(&root),
         Some("sound-parity") => report("sound-parity", &sound_parity::run(&root, &args[1..]), &[]),
         Some("seed-target") => seed_target(&root, &args[1..]),
@@ -1564,6 +1576,24 @@ fn tutorial_steps(root: &Path, args: &[String]) -> ExitCode {
         return ExitCode::FAILURE;
     };
     report("tutorial-steps", &tutorial_steps::run(root, &mode), &[])
+}
+
+/// `update-locks -p <spec> [--precise <version>] [--allow-others]`: one
+/// crate moved in every kept lock.
+fn update_locks(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = update_locks::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    match update_locks::run(root, &options) {
+        Ok(done) => {
+            for line in done {
+                eprintln!("{line}");
+            }
+            report("update-locks", &[], &[])
+        }
+        Err(errors) => report("update-locks", &errors, &[]),
+    }
 }
 
 /// `cli-notices --target <triple> --out <dir>`: `NOTICES.txt` for the
