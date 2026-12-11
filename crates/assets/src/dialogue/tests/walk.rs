@@ -69,6 +69,27 @@ fn walk_visits_every_step_once_in_file_order_with_its_line_and_what_it_is_in() {
 }
 
 #[test]
+fn walk_tells_which_part_of_its_innermost_block_each_step_is_in() {
+    let (scenes, _) = parse_dlg::<Cue>("t.dlg", NESTED);
+    let mut seen = Vec::new();
+    scenes[0].walk(|at| seen.push((kind(at.step), at.line, at.part)));
+    assert_eq!(
+        seen,
+        [
+            ("place", 2, None),
+            ("place", 3, None),
+            ("if", 4, None),
+            ("choice", 5, Some(0)),
+            ("if_test", 7, Some(0)),
+            ("say", 8, Some(0)),
+            ("set", 10, Some(1)),
+            ("narrate", 13, Some(1)),
+            ("narrate", 16, Some(1)),
+        ]
+    );
+}
+
+#[test]
 fn walk_gives_a_block_the_lines_of_its_parts() {
     let (scenes, _) = parse_dlg::<Cue>("t.dlg", NESTED);
     let mut parts = Vec::new();
@@ -186,6 +207,48 @@ fn texts_mut_keeps_the_line_ids_until_they_are_assigned_again() {
     assert_eq!(scene.lines()[0].id, &before);
     scene.assign_line_ids();
     assert_ne!(scene.lines()[0].id, &before);
+}
+
+#[test]
+fn texts_with_ids_mut_gives_each_line_its_id_in_the_order_of_lines_and_a_caption_none() {
+    let src = "\
+@scene s
+@caption rain
+> rain
+@choice
+* earnest: rain
+  @caption rain
+  > rain
+@endchoice
+@end
+";
+    let (mut scenes, errors) = parse_dlg::<Cue>("t.dlg", src);
+    assert_eq!(errors, []);
+    let scene = &mut scenes[0].scene;
+    let ids: Vec<LineId> = scene.lines().iter().map(|l| l.id.clone()).collect();
+    let mut seen = Vec::new();
+    scene.texts_with_ids_mut(|id, text| {
+        seen.push(id.cloned());
+        if id.is_some() {
+            text.push('!');
+        }
+    });
+    let lines: Vec<Option<LineId>> = ids.into_iter().map(Some).collect();
+    assert_eq!(
+        seen,
+        [
+            None,
+            lines[0].clone(),
+            lines[1].clone(),
+            None,
+            lines[2].clone()
+        ]
+    );
+    let texts: Vec<&str> = scene.lines().iter().map(|l| l.text).collect();
+    assert_eq!(texts, ["rain!", "rain!", "rain!"]);
+    let mut captions = Vec::new();
+    scene.texts_mut(|text| captions.push(text.clone()));
+    assert_eq!(captions, ["rain", "rain!", "rain!", "rain", "rain!"]);
 }
 
 // --- The character policy ---------------------------------------------------

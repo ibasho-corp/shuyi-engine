@@ -30,6 +30,11 @@ pub struct StepAt<'a, D> {
     /// Whether it is in a part of an `@if` block (`Step::If` or
     /// `Step::IfTest`, either part), at any depth.
     pub in_if: bool,
+    /// Which part of the innermost block around it the step is in: a
+    /// `@choice`'s option by its place in the menu, from 0; an `@if`
+    /// block's part played when it holds, 0, or its `@else`, 1. `None`
+    /// for a step of the scene itself (depth 0).
+    pub part: Option<usize>,
     /// For a block step, where each of its parts is (a `@choice`'s options;
     /// an `@if` block's part played when it holds, then its `@else`'s):
     /// each option's line is its `* tone: text`. Empty for any other step,
@@ -78,6 +83,7 @@ impl<D> ParsedScene<D> {
             depth: 0,
             in_reply: false,
             in_if: false,
+            part: None,
         };
         walk_steps(&self.scene.steps, &self.lines, inside, &mut f);
     }
@@ -103,6 +109,30 @@ impl<D> Scene<D> {
     pub fn texts_mut(&mut self, mut f: impl FnMut(&mut String)) {
         texts_in_mut(&mut self.steps, &mut |text| f(text.text));
     }
+
+    /// [`Scene::texts_mut`] with each text's line id: `Some` for a line
+    /// (speech, narration, a reply), in the order of [`Scene::lines`], and
+    /// `None` for a caption, which has no id. A pass that keeps something
+    /// per line (a voice plan, a translation) changes the lines alone.
+    ///
+    /// ```
+    /// use shuyi_assets::dialogue::{NoDirective, parse_dlg};
+    ///
+    /// let source = "@scene gate\n@caption Dawn\n> Dawn\n@end\n";
+    /// let (mut scenes, _) = parse_dlg::<NoDirective>("gate.dlg", source);
+    /// let scene = &mut scenes[0].scene;
+    /// scene.texts_with_ids_mut(|id, text| {
+    ///     if id.is_some() {
+    ///         text.push('!');
+    ///     }
+    /// });
+    /// assert_eq!(scene.lines()[0].text, "Dawn!");
+    /// ```
+    pub fn texts_with_ids_mut(&mut self, mut f: impl FnMut(Option<&LineId>, &mut String)) {
+        texts_in_mut(&mut self.steps, &mut |text| {
+            f(text.id.as_deref(), text.text);
+        });
+    }
 }
 
 /// What the steps of a list are inside.
@@ -111,6 +141,7 @@ struct Inside {
     depth: usize,
     in_reply: bool,
     in_if: bool,
+    part: Option<usize>,
 }
 
 /// Calls `f` on each of `steps` (found at `lines`, which are `inside`) and
@@ -138,6 +169,7 @@ fn walk_steps<'a, D>(
             depth: inside.depth,
             in_reply: inside.in_reply,
             in_if: inside.in_if,
+            part: inside.part,
             parts,
         });
         let part = |number: usize| parts.get(number).map_or(&NO_LINES, |p| &p.lines);
@@ -152,6 +184,10 @@ fn walk_steps<'a, D>(
                     ..deeper
                 };
                 for (number, option) in options.iter().enumerate() {
+                    let reply = Inside {
+                        part: Some(number),
+                        ..reply
+                    };
                     walk_steps(&option.steps, part(number), reply, f);
                 }
             }
@@ -165,8 +201,24 @@ fn walk_steps<'a, D>(
                     in_if: true,
                     ..deeper
                 };
-                walk_steps(then, part(0), branch, f);
-                walk_steps(otherwise, part(1), branch, f);
+                walk_steps(
+                    then,
+                    part(0),
+                    Inside {
+                        part: Some(0),
+                        ..branch
+                    },
+                    f,
+                );
+                walk_steps(
+                    otherwise,
+                    part(1),
+                    Inside {
+                        part: Some(1),
+                        ..branch
+                    },
+                    f,
+                );
             }
             _ => {}
         }
@@ -180,6 +232,7 @@ pub(super) fn each_step<'a, D>(steps: &'a [Step<D>], mut f: impl FnMut(&'a Step<
         depth: 0,
         in_reply: false,
         in_if: false,
+        part: None,
     };
     walk_steps(steps, &NO_LINES, inside, &mut |at| f(at.step));
 }
