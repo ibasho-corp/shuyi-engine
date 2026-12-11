@@ -91,7 +91,9 @@ pub struct Entry {
 pub enum Cell {
     /// Any failure of the job of that name (as the jobs API names it).
     Job(String),
-    /// A test of that job that `cargo test` reports `FAILED`.
+    /// A test of that job that `cargo test` reports `FAILED`, or nextest
+    /// `FAIL` (or a timeout, a signal or an abort): its path without the
+    /// binary.
     Test { job: String, name: String },
     /// A mandatory cell of a matrix job's `matrix.json` that didn't pass.
     Matrix { platform: String, check: String },
@@ -229,7 +231,7 @@ pub struct Job {
     pub name: String,
     pub id: u64,
     pub failed: bool,
-    /// The tests its log reports `FAILED`.
+    /// The tests its log reports failing ([`failed_tests`]).
     pub failed_tests: Vec<String>,
     /// A matrix job's mandatory cells that didn't pass, when it left a
     /// matrix: `(platform, check)`.
@@ -269,18 +271,24 @@ pub fn load_jobs(failures: &Path) -> Result<Vec<Job>, String> {
         .collect()
 }
 
-/// The tests `cargo test` reports `FAILED` in a job's log, whose lines may
-/// start with a timestamp: `… test a::b ... FAILED`. Each once, in order.
+/// The tests a job's log reports failing, each once, in order. Its lines may
+/// start with a timestamp and carry ANSI colours. Two runners write them
+/// (ticket 3925):
+///
+/// - `cargo test`: `… test a::b ... FAILED`;
+/// - `cargo nextest`: `FAIL [   0.123s] <binary-id> a::b`, the status
+///   `FAIL`, `TIMEOUT`, `SIGSEGV`, `SIGABRT`, `SIGKILL` or `ABORT`, after
+///   `TRY <n> ` when it retries. Its closing summary repeats them.
+///
+/// Both give the test's path without its binary, as `tools/flaky.ron`'s
+/// `Test` cells hold it.
 pub fn failed_tests(log: &str) -> Vec<String> {
-    let mut seen = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
     for line in log.lines() {
-        let Some(rest) = line.trim_end().strip_suffix(" ... FAILED") else {
+        let line = strip_ansi(line);
+        let Some(name) = cargo_test_failure(&line).or_else(|| nextest_failure(&line)) else {
             continue;
         };
-        let Some(at) = rest.rfind("test ") else {
-            continue;
-        };
-        let name = &rest[at + "test ".len()..];
         if !name.is_empty()
             && !name.contains(char::is_whitespace)
             && !seen.iter().any(|s| s == name)
@@ -289,6 +297,84 @@ pub fn failed_tests(log: &str) -> Vec<String> {
         }
     }
     seen
+}
+
+/// `cargo test`'s `test a::b ... FAILED`: `a::b`.
+fn cargo_test_failure(line: &str) -> Option<&str> {
+    let rest = line.trim_end().strip_suffix(" ... FAILED")?;
+    let at = rest.rfind("test ")?;
+    Some(&rest[at + "test ".len()..])
+}
+
+/// The statuses nextest gives a test that didn't pass (nextest's
+/// `write_status_line`): a failure, a timeout, a signal or an abort.
+const NEXTEST_FAILURES: [&str; 6] = ["FAIL", "TIMEOUT", "SIGSEGV", "SIGABRT", "SIGKILL", "ABORT"];
+
+/// nextest's `[TRY <n> ]<status> [ <seconds>s] <binary-id> a::b`: `a::b`,
+/// the last word. A timestamp may come first.
+fn nextest_failure(line: &str) -> Option<&str> {
+    let mut rest = line.trim();
+    if let Some((first, after)) = rest.split_once(' ')
+        && is_timestamp(first)
+    {
+        rest = after.trim_start();
+    }
+    if let Some(after) = rest.strip_prefix("TRY ") {
+        let (n, after) = after.split_once(' ')?;
+        if n.is_empty() || !n.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        rest = after.trim_start();
+    }
+    let (status, after) = rest.split_once(' ')?;
+    if !NEXTEST_FAILURES.contains(&status) {
+        return None;
+    }
+    let (time, after) = after.trim_start().strip_prefix('[')?.split_once(']')?;
+    let seconds = time.trim().strip_suffix('s')?;
+    if seconds.is_empty() || !seconds.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return None;
+    }
+    // The binary's id, then the test's path (a progress counter may sit
+    // between them).
+    let words: Vec<&str> = after.split_whitespace().collect();
+    if words.len() < 2 {
+        return None;
+    }
+    words.last().copied()
+}
+
+/// A GitHub log line's timestamp: `2026-11-08T17:51:33.1234567Z`.
+fn is_timestamp(word: &str) -> bool {
+    let bytes = word.as_bytes();
+    bytes.len() > 11
+        && bytes[..4].iter().all(u8::is_ascii_digit)
+        && bytes[4] == b'-'
+        && bytes[10] == b'T'
+        && word.ends_with('Z')
+}
+
+/// `line` without its ANSI escape sequences (`ESC [ … <letter>`).
+fn strip_ansi(line: &str) -> std::borrow::Cow<'_, str> {
+    if !line.contains('\u{1b}') {
+        return std::borrow::Cow::Borrowed(line);
+    }
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars();
+    while let Some(c) = chars.next() {
+        if c != '\u{1b}' {
+            out.push(c);
+            continue;
+        }
+        if chars.next() == Some('[') {
+            for c in chars.by_ref() {
+                if ('\u{40}'..='\u{7e}').contains(&c) {
+                    break;
+                }
+            }
+        }
+    }
+    std::borrow::Cow::Owned(out)
 }
 
 /// The mandatory cells that didn't pass, from a `matrix.json`.

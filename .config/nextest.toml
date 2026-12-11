@@ -1,6 +1,18 @@
-# nextest runs only in the PR mutation gate (game ADR-0073); `cargo test`
-# runs everywhere else. The `mutants` profile is chosen there by
-# `NEXTEST_PROFILE=mutants`.
+# nextest runs CI's `test` job (ADR-0206, ticket 3925) and the PR mutation
+# gate (game ADR-0073). Locally, and in CI's other jobs, `cargo test` runs.
+# nextest runs no doctests: `test` runs them after it with `cargo test
+# --doc`. Each profile is chosen with `--profile <name>`, or with
+# `NEXTEST_PROFILE` (the mutation gate's `mutants`).
+
+# CI's `test` job: every test runs, so one leg names every failure, as
+# `cargo test --no-fail-fast` did. No retry: a retried pass would hide a
+# flake from the ledger (`tools/flaky.ron`, which reads nextest's `FAIL`
+# lines). A test past 60 seconds is reported `SLOW`, as `cargo test`
+# reported it, and nothing is ended for it.
+[profile.ci]
+fail-fast = false
+retries = 0
+slow-timeout = { period = "60s" }
 
 # A caught mutant needs one failing test, so the run stops at the first
 # failure and also stops the tests still running, instead of waiting for

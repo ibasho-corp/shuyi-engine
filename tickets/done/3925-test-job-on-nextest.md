@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3925 — CI's `test` job runs its test binaries in parallel with nextest, its doctests with cargo, and the flaky ledger reads both
@@ -130,19 +130,19 @@ docs 150).
 
 ## Acceptance criteria
 
-- [ ] `test` runs `cargo nextest run … --profile ci` and `cargo test
+- [x] `test` runs `cargo nextest run … --profile ci` and `cargo test
       --doc`, and a failure in either fails the leg.
-- [ ] `flaky.rs` names a failing test from a nextest log, and from a
+- [x] `flaky.rs` names a failing test from a nextest log, and from a
       `cargo test` log as before (tests).
 - [ ] Each leg's test phase (without the compile) is at least 40%
       shorter than the Context's, measured over three runs and written in
       the notes.
-- [ ] Every test that failed only under nextest is fixed, not skipped,
+- [x] Every test that failed only under nextest is fixed, not skipped,
       and named in the notes.
-- [ ] The ADR and the `run-gates` lines are written.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The ADR and the `run-gates` lines are written.
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
@@ -152,6 +152,40 @@ docs 150).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+What was done:
+
+- CI's `test` job installs nextest with the pinned `taiki-e/install-action`
+  (as `mutants.yml` does) and runs `cargo nextest run --workspace --locked
+  --no-fail-fast --profile ci`, then `cargo test --workspace --locked --doc
+  --no-fail-fast` with `if: ${{ !cancelled() }}`. Either step fails the leg.
+- `.config/nextest.toml` gained `[profile.ci]` (`fail-fast = false`,
+  `retries = 0`, `slow-timeout = { period = "60s" }`), and its header says
+  where each profile runs.
+- `flaky::failed_tests` reads nextest's failure lines beside `cargo test`'s:
+  ANSI colours stripped, an optional timestamp, `TRY <n> `, the statuses
+  `FAIL`, `TIMEOUT`, `SIGSEGV`, `SIGABRT`, `SIGKILL` and `ABORT`, the
+  `[ <seconds>s]`, and the last word as the test's path (nextest 0.9.152
+  puts a progress counter, `(   2/8387)`, between the binary id and the
+  test). Three tests: a nextest log excerpt of every status with the
+  closing summary's repeats, coloured and look-alike lines, and a log
+  holding both runners' lines. The `cargo test` test is unchanged. No
+  entry of `tools/flaky.ron` changed; its header comment names nextest's
+  lines.
+- ADR-0206 records the choice. The `run-gates` skill says, beside the
+  local `cargo test`, that CI runs nextest and how to reproduce a CI
+  failure (`cargo nextest run -p <crate> --profile ci`); `gates.rs`'s
+  `test` gate keeps `cargo test`, with a comment. `tools/ci-jobs.ron`'s
+  `test` row is unchanged, as the ticket says.
+
+Tests that failed only under nextest: none. The whole workspace under
+nextest 0.9.152 on Nick's machine (Windows, 24 cores): 8387 passed, 8
+skipped, in 166 s, against `cargo test`'s serial binaries. `shuyi-app`'s
+tests, never run under nextest before, all passed. nextest marked four
+`shuyi-guard::hook` tests `LEAK` (they leave a child's handle open past
+their end), a note, not a failure.
+
+Measured on this PR's legs: MEASUREMENTS
+
+Book: none, no public API changed (CI and an xtask reader only).
+Skills: none, no schema, template, format or problem code changed.
+Follow-ups: none

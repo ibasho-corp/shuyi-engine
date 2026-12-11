@@ -8,7 +8,8 @@
 // - Each entry names its open ticket, and `ticket-lint` fails one whose ticket
 //   is done: fixing a flake removes its entry.
 // - A cell: `Job("<job>")` is any failure of that job; `Test(job, name)` one
-//   test `cargo test` reports FAILED in it; `Matrix(platform, check)` a
+//   test `cargo test` reports FAILED (or nextest FAIL) in it, by its path
+//   without the binary; `Matrix(platform, check)` a
 //   mandatory cell that didn't pass in the `matrix.json` of a job `matrices`
 //   names. Jobs are named as the jobs API names them (a reusable workflow's
 //   job is `<caller> / <job>`).
