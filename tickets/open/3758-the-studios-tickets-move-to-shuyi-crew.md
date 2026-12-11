@@ -53,6 +53,7 @@ tickets may have changed since.
 | 3731 | hooks deliver messages | the hooks ship in the mod, never in the engine's tracked `.claude/settings.json` |
 | 3751 | a ticket that waits on the user | the planner's part moves; the `work-ticket` step that prepares a decision before asking is carved (step 4) |
 | 3752 | a landing reaches the runs that wait | moves without the `reference-transaction` hook in the engine's `scripts/git-hooks/` (cut); the `waits` kind and the `Waits on: #N` PR-body line in `work-ticket` §2–§3 are carved (step 4) |
+| 3766 | research: the free tools beside Shuyi Crew (Beads, Gas Town, Freehand) | its report goes to Shuyi Crew's `docs/research/`; its mention of 3711 becomes `engine#3711` |
 
 **Deleted here as replaced:** 3702 (the engine's ticket commands plan
 with `shuyi-work`): Shuyi Crew plans the engine through the engine's own

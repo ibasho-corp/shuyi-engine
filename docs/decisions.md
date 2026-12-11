@@ -3657,3 +3657,61 @@ ok lets get few more candidates". Offered eighteen short names, he chose
   roadmap, and the ticket lint's `crew#` and guard), 3757 (the
   repository, its seed and its first tickets) and 3758 (the studio's
   tickets leave the engine).
+
+## 2026-12-08: Shuyi Engine, Crew and Studio are never monetized; the mod leads to an app if billing allows
+
+Source: Nick, in a Claude Code session on 2026-12-08, after Claude
+reviewed whether Shuyi Crew and Shuyi Studio raise the bar or add
+little value (its answer: a ready queue over a ticket graph is
+becoming common; a ticket that waits on the user blocking only what
+needs it, the check that a constraint survived compaction, control
+levels by kind of decision and golden replays as the conflict check
+are not; and the long-horizon eval, 3717, is the only evidence of
+which):
+
+> "At the very least I don't want to monetize any part of Shuyi Engine,
+> Crew, or Studio. I just want them to be helpful dev tools. And afaik,
+> such a graph based tool doesn't exist at least for free. Claude Code
+> Ultra would still not be able to do this natively without skills. And
+> the mod is just a launching point for a native app imo - though this
+> might change depending on how non-CC Claude tokens are billed. I know
+> Hermes had some trouble with billing subscriptions."
+
+What Claude checked on 2026-12-08, all from secondary sources (the
+projects' READMEs and docs, GitHub issues, news reports; Anthropic's
+own terms were not read):
+
+- Free graph tools exist: Steve Yegge's Beads (`bd`), a git-backed issue
+  tracker over a dependency graph whose `bd ready` lists the unblocked
+  work, and his Gas Town, which runs 10 to 30 Claude Code agents over
+  Beads; its reviews are mixed. Microsoft's Freehand (MIT, alpha), found
+  by Nick on 2026-12-08, is a one-agent harness, not an orchestrator.
+- Since early to mid 2026, a Claude subscription login is reported
+  banned outside Claude Code and Claude.ai, and third-party tools that
+  use one are reported billed as paid extra usage; Hermes Agent's users
+  were.
+
+Asked on 2026-12-11 whether to record this and amend the tickets it
+touches, Nick answered: "go ahead".
+
+**Rules:**
+
+- **Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.** No
+  paid edition, paid feature or paid hosted version of any of them:
+  they are free dev tools, as the decision of 2026-12-03 (*the
+  orchestrator and the studio's mod leave the engine*) already makes
+  them MIT OR Apache-2.0, public and free. Anything else that touches
+  money stays Nick's to decide (the `ask-nick` skill).
+- **The mod is the starting point; a native app is the aim, if billing
+  allows.** Shuyi Studio stays a mod of the harness at tier 2 (3721),
+  and the app stays parked at tier 3 (3718). When 3718 is unparked, its
+  research first settles whether an app can run on the user's own
+  subscription under the vendors' terms on the day; if it can't, the
+  mod may be Shuyi Studio's final form, and Nick decides.
+- **Shuyi Crew studies the free tools beside it before it is built
+  further:** Beads, Gas Town and Freehand (3766), in its own words, as
+  2925 did for others' skills.
+- **The long-horizon eval gains a third arm** (3717): the conductor with
+  workers on the full reading list instead of 3706's context packs, to
+  test on our own work Freehand's finding that a harness's preset
+  prompt and tools cost frontier models points and spend.

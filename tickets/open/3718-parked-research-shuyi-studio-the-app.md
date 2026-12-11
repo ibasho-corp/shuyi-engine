@@ -53,6 +53,22 @@ of work and maintenance that never ends. Because all state is data
 (3705), a view would be a view, not a second system. 3526 decides
 the editor's path, which may host it.
 
+**Billing decides whether there is an app at all** (Nick, 2026-12-08,
+`docs/decisions.md`, *Shuyi Engine, Crew and Studio are never
+monetized; the mod leads to an app if billing allows*). Nick sees the
+mod (3721) as the starting point for a native app, "though this might
+change depending on how non-CC Claude tokens are billed". What Claude
+found on 2026-12-08, from secondary sources only (Hermes Agent's
+provider docs and issues, news reports; Anthropic's own terms not
+read): since early to mid 2026, a Claude Free, Pro or Max login is
+reported banned outside Claude Code and Claude.ai, the Agent SDK is
+reported to need an API key, and third-party tools that use a Claude
+login are reported billed as paid extra usage, not the plan's own
+quota (Hermes Agent's users were). An app that calls Claude itself
+would then cost every user money, which breaks both "free" and the
+rule that the runs use the user's own plan. The mod has no such
+problem: it runs inside Claude's own app, on the user's plan.
+
 ## Nick input
 
 **Decision:** the app's name ("Shuyi Studio sounds ok but we can
@@ -68,11 +84,21 @@ official toolchain from its own sources.
 ## Scope
 
 **In:**
+- **First, the billing question,** against Anthropic's terms and help
+  centre as they stand that day (and OpenAI's, for a Codex arm): can a
+  native app run on the user's own subscription, and under what form?
+  For each option below, who pays for the tokens and whether the
+  vendor's terms allow it, with the page and date read. An option that
+  costs the user money or breaks a vendor's terms is listed with that
+  cost, not dropped, and Nick decides (the floor: money).
 - From 3717's runs: where designer and one-shot arms stall (setup,
   reading status, questions, clips).
-- Options with costs: no view; a local web page served by `shuyi work`
-  over `status`, questions and clips beside the harness's chat; the
-  editor of 3526's path; a hosted build.
+- Options with costs: no view; the mod (3721) as Shuyi Studio's
+  final form, no app; a local web page served by `shuyi work` over
+  `status`, questions and clips beside the harness's chat; a native app
+  that drives the official `claude` program (and `codex`) under the
+  user's own login, if the terms allow it; a native app that calls the
+  vendors' APIs itself; the editor of 3526's path; a hosted build.
 - An ADR draft for the chosen option, and the tickets it needs.
 
 **Out (do not do):**
@@ -82,13 +108,18 @@ official toolchain from its own sources.
 
 ## Implementation steps
 
-1. Read 3717's results; list the stalls with numbers.
-2. Cost each option; ask Nick.
-3. Write the ADR and tickets for the answer.
+1. Read each vendor's current terms and help centre on subscription
+   use outside its own apps; write who pays under each option, with the
+   pages and the date.
+2. Read 3717's results; list the stalls with numbers.
+3. Cost each option, its billing included; ask Nick.
+4. Write the ADR and tickets for the answer.
 
 ## Acceptance criteria
 
-- [ ] Each option has a cost in tickets and an upkeep estimate.
+- [ ] Each option has a cost in tickets and an upkeep estimate, and
+      says who pays for its tokens and whether the vendors' terms allow
+      it, citing the pages read and the date.
 - [ ] Nick's answer is in `docs/decisions.md`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
