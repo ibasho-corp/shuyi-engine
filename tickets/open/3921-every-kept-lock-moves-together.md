@@ -71,7 +71,9 @@ None.
 
 **Either order with 3920:** if 3920 is done, use its `kept_locks`; if
 not, add `kept_locks` in `crates/xtask/src/locks.rs` (every tracked
-`Cargo.lock` with its manifest) and 3920 uses it.
+`Cargo.lock` with its manifest) and 3920 uses it. And if 3920 is done,
+change its report so a tutorial step's advisory fails `lint` (this
+ticket's CI step); if not, nothing to do (3920 maps it to `lint`).
 
 ## Implementation steps
 
