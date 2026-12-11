@@ -184,6 +184,11 @@ Done on 2026-12-11.
   05:00 UTC and on `workflow_dispatch`, `contents: read` and
   `pull-requests: read`, the report as the job summary. zizmor 1.31.1
   finds nothing, the pedantic persona included; actionlint neither.
+  GitHub dispatches a workflow only from the default branch, so a
+  temporary `pull_request` trigger ran it once on #884 (run 48892711547,
+  2026-12-11): the report step built xtask, ran 2 min 8 s and passed,
+  its output to the summary; the trigger was then taken out. After the
+  merge, `gh workflow run conflict-report.yml` dispatches it.
 
 Deviations:
 
@@ -218,7 +223,9 @@ Deviations:
   rest (about 80 lines); 1,418 counted lines.
 
 Coordinated: told 3924, 3933, 3925 and the advisory #861 session of the
-files (no overlap answered).
+files.
+Coordinated: 3924 (#871 changes another hunk of `crates/xtask/src/main.rs`,
+the eval line of the usage; whichever lands second merges `main`).
 
 Follow-ups: 3941
 

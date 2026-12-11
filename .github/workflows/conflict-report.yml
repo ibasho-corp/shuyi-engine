@@ -14,10 +14,6 @@ on:
     # Mondays, after the weekend's merges.
     - cron: "0 5 * * 1"
   workflow_dispatch:
-  # Temporary (ticket 3599): one run on its PR, as GitHub dispatches a
-  # workflow only from the default branch. Taken out before the merge.
-  pull_request:
-    paths: [".github/workflows/conflict-report.yml"]
 
 concurrency:
   group: conflict-report
