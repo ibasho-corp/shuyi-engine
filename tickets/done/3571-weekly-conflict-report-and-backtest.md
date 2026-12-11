@@ -264,6 +264,8 @@ and registry backtests (step 5) and the switching rule built on them
   conflict, so nothing measured trusts it.
 - Coordinated: no peers to tell (`tickets peers` listed none working an
   open ticket of this repository).
+- Coordinated: 3767 (3571 lands first; 3767 adds a sentence to §2 of the
+  `work-ticket` skill, which 3571 leaves alone, after it).
 - Book: none, an xtask command and a skill: no public API changed.
 - Skills: none, no schema, template, format or problem code changed.
 - **The sound give-up scan** (`give_up::HISTORY` and CI's
