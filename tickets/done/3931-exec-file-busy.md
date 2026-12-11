@@ -178,6 +178,13 @@ a file that never says `cfg(test)`. The guard now follows each
 `#[cfg(test)] mod name;` (and its `#[path]`) to the module's file and
 folder, and was checked against #874's file: it names line 351.
 
+After CodeRabbit's review on #880, the guard also reads a call spread
+over up to four lines (`fs::copy(` on one line, `env!("CARGO_BIN_EXE_…")`
+on the next; `from_mode(` and `0o755` apart), reporting it on the line
+it starts, and fails on a folder or an entry it can't read instead of
+skipping it. The two modules' rustdoc no longer names the ticket
+(`check-links`, docs/README.md rule 4): a plain comment does.
+
 The first draft of the scope had a second
 function, `copy_executable`; one function keeps each includer
 using all of the file, so none needs an `allow(dead_code)`.

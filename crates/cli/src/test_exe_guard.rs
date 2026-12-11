@@ -1,5 +1,4 @@
-//! The guard of ticket 3931: no test makes a file executable in its own
-//! process. A test that wrote a program with `fs::write` and ran it could
+//! The guard: no test makes a file executable in its own process. A test that wrote a program with `fs::write` and ran it could
 //! fail with "Text file busy" when another test thread's `fork` held the
 //! file open (`crate::test_exe` says how). Every such write goes through
 //! `test_exe::write_executable`, and this test reads every Rust file of
@@ -7,7 +6,10 @@
 //! bit, or a copy of a program cargo built, in test code. Test code is a
 //! test file, what follows a file's first `#[cfg(test)]`, and a module a
 //! file declares under `#[cfg(test)]` (`#[cfg(test)] mod name;`), whose
-//! own file says nothing of tests. A mode held in a variable escapes it.
+//! own file says nothing of tests. A call may spread over a few lines;
+//! a mode held in a variable escapes it.
+
+// Ticket 3931.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -21,19 +23,51 @@ const LEFT_OUT: &[&str] = &["test_exe.rs", "test_exe_guard.rs"];
 
 /// Why `line` writes a program the unsafe way, or `None`.
 fn unsafe_write(line: &str) -> Option<&'static str> {
+    unsafe_calls(line).first().map(|&(_, why)| why)
+}
+
+/// Each call in `text` that writes a program the unsafe way: where it
+/// starts, and why.
+fn unsafe_calls(text: &str) -> Vec<(usize, &'static str)> {
+    let mut calls = Vec::new();
     for call in ["from_mode(", "set_mode(", ".mode("] {
-        let mut rest = line;
-        while let Some(at) = rest.find(call) {
-            rest = &rest[at + call.len()..];
-            if octal(rest).is_some_and(|mode| mode & 0o111 != 0) {
-                return Some("sets an execute bit in this process");
+        for (at, _) in text.match_indices(call) {
+            if octal(&text[at + call.len()..]).is_some_and(|mode| mode & 0o111 != 0) {
+                calls.push((at, "sets an execute bit in this process"));
             }
         }
     }
-    if line.contains(r#"copy(env!("CARGO_BIN_EXE_"#) {
-        return Some("copies a program in this process");
+    for (at, _) in text.match_indices(r#"copy(env!("CARGO_BIN_EXE_"#) {
+        calls.push((at, "copies a program in this process"));
     }
-    None
+    calls.sort_unstable();
+    calls
+}
+
+/// How many lines one call may spread over and still be found.
+const SPAN: usize = 4;
+
+/// The unsafe writes of `lines` (numbered as `test_lines` gives them),
+/// with why: each line is read with up to `SPAN - 1` lines after it, so a
+/// call spread over lines is found too, and reported on the line it
+/// starts.
+fn unsafe_writes(lines: &[(usize, &str)]) -> Vec<(usize, &'static str)> {
+    let mut found = Vec::new();
+    for (index, (number, line)) in lines.iter().enumerate() {
+        let end = (index + SPAN).min(lines.len());
+        let joined: String = lines[index..end]
+            .iter()
+            .map(|(_, line)| line.trim())
+            .collect();
+        let first = line.trim().len();
+        found.extend(
+            unsafe_calls(&joined)
+                .into_iter()
+                .filter(|&(at, _)| at < first)
+                .map(|(_, why)| (*number, why)),
+        );
+    }
+    found
 }
 
 /// The octal literal `text` starts with (`0o755`, `0o7_55`), if any.
@@ -137,16 +171,19 @@ fn test_lines<'a>(path: &Path, text: &'a str, modules: &[PathBuf]) -> Vec<(usize
 }
 
 /// Every `.rs` file under `dir`, but in a build's output or a hidden
-/// folder.
+/// folder. A folder or an entry it can't read fails the guard: a file
+/// left unread would pass it.
 fn rust_files(dir: &Path, files: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
+    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
+    for entry in entries {
+        let entry = entry.unwrap_or_else(|e| panic!("{}: {e}", dir.display()));
         let path = entry.path();
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if path.is_dir() {
+        let kind = entry
+            .file_type()
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        if kind.is_dir() {
             if name != "target" && !name.starts_with('.') {
                 rust_files(&path, files);
             }
@@ -161,7 +198,11 @@ fn no_test_writes_a_program_in_its_own_process() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut files = Vec::new();
     for dir in ROOTS {
-        rust_files(&root.join(dir), &mut files);
+        let dir = root.join(dir);
+        // A root this checkout lacks holds nothing to read.
+        if dir.exists() {
+            rust_files(&dir, &mut files);
+        }
     }
     // The walk reached the writers ticket 3931 moved to the helper.
     for writer in [
@@ -192,10 +233,8 @@ fn no_test_writes_a_program_in_its_own_process() {
             continue;
         }
         let shown = file.strip_prefix(&root).unwrap_or(file).display();
-        for (number, line) in test_lines(file, text, &modules) {
-            if let Some(why) = unsafe_write(line) {
-                found.push(format!("{shown}:{number}: {why}"));
-            }
+        for (number, why) in unsafe_writes(&test_lines(file, text, &modules)) {
+            found.push(format!("{shown}:{number}: {why}"));
         }
     }
     assert!(
@@ -230,6 +269,22 @@ fn the_reader_finds_an_execute_bit_or_a_copied_program_and_nothing_else() {
     ] {
         assert_eq!(unsafe_write(line), None, "{line}");
     }
+}
+
+#[test]
+fn a_call_spread_over_lines_is_found_once_on_its_first_line() {
+    let text = "fn copies() {\n    fs::copy(\n        env!(\"CARGO_BIN_EXE_shuyi\"),\n        &exe,\n    )\n    .unwrap();\n\
+        let p = Permissions::from_mode(\n        0o755,\n    );\n    set(Permissions::from_mode(0o750));\n\
+        let quiet = Permissions::from_mode(\n        0o644,\n    );\n}\n";
+    let lines: Vec<(usize, &str)> = text.lines().enumerate().map(|(i, l)| (i + 1, l)).collect();
+    assert_eq!(
+        unsafe_writes(&lines),
+        [
+            (2, "copies a program in this process"),
+            (7, "sets an execute bit in this process"),
+            (10, "sets an execute bit in this process"),
+        ]
+    );
 }
 
 #[test]

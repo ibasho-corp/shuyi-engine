@@ -1,5 +1,4 @@
-//! A program a test writes and then runs, written so that it can run
-//! (ticket 3931).
+//! A program a test writes and then runs, written so that it can run.
 //!
 //! Linux refuses to start a file that any process holds open for writing
 //! (`ETXTBSY`, "Text file busy"). A test that wrote its program with
@@ -14,6 +13,8 @@
 //! tests and `xtask`'s include this file with `#[path]`, so it declares
 //! no module of its own. `test_exe_guard` fails a test that makes a file
 //! executable any other way.
+
+// Ticket 3931.
 
 use std::path::Path;
 
