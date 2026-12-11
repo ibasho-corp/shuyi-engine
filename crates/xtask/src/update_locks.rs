@@ -49,13 +49,38 @@ impl Spec {
     }
 
     /// Whether `package` is the spec's: its name, and its version when
-    /// the spec names one (a partial version matches its releases, as
-    /// cargo's does).
+    /// the spec names one, by [`version_matches`].
     fn matches(&self, (name, version): &Package) -> bool {
         *name == self.name
-            && self.version.as_ref().is_none_or(|wanted| {
-                version == wanted || version.starts_with(&format!("{wanted}."))
-            })
+            && self
+                .version
+                .as_ref()
+                .is_none_or(|wanted| version_matches(wanted, version))
+    }
+}
+
+/// Whether the spec's version `wanted` matches the locked `version`, as
+/// cargo's partial versions do (`cargo-util-schemas`, `PartialVersion`):
+/// the components `wanted` gives are equal, a prerelease is matched only
+/// when `wanted` names it, and build metadata only when `wanted` has some.
+pub fn version_matches(wanted: &str, version: &str) -> bool {
+    let (wanted, wanted_build) = split_once_opt(wanted, '+');
+    let (wanted, wanted_pre) = split_once_opt(wanted, '-');
+    let (version, build) = split_once_opt(version, '+');
+    let (version, pre) = split_once_opt(version, '-');
+    let wanted: Vec<&str> = wanted.split('.').collect();
+    let version: Vec<&str> = version.split('.').collect();
+    wanted.len() <= version.len()
+        && wanted.iter().zip(&version).all(|(a, b)| a == b)
+        && wanted_pre.map_or(pre.is_none(), |wanted| pre == Some(wanted))
+        && wanted_build.is_none_or(|wanted| build == Some(wanted))
+}
+
+/// `text` split at the first `at`: before it, and after it if it is there.
+fn split_once_opt(text: &str, at: char) -> (&str, Option<&str>) {
+    match text.split_once(at) {
+        Some((before, after)) => (before, Some(after)),
+        None => (text, None),
     }
 }
 
@@ -197,26 +222,42 @@ pub fn run_with(
     }
     let outcome = move_locks(root, options, &locks.kept, update);
     let errors = match &outcome {
-        Ok(_) => after(root),
+        Ok(_) => {
+            let mut errors = after(root);
+            if errors.is_empty() && !options.allow_others {
+                errors = moved_elsewhere(root, &options.spec, &saved);
+            }
+            errors
+        }
         Err(errors) => errors.clone(),
     };
     if errors.is_empty() {
         return outcome;
     }
     let mut errors = errors;
+    let mut left = Vec::new();
     for (lock, bytes) in saved {
         if let Err(e) = fs::write(root.join(lock), bytes) {
             errors.push(format!("{lock}: not written back: {e}"));
+            left.push(lock.as_str());
         }
     }
-    errors.push(format!(
-        "every lock is as it was before the run{}",
-        if options.allow_others {
-            ""
-        } else {
-            "; --allow-others lets other packages move"
-        }
-    ));
+    if left.is_empty() {
+        errors.push(format!(
+            "every lock is as it was before the run{}",
+            if options.allow_others {
+                ""
+            } else {
+                "; --allow-others lets other packages move"
+            }
+        ));
+    } else {
+        errors.push(format!(
+            "{} lock(s) may still hold the refused change: put them back with `git checkout -- {}`",
+            left.len(),
+            left.join(" ")
+        ));
+    }
     Err(errors)
 }
 
@@ -282,6 +323,41 @@ fn move_locks(
         return Err(vec![format!("no kept lock holds {}", spec.raw)]);
     }
     Ok(notes)
+}
+
+/// Every tracked lock, the steps' source locks that `tutorial-steps
+/// --locks` rewrote among them, held to its bytes from the run's start:
+/// one where a package other than the spec's moved, as an error. The
+/// `cargo update` loop checks the kept locks one by one; this catches a
+/// lock it never ran in that changed anyway, such as a source lock
+/// copied from steps that held another version.
+fn moved_elsewhere(root: &Path, spec: &Spec, saved: &[(&String, Vec<u8>)]) -> Vec<String> {
+    let mut errors = Vec::new();
+    for (lock, bytes) in saved {
+        let now = match fs::read(root.join(lock)) {
+            Ok(now) if now == *bytes => continue,
+            Ok(now) => now,
+            Err(e) => {
+                errors.push(format!("{lock}: {e}"));
+                continue;
+            }
+        };
+        let before = locks::packages(lock, &String::from_utf8_lossy(bytes));
+        let after = locks::packages(lock, &String::from_utf8_lossy(&now));
+        match (before, after) {
+            (Ok(before), Ok(after)) => {
+                let others = others_moved(spec, &before, &after);
+                if !others.is_empty() {
+                    errors.push(format!(
+                        "{lock}: other packages moved too:\n  {}",
+                        others.join("\n  ")
+                    ));
+                }
+            }
+            (Err(e), _) | (_, Err(e)) => errors.push(e),
+        }
+    }
+    errors
 }
 
 /// The packages of the lock at `lock`, from the root.

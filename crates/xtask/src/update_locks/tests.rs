@@ -380,3 +380,143 @@ fn a_spec_no_lock_holds_fails() {
     assert_eq!(errors[0], "no kept lock holds serde_json");
     fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn a_version_matches_as_cargos_partial_versions_do() {
+    for (wanted, version) in [
+        ("1", "1.0.154"),
+        ("1.0", "1.0.154"),
+        ("1.0.154", "1.0.154"),
+        ("1.0.0", "1.0.0+meta"),
+        ("1.0.0+meta", "1.0.0+meta"),
+        ("1.0.0-alpha.1", "1.0.0-alpha.1"),
+        ("1.0.0-alpha.1", "1.0.0-alpha.1+meta"),
+    ] {
+        assert!(
+            version_matches(wanted, version),
+            "{wanted} should match {version}"
+        );
+    }
+    for (wanted, version) in [
+        ("1.0", "1.01.0"),
+        ("1.0.15", "1.0.154"),
+        ("1.0.154", "1.0"),
+        ("1.0.0", "1.0.0-alpha.1"),
+        ("1", "1.0.0-alpha.1"),
+        ("1.0.0-alpha.2", "1.0.0-alpha.1"),
+        ("1.0.0+other", "1.0.0+meta"),
+        ("1.0.0+meta", "1.0.0"),
+    ] {
+        assert!(
+            !version_matches(wanted, version),
+            "{wanted} shouldn't match {version}"
+        );
+    }
+}
+
+/// A lock no `cargo update` ran in, a steps' source lock rewritten by
+/// `tutorial-steps --locks`, is held to the same guard: another package
+/// moved in it refuses the run and writes every lock back.
+#[test]
+fn a_source_lock_where_another_package_moved_refuses_the_run() {
+    let root = scratch("source-lock");
+    let kept = lock(&[("serde_json", "1.0.154"), ("a", "1.0.0")]);
+    let source = lock(&[("serde_json", "1.0.154"), ("b", "2.0.0")]);
+    write(
+        &root,
+        &[
+            ("Cargo.lock", &kept),
+            ("site/tutorial-steps/locks/02-board/Cargo.lock", &source),
+        ],
+    );
+    let update = rewriting(lock(&[("serde_json", "1.0.157"), ("a", "1.0.0")]));
+    // `--locks` copies steps that held another `b` over the source lock.
+    let stale_steps = |root: &Path| {
+        let file = root.join("site/tutorial-steps/locks/02-board/Cargo.lock");
+        fs::write(file, lock(&[("serde_json", "1.0.154"), ("b", "1.0.0")])).unwrap();
+        Vec::new()
+    };
+    let all = locks(
+        &["Cargo.lock"],
+        &["site/tutorial-steps/locks/02-board/Cargo.lock"],
+    );
+    let errors = run_with(
+        &root,
+        &options("-p serde_json"),
+        &all,
+        &update,
+        &stale_steps,
+    )
+    .unwrap_err();
+    assert!(
+        errors[0]
+            .starts_with("site/tutorial-steps/locks/02-board/Cargo.lock: other packages moved")
+            && errors[0].contains("- b 2.0.0")
+            && errors[0].contains("+ b 1.0.0"),
+        "{errors:?}"
+    );
+    assert_eq!(fs::read_to_string(root.join("Cargo.lock")).unwrap(), kept);
+    assert_eq!(
+        fs::read_to_string(root.join("site/tutorial-steps/locks/02-board/Cargo.lock")).unwrap(),
+        source
+    );
+
+    // With --allow-others the same run is kept.
+    write(&root, &[("Cargo.lock", &kept)]);
+    run_with(
+        &root,
+        &options("-p serde_json --allow-others"),
+        &all,
+        &update,
+        &stale_steps,
+    )
+    .unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
+/// A lock that can't be written back is named, and the run says so
+/// rather than that every lock is as it was.
+#[test]
+fn a_lock_not_written_back_is_named_with_how_to_restore_it() {
+    let root = scratch("not-written-back");
+    write(
+        &root,
+        &[(
+            "Cargo.lock",
+            &lock(&[("serde_json", "1.0.154"), ("a", "1.0.0")]),
+        )],
+    );
+    // The fake cargo leaves a folder where the lock was: no file can be
+    // written there.
+    let update = |dir: &Path, _: &[String]| {
+        let file = dir.join("Cargo.lock");
+        fs::remove_file(&file).map_err(|e| e.to_string())?;
+        fs::create_dir(&file).map_err(|e| e.to_string())?;
+        Ok(())
+    };
+    let errors = run_with(
+        &root,
+        &options("-p serde_json"),
+        &locks(&["Cargo.lock"], &[]),
+        &update,
+        &nothing_after,
+    )
+    .unwrap_err();
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.starts_with("Cargo.lock: not written back")),
+        "{errors:?}"
+    );
+    let last = errors.last().unwrap();
+    assert!(
+        last.contains("may still hold the refused change")
+            && last.contains("git checkout -- Cargo.lock"),
+        "{errors:?}"
+    );
+    assert!(
+        !errors.iter().any(|e| e.contains("as it was")),
+        "{errors:?}"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}

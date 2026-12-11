@@ -134,6 +134,13 @@ ticket's CI step); if not, nothing to do (3920 maps it to `lint`).
   `deny.toml`, every step before failing. Shown on the scratch draft PR
   #868 (the 02-board group's locks at `serde_json` 1.0.154): `lint` failed on exactly the five 02-board steps
   (https://github.com/ibasho-corp/shuyi-engine/actions/runs/48729740022/job/149795959130).
+- From CodeRabbit's review: after `tutorial-steps --locks`, every tracked
+  lock is held to its starting bytes by the same guard, so a source lock
+  copied from steps that held another version is refused too. A
+  `name@version` spec matches as cargo's partial versions do: build
+  metadata only when given, and a prerelease only when named. A lock that
+  can't be written back is named with the `git checkout` that restores it,
+  instead of the run saying every lock is as it was.
 - The `dependency-upkeep` skill's *An `advisory` issue* step 1 and
   step 3 (*A requirement change*) name `update-locks`.
 
