@@ -900,3 +900,14 @@ guide: Both.
         assert_eq!(p.story().get("$paid"), None);
     }
 }
+
+/// A portrait a game builds, through its constructor.
+#[test]
+fn a_portrait_is_who_and_their_expression() {
+    let who = CharacterId("ada".to_owned());
+    let literal = Portrait {
+        character: &who,
+        expression: "smile",
+    };
+    assert_eq!(Portrait::new(&who, "smile"), literal);
+}

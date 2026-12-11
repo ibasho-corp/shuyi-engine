@@ -6,6 +6,7 @@ use core::alloc::{GlobalAlloc, Layout};
 
 use crate::Counts;
 
+pub mod calls;
 mod tagged;
 pub mod tags;
 
@@ -103,6 +104,7 @@ impl<A, T> CountingAlloc<A, T> {
     /// Counts a call that asked for `size` bytes and got `ptr`.
     fn allocated(&self, ptr: *mut u8, size: usize) {
         self.allocs.add(1);
+        calls::allocated();
         if !ptr.is_null() {
             self.grew(size);
         }
@@ -149,6 +151,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A> {
         // `inner`, with this `layout`.
         unsafe { self.inner.dealloc(ptr, layout) };
         self.live.sub(layout.size());
+        calls::freed();
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
@@ -156,6 +159,7 @@ unsafe impl<A: GlobalAlloc> GlobalAlloc for CountingAlloc<A> {
         // `inner`, with `layout`, and that `new_size` is valid for it.
         let moved = unsafe { self.inner.realloc(ptr, layout, new_size) };
         self.allocs.add(1);
+        calls::allocated();
         if !moved.is_null() {
             self.resized(layout.size(), new_size);
         }

@@ -43,6 +43,7 @@
 //! - `cargo xtask gates [--base <rev>] [--fast] [--list] [--wip]`
 //! - `cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes]`
 //! - `cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]`
+//! - `cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask flaky rerun|report|calibration …`
 //! - `cargo xtask game-green <commit> [--repo <owner>/<name>]`
@@ -89,6 +90,9 @@ mod gates;
 mod generated;
 mod golden;
 mod guides;
+// Ticket 3929's guard: a test, so only built for tests.
+#[cfg(test)]
+mod heap_counts;
 mod ids;
 mod imports;
 mod install_lines;
@@ -103,6 +107,7 @@ mod paths;
 mod pins;
 mod platform_facts;
 mod pr_size;
+mod pr_title;
 mod publish;
 mod rustdoc_index;
 mod script;
@@ -469,6 +474,14 @@ usage:
       it warns. --hook answers a Claude Code PreToolUse hook (its JSON on
       stdin) with a warning before git commit, git push or gh pr create, or
       nothing.
+  cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)
+      Check a PR's title against its head branch (by default the current
+      one) as CI's tickets job will (ticket 3918): exit 1 with the reason
+      when they don't make a PR CI accepts. --note prints, when the branch
+      names no ticket, the titles its PR may take, and never fails (the
+      pre-push hook's note). --hook answers a Claude Code PreToolUse hook
+      (its JSON on stdin): it refuses a gh pr create or gh pr edit whose
+      --title it can read and CI would fail, and is silent otherwise.
   cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]
       Check the docs map's rows as rules (tools/docs-rules.ron, ticket 3534):
       each rule whose trigger paths changed from <rev>'s merge base (by
@@ -666,6 +679,7 @@ fn main() -> ExitCode {
         Some("gates") => gates(&root, &args[1..]),
         Some("pr-size") => pr_size(&root, &args[1..]),
         Some("conflict-report") => conflict_report(&root, &args[1..]),
+        Some("pr-title") => pr_title(&args[1..]),
         Some("docs-rules") => docs_rules(&root, &args[1..]),
         Some("trim-targets") => trim_targets(&root, &args[1..]),
         Some("game-green") => game_green(&args[1..]),
@@ -1421,6 +1435,34 @@ fn conflict_report(root: &Path, args: &[String]) -> ExitCode {
         },
         Err(e) => report("conflict-report", &[e], &[]),
     }
+}
+
+fn pr_title(args: &[String]) -> ExitCode {
+    let Some(options) = pr_title::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    if options.hook {
+        let mut stdin = String::new();
+        let _ = std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin);
+        let answer = pr_title::hook_answer(&stdin);
+        // Silence is the answer a hook can't print: the command runs.
+        let _ = write!(std::io::stdout().lock(), "{answer}");
+        return ExitCode::SUCCESS;
+    }
+    let branch = options
+        .branch
+        .or_else(|| pr_title::current_branch(Path::new(".")))
+        .unwrap_or_default();
+    let Some(title) = options.title else {
+        // `--note`: a note, never a refusal.
+        if let Some(note) = pr_title::note(&branch) {
+            eprintln!("{note}");
+        }
+        return ExitCode::SUCCESS;
+    };
+    let errors: Vec<String> = pr_title::check(&title, &branch).err().into_iter().collect();
+    report("pr-title", &errors, &[])
 }
 
 fn docs_rules(root: &Path, args: &[String]) -> ExitCode {

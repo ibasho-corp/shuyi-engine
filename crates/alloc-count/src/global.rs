@@ -19,14 +19,16 @@
 //! as if this crate weren't there.
 //!
 //! It counts the whole process: every thread's allocations, not only the
-//! game's.
+//! game's. [`thread_reading`] gives the calling thread's own calls: what a
+//! test reads to say that what it runs allocates nothing, as a test
+//! harness's own thread allocates beside it.
 
 #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
 use std::alloc::System;
 
 #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
 use crate::{CountingAlloc, Tagged};
-use crate::{Counts, TagCounts};
+use crate::{Counts, TagCounts, ThreadCalls};
 
 /// Whether this build counts the heap: a debug build without `--cfg
 /// shuyi_no_heap_count`.
@@ -40,6 +42,13 @@ static HEAP: CountingAlloc<System, Tagged> = CountingAlloc::with_tags(System);
 /// in a build that doesn't count ([`COUNTING`]).
 pub fn reading() -> Option<Counts> {
     COUNTING.then(read)
+}
+
+/// This thread's calls to the heap since its last reading, taken
+/// ([`crate::calls::take`]): never another thread's. `None` in a build
+/// that doesn't count ([`COUNTING`]).
+pub fn thread_reading() -> Option<ThreadCalls> {
+    COUNTING.then(crate::calls::take)
 }
 
 /// The heap's counts by tag now ([`CountingAlloc::rows`](crate::CountingAlloc::rows));
@@ -90,6 +99,7 @@ mod tests {
         assert_eq!(COUNTING, counting);
         assert_eq!(reading().is_some(), counting);
         assert_eq!(rows().is_some(), counting);
+        assert_eq!(thread_reading().is_some(), counting);
     }
 
     /// Other test threads allocate too, so only what holds whatever they
@@ -104,6 +114,38 @@ mod tests {
         assert!(counts.live_bytes >= 1 << 20, "{counts:?}");
         assert!(counts.peak_bytes >= 1 << 20, "{counts:?}");
         drop(block);
+    }
+
+    /// Another thread allocates and frees all the while, and this
+    /// thread's reading counts only its own calls.
+    #[cfg(all(debug_assertions, not(shuyi_no_heap_count)))]
+    #[test]
+    fn a_threads_reading_counts_only_its_own_calls() {
+        use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+        let (stop, made) = (AtomicBool::new(false), AtomicU64::new(0));
+        // Read inside the scope, checked after it: the worker is stopped
+        // before any assertion can fail, so a failure never hangs the scope.
+        let (idle, own) = std::thread::scope(|scope| {
+            scope.spawn(|| {
+                while !stop.load(Ordering::Relaxed) {
+                    drop(std::hint::black_box(vec![1u8; 64]));
+                    made.fetch_add(1, Ordering::Relaxed);
+                }
+            });
+            thread_reading().unwrap();
+            // The other thread allocates a thousand times, which the whole
+            // process's counts hold, and this thread's don't.
+            while made.load(Ordering::Relaxed) < 1000 {
+                std::hint::spin_loop();
+            }
+            let idle = thread_reading();
+            drop(std::hint::black_box(vec![1u8; 32]));
+            let own = thread_reading();
+            stop.store(true, Ordering::Relaxed);
+            (idle, own)
+        });
+        assert_eq!(idle, Some(ThreadCalls::new()));
+        assert_eq!(own, Some(ThreadCalls::new().with_allocs(1).with_frees(1)));
     }
 
     /// The tag of `name`, a span's, unique to the test that asks.

@@ -200,7 +200,9 @@ overlap shows while both can still change course, not at the merge
   - In Claude Code (CLI or desktop app): the command picks them, never
     your eye (ticket 3754). List the sessions as JSON (the desktop app's
     `list_sessions`, with a `limit` past their count; its `cwd`,
-    `branch`, `title` and `prNumber` are what the command reads), write
+    `branch`, `title` and `prNumber` are what the command reads, with
+    each worktree's own branch from git: the app keeps a session's first
+    branch name after the rename of §1, ticket 3767), write
     the array to a file in your scratchpad, and pipe it in, `--me` your
     own `sessionId` (`get_session` of `self`):
 
@@ -599,6 +601,13 @@ the PR.
   that only writes or edits tickets is `Ticket NNNN: …` instead (the
   `write-ticket` skill). **No bare `@word`** in a title, body, commit
   message or comment. Use backticks.
+  The title is checked against the head branch before the PR exists
+  (ticket 3918): in Claude Code a hook runs `cargo xtask pr-title
+  --hook` on `gh pr create` and `gh pr edit` and refuses a `--title`
+  CI's `tickets` job would fail. Codex, Cursor and any harness without
+  that hook run `cargo xtask pr-title "<title>"` before `gh pr create`
+  (exit 1 says why). The pre-push hook notes the forms a title may take
+  when the branch names no ticket.
 - Body: summary bullets, the acceptance criteria (checked), the
   ticket's `Follow-ups:` line (§5, `none` included), a bug's `Guard:`
   line, its `Breaking:` lines (or "No break"), its
