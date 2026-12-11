@@ -205,14 +205,7 @@ pub fn run(root: &Path, options: &Options) -> Result<Vec<String>, Vec<String>> {
         all: locks.1,
     };
     if !options.allow_others {
-        let mut errors = Vec::new();
-        for lock in &locks.kept {
-            let committed = crate::merges::git(root, &["show", &format!("HEAD:{lock}")])
-                .map_err(|e| vec![e])?;
-            let current =
-                fs::read_to_string(root.join(lock)).map_err(|e| vec![format!("{lock}: {e}")])?;
-            errors.extend(drifted(&options.spec, lock, &committed, &current));
-        }
+        let mut errors = drifted_from_head(root, &options.spec, &locks.kept)?;
         if !errors.is_empty() {
             errors.push(
                 "nothing was run: commit or discard those changes, or pass --allow-others"
@@ -222,6 +215,31 @@ pub fn run(root: &Path, options: &Options) -> Result<Vec<String>, Vec<String>> {
         }
     }
     run_with(root, options, &locks, &cargo, &tutorial_steps_after)
+}
+
+/// [`drifted`] over each of the `kept` locks of the checkout at `root`,
+/// against its text at `HEAD`. A lock added since `HEAD` has no committed
+/// text: its bytes at the run's start are its baseline, as every lock's
+/// are.
+pub fn drifted_from_head(
+    root: &Path,
+    spec: &Spec,
+    kept: &[String],
+) -> Result<Vec<String>, Vec<String>> {
+    let mut errors = Vec::new();
+    for lock in kept {
+        let at_head = crate::merges::git(root, &["ls-tree", "--name-only", "HEAD", "--", lock])
+            .map_err(|e| vec![e])?;
+        if at_head.trim().is_empty() {
+            continue;
+        }
+        let committed =
+            crate::merges::git(root, &["show", &format!("HEAD:{lock}")]).map_err(|e| vec![e])?;
+        let current =
+            fs::read_to_string(root.join(lock)).map_err(|e| vec![format!("{lock}: {e}")])?;
+        errors.extend(drifted(spec, lock, &committed, &current));
+    }
+    Ok(errors)
 }
 
 /// The lock `lock` held to its committed text before the run starts: an

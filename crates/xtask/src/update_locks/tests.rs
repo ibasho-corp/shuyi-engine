@@ -540,3 +540,63 @@ fn a_lock_already_moved_from_head_is_held_to_the_guard() {
         "{error}"
     );
 }
+
+/// `git` in `dir`, which must succeed.
+fn git_in(dir: &Path, args: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env_remove("GIT_INDEX_FILE")
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {args:?}");
+}
+
+/// A lock staged but not committed has no text at `HEAD`: it is no error,
+/// and a committed lock beside it is still held to the guard.
+#[test]
+fn a_lock_not_at_head_is_skipped_and_a_committed_one_still_checked() {
+    let root = scratch("head");
+    let committed = lock(&[("serde_json", "1.0.154"), ("a", "1.0.0")]);
+    write(&root, &[("Cargo.lock", &committed)]);
+    git_in(&root, &["init", "-q"]);
+    git_in(&root, &["add", "Cargo.lock"]);
+    git_in(
+        &root,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "-m",
+            "lock",
+        ],
+    );
+    write(&root, &[("fresh/Cargo.lock", &lock(&[("b", "1.0.0")]))]);
+    git_in(&root, &["add", "fresh/Cargo.lock"]);
+    let spec = Spec::parse("serde_json").unwrap();
+    let kept = ["Cargo.lock".to_owned(), "fresh/Cargo.lock".to_owned()];
+    assert_eq!(
+        drifted_from_head(&root, &spec, &kept).unwrap(),
+        Vec::<String>::new()
+    );
+
+    write(
+        &root,
+        &[(
+            "Cargo.lock",
+            &lock(&[("serde_json", "1.0.154"), ("a", "1.1.0")]),
+        )],
+    );
+    let errors = drifted_from_head(&root, &spec, &kept).unwrap();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].starts_with("Cargo.lock: already differs from HEAD"),
+        "{errors:?}"
+    );
+    fs::remove_dir_all(&root).unwrap();
+}
