@@ -129,10 +129,12 @@ None.
   view` that fails.
 - The reader removes a continued line (a backslash and a new line),
   leaves a heredoc's body out (silent when its end can't be found), and
-  reads the branch where an earlier `cd` of the command moved; after a
-  `cd` it can't follow, or a `git switch`, `git checkout`, `git branch
-  -m` or `gh pr checkout`, only a `--head` is checked (CodeRabbit's
-  review).
+  reads the branch where an earlier `cd` of the command moved, within its
+  subshell; after a `cd` it can't follow (`popd`, a `$`, one in a
+  pipeline or behind `||` or `&`), or a `git switch`, `git checkout`,
+  `git branch -m` or `gh pr checkout`, only a `--head` is checked. A
+  heredoc's delimiter keeps the quotes bash keeps (CodeRabbit's
+  reviews).
 - `cargo xtask pr-title "<title>" [--branch <b>]`, `--note [--branch
   <b>]` and `--hook` in `main.rs`, its header list and its usage.
 - Four Claude Code hook entries in `.claude/settings.json`; the

@@ -267,6 +267,58 @@ fn a_move_the_hook_cannot_follow_leaves_only_the_head_checked() {
 }
 
 #[test]
+fn a_heredoc_delimiter_keeps_the_quotes_bash_keeps() {
+    let command = "cat <<'E\"OF' > b.md\nEOF\ngh pr create -t 'x'\nE\"OF\ngh pr create -t 'y'";
+    assert_eq!(steps(command), vec![create("y", None)]);
+    let command = "cat <<\"E\\\"OF\" > b.md\nEOF\ngh pr create -t 'x'\nE\"OF\ngh pr create -t 'y'";
+    assert_eq!(steps(command), vec![create("y", None)]);
+    let command = "cat <<E\\OF > b.md\ngh pr create -t 'x'\nEOF\ngh pr create -t 'y'";
+    assert_eq!(steps(command), vec![create("y", None)]);
+}
+
+#[test]
+fn a_subshells_cd_ends_with_it() {
+    // From `t3917-y`; `../other` is on `t3918-y`.
+    for command in [
+        "gh pr edit --add-label r; (cd ../other); gh pr edit -t '[3917] x'",
+        "(cd ../other && gh pr create -t '[3918] x'); gh pr create -t '[3917] x'",
+        "( (cd ../other) ); gh pr create -t '[3917] x'",
+    ] {
+        assert_eq!(answer_in_worktrees(command), "", "{command}");
+    }
+    assert!(
+        refusal(&answer_in_worktrees(
+            "(cd ../other); gh pr create -t '[3918] x'"
+        ))
+        .is_some()
+    );
+    // A branch moved in a subshell stays moved.
+    assert_eq!(
+        answer_in_worktrees("(git switch t3918-y); gh pr create -t '[3918] x'"),
+        ""
+    );
+}
+
+#[test]
+fn a_cd_whose_reach_cannot_be_told_reads_no_branch() {
+    for command in [
+        "pushd ../other; popd; gh pr edit -t '[3917] x'",
+        "Push-Location ../other; Pop-Location; gh pr edit -t '[3917] x'",
+        "cd ../other | cat; gh pr create -t '[3917] x'",
+        "cd ../other || exit 1; gh pr create -t '[3918] x'",
+        "cd ../other & gh pr create -t '[3917] x'",
+        ") gh pr create -t '[3917] x'",
+    ] {
+        assert_eq!(answer_in_worktrees(command), "", "{command}");
+    }
+    // `&&` runs the next where the `cd` left it.
+    assert_eq!(
+        answer_in_worktrees("cd ../other && gh pr create -t '[3918] x'"),
+        ""
+    );
+}
+
+#[test]
 fn a_git_bash_drive_path_is_read_on_windows() {
     let path = native_path("/d/shuyi");
     if cfg!(windows) {

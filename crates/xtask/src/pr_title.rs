@@ -81,7 +81,7 @@ pub enum Step {
     Edit { title: String },
 }
 
-/// One shell word, or a break between two commands.
+/// One shell word, or what stands between two commands.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Token {
     /// A word, with its quotes removed, and whether it holds nothing the
@@ -90,7 +90,21 @@ enum Token {
         text: String,
         readable: bool,
     },
-    Break,
+    Sep(Sep),
+}
+
+/// What stands between two commands, as far as where the later one runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Sep {
+    /// `;`, `&&` or a new line: the later runs where the earlier left it.
+    Then,
+    /// `|`, `||` or a lone `&`: either side may run apart (a pipeline's
+    /// part, a background job) or not at all.
+    Apart,
+    /// `(`: a subshell starts, which keeps its own directory.
+    Open,
+    /// `)`: the subshell ends, and its directory with it.
+    Close,
 }
 
 /// The words of `command`, split as a shell splits them as far as the hook
@@ -126,11 +140,21 @@ fn tokens(command: &str) -> Option<Vec<Token>> {
             }
             ';' | '&' | '|' | '(' | ')' => {
                 end(&mut tokens, &mut text, &mut in_word, &mut readable);
-                tokens.push(Token::Break);
+                let doubled = chars.clone().next() == Some(c) && matches!(c, '&' | '|');
+                if doubled {
+                    chars.next();
+                }
+                tokens.push(Token::Sep(match c {
+                    ';' => Sep::Then,
+                    '&' if doubled => Sep::Then,
+                    '(' => Sep::Open,
+                    ')' => Sep::Close,
+                    _ => Sep::Apart,
+                }));
             }
             '\n' => {
                 end(&mut tokens, &mut text, &mut in_word, &mut readable);
-                tokens.push(Token::Break);
+                tokens.push(Token::Sep(Sep::Then));
                 for (delimiter, strip_tabs) in heredocs.drain(..) {
                     skip_heredoc_body(&mut chars, &delimiter, strip_tabs)?;
                 }
@@ -224,14 +248,33 @@ fn heredoc_delimiter(chars: &mut std::str::Chars<'_>) -> Option<(String, bool)> 
     while chars.clone().next().is_some_and(|c| c == ' ' || c == '\t') {
         chars.next();
     }
+    // Quotes removed as bash removes them: only where they are syntax.
     let mut delimiter = String::new();
     while let Some(c) = chars.clone().next() {
         if c.is_whitespace() || ";&|()<>".contains(c) {
             break;
         }
         chars.next();
-        if !matches!(c, '\'' | '"' | '\\') {
-            delimiter.push(c);
+        match c {
+            '\'' => delimiter.extend(chars.by_ref().take_while(|&q| q != '\'')),
+            '"' => {
+                while let Some(q) = chars.next() {
+                    match q {
+                        '"' => break,
+                        '\\' => match chars.next() {
+                            Some(next @ ('"' | '\\' | '$' | '`')) => delimiter.push(next),
+                            Some(next) => {
+                                delimiter.push('\\');
+                                delimiter.push(next);
+                            }
+                            None => break,
+                        },
+                        _ => delimiter.push(q),
+                    }
+                }
+            }
+            '\\' => delimiter.extend(chars.next()),
+            _ => delimiter.push(c),
         }
     }
     (!delimiter.is_empty()).then_some((delimiter, strip_tabs))
@@ -308,27 +351,47 @@ fn steps(command: &str) -> Vec<Step> {
         .collect()
 }
 
-/// [`steps`], each with the directory its branch is read in: `cwd`, or
-/// where an earlier `cd` (`pushd`, `Set-Location`, …) of the command moved.
-/// `None` when that can't be told: a `cd` the hook can't follow, or an
-/// earlier `git switch`, `git checkout`, `git branch -m` or `gh pr checkout`
-/// that moves the branch before the step runs.
+/// The `gh pr create` and `gh pr edit` steps of `command`, each with the
+/// directory its branch is read in: `cwd`, or where an earlier `cd`
+/// (`pushd`, `Set-Location`, …) of the command moved, within its subshell.
+/// `None` when that can't be told: a `cd` the hook can't follow (`popd`, a
+/// `$` in its path, one in a pipeline or behind `||`), or an earlier `git
+/// switch`, `git checkout`, `git branch -m` or `gh pr checkout`, which moves
+/// the branch even from a subshell.
 fn located_steps(command: &str, cwd: &Path) -> Vec<(Step, Option<PathBuf>)> {
     let Some(tokens) = tokens(command) else {
         return Vec::new();
     };
     let mut here = Some(cwd.to_path_buf());
+    // The directories of the enclosing shells, while in a subshell.
+    let mut outer: Vec<Option<PathBuf>> = Vec::new();
+    let mut branch_moved = false;
     let mut located = Vec::new();
-    for words in tokens.split(|token| *token == Token::Break) {
-        if let Some(step) = step(words) {
-            located.push((step, here.clone()));
+    let mut words: Vec<Token> = Vec::new();
+    let mut before = Sep::Then;
+    for token in tokens.into_iter().chain([Token::Sep(Sep::Then)]) {
+        let Token::Sep(after) = token else {
+            words.push(token);
             continue;
+        };
+        if let Some(step) = step(&words) {
+            located.push((step, here.clone().filter(|_| !branch_moved)));
+        } else {
+            match moves(&words, here.as_deref()) {
+                Move::Stays => {}
+                Move::To(dir) if before != Sep::Apart && after != Sep::Apart => here = Some(dir),
+                Move::To(_) | Move::Lost => here = None,
+                Move::Branch => branch_moved = true,
+            }
         }
-        match moves(words, here.as_deref()) {
-            Move::Stays => {}
-            Move::To(dir) => here = Some(dir),
-            Move::Lost => here = None,
+        match after {
+            Sep::Open => outer.push(here.clone()),
+            // An unmatched `)`: where the shell is can't be told.
+            Sep::Close => here = outer.pop().flatten(),
+            Sep::Then | Sep::Apart => {}
         }
+        words.clear();
+        before = after;
     }
     located
 }
@@ -340,8 +403,10 @@ enum Move {
     Stays,
     /// A `cd` to this directory.
     To(PathBuf),
-    /// A move the hook can't follow.
+    /// A move of the directory the hook can't follow.
     Lost,
+    /// A move of the branch.
+    Branch,
 }
 
 /// What one command's words do to where the steps after it run.
@@ -350,10 +415,11 @@ fn moves(words: &[Token], here: Option<&Path>) -> Move {
         .iter()
         .map(|token| match token {
             Token::Word { text, .. } => text.as_str(),
-            Token::Break => "",
+            Token::Sep(_) => "",
         })
         .collect();
     match texts.as_slice() {
+        ["popd" | "Pop-Location", ..] => Move::Lost,
         [
             "cd" | "chdir" | "pushd" | "Set-Location" | "sl" | "Push-Location",
             ..,
@@ -380,12 +446,12 @@ fn moves(words: &[Token], here: Option<&Path>) -> Move {
                     .windows(2)
                     .any(|pair| pair[0] == "branch" && matches!(pair[1], "-m" | "-M" | "--move"));
             if moves_branch {
-                Move::Lost
+                Move::Branch
             } else {
                 Move::Stays
             }
         }
-        ["gh", "pr", "checkout", ..] => Move::Lost,
+        ["gh", "pr", "checkout", ..] => Move::Branch,
         _ => Move::Stays,
     }
 }
@@ -409,7 +475,7 @@ fn native_path(path: &str) -> PathBuf {
 fn step(words: &[Token]) -> Option<Step> {
     let text = |token: &Token| match token {
         Token::Word { text, .. } => text.clone(),
-        Token::Break => String::new(),
+        Token::Sep(_) => String::new(),
     };
     let start = words.windows(3).position(|three| {
         text(&three[0]) == "gh"
