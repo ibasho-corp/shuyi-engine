@@ -165,13 +165,16 @@ enum Token<'a> {
         starts_line: bool,
     },
     Newline,
+    /// A `/* */` comment, nested ones included: it covers nothing, and a
+    /// line that holds one is no blank line.
+    Block,
     /// A run of letters, digits and `_`.
     Word(&'a str),
     /// Any other character but white space.
     Punct(char),
 }
 
-/// `text`'s tokens. A `/* */` comment is skipped, as no reason.
+/// `text`'s tokens.
 fn tokens(text: &str) -> Vec<Token<'_>> {
     let bytes = text.as_bytes();
     let mut out = Vec::new();
@@ -195,6 +198,7 @@ fn tokens(text: &str) -> Vec<Token<'_>> {
                 at += end;
             }
             b'/' if rest.starts_with("/*") => {
+                out.push(Token::Block);
                 at += block_comment_len(rest);
                 starts_line = false;
             }
@@ -268,7 +272,7 @@ fn cover_of(text: &str) -> Cover {
 
 /// Each path of `text`, the text of [`FILE`], with its crate, its kind and
 /// its cover. A crate is a string followed by `:` and `(`; a list is a word
-/// followed by `:` and `[`, up to its `]`. In a list, a block of `//` lines
+/// followed by `:` and `[`, from the `[` to its `]`. In a list, a block of `//` lines
 /// that each start their line covers the paths after it, up to the next
 /// block, a blank line or the `]` (ticket 3933, ADR-0209).
 fn entries(text: &str) -> Vec<Entry> {
@@ -276,6 +280,8 @@ fn entries(text: &str) -> Vec<Entry> {
     let mut out = Vec::new();
     let mut krate = "";
     let mut list: Option<&str> = None;
+    // A kind whose `[` is ahead: its list, and its comments, start there.
+    let mut pending: Option<&str> = None;
     let mut cover = Cover::Bare;
     // Newlines since the last other token, and whether that token was a
     // comment starting its line (a block goes on over one newline).
@@ -286,7 +292,7 @@ fn entries(text: &str) -> Vec<Entry> {
         // `[` on the next line is still a list.
         let mut ahead = tokens[at + 1..]
             .iter()
-            .filter(|t| !matches!(t, Token::Newline | Token::Comment { .. }));
+            .filter(|t| !matches!(t, Token::Newline | Token::Comment { .. } | Token::Block));
         let follows = [ahead.next(), ahead.next()];
         let opens = |open: char| follows == [Some(&Token::Punct(':')), Some(&Token::Punct(open))];
         if token == Token::Newline {
@@ -321,8 +327,9 @@ fn entries(text: &str) -> Vec<Entry> {
             }),
             (Token::Punct(']'), Some(_)) => list = None,
             (Token::Str(name), None) if opens('(') => krate = name,
-            (Token::Word(kind), None) if opens('[') => {
-                list = Some(kind);
+            (Token::Word(kind), None) if opens('[') => pending = Some(kind),
+            (Token::Punct('['), None) if pending.is_some() => {
+                list = pending.take();
                 cover = Cover::Bare;
             }
             _ => {}
@@ -949,6 +956,22 @@ mod tests {
         assert_eq!(read.len(), 1, "{read:?}");
         assert_eq!(read[0].krate, "shuyi-core");
         assert_eq!(failed(file, None), no_reason(&["shuyi_core::Pos"]));
+        // A comment on its own line before the `[` is outside the list: no
+        // reason for what is in it.
+        let before = "(crates: {\"shuyi-core\": (plain:\n    // Its fields are its whole \
+                      meaning.\n    [\"shuyi_core::Pos\"])})";
+        ron::from_str::<Listed>(before).unwrap();
+        assert_eq!(failed(before, None), no_reason(&["shuyi_core::Pos"]));
+    }
+
+    #[test]
+    fn a_line_with_a_block_comment_is_no_blank_line() {
+        let file = "(crates: {\"shuyi-core\": (plain: [\n    // Its fields are its whole \
+                    meaning.\n    /* note */\n    \"shuyi_core::Pos\",\n    /* a\n    b */\n    \
+                    \"shuyi_core::Rect\",\n\n    /* after a blank line */\n    \
+                    \"shuyi_core::Size\",\n])})";
+        ron::from_str::<Listed>(file).unwrap();
+        assert_eq!(failed(file, None), no_reason(&["shuyi_core::Size"]));
     }
 
     #[test]

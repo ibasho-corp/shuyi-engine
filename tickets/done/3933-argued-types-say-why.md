@@ -191,7 +191,9 @@ Deviations:
   of them; one test asserts `run` reports a missing reason.
 - From CodeRabbit's review: the tokenizer reads nested `/* */` comments
   to their outer end, and the reader finds a crate or a list with a
-  comment between its `:` and its bracket (a test each). And CI's
+  comment between its `:` and its bracket (a test each). A list opens at
+  its `[`, so a comment before the bracket is no reason for it, and a
+  line holding a `/* */` comment is no blank line. And CI's
   `changes` filter now sets `crates` (the `api` job) for a PR that
   changes only `tools/exhaustive.ron` or `tools/constructors.ron`: such a
   PR skipped the job, so neither the marker's base rule nor the `open`
