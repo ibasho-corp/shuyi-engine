@@ -148,7 +148,14 @@ None.
   `windows-latest`, `export (linux)` on `ubuntu-latest` in its
   container (its "Initialize containers" step) and `export (web)` on
   `ubuntu-latest`, and no `export (macos)`.
-- No deviation from the steps.
+- **3926 landed first** (#870), against the order agreed below. It moved
+  the web and Linux legs into jobs of their own, but kept `include`
+  entries for `windows` and `macos`, so `main` ran the macOS export on
+  every pull request again; this branch's guard fails `main`'s `ci.yml`
+  on it. The merge of `main` resolves it as agreed: `export` is
+  `target: [windows, macos]` with its `exclude` and no `include`, and
+  passes `host: ${{ matrix.target }}` and no container.
+- No other deviation from the steps.
 
 Guard: `cargo xtask check-pins` (run by CI's `tickets` job and by the full `cargo xtask gates`; `--fast` leaves it out) fails any workflow matrix whose `include` adds back a combination its `exclude` drops, or one it can't read, in every workflow folder.
 Follow-ups: none
@@ -158,7 +165,7 @@ Coordinated: 3921 (both edit `ci.yml`, in different jobs: 3921 the `lint` job, t
 Coordinated: 3924 (both edit `ci.yml`, in different jobs: 3924 the `eval` job, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
 Coordinated: 3925 (both edit `ci.yml` and the `run-gates` skill, in different places: 3925 the `test` job and a line beside the local `cargo test`, this ticket the `export` matrix and the `check-pins` line; either lands first, and the other merges `main` cleanly)
 Coordinated: 3927 (both edit `ci.yml`, in different jobs: 3927 a `--notice` line in `api` and `tickets`, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
-Coordinated: 3926 (the same `export` matrix: this ticket lands first, as the one further along; 3926 builds on it, keeping no `include` entry for what the `exclude` drops, and the exact sniper `container:` line in its `export-linux`)
+Coordinated: 3926 (the same `export` matrix: agreed that this ticket lands first, and that 3926 keeps no `include` entry for what the `exclude` drops; 3926 landed first in #870 with `include` entries for `windows` and `macos`, and this branch's merge of `main` drops them)
 Coordinated: 3923 (both edit `crates/xtask/src/pins.rs`, the `run-gates` skill and `ci.yml`: this ticket lands first, as the one further along; 3923 merges `main` after it and keeps both sides of the adjacent `pins.rs` and `check-pins` skill lines)
 Book: none, CI's own workflow and check; nothing a game reads changed.
 Skills: none, no schema, template, format or problem code changed.
