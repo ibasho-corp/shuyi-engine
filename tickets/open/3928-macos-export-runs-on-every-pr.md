@@ -1,0 +1,124 @@
+---
+id: "3928"
+title: "The macOS export runs on pushes to `main` only, as meant: no matrix `include` adds back what its `exclude` drops, and check-pins refuses one that does"
+type: bug
+milestone: After MVP
+model: sonnet-5 / gpt-6.1-terra
+effort: low
+status: in-progress
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3928 — The macOS export runs on pushes to `main` only, as meant: no matrix `include` adds back what its `exclude` drops, and check-pins refuses one that does
+
+## Context
+
+CI's `export` job (`.github/workflows/ci.yml`, `export:`, ticket 3004)
+is meant to export `windows`, `linux` and `web` on every pull request
+and `macos` only on pushes to `main`: the comment above the job says so,
+and so does ADR-0058 §7. The matrix says it with an `exclude`:
+
+```yaml
+target: [windows, linux, web, macos]
+exclude: ${{ github.event_name == 'push' && fromJSON('[]') || fromJSON('[{"target":"macos"}]') }}
+include:
+  - target: windows
+    host: windows
+  - …
+  - target: macos
+    host: macos
+```
+
+But GitHub applies a matrix's `include` after its `exclude`, and an
+`include` entry that matches no combination left is added as a new one.
+So on a pull request the `exclude` drops `macos`, and the `include`
+entry `target: macos` adds it straight back. Every pull request that
+changes code runs `export (macos)`:
+
+- on PR #860 (CI run 48717782882, 2026-12-11) it waited 21 minutes for
+  one of the account's five macOS runners and then ran 14.5;
+- `bench` needs the whole `export` matrix, so it started at 05:39:04,
+  three seconds after `export (macos)` ended, 26 minutes after the
+  packages it reads were made (3926 has that chain);
+- run 48719665691 (a pull request) has an `export (macos)` job too.
+
+Nothing checks a matrix's `include` against its `exclude`. The class is
+every workflow matrix whose `include` names a combination its `exclude`
+drops; on 2026-12-11 `ci.yml`'s `export` is the only matrix with an
+`exclude` in the root's and the templates' workflows (`grep -rn
+"exclude:" .github/workflows templates`).
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- **The fix.** The `export` matrix's `include` keeps only what a target
+  can't say by itself: `linux`'s `container` (the sniper image, the line
+  `contract/new/tests.rs` reads) and `web`'s `host: linux`. Its caller
+  gives `host: ${{ matrix.host || matrix.target }}`. No `include` entry
+  names `macos` or `windows`, so nothing adds back what the `exclude`
+  drops.
+- **The guard** (rule 14), a seventh check of `cargo xtask check-pins`,
+  which already walks every workflow folder (`crates/xtask/src/pins.rs`,
+  `check_workflows`): for each job's `strategy.matrix`, the entries its
+  `exclude` drops are its list's mappings or, when it is an expression,
+  every mapping in a `fromJSON('…')` literal in it; an expression with
+  none fails as unreadable. An `include` mapping that gives every key of
+  a dropped entry that entry's value fails, naming the file, the job,
+  both entries and this ticket.
+- The comment above `export:` says why the hosts come from the target.
+
+**Out (do not do):**
+- `bench`'s `needs`: 3926.
+- What the macOS leg checks, or running it on pull requests on purpose.
+- Moving the check into `cargo xtask check-workflows` (3923 creates that
+  gate); it stays in `check-pins` until a ticket moves it.
+
+## Implementation steps
+
+1. `crates/xtask/src/pins/matrix.rs`: `check(display, text) ->
+   Vec<String>` over one workflow's YAML (`serde_norway`), the rule of
+   Scope, and its tests; `pins::run` calls it for every workflow file,
+   and the module's header lists it as check 7.
+2. `ci.yml`'s `export`: the `include` and `host:` of Scope, and the
+   comment.
+3. Run `cargo xtask check-pins` and the tests of `xtask` and of
+   `shuyi-cli`'s `contract::new` (the sniper line).
+4. On this PR's run, check that no `export (macos)` job ran.
+
+## Acceptance criteria
+
+- [ ] On this PR's CI run, `export` runs `windows`, `linux` and `web`,
+      and no `export (macos)` (the run in the notes).
+- [ ] `export (linux)` still builds in the sniper image, and
+      `export (web)` on Linux.
+- [ ] `check-pins` fails the matrix as it was (an `include` entry
+      `target: macos` beside an `exclude` expression dropping it), and a
+      static `exclude` list with an `include` adding its entry back, and
+      an `exclude` expression it can't read; it passes the fixed matrix,
+      an `include` that only adds keys to a combination, and a matrix
+      with no `exclude` (tests).
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Unit (`pins/matrix.rs`): the cases of the third criterion.
+- CI: this PR's run (step 4).
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
+line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+
+## Progress
+
+- Ticket written; next: step 1.
