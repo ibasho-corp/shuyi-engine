@@ -144,12 +144,10 @@ impl Talk {
             let items = replies
                 .into_iter()
                 .enumerate()
-                .map(|(i, reply)| MenuItemView {
-                    label: Label::Text(reply.into_owned()),
-                    suffix: None,
-                    note: None,
-                    enabled: true,
-                    focused: i == self.reply,
+                .map(|(i, reply)| {
+                    let mut item = MenuItemView::new(Label::Text(reply.into_owned()));
+                    item.focused = i == self.reply;
+                    item
                 })
                 .collect();
             view.choices = Some(MenuView::new(items));

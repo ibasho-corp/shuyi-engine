@@ -260,3 +260,17 @@ fn the_games_hook_frames_the_name_boxes_by_their_kind() {
     glyph::paint_grid_in(&c, &mut buf, Rect::new(1, 1, 44, 0), &grid);
     assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
 }
+
+/// Rules a game writes in a `const`: letters only unless `with_digits`.
+#[test]
+fn name_rules_take_digits_by_name() {
+    const NAME: NameRules = NameRules::new(12);
+    assert_eq!(NAME, LETTERS_OF_12);
+    assert_eq!(NameRules::new(12).with_digits(true), PROFILE);
+    assert_eq!(PROFILE.with_digits(false), LETTERS_OF_12);
+}
+
+const LETTERS_OF_12: NameRules = NameRules {
+    max_chars: 12,
+    digits: false,
+};

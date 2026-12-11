@@ -210,6 +210,7 @@ pub fn sprite(terrain: Option<TerrainTiles>) -> SpriteSkin {
 /// palette, its images and its lights (noon, which changes nothing, and
 /// dusk).
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct Kit {
     /// The toy's day palette.
     pub palette: Palette,
@@ -282,6 +283,7 @@ pub fn lights() -> Lighting {
 
 /// A piece on the toy's map: a letter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Piece {
     /// Which piece.
     pub id: u32,
@@ -348,6 +350,7 @@ impl UnitPainter<Piece> for Letters {
 /// The pieces as the sprite skin shows them: under each a light square,
 /// then the card, centred on its tile at the skin's zoom.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Cards {
     /// The card's image.
     pub card: ImageId,
@@ -428,6 +431,7 @@ pub const CAMERA: CameraLayout = CameraLayout {
 
 /// A piece on its way along its path.
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Walk {
     /// Which piece, in [`Field::pieces`].
     pub piece: usize,

@@ -48,6 +48,8 @@
         (path: "shuyi_assets::tip::TipLimits::new", why: "a line's cells then the box's lines: a width then a height, as `DialogueLimits::new` (from 3902)"),
         (path: "shuyi_core::toy::Dot::new", why: "an x then a y"),
         (path: "shuyi_ui::grid::glyph::Layout::fitted", why: "a corner then a size, in the order a `Rect`'s fields read: an x and a y, then a width and a height"),
+        (path: "shuyi_ui::frame::glyph_buffer::GlyphStyle::new", why: "the glyph's offset, an x then a y (from 3901)"),
+        (path: "shuyi_ui::grid::camera::Camera::centered_on", why: "the map's width then its height (from 3901)"),
         (
             path: "shuyi_assets::audio::LoopRegion::new",
             why: "a start then an end, as its doc says: swapped, the end comes before the start and `new` returns `None`",

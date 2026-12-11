@@ -109,14 +109,14 @@ None.
   ledger's numbers say whether it is worth it.
 - Moving the tutorial's web builds out of `web-render`: 3502 does it.
 - Saving caches from the default branch only, and `check-workflows`'
-  cache rules: 3923. **Either order with 3923:** if 3923 is done,
-  `check-workflows` exists with its cache rules and every rust-cache step
-  has its `save-if`: add the timeout rule to `workflows.rs`, and move
-  the `save-if` into the composite of *One Rust setup step first* (rule
-  1 of 3923 then reads the composite as well as each workflow, and the
-  composite takes 3923's `shared-key` as an input); if not, create
-  `check-workflows` with the timeout rule only, give the composite no
-  `save-if`, and 3923 adds both.
+  cache rules: 3923 (done). **From 3923 (done):** `check-workflows`
+  exists with its cache rules (`crates/xtask/src/workflows.rs`, ADR-0207)
+  and every rust-cache step has its `save-if` (`workflows.rs`' `SAVE_IF`):
+  add the timeout rule to `workflows.rs`, move the `save-if` into the
+  composite of *One Rust setup step first*, extend rule 1 to read the
+  composite as well as each workflow, and give the composite a
+  `shared-key` input (mutants' `pr` and `weekly` share `mutants`,
+  `adapters` and `weekly-adapters` share `mutants-adapters`).
 - Changing what any job checks, or its runner.
 - Opening a GitHub issue from the budget run: a failing budget is a red
   scheduled run, and the session that sees it writes a ticket
@@ -152,7 +152,7 @@ command, its ledger and the scheduled workflow) into a new ticket.
 `Swatinem/rust-cache` and `scripts/setup-linux.sh` begin about 38
 jobs. Add `.github/actions/rust-setup/` (a composite action with
 inputs for the cache key, the `shared-key` and whether to run the setup
-script, and the `save-if` written once if 3923 is done: its clause in
+script, and the `save-if` written once, as 3923 (done) left it: its line in
 **Out**), and call it from every engine job before adding the
 timeouts. `export.yml` keeps its own steps: it is byte-identical to
 the template's and runs in games, which have no such local action.
@@ -163,7 +163,7 @@ the template's and runs in games, which have no such local action.
    xtask check-workflows` (`main.rs`, its usage text and module list) and
    listed in `gates.rs` beside `check-pins` (fast, no network), and run
    by a step of `ci.yml`'s `tickets` job beside `cargo xtask check-pins`
-   (CI runs no `cargo xtask gates`; if 3923 is done, the step exists).
+   (CI runs no `cargo xtask gates`; 3923 added the step).
    It reads
    each `*.yml` and `*.yaml` in every `.github/workflows` folder that
    `check-pins` walks (reuse its walk), parses it with `serde_norway`,
@@ -173,8 +173,8 @@ the template's and runs in games, which have no such local action.
    a number default from 1 to 120 (`playtest.yml`). A job that calls a
    workflow (`uses:`) is skipped: GitHub allows no timeout there, and
    the called workflow's jobs carry it. A file that doesn't parse is a
-   failure too. If 3923 made the module, this is a rule beside its
-   three, reusing its walk and parse.
+   failure too. 3923 made the module: this is a rule beside its three,
+   reusing its walk and parse.
 2. **Measure the timeouts.** For each job, take its longest duration
    over the last 20 successful push runs of its workflow on `main` (`gh
    api repos/ibasho-corp/shuyi-engine/actions/runs/<id>/jobs`), or over the
@@ -238,10 +238,9 @@ the template's and runs in games, which have no such local action.
    twice its longest; the superseded caches pruned daily; the ceilings
    and why (the 10 GB limit, concurrent jobs, the wall time
    agents wait for, minutes free on a public repository). It names
-   ADR-0130 as a rule it sits beside, and amends nothing. **Either order
-   with 3923:** if 3923 is done, it names 3923's ADR (caches saved from
-   the default branch only) beside ADR-0130; if not, it names none, and
-   3923's ADR names this one.
+   ADR-0130 as a rule it sits beside, and amends nothing. It names
+   ADR-0207 (3923's: caches saved from the default branch only) beside
+   ADR-0130.
 10. **The docs** (`document`): a row in `docs/README.md` for
     `tools/ci-budget.ron`, beside `tools/flaky.ron`'s; a line for
     `cargo xtask check-workflows` in the `run-gates` skill's list beside

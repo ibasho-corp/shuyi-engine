@@ -64,3 +64,7 @@ for range in $ranges; do
     exit 1
   fi
 done
+
+# A note, never a refusal (ticket 3918): on a branch that names no ticket,
+# the titles its PR may take, since CI reads the ticket from the title.
+cargo xtask pr-title --note || true

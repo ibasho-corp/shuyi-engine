@@ -9,6 +9,7 @@ use shuyi_assets::keymap::{Key, Layout};
 
 /// The whole screen, as it is this frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LayoutPickerView {
     /// The screen's title.
     pub title: String,
@@ -27,6 +28,7 @@ impl LayoutPickerView {
 
 /// One layout, with its keyboard and what its keys do.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LayoutView {
     /// Which layout it is.
     pub layout: Layout,
@@ -52,6 +54,7 @@ impl LayoutView {
 
 /// One line of a legend: the keys, and what they do.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct LegendRow {
     /// The keys' names (`! not mapped` if there are none).
     pub keys: String,
@@ -63,6 +66,7 @@ pub struct LegendRow {
 
 /// One key of the keyboard and what it does in a layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct KeyCapView {
     /// The key.
     pub key: Key,
@@ -72,6 +76,7 @@ pub struct KeyCapView {
 
 /// What a key does in a layout.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum KeyRole {
     /// Moves the cursor (a key that repeats while held).
     Movement,

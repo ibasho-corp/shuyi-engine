@@ -11,7 +11,8 @@ use shuyi::core::prelude::TurnRules;
 use shuyi::prelude::audio::{AudioManifest, Samples};
 use shuyi::prelude::text::Lang;
 use shuyi::prelude::*;
-use shuyi::ui::debug::Gizmos;
+use shuyi::ui::ScreenHook;
+use shuyi::ui::debug::{DebugMenuScreen, Gizmos};
 
 use crate::Data;
 use crate::assets::Plan;
@@ -300,6 +301,19 @@ impl GameData for OwnData {
 }
 // ANCHOR_END: game_data
 
+// ANCHOR: hooks
+/// The hooks of a game whose Debug action opens the engine's debug menu:
+/// the default hooks, with the debug hook set.
+pub fn hooks_with_a_debug_menu() -> GameHooks<OwnData> {
+    let mut hooks = GameHooks::default();
+    hooks.debug = Some(ScreenHook::new(DebugMenuScreen::<OwnData>::NAME, |ctx| {
+        Box::new(DebugMenuScreen::new(ctx, Vec::new()))
+    }));
+    hooks.debug_screens = &[DebugMenuScreen::<OwnData>::NAME];
+    hooks
+}
+// ANCHOR_END: hooks
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -310,6 +324,15 @@ mod tests {
     use super::*;
     use crate::assets::formats;
     use crate::game;
+
+    #[test]
+    fn the_debug_hook_opens_the_debug_menu_over_any_screen_but_its_own() {
+        let hooks = hooks_with_a_debug_menu();
+        let name = DebugMenuScreen::<OwnData>::NAME;
+        assert_eq!(hooks.debug.map(|hook| hook.name), Some(name));
+        assert_eq!(hooks.debug_screens, [name]);
+        assert!(hooks.first_key.is_none());
+    }
 
     #[test]
     fn each_screen_declares_the_actions_it_reads() {

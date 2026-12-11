@@ -405,10 +405,10 @@ fn the_storage_is_handed_over_once_then_a_fresh_one() {
 
 #[test]
 fn the_scripted_keyboard_answers_each_opening_in_turn() {
-    let ask = |text: &str| TextAsk {
-        prompt: "Name".into(),
-        text: text.into(),
-        max_chars: 8,
+    let ask = |text: &str| {
+        let mut ask = TextAsk::new("Name", 8);
+        ask.text = text.into();
+        ask
     };
     let keyboard = ScriptedKeyboard::new([TextAnswer::Typed("Ada".into())]);
     let mut p = HeadlessPlatform::new().with_keyboard(keyboard);

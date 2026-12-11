@@ -17,6 +17,7 @@ use crate::prelude::*;
 
 /// How the window follows the focus.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Scroll {
     /// The window moves only when the focus would leave it, and then only
     /// as far as it must: by one row when the focus steps past an edge.

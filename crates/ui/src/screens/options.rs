@@ -105,6 +105,7 @@ const ROWS_WIDGET: WidgetKey = WidgetKey(0);
 pub const LEAVE_WIDGET: WidgetKey = WidgetKey(1);
 
 /// One row of an options screen, as the game gives it.
+#[non_exhaustive]
 pub struct OptionRow<G: GameData> {
     /// The text key of its label; also what names the row (the focus).
     pub key: &'static str,
@@ -254,6 +255,7 @@ impl<G: GameData> RowValue<G> {
 }
 
 /// What Confirm on an [`RowValue::Action`] row does.
+#[non_exhaustive]
 pub enum RowAction<G: GameData> {
     /// Opens a screen over the options.
     Open(Box<dyn Screen<G>>),
@@ -266,6 +268,7 @@ pub enum RowAction<G: GameData> {
 
 /// A yes/no question asked before something that can't be taken back with
 /// one key ([`Ask::yes_no`] while it is open).
+#[non_exhaustive]
 pub struct Question<G: GameData> {
     /// The text key of the question; also what names it
     /// ([`OptionsScreen::asking`]).
@@ -290,6 +293,11 @@ impl<G: GameData> fmt::Debug for Question<G> {
 }
 
 impl<G: GameData> Question<G> {
+    /// The question of the text key `key`, doing `yes` on a yes.
+    pub const fn new(key: &'static str, yes: fn(&mut Ctx<G>) -> &'static str) -> Self {
+        Self { key, yes }
+    }
+
     /// The question as it is asked: yes on Confirm, no on Cancel, its keys
     /// named under it ([`QUESTION_ANSWERS`]).
     pub fn ask(&self) -> Ask<bool> {

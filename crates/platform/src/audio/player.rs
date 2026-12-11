@@ -2468,10 +2468,8 @@ mod tests {
         use shuyi_ui::audio::groups::UI;
         let mut fake = Fake::default();
         let mut audio = audio(&mut fake);
-        let config = AudioConfig {
-            cursor_cue: "beep",
-            ..AudioConfig::DEFAULT
-        };
+        let mut config = AudioConfig::DEFAULT;
+        config.cursor_cue = "beep";
         let groups = SoundGroups::new(&config, &AudioManifest::default());
         let gains = GroupGains::full(&groups).with(&groups, UI, Gain::new(1024));
         audio.set_gains(&mut fake, Gains::new(&groups, &gains));

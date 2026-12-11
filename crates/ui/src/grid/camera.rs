@@ -9,6 +9,7 @@ use shuyi_core::Pos;
 /// blank.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[doc(alias = "Camera2D")]
+#[non_exhaustive]
 pub struct Camera {
     /// Top-left tile of the viewport.
     pub origin: Pos,
