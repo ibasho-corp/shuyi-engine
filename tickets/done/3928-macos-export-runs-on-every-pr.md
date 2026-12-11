@@ -159,5 +159,6 @@ Coordinated: 3924 (both edit `ci.yml`, in different jobs: 3924 the `eval` job, t
 Coordinated: 3925 (both edit `ci.yml` and the `run-gates` skill, in different places: 3925 the `test` job and a line beside the local `cargo test`, this ticket the `export` matrix and the `check-pins` line; either lands first, and the other merges `main` cleanly)
 Coordinated: 3927 (both edit `ci.yml`, in different jobs: 3927 a `--notice` line in `api` and `tickets`, this ticket the `export` matrix; either lands first, and the other merges `main` cleanly)
 Coordinated: 3926 (the same `export` matrix: this ticket lands first, as the one further along; 3926 builds on it, keeping no `include` entry for what the `exclude` drops, and the exact sniper `container:` line in its `export-linux`)
+Coordinated: 3923 (both edit `crates/xtask/src/pins.rs`, the `run-gates` skill and `ci.yml`: this ticket lands first, as the one further along; 3923 merges `main` after it and keeps both sides of the adjacent `pins.rs` and `check-pins` skill lines)
 Book: none, CI's own workflow and check; nothing a game reads changed.
 Skills: none, no schema, template, format or problem code changed.
