@@ -481,6 +481,13 @@ fn title_ids_skip_identifiers_and_dates_but_read_ranges() {
         title_ids("Tickets 3717-3718 and 3758"),
         ["3717", "3718", "3758"]
     );
+    // A range after the word `game` is the game's, both ends; a word that
+    // only ends in `game` is no such word (CodeRabbit on #862).
+    assert_eq!(
+        title_ids("Game 0334-0335, game#0265-0266"),
+        Vec::<String>::new()
+    );
+    assert_eq!(title_ids("Minigame 3730-3731"), ["3730", "3731"]);
     // A known id after the advisory's is still found.
     let s = at(HERE, "claude/x", "RUSTSEC-2026-0649 for 3730");
     assert_eq!(

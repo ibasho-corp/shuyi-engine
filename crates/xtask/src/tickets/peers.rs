@@ -454,7 +454,8 @@ fn pr_title_ticket(title: &str) -> Option<String> {
 /// them (`3717-3718`); one joined to letters or other numbers names none
 /// (`RUSTSEC-2026-0649`, `2026-12-05`, `t3754-peers`, `a1234`; ticket
 /// 3767). Nor does one after `#` (`game#0265`, a PR's `#1234`) or after the
-/// word `game`.
+/// word `game`, a range included (`Game 0334-0335` is the game's); a word
+/// that only ends in `game` (`Minigame 3730`) is no such word.
 fn title_ids(title: &str) -> Vec<String> {
     let chars: Vec<char> = title.chars().collect();
     let in_word = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
@@ -471,9 +472,17 @@ fn title_ids(title: &str) -> Vec<String> {
         }
         let word: String = chars[start..i].iter().collect();
         let head: String = chars[..start].iter().collect::<String>().to_lowercase();
-        let game = head.trim_end().ends_with("game") || head.ends_with("game#");
+        let head = head.trim_end().trim_end_matches('#');
+        // The word `game` itself, not one that ends in it.
+        let game = head.strip_suffix("game").is_some_and(|before| {
+            !before
+                .chars()
+                .next_back()
+                .is_some_and(char::is_alphanumeric)
+        });
+        let after_hash = chars[..start].last() == Some(&'#');
         let parts: Vec<&str> = word.split('-').collect();
-        if head.ends_with('#') || game || !parts.iter().all(|p| four_digits(p)) {
+        if after_hash || game || !parts.iter().all(|p| four_digits(p)) {
             continue;
         }
         ids.extend(parts.into_iter().map(str::to_string));
