@@ -332,7 +332,8 @@ pub fn word_table(lifts: &words::Lifts, seeded: &[LiftWord], learned: &Weights) 
         conflicts: w.conflicts,
         support: w.support,
         lift_permille: lifts.lift_permille(w),
-        learned: learned.words.iter().any(|l| l.word == w.word),
+        // A learned seed keeps the seed's spelling (`learn`).
+        learned: learned.words.iter().any(|l| is_seed(&w.word, &l.word)),
     };
     let mut top: Vec<&words::WordCount> = lifts
         .words

@@ -804,6 +804,11 @@ fn a_seed_learned_from_its_plural_keeps_its_spelling() {
         .map(|w| (w.word.as_str(), w.lift_permille))
         .collect();
     assert_eq!(words, [("sprite", 2000)]);
+    // The report's row, counted as the tickets spell it, is marked learned.
+    let lifts = words::word_lifts(&history.pairs, &texts);
+    let table = word_table(&lifts, &seeded, &learned);
+    let row = table.rows.iter().find(|r| r.word == "sprites").unwrap();
+    assert!(row.learned, "{:?}", table.rows);
     // So a ticket saying the word alone still says it, and one saying its
     // plural too.
     let with = Resources {
