@@ -158,4 +158,5 @@ Coordinated: 3571 (#855 adds `conflict-report` to `crates/xtask/src/main.rs` and
 Coordinated: 3924 (both edit `.github/workflows/ci.yml` and `crates/xtask/src/main.rs`: 3924 the `eval` job and the eval-reference usage, this PR the `lint` job and the `update-locks` command; separate hunks, the second to land merges `main`)
 Coordinated: 3925 (both edit `.github/workflows/ci.yml`: 3925 the `test` job, this PR the `lint` job; separate hunks, the second to land merges `main`)
 Coordinated: 3927 (both edit `.github/workflows/ci.yml`: 3927 the `api` and `tickets` jobs, this PR the `lint` job; separate hunks, the second to land merges `main`)
+Coordinated: 3926 (both edit `.github/workflows/ci.yml`: 3926 the export jobs, `bench` and `ci-result`, this PR the `lint` job's steps, no new job; separate hunks, the second to land merges `main`)
 Coordinated: 3928 (#866 and this PR both edit `.github/workflows/ci.yml`: #866 the `export` job, this one the `lint` job; separate hunks, either lands first and the other merges `main`)
