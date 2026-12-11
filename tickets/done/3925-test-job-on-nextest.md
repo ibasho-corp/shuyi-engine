@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3925 — CI's `test` job runs its test binaries in parallel with nextest, its doctests with cargo, and the flaky ledger reads both
@@ -136,23 +136,20 @@ docs 150).
       `cargo test` log as before (tests).
 - [ ] Each leg's test phase (without the compile) is at least 40%
       shorter than the Context's, measured over three runs and written in
-      the notes.
+      the notes. (not done: moved to 3932; Linux met it in all three runs,
+      Windows and macOS did not)
 - [x] Every test that failed only under nextest is fixed, not skipped,
       and named in the notes.
 - [x] The ADR and the `run-gates` lines are written.
 - [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit (`flaky.rs`): nextest's failure lines and `cargo test`'s.
 - CI: this PR's three legs, green, measured.
-
-## Progress
-
-- Steps 1-4 done (see the notes' draft below); nothing failed only under nextest locally. Next: step 5, three CI runs of this PR measured, then archive.
 
 ## Completion notes
 
@@ -188,8 +185,47 @@ tests, never run under nextest before, all passed. nextest marked four
 `shuyi-guard::hook` tests `LEAK` (they leave a child's handle open past
 their end), a note, not a failure.
 
-Measured on this PR's legs: MEASUREMENTS
+Measured on this PR's legs (CI runs 48734344456, and 48741473050's
+attempts 1 to 3; the test phase is nextest's `Summary [` seconds, without
+the compile; the job is its start to its end):
+
+| Leg | Context (`cargo test`) | Run 1 | Run 2 | Run 3 | Shorter by |
+| --- | --- | --- | --- | --- | --- |
+| Windows, tests | 554 s | 397 s | 499 s | 386 s | 28%, 10%, 30% |
+| Linux, tests | 312 s | 184 s | 169 s | 153 s | 41%, 46%, 51% |
+| macOS, tests | 443 s | 327 s | 130 s | 540 s | 26%, 71%, −22% |
+| Windows, job | 23.2 min | 18.0 | 22.5 | 17.6 | |
+| Linux, job | 11.4 min | 6.4 | 7.8 | 5.7 | |
+| macOS, job | 15.1 min | 15.3 | 4.7 | 23.9 | |
+
+The doctest step took 11–46 s. The 40% criterion holds on Linux only,
+and moves to 3932. What the numbers show:
+
+- **The runners vary more than the runner of the tests.** On `main`'s
+  last six green runs, `cargo test`'s phase ranged 372–566 s on Windows,
+  327–695 s on Linux and 281–515 s on macOS; the Context's figures are
+  one run. Run 3's macOS runner compiled in 771 s (105–502 s in the
+  others), and run 2's Windows runner took 660 s for `shuyi-cli`'s unit
+  tests against 360 s on run 1.
+- **Windows and macOS are bound by their cores.** The summed test time
+  over the cores equals the phase (run 1: Windows 1583 s over 4 = 396 s
+  against 397 s; macOS 977 s over 3 = 326 s against 327 s): nextest left
+  no core idle, so only less work shortens it.
+- **The largest work is a game built in a test.** The three
+  `shuyi-cli::it` tests that play hello-grid through `shuyi` build its
+  tools with the game's own features, 22 units unlike the workspace's
+  test build (about 170 s on Windows, 394 s on run 3's macOS). On run 1
+  one built while the other two waited on cargo's lock, each holding a
+  test thread. Deviation: the `ci` profile puts them in a test group of
+  one thread with a high priority (`hello-grid-build`, ADR-0206 §3); from
+  run 2 the other two took 1 s each instead of waiting about 170 s. 3932
+  makes that build share the workspace's units.
 
 Book: none, no public API changed (CI and an xtask reader only).
 Skills: none, no schema, template, format or problem code changed.
-Follow-ups: none
+Coordinated: 3084 (#852 edits only the sound-give-up job of ci.yml; either lands first)
+Coordinated: 3571 (#855 edits the sound-give-up job of ci.yml and lands first; this PR merges main after it)
+Coordinated: 3921 (#869 edits the lint job of ci.yml; whichever lands second merges main)
+Coordinated: 3928 (#866 edits the export job of ci.yml and another line of run-gates; either lands first)
+Coordinated: 3931 (no shared files; told it CI's test job no longer shows the in-process ETXTBSY race once this lands)
+Follow-ups: 3932

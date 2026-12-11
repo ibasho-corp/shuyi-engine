@@ -6,7 +6,7 @@ milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3925"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -23,7 +23,7 @@ phase (nextest's `Summary [` seconds, without the compile) was, against
 | Leg | Run 1 | Run 2 | Run 3 |
 | --- | --- | --- | --- |
 | Windows | 397 s | 499 s | 386 s |
-| Linux | 184 s | 169 s | see 3925's notes |
+| Linux | 184 s | 169 s | 153 s |
 | macOS | 327 s | 130 s | 540 s |
 
 Windows stayed 10–30% shorter, not 40%, and macOS ranged from 71%
