@@ -209,4 +209,9 @@ docs 60).
 Book: none, only xtask's eval commands changed; no engine crate's API.
 Skills: none, no schema, template, format or problem code changed.
 No break: xtask isn't published.
+Coordinated: 3918 (#867 also edits `crates/xtask/src/main.rs`, in hunks apart from `eval-reference`'s; whichever lands second merges `main`)
+Coordinated: 3571 (#855 also edits `ci.yml`'s `sound-give-up` job and `main.rs`, apart from `eval`'s; it lands first, this PR merges `main`)
+Coordinated: 3084 (#852 also edits `ci.yml`'s `sound-give-up` job, apart from `eval`; whichever lands second merges `main`)
+Coordinated: 3928 (#866 also edits `ci.yml`'s `export` job, apart from `eval`; whichever lands second merges `main`)
+Coordinated: 3921 (#869 also edits `ci.yml`'s `lint` job and `main.rs`, apart from `eval`'s; whichever lands second merges `main`)
 Follow-ups: none
