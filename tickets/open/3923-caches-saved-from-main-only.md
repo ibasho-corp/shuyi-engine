@@ -177,11 +177,16 @@ None.
    cold, in the completion notes.
 4. Run `cargo xtask check-workflows` until it passes, then `cargo test
    -p xtask workflows`.
-5. **Check it on this ticket's pull request.** The jobs restore no cache
-   of the PR's own ref and save none: each rust-cache step's post step
-   logs that it skips the save, and `gh api
-   "…/actions/caches?ref=refs/pull/<n>/merge"` lists nothing the PR's run
-   made. Put both in the completion notes.
+5. **Check it on this ticket's pull request**, through the cache API (the
+   pinned rust-cache's post step returns without a word when `save-if`
+   is false: its `src/save.ts`, lines 18–21). Once the `save-if` is
+   pushed, list the PR's caches (`gh api
+   "…/actions/caches?ref=refs/pull/<n>/merge"`). An earlier push of the
+   PR, before the `save-if`, may have saved some, and a run can still
+   restore those; delete each (`gh api -X DELETE
+   "…/actions/caches/<id>"`). Then re-run the PR's CI, and list the
+   PR's caches again: the list is still empty. Put both lists and the
+   run's id in the completion notes.
 6. **Measure, if `main` has caches.** The PR's own runs can show a
    warm build only once a push run of `main` has saved caches (`gh api
    "…/actions/caches?ref=refs/heads/main"`): none had on 2026-12-11.
@@ -206,8 +211,9 @@ None.
       matrix over `os` only, and shards under one key.
 - [ ] Every `Swatinem/rust-cache` step of the root's and the template's
       workflows has the `save-if`.
-- [ ] This ticket's PR's run saved no cache under its own ref (step 5,
-      in the notes).
+- [ ] A run of this ticket's PR, after its ref's earlier caches were
+      deleted, saved no cache under that ref: the cache API's list is
+      empty after it (step 5, in the notes).
 - [ ] ADR-0130's test passes unchanged.
 - [ ] The PR-only jobs' twins and the jobs left cold are in the notes
       (step 3), and step 6's times or why there are none.
