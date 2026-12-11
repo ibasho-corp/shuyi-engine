@@ -295,9 +295,15 @@ None.
 - **The gate joins `tickets' checks`**, the gate `check-pins` is a step
   of, which is not `--fast`: CI's `tickets` job runs it on every PR.
 
-**Step 5, this PR's own run.** STEP5
+**Step 5, this PR's own run.** The PR's first push already carried the
+`save-if`, so its ref had no earlier cache to delete: before run
+48734353517, `gh api "…/actions/caches?ref=refs/pull/873/merge"` gave
+`total_count: 0`. After it: (pending the run).
 
-**Step 6, warm builds.** STEP6
+**Step 6, warm builds.** `main` held 24 caches when the PR opened
+(`…/actions/caches?ref=refs/heads/main`; 27 caches, 15,311,312,367 bytes
+in all), so the run restores them: its `test (windows-latest)` and
+`eval` times go here once it ends (pending the run).
 
 Book: none, CI's own checks; a game's template changes only its
 workflows' `save-if`, which `docs/templates.md` now says.
