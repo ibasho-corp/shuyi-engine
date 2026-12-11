@@ -1,0 +1,226 @@
+use super::*;
+
+/// Claude Code's `PreToolUse` input for a shell `command` run in `D:/w`.
+fn input(command: &str) -> String {
+    serde_json::json!({
+        "cwd": "D:/w",
+        "tool_name": "Bash",
+        "tool_input": { "command": command },
+    })
+    .to_string()
+}
+
+/// The hook's answer to `command`, on current branch `current`, where the
+/// current branch's PR has head `pr_head`.
+fn answer_on(command: &str, current: &str, pr_head: Option<&str>) -> String {
+    let current = current.to_owned();
+    let pr_head = pr_head.map(str::to_owned);
+    answer(
+        &input(command),
+        move |_| Some(current.clone()),
+        move |_| pr_head.clone(),
+    )
+}
+
+/// The refusal's reason, or `None` when the hook stays silent.
+fn refusal(answer: &str) -> Option<String> {
+    if answer.is_empty() {
+        return None;
+    }
+    let value: serde_json::Value = serde_json::from_str(answer).expect("the answer is JSON");
+    let output = &value["hookSpecificOutput"];
+    assert_eq!(output["hookEventName"], "PreToolUse");
+    assert_eq!(output["permissionDecision"], "deny");
+    Some(
+        output["permissionDecisionReason"]
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    )
+}
+
+fn create(title: &str, head: Option<&str>) -> Step {
+    Step::Create {
+        title: title.to_owned(),
+        head: head.map(str::to_owned),
+    }
+}
+
+#[test]
+fn steps_read_every_title_form() {
+    for (command, title) in [
+        ("gh pr create --title \"[3918] A x\" --body b", "[3918] A x"),
+        ("gh pr create --title '[3918] A x'", "[3918] A x"),
+        ("gh pr create --title=\"[3918] A x\"", "[3918] A x"),
+        ("gh pr create --title=[3918]", "[3918]"),
+        ("gh pr create -t \"[3918] A x\" -B main", "[3918] A x"),
+        ("gh pr create -t \"say \\\"hi\\\"\"", "say \"hi\""),
+        ("cd D:/w && gh pr create -t '[3918] A'", "[3918] A"),
+    ] {
+        assert_eq!(steps(command), vec![create(title, None)], "{command}");
+    }
+}
+
+#[test]
+fn steps_read_the_head_after_its_owner() {
+    assert_eq!(
+        steps("gh pr create --head t3918-y -t '[3918] x'"),
+        vec![create("[3918] x", Some("t3918-y"))]
+    );
+    assert_eq!(
+        steps("gh pr create -H someone:t3918-y --title='[3918] x'"),
+        vec![create("[3918] x", Some("t3918-y"))]
+    );
+}
+
+#[test]
+fn steps_leave_out_a_title_they_cannot_read() {
+    for command in [
+        "gh pr create --title \"$TITLE\"",
+        "gh pr create --title \"[3918] `date`\"",
+        "gh pr create --title $(cat t)",
+        "gh pr create --title \"[3918] open",
+        "gh pr create --fill",
+        "gh pr create --title '[3918] x' --fill",
+        "gh pr create -f -t '[3918] x'",
+        "gh pr create --body b",
+        "gh pr create --title",
+        "gh pr create --title ; echo",
+        "gh pr edit 860 --title '[advisory] x'",
+        "gh pr edit t3917-y --title '[3918] x'",
+        "gh pr view --json title",
+        "git push",
+        "echo gh pr create --title",
+    ] {
+        assert_eq!(steps(command), vec![], "{command}");
+    }
+}
+
+#[test]
+fn steps_skip_flags_and_their_values() {
+    assert_eq!(
+        steps("gh pr edit --add-label x --remove-milestone -t '[3918] y' -B main"),
+        vec![Step::Edit {
+            title: "[3918] y".to_owned()
+        }]
+    );
+    assert_eq!(
+        steps("gh pr create --draft -r someone --body-file b.md -t '[3918] y'"),
+        vec![create("[3918] y", None)]
+    );
+}
+
+#[test]
+fn the_hook_refuses_an_advisory_without_its_issue() {
+    let why = refusal(&answer_on(
+        "gh pr create --title \"[advisory] serde_json\"",
+        "advisory/x",
+        None,
+    ))
+    .expect("refused");
+    assert!(why.starts_with("pr-title: neither the title"), "{why}");
+    assert!(why.contains("`[advisory #N] …`"), "{why}");
+    assert_eq!(
+        answer_on(
+            "gh pr create --title \"[advisory #1] x\"",
+            "advisory/x",
+            None
+        ),
+        ""
+    );
+}
+
+#[test]
+fn the_hook_checks_the_head_branch_not_the_current_one() {
+    let why = refusal(&answer_on(
+        "gh pr create --title \"[3918] x\"",
+        "t3917-y",
+        None,
+    ))
+    .expect("refused");
+    assert!(why.contains("names ticket 3917"), "{why}");
+    assert_eq!(
+        answer_on(
+            "gh pr create --title \"[3918] x\" --head t3918-y",
+            "t3917-y",
+            None
+        ),
+        ""
+    );
+}
+
+#[test]
+fn the_hook_reads_an_edit_against_its_prs_head() {
+    let command = "gh pr edit --title '[3918] x'";
+    assert!(refusal(&answer_on(command, "claude/x-1", Some("t3917-y"))).is_some());
+    assert_eq!(answer_on(command, "t3917-y", Some("t3918-y")), "");
+    // No PR, or `gh` failed: silent.
+    assert_eq!(answer_on(command, "t3917-y", None), "");
+}
+
+#[test]
+fn the_hook_is_silent_on_what_it_cannot_read() {
+    for command in [
+        "gh pr create --title \"$T\"",
+        "gh pr create --fill",
+        "gh pr view",
+        "gh pr view --json headRefName",
+        "cargo test",
+    ] {
+        assert_eq!(
+            answer_on(command, "t3917-y", Some("t3917-y")),
+            "",
+            "{command}"
+        );
+    }
+    // A detached HEAD.
+    assert_eq!(answer_on("gh pr create -t 'x'", "", None), "");
+    // No input at all.
+    assert_eq!(answer("", |_| Some("t3917-y".into()), |_| None), "");
+}
+
+#[test]
+fn check_matches_ci() {
+    assert!(check("[3918] x", "t3918-y").is_ok());
+    assert!(check("[3918] x", "claude/x-1a2b").is_ok());
+    assert!(check("Ticket 3918: x", "t3918-y").is_ok());
+    assert!(check("[3918] x", "t3917-y").is_err());
+    assert!(check("A thing", "claude/x-1a2b").is_err());
+}
+
+#[test]
+fn the_note_names_the_forms_only_for_a_branch_naming_no_ticket() {
+    let text = note("claude/x-1a2b").expect("a note");
+    assert!(text.contains("`claude/x-1a2b`"), "{text}");
+    assert!(text.ends_with(tickets::title_forms()), "{text}");
+    assert_eq!(note("t3918-y"), None);
+    assert_eq!(note("sonar/batch"), None);
+    assert_eq!(note("dependabot/cargo/x"), None);
+    assert_eq!(note(""), None);
+}
+
+#[test]
+fn options_take_one_form() {
+    let args = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        Options::parse(&args(&["[3918] x", "--branch", "t3918-y"])),
+        Some(Options {
+            title: Some("[3918] x".into()),
+            branch: Some("t3918-y".into()),
+            ..Options::default()
+        })
+    );
+    assert!(Options::parse(&args(&["--hook"])).is_some_and(|o| o.hook));
+    assert!(Options::parse(&args(&["--note", "--branch", "b"])).is_some_and(|o| o.note));
+    for bad in [
+        &[][..],
+        &["--hook", "x"],
+        &["--hook", "--branch", "b"],
+        &["--note", "x"],
+        &["x", "y"],
+        &["x", "--branch"],
+        &["x", "--bogus"],
+    ] {
+        assert_eq!(Options::parse(&args(bad)), None, "{bad:?}");
+    }
+}

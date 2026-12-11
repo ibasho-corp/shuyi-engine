@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3918 — A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI
@@ -103,13 +103,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `gh pr create --title "[advisory] x"` on branch `advisory/x` is refused by the hook, with `pr_kind`'s message; `--title "[advisory #1] x"` passes.
-- [ ] `gh pr create --title "[3918] x"` on branch `t3917-y` is refused (the branch names another ticket); the same command with `--head t3918-y` passes.
-- [ ] A command whose title the hook can't read, and `gh pr view`, get no answer.
-- [ ] `cargo xtask pr-title "<title>" --branch <b>` exits 1 with the message on a bad pair, 0 on a good one.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `gh pr create --title "[advisory] x"` on branch `advisory/x` is refused by the hook, with `pr_kind`'s message; `--title "[advisory #1] x"` passes.
+- [x] `gh pr create --title "[3918] x"` on branch `t3917-y` is refused (the branch names another ticket); the same command with `--head t3918-y` passes.
+- [x] A command whose title the hook can't read, and `gh pr view`, get no answer.
+- [x] `cargo xtask pr-title "<title>" --branch <b>` exits 1 with the message on a bad pair, 0 on a good one.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -118,3 +118,33 @@ None.
 
 ## Completion notes
 
+- `crates/xtask/src/pr_title.rs`: `check` over `tickets::pr_kind`
+  (now re-exported beside `Pr` and `PrKind`), `note`, a small shell-word
+  reader of `gh pr create`/`gh pr edit` (`--title X`, `--title=X`, `-t
+  X`, quoted with `'` or `"`; `--head`/`-H` after an `owner:`), and
+  `hook_answer`, which reuses `pr_size::hook_input` and answers a `deny`
+  with `pr_kind`'s message. Silent on another command, a title holding
+  `$` or a backtick or an open quote, `--fill`/`-f`, no `--title`, `gh
+  pr edit` with a positional argument, an empty branch, and a `gh pr
+  view` that fails.
+- `cargo xtask pr-title "<title>" [--branch <b>]`, `--note [--branch
+  <b>]` and `--hook` in `main.rs`, its header list and its usage.
+- Four Claude Code hook entries in `.claude/settings.json`; the
+  pre-push hook runs `cargo xtask pr-title --note || true` after the
+  gates and `check-merges`.
+- Said in the `work-ticket` skill's §6 (*Title*), `AGENTS.md` and
+  `tickets/README.md`'s *Pull requests*.
+- Deviation: `pr_kind`'s no-match error now ends with a shared
+  `title_forms()`, which also names an advisory's `[advisory #N] …`, the
+  form #860 missed. Which titles pass is unchanged; only the message
+  lists one more.
+- Deviation: `AGENTS.md`'s hooks paragraph didn't say `pr-size`'s hook,
+  so a new bullet says both Claude Code hooks and what Codex and Cursor
+  run by hand.
+- Deviation: the unit tests drive `answer`, `hook_answer` with the two
+  branch readers (`git branch --show-current`, `gh pr view`) passed in,
+  so they run without git or `gh`.
+
+Book: none, the change is to `xtask`, a tool of this repository that no game uses.
+Skills: none, no schema, template, format or problem code changed.
+Follow-ups: none

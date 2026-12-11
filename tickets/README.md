@@ -277,6 +277,12 @@ reads a `t<NNNN>-` branch by its diff too: while NNNN is in `open/` and
 the diff changes only the ticket-only paths, it is a ticket-only PR;
 otherwise NNNN's work (ticket 3753).
 
+The title is checked before the PR opens too (ticket 3918): `cargo xtask
+pr-title "<title>" [--branch <b>]` runs CI's check on a title and the
+head branch, Claude Code's hook runs it on `gh pr create` and `gh pr
+edit`, and the pre-push hook notes the forms a title may take when the
+branch names no ticket.
+
 CI's `tickets` job also measures every PR with `cargo xtask pr-size`
 (ticket 2053): the lines added plus removed of code, tests, docs and
 hand-written data, with snapshots, golden tables, schemas, lock files,
