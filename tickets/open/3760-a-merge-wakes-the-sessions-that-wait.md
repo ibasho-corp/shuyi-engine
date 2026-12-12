@@ -70,6 +70,13 @@ None: his request above is the input.
   agreement), written when it agrees to land after another (the
   `work-ticket` skill's §3, *me too*). A waiter with no PR yet keeps the
   line in its ticket's `## Progress` section.
+- **A wait on a ticket whose PR isn't open yet:** the line names the
+  ticket, `Waits on: 3911`. `wait` looks its PR up by title (`gh pr list
+  --state all --search "[3911] in:title"`: a ticket's PR is titled
+  `[NNNN] …`, the `work-ticket` skill's §6) at the same pace of once a
+  minute, and once it finds it, prints its number and waits on it as on
+  a `#N` line, so an idle waiter still hears the landing. The waiter
+  then rewrites the line `Waits on: #N`.
 - **The waiter waits itself:** `cargo xtask tickets wait <N>...` asks
   GitHub for each PR's state (`gh pr view <N> --json
   state,mergedAt,mergeCommit,title`) at most once a minute, and exits
@@ -161,6 +168,8 @@ doubled from the steps.
       days), and asks GitHub at most once a minute:
       tests with a fed `gh`.
 - [ ] A PR closed unmerged ends the wait, saying so.
+- [ ] A `Waits on: 3911` line, for a ticket with no PR yet, finds the
+      PR once it opens and waits on it, with the waiter idle.
 - [ ] The lint warns on a missed wake, and not on a waiter that merged
       `main` after the PR it named.
 - [ ] The `work-ticket` skill's §0, §3 and §6 say how to wait and what
@@ -173,7 +182,8 @@ doubled from the steps.
 ## Tests required
 
 - Unit: the `Waits on:` reader (one line, several, none, in a code
-  block, in `## Progress` with no PR); the wait's clock (one ask a
+  block, in `## Progress` with no PR, a ticket's id in place of a PR's);
+  a wait on a ticket whose PR opens later, fed by a fake `gh`; the wait's clock (one ask a
   minute, the 7-day stop); a no-argument wait whose lines name a PR
   already merged or closed prints it at once and doesn't wait; one whose
   only closed PR is marked `(closed, settling)` waits on the others,
