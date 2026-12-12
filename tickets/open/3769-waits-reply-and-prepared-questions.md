@@ -59,6 +59,9 @@ None.
   (*Answering*), beside `me too`, `tell me` and `concern`, and in §2's
   message's `answer:` line:
   `[shuyi-reply] 3912 → 3911: waits: #812 (merges main once it lands)`.
+  When the other ticket has no PR yet, the reply names its ticket
+  (`waits: 3911`), and the sender adds the PR's number to its
+  `Coordinated:` line (and 3760's `Waits on:` line) once it is opened.
   It says the sender's branch waits for the receiver's PR to land, and
   why. The receiver does nothing but go on; the sender records it as a
   `Coordinated:` line (§3, *The record*), as for an agreement:
@@ -105,8 +108,12 @@ their loaders).
       form and its `Coordinated:` line, and §2's `answer:` line names it.
 - [ ] §0.4 says a `decision` or `setup` ticket's question is prepared
       (in `ask-nick`'s format, or as setup steps) and written into the
-      ticket before it is asked, and that the preparation does nothing
-      that depends on the answer.
+      ticket before its session asks it; that a question already asked
+      as written (by a conductor) is revised in place by the
+      preparation, keeping its `Q<n>`; and that the preparation does
+      nothing that depends on the answer.
+- [ ] §3 says a `waits` reply names the other's ticket while it has no
+      PR, and the PR's number once it is opened.
 - [ ] `cargo xtask check-siblings` passes (no step names Shuyi Crew).
 - [ ] `pwsh -File scripts/sync-agent-skills.ps1 -Check` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

@@ -176,7 +176,7 @@ docs 150), counted from the steps and doubled.
    the base's run when the head's fails; the pre-push hook's message.
 4. The `work-ticket` and `run-gates` skills, then `pwsh -File
    scripts/sync-agent-skills.ps1`.
-5. The other side of the clauses in 3580 and crew#3730.
+5. The other side of the clause in 3580.
 
 ## Acceptance criteria
 
@@ -190,8 +190,8 @@ docs 150), counted from the steps and doubled.
       it is released, and when it goes stale, each with its next step.
 - [ ] A failed gate's summary line names the owner, `won't fix`, or
       `nobody fixes it yet`, with the command.
-- [ ] 3580 and crew#3730 each name this ticket in an **Either order**
-      clause (3754, done, names it in its own).
+- [ ] 3580 names this ticket in an **Either order** clause (3754,
+      done, names it in its own).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.

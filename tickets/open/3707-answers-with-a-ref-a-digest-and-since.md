@@ -72,14 +72,23 @@ None.
 - `since: <ref>` on `scene`, `check` and `lint`: only what changed.
 - The playtest history's default moves to `<git common
   dir>/shuyi/playtest/`, with a `Behaviour:` line; `--history` keeps
-  working.
+  working:
+  - outside Git (no common dir), the default stays
+    `target/playtest-history`, so such a game still records and
+    compares its runs;
+  - while the new history has no record of a playtest, it reads the
+    last one from the old `target/playtest-history`, so `previous` and
+    `was` survive the move;
+  - every worktree of a clone now appends to one file, so an append
+    takes a lock on it (as the answers' store does) and writes its
+    record and newline at once: two appends never interleave.
 - The contract version raised once, the schemas and `docs/contract.md`
   updated; a `Behaviour:` line.
 
 **Out (do not do):**
 - `frame_png`'s perceptual hash: a later ticket.
 
-**Estimated size:** about 1,500 lines (code 650, tests 600, docs 250).
+**Estimated size:** about 1,600 lines (code 700, tests 650, docs 250).
 
 **Split:** past 1,000 lines, split off `since` into a new ticket.
 
@@ -99,6 +108,10 @@ None.
 - [ ] `check` with `since` on an unchanged tree returns no findings.
 - [ ] Playtest history survives `cargo clean`, and two worktrees of one
       clone read the same history.
+- [ ] Outside Git the history stays in `target/playtest-history`; a first
+      playtest after the move reads the old history's last record.
+- [ ] Two threads appending at once leave two records that parse (a
+      unit test).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
