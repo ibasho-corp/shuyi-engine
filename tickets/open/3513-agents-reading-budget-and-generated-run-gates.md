@@ -116,7 +116,7 @@ Related open tickets:
   first* cells of the `20xx`, `21xx`, `23xx`, `30xx`, `32xx`, `33xx` and
   `35xx` rows of the docs map, so most tickets read it whole.
 
-- 3706 (parked, the north star in `docs/ROADMAP.md`) later builds a
+- crew#3706 (parked, the north star in `docs/ROADMAP.md`) later builds a
   per-ticket context pack whose fixed part this budget caps. Nothing
   here waits for it.
 

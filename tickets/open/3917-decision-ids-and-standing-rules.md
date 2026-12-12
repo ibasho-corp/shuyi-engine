@@ -33,8 +33,9 @@ Builds on 3516 (done): `cargo xtask adrs --write` and its check
 `crates/xtask/src/generated.rs`, and the bot on `main` that runs it
 (`.github/workflows/adr-index.yml`, ADR-0182).
 
-3705 and 3706 (parked, the north star in `docs/ROADMAP.md`) read
-`docs/standing-rules.md` as the charter; 3705 is blocked by this ticket.
+Shuyi Crew's crew#3705 and crew#3706 read `docs/standing-rules.md` as
+the charter (crew#3705 waits on this ticket, as `engine#3917`); nothing
+here waits on them.
 
 ## Nick input
 

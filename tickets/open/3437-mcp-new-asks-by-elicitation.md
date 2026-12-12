@@ -91,10 +91,9 @@ None.
 - No public type changes shape (`NewInput` gains nothing: the answers
   come in `inputResponses`, not in the input).
 
-**Either order with 3710:** if 3710 is done, ask its control
-level first, by elicitation, with the wizard's other questions; if not,
-nothing to do (3710 adds the question to `--questions --json`, and
-this ticket asks every question that list holds).
+A studio control level is Shuyi Crew's (crew#3710), kept in its own
+`shuyi-crew.ron`, not among `shuyi new`'s questions: nothing to ask
+here. This ticket asks every question `--questions --json` holds.
 
 **Out (do not do):**
 - Listing the questions (`questions: true`): 3426.

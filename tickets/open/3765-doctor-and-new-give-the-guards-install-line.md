@@ -31,7 +31,7 @@ cargo install --locked --git https://github.com/ibasho-corp/shuyi-engine --rev <
 3741's scope said `cargo shuyi doctor` and `shuyi new` give that line;
 it was left out of 3741's PR, which reached about 3,800 counted lines
 with the guard alone, and moves here. The template's copy of the hook
-itself is the game's conductor's work (3719); this ticket only makes the
+itself is the game's conductor's work (crew#3719); this ticket only makes the
 line easy to find.
 
 ## Nick input
@@ -48,14 +48,14 @@ None.
   hook works.
 - `shuyi new`: its closing text names the same line once, when the game
   it wrote has `scripts/guard-hook.sh`. It reads the file, not a list of
-  templates, so either order with 3719 holds: before 3719's template
+  templates, so either order with crew#3719 holds: before crew#3719's template
   hook lands, `new` names nothing; after, it names the line, with no
   change to this code.
 - The problem code, its `explain` page and the contract's version, as
   the contract's rules say.
 
 **Out (do not do):**
-- The template's hook and pre-push check: 3719.
+- The template's hook and pre-push check: crew#3719.
 - Installing anything: `doctor` only says the line.
 
 **Estimated size:** about 250 lines (code 100, tests 100, docs 50).

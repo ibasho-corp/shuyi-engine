@@ -326,7 +326,7 @@ so in the PR.
   can't find: a ticket each.
 
 - the long-horizon brief (30 items, planted traps, forced compactions)
-  and its two arms: 3716 and 3717, which run on this ticket's
+  and its two arms: 3716 and crew#3717, which run on this ticket's
   run code and budget.
 
 ## Implementation steps

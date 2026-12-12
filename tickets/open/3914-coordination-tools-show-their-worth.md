@@ -113,10 +113,11 @@ other verdicts are technical, the agent's to make.
 
 **Out (do not do):**
 - Changing what a tool computes, its weights or its thresholds.
-- Moving the commands into `shuyi-work` (3702).
-- The studio journal's messages and hooks (3730, 3731). If Nick makes
-  the messages optional, this PR updates their Scope to match (the
-  `write-ticket` skill's *Look the other way too*).
+- Moving the commands out of `xtask`: that plan was retired by 3758,
+  and Shuyi Crew reads them through its `shuyi-crew.ron`.
+- The studio journal's messages and hooks (crew#3730, crew#3731), in
+  Shuyi Crew. If Nick makes the messages optional, a ticket is filed in
+  Shuyi Crew to match their Scope; nothing here waits on it.
 - Deleting a tool's code in this PR: the follow-up does it.
 
 **From 3571 (done):** read the 50 PRs' concurrent pairs, their
@@ -308,7 +309,8 @@ estimate (a `research` ticket).
       skill's bytes don't grow overall.
 - [ ] Each cut verdict has its follow-up ticket in `tickets/open/`.
 - [ ] If the messages don't pay, Nick's answer is in
-      `docs/decisions.md`, and 3730's and 3731's Scope match it.
+      `docs/decisions.md`, and a Shuyi Crew ticket asks crew#3730's and
+      crew#3731's Scope to match it.
 - [ ] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not (the repository's own process).
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

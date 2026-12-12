@@ -1,13 +1,13 @@
 ---
 id: "3707"
-title: "The contract's large answers carry a ref and a digest, take a budget, and answer --since a ref"
+title: "The contract's large answers carry a ref and a digest, take a budget, and answer --since a ref, and the playtest history outlives cargo clean"
 type: feature
 milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3705"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -29,8 +29,8 @@ text below says otherwise they win:
 - **Harnesses first, at tier 2.** It rides on the agent tools people
   already use (Claude Code, Codex, Cursor), through skills, MCP, and
   plugins and mods that change the harness's own UI and behaviour
-  (3721). A Shuyi app of our own, Shuyi Studio (a working name), is the
-  tier 3 north star (3718).
+  (crew#3721). A Shuyi app of our own, Shuyi Studio (a working name), is the
+  tier 3 north star (crew#3718).
 - **Four control levels:** `engineer`, `designer`, `director` (approves
   the vision at milestones, not each feel choice) and `one-shot`.
 - **The floor**, at every level: money, accounts, publishing, licenses,
@@ -46,6 +46,18 @@ contract's answers are already deterministic and typed, with `limits`,
 but carry no stable ref, take no budget and, but for playtest's `was`,
 have no "what changed" mode.
 
+The playtest history (`DEFAULT_HISTORY`, `target/playtest-history`, in
+`crates/cli/src/contract/playtest.rs`) is per worktree today and lost on
+`cargo clean`. The answers' store below lives under `<git common
+dir>/shuyi/`, shared by every worktree of a clone and never tracked, and
+the playtest history moves there too.
+
+**After 3758:** this ticket waited on crew#3705 (`status`), and the
+playtest history's move was crew#3703's; both moved to Shuyi Crew
+(ADR-0210), and this one stays the engine's contract work. It no longer waits on `status`, and it takes the
+playtest history's move: the engine's state stays under
+`<git common dir>/shuyi/`, never Shuyi Crew's (ADR-0210 §4).
+
 ## Nick input
 
 None.
@@ -58,13 +70,16 @@ None.
   under `<git common dir>/shuyi/out/`) and `digest`; a `budget` input
   cuts the body, `limits` saying what.
 - `since: <ref>` on `scene`, `check` and `lint`: only what changed.
+- The playtest history's default moves to `<git common
+  dir>/shuyi/playtest/`, with a `Behaviour:` line; `--history` keeps
+  working.
 - The contract version raised once, the schemas and `docs/contract.md`
   updated; a `Behaviour:` line.
 
 **Out (do not do):**
 - `frame_png`'s perceptual hash: a later ticket.
 
-**Estimated size:** about 1,400 lines (code 600, tests 550, docs 250).
+**Estimated size:** about 1,500 lines (code 650, tests 600, docs 250).
 
 **Split:** past 1,000 lines, split off `since` into a new ticket.
 
@@ -73,7 +88,8 @@ None.
 1. A content store helper in `crates/cli/src/contract/`.
 2. The fields per operation, one commit each.
 3. `since` for the three.
-4. Version, schemas, docs, skills.
+4. The playtest history's default and its `Behaviour:` line.
+5. Version, schemas, docs, skills.
 
 ## Acceptance criteria
 
@@ -81,6 +97,8 @@ None.
       the whole answer.
 - [ ] A `budget` smaller than the body cuts it and `limits` says so.
 - [ ] `check` with `since` on an unchanged tree returns no findings.
+- [ ] Playtest history survives `cargo clean`, and two worktrees of one
+      clone read the same history.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

@@ -25,7 +25,7 @@ landed:
 > doesn't also notify about merge but our mod or whatever needs to give
 > the "merged" status to waiting agents"
 
-It is the second time in two days: 3752's Context tells the same story
+It is the second time in two days: crew#3752's Context tells the same story
 for #809 (2026-12-03). The pieces as they are:
 
 - The `work-ticket` skill's §2 and §3 (3729) let two sessions agree
@@ -41,17 +41,22 @@ for #809 (2026-12-03). The pieces as they are:
   `Monitor` until-loop) keeps running while the session is idle, and
   re-invokes the session when it exits. So a waiter can wait on GitHub
   itself, with nothing else running.
-- 3752's planned journal (a `waits` event, a `landed` event however an
-  item lands, wakes through 3731's push) is the whole answer for the
+- crew#3752's planned journal (a `waits` event, a `landed` event however an
+  item lands, wakes through crew#3731's push) is the whole answer for the
   orchestrator. Nick's decision of 2026-12-03 (PR #825, tickets
-  3756–3758) moves the orchestrator, 3752 with it, to its own
+  3756–3758) moves the orchestrator, crew#3752 with it, to its own
   repository, Shuyi Crew, and the studio's mod to Shuyi Studio; its
-  3758 carves 3752's engine half out to stay here. This ticket is that
+  3758 carves crew#3752's engine half out to stay here. This ticket is that
   half: what a session of this repository does to wait and be woken,
   with nothing from Shuyi Crew or Shuyi Studio. A mod that wakes idle
   waiters from the desktop app's own PR monitor, the surface Nick named,
   belongs to Shuyi Studio: this ticket checks it and records what it
   found for that repository, and builds nothing of it here.
+
+**Either order with 3769:** if 3769 is done, the `Waits on: #N` line is
+written at a `waits` reply too (3769's fourth answer in §3), beside
+*me too*; if not, nothing to do (3769 says a `waits` reply leads to
+this ticket's line and wait).
 
 ## Nick input
 
@@ -117,7 +122,7 @@ None: his request above is the input.
 - A mod or a plugin, and any hook the app runs that isn't in this
   repository's `.claude/settings.json`: Shuyi Studio.
 - The journal's `waits` and `landed` events, and wakes sent by another
-  session: 3752's half that moves to Shuyi Crew.
+  session: crew#3752's half that moves to Shuyi Crew.
 - A schedule or a loop outside the waiter's own session (ADR-0187 §8):
   only the session that waits asks GitHub, and only while it waits.
 - Auto-merge, or merging anything but `main` into the waiter's branch.

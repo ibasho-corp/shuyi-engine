@@ -102,7 +102,7 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
 - Any engine change the turns find: a ticket each, as 3432's step 7.
 
 - A long brief of 20 to 40 items with planted traps and forced
-  compactions: 3717 adds it, with its own scores beside these.
+  compactions: crew#3717 adds it, with its own scores beside these.
 
 **Estimated size:** about 1,100 lines (code 550, tests 400, docs 150).
 

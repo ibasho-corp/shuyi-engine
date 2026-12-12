@@ -49,6 +49,7 @@ reserved for the PR's head (`<owner>/<repo>:<branch>`), naming the fix,
 | `37xx` | Tools and AI support, continued: `34xx` filled up on 2026-11-28, so new tickets of that area start here |
 | `38xx` | Assets and formats, continued: `22xx` filled up on 2026-11-28, so new tickets of that area start here |
 | `39xx` | Repository and foundation, continued: `35xx` filled up on 2026-12-03, so new tickets of that area start here |
+| `37xx` in `tools/moved-tickets.ron` | Moved to Shuyi Crew on 2026-12-12 (3758), keeping their numbers: written `crew#NNNN` here (3702, listed `retired`, was deleted as replaced) |
 
 Any other four-digit id in a ticket's text is the **game repository's**
 ticket (`github.com/ibasho-corp/visions-of-shuyi/tree/main/tickets`): for

@@ -78,10 +78,8 @@ None.
     weakened away.
 - **`write-ticket`:** a bug or concurrency ticket's *Tests required*
   names the property and its bound.
-- **Either order with 3714:** if 3714 is done, `validate-ticket` runs
-  `bites` on each box whose evidence is a test, and comments "the
-  evidence doesn't bite" on one that passes at the base (advice, as
-  3714's *Out* says). If not, nothing to do (3714 adds it).
+- Shuyi Crew's validator (crew#3714) may run `bites` on each box whose
+  evidence is a test; nothing here waits on it.
 - **Either order with 2055:** if 2055 is done, the `bites` job's summary
   sits beside the diff mutants' verdict, and `bites` reads that verdict
   to name a test no mutant reaches. If not, nothing to do (2055 links
