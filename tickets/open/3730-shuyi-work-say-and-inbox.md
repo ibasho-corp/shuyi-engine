@@ -178,7 +178,8 @@ None.
   resource's rate too (`conflict_report::resource_rates`, the weights'
   `resources`), and this ticket adds the count to them: each `overlap`
   as a conflict of the resources it names, once per pair and resource
-  however many replies and merge conflicts say it.
+  however many replies and merge conflicts say it, a pair the replay
+  found conflicted too counted once.
   Since the journal stays in its clone, `shuyi work
   inbox --pr-lines` prints one line per overlap thread of the run,
   `Overlap: <other item> on <resources>`, and the skill parts put them

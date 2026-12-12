@@ -825,10 +825,9 @@ fn a_resources_rate_is_learned_from_the_pairs_that_both_change_one_of_its_files(
     assert_eq!(learn(&history, 4, &texts, &resources()).text(), text);
     assert!(Weights::parse(&text.replace("permille: 250,", "permille: 1250,")).is_err());
     // Learned on three pairs only, under the least support: not listed.
-    assert!(
-        learn(&history, 3, &texts, &resources())
-            .resources
-            .is_empty()
+    assert_eq!(
+        learn(&history, 3, &texts, &resources()).resources,
+        Vec::<ResourceWeight>::new()
     );
 }
 

@@ -231,15 +231,7 @@ pub fn pair(a: &Footprint, b: &Footprint, resources: &Resources) -> Verdict {
         match kind {
             Kind::Exclusive => holds.push(format!("both write {id} (exclusive)")),
             Kind::Append => terms.push((0, format!("both write {id} (append, 0)"))),
-            // Its learned rate, else its seeded one (ticket 3941).
-            Kind::Ordinary(p) => terms.push(match resources.learned.resource(id) {
-                Some(learned) => {
-                    let p = learned.permille;
-                    let n = learned.support;
-                    (p, format!("both write {id} ({p}, learned over {n} pairs)"))
-                }
-                None => (p, format!("both write {id} ({p})")),
-            }),
+            Kind::Ordinary(p) => terms.push(ordinary_term(id, p, resources)),
         }
         if let Some(known) = resources.get(id) {
             shared_globs.extend(known.paths.iter().map(String::as_str));
@@ -312,6 +304,19 @@ pub fn pair(a: &Footprint, b: &Footprint, resources: &Resources) -> Verdict {
         together: score_permille < resources.hold_at_permille,
         score_permille,
         reasons,
+    }
+}
+
+/// The term of an `Ordinary` resource `id` seeded at `seeded`: its learned
+/// rate, else its seeded one (ticket 3941).
+fn ordinary_term(id: &str, seeded: u16, resources: &Resources) -> (u16, String) {
+    match resources.learned.resource(id) {
+        Some(learned) => {
+            let p = learned.permille;
+            let n = learned.support;
+            (p, format!("both write {id} ({p}, learned over {n} pairs)"))
+        }
+        None => (seeded, format!("both write {id} ({seeded})")),
     }
 }
 

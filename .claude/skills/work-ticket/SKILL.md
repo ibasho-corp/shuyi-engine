@@ -106,11 +106,11 @@ so discipline here is the whole quality system.
   precision. Any other `apart` is reported, with its reason, in the one
   sentence about the pick (`apart from #812: both write
   registry:contract-version, not trusted`), and the session keeps its
-  pick. The kinds, as the report to 2026-12-11 measured them (1,604
-  replayed pairs, 226 conflicted; the later half's base rate 0.144):
+  pick. The kinds, as the report to 2026-12-12 measured them (1,659
+  replayed pairs, 230 conflicted; the later half's base rate 0.142):
   - an `Exclusive` resource: 0.162 over 37 pairs held apart;
   - a word over `hold_lift_permille`: 0.176 over 17;
-  - a score at or over `hold_at_permille`: 0.240 over 150.
+  - a score at or over `hold_at_permille`: 0.240 over 125.
 
   None reaches 0.5, so today no `apart` switches tickets. A ticket the
   user named is worked even on a trusted `apart`: tell the user what it
