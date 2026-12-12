@@ -406,6 +406,8 @@ pub const GATES: &[Gate] = &[
     // `cargo-machete` itself: started by cargo under `cargo xtask`, it
     // reads its subcommand's name as a folder to check.
     gate("machete", "lint", CODE).steps(&["cargo-machete"]),
+    // CI's `test` runs the tests on nextest, then the doctests on cargo
+    // (ADR-0206); here `cargo test` runs both, and a person needs no nextest.
     gate("test", "test", CODE)
         .steps(&["cargo test --workspace --locked --no-fail-fast"]),
     // The host test denies its warnings through cargo's `build.warnings`,

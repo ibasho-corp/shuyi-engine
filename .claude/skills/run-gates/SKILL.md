@@ -217,6 +217,19 @@ cargo deny --all-features check   # as CI's action: the features off by default 
 cargo machete
 ```
 
+CI's `test` job runs the tests on nextest (`cargo nextest run --workspace
+--locked --no-fail-fast --profile ci`), each test in its own process,
+then the doctests with `cargo test --workspace --locked --doc
+--no-fail-fast` (ADR-0206). Locally `cargo test` stays the command: it
+runs the same tests, and a person needs no nextest. A test that fails
+only in CI may rely on sharing a process with other tests (a global, the
+working directory, a fixed temporary path): reproduce it as CI runs it,
+with `cargo install --locked cargo-nextest` once, then:
+
+```bash
+cargo nextest run -p <crate> --profile ci
+```
+
 `cargo test` also checks the skill pack (`crates/cli/tests/it/skills.rs`).
 To see its problems alone:
 

@@ -1,6 +1,32 @@
-# nextest runs only in the PR mutation gate (game ADR-0073); `cargo test`
-# runs everywhere else. The `mutants` profile is chosen there by
-# `NEXTEST_PROFILE=mutants`.
+# nextest runs CI's `test` job (ADR-0206, ticket 3925) and the PR mutation
+# gate (game ADR-0073). Locally, and in CI's other jobs, `cargo test` runs.
+# nextest runs no doctests: `test` runs them after it with `cargo test
+# --doc`. Each profile is chosen with `--profile <name>`, or with
+# `NEXTEST_PROFILE` (the mutation gate's `mutants`).
+
+# CI's `test` job: every test runs, so one leg names every failure, as
+# `cargo test --no-fail-fast` did. No retry: a retried pass would hide a
+# flake from the ledger (`tools/flaky.ron`, which reads nextest's `FAIL`
+# lines). A test past 60 seconds is reported `SLOW`, as `cargo test`
+# reported it, and nothing is ended for it.
+[profile.ci]
+fail-fast = false
+retries = 0
+slow-timeout = { period = "60s" }
+
+# The three tests that play hello-grid through `shuyi` build its tools as
+# the game's own `cargo build -p hello-grid` would: 22 units whose features
+# differ from the workspace's test build, and what sits on them, about
+# 170 s on a Windows runner. Run together, one builds and the others wait
+# on cargo's lock, each holding a test thread. One at a time, and first,
+# the wait holds no thread, and the build overlaps the rest (ticket 3925).
+[[profile.ci.overrides]]
+filter = 'binary_id(shuyi-cli::it) & (test(=mcp::an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it) | test(/^preview::a_visitor_plays_hello_grid_/))'
+test-group = "hello-grid-build"
+priority = 100
+
+[test-groups]
+hello-grid-build = { max-threads = 1 }
 
 # A caught mutant needs one failing test, so the run stops at the first
 # failure and also stops the tests still running, instead of waiting for

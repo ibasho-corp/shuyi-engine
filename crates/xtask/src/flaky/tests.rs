@@ -147,8 +147,104 @@ fn failed_tests_are_read_from_a_timestamped_log() {
                2026-11-08T17:51:33.2Z test a::c ... FAILED\n\
                2026-11-08T17:51:33.3Z test a::c ... FAILED\n\
                test d ... FAILED\r\n\
+               test a b c ... FAILED\n\
                failures:\n";
     assert_eq!(failed_tests(log), vec!["a::c", "d"]);
+}
+
+/// nextest 0.9.152's lines on a GitHub log (ticket 3925): a pass, a slow
+/// test, each kind of failure with its progress counter, a retry, the
+/// closing summary repeating them, and the output headers between.
+#[test]
+fn failed_tests_are_read_from_a_nextest_log() {
+    let log = "\
+2026-12-11T07:01:02.1Z         PASS [   0.054s] (   1/8387) shuyi-core a::passes
+2026-12-11T07:01:02.2Z         SLOW [> 60.000s] (─────────) shuyi-cli::it cli::slow
+2026-12-11T07:01:02.3Z         FAIL [   0.123s] (   2/8387) shuyi-core::it rules::fails
+2026-12-11T07:01:02.4Z --- STDOUT:              shuyi-core::it rules::fails ---
+2026-12-11T07:01:02.5Z      TIMEOUT [ 120.003s] (   3/8387) xtask flaky::hangs
+2026-12-11T07:01:02.6Z      SIGSEGV [   1.000s] (   4/8387) shuyi-app audio::crashes
+2026-12-11T07:01:02.7Z      SIGABRT [   1.000s] shuyi-app audio::aborts
+2026-12-11T07:01:02.8Z      SIGKILL [   1.000s] shuyi-app audio::killed
+2026-12-11T07:01:02.9Z        ABORT [   1.000s] shuyi-app audio::windows_abort
+2026-12-11T07:01:03.0Z   TRY 2 FAIL [   0.200s] (   5/8387) trails::it net::retried
+2026-12-11T07:01:03.0Z  FAIL + LEAK [   0.300s] (   6/8387) shuyi-guard::hook leaks_and_fails
+2026-12-11T07:01:03.0Z    LEAK-FAIL [   0.300s] (   7/8387) shuyi-guard::hook leaks_only
+2026-12-11T07:01:03.0Z         LEAK [   0.300s] (   8/8387) shuyi-guard::hook leaks_but_passes
+2026-12-11T07:01:03.0Z        XFAIL [   0.000s] (   9/8387) shuyi-net::director cant_start
+2026-12-11T07:01:03.0Z       SIGILL [   0.100s] (  10/8387) shuyi-app audio::illegal
+2026-12-11T07:01:03.0Z ABORT SIG 77 [   0.100s] (  11/8387) shuyi-app audio::unnamed
+2026-12-11T07:01:03.0Z  TRY 2 FL+LK [   0.100s] (  12/8387) shuyi-app audio::retried_leak
+2026-12-11T07:01:03.0Z   TRY 2 SEGV [   0.100s] (  13/8387) shuyi-app audio::retried_crash
+2026-12-11T07:01:03.0Z    TRY 3 TMT [   9.000s] (  14/8387) shuyi-app audio::retried_hang
+2026-12-11T07:01:03.0Z TRY 2 LKFAIL [   0.100s] (  15/8387) shuyi-app audio::retried_leak_only
+2026-12-11T07:01:03.0Z TRY 2 SIG 77 [   0.100s] (  16/8387) shuyi-app audio::retried_unnamed
+2026-12-11T07:01:03.0Z   TRY 2 PASS [   0.100s] (  17/8387) shuyi-app audio::retried_passes
+2026-12-11T07:01:03.0Z TIMEOUT-PASS [   0.100s] (  18/8387) shuyi-app audio::slow_but_passes
+2026-12-11T07:01:03.1Z ────────────
+2026-12-11T07:01:03.2Z      Summary [ 300.000s] 8387 tests run: 8370 passed, 17 failed, 12 skipped
+2026-12-11T07:01:03.3Z         FAIL [   0.123s] (   2/8387) shuyi-core::it rules::fails
+2026-12-11T07:01:03.4Z      TIMEOUT [ 120.003s] (   3/8387) xtask flaky::hangs
+";
+    assert_eq!(
+        failed_tests(log),
+        vec![
+            "rules::fails",
+            "flaky::hangs",
+            "audio::crashes",
+            "audio::aborts",
+            "audio::killed",
+            "audio::windows_abort",
+            "net::retried",
+            "leaks_and_fails",
+            "leaks_only",
+            "cant_start",
+            "audio::illegal",
+            "audio::unnamed",
+            "audio::retried_leak",
+            "audio::retried_crash",
+            "audio::retried_hang",
+            "audio::retried_leak_only",
+            "audio::retried_unnamed",
+        ]
+    );
+}
+
+/// Coloured, untimestamped, and lines that only look like a failure.
+#[test]
+fn nextest_failures_are_read_through_colours_and_nothing_else_is() {
+    let log = "\u{1b}[31;1m        FAIL\u{1b}[0m [   0.123s] \u{1b}[35mshuyi-ui\u{1b}[0m \u{1b}[36mlist::\u{1b}[0m\u{1b}[34mscrolls\u{1b}[0m\n\
+               FAIL [   0.1s] only-a-binary\n\
+               FAIL [ soon ] shuyi-ui list::no_time\n\
+               FAILED [   0.1s] shuyi-ui list::not_a_status\n\
+               TRY x FAIL [   0.1s] shuyi-ui list::bad_try\n\
+               SIG [   0.1s] shuyi-ui list::bare_sig\n\
+               SIGsegv [   0.1s] shuyi-ui list::lower_sig\n\
+               SEGV [   0.1s] shuyi-ui list::bare_name_without_a_retry\n\
+               SIGNAL [   0.1s] shuyi-ui list::not_a_signal\n\
+               EXECFAIL [   0.1s] shuyi-ui list::not_nextests\n\
+               FAIL + LEAKY [   0.1s] shuyi-ui list::not_leak\n\
+               error: test run failed\n";
+    assert_eq!(failed_tests(log), vec!["list::scrolls"]);
+}
+
+/// A job's log may hold both runners' lines (CI's `test` job runs the
+/// doctests with `cargo test --doc` after nextest), read in order. A
+/// doctest keeps its whole name.
+#[test]
+fn both_runners_lines_are_read_from_one_log() {
+    let log = "        FAIL [   0.123s] (1/2) shuyi-core::it rules::fails\n\
+               test crates/core/src/lib.rs - Grid (line 12) ... FAILED\n\
+               test a::b ... FAILED\n\
+               \u{1b}[32m        PASS\u{1b}[0m [   0.1s] shuyi-core rules::fails_not\n";
+    assert_eq!(
+        failed_tests(log),
+        vec![
+            "rules::fails",
+            "crates/core/src/lib.rs - Grid (line 12)",
+            "a::b"
+        ]
+    );
 }
 
 #[test]
@@ -269,8 +365,27 @@ fn a_listed_job_or_test_matches() {
     other.name = "determinism".into();
     assert_eq!(rerun(&ledger, &[other], 1).0, Rerun::None);
     // Nor is a second failed test beside it.
-    test.failed_tests.push("audio::tests::stops".into());
-    assert_eq!(rerun(&ledger, &[test], 1).0, Rerun::None);
+    let mut second = test.clone();
+    second.failed_tests.push("audio::tests::stops".into());
+    assert_eq!(rerun(&ledger, &[second], 1).0, Rerun::None);
+}
+
+/// A doctest that failed in the step after nextest's, beside a listed
+/// test, is named, so the leg gets no re-run and the report says it.
+#[test]
+fn a_doctest_beside_a_listed_test_stops_the_rerun() {
+    let ledger = ledger(TEST);
+    let mut test = job("test", 2, true);
+    test.failed_tests = failed_tests(
+        "        FAIL [   0.123s] (1/2) shuyi-app audio::tests::starts\n\
+         test crates/app/src/lib.rs - run_game (line 40) ... FAILED\n",
+    );
+    assert_eq!(rerun(&ledger, &[test.clone()], 1).0, Rerun::None);
+    let report = report(&ledger, &[test], 2).join("\n");
+    assert!(
+        report.contains("crates/app/src/lib.rs - run_game (line 40)"),
+        "{report}"
+    );
 }
 
 #[test]
