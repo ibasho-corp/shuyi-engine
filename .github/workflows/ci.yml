@@ -972,6 +972,11 @@ jobs:
           cargo shuyi check-skills .claude/skills
           cargo shuyi lint
           cargo shuyi doctor
+      # Ticket 3943: its tools, built as `cargo shuyi` and the MCP server's
+      # `start` build them, compile no unit its `cargo test --workspace`
+      # didn't build (crates/xtask/src/tools_reuse.rs).
+      - name: Its tools reuse its test build
+        run: cargo xtask tools-reuse "$RUNNER_TEMP/demo"
       # Ticket 3456 (ADR-0171): `changes` runs in the game over a fixture
       # feed. The game pins the engine by path, so `--from` names the
       # fixture's newest commit: nothing is new, and it passes; without
