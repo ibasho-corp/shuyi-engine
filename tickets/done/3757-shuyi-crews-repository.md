@@ -246,9 +246,8 @@ passed: <https://github.com/ibasho-corp/shuyi-crew/actions/runs/48924230692> (li
   --json`, `next-id ticket {block}`, `gates --fast`.
 - **Placeholders**: `shuyi-crew` and `shuyi-crew-plan` were free on
   crates.io (404 on 2026-12-11). Their `0.0.0` placeholders, made from
-  `shuyi-procgen`'s, pass `cargo publish --dry-run`; they are in this
-  session's scratchpad (`placeholders/`) for Nick to publish, as for
-  `shuyi-server`.
+  `shuyi-procgen`'s, passed `cargo publish --dry-run`, and Nick
+  published both on 2026-12-11 (crates.io lists each at `0.0.0`).
 
 Deviations:
 
