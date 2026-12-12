@@ -1086,6 +1086,43 @@ pub(crate) fn cargo() -> std::ffi::OsString {
     std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
 }
 
+/// A command running [`cargo`] for a build, as `shuyi` runs one: without
+/// the variables cargo sets for a program it runs ([`clear_crate_env`]).
+pub fn cargo_command() -> std::process::Command {
+    let mut command = std::process::Command::new(cargo());
+    clear_crate_env(&mut command);
+    command
+}
+
+/// Takes off `command` the variables cargo sets for the program it runs
+/// (`CARGO_PKG_NAME`, `CARGO_MANIFEST_DIR`, `OUT_DIR` and the rest,
+/// cargo's book, *Environment variables Cargo sets for crates*), keeping
+/// `CARGO`. `cargo shuyi` is a `cargo run`, and a test that runs `shuyi`
+/// is run by cargo: a build that inherits them sees build scripts' inputs
+/// changed, and builds again the crates on those scripts (47 units of the
+/// engine's workspace, from `ring` up) that the same build made without
+/// them.
+pub fn clear_crate_env(command: &mut std::process::Command) -> &mut std::process::Command {
+    const NAMES: [&str; 8] = [
+        "OUT_DIR",
+        "CARGO_MANIFEST_DIR",
+        "CARGO_MANIFEST_PATH",
+        "CARGO_CRATE_NAME",
+        "CARGO_BIN_NAME",
+        "CARGO_PRIMARY_PACKAGE",
+        "CARGO_TARGET_TMPDIR",
+        "CARGO_RUSTC_CURRENT_DIR",
+    ];
+    const PREFIXES: [&str; 2] = ["CARGO_PKG_", "CARGO_BIN_EXE_"];
+    for (name, _) in std::env::vars_os() {
+        let text = name.to_string_lossy();
+        if NAMES.contains(&text.as_ref()) || PREFIXES.iter().any(|p| text.starts_with(p)) {
+            command.env_remove(&name);
+        }
+    }
+    command
+}
+
 fn web(project: &Project, args: &[String]) -> Outcome {
     let rules = project.part(&project.config.web, "web")?;
     let options = match web::parse_args(rules, project.config.command(), args) {

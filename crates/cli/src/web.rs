@@ -270,10 +270,9 @@ fn target_dir_of(
 /// names and tools the build leaves; a binary that still holds them after
 /// it is refused, naming the sections.
 pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result<String, String> {
-    let cargo = crate::cargo();
     let target = target_dir(root);
     let workspace = workspace_root(root);
-    let mut build = Command::new(cargo);
+    let mut build = crate::cargo_command();
     build.args(cargo_args(rules, options)).current_dir(root);
     match &options.content {
         Some(content) => build.env(crate::export::CONTENT, content),

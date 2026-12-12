@@ -8,7 +8,7 @@
 
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -33,8 +33,7 @@ impl<'a> Launch<'a> for Cargo {
                 format!("{FILE} names no game tool program (`game`), and the tool runs the game"),
             ));
         };
-        let cargo = crate::cargo();
-        let mut child = Command::new(cargo)
+        let mut child = crate::cargo_command()
             .args(program.cargo_args("mcp-host", &[]))
             .current_dir(&project.root)
             .stdin(Stdio::piped())

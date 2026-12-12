@@ -7,7 +7,6 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde_json::Value;
 use shuyi_cli::Project;
@@ -17,13 +16,13 @@ fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-/// Each unit cargo built (or found built) running `args` in `dir`: its
+/// What cargo did running `args` in `dir`, as `shuyi` runs it
+/// ([`shuyi_cli::cargo_command`]): each unit it built or found built, its
 /// package, kind and features, and the files it made, whose names carry
 /// the unit's hash, so a unit built again with other features or other
-/// dependencies makes other files.
-fn units(dir: &Path, args: &[String]) -> Vec<(String, Vec<String>)> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let output = Command::new(cargo)
+/// dependencies makes other files; and the units it compiled.
+fn units(dir: &Path, args: &[String]) -> (Vec<(String, Vec<String>)>, Vec<String>) {
+    let output = shuyi_cli::cargo_command()
         .args(args)
         .arg("--message-format=json")
         .current_dir(dir)
@@ -36,10 +35,21 @@ fn units(dir: &Path, args: &[String]) -> Vec<(String, Vec<String>)> {
         String::from_utf8_lossy(&output.stderr)
     );
     let stdout = String::from_utf8_lossy(&output.stdout);
-    let messages = stdout.lines().filter_map(|line| {
-        let message: Value = serde_json::from_str(line).ok()?;
-        (message["reason"] == "compiler-artifact").then_some(message)
-    });
+    let messages: Vec<Value> = (stdout.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|message| message["reason"] == "compiler-artifact")
+        .collect();
+    // What it compiled, for the log of a slow run.
+    let compiled: Vec<String> = (messages.iter())
+        .filter(|message| message["fresh"] == false)
+        .filter_map(|message| message["package_id"].as_str().map(str::to_owned))
+        .collect();
+    eprintln!(
+        "cargo {args:?} in {}: {} units, {} compiled: {compiled:?}",
+        dir.display(),
+        messages.len(),
+        compiled.len()
+    );
     let unit = |message: Value| {
         let label = format!(
             "{} {} [{}]",
@@ -56,14 +66,13 @@ fn units(dir: &Path, args: &[String]) -> Vec<(String, Vec<String>)> {
             .collect();
         (label, files)
     };
-    messages.map(unit).collect()
+    (messages.into_iter().map(unit).collect(), compiled)
 }
 
 /// The folders of the workspace's members whose `shuyi.ron` names the
 /// member itself as its tool program: the games of the engine's workspace.
 fn games() -> Vec<PathBuf> {
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let output = Command::new(cargo)
+    let output = shuyi_cli::cargo_command()
         .args(["metadata", "--no-deps", "--format-version=1"])
         .current_dir(workspace())
         .output()
@@ -91,9 +100,10 @@ fn the_workspaces_games_build_their_tools_from_its_test_build() {
     );
     // The workspace's test build, as `cargo nextest run --workspace` and
     // `cargo test --workspace` make it: built already when the tests run
-    // there, so this only reads it.
+    // there, so this only reads it. Run without the variables cargo set
+    // for this test, as that build was.
     let test = ["test", "--workspace", "--no-run"].map(str::to_owned);
-    let tested: BTreeSet<String> = (units(&workspace(), &test).into_iter())
+    let tested: BTreeSet<String> = (units(&workspace(), &test).0.into_iter())
         .flat_map(|(_, files)| files)
         .collect();
     for dir in games {
@@ -105,7 +115,8 @@ fn the_workspaces_games_build_their_tools_from_its_test_build() {
              (`workspace` in its shuyi.ron's `game`)",
             dir.display()
         );
-        let twice: Vec<String> = (units(&dir, &program.cargo_build_args()).into_iter())
+        let (built, compiled) = units(&dir, &program.cargo_build_args());
+        let twice: Vec<String> = (built.into_iter())
             .filter(|(_, files)| !files.iter().any(|file| tested.contains(file)))
             .map(|(label, _)| label)
             .collect();
@@ -118,5 +129,29 @@ fn the_workspaces_games_build_their_tools_from_its_test_build() {
             twice.len(),
             twice.join("\n")
         );
+        // Nor compiles again one it shares, as a build whose inputs differ
+        // (its variables) would.
+        assert!(
+            compiled.is_empty(),
+            "{}: its tool program's build compiles again units the workspace's \
+             test build made: {compiled:?}",
+            dir.display()
+        );
     }
+}
+
+#[test]
+fn shuyi_runs_cargo_without_the_variables_cargo_set_for_it() {
+    // Cargo runs this test with its package's variables, as it runs
+    // `shuyi` under `cargo shuyi`.
+    assert!(std::env::var_os("CARGO_PKG_NAME").is_some());
+    let command = shuyi_cli::cargo_command();
+    let removed: Vec<String> = (command.get_envs())
+        .filter(|(_, value)| value.is_none())
+        .map(|(name, _)| name.to_string_lossy().to_uppercase())
+        .collect();
+    for name in ["CARGO_PKG_NAME", "CARGO_PKG_VERSION", "CARGO_MANIFEST_DIR"] {
+        assert!(removed.iter().any(|r| r == name), "{name}: {removed:?}");
+    }
+    assert!(!removed.iter().any(|r| r == "CARGO"), "{removed:?}");
 }

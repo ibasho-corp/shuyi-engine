@@ -104,6 +104,7 @@ fn run(plan: &Plan, root: &Path, cargo: OsString) -> u8 {
         plan.assets.display()
     );
     let mut command = Command::new(cargo);
+    crate::clear_crate_env(&mut command);
     command
         .args(&plan.args)
         .current_dir(root)

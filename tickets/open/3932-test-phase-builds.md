@@ -138,6 +138,24 @@ What was done:
   other dependencies fails it, naming the unit. It fails with the field
   taken off hello-grid. It runs in nextest's `hello-grid-build` group
   (`.config/nextest.toml`), as it runs cargo too.
+- CI's first run showed a second cause: cargo hands a program it runs
+  its package's variables (`CARGO_PKG_NAME`, `CARGO_MANIFEST_DIR`,
+  `OUT_DIR`, …), and a cargo build started from it inherits them. Its
+  build scripts' inputs then differ, and it compiles again 47 units of
+  the workspace (`ring` and what sits on it) that the build without them
+  made, overwriting them in place: the guard's first version spent
+  118 s on Windows and 150 s on macOS rebuilding them, and every
+  `cargo shuyi` (a `cargo run`) did the same. `shuyi` now starts each
+  cargo build through `shuyi_cli::cargo_command`, which takes those
+  variables off (`clear_crate_env`): the tool program's run and build,
+  `bench`, `bake`, `export` (the desktop, the web, the live link and the
+  Playdate's steps), `web` and `run --watch`. `cargo metadata` and
+  `locate-project` read and build nothing, and keep the plain command.
+  The guard runs both builds through it and also fails when the tools
+  build compiles any unit at all after the test build;
+  `builds::shuyi_runs_cargo_without_the_variables_cargo_set_for_it`
+  holds the helper. Locally the guard takes 2 s, and finds 0 units
+  compiled.
 - The book's chapter *Tools for agents* says what the `game` part holds
   and when to set `workspace`.
 
@@ -153,6 +171,10 @@ Deviations:
   `tries`) build small workspaces of their own in their own target
   folders, sharing no unit with the engine's test build: nothing to
   reuse, so none changed.
+- Once, locally, the guard failed in a whole `cargo nextest run -p
+  shuyi-cli` right after an edit, and its message was lost; six runs
+  after it (two after forced rebuilds) passed. A first sighting, so no
+  `tools/flaky.ron` entry (its rule: a second sighting gets one).
 - The toy game (`crates/cli/toy/shuyi.ron`) runs in-process in the
   tests, and `binary.rs` copies its `shuyi.ron` into a workspace of its
   own, so it keeps `-p`.
@@ -163,7 +185,13 @@ against 3925's `cargo test` (Windows 554 s, Linux 312 s, macOS 443 s):
 (Measured after the push: see the table below once the three runs end.)
 
 No break: `GameProgram` is `#[non_exhaustive]`, and a project without
-`workspace` builds as before.
+`workspace` builds as before. Added: `GameProgram::workspace`,
+`shuyi_cli::cargo_command`, `shuyi_cli::clear_crate_env`.
+
+Behaviour: shuyi-cli: the cargo builds `shuyi` starts no longer see the
+variables cargo set for `shuyi` (`CARGO_PKG_*`, `CARGO_MANIFEST_DIR`,
+`OUT_DIR`, …); a game's build script that read them under `cargo shuyi`
+now sees what it sees under `cargo build`.
 
 Book: `site/content/learn/book/tools-for-agents.md`, the `game` part and
 `workspace`.

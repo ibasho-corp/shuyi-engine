@@ -590,7 +590,7 @@ fn execute(cx: &ExportCx, steps: &[Step]) -> Result<(), ExportError> {
                 args,
                 envs,
             } => {
-                let status = Command::new(program)
+                let status = crate::clear_crate_env(&mut Command::new(program))
                     .args(args)
                     .envs(envs.iter().map(|(k, v)| (k, v)))
                     .current_dir(&cx.root)

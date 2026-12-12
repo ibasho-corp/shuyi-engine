@@ -33,7 +33,7 @@
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use schemars::JsonSchema;
@@ -386,7 +386,7 @@ fn bake_content(project: &Project, content: &str, input: &BakeInput) -> Answer<B
         );
     };
     let out = out_file(input);
-    let ran = Command::new(crate::cargo())
+    let ran = crate::cargo_command()
         .args(content_cargo_args(program, input, &out))
         .current_dir(&project.root)
         .env(CONTENT, &folder)

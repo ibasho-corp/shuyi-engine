@@ -67,7 +67,6 @@ mod tasks;
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::Command;
 use std::sync::LazyLock;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
@@ -1558,8 +1557,7 @@ fn ready(cwd: &Path) -> u8 {
     if let Ok(project) = Project::find(cwd)
         && let Some(program) = &project.config.game
     {
-        let cargo = crate::cargo();
-        let built = Command::new(cargo)
+        let built = crate::cargo_command()
             .args(program.cargo_build_args())
             .current_dir(&project.root)
             .status();
