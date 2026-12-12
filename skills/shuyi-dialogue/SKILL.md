@@ -157,9 +157,13 @@ map) with a type that implements `Directive`: the parser hands it every
    A check of the game's own (in `scene_problems`) walks the scene with
    `parsed.walk(|at| …)`: every step once, in file order, inside replies
    and both parts of each `@if` block, with its line (`at.line`), its
-   `depth`, and whether it is `in_reply` or `in_if`; a block's `parts`
-   give each reply's line. `scene.texts_mut(|text| …)` changes every text
-   a player reads (captions, lines, replies) in place.
+   `depth`, whether it is `in_reply` or `in_if`, and which `part` of the
+   block around it it is in (a reply's place, or 0 for an `@if`'s first
+   part and 1 for its `@else`); a block's `parts` give each reply's line.
+   `scene.texts_mut(|text| …)` changes every text a player reads
+   (captions, lines, replies) in place; `scene.texts_with_ids_mut(|id,
+   text| …)` does too, with each line's id (`None` for a caption), for a
+   pass that keeps something per line.
 
 4. **Play it** in a screen ([`example/talk.rs`](example/talk.rs) is a
    whole one):
