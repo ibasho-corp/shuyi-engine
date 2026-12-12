@@ -1,7 +1,8 @@
 //! `cargo xtask conflict-report [--since YYYY-MM-DD] [--json]
-//! [--clone <dir>] [--write-fixture] [--write-precision]` (ticket 3571):
-//! the merged ticket PRs' concurrent pairs, replayed from their own heads
-//! ([`replay`]), the files they conflicted in, the renumber commits, and
+//! [--clone <dir>] [--write-fixture] [--write-precision] [--write-weights]`
+//! (tickets 3571 and 3599): the merged ticket PRs' concurrent pairs,
+//! replayed from their own heads ([`replay`]), the files they conflicted
+//! in, the words their tickets said ([`words`]), the renumber commits, and
 //! the backtest of the conflict check ([`backtest`]).
 //!
 //! 1. The merged `[NNNN]` PRs based on `main`, from `gh pr list`.
@@ -17,6 +18,11 @@
 //!    and the later half, and the precision of each kind of reason on the
 //!    later half: `--write-precision` writes it to
 //!    [`crate::tickets::conflicts::PRECISION`].
+//! 6. Per word both tickets of a pair said before the work, its lift over
+//!    the base rate, with its support ([`words`], ticket 3599). The paths'
+//!    and the words' rates learned on the earlier half are the weights
+//!    `--write-weights` writes to [`WEIGHTS`], and the backtest scores the
+//!    later half with them.
 //!
 //! `--write-fixture` writes [`FIXTURE`], the pairs the backtest tests hold
 //! the rule and the predictor to.
@@ -25,6 +31,7 @@ pub mod backtest;
 mod replay;
 #[cfg(test)]
 mod tests;
+pub mod words;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -34,7 +41,8 @@ use std::process::Command;
 use serde::{Deserialize, Serialize};
 
 use crate::tickets::conflicts::pr_ticket;
-use crate::tickets::footprint;
+use crate::tickets::footprint::{self, LiftWord, Resources};
+use crate::tickets::weights::{PathWeight, WEIGHTS, Weights};
 
 /// The backtest's pairs, written by `--write-fixture`.
 pub const FIXTURE: &str = "crates/xtask/tests/fixtures/conflict-pairs.ron";
@@ -42,6 +50,9 @@ pub const FIXTURE: &str = "crates/xtask/tests/fixtures/conflict-pairs.ron";
 /// The least support of a rate the report lists, and that the switching
 /// rule trusts (the work-ticket skill, §1).
 pub const MIN_SUPPORT: usize = 4;
+
+/// How many of the words that lift most the report lists.
+pub const TABLE_WORDS: usize = 30;
 
 /// A merged ticket PR, as `gh` lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -266,8 +277,161 @@ pub struct Report {
     pub unreplayable: Vec<Unreplayable>,
     /// The files with support of at least [`MIN_SUPPORT`].
     pub files: Vec<FileRate>,
+    pub words: WordTable,
     pub renumbers: BTreeMap<String, usize>,
     pub backtest: backtest::Backtest,
+}
+
+/// The words both tickets of a pair said before the work, over every pair.
+#[derive(Debug, Default, Serialize)]
+pub struct WordTable {
+    /// The pairs whose two PRs both have text before the work.
+    pub pairs: usize,
+    pub conflicts: usize,
+    /// The [`TABLE_WORDS`] that lift most with support of at least
+    /// [`MIN_SUPPORT`], then each seeded word both tickets of a pair said.
+    pub rows: Vec<WordRow>,
+    /// Each seeded lift word of `tools/resources.ron`, as the study of
+    /// 2026-11-28 measured it and as measured here.
+    pub seeded: Vec<SeededWord>,
+}
+
+/// A word's row.
+#[derive(Debug, Serialize)]
+pub struct WordRow {
+    pub word: String,
+    pub conflicts: usize,
+    pub support: usize,
+    pub lift_permille: usize,
+    /// Whether the weights learned on the earlier half list it.
+    pub learned: bool,
+}
+
+/// A seeded lift word, the study's and here.
+#[derive(Debug, Serialize)]
+pub struct SeededWord {
+    pub word: String,
+    pub study_lift_permille: u32,
+    pub study_support: u32,
+    /// `None` when no pair's tickets both said it.
+    pub lift_permille: Option<usize>,
+    pub support: usize,
+}
+
+/// Whether `word` (as the lifts count it) is seeded word `seed`: the word,
+/// or its plural counted for it.
+fn is_seed(word: &str, seed: &str) -> bool {
+    word == seed || word.strip_suffix('s') == Some(seed)
+}
+
+/// The word table of `lifts`, `seeded` the seeded lift words and
+/// `learned` the weights.
+pub fn word_table(lifts: &words::Lifts, seeded: &[LiftWord], learned: &Weights) -> WordTable {
+    let row = |w: &words::WordCount| WordRow {
+        word: w.word.clone(),
+        conflicts: w.conflicts,
+        support: w.support,
+        lift_permille: lifts.lift_permille(w),
+        // A learned seed keeps the seed's spelling (`learn`).
+        learned: learned.words.iter().any(|l| is_seed(&w.word, &l.word)),
+    };
+    let mut top: Vec<&words::WordCount> = lifts
+        .words
+        .iter()
+        .filter(|w| w.support >= MIN_SUPPORT)
+        .collect();
+    top.sort_by(|x, y| {
+        (lifts.lift_permille(y), y.support, &x.word).cmp(&(
+            lifts.lift_permille(x),
+            x.support,
+            &y.word,
+        ))
+    });
+    top.truncate(TABLE_WORDS);
+    let seeds: Vec<&words::WordCount> = lifts
+        .words
+        .iter()
+        .filter(|w| seeded.iter().any(|s| is_seed(&w.word, &s.word)))
+        .filter(|w| !top.iter().any(|t| t.word == w.word))
+        .collect();
+    WordTable {
+        pairs: lifts.pairs,
+        conflicts: lifts.conflicts,
+        rows: top.into_iter().chain(seeds).map(row).collect(),
+        seeded: seeded
+            .iter()
+            .map(|s| {
+                let here = lifts.words.iter().find(|w| is_seed(&w.word, &s.word));
+                SeededWord {
+                    word: s.word.clone(),
+                    study_lift_permille: s.lift_permille,
+                    study_support: s.support,
+                    lift_permille: here.map(|w| lifts.lift_permille(w)),
+                    support: here.map_or(0, |w| w.support),
+                }
+            })
+            .collect(),
+    }
+}
+
+/// The weights learned on `history`'s pairs before `cut`, from each PR's
+/// words before the work (`texts`): each file's rate, and each word
+/// unlikely by chance or seeded (`seeded`), with support of at least
+/// [`MIN_SUPPORT`].
+pub fn learn(
+    history: &History,
+    cut: usize,
+    texts: &HashMap<u64, BTreeSet<String>>,
+    seeded: &[LiftWord],
+) -> Weights {
+    let earlier = History {
+        prs: history.prs.clone(),
+        pairs: history.pairs[..cut.min(history.pairs.len())].to_vec(),
+        ..History::default()
+    };
+    let to_u32 = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    let mut paths: Vec<PathWeight> = file_rates(&earlier)
+        .into_iter()
+        .filter(|r| r.support >= MIN_SUPPORT)
+        .map(|r| PathWeight {
+            permille: u16::try_from(r.permille()).unwrap_or(1000),
+            support: to_u32(r.support),
+            path: r.path,
+        })
+        .collect();
+    // As the file holds them, so the backtest scores what is written.
+    paths.sort_by(|x, y| x.path.cmp(&y.path));
+    let lifts = words::word_lifts(&earlier.pairs, texts);
+    let words = lifts
+        .words
+        .iter()
+        .filter(|w| {
+            lifts.significant(w)
+                || (w.support >= MIN_SUPPORT && seeded.iter().any(|s| is_seed(&w.word, &s.word)))
+        })
+        .map(|w| LiftWord {
+            // A seed keeps its spelling: learned as its plural, it would
+            // match no ticket saying the word alone.
+            word: seeded
+                .iter()
+                .find(|s| is_seed(&w.word, &s.word))
+                .map_or_else(|| w.word.clone(), |s| s.word.clone()),
+            lift_permille: to_u32(lifts.lift_permille(w)),
+            support: to_u32(w.support),
+            p_permille: u16::try_from(w.conflicts * 1000 / w.support.max(1)).unwrap_or(1000),
+        })
+        .collect();
+    let prs = history.by_number();
+    Weights {
+        report: history.to.clone(),
+        learned_before: history
+            .pairs
+            .get(cut)
+            .and_then(|p| prs.get(&p.b))
+            .map_or_else(|| history.to.clone(), |b| b.merged.clone()),
+        paths,
+        words,
+    }
 }
 
 /// Whether a conflicted file is outside `tickets/` and `docs/adr/`.
@@ -281,6 +445,7 @@ pub fn report(
     unreplayable: Vec<Unreplayable>,
     renumbers: BTreeMap<String, usize>,
     since: Option<String>,
+    words: WordTable,
     backtest: backtest::Backtest,
 ) -> Report {
     let conflicted: Vec<&Pair> = history
@@ -310,6 +475,7 @@ pub fn report(
             .into_iter()
             .filter(|r| r.support >= MIN_SUPPORT)
             .collect(),
+        words,
         renumbers,
         backtest,
     }
@@ -372,6 +538,7 @@ pub fn render(report: &Report) -> String {
             rate.permille()
         );
     }
+    out.push_str(&render_words(&report.words));
     let total: usize = report.renumbers.values().sum();
     let _ = writeln!(
         out,
@@ -383,6 +550,57 @@ pub fn render(report: &Report) -> String {
     }
     out.push('\n');
     out.push_str(&backtest::render(&report.backtest));
+    out
+}
+
+/// A lift in permille as times the base rate, with two decimals.
+fn times(permille: usize) -> String {
+    format!("{}.{:02}", permille / 1000, permille % 1000 / 10)
+}
+
+/// The word table as Markdown.
+fn render_words(table: &WordTable) -> String {
+    let mut out = format!(
+        "\n## Words\n\nP(conflict | both tickets say the word before the work) over the base \
+         rate: {} of the {} pairs whose two tickets had text before the work conflicted ({}). \
+         The {TABLE_WORDS} words that lift most with support of at least {MIN_SUPPORT} pairs, \
+         then the seeded lift words of `tools/resources.ron`. *Learned*: the weights learned \
+         on the earlier half list it (support of at least {MIN_SUPPORT}, and its conflicts \
+         unlikely by chance at the base rate, under 1 in {}, or a seeded word).\n\n| Word | \
+         Conflicted | Pairs | Lift | Learned |\n| --- | --: | --: | --: | --- |\n",
+        table.conflicts,
+        table.pairs,
+        percent(table.conflicts, table.pairs),
+        words::CHANCE_ONE_IN
+    );
+    for row in &table.rows {
+        let _ = writeln!(
+            out,
+            "| `{}` | {} | {} | {} | {} |",
+            row.word,
+            row.conflicts,
+            row.support,
+            times(row.lift_permille),
+            if row.learned { "yes" } else { "" }
+        );
+    }
+    out.push_str(
+        "\nThe seeded words against the study of 2026-11-28, whose lifts \
+         `tools/resources.ron` seeded:\n\n",
+    );
+    for seed in &table.seeded {
+        let here = seed.lift_permille.map_or_else(
+            || "never said by both tickets of a pair here".to_string(),
+            |lift| format!("{} over {} pairs here", times(lift), seed.support),
+        );
+        let _ = writeln!(
+            out,
+            "- `{}`: {here}, against the study's {} over {}.",
+            seed.word,
+            times(seed.study_lift_permille as usize),
+            seed.study_support
+        );
+    }
     out
 }
 
@@ -526,8 +744,21 @@ pub struct Options {
     pub since: Option<String>,
     pub json: bool,
     pub clone: Option<String>,
-    pub write_fixture: bool,
-    pub write_precision: bool,
+    pub write: Writes,
+}
+
+/// The files the command writes, each its `--write-` flag.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct Writes {
+    pub fixture: bool,
+    pub precision: bool,
+    pub weights: bool,
+}
+
+impl Writes {
+    fn any(self) -> bool {
+        self.fixture || self.precision || self.weights
+    }
 }
 
 impl Options {
@@ -538,8 +769,9 @@ impl Options {
         while let Some(arg) = rest.next() {
             match arg.as_str() {
                 "--json" => options.json = true,
-                "--write-fixture" => options.write_fixture = true,
-                "--write-precision" => options.write_precision = true,
+                "--write-fixture" => options.write.fixture = true,
+                "--write-precision" => options.write.precision = true,
+                "--write-weights" => options.write.weights = true,
                 "--since" => {
                     let date = rest.next()?;
                     week_of(date)?;
@@ -549,10 +781,14 @@ impl Options {
                 _ => return None,
             }
         }
-        // The fixture and the precisions are the whole history's: a report
-        // from a day on never replaces them.
-        let writes = options.write_fixture || options.write_precision;
-        (options.since.is_none() || !writes).then_some(options)
+        // The fixture, the precisions and the weights are the whole
+        // history's: a report from a day on never replaces them.
+        let writes = options.write.any();
+        // The precisions are measured with the weights learned in the same
+        // run: written apart, `tickets conflicts` would trust one by the
+        // other's measure.
+        let together = options.write.precision == options.write.weights;
+        (together && (options.since.is_none() || !writes)).then_some(options)
     }
 }
 
@@ -617,17 +853,34 @@ pub fn report_on(
     let log = clone.git(&["log", "--all", "--format=%cs%x09%s"])?;
     let renumbers = renumbers(&log, options.since.as_deref());
     let (resources, repo_facts, _) = footprint::read_repo(root)?;
-    let result = backtest::backtest(&history, &resources, &|id| {
-        let (touches, body) = footprint::read_ticket(root, id).ok()?;
-        Some(footprint::predict(
-            id,
-            &touches,
-            &body,
-            &resources,
-            &repo_facts,
-        ))
+    let priors = resources.priors();
+    let (bodies, texts) = before_the_work(&clone, prs, &history, &repo_facts.template);
+    let weights = learn(
+        &history,
+        history.pairs.len() / 2,
+        &texts,
+        &priors.lift_words,
+    );
+    let learned = Resources {
+        learned: weights.clone(),
+        ..priors.clone()
+    };
+    let result = backtest::backtest(&history, &priors, Some(&learned), &|id, with| {
+        let (touches, body) = match bodies.get(id) {
+            Some(before) => before.clone(),
+            None => footprint::read_ticket(root, id).ok()?,
+        };
+        Some(footprint::predict(id, &touches, &body, with, &repo_facts))
     });
-    if options.write_fixture {
+    let table = word_table(
+        &words::word_lifts(&history.pairs, &texts),
+        &priors.lift_words,
+        &weights,
+    );
+    if options.write.weights {
+        write(root, WEIGHTS, &weights.text())?;
+    }
+    if options.write.fixture {
         history.tracked.clone_from(&repo_facts.tracked);
         history.crates.clone_from(&repo_facts.crates);
         history.commit_areas = repo_facts
@@ -640,7 +893,7 @@ pub fn report_on(
             .collect();
         write(root, FIXTURE, &fixture_text(&history))?;
     }
-    if options.write_precision {
+    if options.write.precision {
         write(
             root,
             crate::tickets::conflicts::PRECISION,
@@ -652,6 +905,7 @@ pub fn report_on(
         unreplayable,
         renumbers,
         options.since.clone(),
+        table,
         result,
     );
     if options.json {
@@ -659,6 +913,39 @@ pub fn report_on(
     } else {
         Ok(render(&report))
     }
+}
+
+/// Each ticket's file before the work (its `touches:` and its body), by
+/// ticket, and each PR's words before the work, by number: of the PRs in
+/// `history`'s pairs, read in `clone` at the parent of their squash
+/// commits, the boilerplate of `template` stripped.
+type TextsBefore = (
+    HashMap<String, (Vec<String>, String)>,
+    HashMap<u64, BTreeSet<String>>,
+);
+
+fn before_the_work(
+    clone: &replay::Clone,
+    prs: &[TicketPr],
+    history: &History,
+    template: &str,
+) -> TextsBefore {
+    let numbers: BTreeSet<u64> = history.pairs.iter().flat_map(|p| [p.a, p.b]).collect();
+    let wanted: Vec<&TicketPr> = prs.iter().filter(|p| numbers.contains(&p.number)).collect();
+    let files = par_map(&wanted, |pr| {
+        words::ticket_before(&clone.dir, &pr.squash, &pr.ticket)
+            .and_then(|content| footprint::parse_ticket(&content).ok())
+    });
+    let mut bodies = HashMap::new();
+    let mut texts = HashMap::new();
+    for (pr, file) in wanted.into_iter().zip(files) {
+        if let Some((touches, body)) = file {
+            let text = footprint::text_of(&body, template);
+            texts.insert(pr.number, words::words_of(&text));
+            bodies.entry(pr.ticket.clone()).or_insert((touches, body));
+        }
+    }
+    (bodies, texts)
 }
 
 /// A path's co-change area, as `footprint` reads it: its first two

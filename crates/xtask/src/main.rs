@@ -199,15 +199,20 @@ usage:
       (ticket 3571).
   cargo xtask conflict-report [--since YYYY-MM-DD] [--json] [--clone <dir>]
                               [--write-fixture] [--write-precision]
+                              [--write-weights]
       Replay the merged ticket PRs' concurrent pairs from their own heads
       in a bare clone (kept in <dir> with --clone), and report the pairs
-      that conflicted, P(conflict | both touch it) per file, the renumber
-      commits, and the registry rule's and 3568's backtest on the earlier
-      and later half, with each kind of reason's precision (ticket 3571).
+      that conflicted, P(conflict | both touch it) per file, each word's
+      lift when both tickets said it before the work (ticket 3599), the
+      renumber commits, and the registry rule's and 3568's backtest on the
+      earlier and later half, with each kind of reason's precision (ticket
+      3571). The weights learned on the earlier half score the later half.
       --since counts the pairs whose later PR merged from that day, and
       can't be given with the --write flags.
       --write-fixture writes crates/xtask/tests/fixtures/conflict-pairs.ron,
-      --write-precision tools/conflict-precision.ron.
+      --write-precision tools/conflict-precision.ron, --write-weights
+      tools/conflict-weights.ron (read by tickets conflicts). The last two
+      go together: the precisions are measured with those weights.
   cargo xtask tickets doubt [<NNNN>...] [--json]
       Doubt the open tickets' blocked_by, warnings only (ticket 3570): a
       ticket naming a `name` another one's steps create (after new, add,

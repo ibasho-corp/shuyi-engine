@@ -42,7 +42,8 @@ delivers it (3731).
 The prediction (3568's score, 3570's doubts, the planner's
 `InferredExclusive` and `Soft` edges, ADR-0187 §2) catches an overlap
 before a run starts; this catches the one it missed, while both runs
-can change course. A missed overlap is evidence for 3599's weights.
+can change course. A missed overlap is evidence for the conflict
+weights (3599, 3941).
 
 **From 3729 (done):** the `work-ticket` skill's §2 *Tell the other
 sessions* and §3 *Keep the other sessions told* carry the protocol
@@ -170,14 +171,21 @@ None.
   The hook reads concerns when it runs; a concern written after that
   holds the next commit, not the one already admitted.
 - **The learning:** an `overlap` between two runs the planner let run
-  together is a journal fact 3599's weights read as a missed pair.
-  **Either order with 3599:** if 3599 is done, its learner counts these
-  as conflicts of the resources each `overlap` names, once per pair and
-  resource; if not, nothing to do (3599 reads them). Since the journal
-  stays in its clone, `shuyi work inbox --pr-lines` prints one line per
-  overlap thread of the run, `Overlap: <other item> on <resources>`,
-  and the skill parts put them in the PR body beside `Coordinated:`,
-  where 3599's weekly job reads them.
+  together is a journal fact the conflict weights read as a missed pair.
+  **From 3599 (done):** `cargo xtask conflict-report`'s learner
+  (`conflict_report::learn`) learns each file's and each word's rate
+  from the replayed pairs, and 3941 adds each resource's. **Either
+  order with 3941:** if 3941 is done, this ticket adds the count to the
+  resources' learned rates: each `overlap` as a conflict of the
+  resources it names, once per pair and resource however many replies
+  and merge conflicts say it; if not, nothing to do (3941 adds it).
+  Since the journal stays in its clone, `shuyi work
+  inbox --pr-lines` prints one line per overlap thread of the run,
+  `Overlap: <other item> on <resources>`, and the skill parts put them
+  in the PR body beside `Coordinated:`. The weekly job
+  (`.github/workflows/conflict-report.yml`) reads them from the merged
+  PRs' bodies (`gh pr list --json body`); a local run also reads the
+  clone's journal, and a pair found in both counts once.
 - **An ADR amending ADR-0187** (`write-adr`): §1's live-state list gains
   the messages; §6's matrix gains the row "message a running session"
   (Claude Code: `SendMessage` between local sessions, agent teams'

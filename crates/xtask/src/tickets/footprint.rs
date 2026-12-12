@@ -28,6 +28,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::weights::{WEIGHTS, Weights};
 use crate::docs_rules::matches;
 
 /// The shared resources, as data.
@@ -46,7 +47,7 @@ const CO_CHANGE_COMMITS: usize = 3;
 const NOT_CRATES: &[&str] = &["shuyi-engine", "shuyi-default"];
 
 /// The file [`RESOURCES`] holds.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resources {
     /// The resources, the file's `resources:` list.
@@ -61,6 +62,11 @@ pub struct Resources {
     /// both tickets say holds them apart.
     #[serde(default = "default_hold_lift")]
     pub hold_lift_permille: u32,
+    /// What `conflict-report` learned ([`WEIGHTS`], ticket 3599), read
+    /// before the priors and the seeded `lift_words`: [`read_repo`] reads
+    /// it, and it is empty when the file isn't there.
+    #[serde(skip)]
+    pub learned: Weights,
 }
 
 /// [`Resources::hold_at_permille`] when the file doesn't say.
@@ -74,7 +80,7 @@ const fn default_hold_lift() -> u32 {
 }
 
 /// A file or a set of files two tickets can't both change freely.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Resource {
     pub id: String,
@@ -99,7 +105,7 @@ pub enum Kind {
 }
 
 /// A word that raised a pair's conflict rate above the base rate.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LiftWord {
     pub word: String,
@@ -202,6 +208,46 @@ impl Resources {
 
     pub fn get(&self, id: &str) -> Option<&Resource> {
         self.entries.iter().find(|r| r.id == id)
+    }
+
+    /// The lift words a footprint lists and [`super::conflicts::pair`]
+    /// weighs, sorted: each learned word lifting over the base rate that no
+    /// resource says (a word is counted once, as [`Resources::check`]
+    /// keeps it), then each seeded word the weights don't measure.
+    pub fn lift_words_in_use(&self) -> Vec<&LiftWord> {
+        let resource_words: BTreeSet<String> = self
+            .entries
+            .iter()
+            .flat_map(|r| r.words.iter().map(|w| singular(w)))
+            .collect();
+        let learned: BTreeSet<String> = self
+            .learned
+            .words
+            .iter()
+            .map(|w| singular(&w.word))
+            .collect();
+        let mut words: Vec<&LiftWord> = self
+            .learned
+            .words
+            .iter()
+            .filter(|w| w.lift_permille > 1000 && !resource_words.contains(&singular(&w.word)))
+            .chain(
+                self.lift_words
+                    .iter()
+                    .filter(|w| !learned.contains(&singular(&w.word))),
+            )
+            .collect();
+        words.sort_by(|x, y| x.word.cmp(&y.word));
+        words
+    }
+
+    /// These resources without what was learned: the priors alone.
+    #[must_use]
+    pub fn priors(&self) -> Self {
+        Self {
+            learned: Weights::default(),
+            ..self.clone()
+        }
     }
 }
 
@@ -375,8 +421,8 @@ pub fn predict(
             })
             .collect(),
         lift_words: resources
-            .lift_words
-            .iter()
+            .lift_words_in_use()
+            .into_iter()
             .filter(|w| says(&lower, &w.word))
             .map(|w| w.word.clone())
             .collect(),
@@ -429,7 +475,7 @@ fn gather_named(
 
 /// The body after `## Context`, without the template's lines and the
 /// **Out** list.
-pub(super) fn text_of(body: &str, template: &str) -> String {
+pub fn text_of(body: &str, template: &str) -> String {
     let boilerplate: BTreeSet<&str> = template
         .lines()
         .map(str::trim)
@@ -733,9 +779,14 @@ fn tracked_files(root: &Path) -> Result<Vec<String>, String> {
 /// `origin/main` (else `HEAD`) has a history, its last commits. A warning
 /// says what was left out.
 pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> {
-    let resources = Resources::parse(
+    let mut resources = Resources::parse(
         &fs::read_to_string(root.join(RESOURCES)).map_err(|e| format!("{RESOURCES}: {e}"))?,
     )?;
+    match fs::read_to_string(root.join(WEIGHTS)) {
+        Ok(text) => resources.learned = Weights::parse(&text)?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(format!("{WEIGHTS}: {e}")),
+    }
     let tracked = tracked_files(root)?;
     let mut crates = BTreeMap::new();
     for manifest in tracked.iter().filter(|t| matches("crates/*/Cargo.toml", t)) {
@@ -833,10 +884,15 @@ pub fn read_ticket(root: &Path, id: &str) -> Result<(Vec<String>, String), Strin
         }
     }
     let content = found.ok_or_else(|| format!("no ticket {id} in tickets/open or tickets/done"))?;
+    parse_ticket(&content).map_err(|e| format!("ticket {id}: {e}"))
+}
+
+/// A ticket file's `touches:` list and its text after the frontmatter.
+pub fn parse_ticket(content: &str) -> Result<(Vec<String>, String), String> {
     let content = content.replace("\r\n", "\n");
-    let (frontmatter, body) = super::extract_frontmatter(&content)
-        .ok_or_else(|| format!("ticket {id} has no frontmatter"))?;
-    let touches = touches_of(frontmatter).map_err(|e| format!("ticket {id}: {e}"))?;
+    let (frontmatter, body) =
+        super::extract_frontmatter(&content).ok_or_else(|| "no frontmatter".to_string())?;
+    let touches = touches_of(frontmatter)?;
     Ok((touches, body.to_string()))
 }
 

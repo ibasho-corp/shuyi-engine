@@ -20,14 +20,15 @@ use super::read_ron;
 const WORDS: &str = "sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound";
 /// What may keep naming the chain afterwards: the record of what happened,
 /// the conflict report's fixture of merged PRs' files among it (ticket
-/// 3571).
-const HISTORY: [&str; 6] = [
+/// 3571), and the weights it learned from them (3599).
+const HISTORY: [&str; 7] = [
     "tickets/",
     "docs/adr/",
     "docs/research/",
     "docs/decisions.md",
     "docs/ROADMAP.md",
     crate::conflict_report::FIXTURE,
+    crate::tickets::weights::WEIGHTS,
 ];
 /// The lines that name the chain and stay, file and text: `shuyi-app` and
 /// `shuyi` keep their features, doing nothing, so a game that turned one on

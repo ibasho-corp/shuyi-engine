@@ -20,8 +20,9 @@
 // The rates are the study of 2026-11-28: the pairs of concurrent PRs that
 // both touched the file, and how many of them conflicted
 // (docs/research/2923-studio-architecture.md, §3.3). `cargo xtask
-// conflict-report` (3571) measures them again, and 3599's weights replace
-// them.
+// conflict-report` (3571) measures them again. Its weights
+// (tools/conflict-weights.ron, 3599) give the files' and the words' rates
+// `tickets conflicts` reads before these; a resource's own rate is 3941's.
 (
     resources: [
         (
@@ -149,7 +150,7 @@
         ),
         (
             // The knock-on areas' rates aren't measured yet: 100 until
-            // 3599's weights give one, as for area:skills and area:template.
+            // the weights give one (3941), as for area:skills and area:template.
             id: "area:hello-grid",
             kind: Ordinary(100),
             paths: ["examples/hello-grid/**"],

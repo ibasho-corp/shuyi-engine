@@ -11,11 +11,15 @@
 //!    - a resource both write (both list it, or a file both name is one
 //!      of its): its `Ordinary` rate, or 0 when `Append`. Its files then
 //!      count once, as the resource;
-//!    - a file both name: by its kind, [`RS`], [`MARKDOWN`], [`CI`] or
-//!      [`OTHER_FILE`];
+//!    - a file both name: its rate learned from the replayed pairs
+//!      ([`super::weights::WEIGHTS`], ticket 3599), else by its kind,
+//!      [`RS`], [`MARKDOWN`], [`CI`] or [`OTHER_FILE`];
 //!    - a folder or a glob one names and the other writes in, and no file
 //!      both name is under: [`FOLDER`], once for the outermost;
 //!    - a lift word both say, under the hold: its `p_permille`.
+//!
+//!    The lift words are the learned ones, then the seeded ones the
+//!    weights don't measure ([`Resources::lift_words_in_use`]).
 //!
 //!    The terms fold from 1000 in ascending `p`, `acc × (1000 − p) / 1000`
 //!    floored to whole permille after each step (ADR-0187 §2).
@@ -49,8 +53,8 @@ pub const RS: u16 = 350;
 pub const MARKDOWN: u16 = 300;
 /// Of CI's workflow, outside the `registry:gates` resource.
 pub const CI: u16 = 100;
-/// Of any other file (data, a manifest, a lock file). Not measured: 3599's
-/// learned weights replace it.
+/// Of any other file (data, a manifest, a lock file). Not measured: a
+/// file's learned rate replaces it (ticket 3599).
 pub const OTHER_FILE: u16 = 200;
 /// Of a folder or a glob both write in, without naming one file both
 /// write. Not measured either: low, as most of these are areas co-change
@@ -234,8 +238,9 @@ pub fn pair(a: &Footprint, b: &Footprint, resources: &Resources) -> Verdict {
     }
 
     // Lift words both say.
+    let lifts = resources.lift_words_in_use();
     for word in a.lift_words.iter().filter(|w| b.lift_words.contains(w)) {
-        let Some(lift) = resources.lift_words.iter().find(|l| &l.word == word) else {
+        let Some(lift) = lifts.iter().find(|l| &l.word == word) else {
             continue;
         };
         let times = lift_times(lift.lift_permille);
@@ -258,8 +263,14 @@ pub fn pair(a: &Footprint, b: &Footprint, resources: &Resources) -> Verdict {
 
     let covered = |entry: &str| shared_globs.iter().any(|glob| inside(entry, glob));
     for file in files.iter().filter(|f| !covered(f)) {
-        let p = file_permille(file);
-        terms.push((p, format!("both write {file} ({p})")));
+        let (p, why) = if let Some(learned) = resources.learned.path(file) {
+            let p = learned.permille;
+            (p, format!("{p}, learned over {} pairs", learned.support))
+        } else {
+            let p = file_permille(file);
+            (p, p.to_string())
+        };
+        terms.push((p, format!("both write {file} ({why})")));
     }
     // Folders and globs: the broader of each overlap, the outermost once.
     let mut keys: Vec<&str> = Vec::new();
@@ -319,7 +330,7 @@ fn lift_times(permille: u32) -> String {
     }
 }
 
-/// P(conflict) of two tickets writing `file`, by its kind.
+/// P(conflict) of two tickets writing `file`, by its kind: the prior.
 fn file_permille(file: &str) -> u16 {
     let path = Path::new(file);
     let extension = |e: &str| path.extension().is_some_and(|x| x.eq_ignore_ascii_case(e));

@@ -85,10 +85,12 @@ fn each_file_is_its_kind() {
     // The engine's own `app_info` modules are written by hand.
     assert_eq!(classify("crates/cli/src/app_info.rs"), Kind::Code);
     assert_eq!(classify("crates/xtask/src/golden.rs"), Kind::Code);
-    // The conflict report writes its fixture and precisions (ticket 3571).
+    // The conflict report writes its fixture and precisions (ticket 3571),
+    // and its weights (3599).
     for written in [
         "crates/xtask/tests/fixtures/conflict-pairs.ron",
         "tools/conflict-precision.ron",
+        "tools/conflict-weights.ron",
     ] {
         assert_eq!(classify(written), left(LeftOut::Generated));
     }

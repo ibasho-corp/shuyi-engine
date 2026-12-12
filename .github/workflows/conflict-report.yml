@@ -1,0 +1,48 @@
+name: Conflict report
+
+# The weekly conflict report (tickets 3571 and 3599): `cargo xtask
+# conflict-report` replays the merged ticket PRs' concurrent pairs from their
+# own heads in a bare clone, and reports the files and the words they
+# conflicted on, the renumber commits, and the backtest of the conflict check
+# with the priors and with the weights learned on the earlier half. The
+# report, as it prints it in Markdown, is the job's summary. It writes
+# nothing to the repository: a session that reads it runs the command with
+# --write-weights and --write-precision and opens a PR (the work-ticket
+# skill, §1).
+on:
+  schedule:
+    # Mondays, after the weekend's merges.
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: conflict-report
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  report:
+    name: report
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    # Read-only: the PRs from `gh pr list` and their force-pushes from the
+    # GraphQL timeline; every PR's head is fetched anonymously, as the
+    # repository is public.
+    permissions:
+      contents: read # the checkout
+      pull-requests: read # `gh pr list` and the PRs' force-pushes
+    steps:
+      # The whole history: the replay clones this checkout.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Write the report as the job's summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo xtask conflict-report >> "$GITHUB_STEP_SUMMARY"

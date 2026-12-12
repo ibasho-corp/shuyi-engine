@@ -482,3 +482,109 @@ fn the_precision_file_in_the_repository_reads() {
     let precision = Precision::parse(&text).unwrap();
     assert_eq!(precision.reasons.len(), 3);
 }
+
+/// A weights file as `conflict-report --write-weights` writes one.
+const WEIGHTS_TEXT: &str = r#"(
+    report: "2026-12-05",
+    learned_before: "2026-11-20",
+    paths: [
+        (path: "crates/x/src/a.rs", permille: 120, support: 9),
+    ],
+    words: [
+        (word: "draw", lift_permille: 3500, support: 6, p_permille: 500),
+        (word: "pack", lift_permille: 900, support: 40, p_permille: 130),
+        (word: "sprite", lift_permille: 1500, support: 12, p_permille: 220),
+    ],
+)"#;
+
+/// The repository's resources with [`WEIGHTS_TEXT`] learned.
+fn learned() -> Resources {
+    Resources {
+        learned: crate::tickets::weights::Weights::parse(WEIGHTS_TEXT).unwrap(),
+        ..resources()
+    }
+}
+
+/// The verdict on two tickets' texts with some resources: their
+/// footprints are predicted with them too.
+fn verdict_with(a: &str, b: &str, with: &Resources) -> Verdict {
+    let footprint =
+        |id: &str, text: &str| predict(id, &[], &format!("## Context\n\n{text}\n"), with, &repo());
+    pair(&footprint("2001", a), &footprint("2002", b), with)
+}
+
+#[test]
+fn a_learned_rate_scores_a_file_in_place_of_its_kinds_prior() {
+    let (a, b) = ("In crates/x/src/a.rs.", "In crates/x/src/a.rs.");
+    assert_eq!(verdict_with(a, b, &resources()).score_permille, RS);
+    let v = verdict_with(a, b, &learned());
+    assert_eq!(
+        v.reasons,
+        ["both write crates/x/src/a.rs (120, learned over 9 pairs)"]
+    );
+    assert_eq!((v.together, v.score_permille), (true, 120));
+    // A file the weights don't list keeps its prior.
+    let v = verdict_with("In crates/x/src/b.rs.", "In crates/x/src/b.rs.", &learned());
+    assert_eq!(v.score_permille, RS);
+}
+
+#[test]
+fn a_learned_word_replaces_the_seeded_one_and_adds_its_own() {
+    // Seeded, `sprite` lifts 4.8 and holds; learned, 1.5 and is a term.
+    let (a, b) = ("Draw a sprite.", "Sprites.");
+    assert!(!verdict_with(a, b, &resources()).together);
+    let v = verdict_with(a, b, &learned());
+    assert_eq!(
+        v,
+        Verdict {
+            together: true,
+            score_permille: 220,
+            reasons: vec!["both say \"sprite\" (lift 1.5, P 220)".to_string()],
+        }
+    );
+    // `draw` is no seeded word: learned at 3.5, it holds.
+    let v = verdict_with("Draw it.", "We draw.", &learned());
+    assert_eq!(v.reasons, ["both say \"draw\" (lift 3.5)"]);
+    assert!(verdict_with("Draw it.", "We draw.", &resources()).together);
+    // `pack`, seeded at 2.0, learned at 0.9: no lift word at all.
+    let v = verdict_with("The pack.", "A pack.", &resources());
+    assert_eq!(v.score_permille, 157);
+    let v = verdict_with("The pack.", "A pack.", &learned());
+    assert_eq!((v.score_permille, v.reasons.len()), (0, 0));
+    let learned = learned();
+    let words: Vec<&str> = learned
+        .lift_words_in_use()
+        .iter()
+        .map(|w| w.word.as_str())
+        .collect();
+    assert_eq!(
+        words,
+        ["contract", "draw", "golden", "schema", "skin", "sprite"]
+    );
+}
+
+#[test]
+fn the_command_reads_the_weights_file_before_the_priors() {
+    let root = footprint::tests::temp_repo("conflicts-weights");
+    for (id, text) in [("2003", "Draw it."), ("2004", "We draw.")] {
+        fs::write(
+            root.join(format!("tickets/open/{id}-w.md")),
+            format!("---\nid: \"{id}\"\n---\n\n## Context\n\n{text}\n"),
+        )
+        .unwrap();
+    }
+    let ids = ["2003".to_string(), "2004".to_string()];
+    let none = || Ok(Vec::new());
+    let (text, _) = run(&root, &ids, false, false, &none).unwrap();
+    assert!(text.ends_with("2003 2004: together, 0\n"), "{text}");
+    fs::write(root.join(crate::tickets::weights::WEIGHTS), WEIGHTS_TEXT).unwrap();
+    let (text, _) = run(&root, &ids, false, false, &none).unwrap();
+    assert!(
+        text.ends_with("2003 2004: apart, 1000: both say \"draw\" (lift 3.5)\n"),
+        "{text}"
+    );
+    fs::write(root.join(crate::tickets::weights::WEIGHTS), "(").unwrap();
+    let error = run(&root, &ids, false, false, &none).unwrap_err();
+    assert!(error.starts_with("tools/conflict-weights.ron: "), "{error}");
+    let _ = fs::remove_dir_all(&root);
+}
