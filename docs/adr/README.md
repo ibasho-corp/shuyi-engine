@@ -216,7 +216,7 @@ newer ADR's forward line.
 | [0184](0184-story-variables-a-typed-state-in-the-save.md) | Story variables: a typed state the game keeps in its save, declared, set and tested in `.dlg` | Accepted; extended by ADR-0201 §1 (`StoryState::reconcile` beside `complete`; `StoryState::reconcile` after a load: a retyped value reset, an undeclared one dropped, what changed returned) |
 | [0185](0185-shuyi-procgen-roguelikes-and-noise-in-integers.md) | Roguelikes are served by shuyi-procgen, a module whose noise is in integers and whose seeds are frozen | Accepted; amended by ADR-0198 §3 (a sample's type, its bits unchanged; a sample is a `Fixed<16>`, and `noise::ONE` is gone; its bits are the same) |
 | [0186](0186-several-stages-in-one-new-game-a-flow-that-holds-the-stage-moves-and-a-door.md) | Several stages in one new game: a flow screen that holds the stage, declared moves, and a door | Accepted |
-| [0187](0187-the-studio-state-as-data-a-pure-planner-thin-adapters.md) | The studio: state as data, a pure planner, and thin harness adapters | Accepted |
+| [0187](0187-the-studio-state-as-data-a-pure-planner-thin-adapters.md) | The studio: state as data, a pure planner, and thin harness adapters | Accepted; amended by ADR-0210 (the studio is built in `ibasho-corp/shuyi-crew`, not in the engine's `crates/work`, `shuyi work`, `tools/layers.ron` or MCP contract) |
 | [0188](0188-short-ci-checks-are-steps-of-a-host-job-held-by-a-ledger-of-job-times.md) | Short CI checks are steps of a host job, held by a ledger of job times | Accepted |
 | [0189](0189-an-opt-in-ecs-of-our-own-beside-the-arena.md) | An opt-in ECS of our own beside the arena: `shuyi-ecs` with sparse sets, kits tied to no store, and tools that read the dump | Accepted |
 | [0190](0190-the-live-link-for-the-web-page-and-the-lan.md) | The live link for the web page and the LAN: the page dials out over a WebSocket to a bridge in shuyi, and a device listens on every interface behind its token | Accepted |
@@ -238,6 +238,7 @@ newer ADR's forward line.
 | [0207](0207-ci-caches-saved-from-the-default-branch-only.md) | CI's caches are saved from the default branch only, and `check-workflows` keeps it so | Accepted |
 | [0208](0208-a-retitle-re-runs-ci-from-its-completion.md) | A retitle re-runs CI's ticket checks from CI's completion, by the title each job recorded | Accepted |
 | [0209](0209-argued-types-reason-checked.md) | An argued exhaustive type's reason is checked: a comment covers its group, and the types argued before ADR-0195 are marked in a group that only shrinks | Accepted |
+| [0210](0210-shuyi-crew-lives-outside-the-engine.md) | Shuyi Crew and Shuyi Studio live outside the engine, which never waits on them | Accepted |
 
 <!-- /adr-index -->
 
