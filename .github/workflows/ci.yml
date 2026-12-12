@@ -44,7 +44,7 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       # Dependencies no crate uses.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         if: ${{ !cancelled() }}
         with:
           tool: cargo-machete
@@ -55,20 +55,20 @@ jobs:
       # `.github/workflows` folder below it, the templates' included. Findings
       # fail the step and show in its log; a finding wrong for this repository
       # goes in .github/zizmor.yml with why.
-      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
         if: ${{ !cancelled() }}
         with:
           inputs: .
           min-severity: medium
           advanced-security: false
       # Licenses, advisories, bans and sources (deny.toml).
-      - uses: EmbarkStudios/cargo-deny-action@17aeb3c839e42274e2b8adf721c8c65edfdc74dd # v2.1.3
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         if: ${{ !cancelled() }}
       # The tutorial steps' locks hold their own versions, which the
       # workspace's `cargo deny` never sees (ticket 3921). Each step is
       # checked against the root's deny.toml; one failing fails the step,
       # after every step has run.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         if: ${{ !cancelled() }}
         with:
           tool: cargo-deny
@@ -134,7 +134,7 @@ jobs:
       # only fail again for the same reason. The `ci` profile
       # (.config/nextest.toml) retries nothing, so a flake still reaches
       # the ledger.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: cargo-nextest
       - name: The tests
@@ -1477,7 +1477,7 @@ jobs:
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       # The run-gates skill names this version for a local run.
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: wasmtime@49.0.3
       - name: The engine's crates' tests on wasm32
@@ -1772,7 +1772,7 @@ jobs:
       # `shuyi-app`'s dependencies need them to be documented.
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: cargo-semver-checks@0.51.0
       # install-action doesn't carry cargo-public-api.
@@ -1869,7 +1869,7 @@ jobs:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: cargo-llvm-cov
       - name: Generate coverage report
@@ -1885,7 +1885,7 @@ jobs:
           path: target/web-check/
       - name: SonarCloud scan
         if: ${{ env.SONAR_TOKEN != '' }}
-        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
@@ -2023,7 +2023,7 @@ jobs:
       # them, and binaries.yml's triggers and permissions.
       - name: Check the install lines
         run: cargo xtask check-install
-      - uses: taiki-e/install-action@75a7c0f87bd666af3cdb75c5b9e9d03ab6044e6f # v2.90.6
+      - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: typos
       - name: Check spelling
