@@ -330,6 +330,13 @@ pub const GATES: &[Gate] = &[
         .fast(Fast::Yes)
         .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
         .steps(&["cargo xtask sound-parity give-up"]),
+    // The engine never waits on its siblings (ticket 3756, ADR-0210): a
+    // mention in a hook, a workflow or a skill's step counts, whatever the
+    // PR touches.
+    gate("siblings", "tickets", Filter::Always)
+        .fast(Fast::Yes)
+        .hint("open the skill's step with the condition ADR-0210 gives, or drop the mention")
+        .steps(&["cargo xtask check-siblings"]),
     gate("tickets' checks", "tickets", Filter::Always).steps(&[
         "cargo xtask check-links",
         "cargo xtask changelog >null",
@@ -1671,7 +1678,8 @@ mod tests {
                 "engine lint",
                 "imports",
                 "lint copy",
-                "sound footprint"
+                "sound footprint",
+                "siblings"
             ]
         );
         assert_eq!(
@@ -1682,12 +1690,13 @@ mod tests {
                 "ticket-lint",
                 "imports",
                 "lint copy",
-                "sound footprint"
+                "sound footprint",
+                "siblings"
             ]
         );
         assert_eq!(
             running(&["docs/x.md"], true),
-            ["typos", "ticket-lint", "sound footprint"]
+            ["typos", "ticket-lint", "sound footprint", "siblings"]
         );
     }
 

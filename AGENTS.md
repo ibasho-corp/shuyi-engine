@@ -174,6 +174,33 @@ that changes more than resolving its parents needs (ticket 2065).
   `docs/engine/feasibility.md` (the report to Nick) and
   `docs/engine/boundary.md` (every module of the game, engine or game).
 
+### Sibling repositories
+
+[ADR-0210](docs/adr/0210-shuyi-crew-lives-outside-the-engine.md),
+[decision of 2026-12-03](docs/decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio).
+
+- **Shuyi Crew** (the orchestrator: the planner, live state, landing,
+  `status`, context packs, the conductor) and **Shuyi Studio** (the
+  plugins and hooks that turn a harness into the studio's one pane) live
+  in `github.com/ibasho-corp/shuyi-crew`. They are Nick's and free, like
+  the engine, and serve any repository.
+- **The one rule: the engine never waits on them.** No engine gate, CI
+  job, git hook, tracked harness hook or required skill step runs them,
+  and the engine has no Cargo edge to them. A skill names them only in a
+  step that opens "If Shuyi Crew is installed," and says nothing of what
+  to do without it. `cargo xtask check-siblings` (in `gates --fast`)
+  holds this.
+- Their tickets are written `crew#NNNN` here, and never go in
+  `blocked_by`. The tickets that moved there kept their numbers and are
+  listed in `tools/moved-tickets.ron`; an open engine ticket writes them
+  `crew#NNNN`, and the ticket lint fails a bare one.
+- Shuyi Crew reaches the engine through commands the engine owns
+  (`cargo xtask tickets footprint|conflicts|doubt`, `cargo xtask
+  next-id`). A request from Shuyi Crew becomes a ticket here, as a
+  request from the game does (the `write-ticket` skill).
+- Rule 12 is about other people's projects, not ours: a ticket may say
+  what Shuyi Crew should change, but never waits on it.
+
 ## Environment
 
 - Nick's machine: Windows 11, Rust with the **GNU** host toolchain; **no

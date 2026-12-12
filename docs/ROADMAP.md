@@ -344,11 +344,23 @@ planner, the live state, landing, the conductor, the validator, and the
 messages between sessions that say which files each is starting on, so
 an overlap the plan missed is found while both can still change course.
 
+**Where it is built: Shuyi Crew, not the engine** (decision of
+2026-12-03, [ADR-0210](adr/0210-shuyi-crew-lives-outside-the-engine.md)).
+The orchestrator is **Shuyi Crew** and the harness mod **Shuyi Studio**,
+both in `ibasho-corp/shuyi-crew`; ADR-0187's design is built there, and
+the engine plans no `crates/work` and no `shuyi work` subcommand. The
+engine never waits on them: no gate, CI job, hook or required skill
+step runs them, and no engine ticket is blocked by one of theirs
+(`crew#NNNN`). What stays engine work is the engine's own ticket tools
+(below), the commands Shuyi Crew reads (`cargo xtask tickets
+footprint|conflicts|doubt`, `cargo xtask next-id`), and any change Shuyi
+Crew asks for with a ticket here.
+
 **What it is.** A person makes a whole game in one chat, in the pane they
 already use. They never start a new session per task and never manage a
 context window. Behind the chat, the game keeps its state as files: the
 work items, the design, the decisions and the open questions. A
-deterministic program, `shuyi work`, says what may run now and why.
+deterministic program, Shuyi Crew's planner, says what may run now and why.
 Fresh workers do one item each, in their own worktree, and each item
 lands through a queue that tests it. The chat holds nothing that is not
 also on disk, so losing it loses nothing.
@@ -380,7 +392,7 @@ goes on; a different answer reopens only that work. **The floor**, at
 every level: money, accounts, publishing, licenses, and anything that
 leaves the machine.
 
-**The work graph.** `blocked_by` stays a hard edge, and `shuyi work`
+**The work graph.** `blocked_by` stays a hard edge, and Shuyi Crew
 doubts it: a blocker that shares nothing with what it blocks is
 reported, and the blocked item may run stacked on its blocker's branch
 (3720). It adds the edges items miss: two items that write the same
@@ -390,7 +402,7 @@ two items that mention sprites are held apart even when neither names a
 file. Unsure, it runs them one after the other and says why in one line.
 
 **No manual context care.** Shuyi builds no compactor; it makes
-compaction harmless. `shuyi work status` (3705) rebuilds the chat's
+compaction harmless. Shuyi Crew's `status` (3705) rebuilds the chat's
 working memory in one small call. Standing decisions carry a digest, and
 a call that changes state without the current one is refused, so a
 constraint a compaction dropped becomes a refusal before it becomes a

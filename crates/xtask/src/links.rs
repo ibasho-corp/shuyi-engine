@@ -115,7 +115,7 @@ fn process_errors(repo_root: &Path) -> Vec<String> {
 /// The words of a Rust text's doc lines (`//!` and `///`, not `//` or
 /// `////`) that name this repository's process, with their lines: `ticket
 /// NNNN` and `tickets NNNN` (four digits), `game ticket`, `game#`,
-/// `engine#`, `game ADR`, the word `Nick` and `AGENTS.md`. Each starts a
+/// `engine#`, `crew#`, `game ADR`, the word `Nick` and `AGENTS.md`. Each starts a
 /// word; a match inside an earlier one (the `ticket 0923` of `game ticket
 /// 0923`) isn't counted again.
 ///
@@ -162,7 +162,14 @@ pub(crate) fn process_words(text: &str) -> Vec<(usize, String)> {
 /// The words of [`process_words`] in one piece of doc text, with where
 /// each starts.
 fn process_matches(doc: &str) -> Vec<(usize, &str)> {
-    const PLAIN: &[&str] = &["game ticket", "game#", "engine#", "game ADR", "AGENTS.md"];
+    const PLAIN: &[&str] = &[
+        "game ticket",
+        "game#",
+        "engine#",
+        "crew#",
+        "game ADR",
+        "AGENTS.md",
+    ];
     let mut found_words = Vec::new();
     let mut at = 0;
     while at < doc.len() {
@@ -585,7 +592,7 @@ mod tests {
     #[test]
     fn process_words_finds_each_word_in_doc_lines() {
         let text = "//! See ticket 2397 and tickets 1034 and 1035.\n\
-                    /// A game ticket 0923, game#12, engine#3, game ADR-0048.\n\
+                    /// A game ticket 0923, game#12, engine#3, crew#4, game ADR-0048.\n\
                     /// Nick chose it; Nick's too. Read AGENTS.md.\n";
         let words: Vec<(usize, String)> = process_words(text);
         assert_eq!(
@@ -596,6 +603,7 @@ mod tests {
                 (2, "game ticket".to_string()),
                 (2, "game#".to_string()),
                 (2, "engine#".to_string()),
+                (2, "crew#".to_string()),
                 (2, "game ADR".to_string()),
                 (3, "Nick".to_string()),
                 (3, "Nick".to_string()),

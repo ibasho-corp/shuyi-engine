@@ -6,10 +6,10 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-11
 ---
 
 # 3756 — The orchestrator leaves the engine as Shuyi Crew, and the engine never waits on it
@@ -182,24 +182,24 @@ unticked with "(not done: moved to NNNN)".
 
 ## Acceptance criteria
 
-- [ ] The ADR exists, says it amends ADR-0187, and states the
+- [x] The ADR exists, says it amends ADR-0187, and states the
       placement, the one rule, the seam and the separate state; ADR-0187
       has its "Amended by" line.
-- [ ] `AGENTS.md` has the *Sibling repositories* part with the one rule
+- [x] `AGENTS.md` has the *Sibling repositories* part with the one rule
       and the `crew#NNNN` prefix.
-- [ ] `docs/ROADMAP.md` no longer plans `crates/work` or a `shuyi work`
+- [x] `docs/ROADMAP.md` no longer plans `crates/work` or a `shuyi work`
       subcommand as engine work, and names Shuyi Crew.
-- [ ] The lint fails `blocked_by: ["crew#3701"]` on an engine ticket,
+- [x] The lint fails `blocked_by: ["crew#3701"]` on an engine ticket,
       with the message in *In* (unit test).
-- [ ] With `"3701": "crew"` in a test's moved list, the lint fails an
+- [x] With `"3701": "crew"` in a test's moved list, the lint fails an
       open ticket whose text says "after 3701" or whose `blocked_by`
       holds `"3701"`, and its message names `crew#3701`; it passes the
       same ticket written with `crew#3701`, an open ticket that says
       `game#3701` or `#3701`, and a done ticket that says "3701" (unit
       tests).
-- [ ] "(not done: moved to crew#3701)" passes `check_not_done_targets`
+- [x] `(not done: moved to crew#3701)` passes `check_not_done_targets`
       (unit test).
-- [ ] The guard passes on this branch, and fails on each planted case
+- [x] The guard passes on this branch, and fails on each planted case
       in its tests: `shuyi-crew` in a workflow file, in a git hook, in
       `.claude/settings.json`'s `hooks`, a skill step "run
       `shuyi-crew status`", a skill step "run `shuyi-crew status` (it
@@ -210,10 +210,10 @@ unticked with "(not done: moved to NNNN)".
       `crates/work/Cargo.toml`; an
       `enabledPlugins` entry for `shuyi-studio` and a skill item "If
       Shuyi Crew is installed, run `shuyi-crew status`." pass.
-- [ ] `cargo xtask gates --fast` runs the guard.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `cargo xtask gates --fast` runs the guard.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -225,10 +225,58 @@ unticked with "(not done: moved to NNNN)".
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+- **Done:** ADR-0210 (amends ADR-0187: placement, the one rule, the
+  seam, separate state, what stays the engine's, `crew#` ids, the
+  guard). `AGENTS.md` has *Sibling repositories*; `docs/ROADMAP.md`'s
+  north star says the studio is built in Shuyi Crew and plans no
+  `crates/work` or `shuyi work`; `tickets/README.md` and the
+  `write-ticket` skill say a `crew#` id is never a blocker; the docs
+  map has a row for `tools/moved-tickets.ron` (empty, `{}`).
+- **The lint** (`crates/xtask/src/tickets/moved.rs`): a `crew#` id in
+  `blocked_by` fails; a moved id written bare in an open ticket's title,
+  text or `blocked_by` fails and names `crew#NNNN` (an id right after a
+  `#` is not bare, through `named_ids`); `names_a_ticket` accepts
+  `crew#NNNN`; `links.rs`'s `PLAIN` has `crew#`.
+- **The guard:** `cargo xtask check-siblings`
+  (`crates/xtask/src/siblings.rs`), a `--fast` gate and a step of CI's
+  `tickets` job, with its files, words and openings as constants, each
+  with its reason. It passes on this branch.
+- **Deviations:**
+  - ADR-0187's "Amended by" line is not written by hand: since ADR-0205
+    the adr-index bot writes the changed-by block on `main` from
+    ADR-0210's `Amends:` line, and `check-docs` fails a PR that edits an
+    older ADR. The criterion holds once the bot runs after the merge.
+  - CI's jobs run their steps one by one, so the guard is also a step of
+    the `tickets` job in `.github/workflows/ci.yml` (no new job, so no
+    `tools/ci-jobs.ron` row).
+  - `tools/sound-parity/footprint.ron` quotes the fast-gates test that
+    lists the gates; its quote now has `siblings` (the give-up test
+    held it).
+  - From the review: the guard reads all of `scripts/` and
+    `.github/actions/` (what the workflows run), not only
+    `scripts/git-hooks/`, and holds each sentence of a skill step that
+    names them to its own opening, not only the step's first; its
+    Markdown reading matches code spans and fences to their openings,
+    skips abbreviations, reads hidden actions and linked folders (each
+    once), and leaves out another checkout inside the tree; a `crew#` id
+    is a word of its own; a moved id in `blocked_by` says to drop the
+    edge; and `tools/moved-tickets.ron` takes `"retired"` for an id
+    deleted as replaced (3702), whose message says to drop it (3758's
+    text now lists 3702 so).
+  - The guard also reads `.mcp.json`, which the ticket lists, and a
+    missing `tools/moved-tickets.ron` reads as empty (a fixture's tree);
+    a test holds the repository's own to exist.
+  - The size passed the ticket's 900-line split point (`pr-size`: 1,405
+    counted lines, with the review's fixes) with the guard already finished and tested, so
+    it lands here (`work-ticket` §3, *A split keeps finished work*).
+- **Handoff:** 3758 has a **From 3756 (done)** note: it fills
+  `tools/moved-tickets.ron`, and a `work-ticket` step it carves that
+  names Shuyi Crew opens "If Shuyi Crew is installed,". 3758 and 3768
+  now name ADR-0210 instead of "the ADR of 3756".
+- No break, no behaviour change a game sees: only `xtask`, the docs and
+  the tickets change.
+
+Book: none, no public API, format or schema changed; this is the repository's process.
+Skills: none, no schema, template, format or problem code changed; the skill pack's games never meet `crew#` ids.
+Game: nothing to adopt, `game#3701` is only a lint test's example, and the game sees no change.
+Follow-ups: none

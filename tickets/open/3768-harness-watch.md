@@ -169,7 +169,7 @@ does no I/O):
 - Running the eval rounds themselves, their arms or their grader: 3717
   and 3716.
 - Any step in the engine's CI, hooks or skills: the engine never runs
-  Shuyi Crew (the ADR of 3756).
+  Shuyi Crew (ADR-0210).
 - Opening an issue or a PR on a harness's repository, or writing to any
   vendor (`AGENTS.md` rule 12, carried into Shuyi Crew by 3757).
 - Keyword rules as the judgment. A keyword list may order the inbox,

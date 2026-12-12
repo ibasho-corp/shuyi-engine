@@ -23,6 +23,7 @@
 //! - `cargo xtask check-layers`
 //! - `cargo xtask check-imports`
 //! - `cargo xtask lint-copy`
+//! - `cargo xtask check-siblings`
 //! - `cargo xtask check-targets`
 //! - `cargo xtask check-publish [--order | --index]`
 //! - `cargo xtask check-modules`
@@ -114,6 +115,7 @@ mod pr_title;
 mod publish;
 mod rustdoc_index;
 mod script;
+mod siblings;
 mod site_data;
 mod skills;
 mod sound_parity;
@@ -321,6 +323,12 @@ usage:
       Check that a crate copying the workspace's lints instead of inheriting
       them holds every [workspace.lints] entry at its level, apart from the
       entries the check's allowlist names (ticket 3261).
+  cargo xtask check-siblings
+      Check that the engine never waits on Shuyi Crew or Shuyi Studio
+      (ADR-0210): no gate, workflow, git hook or tracked harness hook names
+      them, a skill names them only in a step that opens \"If Shuyi Crew is
+      installed,\", and no crates/work or shuyi-work package is in the
+      workspace.
   cargo xtask check-targets
       Check that no two workspace packages build a binary, or an example, of
       the same name: their outputs are one file (ticket 2056).
@@ -668,6 +676,7 @@ fn main() -> ExitCode {
             report("check-imports", &imports::run(&root), &[])
         }
         Some("lint-copy") if args.len() == 1 => report("lint-copy", &lint_copy::run(&root), &[]),
+        Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
         Some("check-targets") if args.len() == 1 => {
             report("check-targets", &targets::run(&root), &[])
         }

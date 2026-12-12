@@ -1500,7 +1500,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         Replace(
             file: "crates/xtask/src/gates.rs",
             find: "                \"lint copy\",
-                \"sound footprint\"
+                \"sound footprint\",
+                \"siblings\"
             ]
         );
         assert_eq!(
@@ -1511,22 +1512,24 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"ticket-lint\",
                 \"imports\",
                 \"lint copy\",
-                \"sound footprint\"
+                \"sound footprint\",
+                \"siblings\"
             ]
         );
         assert_eq!(
             running(&[\"docs/x.md\"], true),
-            [\"typos\", \"ticket-lint\", \"sound footprint\"]
+            [\"typos\", \"ticket-lint\", \"sound footprint\", \"siblings\"]
         );
 ",
-            with: "                \"lint copy\"
+            with: "                \"lint copy\",
+                \"siblings\"
             ]
         );
         assert_eq!(
             running(&[\"crates/core/Cargo.toml\"], true),
-            [\"fmt\", \"typos\", \"ticket-lint\", \"imports\", \"lint copy\"]
+            [\"fmt\", \"typos\", \"ticket-lint\", \"imports\", \"lint copy\", \"siblings\"]
         );
-        assert_eq!(running(&[\"docs/x.md\"], true), [\"typos\", \"ticket-lint\"]);
+        assert_eq!(running(&[\"docs/x.md\"], true), [\"typos\", \"ticket-lint\", \"siblings\"]);
 ",
         ),
         // Ticket 3261: the sound output crate's own lints, which lint-copy allows.

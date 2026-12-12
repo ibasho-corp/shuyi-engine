@@ -302,6 +302,10 @@ missing id means a session starts work it can't finish.
   "Waits for NNNN", "until NNNN" and "once NNNN lands" are one of the
   first two: write a clause with both branches, or a blocker. Never
   leave them as prose.
+- **A `crew#NNNN` id is never a blocker** (ADR-0210): the engine never
+  waits on a sibling repository, so what the engine needs from one is
+  its own ticket here, and a moved ticket is named `crew#NNNN`, never
+  bare.
 - **Write every handoff on both sides, in the same PR.** When this
   ticket leaves a piece of work to another open ticket, that ticket must
   name this one and say what it does if this one lands first. A piece is
