@@ -174,11 +174,11 @@ None.
   together is a journal fact the conflict weights read as a missed pair.
   **From 3599 (done):** `cargo xtask conflict-report`'s learner
   (`conflict_report::learn`) learns each file's and each word's rate
-  from the replayed pairs, and 3941 adds each resource's. **Either
-  order with 3941:** if 3941 is done, this ticket adds the count to the
-  resources' learned rates: each `overlap` as a conflict of the
-  resources it names, once per pair and resource however many replies
-  and merge conflicts say it; if not, nothing to do (3941 adds it).
+  from the replayed pairs. **From 3941 (done):** it learns each
+  resource's rate too (`conflict_report::resource_rates`, the weights'
+  `resources`), and this ticket adds the count to them: each `overlap`
+  as a conflict of the resources it names, once per pair and resource
+  however many replies and merge conflicts say it.
   Since the journal stays in its clone, `shuyi work
   inbox --pr-lines` prints one line per overlap thread of the run,
   `Overlap: <other item> on <resources>`, and the skill parts put them

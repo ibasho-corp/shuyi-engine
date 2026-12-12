@@ -21,8 +21,11 @@
 // both touched the file, and how many of them conflicted
 // (docs/research/2923-studio-architecture.md, §3.3). `cargo xtask
 // conflict-report` (3571) measures them again. Its weights
-// (tools/conflict-weights.ron, 3599) give the files' and the words' rates
-// `tickets conflicts` reads before these; a resource's own rate is 3941's.
+// (tools/conflict-weights.ron, 3599 and 3941) give the files', the words'
+// and the resources' rates `tickets conflicts` reads before these: an
+// `Ordinary(p)` here is the seeded rate, read only when the weights don't
+// measure the resource (support of at least 4 pairs). A kind stays as
+// written here, whatever the weights measure.
 (
     resources: [
         (
@@ -132,7 +135,7 @@
         ),
         (
             // The skill pack: a change moves crates/cli in 0.76 of commits.
-            // Its conflict rate isn't measured yet.
+            // 100 unmeasured: read until the weights measure it.
             id: "area:skills",
             kind: Ordinary(100),
             paths: ["skills/**"],
@@ -141,7 +144,8 @@
         ),
         (
             // The template: a change moves crates/cli (P = 1.00) and
-            // re-blesses its plans. Its conflict rate isn't measured yet.
+            // re-blesses its plans. 100 unmeasured: read until the weights
+            // measure it.
             id: "area:template",
             kind: Ordinary(100),
             paths: ["templates/shuyi-default/**"],
@@ -149,8 +153,8 @@
             implies: ["golden:template-plans"],
         ),
         (
-            // The knock-on areas' rates aren't measured yet: 100 until
-            // the weights give one (3941), as for area:skills and area:template.
+            // The knock-on areas: 100 unmeasured, read until the weights
+            // measure them, as for area:skills and area:template.
             id: "area:hello-grid",
             kind: Ordinary(100),
             paths: ["examples/hello-grid/**"],
