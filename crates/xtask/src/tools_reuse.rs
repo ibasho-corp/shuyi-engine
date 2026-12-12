@@ -240,16 +240,7 @@ mod tests {
         let calls = std::cell::RefCell::new(Vec::new());
         let cargo = |_: &Path, args: &[String]| {
             calls.borrow_mut().push(args.join(" "));
-            let features = if args.iter().any(|arg| arg == "demo/x") {
-                "x"
-            } else {
-                ""
-            };
-            Ok(vec![unit(
-                &format!("d tools example [{features}]"),
-                "examples/tools",
-                false,
-            )])
+            Ok(vec![unit("d tools example []", "examples/tools", false)])
         };
         assert_eq!(check(&dir, &cargo), Vec::<String>::new());
         assert_eq!(
