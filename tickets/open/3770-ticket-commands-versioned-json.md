@@ -74,7 +74,9 @@ None.
   type and its top-level keys are the schema's `properties`.
 - **`next-id`'s form written down**: one id a line, nothing else on
   stdout, warnings on stderr (as `crates/xtask/src/main.rs`'s `next-id`
-  arm prints them today); a test holds it, and the docs page says it.
+  arm prints them today); the docs page says it. The printing moves
+  from that arm into `ids::print(&Outcome, &mut impl Write, &mut impl
+  Write)`, so a test can hold it.
 - **What breaks one**, decided by `cargo xtask ticket-commands --check`
   from the schema files at the merge base of the PR's base ref (the ref
   `docs_rules.rs`'s `base_of` names) and `HEAD`, computed with `git
@@ -84,7 +86,10 @@ None.
   written fails a reader that requires it), or an `enum` value added or
   removed (a reader
   validating against the old schema would refuse a new value, such as
-  a new `doubt` kind), compared recursively through `properties`,
+  a new `doubt` kind), or a numeric bound or `format` changed
+  (`minimum`, `maximum`, `format`: a field that goes from `u16` to `u32`
+  stays an `integer` but loses its `maximum`, and an old reader refuses
+  a value past it), compared recursively through `properties`,
   `items`, `$defs` and `$ref`, and `anyOf` for an `Option`. A new
   optional property and descriptions are not breaks. A break raises `<N>`: a new `v<N+1>`
   file, compared with the highest older version; the old file stays, so
@@ -161,13 +166,17 @@ None.
 - Unit: the schema diff (a property removed, renamed, retyped, made
   required, dropped from `required` (`conflicts` no longer writing
   `together` when false, its type unchanged), an `enum` value added:
-  breaks; a new optional property: not); the base read at the merge base, not at a `main` that moved; the `Ticket commands:`
-  line read from notes.
+  breaks; a `u16` field become `u32`, its `maximum` gone: breaks; a new
+  optional property: not); the base read at the merge base, not at a
+  `main` that moved; the `Ticket commands:` line read from notes.
 - Integration: each command's `--json` against its schema file, on the
   repository's own tickets (none depends on a block's free numbers);
-  `next-id ticket 37 --dry-run --count 3`'s stdout in a temporary
-  repository seeded with a few 37xx tickets, so the test doesn't fail
-  when this repository's block 37 fills up.
+  `next-id`'s stdout for a ticket in block 37 with a count of 3,
+  through `ids::run` on a `Repo` whose `root` is a temporary repository
+  seeded with a few 37xx tickets and whose `open_prs` answers an empty
+  list (the seam `ids.rs` already has), then `ids::print` into buffers,
+  so neither this checkout's reservations, its open PRs nor a full
+  block 37 can change the result.
 
 ## Completion notes
 
