@@ -25,7 +25,7 @@ landed:
 > doesn't also notify about merge but our mod or whatever needs to give
 > the "merged" status to waiting agents"
 
-It is the second time in two days: 3752's Context tells the same story
+It is the second time in two days: crew#3752's Context tells the same story
 for #809 (2026-12-03). The pieces as they are:
 
 - The `work-ticket` skill's §2 and §3 (3729) let two sessions agree
@@ -41,17 +41,22 @@ for #809 (2026-12-03). The pieces as they are:
   `Monitor` until-loop) keeps running while the session is idle, and
   re-invokes the session when it exits. So a waiter can wait on GitHub
   itself, with nothing else running.
-- 3752's planned journal (a `waits` event, a `landed` event however an
-  item lands, wakes through 3731's push) is the whole answer for the
+- crew#3752's planned journal (a `waits` event, a `landed` event however an
+  item lands, wakes through crew#3731's push) is the whole answer for the
   orchestrator. Nick's decision of 2026-12-03 (PR #825, tickets
-  3756–3758) moves the orchestrator, 3752 with it, to its own
+  3756–3758) moves the orchestrator, crew#3752 with it, to its own
   repository, Shuyi Crew, and the studio's mod to Shuyi Studio; its
-  3758 carves 3752's engine half out to stay here. This ticket is that
+  3758 carves crew#3752's engine half out to stay here. This ticket is that
   half: what a session of this repository does to wait and be woken,
   with nothing from Shuyi Crew or Shuyi Studio. A mod that wakes idle
   waiters from the desktop app's own PR monitor, the surface Nick named,
   belongs to Shuyi Studio: this ticket checks it and records what it
   found for that repository, and builds nothing of it here.
+
+**Either order with 3769:** if 3769 is done, the `Waits on: #N` line is
+written at a `waits` reply too (3769's fourth answer in §3), beside
+*me too*; if not, nothing to do (3769 says a `waits` reply leads to
+this ticket's line and wait).
 
 ## Nick input
 
@@ -65,6 +70,19 @@ None: his request above is the input.
   agreement), written when it agrees to land after another (the
   `work-ticket` skill's §3, *me too*). A waiter with no PR yet keeps the
   line in its ticket's `## Progress` section.
+- **A wait on a ticket whose PR isn't open yet:** the line names the
+  ticket, `Waits on: 3911`. `wait` looks its PR up by title (`gh pr list
+  --state all --limit 1000 --search "[3911] in:title"`, past `gh`'s
+  default of 30 results, so no newer loose match hides it: a ticket's PR
+  is titled
+  `[NNNN] …`, the `work-ticket` skill's §6) at the same pace of once a
+  minute. GitHub's search is loose, so it keeps only a PR whose title
+  starts with `[3911]` exactly; of those it takes the open one, else the
+  merged one. A PR of the ticket closed unmerged is not its outcome (a
+  replacement may follow) and is skipped, so it goes on looking. Once it
+  finds one, it prints its number and waits on it as on a `#N` line, so
+  an idle waiter still hears the landing. The waiter then rewrites the
+  line `Waits on: #N`.
 - **The waiter waits itself:** `cargo xtask tickets wait <N>...` asks
   GitHub for each PR's state (`gh pr view <N> --json
   state,mergedAt,mergeCommit,title`) at most once a minute, and exits
@@ -117,7 +135,7 @@ None: his request above is the input.
 - A mod or a plugin, and any hook the app runs that isn't in this
   repository's `.claude/settings.json`: Shuyi Studio.
 - The journal's `waits` and `landed` events, and wakes sent by another
-  session: 3752's half that moves to Shuyi Crew.
+  session: crew#3752's half that moves to Shuyi Crew.
 - A schedule or a loop outside the waiter's own session (ADR-0187 §8):
   only the session that waits asks GitHub, and only while it waits.
 - Auto-merge, or merging anything but `main` into the waiter's branch.
@@ -156,6 +174,8 @@ doubled from the steps.
       days), and asks GitHub at most once a minute:
       tests with a fed `gh`.
 - [ ] A PR closed unmerged ends the wait, saying so.
+- [ ] A `Waits on: 3911` line, for a ticket with no PR yet, finds the
+      PR once it opens and waits on it, with the waiter idle.
 - [ ] The lint warns on a missed wake, and not on a waiter that merged
       `main` after the PR it named.
 - [ ] The `work-ticket` skill's §0, §3 and §6 say how to wait and what
@@ -168,7 +188,11 @@ doubled from the steps.
 ## Tests required
 
 - Unit: the `Waits on:` reader (one line, several, none, in a code
-  block, in `## Progress` with no PR); the wait's clock (one ask a
+  block, in `## Progress` with no PR, a ticket's id in place of a PR's);
+  a wait on a ticket whose PR opens later, fed by a fake `gh`; a search
+  that also returns `[39110] …` and a title naming `[3911]` later on,
+  both ignored; a ticket whose only PR closed unmerged, still waited
+  on until its replacement opens; the wait's clock (one ask a
   minute, the 7-day stop); a no-argument wait whose lines name a PR
   already merged or closed prints it at once and doesn't wait; one whose
   only closed PR is marked `(closed, settling)` waits on the others,

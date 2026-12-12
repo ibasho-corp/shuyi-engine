@@ -6,10 +6,10 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3756", "3757"]
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
 # 3758 — The studio's tickets move to Shuyi Crew
@@ -215,31 +215,31 @@ ticket edits and the new ticket; the deleted files are not counted).
 
 ## Acceptance criteria
 
-- [ ] Shuyi Crew's `tickets/open/` holds every moved ticket, each with
+- [x] Shuyi Crew's `tickets/open/` holds every moved ticket, each with
       the header note; the PR's link is in the completion notes.
-- [ ] No moved id, and not 3702, has a file in the engine's `tickets/`.
-- [ ] `tools/moved-tickets.ron` lists every moved id and 3702.
-- [ ] The step 6 script's output shows both sides agree, and step
+- [x] No moved id, and not 3702, has a file in the engine's `tickets/`.
+- [x] `tools/moved-tickets.ron` lists every moved id and 3702.
+- [x] The step 6 script's output shows both sides agree, and step
       2's diff from the last synced commit to this PR's base is empty
       (the synced commit, command and output in the completion notes).
-- [ ] No moved copy in Shuyi Crew names `refs/shuyi/` or
+- [x] No moved copy in Shuyi Crew names `refs/shuyi/` or
       `<git common dir>/shuyi/`, nor `shuyi new`, `shuyi.ron`,
       `check-layers` or `shuyi-core` as its own work (a grep over its
       `tickets/open/`, output in the completion notes).
-- [ ] `cargo xtask ticket-lint` passes, with 3756's bare-moved-id rule
+- [x] `cargo xtask ticket-lint` passes, with 3756's bare-moved-id rule
       over every open ticket.
-- [ ] 3707, 3711 and 3733 no longer have a moved id in `blocked_by`,
+- [x] 3707, 3711 and 3733 no longer have a moved id in `blocked_by`,
       and 3733 keeps only the `agents:` key.
-- [ ] The engine half of 3751 and 3752 has one ticket: the one that
+- [x] The engine half of 3751 and 3752 has one ticket: the one that
       already carries the `Waits on: #N` line, plus a carved ticket only
       for what it leaves out; each names 3751 and 3752 as `crew#3751`
       and `crew#3752`.
-- [ ] No engine skill, hook or workflow names `shuyi work` as something
+- [x] No engine skill, hook or workflow names `shuyi work` as something
       a step must run (`grep -rn "shuyi work" .claude/skills skills
       scripts .github`; output in the completion notes).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -248,10 +248,148 @@ ticket edits and the new ticket; the deleted files are not counted).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+The studio's 27 tickets are in Shuyi Crew's `tickets/open/`, merged by
+[ibasho-corp/shuyi-crew#1](https://github.com/ibasho-corp/shuyi-crew/pull/1)
+(squash `85dcbef`, its CI green: lint, clippy, test on Windows, Linux
+and macOS, no-std). The copies were taken from the engine's
+`e001c9adebe78bc824eb39d9ec722e125b381634`, the **synced commit**. Here
+they are deleted with 3702, and `tools/moved-tickets.ron` lists the 27 as
+`"crew"` and 3702 as `"retired"`.
+
+Each copy has:
+- the header note;
+- `blocked_by` with engine ids as `engine#NNNN` (dropped where the table
+  says), plus `engine#3758`;
+- its state under `refs/shuyi-crew/` and `<git common dir>/shuyi-crew/`;
+- the engine's book, skill-pack and guides criteria dropped with a line
+  saying why, and the `run-gates` line turned into Shuyi Crew's checks;
+- the cuts of the table.
+
+Three subagents made the per-ticket cuts, one group of tickets each,
+from one brief. I made 3751's and 3752's myself and reviewed the diffs.
+
+**Step 2**, after the Crew PR merged, against `origin/main` at
+`ec65a881c` (which brought only the index bot's refresh):
+
+```text
+git diff --stat e001c9adebe78bc824eb39d9ec722e125b381634 origin/main -- <the 28 files>
+(no output)
+```
+
+**Step 6** (`agree.py` in the session's scratchpad: each id of
+`tools/moved-tickets.ron` against Shuyi Crew's `tickets/open/`, read with
+`gh api repos/ibasho-corp/shuyi-crew/contents/tickets/open --jq
+'.[].name'`, and against the engine's `tickets/open/` and `done/`):
+
+```text
+3701 crew     crew:1 engine:0 ok
+3702 retired  crew:0 engine:0 ok
+3703 crew     crew:1 engine:0 ok
+… (one line per id, all ok)
+3768 crew     crew:1 engine:0 ok
+28 ids, 27 moved, 0 mismatches
+```
+
+**The copies' grep**, on Shuyi Crew's `main` after the merge:
+`grep -n "refs/shuyi/\|git common dir>/shuyi/\|shuyi new\|shuyi\.ron\|check-layers\|shuyi-core" tickets/open/37*.md`.
+No hit for `refs/shuyi/`, `<git common dir>/shuyi/`, `shuyi.ron` or
+`check-layers`. The 11 hits for `shuyi new` and `shuyi-core` are each an
+*Out* line, or a line that files the engine's half as a request (3709,
+3710, 3714, 3719, 3721, 3731, 3739). None is the ticket's own work.
+
+**`grep -rn "shuyi work" .claude/skills skills scripts .github`**: no
+output (exit 1).
+
+**Rewritten in the engine:**
+- **3707** drops its blocker 3705 and takes the playtest history's move
+  to `<git common dir>/shuyi/playtest/` (title, step 4, a criterion, its
+  size 1,400 to 1,500).
+- **3711** becomes `shuyi footprint --json`, a `shuyi` command with an
+  engine-owned schema, and drops its blocker 3709. It reports each
+  piece's resources, not pair verdicts: a planner decides those, so its
+  criteria read the footprints.
+- **3733** keeps the `agents:` key: the lint, `tickets/README.md`,
+  `TEMPLATE.md`, `write-ticket`, the research tickets, and the
+  `work-ticket` skill's sub-agent limit, which is what the key tells a
+  session without Shuyi Crew. The cap, the machine's measure, cargo's
+  jobs split and the roles' table went to crew#0003. Its model pair is
+  now `sonnet-5 / gpt-6.1-terra`, effort `medium`, about 300 lines.
+- **Every open ticket the lint named** writes its moved ids `crew#NNNN`:
+  2171, 2525, 3432, 3433, 3437, 3513, 3526, 3569, 3572, 3716, 3738, 3740,
+  3755, 3760, 3765, 3914 and 3917.
+- **Each clause that waited on a moved ticket** now stands alone ("…may
+  …; nothing here waits on it"): 3437 (control level), 3572 (crew#3739),
+  3716 (crew#3703's `rework` shape), 3738 (crew#3742, crew#3710,
+  crew#3714; its title drops the acceptance check, now Shuyi Crew's),
+  3740 (crew#3714), 3755 (crew#3730), 3914 (3702's retired plan, and a
+  Shuyi Crew ticket instead of editing crew#3730 and crew#3731) and 3917.
+- `tickets/README.md` has the id table's row. `docs/ROADMAP.md`'s
+  north-star section links Shuyi Crew's `tickets/` and writes the moved
+  ids `crew#NNNN`.
+
+**The carve (step 4).** 3760 ("a merge wakes the sessions that wait")
+already carries the `Waits on: #N` line, the session's own wait, the
+wake and the lint's missed-wake warning. **3769** is new and takes what
+3760 leaves out:
+- the `waits` reply in the `work-ticket` skill's §2–§3;
+- the step that prepares a `decision` or `setup` ticket's question
+  before it is asked.
+
+3769 names crew#3751 and crew#3752. 3760, carved from crew#3752 alone,
+names crew#3752, and the two hold "Either order" clauses on each other.
+The copies of crew#3751 and crew#3752 name `engine#3760` and
+`engine#3769`.
+
+Deviations:
+- **The header note** gained one sentence: a bare id in a copy's text
+  that is not a moved 37xx ticket nor one of Shuyi Crew's is the
+  engine's, and so is an `ADR-NNNN`. Bare engine ids in the text stay
+  bare; the table's `engine#` ids are written so.
+- **Engine-only work in the copies** that the table doesn't name was cut
+  by the same rule, and filed as "the engine's half, a request":
+  - a step that writes an ADR amending ADR-0187 became a design page in
+    Shuyi Crew's `docs/`;
+  - additions to the engine's MCP (`shuyi://questions`) were cut;
+  - the engine's pack skills (`shuyi-conduct`, `shuyi-worktrees`) became
+    Shuyi Crew's own `conduct` skill;
+  - edits to the engine's `retro`, `ask-nick` and `validate-ticket`
+    skills, `conflict_report`, `tools/resources.ron` and
+    `crates/cli/schemas/` were cut.
+- **3739's harness** searches the interleavings itself, in its own crate:
+  no outside crate, so no license to check.
+- **3710's and 3714's "Either order with 3738"** moved to *Out*:
+  `check_invariant` is in `shuyi-core`.
+- **crew#0003 was edited** in the same Crew PR. Its *Out* said the rest
+  of 3733 moved there, which 3758 contradicts. It now holds 3733's jobs
+  split and roles' table, and the other side of crew#3705's clause.
+- **`docs/README.md`'s studio row** no longer names `3701–3721` and
+  `shuyi-work` (the lint doesn't read it, but it named moved tickets
+  bare).
+- **Nothing else moves.** At Nick's request, every open engine ticket was
+  checked for studio work outside this block:
+  - the `Engine: studio` milestone;
+  - titles naming agents, sessions, harnesses, plugins, worktrees,
+    claims or the studio;
+  - tickets citing ADR-0187 or research 2923.
+
+  Two kinds stay, by ADR-0210 §5:
+  - the engine's own ticket and gate tools: 3569, 3572, 3740, 3743,
+    3755, 3764, 3911–3914, 3920;
+  - engine features a game uses without Shuyi Crew: 3485, 3488, 3491,
+    3492 (`cargo shuyi turf` and the `shuyi-team` skill), 3738.
+- **Its age** (written 2026-12-04, worked 2026-12-12): 3766 and 3768
+  were already in the table, and since then only 3570, 3571, 2923, 3713,
+  3735, 3741 and 3516 became done. Each stays `engine#NNNN` where it
+  blocks a copy.
+
+The game: `gh search code --repo ibasho-corp/visions-of-shuyi
+"engine#37"` still finds only `engine#3728`, at the game's pin
+`670e4f93`.
+
+Coordinated: 3943 (told of the files; it answered nothing, no overlap)
+Book: none, no public API, schema or book page changes; tickets and
+docs only.
+Skills: none, no schema, template, format or problem code changes; the
+skill text changes are 3769's and 3733's to make.
+
+Follow-ups: 3769

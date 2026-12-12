@@ -1,13 +1,13 @@
 ---
 id: "3711"
-title: "shuyi work footprint maps a game's items and diffs to asset kinds, registries and the goldens that read them, so two items on one image atlas never run together"
+title: "shuyi footprint --json maps a game's work, by its words, paths or a diff, to asset kinds, registries and the goldens that read them, so a planner can keep two changes to one image atlas apart"
 type: feature
 milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3709"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -29,8 +29,8 @@ text below says otherwise they win:
 - **Harnesses first, at tier 2.** It rides on the agent tools people
   already use (Claude Code, Codex, Cursor), through skills, MCP, and
   plugins and mods that change the harness's own UI and behaviour
-  (3721). A Shuyi app of our own, Shuyi Studio (a working name), is the
-  tier 3 north star (3718).
+  (crew#3721). A Shuyi app of our own, Shuyi Studio (a working name), is the
+  tier 3 north star (crew#3718).
 - **Four control levels:** `engineer`, `designer`, `director` (approves
   the vision at milestones, not each feel choice) and `one-shot`.
 - **The floor**, at every level: money, accounts, publishing, licenses,
@@ -58,9 +58,16 @@ not an advantage it has today.
 A game's text words are matched as 3568 does (the lift words); the
 asset graph then names the atlas, so the reason is concrete.
 
-**Either order with 3730:** if 3730 is done, add a game's item's
-footprint to its addressing, so a run hears an intent on an atlas its
-item will pack into; if not, nothing to do (3730 reads the footprints).
+**After 3758:** this ticket planned `shuyi work footprint`, a
+subcommand of the studio's `shuyi work` over a game's work items
+(`work/W-NNNN.md`, crew#3709). The studio moved to Shuyi Crew (ADR-0210),
+with it, and this ticket stays the engine's: a command of
+`shuyi` with a schema the engine owns, `shuyi footprint --json`, that
+any planner can read, Shuyi Crew's through its `shuyi-crew.ron` among
+them. It takes a piece of work as its words and its paths, never as a
+Shuyi Crew item, so it waits on nothing of Shuyi Crew's, and it says
+what each piece writes, not which pairs may run together: a planner
+decides that.
 
 ## Nick input
 
@@ -69,18 +76,21 @@ None.
 ## Scope
 
 **In:**
-- A vocabulary shipped with the engine (`crates/cli/src/work/vocabulary.ron`):
+- A vocabulary shipped with the engine (`crates/cli/src/footprint/vocabulary.ron`):
   words and extensions to resources ("sprite", "sprite sheet",
   "animation", "tile", `.aseprite`, `.png` → the image kinds the format
   registry lists and the atlas or tileset that packs them; "keymap",
   "rebind", "controls" → `registry:keymap`; "balance", "damage", "spawn
-  rate" → `rules`), extended by the game's optional `work/resources.ron`.
-  A game never hand-writes its asset resources: the asset graph is the
-  one source (ADR-0187 §3). A word the game has no asset for yet (no
-  atlas exists) still holds the pair apart on a `kind:` resource
-  (`kind:image`), with the reason "both add images; the atlas they will
+  rate" → `rules`), extended by the game's optional `footprint.ron` at
+  its root. A game never hand-writes its asset resources: the asset
+  graph is the one source (ADR-0187 §3). A word the game has no asset
+  for yet (no atlas exists) still names a `kind:` resource
+  (`kind:image`), with the reason "adds images; the atlas they will
   share does not exist yet".
-- `shuyi work footprint <item>|--diff <rev>` for a game: path → asset
+- `shuyi footprint [--text <file>|-] [--path <path>]... [--diff <rev>]
+  --json`, run in a game's folder: the work's words (a ticket's or an
+  item's text, from a file or stdin), the paths it names, or a diff's
+  paths, each mapped: path → asset
   kind through the format registry of `shuyi-assets`, registry keys
   (strings ids, keymap actions), dependents (goldens and replays that
   read them, as `golden:` resources such as `golden:replays`). Binary
@@ -88,11 +98,19 @@ None.
   the keymap (`registry:keymap`) and the rules crate (`rules`) are
   `Exclusive`; the strings table (`registry:strings`) `Append`
   (ADR-0187 §3). A new image of its own in its own file is a `binary:`
-  resource no other item writes, so it holds nothing apart until an
-  atlas packs it.
+  resource no other item writes, so it shares nothing until an atlas
+  packs it.
+- **The answer**, with an engine-owned schema
+  (`crates/cli/schemas/footprint.output.json`): each resource with its
+  mode (`Exclusive`, `Append`, `Semantic`, `Ordinary`, ADR-0187 §3's
+  names) and one reason line naming the word, path or asset that put it
+  there. The same input gives the same bytes.
 - A keymap change also runs the duplicate-binding check.
 
 **Out (do not do):**
+- Scoring pairs or planning: a planner's (the engine's own tickets have
+  `cargo xtask tickets conflicts`; Shuyi Crew has its planner,
+  crew#3701). Nothing here reads or runs Shuyi Crew.
 - Splitting a game's registries into one file per entry: a breaking
   change for the game, its own ticket after this one proves which split
   matters.
@@ -106,16 +124,21 @@ None.
 1. The vocabulary and its loader.
 2. Path to asset kind and dependents, from the asset graph the CLI loads.
 3. Exclusive kinds; the keymap check.
-4. Skills (`shuyi-conduct`), book.
+4. The `--json` schema, the book's page on the `shuyi` commands, and
+   the skill pack where a skill lists the commands.
 
 ## Acceptance criteria
 
-- [ ] Two items, one saying "hero animation" and one "new enemy sprite",
-      in a game with one atlas, are apart, the reason naming the atlas.
-- [ ] The same two items in a game with no atlas are apart, the reason
-      saying both add images.
-- [ ] Two items touching different strings screens are together.
-- [ ] Any two items writing the rules crate are apart.
+- [ ] In a game with one atlas, the footprints of "hero animation" and
+      of "new enemy sprite" both hold that atlas as `Exclusive`, each
+      reason naming it.
+- [ ] In a game with no atlas, both hold `kind:image`, the reason
+      saying they add images.
+- [ ] Two pieces touching different strings screens hold
+      `registry:strings` as `Append` only.
+- [ ] Any piece writing the rules crate holds `rules` as `Exclusive`.
+- [ ] The answer validates against its schema, and one input answered
+      twice is byte-identical.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -124,5 +147,6 @@ None.
 ## Tests required
 
 - Unit: the vocabulary; each acceptance case on a template game.
+- Snapshot: the `--json` answer of each acceptance case.
 
 ## Completion notes

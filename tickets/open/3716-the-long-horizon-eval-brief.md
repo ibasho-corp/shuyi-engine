@@ -32,8 +32,8 @@ text below says otherwise they win:
 - **Harnesses first, at tier 2.** It rides on the agent tools people
   already use (Claude Code, Codex, Cursor), through skills, MCP, and
   plugins and mods that change the harness's own UI and behaviour
-  (3721). A Shuyi app of our own, Shuyi Studio (a working name), is the
-  tier 3 north star (3718).
+  (crew#3721). A Shuyi app of our own, Shuyi Studio (a working name), is the
+  tier 3 north star (crew#3718).
 - **Four control levels:** `engineer`, `designer`, `director` (approves
   the vision at milestones, not each feel choice) and `one-shot`.
 - **The floor**, at every level: money, accounts, publishing, licenses,
@@ -67,27 +67,28 @@ None.
   pairs run together that conflicted; questions asked outside the level;
   renumbers; chats opened; items redone because of another item (the
   journal's `rework` events whose `caused_by` is another item or a
-  decision, 3703);
+  decision, crew#3703);
   wall-clock time at three workers against one, from the run record.
   A score whose source an arm doesn't have (the plain harness writes no
   journal, so no `rework` events) is graded `unavailable` for that arm,
-  never 0, unless 3717's arm setup records it.
+  never 0, unless crew#3717's arm setup records it.
 - Tested with a fake run: a fixture repository and journal.
 
-**Either order with 3703:** if 3703 is done, the grader reads its
-`rework` events; if not, the fixture defines the event's shape (`kind:
-rework`, `item`, `caused_by`), and 3703 adopts it.
-- **From 2925** (`docs/research/2925-skills-as-glue.md`, row 72, and 3736):
+The fixture defines the `rework` event's shape (`kind: rework`, `item`,
+`caused_by`), and the grader reads it there. Shuyi Crew's journal
+(crew#3703) may write the same shape; nothing here waits on it.
+- **From 2925** (`docs/research/2925-skills-as-glue.md`, row 72, and crew#3736):
   - a trap ticket hiding an unflagged product question, which the run
-    must flag before any worker builds on it: asked (3736's `asked`
+    must flag before any worker builds on it: asked (crew#3736's `asked`
     event), or, in hands-off mode, held with the question named
     (the item's `hands-off` hold). A worker building on it before
     either is the miss;
-  - each habit built from 2925's report (3735–3742) is an arm the eval
+  - each habit built from 2925's report (3735, 3738, 3740 and 3741 here;
+    crew#3736, crew#3737, crew#3739 and crew#3742 in Shuyi Crew) is an arm the eval
     can turn off, so each shows whether it earns its cost.
 
 **Out (do not do):**
-- Real agent runs: 3717.
+- Real agent runs: crew#3717.
 
 **Estimated size:** about 1,200 lines (code 500, tests 400, data 200,
 docs 100).

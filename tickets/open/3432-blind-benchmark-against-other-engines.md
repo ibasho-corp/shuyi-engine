@@ -195,7 +195,7 @@ His answers go in `docs/decisions.md` and `evals/bench/bench.ron`.
 - Any engine change the runs find: a ticket each (step 7).
 - Running any of it on Nick's machine (`AGENTS.md`, 2525's line).
 
-- The long-horizon brief and its columns: 3717. The north star
+- The long-horizon brief and its columns: crew#3717. The north star
   (`docs/ROADMAP.md`) reads this ticket's one-shot rubric score as one of
   its targets; nothing here changes for it.
 

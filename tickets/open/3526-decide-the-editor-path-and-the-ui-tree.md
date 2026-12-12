@@ -89,7 +89,7 @@ What exists today:
   visible text, and the contract has no answer about the UI. 2340
   (reduced motion and flashing) is open; text size is not.
 
-Shuyi Studio, an app of our own, is the north star's tier 3 (Nick, 2026-11-28, `docs/decisions.md`, *the north star*): its research, 3718 (parked), blocks on this ticket, because question 1's answer may host it. Nothing in this ticket's questions changes for it.
+Shuyi Studio, an app of our own, is the north star's tier 3 (Nick, 2026-11-28, `docs/decisions.md`, *the north star*): its research, crew#3718 (parked), blocks on this ticket, because question 1's answer may host it. Nothing in this ticket's questions changes for it.
 
 ## Nick input
 

@@ -369,12 +369,18 @@ also on disk, so losing it loses nothing.
 
 1. **Harnesses first, tier 2.** The studio rides on Claude Code, Codex
    and Cursor: skills, MCP, and plugins and mods that change the
-   harness's own UI and behaviour (3721), not skills and MCP alone.
-   Tickets 2923 (the architecture), 2925, 3701–3721, 3729–3733 and
-   3766 (the free tools beside it) and 3768 (watching the harnesses'
-   release notes for a feature that makes a part redundant).
+   harness's own UI and behaviour (crew#3721), not skills and MCP alone.
+   Its research was 2923 (the architecture) and 2925, here. Its tickets
+   moved to [Shuyi Crew's `tickets/`](https://github.com/ibasho-corp/shuyi-crew/tree/main/tickets) on 2026-12-12 (3758),
+   keeping their numbers (`tools/moved-tickets.ron`): crew#3701 to
+   crew#3752, crew#3766 (the free tools beside it) and crew#3768
+   (watching the harnesses' release notes for a feature that makes a part
+   redundant). The engine keeps its own halves: 3707 (restorable
+   answers), 3711 (`shuyi footprint --json`), 3716 (the long-horizon
+   brief), 3733 (the `agents:` key), 3735, 3738, 3740, 3741, 3760 and 3769 (a
+   session that waits on another).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
-   the game as the main surface. Its research, 3718, is parked.
+   the game as the main surface. Its research, crew#3718, is parked.
 
 **Four control levels.** The user picks one, and may override it per
 area ("I own the save format").
@@ -395,19 +401,19 @@ leaves the machine.
 **The work graph.** `blocked_by` stays a hard edge, and Shuyi Crew
 doubts it: a blocker that shares nothing with what it blocks is
 reported, and the blocked item may run stacked on its blocker's branch
-(3720). It adds the edges items miss: two items that write the same
+(crew#3720). It adds the edges items miss: two items that write the same
 registry, image atlas, rules or golden set never run together, and
 neither do two that share a word with a high measured conflict rate, so
 two items that mention sprites are held apart even when neither names a
 file. Unsure, it runs them one after the other and says why in one line.
 
 **No manual context care.** Shuyi builds no compactor; it makes
-compaction harmless. Shuyi Crew's `status` (3705) rebuilds the chat's
+compaction harmless. Shuyi Crew's `status` (crew#3705) rebuilds the chat's
 working memory in one small call. Standing decisions carry a digest, and
 a call that changes state without the current one is refused, so a
 constraint a compaction dropped becomes a refusal before it becomes a
 change. Each worker starts from a context pack with a byte budget
-(3706); an item too big for its pack is split.
+(crew#3706); an item too big for its pack is split.
 
 **The engine's own tickets** get the cheap half of this now, as
 repository work, not the studio: reserved ids (3564), the ADR index
@@ -426,7 +432,7 @@ own speed-up; no check verifies fun; and the conflict evidence comes from
 one repository.
 
 **How we know we got there.** Read from the weekly conflict report
-(3571), the long-horizon eval (3716, 3717) and the blind benchmark
+(3571), the long-horizon eval (3716, and crew#3717 in Shuyi Crew) and the blind benchmark
 (3432, 3433):
 
 | Measure | Target |
@@ -1444,7 +1450,7 @@ in what order they go. What stays parked: the editor (2506–2508), phones
 (2407, 3015), the consoles and old handhelds (tier 3), the in-house
 platform's winit chain, store services, Steam networking, accounts and
 chat, the community and governance files, and Shuyi Studio's research
-(3718, tier 3). On 2026-12-01 four of the unparked ones joined the MVP:
+(crew#3718, tier 3, in Shuyi Crew). On 2026-12-01 four of the unparked ones joined the MVP:
 2139, 2231, 2359, and 3282 (1120's draw order, split out of it). The 2026-10-20 rule that real time waits for Visions of
 Shuyi's launch no longer holds for the unparked tickets.
 

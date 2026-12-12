@@ -3,4 +3,33 @@
 // for one deleted as replaced, which went nowhere. The ticket lint
 // fails an open engine ticket that writes one of these ids bare, and says
 // the form to write (`crew#3701`). Ticket 3758 fills it.
-{}
+{
+    "3701": "crew",
+    "3702": "retired",
+    "3703": "crew",
+    "3704": "crew",
+    "3705": "crew",
+    "3706": "crew",
+    "3708": "crew",
+    "3709": "crew",
+    "3710": "crew",
+    "3712": "crew",
+    "3714": "crew",
+    "3715": "crew",
+    "3717": "crew",
+    "3718": "crew",
+    "3719": "crew",
+    "3720": "crew",
+    "3721": "crew",
+    "3730": "crew",
+    "3731": "crew",
+    "3732": "crew",
+    "3736": "crew",
+    "3737": "crew",
+    "3739": "crew",
+    "3742": "crew",
+    "3751": "crew",
+    "3752": "crew",
+    "3766": "crew",
+    "3768": "crew",
+}

@@ -21,7 +21,7 @@ game development. Five research agents read the papers and industry
 reports. Their answer: for pure, sequential code, proofs cost 3 to 23
 lines of proof per line of code and find a few percent more bugs than
 property tests and fuzzing do. There are two exceptions. One is the order
-of events in concurrent protocols (ticket 3739). The other is the
+of events in concurrent protocols (ticket crew#3739). The other is the
 **dead end**: a reachable state from which the goal can no longer be
 reached. A softlock, an unwinnable level the game doesn't announce, a
 box pushed into a corner.
@@ -112,7 +112,7 @@ None.
   graph. A later ticket if a game needs it.
 - A sliced form stepped a slice at a time, as `Solver` is. A game calls
   this from its `check`, not from a frame.
-- An acceptance-line kind for it in `design/accept/` (3710's): wait for
+- An acceptance-line kind for it in `design/accept/` (crew#3710's): wait for
   a game that asks.
 - The top-down grid stage's `prove_stage`: its wanderer's luck makes
   every state new (its own docs say so), so it would only ever answer

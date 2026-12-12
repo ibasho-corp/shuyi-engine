@@ -83,13 +83,13 @@ None.
   (decision of 2026-12-03). Shuyi Crew may copy its logic (3758), and
   nothing here waits on it.
 - A best wave over all orders: greedy in roadmap order is the rule;
-  a smarter choice is the planner's (3701).
+  a smarter choice is the planner's (crew#3701).
 
 ## Implementation steps
 
 1. In 3514's `crates/xtask/src/tickets/ready.rs`, a `wave(ready, open_prs,
    resources, n) -> (Vec<Id>, Vec<Held>)`, pure (the `gh` read stays in
-   the caller), so 3701 moves it unchanged.
+   the caller), so crew#3701 moves it unchanged.
 2. `main.rs`: the flag and `--json`.
 3. The skill line; `pwsh -File scripts/sync-agent-skills.ps1 -Check`.
 

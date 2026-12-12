@@ -1,6 +1,6 @@
 ---
 id: "3738"
-title: "Invariants over a game's real rules: shuyi-core's search returns the shortest command line that breaks a state invariant, or that it holds within a bound, and a game's acceptance gains an Invariant check"
+title: "Invariants over a game's real rules: shuyi-core's search returns the shortest command line that breaks a state invariant, or that it holds within a bound, and a game names its invariants for it"
 type: feature
 milestone: "Engine: studio"
 tier: 2
@@ -67,20 +67,14 @@ None.
 - **A bound for deeper runs:** `Limits::scaled(n)` in the `no_std`
   search, and `SHUYI_SEARCH_SCALE`, a whole number (default 1) that
   the std side reads and passes to it: a game's `Invariant` runner and
-  the validator. This ticket owns reading the variable; 3742 owns
-  setting it. **Either order with 3742:** if 3742 is done, add a test
-  that its deeper run's setting reaches the search. If not, nothing to
-  do (3742 sets it, and its runs reach the search once this lands).
-- **An `Invariant` acceptance check for games.** **Either order with
-  3710:** if 3710 is done, add `Invariant(name, bound)` to
-  `design/accept/` beside its other checks; the game's rules crate
-  exports `pub fn invariant_<name>(state: &State) -> bool`. If not,
-  nothing to do (3710 adds the kind and calls this search).
-- **Done and the validator.** **Either order with 3714:** if 3714 is
-  done, `shuyi work done` runs an item's `Invariant` lines and refuses on
-  `Broken`, naming the line as a replay. The milestone validator runs
-  them again with `SHUYI_SEARCH_SCALE=10`. If not, nothing to do (3714
-  runs them).
+  the validator. This ticket owns reading the variable, and a test
+  that a set value reaches the search. Whoever runs deeper sets it
+  (Shuyi Crew's loop, crew#3742, may); nothing here waits on it.
+- **A game's invariant, by name:** the game's rules crate exports
+  `pub fn invariant_<name>(state: &State) -> bool`, and the std side
+  runs the search on it by name. Shuyi Crew's acceptance checks and
+  validator (crew#3710, crew#3714) may call it, with
+  `SHUYI_SEARCH_SCALE=10` for a milestone; nothing here waits on them.
 - A Learn page section on checking an invariant, and a line in the
   shipped skill pack.
 
@@ -90,7 +84,7 @@ None.
   a game needs it.
 - Search bots, minimax and Monte Carlo search: 2113, which extends the
   same module. Keep one entry point per job.
-- The studio's own protocols: 3739.
+- The studio's own protocols: crew#3739.
 
 **Estimated size:** about 850 lines (code 400, tests 400, docs 50).
 
@@ -101,7 +95,7 @@ None.
 2. The scale variable.
 3. Tests on a fixture `TurnRules` game with a planted wall bug, and
    without it.
-4. The `Invariant` check, where 3710 is done.
+4. The run by name.
 5. Docs: the Learn page, the skill pack line.
 
 ## Acceptance criteria
