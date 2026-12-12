@@ -75,9 +75,12 @@ None.
   three) into the ticket's `## Open questions` lines. For a `setup`: it
   writes the exact steps into the ticket's *Nick input*. It does nothing
   that depends on the answer, writes its `## Progress` line (§3), and
-  only then asks. A question asked before it was prepared is revised in
-  place (its `Q<n>` kept) when the preparation finds its options or
-  costs were wrong, and asked again with what changed.
+  only then asks. A question asked before it was prepared, and not yet
+  answered, is revised in place (its `Q<n>` kept) when the preparation
+  finds its options or costs were wrong, and asked again with what
+  changed. An answer is final: a question answered before the
+  preparation is neither revised nor asked again, and the session
+  works from the answer.
 - `pwsh -File scripts/sync-agent-skills.ps1` after the edit.
 
 **Out (do not do):**
@@ -109,9 +112,10 @@ their loaders).
 - [ ] §0.4 says a `decision` or `setup` ticket's question is prepared
       (in `ask-nick`'s format, or as setup steps) and written into the
       ticket before its session asks it; that a question already asked
-      as written (by a conductor) is revised in place by the
-      preparation, keeping its `Q<n>`; and that the preparation does
-      nothing that depends on the answer.
+      as written (by a conductor) and still unanswered is revised in
+      place by the preparation, keeping its `Q<n>`, while one already
+      answered is final and never asked again; and that the preparation
+      does nothing that depends on the answer.
 - [ ] §3 says a `waits` reply names the other's ticket while it has no
       PR, and the PR's number once it is opened.
 - [ ] `cargo xtask check-siblings` passes (no step names Shuyi Crew).
