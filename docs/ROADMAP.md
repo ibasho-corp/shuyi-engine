@@ -378,7 +378,8 @@ also on disk, so losing it loses nothing.
    redundant). The engine keeps its own halves: 3707 (restorable
    answers), 3711 (`shuyi footprint --json`), 3716 (the long-horizon
    brief), 3733 (the `agents:` key), 3735, 3738, 3740, 3741, 3760 and 3769 (a
-   session that waits on another).
+   session that waits on another), and 3770 (versioned JSON for the
+   ticket commands Shuyi Crew reads, so it can pin the engine).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, crew#3718, is parked.
 
