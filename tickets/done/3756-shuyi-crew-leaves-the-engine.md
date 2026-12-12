@@ -255,11 +255,14 @@ unticked with "(not done: moved to NNNN)".
   - From the review: the guard reads all of `scripts/` and
     `.github/actions/` (what the workflows run), not only
     `scripts/git-hooks/`, and holds each sentence of a skill step that
-    names them to its own opening, not only the step's first.
+    names them to its own opening, not only the step's first; its
+    Markdown reading matches code spans and fences to their openings,
+    skips abbreviations, reads hidden actions, and leaves out another
+    checkout inside the tree.
   - The guard also reads `.mcp.json`, which the ticket lists, and a
     missing `tools/moved-tickets.ron` reads as empty (a fixture's tree);
     a test holds the repository's own to exist.
-  - The size passed the ticket's 900-line split point (`pr-size`: 1,203
+  - The size passed the ticket's 900-line split point (`pr-size`: 1,294
     counted lines, with the review's fixes) with the guard already finished and tested, so
     it lands here (`work-ticket` §3, *A split keeps finished work*).
 - **Handoff:** 3758 has a **From 3756 (done)** note: it fills
