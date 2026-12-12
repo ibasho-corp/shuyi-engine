@@ -1302,20 +1302,28 @@ jobs:
 
   # The agent eval's references (tickets 2524 and 3421, evals/README.md):
   # every task with a reference graded on fresh games, so a change that
-  # breaks one shows, and box-pushing's and tic-tac-toe's plain templates
-  # graded to show their checks can fail (`Check` passes, every `Scene`
-  # fails; ticket 3422). It runs in the image the `export-linux` job
-  # builds in (`shuyi_cli::export::SNIPER`), so the `Export("linux")`
-  # checks build, with that image's glibc floor. git and jq are installed
-  # before the checkout: with git there, it clones (the line count diffs
-  # with git, and the grader reads the commit with `git rev-parse`). In a
-  # container job the `github.workspace` context is the host's path, so
-  # the steps use `$GITHUB_WORKSPACE`.
+  # breaks one shows, and each one's plain template graded on `Check` and
+  # its `Scene` checks alone, to show its checks can fail (`Check` passes,
+  # every `Scene` fails; tickets 3422 and 3924, `--with-template`). The
+  # tasks are dealt round-robin by id over three legs (`--shard`, ticket
+  # 3924), so a new task joins one with no list to keep; `fail-fast` is
+  # off, so a failing leg leaves the others to grade and report. It runs
+  # in the image the `export-linux` job builds in
+  # (`shuyi_cli::export::SNIPER`), so the `Export("linux")` checks build,
+  # with that image's glibc floor. git and jq are installed before the
+  # checkout: with git there, it clones (the line count diffs with git,
+  # and the grader reads the commit with `git rev-parse`). In a container
+  # job the `github.workspace` context is the host's path, so the steps
+  # use `$GITHUB_WORKSPACE`.
   eval:
-    name: eval
+    name: eval (${{ matrix.shard }}/3)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     container: registry.gitlab.steamos.cloud/steamrt/sniper/sdk:3.0.20261007.263965@sha256:220d1dc739254155a91c010f959a4f8e7c183e69d18300d6be53a20aee12b02d
     defaults:
       run:
@@ -1334,45 +1342,12 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-          key: eval
-      - name: Grade every reference
-        run: cargo xtask eval-reference --all --out eval-results
-      - name: Box-pushing's plain template fails its scenes
-        run: |
-          set +e
-          cargo xtask eval-reference box-pushing --template-only --out eval-template
-          code=$?
-          set -e
-          if [ "$code" != 1 ]; then
-            echo "::error::The plain template's grade exited $code, not 1 (a check failed)"
-            exit 1
-          fi
-          jq -e '[.checks[] | select(.check == "Check") | .passed] == [true]' eval-template/box-pushing.json
-          jq -e '[.checks[] | select(.check | startswith("Scene")) | .passed] | length > 0 and all(. == false)' eval-template/box-pushing.json
-      - name: Tic-tac-toe's plain template fails its scenes
-        run: |
-          set +e
-          cargo xtask eval-reference tic-tac-toe --template-only --out eval-template
-          code=$?
-          set -e
-          if [ "$code" != 1 ]; then
-            echo "::error::The plain template's grade exited $code, not 1 (a check failed)"
-            exit 1
-          fi
-          jq -e '[.checks[] | select(.check == "Check") | .passed] == [true]' eval-template/tic-tac-toe.json
-          jq -e '[.checks[] | select(.check | startswith("Scene")) | .passed] | length > 0 and all(. == false)' eval-template/tic-tac-toe.json
-      - name: Snake's plain template fails its scenes
-        run: |
-          set +e
-          cargo xtask eval-reference snake --template-only --out eval-template
-          code=$?
-          set -e
-          if [ "$code" != 1 ]; then
-            echo "::error::The plain template's grade exited $code, not 1 (a check failed)"
-            exit 1
-          fi
-          jq -e '[.checks[] | select(.check == "Check") | .passed] == [true]' eval-template/snake.json
-          jq -e '[.checks[] | select(.check | startswith("Scene")) | .passed] | length > 0 and all(. == false)' eval-template/snake.json
+          # The legs build different games.
+          key: eval-${{ matrix.shard }}
+      - name: Grade this leg's references and their plain templates
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: cargo xtask eval-reference --all --shard "$SHARD/3" --with-template --out eval-results
       - name: The results in the summary
         if: always()
         run: |
@@ -1387,7 +1362,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: eval-results
+          name: eval-results-${{ matrix.shard }}
           path: |
             eval-results/
             eval-template/

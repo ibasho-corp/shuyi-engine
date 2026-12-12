@@ -113,6 +113,10 @@ None.
   make the example's scene data answer its `Scene` checks (`/level`,
   `/coins` and `/won`, which its prompt names), and `cargo xtask
   eval-grade evals/tasks/platformer.ron examples/platformer` passes. `cargo xtask eval-reference platformer` passes and CI's `eval` job grades it (3421's `--all` grades every task with a reference).
+  **From 3924 (done):** the `eval` job's legs grade it with
+  `--with-template` too: its plain `blank` template must pass `Check` and
+  fail every `Scene` check, and `cargo xtask eval-reference platformer
+  --with-template` shows it.
 
 **Out (do not do):**
 - slopes, unless the example needs them;
