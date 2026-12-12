@@ -1517,7 +1517,9 @@ specifications, never copied. The order, when unparked:
   and each can be backed out if a hurdle can't be climbed
   ([ADR-0068](adr/0068-the-sound-replacement-stays-reversible-at-every-stage.md)).
   Only final ticket 3079 removes quad-snd, after the complete comparative matrix
-  and device checks pass and the game has run on the new default. Original
+  and device checks pass and the game has run on the new default.
+  Before it, 3942 holds the in-house backend to speed limits of its own, so
+  the gate that stays after the removal needs nothing of quad-snd. Original
   clean-room codec tickets 2211–2214 were dropped.
 - **Controllers:** the research (2903, done) chose SDL3 for desktop pads,
   with our own start-up for Switch 2 pads

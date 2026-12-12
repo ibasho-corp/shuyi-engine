@@ -162,6 +162,11 @@ None.
 - Running the matrix less often on `main` pushes: a push still runs it
   when its diff matches, as now.
 
+**Either order with 3942:** if 3942 is done, `sound-parity-linux` re-measures
+the Linux and browser rows' failed or inconclusive `own` cells with their
+other timings (`perf_failures` lists them); if not, nothing to do (3942's
+`own` cells go through `perf_failures`, which the re-measure reads).
+
 **Estimated size:** about 1,000 lines (CI and scripts 450, tests 250,
 `footprint.ron` 100, docs 200).
 
