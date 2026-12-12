@@ -345,8 +345,9 @@ pub struct GameProgram {
     /// for the whole workspace, and reuses the crates those builds made in
     /// place of compiling them again with other features.
     /// It needs the program named (`bin` or `example`), and that name the
-    /// only one of its kind in the workspace, and a workspace with no
-    /// `default-members`, whose plain `cargo build` builds every member:
+    /// only one of its kind in the workspace, and a workspace whose plain
+    /// `cargo build` builds every member (no root package and no
+    /// `default-members`):
     /// without a name the package is built alone, with `-p`, as with
     /// None.
     pub workspace: Option<String>,
@@ -393,7 +394,11 @@ impl GameProgram {
         }
         if !self.features.is_empty() {
             let features: Vec<String> = match workspace {
+                // Each of cargo's features, which a string may hold several
+                // of, split by commas or spaces as cargo splits them.
                 Some(_) => (self.features.iter())
+                    .flat_map(|list| list.split([',', ' ']))
+                    .filter(|feature| !feature.is_empty())
                     .map(|feature| format!("{}/{feature}", self.package))
                     .collect(),
                 None => self.features.clone(),
@@ -1220,6 +1225,16 @@ mod tests {
         assert_eq!(
             member.cargo_args("check", &[])[..4],
             args(&["run", "--quiet", "--manifest-path", "../../Cargo.toml"])
+        );
+        // Several features in one string, as cargo reads them: each its
+        // package's.
+        let listed = GameProgram {
+            features: args(&["tools, x", "y z"]),
+            ..member.clone()
+        };
+        assert_eq!(
+            listed.cargo_build_args()[5..],
+            args(&["--features", "game/tools,game/x,game/y,game/z"])
         );
         // Its program not named, cargo could pick another member's: the
         // package alone.

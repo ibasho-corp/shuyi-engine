@@ -108,8 +108,9 @@ shares with the rest of a workspace are compiled again with other features. A ga
 the project's: `shuyi` then builds the program from that workspace's `Cargo.toml` with no `-p`, as
 `cargo test` there does, and compiles nothing again. The engine's examples set
 `workspace: "../.."`. It needs the program named by `example` or `bin`, a name no other member's
-program has, and a workspace with no `default-members`; without a name `shuyi` builds the package
-alone.
+program has, and a workspace whose plain `cargo build` builds every member: no package of its own
+in the workspace's root `Cargo.toml`, and no `default-members`. Without a name `shuyi` builds the
+package alone.
 
 ## One value of the game
 
