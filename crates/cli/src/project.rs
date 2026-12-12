@@ -393,6 +393,10 @@ impl GameProgram {
             out.extend(["--example".to_owned(), example.clone()]);
         }
         if !self.features.is_empty() {
+            // The package's name, which qualifies a feature, out of a
+            // package spec (`game@1.2.3`, `path+file:///…#game@1.2.3`).
+            let spec = self.package.rsplit('#').next().unwrap_or_default();
+            let name = spec.split('@').next().unwrap_or_default();
             let features: Vec<String> = match workspace {
                 // Each of cargo's features, which a string may hold several
                 // of, split by commas or white space as cargo splits them;
@@ -404,7 +408,7 @@ impl GameProgram {
                         if feature.contains('/') {
                             feature.to_owned()
                         } else {
-                            format!("{}/{feature}", self.package)
+                            format!("{name}/{feature}")
                         }
                     })
                     .collect(),
@@ -1242,6 +1246,16 @@ mod tests {
         assert_eq!(
             listed.cargo_build_args()[5..],
             args(&["--features", "game/tools,game/x,game/y,game/z,other/w"])
+        );
+        // A package named by its spec: its features by its name.
+        let versioned = GameProgram {
+            package: "game@1.2.3".to_owned(),
+            features: args(&["tools"]),
+            ..member.clone()
+        };
+        assert_eq!(
+            versioned.cargo_build_args()[5..],
+            args(&["--features", "game/tools"])
         );
         // Its program not named, cargo could pick another member's: the
         // package alone.
