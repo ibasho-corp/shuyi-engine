@@ -72,7 +72,7 @@ const SKIPPED: &[&str] = &["target", "node_modules"];
 pub fn run(root: &Path) -> Vec<String> {
     let mut errors = Vec::new();
     for (path, why) in NO_MENTION {
-        for file in files_under(&root.join(path)) {
+        for file in files_under(&root.join(path), true) {
             let text = fs::read_to_string(&file).unwrap_or_default();
             for (line, _) in lines_naming(&text) {
                 errors.push(format!(
@@ -85,7 +85,7 @@ pub fn run(root: &Path) -> Vec<String> {
     }
     errors.extend(check_settings(root));
     for folder in SKILLS {
-        for file in files_under(&root.join(folder)) {
+        for file in files_under(&root.join(folder), true) {
             let text = fs::read_to_string(&file).unwrap_or_default();
             for (line, why) in check_skill(&text) {
                 errors.push(format!("{}:{line}: {why}", shown(root, &file)));
@@ -97,7 +97,7 @@ pub fn run(root: &Path) -> Vec<String> {
             "{NO_FOLDER}: ADR-0187's crate is Shuyi Crew's, in its own repository (ADR-0210)"
         ));
     }
-    for file in files_under(root)
+    for file in files_under(root, false)
         .into_iter()
         .filter(|f| f.file_name().is_some_and(|n| n == "Cargo.toml"))
     {
@@ -204,27 +204,55 @@ fn skill_block(block: &str) -> Option<String> {
 }
 
 /// The sentences of `block`: it splits after a `.`, `?` or `!` followed by a
-/// space, outside `` `code` `` (`shuyi-crew.ron` and `a. b` in code stay
-/// whole).
+/// space, outside a code span (`` `a. b` ``, or one of more backticks, which
+/// a run of as many closes) and not after an abbreviation (`e.g.`, `etc.`).
 fn sentences(block: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut start = 0;
-    let mut code = false;
+    // The length of the backtick run that opened the code span we are in.
+    let mut code: Option<usize> = None;
     let bytes = block.as_bytes();
-    for (i, &b) in bytes.iter().enumerate() {
-        match b {
-            b'`' => code = !code,
-            b'.' | b'?' | b'!' if !code && bytes.get(i + 1) == Some(&b' ') => {
-                found.push(block[start..=i].trim());
-                start = i + 1;
-            }
-            _ => {}
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        if b == b'`' {
+            let run = bytes[i..].iter().take_while(|&&c| c == b'`').count();
+            code = match code {
+                None => Some(run),
+                Some(open) if open == run => None,
+                kept => kept,
+            };
+            i += run;
+            continue;
         }
+        let ends = matches!(b, b'.' | b'?' | b'!')
+            && code.is_none()
+            && bytes.get(i + 1) == Some(&b' ')
+            && !(b == b'.' && is_abbreviation(&block[start..i]));
+        if ends {
+            found.push(block[start..=i].trim());
+            start = i + 1;
+        }
+        i += 1;
     }
     found.push(block[start..].trim());
     found.retain(|s| !s.is_empty());
     found
 }
+
+/// Whether the last word of `before` (the text up to a `.`) is an
+/// abbreviation, whose `.` ends no sentence: one with a `.` inside (`e.g`,
+/// `i.e`) or one of [`ABBREVIATIONS`].
+fn is_abbreviation(before: &str) -> bool {
+    let word = before
+        .rsplit(|c: char| c.is_whitespace() || c == '(')
+        .next()
+        .unwrap_or("");
+    word.contains('.') || ABBREVIATIONS.contains(&word.to_lowercase().as_str())
+}
+
+/// Words whose `.` ends no sentence.
+const ABBREVIATIONS: &[&str] = &["etc", "vs", "cf", "eg", "ie"];
 
 /// The blocks of Markdown `text`, each with its first line: a list item
 /// with its indented lines (a fenced block among them too), a heading, a
@@ -237,12 +265,15 @@ fn blocks(text: &str) -> Vec<(usize, String)> {
     // even after a blank line.
     let mut item = false;
     let mut blank = false;
-    let mut fenced = false;
+    // The marker and length of the fence we are in: a closing fence uses
+    // the same marker, at least as many, and nothing after them.
+    let mut fenced: Option<(char, usize)> = None;
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
-        if fenced {
-            if trimmed.starts_with("```") {
-                fenced = false;
+        if let Some((marker, open)) = fenced {
+            let run = trimmed.chars().take_while(|&c| c == marker).count();
+            if run >= open && trimmed[run..].trim().is_empty() {
+                fenced = None;
             } else if let Some((_, block)) = &mut current {
                 block.push(' ');
                 block.push_str(trimmed);
@@ -263,8 +294,8 @@ fn blocks(text: &str) -> Vec<(usize, String)> {
             item = false;
         }
         blank = false;
-        if trimmed.starts_with("```") {
-            fenced = true;
+        if let Some(fence) = fence(trimmed) {
+            fenced = Some(fence);
             if !in_item {
                 found.extend(current.take());
                 current = Some((i + 1, String::new()));
@@ -299,6 +330,14 @@ fn blocks(text: &str) -> Vec<(usize, String)> {
         .collect()
 }
 
+/// The marker and length of the fence `line` opens, or `None`: three or
+/// more backticks or tildes.
+fn fence(line: &str) -> Option<(char, usize)> {
+    let marker = line.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let run = line.chars().take_while(|&c| c == marker).count();
+    (run >= 3).then_some((marker, run))
+}
+
 /// The text of a list item's first line, its marker (`-`, `*`, `1.`)
 /// stripped, or `None` when `line` starts none.
 fn list_item(line: &str) -> Option<&str> {
@@ -330,9 +369,12 @@ fn has_word(line: &str, word: &str) -> bool {
     })
 }
 
-/// Every file under `path` (or `path` itself), skipping hidden folders but
-/// the ones [`NO_MENTION`] and [`SKILLS`] name, and [`SKIPPED`].
-fn files_under(path: &Path) -> Vec<PathBuf> {
+/// Every file under `path` (or `path` itself), skipping [`SKIPPED`] and
+/// another checkout inside it (a folder with its own `.git`: a clone of
+/// Shuyi Crew beside the engine's files is not the engine's), and hidden
+/// folders unless `hidden` (under a root the guard names, a hidden action
+/// or script still runs).
+fn files_under(path: &Path, hidden: bool) -> Vec<PathBuf> {
     if path.is_file() {
         return vec![path.to_path_buf()];
     }
@@ -345,8 +387,12 @@ fn files_under(path: &Path) -> Vec<PathBuf> {
     for entry in entries {
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if entry.is_dir() {
-            if !name.starts_with('.') && !SKIPPED.contains(&name) {
-                files.extend(files_under(&entry));
+            let skip = SKIPPED.contains(&name)
+                || name == ".git"
+                || (!hidden && name.starts_with('.'))
+                || entry.join(".git").exists();
+            if !skip {
+                files.extend(files_under(&entry, hidden));
             }
         } else {
             files.push(entry);
@@ -507,6 +553,47 @@ mod tests {
             sentences("Run `a. b` now. Then `shuyi-crew.ron`? Yes! End"),
             ["Run `a. b` now.", "Then `shuyi-crew.ron`?", "Yes!", "End"]
         );
+    }
+
+    /// A code span of any length, an abbreviation and a fence with a shorter
+    /// one inside stay whole.
+    #[test]
+    fn code_spans_abbreviations_and_nested_fences_stay_whole() {
+        let span = "If Shuyi Crew is installed, run ``printf 'ready. '; shuyi-crew status``.";
+        assert_eq!(skill("span", span), Vec::<String>::new());
+        let abbreviation = "If Shuyi Crew is installed, read its config (e.g. `shuyi-crew.ron`).";
+        assert_eq!(skill("abbreviation", abbreviation), Vec::<String>::new());
+        let nested = "If Shuyi Crew is installed, compare the output with:\n   ````text\n   \
+                      ```\n   # Shuyi Crew status\n   ```\n   ````";
+        assert_eq!(skill("nested", nested), Vec::<String>::new());
+        assert_eq!(
+            sentences("A, e.g. b. Then c, etc. and d. End"),
+            ["A, e.g. b.", "Then c, etc. and d.", "End"]
+        );
+    }
+
+    /// A hidden action is read; another checkout inside the tree is not.
+    #[test]
+    fn a_hidden_action_is_read_and_a_nested_checkout_is_not() {
+        let found = errors(
+            "hidden",
+            &[(
+                ".github/actions/.prepare/action.yml",
+                "run: shuyi-crew status\n",
+            )],
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        let nested = errors(
+            "nested",
+            &[
+                ("shuyi-crew/.git/HEAD", "ref: refs/heads/main\n"),
+                (
+                    "shuyi-crew/Cargo.toml",
+                    "[package]\nname = \"shuyi-crew\"\n",
+                ),
+            ],
+        );
+        assert_eq!(nested, Vec::<String>::new());
     }
 
     #[test]
