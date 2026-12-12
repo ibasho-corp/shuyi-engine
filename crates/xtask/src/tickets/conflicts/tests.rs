@@ -495,6 +495,10 @@ const WEIGHTS_TEXT: &str = r#"(
         (word: "pack", lift_permille: 900, support: 40, p_permille: 130),
         (word: "sprite", lift_permille: 1500, support: 12, p_permille: 220),
     ],
+    resources: [
+        (id: "area:hello-grid", permille: 400, support: 7),
+        (id: "registry:contract-version", permille: 100, support: 8),
+    ],
 )"#;
 
 /// The repository's resources with [`WEIGHTS_TEXT`] learned.
@@ -526,6 +530,36 @@ fn a_learned_rate_scores_a_file_in_place_of_its_kinds_prior() {
     // A file the weights don't list keeps its prior.
     let v = verdict_with("In crates/x/src/b.rs.", "In crates/x/src/b.rs.", &learned());
     assert_eq!(v.score_permille, RS);
+}
+
+#[test]
+fn a_learned_rate_scores_an_ordinary_resource_in_place_of_its_seeded_one() {
+    // `area:hello-grid` is seeded at 100; learned, 400.
+    let (a, b) = ("The hello-grid example.", "In hello-grid.");
+    let v = verdict_with(a, b, &resources());
+    assert_eq!(
+        (v.score_permille, v.reasons.as_slice()),
+        (
+            100,
+            ["both write area:hello-grid (100)".to_string()].as_slice()
+        )
+    );
+    let v = verdict_with(a, b, &learned());
+    assert_eq!(
+        v.reasons,
+        ["both write area:hello-grid (400, learned over 7 pairs)"]
+    );
+    assert_eq!((v.together, v.score_permille), (true, 400));
+    // An `Exclusive` resource stays exclusive, whatever its learned rate.
+    let (a, b) = ("Bump the contract version.", "A contract op.");
+    let v = verdict_with(a, b, &learned());
+    assert!(!v.together);
+    assert!(
+        v.reasons
+            .contains(&"both write registry:contract-version (exclusive)".to_string()),
+        "{:?}",
+        v.reasons
+    );
 }
 
 #[test]

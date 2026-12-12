@@ -19,8 +19,9 @@
 //!    later half: `--write-precision` writes it to
 //!    [`crate::tickets::conflicts::PRECISION`].
 //! 6. Per word both tickets of a pair said before the work, its lift over
-//!    the base rate, with its support ([`words`], ticket 3599). The paths'
-//!    and the words' rates learned on the earlier half are the weights
+//!    the base rate, with its support ([`words`], ticket 3599). The paths',
+//!    the words' and the resources' ([`resource_rates`], ticket 3941) rates
+//!    learned on the earlier half are the weights
 //!    `--write-weights` writes to [`WEIGHTS`], and the backtest scores the
 //!    later half with them.
 //!
@@ -40,9 +41,10 @@ use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
+use crate::docs_rules::matches;
 use crate::tickets::conflicts::pr_ticket;
-use crate::tickets::footprint::{self, LiftWord, Resources};
-use crate::tickets::weights::{PathWeight, WEIGHTS, Weights};
+use crate::tickets::footprint::{self, LiftWord, Resource, Resources};
+use crate::tickets::weights::{PathWeight, ResourceWeight, WEIGHTS, Weights};
 
 /// The backtest's pairs, written by `--write-fixture`.
 pub const FIXTURE: &str = "crates/xtask/tests/fixtures/conflict-pairs.ron";
@@ -202,6 +204,42 @@ pub fn file_rates(history: &History) -> Vec<FileRate> {
         .collect();
     out.sort_by(|x, y| (y.permille(), y.support, &x.path).cmp(&(x.permille(), x.support, &y.path)));
     out
+}
+
+/// Each resource whose files both PRs of a pair changed, one of its
+/// files each (not always the same one), with how many of those pairs
+/// conflicted in one of its files (ticket 3941); by id.
+pub fn resource_rates(history: &History, resources: &[Resource]) -> Vec<FileRate> {
+    let prs = history.by_number();
+    let touches = |files: &[String], resource: &Resource| {
+        files
+            .iter()
+            .any(|f| resource.paths.iter().any(|g| matches(g, f)))
+    };
+    let mut rates: BTreeMap<&str, (usize, usize)> = BTreeMap::new();
+    for pair in &history.pairs {
+        let (Some(a), Some(b)) = (prs.get(&pair.a), prs.get(&pair.b)) else {
+            continue;
+        };
+        for resource in resources {
+            if !touches(&a.files, resource) || !touches(&b.files, resource) {
+                continue;
+            }
+            let entry = rates.entry(resource.id.as_str()).or_default();
+            entry.1 += 1;
+            if touches(&pair.conflicted, resource) {
+                entry.0 += 1;
+            }
+        }
+    }
+    rates
+        .into_iter()
+        .map(|(id, (conflicts, support))| FileRate {
+            path: id.to_string(),
+            conflicts,
+            support,
+        })
+        .collect()
 }
 
 /// Whether a commit's subject names a renumber: `renumber`, `re-number`,
@@ -375,15 +413,16 @@ pub fn word_table(lifts: &words::Lifts, seeded: &[LiftWord], learned: &Weights) 
 }
 
 /// The weights learned on `history`'s pairs before `cut`, from each PR's
-/// words before the work (`texts`): each file's rate, and each word
-/// unlikely by chance or seeded (`seeded`), with support of at least
-/// [`MIN_SUPPORT`].
+/// words before the work (`texts`): each file's rate, each word unlikely
+/// by chance or seeded (`priors`' lift words), and each of `priors`'
+/// resources' rates, with support of at least [`MIN_SUPPORT`].
 pub fn learn(
     history: &History,
     cut: usize,
     texts: &HashMap<u64, BTreeSet<String>>,
-    seeded: &[LiftWord],
+    priors: &Resources,
 ) -> Weights {
+    let seeded = priors.lift_words.as_slice();
     let earlier = History {
         prs: history.prs.clone(),
         pairs: history.pairs[..cut.min(history.pairs.len())].to_vec(),
@@ -421,6 +460,15 @@ pub fn learn(
             p_permille: u16::try_from(w.conflicts * 1000 / w.support.max(1)).unwrap_or(1000),
         })
         .collect();
+    let resources = resource_rates(&earlier, &priors.entries)
+        .into_iter()
+        .filter(|r| r.support >= MIN_SUPPORT)
+        .map(|r| ResourceWeight {
+            permille: u16::try_from(r.permille()).unwrap_or(1000),
+            support: to_u32(r.support),
+            id: r.path,
+        })
+        .collect();
     let prs = history.by_number();
     Weights {
         report: history.to.clone(),
@@ -431,6 +479,7 @@ pub fn learn(
             .map_or_else(|| history.to.clone(), |b| b.merged.clone()),
         paths,
         words,
+        resources,
     }
 }
 
@@ -855,12 +904,7 @@ pub fn report_on(
     let (resources, repo_facts, _) = footprint::read_repo(root)?;
     let priors = resources.priors();
     let (bodies, texts) = before_the_work(&clone, prs, &history, &repo_facts.template);
-    let weights = learn(
-        &history,
-        history.pairs.len() / 2,
-        &texts,
-        &priors.lift_words,
-    );
+    let weights = learn(&history, history.pairs.len() / 2, &texts, &priors);
     let learned = Resources {
         learned: weights.clone(),
         ..priors.clone()

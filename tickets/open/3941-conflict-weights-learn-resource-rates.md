@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -87,3 +87,9 @@ None.
   weights file listing it; the weights read back.
 
 ## Completion notes
+
+## Progress
+
+- Steps 1–2: `resources` in `Weights` (written, parsed), `learn` fills it
+  through `resource_rates`, `pair` reads it before the seeded `Ordinary`
+  rate; tests pass. Next: step 3, the report run.

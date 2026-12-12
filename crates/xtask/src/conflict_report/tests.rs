@@ -732,8 +732,7 @@ fn learning_history() -> (History, HashMap<u64, BTreeSet<String>>) {
 #[test]
 fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
     let (history, texts) = learning_history();
-    let seeded = resources().lift_words;
-    let weights = learn(&history, 4, &texts, &seeded);
+    let weights = learn(&history, 4, &texts, &resources());
     assert_eq!(weights.learned_before, "2026-11-07");
     assert_eq!(
         weights.paths,
@@ -763,7 +762,7 @@ fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
     for pair in &mut two.pairs[..4] {
         pair.conflicted = vec!["b.rs".to_string()];
     }
-    let learned = learn(&two, 4, &texts, &seeded);
+    let learned = learn(&two, 4, &texts, &resources());
     let rate = |w: &Weights, path: &str| w.path(path).map(|p| p.permille);
     assert_eq!(
         (rate(&learned, "a.rs"), rate(&learned, "b.rs")),
@@ -775,7 +774,7 @@ fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
         (Some(0), Some(1000))
     );
     let text = weights.text();
-    assert_eq!(learn(&history, 4, &texts, &seeded).text(), text);
+    assert_eq!(learn(&history, 4, &texts, &resources()).text(), text);
     assert!(
         text.contains("(path: \"a.rs\", permille: 1000, support: 4),"),
         "{text}"
@@ -784,6 +783,53 @@ fn the_weights_are_learned_on_the_earlier_half_and_write_the_same_twice() {
     assert_eq!(back, weights);
     // A rate over 1000 is refused.
     assert!(Weights::parse(&text.replace("permille: 1000,", "permille: 1001,")).is_err());
+}
+
+#[test]
+fn a_resources_rate_is_learned_from_the_pairs_that_both_change_one_of_its_files() {
+    let (mut history, texts) = learning_history();
+    // Each of the earlier PRs changes a file of its own under
+    // `area:hello-grid`, and the first two `src/main.rs` too: the first
+    // pair conflicted there, the other three merged clean in it.
+    for pr in history.prs.iter_mut().filter(|pr| pr.number <= 5) {
+        pr.files
+            .push(format!("examples/hello-grid/{}.ron", pr.number));
+        if pr.number <= 2 {
+            pr.files.push("examples/hello-grid/src/main.rs".to_string());
+        }
+    }
+    history.pairs[0]
+        .conflicted
+        .push("examples/hello-grid/src/main.rs".to_string());
+    let rates = resource_rates(&history, &resources().entries);
+    let hello: Vec<(&str, usize, usize)> = rates
+        .iter()
+        .map(|r| (r.path.as_str(), r.conflicts, r.support))
+        .collect();
+    assert_eq!(hello, [("area:hello-grid", 1, 4)]);
+    let weights = learn(&history, 4, &texts, &resources());
+    assert_eq!(
+        weights.resources,
+        [ResourceWeight {
+            id: "area:hello-grid".to_string(),
+            permille: 250,
+            support: 4,
+        }]
+    );
+    let text = weights.text();
+    assert!(
+        text.contains("(id: \"area:hello-grid\", permille: 250, support: 4),"),
+        "{text}"
+    );
+    assert_eq!(Weights::parse(&text).unwrap(), weights);
+    assert_eq!(learn(&history, 4, &texts, &resources()).text(), text);
+    assert!(Weights::parse(&text.replace("permille: 250,", "permille: 1250,")).is_err());
+    // Learned on three pairs only, under the least support: not listed.
+    assert!(
+        learn(&history, 3, &texts, &resources())
+            .resources
+            .is_empty()
+    );
 }
 
 #[test]
@@ -797,7 +843,7 @@ fn a_seed_learned_from_its_plural_keeps_its_spelling() {
             .collect::<Vec<_>>(),
     );
     let seeded = resources().lift_words;
-    let learned = learn(&history, 8, &texts, &seeded);
+    let learned = learn(&history, 8, &texts, &resources());
     let words: Vec<(&str, u32)> = learned
         .words
         .iter()

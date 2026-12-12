@@ -9,8 +9,9 @@
 //! 3. else a score, `1000 − Π(1000 − p)` over what both write, **apart** at
 //!    or above [`Resources::hold_at_permille`]. Each `p`:
 //!    - a resource both write (both list it, or a file both name is one
-//!      of its): its `Ordinary` rate, or 0 when `Append`. Its files then
-//!      count once, as the resource;
+//!      of its): its rate learned from the replayed pairs when `Ordinary`
+//!      (ticket 3941), else its seeded `Ordinary` rate, or 0 when
+//!      `Append`. Its files then count once, as the resource;
 //!    - a file both name: its rate learned from the replayed pairs
 //!      ([`super::weights::WEIGHTS`], ticket 3599), else by its kind,
 //!      [`RS`], [`MARKDOWN`], [`CI`] or [`OTHER_FILE`];
@@ -230,7 +231,15 @@ pub fn pair(a: &Footprint, b: &Footprint, resources: &Resources) -> Verdict {
         match kind {
             Kind::Exclusive => holds.push(format!("both write {id} (exclusive)")),
             Kind::Append => terms.push((0, format!("both write {id} (append, 0)"))),
-            Kind::Ordinary(p) => terms.push((p, format!("both write {id} ({p})"))),
+            // Its learned rate, else its seeded one (ticket 3941).
+            Kind::Ordinary(p) => terms.push(match resources.learned.resource(id) {
+                Some(learned) => {
+                    let p = learned.permille;
+                    let n = learned.support;
+                    (p, format!("both write {id} ({p}, learned over {n} pairs)"))
+                }
+                None => (p, format!("both write {id} ({p})")),
+            }),
         }
         if let Some(known) = resources.get(id) {
             shared_globs.extend(known.paths.iter().map(String::as_str));

@@ -6,6 +6,10 @@
 //! - **paths:** a file's rate, in permille, of the pairs whose PRs both
 //!   changed it, and how many conflicted in it; a file both tickets name
 //!   scores it in place of its kind's prior.
+//! - **resources:** a resource's rate, in permille, of the pairs whose PRs
+//!   both changed one of its files (not always the same one), and how many
+//!   conflicted in one of them (ticket 3941); an `Ordinary` resource both
+//!   tickets write scores it in place of its seeded rate.
 //! - **words:** a word's lift over the base rate of the pairs whose
 //!   tickets both say it, its support and its rate; it replaces a seeded
 //!   lift word of the same word, and a word lifting at or under the base
@@ -37,6 +41,21 @@ pub struct Weights {
     pub paths: Vec<PathWeight>,
     /// And by word.
     pub words: Vec<LiftWord>,
+    /// And by resource id.
+    #[serde(default)]
+    pub resources: Vec<ResourceWeight>,
+}
+
+/// A resource's learned rate (ticket 3941).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceWeight {
+    pub id: String,
+    /// P(conflict in one of its files | both PRs change one of them), in
+    /// permille.
+    pub permille: u16,
+    /// The pairs whose PRs both changed one of its files.
+    pub support: u32,
 }
 
 /// A file's learned rate.
@@ -58,7 +77,15 @@ impl Weights {
             .words
             .iter()
             .map(|w| (w.word.as_str(), w.p_permille));
-        if let Some((name, rate)) = rates.chain(words).find(|(_, rate)| *rate > 1000) {
+        let resources = weights
+            .resources
+            .iter()
+            .map(|r| (r.id.as_str(), r.permille));
+        if let Some((name, rate)) = rates
+            .chain(words)
+            .chain(resources)
+            .find(|(_, rate)| *rate > 1000)
+        {
             return Err(format!(
                 "{WEIGHTS}: `{name}` has a rate of {rate} permille, more pairs than 1000"
             ));
@@ -72,6 +99,11 @@ impl Weights {
         self.paths.iter().find(|p| p.path == file)
     }
 
+    /// A resource's learned rate, if the weights have one.
+    pub fn resource(&self, id: &str) -> Option<&ResourceWeight> {
+        self.resources.iter().find(|r| r.id == id)
+    }
+
     /// The file's text: one path or word a line, each list sorted, so two
     /// runs on one history write the same bytes.
     pub fn text(&self) -> String {
@@ -79,6 +111,8 @@ impl Weights {
         paths.sort_by(|x, y| x.path.cmp(&y.path));
         let mut words: Vec<&LiftWord> = self.words.iter().collect();
         words.sort_by(|x, y| x.word.cmp(&y.word));
+        let mut resources: Vec<&ResourceWeight> = self.resources.iter().collect();
+        resources.sort_by(|x, y| x.id.cmp(&y.id));
         let mut out = format!(
             "// What `cargo xtask conflict-report` learned from the replayed ticket PR\n\
              // pairs before {} (ticket 3599), read by `cargo xtask tickets conflicts`\n\
@@ -87,7 +121,10 @@ impl Weights {
              //   conflicted in it, and their count (`support`);\n\
              // - per word both tickets said before the work, its lift over the base\n\
              //   rate (permille of it), its support and its rate (`p_permille`): the\n\
-             //   words whose conflicts are unlikely by chance, and the seeded words.\n\
+             //   words whose conflicts are unlikely by chance, and the seeded words;\n\
+             // - per resource whose files both PRs changed (ticket 3941), the share in\n\
+             //   permille of those pairs that conflicted in one of its files, and their\n\
+             //   count: read in place of an `Ordinary` resource's seeded rate.\n\
              // Only with support of at least 4. Written by\n\
              // `cargo xtask conflict-report --write-weights`: do not edit.\n\
              (\n    report: {},\n    learned_before: {},\n    paths: [\n",
@@ -113,6 +150,16 @@ impl Weights {
                 w.lift_permille,
                 w.support,
                 w.p_permille
+            );
+        }
+        out.push_str("    ],\n    resources: [\n");
+        for r in resources {
+            let _ = writeln!(
+                out,
+                "        (id: {}, permille: {}, support: {}),",
+                ron_string(&r.id),
+                r.permille,
+                r.support
             );
         }
         out.push_str("    ],\n)\n");
