@@ -17,11 +17,13 @@ use std::path::Path;
 
 use serde_json::Value;
 
-/// One unit cargo built or found built: its package, kind and features,
-/// and the files it made, whose names carry the unit's hash.
+/// One unit cargo built or found built: its package, target, kind and
+/// features, and the files it made. Most files' names carry the unit's
+/// hash; a program's copy (`examples/tools`) doesn't, so a unit is matched
+/// by its label and a file together.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unit {
-    /// `<package id> <kind> [<features>]`, for the report.
+    /// `<package id> <target> <kind> [<features>]`: who it is.
     pub label: String,
     /// The files it made, with `/` separators.
     pub files: Vec<String>,
@@ -33,8 +35,9 @@ pub struct Unit {
 pub fn units(json: &str) -> Vec<Unit> {
     let unit = |message: Value| {
         let label = format!(
-            "{} {} [{}]",
+            "{} {} {} [{}]",
             message["package_id"].as_str().unwrap_or("?"),
+            message["target"]["name"].as_str().unwrap_or("?"),
             message["target"]["kind"][0].as_str().unwrap_or("?"),
             (message["features"].as_array().into_iter().flatten())
                 .filter_map(Value::as_str)
@@ -91,15 +94,18 @@ pub fn alias_build_args(config: &str) -> Result<Vec<String>, String> {
 }
 
 /// What a tools build `name` did wrong after the test build `tested`: each
-/// unit it has that the test build hasn't (another hash: other features or
-/// other dependencies), and each it compiled again.
+/// unit it has that the test build hasn't (the same unit, with a file in
+/// common: another hash, or other features, is another unit), and each it
+/// compiled again.
 pub fn compare(name: &str, tested: &[Unit], built: &[Unit]) -> Vec<String> {
-    let files: BTreeSet<&str> = (tested.iter())
-        .flat_map(|unit| unit.files.iter().map(String::as_str))
+    let files: BTreeSet<(&str, &str)> = (tested.iter())
+        .flat_map(|unit| (unit.files.iter()).map(|file| (unit.label.as_str(), file.as_str())))
         .collect();
     let mut errors = Vec::new();
     let twice: Vec<&str> = (built.iter())
-        .filter(|unit| !unit.files.iter().any(|file| files.contains(file.as_str())))
+        .filter(|unit| {
+            !(unit.files.iter()).any(|file| files.contains(&(unit.label.as_str(), file.as_str())))
+        })
         .map(|unit| unit.label.as_str())
         .collect();
     if !twice.is_empty() {
@@ -240,14 +246,14 @@ mod tests {
     #[test]
     fn units_read_cargos_messages() {
         let json = concat!(
-            "{\"reason\":\"compiler-artifact\",\"package_id\":\"a 1.0\",\"target\":{\"kind\":[\"lib\"]},",
+            "{\"reason\":\"compiler-artifact\",\"package_id\":\"a 1.0\",\"target\":{\"kind\":[\"lib\"],\"name\":\"a\"},",
             "\"features\":[\"x\"],\"filenames\":[\"C:\\\\t\\\\liba-1.rlib\"],\"fresh\":false}\n",
             "{\"reason\":\"build-finished\",\"success\":true}\n",
             "not json\n",
         );
         assert_eq!(
             units(json),
-            [unit("a 1.0 lib [x]", "C:/t/liba-1.rlib", true)]
+            [unit("a 1.0 a lib [x]", "C:/t/liba-1.rlib", true)]
         );
     }
 
@@ -270,5 +276,15 @@ mod tests {
         let again = compare("tools", &tested, &[unit("b lib []", "libb-1.rlib", true)]);
         assert_eq!(again.len(), 1, "{again:?}");
         assert!(again[0].contains("compiles 1 units again"), "{again:?}");
+        // A program's copy has no hash in its name: the same file, built
+        // fresh earlier with other features, is still another unit.
+        let tested = [unit("d tools example []", "examples/tools", true)];
+        let copy = compare(
+            "tools",
+            &tested,
+            &[unit("d tools example [x]", "examples/tools", false)],
+        );
+        assert_eq!(copy.len(), 1, "{copy:?}");
+        assert!(copy[0].contains("d tools example [x]"), "{copy:?}");
     }
 }
