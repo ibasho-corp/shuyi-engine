@@ -61,6 +61,7 @@
 //! - `cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]`
 //! - `cargo xtask golden --bless`
 //! - `cargo xtask seed-target --into <worktree>`
+//! - `cargo xtask tools-reuse <game>`
 //! - `cargo xtask sound-parity corpus --out <dir> [--oracle]`
 //! - `cargo xtask sound-parity gate --dir <dir> --revision <sha>`
 //! - `cargo xtask sound-parity port-ready <platform> --matrix <file>`
@@ -123,6 +124,7 @@ mod targets;
 mod template_lines;
 mod tickets;
 mod toolchain;
+mod tools_reuse;
 mod tries;
 mod trim;
 mod tutorial_steps;
@@ -631,6 +633,11 @@ usage:
       their own paths. Only the cargo layout this one was last built in is
       seeded (ticket 3461). Refuses while a build runs in either, and across
       volumes.
+  cargo xtask tools-reuse <game>
+      In a game whose `cargo test --workspace --locked` has run: its tool
+      program, built as the `cargo shuyi` alias and as shuyi.ron's `game`
+      build it, compiles no unit the test build lacks or would compile
+      again (ticket 3943). CI's templates job runs it on each new game.
   cargo xtask sound-parity corpus --out <dir> [--oracle]
       Write the sound gates' test signals into <dir>/corpus, each checked
       against tools/sound-parity/corpus.ron; with --oracle, what `oggdec` makes
@@ -744,6 +751,7 @@ fn main() -> ExitCode {
         Some("golden") if args[1..] == ["--bless"] => bless(&root),
         Some("sound-parity") => report("sound-parity", &sound_parity::run(&root, &args[1..]), &[]),
         Some("seed-target") => seed_target(&root, &args[1..]),
+        Some("tools-reuse") => tools_reuse_command(&args[1..]),
         _ => {
             eprintln!("{USAGE}");
             ExitCode::FAILURE
@@ -907,6 +915,18 @@ fn seed_target(root: &Path, args: &[String]) -> ExitCode {
         }
         Err(e) => report("seed-target", &[e.to_string()], &[]),
     }
+}
+
+/// `tools-reuse <game>` (`tools_reuse::run`).
+fn tools_reuse_command(args: &[String]) -> ExitCode {
+    let [game] = args else {
+        return report(
+            "tools-reuse",
+            &["usage: cargo xtask tools-reuse <game>".to_owned()],
+            &[],
+        );
+    };
+    report("tools-reuse", &tools_reuse::run(Path::new(game)), &[])
 }
 
 fn check_merges(root: &Path, args: &[String]) -> ExitCode {
