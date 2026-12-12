@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -87,23 +87,89 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No in-test build of hello-grid's tools compiles a unit the
+- [x] No in-test build of hello-grid's tools compiles a unit the
       workspace's test build has (the guard).
 - [ ] Windows' and macOS' test phases are each at least 40% shorter
       than 3925's (554 s and 443 s), over three runs, written in the
-      notes.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+      notes (not done: the three CI runs of this PR are being measured).
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - The guard over the two builds' units.
 - CI: three runs, measured.
 
+## Progress
+
+- Steps 1–2 done (see the draft notes below); next: step 3, three CI
+  runs measured, then archive.
+
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+What was done:
+
+- Measured (step 1, Windows, 24 cores, 2026-12-11): after `cargo test
+  --workspace --no-run`, hello-grid's tools built as `shuyi` built them
+  (`cargo build -p hello-grid --example tools --features tools`)
+  compiled 60 of their 194 units again in 66 s: the engine's crates
+  (`shuyi-core`, `shuyi-ui`, `shuyi-platform`, `shuyi-assets`,
+  `shuyi-app`, `shuyi-sound`, `shuyi-sound-out`, `shuyi-cli`, `shuyi`,
+  hello-grid), and `serde`, `syn`, `serde_json`, `object`, `insta`,
+  `macroquad`, `cpal`, the `windows` crates and what sits on them.
+- `shuyi.ron`'s `game` part has a `workspace` field
+  (`GameProgram::workspace`): the folder of the cargo workspace the
+  program is a member of. `shuyi` then builds and runs it from that
+  workspace's `Cargo.toml` with no `-p` (`--manifest-path
+  ../../Cargo.toml --example tools --features hello-grid/tools`), so
+  cargo resolves the features over the whole workspace, as `cargo test
+  --workspace` and nextest do. Built so after the same test build, the
+  tools compiled 0 of 250 units (0.43 s). hello-grid, snake and trails
+  set it (`workspace: "../.."`); the three hello-grid tests ran in 20 s
+  together locally.
+- The guard, `builds::the_workspaces_games_build_their_tools_from_its_test_build`
+  (`crates/cli/tests/it/builds.rs`): for every workspace member whose
+  `shuyi.ron` names itself as the tool program, it asserts the field is
+  set and that every unit of the program's build is one of
+  `cargo test --workspace --no-run`'s, by the files each unit makes,
+  whose names carry its hash: a unit built again with other features or
+  other dependencies fails it, naming the unit. It fails with the field
+  taken off hello-grid. It runs in nextest's `hello-grid-build` group
+  (`.config/nextest.toml`), as it runs cargo too.
+- The book's chapter *Tools for agents* says what the `game` part holds
+  and when to set `workspace`.
+
+Deviations:
+
+- The ticket's first idea, the workspace turning on the features the
+  in-test build needs, can't make the two builds equal: the in-test
+  build would then have to turn on everything every member turns on.
+  Cargo's own `resolver.feature-unification = "workspace"` needs
+  `-Zfeature-unification` on 1.100. Building from the workspace's
+  manifest gives the same resolve on stable.
+- xtask's in-test cargo runs (`exercises`, `modules`, `compile_times`,
+  `tries`) build small workspaces of their own in their own target
+  folders, sharing no unit with the engine's test build: nothing to
+  reuse, so none changed.
+- The toy game (`crates/cli/toy/shuyi.ron`) runs in-process in the
+  tests, and `binary.rs` copies its `shuyi.ron` into a workspace of its
+  own, so it keeps `-p`.
+
+CI's test phase (nextest's `Summary [` seconds), three runs on this PR,
+against 3925's `cargo test` (Windows 554 s, Linux 312 s, macOS 443 s):
+
+(Measured after the push: see the table below once the three runs end.)
+
+No break: `GameProgram` is `#[non_exhaustive]`, and a project without
+`workspace` builds as before.
+
+Book: `site/content/learn/book/tools-for-agents.md`, the `game` part and
+`workspace`.
+
+Skills: none, no schema, template, format or problem code changed: the
+field is optional, and a new game's template doesn't set it (3943 decides
+that).
+
+Follow-ups: 3943

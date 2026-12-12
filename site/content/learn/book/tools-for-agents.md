@@ -100,6 +100,15 @@ function of the game's own types: its scene (`with_scene`), its events (`with_ev
 `examples/snake/src/tools.rs` uses all six. A game with turn bots or importers writes its own
 `GameTools`, adds those, and calls `BasicTools` for the rest; a `grid` game's stage has one to read.
 
+`shuyi.ron`'s `game` part names the tool program: its `package`, its `example` or `bin`, the
+`features` it is built with and the `args` before each command's. `shuyi` builds and runs it with
+`cargo run -p <package>`, which turns on only the features that package needs, so the crates it
+shares with the rest of a workspace are compiled again with other features. A game whose
+`cargo test --workspace` already built them adds `workspace`, the folder of its cargo workspace from
+the project's: `shuyi` then builds the program from that workspace's `Cargo.toml` with no `-p`, as
+`cargo test` there does, and compiles nothing again. The engine's examples set
+`workspace: "../.."`; the program's name must then be the only one of its kind in the workspace.
+
 ## One value of the game
 
 A stage's scene carries its *data*: the stage's whole state, written by serde, the same derive that
