@@ -73,16 +73,18 @@ None.
   answer "matches its schema" when it deserializes back into its report
   type and its top-level keys are the schema's `properties`.
 - **`next-id`'s form written down**: one id a line, nothing else on
-  stdout, warnings on stderr (`crates/xtask/src/ids.rs`); a test holds
-  it, and the docs page says it. A warning printed to stdout today moves
-  to stderr, with a `Behaviour:` line.
+  stdout, warnings on stderr (as `crates/xtask/src/main.rs`'s `next-id`
+  arm prints them today); a test holds it, and the docs page says it.
 - **What breaks one**, decided by `cargo xtask ticket-commands --check`
-  from the schema files against the PR's base (the merge base
-  `docs_rules.rs`'s `base_of` finds): a property removed or renamed, its
-  `type` changed, or a new name in `required`, compared recursively
-  through `properties`, `items`, `$defs` and `$ref`, and `anyOf` for an
-  `Option`. A new optional property, an `enum` value added, and
-  descriptions are not breaks. A break raises `<N>`: a new `v<N+1>`
+  from the schema files at the merge base of the PR's base ref (the ref
+  `docs_rules.rs`'s `base_of` names) and `HEAD`, computed with `git
+  merge-base` as its `changed_files` does, so a `main` that moved on
+  isn't compared: a property removed or renamed, its `type` changed, a
+  new name in `required`, or an `enum` value added or removed (a reader
+  validating against the old schema would refuse a new value, such as
+  a new `doubt` kind), compared recursively through `properties`,
+  `items`, `$defs` and `$ref`, and `anyOf` for an `Option`. A new
+  optional property and descriptions are not breaks. A break raises `<N>`: a new `v<N+1>`
   file, compared with the highest older version; the old file stays, so
   a tool can say which it read. A new version identical in shape to the
   one before fails as a version raised with no break. With a break,
@@ -155,10 +157,12 @@ None.
 ## Tests required
 
 - Unit: the schema diff (a property removed, renamed, retyped, made
-  required: breaks; a new optional one: not); the `Ticket commands:`
+  required, an `enum` value added: breaks; a new optional property:
+  not); the base read at the merge base, not at a `main` that moved; the `Ticket commands:`
   line read from notes.
 - Integration: each command's `--json` against its schema file, on the
-  repository's own tickets; `next-id --dry-run --count 3`'s stdout.
+  repository's own tickets; `next-id ticket 37 --dry-run --count 3`'s
+  stdout.
 
 ## Completion notes
 
