@@ -197,7 +197,7 @@ unticked with "(not done: moved to NNNN)".
       same ticket written with `crew#3701`, an open ticket that says
       `game#3701` or `#3701`, and a done ticket that says "3701" (unit
       tests).
-- [x] "(not done: moved to crew#3701)" passes `check_not_done_targets`
+- [x] `(not done: moved to crew#3701)` passes `check_not_done_targets`
       (unit test).
 - [x] The guard passes on this branch, and fails on each planted case
       in its tests: `shuyi-crew` in a workflow file, in a git hook, in
@@ -267,4 +267,5 @@ unticked with "(not done: moved to NNNN)".
 
 Book: none, no public API, format or schema changed; this is the repository's process.
 Skills: none, no schema, template, format or problem code changed; the skill pack's games never meet `crew#` ids.
+Game: nothing to adopt, `game#3701` is only a lint test's example, and the game sees no change.
 Follow-ups: none
