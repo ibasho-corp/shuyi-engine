@@ -122,7 +122,11 @@ None.
   writes `decoders.jsonl` and `mixer.jsonl` to the old row's folder only
   (`write_backends`, about lines 1027–1031), the old row judges the
   `decoder-speed` ratio, `decoder-share`, `mixer-share` and
-  `mixer-slowdown` from them, all mandatory, as today, and the in-house
+  `mixer-slowdown` from them as today: mandatory, except
+  `browser-chromium`'s WAV and Ogg `decoder-speed` ratio, which has
+  `ratio: None` in `budget.ron` and is recorded, when its samples exist,
+  as a non-mandatory `unsupported` cell (`decoders.rs`, about lines
+  258–259); with no samples it fails, as every row's does. The in-house
   row gets none of these cells. Once its platform has no `old_new` row
   (after 3079), the in-house row reads its own folder's files, which
   `capture.py` then writes there (step 5): `decoder-share`, `mixer-share`
@@ -165,7 +169,10 @@ None.
 - Renaming the job, the folder, the `cargo xtask sound-parity` command or
   the cell names.
 - A `browser-firefox` row (3507): its own ticket.
-- Lowering or raising any existing limit.
+- Lowering or raising any existing limit, except the browser `peak_kib`
+  limits step 2 sets again (Scope, *The browser's `peak_kib` is a peak*).
+  If 3364 is done by then, each of those that rises gets its `raises`
+  entry.
 
 **Either order with 3364:** if 3364 is done, the `own` limits are under its
 `raises` list (a raise needs two sightings and a ticket), and
@@ -221,11 +228,21 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    and the share stay mandatory, and a file without old samples fails the
    ratio (zero pairs is `inconclusive`, as today). Add the in-house rows to
    `budget.ron`'s `decoders` and `mixer`.
-5. **`capture.py`.** In `tools/sound-parity/capture.py`, `--probe` (and the
-   browser's old page) becomes optional when `--new-probe` is given;
-   `write_backends` (about line 1014) writes `decoders.jsonl` and
-   `mixer.jsonl` from the new player when there is no old one, and skips
-   `write_old_new`. Tests in `tools/sound-parity/capture_test.py`.
+5. **`capture.py`.** In `tools/sound-parity/capture.py`:
+   - natively, on Windows and on macOS, `--probe` becomes optional when
+     `--new-probe` is given; `write_backends` (about line 1014) writes
+     `decoders.jsonl` and `mixer.jsonl` from the new player when there is
+     no old one, and skips `write_old_new`;
+   - in the browser, whose path is separate (the `browser` command, about
+     lines 1558–1589), the old page becomes optional when the new one is
+     given. With no old page, the new page's `Browser` opens a browser of
+     its own (today it opens beside the old one's, `new.open(old)`), and
+     its row writes `decoders.jsonl` and `mixer.jsonl` from it, with no
+     `write_old_new`.
+
+   Tests in `tools/sound-parity/capture_test.py`: the native in-house
+   probe alone, and the in-house page alone, each writing `perf.jsonl`,
+   `decoders.jsonl` and `mixer.jsonl` and no `old-new.jsonl`.
 6. **No `old_new` row.** `old_new_cells` returns no cells when
    `budget.old_new` has no row for the platform.
 7. **3079.** Check its scope's list (Scope, *3079 stays right*).
@@ -262,8 +279,9 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
       playback, and `capture_test.py` shows it.
 - [ ] A test: an `own` metric whose spread is over `max_spread` is
       `inconclusive` and listed by `perf_failures`.
-- [ ] `capture_test.py` covers a run with `--new-probe` alone: `perf.jsonl`,
-      `decoders.jsonl` and `mixer.jsonl` written, no `old-new.jsonl`.
+- [ ] `capture_test.py` covers a native run with `--new-probe` alone and a
+      browser run with the in-house page alone: each writes `perf.jsonl`,
+      `decoders.jsonl` and `mixer.jsonl`, and no `old-new.jsonl`.
 - [ ] CI's sound jobs record what they recorded before (both probes), and
       every cell passed before still passes.
 - [ ] `cargo xtask sound-parity give-up --apply` in CI's `sound-give-up`
