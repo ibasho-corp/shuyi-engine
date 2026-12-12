@@ -1,0 +1,306 @@
+---
+id: "3942"
+title: "The sound gates hold the in-house backend to limits of its own, so the gate that stays after quad-snd's removal needs nothing of quad-snd"
+type: infra
+milestone: "Engine: in-house platform"
+tier: 2
+model: opus-5.5 / gpt-6.1-sol
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3942 — The sound gates hold the in-house backend to limits of its own
+
+## Context
+
+The sound parity gates (ticket 2573, [ADR-0067](../../docs/adr/0067-sound-parity-is-judged-from-a-real-sink-against-expected-signals.md),
+`tools/sound-parity/README.md`, `.github/workflows/sound-parity.yml`) do two
+kinds of check in one job:
+
+1. **Each backend against expected signals.** A recording is compared with
+   samples generated from whole numbers (`crates/xtask/src/sound_parity/corpus.rs`)
+   or `oggdec`, never with quad-snd. The mixer's cells and the decoders'
+   correctness cells are the same kind. This holds the in-house backend
+   whether quad-snd exists or not.
+2. **The in-house backend against quad-snd.** quad-snd is recorded beside it on
+   each platform (`linux-native`, `browser-chromium`, `windows`, `macos` in
+   `tools/sound-parity/budget.ron`'s `platforms`), and its speed is judged
+   as a ratio to quad-snd's: `old_new` (`cpu_ms`, `peak_kib`, `latency_ms`,
+   `old-new.jsonl`) and the decoders' `decoder-speed` ratio
+   (`decoders.jsonl`, the old path's decodes against `shuyi-sound`'s).
+
+Ticket 3079 removes quad-snd. It keeps "owned PCM oracles and future
+regression/performance gates in current CI", but nothing says what holds the
+in-house backend's speed once there is no quad-snd to divide by. Today the
+in-house rows get their absolute speed checks only from:
+
+- `old_new`: a ratio to quad-snd, gone with it;
+- `performance`: the same probe's sides `a` and `b` against each other
+  (`capture.py`, `write_perf`, about line 941). This shows noise and catches
+  the injected slowdown (`burn`), but never says how fast the backend is;
+- `decoder-share` and `mixer-share`: absolute, a share of the sound's length,
+  but measured only on the old platform's row (`platform_cells`,
+  `crates/xtask/src/sound_parity.rs` about lines 549–557: a `NewBackend` row
+  gets `old_new_cells`, never `decoder_speed_cells` or `mixer_speed_cells`).
+  `capture.py`'s `write_backends` (about line 1014) writes `decoders.jsonl`
+  and `mixer.jsonl` only from the old probe.
+
+So removing quad-snd as the code stands would leave the in-house backend's
+CPU, memory and latency with no limit at all, which is weakening a gate
+(`AGENTS.md`, rule 6). This ticket gives the in-house rows limits of their
+own, measured from what they already record, **before** 3079. 3079's removal
+then only deletes quad-snd's half: the old probe, the old rows and
+`old_new`. What stays is a regression gate on the in-house backend that
+records one backend instead of two on each system. In CI run 47104905997
+(#802) the sound jobs held runners for about 106 minutes (ticket 3908's
+Context), and every recording job's capture records both backends.
+
+The job's name and the folder's (`sound-parity`, `tools/sound-parity/`) stay:
+about 160 files name them, and the README says what the gate is.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+
+- **`own` limits in `budget.ron`.** A new section `own`, keyed by the
+  in-house rows (`windows-in-house`, `linux-in-house`, `browser-in-house`,
+  `macos-in-house`), each with `cpu_ms`, `peak_kib` and `latency_ms` as
+  `(max: <number>, max_spread: <number>)`: the most the median may be, in the
+  metric's own unit, and the most its interquartile range over its median may
+  be. Each limit is set by `old_new`'s rule (the comment above `old_new`): a
+  quarter past the worst median measured, each spread twice the worst, from
+  one 20-run calibration (`calibrate.yml`) of this ticket's branch on the
+  pinned runner images. The comment above each row names the run and the
+  numbers, as the other rows' comments do.
+- **`own:<metric>` cells.** `crates/xtask/src/sound_parity.rs` adds
+  `own_cells(platform, base, budget)`. It reads `perf.jsonl`'s sides `a` and
+  `b` (not `burn`) on a `NewBackend` row: these are the in-house probe's own
+  absolute timings, already recorded, so nothing new is recorded. Over
+  `max` is `failed`; over `max_spread` is `inconclusive`, which fails, and
+  which CI measures again as it does a `performance` cell (`retry.py`,
+  the `--perf-only` re-measure). A `NewBackend` row with no `own` row fails
+  its `own` cells: they are mandatory. The median is over sides `a` and `b`
+  pooled, with the existing `median` (`sound_parity.rs`, about line 1203);
+  the spread is the interquartile range over that median, as `ratios`
+  (about line 1036) works it out for a ratio. `perf.jsonl`'s rows carry the
+  same metric names on every in-house row, the browser's included
+  (`capture.py`, `one_perf`, about line 881).
+- **The browser's `peak_kib` is a peak.** Natively the probe reads `VmHWM`
+  (`sound_probe.rs`, `peak_kib`, about line 815) and Windows the process's
+  peak (`capture.py`, `process_peak_kib`, about line 561). But the browser's
+  is one reading of its processes' summed `VmRSS` when playback ends
+  (`capture.py`, `chrome_kib`, about line 743, read at `"played"`, about
+  line 807): a spike freed before then is missed. A fixed limit can't hold
+  what isn't measured, so `Browser.play` samples `chrome_kib()` every
+  20 ms from `"playing"` to `"played"` on a thread of its own and records
+  the largest as `peak_kib`. This lands before the calibration (step 2).
+  Both sides of every browser ratio read the same function, so the
+  ratios stay like with like, but their spread can move. Step 2's
+  calibration therefore also sets again, from the same 20 runs and each by
+  its own section's rule, `performance`'s `peak_kib` for
+  `browser-chromium` and `browser-in-house` and `old_new`'s `peak_kib` for
+  `browser-in-house` (`max_ratio` and `max_spread`).
+- **`own:underruns`.** Today the in-house rows' only check of gaps and
+  stalled streams is `old-new:underruns`, which reads `old-new.jsonl`'s
+  `new` side (`old_new_cells`, about lines 713–723). `perf.jsonl` holds the
+  same `underruns`, `dry_callbacks` and `streams` for sides `a` and `b`.
+  A new mandatory `own:underruns` cell judges them as `old-new:underruns`
+  does (no gap, no stalled frame, with `gaps_detail`), so the check
+  survives 3079.
+- **The decoders and the mixer on the in-house rows.** The in-house probe
+  answers `decoders <pair>` and `mixer <pair>` as the old one does: they
+  are not behind a feature (`crates/app/examples/sound_probe.rs`, about
+  lines 164–171). While an in-house row's platform has an `old_new` row
+  (quad-snd still recorded beside it), nothing changes: `capture.py`
+  writes `decoders.jsonl` and `mixer.jsonl` to the old row's folder only
+  (`write_backends`, about lines 1027–1031), the old row judges the
+  `decoder-speed` ratio, `decoder-share`, `mixer-share` and
+  `mixer-slowdown` from them as today: mandatory, except
+  `browser-chromium`'s WAV and Ogg `decoder-speed` ratio, which has
+  `ratio: None` in `budget.ron` and is recorded, when its samples exist,
+  as a non-mandatory `unsupported` cell (`decoders.rs`, about lines
+  258–259); with no samples it fails, as every row's does. The in-house
+  row gets none of these cells. Once its platform has no `old_new` row
+  (after 3079), the in-house row reads its own folder's files, which
+  `capture.py` then writes there (step 5): `decoder-share`, `mixer-share`
+  and `mixer-slowdown`, mandatory, and a missing or empty file fails
+  them; there is no ratio, having nothing old to divide by.
+  `budget.ron`'s `decoders` and `mixer` gain the in-house rows, with the
+  old rows' `max_share` and `min_slowdown` (the same code, `NewBackend`'s
+  doc comment).
+- **`capture.py` without the old probe.** `native`, `windows`, `macos` and
+  `browser` take the old side as optional: with only the in-house probe (or
+  page) given, the script records it, writes `perf.jsonl`, and writes
+  `decoders.jsonl` and `mixer.jsonl` from it, as `write_backends` does from
+  the old one now. No `old-new.jsonl` is written. CI's workflow keeps
+  passing both probes until 3079, so CI records exactly what it does now.
+- **The gate without quad-snd.** A `NewBackend` row with no `old_new` row
+  gets no `old-new` cells (today it does: `old_new_cells`, about line 693).
+  `own` holds its speed instead. `NewBackend`'s doc comment (about line 122)
+  says its speed is held by `own`, and by `old_new` while there is an old
+  backend.
+- **3079 stays right.** The PR that wrote this ticket put 3942 in 3079's
+  `blocked_by` and listed in 3079's scope what its removal deletes of the
+  gate. If this ticket's work changes that list, fix it in this PR.
+- **`tools/sound-parity/footprint.ron`.** Every line this ticket adds outside
+  the chain's own files is listed, as the give-up chain requires (ADR-0068).
+- **The docs.** `tools/sound-parity/README.md`'s *Performance*, *A new
+  backend* and *What each stage adds* sections; an ADR extending ADR-0067
+  (the `write-adr` skill): after quad-snd, the in-house backend's speed is
+  held by fixed limits from calibration on the pinned runner images, read
+  from its own paired sides, and the decoders and mixer are measured on its
+  rows.
+
+**Out (do not do):**
+
+- Removing quad-snd, the old probe, the old rows, `old_new` or the
+  `decoder-speed` cells: 3079 does it, in its removal commit.
+- Changing CI's workflow or when the sound jobs run: 3908 does that.
+- Tightening the correctness tolerances (`correctness.timing_ms` is 100 ms
+  because of quad-snd's 4,096-frame blocks): not this ticket; write one if
+  the in-house recordings show a tighter bound.
+- Renaming the job, the folder, the `cargo xtask sound-parity` command or
+  the cell names.
+- A `browser-firefox` row (3507): its own ticket.
+- Lowering or raising any existing limit, except the browser `peak_kib`
+  limits step 2 sets again (Scope, *The browser's `peak_kib` is a peak*).
+  If 3364 is done by then, each of those that rises gets its `raises`
+  entry.
+
+**Either order with 3364:** if 3364 is done, the `own` limits are under its
+`raises` list (a raise needs two sightings and a ticket), and
+`windows-in-house`'s `own` `cpu_ms` is calibrated after its fix; if not,
+nothing to do (3364 covers `own` too).
+
+**Either order with 3908:** if 3908 is done, the Linux leg is
+`sound-parity-linux` and the judge is `sound-parity`; `own` cells re-measured
+on Linux are that job's, as its other timings are; if not, nothing to do
+(the Linux leg's re-measure in `sound-parity` covers `own` too, and 3908
+moves it).
+
+No public type changes: `xtask` is not published.
+
+**Estimated size:** about 1,500 lines (code 400, tests 600, docs 300, data 200).
+
+**Split:** past 900 lines, split off step 5 (`capture.py` without the old
+probe, and its tests) into a new ticket, which 3079 also waits for.
+
+## Implementation steps
+
+1. **The browser's peak memory.** In `tools/sound-parity/capture.py`,
+   `Browser.play` samples `chrome_kib()` every 20 ms between `"playing"`
+   and `"played"` and records the largest as `peak_kib`; a test in
+   `capture_test.py` feeds a rising and falling reading and gets its top.
+2. **Calibrate.** Dispatch `calibrate.yml` for 20 runs on this branch (as
+   `tools/sound-parity/README.md` says). From each run's artifacts, read
+   `perf.jsonl`'s sides `a` and `b` of each in-house row and work out each
+   metric's median and interquartile range over median. Write `budget.ron`'s
+   `own` section by `old_new`'s rule, with a comment per row naming the run
+   and the extremes. From the same runs, set again the browser `peak_kib`
+   limits that step 1 moves (Scope, *The browser's `peak_kib` is a peak*),
+   each by its section's rule, with its comment. Raise `version`. Work the numbers out with the
+   gate's own `median` and spread (a test-only helper or a step of
+   `cargo xtask sound-parity`), never by hand, and fetch each run's
+   artifacts by artifact id (`gh api`), since `gh run download` can return
+   an earlier attempt's.
+3. **`own` in the gate.** In `crates/xtask/src/sound_parity.rs`: the
+   `Budget` struct gains `own: BTreeMap<String, BTreeMap<String, Own>>`, with
+   `Own { max: f64, max_spread: f64 }`. `own_cells` reads `perf.jsonl` as
+   `performance_cells` does (about line 1119) and judges each metric's
+   median, and adds `own:underruns`. `platform_cells` calls it for a
+   `NewBackend` row. `perf_failures` (about line 231) includes, for a
+   `NewBackend` row, failed or inconclusive `own` cells and the decoder
+   and mixer share cells, so CI's re-measure covers them.
+4. **Decoders and mixer on the in-house rows.** `platform_cells`'s
+   `NewBackend` branch also calls `decoder_speed_cells` and
+   `mixer_speed_cells` when the platform has no `old_new` row, and none
+   of them while it has one (Scope, *The decoders and the mixer on the
+   in-house rows*). On an in-house row `decoder_speed_cells` (about line
+   760) judges the share only, and a missing or empty `decoders.jsonl` or
+   `mixer.jsonl` fails its cells. On an old row nothing changes: the ratio
+   and the share stay mandatory, and a file without old samples fails the
+   ratio (zero pairs is `inconclusive`, as today). Add the in-house rows to
+   `budget.ron`'s `decoders` and `mixer`.
+5. **`capture.py`.** In `tools/sound-parity/capture.py`:
+   - natively, on Windows and on macOS, `--probe` becomes optional when
+     `--new-probe` is given; `write_backends` (about line 1014) writes
+     `decoders.jsonl` and `mixer.jsonl` from the new player when there is
+     no old one, and skips `write_old_new`;
+   - in the browser, whose path is separate (the `browser` command, about
+     lines 1558–1589), the old page becomes optional when the new one is
+     given. With no old page, the new page's `Browser` opens a browser of
+     its own (today it opens beside the old one's, `new.open(old)`), and
+     its row writes `decoders.jsonl` and `mixer.jsonl` from it, with no
+     `write_old_new`.
+
+   Tests in `tools/sound-parity/capture_test.py`: the native in-house
+   probe alone, and the in-house page alone, each writing `perf.jsonl`,
+   `decoders.jsonl` and `mixer.jsonl` and no `old-new.jsonl`.
+6. **No `old_new` row.** `old_new_cells` returns no cells when
+   `budget.old_new` has no row for the platform.
+7. **3079.** Check its scope's list (Scope, *3079 stays right*).
+8. **Footprint.** `cargo xtask sound-parity give-up` (a dry run), then add
+   each new line outside the chain's files to `tools/sound-parity/footprint.ron`;
+   run every `xtask` test (`cargo test -p xtask`), since the footprint quotes
+   shared lines.
+9. **Docs.** The README's sections and the ADR (Scope).
+
+## Acceptance criteria
+
+- [ ] `budget.ron` has an `own` row for each in-house platform, each limit
+      set from a named 20-run calibration by `old_new`'s rule, and `version`
+      raised.
+- [ ] A matrix from CI on this branch shows `own:cpu_ms`, `own:peak_kib` and
+      `own:latency_ms` passed on every in-house row, and `decoder-share`,
+      `mixer-share` and `mixer-slowdown` on every in-house row that recorded
+      them.
+- [ ] A test: a matrix folder holding only the in-house rows' recordings
+      (no old row, no `old-new.jsonl`), with a budget holding no old rows and
+      no `old_new`, passes the gate; the same with `own` missing for one row
+      fails it; the same with a doubled `cpu_ms` fails `own:cpu_ms`.
+- [ ] A test: `own:underruns` fails on a `perf.jsonl` with one gap or one
+      stalled frame on side `a` or `b`, and passes on none.
+- [ ] A test: an in-house row whose platform has an `old_new` row gets no
+      decoder or mixer cell, and its old row's `decoder-speed` ratio fails
+      on a `decoders.jsonl` with no old samples; an in-house row with no
+      `old_new` row judges `decoder-share`, `mixer-share` and
+      `mixer-slowdown` from its own folder, fails them when a file is
+      missing, and gets no ratio.
+- [ ] The browser `peak_kib` limits of `performance` and `old_new` are set
+      again from step 2's runs, each with its comment.
+- [ ] The browser's `peak_kib` is the largest of its samples during
+      playback, and `capture_test.py` shows it.
+- [ ] A test: an `own` metric whose spread is over `max_spread` is
+      `inconclusive` and listed by `perf_failures`.
+- [ ] `capture_test.py` covers a native run with `--new-probe` alone and a
+      browser run with the in-house page alone: each writes `perf.jsonl`,
+      `decoders.jsonl` and `mixer.jsonl`, and no `old-new.jsonl`.
+- [ ] CI's sound jobs record what they recorded before (both probes), and
+      every cell passed before still passes.
+- [ ] `cargo xtask sound-parity give-up --apply` in CI's `sound-give-up`
+      job still passes, and `cargo test -p xtask` passes.
+- [ ] The ADR extending ADR-0067 and the README's sections are written.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Unit (`crates/xtask/src/sound_parity/tests.rs`): `own_cells` passed,
+  failed and inconclusive; a `NewBackend` row without an `own` row; the
+  gate over a folder with no old rows; the decoder share without an old
+  side.
+- Python (`capture_test.py`): the in-house probe alone.
+- Integration: one CI run of the sound jobs on this branch, and the 20-run
+  calibration, both named in the completion notes.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket.)*

@@ -154,6 +154,11 @@ None.
   (3239).
 - The game's backend switch (game#1241).
 
+**Either order with 3942:** if 3942 is done, the `raises` check covers its
+`own` section too, and `windows-in-house`'s `own` `cpu_ms` limit is set
+again from the calibration after the CPU fix, by 3942's rule; if not,
+nothing to do (3942 calibrates `own` after this fix).
+
 **Estimated size:** about 1,400 lines: code 600 (the `budget` check and
 its diff of two `Budget`s 300, the CPU fix 200, CI and gate wiring 100),
 tests 600, docs and data 200.

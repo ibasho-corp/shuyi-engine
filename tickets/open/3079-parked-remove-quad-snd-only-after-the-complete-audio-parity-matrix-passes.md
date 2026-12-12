@@ -6,7 +6,7 @@ milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084"]
+blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942"]
 nick_input: none
 completed:
 ---
@@ -92,6 +92,20 @@ Missing mandatory automated evidence still blocks removal.
   parity matrix gains a phone row, and quad-snd stays until the phone
   sound ticket 3015 writes passes it; if not, nothing to do (3015 waits
   for this ticket on phones).
+
+- **From 3942:** the in-house rows hold their own speed (`budget.ron`'s
+  `own`, read from their own `perf.jsonl`) and their own decoders' and
+  mixer's shares, and the gate passes with no old row. So the removal
+  commit deletes quad-snd's half of the gate and nothing else of it:
+  `budget.ron`'s old rows (`linux-native`, `browser-chromium`, `windows`,
+  `macos`) in `platforms`, `performance`, `decoders` and `mixer`, and
+  `old_new` whole; the `decoder-speed` ratio cells and the probe's old
+  decodes; `capture.py`'s old side; and `sound-parity.yml`'s `probe-old`
+  builds, the quad-snd web page and every `--probe` of the old backend.
+  What stays records the in-house backend alone, against the expected
+  signals, `own` (with `own:underruns`), `device_loss_ms`, `device_move_ms` and
+  `pulse_latency_ms`, every cell mandatory. The rehearsed revert brings
+  quad-snd's half back with it.
 
 **Out (do not do):** weakening parity budgets, silently abandoning a port,
 new codecs/mixers/DSP, future GBA implementation, replacing SDK audio.
