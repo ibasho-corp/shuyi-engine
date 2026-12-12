@@ -344,8 +344,11 @@ pub struct GameProgram {
     /// with no `-p`, so cargo turns on each crate's features as it does
     /// for the whole workspace, and reuses the crates those builds made in
     /// place of compiling them again with other features.
-    /// Its program's name must then be the only one of its kind in the
-    /// workspace. None builds the package alone, with `-p`.
+    /// It needs the program named (`bin` or `example`), and that name the
+    /// only one of its kind in the workspace, and a workspace with no
+    /// `default-members`, whose plain `cargo build` builds every member:
+    /// without a name the package is built alone, with `-p`, as with
+    /// None.
     pub workspace: Option<String>,
 }
 
@@ -371,7 +374,11 @@ impl GameProgram {
     /// ([`Self::workspace`]), where a feature is its package's.
     fn selected(&self, first: &[&str]) -> Vec<String> {
         let mut out: Vec<String> = first.iter().map(|s| (*s).to_owned()).collect();
-        match &self.workspace {
+        // Without its program's name, cargo would pick a program among
+        // all the members, maybe another's.
+        let named = self.bin.is_some() || self.example.is_some();
+        let workspace = self.workspace.as_ref().filter(|_| named);
+        match workspace {
             Some(dir) => {
                 let manifest = format!("{}/Cargo.toml", dir.trim_end_matches(['/', '\\']));
                 out.extend(["--manifest-path".to_owned(), manifest]);
@@ -385,7 +392,7 @@ impl GameProgram {
             out.extend(["--example".to_owned(), example.clone()]);
         }
         if !self.features.is_empty() {
-            let features: Vec<String> = match self.workspace {
+            let features: Vec<String> = match workspace {
                 Some(_) => (self.features.iter())
                     .map(|feature| format!("{}/{feature}", self.package))
                     .collect(),
@@ -1213,6 +1220,16 @@ mod tests {
         assert_eq!(
             member.cargo_args("check", &[])[..4],
             args(&["run", "--quiet", "--manifest-path", "../../Cargo.toml"])
+        );
+        // Its program not named, cargo could pick another member's: the
+        // package alone.
+        let unnamed = GameProgram {
+            example: None,
+            ..member.clone()
+        };
+        assert_eq!(
+            unnamed.cargo_build_args(),
+            args(&["build", "-p", "game", "--features", "tools,x"])
         );
     }
 

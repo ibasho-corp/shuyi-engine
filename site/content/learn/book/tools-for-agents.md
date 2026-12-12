@@ -107,7 +107,9 @@ shares with the rest of a workspace are compiled again with other features. A ga
 `cargo test --workspace` already built them adds `workspace`, the folder of its cargo workspace from
 the project's: `shuyi` then builds the program from that workspace's `Cargo.toml` with no `-p`, as
 `cargo test` there does, and compiles nothing again. The engine's examples set
-`workspace: "../.."`; the program's name must then be the only one of its kind in the workspace.
+`workspace: "../.."`. It needs the program named by `example` or `bin`, a name no other member's
+program has, and a workspace with no `default-members`; without a name `shuyi` builds the package
+alone.
 
 ## One value of the game
 

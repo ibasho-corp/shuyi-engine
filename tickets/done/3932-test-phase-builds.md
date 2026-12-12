@@ -171,6 +171,12 @@ Deviations:
   shuyi-cli` right after an edit, and its message was lost; six runs
   after it (two after forced rebuilds) passed. A first sighting, so no
   `tools/flaky.ron` entry (its rule: a second sighting gets one).
+- From CodeRabbit's review of #888: `workspace` applies only when the
+  program is named (`bin` or `example`), since without `-p` cargo could
+  pick another member's program (and `bench` run it); unnamed, the
+  package builds alone as before. A workspace with `default-members`
+  can't use it (cargo would select those members only): the field's
+  rustdoc and the book say so.
 - The toy game (`crates/cli/toy/shuyi.ron`) runs in-process in the
   tests, and `binary.rs` copies its `shuyi.ron` into a workspace of its
   own, so it keeps `-p`.
@@ -214,6 +220,9 @@ now sees what it sees under `cargo build`.
 
 Book: `site/content/learn/book/tools-for-agents.md`, the `game` part and
 `workspace`.
+
+Playdate: none, the Playdate exporter's steps only start cargo without
+the variables cargo set for `shuyi`; what it builds and how is unchanged.
 
 Skills: none, no schema, template, format or problem code changed: the
 field is optional, and a new game's template doesn't set it (3943 decides
