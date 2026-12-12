@@ -160,8 +160,16 @@ fn cargo_units(dir: &Path, args: &[String]) -> Result<Vec<Unit>, String> {
 /// test build. Its `cargo test --workspace` has run (this only reads it,
 /// with `--locked` as the game's gates run it).
 pub fn run(dir: &Path) -> Vec<String> {
+    check(dir, &cargo_units)
+}
+
+/// What cargo did running some arguments in a folder.
+type Cargo<'a> = &'a dyn Fn(&Path, &[String]) -> Result<Vec<Unit>, String>;
+
+/// [`run`], with `cargo` running each build.
+fn check(dir: &Path, cargo: Cargo) -> Vec<String> {
     let test = ["test", "--workspace", "--locked", "--no-run"].map(str::to_owned);
-    let tested = match cargo_units(dir, &test) {
+    let tested = match cargo(dir, &test) {
         Ok(units) => units,
         Err(e) => return vec![e],
     };
@@ -187,7 +195,7 @@ pub fn run(dir: &Path) -> Vec<String> {
     let mut errors = Vec::new();
     for (name, mut args) in builds {
         args.push("--locked".to_owned());
-        match cargo_units(dir, &args) {
+        match cargo(dir, &args) {
             Ok(built) => errors.extend(compare(name, &tested, &built)),
             Err(e) => errors.push(e),
         }
@@ -205,6 +213,107 @@ mod tests {
             files: vec![file.to_owned()],
             compiled,
         }
+    }
+
+    /// A game's folder with `config` as its `.cargo/config.toml` and
+    /// `shuyi` as its `shuyi.ron`, when given.
+    fn game(name: &str, config: Option<&str>, shuyi: Option<&str>) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("xtask-tools-reuse-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".cargo")).unwrap();
+        if let Some(config) = config {
+            std::fs::write(dir.join(".cargo/config.toml"), config).unwrap();
+        }
+        if let Some(shuyi) = shuyi {
+            std::fs::write(dir.join("shuyi.ron"), shuyi).unwrap();
+        }
+        dir
+    }
+
+    const ALIAS: &str = "[alias]\nshuyi = \"run -q -p demo --example tools --features tools --\"\n";
+    const SHUYI: &str = "(game: (package: \"demo\", example: \"tools\", features: [\"tools\"]))\n";
+
+    #[test]
+    fn a_game_is_checked_through_both_builds() {
+        let dir = game("both", Some(ALIAS), Some(SHUYI));
+        let calls = std::cell::RefCell::new(Vec::new());
+        let cargo = |_: &Path, args: &[String]| {
+            calls.borrow_mut().push(args.join(" "));
+            let features = if args.iter().any(|arg| arg == "demo/x") {
+                "x"
+            } else {
+                ""
+            };
+            Ok(vec![unit(
+                &format!("d tools example [{features}]"),
+                "examples/tools",
+                false,
+            )])
+        };
+        assert_eq!(check(&dir, &cargo), Vec::<String>::new());
+        assert_eq!(
+            *calls.borrow(),
+            [
+                "test --workspace --locked --no-run",
+                "build -p demo --example tools --features tools --locked",
+                "build -p demo --example tools --features tools --locked",
+            ]
+        );
+        // A build cargo fails is an error; a failed test build ends it.
+        let failing = |_: &Path, args: &[String]| {
+            if args[0] == "test" {
+                Ok(Vec::new())
+            } else {
+                Err("it broke".to_owned())
+            }
+        };
+        assert_eq!(check(&dir, &failing), ["it broke", "it broke"]);
+        let broken = |_: &Path, _: &[String]| Err::<Vec<Unit>, _>("no test".to_owned());
+        assert_eq!(check(&dir, &broken), ["no test"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_game_without_its_alias_or_its_program_fails() {
+        let empty = |_: &Path, _: &[String]| Ok(Vec::new());
+        let no_alias = game("no-alias", None, Some(SHUYI));
+        let errors = check(&no_alias, &empty);
+        assert!(
+            errors.len() == 1 && errors[0].contains("config.toml"),
+            "{errors:?}"
+        );
+        let no_game = game("no-game", Some(ALIAS), Some("()\n"));
+        let errors = check(&no_game, &empty);
+        assert!(
+            errors.len() == 1 && errors[0].contains("names no `game`"),
+            "{errors:?}"
+        );
+        let no_project = game("no-project", Some(ALIAS), None);
+        assert_eq!(check(&no_project, &empty).len(), 1);
+        for dir in [no_alias, no_game, no_project] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn cargo_is_run_and_read() {
+        let dir = game("cargo", None, None);
+        std::fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"probe\"\nversion = \"0.0.0\"\nedition = \"2024\"\n[workspace]\n",
+        )
+        .unwrap();
+        std::fs::create_dir_all(dir.join("src")).unwrap();
+        std::fs::write(dir.join("src/lib.rs"), "").unwrap();
+        let built = cargo_units(&dir, &["check".to_owned()]).unwrap();
+        assert!(
+            built.iter().any(|unit| unit.label.contains("probe")),
+            "{built:?}"
+        );
+        let error = cargo_units(&dir, &["no-such-command".to_owned()]).unwrap_err();
+        assert!(error.contains("no-such-command"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
