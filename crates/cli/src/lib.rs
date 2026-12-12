@@ -1086,7 +1086,8 @@ pub(crate) fn cargo() -> std::ffi::OsString {
     std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into())
 }
 
-/// A command running [`cargo`] for a build, as `shuyi` runs one: without
+/// A command running cargo (the `CARGO` cargo sets when it runs `shuyi`,
+/// else `cargo` from the `PATH`) for a build, as `shuyi` runs one: without
 /// the variables cargo sets for a program it runs ([`clear_crate_env`]).
 pub fn cargo_command() -> std::process::Command {
     let mut command = std::process::Command::new(cargo());
