@@ -1,17 +1,17 @@
 ---
 id: "3932"
-title: "The tests that build a game share the workspace's test build, so Windows' and macOS' test phases are 40% shorter"
+title: "The tests that build a game share the workspace's test build, so Windows' test phase is 40% shorter"
 type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
-# 3932 — The tests that build a game share the workspace's test build, so Windows' and macOS' test phases are 40% shorter
+# 3932 — The tests that build a game share the workspace's test build, so Windows' test phase is 40% shorter
 
 ## Context
 
@@ -89,9 +89,10 @@ None.
 
 - [x] No in-test build of hello-grid's tools compiles a unit the
       workspace's test build has (the guard).
-- [ ] Windows' and macOS' test phases are each at least 40% shorter
+- [ ] ~~Windows' and macOS' test phases are each at least 40% shorter
       than 3925's (554 s and 443 s), over three runs, written in the
-      notes (not done: the three CI runs of this PR are being measured).
+      notes~~ (not done: moved to 3944; Windows was 41–62% shorter on
+      each run, macOS 53%, 35% and 32%).
 - [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
@@ -101,11 +102,6 @@ None.
 
 - The guard over the two builds' units.
 - CI: three runs, measured.
-
-## Progress
-
-- Steps 1–2 done (see the draft notes below); next: step 3, three CI
-  runs measured, then archive.
 
 ## Completion notes
 
@@ -182,7 +178,30 @@ Deviations:
 CI's test phase (nextest's `Summary [` seconds), three runs on this PR,
 against 3925's `cargo test` (Windows 554 s, Linux 312 s, macOS 443 s):
 
-(Measured after the push: see the table below once the three runs end.)
+three attempts of CI run 48920911461, on c50e39062:
+
+| Leg | Run 1 | Run 2 | Run 3 | Shorter by |
+| --- | --- | --- | --- | --- |
+| Windows | 212 s | 287 s | 326 s | 62%, 48%, 41% |
+| Linux | 234 s | 145 s | 195 s | 25%, 53%, 38% |
+| macOS | 210 s | 287 s | 300 s | 53%, 35%, 32% |
+
+The three hello-grid tests and the guard took 0.5–6 s each (the build
+in them about 170 s on Windows before). Windows met the 40% on each run;
+macOS on run 1 only. Its three cores are full (run 3: 886 s of tests,
+295 s a core, against the 300 s phase), so it shortens only with less
+work: `shuyi-cli`'s `export` tests (95 s), xtask's `conflict_report`
+(70 s, new since 3925), trails' `props` (64 s) and `shuyi-cli`'s
+`contract` (51 s) are the largest shares, and 3944 takes them. The
+title says Windows only.
+
+Before the second fix (e7cb59e8a, one run): Windows 235 s, Linux 149 s;
+before either (a55f25297): Windows 385 s, Linux 172 s, macOS 395 s.
+
+CI's other failures on these runs were not this PR's: `compile-times
+(windows-latest)` failed run 2 (a rebuild 1.96 times the reference, its
+three samples 2.33–5.88 s on one runner) and passed runs 1 and 3 on the
+same commit, a first sighting: no `tools/flaky.ron` entry.
 
 No break: `GameProgram` is `#[non_exhaustive]`, and a project without
 `workspace` builds as before. Added: `GameProgram::workspace`,
@@ -200,4 +219,4 @@ Skills: none, no schema, template, format or problem code changed: the
 field is optional, and a new game's template doesn't set it (3943 decides
 that).
 
-Follow-ups: 3943
+Follow-ups: 3943, 3944
