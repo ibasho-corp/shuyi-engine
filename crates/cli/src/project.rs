@@ -395,11 +395,18 @@ impl GameProgram {
         if !self.features.is_empty() {
             let features: Vec<String> = match workspace {
                 // Each of cargo's features, which a string may hold several
-                // of, split by commas or spaces as cargo splits them.
+                // of, split by commas or white space as cargo splits them;
+                // one already a package's (`game/tools`) stays as it is.
                 Some(_) => (self.features.iter())
-                    .flat_map(|list| list.split([',', ' ']))
+                    .flat_map(|list| list.split(|c: char| c == ',' || c.is_whitespace()))
                     .filter(|feature| !feature.is_empty())
-                    .map(|feature| format!("{}/{feature}", self.package))
+                    .map(|feature| {
+                        if feature.contains('/') {
+                            feature.to_owned()
+                        } else {
+                            format!("{}/{feature}", self.package)
+                        }
+                    })
                     .collect(),
                 None => self.features.clone(),
             };
@@ -1229,12 +1236,12 @@ mod tests {
         // Several features in one string, as cargo reads them: each its
         // package's.
         let listed = GameProgram {
-            features: args(&["tools, x", "y z"]),
+            features: args(&["tools, x", "y\tz\nother/w"]),
             ..member.clone()
         };
         assert_eq!(
             listed.cargo_build_args()[5..],
-            args(&["--features", "game/tools,game/x,game/y,game/z"])
+            args(&["--features", "game/tools,game/x,game/y,game/z,other/w"])
         );
         // Its program not named, cargo could pick another member's: the
         // package alone.
