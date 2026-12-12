@@ -101,10 +101,12 @@ None.
   what isn't measured, so `Browser.play` samples `chrome_kib()` every
   20 ms from `"playing"` to `"played"` on a thread of its own and records
   the largest as `peak_kib`. This lands before the calibration (step 2).
-  The old browser row reads the same function, and its `performance`
-  `peak_kib` ratio stays a ratio of like with like; if the calibration
-  shows its median moved, its limit is set again from those runs, by the
-  rule, and written in `budget.ron`.
+  Both sides of every browser ratio read the same function, so the
+  ratios stay like with like, but their spread can move. Step 2's
+  calibration therefore also sets again, from the same 20 runs and each by
+  its own section's rule, `performance`'s `peak_kib` for
+  `browser-chromium` and `browser-in-house` and `old_new`'s `peak_kib` for
+  `browser-in-house` (`max_ratio` and `max_spread`).
 - **`own:underruns`.** Today the in-house rows' only check of gaps and
   stalled streams is `old-new:underruns`, which reads `old-new.jsonl`'s
   `new` side (`old_new_cells`, about lines 713–723). `perf.jsonl` holds the
@@ -115,15 +117,20 @@ None.
 - **The decoders and the mixer on the in-house rows.** The in-house probe
   answers `decoders <pair>` and `mixer <pair>` as the old one does: they
   are not behind a feature (`crates/app/examples/sound_probe.rs`, about
-  lines 164–171). A `NewBackend` row
-  whose folder holds `decoders.jsonl` gets `decoder-share` cells, and the
-  `decoder-speed` ratio cells, mandatory while its platform has an
-  `old_new` row (step 4); one
-  whose folder holds `mixer.jsonl` gets `mixer-share` and `mixer-slowdown`.
+  lines 164–171). While an in-house row's platform has an `old_new` row
+  (quad-snd still recorded beside it), nothing changes: `capture.py`
+  writes `decoders.jsonl` and `mixer.jsonl` to the old row's folder only
+  (`write_backends`, about lines 1027–1031), the old row judges the
+  `decoder-speed` ratio, `decoder-share`, `mixer-share` and
+  `mixer-slowdown` from them, all mandatory, as today, and the in-house
+  row gets none of these cells. Once its platform has no `old_new` row
+  (after 3079), the in-house row reads its own folder's files, which
+  `capture.py` then writes there (step 5): `decoder-share`, `mixer-share`
+  and `mixer-slowdown`, mandatory, and a missing or empty file fails
+  them; there is no ratio, having nothing old to divide by.
   `budget.ron`'s `decoders` and `mixer` gain the in-house rows, with the
   old rows' `max_share` and `min_slowdown` (the same code, `NewBackend`'s
-  doc comment). While the old probe records them, nothing changes: the
-  gate reads them where they are.
+  doc comment).
 - **`capture.py` without the old probe.** `native`, `windows`, `macos` and
   `browser` take the old side as optional: with only the in-house probe (or
   page) given, the script records it, writes `perf.jsonl`, and writes
@@ -189,7 +196,9 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    `perf.jsonl`'s sides `a` and `b` of each in-house row and work out each
    metric's median and interquartile range over median. Write `budget.ron`'s
    `own` section by `old_new`'s rule, with a comment per row naming the run
-   and the extremes, and raise `version`. Work the numbers out with the
+   and the extremes. From the same runs, set again the browser `peak_kib`
+   limits that step 1 moves (Scope, *The browser's `peak_kib` is a peak*),
+   each by its section's rule, with its comment. Raise `version`. Work the numbers out with the
    gate's own `median` and spread (a test-only helper or a step of
    `cargo xtask sound-parity`), never by hand, and fetch each run's
    artifacts by artifact id (`gh api`), since `gh run download` can return
@@ -204,16 +213,14 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    and mixer share cells, so CI's re-measure covers them.
 4. **Decoders and mixer on the in-house rows.** `platform_cells`'s
    `NewBackend` branch also calls `decoder_speed_cells` and
-   `mixer_speed_cells`. `decoder_speed_cells` (about line 760) always
-   judges the share. It judges the ratio, mandatory as now, on an old row
-   and on an in-house row whose platform has a row in `old_new`: there,
-   a `decoders.jsonl` without old samples fails the ratio (zero pairs is
-   `inconclusive`, as today), never drops it. Only an in-house row with no
-   `old_new` row, which is after 3079, gets no ratio cell. On an old row a missing file fails, as now. On an in-house row a
-   missing file gives no cell while `budget.ron`'s `old_new` has a row for
-   it (the old probe beside it still records them), and fails once it has
-   none. Add the in-house rows to `budget.ron`'s `decoders` and
-   `mixer`.
+   `mixer_speed_cells` when the platform has no `old_new` row, and none
+   of them while it has one (Scope, *The decoders and the mixer on the
+   in-house rows*). On an in-house row `decoder_speed_cells` (about line
+   760) judges the share only, and a missing or empty `decoders.jsonl` or
+   `mixer.jsonl` fails its cells. On an old row nothing changes: the ratio
+   and the share stay mandatory, and a file without old samples fails the
+   ratio (zero pairs is `inconclusive`, as today). Add the in-house rows to
+   `budget.ron`'s `decoders` and `mixer`.
 5. **`capture.py`.** In `tools/sound-parity/capture.py`, `--probe` (and the
    browser's old page) becomes optional when `--new-probe` is given;
    `write_backends` (about line 1014) writes `decoders.jsonl` and
@@ -243,10 +250,14 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
       fails it; the same with a doubled `cpu_ms` fails `own:cpu_ms`.
 - [ ] A test: `own:underruns` fails on a `perf.jsonl` with one gap or one
       stalled frame on side `a` or `b`, and passes on none.
-- [ ] A test: on a row whose platform has an `old_new` row, a
-      `decoders.jsonl` with new samples and no old ones fails the
-      `decoder-speed` ratio; with no `old_new` row it gives no ratio cell
-      and still judges the share.
+- [ ] A test: an in-house row whose platform has an `old_new` row gets no
+      decoder or mixer cell, and its old row's `decoder-speed` ratio fails
+      on a `decoders.jsonl` with no old samples; an in-house row with no
+      `old_new` row judges `decoder-share`, `mixer-share` and
+      `mixer-slowdown` from its own folder, fails them when a file is
+      missing, and gets no ratio.
+- [ ] The browser `peak_kib` limits of `performance` and `old_new` are set
+      again from step 2's runs, each with its comment.
 - [ ] The browser's `peak_kib` is the largest of its samples during
       playback, and `capture_test.py` shows it.
 - [ ] A test: an `own` metric whose spread is over `max_spread` is
