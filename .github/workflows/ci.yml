@@ -1973,6 +1973,11 @@ jobs:
       # sound PR or a push (#803 named it in a doc and turned main red).
       - name: Check the sound replacement's footprint
         run: cargo xtask sound-parity give-up
+      # The engine never waits on its siblings (ticket 3756, ADR-0210): no
+      # hook, workflow, gate or required skill step runs them, and no crate
+      # of the workspace is theirs.
+      - name: Check nothing waits on the siblings
+        run: cargo xtask check-siblings
       # The lines a game's author owns (ticket 2512): the table in the run's
       # summary, and a failure when a new `blank` game's code is over
       # tools/line-budget.ron's cap, or 10 or more under it.

@@ -62,6 +62,7 @@ pub mod doubt;
 pub mod footprint;
 mod guard;
 mod marks;
+mod moved;
 pub mod peers;
 mod pr;
 mod questions;
@@ -250,7 +251,14 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, game: &GameSour
             done: HashSet::new(),
         }
     };
-    let (errors, warnings) = check_blocked_by_exists(&tickets, &game_tickets);
+    let moved = moved::read(repo_root).unwrap_or_else(|e| {
+        report.errors.push(e);
+        moved::Moved::new()
+    });
+    report
+        .errors
+        .extend(moved::check_bare_ids(&tickets, &moved));
+    let (errors, warnings) = check_blocked_by_exists(&tickets, &game_tickets, &moved);
     report.errors.extend(errors);
     report.warnings.extend(warnings);
     report
@@ -1028,9 +1036,15 @@ fn check_unique_ids(tickets: &[Ticket]) -> Vec<String> {
 }
 
 /// Every `blocked_by` id is a ticket of this repository, or a `game#NNNN`
-/// that is a ticket of the game. Returns the errors and the warnings (a
+/// that is a ticket of the game. A `crew#NNNN` is never one: the engine
+/// never waits on Shuyi Crew (ADR-0210). An id in `moved` is reported by
+/// [`moved::check_bare_ids`] instead. Returns the errors and the warnings (a
 /// `game#` id that can't be checked).
-fn check_blocked_by_exists(tickets: &[Ticket], game: &GameTickets) -> (Vec<String>, Vec<String>) {
+fn check_blocked_by_exists(
+    tickets: &[Ticket],
+    game: &GameTickets,
+    moved: &moved::Moved,
+) -> (Vec<String>, Vec<String>) {
     let known_ids: HashSet<&str> = tickets
         .iter()
         .filter_map(|t| t.fields.id.as_deref())
@@ -1044,7 +1058,12 @@ fn check_blocked_by_exists(tickets: &[Ticket], game: &GameTickets) -> (Vec<Strin
         };
         for dep in blocked_by {
             let path = &ticket.display_path;
-            if let Some(game_id) = dep.strip_prefix(GAME_PREFIX) {
+            if dep.starts_with(moved::CREW_PREFIX) {
+                errors.push(moved::crew_blocker(path, dep));
+            } else if moved.contains_key(dep) {
+                // An open ticket: `moved::check_bare_ids` says which form to
+                // write. A done ticket: history, which may name it bare.
+            } else if let Some(game_id) = dep.strip_prefix(GAME_PREFIX) {
                 if !is_four_digits(game_id) {
                     errors.push(format!(
                         "{path}: `blocked_by` entry `{dep}` must be `game#NNNN`"
@@ -1257,12 +1276,14 @@ fn has_phrase(text: &str, phrase: &str) -> bool {
 }
 
 /// Whether `text` names a ticket: one of `known` (this repository's ids),
-/// or a `game#NNNN`.
+/// a `game#NNNN`, or a `crew#NNNN` (a ticket moved to Shuyi Crew, ADR-0210).
 fn names_a_ticket(text: &str, known: &HashSet<&str>) -> bool {
     named_ids(text).iter().any(|id| known.contains(id.as_str()))
-        || text.match_indices(GAME_PREFIX).any(|(at, _)| {
-            text.get(at + GAME_PREFIX.len()..at + GAME_PREFIX.len() + 4)
-                .is_some_and(is_four_digits)
+        || [GAME_PREFIX, moved::CREW_PREFIX].iter().any(|prefix| {
+            text.match_indices(prefix).any(|(at, _)| {
+                text.get(at + prefix.len()..at + prefix.len() + 4)
+                    .is_some_and(is_four_digits)
+            })
         })
 }
 
@@ -1944,10 +1965,41 @@ completed:
     #[test]
     fn detects_unknown_blocked_by() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["2099"])];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&[]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&[]), &moved::Moved::new());
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("unknown ticket id `2099`"));
         assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    /// The engine never waits on Shuyi Crew (ADR-0210).
+    #[test]
+    fn a_crew_ticket_is_never_a_blocker() {
+        let tickets = vec![ticket("2100", Folder::Open, "todo", &["crew#3701"])];
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&[]), &moved::Moved::new());
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].contains(
+                "the engine never waits on Shuyi Crew: drop the edge, or file what the engine \
+                 needs as its own ticket here"
+            ),
+            "{errors:?}"
+        );
+        assert!(warnings.is_empty(), "{warnings:?}");
+    }
+
+    /// A moved id in `blocked_by` is left to `moved::check_bare_ids`, which
+    /// names the form to write, and a done ticket's is history.
+    #[test]
+    fn a_moved_blocker_is_not_an_unknown_id() {
+        let moved = moved::parse(r#"{ "3701": "crew" }"#).unwrap();
+        let tickets = vec![
+            ticket("2100", Folder::Open, "todo", &["3701"]),
+            ticket("2101", Folder::Done, "done", &["3701"]),
+        ];
+        let (errors, _) = check_blocked_by_exists(&tickets, &game(&[]), &moved);
+        assert!(errors.is_empty(), "{errors:?}");
     }
 
     #[test]
@@ -1956,7 +2008,8 @@ completed:
             ticket("2100", Folder::Done, "done", &[]),
             ticket("2101", Folder::Open, "todo", &["2100"]),
         ];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&[]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&[]), &moved::Moved::new());
         assert!(errors.is_empty(), "{errors:?}");
         assert!(warnings.is_empty(), "{warnings:?}");
     }
@@ -1964,7 +2017,7 @@ completed:
     #[test]
     fn a_plain_id_is_never_looked_up_in_the_game() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["1131"])];
-        let (errors, _) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+        let (errors, _) = check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("unknown ticket id `1131`"));
     }
@@ -1972,7 +2025,8 @@ completed:
     #[test]
     fn allows_a_game_ticket_the_game_has() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["game#1131"])];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
         assert!(errors.is_empty(), "{errors:?}");
         assert!(warnings.is_empty(), "{warnings:?}");
     }
@@ -1980,7 +2034,8 @@ completed:
     #[test]
     fn detects_a_game_ticket_the_game_lacks() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["game#9999"])];
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
         assert_eq!(errors.len(), 1);
         assert!(errors[0].contains("unknown game ticket `game#9999`"));
         assert!(warnings.is_empty(), "{warnings:?}");
@@ -1990,7 +2045,8 @@ completed:
     fn detects_a_malformed_game_id() {
         for dep in ["game#131", "game#11311", "game#abcd", "game#"] {
             let tickets = vec![ticket("2100", Folder::Open, "todo", &[dep])];
-            let (errors, _) = check_blocked_by_exists(&tickets, &game(&["1131"]));
+            let (errors, _) =
+                check_blocked_by_exists(&tickets, &game(&["1131"]), &moved::Moved::new());
             assert_eq!(errors.len(), 1, "{dep}");
             assert!(errors[0].contains("must be `game#NNNN`"), "{dep}");
         }
@@ -2000,7 +2056,8 @@ completed:
     fn warns_and_skips_when_the_game_is_unavailable() {
         let tickets = vec![ticket("2100", Folder::Open, "todo", &["game#9999"])];
         let unavailable = GameTickets::Unavailable("no gh".to_string());
-        let (errors, warnings) = check_blocked_by_exists(&tickets, &unavailable);
+        let (errors, warnings) =
+            check_blocked_by_exists(&tickets, &unavailable, &moved::Moved::new());
         assert!(errors.is_empty(), "{errors:?}");
         assert_eq!(warnings.len(), 1);
         assert!(warnings[0].contains("`game#9999` not checked: no gh"));

@@ -6,7 +6,7 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -222,6 +222,10 @@ unticked with "(not done: moved to NNNN)".
 - Unit: the guard over a temporary tree with each planted case, and the
   allowed `enabledPlugins` entry.
 - Integration: `cargo xtask gates --fast` on this branch passes.
+
+## Progress
+
+- Steps 3–7 done: `tools/moved-tickets.ron` and `tickets/moved.rs`, the `crew#` rules in `tickets.rs`, `crew#` in `links.rs`, `cargo xtask check-siblings` (`siblings.rs`) in `gates --fast` and CI's `tickets` job; xtask tests pass. Next: the ADR (step 1).
 
 ## Completion notes
 
