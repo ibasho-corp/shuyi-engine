@@ -74,7 +74,8 @@ None.
   opens its PR, `[shuyi-reply] 3911 → 3912: opened #812`, and the waiter
   rewrites its lines with the number. Until 3760 is done, a waiter looks
   the PR up itself at each of its own steps (`gh pr list --state all
-  --search "[3911] in:title"`), keeping only a PR whose title starts
+  --limit 1000 --search "[3911] in:title"`, past `gh`'s default of 30
+  results), keeping only a PR whose title starts
   with `[3911]` exactly, open or merged (one closed unmerged may be
   replaced).
 - **The preparation step**, in the `work-ticket` skill's §0.4 (the

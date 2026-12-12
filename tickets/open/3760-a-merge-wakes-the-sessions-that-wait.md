@@ -72,7 +72,9 @@ None: his request above is the input.
   line in its ticket's `## Progress` section.
 - **A wait on a ticket whose PR isn't open yet:** the line names the
   ticket, `Waits on: 3911`. `wait` looks its PR up by title (`gh pr list
-  --state all --search "[3911] in:title"`: a ticket's PR is titled
+  --state all --limit 1000 --search "[3911] in:title"`, past `gh`'s
+  default of 30 results, so no newer loose match hides it: a ticket's PR
+  is titled
   `[NNNN] …`, the `work-ticket` skill's §6) at the same pace of once a
   minute. GitHub's search is loose, so it keeps only a PR whose title
   starts with `[3911]` exactly; of those it takes the open one, else the
