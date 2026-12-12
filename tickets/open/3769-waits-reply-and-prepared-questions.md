@@ -59,13 +59,19 @@ None.
   (*Answering*), beside `me too`, `tell me` and `concern`, and in §2's
   message's `answer:` line:
   `[shuyi-reply] 3912 → 3911: waits: #812 (merges main once it lands)`.
-  When the other ticket has no PR yet, the reply names its ticket
-  (`waits: 3911`), and the sender adds the PR's number to its
-  `Coordinated:` line (and 3760's `Waits on:` line) once it is opened.
   It says the sender's branch waits for the receiver's PR to land, and
-  why. The receiver does nothing but go on; the sender records it as a
-  `Coordinated:` line (§3, *The record*), as for an agreement:
+  why. The receiver goes on with its own work; the sender records it as
+  a `Coordinated:` line (§3, *The record*), as for an agreement:
   `Coordinated: 3911 (waits for #812, then merges main)`.
+- **A wait on a ticket with no PR yet:** the reply names the ticket
+  (`waits: 3911`). The receiver then has one duty: when it opens its
+  PR, it sends the waiter one line, `[shuyi-reply] 3911 → 3912: opened
+  #812`. The waiter writes the number into its `Coordinated:` line (and
+  3760's `Waits on:` line) and only then starts waiting on the PR. A
+  waiter that hears nothing looks for the PR itself at each of its own
+  steps (`gh pr list --state all --search "[3911] in:title"`: a ticket's
+  PR is titled `[NNNN] …`, the `work-ticket` skill's §6), so a lost
+  message costs a step, not the wait.
 - **The preparation step**, in the `work-ticket` skill's §0.4 (the
   question pass, *Product questions*): before a ticket waits on Nick
   (`nick_input: decision`, or `setup`), its session prepares what it
@@ -117,7 +123,10 @@ their loaders).
       answered is final and never asked again; and that the preparation
       does nothing that depends on the answer.
 - [ ] §3 says a `waits` reply names the other's ticket while it has no
-      PR, and the PR's number once it is opened.
+      PR; that the receiver sends `opened #N` when it opens its PR; that
+      the waiter records the number and starts waiting only then; and
+      that a waiter with no such line looks the PR up at each of its
+      steps.
 - [ ] `cargo xtask check-siblings` passes (no step names Shuyi Crew).
 - [ ] `pwsh -File scripts/sync-agent-skills.ps1 -Check` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
