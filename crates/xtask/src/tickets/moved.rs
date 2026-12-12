@@ -9,7 +9,7 @@
 //!   (`crew#3701`, `game#3701`, a PR's `#3701`) is not bare. Done tickets
 //!   are history, and are not read.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::{Folder, Ticket, named_ids};
@@ -90,22 +90,39 @@ pub fn check_bare_ids(tickets: &[Ticket], moved: &Moved) -> Vec<String> {
             errors.extend(bare(moved, &format!("{path}: `blocked_by`"), dep));
         }
         if let Some(title) = &ticket.fields.title {
-            let mut ids: Vec<String> = named_ids(title).into_iter().collect();
-            ids.sort();
-            for id in ids {
-                errors.extend(bare(moved, &format!("{path}: title"), &id));
+            for id in bare_ids(title) {
+                errors.extend(bare(moved, &format!("{path}: title"), id));
             }
         }
         for (i, line) in ticket.fields.body.lines().enumerate() {
-            let mut ids: Vec<String> = named_ids(line).into_iter().collect();
-            ids.sort();
-            for id in ids {
+            for id in bare_ids(line) {
                 let at = format!("{path}:{}", ticket.fields.body_line + i);
-                errors.extend(bare(moved, &at, &id));
+                errors.extend(bare(moved, &at, id));
             }
         }
     }
     errors
+}
+
+/// The bare ticket ids `text` names, sorted, once each: [`named_ids`]'s,
+/// and the ends of a range after the first (the `3701` of `3700-3701`),
+/// which it leaves out. An id after a `#` or a word (`crew#3701`,
+/// `ADR-3701`) is not bare.
+fn bare_ids(text: &str) -> BTreeSet<&str> {
+    let mut ids: BTreeSet<&str> = BTreeSet::new();
+    let named = named_ids(text);
+    let word = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '#' | '-');
+    for token in text.split(|c: char| !word(c)) {
+        let parts: Vec<&str> = token.split('-').collect();
+        for (i, part) in parts.iter().enumerate() {
+            let four = |p: &str| p.len() == 4 && p.bytes().all(|b| b.is_ascii_digit());
+            let first_named = i == 0 && named.contains(*part);
+            if four(part) && (first_named || (i > 0 && four(parts[i - 1]))) {
+                ids.insert(part);
+            }
+        }
+    }
+    ids
 }
 
 #[cfg(test)]
@@ -180,6 +197,21 @@ mod tests {
             with_body(Folder::Done, "It lands after 3701.", &["3701"]),
         ];
         assert_eq!(check_bare_ids(&tickets, &moved()), Vec::<String>::new());
+    }
+
+    /// Both ends of a range are read; an id after a word or a `#` is not.
+    #[test]
+    fn a_range_names_both_its_ends() {
+        let tickets = [with_body(Folder::Open, "After 3700-3701.", &[])];
+        assert_eq!(check_bare_ids(&tickets, &moved()).len(), 1);
+        assert_eq!(
+            bare_ids("ADR-3701, crew#3700-3701, v3701, 37011"),
+            BTreeSet::new()
+        );
+        assert_eq!(
+            bare_ids("3700-3701 and 2206"),
+            ["2206", "3700", "3701"].into()
+        );
     }
 
     #[test]

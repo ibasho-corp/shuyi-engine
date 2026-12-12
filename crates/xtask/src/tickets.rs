@@ -1284,12 +1284,16 @@ fn has_phrase(text: &str, phrase: &str) -> bool {
 /// a `game#NNNN`, or a `crew#NNNN` (a ticket moved to Shuyi Crew, ADR-0210).
 fn names_a_ticket(text: &str, known: &HashSet<&str>) -> bool {
     named_ids(text).iter().any(|id| known.contains(id.as_str()))
-        || [GAME_PREFIX, moved::CREW_PREFIX].iter().any(|prefix| {
-            text.match_indices(prefix).any(|(at, _)| {
-                text.get(at + prefix.len()..at + prefix.len() + 4)
-                    .is_some_and(is_four_digits)
-            })
-        })
+        || names_prefixed(text, GAME_PREFIX)
+        || names_prefixed(text, moved::CREW_PREFIX)
+}
+
+/// Whether `text` holds `prefix` followed by four digits (`game#1131`).
+fn names_prefixed(text: &str, prefix: &str) -> bool {
+    text.match_indices(prefix).any(|(at, _)| {
+        text.get(at + prefix.len()..at + prefix.len() + 4)
+            .is_some_and(is_four_digits)
+    })
 }
 
 /// The checks of the ticket a PR moves to `done/`: its follow-ups (2059,
@@ -1383,7 +1387,7 @@ const NOTHING_TO_ADOPT: &str = "nothing to adopt";
 /// <why>` (ticket 2059, `work-ticket` §5.2).
 fn check_game_adopter(ticket: &Ticket) -> Option<String> {
     let body = &ticket.fields.body;
-    if !names_a_ticket(body, &HashSet::new()) {
+    if !names_prefixed(body, GAME_PREFIX) {
         return None;
     }
     let adopts = |line: &str| {
@@ -1393,7 +1397,7 @@ fn check_game_adopter(ticket: &Ticket) -> Option<String> {
                 .trim()
         });
         reason.is_some_and(|why| !why.is_empty())
-            || names_a_ticket(rest, &HashSet::new())
+            || names_prefixed(rest, GAME_PREFIX)
             || ["visions-of-shuyi#", "visions-of-shuyi/pull/"]
                 .iter()
                 .any(|pr| {
@@ -2317,6 +2321,7 @@ README.md
             "Game: nothing to adopt",
             "Game: the game will pick it up.",
             "Game: ibasho-corp/visions-of-shuyi#N",
+            "Game: crew#3701 adopts it.",
         ] {
             assert!(adopter(&format!("{body}\n{not_enough}\n")).is_some());
         }
@@ -2328,6 +2333,11 @@ README.md
     fn a_ticket_naming_no_game_ticket_needs_no_adopter() {
         assert_eq!(
             adopter("# X\n\nThe game's 1245.\n\n## Completion notes\n"),
+            None
+        );
+        // A Shuyi Crew ticket is not the game's (ADR-0210).
+        assert_eq!(
+            adopter("# X\n\n## Completion notes\n\nFollow-ups: crew#3701\n"),
             None
         );
     }

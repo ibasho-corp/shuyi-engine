@@ -190,36 +190,61 @@ fn check_skill(text: &str) -> Vec<(usize, String)> {
 }
 
 /// The blocks of Markdown `text`, each with its first line: a list item
-/// with its indented lines, a paragraph, or a fenced block. A list item's
-/// marker is stripped, and its lines are joined by spaces.
+/// with its indented lines (a fenced block among them too), a heading, a
+/// paragraph, or a fenced block of its own. A list item's marker is
+/// stripped, and its lines are joined by spaces.
 fn blocks(text: &str) -> Vec<(usize, String)> {
     let mut found: Vec<(usize, String)> = Vec::new();
     let mut current: Option<(usize, String)> = None;
+    // Whether `current` is a list item, which an indented line continues
+    // even after a blank line.
+    let mut item = false;
+    let mut blank = false;
     let mut fenced = false;
     for (i, line) in text.lines().enumerate() {
         let trimmed = line.trim();
-        if trimmed.starts_with("```") {
-            fenced = !fenced;
-            if fenced {
-                found.extend(current.take());
-                current = Some((i + 1, String::new()));
-            }
-            continue;
-        }
         if fenced {
-            if let Some((_, block)) = &mut current {
-                block.push_str(trimmed);
+            if trimmed.starts_with("```") {
+                fenced = false;
+            } else if let Some((_, block)) = &mut current {
                 block.push(' ');
+                block.push_str(trimmed);
             }
             continue;
         }
         if trimmed.is_empty() {
-            found.extend(current.take());
+            if item {
+                blank = true;
+            } else {
+                found.extend(current.take());
+            }
             continue;
         }
-        if let Some(item) = list_item(trimmed) {
+        let in_item = item && line.starts_with([' ', '\t']);
+        if blank && !in_item {
             found.extend(current.take());
-            current = Some((i + 1, item.to_string()));
+            item = false;
+        }
+        blank = false;
+        if trimmed.starts_with("```") {
+            fenced = true;
+            if !in_item {
+                found.extend(current.take());
+                current = Some((i + 1, String::new()));
+                item = false;
+            }
+            continue;
+        }
+        if let Some(item_text) = list_item(trimmed) {
+            found.extend(current.take());
+            current = Some((i + 1, item_text.to_string()));
+            item = true;
+            continue;
+        }
+        if trimmed.starts_with('#') {
+            found.extend(current.take());
+            found.push((i + 1, trimmed.to_string()));
+            item = false;
             continue;
         }
         match &mut current {
@@ -463,11 +488,40 @@ mod tests {
 
     #[test]
     fn blocks_are_list_items_paragraphs_and_fences() {
-        let text = "Para one\nstill one.\n\n- item\n  more\n- next\n\n```sh\nx\n```\n10. ten\n";
+        let text =
+            "Para one\nstill one.\n\n- item\n  more\n- next\n\n```sh\nx\n```\n10. ten\n## H\nafter";
         let found: Vec<String> = blocks(text).into_iter().map(|(_, b)| b).collect();
         assert_eq!(
             found,
-            ["Para one still one.", "item more", "next", "x", "ten"]
+            [
+                "Para one still one.",
+                "item more",
+                "next",
+                "x",
+                "ten",
+                "## H",
+                "after"
+            ]
+        );
+    }
+
+    /// A command in a fenced block under an optional list item is part of
+    /// that item; a heading ends the block before it.
+    #[test]
+    fn a_fence_belongs_to_its_item_and_a_heading_ends_a_block() {
+        let fenced = "If Shuyi Crew is installed, run:\n\n   ```sh\n   shuyi-crew status\n   ```";
+        assert_eq!(skill("fenced", fenced), Vec::<String>::new());
+        let apart =
+            "# A skill\n\n1. If Shuyi Crew is installed, run:\n\n```sh\nshuyi-crew status\n```\n";
+        let found = errors("apart", &[(".claude/skills/a/SKILL.md", apart)]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        let heading = "# A skill\n\nIf Shuyi Crew is installed, report its version.\n\
+                       ## Required checks\nRun `shuyi-crew status` before starting.\n";
+        let found = errors("heading", &[(".claude/skills/a/SKILL.md", heading)]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with(".claude/skills/a/SKILL.md:5: "),
+            "{found:?}"
         );
     }
 }
