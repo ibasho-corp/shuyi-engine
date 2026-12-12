@@ -74,9 +74,13 @@ None: his request above is the input.
   ticket, `Waits on: 3911`. `wait` looks its PR up by title (`gh pr list
   --state all --search "[3911] in:title"`: a ticket's PR is titled
   `[NNNN] …`, the `work-ticket` skill's §6) at the same pace of once a
-  minute, and once it finds it, prints its number and waits on it as on
-  a `#N` line, so an idle waiter still hears the landing. The waiter
-  then rewrites the line `Waits on: #N`.
+  minute. GitHub's search is loose, so it keeps only a PR whose title
+  starts with `[3911]` exactly; of those it takes the open one, else the
+  merged one. A PR of the ticket closed unmerged is not its outcome (a
+  replacement may follow) and is skipped, so it goes on looking. Once it
+  finds one, it prints its number and waits on it as on a `#N` line, so
+  an idle waiter still hears the landing. The waiter then rewrites the
+  line `Waits on: #N`.
 - **The waiter waits itself:** `cargo xtask tickets wait <N>...` asks
   GitHub for each PR's state (`gh pr view <N> --json
   state,mergedAt,mergeCommit,title`) at most once a minute, and exits
@@ -183,7 +187,10 @@ doubled from the steps.
 
 - Unit: the `Waits on:` reader (one line, several, none, in a code
   block, in `## Progress` with no PR, a ticket's id in place of a PR's);
-  a wait on a ticket whose PR opens later, fed by a fake `gh`; the wait's clock (one ask a
+  a wait on a ticket whose PR opens later, fed by a fake `gh`; a search
+  that also returns `[39110] …` and a title naming `[3911]` later on,
+  both ignored; a ticket whose only PR closed unmerged, still waited
+  on until its replacement opens; the wait's clock (one ask a
   minute, the 7-day stop); a no-argument wait whose lines name a PR
   already merged or closed prints it at once and doesn't wait; one whose
   only closed PR is marked `(closed, settling)` waits on the others,

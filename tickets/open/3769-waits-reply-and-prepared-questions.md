@@ -68,13 +68,15 @@ None.
   compaction or a restart doesn't lose it: its `Coordinated:` line, and
   3760's `Waits on: 3911` line in its PR body or, with no PR of its
   own, in its ticket's `## Progress`, which §0 reads again after a
-  compaction. It starts 3760's background wait on it at once: `wait`
-  finds the ticket's PR by its title, so an idle waiter needs no
-  message. The receiver also sends one line when it opens its PR,
-  `[shuyi-reply] 3911 → 3912: opened #812`, and the waiter rewrites its
-  lines with the number. Until 3760 is done, a waiter looks the PR up
-  itself at each of its own steps (`gh pr list --state all --search
-  "[3911] in:title"`).
+  compaction. Once 3760 is done, it starts 3760's background wait on
+  it at once: `wait` finds the ticket's PR by its title, so an idle
+  waiter needs no message. The receiver also sends one line when it
+  opens its PR, `[shuyi-reply] 3911 → 3912: opened #812`, and the waiter
+  rewrites its lines with the number. Until 3760 is done, a waiter looks
+  the PR up itself at each of its own steps (`gh pr list --state all
+  --search "[3911] in:title"`), keeping only a PR whose title starts
+  with `[3911]` exactly, open or merged (one closed unmerged may be
+  replaced).
 - **The preparation step**, in the `work-ticket` skill's §0.4 (the
   question pass, *Product questions*): before a ticket waits on Nick
   (`nick_input: decision`, or `setup`), its session prepares what it
@@ -128,9 +130,11 @@ their loaders).
 - [ ] §3 says a `waits` reply names the other's ticket while it has no
       PR; that the waiter writes the wait into its `Coordinated:` line
       and a `Waits on:` line (its PR body, else its `## Progress`) at
-      once and starts the background wait; and that the receiver sends
-      `opened #N` when it opens its PR, after which the waiter writes
-      the number.
+      once; that it starts 3760's background wait if 3760 is done, and
+      otherwise looks the PR up at each of its steps, keeping only a
+      title that starts with the exact `[NNNN]`; and that the receiver
+      sends `opened #N` when it opens its PR, after which the waiter
+      writes the number.
 - [ ] `cargo xtask check-siblings` passes (no step names Shuyi Crew).
 - [ ] `pwsh -File scripts/sync-agent-skills.ps1 -Check` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
