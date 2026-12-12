@@ -6,10 +6,10 @@ milestone: "Engine: studio"
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: setup
-completed:
+completed: 2026-12-11
 ---
 
 # 3757 — Shuyi Crew's repository exists, with a light process and its first tickets
@@ -174,29 +174,29 @@ straight to `main`, which is empty; later changes there go by PR):
 
 ## Acceptance criteria
 
-- [ ] `ibasho-corp/shuyi-crew` is public, and its `main` holds both
+- [x] `ibasho-corp/shuyi-crew` is public, and its `main` holds both
       license files, the README with *Who owns it* naming Nick, and
       `AGENTS.md` with the rules in *In*.
-- [ ] Its CI's first run on `main` passes (link in the completion
+- [x] Its CI's first run on `main` passes (link in the completion
       notes).
-- [ ] `cargo deny check` fails in a scratch copy where
+- [x] `cargo deny check` fails in a scratch copy where
       `crates/shuyi-crew/Cargo.toml` depends on `shuyi-core`
       (command and output in the completion notes), so the ban holds.
-- [ ] Its `tickets/open/` holds 0001–0005, and 0004 is parked.
-- [ ] In scratch copies of `shuyi-crew-plan`, each of these fails:
+- [x] Its `tickets/open/` holds 0001–0005, and 0004 is parked.
+- [x] In scratch copies of `shuyi-crew-plan`, each of these fails:
       `std::time::Instant::now()` and `std::fs::read("x")` (no `std`:
       a build error), `let x = 1.5; x * 2.0` (clippy's
       `float_arithmetic`), a field of type `f64` (clippy's
       `disallowed-types`), and `let w = 1.5; w > 1.0` (the `no_floats`
       test). Output in the completion notes.
-- [ ] `docs/` holds the `shuyi-crew.ron` page with the engine's
+- [x] `docs/` holds the `shuyi-crew.ron` page with the engine's
       profile as its example, using commands that exist in the engine
       today.
-- [ ] The engine's `cargo xtask gates --fast` still passes on this
+- [x] The engine's `cargo xtask gates --fast` still passes on this
       ticket's PR (only the ticket moves).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -206,10 +206,76 @@ straight to `main`, which is empty; later changes there go by PR):
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+Nick created `ibasho-corp/shuyi-crew` (public, empty), and the seed is
+its first commit on `main`,
+[`b787de4`](https://github.com/ibasho-corp/shuyi-crew/commit/b787de46e6d713338f5b72b392e31b1174998f47)
+(as Nick's git user, 30 files): both licenses, the README (*Status*,
+*License*, *Who owns it* naming Nick, *The name*), `AGENTS.md` with the
+rules of *In* and `CLAUDE.md` importing it, `tickets/` (README,
+TEMPLATE, `open/0001`–`0005`, `done/`), the `work-ticket` and
+`write-ticket` skills, the workspace on Rust 1.100.0, `studio/README.md`,
+`docs/shuyi-crew-ron.md`, `deny.toml` and CI. Its first CI run on `main`
+passed: <https://github.com/ibasho-corp/shuyi-crew/actions/runs/48924230692> (lint with fmt and cargo-deny, clippy, test on Windows, Linux and macOS, no-std).
+
+- **The planner's purity**, each fault appended to a scratch copy's
+  `crates/shuyi-crew-plan/src/lib.rs`:
+
+  ```text
+  std::time::Instant::now()  cargo build  error[E0433]: cannot find module or crate `std` in this scope (exit 101)
+  std::fs::read("x")         cargo build  error[E0433]: cannot find module or crate `std` in this scope (exit 101)
+  let x = 1.5; x * 2.0       cargo clippy -- -D warnings  error: floating-point arithmetic detected (exit 101)
+  pub struct Weight { pub w: f64 }  cargo clippy -- -D warnings  error: use of a disallowed type `f64` (exit 101)
+  let w = 1.5; w > 1.0       cargo test --test no_floats  lib.rs:29: `1.5`, lib.rs:29: `1.0`; test result: FAILED (exit 101)
+  ```
+
+  The `no_floats` scanner has tests of its own: what it finds (`1.5`,
+  `1e3`, `2E-4`, `2f64`, `3_f32`, `1.`, an `f64` type) and what it
+  leaves (comments, nested block comments, strings and raw strings,
+  characters and lifetimes, ranges, `1.max(2)`, tuple fields `x.0.1`,
+  hex, binary and integer suffixes, names holding `f64`). CI's `no-std`
+  job builds the crate for `thumbv7em-none-eabihf`.
+- **The ban**: in a scratch copy whose `crates/shuyi-crew/Cargo.toml`
+  has `shuyi-core = { path = "D:/shuyi-engine/crates/core" }`,
+  `cargo deny check bans` fails (exit 2):
+  `error[banned]: crate 'shuyi-core = 0.1.0' is explicitly banned`,
+  `bans FAILED`. The list holds the engine workspace's 18 `shuyi` and
+  `shuyi-*` crates by name, read from `cargo metadata` on 2026-12-11.
+- **The profile** in `docs/shuyi-crew-ron.md` uses the engine's commands
+  of today, each run here first: `tickets ready`, `tickets footprint
+  {id} --json`, `tickets conflicts {ids} --json`, `tickets doubt
+  --json`, `next-id ticket {block}`, `gates --fast`.
+- **Placeholders**: `shuyi-crew` and `shuyi-crew-plan` were free on
+  crates.io (404 on 2026-12-11). Their `0.0.0` placeholders, made from
+  `shuyi-procgen`'s, pass `cargo publish --dry-run`; they are in this
+  session's scratchpad (`placeholders/`) for Nick to publish, as for
+  `shuyi-server`.
+
+Deviations:
+
+- **The repository's description** drops Shuyi Studio, Nick's call when
+  he created it ("I don't wanna muddy the desc by saying 'and Shuyi
+  Studio the mod' bc that won't stay true for long"): "Shuyi Crew: run
+  many agent sessions on one repository's tickets at once." He kept one
+  repository to start, Studio in `studio/` (decision of 2026-12-03).
+  The README still describes both, as true while `studio/` is there;
+  0004 changes it when the studio leaves.
+- **The rules carried word for word** (7, 11, 12, 14) keep their
+  engine numbers in Shuyi Crew's `AGENTS.md`, under *From Shuyi Engine,
+  word for word*, with their link made absolute to the engine; Shuyi
+  Crew's own rules are 1–9 above them.
+- **0002's schema** gained `items` as `tickets ready`'s lines (the
+  engine has no JSON form of it); `doubts` uses `--json`, which `tickets
+  doubt` takes.
+- `deny.toml` sets `unused-allowed-license = "allow"`, to keep the
+  engine's whole allow-list without a warning for each one unused.
+
+Coordinated: no peers told; this PR changes only its own ticket's file,
+and `tickets conflicts 3757 3756` read them apart on
+`registry:contract-version`, not trusted (neither ticket writes it).
+Book: none, the engine's API and book are untouched.
+Skills: none, no schema, template, format or problem code of the engine
+changed.
+Shuyi Crew's own tickets 0001–0005 are in its `tickets/open/`, and 3758
+moves the studio's tickets there.
+
+Follow-ups: none
