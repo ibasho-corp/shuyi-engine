@@ -255,7 +255,7 @@ mod tests {
     fn a_criterion_moved_to_a_crew_ticket_names_it() {
         let errors = targets("- [ ] ~~a~~ (not done: moved to crew#3701)");
         assert_eq!(errors, Vec::<String>::new());
-        for wrong in ["crew#37", "crew#37011", "crew#3701draft"] {
+        for wrong in ["crew#37", "crew#37011", "crew#3701draft", "xcrew#3701"] {
             let errors = targets(&format!("- [ ] ~~a~~ (not done: moved to {wrong})"));
             assert_eq!(errors.len(), 1, "{wrong}: {errors:?}");
         }

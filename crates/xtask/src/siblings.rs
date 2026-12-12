@@ -392,13 +392,22 @@ fn has_word(line: &str, word: &str) -> bool {
 /// Every file under `path` (or `path` itself), skipping [`SKIPPED`] and
 /// another checkout inside it (a folder with its own `.git`: a clone of
 /// Shuyi Crew beside the engine's files is not the engine's), and hidden
-/// folders unless `hidden` (under a root the guard names, a hidden action
-/// or script still runs).
+/// folders unless `hidden`. Under a root the guard names (`hidden`), a
+/// hidden action or script still runs, and a link to a folder (a hooks
+/// folder that points elsewhere) is followed, each folder read once, so a
+/// link to its own parent ends; elsewhere links to folders are not followed.
 fn files_under(path: &Path, hidden: bool) -> Vec<PathBuf> {
+    walk(path, hidden, &mut std::collections::HashSet::new())
+}
+
+fn walk(path: &Path, hidden: bool, seen: &mut std::collections::HashSet<PathBuf>) -> Vec<PathBuf> {
     if path.is_file() {
         return vec![path.to_path_buf()];
     }
     let mut files = Vec::new();
+    if !seen.insert(fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())) {
+        return files;
+    }
     let Ok(entries) = fs::read_dir(path) else {
         return files;
     };
@@ -409,18 +418,17 @@ fn files_under(path: &Path, hidden: bool) -> Vec<PathBuf> {
     entries.sort_by(|a, b| a.0.cmp(&b.0));
     for (entry, kind) in entries {
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        // A link to a folder is not followed: a link to its own parent would
-        // walk forever, and what it points at in the tree is read there.
-        if kind.is_symlink() && entry.is_dir() {
+        let linked = kind.is_symlink() && entry.is_dir();
+        if linked && !hidden {
             continue;
         }
-        if kind.is_dir() {
+        if kind.is_dir() || linked {
             let skip = SKIPPED.contains(&name)
                 || name == ".git"
                 || (!hidden && name.starts_with('.'))
                 || entry.join(".git").exists();
             if !skip {
-                files.extend(files_under(&entry, hidden));
+                files.extend(walk(&entry, hidden, seen));
             }
         } else {
             files.push(entry);
@@ -622,13 +630,19 @@ mod tests {
         );
     }
 
-    /// A link to a folder is not followed.
+    /// A linked folder under a guarded root is read once: a link to its own
+    /// parent ends, and a hooks folder that points elsewhere is read.
     #[cfg(unix)]
     #[test]
-    fn a_linked_folder_is_not_followed() {
+    fn a_linked_folder_is_read_once() {
         let tree = Tree::new("link", &[("scripts/a.sh", "echo\n")]);
         std::os::unix::fs::symlink(".", tree.0.join("scripts/.a")).unwrap();
         assert_eq!(run(&tree.0), Vec::<String>::new());
+        let tree = Tree::new("alias", &[("tools/hooks/pre-push", "shuyi-crew status\n")]);
+        fs::create_dir_all(tree.0.join("scripts")).unwrap();
+        std::os::unix::fs::symlink("../tools/hooks", tree.0.join("scripts/git-hooks")).unwrap();
+        let found = run(&tree.0);
+        assert_eq!(found.len(), 1, "{found:?}");
     }
 
     /// A hidden action is read; another checkout inside the tree is not.

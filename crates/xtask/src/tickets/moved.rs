@@ -73,7 +73,9 @@ pub fn crew_blocker(path: &str, dep: &str) -> String {
 }
 
 /// The error for a moved id written bare, or `None` when `id` didn't move.
-fn bare(moved: &Moved, at: &str, id: &str) -> Option<String> {
+/// In `blocked_by` the fix is to drop the edge, since a `crew#` id can't be
+/// a blocker either.
+fn bare(moved: &Moved, at: &str, id: &str, blocker: bool) -> Option<String> {
     let word = moved.get(id)?;
     if word == RETIRED {
         return Some(format!(
@@ -82,9 +84,14 @@ fn bare(moved: &Moved, at: &str, id: &str) -> Option<String> {
         ));
     }
     let name = sibling_name(word).unwrap_or(word);
-    Some(format!(
-        "{at}: write `{word}#{id}`: {id} moved to {name} ({MOVED})"
-    ))
+    Some(if blocker {
+        format!(
+            "{at}: {id} moved to {name} ({MOVED}), and the engine never waits on it: drop \
+             the edge (`{word}#{id}` can't be a blocker), or file what the engine needs here"
+        )
+    } else {
+        format!("{at}: write `{word}#{id}`: {id} moved to {name} ({MOVED})")
+    })
 }
 
 /// An error for each id in `moved` written bare in an open ticket's title,
@@ -97,17 +104,17 @@ pub fn check_bare_ids(tickets: &[Ticket], moved: &Moved) -> Vec<String> {
     for ticket in tickets.iter().filter(|t| t.folder == Folder::Open) {
         let path = &ticket.display_path;
         for dep in ticket.fields.blocked_by.iter().flatten() {
-            errors.extend(bare(moved, &format!("{path}: `blocked_by`"), dep));
+            errors.extend(bare(moved, &format!("{path}: `blocked_by`"), dep, true));
         }
         if let Some(title) = &ticket.fields.title {
             for id in bare_ids(title) {
-                errors.extend(bare(moved, &format!("{path}: title"), id));
+                errors.extend(bare(moved, &format!("{path}: title"), id, false));
             }
         }
         for (i, line) in ticket.fields.body.lines().enumerate() {
             for id in bare_ids(line) {
                 let at = format!("{path}:{}", ticket.fields.body_line + i);
-                errors.extend(bare(moved, &at, id));
+                errors.extend(bare(moved, &at, id, false));
             }
         }
     }
@@ -194,6 +201,7 @@ mod tests {
         let errors = check_bare_ids(&[t], &moved());
         assert_eq!(errors.len(), 2, "{errors:?}");
         assert!(errors.iter().all(|e| e.contains("crew#3701")), "{errors:?}");
+        assert!(errors[0].contains("drop the edge"), "{errors:?}");
     }
 
     #[test]

@@ -1288,13 +1288,16 @@ fn names_a_ticket(text: &str, known: &HashSet<&str>) -> bool {
         || names_prefixed(text, moved::CREW_PREFIX)
 }
 
-/// Whether `text` holds `prefix` followed by exactly four digits, ending a
-/// word (`game#1131`, not `crew#37011` or `crew#3701draft`).
+/// Whether `text` holds `prefix` followed by exactly four digits, as a
+/// word of its own (`game#1131`, not `crew#37011`, `crew#3701draft` or
+/// `xcrew#3701`).
 fn names_prefixed(text: &str, prefix: &str) -> bool {
+    let joined = |c: char| c.is_alphanumeric() || c == '_';
     text.match_indices(prefix).any(|(at, _)| {
         let id = at + prefix.len();
-        text.get(id..id + 4).is_some_and(is_four_digits)
-            && !text[id + 4..].starts_with(|c: char| c.is_alphanumeric() || c == '_')
+        !text[..at].ends_with(joined)
+            && text.get(id..id + 4).is_some_and(is_four_digits)
+            && !text[id + 4..].starts_with(joined)
     })
 }
 
