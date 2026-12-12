@@ -131,7 +131,8 @@ None.
 - In the engine, after that PR has merged:
   - the moved files and 3702 deleted from `tickets/open/`;
   - each moved id in `tools/moved-tickets.ron` as `"NNNN": "crew"`
-    (3702 too: its id must read as gone);
+    and 3702 as `"3702": "retired"` (its id must read as gone, and has
+    no `crew#` form: the lint says to drop it);
   - 3707, 3711 and 3733 rewritten as above;
   - the text of every open engine ticket that names a moved id
     rewritten: the id becomes `crew#NNNN`, and an "Either order with

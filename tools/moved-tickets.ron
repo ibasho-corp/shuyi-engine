@@ -1,5 +1,6 @@
 // Each ticket that moved to a sibling repository, and the sibling it went to
-// (ticket 3756, ADR-0210): `"3701": "crew"` for Shuyi Crew. The ticket lint
+// (ticket 3756, ADR-0210): `"3701": "crew"` for Shuyi Crew, or `"retired"`
+// for one deleted as replaced, which went nowhere. The ticket lint
 // fails an open engine ticket that writes one of these ids bare, and says
 // the form to write (`crew#3701`). Ticket 3758 fills it.
 {}

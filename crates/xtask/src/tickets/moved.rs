@@ -14,7 +14,8 @@ use std::path::Path;
 
 use super::{Folder, Ticket, named_ids};
 
-/// Each moved ticket id and the sibling it went to: `{ "3701": "crew" }`.
+/// Each moved ticket id and the sibling it went to: `{ "3701": "crew" }`, or
+/// `"retired"` for one deleted as replaced, which went nowhere.
 pub const MOVED: &str = "tools/moved-tickets.ron";
 
 /// The prefix of a Shuyi Crew ticket.
@@ -22,6 +23,9 @@ pub const CREW_PREFIX: &str = "crew#";
 
 /// The siblings a ticket may move to: the word of its prefix, and its name.
 const SIBLINGS: &[(&str, &str)] = &[("crew", "Shuyi Crew")];
+
+/// The value of an id deleted as replaced: it has no form to write.
+const RETIRED: &str = "retired";
 
 /// The moved ids, each with the word of its sibling's prefix.
 pub type Moved = BTreeMap<String, String>;
@@ -43,7 +47,7 @@ pub fn parse(text: &str) -> Result<Moved, String> {
         if id.len() != 4 || !id.bytes().all(|b| b.is_ascii_digit()) {
             return Err(format!("{MOVED}: `{id}` is not a four-digit ticket id"));
         }
-        if sibling_name(sibling).is_none() {
+        if sibling != RETIRED && sibling_name(sibling).is_none() {
             let known: Vec<&str> = SIBLINGS.iter().map(|(word, _)| *word).collect();
             return Err(format!(
                 "{MOVED}: `{id}` moved to `{sibling}`, which is none of {known:?}"
@@ -71,6 +75,12 @@ pub fn crew_blocker(path: &str, dep: &str) -> String {
 /// The error for a moved id written bare, or `None` when `id` didn't move.
 fn bare(moved: &Moved, at: &str, id: &str) -> Option<String> {
     let word = moved.get(id)?;
+    if word == RETIRED {
+        return Some(format!(
+            "{at}: {id} was retired, replaced by other tickets ({MOVED}): drop it, or name \
+             what replaced it"
+        ));
+    }
     let name = sibling_name(word).unwrap_or(word);
     Some(format!(
         "{at}: write `{word}#{id}`: {id} moved to {name} ({MOVED})"
@@ -212,6 +222,20 @@ mod tests {
             bare_ids("3700-3701 and 2206"),
             ["2206", "3700", "3701"].into()
         );
+    }
+
+    /// A retired id names no sibling: the message says to drop it.
+    #[test]
+    fn a_retired_id_says_to_drop_it() {
+        let moved = parse(r#"{ "3702": "retired" }"#).unwrap();
+        let tickets = [with_body(Folder::Open, "After 3702.", &["3702"])];
+        let errors = check_bare_ids(&tickets, &moved);
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(
+            errors.iter().all(|e| e.contains("3702 was retired")),
+            "{errors:?}"
+        );
+        assert!(errors.iter().all(|e| !e.contains("crew#")), "{errors:?}");
     }
 
     #[test]

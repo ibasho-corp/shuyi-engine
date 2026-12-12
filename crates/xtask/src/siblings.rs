@@ -218,7 +218,9 @@ fn sentences(block: &str) -> Vec<&str> {
         if b == b'`' {
             let run = bytes[i..].iter().take_while(|&&c| c == b'`').count();
             code = match code {
-                None => Some(run),
+                // A run opens a span only if a run as long closes it later;
+                // an unmatched one is literal text.
+                None => closes_later(&bytes[i + run..], run).then_some(run),
                 Some(open) if open == run => None,
                 kept => kept,
             };
@@ -240,15 +242,33 @@ fn sentences(block: &str) -> Vec<&str> {
     found
 }
 
+/// Whether `rest` holds a run of exactly `run` backticks.
+fn closes_later(rest: &[u8], run: usize) -> bool {
+    let mut i = 0;
+    while i < rest.len() {
+        let len = rest[i..].iter().take_while(|&&c| c == b'`').count();
+        if len == run {
+            return true;
+        }
+        i += len.max(1);
+    }
+    false
+}
+
 /// Whether the last word of `before` (the text up to a `.`) is an
-/// abbreviation, whose `.` ends no sentence: one with a `.` inside (`e.g`,
-/// `i.e`) or one of [`ABBREVIATIONS`].
+/// abbreviation, whose `.` ends no sentence: single letters with a `.`
+/// between them (`e.g`, `i.e`), or one of [`ABBREVIATIONS`]. A file name or
+/// a version (`config.toml`, `1.2`) is not one.
 fn is_abbreviation(before: &str) -> bool {
     let word = before
         .rsplit(|c: char| c.is_whitespace() || c == '(')
         .next()
         .unwrap_or("");
-    word.contains('.') || ABBREVIATIONS.contains(&word.to_lowercase().as_str())
+    let letters = word.contains('.')
+        && word
+            .split('.')
+            .all(|part| part.len() == 1 && part.chars().all(char::is_alphabetic));
+    letters || ABBREVIATIONS.contains(&word.to_lowercase().as_str())
 }
 
 /// Words whose `.` ends no sentence.
@@ -382,11 +402,19 @@ fn files_under(path: &Path, hidden: bool) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(path) else {
         return files;
     };
-    let mut entries: Vec<_> = entries.flatten().map(|e| e.path()).collect();
-    entries.sort();
-    for entry in entries {
+    let mut entries: Vec<_> = entries
+        .flatten()
+        .filter_map(|e| Some((e.path(), e.file_type().ok()?)))
+        .collect();
+    entries.sort_by(|a, b| a.0.cmp(&b.0));
+    for (entry, kind) in entries {
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        if entry.is_dir() {
+        // A link to a folder is not followed: a link to its own parent would
+        // walk forever, and what it points at in the tree is read there.
+        if kind.is_symlink() && entry.is_dir() {
+            continue;
+        }
+        if kind.is_dir() {
             let skip = SKIPPED.contains(&name)
                 || name == ".git"
                 || (!hidden && name.starts_with('.'))
@@ -570,6 +598,37 @@ mod tests {
             sentences("A, e.g. b. Then c, etc. and d. End"),
             ["A, e.g. b.", "Then c, etc. and d.", "End"]
         );
+    }
+
+    /// An unmatched backtick run and a dotted file name hide no sentence's
+    /// end.
+    #[test]
+    fn an_unmatched_run_or_a_file_name_ends_its_sentence() {
+        for (name, step) in [
+            (
+                "unmatched",
+                "If Shuyi Crew is installed, avoid the `` delimiter. Run shuyi-crew status.",
+            ),
+            (
+                "file",
+                "If Shuyi Crew is installed, read config.toml. Run shuyi-crew status.",
+            ),
+        ] {
+            assert_eq!(skill(name, step).len(), 1, "{step}");
+        }
+        assert_eq!(
+            sentences("Read v1.2. Then a.k.a. this. End"),
+            ["Read v1.2.", "Then a.k.a. this.", "End"]
+        );
+    }
+
+    /// A link to a folder is not followed.
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_folder_is_not_followed() {
+        let tree = Tree::new("link", &[("scripts/a.sh", "echo\n")]);
+        std::os::unix::fs::symlink(".", tree.0.join("scripts/.a")).unwrap();
+        assert_eq!(run(&tree.0), Vec::<String>::new());
     }
 
     /// A hidden action is read; another checkout inside the tree is not.

@@ -78,7 +78,9 @@ which stay the protocol when Shuyi Crew isn't installed.
 **6. Ticket ids.** A Shuyi Crew ticket is written `crew#NNNN` in this
 repository, as a game ticket is `game#NNNN`. The tickets that move keep
 their numbers; [`tools/moved-tickets.ron`](../../tools/moved-tickets.ron)
-lists each one with its sibling (`"3701": "crew"`), and 3758 fills it.
+lists each one with its sibling (`"3701": "crew"`), or `"retired"` for
+one deleted as replaced (3702), which has no form to write; 3758 fills
+it.
 The ticket lint (`crates/xtask/src/tickets/moved.rs`):
 
 - fails a `crew#` id in an engine ticket's `blocked_by`;
