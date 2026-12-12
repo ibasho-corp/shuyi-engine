@@ -226,6 +226,7 @@ unticked with "(not done: moved to NNNN)".
 ## Progress
 
 - Steps 3–7 done: `tools/moved-tickets.ron` and `tickets/moved.rs`, the `crew#` rules in `tickets.rs`, `crew#` in `links.rs`, `cargo xtask check-siblings` (`siblings.rs`) in `gates --fast` and CI's `tickets` job; xtask tests pass. Next: the ADR (step 1).
+- Steps 1, 2 and 8 done: ADR-0210, `AGENTS.md`, `docs/ROADMAP.md`, the docs map row, `tickets/README.md`, `write-ticket`. Next: gates, then archive.
 
 ## Completion notes
 

@@ -55,6 +55,16 @@ ticket (`github.com/ibasho-corp/visions-of-shuyi/tree/main/tickets`): for
 example 0804 (Nick's Chapter 1 playtest), 1102–1118 (the carve) and 1131
 (the code moving here).
 
+**Ticket ids of other repositories** are written with their prefix:
+`game#NNNN` for the game's, and `crew#NNNN` for Shuyi Crew's
+(`github.com/ibasho-corp/shuyi-crew`, ADR-0210). A `crew#` id is never a
+blocker: the engine never waits on Shuyi Crew, and the ticket lint fails
+one in `blocked_by`. The tickets that moved to Shuyi Crew kept their
+numbers and are listed in
+[`tools/moved-tickets.ron`](../tools/moved-tickets.ron); an open ticket
+writes them `crew#NNNN`, and the lint fails a bare one. Done tickets
+are history and keep their bare ids.
+
 ## Model and effort guidance
 
 Each ticket's `model` line names both recommended alternatives, Claude first
@@ -94,7 +104,7 @@ tier: 1              # 0 | 1 | 2 | 3: the tiers below
 model: opus-5.5 / gpt-6.1-sol # choose one complete pair above
 effort: high         # low | medium | high | xhigh | max
 status: todo         # todo | in-progress | blocked | done
-blocked_by: ["2002", "game#1131"]  # this repo's ids, or game#NNNN for the game's
+blocked_by: ["2002", "game#1131"]  # this repo's ids, or game#NNNN for the game's; never crew#NNNN
 nick_input: none     # none | decision | setup | sign-off
 completed:           # YYYY-MM-DD when done
 touches: ["registry:pack-version", "crates/ui/**"]  # optional
