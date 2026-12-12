@@ -343,7 +343,7 @@ pub struct GameProgram {
     /// `cargo build` and `cargo test` do: from the workspace's manifest,
     /// with no `-p`, so cargo turns on each crate's features as it does
     /// for the whole workspace, and reuses the crates those builds made in
-    /// place of compiling them again with other features (ticket 3932).
+    /// place of compiling them again with other features.
     /// Its program's name must then be the only one of its kind in the
     /// workspace. None builds the package alone, with `-p`.
     pub workspace: Option<String>,
