@@ -80,7 +80,9 @@ None.
   `docs_rules.rs`'s `base_of` names) and `HEAD`, computed with `git
   merge-base` as its `changed_files` does, so a `main` that moved on
   isn't compared: a property removed or renamed, its `type` changed, a
-  new name in `required`, or an `enum` value added or removed (a reader
+  name added to or removed from `required` (a field no longer always
+  written fails a reader that requires it), or an `enum` value added or
+  removed (a reader
   validating against the old schema would refuse a new value, such as
   a new `doubt` kind), compared recursively through `properties`,
   `items`, `$defs` and `$ref`, and `anyOf` for an `Option`. A new
@@ -157,12 +159,15 @@ None.
 ## Tests required
 
 - Unit: the schema diff (a property removed, renamed, retyped, made
-  required, an `enum` value added: breaks; a new optional property:
-  not); the base read at the merge base, not at a `main` that moved; the `Ticket commands:`
+  required, dropped from `required` (`conflicts` no longer writing
+  `together` when false, its type unchanged), an `enum` value added:
+  breaks; a new optional property: not); the base read at the merge base, not at a `main` that moved; the `Ticket commands:`
   line read from notes.
 - Integration: each command's `--json` against its schema file, on the
-  repository's own tickets; `next-id ticket 37 --dry-run --count 3`'s
-  stdout.
+  repository's own tickets (none depends on a block's free numbers);
+  `next-id ticket 37 --dry-run --count 3`'s stdout in a temporary
+  repository seeded with a few 37xx tickets, so the test doesn't fail
+  when this repository's block 37 fills up.
 
 ## Completion notes
 
