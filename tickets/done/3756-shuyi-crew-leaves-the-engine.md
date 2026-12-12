@@ -259,7 +259,7 @@ unticked with "(not done: moved to NNNN)".
   - The guard also reads `.mcp.json`, which the ticket lists, and a
     missing `tools/moved-tickets.ron` reads as empty (a fixture's tree);
     a test holds the repository's own to exist.
-  - The size passed the ticket's 900-line split point (`pr-size`: 1,132
+  - The size passed the ticket's 900-line split point (`pr-size`: 1,203
     counted lines, with the review's fixes) with the guard already finished and tested, so
     it lands here (`work-ticket` §3, *A split keeps finished work*).
 - **Handoff:** 3758 has a **From 3756 (done)** note: it fills
