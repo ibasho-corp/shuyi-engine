@@ -6,11 +6,11 @@
 // `Exclusive` resource, that resource's own support is at least 4.
 // Written by `cargo xtask conflict-report --write-precision`: do not edit.
 (
-    report: "2026-12-11",
+    report: "2026-12-12",
     reasons: [
         (kind: Exclusive, precision_permille: 162, support: 37),
         (kind: Word, precision_permille: 176, support: 17),
-        (kind: Score, precision_permille: 240, support: 150),
+        (kind: Score, precision_permille: 240, support: 125),
     ],
     exclusive: [
         (resource: "registry:api-listing", precision_permille: 500, support: 4),
