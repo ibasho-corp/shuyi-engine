@@ -252,6 +252,10 @@ unticked with "(not done: moved to NNNN)".
   - `tools/sound-parity/footprint.ron` quotes the fast-gates test that
     lists the gates; its quote now has `siblings` (the give-up test
     held it).
+  - From the review: the guard reads all of `scripts/` and
+    `.github/actions/` (what the workflows run), not only
+    `scripts/git-hooks/`, and holds each sentence of a skill step that
+    names them to its own opening, not only the step's first.
   - The guard also reads `.mcp.json`, which the ticket lists, and a
     missing `tools/moved-tickets.ron` reads as empty (a fixture's tree);
     a test holds the repository's own to exist.

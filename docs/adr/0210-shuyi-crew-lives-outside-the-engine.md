@@ -95,11 +95,12 @@ wait on one.
 
 **7. The guard** (rule 14): `cargo xtask check-siblings`
 (`crates/xtask/src/siblings.rs`) fails a mention of them in
-`.github/workflows/`, `scripts/git-hooks/`, `crates/xtask/src/gates.rs`,
+`.github/workflows/`, `.github/actions/`, `scripts/` (git's hooks and
+the scripts the workflows run), `crates/xtask/src/gates.rs`,
 `.mcp.json`, `.codex/config.toml` or `.claude/settings.json`'s `hooks`;
 a skill's sentence (in `.claude/skills/` or `skills/`) that names them
-without its opening, or that goes on to "otherwise", "else", "if not"
-or "install"; and a `crates/work` folder or a `Cargo.toml` naming
+without its own opening, even after an optional one in the same step,
+or a step that goes on to "otherwise", "else", "if not" or "install"; and a `crates/work` folder or a `Cargo.toml` naming
 `shuyi-work`, `shuyi-crew` or `shuyi-crew-plan`. It is a gate of `cargo
 xtask gates --fast`, so the pre-push hook runs it, and a step of CI's
 `tickets` job. It also keeps anyone from starting ADR-0187's in-engine

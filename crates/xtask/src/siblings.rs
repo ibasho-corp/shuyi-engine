@@ -22,9 +22,10 @@ use std::path::{Path, PathBuf};
 const NO_MENTION: &[(&str, &str)] = &[
     (".github/workflows", "a CI job runs on every PR"),
     (
-        "scripts/git-hooks",
-        "git runs its hooks, whatever the harness",
+        "scripts",
+        "git's hooks, the workflows and the gates run these scripts",
     ),
+    (".github/actions", "the workflows run these actions"),
     (
         "crates/xtask/src/gates.rs",
         "the gates are the engine's review",
@@ -155,38 +156,74 @@ fn names(text: &str) -> (bool, bool) {
 }
 
 /// The blocks of a skill's Markdown (a list item or a paragraph of its own)
-/// that name them without the opening for each one, or that go on to what
-/// to do without them. Each with its first line and why.
+/// in which a sentence names them without opening with the condition for
+/// each one it names, or that go on, after an opening, to what to do
+/// without them. Each with its first line and why. Every sentence is held
+/// to it, not only the block's first: a later sentence that names them
+/// unconditionally would make the step required.
 fn check_skill(text: &str) -> Vec<(usize, String)> {
     blocks(text)
         .into_iter()
-        .filter_map(|(line, block)| {
-            let named = names(&block.to_lowercase());
-            if named == (false, false) {
-                return None;
-            }
-            let opening = OPENINGS
-                .iter()
-                .find(|(crew, studio, _)| (*crew, *studio) == named)
-                .map(|(_, _, opening)| *opening)?;
-            let why = match block.strip_prefix(opening) {
-                None => format!(
-                    "names Shuyi Crew or Shuyi Studio in a step every session follows: open it \
-                     with \"{opening}\" (ADR-0210)"
-                ),
-                Some(rest) => {
-                    let rest = rest.to_lowercase();
-                    let word = OPTIONAL_ONLY.iter().find(|w| starts_a_word(&rest, w))?;
-                    format!(
-                        "says what to do without Shuyi Crew or Shuyi Studio (\"{word}\"), which \
-                         makes the step required: keep only \"{opening}\" and what to do with \
-                         them (ADR-0210)"
-                    )
-                }
-            };
-            Some((line, why))
-        })
+        .filter_map(|(line, block)| skill_block(&block).map(|why| (line, why)))
         .collect()
+}
+
+/// Why a skill's block fails, or `None` when it passes.
+fn skill_block(block: &str) -> Option<String> {
+    let mut opened = false;
+    for sentence in sentences(block) {
+        let named = names(&sentence.to_lowercase());
+        if named == (false, false) {
+            continue;
+        }
+        let opening = OPENINGS
+            .iter()
+            .find(|(crew, studio, _)| (*crew, *studio) == named)
+            .map(|(_, _, opening)| *opening)?;
+        if !sentence.starts_with(opening) {
+            return Some(format!(
+                "names Shuyi Crew or Shuyi Studio in a sentence every session follows: open \
+                 it with \"{opening}\" (ADR-0210)"
+            ));
+        }
+        opened = true;
+    }
+    if !opened {
+        return None;
+    }
+    // After the openings, nothing may say what to do without them.
+    let mut rest = block.to_lowercase();
+    for (_, _, opening) in OPENINGS {
+        rest = rest.replace(&opening.to_lowercase(), " ");
+    }
+    let word = OPTIONAL_ONLY.iter().find(|w| starts_a_word(&rest, w))?;
+    Some(format!(
+        "says what to do without Shuyi Crew or Shuyi Studio (\"{word}\"), which makes the \
+         step required: keep only the opening and what to do with them (ADR-0210)"
+    ))
+}
+
+/// The sentences of `block`: it splits after a `.`, `?` or `!` followed by a
+/// space, outside `` `code` `` (`shuyi-crew.ron` and `a. b` in code stay
+/// whole).
+fn sentences(block: &str) -> Vec<&str> {
+    let mut found = Vec::new();
+    let mut start = 0;
+    let mut code = false;
+    let bytes = block.as_bytes();
+    for (i, &b) in bytes.iter().enumerate() {
+        match b {
+            b'`' => code = !code,
+            b'.' | b'?' | b'!' if !code && bytes.get(i + 1) == Some(&b' ') => {
+                found.push(block[start..=i].trim());
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    found.push(block[start..].trim());
+    found.retain(|s| !s.is_empty());
+    found
 }
 
 /// The blocks of Markdown `text`, each with its first line: a list item
@@ -452,6 +489,39 @@ mod tests {
         ] {
             assert_eq!(skill(name, step), Vec::<String>::new(), "{step}");
         }
+    }
+
+    /// Each sentence that names them opens with its own condition: a later
+    /// one can't make the step required.
+    #[test]
+    fn a_later_sentence_naming_them_needs_its_own_opening() {
+        let later = "If Shuyi Crew is installed, run `shuyi-crew status`. Then run \
+                     `shuyi-crew land` before pushing.";
+        assert_eq!(skill("later", later).len(), 1);
+        let both = "If Shuyi Crew is installed, run `shuyi-crew status`. If Shuyi Studio is \
+                    installed, run `shuyi-studio check`.";
+        assert_eq!(skill("both-later", both), Vec::<String>::new());
+        let after = "If Shuyi Crew is installed, run `shuyi-crew status`. Otherwise, ask.";
+        assert_eq!(skill("after", after).len(), 1);
+        assert_eq!(
+            sentences("Run `a. b` now. Then `shuyi-crew.ron`? Yes! End"),
+            ["Run `a. b` now.", "Then `shuyi-crew.ron`?", "Yes!", "End"]
+        );
+    }
+
+    #[test]
+    fn an_action_or_a_script_naming_them_fails() {
+        let found = errors(
+            "scripts",
+            &[
+                (
+                    ".github/actions/a/action.yml",
+                    "runs:\n  using: shuyi-crew\n",
+                ),
+                ("scripts/pr-title.sh", "shuyi-studio x\n"),
+            ],
+        );
+        assert_eq!(found.len(), 2, "{found:?}");
     }
 
     #[test]
