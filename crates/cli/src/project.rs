@@ -338,6 +338,19 @@ pub struct GameProgram {
     pub features: Vec<String>,
     /// Arguments before the command's.
     pub args: Vec<String>,
+    /// The folder of the cargo workspace it is a member of, from the
+    /// project's folder (`"../.."`), to build it as that workspace's own
+    /// `cargo build` and `cargo test` do: from the workspace's manifest,
+    /// with no `-p`, so cargo turns on each crate's features as it does
+    /// for the whole workspace, and reuses the crates those builds made in
+    /// place of compiling them again with other features.
+    /// It needs the program named (`bin` or `example`), and that name the
+    /// only one of its kind in the workspace, and a workspace whose plain
+    /// `cargo build` builds every member (no root package and no
+    /// `default-members`), and the package named by its plain name, not a
+    /// package spec (`game@1.2.3`). Without a program's name, or with a
+    /// spec, the package is built alone, with `-p`, as with None.
+    pub workspace: Option<String>,
 }
 
 impl GameProgram {
@@ -358,10 +371,23 @@ impl GameProgram {
     }
 
     /// `first`, then the arguments that pick the program and its
-    /// features.
+    /// features: in its package alone, or in its whole workspace
+    /// ([`Self::workspace`]), where a feature is its package's.
     fn selected(&self, first: &[&str]) -> Vec<String> {
         let mut out: Vec<String> = first.iter().map(|s| (*s).to_owned()).collect();
-        out.extend(["-p".to_owned(), self.package.clone()]);
+        // Without its program's name, cargo would pick a program among
+        // all the members, maybe another's; and a feature is qualified by
+        // a package's plain name, not a package spec (`game@1.2.3`).
+        let named = self.bin.is_some() || self.example.is_some();
+        let plain = !self.package.contains(['@', ':', '#', '/']);
+        let workspace = self.workspace.as_ref().filter(|_| named && plain);
+        match workspace {
+            Some(dir) => {
+                let manifest = format!("{}/Cargo.toml", dir.trim_end_matches(['/', '\\']));
+                out.extend(["--manifest-path".to_owned(), manifest]);
+            }
+            None => out.extend(["-p".to_owned(), self.package.clone()]),
+        }
         if let Some(bin) = &self.bin {
             out.extend(["--bin".to_owned(), bin.clone()]);
         }
@@ -369,7 +395,24 @@ impl GameProgram {
             out.extend(["--example".to_owned(), example.clone()]);
         }
         if !self.features.is_empty() {
-            out.extend(["--features".to_owned(), self.features.join(",")]);
+            let features: Vec<String> = match workspace {
+                // Each of cargo's features, which a string may hold several
+                // of, split by commas or white space as cargo splits them;
+                // one already a package's (`game/tools`) stays as it is.
+                Some(_) => (self.features.iter())
+                    .flat_map(|list| list.split(|c: char| c == ',' || c.is_whitespace()))
+                    .filter(|feature| !feature.is_empty())
+                    .map(|feature| {
+                        if feature.contains('/') {
+                            feature.to_owned()
+                        } else {
+                            format!("{}/{feature}", self.package)
+                        }
+                    })
+                    .collect(),
+                None => self.features.clone(),
+            };
+            out.extend(["--features".to_owned(), features.join(",")]);
         }
         out
     }
@@ -1131,6 +1174,7 @@ mod tests {
             example: Some("toy".to_owned()),
             features: args(&["toy", "x"]),
             args: args(&["--first"]),
+            workspace: None,
         };
         assert_eq!(
             example.cargo_args("lang-status", &[]),
@@ -1165,6 +1209,61 @@ mod tests {
                 "--features",
                 "toy,x"
             ])
+        );
+        // In its workspace: from the workspace's manifest, its features
+        // its package's.
+        let member = GameProgram {
+            package: "game".to_owned(),
+            example: Some("tools".to_owned()),
+            features: args(&["tools", "x"]),
+            workspace: Some("../../".to_owned()),
+            ..GameProgram::default()
+        };
+        assert_eq!(
+            member.cargo_build_args(),
+            args(&[
+                "build",
+                "--manifest-path",
+                "../../Cargo.toml",
+                "--example",
+                "tools",
+                "--features",
+                "game/tools,game/x"
+            ])
+        );
+        assert_eq!(
+            member.cargo_args("check", &[])[..4],
+            args(&["run", "--quiet", "--manifest-path", "../../Cargo.toml"])
+        );
+        // Several features in one string, as cargo reads them: each its
+        // package's.
+        let listed = GameProgram {
+            features: args(&["tools, x", "y\tz\nother/w"]),
+            ..member.clone()
+        };
+        assert_eq!(
+            listed.cargo_build_args()[5..],
+            args(&["--features", "game/tools,game/x,game/y,game/z,other/w"])
+        );
+        // A package named by a spec, not its plain name: the package
+        // alone.
+        for spec in ["game@1.2.3", "game:1.2.3", "path+file:///g#1.2.3"] {
+            let versioned = GameProgram {
+                package: spec.to_owned(),
+                features: args(&["tools"]),
+                ..member.clone()
+            };
+            assert_eq!(versioned.cargo_build_args()[1..3], args(&["-p", spec]));
+        }
+        // Its program not named, cargo could pick another member's: the
+        // package alone.
+        let unnamed = GameProgram {
+            example: None,
+            ..member.clone()
+        };
+        assert_eq!(
+            unnamed.cargo_build_args(),
+            args(&["build", "-p", "game", "--features", "tools,x"])
         );
     }
 

@@ -10,7 +10,6 @@
 //! `import` and `bake`.
 
 use std::collections::BTreeMap;
-use std::process::Command;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -772,8 +771,7 @@ pub fn run_in_game_program(project: &Project, command: &str, args: &[String]) ->
     let Some(program) = &project.config.game else {
         return crate::contract::cli::no_game(command, args);
     };
-    let cargo = crate::cargo();
-    match Command::new(cargo)
+    match crate::cargo_command()
         .args(program.cargo_args(command, args))
         .current_dir(&project.root)
         .status()

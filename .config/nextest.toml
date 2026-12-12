@@ -14,14 +14,14 @@ fail-fast = false
 retries = 0
 slow-timeout = { period = "60s" }
 
-# The three tests that play hello-grid through `shuyi` build its tools as
-# the game's own `cargo build -p hello-grid` would: 22 units whose features
-# differ from the workspace's test build, and what sits on them, about
-# 170 s on a Windows runner. Run together, one builds and the others wait
-# on cargo's lock, each holding a test thread. One at a time, and first,
-# the wait holds no thread, and the build overlaps the rest (ticket 3925).
+# The three tests that play hello-grid through `shuyi` build its tools,
+# and the guard that reads the units of that build. Built from the
+# workspace (`workspace` in its shuyi.ron), the build compiles nothing the
+# workspace's test build has (ticket 3932), but each still runs cargo,
+# which waits on cargo's lock while another holds it. One at a time, and
+# first, the wait holds no thread (ticket 3925).
 [[profile.ci.overrides]]
-filter = 'binary_id(shuyi-cli::it) & (test(=mcp::an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it) | test(/^preview::a_visitor_plays_hello_grid_/))'
+filter = 'binary_id(shuyi-cli::it) & (test(=mcp::an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it) | test(/^preview::a_visitor_plays_hello_grid_/) | test(=builds::the_workspaces_games_build_their_tools_from_its_test_build))'
 test-group = "hello-grid-build"
 priority = 100
 

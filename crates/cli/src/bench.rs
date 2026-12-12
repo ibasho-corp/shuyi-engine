@@ -627,7 +627,7 @@ impl Built {
         let config = config.into_iter().flat_map(|c| ["--config".to_owned(), c]);
         args.splice(1..1, profile.into_iter().chain(config));
         eprintln!("bench: building the game's tool program (profile {PROFILE})");
-        let output = Command::new(crate::cargo())
+        let output = crate::cargo_command()
             .args(&args)
             .current_dir(&project.root)
             .stderr(std::process::Stdio::inherit())

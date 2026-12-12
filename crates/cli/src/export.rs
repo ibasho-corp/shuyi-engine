@@ -713,7 +713,7 @@ impl ExportCx {
             Some(object) => self.rustc_args(triple, object),
             None => self.cargo_args(triple),
         };
-        let mut cargo = Command::new(crate::cargo());
+        let mut cargo = crate::cargo_command();
         cargo.args(&args).current_dir(&self.root);
         self.content_env(&mut cargo);
         if self.release {

@@ -26,7 +26,6 @@
 //! build is safe.
 
 use std::fmt::Write as _;
-use std::process::Command;
 
 use super::{DEBUG_FEATURES, ENGINE_DEBUG_FEATURES, ExportCx, ExportError, Exporter, paths};
 
@@ -373,7 +372,7 @@ pub fn encoded_flags(release: bool, rustflags: &[&str]) -> Option<String> {
 /// resolves them.
 fn resolve(cx: &ExportCx, build: &[String], rustflags: &[&str]) -> Result<Vec<Node>, ExportError> {
     let args = tree_args(build)?;
-    let mut cargo = Command::new(crate::cargo());
+    let mut cargo = crate::cargo_command();
     cargo.args(&args).current_dir(&cx.root);
     if let Some(flags) = encoded_flags(cx.release, rustflags) {
         cargo.env(paths::ENCODED, flags);

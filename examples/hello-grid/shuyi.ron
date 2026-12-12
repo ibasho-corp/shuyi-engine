@@ -32,8 +32,11 @@
 
     // The game's tool program, for the commands that run the game:
     // `frame-png`, `lang-status`, `font-atlas` (which reads the game's text)
-    // and the contract's `check`, `run`, `scene` and the rest.
-    game: (package: "hello-grid", example: "tools", features: ["tools"]),
+    // and the contract's `check`, `run`, `scene` and the rest. Built from
+    // the engine's workspace (`workspace`), with the features its `cargo
+    // build` and `cargo test` turn on, so it reuses their crates (ticket 3932).
+    game: (package: "hello-grid", example: "tools", features: ["tools"],
+           workspace: "../.."),
 
     // The folder of its files, which `cargo shuyi run --watch` lays over the
     // embedded ones.
