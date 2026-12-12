@@ -17,9 +17,6 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The words that name them as commands or packages, lower-cased.
-const COMMANDS: &[&str] = &["shuyi-crew", "shuyi-studio"];
-
 /// Files and folders that may never name them: each runs on every change of
 /// the engine, so a mention there makes the engine wait on them.
 const NO_MENTION: &[(&str, &str)] = &[
@@ -128,10 +125,7 @@ fn check_settings(root: &Path) -> Vec<String> {
         Ok(v) => v,
         Err(e) => return vec![format!("{CLAUDE_SETTINGS}: {e}")],
     };
-    let hooks = settings
-        .get("hooks")
-        .map(ToString::to_string)
-        .unwrap_or_default();
+    let hooks = settings.get("hooks").map_or_default(ToString::to_string);
     if lines_naming(&hooks).is_empty() {
         Vec::new()
     } else {
@@ -153,7 +147,8 @@ fn lines_naming(text: &str) -> Vec<(usize, String)> {
         .collect()
 }
 
-/// Whether lower-cased `text` names Shuyi Crew, and Shuyi Studio.
+/// Whether lower-cased `text` names Shuyi Crew, and Shuyi Studio: by name
+/// (`shuyi crew`) or as a command or package (`shuyi-crew`, `shuyi-studio`).
 fn names(text: &str) -> (bool, bool) {
     let flat = text.replace('-', " ");
     (flat.contains("shuyi crew"), flat.contains("shuyi studio"))

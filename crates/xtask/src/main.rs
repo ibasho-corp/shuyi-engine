@@ -676,9 +676,7 @@ fn main() -> ExitCode {
             report("check-imports", &imports::run(&root), &[])
         }
         Some("lint-copy") if args.len() == 1 => report("lint-copy", &lint_copy::run(&root), &[]),
-        Some("check-siblings") if args.len() == 1 => {
-            report("check-siblings", &siblings::run(&root), &[])
-        }
+        Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
         Some("check-targets") if args.len() == 1 => {
             report("check-targets", &targets::run(&root), &[])
         }

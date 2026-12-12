@@ -251,19 +251,7 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, game: &GameSour
             done: HashSet::new(),
         }
     };
-    let moved = moved::read(repo_root).unwrap_or_else(|e| {
-        report.errors.push(e);
-        moved::Moved::new()
-    });
-    report
-        .errors
-        .extend(moved::check_bare_ids(&tickets, &moved));
-    let (errors, warnings) = check_blocked_by_exists(&tickets, &game_tickets, &moved);
-    report.errors.extend(errors);
-    report.warnings.extend(warnings);
-    report
-        .errors
-        .extend(check_blocked_with_done_blockers(&tickets, &game_tickets));
+    check_blockers(repo_root, &tickets, &game_tickets, &mut report);
 
     if let Some(pr) = pr {
         match pr::lint_kind(pr, &tickets, || changed_files(repo_root, base)) {
@@ -1033,6 +1021,23 @@ fn check_unique_ids(tickets: &[Ticket]) -> Vec<String> {
         }
     }
     errors
+}
+
+/// The checks of what tickets name as blockers and of moved ids: each
+/// `blocked_by` id exists and isn't Shuyi Crew's, no open ticket writes a
+/// moved id bare (ADR-0210), and no ticket is `blocked` on done blockers.
+fn check_blockers(repo_root: &Path, tickets: &[Ticket], game: &GameTickets, report: &mut Report) {
+    let moved = moved::read(repo_root).unwrap_or_else(|e| {
+        report.errors.push(e);
+        moved::Moved::new()
+    });
+    report.errors.extend(moved::check_bare_ids(tickets, &moved));
+    let (errors, warnings) = check_blocked_by_exists(tickets, game, &moved);
+    report.errors.extend(errors);
+    report.warnings.extend(warnings);
+    report
+        .errors
+        .extend(check_blocked_with_done_blockers(tickets, game));
 }
 
 /// Every `blocked_by` id is a ticket of this repository, or a `game#NNNN`

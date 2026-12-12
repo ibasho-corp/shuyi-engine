@@ -25,6 +25,14 @@ ADR-0187), teaches the ticket lint `crew#NNNN` ids and
 waits on Shuyi Crew. 3757 creates the repository. This ticket moves the
 tickets.
 
+**From 3756 (done):** ADR-0210 records it, and `tools/moved-tickets.ron`
+is there, empty (`{}`): this ticket fills it. `cargo xtask
+check-siblings` (in `gates --fast`) fails a skill sentence that names
+Shuyi Crew or Shuyi Studio unless it opens "If Shuyi Crew is
+installed," (or the Studio or both form) and says nothing of what to do
+without them, so a step carved into `work-ticket` (step 4) that names
+Shuyi Crew takes that form, or doesn't name it.
+
 The placement of each ticket below comes from a read-only design review
 of 2026-12-03 (three surveys, a design, an adversarial check against the
 files), which sorted each studio ticket into Shuyi Crew, the engine, or
@@ -113,7 +121,7 @@ None.
   - **State:** each `refs/shuyi/…` becomes `refs/shuyi-crew/…`, and each
     `<git common dir>/shuyi/…` becomes `<git common dir>/shuyi-crew/…`
     (3703, 3704, 3709 and 3730 have them), so Shuyi Crew never writes
-    the engine's state (the ADR of 3756);
+    the engine's state (ADR-0210);
   - **Checks:** a criterion or test that names an engine-only gate
     (`cargo xtask check-layers`, `tools/layers.ron`, the book, the skill
     pack, the `run-gates` skill, the engine's golden tables) is

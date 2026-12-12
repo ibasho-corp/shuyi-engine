@@ -142,7 +142,7 @@ mod tests {
     }
 
     #[test]
-    fn the_repositorys_file_parses() {
+    fn the_moved_list_parses() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         assert!(root.join(MOVED).is_file());
         read(&root).unwrap();
@@ -185,6 +185,9 @@ mod tests {
     #[test]
     fn an_empty_list_reads_nothing() {
         let tickets = [with_body(Folder::Open, "after 3701", &[])];
-        assert!(check_bare_ids(&tickets, &Moved::new()).is_empty());
+        assert_eq!(
+            check_bare_ids(&tickets, &Moved::new()),
+            Vec::<String>::new()
+        );
     }
 }
