@@ -652,14 +652,11 @@ fn run(
             moved_looks = 0;
             let retrying = given_up.is_some();
             let before = opened_on.take().or_else(|| given_up.take());
-            let compared;
-            (current, compared) = streams.reopen(current.take(), before, &mut stall);
-            if started.built(inbox, &mut current, stats).is_err() {
+            let Ok(rebuilt) = started.rebuild(&streams, current.take(), before, &mut stall, inbox)
+            else {
                 return;
-            }
-            // A stream that won't start is one that didn't open: the next is
-            // compared with what this one was, and a device given up stays so.
-            opened_on = if current.is_some() { None } else { compared };
+            };
+            (current, opened_on) = rebuilt;
             retry.opened(current.is_some(), Instant::now());
             // Another default that didn't open leaves the device given up as it was.
             if retrying && current.is_none() {
@@ -710,6 +707,34 @@ impl Starts {
         } else {
             first_play(current, &mut self.ever, stats)
         })
+    }
+
+    /// [`Opener::reopen`], then [`built`](Self::built): the new stream, started
+    /// unless held, and the device to compare the next with while there is none. A
+    /// stream that won't start is one that didn't open: the next is compared with
+    /// what this one was, a device given up stays so, and the streams that never
+    /// played go on counting as that device's.
+    fn rebuild(
+        &mut self,
+        streams: &Opener<'_>,
+        current: Option<Playing>,
+        before: Option<cpal::Device>,
+        stall: &mut Stall,
+        inbox: &mpsc::Receiver<Order>,
+    ) -> Result<(Option<Playing>, Option<cpal::Device>), Closed> {
+        let kept = *stall;
+        let (mut now, compared) = streams.reopen(current, before, stall);
+        let opened = now.is_some();
+        self.built(inbox, &mut now, streams.stats)?;
+        if opened && now.is_none() {
+            *stall = kept;
+            stall.rebuilt(
+                streams.stats.callbacks.load(Ordering::Relaxed),
+                Instant::now(),
+            );
+        }
+        let compared = if now.is_some() { None } else { compared };
+        Ok((now, compared))
     }
 
     /// The output held, or let go: a stream built while it was held starts as a
