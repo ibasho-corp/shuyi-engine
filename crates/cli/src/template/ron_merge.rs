@@ -190,14 +190,14 @@ impl Merge<'_> {
                         self.nodes(b.value(), item.value(), &format!("{at}[id: {id}]"))?;
                         continue;
                     }
-                    let text = normalized(&self.other[item.span()]);
+                    let text = key_text(&self.other[item.span()]);
                     let there = base
                         .items()
                         .iter()
-                        .any(|b| normalized(&self.base[b.span()]) == text)
+                        .any(|b| key_text(&self.base[b.span()]) == text)
                         || added
                             .iter()
-                            .any(|a| normalized(&self.other[a.span()]) == text);
+                            .any(|a| key_text(&self.other[a.span()]) == text);
                     if !there {
                         added.push(item);
                     }

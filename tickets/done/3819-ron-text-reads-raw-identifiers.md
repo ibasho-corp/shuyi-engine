@@ -107,7 +107,8 @@ given, beside a string key `"Wall(1)"`, and `/r#Wall(1)` names it (a
 string key `"r#Wall(1)"` first, as before). The
 merger compares a struct's `id` by `key_text` too, so `id: r#Wall` is
 the `id` `Wall`, and compares two values it can't merge the same way
-(`Wall` and `r#Wall` agree, `true` and `r#true` don't).
+(`Wall` and `r#Wall` agree, `true` and `r#true` don't), and a list's
+items the same way: `[Wall]` gains no `r#Wall`.
 
 Deviations: the template merger's change, which the ticket didn't name:
 its fields compared the raw spelling, and a part writing `r#b` beside a

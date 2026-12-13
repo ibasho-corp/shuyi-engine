@@ -258,4 +258,9 @@ fn a_field_written_raw_merges_with_the_same_field_written_plain() {
         "[(id: Wall, a: [1, 2])]"
     );
     assert!(merge("(a: true)", "(a: r#true)").is_err());
+    // A list gains only the items it lacks, as `ron` reads them.
+    assert_eq!(
+        merge("[Wall]", "[r#Wall, r#true]").unwrap(),
+        "[Wall, r#true]"
+    );
 }
