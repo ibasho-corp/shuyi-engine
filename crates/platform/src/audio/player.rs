@@ -2452,6 +2452,11 @@ mod tests {
         let samples = SharedSamples::new(added(4));
         assert_eq!(backend.add_sound(&samples), Err(Unsupported.to_string()));
         backend.remove_sound(0);
+        assert_eq!(
+            backend.reached(&1),
+            None,
+            "it can't say: clocks run from the play"
+        );
     }
 
     #[test]

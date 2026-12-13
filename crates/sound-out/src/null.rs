@@ -4,8 +4,9 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use crate::firsts::Firsts;
 use crate::{Callback, OutputConfig};
 
 /// See the [module docs](self).
@@ -13,18 +14,39 @@ pub(crate) struct NullOutput {
     stop: Arc<AtomicBool>,
     held: Arc<AtomicBool>,
     thread: Option<JoinHandle<()>>,
+    firsts: Arc<Firsts>,
 }
 
 impl NullOutput {
     pub(crate) fn open(config: OutputConfig, callback: Callback) -> Self {
         let stop = Arc::new(AtomicBool::new(false));
         let held = Arc::new(AtomicBool::new(false));
+        let firsts = Arc::new(Firsts::new());
         let (thread_stop, thread_held) = (Arc::clone(&stop), Arc::clone(&held));
+        let thread_firsts = Arc::clone(&firsts);
         let thread = std::thread::Builder::new()
             .name("sound-null".to_owned())
-            .spawn(move || run(config, &callback, &thread_stop, &thread_held))
+            .spawn(move || {
+                run(
+                    config,
+                    &callback,
+                    &thread_stop,
+                    &thread_held,
+                    &thread_firsts,
+                );
+            })
             .ok();
-        Self { stop, held, thread }
+        Self {
+            stop,
+            held,
+            thread,
+            firsts,
+        }
+    }
+
+    /// When it first called the callback, and the callback first gave sound.
+    pub(crate) fn firsts(&self) -> (Option<Duration>, Option<Duration>) {
+        self.firsts.get()
     }
 
     pub(crate) fn hold(&self, on: bool) {
@@ -43,7 +65,13 @@ impl Drop for NullOutput {
     }
 }
 
-fn run(config: OutputConfig, callback: &Callback, stop: &AtomicBool, held: &AtomicBool) {
+fn run(
+    config: OutputConfig,
+    callback: &Callback,
+    stop: &AtomicBool,
+    held: &AtomicBool,
+    firsts: &Firsts,
+) {
     let channels = usize::from(config.channels.count());
     let frames = usize::try_from(config.frames.max(1)).unwrap_or(1);
     let mut block = vec![0; frames * channels];
@@ -58,6 +86,7 @@ fn run(config: OutputConfig, callback: &Callback, stop: &AtomicBool, held: &Atom
         }
         if let Ok(mut callback) = callback.try_lock() {
             callback(&mut block);
+            firsts.called(&block, &0, Instant::now());
         }
     }
 }

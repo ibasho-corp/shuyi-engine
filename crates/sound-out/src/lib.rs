@@ -17,6 +17,8 @@
 
 mod convert_impl;
 #[cfg(not(target_arch = "wasm32"))]
+mod firsts;
+#[cfg(not(target_arch = "wasm32"))]
 mod null;
 mod sys;
 #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
@@ -317,21 +319,21 @@ impl Output {
         std::time::Duration::ZERO
     }
 
-    /// How long after the output opened the system first called for samples, of any
-    /// of its streams, and first took samples that weren't silence: `None` until it
-    /// has. A device that wakes from a power save calls back late, and a sound asked
-    /// for at the open is heard that late. Nothing asks this but a probe; `None` and
-    /// `None` where there is no stream.
-    #[cfg_attr(
-        not(any(windows, target_os = "linux", target_os = "macos")),
-        allow(clippy::unused_self)
-    )]
+    /// How long after the output opened its callback was first called, by any of
+    /// the system's streams or by [`null`](Self::null)'s timer, and first gave
+    /// samples that weren't silence: each `None` until it has. A device that wakes
+    /// from a power save calls back late, and a sound asked for at the open is heard
+    /// that late. Nothing asks this but a probe; `None` and `None` on the web.
+    #[cfg_attr(target_arch = "wasm32", allow(clippy::unused_self))]
     pub fn firsts(&self) -> (Option<std::time::Duration>, Option<std::time::Duration>) {
-        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
-        if let Inner::System(output) = &self.inner {
-            return output.firsts();
+        match &self.inner {
+            #[cfg(not(target_arch = "wasm32"))]
+            Inner::Null(output) => output.firsts(),
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+            Inner::System(output) => output.firsts(),
+            #[cfg(target_arch = "wasm32")]
+            Inner::Web(_) => (None, None),
         }
-        (None, None)
     }
 
     /// The system's device and format its stream plays on, as the system names them:
@@ -437,6 +439,39 @@ mod tests {
         assert_eq!(count.load(Ordering::Acquire), held, "it stopped asking");
         output.resume();
         wait_for(&count, held);
+    }
+
+    /// The null output counts when it first called the callback, and when the
+    /// callback first gave sound: here only from its fourth call.
+    #[test]
+    fn the_null_output_says_when_it_first_called_and_first_sounded() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = Arc::clone(&calls);
+        let output = Output::null(CONFIG, move |out: &mut [i16]| {
+            if counted.fetch_add(1, Ordering::AcqRel) >= 3 {
+                out.fill(7);
+            }
+        });
+        let firsts = |done: &dyn Fn((Option<Duration>, Option<Duration>)) -> bool| {
+            let start = Instant::now();
+            loop {
+                let firsts = output.firsts();
+                if done(firsts) {
+                    return firsts;
+                }
+                assert!(start.elapsed() < Duration::from_secs(20), "{firsts:?}");
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+        let (call, _) = firsts(&|(call, _)| call.is_some());
+        assert!(call.is_some_and(|call| call > Duration::ZERO), "{call:?}");
+        let (again, sound) = firsts(&|(_, sound)| sound.is_some());
+        assert_eq!(again, call, "the first is kept");
+        assert!(
+            calls.load(Ordering::Acquire) >= 4,
+            "silent until the fourth"
+        );
+        assert!(sound > call, "{sound:?} after {call:?}");
     }
 
     /// Whatever the machine has, a device or none (as CI's have none), the caller gets

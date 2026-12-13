@@ -25,6 +25,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, OutputCallbackInfo, SampleFormat, SizedSample, Stream, StreamConfig};
 
 use crate::convert_impl::{Boundary, DeviceSample};
+use crate::firsts::Firsts;
 #[cfg(windows)]
 use crate::sys::raised::Raised;
 use crate::{Callback, OutputConfig, OutputError};
@@ -65,19 +66,12 @@ pub(crate) struct SystemOutput {
     stats: Arc<Stats>,
 }
 
-/// A moment [`Stats`] hasn't seen yet.
-const NOT_YET: u32 = u32::MAX;
-
 /// What a session of the output has been through, for a probe to read.
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub(crate) struct Stats {
-    /// When the output was opened: what the first callback's and the first sound's
-    /// moments are counted from.
-    opened: Instant,
-    /// The microseconds from [`opened`](Self::opened) to the first callback of any
-    /// stream, and to the first that carried sound, or [`NOT_YET`].
-    first_call_us: AtomicU32,
-    first_sound_us: AtomicU32,
+    /// When any of its streams first called back, and first carried sound, from the
+    /// output's open.
+    pub(crate) firsts: Firsts,
     /// How many times a stream was built after the first.
     pub(crate) rebuilds: AtomicU32,
     /// How many callbacks were silence, the mix's lock held elsewhere.
@@ -110,48 +104,7 @@ pub(crate) struct Stats {
     pub(crate) told: AtomicBool,
 }
 
-impl Default for Stats {
-    fn default() -> Self {
-        Self {
-            opened: Instant::now(),
-            first_call_us: AtomicU32::new(NOT_YET),
-            first_sound_us: AtomicU32::new(NOT_YET),
-            rebuilds: AtomicU32::default(),
-            silent: AtomicU32::default(),
-            dry: AtomicU32::default(),
-            raised: AtomicBool::default(),
-            device: Mutex::default(),
-            ahead_us: AtomicU32::default(),
-            callbacks: AtomicU32::default(),
-            frames: AtomicU32::default(),
-            xruns: AtomicU32::default(),
-            stalls: AtomicU32::default(),
-            error: Mutex::default(),
-            errors: AtomicU32::default(),
-            rebuilt: Mutex::default(),
-            gave_up: Mutex::default(),
-            told: AtomicBool::default(),
-        }
-    }
-}
-
 impl Stats {
-    /// Keeps `now` in `first`, unless an earlier moment is there: from the audio
-    /// thread, with no wait.
-    fn first(&self, first: &AtomicU32, now: Instant) {
-        let micros = now.saturating_duration_since(self.opened).as_micros();
-        let micros = u32::try_from(micros)
-            .unwrap_or(NOT_YET - 1)
-            .min(NOT_YET - 1);
-        let _ = first.compare_exchange(NOT_YET, micros, Ordering::Relaxed, Ordering::Relaxed);
-    }
-
-    /// How long after the output opened `first` was, if it has been.
-    fn since_open(first: &AtomicU32) -> Option<Duration> {
-        let micros = first.load(Ordering::Relaxed);
-        (micros != NOT_YET).then(|| Duration::from_micros(u64::from(micros)))
-    }
-
     /// The device was given up: [`GIVE_UP`] of its streams in a row stopped calling
     /// back before they had played.
     fn give_up(&self) {
@@ -247,16 +200,10 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
     // the callback, which CPAL drops on that thread.
     let mut raised: Option<Raised> = None;
     let mut dry = Dry::default();
-    // Whether this stream has called back yet, and carried sound yet.
-    let (mut called, mut sounded) = (false, false);
     device
         .build_output_stream::<T, _, _>(
             stream,
             move |out: &mut [T], info: &OutputCallbackInfo| {
-                if !called {
-                    called = true;
-                    stats.first(&stats.first_call_us, Instant::now());
-                }
                 stats.callbacks.fetch_add(1, Ordering::Relaxed);
                 stats.frames.fetch_add(
                     u32::try_from(out.len() / channels).unwrap_or(u32::MAX),
@@ -277,14 +224,11 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                 }
                 if let Ok(mut callback) = callback.try_lock() {
                     boundary.fill(out, &mut *callback);
-                    if !sounded && out.iter().any(|sample| *sample != silence) {
-                        sounded = true;
-                        stats.first(&stats.first_sound_us, Instant::now());
-                    }
                 } else {
                     stats.silent.fetch_add(1, Ordering::Relaxed);
                     out.fill(silence);
                 }
+                stats.firsts.called(out, &silence, Instant::now());
             },
             on_error,
             Some(OPEN),
@@ -469,10 +413,7 @@ impl SystemOutput {
     /// How long after the output opened its first callback came, and its first that
     /// carried sound, of any of its streams: each `None` until it has.
     pub(crate) fn firsts(&self) -> (Option<Duration>, Option<Duration>) {
-        (
-            Stats::since_open(&self.stats.first_call_us),
-            Stats::since_open(&self.stats.first_sound_us),
-        )
+        self.stats.firsts.get()
     }
 
     pub(crate) fn dry_callbacks(&self) -> u32 {

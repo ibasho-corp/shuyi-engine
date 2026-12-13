@@ -167,7 +167,8 @@ the device awake before the game runs isn't the engine's to do.
   Linux stream that never calls back (3350, 3360) is still built again soon. A
   stream that called back and stopped (3365's case) stalls after half a second
   as before. `Output::firsts` gives the first callback's and the first sound's
-  moments from the open, for the probe.
+  moments from the open, for the probe, of the system's output and of the null
+  output alike, so that it is tested on a machine with no device.
 - `crates/sound`: `Remote::reached(voice)`, whether the audio thread has taken
   the play that started a voice, from the queue's own counters.
 - `crates/platform`: a provided `Backend::reached(playing)` (`None` by
