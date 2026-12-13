@@ -787,3 +787,180 @@ fn verify_answers_as_the_cli_does() {
     assert_eq!(picked["ok"], true, "{picked}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A session whose scene's data is `{"frame": <frames run>}`, and which
+/// has no scene before frame `opens`: what an `until` reads change.
+struct Rising {
+    fake: FakeSession,
+    opens: u32,
+}
+
+impl Session for Rising {
+    fn play(&mut self, script: &crate::frame_png::Script) {
+        self.fake.play(script);
+    }
+
+    fn idle(&mut self, frames: u32) {
+        self.fake.idle(frames);
+    }
+
+    fn frame_count(&self) -> u32 {
+        self.fake.frame_count()
+    }
+
+    fn screens(&self) -> Vec<String> {
+        self.fake.screens()
+    }
+
+    fn quit_frame(&self) -> Option<u32> {
+        self.fake.quit_frame()
+    }
+
+    fn snapshot(&self) -> String {
+        self.fake.snapshot()
+    }
+
+    fn events(&self) -> Vec<crate::contract::session::Event> {
+        self.fake.events()
+    }
+
+    fn sounds(&self) -> Vec<crate::contract::session::Sound> {
+        self.fake.sounds()
+    }
+
+    fn scene(&self) -> Result<crate::contract::session::Scene, String> {
+        if self.fake.frames < self.opens {
+            return Err("no stage is open".to_owned());
+        }
+        let mut scene = self.fake.scene()?;
+        scene.data = json!({ "frame": self.fake.frames });
+        Ok(scene)
+    }
+}
+
+/// A [`Rising`] session at frame `at`, its scene there from `opens`.
+fn rising(at: u32, opens: u32) -> Rising {
+    let mut fake = FakeSession::on("stage", "");
+    fake.frames = at;
+    Rising { fake, opens }
+}
+
+#[test]
+fn an_until_that_matches_stops_at_the_matching_frame() {
+    let mut game = rising(4, 0);
+    let until = Until::new("/frame", json!(10));
+    let (answer, unnamed) = run_until(&mut game, &until, 100);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: true,
+            frame: 10
+        }
+    );
+    assert_eq!(game.fake.frames, 10, "no frame runs past the match");
+    assert_eq!(unnamed, None);
+    // Already equal: no frame runs.
+    let (answer, _) = run_until(&mut game, &until, 100);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: true,
+            frame: 10
+        }
+    );
+}
+
+#[test]
+fn an_until_that_never_matches_stops_at_max_frames() {
+    let mut game = rising(0, 0);
+    let until = Until::new("/frame", json!("never"));
+    let (answer, unnamed) = run_until(&mut game, &until, 25);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: false,
+            frame: 25
+        }
+    );
+    assert_eq!(unnamed, None, "the path named a value");
+}
+
+#[test]
+fn an_until_whose_path_names_nothing_says_so() {
+    let mut game = rising(0, 0);
+    let until = Until::new("/hero/landed", json!(true));
+    let (answer, unnamed) = run_until(&mut game, &until, 5);
+    assert_eq!(
+        answer,
+        UntilAnswer {
+            met: false,
+            frame: 5
+        }
+    );
+    let why = unnamed.unwrap();
+    assert!(why.contains("/hero/landed"), "{why}");
+    // A scene that opens on the way, with the value: no problem.
+    let mut game = rising(0, 3);
+    let (answer, unnamed) = run_until(&mut game, &Until::new("/frame", json!(4)), 10);
+    assert_eq!((answer.met, answer.frame, unnamed), (true, 4, None));
+}
+
+#[test]
+fn step_answers_its_until_and_refuses_a_lone_max_frames() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    ask(&mut host, Op::Start, json!({}));
+    let met = ask(
+        &mut host,
+        Op::Step,
+        json!({ "until": { "path": "/turn", "equals": 1 }, "max_frames": 30, "frames": 2 }),
+    );
+    assert_eq!(met["ok"], true, "{met}");
+    assert_eq!(met["result"]["until"], json!({ "met": true, "frame": 0 }));
+    assert_eq!(met["result"]["frames"], 2, "then the idle frames");
+    let unnamed = ask(
+        &mut host,
+        Op::Step,
+        json!({ "until": { "path": "/hero/z", "equals": 1 }, "max_frames": 3 }),
+    );
+    assert_eq!(unnamed["ok"], false, "{unnamed}");
+    assert_eq!(unnamed["code"], codes::NO_VALUE.0);
+    assert!(unnamed["error"].as_str().unwrap().contains("/hero/z"));
+    assert_eq!(
+        unnamed["result"]["until"]["frame"], 5,
+        "it ran, and says so"
+    );
+    for (input, says) in [
+        (json!({ "max_frames": 3 }), "max_frames"),
+        (
+            json!({ "until": { "path": "/turn", "equals": 1 } }),
+            "max_frames",
+        ),
+        (
+            json!({ "until": { "path": "turn", "equals": 1 }, "max_frames": 3 }),
+            "JSON Pointer",
+        ),
+    ] {
+        let refused = ask(&mut host, Op::Step, input);
+        assert_eq!(refused["code"], codes::WRONG_ARGUMENTS.0, "{refused}");
+        assert!(
+            refused["error"].as_str().unwrap().contains(says),
+            "{refused}"
+        );
+    }
+}
+
+proptest::proptest! {
+    /// The same `until` on the same session answers the same, and stops
+    /// at the first frame it matches or at `max_frames`.
+    #[test]
+    fn the_same_until_answers_the_same(at in 0u32..50, target in 0u32..120, max in 1u32..80) {
+        let until = Until::new("/frame", json!(target));
+        let (mut a, mut b) = (rising(at, 0), rising(at, 0));
+        let first = run_until(&mut a, &until, max);
+        proptest::prop_assert_eq!(&first, &run_until(&mut b, &until, max));
+        let met = (at..=at + max).contains(&target);
+        let frame = if met { target } else { at + max };
+        proptest::prop_assert_eq!(first.0, UntilAnswer { met, frame });
+    }
+}

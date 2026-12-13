@@ -180,6 +180,14 @@ colours or the frame's text.
    again, then plan. `new_problems` above 0 means the log gained a warning
    or an error: the limits name the first.
 
+   To wait for the game rather than guess a `wait`, step `until` a value
+   of the scene: `{ "script": …, "until": { "path": "/hero/landed",
+   "equals": true }, "max_frames": 600 }` runs frames after the script
+   until the scene's data there equals the value, and answers `until`:
+   `met` and the `frame` it stopped at (`met: false` once `max_frames`
+   ran). One call, not a `step` and a `scene` a guess; a path that names
+   nothing answers `SH0005`.
+
 9. **A running build, in its window.** The headless runs above test a
    change. To look at what only the window shows (the real renderer, its
    size, a stutter), attach to a debug build that is running:

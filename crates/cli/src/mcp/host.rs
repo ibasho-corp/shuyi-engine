@@ -20,7 +20,7 @@ use super::server::{Launch, Link};
 use super::{
     Answering, EventsInput, EventsOutput, FramePngCell, FramePngInput, FramePngOutput,
     KEPT_SNAPSHOTS, NoInput, PerfInput, PerfOutput, SceneInput, SessionSceneOutput, StartInput,
-    StartOption, StartOutput, StepInput, StepOutput, StopOutput, base64,
+    StartOption, StartOutput, StepInput, StepOutput, StopOutput, Until, UntilAnswer, base64,
 };
 use crate::codec::encode_png;
 use crate::contract::attach::Failed;
@@ -28,7 +28,9 @@ use crate::contract::codes::{self, Code};
 use crate::contract::import::Importers;
 use crate::contract::perf::{self, PerfRead};
 use crate::contract::run::{self, RunInput};
-use crate::contract::session::{Session, SessionInput, SessionPlayed, from_record, measured_start};
+use crate::contract::session::{
+    Session, SessionInput, SessionPlayed, at_pointer, from_record, measured_start,
+};
 use crate::contract::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
     export, import, lint, modules, new, playtest, replay, sfx, verify,
@@ -445,6 +447,7 @@ fn step(live: &mut Live, input: &StepInput) -> Answer<StepOutput> {
         ..RunInput::default()
     }
     .check();
+    let checked = checked.and_then(|()| check_until(input));
     if let Err(e) = checked.and_then(|()| run::check_actions(game, &input.script)) {
         return Answer::failed(Op::Step, codes::WRONG_ARGUMENTS, e);
     }
@@ -452,9 +455,18 @@ fn step(live: &mut Live, input: &StepInput) -> Answer<StepOutput> {
         return Answer::failed(Op::Step, code, e);
     }
     game.play(&input.script);
+    let until = input
+        .until
+        .as_ref()
+        .map(|until| run_until(game, until, input.max_frames));
     game.idle(input.frames);
     let (output, mut limits) = run::run_output(game);
     let mut output = StepOutput::from(output);
+    let mut unnamed = None;
+    if let Some((answer, never_named)) = until {
+        output.until = Some(answer);
+        unnamed = never_named;
+    }
     let (carried, answering) = (&mut live.carried, input.answer);
     let (new_problems, problem) = carried.problems(game);
     let events_at = carried.take_events(
@@ -476,7 +488,69 @@ fn step(live: &mut Live, input: &StepInput) -> Answer<StepOutput> {
         output.since = Some(events_at.min(log_at));
     }
     limits.extend(problem);
-    Answer::new(Op::Step, true, output, limits)
+    let answer = Answer::new(Op::Step, unnamed.is_none(), output, limits);
+    match unnamed {
+        // It ran, so it answers what it ran, with the path's problem.
+        Some(e) => {
+            let mut answer = answer.with_code(codes::NO_VALUE);
+            answer.error = Some(format!("until: {e}"));
+            answer
+        }
+        None => answer,
+    }
+}
+
+/// Whether `input`'s `until` and `max_frames` go together: an `until`
+/// runs at least one frame and at most `run::MAX_IDLE_FRAMES`, and
+/// `max_frames` is an `until`'s.
+fn check_until(input: &StepInput) -> Result<(), String> {
+    match (&input.until, input.max_frames) {
+        (None, 0) => Ok(()),
+        (None, _) => Err("max_frames: it is an `until`'s, and there is none".to_owned()),
+        (Some(_), 0) => Err("until: `max_frames`, the most frames it runs, is needed".to_owned()),
+        (Some(_), n) if n > run::MAX_IDLE_FRAMES => Err(format!(
+            "max_frames: at most {}, not {n}",
+            run::MAX_IDLE_FRAMES
+        )),
+        (Some(until), _) if !until.path.is_empty() && !until.path.starts_with('/') => Err(format!(
+            "until: `{}` is no JSON Pointer: one is empty, or starts with `/` (`/hero/x`)",
+            until.path
+        )),
+        (Some(_), _) => Ok(()),
+    }
+}
+
+/// Runs `game` a frame at a time until its scene's data at `until.path`
+/// equals `until.equals`, read before each frame and after the last, at
+/// most `max` frames: how it ended, and, if the path named no value on any
+/// frame read, why it named none on the last.
+fn run_until(game: &mut dyn Session, until: &Until, max: u32) -> (UntilAnswer, Option<String>) {
+    let (mut ran, mut named, mut why) = (0, false, String::new());
+    loop {
+        let read = game
+            .scene()
+            .and_then(|scene| at_pointer(&scene.data, &until.path).map(|v| *v == until.equals));
+        match read {
+            Ok(met) => {
+                named = true;
+                if met {
+                    let frame = game.frame_count();
+                    return (UntilAnswer { met, frame }, None);
+                }
+            }
+            Err(e) => why = e,
+        }
+        if ran == max {
+            break;
+        }
+        game.idle(1);
+        ran += 1;
+    }
+    let answer = UntilAnswer {
+        met: false,
+        frame: game.frame_count(),
+    };
+    (answer, (!named).then_some(why))
 }
 
 /// The session's `scene`, as one-off `scene` answers it, or with `answer:
