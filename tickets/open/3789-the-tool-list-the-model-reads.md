@@ -47,11 +47,12 @@ None.
 - The budget splits into what the model reads (names, descriptions,
   input schemas) and the rest, each a ratchet that only goes down,
   set to its measured size.
-- The script's definition is described in full once in each tool group
-  a client can select alone (`--tools`, e.g. `test` has `run` and `clip`
-  but not `step`); within a group, the other inputs say "as `<tool>`'s
-  `script`" in one line, naming a tool of the same group. A test fails
-  a reference to a tool outside its group.
+- Each tool that takes a script keeps a complete description of it,
+  since a client may list any tool without the others (`--tools`
+  groups, and clients such as Gemini that drop tools one by one): no
+  tool's input points at another's. The saving comes from shortening
+  that one description (one shared definition in the code, rendered into
+  each tool), measured in the model-read budget.
 - `EXPORT` describes its common case and `plan`; the closed-build
   options keep their text on their own fields, the "never proof"
   caveat on `detect_recipient`.

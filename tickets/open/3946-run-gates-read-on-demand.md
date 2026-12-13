@@ -64,7 +64,12 @@ None.
   for a Rust bump.
 - The `skill loaders` gate runs in `--fast` when a path under
   `.claude/skills/`, `.agents/skills/` or `skills/`, or the generator
-  `scripts/sync-agent-skills.ps1`, changed; the preamble goes.
+  `scripts/sync-agent-skills.ps1`, changed; the preamble goes. Today's
+  `Fast::IfChanged` (`crates/xtask/src/gates.rs`) matches one suffix,
+  and `Local::When` would gate full local runs too: add a fast-only
+  predicate (e.g. `Fast::IfTouches(fn(&[String]) -> bool)`, as
+  `touches_tutorial_steps` is written) covering those paths, and leave
+  full runs as they are.
 - `tickets/TEMPLATE.md`'s gates box becomes "`gates --fast` and the
   touched crates' clippy and tests pass locally". CI's result isn't a
   box (it can't be green before the push that ticks it); the PR reports
@@ -79,8 +84,8 @@ None.
 1. Split the file; fix the links (`cargo xtask check-links`).
 2. Grep `crates/xtask/src` for `run-gates` hints that name a section;
    point them at the reference files.
-3. Give the `skill loaders` gate its `Fast::IfChanged` (or the
-   equivalent the gates use) on those paths; delete the preamble.
+3. Add the fast-only path predicate and give it to the `skill loaders`
+   gate; delete the preamble.
 4. Edit *Before a push*; edit the template and the lint's accepted
    wordings (`crates/xtask/src/tickets*`).
 5. `pwsh -File scripts/sync-agent-skills.ps1 -Check`.

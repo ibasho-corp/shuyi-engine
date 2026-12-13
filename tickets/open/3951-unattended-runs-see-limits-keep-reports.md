@@ -52,21 +52,27 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   "You have about <time_box_minutes> minutes. No one will answer
   questions during this run: decide, and note what you assumed. If the
   environment blocks you (an install, the network, a tool failing),
-  write `PROBLEMS.md` in this folder saying what and how, then go on if
-  you can." 2525 adds its spend cap to the line.
+  write `PROBLEMS.md` in this folder, its first line one of `install`,
+  `network`, `tool`, `credential`, `docs` or `other`, then what and
+  how, then go on if you can. Name what is broken, never a secret or a
+  file's contents." 2525 adds its spend cap to the line.
 - `release-smoke-test` §3 sends it; §4's log gets *Reported by the
-  agent* (its `PROBLEMS.md`, and its last message's claims of what was
-  broken, with transcript lines), kept apart from the docs misses.
-- 2525's plan text: step 4 sends the line; step 7 also writes, beside
-  `eval-run.json` and not in it, a reports file holding `agent_report` (the last `result` text, or, when the agent was
-  stopped before one, its last assistant message that reports a
-  problem; a few KB) and `problems` (the `PROBLEMS.md`). They are free
-  text, not metrics: they never go into `eval-run.json` or the public
-  `eval-results` branch, whose public output 2525 limits to the
-  metrics Nick chose (or nothing), and 2525 publishes no transcript
-  without his word. They go in a separate file uploaded as a private
-  workflow artifact with a short retention, after step 8's key search,
-  and are published only if Nick says so.
+  agent*: the operator's reviewed summary of what the agent said was
+  broken (its `PROBLEMS.md` and its last message), with transcript
+  lines, kept apart from the docs misses. The raw `PROBLEMS.md` stays
+  outside the repository with the transcript, as §4 already keeps it;
+  only reviewed excerpts are committed.
+- 2525's plan text: step 4 sends the line. The repository is public,
+  so anyone signed in can download its artifacts (ADR-0111): no free
+  text the agent wrote leaves the runner by default. Before the project
+  is uploaded (`eval-project-<task>`), `PROBLEMS.md` and any other report
+  the agent wrote in the project are moved out of it and deleted with
+  the transcript. What survives is data, not text: `eval-run.json` gains
+  `problems`, the kinds the agent reported, each one of a fixed list
+  (`install`, `network`, `tool`, `credential`, `docs`, `other`) that the
+  run line names and the agent writes on each report's first line, and
+  `stopped_before_result` (no final `result` event). Keeping the text
+  itself, anywhere, waits on Nick's word, as 2525's transcripts do.
 - 2525's upload takes only a finalized record: step 8 writes a marker
   (or moves the files into the upload folder) once its key search has
   finished, and the always-run upload skips a run folder without it, so
@@ -91,8 +97,9 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
 
 - [ ] The smoke test's first message carries the run line, and its log
       template has *Reported by the agent*.
-- [ ] 2525's plan sends the line and keeps `agent_report` and
-      `problems`, scrubbed, private, and out of the public record.
+- [ ] 2525's plan sends the line, keeps the reported kinds and
+      `stopped_before_result` in `eval-run.json`, and takes every
+      agent-written report out of the project before its upload.
 - [ ] 2525's upload takes only a record whose key search finished.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

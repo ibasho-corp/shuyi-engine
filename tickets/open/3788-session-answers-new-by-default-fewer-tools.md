@@ -66,8 +66,15 @@ part for the session.
 - `attach` leaves the MCP tool list; `shuyi attach` stays on the CLI.
   `attach` can write a screenshot to a requested path
   (`crates/cli/src/contract/attach.rs`); the attached session's
-  `frame_png` gains the same destination option, so no MCP operation is
-  lost.
+  `frame_png` gains the same destination option. `attach` also answers
+  `suspended` and `focused` (`crates/cli/src/contract/attach.rs`), and
+  reads the log from `log_since` with numbered entries and `log_next`;
+  the attached session's tools don't today (`crates/cli/src/mcp/attached.rs`
+  drops the numbers and takes no cursor). The attached session's `step`
+  gains both: `suspended` and `focused` in its answer, and a
+  `log_since` input answered with numbered entries and `log_next`. No
+  MCP operation `attach` had is lost; a test calls each through the
+  session.
   `perf` on an attached session takes `follow` if `perf_follow` is
   wanted over MCP. The `no-build` and `link-*` codes' help points at
   `start` with `link`.
