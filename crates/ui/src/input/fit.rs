@@ -30,7 +30,7 @@
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
 
-use shuyi_assets::keymap::{ActionSet, ButtonChord, KeymapDef, PadKeys};
+use shuyi_assets::keymap::{ActionSet, ButtonChord, Chord, KeymapDef, PadKeys};
 use shuyi_assets::target::TargetProfile;
 
 use crate::ctx::GameData;
@@ -281,12 +281,75 @@ pub fn controls_fit<A: ActionSet>(
     out
 }
 
-/// A game's controls as `shuyi check --target` checks them, by target
-/// (`shuyi_cli::GameTools::controls`).
+/// A game's controls as `shuyi check --target` checks them, by target,
+/// and as `shuyi verify --guide` lists them (`shuyi_cli::GameTools::controls`).
 pub trait Controls {
     /// Every problem of the game's controls on the target `profile`
     /// describes ([`GameControls::fit`]).
     fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem>;
+
+    /// Each screen's actions with their default keys and buttons, from
+    /// the keymap file ([`GameControls::listed`]): what a play guide lists,
+    /// so it never drifts from the keymap. Empty, the default, when the
+    /// controls don't say.
+    fn listed(&self) -> Vec<ScreenKeys> {
+        Vec::new()
+    }
+}
+
+/// One screen's actions and their default keys and buttons, for a play
+/// guide ([`Controls::listed`]).
+///
+/// Kind 3 of ADR-0039: build it with [`ScreenKeys::new`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ScreenKeys {
+    /// The screen's [`name`](Screen::name).
+    pub screen: &'static str,
+    /// Its actions, in [`ActionSet::ALL`] order: those it declares, or
+    /// every one if it declares none.
+    pub actions: Vec<ActionKeys>,
+}
+
+impl ScreenKeys {
+    /// The screen named `screen`, with `actions`.
+    pub fn new(screen: &'static str, actions: Vec<ActionKeys>) -> Self {
+        Self { screen, actions }
+    }
+}
+
+/// One action's default keys and buttons, by their names in a keymap file
+/// (`Enter`, `Shift+Space`, `South`).
+///
+/// Kind 3 of ADR-0039: build it with [`ActionKeys::new`] and
+/// [`ActionKeys::with_buttons`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct ActionKeys {
+    /// The action's [name](ActionSet::name).
+    pub action: &'static str,
+    /// Its keys in the keymap's first layout, in file order, then its
+    /// [fixed keys](ActionSet::fixed_keys).
+    pub keys: Vec<String>,
+    /// Its controller buttons and button chords, in file order.
+    pub buttons: Vec<String>,
+}
+
+impl ActionKeys {
+    /// The action named `action`, on `keys`, with no buttons.
+    pub fn new(action: &'static str, keys: Vec<String>) -> Self {
+        Self {
+            action,
+            keys,
+            buttons: Vec::new(),
+        }
+    }
+
+    /// The same, on `buttons` too.
+    #[must_use]
+    pub fn with_buttons(self, buttons: Vec<String>) -> Self {
+        Self { buttons, ..self }
+    }
 }
 
 /// A game's keymap and its screens, for the check on every target.
@@ -316,6 +379,49 @@ impl<A: ActionSet> GameControls<A> {
     /// The screens listed, in order.
     pub fn screens(&self) -> &[ScreenActions<A>] {
         &self.screens
+    }
+
+    /// Each screen listed, in order, with its actions' default keys (the
+    /// keymap's first layout, then the fixed keys) and buttons (its `pad`
+    /// table), named as the keymap file names them: a play guide's
+    /// controls, which change when the file does. A layout's key that a
+    /// fixed key of another action of its group takes is left out: the
+    /// fixed one is what it does.
+    pub fn listed(&self) -> Vec<ScreenKeys> {
+        let layout = self.keymap.first_layout();
+        let keys_of = |action: A| -> Vec<String> {
+            let own = layout.map_or(&[][..], |layout| self.keymap.chords(layout, action));
+            let taken = |chord: &Chord| {
+                A::fixed_keys().iter().any(|&(fixed, other)| {
+                    fixed == *chord && other != action && other.group() == action.group()
+                })
+            };
+            let fixed = A::fixed_keys().iter().filter(|&&(_, a)| a == action);
+            own.iter()
+                .filter(|chord| !taken(chord))
+                .chain(fixed.map(|(chord, _)| chord))
+                .map(ToString::to_string)
+                .collect()
+        };
+        let buttons_of = |action: A| -> Vec<String> {
+            self.keymap
+                .buttons(action)
+                .iter()
+                .map(ToString::to_string)
+                .collect()
+        };
+        self.screens
+            .iter()
+            .map(|screen| {
+                let actions = A::ALL
+                    .iter()
+                    .copied()
+                    .filter(|a| screen.actions.as_ref().is_none_or(|d| d.contains(a)))
+                    .map(|a| ActionKeys::new(a.name(), keys_of(a)).with_buttons(buttons_of(a)))
+                    .collect();
+                ScreenKeys::new(screen.screen, actions)
+            })
+            .collect()
     }
 
     /// Every problem on `profile`'s target: a warning for each screen that
@@ -362,6 +468,10 @@ impl<A: ActionSet> GameControls<A> {
 impl<A: ActionSet> Controls for GameControls<A> {
     fn fit(&self, profile: &TargetProfile) -> Vec<FitProblem> {
         GameControls::fit(self, profile)
+    }
+
+    fn listed(&self) -> Vec<ScreenKeys> {
+        GameControls::listed(self)
     }
 }
 

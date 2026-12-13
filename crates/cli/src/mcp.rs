@@ -797,6 +797,7 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         (Op::Clip, _) => Access::writes("Make a GIF of the game's play", true),
         (Op::Compare, _) => Access::writes("Compare two values side by side", true),
         (Op::Crash, _) => Access::reads("Read a crash report"),
+        (Op::Verify, _) => Access::reads("Play and judge the game's scenarios"),
         // Each run is kept in the history, unless `no_history`.
         (Op::Playtest, _) => Access::writes("Playtest with the game's bots", false),
         // With `apply`, the stage's files are written over.
@@ -897,7 +898,8 @@ pub(crate) fn group(op: Op, session: bool) -> Group {
         | Op::Playtest
         | Op::Autobalance
         | Op::Clip
-        | Op::Compare => Group::Test,
+        | Op::Compare
+        | Op::Verify => Group::Test,
         Op::Export | Op::Doctor => Group::Ship,
     }
 }
@@ -1069,6 +1071,12 @@ const CRASH: &str = "Read a crash report (`crash-<when>.ron`, from the server's 
      (`<package>.debug`, from the same folder), to name each frame's function, file and line; \
      without it they are offsets into the program.";
 
+/// What `verify`'s tool does.
+const VERIFY: &str = "Play each scenario of the game's `play.ron` in a fresh headless game and \
+     judge its expectations on the `run` answer: ok only when all hold; a failure names the \
+     expectation, the value found and the frame. `guide`: the play guide as text instead \
+     (controls from the keymap, win, lose, scenarios); read it first.";
+
 /// What `attach`'s tool does.
 const ATTACH: &str = "Reach a game's debug build already running in its window, over the live link \
      (`address` and `token`: its log line `shuyi link: listening on ..., token ...`; the \
@@ -1214,6 +1222,7 @@ fn description(op: Op, session: bool) -> &'static str {
         (Op::Scene, true) => SESSION_SCENE,
         (Op::Replay | Op::Clip | Op::Compare, _) => replays(op),
         (Op::Crash, _) => CRASH,
+        (Op::Verify, _) => VERIFY,
         (Op::Playtest, _) => {
             "Each of the game's named bots (its `entrants`, or the game's choice) plays `tries` \
              tries of a `stage` (or `every_stage`) on every core; the game's checks say per bot \
@@ -1277,14 +1286,14 @@ fn description(op: Op, session: bool) -> &'static str {
 /// client that declared the extension (`mcp::tasks`): the tools that wait on
 /// a build of the game and then run it for minutes. `start` builds the
 /// game first (a cold build in a fresh worktree outlasts a client's
-/// timeout); `playtest` and `autobalance` play many runs; `bake` and
-/// `export` build a target. The others answer as they do today: `run`,
+/// timeout); `playtest`, `autobalance` and `verify` play many runs (a
+/// scenario each, for `verify`); `bake` and `export` build a target. The others answer as they do today: `run`,
 /// `check` and `replay` build the game too but play it once, and the
 /// session's tools play the game `start` built.
 pub fn tasked(op: Op) -> bool {
     matches!(
         op,
-        Op::Start | Op::Playtest | Op::Autobalance | Op::Bake | Op::Export
+        Op::Start | Op::Playtest | Op::Autobalance | Op::Verify | Op::Bake | Op::Export
     )
 }
 

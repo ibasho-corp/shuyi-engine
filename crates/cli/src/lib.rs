@@ -1,5 +1,5 @@
 //! Shuyi Engine's tools, `shuyi`: the tool contract's operations (`new`,
-//! `check`, `lint`, `modules`, `add`, `run`, `scene`, `replay`, `clip`, `compare`, `crash`, `playtest`, `autobalance`,
+//! `check`, `lint`, `modules`, `add`, `run`, `scene`, `replay`, `clip`, `compare`, `crash`, `verify`, `playtest`, `autobalance`,
 //! `import`, `bake`, `export`, `doctor`, `explain`, `docs`, `changes`, `attach`, each with `--json`; [`contract`]),
 //! the exporters `export` runs ([`export`]), the contract as
 //! an MCP server with a session (`mcp`, `mcp install`; [`mcp`]), and
@@ -24,7 +24,8 @@
 //! ([`template`]); the engine's skill pack, which `new` copies into a game
 //! and `check-skills` checks ([`skills`]); the notices a package carries
 //! ([`notices`]); and the pool of threads the slow
-//! ones play on ([`pool`]); and the seed and the trim of a repository's
+//! ones play on ([`pool`]); the expectations `verify`'s scenarios and the
+//! engine's skill examples judge answers by ([`expect`]); and the seed and the trim of a repository's
 //! worktrees' build output ([`worktrees`]), as `seed-target` and
 //! `trim-targets` (not operations of the contract: they act on the
 //! repository's other worktrees); and the refs on `origin` created by
@@ -59,6 +60,7 @@ pub mod codec;
 pub mod contract;
 #[cfg(feature = "corners")]
 pub mod corners;
+pub mod expect;
 pub mod export;
 pub mod font_atlas;
 pub mod frame_png;
@@ -130,6 +132,8 @@ pub mod prelude {
     pub use crate::contract::run::{RunInput, keys, run, run_at, scene, scene_at};
     pub use crate::contract::session::{Event, Headless, Scene, Session, SessionInput};
     pub use crate::contract::target::{Level, TargetCheck, engine_profiles, one_bit};
+    pub use crate::contract::verify::{VerifyInput, VerifyOutput, verify};
+    pub use crate::expect::Expect;
     pub use crate::frame_png::{Capture, Image, Painter, Script, Shot, Step, sheet};
     pub use crate::project::Config;
     pub use crate::{
@@ -201,6 +205,9 @@ the tool contract (each also with --json; a wrong argument prints its usage):
   crash <report> [--symbols <file>]  read a crash report: the panic, the versions, the
                                      frames (named from its build's debug file with
                                      --symbols) and the log (no project needed)
+  verify [--scenario NAME] [--guide] play.ron's scenarios, each in a fresh game, judged by
+                                     their expectations; --guide: the play guide, its
+                                     controls from the keymap
   playtest [--stage ID] [--entrant NAME] [--tries N]
                                      each named bot's tries, on every core, against the
                                      game's bands (or none), and what they were the last

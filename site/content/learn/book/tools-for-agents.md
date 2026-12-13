@@ -52,7 +52,7 @@ stops.
 {% end %}
 
 The operations are `new`, `check`, `lint`, `modules`, `add`, `run`,
-`scene`, `replay`, `clip`, `compare`, `playtest`, `autobalance`, `import`, `bake`, `doctor`, `sfx`, `explain`, `docs`,
+`scene`, `replay`, `clip`, `compare`, `verify`, `playtest`, `autobalance`, `import`, `bake`, `doctor`, `sfx`, `explain`, `docs`,
 `changes` and `attach`. Each is also a function of `shuyi_cli::contract`, which a game's own tests call:
 
 {{ snippet(file="src/tools.rs", anchor="contract") }}
@@ -244,7 +244,7 @@ cargo shuyi mcp install --tools play,look
 
 The groups are `play` (the session's tools and `attach`), `look` (`docs`, `explain`, `modules`,
 `check`, `lint`, `changes`), `make` (`new`, `add`, `import`, `sfx`, `bake`), `test` (`run`, `replay`,
-`clip`, `compare`, `crash`, `playtest`, `autobalance`) and `ship` (`export`, `doctor`); all of them
+`clip`, `compare`, `crash`, `verify`, `playtest`, `autobalance`) and `ship` (`export`, `doctor`); all of them
 without the flag, or what `SHUYI_MCP_TOOLS` names. A call of a tool left out is refused, naming its
 group.
 

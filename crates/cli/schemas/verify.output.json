@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "What an operation answers.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "The problem code of its error (`SH1002`), or of its failure when\nit ran and failed on the setup (`doctor`); `shuyi explain <code>`\nprints its page.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "description": "The contract's version ([`VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "error": {
+      "description": "Why it could not run, if it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "help": {
+      "description": "How to fix it, with the code.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "What it could not determine, in plain words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ok": {
+      "description": "Whether it passed: nothing found by a check, runs that agree, a\ngame made, a toolchain complete. False too when it could not run.",
+      "type": "boolean"
+    },
+    "op": {
+      "description": "The operation.",
+      "type": "string",
+      "const": "verify"
+    },
+    "result": {
+      "description": "What it found or made; absent when it could not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VerifyOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "op",
+    "ok",
+    "limits"
+  ],
+  "$defs": {
+    "Failure": {
+      "description": "Why a scenario failed: its first expectation that didn't hold, or what\nstopped it before its expectations.",
+      "type": "object",
+      "properties": {
+        "expectation": {
+          "description": "The expectation, as the file writes it (`Is(\"/scene/data/length\",\n\"4\")`); left out when the scenario didn't play to its end.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "found": {
+          "description": "The value at the expectation's pointer, if there was one (`null`\ntoo: a present `null` reads back as `Some`)."
+        },
+        "frame": {
+          "description": "The last frame, as text (its characters, without the colours).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "why": {
+          "description": "What didn't hold, or what stopped it.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "why"
+      ]
+    },
+    "ScenarioVerdict": {
+      "description": "How one scenario went.",
+      "type": "object",
+      "properties": {
+        "failure": {
+          "description": "Why it failed, if it did.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Failure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "limits": {
+          "description": "What its run couldn't show, as `run`'s limits say it: the frames\nafter the game asked to quit, the log's dropped lines, no scene.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "outcome": {
+          "description": "`won` when the file's `win` held at its end, `lost` when its `lose`\ndid; left out when neither (or the scenario didn't play).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "passed": {
+          "description": "Whether every expectation held.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "passed"
+      ]
+    },
+    "VerifyOutput": {
+      "description": "What `verify` found.",
+      "type": "object",
+      "properties": {
+        "guide": {
+          "description": "With `guide`, the guide as text.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "scenarios": {
+          "description": "Each scenario played, in the file's order; none with `guide`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ScenarioVerdict"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "scenarios"
+      ]
+    }
+  }
+}

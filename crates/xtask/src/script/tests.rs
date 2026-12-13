@@ -170,55 +170,6 @@ fn no_json_fails_with_the_last_lines_of_the_output() {
 }
 
 #[test]
-fn what_is_and_has_and_holds_compare() {
-    let answer: Value = serde_json::from_str(
-        r#"{"ok": true, "result": {"name": "title", "frames": 2, "quit": false,
-            "scene": null, "files": ["AGENTS.md", "shuyi.ron"], "text": "a long line"}}"#,
-    )
-    .unwrap();
-    let is = |p: &str, v: &str| holds(&answer, &Expect::Is(p.to_owned(), v.to_owned()));
-    assert_eq!(is("/result/name", "title"), Ok(()));
-    assert_eq!(is("/result/frames", "2"), Ok(()));
-    assert_eq!(is("/result/quit", "false"), Ok(()));
-    assert_eq!(is("/result/scene", "null"), Ok(()));
-    assert_eq!(
-        is("/result/name", "\"title\""),
-        Err("/result/name is \"title\", not \"title\"".to_owned())
-    );
-    assert_eq!(
-        is("/result/nope", "1"),
-        Err("no value at /result/nope".to_owned())
-    );
-    let has = |p: &str| holds(&answer, &Expect::Has(p.to_owned()));
-    assert_eq!(has("/result/files"), Ok(()));
-    assert_eq!(
-        has("/result/scene"),
-        Err("/result/scene is null".to_owned())
-    );
-    let exists = |p: &str| holds(&answer, &Expect::Exists(p.to_owned()));
-    assert_eq!(exists("/result/scene"), Ok(()));
-    assert_eq!(
-        exists("/result/nope"),
-        Err("no value at /result/nope".to_owned())
-    );
-    let held = |p: &str, v: &str| holds(&answer, &Expect::Holds(p.to_owned(), v.to_owned()));
-    assert_eq!(held("/result/files", "shuyi.ron"), Ok(()));
-    assert_eq!(held("/result/text", "long"), Ok(()));
-    assert_eq!(
-        held("/result/text", "short"),
-        Err(r#"/result/text doesn't hold short: it is "a long line""#.to_owned())
-    );
-    assert_eq!(
-        held("/result/files", "README.md"),
-        Err(r#"/result/files doesn't hold README.md: it is ["AGENTS.md","shuyi.ron"]"#.to_owned())
-    );
-    assert_eq!(
-        held("/result/frames", "2"),
-        Err("/result/frames is no array or string to hold 2: it is 2".to_owned())
-    );
-}
-
-#[test]
 fn a_saved_value_is_written_to_the_game() {
     let game = temp("save");
     let fake = Fake::new(|_| {

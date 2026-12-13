@@ -102,6 +102,9 @@ pub fn check(game: &dyn GameTools, input: &CheckInput) -> Answer<CheckOutput> {
         let (warnings, mut errors): (Vec<_>, Vec<_>) =
             found.into_iter().partition(|problem| problem.warning);
         let loaded = errors.is_empty();
+        if let Some(project) = &input.project {
+            errors.extend(super::verify::problems(&project.root));
+        }
         if input.baked {
             errors.extend(bake::check_baked(game)?);
         }
