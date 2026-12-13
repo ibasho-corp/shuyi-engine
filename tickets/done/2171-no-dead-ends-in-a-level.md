@@ -312,3 +312,4 @@ Coordinated: 1140 (both add to `tools/exhaustive.ron`, 1140 under shuyi_net; no 
 Coordinated: 2643 (both add to `tools/exhaustive.ron`, 2643 under shuyi_net; no clash expected)
 Coordinated: 3773 (both edit `skills/shuyi-test/SKILL.md`, in different sections; whoever lands second keeps both)
 Coordinated: 3296 (both edit `site/snippets/`; this ticket only `src/testing.rs`; whoever lands second keeps both)
+Coordinated: 3774 (both edit `site/content/learn/book/testing.md`; this ticket adds one section after *Proving a level winnable*; whoever lands second keeps both)
