@@ -60,10 +60,13 @@ None.
   `.`, `+` and `-` stay out: `ron` asks `r#` for those (3819).
 - **The writer's check.** `is_name` (`crates/assets/src/ron_text/edit.rs`,
   about line 496) decides whether an edit writes a new field or map key
-  plainly. It takes a name when `ron` reads `(<name>: 0)` back as one
-  field of that name (`ron::from_str` into a one-field map of
-  `serde::de::IgnoredAny` is enough), so a plain name is never one `ron`
-  refuses; else it stays refused as today.
+  plainly. It takes a name when `ron` reads `(<name>: 0)` back as a
+  struct of exactly that one field. A map type doesn't do (`ron` reads a
+  map only from `{ }`, and answers `ExpectedMap` for `( )`): the check
+  calls `deserialize_struct` on `ron`'s deserializer with a visitor whose
+  `visit_map` takes exactly one key, as a string, equal to the name, and
+  ignores its value. A plain name is then never one `ron` refuses, and
+  any other stays refused as today.
 - **The guard over the class:** a property test in
   `crates/assets/src/ron_text/tests.rs` (`proptest` is a dev-dependency
   already) that `ron_text::parse` reads every text

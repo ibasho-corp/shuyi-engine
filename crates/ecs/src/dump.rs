@@ -56,6 +56,7 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::fmt;
+use core::ops::Range;
 
 use serde::de::IgnoredAny;
 use serde::ser::SerializeMap;
@@ -63,7 +64,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use shuyi_assets::ron_text::{self, Delim, Node};
 use shuyi_core::StateHash;
 
-use crate::column::AnyColumn;
+use crate::column::{AnyColumn, Place};
 use crate::entity::{Entities, Entity};
 use crate::value::{Value, ValueError};
 use crate::world::World;
@@ -203,13 +204,20 @@ struct Dump {
     _columns: IgnoredAny,
 }
 
+/// Where one part goes: its column, its place in the column's order with
+/// its ticks, its pointer and its text's span.
+type Planned = (usize, Place, String, Range<usize>);
+
 /// `segment` escaped for a JSON Pointer: `~` as `~0`, `/` as `~1`.
 fn escape(segment: &str) -> String {
     segment.replace('~', "~0").replace('/', "~1")
 }
 
 fn failed(at: String) -> impl FnOnce(ValueError) -> DumpError {
-    move |e| DumpError { at, message: e.0 }
+    move |e| DumpError {
+        at,
+        message: e.to_string(),
+    }
 }
 
 impl World {
@@ -362,8 +370,9 @@ impl World {
             head.free,
         )
         .map_err(|(at, message)| LoadError::Broken { at, message })?;
+        let plan = self.plan_columns(text, &root, &entities)?;
         let resources = self.load_resources(text, &root)?;
-        let columns = self.load_columns(text, &root, &entities)?;
+        let columns = self.load_columns(text, plan)?;
         // Every part swapped in first, the old values dropped last: a value
         // whose drop panics leaves the world loaded whole, never half.
         self.entities = entities;
@@ -397,12 +406,16 @@ impl World {
         Ok(slots)
     }
 
-    fn load_columns(
+    /// Where each part goes: its column, its place in the column's order
+    /// with its ticks, its pointer and its text's span, in the orders'
+    /// order. Every check of the entities and the orders is here, so no
+    /// value is built from a dump that is refused for its shape.
+    fn plan_columns(
         &self,
         text: &str,
         root: &Node,
         entities: &Entities,
-    ) -> Result<Vec<Box<dyn AnyColumn>>, LoadError> {
+    ) -> Result<Vec<Planned>, LoadError> {
         let names: Vec<_> = self
             .columns
             .iter()
@@ -426,7 +439,7 @@ impl World {
                 parts.insert((column, entity), (at, node.span()));
             }
         }
-        let mut columns: Vec<_> = self.columns.iter().map(|r| r.column.empty()).collect();
+        let mut plan = Vec::new();
         for (column, at, node) in entries(text, root.field("columns"), "/columns", &names)? {
             let order: Vec<PlaceForm> = read(&text[node.span()], &at)?;
             for (n, place) in order.into_iter().enumerate() {
@@ -440,10 +453,7 @@ impl World {
                         message,
                     });
                 };
-                let place = (place.id, place.added, place.changed);
-                columns[column]
-                    .load(place, &text[span])
-                    .map_err(|message| shape(&part, &message))?;
+                plan.push((column, (place.id, place.added, place.changed), part, span));
             }
         }
         if let Some((part, _)) = parts.into_values().next() {
@@ -452,6 +462,21 @@ impl World {
                 at: part,
                 message: message.into(),
             });
+        }
+        Ok(plan)
+    }
+
+    /// The columns `plan` fills, each value read as its type.
+    fn load_columns(
+        &self,
+        text: &str,
+        plan: Vec<Planned>,
+    ) -> Result<Vec<Box<dyn AnyColumn>>, LoadError> {
+        let mut columns: Vec<_> = self.columns.iter().map(|r| r.column.empty()).collect();
+        for (column, place, part, span) in plan {
+            columns[column]
+                .load(place, &text[span])
+                .map_err(|message| shape(&part, &message))?;
         }
         Ok(columns)
     }

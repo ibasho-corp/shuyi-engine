@@ -195,6 +195,10 @@ Deviations:
   in before it drops the old ones, so a value whose drop panics leaves
   the world loaded whole (a test in `tests/unwind.rs`); `Clone`'s doc
   says a clone taken inside a schedule's commands isn't dumped.
+- **Review (CodeRabbit, fourth):** `load` checks every entity and
+  column order before it builds any value, so a dump refused for its
+  shape drops no value (one whose drop panics can't turn the
+  `LoadError` into an unwind; a test in `tests/unwind.rs`).
 - **Not split at `World: Clone`:** see `Size:` below.
 
 Size: 1,785 counted lines, the split point's `World: Clone` is about 60 lines of the 1,215 of code, finished and tested; moving it to a ticket of its own wouldn't bring the PR under 1,500. The rest is the dump, the load and the hash, which need the value tree together.
