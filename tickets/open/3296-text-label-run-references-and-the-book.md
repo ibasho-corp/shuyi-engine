@@ -139,6 +139,8 @@ None.
   run and its snapshot line. Next: the references.
 - Step 4: the `frame-png` reference (`text_runs.png`) and the one-bit
   test. Next: the book.
+- Step 5: chapter 2's section and snippet, chapter 3's paragraph, the
+  skill's row. Next: the gates.
 
 ## Completion notes
 
