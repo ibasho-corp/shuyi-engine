@@ -92,9 +92,12 @@ pub fn elapsed(ran: Duration) -> String {
     }
 }
 
+/// Who hears a thread's reports, if anyone.
+type Listener = Option<Box<dyn FnMut(&Step)>>;
+
 thread_local! {
     /// Who hears this thread's reports, if anyone.
-    static LISTENER: RefCell<Option<Box<dyn FnMut(&Step)>>> = const { RefCell::new(None) };
+    static LISTENER: RefCell<Listener> = const { RefCell::new(None) };
 }
 
 /// Says how far the tool running on this thread has got: heard by whoever
@@ -122,7 +125,7 @@ pub fn stage(at: u64, of: u64, words: &str) {
 /// Whoever listened before listens again after, even if `f` panics.
 pub fn reporting<R>(hear: impl FnMut(&Step) + 'static, f: impl FnOnce() -> R) -> R {
     /// Puts back the listener there was when dropped.
-    struct Restore(Option<Box<dyn FnMut(&Step)>>);
+    struct Restore(Listener);
     impl Drop for Restore {
         fn drop(&mut self) {
             let before = self.0.take();

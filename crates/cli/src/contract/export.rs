@@ -438,7 +438,7 @@ pub fn export(
     let exporter = exporters::find(&input.target);
     let profile = exporter.map_or(input.target.as_str(), |exporter| exporter.profile());
     // The stages a task's status counts (`crate::progress`).
-    let stage = |at, words: &str| progress::stage(at, 4, &format!("export: {words}"));
+    let stage = |at, words: &str| progress::stage(at, 3, &format!("export: {words}"));
     stage(1, "checking the target");
     let checked = check::targets(
         &project.config,
@@ -517,9 +517,6 @@ pub fn export(
             Ok(copy) => report.recipient = Some(copy),
             Err((code, error)) => return Answer::failed(op, code, error),
         }
-    }
-    if input.run {
-        stage(4, "running the package");
     }
     if input.run
         && let Some(report) = &answer.result

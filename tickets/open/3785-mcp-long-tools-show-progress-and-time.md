@@ -98,8 +98,91 @@ None.
 - Integration: a task's status changes between polls (a fake long tool);
   progress notifications for a token; `playtest` with `time`.
 
-## Progress
-
-- Steps 1-5: progress handle (crates/cli/src/progress.rs), host progress lines, cargo JSON build progress, tasks statusMessage and notifications, deferred calls with a token, StartOutput build_seconds/cold_build, playtest time, schemas and docs done; lib tests pass. Next: clippy, full tests, gates --fast, completion notes.
-
 ## Completion notes
+
+What was done:
+
+- `crates/cli/src/progress.rs`: a `Step` (its words, `done`, `total`) a
+  long tool reports with `progress::report`, heard by whoever runs it on
+  the same thread (`progress::reporting`), nobody on the command line.
+  `pool::run_until` runs the tries with a time limit and counts them as
+  they end, on the calling thread.
+- The tools' counters: `playtest` (`tries 120/500`, its tries now played
+  seed by seed so a time limit keeps the seeds every entrant finished),
+  `autobalance` (`evaluation 14/100, best distance 3`), `verify`
+  (`scenario 3/7: <name>`), `bake` and `export` by their stages.
+- The game's tool program: `shuyi mcp-host` writes each step on a line
+  after `shuyi-mcp-progress ` before its reply; the server runs it with
+  `cargo run --message-format=json-render-diagnostics` (the compiler's
+  errors still rendered on stderr) and reads cargo's messages until
+  `build-finished`: `building: 212 units done`, then the build's time and
+  whether it compiled a crate that isn't in a folder (cold).
+- The server: a working task's `statusMessage` is its step and the time
+  it has run (`building: 212 units done, 3m10s`); a call with
+  `_meta.progressToken` hears `notifications/progress` (`progress` always
+  rising, `total` where known); a forwarded call says the steps of the
+  server that answers it. A long tool's call with a `progressToken` from
+  a client that asked for no task (the old protocol included) is a task
+  kept apart, answered when it ends, so the server sends the
+  notifications meanwhile; `notifications/cancelled` stops it.
+- `StartOutput` gains `build_seconds` (whole seconds, rounded up) and
+  `cold_build`; `START` says a fresh worktree's first build takes
+  minutes, later ones seconds. `playtest` takes `time` (`--time`), and
+  its answer `tries_played` and each stage's `seconds`; `autobalance`'s
+  answer gains `seconds_per_try`. Schemas regenerated: no client breaks
+  (`cargo xtask contract`), contract 62 kept, its new line in
+  `versions.json`. `docs/contract.md` (*Tasks*, `playtest`,
+  `autobalance`), the book's *Tools for agents* and the skill
+  `shuyi-balance-bots` say so.
+
+Deviations:
+
+- `build_seconds` is whole seconds, not a decimal: `StartOutput` is `Eq`,
+  and an `f64` would have taken that away from games.
+- The tool list was over its byte budget with the new fields and words:
+  the compacted output schemas now drop `default` too (it validates
+  nothing, and the schema files keep it), with `START`'s and `time`'s
+  words kept short.
+- `playtest`'s message is `tries 120/500` over every entrant's tries, not
+  per bot (`bot greedy: 120/500 tries`): the tries are played seed by
+  seed, every entrant's together, so the time limit keeps whole seeds.
+- A call answered later stops on `notifications/cancelled`. The ticket
+  leaves cancel out, but a call that no longer blocks the server would
+  otherwise be one nothing could stop; task cancel is unchanged.
+
+Size: {SIZE} counted lines, not split: the parts read one shape, the
+`Step` a tool reports, the host writes, cargo's messages become and the
+server shows and sends, so a handle without the server's status and
+notifications lands nothing an agent sees; and every part was written
+and tested before the count passed 1,500 (`work-ticket` §3, *A split keeps
+finished work*).
+
+Breaking: shuyi-cli: mcp::host::serve: its `output` must be `'static` (an owned writer, or `std::io::stdout().lock()`), as the tool's steps are written to it while the tool runs
+
+```migration
+since: 0.1.0
+what: shuyi_cli::mcp::host::serve takes an output that lives for 'static, since a long tool's steps are written to it while it runs.
+old: serve(game, project, input, &mut output)
+new: serve(game, project, input, output) // output: impl Write + 'static
+before: |
+  let mut output = Vec::new();
+  serve(&game, project, input, &mut output);
+after: |
+  serve(&game, project, input, std::io::stdout().lock());
+find: ["serve(&game, project, input, &mut output)"]
+```
+
+Behaviour: shuyi-cli: the MCP server runs the game's tool program with `cargo run --message-format=json-render-diagnostics`: cargo's JSON messages come first on its stdout (the server reads them; the compiler's errors are still on stderr)
+Behaviour: shuyi-cli: `playtest` plays its tries seed by seed, every entrant's together, instead of entrant by entrant: the report is the same (`seconds_per_try` changes with the order, as with the machine)
+Behaviour: shuyi-cli: a long tool's `tools/call` with `_meta.progressToken` from a client without tasks is answered when it ends, after its `notifications/progress`, while the server answers other requests
+Behaviour: shuyi-cli: `tools/list`'s output schemas no longer carry `default` (the schema files do)
+
+Book: the chapter *Tools for agents* (`site/content/learn/book/tools-for-agents.md`) says what a task's status says, `progressToken`, `build_seconds` and `time`.
+
+Skills: `shuyi-balance-bots` names `--time` and the new times.
+
+Guides: none, nothing here is a direction, a module or a move of a game.
+
+Game: nothing to adopt: the game builds none of these types (`gh search code --repo ibasho-corp/visions-of-shuyi` for `PlaytestOutput`, `PlaytestInput`, `StartOutput`, `AutobalanceOutput`, `seconds_per_try` and `host::serve`: its playtest has its own `seconds_per_try`, and it calls no `serve`).
+
+Follow-ups: none

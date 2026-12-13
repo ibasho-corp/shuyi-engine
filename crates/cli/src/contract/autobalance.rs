@@ -179,11 +179,7 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
     let started = Instant::now();
     let limit = input.time.map(Duration::from_secs);
     let mut should_stop = || limit.is_some_and(|limit| started.elapsed() >= limit);
-    // How far the search has got, for whoever listens: the evaluations made,
-    // the best distance seen, and the tries played (for the time a try
-    // took).
-    let (mut evaluations, mut best, mut tries_played) = (0_u64, None, 0_u64);
-    let budget = u64::from(settings.evaluations);
+    let mut searching = Searching::new(settings.evaluations);
     let mut evaluate = |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
                         tries: &Tries| {
         let on = Playing {
@@ -192,17 +188,7 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
             heard: &mut |_, _| {},
         };
         let report = played(&plan.entrants, &chosen, &checks, tries, one, on)?.report;
-        evaluations += 1;
-        let distance = distance(&report);
-        let lowest = best.map_or(distance, |best| distance.min(best));
-        best = Some(lowest);
-        tries_played += u64::from(tries.count) * u64::try_from(chosen.len()).unwrap_or(0);
-        let step = Step::new(format!(
-            "evaluation {evaluations}/{budget}, best distance {lowest}"
-        ))
-        .with_done(evaluations)
-        .with_total(budget);
-        progress::report(&step);
+        searching.evaluated(&report, tries.count, chosen.len());
         Ok(report)
     };
     let searched = match plan
@@ -213,9 +199,6 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
         Err(e) => return failed(codes::GAME_ERROR, e),
     };
     let took = started.elapsed().as_secs_f64();
-    let seconds = rounded(took, 3);
-    #[allow(clippy::cast_precision_loss)] // a time, not a simulation
-    let seconds_per_try = rounded(took / tries_played.max(1) as f64, 6);
     let found = searched.balanced;
     let limits = limits(&found, input.time, settings.tries.turns);
     let (written, write_error) = match searched.written {
@@ -235,8 +218,8 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
         before: found.before,
         after: found.after,
         written,
-        seconds,
-        seconds_per_try,
+        seconds: rounded(took, 3),
+        seconds_per_try: searching.per_try(took),
     };
     let answer = Answer::new(
         Op::Autobalance,
@@ -251,6 +234,51 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
             answer
         }
         None => answer,
+    }
+}
+
+/// How far a search has got, said to whoever listens
+/// ([`crate::progress`]): the evaluations made of its budget, the best
+/// distance seen, and the tries played, for the time a try took.
+struct Searching {
+    budget: u64,
+    evaluations: u64,
+    best: Option<u64>,
+    tries: u64,
+}
+
+impl Searching {
+    /// A search of `budget` evaluations, none made.
+    fn new(budget: u32) -> Self {
+        Self {
+            budget: u64::from(budget),
+            evaluations: 0,
+            best: None,
+            tries: 0,
+        }
+    }
+
+    /// One more evaluation, of `count` tries of each of `entrants`, which
+    /// found `report`: said as `evaluation 14/100, best distance 3`.
+    fn evaluated(&mut self, report: &PlaytestReport, count: u32, entrants: usize) {
+        self.evaluations += 1;
+        let distance = distance(report);
+        let best = self.best.map_or(distance, |best| distance.min(best));
+        self.best = Some(best);
+        self.tries += u64::from(count) * u64::try_from(entrants).unwrap_or(0);
+        let (done, budget) = (self.evaluations, self.budget);
+        let step = Step::new(format!("evaluation {done}/{budget}, best distance {best}"))
+            .with_done(done)
+            .with_total(budget);
+        progress::report(&step);
+    }
+
+    /// The time a try took, on average, of the `took` seconds the search
+    /// ran, to the microsecond.
+    fn per_try(&self, took: f64) -> f64 {
+        #[allow(clippy::cast_precision_loss)] // a time, not a simulation
+        let tries = self.tries.max(1) as f64;
+        rounded(took / tries, 6)
     }
 }
 

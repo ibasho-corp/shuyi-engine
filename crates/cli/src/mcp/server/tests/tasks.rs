@@ -774,7 +774,7 @@ fn a_tasks_call_with_a_progress_token_hears_each_new_step() {
     let task = handled(&mut server, &call);
     assert_eq!(task["result"]["resultType"], "task", "{task}");
     // Nothing said yet: nothing sent.
-    assert!(progress_of(&polled(&mut server)).is_empty());
+    assert_eq!(progress_of(&polled(&mut server)), Vec::<Value>::new());
     *gate.step.borrow_mut() = Some(Step::new("tries 3/8").with_done(3).with_total(8));
     let heard = progress_of(&polled(&mut server));
     assert_eq!(
@@ -782,12 +782,12 @@ fn a_tasks_call_with_a_progress_token_hears_each_new_step() {
         [json!({ "progressToken": "p1", "progress": 3, "total": 8, "message": "tries 3/8" })]
     );
     // The same step isn't said twice.
-    assert!(progress_of(&polled(&mut server)).is_empty());
+    assert_eq!(progress_of(&polled(&mut server)), Vec::<Value>::new());
     *gate.step.borrow_mut() = Some(Step::new("tries 8/8").with_done(8).with_total(8));
     assert_eq!(progress_of(&polled(&mut server))[0]["progress"], 8);
     // Once it has ended, no more.
     gate.open.set(true);
-    assert!(progress_of(&polled(&mut server)).is_empty());
+    assert_eq!(progress_of(&polled(&mut server)), Vec::<Value>::new());
     assert_eq!(got(&mut server, "shuyi-1")["status"], "completed");
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -800,7 +800,7 @@ fn an_old_protocol_call_with_a_progress_token_hears_steps_then_its_answer() {
     let call = json!({ "jsonrpc": "2.0", "id": 41, "method": "tools/call",
         "params": { "name": "verify", "arguments": {}, "_meta": { "progressToken": 5 } } });
     // Not answered yet: the server goes on with other requests.
-    assert!(all_handled(&mut server, &call).is_empty());
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
     let pong = all_handled(
         &mut server,
         &json!({ "jsonrpc": "2.0", "id": 42, "method": "ping" }),
@@ -841,7 +841,7 @@ fn a_2026_call_with_a_progress_token_and_no_task_is_answered_complete_when_it_en
         &json!({}),
     );
     call["params"]["_meta"]["progressToken"] = json!("b");
-    assert!(all_handled(&mut server, &call).is_empty());
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
     gate.open.set(true);
     let answered = polled(&mut server);
     let response = answered.iter().find(|m| m["id"] == "c").unwrap();
@@ -857,13 +857,13 @@ fn a_cancelled_call_answered_later_stops_its_host_and_owes_nothing() {
     let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
     let call = json!({ "jsonrpc": "2.0", "id": 9, "method": "tools/call",
         "params": { "name": "playtest", "arguments": {}, "_meta": { "progressToken": "x" } } });
-    assert!(all_handled(&mut server, &call).is_empty());
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
     let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
         "params": { "requestId": 9 } });
-    assert!(all_handled(&mut server, &cancel).is_empty());
+    assert_eq!(all_handled(&mut server, &cancel), Vec::<Value>::new());
     assert_eq!(gate.dropped.get(), 1, "its host was stopped");
     gate.open.set(true);
-    assert!(polled(&mut server).is_empty());
+    assert_eq!(polled(&mut server), Vec::<Value>::new());
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -874,7 +874,7 @@ fn a_session_tool_while_a_start_is_answered_later_says_to_wait_for_it() {
     let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
     let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": { "name": "start", "arguments": {}, "_meta": { "progressToken": "s" } } });
-    assert!(all_handled(&mut server, &call).is_empty());
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
     let step = called(&mut server, "step", &json!({}));
     let error = step["structuredContent"]["error"].as_str().unwrap();
     assert!(error.contains("once `start` has answered"), "{error}");
