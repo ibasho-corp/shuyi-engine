@@ -53,11 +53,14 @@ impl Project {
     /// The project of the first folder from `start` up that holds a
     /// `shuyi.ron`, or the problem code and the message why there is
     /// none: no file ([`codes::NO_PROJECT`]), or one that doesn't read
-    /// ([`codes::PROJECT_FILE`]).
+    /// ([`codes::PROJECT_FILE`]). Anything named `shuyi.ron` marks its
+    /// folder, a link that leads nowhere or a folder too: the project is
+    /// there and doesn't read, not missing (a folder above, or none, would
+    /// stand in for it).
     pub fn find(start: &Path) -> Result<Self, (Code, String)> {
         let root = start
             .ancestors()
-            .find(|dir| dir.join(FILE).is_file())
+            .find(|dir| fs::symlink_metadata(dir.join(FILE)).is_ok())
             .ok_or_else(|| {
                 (
                     codes::NO_PROJECT,
@@ -1283,6 +1286,12 @@ mod tests {
         assert!(error.contains(FILE), "{error}");
         let missing = project.part(&project.config.web, "web").unwrap_err();
         assert_eq!(missing, "shuyi.ron has no `web`");
+        // A folder named `shuyi.ron` is a project that doesn't read, not
+        // none: a project above, or none, never stands in for it.
+        fs::create_dir_all(dir.join("a").join(FILE)).unwrap();
+        let (code, _) = Project::find(&deep).unwrap_err();
+        assert_eq!(code, codes::PROJECT_FILE);
+        fs::remove_dir_all(dir.join("a").join(FILE)).unwrap();
         fs::remove_file(dir.join(FILE)).unwrap();
         let (code, error) = Project::find(&deep).unwrap_err();
         assert_eq!(code, codes::NO_PROJECT);
