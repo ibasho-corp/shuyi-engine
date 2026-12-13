@@ -30,12 +30,17 @@ serves = ["turns", "fixed-ticks"]
 # `alloc`, as `shuyi-core` does.
 [features]
 default = ["std"]
-std = ["serde/std"]
+std = ["serde/std", "shuyi-assets/std", "shuyi-core/std"]
 
 [dependencies]
 # A component is any serde type (ADR-0189 §2), so the world's dump needs no
 # list of types; its one outside crate.
 serde.workspace = true
+# The dump's text (ticket 2179): RON written through `ron::to_string_pretty`
+# and read back by its spans (`ron_text`) and `parse_ron`, so this crate
+# needs no `ron` of its own; and the hash, `state_hash`.
+shuyi-assets.workspace = true
+shuyi-core.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

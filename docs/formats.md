@@ -166,6 +166,12 @@ than `MAX_TURN`.
   (`crates/ui/src/input/bindings.rs`) and `SaveHeader`
   (`crates/core/src/save.rs`), each with its own tests;
 - session records and replays (`crates/cli/src/contract/replay.rs`).
+- an ECS world's dump, read back by `shuyi_ecs::World::load`
+  (`crates/ecs/src/dump.rs`, ticket 2179): a text that isn't a dump, a
+  name no type is registered under, or an allocator, a part or a column
+  order that disagrees is a `LoadError`, never a panic or two entities on
+  one id (`crates/ecs/src/tests/dump.rs`, with a round trip over random
+  worlds).
 
 ## Fuzzing
 

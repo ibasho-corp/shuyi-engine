@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2107"]
 nick_input: none
 completed:
@@ -135,6 +135,12 @@ ticket blocked by this one.
   of a broken dump; a name no type is registered under.
 - Property: dump and load round trip over random worlds; hashes equal
   across two runs of random command lists; a clone dumps as its world.
+
+## Progress
+
+- Steps 1–4 done: `value.rs` (a value's serde form), `dump.rs` (dump,
+  load with checks, hash), `World: Clone`, tests and docs; next: step 5,
+  the gates, then archive.
 
 ## Completion notes
 
