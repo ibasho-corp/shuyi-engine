@@ -11,7 +11,7 @@
 //! [`Node`]): it is never rewritten, so what comes out is the first file
 //! with the second's pieces inserted.
 
-use shuyi_assets::ron_text::{Container, Delim, Item, Node, indent_at, parse};
+use shuyi_assets::ron_text::{Container, Delim, Item, Node, indent_at, key_text, parse};
 
 /// `text` with no spaces or comments outside its strings, to compare.
 fn normalized(text: &str) -> String {
@@ -51,14 +51,15 @@ fn normalized(text: &str) -> String {
     out
 }
 
-/// A key of a container of `delim`, `text`, to compare: [`normalized`], and
-/// a struct field's raw identifier (`r#steps`) as its name (`steps`), as
-/// `ron` reads it.
+/// A key of a container of `delim`, `text`, to compare as `ron` reads it:
+/// a struct field's raw identifier (`r#steps`) is its name (`steps`), and
+/// a map's key is its [`key_text`] (`r#k` is `k`, `r#true` no `true`).
 fn key_name(delim: Delim, text: &str) -> String {
     let key = normalized(text);
     match (delim, key.strip_prefix("r#")) {
         (Delim::Paren, Some(name)) => name.to_owned(),
-        _ => key,
+        (Delim::Paren, None) => key,
+        _ => key_text(text),
     }
 }
 
@@ -145,7 +146,7 @@ impl Merge<'_> {
             return true;
         }
         let keyed = |c: &Container| c.items().iter().all(|item| item.key().is_some());
-        let name = |text: &str, c: &Container| c.name().map(|r| text[r].to_owned());
+        let name = |text: &str, c: &Container| c.name().map(|r| key_text(&text[r]));
         let names_agree = match (name(self.base, base), name(self.other, other)) {
             (Some(a), Some(b)) => a == b,
             _ => true,

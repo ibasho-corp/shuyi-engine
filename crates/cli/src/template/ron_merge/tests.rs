@@ -239,4 +239,14 @@ fn a_field_written_raw_merges_with_the_same_field_written_plain() {
     assert_eq!(merge("(b: [1])", "(r#b: [2])").unwrap(), "(b: [1, 2])");
     assert_eq!(merge("(r#b: [1])", "(b: [2])").unwrap(), "(r#b: [1, 2])");
     assert!(merge("(b: 1)", "(r#b: 2)").is_err());
+    // A struct's name and a map's key the same way; `r#true` stays no bool.
+    assert_eq!(
+        merge("Game(a: [1])", "r#Game(a: [2])").unwrap(),
+        "Game(a: [1, 2])"
+    );
+    assert_eq!(merge("{k: [1]}", "{r#k: [2]}").unwrap(), "{k: [1, 2]}");
+    assert_eq!(
+        merge("{true: 1}", "{r#true: 2}").unwrap(),
+        "{true: 1, r#true: 2}"
+    );
 }

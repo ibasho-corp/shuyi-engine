@@ -968,3 +968,21 @@ fn a_raw_some_is_a_variant_and_a_raw_true_key_no_bool() {
     let text = "{true: 1, \"r#true\": 2}";
     assert_eq!(read(text, "/r#true"), Some("2"));
 }
+
+#[test]
+fn raw_names_reach_their_entries_and_fields() {
+    // A struct key's field is a name: `(true: 1)` finds `(r#true: 1)`.
+    assert_eq!(
+        set_entry("{(r#true: 1): 2}", &[], "(true: 1)", "9").unwrap(),
+        "{(r#true: 1): 9}"
+    );
+    // A segment written raw finds the string key it found before, then
+    // the raw key.
+    assert_eq!(read("{Wall: 1, \"r#Wall\": 2}", "/r#Wall"), Some("2"));
+    assert_eq!(read("{r#Wall: 1}", "/r#Wall"), Some("1"));
+    // A field named `1` or `foo-bar`, written raw.
+    assert_eq!(read("(r#1: 7)", "/1"), Some("7"));
+    assert_eq!(read("(r#1: 7)", "/2"), None);
+    let applied = undoes("(r#foo-bar: 1, a: 2)", &[Edit::remove(at("/foo-bar"))]);
+    assert_eq!(applied.text, "(a: 2)");
+}

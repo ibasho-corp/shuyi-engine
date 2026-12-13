@@ -484,6 +484,9 @@ fn a_raw_identifier_that_is_no_plain_name_keeps_its_r_hash() {
         ("r#1", "r#1"),
         ("r#k", "k"),
         ("(r#k, r#true)", "(k,r#true)"),
+        // A field's name is a name, whatever it spells.
+        ("(r#true: 1)", "(true:1)"),
+        ("(r#true /* c */ : r#true)", "(true:r#true)"),
     ] {
         assert_eq!(key_text(key), text, "{key:?}");
     }

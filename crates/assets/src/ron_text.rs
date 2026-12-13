@@ -971,11 +971,17 @@ fn read_by_ron(text: &str) -> Result<(), ParseError> {
     Err(ParseError::new(text, offset, e.code.to_string()))
 }
 
-/// A map key's text with the spaces and comments outside its strings and
-/// characters taken out: `(1, 8)` is `(1,8)`; `"a b"` and `r#"a" b"#`
-/// stay as they are. A raw identifier is as [`name_text`] gives it: `r#a`
-/// is `a`, as `ron` reads it, and `r#true` stays apart from `true`.
-fn key_text(key: &str) -> String {
+/// A map key's text, to compare two keys as `ron` reads them: its spaces
+/// and comments outside strings and characters taken out, `(1, 8)` being
+/// `(1,8)`, and `"a b"` and `r#"a" b"#` staying as they are.
+///
+/// A raw identifier where a value goes loses its `r#` when the rest is a
+/// plain name: `r#k` is `k`. One that is a word `ron` reads as a value
+/// (`r#true`, `r#Some`) or no plain name (`r#foo-bar`) keeps it, as
+/// `ron` reads `r#true` as no bool. A field's name in a struct key
+/// always loses it: `(r#true: 1)` is `(true:1)`.
+#[must_use]
+pub fn key_text(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     let mut parser = Parser::new(key);
     for _ in parser.steps() {
@@ -993,7 +999,15 @@ fn key_text(key: &str) -> String {
             // A byte string is a `b` and a string, which the arm above keeps.
             (Some(b'r'), _) if !word_before && parser.at_raw_identifier() => {
                 parser.raw_identifier();
-                out.push_str(name_text(&key[start..parser.at]));
+                let name = &key[start..parser.at];
+                let end = parser.at;
+                let field = parser.trivia().is_ok() && parser.peek() == Some(b':');
+                parser.at = end;
+                out.push_str(if field {
+                    field_text(name)
+                } else {
+                    name_text(name)
+                });
                 (Ok(()), false)
             }
             (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),

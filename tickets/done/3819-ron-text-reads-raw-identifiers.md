@@ -90,7 +90,13 @@ that is no plain name keeps its `r#`: `ron` reads `r#Some(…)` as a
 variant, not an option, and `r#true` as no bool, so a pointer and a map
 key keep them apart (`name_text`). The template merger
 (`crates/cli/src/template/ron_merge.rs`) matches a struct field by its
-name, so `r#b` and `b` merge as one field.
+name, and a struct's name and a map key by `ron_text::key_text`, now
+public, so `r#b` and `b`, `r#Game` and `Game`, `r#k` and `k` merge as one
+(`docs/templates.md` says so). In a struct-shaped map key a field's name
+always loses its `r#` (`(r#true: 1)` is `(true: 1)`). A pointer reaches a
+field named `1` or `foo-bar` written raw, removing such a field undoes by
+a restore (an `add` can't write its name), and a segment written raw
+(`/r#k`) tries a string key `"r#k"` first, the one it found before.
 
 Deviations: the template merger's change, which the ticket didn't name:
 its fields compared the raw spelling, and a part writing `r#b` beside a
@@ -107,11 +113,14 @@ bare value) written raw and plain, and
 Behaviour: shuyi-assets: `ron_text::parse` (and `set_field`,
 `append_to_list`, `apply`, `shuyi patch`) reads a file with raw
 identifiers that it refused; a sequence file's `r#steps` keeps its lines.
-Behaviour: shuyi-cli: a template part's `r#name` field merges with the
-base's `name` field.
+Behaviour: shuyi-cli: a template part's `r#name` field, `r#Name(…)`
+struct or `r#k` map key merges with the base's `name`, `Name(…)` or `k`.
 The game's RON files hold no raw identifier (`gh search code --repo
 ibasho-corp/visions-of-shuyi 'r#' --extension ron`: no hit).
 
 No break.
+
+Book: none, `key_text` is a helper for tools comparing RON keys (the
+template composer); no chapter teaches `ron_text`'s functions one by one.
 
 Follow-ups: none

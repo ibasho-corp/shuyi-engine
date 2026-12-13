@@ -618,16 +618,18 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
         Kind::Struct => path.clone(),
     };
     // An `add` puts it back unless a field of the same name is left (it
-    // would set that one), or a map's key couldn't be written back.
+    // would set that one), a raw field's name couldn't be written plain
+    // (`r#foo-bar`), or a map's key couldn't be written back.
     let adds_back = match kind {
         Kind::Seq => true,
         Kind::Struct => {
-            container
-                .items()
-                .iter()
-                .filter(|i| i.field == item.field)
-                .count()
-                == 1
+            item.field.as_deref().is_some_and(is_name)
+                && container
+                    .items()
+                    .iter()
+                    .filter(|i| i.field == item.field)
+                    .count()
+                    == 1
         }
         Kind::Map => {
             adds_back_key(&new, &back, item.map_key.as_deref())
