@@ -754,17 +754,17 @@ fn sets(runs: &[Vec<Run>]) -> Vec<usize> {
         if index[root] != NONE {
             continue;
         }
-        let mut calls = vec![(root, 0usize)];
+        // Each call's sequence and the runs it has yet to follow: an
+        // iterator, so no count can stop moving and loop for ever.
+        let mut calls = vec![(root, runs[root].iter())];
         index[root] = next_index;
         low[root] = next_index;
         next_index += 1;
         stack.push(root);
         on_stack[root] = true;
-        while let Some(&(v, edge)) = calls.last() {
-            if let Some(run) = runs[v].get(edge) {
-                if let Some(top) = calls.last_mut() {
-                    top.1 += 1;
-                }
+        while let Some((v, next)) = calls.last_mut() {
+            let v = *v;
+            if let Some(run) = next.next() {
                 let w = run.to;
                 if index[w] == NONE {
                     index[w] = next_index;
@@ -772,7 +772,7 @@ fn sets(runs: &[Vec<Run>]) -> Vec<usize> {
                     next_index += 1;
                     stack.push(w);
                     on_stack[w] = true;
-                    calls.push((w, 0));
+                    calls.push((w, runs[w].iter()));
                 } else if on_stack[w] {
                     low[v] = low[v].min(index[w]);
                 }
