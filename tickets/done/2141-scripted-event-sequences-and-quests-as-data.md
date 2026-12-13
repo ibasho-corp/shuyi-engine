@@ -317,6 +317,8 @@ Done: quests are 2177, and step 4 (the format) is 2178 too.
   `run` takes at most `MAX_STEPS` steps, and the next goes on. A place
   saved past a shortened list's end is `Lost`, not the list's end.
 
+Size: 1,512 counted lines, the format and quests already split off (2178, 2177); the lines past 1,500 are the review's fixes to this PR's own runner (the `MAX_STEPS` bound, a place lost past a list's end) and their tests, which can't land apart from the code they fix
+
 Follow-ups: 2177, 2178
 
 Coordinated: told the ten sessions `cargo xtask tickets peers` listed
