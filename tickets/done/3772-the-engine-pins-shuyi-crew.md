@@ -280,8 +280,10 @@ Deviations:
   - The `work-ticket` skill's pin steps write `#0` in the section's
     heading until the PR has its number.
   - A `Crew pin:` PR's files beside the pin, the profile and the ledger
-    are each named in a `fixed:` row of its section, or the ticket lint
-    fails it.
+    are each named whole, in backticks, in a row of its section that
+    opens `fixed:`, or are a ticket a row adopts; otherwise the ticket
+    lint fails it. The skill lists the move's Shuyi Crew PRs from the
+    comparison itself, not from the issue.
   - The watcher touches only issues the workflow's own token opened, and
     the skill takes a pin's new commit from GitHub's API, not from the
     issue's text.
@@ -303,5 +305,5 @@ pack in `skills/` never names Shuyi Crew (ADR-0214 §2).
 Game: game#1483 (the game runs the Shuyi Crew its engine pin pins).
 No break: `xtask` alone changed in `crates/`.
 
-Size: 1,743 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
+Size: 1,802 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
 Follow-ups: none

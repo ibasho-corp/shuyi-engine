@@ -218,6 +218,19 @@ fn a_pin_prs_other_files_are_fixes_its_rows_name() {
     );
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("`crates/a.rs`"), "{errors:?}");
+    let pin_pr = |changed: &[&str]| check_pin_pr(&scratch, "53803847", "92715055", &files(changed));
+    // A path is named whole: `ready.rs` is not `crates/xtask/src/tickets/ready.rs`.
+    assert_eq!(pin_pr(&["ready.rs"]).len(), 1);
+    // The ticket a row adopts may be written; another may not.
+    assert_eq!(
+        pin_pr(&["tickets/open/3776-the-hook.md"]),
+        Vec::<String>::new()
+    );
+    assert_eq!(pin_pr(&["tickets/open/3777-x.md"]).len(), 1);
+    // Only a decision that opens `fixed:` names a fix.
+    let nothing = moved("nothing for the engine: already fixed: `crates/a.rs` upstream");
+    fs::write(scratch.join(LEDGER), nothing).expect("ledger");
+    assert_eq!(pin_pr(&["crates/a.rs"]).len(), 1);
     let _ = fs::remove_dir_all(&scratch);
 }
 

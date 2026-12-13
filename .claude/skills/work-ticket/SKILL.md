@@ -708,7 +708,11 @@ move is one PR, with no ticket:
    `gh api repos/ibasho-corp/shuyi-crew/commits/<tag> --jq .sha` (its
    `main`'s, `commits/main`, before the first release). Then run `cargo xtask crew`, then the program it prints with
    `items`, and `plan --agents 4`, as CI's `crew` job does.
-3. Read each Shuyi Crew PR the issue lists: its changes to
+3. List the Shuyi Crew PRs between the old pin and the new commit
+   yourself, as the watcher does (`gh api
+   repos/ibasho-corp/shuyi-crew/compare/<old>...<new> --paginate --jq
+   '.commits[].sha'`, then each commit's `pulls`): the issue's list may
+   be of an older target. Read each: its changes to
    `docs/shuyi-crew-ron.md` and to what it reads from the engine's
    commands. Change `shuyi-crew.ron` as the new revision reads it, and
    the engine where a PR needs it.
@@ -722,13 +726,14 @@ move is one PR, with no ticket:
    <to 8 hex>`, its body the section's table and the gates' summary.
 6. Put the PR's number in the heading in place of `#0`, run `cargo xtask
    crew-pin --check`, commit, and push. Each file the PR changes but the
-   pin, the profile and the ledger is named, in backticks, in the
-   `fixed:` row of the Shuyi Crew PR it answers. CI's `tickets` job holds the title to the
-   ledger's last section, and its `api` job fails a pin PR that adds to
-   the public API, as `docs-rules` fails one that leaves a docs home
-   behind and `ticket-commands` one that breaks a command: such a fix is
-   a ticket's work, and its row says `adopt → NNNN`. Its merge closes
-   the issue at the watcher's next run.
+   pin, the profile, the ledger and a ticket a row adopts is named whole,
+   in backticks, in the `fixed:` row of the Shuyi Crew PR it answers.
+   CI's `tickets` job holds the title to the ledger's last section, and
+   its `api` job fails a pin PR that adds to the public API, as
+   `docs-rules` fails one that leaves a docs home behind and
+   `ticket-commands` one that breaks a command: such a fix is a ticket's
+   work, and its row says `adopt → NNNN`. Its merge closes the issue at
+   the watcher's next run.
 
 An engine PR that breaks a ticket command Shuyi Crew reads moves the pin
 in its own PR instead, to a Shuyi Crew commit that reads the new version

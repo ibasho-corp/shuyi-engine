@@ -242,7 +242,8 @@ const PIN_FILES: &[&str] = &[PIN, "shuyi-crew.ron", LEDGER];
 /// The errors of a `Crew pin: <from> → <to>` PR on the repository at
 /// `root`, which `changed` these files: the ledger's last section must be
 /// that move, and each file but [`PIN_FILES`] a fix one of its `fixed:`
-/// rows names, so the PR carries nothing a ticket should.
+/// rows names in backticks, or a ticket one of its rows adopts, so the PR
+/// carries nothing a ticket should.
 pub fn check_pin_pr(root: &Path, from: &str, to: &str, changed: &[String]) -> Vec<String> {
     let text = match fs::read_to_string(root.join(LEDGER)) {
         Ok(text) => text,
@@ -252,10 +253,18 @@ pub fn check_pin_pr(root: &Path, from: &str, to: &str, changed: &[String]) -> Ve
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
         .collect();
-    let fixes = ledger::fixes(&text);
+    let fixed = ledger::fixed_paths(&text);
+    let adopted = ledger::adopted(&text);
+    // A ticket an `adopt → NNNN` row names, written in the same PR.
+    let adopts = |file: &str| {
+        file.strip_prefix("tickets/open/")
+            .and_then(|name| name.get(..4))
+            .is_some_and(|id| adopted.iter().any(|a| a == id))
+    };
     for file in changed {
         if !PIN_FILES.contains(&file.as_str())
-            && !fixes.iter().any(|fix| fix.contains(file.as_str()))
+            && !fixed.iter().any(|path| path == file)
+            && !adopts(file)
         {
             errors.push(format!(
                 "a Crew pin PR changes `{file}`, which no `fixed:` row of {LEDGER}'s last section \

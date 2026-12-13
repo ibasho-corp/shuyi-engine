@@ -243,15 +243,46 @@ pub fn check(text: &str, rev: &str, ticket: &dyn Fn(&str) -> bool) -> Vec<String
     errors
 }
 
-/// The decisions of the last section's rows that say `fixed: …`: where a
-/// pin PR names the files it changes beside the pin.
-pub fn fixes(text: &str) -> Vec<String> {
+/// The paths in backticks of the last section's `fixed: …` decisions (one
+/// that opens so): the files a pin PR changes beside the pin.
+pub fn fixed_paths(text: &str) -> Vec<String> {
     let (sections, _) = parse(text);
     sections.last().map_or_default(|last| {
         last.rows
             .iter()
-            .filter(|row| row.decision.contains(FIXED.trim_end()))
-            .map(|row| row.decision.clone())
+            .filter(|row| row.decision.starts_with(FIXED))
+            .flat_map(|row| {
+                row.decision
+                    .split('`')
+                    .skip(1)
+                    .step_by(2)
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    })
+}
+
+/// The tickets the last section's decisions adopt, `adopt → NNNN`: a pin PR
+/// may write them.
+pub fn adopted(text: &str) -> Vec<String> {
+    let (sections, _) = parse(text);
+    sections.last().map_or_default(|last| {
+        last.rows
+            .iter()
+            .flat_map(|row| {
+                row.decision
+                    .match_indices(ADOPT)
+                    .map(|(at, _)| {
+                        let rest = &row.decision[at + ADOPT.len()..];
+                        rest[..rest
+                            .find(|c: char| !c.is_ascii_digit())
+                            .unwrap_or(rest.len())]
+                            .to_owned()
+                    })
+                    .filter(|id| is_id(id))
+                    .collect::<Vec<_>>()
+            })
             .collect()
     })
 }
