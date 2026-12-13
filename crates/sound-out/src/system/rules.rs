@@ -109,8 +109,10 @@ pub(super) const FIRST_CALL: Duration = if cfg!(windows) {
     STALLED
 };
 
-/// How long after it was built a stream must still be calling back for it to have
-/// played: a stall after that is the stream's, and the next may play. A stream that
+/// How long after its first callback a stream must still be calling back for it to
+/// have played: a stall after that is the stream's, and the next may play. Counted
+/// from the first callback, not the stream's start, so that one late callback after
+/// [`FIRST_CALL`]'s wait is no playing. A stream that
 /// stalls before it has played is the device's way: under a `PULSE_LATENCY_MSEC`
 /// shorter than its blocks, ALSA's plugin for `PulseAudio` calls back once and never
 /// again, however often the stream is built.
@@ -143,9 +145,9 @@ pub(super) struct Stall {
     /// How long a stream that has made none waits for its first ([`FIRST_CALL`]).
     first: Duration,
     since: Instant,
-    /// When the stream was built.
-    built: Instant,
-    /// Whether the stream called back [`PLAYED`] after it was built.
+    /// When the watch first saw the stream call back, unheld.
+    called: Option<Instant>,
+    /// Whether the stream called back [`PLAYED`] after its first callback.
     played: bool,
     /// How many streams in a row stalled before they had played.
     streak: u32,
@@ -163,7 +165,7 @@ impl Stall {
             from: calls,
             first,
             since: now,
-            built: now,
+            called: None,
             played: false,
             streak: 0,
         }
@@ -182,11 +184,12 @@ impl Stall {
     /// made none for [`STALLED`], or for its first-callback allowance
     /// ([`FIRST_CALL`]) while it has made none since it started. A held stream is
     /// meant to be quiet, so it never has.
-    /// A callback [`PLAYED`] after the stream was built ends the streak, and the
-    /// stream's own stall later doesn't start another.
+    /// A callback [`PLAYED`] after its first ends the streak, and the stream's own
+    /// stall later doesn't start another.
     pub(super) fn look(&mut self, calls: u32, held: bool, now: Instant) -> Verdict {
         if held || calls != self.calls {
-            if !held && now.duration_since(self.built) >= PLAYED {
+            let first = (!held).then(|| *self.called.get_or_insert(now));
+            if first.is_some_and(|first| now.duration_since(first) >= PLAYED) {
                 self.played = true;
                 self.streak = 0;
             }
@@ -434,22 +437,36 @@ mod tests {
             "the stream built for it waits as long"
         );
         assert_eq!(stall.look(1, false, at(3_950)), Verdict::Plays, "awake");
-        assert_eq!(stall.look(1, false, at(4_449)), Verdict::Plays);
+        // It plays a second and more, then stops.
+        let mut calls = 1;
+        for ms in (4_050..=5_050).step_by(100) {
+            calls += 1;
+            assert_eq!(stall.look(calls, false, at(ms)), Verdict::Plays, "{ms}");
+        }
+        assert_eq!(stall.look(calls, false, at(5_549)), Verdict::Plays);
         assert_eq!(
-            stall.look(1, false, at(4_450)),
+            stall.look(calls, false, at(5_550)),
             Verdict::Stalled,
             "then half a second, as before"
         );
-        stall.rebuilt(1, at(4_450));
-        assert_eq!(stall.look(2, false, at(4_500)), Verdict::Plays);
-        assert_eq!(stall.look(2, true, at(9_000)), Verdict::Plays, "held");
-        stall.resumed(2, at(9_000));
+        stall.rebuilt(calls, at(5_550));
+        assert_eq!(stall.look(calls + 1, false, at(5_600)), Verdict::Plays);
         assert_eq!(
-            stall.look(2, false, at(10_999)),
+            stall.look(calls + 1, true, at(9_000)),
+            Verdict::Plays,
+            "held"
+        );
+        stall.resumed(calls + 1, at(9_000));
+        assert_eq!(
+            stall.look(calls + 1, false, at(10_999)),
             Verdict::Plays,
             "let go, it waits for its first again"
         );
-        assert_eq!(stall.look(2, false, at(11_000)), Verdict::Stalled);
+        assert_eq!(
+            stall.look(calls + 1, false, at(11_000)),
+            Verdict::Stalled,
+            "one stall since the stream that played: no giving up"
+        );
     }
 
     /// A stream counts as stalled after half a second with no callback while it
@@ -529,6 +546,26 @@ mod tests {
         }
     }
 
+    /// A stream that calls back once, late, within the first-callback allowance, and
+    /// never again hasn't played, however late that one came: three in a row give
+    /// the device up, as before the allowance.
+    #[test]
+    fn one_late_callback_is_no_playing() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut stall = Stall::with_first(0, start, Duration::from_secs(2));
+        let mut found = Vec::new();
+        let (mut ms, mut calls) = (0, 0);
+        for _ in 0..GIVE_UP {
+            calls += 1;
+            assert_eq!(stall.look(calls, false, at(ms + 1_200)), Verdict::Plays);
+            let (verdict, when) = until_stalled(&mut stall, start, calls, ms + 1_200);
+            found.push(verdict);
+            ms = when;
+        }
+        assert_eq!(found, [Verdict::Stalled, Verdict::Stalled, Verdict::GiveUp]);
+    }
+
     /// Under too short a `PULSE_LATENCY_MSEC` each stream calls back once and never
     /// again: the third in a row gives the device up, about two seconds in.
     #[test]
@@ -585,10 +622,11 @@ mod tests {
         assert_eq!(sixth, Verdict::GiveUp, "three in a row that never played");
     }
 
-    /// A stream that calls back only within its first second hasn't played: its
-    /// stall goes on the streak. Held, a stream's callbacks never count as playing.
+    /// A stream that calls back only within a second of its first callback hasn't
+    /// played: its stall goes on the streak. Held, a stream's callbacks never count
+    /// as playing.
     #[test]
-    fn only_a_callback_a_second_in_and_unheld_ends_the_streak() {
+    fn only_a_callback_a_second_on_and_unheld_ends_the_streak() {
         let start = Instant::now();
         let at = |ms| start + Duration::from_millis(ms);
         let mut stall = half_second(start);

@@ -57,8 +57,9 @@ struct Speaking<B: Backend> {
     ends: Option<f64>,
     /// How long it plays, if that is known.
     length: Option<f64>,
-    /// Whether it has reached the output: until then its end moves with the clock.
-    reached: bool,
+    /// Where it is on its way to the output: until it is taken, its end moves with
+    /// the clock, and it sounds.
+    reach: super::Reach,
     playback: B::Playing,
     /// When the backend paused it, until the frame after its resume.
     held_at: Option<f64>,
@@ -202,7 +203,7 @@ impl<B: Backend> Voices<B> {
                     file,
                     ends: length.map(|length| now + length),
                     length,
-                    reached: false,
+                    reach: super::Reach::Asking,
                     playback,
                     held_at: None,
                 });
@@ -211,7 +212,9 @@ impl<B: Backend> Voices<B> {
             }
         }
         if self.playing.as_ref().is_some_and(|speaking| {
-            speaking.held_at.is_none() && speaking.ends.is_some_and(|ends| ends <= now)
+            speaking.held_at.is_none()
+                && !speaking.reach.waiting()
+                && speaking.ends.is_some_and(|ends| ends <= now)
         }) {
             self.playing = None;
         }
@@ -256,7 +259,7 @@ impl<B: Backend> Voices<B> {
     pub(crate) fn hold_unheard(&mut self, backend: &mut B, now: f64) {
         if let Some(speaking) = &mut self.playing
             && speaking.held_at.is_none()
-            && super::unheard(backend, &speaking.playback, &mut speaking.reached)
+            && super::unheard(backend, &speaking.playback, &mut speaking.reach)
         {
             speaking.ends = speaking.length.map(|length| now + length);
         }
@@ -278,7 +281,9 @@ impl<B: Backend> Voices<B> {
     /// doesn't.
     pub(crate) fn sounding(&self, now: f64) -> Option<&str> {
         if let Some(speaking) = &self.playing {
-            let on = speaking.held_at.is_some() || speaking.ends.is_none_or(|ends| ends > now);
+            let on = speaking.held_at.is_some()
+                || speaking.reach.waiting()
+                || speaking.ends.is_none_or(|ends| ends > now);
             return on.then_some(speaking.file.as_str());
         }
         let (file, at) = self.asked.as_ref()?;
@@ -706,6 +711,11 @@ mod tests {
             voices.poll(&mut fake, now, &mut warnings, &mut abandoned);
             assert_eq!(voices.sounding(now + 0.9), Some("test/a.ogg"), "{now}");
         }
+        assert_eq!(
+            voices.sounding(9.0),
+            Some("test/a.ogg"),
+            "waiting, it sounds however long the gap since the frame"
+        );
         fake.reached = Some(true);
         voices.hold_unheard(&mut fake, 2.5);
         voices.poll(&mut fake, 2.5, &mut warnings, &mut abandoned);

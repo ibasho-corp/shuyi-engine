@@ -476,6 +476,8 @@ impl Opener<'_> {
         stall: &mut Stall,
     ) -> (Option<Playing>, Option<cpal::Device>) {
         let before = current.map(|(_, device)| device).or(before);
+        // Before the stream starts: a callback that comes as it does is its first.
+        let calls = self.stats.callbacks.load(Ordering::Relaxed);
         let now = self
             .open(held)
             .inspect_err(|refused| {
@@ -489,7 +491,6 @@ impl Opener<'_> {
             })
             .ok();
         self.stats.rebuilds.fetch_add(1, Ordering::Relaxed);
-        let calls = self.stats.callbacks.load(Ordering::Relaxed);
         match (&now, &before) {
             (Some((_, device)), Some(was)) if !same_endpoint(device, was) => {
                 *stall = Stall::new(calls, Instant::now());
@@ -512,12 +513,14 @@ fn is_default(host: &cpal::Host, device: &cpal::Device) -> bool {
 
 /// The output held, or let go: `playing`'s stream with it.
 fn hold(playing: Option<&Playing>, on: bool, stall: &mut Stall, stats: &Stats) {
+    // Before the stream starts again: a callback that comes as it does is its first.
+    let calls = stats.callbacks.load(Ordering::Relaxed);
     if let Some((stream, _)) = playing {
         // A device that can't pause is one whose voices the player holds.
         let _ = if on { stream.pause() } else { stream.play() };
     }
     if !on {
-        stall.resumed(stats.callbacks.load(Ordering::Relaxed), Instant::now());
+        stall.resumed(calls, Instant::now());
     }
 }
 
@@ -539,6 +542,8 @@ fn run(
     };
     let host = &streams.host;
     let mut held = false;
+    // Before the stream starts: a callback that comes as it does is its first.
+    let calls = stats.callbacks.load(Ordering::Relaxed);
     let mut current = match streams.open(held) {
         Ok(stream) => {
             let _ = opened.send(Ok(()));
@@ -551,7 +556,7 @@ fn run(
     };
     let mut quiet = Quiet::new(config);
     let mut moved_looks = 0;
-    let mut stall = Stall::new(stats.callbacks.load(Ordering::Relaxed), Instant::now());
+    let mut stall = Stall::new(calls, Instant::now());
     // The device given up on: no stream is built again while it is the default, and
     // the mix goes on unheard. Another default is looked for at the watch's pace.
     let mut given_up: Option<cpal::Device> = None;

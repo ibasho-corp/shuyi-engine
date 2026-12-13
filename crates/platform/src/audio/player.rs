@@ -226,20 +226,46 @@ pub trait Backend {
     fn warn(&mut self, _line: &str) {}
 }
 
+/// The next of `starts`, counting it.
+fn next(starts: &mut u64) -> u64 {
+    *starts += 1;
+    *starts
+}
+
+/// Where a play is on its way to the output ([`Backend::reached`]), for the clocks
+/// the player keeps from it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) enum Reach {
+    /// Not asked yet: played since the last frame.
+    #[default]
+    Asking,
+    /// The backend said the output hasn't taken it: its clock holds at its start,
+    /// and what a clock reports of it between frames holds too.
+    Waiting,
+    /// The output took it, or the backend can't say: its clock runs, and the
+    /// backend isn't asked again.
+    Taken,
+}
+
+impl Reach {
+    /// Whether the output hasn't taken it, as the backend last said.
+    pub(crate) fn waiting(self) -> bool {
+        self == Self::Waiting
+    }
+}
+
 /// Whether `playing`, whose clock waits until it has reached the output, still
 /// hasn't ([`Backend::reached`]): its clock then starts again at this frame.
-/// `reached` is set once it has, or once the backend can't say, and the backend
-/// isn't asked again.
 pub(crate) fn unheard<B: Backend>(
     backend: &mut B,
     playing: &B::Playing,
-    reached: &mut bool,
+    reach: &mut Reach,
 ) -> bool {
-    if *reached {
+    if *reach == Reach::Taken {
         return false;
     }
     let waits = backend.reached(playing) == Some(false);
-    *reached = !waits;
+    *reach = if waits { Reach::Waiting } else { Reach::Taken };
     waits
 }
 
@@ -250,8 +276,9 @@ struct Kept<P> {
     ends: f64,
     /// How long it plays, in seconds.
     length: f64,
-    /// Whether it has reached the output: until then its end moves with the clock.
-    reached: bool,
+    /// Where it is on its way to the output: until it is taken, its end moves with
+    /// the clock.
+    reach: Reach,
 }
 
 /// A [`Backend`]'s provided feature, each warned of once.
@@ -405,6 +432,8 @@ pub struct Player<B: Backend> {
     provided: Provided,
     /// The clock at the last [`play`](Self::play).
     now: Option<f64>,
+    /// How many tracks were ever started: the latest start's order.
+    starts: u64,
 }
 
 /// A sound started with a handle: its playback and what its volume is
@@ -486,9 +515,12 @@ struct Track<B: Backend> {
     /// When the backend was told to play it, in the seconds of the clock
     /// given to [`Player::play`]; `None` until then.
     started_at: Option<f64>,
-    /// Whether its playback has reached the output, or the backend can't say: until
-    /// then its start moves with the clock ([`Backend::reached`]).
-    reached: bool,
+    /// Where its playback is on its way to the output: until it is taken, its start
+    /// moves with the clock ([`Backend::reached`]).
+    reach: Reach,
+    /// Which start it was, of all the player's: of two tracks, the later started
+    /// sounds, whatever their clocks say while they wait for the output.
+    order: u64,
     /// When the backend paused it, until the frame after its resume: its
     /// clock holds.
     held_at: Option<f64>,
@@ -566,6 +598,7 @@ impl<B: Backend> Player<B> {
             suspended: false,
             provided: Provided::default(),
             now: None,
+            starts: 0,
         }
     }
 
@@ -692,7 +725,8 @@ impl<B: Backend> Player<B> {
         // Before anything ends by its clock: what wasn't heard by now hasn't begun.
         self.hold_unheard(backend, now);
         // A copy whose length has passed gives its playback back.
-        self.copies.retain(|_, kept| kept.ends > now);
+        self.copies
+            .retain(|_, kept| kept.ends > now || kept.reach.waiting());
         backend.frame(true);
         for request in requests {
             self.sound(backend, request);
@@ -716,13 +750,13 @@ impl<B: Backend> Player<B> {
         for track in self.tracks.values_mut() {
             if let (Some(playback), None) = (&track.playback, track.held_at)
                 && track.started_at.is_some()
-                && unheard(backend, playback, &mut track.reached)
+                && unheard(backend, playback, &mut track.reach)
             {
                 track.started_at = Some(now);
             }
         }
         for kept in self.copies.values_mut() {
-            if unheard(backend, &kept.playing, &mut kept.reached) {
+            if unheard(backend, &kept.playing, &mut kept.reach) {
                 kept.ends = now + kept.length;
             }
         }
@@ -753,9 +787,14 @@ impl<B: Backend> Player<B> {
         self.tracks
             .iter()
             .filter_map(|(cue, track)| Some((cue.as_str(), track.started_at?, track)))
-            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .max_by_key(|(_, _, track)| track.order)
             .map(|(cue, started_at, track)| {
-                let elapsed = (track.held_at.unwrap_or(now) - started_at).max(0.0);
+                // Not heard yet: nothing of it has played, between frames too.
+                let elapsed = if track.reach.waiting() {
+                    0.0
+                } else {
+                    (track.held_at.unwrap_or(now) - started_at).max(0.0)
+                };
                 (cue, through(track.region, elapsed))
             })
     }
@@ -840,7 +879,7 @@ impl<B: Backend> Player<B> {
                 playing,
                 ends: self.now.unwrap_or(0.0) + length,
                 length,
-                reached: false,
+                reach: Reach::Asking,
             };
             self.copies.insert(copy, kept);
         }
@@ -944,7 +983,8 @@ impl<B: Backend> Player<B> {
                     playing: false,
                     playback: None,
                     started_at: None,
-                    reached: false,
+                    reach: Reach::Asking,
+                    order: 0,
                     held_at: None,
                     gain: 1.0,
                     volume: percent(def.volume),
@@ -963,7 +1003,8 @@ impl<B: Backend> Player<B> {
                         let volume = track.level(suspended);
                         track.playback = Some(backend.play(sound, volume, track.looped));
                         track.started_at = Some(now);
-                        track.reached = false;
+                        track.reach = Reach::Asking;
+                        track.order = next(&mut self.starts);
                         track.held_at = None;
                     }
                 }
@@ -1039,7 +1080,8 @@ impl<B: Backend> Player<B> {
                         let volume = track.level(suspended);
                         track.playback = Some(backend.play(&sound, volume, track.looped));
                         track.started_at = Some(now);
-                        track.reached = false;
+                        track.reach = Reach::Asking;
+                        track.order = next(&mut self.starts);
                     }
                     track.state = TrackState::Ready(sound);
                 }
@@ -2164,6 +2206,12 @@ mod tests {
         audio.play(&mut fake, &[], &[], 11.0);
         assert_eq!(audio.music_playing(11.0), Some(("title", 0.0)), "unheard");
         assert_eq!(ends(&audio), Some(11.5), "its 500 ms from the latest frame");
+        // Read before the next frame, as a game's frame reads it: still unheard.
+        assert_eq!(
+            audio.music_playing(11.2),
+            Some(("title", 0.0)),
+            "between frames"
+        );
         fake.reached = Some(true);
         audio.play(&mut fake, &[], &[], 11.25);
         assert_eq!(audio.music_playing(11.25), Some(("title", 0.25)));
@@ -2176,6 +2224,35 @@ mod tests {
             "not asked again"
         );
         assert_eq!(ends(&audio), None, "ended");
+    }
+
+    /// Of two tracks started a second apart, both waiting for the output, the later
+    /// sounds, while they wait and once they are taken, though their clocks start at
+    /// the same frame: a crossfade's new track wins as it would have.
+    #[test]
+    fn the_later_of_two_tracks_waiting_for_the_output_is_the_one_playing() {
+        let mut fake = Fake::default();
+        fake.ready
+            .extend(["music/title.ogg".into(), "music/sting.ogg".into()]);
+        let mut audio = audio(&mut fake);
+        fake.reached = Some(false);
+        audio.play(
+            &mut fake,
+            &[],
+            &[cmd(load, "title"), cmd(start, "title")],
+            10.0,
+        );
+        audio.play(
+            &mut fake,
+            &[],
+            &[cmd(load, "sting"), cmd(start, "sting")],
+            11.0,
+        );
+        audio.play(&mut fake, &[], &[], 12.0);
+        assert_eq!(audio.music_playing(12.0), Some(("sting", 0.0)));
+        fake.reached = Some(true);
+        audio.play(&mut fake, &[], &[], 12.5);
+        assert_eq!(audio.music_playing(12.5), Some(("sting", 0.5)));
     }
 
     /// A backend that can't say counts each clock from its play, as before.

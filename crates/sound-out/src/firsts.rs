@@ -2,19 +2,21 @@
 //! silence, counted from its open: a device that wakes from a power save calls back
 //! late, and a sound asked for at the open is heard that late.
 
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 /// A moment not seen yet.
-const NOT_YET: u32 = u32::MAX;
+const NOT_YET: u64 = u64::MAX;
+/// The latest moment kept.
+const LATEST: u64 = NOT_YET - 1;
 
 /// See the [module docs](self). Kept from the audio thread with no wait.
 #[derive(Debug)]
 pub(crate) struct Firsts {
     opened: Instant,
     /// Microseconds from `opened`, or [`NOT_YET`].
-    call: AtomicU32,
-    sound: AtomicU32,
+    call: AtomicU64,
+    sound: AtomicU64,
 }
 
 impl Default for Firsts {
@@ -28,8 +30,8 @@ impl Firsts {
     pub(crate) fn new() -> Self {
         Self {
             opened: Instant::now(),
-            call: AtomicU32::new(NOT_YET),
-            sound: AtomicU32::new(NOT_YET),
+            call: AtomicU64::new(NOT_YET),
+            sound: AtomicU64::new(NOT_YET),
         }
     }
 
@@ -45,20 +47,19 @@ impl Firsts {
     }
 
     /// Keeps `now` in `first`, unless an earlier moment is there.
-    fn keep(&self, first: &AtomicU32, now: Instant) {
+    fn keep(&self, first: &AtomicU64, now: Instant) {
         let micros = now.saturating_duration_since(self.opened).as_micros();
-        let micros = u32::try_from(micros)
-            .unwrap_or(NOT_YET - 1)
-            .min(NOT_YET - 1);
+        // Past 584,000 years, kept as the latest there is, never as not seen.
+        let micros = u64::try_from(micros).unwrap_or(LATEST);
         let _ = first.compare_exchange(NOT_YET, micros, Ordering::Relaxed, Ordering::Relaxed);
     }
 
     /// How long after the open the first callback came, and the first that carried
     /// sound: each `None` until it has.
     pub(crate) fn get(&self) -> (Option<Duration>, Option<Duration>) {
-        let since = |first: &AtomicU32| {
+        let since = |first: &AtomicU64| {
             let micros = first.load(Ordering::Relaxed);
-            (micros != NOT_YET).then(|| Duration::from_micros(u64::from(micros)))
+            (micros != NOT_YET).then(|| Duration::from_micros(micros))
         };
         (since(&self.call), since(&self.sound))
     }
@@ -92,29 +93,16 @@ mod tests {
         assert_eq!(other.get().1, Some(Duration::from_millis(9)));
     }
 
-    /// A moment past what fits is kept as the most that does, never as not seen.
+    /// A first sound hours after the open is kept to the microsecond, and a moment
+    /// before the open as the open itself.
     #[test]
-    fn a_moment_past_what_fits_is_still_seen() {
+    fn a_moment_long_after_the_open_is_kept_exactly() {
         let firsts = Firsts::new();
-        let late = firsts.opened + Duration::from_secs(5_000);
-        firsts.called(&[1], &0, late);
-        let most = Some(Duration::from_micros(u64::from(NOT_YET - 1)));
-        assert_eq!(firsts.get(), (most, most));
-        let edge = Firsts::new();
-        let at = edge.opened + Duration::from_micros(u64::from(NOT_YET));
-        edge.called(&[0], &0, at);
-        assert_eq!(
-            edge.get().0,
-            most,
-            "the last microsecond that fits is not taken"
-        );
-        let early = firsts.opened.checked_sub(Duration::from_millis(1));
-        if let Some(early) = early {
-            let before = Firsts {
-                opened: firsts.opened,
-                call: AtomicU32::new(NOT_YET),
-                sound: AtomicU32::new(NOT_YET),
-            };
+        let late = Duration::from_hours(5) + Duration::from_micros(7);
+        firsts.called(&[1], &0, firsts.opened + late);
+        assert_eq!(firsts.get(), (Some(late), Some(late)));
+        if let Some(early) = firsts.opened.checked_sub(Duration::from_millis(1)) {
+            let before = Firsts::new();
             before.called(&[1], &0, early);
             assert_eq!(
                 before.get().0,

@@ -56,8 +56,9 @@ None.
   `firsts` line, `rate_hold_ms` and `open_hold_ms`: no tool reads that line
   but a person (`capture.py` reads `output`, `step` and `state`).
 - If they hold it past a frame (16 ms): the output opens without the
-  caller waiting for the stream, its callback's mix going on unheard (as the
-  output does with no stream, `Quiet`) until the stream calls back, and a
+  caller waiting for the stream. Until the stream calls back nothing mixes, and
+  the mixer's queue holds what is sent (below), so that a play reaches the mix
+  no sooner than it is heard; and a
   stream that doesn't open is said as `open_or_null` says it today, once,
   at a later frame (as `take_problem` says a device given up).
 - The player's clocks already wait for the output to take a play
