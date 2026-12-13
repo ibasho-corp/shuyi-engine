@@ -360,6 +360,60 @@ fn an_added_sound_mixes_as_the_same_samples_as_a_cue_of_the_manifest() {
     assert_eq!(heard[0][100..], [0; 20]);
 }
 
+/// An output whose device wakes late calls back seconds after a track was started,
+/// and the mix plays it from its first frame then: the music's clock doesn't count
+/// the time before as played. Here the callback isn't called until 12.0
+/// on the player's clock, for a track started at 10.0; from the frame after its first
+/// callback the clock runs, behind the track by no more than that frame, never ahead.
+#[test]
+fn the_musics_clock_waits_for_an_output_that_calls_back_late() {
+    use shuyi_assets::audio::{AudioManifest, CreditRef, Files, MusicCue};
+    use shuyi_platform::audio::player::Player;
+    use shuyi_ui::audio::MusicCommand;
+    let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let written = std::fs::write(dir.path().join("theme.wav"), wav(4_000));
+    written.unwrap_or_else(|e| panic!("{e}"));
+    let mut manifest = AudioManifest::default();
+    let cue = MusicCue::new("theme.wav".to_owned(), 1_000, CreditRef::Own);
+    manifest.music.insert("theme".to_owned(), cue);
+    let files = Files::new(
+        &|_: &str| None,
+        &|file: &str| file.to_owned(),
+        &|_: &str| false,
+        "music",
+    );
+    let folder = dir.path().to_string_lossy().into_owned();
+    let (mut backend, mut side) = backend();
+    let load = Player::load(&mut backend, manifest, &files, folder.clone(), folder);
+    let mut player = block_on(load);
+    let start = [
+        MusicCommand::Load {
+            cue: "theme".to_owned(),
+        },
+        MusicCommand::start("theme", 1.0),
+    ];
+    player.play(&mut backend, &[], &start, 10.0);
+    let loading = Instant::now();
+    while player.music_playing(10.0).is_none() {
+        assert!(loading.elapsed() < Duration::from_secs(20), "never loaded");
+        std::thread::sleep(Duration::from_millis(1));
+        player.play(&mut backend, &[], &[], 10.0);
+    }
+    // No callback yet: the frames go by, and nothing has been heard.
+    for now in [10.5, 11.0, 11.5, 12.0] {
+        player.play(&mut backend, &[], &[], now);
+        assert_eq!(player.music_playing(now), Some(("theme", 0.0)), "{now}");
+    }
+    // The device wakes: the track from its first frame.
+    assert_eq!(left(&mut side, 4), [1, 2, 3, 4]);
+    player.play(&mut backend, &[], &[], 12.5);
+    assert_eq!(player.music_playing(12.5), Some(("theme", 0.0)), "taken");
+    player.play(&mut backend, &[], &[], 14.0);
+    assert_eq!(player.music_playing(14.0), Some(("theme", 1.5)));
+    let found = player.take_warnings();
+    assert!(found.is_empty(), "{found:?}");
+}
+
 #[test]
 fn a_sound_removed_stops_and_gives_its_place_back() {
     let (mut backend, mut side) = backend();

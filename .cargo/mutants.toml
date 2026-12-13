@@ -69,6 +69,9 @@ exclude_re = [
     # The default `Source::arrived` is `true` (a source with every byte at
     # once): its only viable mutant of that kind is itself.
     "replace Source::arrived -> bool with true",
+    # The default `reached` is `None` (a backend that can't say): its `None` mutant is
+    # itself, and its `Some(true)` one a test catches.
+    'replace Backend::reached -> Option<bool> with None',
     # The default `frame` does nothing: its only viable mutant is itself.
     'replace Backend::frame with \(\)',
     # The default `hold_output` does nothing: its only viable mutant is itself.
@@ -111,6 +114,8 @@ exclude_re = [
     'replace PreviewGame::switches -> Vec<String> with vec!\[\]',
     # So is the default `Screen::debug_readout` (ADR-0153).
     'replace Screen::debug_readout -> Vec<String> with vec!\[\]',
+    # So is the default `Controls::listed` (controls that list no keys).
+    'replace Controls::listed -> Vec<ScreenKeys> with vec!\[\]',
     # The default `Session::log` is `Vec::new()`: its only viable mutant,
     # `vec![]`, is the same function.
     "replace Session::log -> Vec<LogEntry>",

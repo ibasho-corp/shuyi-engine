@@ -40,10 +40,25 @@ pub(crate) const SCRIPT_PAD: PadId = 0;
 pub enum Step {
     /// Each whitespace-separated key chord pressed in one frame and let go
     /// in the next, in turn (`"Enter Up Shift+Space"`).
+    // Its schema's words, and those of `Pad`, `Crank`, `Debug` and `Drop`,
+    // are short: they are in every MCP tool that takes a script, which the
+    // tool list's budget counts (`shuyi_cli::mcp::TOOLS_LIST_BUDGET`).
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Key chords pressed in turn, a frame each (`\"Enter Up Shift+Space\"`)."
+        )
+    )]
     Keys(String),
     /// Each whitespace-separated controller button pressed in one frame
     /// and let go in the next, in turn (`"South"`; `"East+DpadDown"`:
     /// those buttons together).
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Controller buttons pressed in turn, a frame each (`\"South\"`; `\"East+DpadDown\"`: together)."
+        )
+    )]
     Pad(String),
     /// The game's action of that name (`Confirm`), pressed by the player's
     /// primary key for it, or its primary button if it has no key.
@@ -52,17 +67,35 @@ pub enum Step {
     Wait(f32),
     /// The crank wound that many degrees in one frame (backwards is
     /// negative), as a Playdate front end reports it.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "The crank wound that many degrees in one frame; backwards is negative."
+        )
+    )]
     Crank(f32),
     /// Debug tools and the debug view's channels of these comma-separated
     /// ids turned on from here on (`"grid,collision"`; `"all"` turns on
     /// every channel, offered or not), and the frame drawn again: no frame
     /// passes (ADR-0085). Played by the Harness only.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Debug channels turned on from here on, comma-separated (`\"grid,collision\"`, `\"all\"`); no frame passes. Harness only."
+        )
+    )]
     Debug(String),
     /// The file at this path, from the working folder (a game's project
     /// folder, for the tool contract), dropped on the game's window in one
     /// frame: the game's system hook hears it by its name, never its path
     /// ([`SystemEvent::FilesDropped`](crate::SystemEvent::FilesDropped)).
     /// Played by the Harness only, in a build with `std`.
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "A file of the game's folder dropped on its window in one frame: the game hears its name. Harness only."
+        )
+    )]
     Drop(String),
 }
 

@@ -91,11 +91,10 @@ None. Our game's frames don't change.
     drawn by the same pixel rules as on the console. **Either order
     with 2337:** if 2337 is done, they carry its `blend` and draw
     `Paint::Tinted` as `Sprite` does, through the same code in every
-    painter; if not, 2337 adds them. **Either order with 2334:** if
-    2334 is done, a world layer also takes text runs, such as names
+    painter; if not, 2337 adds them. **From 2334 (done):** a world
+    layer also takes text runs (`GlyphBuffer::add_text`), such as names
     over things: a run's sprites placed in world pixels and sorted as
-    one item, with its one snapshot line in the layer's list; if not,
-    2334 adds them (its clause says so);
+    one item, with its one snapshot line in the layer's list;
   - a `viewport: Option<PxRect>` in console pixels (`PxRect` is the
     alias in `crates/ui/src/frame/glyph_buffer.rs`, re-exported from
     `shuyi_ui::frame`). `None` is the whole frame. The layer's items are

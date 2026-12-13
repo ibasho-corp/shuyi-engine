@@ -36,7 +36,7 @@ scales the whole of it:
   3804 (done) bakes TTF and OTF to it at one pixel size each
   (`text-font --px`). ADR-0178 §3 and §8 put rasterising at run time, SDF and
   MSDF out.
-- 2334 (todo) lays text runs out as sprites. Its "pixel-placed UI" means
+- 2334 (done) lays text runs out as sprites. Its "pixel-placed UI" means
   pixels of the logical frame.
 - 2323 (parked) scales glyphs by whole numbers 1 to 3.
 - Screens don't know the window's size: `PlatformFacts`

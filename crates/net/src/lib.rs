@@ -74,6 +74,17 @@
 //! [`room::RoomGame`]. [`director`] is quick play over rooms: a
 //! [`director::Director`] seats each player who asks to play in a room
 //! with a free seat, and opens rooms up to a cap.
+//!
+//! [`lockstep`] plays a turn game between peers: each runs the same
+//! [`TurnRules`](shuyi_core::TurnRules) from the same seed, sends only its
+//! commands with the state's hash after each, and checks every peer's
+//! against its own. Its handshake refuses another build, a peer that comes
+//! back is sent the history, and a hash that differs stops the match at
+//! the first command whose result differs. With the `commit-reveal`
+//! feature, `lockstep::reveal` makes rolls no one peer chooses.
+//!
+//! The `fuzz` feature's `fuzz` module is the engine's own fuzz driver of
+//! lockstep's messages (ADR-0172); no game turns it on.
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![forbid(unsafe_code)]
 // No floats anywhere: delivery is in whole steps, chances in per mille.
@@ -81,6 +92,11 @@
 
 pub mod director;
 mod faults;
+// The engine's own fuzz driver (ADR-0172): semver doesn't cover it.
+#[cfg(feature = "fuzz")]
+#[doc(hidden)]
+pub mod fuzz;
+pub mod lockstep;
 mod memory;
 pub mod room;
 mod transport;

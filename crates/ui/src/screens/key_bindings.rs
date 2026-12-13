@@ -769,7 +769,9 @@ impl<G: GameData> KeyBindingsScreen<G> {
 
     /// A key pressed while capturing. Returns whether capturing ended.
     fn capture(&mut self, ctx: &mut Ctx<G>, chord: Chord) -> bool {
-        if is_clear_slot(chord) {
+        // A modifier goes down before the key it shifts: waiting for that
+        // key, it is never taken alone (ticket 2420 takes it on release).
+        if is_clear_slot(chord) || chord.key.is_modifier() {
             return false;
         }
         if is_capture_abort(chord) {

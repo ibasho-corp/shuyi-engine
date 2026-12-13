@@ -162,9 +162,9 @@ takes `frame: "name"`, a nine-slice resolved by `GameData::nine_slice`,
 passed to `WidgetLook::framed`; if not, nothing to do (2338 adds the
 field to `UiLook` when it lands).
 
-**Either order with 2334:** if 2334 is done, a look also takes `font:
+**Either order with 3296:** if 3296 is done, a look also takes `font:
 "id"` (an id in `GameData::fonts`), used by a `Text` node under it that
-names no `font` of its own; if not, nothing to do (2334 adds the field
+names no `font` of its own; if not, nothing to do (3296 adds the field
 to `UiLook` when it lands).
 
 **Through 3230's contract:** bindings and the look reach a widget
@@ -206,7 +206,7 @@ No `Behaviour:` line is expected: every existing snapshot is unchanged.
 **Estimated size:** about 1,800 lines (code 850, tests 700, docs 250).
 
 **Split:** past 900 lines, split off part B (steps 5–8, the look file)
-into a new ticket blocked by this one, with the 2338 and 2334 clauses
+into a new ticket blocked by this one, with the 2338 and 3296 clauses
 moved to it.
 
 ## Implementation steps
@@ -232,7 +232,7 @@ moved to it.
    unknown name.
 8. **Reload** of the look file through `Hot<UiLook>`.
 9. **Do the either-order parts** whose tickets are done (2338's
-   `frame`, 2334's `font`, 3234's nodes).
+   `frame`, 3296's `font`, 3234's nodes).
 10. **Docs**, then the gates.
 
 ## Acceptance criteria

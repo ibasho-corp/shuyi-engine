@@ -461,3 +461,107 @@ proptest! {
         prop_assert!(problems.iter().all(|p| matches!(p.rule, FitRule::Unreachable | FitRule::Shared)));
     }
 }
+
+/// Controls that list no keys: [`Controls::listed`]'s default.
+struct Silent;
+
+impl Controls for Silent {
+    fn fit(&self, _: &TargetProfile) -> Vec<FitProblem> {
+        Vec::new()
+    }
+}
+
+#[test]
+fn the_controls_list_each_screens_actions_with_the_keymaps_keys_and_buttons() {
+    use crate::input::sample::{self, Action};
+    let keymap = sample::load_keymap().unwrap_or_else(|e| panic!("{e:?}"));
+    let game = GameControls::new(keymap)
+        .with(ScreenActions::declared(
+            "menu",
+            vec![Action::Cancel, Action::Confirm],
+        ))
+        .with(ScreenActions::undeclared("map"));
+    let listed = game.listed();
+    assert_eq!(listed.len(), 2);
+    // Declared actions in the set's order; the first layout's keys, then
+    // the fixed one (Esc cancels everywhere), then the pad's buttons.
+    assert_eq!(listed[0].screen, "menu");
+    let names: Vec<_> = listed[0].actions.iter().map(|a| a.action).collect();
+    assert_eq!(names, ["Confirm", "Cancel"]);
+    let cancel = &listed[0].actions[1];
+    assert_eq!(cancel.keys, ["d", "Escape"]);
+    assert_eq!(cancel.buttons, ["East"]);
+    // A screen that declares nothing lists every action.
+    assert_eq!(listed[1].actions.len(), Action::ALL.len());
+    // Through the trait, as the tools ask; a `Controls` that doesn't list
+    // its keys lists nothing.
+    let controls: &dyn Controls = &game;
+    assert_eq!(controls.listed(), listed);
+    assert_eq!(Silent.listed(), []);
+}
+
+/// A set whose fixed key, `F3`, stops: a layout may still bind `F3` to `Go`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Fix {
+    Go,
+    Stop,
+}
+
+/// `Fix`'s one fixed key: `F3` stops.
+const FIX_KEYS: [(Chord, Fix); 1] = [(Chord::plain(shuyi_assets::keymap::Key::F3), Fix::Stop)];
+
+impl ActionSet for Fix {
+    type Group = ();
+    const ALL: &[Self] = &[Self::Go, Self::Stop];
+
+    fn name(self) -> &'static str {
+        match self {
+            Self::Go => "Go",
+            Self::Stop => "Stop",
+        }
+    }
+
+    fn is_repeatable(self) -> bool {
+        false
+    }
+
+    fn is_required(self) -> bool {
+        true
+    }
+
+    fn is_rebindable(self) -> bool {
+        true
+    }
+
+    fn group(self) {}
+
+    fn ui(self) -> Option<UiAction> {
+        None
+    }
+
+    fn fixed_keys() -> &'static [(Chord, Self)] {
+        &FIX_KEYS
+    }
+}
+
+#[test]
+fn a_key_a_fixed_key_of_another_action_takes_isnt_listed() {
+    use shuyi_assets::keymap::Layout;
+    let chord = |name: &str| Chord::parse(name).unwrap();
+    let main = Layout::named("Main");
+    let mut keymap = KeymapDef::<Fix>::default();
+    keymap.layout_names.push((main, "layout.main".to_owned()));
+    keymap.layouts.insert(
+        main,
+        [
+            (Fix::Go, vec![chord("F3"), chord("g")]),
+            (Fix::Stop, vec![chord("s")]),
+        ]
+        .into(),
+    );
+    let listed = GameControls::new(keymap)
+        .with(ScreenActions::undeclared("field"))
+        .listed();
+    let keys: Vec<_> = listed[0].actions.iter().map(|a| a.keys.clone()).collect();
+    assert_eq!(keys, [vec!["g"], vec!["s", "F3"]]);
+}

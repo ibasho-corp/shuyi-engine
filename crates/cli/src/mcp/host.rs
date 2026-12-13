@@ -31,7 +31,7 @@ use crate::contract::run::{self, RunInput};
 use crate::contract::session::{Session, SessionInput, SessionPlayed, from_record, measured_start};
 use crate::contract::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, playtest, replay, sfx,
+    export, import, lint, modules, new, playtest, replay, sfx, verify,
 };
 use crate::frame_png::{Capture, Image, MAX_SCALE, Shot, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};
@@ -228,6 +228,9 @@ pub fn one_off(
             needs(&|game, p| answered(op, input.clone(), |i| replay::replay(game, &p.root, &i)))
         }
         Op::Clip | Op::Compare => needs(&|game, p| clips(op, input.clone(), game, &p.root)),
+        Op::Verify => {
+            needs(&|game, p| answered(op, input.clone(), |i| verify::verify(game, &p.root, &i)))
+        }
         Op::Playtest => {
             needs(&|game, p| answered(op, input.clone(), |i| playtest::kept(game, &p.root, &i)))
         }

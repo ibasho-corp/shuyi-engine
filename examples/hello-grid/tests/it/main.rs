@@ -18,6 +18,7 @@ mod debug_view;
 mod determinism;
 mod files;
 mod focus;
+mod lockstep;
 mod onebit;
 mod options;
 mod pack;

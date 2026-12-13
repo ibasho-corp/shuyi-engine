@@ -62,6 +62,19 @@
     }
   })();
 </script>
+<script>
+  // The mouse's other buttons are the game's keys (2415, ADR-0213): no
+  // browser menu on a right click over the canvas, and no leaving the page
+  // on the back and forward buttons, which a browser acts on as they come
+  // up.
+  (function () {
+    const canvas = document.querySelector("#glcanvas");
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("mouseup", (e) => {
+      if (e.button === 3 || e.button === 4) e.preventDefault();
+    });
+  })();
+</script>
 <script src="mq_js_bundle.js"></script>
 <!-- The JS objects some of our plugins hand strings and bytes across with. -->
 <script src="sapp_jsutils.js"></script>

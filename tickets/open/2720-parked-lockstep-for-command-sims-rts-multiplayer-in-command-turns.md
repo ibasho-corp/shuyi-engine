@@ -37,11 +37,18 @@ only commands, scheduled a few steps ahead:
 - a desync stops the match and both sides keep the record; a peer that
   drops out reconnects by replaying the record.
 
-1140 built the `Transport` trait, the in-memory network with seeded
-faults, and lockstep over `TurnRules`. Its transport and handshake are
-reused as they are. Its `LockstepSession<R: TurnRules>` is for turn
-games, so this ticket adds a session for `CommandSim` (2706) beside it.
-`shuyi-net` depends on `shuyi-core` only, never on `shuyi-rts`.
+2613 built the `Transport` trait and the in-memory network, 2620 its
+seeded faults, and 1140 lockstep over `TurnRules`. Its transport and
+handshake are reused as they are. Its `LockstepSession<R: TurnRules>` is
+for turn games, so this ticket adds a session for `CommandSim` (2706)
+beside it. **From 1140 (done):** the turn exchange under it,
+`shuyi_net::lockstep::Exchange<C>`, knows no rules (ADR-0215 §4): the
+handshake (`Hello`, `Setup::check`), numbered turns played in one order
+by one seat each with the state's hash after it, turns that come early
+held, the catch-up of a peer that comes back, and a desync told to every
+peer. A command turn of N seats can be N of its turns, one a seat in
+seat order. `shuyi-net` depends on `shuyi-core`, `serde` and `ron`,
+never on `shuyi-rts`.
 
 Lockstep is for friends: every peer has the whole state (ADR-0006 §4).
 

@@ -44,7 +44,7 @@
       "type": "object"
     },
     "Unread": {
-      "description": "The tickets that wait only on game tickets, which couldn't be read.",
+      "description": "The tickets that wait only on siblings' tickets, one of which couldn't be\nread.",
       "properties": {
         "tickets": {
           "items": {
@@ -53,7 +53,7 @@
           "type": "array"
         },
         "why": {
-          "description": "Why the game's tickets couldn't be read.",
+          "description": "Why the siblings' tickets couldn't be read, one reason a sibling, `; `\nbetween them.",
           "type": "string"
         }
       },
@@ -77,7 +77,7 @@
           "type": "string"
         },
         "waits_for": {
-          "description": "The ids it still waits for (`2100`, `game#1300`), whatever `reason`\nnames first (a parked ticket may wait for one too); none when it\nwaits for no ticket.",
+          "description": "The ids it still waits for (`2100`, `game#1300`, `crew#0002`), whatever `reason`\nnames first (a parked ticket may wait for one too); none when it\nwaits for no ticket.",
           "items": {
             "type": "string"
           },
@@ -117,7 +117,7 @@
           "type": "null"
         }
       ],
-      "description": "The tickets that wait only on game tickets, which couldn't be read:\nnot counted ready. Absent when there are none."
+      "description": "The tickets that wait only on siblings' tickets (`game#`, `crew#`), one\nof which couldn't be read:\nnot counted ready. Absent when there are none."
     },
     "waiting": {
       "description": "With `--all`, the other open tickets and what each waits for.\nAbsent without `--all`.",

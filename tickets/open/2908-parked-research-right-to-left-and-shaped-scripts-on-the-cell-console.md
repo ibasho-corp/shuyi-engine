@@ -226,8 +226,8 @@ measurements where they matter, and a recommendation. The ADR decides.
    U+06FF), its presentation forms (U+FB50 to U+FDFF, U+FE70 to U+FEFF)
    and Thai (U+0E00 to U+0E7F) to `ATLAS_RANGES`, bake the atlas
    with `font-atlas`, print the lines into a `GlyphBuffer`, and draw it
-   with `Painter::new` and `Painter::render`. If 2334 is done, the same
-   lines as text runs too. Each picture is compared by eye with the same
+   with `Painter::new` and `Painter::render`, and the same lines as
+   text runs too (2334). Each picture is compared by eye with the same
    text in the same font in a web browser, which shapes and reorders it.
 8. **Outputs:**
    - a report, `docs/research/2908-right-to-left-and-shaped-scripts.md`,

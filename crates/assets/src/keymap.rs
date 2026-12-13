@@ -33,8 +33,11 @@ pub use action_set::{ActionSet, UiAction};
 /// [`Key::ALL`] and [`Key::name`] in one table.
 macro_rules! keys {
     ($($variant:ident => $name:literal,)+) => {
-        /// A hardware-agnostic keyboard key. `app` translates platform key
-        /// codes to these; anything without a variant is ignored.
+        /// A hardware-agnostic key: a keyboard key, a modifier on its own,
+        /// or a mouse button other than the primary (ADR-0213), which a
+        /// keymap binds like any key. `app` translates platform key codes
+        /// and mouse buttons to these; anything without a variant is
+        /// ignored.
         ///
         /// A set that grows (ADR-0039, kind 6): a `match` on it has a `_`
         /// arm.
@@ -154,12 +157,44 @@ keys! {
     KpMultiply => "Kp*",
     KpDivide => "Kp/",
     KpDecimal => "Kp.",
+    Shift => "Shift",
+    Ctrl => "Ctrl",
+    Alt => "Alt",
+    MouseRight => "MouseRight",
+    MouseMiddle => "MouseMiddle",
+    MouseBack => "MouseBack",
+    MouseForward => "MouseForward",
 }
 
 impl Key {
     /// Looks a key up by its [`name`](Self::name) (exact match).
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.iter().copied().find(|k| k.name() == name)
+    }
+
+    /// Whether this is a mouse button other than the primary one
+    /// ([`MouseRight`](Self::MouseRight), [`MouseMiddle`](Self::MouseMiddle),
+    /// [`MouseBack`](Self::MouseBack), [`MouseForward`](Self::MouseForward);
+    /// ADR-0213). The primary button points (ADR-0134) and is no key.
+    pub fn is_mouse(self) -> bool {
+        matches!(
+            self,
+            Self::MouseRight | Self::MouseMiddle | Self::MouseBack | Self::MouseForward
+        )
+    }
+
+    /// Whether this is a modifier on its own ([`Shift`](Self::Shift),
+    /// [`Ctrl`](Self::Ctrl), [`Alt`](Self::Alt)), either side's: bound to
+    /// an action a screen reads as held, as on a shift-click (ADR-0213).
+    pub fn is_modifier(self) -> bool {
+        matches!(self, Self::Shift | Self::Ctrl | Self::Alt)
+    }
+
+    /// Whether a chord may hold Shift with this key: every key but a
+    /// modifier and a mouse button, which are always plain (a modifier
+    /// held on a click is read as an action held, ADR-0213).
+    pub fn takes_shift(self) -> bool {
+        !self.is_mouse() && !self.is_modifier()
     }
 }
 
@@ -213,6 +248,10 @@ impl Chord {
             None => (false, s),
         };
         match Key::from_name(name) {
+            Some(key) if shift && !key.takes_shift() => Err(format!(
+                "\"{s}\": \"{name}\" is never shifted; write \"{name}\" alone (a modifier \
+                 held on a click is an action held)"
+            )),
             Some(key) => Ok(Self { key, shift }),
             None => Err(unknown_key_message(s, name)),
         }

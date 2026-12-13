@@ -17,6 +17,7 @@
 //! | `scene` | the scene or stage on screen after a script; with `--path` one value of its data, with `--shape` its shape | [`run`] |
 //! | `replay <record>` | a state hash per step, and the first step where two runs differ; with `--crash`, a crash report's record replayed to its panic | [`replay`] |
 //! | `crash <report>` | a crash report read, with no game: the panic, the versions, the frames (named from the build's debug file with `--symbols`), the log | [`crash`] |
+//! | `verify` | the game's `play.ron` scenarios each played in a fresh game and judged by their expectations; with `--guide`, the play guide as text: what the game is, its controls by screen from its keymap, how it is won and lost, its scenarios | [`verify`] |
 //! | `playtest` | the game's named bots each play K tries on every core, timed and judged against its bands (none: a plain bot run); each try's commands and record for `replay`, each bot's outcomes counted and the spread of its numbers | [`playtest`] |
 //! | `autobalance` | the game's knobs change a stage until its named bots land in their bands: the changes, the reports before and after; with `--apply`, the stage written | [`autobalance`] |
 //! | `import <file>` | a file read through the format registry, or its errors | [`import`] |
@@ -75,6 +76,7 @@ pub mod run;
 pub mod session;
 pub mod sfx;
 pub mod target;
+pub mod verify;
 
 use std::fmt::Write as _;
 
@@ -158,6 +160,8 @@ pub enum Op {
     Clip,
     /// One replay played with two values of a setting, side by side.
     Compare,
+    /// The scenarios of the game's play guide played and judged.
+    Verify,
 }
 
 impl Op {
@@ -175,6 +179,7 @@ impl Op {
         Op::Clip,
         Op::Compare,
         Op::Crash,
+        Op::Verify,
         Op::Playtest,
         Op::Autobalance,
         Op::Import,
@@ -216,6 +221,7 @@ impl Op {
             Op::Clip => "clip",
             Op::Compare => "compare",
             Op::Crash => "crash",
+            Op::Verify => "verify",
             Op::Playtest => "playtest",
             Op::Autobalance => "autobalance",
             Op::Import => "import",
@@ -504,6 +510,7 @@ pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
         (Op::Clip, _) => pair::<clip::ClipInput, clip::ClipOutput>(op, name),
         (Op::Compare, _) => pair::<clip::CompareInput, clip::CompareOutput>(op, name),
         (Op::Crash, _) => pair::<crash::CrashInput, crash::CrashOutput>(op, name),
+        (Op::Verify, _) => pair::<verify::VerifyInput, verify::VerifyOutput>(op, name),
         (Op::Playtest, _) => {
             pair::<playtest::PlaytestInput, Vec<playtest::PlaytestOutput>>(op, name)
         }

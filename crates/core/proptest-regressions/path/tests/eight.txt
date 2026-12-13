@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 3ef4af01cb7fb180157ae61c69cf87fc1d90a6f832ec9526716288d1d310868f # shrinks to costs = Costs { width: 3, height: 2, cells: [Some(1), Some(1), Some(1), Some(1), Some(1), Some(1)] }, topology = Square8(Diagonals { straight: 7, diagonal: 0, corners: BothOpen }), start = Pos { x: 2, y: 0 }

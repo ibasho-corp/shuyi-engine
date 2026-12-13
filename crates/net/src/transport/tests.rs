@@ -58,3 +58,27 @@ fn each_record_adds_to_its_own_counts_alone() {
     assert_eq!((stats.messages_out(), stats.bytes_out()), (2, 7));
     assert_eq!((stats.messages_in(), stats.bytes_in()), (2, 11));
 }
+
+/// A transport that carries nothing and says nothing of its limit.
+struct Silent;
+
+impl Transport for Silent {
+    fn send(&mut self, peer: PeerId, _: Channel, _: &[u8]) -> Result<(), SendError> {
+        Err(SendError::UnknownPeer(peer))
+    }
+
+    fn poll(&mut self) -> Vec<NetEvent> {
+        Vec::new()
+    }
+
+    fn disconnect(&mut self, _: PeerId) {}
+
+    fn stats(&self) -> NetStats {
+        NetStats::new()
+    }
+}
+
+#[test]
+fn a_transport_that_doesnt_say_its_limit_has_none() {
+    assert_eq!(Silent.max_message(), None);
+}

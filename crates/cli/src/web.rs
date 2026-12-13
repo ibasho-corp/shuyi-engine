@@ -1818,6 +1818,21 @@ mod tests {
     }
 
     #[test]
+    fn index_html_keeps_the_mouses_other_buttons_over_the_canvas_for_the_game() {
+        // A right click opens no menu, and the side buttons leave no page
+        // (ADR-0213).
+        let html = shell("index.html");
+        let at = |needle: &str| {
+            html.find(needle)
+                .unwrap_or_else(|| panic!("index.html has `{needle}`"))
+        };
+        let canvas = at(r#"<canvas id="glcanvas""#);
+        let menu = at(r#"canvas.addEventListener("contextmenu", (e) => e.preventDefault());"#);
+        let side = at("if (e.button === 3 || e.button === 4) e.preventDefault();");
+        assert!(canvas < menu && menu < side);
+    }
+
+    #[test]
     fn index_html_loads_gamepad_js_between_the_bundle_and_the_game() {
         // The plugin registers itself with the bundle's
         // `miniquad_add_plugin`, and must have done so before `load(...)`.

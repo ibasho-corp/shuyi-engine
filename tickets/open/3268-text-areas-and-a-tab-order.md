@@ -38,9 +38,8 @@ None.
 **In:**
 - **A text area:** a `TextArea` widget on 3232's core. Text wraps by
   2302's rules in cells, or by 2334's runs when a skin uses runs
-  (**Either order with 2334:** if 2334 is done, wrap runs through its
-  line breaker; if not, cells only, and 2334 adds runs to the text
-  area). Up and down move the caret by visual line, keeping its column
+  (**From 2334 (done):** wrap runs through its line breaker,
+  `shuyi_ui::frame::text::layout`, with a test). Up and down move the caret by visual line, keeping its column
   where they can; a limit of lines and characters; a scroll window
   that keeps the caret visible. The text stays a `String` in the
   game's state, changed only by the screen's commands.

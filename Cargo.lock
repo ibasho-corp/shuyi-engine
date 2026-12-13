@@ -2566,8 +2566,12 @@ name = "shuyi-net"
 version = "0.1.0"
 dependencies = [
  "proptest",
+ "ron",
+ "serde",
+ "sha2",
  "shuyi-core",
  "shuyi-net",
+ "shuyi-ui",
 ]
 
 [[package]]

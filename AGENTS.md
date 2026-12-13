@@ -177,22 +177,33 @@ that changes more than resolving its parents needs (ticket 2065).
 ### Sibling repositories
 
 [ADR-0210](docs/adr/0210-shuyi-crew-lives-outside-the-engine.md),
-[decision of 2026-12-03](docs/decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio).
+[ADR-0214](docs/adr/0214-crew-develops-the-engine.md),
+[decision of 2026-12-12](docs/decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine).
 
 - **Shuyi Crew** (the orchestrator: the planner, live state, landing,
   `status`, context packs, the conductor) and **Shuyi Studio** (the
   plugins and hooks that turn a harness into the studio's one pane) live
   in `github.com/ibasho-corp/shuyi-crew`. They are Nick's and free, like
   the engine, and serve any repository.
-- **The one rule: the engine never waits on them.** No engine gate, CI
-  job, git hook, tracked harness hook or required skill step runs them,
-  and the engine has no Cargo edge to them. A skill names them only in a
-  step that opens "If Shuyi Crew is installed," and says nothing of what
-  to do without it. `cargo xtask check-siblings` (in `gates --fast`)
-  holds this.
-- Their tickets are written `crew#NNNN` here, and never go in
-  `blocked_by`. The tickets that moved there kept their numbers and are
-  listed in `tools/moved-tickets.ron`; an open engine ticket writes them
+- **The rule: Shuyi Crew is required to develop the engine, and optional
+  to use it.** The engine's gates, CI jobs, git hooks, tracked harness
+  hooks and the skills that work its tickets (`.claude/skills/`) may run
+  it. What the engine ships never names or needs it: its crates but
+  `xtask` (the `shuyi` command and its MCP server included), `templates/`
+  and the skill pack in `skills/`, where a step names it only when it
+  opens "If Shuyi Crew is installed," and says nothing of what to do
+  without it (a game's developer may take it as a pass-through).
+  `cargo xtask check-siblings` (in `gates --fast`) holds the shipped
+  side.
+- **A pinned Shuyi Crew is part of the setup** (3772 writes how). The
+  pin is a Shuyi Crew revision for now, run as a program with no Cargo
+  edge; once Shuyi Crew ships versions it becomes a version in
+  `crates/xtask/Cargo.toml` (3775, [decision of 2026-12-12](docs/decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions)).
+- Their tickets are written `crew#NNNN` here, and may go in
+  `blocked_by`: done when Shuyi Crew's `main` has them in
+  `tickets/done/`, read with `gh` as a `game#` id is. The tickets that
+  moved there kept their numbers and are listed in
+  `tools/moved-tickets.ron`; an open engine ticket writes them
   `crew#NNNN`, and the ticket lint fails a bare one.
 - Shuyi Crew reaches the engine through commands the engine owns
   (`cargo xtask tickets ready|footprint|conflicts|doubt`, `cargo xtask
@@ -202,7 +213,8 @@ that changes more than resolving its parents needs (ticket 2065).
   (ADR-0211). A request from Shuyi Crew becomes a ticket here, as a
   request from the game does (the `write-ticket` skill).
 - Rule 12 is about other people's projects, not ours: a ticket may say
-  what Shuyi Crew should change, but never waits on it.
+  what Shuyi Crew should change, and wait on its ticket there
+  (`crew#NNNN` in `blocked_by`).
 
 ## Environment
 

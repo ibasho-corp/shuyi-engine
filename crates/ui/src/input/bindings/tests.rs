@@ -255,7 +255,10 @@ fn arb_op() -> impl Strategy<Value = Op> {
         (action.clone(), slot.clone(), key, any::<bool>()).prop_map(|(a, i, key, shift)| Op::Bind(
             a,
             i,
-            Chord { key, shift }
+            Chord {
+                key,
+                shift: shift && key.takes_shift()
+            }
         )),
         (action, slot).prop_map(|(a, i)| Op::Clear(a, i)),
     ]

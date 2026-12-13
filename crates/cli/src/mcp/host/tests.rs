@@ -752,3 +752,38 @@ fn every_session_answer_rings_for_the_logs_new_warnings() {
         "{next}"
     );
 }
+
+#[test]
+fn verify_answers_as_the_cli_does() {
+    use crate::contract::verify::{self, VerifyInput};
+    let dir = scratch("verify");
+    fs::write(
+        dir.join(verify::FILE),
+        r#"(about: "x", scenarios: [
+            (name: "opens", expect: [Is("/top_screen", "stage")]),
+            (name: "counts", expect: [Is("/scene/data/turn", "2")]),
+        ])"#,
+    )
+    .unwrap();
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(dir.clone()));
+    let mut input = VerifyInput::default();
+    let answer = ask(&mut host, Op::Verify, json!({}));
+    let cli = serde_json::to_value(verify::verify(&game, &dir, &input)).unwrap();
+    assert_eq!(answer, cli);
+    assert_eq!(answer["ok"], false);
+    assert_eq!(answer["result"]["scenarios"][1]["failure"]["found"], 1);
+    input.guide = true;
+    let guide = ask(&mut host, Op::Verify, json!({ "guide": true }));
+    let cli = serde_json::to_value(verify::verify(&game, &dir, &input)).unwrap();
+    assert_eq!(guide, cli);
+    assert!(
+        guide["result"]["guide"]
+            .as_str()
+            .unwrap()
+            .starts_with("about: x\n")
+    );
+    let picked = ask(&mut host, Op::Verify, json!({ "scenarios": ["opens"] }));
+    assert_eq!(picked["ok"], true, "{picked}");
+    fs::remove_dir_all(&dir).unwrap();
+}

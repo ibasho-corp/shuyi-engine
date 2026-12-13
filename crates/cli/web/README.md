@@ -452,9 +452,9 @@ with [`tools/web-check/check.py`](../../../tools/web-check/check.py)
 every console message, page error and failed request (a status of 400 or
 more, `/favicon.ico` aside). In order:
 
-1. `check.py fixtures`: the three pages in `tools/web-check/fixtures/`
-   must fail, naming a console error, a missing `.wasm` and a canvas of
-   one colour.
+1. `check.py fixtures`: the four pages in `tools/web-check/fixtures/`
+   must fail, naming a console error, a missing `.wasm`, a canvas of
+   one colour and a right click that opens the browser's menu.
 2. `check.py js-tests crates/cli/web` (ticket 3598): the shell's JS tests,
    [`tools/web-check/js-tests/index.html`](../../../tools/web-check/js-tests/index.html),
    served at `/js-tests/` beside this folder's files. The page loads each
@@ -470,7 +470,10 @@ more, `/favicon.ico` aside). In order:
 3. `check.py boot` on every example `pages.yml` publishes (each one whose
    `shuyi.ron` has a `web` part), built with `cargo shuyi web --release`:
    five seconds of frames, then it fails on a console error, a page error,
-   a failed request, or a canvas of one colour.
+   a failed request, a canvas of one colour, or a right click or a back or
+   forward button over the canvas that the browser acts on: `index.html`
+   cancels them, as the game binds those buttons (ticket 2415,
+   [ADR-0213](../../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)).
 4. The same page with `var register_plugin;` taken out must fail (the
    error game ticket 0225 fixed).
 5. `check.py frame` on Hello, Grid's page (ticket 3505): a site on

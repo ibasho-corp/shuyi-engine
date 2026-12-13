@@ -286,7 +286,8 @@ impl fmt::Display for WireError {
 impl core::error::Error for WireError {}
 
 /// A seat's input cut to what its byte form holds: each list's first 255
-/// actions. The room steps its sim with what it sends, so both agree.
+/// actions. A room has kept each list to its game's actions already, and
+/// to 255 of them, so what it sends is what it stepped with.
 pub(crate) fn fit(mut seat: SeatInput) -> SeatInput {
     let most = usize::from(u8::MAX);
     seat.pressed.truncate(most);
@@ -297,7 +298,7 @@ pub(crate) fn fit(mut seat: SeatInput) -> SeatInput {
 
 impl Frame {
     /// Its bytes. A seat's list of more than 255 actions is cut to its
-    /// first 255, as the room cuts what it steps with.
+    /// first 255; a room keeps what it steps with to 255 already.
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::new();
         match self {

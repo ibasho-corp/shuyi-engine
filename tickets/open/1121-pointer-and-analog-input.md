@@ -36,9 +36,11 @@ None. Our game doesn't use these unless a later ticket says so.
 
 **In:**
 - `shuyi-app` reads stick axes (gilrs on native, the web pad plugin)
-  into `RawInputEvent`s; the mouse's place, its buttons (the others
-  split out to 2415, a blocker), the wheel and touches already arrive
-  through 2405's and 2415's events.
+  into `RawInputEvent`s; the mouse's place, its buttons, the wheel and
+  touches already arrive through 2405's and 2415's events. **From 2415
+  (done):** the buttons other than the primary are keys
+  (`Key::MouseRight` and the rest, `Down` and `Up`; ADR-0213), which
+  `TickInput` takes as any key's presses.
 - **Either order with 2402:** if 2402 is done, the native source is
   SDL3's (ADR-0147): take the axes from its `PadState`s, as from gilrs's
   if not, so either source gives the same `RawInputEvent`s (2402 keeps

@@ -2,7 +2,7 @@
 
 - **Covers:** `perspective/top-down-grid`, `kind/tactics`, `time/turns`
 - **Status:** ready
-- **Tickets:** 2117, 2787
+- **Tickets:** 2787
 
 A board seen from above, cut into square tiles, where the game waits for
 the player: tactics, board games, puzzles, a roguelike's moves. The
@@ -45,6 +45,17 @@ All of it is in the default engine: no module to turn on.
   `reachable`, and how far every tile is from a goal, `flow_field`
   (`path`); the tiles each piece can strike, and the danger at a tile
   (`threat`).
+- **Four-way or eight-way.** Pieces step four ways by default. A game
+  that moves eight ways, as a king does, passes `Topology::Square8` to
+  `reachable_on` and `flow_field_on`, with its `Diagonals`: the weights
+  of a straight and a diagonal step (`Diagonals::OCTILE`, 10 and 14, or
+  `Diagonals::KING`, 1 and 1) and whether a diagonal may cut a wall's
+  corner (`Corners`). `Topology::step_weight` checks a single move
+  against the same rule. To walk from one tile to another in one call,
+  `find_path` runs an A\* and stops at the goal; its `PathOptions` pick
+  the topology, and with `with_partial(true)` a goal out of reach gives
+  the path to the nearest tile instead of none. The grid kit's screen
+  still draws and steers four-way steps (ticket 2374).
 - **Timers in turns**, `Countdown` and `Every` (`timer`): a foe that waits
   two turns, a door that opens every third.
 - **Bots** that play the rules to the end (`bots`): a random one, a

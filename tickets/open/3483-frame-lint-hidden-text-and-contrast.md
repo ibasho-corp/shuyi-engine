@@ -52,8 +52,10 @@ None.
 - **Either order with 2353:** if 2353 is done, `walk_text` also runs
   `lint` at each stop, and `TextProblem` gains a `Frame(FrameProblem)`
   case; if not, 2353 adds it when it lands.
-- **Either order with 3475:** if 3475 is done, a scenario may
-  `expect: [NoFrameProblems]`; if not, 3475 adds it.
+- **From 3475 (done):** a `play.ron` scenario's expectations are
+  `shuyi_cli::expect::Expect` (`crates/cli/src/expect.rs`), judged by
+  `verify` on the `run` answer: add `NoFrameProblems` there, so a
+  scenario may `expect: [NoFrameProblems]`.
 - `skills/shuyi-screen` and `skills/shuyi-test`, and the book.
 
 **Out (do not do):**

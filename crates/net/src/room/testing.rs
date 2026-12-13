@@ -122,6 +122,8 @@ impl RoomGame for Dots {
     const STEPS_PER_SECOND: u32 = 15;
     const MAX_ROUND_STEPS: u32 = 600;
     const PAUSE_STEPS: u32 = 3;
+    /// [`UP`], [`RIGHT`], [`DOWN`], [`LEFT`] and [`OUT`].
+    const ACTIONS: u16 = 5;
 
     fn made(&self) -> Made {
         Made::new("dots", ContentHash(0))

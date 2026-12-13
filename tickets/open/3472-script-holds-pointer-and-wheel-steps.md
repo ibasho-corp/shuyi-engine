@@ -83,7 +83,12 @@ None.
 - Docs: `docs/contract.md` (the step list after *The operations*), the
   `shuyi-input` and `shuyi-test` skills, the book's *Testing*.
 
-- **Either order with 3475** (A game's play guide as data; written 2026-11-28 from the analysis of other engines): 3475 builds beside this ticket and its scope says what it takes from here. If 3475 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3475 does its part when it lands).
+- **From 3475 (done):** a game's `play.ron` scenarios play steps of
+  this `Step` (`crates/cli/src/contract/verify.rs`), so a new step plays
+  in a scenario with nothing more to do; its words in `verify --guide`
+  are `step_words`'s, which a new variant gives an arm. Five steps'
+  schema descriptions are short `schemars(description)`s, for the MCP
+  tool list's budget: a new step's keeps to a line too.
 - **Either order with 3476** (`shuyi solve`; written 2026-11-28 from the analysis of other engines): 3476 builds beside this ticket and its scope says what it takes from here. If 3476 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3476 does its part when it lands).
 - **Either order with 3477** (Wins; written 2026-11-28 from the analysis of other engines): 3477 builds beside this ticket and its scope says what it takes from here. If 3477 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3477 does its part when it lands).
 
