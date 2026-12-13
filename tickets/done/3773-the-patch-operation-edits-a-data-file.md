@@ -267,7 +267,7 @@ Size: 1,907 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-the review's fixes guard its one write, and 781, of the lines are tests.
+the review's fixes guard its one write, and 781 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema
