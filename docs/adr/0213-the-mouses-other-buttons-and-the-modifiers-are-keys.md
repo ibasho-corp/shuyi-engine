@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
-- **Related tickets:** 2415, 2419, 2420, 1121, 2409
+- **Related tickets:** 2415, 2419, 2420, 2421, 1121, 2409
 - **Amends:** ADR-0134 (only the primary button points; the others are
   keys a keymap binds)
 - **Governs:** `crates/assets/src/keymap.rs`, `crates/app/src/pointer.rs`,
@@ -55,7 +55,10 @@ click without naming the key.
    the press, its release included. It is taken where the press comes
    among the frame's key events, so a modifier let go after the press in
    the same frame still counts; a frame that lets go of one press and
-   starts another reports the one let go's, whose click it is. A screen reads a shift-click as its
+   starts another reports the one let go's, whose click it is. Today
+   `shuyi-app` gives a frame's key events before its pointer events, so
+   a modifier let go after a click within one frame is lost; ticket 2421
+   reads them in one ordered stream. A screen reads a shift-click as its
    game's Shift-like action held, never as a key, and the player can
    move that action to another key.
 6. **No mouse button or bare modifier opens the first-key screen**, as

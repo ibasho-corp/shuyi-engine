@@ -150,6 +150,11 @@ amending ADR-0134):
 - **The side buttons are bindable but not read.** miniquad 0.4.11 knows
   only left, middle and right (the web's buttons 3 and 4 both arrive as
   `Unknown`; Windows' `WM_XBUTTON*` is unhandled): moved to 2419.
+- **The order of keys and clicks within a frame.** `Game` takes each
+  press's held actions in the events' order, but `shuyi-app` gives a
+  frame's keys before its pointer, so a modifier let go after a click in
+  the same frame is lost (CodeRabbit on #902): one ordered stream from
+  macroquad's input queue is 2421.
 - **A bare modifier on the key bindings screen** is never captured, as
   it goes down before the key it shifts: taking it on its release is
   2420.
@@ -157,7 +162,7 @@ amending ADR-0134):
   page CI's `web-render` job opens; Playwright isn't installed here, so
   the check runs in CI, and the page was checked by hand as above.
 
-Follow-ups: 2419, 2420
+Follow-ups: 2419, 2420, 2421
 
 Breaking: none. `Key` and `PointerInput` are `#[non_exhaustive]`; the
 new variants, field and type are additions.
