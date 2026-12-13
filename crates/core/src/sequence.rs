@@ -79,6 +79,13 @@ use crate::story::{Expr, StoryState, Test, VarName};
 /// one inside another in a sequence.
 pub const MAX_DEPTH: usize = 16;
 
+/// The most steps one call of [`SequenceRunner::run`] takes (a step run,
+/// or a list left at its end). A sequence still going after them goes on
+/// at the next call, as if a step had waited: `Run`s side by side, each
+/// running the next level's several `Run`s, can hold far more steps than
+/// they are written in.
+pub const MAX_STEPS: u32 = 4096;
+
 /// A sequence: its id, and its steps, run in order. Data read from a file
 /// (ADR-0039, kind 5): build it with [`EventSequence::new`].
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -324,14 +331,18 @@ impl SequenceRunner {
         self.stack.iter().map(|frame| frame.sequence.as_str())
     }
 
-    /// Runs steps of `sequences` until one waits or the sequence ends,
-    /// setting `story`'s variables as `Set` steps say and pushing a cue
-    /// into `out` for each `Do`, `Await` and `Dialogue`. While something
-    /// waits, or once done, it runs nothing and pushes nothing.
+    /// Runs steps of `sequences` until one waits, the sequence ends, or it
+    /// has taken [`MAX_STEPS`], setting `story`'s variables as `Set` steps
+    /// say and pushing a cue into `out` for each `Do`, `Await` and
+    /// `Dialogue`. While something waits, or once done, it runs nothing
+    /// and pushes nothing.
     ///
-    /// It never runs more steps than the sequences hold before it waits or
-    /// ends: a step repeats only by a `Run` of a sequence inside itself,
-    /// which [`MAX_DEPTH`] stops (and a checked file refuses).
+    /// One call takes at most [`MAX_STEPS`] steps, and holds at most
+    /// [`MAX_DEPTH`] sequences at once: a sequence that `Run`s itself is
+    /// stopped by the depth (and refused by a checked file), and one whose
+    /// `Run`s fan out into more steps than [`MAX_STEPS`] goes on at the
+    /// next call. A game that wants it all at once calls `run` until
+    /// [`Self::is_done`] or [`Self::waiting`] says so.
     ///
     /// # Errors
     ///
@@ -345,8 +356,10 @@ impl SequenceRunner {
         story: &mut StoryState,
         out: &mut Vec<Cue<A>>,
     ) -> Result<(), SequenceError> {
-        while self.waiting.is_none() && !self.stack.is_empty() {
+        let mut taken = 0;
+        while self.waiting.is_none() && !self.stack.is_empty() && taken < MAX_STEPS {
             self.step(sequences, story, out)?;
+            taken += 1;
         }
         Ok(())
     }
@@ -369,7 +382,13 @@ impl SequenceRunner {
             return Err(SequenceError::Lost(frame.sequence.clone()));
         };
         let at = frame.next;
-        let Some(step) = usize::try_from(at).ok().and_then(|next| list.get(next)) else {
+        let index = usize::try_from(at).unwrap_or(usize::MAX);
+        if index > list.len() {
+            // Past the end, not at it: the sequence is shorter than it was
+            // when the runner was saved.
+            return Err(SequenceError::Lost(frame.sequence.clone()));
+        }
+        let Some(step) = list.get(index) else {
             // The end of a list: out of its `If`, or out of the sequence.
             match frame.branches.pop() {
                 Some(branch) => frame.next = branch.at.saturating_add(1),

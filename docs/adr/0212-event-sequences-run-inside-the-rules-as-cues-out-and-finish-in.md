@@ -78,12 +78,20 @@ branches on who is there sets a variable for it.
 
 ### 4. Bounded, without recursion
 
-`run` is a loop, not a recursion, so a long sequence costs no stack. It
-runs no more steps than the sequences hold before it waits or ends: a
-step repeats only through a `Run` of a sequence inside itself, and the
+`run` is a loop, not a recursion, so a long sequence costs no stack. The
 stack holds at most `MAX_DEPTH` (16) sequences, past which `run` returns
-`TooDeep` and stays at the `Run`. The files that hold sequences refuse a
-cycle of `Run`s and nesting past `MAX_DEPTH` at load (2178).
+`TooDeep` and stays at the `Run`, so a sequence that runs itself stops.
+The depth alone doesn't bound the work: `Run`s side by side, each level
+running the next several times, hold far more steps than they are
+written in (four `Run`s a level over 15 levels is 4^15 cues from 61
+steps). So one call takes at most `MAX_STEPS` (4096) steps; a sequence
+still going after them goes on at the next call, as if a step had
+waited. The files that hold sequences refuse a cycle of `Run`s and
+nesting past `MAX_DEPTH` at load (2178).
+
+A place saved past the end of a list (the sequence lost steps since) is
+`Lost`, not the list's end: the runner stays there, and never reads a
+shortened sequence as done.
 
 ### 5. The names
 

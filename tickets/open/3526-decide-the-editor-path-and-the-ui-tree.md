@@ -185,7 +185,8 @@ time, in the words below. None is technical.
     dialogue, story variables (2140), event sequences (2141), quests
     (2177) and scripts (2101).
     Add 2145 (scripts that reload) to `blocked_by`: the graph compiles
-    to scripts, and editing it live needs them to reload. Free-movement
+    to scripts, and editing it live needs them to reload. Add 2177
+    (quests) to `blocked_by` too: its quest nodes need the quest API. Free-movement
     nodes become later node-kind tickets, parked with 1125 and 1127.
   - 2508: its example and sign-off become a switch that opens a door in
     a grid game.

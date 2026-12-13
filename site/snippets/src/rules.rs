@@ -354,15 +354,15 @@ impl Story {
         self.morning.finish()
     }
 
-    /// Runs the morning on as far as it goes, and gives what the game does
-    /// now.
+    /// Runs the morning on as far as it goes, and adds what the game does
+    /// now to `cues`. On an error the steps before it stay taken, and so
+    /// do their cues.
     pub fn run(
         &mut self,
         sequences: &BTreeMap<String, EventSequence<Chore>>,
-    ) -> Result<Vec<Cue<Chore>>, SequenceError> {
-        let mut cues = Vec::new();
-        self.morning.run(sequences, &mut self.vars, &mut cues)?;
-        Ok(cues)
+        cues: &mut Vec<Cue<Chore>>,
+    ) -> Result<(), SequenceError> {
+        self.morning.run(sequences, &mut self.vars, cues)
     }
 
     /// Whether the gate is open.
@@ -515,23 +515,26 @@ mod tests {
         let morning = morning().unwrap();
         let sequences = BTreeMap::from([(morning.id.clone(), morning)]);
         let mut story = Story::new();
-        assert_eq!(
-            story.run(&sequences).unwrap(),
-            [Cue::Await(Chore::WalkToGate)]
-        );
+        // What a run gives the game to do.
+        let run = |story: &mut Story| {
+            let mut cues = Vec::new();
+            story.run(&sequences, &mut cues).unwrap();
+            cues
+        };
+        assert_eq!(run(&mut story), [Cue::Await(Chore::WalkToGate)]);
         // The gardener arrives: a command says so.
         story.done().unwrap();
         let scene = Cue::Dialogue("good_morning".to_owned());
-        assert_eq!(story.run(&sequences).unwrap(), [scene]);
+        assert_eq!(run(&mut story), [scene]);
         story.done().unwrap();
-        assert_eq!(story.run(&sequences).unwrap(), []);
+        assert_eq!(run(&mut story), []);
         // Nothing waits on a command now: the wait counts turns.
         assert!(story.done().is_err());
         story.end_turn();
-        assert_eq!(story.run(&sequences).unwrap(), []);
+        assert_eq!(run(&mut story), []);
         assert!(!story.gate_open());
         story.end_turn();
-        assert_eq!(story.run(&sequences).unwrap(), [Cue::Do(Chore::RingBell)]);
+        assert_eq!(run(&mut story), [Cue::Do(Chore::RingBell)]);
         assert!(story.gate_open());
         // Saved as RON and read back, it is the same story.
         let text = ron::to_string(&story).unwrap();

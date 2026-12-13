@@ -311,6 +311,11 @@ Done: quests are 2177, and step 4 (the format) is 2178 too.
   may call it every step), and steps past a wait's end are not kept.
 - `MAX_DEPTH` bounds both the sequences a runner holds at once and,
   at load (2178), `If`s nested in a sequence.
+- **`MAX_STEPS` (4096) a call** (from the review): step 3's "never more
+  steps than the sequence holds" doesn't hold for `Run`s side by side
+  that fan out (4^15 cues from 61 steps, never past `MAX_DEPTH`). One
+  `run` takes at most `MAX_STEPS` steps, and the next goes on. A place
+  saved past a shortened list's end is `Lost`, not the list's end.
 
 Follow-ups: 2177, 2178
 

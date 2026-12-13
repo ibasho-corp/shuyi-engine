@@ -396,6 +396,71 @@ fn a_place_that_is_no_step_is_lost() {
 }
 
 #[test]
+fn a_place_past_a_shortened_list_is_lost_not_done() {
+    let long = book(vec![EventSequence::new(
+        "s",
+        vec![
+            EventStep::Do(Act::A),
+            EventStep::Wait(1),
+            set("$open", "true"),
+        ],
+    )]);
+    let mut story = story();
+    let mut runner = SequenceRunner::start("s");
+    run(&mut runner, &long, &mut story);
+    runner.advance(1);
+    // The sequence lost its last two steps since: the place is past its end.
+    let short = book(vec![EventSequence::new("s", vec![EventStep::Do(Act::A)])]);
+    let before = runner.clone();
+    let mut out = Vec::new();
+    assert_eq!(
+        runner.run(&short, &mut story, &mut out),
+        Err(SequenceError::Lost("s".into()))
+    );
+    assert_eq!(runner, before);
+    assert!(!runner.is_done());
+}
+
+#[test]
+fn one_run_takes_at_most_max_steps_and_the_next_goes_on() {
+    let many = usize::try_from(MAX_STEPS).unwrap() + 100;
+    let sequences = book(vec![EventSequence::new(
+        "s",
+        vec![EventStep::Do(Act::A); many],
+    )]);
+    let mut story = story();
+    let mut runner = SequenceRunner::start("s");
+    let first = run(&mut runner, &sequences, &mut story);
+    assert_eq!(first.len(), usize::try_from(MAX_STEPS).unwrap());
+    assert!(!runner.is_done());
+    assert_eq!(runner.waiting(), None);
+    let second = run(&mut runner, &sequences, &mut story);
+    assert_eq!(second.len(), 100);
+    assert!(runner.is_done());
+}
+
+#[test]
+fn runs_that_fan_out_are_bounded_by_max_steps_a_call() {
+    // Each of 15 levels runs the next four times: 4^15 cues in all, from
+    // 61 written steps, with never more than 16 sequences held at once.
+    let mut sequences: Vec<EventSequence<Act>> = (0..15)
+        .map(|i| {
+            EventSequence::new(
+                format!("s{i}"),
+                vec![EventStep::Run(format!("s{}", i + 1)); 4],
+            )
+        })
+        .collect();
+    sequences.push(EventSequence::new("s15", vec![EventStep::Do(Act::A)]));
+    let sequences = book(sequences);
+    let mut runner = SequenceRunner::start("s0");
+    let cues = run(&mut runner, &sequences, &mut story());
+    assert!(cues.len() <= usize::try_from(MAX_STEPS).unwrap());
+    assert_eq!(cues.first(), Some(&Cue::Do(Act::A)));
+    assert!(!runner.is_done());
+}
+
+#[test]
 fn the_errors_say_what_went_wrong() {
     assert_eq!(
         SequenceError::TooDeep("s".into()).to_string(),

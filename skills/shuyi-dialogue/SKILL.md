@@ -317,11 +317,16 @@ fn festival() -> Option<EventSequence<Act>> {
   `StoryState`, and call `runner.run(&sequences, &mut story, &mut cues)`:
   it runs until a step waits, setting the story's variables, and pushes a
   `Cue` for each step the game does. On `Cue::Dialogue(scene)`, play that
-  scene (`DialoguePlayer::with_story`); when it ends, apply
-  `player.story_changes()` and call `runner.finish()`, then `run` again.
-- `Await` waits on `finish()` too (an actor arrived); `Wait(n)` on
-  `runner.advance(n)`, once a turn or a step. In a turn game each of
-  these is a command.
+  scene (`DialoguePlayer::with_story`). When it ends, check that the
+  runner still waits on that scene (`runner.waiting() ==
+  Some(&Waiting::Dialogue(scene))`, `shuyi::core::sequence::Waiting`):
+  only then apply `player.story_changes()` and call `runner.finish()`,
+  then `run` again. A scene that outlived its wait (the runner was
+  loaded or replaced meanwhile) changes nothing.
+- `Await` waits on `finish()` too (an actor arrived). `Wait(n)` waits on
+  `runner.advance(k)`, `k` the turns or steps that passed: call
+  `advance(1)` once a turn or a step, never `advance(n)` once. In a turn
+  game each of these is a command.
 - A sequence's tests (`EventStep::If`) read story variables only, never
   who is there.
 
