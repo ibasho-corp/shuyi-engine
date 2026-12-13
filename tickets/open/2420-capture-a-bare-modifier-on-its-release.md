@@ -39,6 +39,21 @@ None.
   `Game::frame` fills from `RawInputEvent::Up`), which the capture
   reads.
 
+**Settled:**
+- `FrameInput` gains the keys let go this frame, `released_keys()`
+  (`Vec<Key>`, as `RawInputEvent::Up` carries a `Key`), set by a
+  builder beside `with_buttons`.
+- Only a modifier whose press the screen saw while capturing counts. It
+  goes in the slot on its release when no other key or modifier went
+  down after it, a tap within one frame included. Any key that goes
+  down meanwhile is captured as today and drops it: `Ctrl` then `z`
+  puts plain `z` in the slot (a chord has only `shift`); a key down in
+  the same frame as the modifier's release wins.
+- The slot and the prompt show nothing new while a modifier is pending.
+- The rule of ADR-0213's point 6 changes: a new ADR amends it. The
+  book's *Rebinding* gets a sentence: a bare Shift goes in a slot when
+  let go alone.
+
 **Out (do not do):**
 - Modifier chords other than `Shift+` (`Ctrl+z`).
 - The controller side, which captures on release already.

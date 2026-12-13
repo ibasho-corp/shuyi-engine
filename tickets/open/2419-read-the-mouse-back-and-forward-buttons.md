@@ -51,6 +51,26 @@ None.
   focus (`crate::focus`), pressed and released from the last frame's
   state, which the reader keeps.
 
+**Settled:**
+- `mouse.js` listens to `mousedown` on the canvas and `mouseup` on the
+  window, so a release off the canvas still comes. It answers with
+  three `u32` masks (bit 0 back, bit 1 forward): pressed since the last
+  call, released since the last call (both cleared by the call), and
+  down now. A tap within one frame is a press and a release in one
+  reading, which `other_events` handles. `VERSION = 1` on both sides.
+- Its Rust side is a module beside `pads/web.rs`, in the same form, and
+  `web.rs`' tests compare the functions and the version as they do for
+  `gamepad.js`. `index.html` already cancels the side buttons over the
+  canvas (2415): only the `<script>` tag is new, beside `gamepad.js`'.
+- Windows: `pointer::read` takes whether the window has the focus (the
+  backend holds `crate::focus`); unfocused, both side buttons read as
+  up, so a held press gets its `Up`. A press is the button down now and
+  not at the last read, or `GetAsyncKeyState`'s low bit set (a tap
+  between reads). `winapi`'s `winuser` feature is on already.
+- The book and `pointer.rs`' module docs say the web and Windows read
+  them and Linux and macOS don't; ADR-0213's point 4 is a statement of
+  fact, so no new ADR.
+
 **Out (do not do):**
 - Linux and macOS: miniquad's X11 backend drops buttons 8 and 9 and its
   macOS backend reads `otherMouseDown` as the middle button, with no
