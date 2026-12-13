@@ -1,25 +1,30 @@
 ---
 name: shuyi-net
-description: Online play for a game on Shuyi Engine, by lockstep and sessions, through the engine's online module. The module isn't built yet. This skill says how a turn game stays ready for it (deterministic rules, commands as the only input, a state hash, records that replay) and how to find a desync by hand today. Use when someone asks for online or networked play, or when shaping a game that will go online later. Not for local play (shuyi-stage-grid) or a replay that differs from one run to the next (shuyi-debug-replay).
+description: Online play for a turn game on Shuyi Engine, by lockstep between peers, through the engine's online module (`shuyi-net`). It covers how a turn game takes lockstep (deterministic rules, commands as the only input, a state hash, a whose-turn function), a `LockstepSession` and its handshake, a desync and how to find where two games parted, a peer that comes back, and rolls no one peer chooses (commit-reveal). Use when someone asks for online or networked play of a turn game, or when shaping a game that will go online later. Not for local play (shuyi-stage-grid) or a replay that differs from one run to the next (shuyi-debug-replay).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
-  waits_for: "1140 2529 1145"
+  waits_for: "2529 1145"
 ---
 
 # Online play
 
-**Not built yet.** Online play is a module of the engine, turned on with
-`cargo shuyi add net` once it is built. `cargo shuyi modules` lists its
-answers under Online play (`lockstep`, `a referee server`) as `parked`
-today, and `add` refuses it with `SH0003`. When it is `ready`, this
-skill gets its steps and a worked example. Until then, tell the person
-who asked that online play isn't in the engine yet, and keep the game
-ready for it.
+Online play is a module of the engine, turned on with `cargo shuyi add
+net`. For a turn game it is **lockstep**: every peer runs the same rules
+from the same seed and sends only its commands, each with a hash of the
+state after it, so every peer plays every command in the same order and
+stays the same game. A hash that differs is a desync: the match stops at
+the first command whose result differs, and both peers keep their record.
+
+What isn't built yet: a link between two players' machines. Lockstep runs
+over any `Transport`; the relay and LAN play that link two machines are
+parked, and the engine's WebSocket client reaches a server, not a peer.
+Today a game tests its online play on the in-memory network
+(`MemoryNetwork`), whose seeded faults delay, stall and cut the link.
 
 ## When to use it
 
-- Someone asks for online, LAN or networked play.
+- Someone asks for online, LAN or networked play of a turn game.
 - A turn game is being shaped, and will go online later.
 - Two players' games came out different, and you need to find where.
 
@@ -28,25 +33,12 @@ ready for it.
 - Two players on one machine, taking turns: an ordinary turn game
   (`shuyi-stage-grid`).
 - A record that replays differently on its own: `shuyi-debug-replay`.
+- Strangers, or a ranked game: every peer holds the whole state and the
+  seed, so it can see what the others can't. That needs a server that
+  holds the seed and the hidden state (a referee, parked). Lockstep is
+  for friends.
 
-## How lockstep will work
-
-Each peer runs the same rules from the same seed and sends only its
-commands. Every peer applies every command in the same order, so every
-peer's state is the same, and each turn they compare a hash of it. A
-hash that differs is a desync: the match stops, both sides keep their
-record, and `cargo shuyi replay` finds the first step where the two
-records part. Joining late or coming back is playing the record again.
-
-Lockstep between peers is for friends: every peer holds the whole state,
-the seed included, so it can see what the others can't. A game with
-hidden information, or one ranked, needs a server that holds the seed
-and the hidden state and sends each player their view. Plan for that
-before promising a ranked mode.
-
-## Steps, meanwhile
-
-A turn game that keeps these rules can take lockstep without a rewrite:
+## What a turn game needs first
 
 1. **The state changes only through commands.** The rules implement
    `TurnRules`: `apply` takes a command, and nothing else moves the
@@ -55,35 +47,86 @@ A turn game that keeps these rules can take lockstep without a rewrite:
    (`shuyi-gates`): no floats, no clock, no I/O, `BTreeMap` for maps,
    and the only luck a `SimRng` kept in the state. The same seed and
    the same commands always give the same game.
-3. **The state hashes.** `shuyi_core::state_hash` over the state (it is
-   `Serialize`) is the same on every machine and every run when its
-   maps are ordered.
-4. **A record is the seed and the commands.** The game's tools give
-   `replay` (`GameTools::replay`; `replay::turns` re-runs one over any
-   `TurnRules`), so two records compare:
+3. **The state is `Serialize`**, for `shuyi_core::state_hash`, the same
+   on every machine when its maps are ordered.
+4. **Commands are serde** (`Serialize`, `Deserialize`), `Clone`: they
+   cross the network in RON, as a record keeps them.
+5. **The game says whose turn it is**: a `fn(&Rules) -> Seat`, each
+   player a seat from 0.
 
-   ```bash
-   cargo shuyi replay a.ron b.ron --json
-   ```
+## Steps
 
-   The answer's hashes per step, and the first step where the two runs
-   differ, are what a desync report will show.
-5. **Commands are plain data** (serde), so they can cross a network as
-   they cross a file.
+1. Turn the module on: `cargo shuyi add net`.
+2. Give each peer a `Setup`: the build's stamp (the game's `Made`, with
+   the shipped bundle's fingerprint), the match's seed, the number of
+   seats, and this end's seat (`Setup::new(made, seed).with_seat(Seat(1))`).
+3. Build a `LockstepSession` from the rules, as every peer builds them
+   from that seed, the setup and the whose-turn function:
+   `LockstepSession::new(rules, setup, whose_turn)`.
+4. Once a frame, call `session.update(&mut transport)`: it reads each
+   peer's handshake and applies the peers' commands in order, and returns
+   what they did, to show.
+5. When `session.my_turn()`, play the player's command with
+   `session.command(&mut transport, command)`: applied here, sent to the
+   peers. A refused one changes nothing. `my_turn` waits until the session
+   has caught up with its peers (`CommandError::Waiting` meanwhile): until
+   every other seat has greeted it, and it has every command they had
+   played.
+6. Watch `session.stop()`: a refused peer (another build, seed or seats,
+   named part by part), a desync, or a broken peer. Show it, and keep the
+   record: `session.played()` and `session.hashes()`.
+7. Test it with two sessions on a `MemoryNetwork`, with `Faults` (a delay,
+   stalls, cuts linked again with `connect`), and check both end with the
+   same `hashes()`.
+
+A peer that comes back, on a new link with its session kept or with a new
+session built from the same rules, says how far it is in its handshake
+and is sent every command since. Nothing more is needed.
+
+## Rolls no one peer chooses
+
+Every peer knows the seed, so a roll drawn from it is known before it is
+made. For dice the players shouldn't know in advance, turn on the
+module's `commit-reveal` feature (`shuyi-net` with
+`features = ["commit-reveal"]`) and keep a `lockstep::reveal::Roll` in the
+game's state:
+
+1. each seat draws a `Secret` from its system's random bytes, and plays
+   its `Commitment` (`secret.commit(seat)`) as a command;
+2. once every seat has committed, each plays its secret as a command;
+3. the roll's seed (`Rolled::Seed`) seeds a `SimRng` for that roll, the
+   same on every peer.
+
+While a roll is open, the game's whose-turn is `roll.waiting_for()`. A
+secret that isn't its commitment's forfeits at once; a seat that never
+reveals forfeits when the game says its wait is over (`roll.forfeit()`,
+after a time or when the player leaves).
 
 ## When it fails
 
-Branch on the answer's `code`, never its message, and read its page
-with `cargo shuyi explain <code>`:
+Branch on the stop's kind, never its text:
 
-- `SH0003`: `cargo shuyi add net` before the module is built: online play
-  isn't in the engine yet.
-- `SH2103`: the rules use what keeps them from being the same on every
-  machine (a float, a clock, a `HashMap`): fix it now, or lockstep
-  desyncs later.
-- `replay` answers `ok: false` with no code when two runs differ: its
-  answer names the first step where they part.
+- `Stop::Refused`: the peer's build, seed or seats differ, or it took this
+  end's seat. Its `Refusal` names each part, both sides; a build that
+  differs is `Made::check`'s parts.
+- `Stop::Desync`: its `turn` is the first command whose result differs
+  (0 when the states differed before any), its `command` that command.
+  Save both peers' records and replay them; the first step where their
+  hashes part is where to look:
+
+  ```bash
+  cargo shuyi replay a.ron b.ron --json
+  ```
+
+- `Stop::Broken`: the peer sent bytes that aren't a message, or a turn
+  out of range: a bug in a build, not a player.
+- `SH2103` from `lint`: the rules use what keeps them from being the same
+  on every machine (a float, a clock, a `HashMap`): fix it, or lockstep
+  desyncs.
+
+The engine's book has no chapter on online play yet; the online module's
+README in the engine's repository, and each item's docs, say the rest.
 
 ## Worked example
 
-None yet: it comes with the engine's online module.
+None yet: it comes with several peers in one run and the sessions' API.

@@ -88,6 +88,8 @@ fn messages_round_trip_as_reliable_messages_from_the_server() {
     let stats = transport.stats();
     assert_eq!((stats.messages_out(), stats.bytes_out()), (100, 400));
     assert_eq!((stats.messages_in(), stats.bytes_in()), (100, 400));
+    // The client's outbound cap, 1 MiB: what lockstep holds a command to.
+    assert_eq!(transport.max_message(), Some(1 << 20));
     assert_eq!(
         transport.send(SERVER, Channel::Reliable, b"late"),
         Err(SendError::Closed(SERVER))

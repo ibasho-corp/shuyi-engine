@@ -129,6 +129,12 @@ mod ws {
         fn stats(&self) -> NetStats {
             self.stats
         }
+
+        /// The client's outbound cap: `connect` opens it with
+        /// [`WsOptions::new`]'s.
+        fn max_message(&self) -> Option<usize> {
+            Some(WsOptions::DEFAULT_OUTBOUND_CAP)
+        }
     }
 
     /// Why the server is gone, as a transport says it.
