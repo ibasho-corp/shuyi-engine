@@ -94,7 +94,20 @@ None.
   optional property and descriptions are not breaks. A break raises `<N>`: a new `v<N+1>`
   file, compared with the highest older version; the old file stays, so
   a tool can say which it read. A new version identical in shape to the
-  one before fails as a version raised with no break. With a break,
+  one before fails as a version raised with no break.
+- **Old versions stay answerable.** The tools that read these commands
+  pin the engine, or are pinned by it, several versions apart (Nick,
+  2026-12-12: the game a few versions of Shuyi Crew back, the engine
+  others, Shuyi Crew at its head), so a reader asks for the version it
+  understands: `--json --schema v<N>` answers in version `N` for every
+  version whose schema file is in `tools/ticket-commands/`, and plain
+  `--json` answers the newest. Each report type keeps a conversion from
+  the newest version to each older one it still serves, tested against
+  that version's schema file. A version is retired only by deleting its
+  file, which `ticket-commands --check` treats as a break of its own,
+  with its `Ticket commands:` line (`Ticket commands: conflicts v1
+  retired`). `--schema` naming a version not served fails, naming the
+  versions that are. With a break,
   the done ticket's `## Completion notes` carry a line starting
   `Ticket commands:` naming the command and what a reader changes:
   `Ticket commands: conflicts v2: verdict.reasons is a list of objects`.
@@ -122,7 +135,10 @@ None.
 - The changelog: `Ticket commands:` lines are for tools, not games, and
   `cargo xtask changelog` doesn't read them.
 
-**Estimated size:** about 1,000 lines (code 450, tests 350, docs 200).
+**Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).
+
+**Split:** past 1,000 lines, split off the old versions answerable
+(`--schema`, the conversions and their retirement) into a new ticket.
 
 ## Implementation steps
 
@@ -153,6 +169,10 @@ None.
       once the schema is rewritten, `ticket-commands --check` fails
       without a `Ticket commands:` line and passes with one and a `v2`
       file; adding an optional field passes with neither.
+- [ ] With `v1` and `v2` files present, `--json --schema v1` answers in
+      `v1` (it validates against `v1`'s file) and plain `--json` in
+      `v2`; deleting `v1`'s file fails `--check` without a `Ticket
+      commands:` line, and `--schema v1` then fails naming `v2`.
 - [ ] `next-id`'s stdout is one id a line (a test with `--count 3`).
 - [ ] `docs/ticket-commands.md` lists the five commands and the rule,
       and an ADR amending ADR-0210 §3 records it.

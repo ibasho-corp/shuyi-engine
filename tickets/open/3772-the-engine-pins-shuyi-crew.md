@@ -89,7 +89,12 @@ Until the secret exists, the status job prints a notice and passes, as
   (cached by revision) and runs the program against the engine's
   profile: what the pinned revision offers (crew#0002's config check and
   commands at least). Red here is the engine's to fix, by moving the pin
-  or the profile.
+  or the profile. The pin lags Shuyi Crew's head on purpose (Nick,
+  2026-12-12: "game on crew v1 engine on crew v50 crew on v100 at
+  head"), so this job is also what catches an engine PR that breaks a
+  ticket command the pinned Shuyi Crew reads: the PR keeps the old
+  version answerable (3770's `--schema`), or moves the pin to a Shuyi
+  Crew that reads the new one, in the same PR.
 - **The watcher**, `.github/workflows/crew-watch.yml`: hourly (the
   backstop) and by `workflow_dispatch` with a `crew_sha` input, which
   Shuyi Crew's release workflow sends (crew#0006). With
@@ -114,7 +119,10 @@ Until the secret exists, the status job prints a notice and passes, as
   `main` only, after the others pass, in the `crew-status` environment:
   it sets a commit status `shuyi-engine` (`success`, with a link to the
   run) on the Shuyi Crew commit `shuyi-crew.rev` pins, with
-  `CREW_STATUS_TOKEN`, and passes with a notice without it.
+  `CREW_STATUS_TOKEN`, and passes with a notice without it. It is a
+  record, not a gate: Shuyi Crew releases without waiting for the
+  engine to pin each release (crew#0006), and the statuses say which of
+  its releases the engine was green on.
 - **The setup docs**: `AGENTS.md`'s *Environment* says `cargo xtask
   crew` once per clone, and `docs/crew-pins.md`'s head says how a pin
   moves.
