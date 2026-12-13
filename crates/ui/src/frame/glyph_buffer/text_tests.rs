@@ -242,6 +242,29 @@ fn a_blit_brings_its_runs_numbered_after_the_buffers_own() {
 }
 
 #[test]
+fn a_blit_keeps_a_run_whose_rect_it_moves_past_the_pixels_ends() {
+    // Lines 65,535 pixels apart, `A` 64 tall: drawn from `i32::MIN`, only
+    // the last line's `A` reaches the buffer (its row saturates).
+    let mut tall = face();
+    tall.font.line_height = u16::MAX;
+    if let Some(a) = tall.font.glyphs.get_mut(&'A') {
+        a.rect.h = 64;
+    }
+    let mut other = buffer();
+    let text = "A\n".repeat(32_770);
+    let run = other
+        .add_text(&tall, &text, (0, i32::MIN), &style(|_| {}))
+        .unwrap();
+    assert_eq!(other.texts()[run.index()].rect.y, i32::MIN);
+    // One cell up: the `A` still shows, and its run comes with it.
+    let mut buf = buffer();
+    buf.blit(&other, 0, -1);
+    assert_eq!(tags(&buf), [Some(0)]);
+    assert_eq!(buf.texts()[0].rect.y, i32::MIN);
+    assert!(buf.texts()[0].cut);
+}
+
+#[test]
 fn a_blit_over_a_run_cuts_it_before_bringing_its_own() {
     let mut buf = buffer();
     buf.add_text(&face(), "A", (0, 0), &style(|_| {}));

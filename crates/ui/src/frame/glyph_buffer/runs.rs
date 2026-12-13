@@ -6,7 +6,7 @@ use crate::prelude::*;
 
 use shuyi_assets::font::Face;
 
-use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite, offset, offset_clipped};
+use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite, offset_clipped};
 use crate::frame::text::{TextStyle, layout};
 
 /// A text run of a frame: its place in [`GlyphBuffer::texts`]. Cutting
@@ -247,11 +247,16 @@ impl GlyphBuffer {
         }
         let mut ids = Vec::with_capacity(theirs.len());
         for (run, &(shows, clipped)) in theirs.iter().zip(&seen) {
-            // A run a sprite of shows here lies near this buffer, so its
-            // `rect` moves without leaving `i32`.
-            let rect = offset(run.rect, dx, dy).filter(|_| shows);
-            let id = rect.and_then(|_| u32::try_from(self.texts().len()).ok());
-            if let (Some(rect), Some(_)) = (rect, id) {
+            // Kept whenever a sprite of it shows here, its `rect` moved as
+            // drawing moves it: saturating at `i32`'s ends.
+            let id = u32::try_from(self.texts().len()).ok().filter(|_| shows);
+            if id.is_some() {
+                let rect = Rect::new(
+                    saturated(run.rect.x, dx),
+                    saturated(run.rect.y, dy),
+                    run.rect.w,
+                    run.rect.h,
+                );
                 self.push_run(TextRun {
                     rect,
                     cut: run.cut || clipped,
@@ -262,6 +267,12 @@ impl GlyphBuffer {
         }
         ids
     }
+}
+
+/// `v` moved by `d`, held to `i32`'s ends.
+fn saturated(v: i32, d: i64) -> i32 {
+    let wide = (i64::from(v) + d).clamp(i64::from(i32::MIN), i64::from(i32::MAX));
+    i32::try_from(wide).unwrap_or_default()
 }
 
 /// `r` moved by `(dx, dy)`, saturating.
