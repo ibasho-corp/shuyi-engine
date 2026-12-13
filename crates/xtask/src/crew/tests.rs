@@ -191,7 +191,7 @@ fn a_pin_prs_title_is_the_last_sections_move() {
 }
 
 #[test]
-fn the_repositorys_ledger_holds() {
+fn the_ledger_of_this_repository_holds() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_eq!(check_ledger(&root), Vec::<String>::new());
 }
