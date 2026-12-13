@@ -223,7 +223,7 @@ Deviations:
 - `check_rows` in `golden_tests.rs` passed clippy's 100 lines with the new
   row: the cinematic's and the sequence's rows moved to
   `check_story_rows`.
-- The size: 1,329 counted lines, past the 900 planned;
+- The size: 1,449 counted lines, past the 900 planned;
   the clean split would have been the graph checks (cycles and depth)
   apart from the per-step checks.
 
