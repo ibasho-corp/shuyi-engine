@@ -6,10 +6,10 @@ milestone: "Engine: networking"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: xhigh
-status: in-progress
+status: done
 blocked_by: ["2613", "2620"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 1140 — Lockstep over TurnRules, on shuyi-net's transport
@@ -193,14 +193,16 @@ the `net` debug channel) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] The property and integration tests above pass.
-- [ ] A Harness test plays two copies of `hello-grid`'s `Stage` (a
-      `TurnRules`) over `MemoryNetwork` with scripted commands and ends
-      with equal hashes.
-- [ ] Every file in `crates/net/tests/fuzz-regressions/` runs in `cargo
+- [x] The property and integration tests above pass.
+- [x] A test in `hello-grid`'s Harness suite (`tests/it`) plays two
+      copies of `hello-grid`'s `Stage` (a `TurnRules`) over
+      `MemoryNetwork` with scripted commands and ends with equal hashes
+      (its stage screen plays no lockstep: see *Checked against the
+      code*).
+- [x] Every file in `crates/net/tests/fuzz-regressions/` runs in `cargo
       test`, and `fuzz.yml` has the `net_messages` leg.
-- [ ] The debug view has the `net` channel.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The debug view has the `net` channel.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -209,20 +211,80 @@ the `net` debug channel) into a new ticket.
 - Integration: toy and `hello-grid` lockstep, desync, reconnect.
 - Fuzz: the kept inputs of the messages' driver, replayed on stable.
 
-## Progress
-
-- §0–§2: oriented, ticket checked against the code, estimate and split
-  written, ADR-0215 reserved, peers told. Next: step 1 (serde and RON
-  in `shuyi-net`, `layers.ron`).
-- Steps 1–3: serde, RON and `sha2` in `shuyi-net` and `layers.ron`;
-  `lockstep` (`Exchange`, `LockstepSession`, `wire`, `testing`),
-  `reveal`, `debug` and the `fuzz` driver written; unit, doc and
-  integration tests pass (the property test found a turn sent before its
-  hello on a relinked pair: such a turn is now dropped). Next: step 4's
-  fuzz target and kept inputs, then the `hello-grid` test.
-- Step 4 and the `hello-grid` test: the `net_messages` target, its kept
-  inputs and replay test, `fuzz.yml`'s leg, `changes.yml`, `formats.md`;
-  `examples/hello-grid/tests/it/lockstep.rs` passes. Next: steps 6–7
-  (README, ADR-0215, modules, the skill), then the API lists.
-
 ## Completion notes
+
+Done on 2026-12-13.
+
+- **`shuyi_net::lockstep`** (ADR-0215): `LockstepSession<R: TurnRules +
+  Serialize>` over any `Transport`, and under it `Exchange<C>`, the turn
+  exchange that knows no rules, for 2720 to reuse. The handshake
+  (`Hello`, `Setup::check`) refuses another protocol, build (`Made::check`'s
+  parts, as `Refusal::Build`), seed, number of seats or seat, on both
+  ends. Each `Turn` carries its seat, its command (in RON) and the state's
+  hash after it; a turn of the wrong seat, one the rules refuse, or
+  another hash stops both ends at that turn (`Stop::Desync`, the end that
+  found it telling the others with `Parted`). A peer that comes back, its
+  session kept or a new one, says how far it is and is sent every command
+  since. `hashes()` holds the hash before the first command and after
+  each, as `replay::turns` gives them.
+- **Commit-reveal** (`lockstep::reveal`, the `commit-reveal` feature):
+  `Roll`, `Secret`, `Commitment`, SHA-256 (`sha2`); a wrong secret
+  forfeits at once, and a seat that never reveals forfeits when the game's
+  wait is over (`Roll::forfeit`: the seat the roll waits for).
+- **The `net` channel** (`lockstep::debug`, the `debug` feature, which
+  the front door's `net` turns on): the turn and seat, the peers, whether
+  the hashes agree, `NetStats`' totals, and a banner once stopped.
+- **The fuzz target** `net_messages` (`shuyi_net::fuzz::messages`, the
+  `fuzz` feature), its leg in `fuzz.yml`, its three kept inputs replayed by
+  `tests/fuzz.rs`, and `changes.yml`'s `assets` counting `crates/net/`.
+- **Tests:** unit tests of the handshake's refusals, the messages, the
+  exchange's order, a broken peer and a desync told; integration tests in
+  `crates/net/tests/lockstep.rs` (12 seeds of tic-tac-toe under every
+  fault, a property test of every command applied once and in order, a
+  forced desync on either end, a peer back with its session or afresh,
+  another build refused); `examples/hello-grid/tests/it/lockstep.rs`.
+- **Docs:** ADR-0215; the crate's README (what it is for and not, its
+  cost, how to start); the `shuyi-net` skill teaches lockstep and
+  commit-reveal; `docs/modules.ron` marks lockstep ready;
+  `docs/formats.md` (*Untrusted files*, *Fuzzing*).
+
+Deviations:
+
+- The ticket was checked against the code before any (its *Checked
+  against the code*): RON beside serde, a `TicTacToe` of lockstep's own,
+  a whose-turn function, SHA-256 for commitments, the `net` channel's
+  totals only, `changes.yml`, and the `hello-grid` test in its `tests/it`
+  rather than through the stage screen.
+- The property test found that the in-memory network links a cut pair
+  again under the same ids, so a peer may send a turn on the new link
+  before its hello. Such a turn is dropped, not a broken protocol: the
+  catch-up after the handshake sends it again. The case is kept as a test
+  (`a_turn_played_on_a_relinked_pair_before_its_hello_comes_again_by_the_catch_up`),
+  which fails without the fix.
+- The soak over 20 seeds was skipped: 2527 isn't done. 2527 now has the
+  line to add it.
+- RON costs code: measured on Hello, Grid's web build (release, before
+  `wasm-opt`), lockstep adds 201,324 bytes of `.wasm` over the in-memory
+  network alone, about 159 KB of it RON's encoding and decoding of the
+  messages. 2644 tries a binary form of the engine's own, and keeps it if
+  it takes at least 100 KB away.
+
+Notes for Nick: `cargo shuyi modules` and `shuyi new` now list lockstep
+as ready, but no link between two players' machines exists yet: the
+relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
+client reaches a server, not a peer. Today lockstep plays in tests, over
+the in-memory network.
+
+Size: 3,218 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart, and commit-reveal and the `net` channel were finished and tested before the split point was measured.
+
+Follow-ups: 2643, 2644
+
+Behaviour: shuyi-cli: `shuyi modules` and `shuyi new`'s *online* question list lockstep as ready, no longer parked (1140, 1141).
+
+Book: none, the book has no chapter on online play yet; 2854 writes it, and its part 10 now names lockstep as built.
+
+Game: game#0053, the game's multiplayer decision, which reads what the engine's networking has built. No code of the game links `shuyi-net` (searched the game for `shuyi-net` and `lockstep`: its copy of this skill and its docs only); its copy of the skill pack takes the new `shuyi-net` skill at its next pin.
+
+Coordinated: told the sessions of 2107, 2117, 2141, 2171, 2334, 2401,
+2415, 3369, 3417, 3475 and 3771 which files this ticket writes; none
+answered with an overlap.

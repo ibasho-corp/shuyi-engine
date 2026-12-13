@@ -356,6 +356,14 @@ soak section says a game holding `Stats` or a `Container` passes
 function. If not, nothing to do (2142 adds the test of both when it
 lands).
 
+- **From 1140 (done):** lockstep's toy game,
+  `shuyi_net::lockstep::testing::TicTacToe` (`shuyi-net`'s `testing`
+  feature), was to pass `soak::play` over 20 seeds before its lockstep
+  tests, and 1140 skipped it as this ticket wasn't done. Add that test
+  in `crates/net/tests/lockstep.rs`: the check on one machine that a game
+  rebuilt from its history, as a reconnecting peer's is, plays on as the
+  one never rebuilt does.
+
 - **Either order with 3479** (`shuyi monkey`; written 2026-11-28 from the analysis of other engines): 3479 builds beside this ticket and its scope says what it takes from here. If 3479 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3479 does its part when it lands).
 
 **Out (do not do):**
