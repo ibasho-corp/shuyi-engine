@@ -776,7 +776,7 @@ is done.
 | 2224 (done) | Proportional fonts: an ADR for text off the cell grid, a font kind of its own, and BMFont read directly |
 | 3804 (done) | TTF and OTF baked by the font tools: `font-atlas --px` for cells, and `text-font` for proportional fonts (after 2224) |
 | 2334 (done) | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
-| 3296 | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
+| 3296 (done) | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
 | 3297 | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
 | 2339 | Screen transition looks: fade, wipe and dissolve, on every painter |
 | 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
