@@ -169,7 +169,7 @@ meanwhile, and the player's clocks wait for it (3369's `reached`).
 
 **Decided here: the rate.** Asked on the output's thread first, the rate's
 answer would come as late as `preferred_rate`'s did, the same activation, so the
-open couldn't wait for it within a frame; and a rate learnt later can't be the
+open couldn't wait for it within a frame; and a rate learnt once the mixer runs can't be the
 mixer's, which runs from its first sound and never changes rate under it. So on
 Windows the mix is `DEFAULT_RATE`'s from its start. The boundary doesn't convert
 it: CPAL opens WASAPI's output streams with `AUTOCONVERTPCM` and
@@ -196,7 +196,7 @@ guards, and a new entry says what WASAPI does with a stream at another rate.
 Follow-ups: none
 Guard: `the_open_answers_before_its_first_stream` fails if the system's output waits for its first stream before answering, and `a_first_stream_that_does_not_open_is_said_once_later` and `a_first_stream_that_does_not_open_is_kept_to_be_said_once` if a refused first stream isn't said, or is said twice; `the_musics_clock_waits_for_an_output_that_opened_before_its_stream` fails if the in-house backend's clocks or mix run before an output that opened without its stream calls back; the class is every caller of the system's output (`Output::open` and `open_or_null` both go through `SystemOutput::open`), and the rate the backend asks on the game's thread, which `ASKS_THE_RATE` keeps off on Windows.
 Game: nothing to adopt, no API the game calls changed (searched the game for `open_or_null`, `preferred_rate`, `take_problem` and "runs silent": only the done ticket 1241 and `docs/engine/pins.md` name them); its next pin move brings the open that doesn't wait.
-Behaviour: shuyi-sound-out: on Windows, Linux and macOS `Output::open` and `Output::open_or_null` answer before the system's stream is built; a stream that won't open is no longer their error but `Output::take_problem`'s, once, at a later ask, and the output goes on with no stream, its callback on its own clock and a stream tried again each tenth of a second, as after a device lost.
+Behaviour: shuyi-sound-out: on Windows, Linux and macOS `Output::open` and `Output::open_or_null` answer before the system's stream is built; a stream that won't open is no longer their error but `Output::take_problem`'s, once, at the next ask after the build fails, and the output goes on with no stream, its callback on its own clock and a stream tried again each tenth of a second, as after a device lost.
 Behaviour: shuyi-app: on Windows the in-house sound mixes at 44,100 Hz and no longer asks the device its rate; WASAPI converts to the device's. "The game runs silent: …" for a device that won't open is said at the frame after the first sound, not at it.
 Book: `games-and-screens.md` says the game's frames go on while the device wakes.
 Skills: none, no schema, template, format or problem code changed.

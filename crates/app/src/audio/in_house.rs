@@ -71,7 +71,7 @@ const DEFAULT_RATE: u32 = 44_100;
 /// game's thread: not on Windows. There the answer is an audio client activated on
 /// the device, which waits on a device asleep as its stream's build does: on a
 /// Realtek laptop's S/PDIF output it held the game's thread 0.56 to 2.5 s after a
-/// quiet minute, and 0.17 to 0.43 s warm, never within a frame (ticket 3370). The
+/// quiet minute, and 0.17 to 0.43 s warm, never within a frame. The
 /// mix is then [`DEFAULT_RATE`]'s, fixed from its start, and WASAPI's shared-mode
 /// stream takes it and converts to the device's itself (CPAL's output streams ask
 /// for `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM`). Elsewhere the device's own rate is
@@ -636,7 +636,7 @@ struct Engine {
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     opened: std::time::Instant,
     /// How long the game's thread waited on the device's rate, and on the output's
-    /// open, as the engine was made (ticket 3370).
+    /// open, as the engine was made.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     holds: (std::time::Duration, std::time::Duration),
 }
