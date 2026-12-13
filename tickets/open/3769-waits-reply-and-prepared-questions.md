@@ -104,9 +104,10 @@ None.
   lint's missed-wake warning: 3760.
 - Anything of Shuyi Crew: the journal's `waits` and `landed` events
   (crew#3752), the planner's two phases of a human item and the
-  question inbox (crew#3751). A step that names Shuyi Crew opens "If
-  Shuyi Crew is installed," and says nothing of what to do without it
-  (`cargo xtask check-siblings`); this ticket needs none.
+  question inbox (crew#3751). The `work-ticket` skill is the engine's
+  development, so a step of it may name Shuyi Crew (ADR-0214 §1): this
+  ticket names its journal only when 3778 landed first (the either-order
+  clause above).
 - A lint check of its own: the `waits` reply is a message between
   sessions, not a file, and 3760's warning reads the line it leads to.
 
@@ -140,7 +141,7 @@ their loaders).
       title that starts with the exact `[NNNN]`; and that the receiver
       sends `opened #N` when it opens its PR, after which the waiter
       writes the number.
-- [ ] `cargo xtask check-siblings` passes (no step names Shuyi Crew).
+- [ ] `cargo xtask check-siblings` passes.
 - [ ] `pwsh -File scripts/sync-agent-skills.ps1 -Check` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

@@ -330,12 +330,16 @@ pub const GATES: &[Gate] = &[
         .fast(Fast::Yes)
         .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
         .steps(&["cargo xtask sound-parity give-up"]),
-    // The engine never waits on its siblings (ticket 3756, ADR-0210): a
-    // mention in a hook, a workflow or a skill's step counts, whatever the
-    // PR touches.
+    // Nothing the engine ships names or needs its siblings (tickets 3756
+    // and 3771, ADR-0214): a mention in a shipped crate, a template or a
+    // pack skill's step counts, whatever the PR touches. The engine's own
+    // hooks, workflows and gates may run Shuyi Crew, and aren't read.
     gate("siblings", "tickets", Filter::Always)
         .fast(Fast::Yes)
-        .hint("open the skill's step with the condition ADR-0210 gives, or drop the mention")
+        .hint(
+            "open the pack skill's step with the condition ADR-0214 gives, or drop the mention \
+             from what the engine ships",
+        )
         .steps(&["cargo xtask check-siblings"]),
     gate("tickets' checks", "tickets", Filter::Always).steps(&[
         "cargo xtask check-links",

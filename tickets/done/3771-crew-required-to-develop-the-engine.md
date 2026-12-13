@@ -207,7 +207,7 @@ Book: none, no public API changed.
 Skills: none, no schema, template, format or problem code a game uses
 changed; the pack is unchanged.
 
-Size: 1,534 counted lines, past the split point (900) once the guard's
+Size: 1,568 counted lines, past the split point (900) once the guard's
 turn and the lint's `crew#` blockers were both finished and tested; the
 restored-half tickets need the lint's `crew#` blockers, so a split would
 only have stacked them.

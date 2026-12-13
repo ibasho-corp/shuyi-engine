@@ -329,11 +329,12 @@ usage:
       them holds every [workspace.lints] entry at its level, apart from the
       entries the check's allowlist names (ticket 3261).
   cargo xtask check-siblings
-      Check that the engine never waits on Shuyi Crew or Shuyi Studio
-      (ADR-0210): no gate, workflow, git hook or tracked harness hook names
-      them, a skill names them only in a step that opens \"If Shuyi Crew is
-      installed,\", and no crates/work or shuyi-work package is in the
-      workspace.
+      Check that nothing the engine ships names or needs Shuyi Crew or
+      Shuyi Studio (ADR-0214): no crate but xtask and no template names
+      them, a pack skill names them only in a step that opens \"If Shuyi
+      Crew is installed,\", and no Cargo.toml names their packages while the
+      pin is a revision. The engine's own hooks, workflows, gates and
+      .claude/skills/ may run them, and are not read.
   cargo xtask check-targets
       Check that no two workspace packages build a binary, or an example, of
       the same name: their outputs are one file (ticket 2056).
