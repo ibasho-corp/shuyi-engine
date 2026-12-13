@@ -350,4 +350,6 @@ None.
   `setup_linux_still_gives_up_on_an_install_that_fails_three_times` run
   the script with a fake `apt-get` whose update exits 100.
 - Coordinated: 3773 (#919 also edits `docs/contract.md`, in other sections; whoever lands second merges `main` and keeps both)
+- Coordinated: 3790 (#929 edits only the `step` row of `docs/contract.md`; no conflict expected, either order)
+- Coordinated: 3785 (also edits `docs/contract.md`, its Tasks section; whoever lands second merges `main` and keeps both)
 - Follow-ups: none
