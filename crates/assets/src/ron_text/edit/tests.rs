@@ -699,6 +699,28 @@ fn edits_through_a_some_reach_its_fields() {
 }
 
 #[test]
+fn an_edit_whose_text_ron_cant_read_is_refused_and_a_twin_key_keeps_its_place() {
+    // Each value nests under `ron`'s limit; one inside the other, over it.
+    let deep = |n: usize| format!("{}{}", "[".repeat(n), "]".repeat(n));
+    let text = deep(40);
+    assert!(apply(&text, &[]).is_ok());
+    let path = format!("{}/-", "/0".repeat(39));
+    let e = one(&text, Edit::add(at(&path), deep(40))).unwrap_err();
+    assert!(
+        matches!(&e, EditError::AtEdit { index: 0, error } if matches!(**error, EditError::Parse(_))),
+        "{e:?}"
+    );
+    assert!(one(&text, Edit::add(at(&path), deep(5))).is_ok());
+    // `"a"` and `r"a"` are one key to `ron`, the later winning: removing
+    // the first undoes by putting the map back, so the order stays.
+    let text = "{\"a\": 1, r\"a\": 2}";
+    let applied = one(text, Edit::remove(at("/\"a\""))).unwrap();
+    assert_eq!(applied.text, "{r\"a\": 2}");
+    assert_eq!(applied.inverse, [Edit::replace(at(""), text)]);
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+}
+
+#[test]
 fn restore_starts_at_the_deepest_value_that_holds_the_change() {
     let (old, new) = ("(a: [1])", "(a: [2])");
     let changed = 4..7;

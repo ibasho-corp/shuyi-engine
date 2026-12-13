@@ -414,10 +414,15 @@ Deviations:
   refused); a move whose move back would go into itself (`/0/0` to `/0`)
   undoes as its two halves; a field removed beside another of its name,
   and a root map after a space, undo by a `replace` around them.
+- **From its third review**: each edit's text is read by the `ron`
+  crate too, so one whose values nest too deep together is refused, not
+  answered with a text its undo can't take; a map entry whose key `ron`
+  reads as another's (`"a"` and `r"a"`) undoes by a `replace` of the
+  map, keeping which one wins.
 
 Follow-ups: 3773
 
-Size: 2,354 counted lines, the ticket's own split taken: the contract
+Size: 2,406 counted lines, the ticket's own split taken: the contract
 operation moved to 3773, and what is left is the pointers, the edits
 and their inverse, finished and tested, which can't land apart (every
 edit reads its place through a pointer, and the inverse is each edit's

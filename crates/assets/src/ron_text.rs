@@ -77,8 +77,9 @@
 //!   between it and its comma, stay. The root can't be removed. Undone by
 //!   an `add` of the removed value; or, when an `add` there wouldn't put
 //!   it back as it was (`Wall` in a map left empty, `1` beside a `"1"`, a
-//!   field beside another of its name), by a `replace` of the value
-//!   around it.
+//!   key that reads as another's, `"a"` beside `r"a"`, whose order picks
+//!   which wins; a field beside another of its name), by a `replace` of
+//!   the value around it.
 //! - [`Edit::move_to`]: a `remove` at `from`, then an `add` of its value
 //!   at `path`, read after the removal. `path` may not go into the value
 //!   at `from`: its container is neither that value nor in it, as the text
@@ -90,8 +91,9 @@
 //! `add` and `remove` too, so neither takes it: `/hp/Some` is no field.
 //!
 //! Every value is checked to be one RON value the `ron` crate reads too
-//! (`@` isn't), and `apply` refuses a text it can't read: an undo puts the
-//! text's own values back. New lines end as the text's first line does.
+//! (`@` isn't), and `apply` refuses a text it can't read, before and
+//! after each edit (two values may nest too deep together): an undo puts
+//! the text's own values back, and takes the text the edits gave. New lines end as the text's first line does.
 //! `replace` edits undo to the same bytes; the others undo to a text that
 //! reads as the same value, as a field added back goes last. An edit whose
 //! undo couldn't be checked to name what it left is refused.

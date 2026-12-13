@@ -134,6 +134,12 @@ pub fn apply(text: &str, edits: &[Edit]) -> Result<Applied, EditError> {
     let mut undo: Vec<Vec<Edit>> = Vec::with_capacity(edits.len());
     for (index, edit) in edits.iter().enumerate() {
         let (next, inverse) = apply_one(&text, edit).map_err(at(index))?;
+        // What one edit gives, the next (or its undo) takes: a text the
+        // `ron` crate reads (two values each read alone may nest too deep
+        // together).
+        super::read_by_ron(&next)
+            .map_err(EditError::Parse)
+            .map_err(at(index))?;
         text = next;
         undo.push(inverse);
     }
@@ -550,7 +556,10 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
                 .count()
                 == 1
         }
-        Kind::Map => adds_back_key(&new, &back, item.map_key.as_deref()),
+        Kind::Map => {
+            adds_back_key(&new, &back, item.map_key.as_deref())
+                && !twin_key(text, container.items(), index)
+        }
     };
     let undo = if adds_back {
         Edit::add(back, value.clone())
@@ -569,6 +578,24 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
         value,
         undo,
     })
+}
+
+/// Whether another entry of a map's `items` has a key the `ron` crate
+/// reads as entry `index`'s (`"a"` and `r"a"`): then which of them wins
+/// rests on their order, which an `add` at the end would change. True too
+/// when the key can't be read.
+fn twin_key(text: &str, items: &[super::Item], index: usize) -> bool {
+    let read = |item: &super::Item| {
+        item.key()
+            .and_then(|k| ::ron::from_str::<::ron::Value>(&text[k]).ok())
+    };
+    let Some(mine) = read(&items[index]) else {
+        return true;
+    };
+    items
+        .iter()
+        .enumerate()
+        .any(|(i, item)| i != index && read(item).as_ref() == Some(&mine))
 }
 
 /// Whether an `add` at `back` in `text` would write a new entry keyed as
