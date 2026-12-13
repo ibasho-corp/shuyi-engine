@@ -417,7 +417,7 @@ Deviations:
 
 Follow-ups: 3773
 
-Size: 2,289 counted lines, the ticket's own split taken: the contract
+Size: 2,354 counted lines, the ticket's own split taken: the contract
 operation moved to 3773, and what is left is the pointers, the edits
 and their inverse, finished and tested, which can't land apart (every
 edit reads its place through a pointer, and the inverse is each edit's

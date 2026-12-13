@@ -680,6 +680,36 @@ fn an_undo_that_an_add_couldnt_do_puts_the_value_around_it_back() {
 }
 
 #[test]
+fn edits_through_a_some_reach_its_fields() {
+    let text = "(o: Some((a: 2, b: 3)), e: ())";
+    let applied = undoes(text, &[Edit::remove(at("/o/a"))]);
+    assert_eq!(applied.text, "(o: Some((b: 3)), e: ())");
+    let applied = undoes(text, &[Edit::add(at("/o/c"), "4")]);
+    assert_eq!(applied.text, "(o: Some((a: 2, b: 3, c: 4)), e: ())");
+    let e = one(text, Edit::replace(at("/e/x"), "1")).unwrap_err();
+    assert!(e.to_string().ends_with("`/e` has no fields"), "{e}");
+    // A field removed beside others of other names undoes by an `add`.
+    let applied = one("(a: 1, b: 2, c: 3)", Edit::remove(at("/a"))).unwrap();
+    assert_eq!(applied.inverse, [Edit::add(at("/a"), "1")]);
+    // Into a value below the source is into itself; beside it is not.
+    let text = "(a: (b: (c: [1])), d: [2])";
+    let e = one(text, Edit::move_to(at("/a"), at("/a/b/c/-"))).unwrap_err();
+    assert!(e.to_string().contains("can't move into itself"), "{e}");
+    assert!(one(text, Edit::move_to(at("/a"), at("/d/-"))).is_ok());
+}
+
+#[test]
+fn restore_starts_at_the_deepest_value_that_holds_the_change() {
+    let (old, new) = ("(a: [1])", "(a: [2])");
+    let changed = 4..7;
+    assert_eq!(&old[changed.clone()], "[1]");
+    assert_eq!(
+        super::restore(old, new, &["a".to_owned()], &changed),
+        Some(Edit::replace(at("/a"), "[1]"))
+    );
+}
+
+#[test]
 fn restore_takes_only_a_value_that_holds_the_change() {
     // `/a` names the `1` in `Some(1)`, which is before the change and
     // the same in both texts: only the root holds the change.

@@ -91,9 +91,10 @@ impl Pointer {
         Pointer { segments }
     }
 
-    /// Whether `self`'s segments start `other`'s and are fewer.
-    pub(super) fn is_proper_prefix_of(&self, other: &Pointer) -> bool {
-        self.segments.len() < other.segments.len() && other.segments.starts_with(&self.segments)
+    /// Whether `other` is this pointer or below it: `self`'s segments
+    /// start `other`'s.
+    pub(super) fn holds(&self, other: &Pointer) -> bool {
+        other.segments.starts_with(&self.segments)
     }
 }
 
@@ -319,9 +320,9 @@ impl Node {
                 return out;
             };
             let item = &node.items()[slot];
+            // An index is written one way already: no leading zero.
             out.push(match node.kind() {
                 Some(Kind::Map) => item.map_key.clone().unwrap_or_default(),
-                Some(Kind::Seq) => slot.to_string(),
                 _ => segment.to_owned(),
             });
             node = &item.value;

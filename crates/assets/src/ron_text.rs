@@ -899,11 +899,8 @@ fn key_text(key: &str) -> String {
             (Some(b'/'), Some(b'/' | b'*')) => (parser.trivia(), false),
             (Some(b'"'), _) => (parser.string(), true),
             (Some(b'\''), _) => (parser.char_literal(), true),
+            // A byte string is a `b` and a string, which the arm above keeps.
             (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),
-            (Some(b'b'), Some(b'"')) if !word_before => {
-                parser.advance(1);
-                (parser.string(), true)
-            }
             _ => {
                 let width = key[start..].chars().next().map_or(1, char::len_utf8);
                 parser.advance(width);

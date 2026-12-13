@@ -193,7 +193,7 @@ fn moves_into_itself(text: &str, from: &Pointer, path: &Pointer) -> Result<bool,
     };
     let source = Pointer::of(root.canonical(from.segments()));
     let into = Pointer::of(root.canonical(container));
-    Ok(source == into || source.is_proper_prefix_of(&into))
+    Ok(source.holds(&into))
 }
 
 /// The value at `path` replaced by `value`, and the edit that undoes it.
@@ -560,8 +560,9 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
         } else {
             cuts[0].start..cuts[1].end
         };
-        let above = &path.segments()[..path.segments().len() - 1];
-        restore(text, &new, above, &changed).ok_or_else(|| unundoable(path))?
+        // The removed value's own pointer names no value that holds the
+        // change, so the search starts at it and goes up.
+        restore(text, &new, path.segments(), &changed).ok_or_else(|| unundoable(path))?
     };
     Ok(Removed {
         text: new,
