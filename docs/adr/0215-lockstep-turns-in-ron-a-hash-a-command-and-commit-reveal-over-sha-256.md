@@ -72,7 +72,12 @@ another version reads why it is refused.
   than `MAX_TURN` (16 KiB) whatever the transport, is refused before it is
   applied (`CommandError::TooLarge`), so a move never reaches some peers
   and not others; a turn received longer than `MAX_TURN` breaks the
-  protocol. Every peer holds every turn to the one bound, so whoever keeps
+  protocol. Every end measures a turn alike: as it would send it again,
+  its number, seat and hash at their largest (`Exchange::turn_len`), not
+  by the bytes that came, which may be shorter (a raw string). A driver
+  of the exchange checks its own command with `Exchange::admit` before
+  applying it, and `Exchange::play` refuses, recording nothing, what
+  `admit` refuses (`Unplayable`). Every peer holds every turn to the one bound, so whoever keeps
   a turn can send it again in a catch-up, on any transport that carries
   16 KiB: a transport lockstep runs on must. `Transport` gains a provided
   `max_message`, `None` by default; the in-memory network and the

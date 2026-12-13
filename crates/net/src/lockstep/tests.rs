@@ -463,7 +463,9 @@ fn a_turn_played_here_that_a_peer_played_otherwise_is_a_desync() {
         );
         net.step();
         read(&mut ours, &mut exchange);
-        exchange.play(&mut ours, Played::new(Seat(0), 7, StateHash(7)));
+        exchange
+            .play(&mut ours, Played::new(Seat(0), 7, StateHash(7)))
+            .expect("a short turn");
         assert_eq!(
             exchange.stop().is_some(),
             desync,
@@ -476,7 +478,9 @@ fn a_turn_played_here_that_a_peer_played_otherwise_is_a_desync() {
 #[test]
 fn every_peer_hears_a_turn_and_a_desync() {
     let (mut net, mut ours, mut exchange, mut peers) = greeted(3);
-    exchange.play(&mut ours, turn_of(0, 1, 5));
+    exchange
+        .play(&mut ours, turn_of(0, 1, 5))
+        .expect("a short turn");
     net.step();
     for peer in &mut peers {
         assert_eq!(
@@ -488,7 +492,9 @@ fn every_peer_hears_a_turn_and_a_desync() {
         );
     }
     exchange.halt(Stop::Unhashable(shuyi_core::HashError("x".to_owned())));
-    exchange.play(&mut ours, turn_of(0, 2, 6));
+    exchange
+        .play(&mut ours, turn_of(0, 2, 6))
+        .expect("a short turn");
     net.step();
     for peer in &mut peers {
         assert_eq!(sent_to(peer), [], "nothing once stopped");
@@ -666,7 +672,9 @@ fn a_full_link_is_closed_for_its_peer_to_come_back_and_a_message_too_long_stops(
     let (mut net, ours, mut exchange, mut peers) = greeted(3);
     let full = peers[0].id();
     let mut cramped = Cramped { link: ours, full };
-    exchange.play(&mut cramped, turn_of(0, 1, 5));
+    exchange
+        .play(&mut cramped, turn_of(0, 1, 5))
+        .expect("a short turn");
     assert_eq!(exchange.stop(), None);
     assert_eq!(exchange.peers(), [(peers[1].id(), Seat(2))]);
     net.step();
@@ -684,7 +692,9 @@ fn a_full_link_is_closed_for_its_peer_to_come_back_and_a_message_too_long_stops(
     );
 
     net.set_max_message(4);
-    exchange.play(&mut cramped, turn_of(0, 2, 6));
+    exchange
+        .play(&mut cramped, turn_of(0, 2, 6))
+        .expect("a short turn");
     let second = Message::Turn {
         turn: 2,
         played: turn_of(0, 2, 6),
@@ -822,30 +832,102 @@ fn garbage_from_a_link_not_of_the_match_closes_that_link_alone() {
     assert!(closed);
 }
 
-#[test]
-fn a_turn_longer_than_the_bound_breaks_the_protocol() {
+/// An exchange of text commands of seat 0, and seat 1's endpoint, which
+/// has greeted it.
+fn greeted_text() -> (
+    MemoryNetwork,
+    MemoryEndpoint,
+    Exchange<String>,
+    MemoryEndpoint,
+) {
     let mut net = MemoryNetwork::new();
-    let mut ours = net.endpoint();
+    let (mut ours, mut theirs) = (net.endpoint(), net.endpoint());
     let mut exchange: Exchange<String> = Exchange::new(setup(0), StateHash(0));
-    let mut theirs = net.endpoint();
     net.connect(ours.id(), theirs.id());
     net.step();
     let hello = Message::<String>::Hello(Hello::new(&setup(1), 0, StateHash(0)));
-    let played = Played::new(Seat(1), "x".repeat(MAX_TURN), StateHash(0));
-    let long = Message::Turn { turn: 1, played };
-    let mut len = 0;
-    for message in [hello, long] {
-        let bytes = message.encode().unwrap_or_default();
-        len = bytes.len();
-        theirs
-            .send(ours.id(), Channel::Reliable, &bytes)
-            .expect("linked");
-    }
+    let bytes = hello.encode().unwrap_or_default();
+    theirs
+        .send(ours.id(), Channel::Reliable, &bytes)
+        .expect("linked");
     net.step();
     for event in ours.poll() {
         exchange.handle(&mut ours, event);
     }
-    assert!(len > MAX_TURN);
+    (net, ours, exchange, theirs)
+}
+
+/// What `exchange` makes of `bytes`, sent by `theirs`.
+fn take_bytes(
+    net: &mut MemoryNetwork,
+    ours: &mut MemoryEndpoint,
+    exchange: &mut Exchange<String>,
+    theirs: &mut MemoryEndpoint,
+    bytes: &[u8],
+) {
+    theirs
+        .send(ours.id(), Channel::Reliable, bytes)
+        .expect("linked");
+    net.step();
+    for event in ours.poll() {
+        exchange.handle(ours, event);
+    }
+}
+
+#[test]
+fn a_turn_is_held_to_the_bound_as_it_would_be_sent_again() {
+    let (_, ours, exchange, _) = greeted_text();
+    // A command whose turn's message is the bound to the byte, and one a
+    // byte longer.
+    let fits = "x".repeat(MAX_TURN - exchange.turn_len(&String::new()).unwrap_or(0));
+    let over = format!("{fits}x");
+    assert_eq!(exchange.turn_len(&fits), Ok(MAX_TURN));
+    assert_eq!(exchange.admit(&ours, &fits), Ok(()));
+    let too_large = Unplayable::TooLarge {
+        len: MAX_TURN + 1,
+        max: MAX_TURN,
+    };
+    assert_eq!(exchange.admit(&ours, &over), Err(too_large.clone()));
+
+    // `play` refuses what `admit` refuses, and records nothing.
+    let (_, mut ours, mut exchange, _) = greeted_text();
+    let played = Played::new(Seat(0), over.clone(), StateHash(1));
+    assert_eq!(exchange.play(&mut ours, played), Err(too_large));
+    assert_eq!(exchange.turn(), 0);
+    let played = Played::new(Seat(0), fits.clone(), StateHash(1));
+    assert_eq!(exchange.play(&mut ours, played), Ok(()));
+    assert_eq!(exchange.turn(), 1);
+
+    // A peer's turn of the bound comes; one a byte over breaks.
+    for (command, stop) in [(fits, None), (over, Some(MAX_TURN + 1))] {
+        let (mut net, mut ours, mut exchange, mut theirs) = greeted_text();
+        let played = Played::new(Seat(1), command, StateHash(0));
+        let bytes = Message::Turn { turn: 1, played }
+            .encode()
+            .unwrap_or_default();
+        take_bytes(&mut net, &mut ours, &mut exchange, &mut theirs, &bytes);
+        let want = stop.map(|len| Stop::Broken {
+            peer: theirs.id(),
+            why: Broken::TooLong { len },
+        });
+        assert_eq!(exchange.stop().cloned(), want);
+    }
+
+    // Quotes in a raw string are short as they came and twice as long as
+    // they would be sent again: held to the bound as sent again.
+    let (mut net, mut ours, mut exchange, mut theirs) = greeted_text();
+    let quotes = "\"".repeat(9_000);
+    let raw = format!("Turn(turn:1,played:(seat:1,command:r#\"{quotes}\"#,hash:0))");
+    assert!(raw.len() < MAX_TURN);
+    take_bytes(
+        &mut net,
+        &mut ours,
+        &mut exchange,
+        &mut theirs,
+        raw.as_bytes(),
+    );
+    let len = exchange.turn_len(&quotes).unwrap_or(0);
+    assert!(len > MAX_TURN, "{len}");
     let stop = Stop::Broken {
         peer: theirs.id(),
         why: Broken::TooLong { len },

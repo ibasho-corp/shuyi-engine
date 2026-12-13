@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use shuyi_core::StateHash;
 
 use super::wire::Message;
-use super::{Broken, Desync, Hello, Parted, Played, Seat, Setup, Stop, WireError};
+use super::{Broken, Desync, Hello, Parted, Played, Seat, Setup, Stop, Unplayable, WireError};
 use crate::transport::{Channel, NetEvent, PeerId, SendError, Transport};
 
 /// The most turns a peer's message may run ahead of the next one this end
@@ -34,7 +34,9 @@ pub const MAX_TURN: usize = 16 * 1024;
 ///    hand back the hash after it ([`confirm`](Self::confirm)), or why it
 ///    couldn't be applied ([`part`](Self::part)), before the next event, so
 ///    the turns it holds ahead ([`MAX_AHEAD`]) move on with a long catch-up;
-/// 3. play this end's own turns with [`play`](Self::play).
+/// 3. check each of this end's own commands with [`admit`](Self::admit)
+///    before applying it, then play it with [`play`](Self::play), which
+///    refuses, recording nothing, a command `admit` refuses.
 ///
 /// ```
 /// use shuyi_core::{ContentHash, Made, StateHash};
@@ -54,13 +56,15 @@ pub const MAX_TURN: usize = 16 * 1024;
 /// }
 /// assert!(ours.ready() && theirs.ready());
 ///
-/// ours.play(&mut a, Played::new(Seat(0), "e4".to_owned(), StateHash(1)));
+/// ours.admit(&a, &"e4".to_owned())?; // before applying it
+/// ours.play(&mut a, Played::new(Seat(0), "e4".to_owned(), StateHash(1)))?;
 /// net.step();
 /// b.poll().into_iter().for_each(|e| theirs.handle(&mut b, e));
 /// let (from, turn) = theirs.next_turn().expect("turn 1 came");
 /// assert_eq!((from, turn.command.as_str()), (a.id(), "e4"));
 /// theirs.confirm(&mut b, from, turn, StateHash(1)); // the same hash
 /// assert_eq!(theirs.hashes(), ours.hashes());
+/// # Ok::<(), shuyi_net::lockstep::Unplayable>(())
 /// ```
 #[derive(Debug, Clone)]
 pub struct Exchange<C> {
@@ -153,17 +157,38 @@ where
         self.heard_from.len() + 1 >= usize::from(self.setup.seats()) && self.turn() >= self.heard
     }
 
-    /// The length of the message of this end's next turn of `command`, at
-    /// its longest (its number and hash at their largest, so a command that
-    /// fits now fits at any turn, and in a catch-up: `Past` is as long as
-    /// `Turn`); or why the command doesn't encode.
+    /// The length of a turn's message of `command`, at its longest (its
+    /// number, seat and hash at their largest, so a command that fits once
+    /// fits at any turn, from any seat, and in a catch-up: `Past` is as long
+    /// as `Turn`), as this end would send it; or why the command doesn't
+    /// encode. Every peer holds a turn to [`MAX_TURN`] by this length.
     pub fn turn_len(&self, command: &C) -> Result<usize, WireError> {
-        let played = Played::new(self.setup.seat(), command.clone(), StateHash(u64::MAX));
+        let played = Played::new(Seat(u8::MAX), command.clone(), StateHash(u64::MAX));
         let turn = Message::Turn {
             turn: u32::MAX,
             played,
         };
         turn.encode().map(|bytes| bytes.len())
+    }
+
+    /// Whether this end may play a turn of `command`: it encodes, and its
+    /// message ([`turn_len`](Self::turn_len)) is no longer than `transport`
+    /// carries ([`Transport::max_message`]), nor than [`MAX_TURN`]. A driver
+    /// checks before it applies the command, so a command too long is
+    /// applied nowhere.
+    pub fn admit<T: Transport + ?Sized>(
+        &self,
+        transport: &T,
+        command: &C,
+    ) -> Result<(), Unplayable> {
+        let len = self.turn_len(command).map_err(Unplayable::Unencodable)?;
+        let max = transport
+            .max_message()
+            .map_or(MAX_TURN, |max| max.min(MAX_TURN));
+        if len > max {
+            return Err(Unplayable::TooLarge { len, max });
+        }
+        Ok(())
     }
 
     /// What this end says first on a link, now.
@@ -256,11 +281,17 @@ where
     /// `played.hash`: records it and sends it to every peer whose hello
     /// passed (a peer that comes later is caught up). A peer's turn of the
     /// same number with another result stops at a desync. Does nothing
-    /// once stopped.
-    pub fn play<T: Transport + ?Sized>(&mut self, transport: &mut T, played: Played<C>) {
+    /// once stopped. A command [`admit`](Self::admit) refuses is refused
+    /// here too, and nothing recorded or sent.
+    pub fn play<T: Transport + ?Sized>(
+        &mut self,
+        transport: &mut T,
+        played: Played<C>,
+    ) -> Result<(), Unplayable> {
         if self.stop.is_some() {
-            return;
+            return Ok(());
         }
+        self.admit(transport, &played.command)?;
         let ours = played.hash;
         self.played.push(played.clone());
         self.hashes.push(ours);
@@ -273,9 +304,10 @@ where
                 theirs: theirs.hash,
             };
             self.desync(transport, peer, turn, Some(played.command), parted);
-            return;
+            return Ok(());
         }
         self.broadcast(transport, &Message::Turn { turn, played });
+        Ok(())
     }
 
     /// Stops with `stop`, unless already stopped: nothing more is sent or
@@ -295,12 +327,6 @@ where
             }
             Err(error) => return self.broken(transport, peer, Broken::Wire(error)),
         };
-        let turn_too_long = matches!(message, Message::Turn { .. } | Message::Past { .. })
-            && bytes.len() > MAX_TURN;
-        if turn_too_long && self.seat_of(peer).is_some() {
-            let why = Broken::TooLong { len: bytes.len() };
-            return self.broken(transport, peer, why);
-        }
         self.peers.entry(peer).or_insert(None);
         match message {
             Message::Hello(hello) => self.greet(transport, peer, &hello),
@@ -393,6 +419,15 @@ where
         if live && played.seat != seat {
             let why = Broken::OtherSeat { seat: played.seat };
             return self.broken(transport, peer, why);
+        }
+        // Held to the bound as this end would send it again: the bytes
+        // that came may be shorter (a raw string) than their re-encoding.
+        match self.turn_len(&played.command) {
+            Ok(len) if len > MAX_TURN => {
+                return self.broken(transport, peer, Broken::TooLong { len });
+            }
+            Err(error) => return self.broken(transport, peer, Broken::Wire(error)),
+            Ok(_) => {}
         }
         // A catch-up carries the turns the sender's hello said it had, and
         // its own since: another seat's later turn comes from that seat.

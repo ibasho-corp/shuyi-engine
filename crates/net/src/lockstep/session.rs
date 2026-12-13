@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use shuyi_core::{HashError, StateHash, TurnRules, state_hash};
 
-use super::{Desync, Exchange, MAX_TURN, Parted, Played, Seat, Setup, Stop, WireError};
+use super::{Desync, Exchange, Parted, Played, Seat, Setup, Stop, Unplayable, WireError};
 use crate::transport::{PeerId, Transport};
 
 /// A game's rules played in lockstep with its peers (the
@@ -167,20 +167,18 @@ where
         if !self.exchange.caught_up() {
             return Err(CommandError::Waiting);
         }
-        let len = self
-            .exchange
-            .turn_len(&command)
-            .map_err(CommandError::Unencodable)?;
-        let max = transport
-            .max_message()
-            .map_or(MAX_TURN, |max| max.min(MAX_TURN));
-        if len > max {
-            return Err(CommandError::TooLarge { len, max });
-        }
+        self.exchange
+            .admit(transport, &command)
+            .map_err(|unplayable| match unplayable {
+                Unplayable::Unencodable(error) => CommandError::Unencodable(error),
+                Unplayable::TooLarge { len, max } => CommandError::TooLarge { len, max },
+            })?;
         let events = self.rules.apply(&command).map_err(CommandError::Refused)?;
         match state_hash(&self.rules) {
             Ok(hash) => {
-                self.exchange
+                // Admitted above: `play` takes it.
+                let _ = self
+                    .exchange
                     .play(transport, Played::new(seat, command, hash));
                 Ok(events)
             }
@@ -259,7 +257,7 @@ pub enum CommandError<E> {
     /// It doesn't encode (its `Serialize` refused): it is played nowhere.
     Unencodable(WireError),
     /// Its message is longer than the transport carries
-    /// ([`Transport::max_message`]), or than [`MAX_TURN`] whatever the
+    /// ([`Transport::max_message`]), or than [`MAX_TURN`](super::MAX_TURN) whatever the
     /// transport: it is played nowhere, so it never reaches some peers and
     /// not others, and every peer that keeps a turn can send it again.
     TooLarge {
@@ -302,6 +300,7 @@ mod tests {
     use shuyi_core::{ContentHash, Made};
 
     use super::*;
+    use crate::lockstep::MAX_TURN;
     use crate::lockstep::wire::Message;
     use crate::{MemoryEndpoint, MemoryNetwork};
 

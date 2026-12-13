@@ -301,6 +301,23 @@ impl<C> Played<C> {
     }
 }
 
+/// Why this end's turn of a command can't be played
+/// ([`Exchange::admit`]): nothing is applied, recorded or sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Unplayable {
+    /// The command doesn't encode (its `Serialize` refused).
+    Unencodable(WireError),
+    /// Its message would be longer than the transport carries, or than
+    /// [`MAX_TURN`].
+    TooLarge {
+        /// The message's length at its longest, in bytes.
+        len: usize,
+        /// The most the transport, or the bound, takes, in bytes.
+        max: usize,
+    },
+}
+
 /// Why a session stopped. A stopped session sends and applies nothing
 /// more; its record stays.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -413,7 +430,8 @@ pub enum Broken {
         /// The seat it claimed.
         seat: Seat,
     },
-    /// It sent a turn's message longer than [`MAX_TURN`].
+    /// It sent a turn whose message, as this end would send it again, is
+    /// longer than [`MAX_TURN`].
     TooLong {
         /// The message's length, in bytes.
         len: usize,
