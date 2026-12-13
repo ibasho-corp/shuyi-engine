@@ -102,10 +102,12 @@ None.
   unless the game set one with `use_layout` (a player's choice or new keys
   are the profile's, not the game's), so a launch opens where a
   switch would (CodeRabbit on #899). A private `LayoutFrom` in `Ctx`
-  says which. `Ctx::refresh_keymap` replaces a layout in use that a
-  reloaded keymap file no longer has with the profile's saved one, else
-  the default, else none (CodeRabbit on #899: a short-path game's watched
-  keymap edit could leave it with no keys).
+  says which. `Ctx::refresh_keymap` works a profile's layout out again
+  (its chosen one, else the one in its storage, else the default, else
+  none, each only if the keymap file has it), and replaces a layout the
+  game set that the file no longer has the same way: a watched keymap
+  edit never leaves a short-path game with no keys, and a layout back in
+  the file is used again (CodeRabbit on #899).
 - `BasicData` returns its keymap file's first layout, and
   `BasicGame::ctx` drops its own `use_layout` call.
 - Hello, Grid returns `LAYOUT`; the workaround in `Title::update` and the

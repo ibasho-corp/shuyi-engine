@@ -519,7 +519,8 @@ fn a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout() {
 }
 
 /// A reloaded keymap without the layout in use gives the game its new
-/// first layout, not a keymap with no keys.
+/// first layout, not a keymap with no keys; the profile's layout is used
+/// again once the file has it again.
 #[test]
 fn a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first() {
     let data = Data::load(disk(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
@@ -537,4 +538,16 @@ fn a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first() {
     assert_eq!(ctx.keymap, ctx.keymap_for(keys));
     let none: Vec<shuyi_assets::keymap::Chord> = Vec::new();
     assert_ne!(ctx.keymap.chords_for(UiAction::Cancel), none);
+    // The player's choice, gone from the file and back, is used again.
+    ctx.choose_layout(keys).unwrap();
+    let reload = |ctx: &mut Ctx<Data>, keymap: Vec<u8>| {
+        assert!(ctx.game.bundle.replace(KEYMAP_RON, keymap));
+        ctx.game.reload(&changed(&[KEYMAP_RON]));
+        ctx.refresh_keymap();
+    };
+    reload(&mut ctx, KEYMAP.to_vec());
+    assert_eq!(ctx.layout(), Some(Layout::named("Arrows")));
+    reload(&mut ctx, edited(KEYMAP, "id: \"Arrows\"", "id: \"Keys\""));
+    assert_eq!(ctx.layout(), Some(keys));
+    assert_eq!(ctx.keymap, ctx.keymap_for(keys));
 }
