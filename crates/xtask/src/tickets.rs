@@ -63,6 +63,8 @@ pub mod footprint;
 mod guard;
 mod marks;
 mod moved;
+/// The moved tickets, for the Crew pin ledger's adoptions (ticket 3772).
+pub use moved::read as read_moved;
 pub mod peers;
 mod pr;
 mod questions;
@@ -423,7 +425,9 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
                             .extend(pr::check_pr(&tickets, &kind, &changed));
                     }
                     Err(e) if needs_files => report.errors.push(e),
-                    Err(_) => {}
+                    // The checks that read no file still run: a work PR's
+                    // ticket must be in done/.
+                    Err(_) => report.errors.extend(pr::check_pr(&tickets, &kind, &[])),
                 }
             }
             Err(e) => report.errors.push(e),
@@ -2697,6 +2701,26 @@ README.md
         let mut t = ticket("2106", Folder::Done, "done", &[]);
         t.fields.body = "# X\n\nFollow-ups: none.\n\n## Completion notes\n\nDone.\n".to_string();
         assert!(check_follow_ups_line(&t, &HashSet::new()).is_some());
+    }
+
+    /// Where git can't read the diff (no repository here), the checks that
+    /// read no file still run (ticket 3772).
+    #[test]
+    fn a_work_prs_missing_ticket_fails_without_a_diff() {
+        let root = make_temp_tickets_dir("run-pr-no-diff");
+        let pr = Pr {
+            branch: "claude/x-1a2b",
+            title: Some("[9999] X"),
+        };
+        let report = run(&root, Some(pr), None, &Sources::at(&root));
+        assert!(
+            report
+                .errors
+                .iter()
+                .any(|e| e.contains("no ticket with that id exists")),
+            "{:?}",
+            report.errors
+        );
     }
 
     #[test]

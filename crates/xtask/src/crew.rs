@@ -322,15 +322,23 @@ pub fn check_pin_pr(
     errors
 }
 
-/// The ids of every ticket, open or done: the first four characters of each
-/// file name in `tickets/open/` and `tickets/done/`.
+/// The ids of every ticket, open or done (the first four characters of each
+/// file name in `tickets/open/` and `tickets/done/`), and those that moved
+/// to a sibling (`tools/moved-tickets.ron`): an old `adopt → NNNN` still
+/// names a ticket that moved.
 fn ticket_ids(root: &Path) -> Vec<String> {
-    ["tickets/open", "tickets/done"]
+    let mut ids: Vec<String> = ["tickets/open", "tickets/done"]
         .iter()
         .filter_map(|dir| fs::read_dir(root.join(dir)).ok())
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter_map(|name| name.get(..4).map(str::to_owned))
-        .collect()
+        .collect();
+    ids.extend(
+        crate::tickets::read_moved(root)
+            .unwrap_or_default()
+            .into_keys(),
+    );
+    ids
 }

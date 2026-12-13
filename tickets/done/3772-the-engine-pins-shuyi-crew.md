@@ -292,8 +292,13 @@ Deviations:
   - The watcher touches only issues the workflow's own token opened, and
     the skill takes a pin's new commit from GitHub's API, not from the
     issue's text.
-  - With no ticket ready, the `crew` job runs `footprint` and
-    `conflicts` on the first open tickets.
+  - With fewer than two tickets ready, the `crew` job fills in from the
+    open ones, so `footprint` and `conflicts` always run.
+  - A section has one row per Shuyi Crew PR, and an `adopt → NNNN` may
+    name a ticket that later moved to a sibling (`tools/moved-tickets.ron`).
+  - Whether the section lists exactly the PRs the move crosses is the
+    session's to check, from the comparison (the skill's step 3), not
+    CI's: the `tickets` job reads no other repository.
 - **The status job's run on `main`** is checked after the merge, as the
   ticket says: without the secret it prints a notice and passes, the form
   `notify-dependents.yml` keeps. Nick's setup steps are in the PR body,
@@ -310,5 +315,5 @@ pack in `skills/` never names Shuyi Crew (ADR-0214 §2).
 Game: game#1483 (the game runs the Shuyi Crew its engine pin pins).
 No break: `xtask` alone changed in `crates/`.
 
-Size: 2,014 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
+Size: 2,058 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
 Follow-ups: none

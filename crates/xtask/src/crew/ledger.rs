@@ -231,7 +231,13 @@ pub fn check(text: &str, rev: &str, ticket: &dyn Fn(&str) -> bool) -> Vec<String
                 section.rows.len()
             ));
         }
-        for row in &section.rows {
+        for (i, row) in section.rows.iter().enumerate() {
+            if section.rows[..i].iter().any(|before| before.pr == row.pr) {
+                errors.push(format!(
+                    "line {}: {} has a row already: one row per Shuyi Crew PR",
+                    row.line, row.pr
+                ));
+            }
             if let Some(problem) = decision_problem(&row.decision, ticket) {
                 errors.push(format!(
                     "line {}: {} has no decision: {problem}",

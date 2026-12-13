@@ -152,6 +152,14 @@ fn a_row_with_no_decision_fails() {
 }
 
 #[test]
+fn a_pr_has_one_row() {
+    let twice = moved("fixed: x").replace("| #15 | x |", "| #14 | x |");
+    let errors = ledger::check(&twice, PIN_A, &tickets);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("#14 has a row already"), "{errors:?}");
+}
+
+#[test]
 fn a_ledger_with_no_section_fails() {
     let errors = ledger::check("# Shuyi Crew pins\n\n## The pin\n", PIN_A, &tickets);
     assert_eq!(errors.len(), 1, "{errors:?}");

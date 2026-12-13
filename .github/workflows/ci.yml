@@ -2214,22 +2214,20 @@ jobs:
           set -o pipefail
           "$CREW" items | tee "$RUNNER_TEMP/items.txt"
           mapfile -t ids < <(awk '{ print $1 }' "$RUNNER_TEMP/items.txt" | head -n 3)
-          # With none ready, the first open tickets: footprint and conflicts
-          # are read either way.
-          if [ "${#ids[@]}" -eq 0 ]; then
-            mapfile -t ids < <(ls tickets/open | grep -E '^[0-9]{4}-' | cut -c1-4 | head -n 3)
-            echo "::notice::no ticket is ready: footprint and conflicts run on ${ids[*]}"
+          # Fewer than two ready: open tickets fill in, so footprint and
+          # conflicts (which needs two) are read either way.
+          if [ "${#ids[@]}" -lt 2 ]; then
+            mapfile -t ids < <( { printf '%s\n' "${ids[@]}"; ls tickets/open | grep -E '^[0-9]{4}-' | cut -c1-4; } | grep . | awk '!seen[$0]++' | head -n 3)
+            echo "::notice::fewer than two tickets are ready: footprint and conflicts run on ${ids[*]}"
           fi
           for id in "${ids[@]}"; do
             echo "::group::footprint $id"
             "$CREW" footprint "$id"
             echo "::endgroup::"
           done
-          if [ "${#ids[@]}" -ge 2 ]; then
-            echo "::group::conflicts ${ids[*]}"
-            "$CREW" conflicts "${ids[@]}"
-            echo "::endgroup::"
-          fi
+          echo "::group::conflicts ${ids[*]}"
+          "$CREW" conflicts "${ids[@]}"
+          echo "::endgroup::"
       # `plan` reads every ready ticket's footprint and their conflicts as
       # Shuyi Crew's v1 contract: a change to the engine's JSON it can't
       # read fails here. One footprint a ticket makes it the job's long step.
