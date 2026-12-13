@@ -568,3 +568,31 @@ fn a_private_file_stays_private_and_a_link_is_refused() {
     assert!(answer.error.unwrap().contains("a link"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn deep_nesting_is_refused_before_it_is_parsed_and_raw_names_are_ron() {
+    let dir = scratch("deep");
+    let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+    fs::write(dir.join("deep.ron"), &deep).unwrap();
+    let mut input = PatchInput::new("deep.ron", Vec::new());
+    input.print = true;
+    let answer = patch(&Importers::standard(), &dir, &input);
+    assert_eq!(answer.result.unwrap().text, None);
+    let answer = run(&dir, "deep.ron", vec![replace("/0", "1")], None);
+    assert_eq!(answer.code.as_deref(), Some("SH3004"), "{answer:?}");
+    fs::write(dir.join("tuning.ron"), "(x: 1)").unwrap();
+    let answer = run(&dir, "tuning.ron", vec![replace("/x", &deep)], None);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert!(answer.error.unwrap().contains("nested deeper"));
+    // A raw identifier is RON: its text is given.
+    fs::write(dir.join("raw.ron"), "(r#type: 1)").unwrap();
+    let mut input = PatchInput::new("raw.ron", Vec::new());
+    input.print = true;
+    let output = patch(&Importers::standard(), &dir, &input).result.unwrap();
+    assert_eq!(output.text.as_deref(), Some("(r#type: 1)"));
+    // The project file under any case is refused.
+    fs::write(dir.join("SHUYI.RON"), "()").unwrap();
+    let answer = run(&dir, "SHUYI.RON", Vec::new(), None);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}

@@ -287,7 +287,7 @@ fn inside(root: &Path, file: &str) -> Result<PathBuf, String> {
     // a patch that broke it would leave its project unfound for the undo.
     if path
         .file_name()
-        .is_some_and(|name| name == crate::project::FILE)
+        .is_some_and(|name| name.eq_ignore_ascii_case(crate::project::FILE))
     {
         return Err(format!(
             "{file}: the project file, not a data file: edit it by hand"
@@ -421,7 +421,7 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
 fn data_text(bytes: &[u8], read: bool, limits: &mut Vec<String>) -> Option<String> {
     let text = std::str::from_utf8(bytes)
         .ok()
-        .filter(|text| read || ron_text::apply(text, &[]).is_ok());
+        .filter(|text| read || ::ron::from_str::<::ron::Value>(text).is_ok());
     if text.is_none() {
         limits.push(
             "its text isn't given: no kind of the game's formats reads it, and it isn't RON"
@@ -463,8 +463,22 @@ fn applied(input: &PatchInput, bytes: &[u8]) -> Result<ron_text::Applied, Refusa
             format!("{}: not UTF-8 text, so not RON", input.file),
         )
     })?;
+    // `ron`'s reader stops at its nesting limit: past it, `ron_text`'s
+    // parser, which has none, would run out of stack (3818).
+    ::ron::from_str::<::ron::Value>(text)
+        .map_err(|e| fail(codes::FILE, format!("{}: not RON: {e}", input.file)))?;
     let mut edits = Vec::with_capacity(input.ops.len());
     for (index, op) in input.ops.iter().enumerate() {
+        let too_deep = op.value.as_deref().is_some_and(|value| {
+            ::ron::from_str::<::ron::Value>(value)
+                .is_err_and(|e| e.code == ::ron::Error::ExceededRecursionLimit)
+        });
+        if too_deep {
+            return Err(fail(
+                codes::WRONG_ARGUMENTS,
+                format!("op {index}: its value is nested deeper than RON reads"),
+            ));
+        }
         let edit = op
             .edit()
             .map_err(|e| fail(codes::WRONG_ARGUMENTS, format!("op {index}: {e}")))?;
