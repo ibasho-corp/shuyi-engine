@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use shuyi_core::SimRng;
 use shuyi_core::tick::{ActionId, SeatInput, TickInput, TickSim};
 
-use super::wire::{ClientMsg, Frame, Roster, RoundStart, fit};
+use super::wire::{ClientMsg, Frame, Roster, RoundStart};
 use super::{CATCH_UPS, Checked, Full, HASH_EVERY, Joined, RoomGame, RoundEnd, Seat, SeatKind};
 use crate::PeerId;
 
@@ -78,7 +78,6 @@ impl Latch {
     /// and releases wait for a step of their own, while fewer than
     /// [`QUEUED`] wait.
     fn latch(&mut self, input: SeatInput) {
-        let input = fit(input);
         self.held = input.held;
         let edge = !(input.pressed.is_empty() && input.released.is_empty());
         if edge && self.edges.len() < QUEUED {
@@ -132,7 +131,9 @@ struct CatchUps {
 ///   in [`Outbox::drop`].
 /// - **Inputs:** a seat's last `held` set counts; its presses and releases
 ///   wait, two at most, and each waits for a step of its own, so two
-///   quick presses between two steps are both played.
+///   quick presses between two steps are both played. Each list, a
+///   player's and the bot's, keeps only ids below
+///   [`ACTIONS`](RoomGame::ACTIONS), each once, in its order.
 /// - **Rounds:** a round ends when [`RoomGame::round_winner`] says so, or
 ///   as a draw at [`MAX_ROUND_STEPS`](RoomGame::MAX_ROUND_STEPS); after
 ///   [`PAUSE_STEPS`](RoomGame::PAUSE_STEPS) steps the next starts from a
@@ -325,7 +326,7 @@ impl<G: RoomGame> Room<G> {
         match msg {
             ClientMsg::Input(input) => {
                 if let Some(seat) = seat {
-                    self.latches[seat].latch(input);
+                    self.latches[seat].latch(keep::<G>(input));
                 }
             }
             ClientMsg::Resync => self.resync(peer),
@@ -553,7 +554,7 @@ impl<G: RoomGame> Room<G> {
         for seat in 0..G::SEATS {
             seats.push(match self.seats[seat] {
                 Seat::Human(_) => self.latches[seat].input(),
-                Seat::Bot => fit(G::bot_input(&self.sim, seat, &mut self.rng)),
+                Seat::Bot => keep::<G>(G::bot_input(&self.sim, seat, &mut self.rng)),
             });
         }
         let inputs = TickInput::new(seats);
@@ -587,6 +588,33 @@ impl<G: RoomGame> Room<G> {
         }
         self.pause = Some(G::PAUSE_STEPS);
     }
+}
+
+/// A seat's input kept to the game's actions: each list's ids below
+/// [`RoomGame::ACTIONS`], each once, in the order given, and at most the
+/// 255 its byte form holds. The room steps its sim with what it sends, so
+/// both agree.
+fn keep<G: RoomGame>(seat: SeatInput) -> SeatInput {
+    SeatInput::new(
+        keep_ids::<G>(seat.pressed),
+        keep_ids::<G>(seat.held),
+        keep_ids::<G>(seat.released),
+    )
+}
+
+/// One list of [`keep`]'s.
+fn keep_ids<G: RoomGame>(ids: Vec<ActionId>) -> Vec<ActionId> {
+    let most = usize::from(u8::MAX);
+    let mut kept = Vec::new();
+    for id in ids {
+        if kept.len() == most {
+            break;
+        }
+        if id.0 < G::ACTIONS && !kept.contains(&id) {
+            kept.push(id);
+        }
+    }
+    kept
 }
 
 /// A round's seed: two draws, the first the high half.
