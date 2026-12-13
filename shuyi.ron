@@ -18,6 +18,10 @@
             "crates/playdate/src/input.rs",
             "crates/platform/src/harness.rs",
             "crates/platform/src/script.rs",
+            // The mouse's other buttons, which are keys (ADR-0213): the
+            // pointer's reader, and the Harness's right click.
+            "crates/app/src/pointer.rs",
+            "crates/platform/src/harness/pointer.rs",
             // The keymap format, the fixed key of `UiAction::Cancel`
             // (ADR-0036) and the sample game's actions.
             "crates/assets/src/keymap.rs",

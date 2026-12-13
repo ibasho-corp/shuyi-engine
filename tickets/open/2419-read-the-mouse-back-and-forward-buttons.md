@@ -1,0 +1,97 @@
+---
+id: "2419"
+title: "Read the mouse's back and forward buttons on the web and on Windows, which macroquad drops"
+type: feature
+milestone: After MVP
+model: sonnet-5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: ["2415"]
+nick_input: none
+completed:
+---
+
+# 2419 — Read the mouse's back and forward buttons on the web and on Windows
+
+## Context
+
+2415 made `Key::MouseBack` and `Key::MouseForward` keys a keymap binds
+([ADR-0213](../../docs/adr/0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md)),
+and `shuyi-app`'s pointer reader (`crates/app/src/pointer.rs`) turns the
+bits 2 and 3 of a `Reading`'s `other_pressed`, `other_released` and
+`other_down` into their `Down` and `Up`. Nothing sets those bits:
+miniquad 0.4.11 knows only `Left`, `Middle` and `Right`
+(`src/event.rs`). On the web its bundle hands buttons 3 and 4 to
+`mouse_down` and `mouse_up` as `MouseButton::Unknown`, both the same;
+on Windows it handles no `WM_XBUTTONDOWN`. So a game that binds them
+gets nothing. `crates/cli/web/index.html` already cancels the
+browser's history step on their release over the canvas (2415).
+
+A dependency's gap is worked around here (AGENTS.md rule 12).
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- The web: an engine plugin of its own, `crates/cli/web/mouse.js`, as
+  `gamepad.js` is (`shuyi_mouse_*` functions, a `VERSION` the Rust side
+  checks, registered with `miniquad_add_plugin`, loaded between the
+  bundle and the game in `index.html`, listed in `crates/cli/src/web.rs`'
+  `SHELL` and `SHELL_NOTICES` as `Origin::Engine`), which listens to the
+  canvas's `mousedown` and `mouseup` for buttons 3 (back) and 4
+  (forward) and answers which went down, which went up and which are
+  down since the last call; `pointer::read` sets bits 2 and 3 from it
+  on wasm32.
+- Windows: `pointer::read` sets the bits from `GetAsyncKeyState`'s
+  `VK_XBUTTON1` (back) and `VK_XBUTTON2` (forward) (`winapi`'s
+  `winuser`, already a dependency), only while the window has the
+  focus (`crate::focus`), pressed and released from the last frame's
+  state, which the reader keeps.
+
+**Out (do not do):**
+- Linux and macOS: miniquad's X11 backend drops buttons 8 and 9 and its
+  macOS backend reads `otherMouseDown` as the middle button, with no
+  call that tells them apart. No ticket: no game has asked for them.
+- A mouse with more buttons than five.
+
+**Estimated size:** about 300 lines (code 150, tests 100, docs 50).
+
+## Implementation steps
+
+1. Read ADR-0213, `crates/app/src/pointer.rs`, `crates/app/src/pads/web.rs`
+   and `crates/cli/web/gamepad.js` (how a plugin is declared, versioned
+   and tested), `crates/app/src/focus.rs`.
+2. Write `mouse.js` and its Rust side, and the `web.rs` tests that
+   compare their functions and versions, as `gamepad.js`'s do.
+3. Write the Windows read, pure where it can be: a function from the
+   last state and the two key states to the three masks, tested without
+   a window.
+4. Say in `pointer.rs`'s module docs, the book's *The other buttons, and
+   a shift-click* (`site/content/learn/book/actions.md`) and ADR-0213's
+   point 4 which platforms read the side buttons (a new ADR amends
+   ADR-0213 if the rule changes; a sentence of fact does not).
+
+## Acceptance criteria
+
+- [ ] In the web build, a keymap binding `Cancel` to `MouseBack` cancels
+  on the back button, and the page stays (checked by hand in Chromium;
+  the notes name the commit).
+- [ ] On Windows, the same in a desktop build.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Unit: the Windows masks from two frames' states; the plugin's
+  functions and version against the app's (`web.rs`).
+- A case in `tools/web-check/js-tests/index.html` for `mouse.js`: a
+  back press and release reported once each.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket.)*

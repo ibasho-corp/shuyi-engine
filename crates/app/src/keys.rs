@@ -12,7 +12,8 @@ use shuyi_ui::input::{Chord, Key};
 use crate::focus::Heard;
 
 /// The game key for a macroquad key code; `None` for keys the game ignores
-/// (bare modifiers, which only form `Shift+` chords, and rare keys).
+/// (the system key, Caps Lock and rare keys). A modifier is a key of its
+/// own too, either side's (ADR-0213): Shift also forms the `Shift+` chords.
 ///
 /// On the web, miniquad 0.4 reports neither `'` nor `/`, and reports the
 /// `` ` `` key as `'` (its JS key table); they work on native.
@@ -107,6 +108,9 @@ pub(crate) fn to_key(code: KeyCode) -> Option<Key> {
         KeyCode::KpMultiply => Key::KpMultiply,
         KeyCode::KpDivide => Key::KpDivide,
         KeyCode::KpDecimal => Key::KpDecimal,
+        KeyCode::LeftShift | KeyCode::RightShift => Key::Shift,
+        KeyCode::LeftControl | KeyCode::RightControl => Key::Ctrl,
+        KeyCode::LeftAlt | KeyCode::RightAlt => Key::Alt,
         _ => return None,
     })
 }
@@ -151,7 +155,9 @@ pub fn poll() -> Vec<RawInputEvent> {
 /// released in one frame was tapped if it is up at the end (pressed, then
 /// let go: its release comes after its press), or let go and pressed again
 /// if it is down; so a quick tap never reads as a key held down, which
-/// would repeat its action until the next release.
+/// would repeat its action until the next release. A key that is never
+/// shifted ([`Key::takes_shift`]: a modifier, a mouse button) goes down
+/// plain.
 pub fn ordered(
     released: &[Key],
     pressed: &[Key],
@@ -163,9 +169,12 @@ pub fn ordered(
         .iter()
         .filter(|&&key| !tapped(key))
         .map(|&key| RawInputEvent::Up(key));
-    let downs = pressed
-        .iter()
-        .map(|&key| RawInputEvent::Down(Chord { key, shift }));
+    let downs = pressed.iter().map(|&key| {
+        RawInputEvent::Down(Chord {
+            key,
+            shift: shift && key.takes_shift(),
+        })
+    });
     let taps = pressed
         .iter()
         .filter(|&&key| tapped(key))
@@ -299,6 +308,9 @@ mod tests {
             Key::KpMultiply => KeyCode::KpMultiply,
             Key::KpDivide => KeyCode::KpDivide,
             Key::KpDecimal => KeyCode::KpDecimal,
+            Key::Shift => KeyCode::LeftShift,
+            Key::Ctrl => KeyCode::LeftControl,
+            Key::Alt => KeyCode::LeftAlt,
             _ => panic!("no key code for {key}"),
         }
     }
@@ -329,13 +341,23 @@ mod tests {
             ordered(&[], &[Key::E, Key::F], none, true),
             [down(Chord::shifted(Key::E)), down(Chord::shifted(Key::F))]
         );
+        // A modifier is never shifted, Shift itself included.
+        assert_eq!(
+            ordered(&[], &[Key::Shift, Key::Ctrl, Key::E], none, true),
+            [
+                down(plain(Key::Shift)),
+                down(plain(Key::Ctrl)),
+                down(Chord::shifted(Key::E))
+            ]
+        );
         let found = ordered(&[], &[], none, false);
         assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]
     fn every_key_is_mapped_from_a_key_code() {
-        for &key in Key::ALL {
+        // The mouse buttons come from the pointer's reader.
+        for &key in Key::ALL.iter().filter(|k| !k.is_mouse()) {
             assert_eq!(to_key(code_for(key)), Some(key), "{key}");
         }
     }
@@ -383,16 +405,21 @@ mod tests {
             ]
         );
         assert_eq!(to_key(KeyCode::KpEnter), Some(Key::Enter));
+        // Either side's modifier is the one key.
+        for (code, key) in [
+            (KeyCode::RightShift, Key::Shift),
+            (KeyCode::RightControl, Key::Ctrl),
+            (KeyCode::RightAlt, Key::Alt),
+        ] {
+            assert_eq!(to_key(code), Some(key));
+        }
     }
 
     #[test]
     fn other_key_codes_are_ignored() {
         for code in [
-            KeyCode::LeftShift,
-            KeyCode::RightShift,
-            KeyCode::LeftControl,
-            KeyCode::LeftAlt,
             KeyCode::LeftSuper,
+            KeyCode::RightSuper,
             KeyCode::CapsLock,
             KeyCode::KpEqual,
             KeyCode::F13,

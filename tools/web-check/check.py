@@ -8,7 +8,9 @@ request (a status of 400 or more counts, `/favicon.ico` aside).
 
     check.py boot <dir> [--seconds N]   N seconds of frames; fails on a
                                         console error, a page error, a failed
-                                        request, or a canvas of one colour
+                                        request, a canvas of one colour, or a
+                                        right click or a side button over the
+                                        canvas the browser acts on (2415)
     check.py capture <dir>              a capture build (`shuyi-app`'s
                                         `capture` feature): waits for
                                         `shuyi-capture: done`; fails on a
@@ -97,7 +99,22 @@ FIXTURES = {
     "console-error": "console error: fixture: a console error",
     "missing-wasm": "missing.wasm",
     "one-colour": "the canvas is one colour",
+    "context-menu": "a right click over the canvas opens the browser's menu",
 }
+
+# The mouse's other buttons over the canvas, as a browser sends them: a
+# right click's `contextmenu`, and the back and forward buttons' `mouseup`,
+# on which a browser leaves the page. Whether the page cancelled each
+# (ADR-0213).
+OTHER_BUTTONS = """() => {
+  const canvas = document.querySelector("canvas");
+  const cancelled = (type, button) => {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, button });
+    canvas.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  return [cancelled("contextmenu", 2), cancelled("mouseup", 3), cancelled("mouseup", 4)];
+}"""
 
 # The site `frame` puts the page in, on an origin of its own as itch.io's is
 # (served on `localhost` where the page is on `127.0.0.1`: two origins, both
@@ -380,13 +397,26 @@ def run(page: Page, mode: str, record: Record, seconds: float) -> list[str]:
     """Lets the page run as `mode` says, and gives why it fails, if it does."""
     if mode == "boot":
         page.wait_for_timeout(seconds * 1000)
-        return []
+        return other_buttons(page)
     deadline = time.monotonic() + CAPTURE_TIMEOUT
     while not record.has(DONE):
         if time.monotonic() > deadline:
             return [f"no {DONE!r} in {CAPTURE_TIMEOUT} seconds"]
         page.wait_for_timeout(250)
     return []
+
+
+def other_buttons(page: Page) -> list[str]:
+    """Why the mouse's other buttons over the canvas aren't the game's, if they aren't."""
+    if page.query_selector("canvas") is None:
+        return []
+    menu, back, forward = page.evaluate(OTHER_BUTTONS)
+    failures = []
+    if not menu:
+        failures.append("a right click over the canvas opens the browser's menu")
+    if not (back and forward):
+        failures.append("the back or forward button over the canvas leaves the page")
+    return failures
 
 
 def save(page: Page, record: Record, out: Path) -> bytes | None:

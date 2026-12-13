@@ -8,10 +8,15 @@
 //!   in ([`placement`]), and the placement's inverse gives console pixels;
 //! - **what** ([`PointerReader::events`]): the place when it changes, a
 //!   press inside the frame and its release wherever it happens, then the
-//!   wheel, and a lifted finger leaves;
+//!   wheel, and a lifted finger leaves. The other buttons ([`OTHER`]) are
+//!   keys (ADR-0213): each press inside the frame is a
+//!   [`RawInputEvent::Down`] of its key, and its release an `Up`;
 //! - **how far** ([`Notches`]): the wheel's raw deltas in whole notches.
 //!
-//! [`read`] is the thin shell that asks macroquad.
+//! [`read`] is the thin shell that asks macroquad. macroquad 0.4 knows
+//! only the left, right and middle buttons (miniquad drops the side
+//! buttons on every platform, and the web's as `Unknown`), so the back and
+//! forward buttons are bindable but read nowhere yet (ticket 2419).
 //!
 //! macroquad turns touches into the left button (its
 //! `simulate_mouse_with_touch`, on by default on native and the web), and
@@ -28,6 +33,7 @@ use macroquad::input::{
 use macroquad::window::{screen_dpi_scale, screen_height, screen_width};
 use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, frame_of};
+use shuyi_ui::input::{Chord, Key};
 
 use crate::render::placement;
 
@@ -55,6 +61,15 @@ const NOTCH: f32 = if cfg!(target_arch = "wasm32") {
     1.0
 };
 
+/// The mouse buttons other than the primary, as keys: bit `i` of a
+/// [`Reading`]'s `other_*` masks is `OTHER[i]`.
+pub(crate) const OTHER: [Key; 4] = [
+    Key::MouseRight,
+    Key::MouseMiddle,
+    Key::MouseBack,
+    Key::MouseForward,
+];
+
 /// What macroquad says of the mouse in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Reading {
@@ -74,6 +89,12 @@ pub(crate) struct Reading {
     pub touches: usize,
     /// The wheel's raw vertical delta this frame.
     pub wheel: f32,
+    /// Which of the [`OTHER`] buttons went down this frame, a bit each.
+    pub other_pressed: u8,
+    /// Which went up this frame.
+    pub other_released: u8,
+    /// Which are down now.
+    pub other_down: u8,
 }
 
 /// The console pixel of a `spec` frame shown as `mode` under the mouse a
@@ -129,6 +150,9 @@ pub(crate) struct PointerReader {
     held: bool,
     /// Whether the press held came from a finger.
     touch: bool,
+    /// Which [`OTHER`] buttons had their press sent and not yet their
+    /// release, a bit each.
+    other_held: u8,
     notches: Notches,
 }
 
@@ -145,6 +169,7 @@ impl PointerReader {
             place: None,
             held: false,
             touch: false,
+            other_held: 0,
             notches: Notches::new(notch),
         }
     }
@@ -153,8 +178,9 @@ impl PointerReader {
     /// drawn, whose console was `spec` shown as its mode (none before the
     /// first game frame).
     /// In order (ADR-0134 §2): the place, if it changed (`PointerLeft` into
-    /// the letterbox), the press, the release, the wheel, and after a
-    /// finger's release, `PointerLeft`.
+    /// the letterbox), the press, the release, the other buttons' presses
+    /// and releases as keys (ADR-0213), the wheel, and after a finger's
+    /// release, `PointerLeft`.
     ///
     /// A press outside the frame is dropped; every press sent gets its
     /// release, wherever it happens, even one macroquad never reported
@@ -194,6 +220,7 @@ impl PointerReader {
         if self.held && !reading.down {
             up(self, &mut out);
         }
+        self.other_events(place.is_some(), reading, &mut out);
         let notches = self.notches.turn(reading.wheel);
         if notches != 0 {
             out.push(RawInputEvent::Wheel(notches));
@@ -207,6 +234,37 @@ impl PointerReader {
     }
 }
 
+impl PointerReader {
+    /// The [`OTHER`] buttons' events, by the primary's rules: a press only
+    /// inside the frame (`inside`), and every press sent gets its release.
+    fn other_events(&mut self, inside: bool, reading: &Reading, out: &mut Vec<RawInputEvent>) {
+        for (i, key) in OTHER.into_iter().enumerate() {
+            let bit = 1 << i;
+            let pressed = reading.other_pressed & bit != 0;
+            let released = reading.other_released & bit != 0;
+            // A press held from before, let go before this frame's press.
+            if self.other_held & bit != 0 && pressed && released {
+                out.push(RawInputEvent::Up(key));
+                self.other_held &= !bit;
+            }
+            if pressed && inside && self.other_held & bit == 0 {
+                out.push(RawInputEvent::Down(Chord::plain(key)));
+                self.other_held |= bit;
+            }
+            if self.other_held & bit != 0 && reading.other_down & bit == 0 {
+                out.push(RawInputEvent::Up(key));
+                self.other_held &= !bit;
+            }
+        }
+    }
+}
+
+/// The [`OTHER`] buttons macroquad reports for which `ask` says yes, a
+/// bit each: the right and the middle.
+fn other_mask(ask: impl Fn(MouseButton) -> bool) -> u8 {
+    u8::from(ask(MouseButton::Right)) | (u8::from(ask(MouseButton::Middle)) << 1)
+}
+
 /// This frame's mouse, from macroquad.
 pub(crate) fn read() -> Reading {
     Reading {
@@ -218,6 +276,9 @@ pub(crate) fn read() -> Reading {
         down: is_mouse_button_down(MouseButton::Left),
         touches: touches().len(),
         wheel: mouse_wheel().1,
+        other_pressed: other_mask(is_mouse_button_pressed),
+        other_released: other_mask(is_mouse_button_released),
+        other_down: other_mask(is_mouse_button_down),
     }
 }
 
@@ -226,6 +287,15 @@ mod tests {
     use RawInputEvent::{PointerDown, PointerLeft, PointerUp, Wheel};
 
     use super::*;
+
+    /// Bit of `OTHER`: the right button, the middle one, back, forward.
+    const RIGHT: u8 = 1;
+    const MIDDLE: u8 = 2;
+    const FORWARD: u8 = 8;
+
+    fn down(key: Key) -> RawInputEvent {
+        RawInputEvent::Down(Chord::plain(key))
+    }
 
     /// 100 × 32 text cells: 800 × 512 console pixels.
     const WIDE: ConsoleSpec = ConsoleSpec::text(100, 32);
@@ -525,6 +595,112 @@ mod tests {
         };
         let _ = reader.events(DRAWN, &click);
         assert_eq!(reader.events(DRAWN, &over((961.0, 541.0))), []);
+    }
+
+    #[test]
+    fn a_right_click_is_the_down_and_up_of_its_key_after_the_primarys() {
+        let mut reader = PointerReader::new(120.0);
+        let both = Reading {
+            pressed: true,
+            released: true,
+            other_pressed: RIGHT,
+            other_released: RIGHT,
+            wheel: 120.0,
+            ..over((961.0, 541.0))
+        };
+        assert_eq!(
+            reader.events(DRAWN, &both),
+            [
+                moved(400, 256),
+                PointerDown,
+                PointerUp,
+                down(Key::MouseRight),
+                RawInputEvent::Up(Key::MouseRight),
+                Wheel(1)
+            ]
+        );
+    }
+
+    #[test]
+    fn each_other_button_is_held_until_its_release_wherever_that_happens() {
+        let mut reader = PointerReader::new(120.0);
+        let press = Reading {
+            other_pressed: MIDDLE | FORWARD,
+            other_down: MIDDLE | FORWARD,
+            ..over((961.0, 541.0))
+        };
+        assert_eq!(
+            reader.events(DRAWN, &press),
+            [
+                moved(400, 256),
+                down(Key::MouseMiddle),
+                down(Key::MouseForward)
+            ]
+        );
+        let held = Reading {
+            other_down: MIDDLE | FORWARD,
+            ..over((10.0, 10.0))
+        };
+        assert_eq!(reader.events(DRAWN, &held), [PointerLeft]);
+        // Forward let go in the letterbox; middle never reported let go.
+        let forward_up = Reading {
+            other_released: FORWARD,
+            other_down: MIDDLE,
+            ..over((10.0, 10.0))
+        };
+        assert_eq!(
+            reader.events(DRAWN, &forward_up),
+            [RawInputEvent::Up(Key::MouseForward)]
+        );
+        assert_eq!(
+            reader.events(DRAWN, &over((10.0, 10.0))),
+            [RawInputEvent::Up(Key::MouseMiddle)]
+        );
+        assert_eq!(reader.events(DRAWN, &over((10.0, 10.0))), []);
+    }
+
+    #[test]
+    fn an_other_press_outside_the_frame_is_dropped_and_so_is_its_release() {
+        let mut reader = PointerReader::new(120.0);
+        let press = Reading {
+            other_pressed: RIGHT,
+            other_down: RIGHT,
+            ..over((10.0, 10.0))
+        };
+        assert_eq!(reader.events(DRAWN, &press), []);
+        let release = Reading {
+            other_released: RIGHT,
+            ..over((961.0, 541.0))
+        };
+        assert_eq!(reader.events(DRAWN, &release), [moved(400, 256)]);
+        assert_eq!(reader.events(None, &press), [], "before the first frame");
+    }
+
+    #[test]
+    fn an_other_release_and_a_new_press_in_one_frame_end_the_old_press_first() {
+        let mut reader = PointerReader::new(120.0);
+        let press = Reading {
+            other_pressed: RIGHT,
+            other_down: RIGHT,
+            ..over((961.0, 541.0))
+        };
+        let _ = reader.events(DRAWN, &press);
+        let again = Reading {
+            other_released: RIGHT,
+            ..press
+        };
+        assert_eq!(
+            reader.events(DRAWN, &again),
+            [RawInputEvent::Up(Key::MouseRight), down(Key::MouseRight)]
+        );
+    }
+
+    #[test]
+    fn macroquads_right_and_middle_are_the_first_two_bits() {
+        assert_eq!(other_mask(|b| b == MouseButton::Right), RIGHT);
+        assert_eq!(other_mask(|b| b == MouseButton::Middle), MIDDLE);
+        assert_eq!(other_mask(|b| b == MouseButton::Left), 0);
+        assert_eq!(OTHER.map(Key::is_mouse), [true; 4]);
     }
 
     /// The notches of `deltas` one after the other, on a wheel of `unit`.
