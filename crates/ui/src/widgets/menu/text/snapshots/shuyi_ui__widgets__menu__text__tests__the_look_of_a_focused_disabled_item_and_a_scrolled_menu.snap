@@ -1,0 +1,23 @@
+---
+source: crates/ui/src/widgets/menu/text/tests.rs
+expression: buf.to_snapshot(&ctx.palette)
+---
+        
+        
+        
+        
+--- colours ---
+aaaaaaaa
+aaaaaaaa
+aaaaaaaa
+aaaaaaaa
+--- legend ---
+a = fg:background bg:background
+--- overlays ---
+over  4,4 18x32  panel
+over  text 8,8 10x8  fonts/test "AB" solid=text lines=1
+over  4,16 18x8  border
+over  text 8,16 10x8  fonts/test "AB" solid=panel lines=1
+over  text 8,24 10x8  fonts/test "VA" solid=text lines=1
+over  4,4 18x2  text
+over  4,34 18x2  text

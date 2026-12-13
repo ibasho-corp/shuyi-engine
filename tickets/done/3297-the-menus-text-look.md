@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["2334"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3297 — The menu's text look: a menu drawn in text runs, off the cell grid
@@ -52,11 +52,14 @@ None.
     - a `Panel` rectangle (an `Overlay` in `style.layer`) of that size
       behind it;
     - each shown item a run in `Text`, or `TextDim` when disabled, and its
-      suffix a second run after it, in `glyph::suffix_color`;
-    - the focused item's row a `Focus` bar (the `Border` colour for a
-      disabled one), with its runs in `Panel`, as in the glyph look;
-    - a two-pixel `Text` bar along the top or the bottom edge where items
-      are scrolled out (`more_above`, `more_below`);
+      suffix a second run 4 pixels after it, in `glyph::suffix_color`,
+      each run clipped to the box (`GlyphBuffer::add_text_in`);
+    - the focused item's row (the box's width by one line) a `Focus` bar
+      (the `Border` colour for a disabled one), with its runs in `Panel`,
+      as in the glyph look;
+    - a two-pixel `Text` bar along the box's top or bottom edge where
+      items are scrolled out (`more_above`, `more_below`), in the
+      padding, clear of the runs;
     - the focused item's note in a run under the items.
 - **From 2405 (done):** `menu::text::paint` records the same hits as
   `menu::glyph::paint` (`crates/ui/src/frame/hit.rs`): its box as
@@ -92,10 +95,10 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The menu's text look has a snapshot and a reference PNG, and the
+- [x] The menu's text look has a snapshot and a reference PNG, and the
       glyph look's snapshots don't change.
-- [ ] `hit_at` on a row's pixel gives its item.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `hit_at` on a row's pixel gives its item.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -106,4 +109,29 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `widgets::menu::text` (`crates/ui/src/widgets/menu/text.rs`): `size`
+  and `paint` as the scope says, with the hits of the glyph look in
+  pixels (the box as `Hit::AREA`, each row shown as its item). Tests in
+  `menu/text/tests.rs`: `size` with and without a note, scrolled and
+  with a font the table lacks; two look snapshots (focused, disabled,
+  suffixes, a note; a focused disabled item, scrolled); the hits; the
+  suffix's colours and place.
+- The reference PNG is `frame_png::tests::the_menus_text_look_matches_its_reference`
+  in `shuyi-cli` (`menu_text_look.png`), in a palette of its own: the
+  toy's is shades of one colour, which shows nothing of the look.
+- Settled by agent, written into the scope: the gap between a label and
+  its suffix is 4 pixels (the padding); the focused row's bar is the
+  box's full width by one line, as is its hit area; the scroll bars lie
+  in the top and bottom padding, so they never cover a run; each run is
+  clipped to the box. Widths come from `text::measure`, so an outline
+  or a shadow in `style` widens the box.
+- The either-order parts: 2355 and 2338 are open, so the look has no
+  `active` and draws a plain rectangle. Their clauses now say
+  "**From 3297 (done):**" and do it.
+- Docs: the book's *The frame and skins* says the menu has a text look;
+  `MenuView`'s doc names both looks.
+- Follow-ups: none
+- Coordinated: told the 12 sessions `cargo xtask tickets peers` listed (3952, 2420, 2644, 3785, 3773, 2177, 3819, 2179, 3790, 3781, 3371, 3787), late: after the code was written, before the push. None works in `widgets/menu` or `frame_png`.
+- Breaking: none. An addition: `shuyi_ui::widgets::menu::text::{size, paint}`.
+- Book: `site/content/learn/book/frame-and-skins.md` names the new look.
+- Skills: none, no schema, template, format or problem code changed.

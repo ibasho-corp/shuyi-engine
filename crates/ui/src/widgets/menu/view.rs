@@ -2,7 +2,8 @@
 //! labels and which one is focused, and its widget key, no cells or
 //! positions. A screen puts
 //! the [`MenuView`] in its own view and its skin paints it
-//! ([`super::glyph::paint`] today).
+//! ([`super::glyph::paint`] on the cell grid, [`super::text::paint`] in
+//! pixels).
 
 use crate::frame::hit::WidgetKey;
 use crate::prelude::*;
