@@ -142,4 +142,7 @@ None.
 - Size: 2,395 counted lines, about 1,500 of them the old `USAGE` moving
   from `main.rs` into `usage.rs`'s entries, which can't land apart from the
   check that reads them.
+- Coordinated: 3953 (it edits `check-workflows`' usage text: in `main.rs`'s
+  `USAGE` if it lands first, which this PR's merge of main carries into
+  `usage.rs`; in `usage.rs`'s entry if this lands first)
 - Follow-ups: none
