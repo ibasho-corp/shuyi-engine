@@ -97,7 +97,10 @@ of Shuyi Crew or Shuyi Studio in `crates/` but `crates/xtask/`, and in
 `templates/`; a sentence of `skills/` that names them without its own
 opening, or a step that goes on to "otherwise", "else", "if not" or
 "install"; a `Cargo.toml` of the workspace naming their packages (§3);
-and a `crates/work` folder. It no longer reads `.github/`, `scripts/`,
+and a `crates/work` folder. The folders `shuyi` embeds whole (the
+default template and the pack, `crates/cli/build.rs`) are read whole, as
+the embedder reads them, build output and nested checkouts included. It
+no longer reads `.github/`, `scripts/`,
 `crates/xtask/src/gates.rs`, `.mcp.json`, `.codex/config.toml`,
 `.claude/settings.json` or `.claude/skills/`. It stays a gate of
 `cargo xtask gates --fast` and a step of CI's `tickets` job.

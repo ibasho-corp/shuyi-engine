@@ -27,9 +27,17 @@ use std::path::{Path, PathBuf};
 
 /// The folders a game gets from the engine, which may never name them, and
 /// why.
-const SHIPPED: &[(&str, &str)] = &[
-    ("crates", "a game builds on the engine's crates"),
-    ("templates", "`shuyi new` writes them into a game"),
+const SHIPPED: &[(&str, &str, Scope)] = &[
+    (
+        "crates",
+        "a game builds on the engine's crates",
+        Scope::Source,
+    ),
+    (
+        "templates",
+        "`shuyi new` writes them into a game",
+        Scope::Embedded,
+    ),
 ];
 
 /// The folders of [`SHIPPED`] that are the engine's development, not what it
@@ -60,7 +68,8 @@ const NO_PACKAGE: &[&str] = &["shuyi-work", "shuyi-crew", "shuyi-crew-plan"];
 /// ADR-0187's crate, which stays out of the engine.
 const NO_FOLDER: &str = "crates/work";
 
-/// Folders the walk never enters: build output, git's, and other worktrees.
+/// Folders a walk of the workspace's own files never enters: build output,
+/// git's, and other worktrees. A folder `shuyi` embeds whole enters them.
 const SKIPPED: &[&str] = &["target", "node_modules"];
 
 /// Runs every check under `root`; empty means nothing the engine ships
@@ -88,8 +97,8 @@ pub fn run(root: &Path) -> Vec<String> {
         }
         texts
     };
-    for (path, why) in SHIPPED {
-        let walk = files_under(&root.join(path), true, &pruned);
+    for (path, why, scope) in SHIPPED {
+        let walk = files_under(&root.join(path), *scope, &pruned);
         for (file, text) in texts(walk, &mut errors) {
             for (line, _) in lines_naming(&text) {
                 errors.push(format!(
@@ -100,7 +109,8 @@ pub fn run(root: &Path) -> Vec<String> {
             }
         }
     }
-    for (file, text) in texts(files_under(&root.join(PACK), true, &[]), &mut errors) {
+    let pack = files_under(&root.join(PACK), Scope::Embedded, &[]);
+    for (file, text) in texts(pack, &mut errors) {
         for (line, why) in check_skill(&text) {
             errors.push(format!("{}:{line}: {why}", shown(root, &file)));
         }
@@ -110,7 +120,11 @@ pub fn run(root: &Path) -> Vec<String> {
             "{NO_FOLDER}: ADR-0187's crate is Shuyi Crew's, in its own repository (ADR-0210)"
         ));
     }
-    let mut manifests = files_under(root, false, &[]);
+    // The whole tree's manifests: a folder it couldn't read outside the
+    // shipped ones (which their walks report) is no manifest of the
+    // workspace's, and stops nothing.
+    let mut manifests = files_under(root, Scope::Tree, &[]);
+    manifests.unread.clear();
     manifests
         .files
         .retain(|f| f.file_name().is_some_and(|n| n == "Cargo.toml"));
@@ -381,6 +395,20 @@ fn has_word(line: &str, word: &str) -> bool {
     })
 }
 
+/// Which folders a walk enters.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    /// The workspace's own files: no hidden folder, no link to a folder, and
+    /// none of [`SKIPPED`] or another checkout.
+    Tree,
+    /// A shipped source folder: hidden folders and links to folders too
+    /// (each read once), but no build output and no other checkout.
+    Source,
+    /// A folder `shuyi` embeds whole (`crates/cli/build.rs`: the default
+    /// template and the skill pack): every folder, as the embedder reads it.
+    Embedded,
+}
+
 /// What a walk found: the files, and each folder or entry it couldn't read,
 /// with why. A guard that skipped those would pass what it never read.
 #[derive(Default)]
@@ -389,22 +417,21 @@ struct Walk {
     unread: Vec<(PathBuf, String)>,
 }
 
-/// Every file under `path` (or `path` itself; none when it doesn't exist),
-/// skipping [`SKIPPED`], the folders `pruned` names, and another checkout
-/// inside it (a folder with its own `.git`: a clone of Shuyi Crew beside
-/// the engine's files is not the engine's), and hidden folders unless
-/// `hidden`. Under a root the guard names (`hidden`), a hidden file still
-/// ships (a template's `.mcp.json`), and a link to a folder (a template's
-/// folder that points elsewhere) is followed, each folder read once, so a
-/// link to its own parent ends; elsewhere links to folders are not followed.
-/// A pruned folder is left before anything under it is marked read, so a
-/// link inside it can't hide the folder it points to.
-fn files_under(path: &Path, hidden: bool, pruned: &[PathBuf]) -> Walk {
+/// Every file under `path` (or `path` itself; none when it doesn't exist)
+/// that `scope` enters, but for the folders `pruned` names. Outside
+/// [`Scope::Embedded`] it skips [`SKIPPED`] and another checkout inside it
+/// (a folder with its own `.git`: a clone of Shuyi Crew beside the engine's
+/// files is not the engine's). Outside [`Scope::Tree`] a hidden file still
+/// ships (a template's `.mcp.json`), and a link to a folder is followed,
+/// each folder read once, so a link to its own parent ends. A pruned folder
+/// is left before anything under it is marked read, so a link inside it
+/// can't hide the folder it points to.
+fn files_under(path: &Path, scope: Scope, pruned: &[PathBuf]) -> Walk {
     let mut found = Walk::default();
     if path.exists() {
         walk(
             path,
-            hidden,
+            scope,
             pruned,
             &mut std::collections::HashSet::new(),
             &mut found,
@@ -415,7 +442,7 @@ fn files_under(path: &Path, hidden: bool, pruned: &[PathBuf]) -> Walk {
 
 fn walk(
     path: &Path,
-    hidden: bool,
+    scope: Scope,
     pruned: &[PathBuf],
     seen: &mut std::collections::HashSet<PathBuf>,
     found: &mut Walk,
@@ -448,16 +475,21 @@ fn walk(
         }
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
         let linked = kind.is_symlink() && entry.is_dir();
-        if linked && !hidden {
+        if linked && scope == Scope::Tree {
             continue;
         }
         if kind.is_dir() || linked {
-            let skip = SKIPPED.contains(&name)
-                || name == ".git"
-                || (!hidden && name.starts_with('.'))
-                || entry.join(".git").exists();
+            let skip = match scope {
+                Scope::Embedded => false,
+                Scope::Source => {
+                    SKIPPED.contains(&name) || name == ".git" || entry.join(".git").exists()
+                }
+                Scope::Tree => {
+                    SKIPPED.contains(&name) || name.starts_with('.') || entry.join(".git").exists()
+                }
+            };
             if !skip {
-                walk(&entry, hidden, pruned, seen, found);
+                walk(&entry, scope, pruned, seen, found);
             }
         } else {
             found.files.push(entry);
@@ -776,6 +808,39 @@ mod tests {
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0].starts_with("templates/grid/private: can't be read ("),
+            "{found:?}"
+        );
+    }
+
+    /// `shuyi` embeds the default template and the pack whole, build output
+    /// and nested checkouts included, so the guard reads them whole; a
+    /// crate's build output is no source, and is skipped.
+    #[test]
+    fn an_embedded_folder_is_read_whole() {
+        let found = errors(
+            "embedded",
+            &[
+                ("templates/shuyi-default/target/notes.md", "shuyi-crew\n"),
+                ("skills/a/node_modules/x.md", "Run shuyi-crew.\n"),
+                ("templates/shuyi-default/vendored/.git/HEAD", "x\n"),
+                (
+                    "templates/shuyi-default/vendored/README.md",
+                    "Shuyi Studio\n",
+                ),
+                ("crates/cli/target/debug/build.log", "shuyi-crew\n"),
+            ],
+        );
+        assert_eq!(found.len(), 3, "{found:?}");
+        assert!(
+            found[0].starts_with("templates/shuyi-default/target/notes.md:1: "),
+            "{found:?}"
+        );
+        assert!(
+            found[1].starts_with("templates/shuyi-default/vendored/README.md:1: "),
+            "{found:?}"
+        );
+        assert!(
+            found[2].starts_with("skills/a/node_modules/x.md:1: "),
             "{found:?}"
         );
     }
