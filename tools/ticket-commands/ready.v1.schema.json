@@ -77,7 +77,7 @@
           "type": "string"
         },
         "waits_for": {
-          "description": "The ids it waits for (`2100`, `game#1300`); none when it waits for\nsomething else (parked, in progress, the lint).",
+          "description": "The ids it still waits for (`2100`, `game#1300`), whatever `reason`\nnames first (a parked ticket may wait for one too); none when it\nwaits for no ticket.",
           "items": {
             "type": "string"
           },

@@ -231,6 +231,38 @@ fn a_new_optional_field_and_new_words_break_nothing() {
     assert_eq!(breaks("t", &old, &new), Vec::<String>::new());
 }
 
+#[test]
+fn two_inline_fields_once_one_reference_are_each_compared() {
+    // `ready`'s `unread.tickets[]` and `waiting[]` are both `Waiting`; a
+    // version that inlines both and drops `reason` from the second only
+    // breaks a reader of `waiting[]`.
+    let old: Value = serde_json::from_str(
+        &checked_in()
+            .into_iter()
+            .find(|(n, _)| n == "ready.v1.schema.json")
+            .unwrap()
+            .1,
+    )
+    .unwrap();
+    let waiting = old["$defs"]["Waiting"].clone();
+    let mut new = old.clone();
+    new["$defs"]["Unread"]["properties"]["tickets"]["items"] = waiting.clone();
+    let mut short = waiting;
+    short["properties"]
+        .as_object_mut()
+        .unwrap()
+        .remove("reason");
+    short["required"] = serde_json::json!(["id", "title", "waits_for"]);
+    new["properties"]["waiting"]["items"] = short;
+    let found = breaks("ready", &old, &new);
+    assert!(
+        found
+            .iter()
+            .any(|b| b.contains("waiting[].reason: the field is gone")),
+        "{found:?}"
+    );
+}
+
 fn versions(list: &[(u32, Value)]) -> BTreeMap<u32, Value> {
     list.iter().cloned().collect()
 }
@@ -273,7 +305,18 @@ fn judge_holds_each_version_to_its_breaks() {
     let Judged::Wrong(why) = judge("t", &base, &versions(&[(2, broken.clone())])) else {
         panic!("the old file gone");
     };
-    assert!(why[0].contains("the old version's file stays"), "{why:?}");
+    assert!(why[0].contains("an older version's file stays"), "{why:?}");
+
+    // Once v2 is answered, v1 stays as it was, in every later PR too.
+    let after = versions(&[(1, v1.clone()), (2, broken.clone())]);
+    assert_eq!(judge("t", &after, &after), Judged::Kept);
+    let Judged::Wrong(why) = judge("t", &after, &versions(&[(2, broken.clone())])) else {
+        panic!("a superseded file deleted later");
+    };
+    assert!(
+        why[0].contains("t.v1.schema.json: changed or gone"),
+        "{why:?}"
+    );
 
     let Judged::Wrong(why) = judge("t", &base, &versions(&[(1, v1), (3, broken)])) else {
         panic!("a raise by two");
@@ -302,6 +345,19 @@ fn the_line_is_read_from_the_notes_naming_its_command_and_version() {
     assert_eq!(names_break(&body, "doubt", 2), None);
     let two = notes("- Ticket commands: doubt v2, ready v3: renamed `kind`");
     assert!(names_break(&two, "ready", 3).is_some());
+    // Only the header declares: a mention after it doesn't, and a line
+    // that says nothing of what a reader changes doesn't either.
+    let mention = notes("Ticket commands: footprint v2: see the examples; doubt v2");
+    assert_eq!(names_break(&mention, "doubt", 2), None);
+    assert!(names_break(&mention, "footprint", 2).is_some());
+    assert_eq!(
+        names_break(&notes("Ticket commands: doubt v2:"), "doubt", 2),
+        None
+    );
+    assert_eq!(
+        names_break(&notes("Ticket commands: doubt v2"), "doubt", 2),
+        None
+    );
     // Outside the notes, it isn't read.
     let outside = "# 3770\n\nTicket commands: conflicts v2: x\n\n## Completion notes\n\nnone\n";
     assert_eq!(names_break(outside, "conflicts", 2), None);
@@ -386,7 +442,9 @@ fn the_checked_in_schemas_are_what_the_report_types_generate() {
     assert_eq!(errors.len(), 2, "{errors:?}");
     // And one that differs names the command that rewrites it.
     let mut edited = checked_in();
-    edited[0].1.push(' ');
+    let active = generated()[0].name.clone();
+    let (_, text) = edited.iter_mut().find(|(name, _)| *name == active).unwrap();
+    text.push(' ');
     let errors = stale(&generated(), &edited);
     assert!(errors[0].contains(WRITE), "{errors:?}");
 }
@@ -489,6 +547,7 @@ fn the_base_is_read_at_the_merge_base_not_at_a_main_that_moved() {
     git(&dir, &["config", "user.email", "test@example.invalid"]);
     let none = dir.join(".git").join("no-hooks");
     git(&dir, &["config", "core.hooksPath", none.to_str().unwrap()]);
+    git(&dir, &["config", "commit.gpgsign", "false"]);
     let files = checked_in();
     commit_schemas(&dir, &files, "v1");
     git(&dir, &["checkout", "-q", "-b", "t3770-x"]);

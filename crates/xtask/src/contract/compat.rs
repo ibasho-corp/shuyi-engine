@@ -122,9 +122,11 @@ struct Walk<'a> {
     side: Side,
     old_root: &'a Value,
     new_root: &'a Value,
-    /// The pairs of definitions already compared, so a type that holds
-    /// itself ends.
-    seen: HashSet<(String, String)>,
+    /// The pairs of nodes already compared where either side was a
+    /// reference, by the resolved nodes' addresses in their schemas, so a
+    /// type that holds itself ends, and two inline nodes paired with one
+    /// reference are each compared.
+    seen: HashSet<(*const Value, *const Value)>,
     breaks: Vec<String>,
 }
 
@@ -135,18 +137,16 @@ impl<'a> Walk<'a> {
     }
 
     fn node(&mut self, path: &str, old: &'a Value, new: &'a Value) {
-        let old_ref = ref_of(old);
-        let new_ref = ref_of(new);
-        if (old_ref.is_some() || new_ref.is_some())
-            && !self.seen.insert((
-                old_ref.unwrap_or_default().to_owned(),
-                new_ref.unwrap_or_default().to_owned(),
-            ))
+        let referred = ref_of(old).is_some() || ref_of(new).is_some();
+        let old = resolve(self.old_root, old);
+        let new = resolve(self.new_root, new);
+        if referred
+            && !self
+                .seen
+                .insert((std::ptr::from_ref(old), std::ptr::from_ref(new)))
         {
             return;
         }
-        let old = resolve(self.old_root, old);
-        let new = resolve(self.new_root, new);
         let (Some(old_map), Some(new_map)) = (old.as_object(), new.as_object()) else {
             if old != new {
                 self.broke(path, format!("changed from {old} to {new}"));

@@ -791,8 +791,14 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
     let tracked = tracked_files(root)?;
     let mut crates = BTreeMap::new();
     for manifest in tracked.iter().filter(|t| matches("crates/*/Cargo.toml", t)) {
-        let text =
-            fs::read_to_string(root.join(manifest)).map_err(|e| format!("{manifest}: {e}"))?;
+        // A crate deleted and not yet committed is no crate: the working
+        // tree is what is read (ticket 3770; CI's `sound-give-up` deletes
+        // crates and runs these commands).
+        let text = match fs::read_to_string(root.join(manifest)) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => return Err(format!("{manifest}: {e}")),
+        };
         let table: toml::Table = toml::from_str(&text).map_err(|e| format!("{manifest}: {e}"))?;
         if let Some(name) = table
             .get("package")

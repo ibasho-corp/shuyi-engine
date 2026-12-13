@@ -53,6 +53,14 @@ there; warnings on stderr, as `warning: …`. `--count 3` prints three
 lines. It exits non-zero on an error, which stderr says; an id printed is
 reserved even then, unless `--dry-run`.
 
+An id printed is **not reserved** when the reservation couldn't be made:
+a checkout with no branch (a detached `HEAD`), or a push of the
+reservation's ref that `origin` refused (no rights, offline). Then
+stderr says so (an error, or a warning that it is printed unreserved),
+and the tool reserves it before using it: `cargo xtask next-id reserve
+ticket <id>` (or `adr <id>`) from the branch that will use it. The ticket
+lint fails a PR whose new id isn't reserved for it.
+
 ## What breaks one
 
 `cargo xtask ticket-commands --check` (CI's `tickets` job, on every PR)

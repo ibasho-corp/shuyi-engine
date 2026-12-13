@@ -275,7 +275,23 @@ pub fn judge(command: &str, base: &BTreeMap<u32, Value>, head: &BTreeMap<u32, Va
              one, and nothing lowers it"
         )]);
     }
+    // Every version but the one answered stays as the base has it: the
+    // record of what it was.
+    let mut wrong: Vec<String> = base
+        .iter()
+        .filter(|(version, schema)| **version != now && head.get(version) != Some(*schema))
+        .map(|(version, _)| {
+            format!(
+                "{DIR}/{}: changed or gone: an older version's file stays as the base has it, \
+                 the record of what v{version} was",
+                file_name(command, *version)
+            )
+        })
+        .collect();
     let found = breaks(command, old, new);
+    if !wrong.is_empty() && now == was {
+        return Judged::Wrong(wrong);
+    }
     if now == was {
         return if found.is_empty() {
             Judged::Kept
@@ -293,14 +309,6 @@ pub fn judge(command: &str, base: &BTreeMap<u32, Value>, head: &BTreeMap<u32, Va
                 was + 1
             )])
         };
-    }
-    let mut wrong = Vec::new();
-    if head.get(&was) != Some(old) {
-        wrong.push(format!(
-            "{DIR}/{}: changed or gone: the old version's file stays as the base has it, the \
-             record of what v{was} was",
-            file_name(command, was)
-        ));
     }
     if found.is_empty() {
         wrong.push(format!(
@@ -328,15 +336,21 @@ pub struct Outcome {
     pub warnings: Vec<String>,
 }
 
-/// The notes' lines of ticket text `body` that name `command` v`version`.
+/// The line of ticket text `body`'s notes that declares `command`
+/// v`version`: `Ticket commands: <command> v<N>[, …]: <what a reader
+/// changes>`, the pair in its header (before its second colon), and
+/// something said after it.
 fn names_break(body: &str, command: &str, version: u32) -> Option<String> {
     let named = format!("{command} v{version}");
     tickets::notes_lines(body, MARK)
         .into_iter()
         .find(|line| {
             line[MARK.len()..]
-                .split([':', ',', ';'])
-                .any(|part| part.trim() == named)
+                .split_once(':')
+                .is_some_and(|(header, why)| {
+                    !why.trim().is_empty()
+                        && header.split([',', ';']).any(|part| part.trim() == named)
+                })
         })
         .map(str::to_owned)
 }

@@ -238,8 +238,19 @@ Deviations:
   naming the ticket, the place `ready` orders by.
 - `docs_rules`'s `git`, `base_of` and `ticket_text` are now
   `pub(crate)`, for `ticket-commands --check`.
+- `footprint::read_repo` skips a tracked crate manifest the working tree
+  deleted, as `doubt`'s reader already did: CI's `sound-give-up` job
+  deletes crates without committing, and the new tests run
+  `footprint`, `conflicts` and `doubt` there. Before, all three failed
+  in such a checkout. The two readers of `crates/*/Cargo.toml` in these
+  commands now agree.
+- `contract::compat`'s walk keyed its memo of compared references on
+  the reference's name paired with `""` for an inline node, so two
+  inline nodes paired with one reference were compared once (found in
+  review). It now keys on the resolved nodes themselves; the contract's
+  check gains the fix too.
 
-Size: 1,772 counted lines, the schema check, its tests and the docs
+Size: 1,888 counted lines, the schema check, its tests and the docs
 could not land apart from the versioned answers they hold, and all of it
 was finished and tested before the size was measured; the estimate's
 1,000 missed the 16 tests the check needs.

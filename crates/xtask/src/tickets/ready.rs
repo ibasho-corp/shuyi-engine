@@ -266,8 +266,9 @@ pub struct Ready {
 pub struct Waiting {
     pub id: String,
     pub title: String,
-    /// The ids it waits for (`2100`, `game#1300`); none when it waits for
-    /// something else (parked, in progress, the lint).
+    /// The ids it still waits for (`2100`, `game#1300`), whatever `reason`
+    /// names first (a parked ticket may wait for one too); none when it
+    /// waits for no ticket.
     pub waits_for: Vec<String>,
     /// Why it isn't ready, as the text prints it (`after 2100`, `parked`).
     pub reason: String,
