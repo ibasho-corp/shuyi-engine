@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2904", "2003", "2015"]
 nick_input: none
 completed:
@@ -182,6 +182,13 @@ None.
    entry.
 5. Run the gates.
 
+**Estimated size:** about 3,000 lines (code 1,700, tests 1,000, docs 300).
+
+**Split:** past 900 lines, split off step 4's dump, load, hash and
+`World: Clone` (with their acceptance criteria and property tests) into a
+new ticket blocked by this one; the module metadata, the float ban and
+the `tools/layers.ron` entry stay here.
+
 ## Acceptance criteria
 
 - [ ] A system written as `fn step(mut q: Query<(&mut Pos, &Vel)>)` runs
@@ -220,6 +227,10 @@ None.
   rule after despawns and respawns.
 - Property: dump and load round trip; despawn then spawn never reuses a
   live id; hashes equal across two runs of random command lists.
+
+## Progress
+
+- Steps 2–3: `crates/ecs` written (store, queries, access check, resources, `Local`, ticks, commands, schedule), 37 unit tests and 2 property tests pass, clippy clean. Split at the valve: step 4's dump, load, hash and `Clone` go to 2179. Next: module metadata, `tools/layers.ron`, the `ecs` feature, the catalog.
 
 ## Completion notes
 

@@ -2544,6 +2544,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "shuyi-ecs"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde",
+]
+
+[[package]]
 name = "shuyi-embed"
 version = "0.1.0"
 
