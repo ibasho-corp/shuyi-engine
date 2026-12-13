@@ -367,4 +367,5 @@ None.
 - Coordinated: 3790 (#929 edits only the `step` row of `docs/contract.md`; no conflict expected, either order)
 - Coordinated: 3785 (also edits `docs/contract.md`, its Tasks section; whoever lands second merges `main` and keeps both)
 - Coordinated: 3781 (its template `tools.rs` edit moves `plans.golden` too; whoever lands second merges `main` and re-blesses it)
+- Coordinated: 3953 (also edits `.github/workflows/ci.yml`, the `crew-status` job only; whoever lands second merges `main` and keeps both)
 - Follow-ups: none
