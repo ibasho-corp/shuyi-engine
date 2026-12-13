@@ -31,7 +31,9 @@ impl SideButtons {
     /// both, a release and a new press.
     pub(crate) fn next(&mut self, focused: bool, now: u32, tapped: u32) -> SideMasks {
         let (now, tapped) = if focused {
-            self.elsewhere &= now;
+            // Let go, or pressed again since the last read (the tap bit):
+            // either way the hold from elsewhere is over.
+            self.elsewhere &= now & !tapped;
             (now & !self.elsewhere, tapped & !self.elsewhere)
         } else {
             self.elsewhere = now;
@@ -145,6 +147,14 @@ mod tests {
         let mut side = SideButtons::default();
         assert_eq!(side.next(false, BACK, BACK), masks(0, 0, 0));
         assert_eq!(side.next(false, 0, 0), masks(0, 0, 0), "let go elsewhere");
+        assert_eq!(side.next(true, BACK, BACK), masks(BACK, 0, BACK));
+    }
+
+    #[test]
+    fn a_hold_from_elsewhere_let_go_and_pressed_again_between_reads_counts() {
+        let mut side = SideButtons::default();
+        let _ = side.next(false, BACK, BACK);
+        assert_eq!(side.next(true, BACK, 0), masks(0, 0, 0), "still held");
         assert_eq!(side.next(true, BACK, BACK), masks(BACK, 0, BACK));
     }
 
