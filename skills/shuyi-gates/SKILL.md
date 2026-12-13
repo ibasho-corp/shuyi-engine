@@ -1,6 +1,6 @@
 ---
 name: shuyi-gates
-description: The checks a game on Shuyi Engine passes before every commit (fmt, clippy, the tests, check, check --target, check-keys and lint), what each finding means, and why none is ever weakened to pass. Use before committing or pushing a game's change, when its CI fails, or when `cargo shuyi lint` or the rules crate's fence reports a problem. Not for writing the tests themselves (shuyi-test) or for a bug found by playing (shuyi-debug-replay).
+description: The checks a game on Shuyi Engine passes before every commit (fmt, clippy, the tests, verify, check, check --target, check-keys and lint), what each finding means, and why none is ever weakened to pass. Use before committing or pushing a game's change, when its CI fails, or when `cargo shuyi lint` or the rules crate's fence reports a problem. Not for writing the tests themselves (shuyi-test) or for a bug found by playing (shuyi-debug-replay).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -46,10 +46,15 @@ first failure. A gate is never weakened to pass it: fix the code.
    cargo fmt --all --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
+   cargo shuyi verify
    cargo shuyi check
    cargo shuyi check --target all
    cargo shuyi check-keys
    ```
+
+   `verify` plays each scenario of the game's `play.ron` in a fresh game
+   and fails on the first expectation that doesn't hold, naming it, the
+   value found and the frame (`shuyi-test`).
 
    A game with private files (`shuyi.ron`'s `private_assets`) runs
    `cargo shuyi check-leaks` too: no public file quotes them, and no

@@ -1,0 +1,46 @@
+// The grid stage's part of the play guide: `shuyi new` merges it into the
+// base's, which keeps its `about` and its title's scenario. The stage's
+// scene data is the rules' state (`/scene/data/turn`, `/hero/x`,
+// `/outcome`); each scenario starts at the title, whose Confirm opens the
+// stage, seeded 0.
+(
+    win: [Exists("/scene/data/outcome/Won")],
+    lose: [Exists("/scene/data/outcome/Caught")],
+    scenarios: [
+        (
+            name: "the stage starts",
+            steps: [act("Confirm")],
+            expect: [
+                Is("/top_screen", "stage"),
+                Is("/scene/data/turn", "1"),
+                Is("/scene/data/hero/x", "1"),
+                Is("/scene/data/hero/y", "6"),
+                Is("/scene/data/outcome", "null"),
+            ],
+        ),
+        (
+            name: "one step moves your piece and ends the turn",
+            steps: [act("Confirm"), act("Right")],
+            expect: [
+                Is("/scene/data/hero/x", "2"),
+                Is("/scene/data/hero/y", "6"),
+                Is("/scene/data/turn", "2"),
+                Is("/scene/data/commands", "1"),
+            ],
+        ),
+        (
+            name: "the shortest line reaches the goal",
+            // The solver's shortest winning line on seed 0 (`solve`, which
+            // `check` runs as `prove_stage`). A new map fails the test
+            // `play_ron_plays_the_shipped_stages_shortest_winning_line`,
+            // which prints its line to write here.
+            steps: [
+                act("Confirm"),
+                act("Right"), act("Right"), act("Right"), act("Up"),
+                act("Right"), act("Right"), act("Right"), act("Right"), act("Up"),
+                act("Right"), act("Right"), act("Up"), act("Up"), act("Up"),
+            ],
+            expect: [Exists("/scene/data/outcome/Won"), Is("/scene/data/commands", "14")],
+        ),
+    ],
+)

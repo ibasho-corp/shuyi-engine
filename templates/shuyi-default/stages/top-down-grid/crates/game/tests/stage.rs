@@ -10,7 +10,7 @@ use game::stages::top_down_grid::{
     AREA, GLYPHS, MAP, Piece, StageRecord, StageScreen, Tools, crash_record, prove_stage,
 };
 use rules::{Command, Feature, Outcome, Stage};
-use shuyi::core::prelude::{Dir, Limits, Pos, TerrainId, TurnRules};
+use shuyi::core::prelude::{Dir, Limits, Pos, Solve, TerrainId, TurnRules, solve};
 use shuyi::prelude::grid::{GRID, GridMap, GridSkin};
 use shuyi::prelude::test::Harness;
 use shuyi::prelude::text::TextRole;
@@ -240,6 +240,31 @@ fn tools_with(rows: &[&str]) -> Tools {
 fn the_shipped_stage_is_proved_winnable() {
     let map = rules::parse_map(MAP, include_str!("../files/stage.map")).unwrap();
     assert_eq!(prove_stage(&map, Limits::default()), Ok(Vec::new()));
+}
+
+/// The shipped stage's shortest winning line on seed 0, the solver's, is
+/// the one `play.ron`'s scenario "the shortest line reaches the goal"
+/// plays (`cargo shuyi verify`), after the title's Confirm. A new map
+/// fails here, printing its line: write it there as `act` steps.
+#[test]
+fn play_ron_plays_the_shipped_stages_shortest_winning_line() {
+    let map = rules::parse_map(MAP, include_str!("../files/stage.map")).unwrap();
+    let stage = Stage::new(&map, 0).unwrap();
+    let won = |outcome: &Outcome| matches!(outcome, Outcome::Won { .. });
+    let Ok(Solve::Solved { commands, .. }) = solve(&stage, won, Limits::default()) else {
+        panic!("the shipped stage isn't solved on seed 0");
+    };
+    let steps: Vec<String> = commands
+        .iter()
+        .map(|&Command::Step(dir)| format!("act(\"{}\")", key(dir)))
+        .collect();
+    let line = steps.join(", ");
+    let words = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let play = words(include_str!("../../../play.ron"));
+    assert!(
+        play.contains(&format!("act(\"Confirm\"), {line}, ],")),
+        "play.ron's winning scenario doesn't play the solver's line: {line}"
+    );
 }
 
 #[test]

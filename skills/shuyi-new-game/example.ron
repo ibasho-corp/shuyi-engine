@@ -13,6 +13,13 @@ Example(
         // Its rules, and the engine's skills, came with it.
         Holds(file: "AGENTS.md", text: "## The gates"),
         Holds(file: ".claude/skills/shuyi-gates/SKILL.md", text: "name: shuyi-gates"),
+        // Its play guide, read first, and its one scenario, which passes.
+        Holds(file: "AGENTS.md", text: "Read `cargo shuyi verify --guide` first"),
+        Shuyi(args: ["verify", "--guide"], expect: [Holds("/result/guide", "the title opens")]),
+        Shuyi(args: ["verify"], expect: [
+            Is("/result/scenarios/0/name", "the title opens"),
+            Is("/result/scenarios/0/passed", "true"),
+        ]),
         // Every error in its files: none.
         Shuyi(args: ["check"], expect: [Is("/result/errors", "[]")]),
         // It opens on its title, and Cancel (Backspace, the template's
