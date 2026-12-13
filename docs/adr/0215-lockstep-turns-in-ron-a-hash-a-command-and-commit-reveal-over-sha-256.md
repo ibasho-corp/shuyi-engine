@@ -39,7 +39,7 @@ What 1140 found when it was built:
 ### 1. Messages in RON
 
 A lockstep message is one serde enum, `Message<C>` (`Hello`, `Turn`,
-`Parted`), written in RON with no spaces. The game's command is written as
+`Caught`, `Parted`), written in RON with no spaces. The game's command is written as
 its own serde type writes it, as a record of the game keeps it (a game's
 records are RON already). A turn game sends a few messages a turn, so text
 costs nothing that matters, and `ron` is in every game already through
@@ -56,9 +56,12 @@ another version reads why it is refused.
   the hash before the first command and after each, the form
   `replay::turns` gives.
 - The game says whose turn it is with a `fn(&R) -> Seat`, so lockstep
-  doesn't need the bots. Only that seat's peer plays the next turn; a turn
-  of another seat, one the rules here refuse, or a hash that differs is a
-  desync at that turn. The end that finds it stops and sends `Parted`, so
+  doesn't need the bots. Only that seat's peer plays the next turn: a
+  peer's own turns go as `Turn`, bound to the seat its hello took (one of
+  another seat breaks the protocol), and the turns of a catch-up as
+  `Caught`, any seat's as the sender recorded them. A turn of the seat
+  whose turn it isn't, one the rules here refuse, or a hash that differs
+  is a desync at that turn. The end that finds it stops and sends `Parted`, so
   its peers stop at the same turn and both keep their record.
 - Turns that come early wait (at most `MAX_AHEAD`, 1,024, past the next);
   one already played must agree with this end's hash.
@@ -82,7 +85,14 @@ another version reads why it is refused.
 - A turn from a peer whose hello hasn't passed is dropped, not a broken
   protocol: the catch-up after the handshake sends it again. (A cut pair
   linked again under the same ids sends such a turn, found by the
-  property test.)
+  property test.) A desync told by such a peer is dropped too: only a
+  peer of the match stops it. A link whose hello passed and says hello
+  again for another seat breaks the protocol.
+- An end plays its own turns only once caught up: a peer's hello has
+  passed since it began, and it has played every command a peer's hello
+  said that peer had. A session started afresh in a match under way waits
+  for its catch-up, rather than playing a first turn that parts from the
+  match; one caught up plays on while a peer is away.
 
 ### 4. The turn exchange apart from the rules
 
@@ -106,6 +116,11 @@ for turn games; 2720's for command sims is another.
   that never reveals (or commits) forfeits when the game's wait is over
   (`Roll::forfeit`, a time or a player leaving, which the game decides):
   the seat the roll waits for, which is the one holding it up.
+- The forfeit is the waiting end's to declare, not a command: the seat it
+  names won't play one, and no other seat may play in its turn. The game
+  ends the match on that end.
+- A `Roll` read back (a saved game's state) is checked to be one its steps
+  could have made, so a damaged one can't reach a step out of bounds.
 - The secret's bytes are the game's to draw: `shuyi-net` has no source of
   randomness.
 - Behind the `commit-reveal` feature, off by default (`AGENTS.md`
@@ -155,3 +170,11 @@ session stops.
   secret from its commitment, or reveal a second secret that matches.
 - **Refusing a turn before a hello as a broken protocol:** stops a match
   on a peer that came back, as the property test showed.
+- **Resuming a catch-up the transport hasn't room for** (`SendError::Full`):
+  it stops the match instead. A turn game's whole history is a small part
+  of the WebSocket client's 1 MiB queue (a turn is about 50 bytes), so it
+  is left until a game's history is long enough to need it.
+- **Who plays a turn proven by signatures:** lockstep between peers is for
+  friends (ADR-0006 §4); a peer that lies in its catch-up is caught by the
+  hashes only when its lie changes the state, and a referee (1146) is the
+  answer for a game that can't trust its players.

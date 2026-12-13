@@ -2,7 +2,7 @@ use shuyi_core::{ContentHash, Made, StateHash};
 
 use super::wire::Message;
 use super::*;
-use crate::{Channel, MemoryEndpoint, MemoryNetwork, NetEvent, Transport};
+use crate::{Channel, MemoryEndpoint, MemoryNetwork, NetEvent, PeerId, Transport};
 
 fn made() -> Made {
     Made::new("demo 1", ContentHash(7))
@@ -199,4 +199,397 @@ fn a_turn_before_the_hello_is_dropped_later_ones_wait_and_a_desync_told_stops() 
         parted: Parted::Told,
     };
     assert_eq!(exchange.stop(), Some(&Stop::Desync(told)));
+}
+
+/// An exchange of seat 0 of `seats`, and a peer of each other seat whose
+/// hello has passed, each with the endpoint it reads.
+fn greeted(
+    seats: u8,
+) -> (
+    MemoryNetwork,
+    MemoryEndpoint,
+    Exchange<u8>,
+    Vec<MemoryEndpoint>,
+) {
+    let mut net = MemoryNetwork::new();
+    let mut ours = net.endpoint();
+    let mut exchange = Exchange::new(setup(0).with_seats(seats), StateHash(0));
+    let mut peers: Vec<MemoryEndpoint> = (1..seats).map(|_| net.endpoint()).collect();
+    for peer in &peers {
+        net.connect(ours.id(), peer.id());
+    }
+    net.step();
+    for (seat, peer) in (1..).zip(&mut peers) {
+        let hello = Hello::new(&setup(seat).with_seats(seats), 0, StateHash(0));
+        send(peer, &ours, &Message::Hello(hello));
+    }
+    net.step();
+    read(&mut ours, &mut exchange);
+    // This end's hellos reach them.
+    net.step();
+    for peer in &mut peers {
+        peer.poll();
+    }
+    (net, ours, exchange, peers)
+}
+
+/// A turn of `seat`, its command and hash both `n`.
+fn turn_of(seat: u8, _turn: u32, n: u8) -> Played<u8> {
+    Played::new(Seat(seat), n, StateHash(u64::from(n)))
+}
+
+/// What `peer` was sent since its last poll, decoded.
+fn sent_to(peer: &mut MemoryEndpoint) -> Vec<Message<u8>> {
+    peer.poll()
+        .into_iter()
+        .filter_map(|event| match event {
+            NetEvent::Message { bytes, .. } => Message::decode(&bytes).ok(),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn ready_and_caught_up_wait_for_every_seat_and_every_turn_a_peer_has() {
+    let mut net = MemoryNetwork::new();
+    let (mut ours, mut exchange) = end(&mut net, 0);
+    let mut theirs = net.endpoint();
+    assert!(!exchange.ready() && !exchange.caught_up());
+    net.connect(ours.id(), theirs.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert!(
+        !exchange.ready() && !exchange.caught_up(),
+        "linked, not greeted"
+    );
+    // The peer has played two commands: this end waits for them.
+    send(
+        &mut theirs,
+        &ours,
+        &Message::Hello(Hello::new(&setup(1), 2, StateHash(20))),
+    );
+    for (turn, n) in [(1, 10), (2, 20)] {
+        send(
+            &mut theirs,
+            &ours,
+            &Message::Caught {
+                turn,
+                played: turn_of(0, turn, n),
+            },
+        );
+    }
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert!(exchange.ready() && !exchange.caught_up());
+    for n in [10u8, 20] {
+        let (peer, played) = exchange.next_turn().expect("caught up");
+        exchange.confirm(&mut ours, peer, played, StateHash(u64::from(n)));
+    }
+    assert!(exchange.caught_up());
+    assert_eq!(exchange.stop(), None);
+}
+
+#[test]
+fn a_live_turn_of_another_seat_and_a_hello_for_another_seat_break_the_protocol() {
+    let other = |message: Message<u8>| {
+        let (mut net, mut ours, mut exchange, mut peers) = greeted(2);
+        send(&mut peers[0], &ours, &message);
+        net.step();
+        read(&mut ours, &mut exchange);
+        exchange.stop().cloned()
+    };
+    let stop = |seat| {
+        Some(Stop::Broken {
+            peer: PeerId(1),
+            why: Broken::OtherSeat { seat: Seat(seat) },
+        })
+    };
+    assert_eq!(
+        other(Message::Turn {
+            turn: 1,
+            played: turn_of(0, 1, 4)
+        }),
+        stop(0)
+    );
+    let hello = Hello::new(&setup(2).with_seats(2), 0, StateHash(0));
+    // Seat 2 is no seat of the match: refused before anything else.
+    assert!(matches!(
+        other(Message::Hello(hello)),
+        Some(Stop::Refused { .. })
+    ));
+    let (mut net, mut ours, mut exchange, mut peers) = greeted(3);
+    let hello = Hello::new(&setup(2).with_seats(3), 0, StateHash(0));
+    send(&mut peers[0], &ours, &Message::Hello(hello));
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert_eq!(
+        exchange.stop(),
+        Some(&Stop::Broken {
+            peer: PeerId(1),
+            why: Broken::OtherSeat { seat: Seat(2) }
+        })
+    );
+    assert_eq!(
+        Broken::OtherSeat { seat: Seat(2) }.to_string(),
+        "it claimed seat 2, not its own"
+    );
+}
+
+#[test]
+fn a_catch_up_carries_any_seat_and_a_desync_told_before_a_hello_is_dropped() {
+    let mut net = MemoryNetwork::new();
+    let (mut ours, mut exchange) = end(&mut net, 0);
+    let mut theirs = net.endpoint();
+    net.connect(ours.id(), theirs.id());
+    net.step();
+    send(&mut theirs, &ours, &Message::Parted { turn: 1 });
+    send(
+        &mut theirs,
+        &ours,
+        &Message::Hello(Hello::new(&setup(1), 1, StateHash(4))),
+    );
+    send(
+        &mut theirs,
+        &ours,
+        &Message::Caught {
+            turn: 1,
+            played: turn_of(0, 1, 4),
+        },
+    );
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert_eq!(exchange.stop(), None);
+    let (peer, played) = exchange.next_turn().expect("seat 0's turn, caught up");
+    assert_eq!(
+        (peer, played.seat, played.command),
+        (theirs.id(), Seat(0), 4)
+    );
+}
+
+#[test]
+fn a_turn_again_or_held_twice_must_agree_with_the_first() {
+    // Turn 1 played here, sent again: the same hash is nothing, another a
+    // desync.
+    for (hash, desync) in [(1, false), (2, true)] {
+        let (mut net, mut ours, mut exchange, mut peers) = greeted(2);
+        send(
+            &mut peers[0],
+            &ours,
+            &Message::Turn {
+                turn: 1,
+                played: turn_of(1, 1, 1),
+            },
+        );
+        net.step();
+        read(&mut ours, &mut exchange);
+        let (peer, played) = exchange.next_turn().expect("came");
+        exchange.confirm(&mut ours, peer, played, StateHash(1));
+        let again = Played::new(Seat(1), 1, StateHash(hash));
+        send(
+            &mut peers[0],
+            &ours,
+            &Message::Turn {
+                turn: 1,
+                played: again,
+            },
+        );
+        net.step();
+        read(&mut ours, &mut exchange);
+        let parted = Parted::Hashes {
+            ours: StateHash(1),
+            theirs: StateHash(2),
+        };
+        let want = desync.then_some({
+            Stop::Desync(Desync {
+                turn: 1,
+                command: Some(1),
+                peer,
+                parted,
+            })
+        });
+        assert_eq!(exchange.stop().cloned(), want, "hash {hash}");
+    }
+    // Turn 3 held, sent again: the same is nothing; another hash, or the
+    // same hash for another seat, a desync.
+    for (seat, hash, desync) in [(1, 3, false), (1, 4, true), (0, 3, true)] {
+        let (mut net, mut ours, mut exchange, mut peers) = greeted(2);
+        send(
+            &mut peers[0],
+            &ours,
+            &Message::Turn {
+                turn: 3,
+                played: turn_of(1, 3, 3),
+            },
+        );
+        let again = Played::new(Seat(seat), 3, StateHash(hash));
+        send(
+            &mut peers[0],
+            &ours,
+            &Message::Caught {
+                turn: 3,
+                played: again,
+            },
+        );
+        net.step();
+        read(&mut ours, &mut exchange);
+        assert_eq!(
+            exchange.stop().is_some(),
+            desync,
+            "seat {seat}, hash {hash}"
+        );
+    }
+}
+
+#[test]
+fn a_turn_played_here_that_a_peer_played_otherwise_is_a_desync() {
+    // A peer's turn 1 held, then this end's own turn 1: the same result is
+    // nothing, another hash or another seat a desync.
+    for (seat, hash, desync) in [(0, 7, false), (0, 8, true), (1, 7, true)] {
+        let (mut net, mut ours, mut exchange, mut peers) = greeted(2);
+        let held = Played::new(Seat(seat), 7, StateHash(hash));
+        send(
+            &mut peers[0],
+            &ours,
+            &Message::Caught {
+                turn: 1,
+                played: held,
+            },
+        );
+        net.step();
+        read(&mut ours, &mut exchange);
+        exchange.play(&mut ours, Played::new(Seat(0), 7, StateHash(7)));
+        assert_eq!(
+            exchange.stop().is_some(),
+            desync,
+            "seat {seat}, hash {hash}"
+        );
+        assert_eq!(exchange.turn(), 1);
+    }
+}
+
+#[test]
+fn every_peer_hears_a_turn_and_a_desync() {
+    let (mut net, mut ours, mut exchange, mut peers) = greeted(3);
+    exchange.play(&mut ours, turn_of(0, 1, 5));
+    net.step();
+    for peer in &mut peers {
+        assert_eq!(
+            sent_to(peer),
+            [Message::Turn {
+                turn: 1,
+                played: turn_of(0, 1, 5)
+            }]
+        );
+    }
+    exchange.halt(Stop::Unhashable(shuyi_core::HashError("x".to_owned())));
+    exchange.play(&mut ours, turn_of(0, 2, 6));
+    net.step();
+    for peer in &mut peers {
+        assert_eq!(sent_to(peer), [], "nothing once stopped");
+    }
+}
+
+#[test]
+fn a_newer_hello_for_a_seat_takes_it_and_closes_the_older_link() {
+    // Seats 1 and 2 are held; a new link says hello for seat 1.
+    let (mut net, mut ours, mut exchange, mut peers) = greeted(3);
+    let mut back = net.endpoint();
+    net.connect(ours.id(), back.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    let hello = Message::Hello(Hello::new(&setup(1).with_seats(3), 0, StateHash(0)));
+    send(&mut back, &ours, &hello);
+    net.step();
+    read(&mut ours, &mut exchange);
+    let after = vec![(peers[1].id(), Seat(2)), (back.id(), Seat(1))];
+    assert_eq!(exchange.peers(), after);
+    net.step();
+    let closed = |peer: &mut MemoryEndpoint| {
+        peer.poll()
+            .iter()
+            .any(|e| matches!(e, NetEvent::Disconnected { .. }))
+    };
+    assert!(closed(&mut peers[0]), "seat 1's older link is closed");
+    assert!(!closed(&mut peers[1]), "seat 2's isn't");
+    // The same link greeting again for its own seat keeps it, and closes
+    // nothing.
+    send(&mut back, &ours, &hello);
+    net.step();
+    read(&mut ours, &mut exchange);
+    net.step();
+    assert_eq!((exchange.peers(), exchange.stop()), (after, None));
+    assert!(!closed(&mut back));
+}
+
+#[test]
+fn a_setup_and_the_errors_say_what_they_hold() {
+    let setup = Setup::new(made(), 9).with_seats(4).with_seat(Seat(3));
+    assert_eq!((setup.seed(), setup.seats(), setup.seat()), (9, 4, Seat(3)));
+    assert_eq!(setup.made(), &made());
+    let wire = Message::<u8>::decode(b"Hello").unwrap_err();
+    assert!(
+        wire.to_string().starts_with("not a lockstep message: "),
+        "{wire}"
+    );
+    assert_eq!(Broken::Wire(wire.clone()).to_string(), wire.to_string());
+    assert_eq!(
+        Broken::OutOfRange { turn: 0 }.to_string(),
+        "turn 0, out of range"
+    );
+    let full = crate::SendError::Full { len: 9, room: 1 };
+    assert_eq!(Broken::Send(full.clone()).to_string(), full.to_string());
+    assert_eq!(Seat(2).to_string(), "seat 2");
+    let desync = Desync::<u8> {
+        turn: 3,
+        command: None,
+        peer: PeerId(1),
+        parted: Parted::NotTheirTurn {
+            moving: Seat(0),
+            played: Seat(1),
+        },
+    };
+    assert_eq!(
+        desync.to_string(),
+        "a desync with peer 1 at turn 3: seat 1 played on seat 0's turn"
+    );
+    let stops: [(Stop<u8>, &str); 4] = [
+        (
+            Stop::Desync(desync),
+            "a desync with peer 1 at turn 3: seat 1 played on seat 0's turn",
+        ),
+        (
+            Stop::Refused {
+                peer: PeerId(1),
+                why: Refusal::Seat(Seat(0)),
+            },
+            "peer 1 was refused: seat 0 is this end's or no seat of the match",
+        ),
+        (
+            Stop::Broken {
+                peer: PeerId(2),
+                why: Broken::OutOfRange { turn: 0 },
+            },
+            "peer 2 broke the protocol: turn 0, out of range",
+        ),
+        (
+            Stop::Unhashable(shuyi_core::HashError("no".to_owned())),
+            "the state could not be hashed: no",
+        ),
+    ];
+    for (stop, text) in stops {
+        assert_eq!(stop.to_string(), text);
+    }
+    for (parted, text) in [
+        (
+            Parted::Hashes {
+                ours: StateHash(1),
+                theirs: StateHash(2),
+            },
+            "hash 0000000000000001 here, 0000000000000002 there",
+        ),
+        (Parted::Refused, "the rules here refused their command"),
+        (Parted::Told, "they found it"),
+    ] {
+        assert_eq!(parted.to_string(), text);
+    }
 }

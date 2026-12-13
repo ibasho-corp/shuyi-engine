@@ -407,6 +407,12 @@ impl fmt::Display for Parted {
 pub enum Broken {
     /// It sent bytes that aren't a message.
     Wire(WireError),
+    /// It played a turn as another seat, or said hello again for another
+    /// seat than its own.
+    OtherSeat {
+        /// The seat it claimed.
+        seat: Seat,
+    },
     /// It sent turn 0, which no command is, or a turn [`MAX_AHEAD`] or
     /// more past the next one here.
     OutOfRange {
@@ -421,6 +427,7 @@ impl fmt::Display for Broken {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Wire(error) => error.fmt(f),
+            Self::OtherSeat { seat } => write!(f, "it claimed {seat}, not its own"),
             Self::OutOfRange { turn } => write!(f, "turn {turn}, out of range"),
             Self::Send(error) => error.fmt(f),
         }

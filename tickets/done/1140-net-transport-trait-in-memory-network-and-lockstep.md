@@ -261,6 +261,23 @@ Deviations:
   catch-up after the handshake sends it again. The case is kept as a test
   (`a_turn_played_on_a_relinked_pair_before_its_hello_comes_again_by_the_catch_up`),
   which fails without the fix.
+- The review (CodeRabbit) found five real flaws, fixed with a test each:
+  a peer could play a live turn as another seat (live turns now go as
+  `Turn`, bound to the sender's seat, and a catch-up's as `Caught`); a
+  session started afresh could play before its catch-up (`my_turn` and
+  `command` now wait until caught up, `CommandError::Waiting`); a desync
+  told by a link whose hello hadn't passed stopped the match, and a
+  seated link could say hello for another seat; a `Roll` read back could
+  panic in `reveal` (it is now checked as it is read); and a state that
+  wouldn't hash after `apply` returned `Ok` (now
+  `CommandError::Unhashable`). The test of the afresh session fails
+  without its fix. A catch-up the transport hasn't room for still stops
+  the match, and a roll's forfeit stays the waiting end's to declare:
+  ADR-0215 says why.
+- CI's mutants found 39 the tests didn't kill, most in code only doc tests
+  reached (cargo-mutants runs none): unit tests now cover the debug
+  channel, the test game, the getters and each error's text, and the
+  exchange's duplicates, forks, seat takeover and broadcast.
 - The soak over 20 seeds was skipped: 2527 isn't done. 2527 now has the
   line to add it.
 - RON costs code: measured on Hello, Grid's web build (release, before
@@ -275,7 +292,7 @@ relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
 client reaches a server, not a peer. Today lockstep plays in tests, over
 the in-memory network.
 
-Size: 3,218 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart, and commit-reveal and the `net` channel were finished and tested before the split point was measured.
+Size: 4,255 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
 
 Follow-ups: 2643, 2644
 

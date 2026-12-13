@@ -273,7 +273,10 @@ A turn game plays in lockstep with a `LockstepSession` on each peer: the
 same rules from the same seed, a `Setup` naming the build's stamp, the
 seed and this end's seat, and the game's whose-turn function. The peer
 whose seat it is plays with `command`; every peer calls `update` once a
-frame, which applies the others' commands in order:
+frame, which applies the others' commands in order. `my_turn` is true
+only once the session has caught up: a peer has greeted it, and it has
+every command a peer said it had played, so a session started afresh in
+a match under way waits for the history before it plays:
 
 ```rust
 use shuyi_net::lockstep::testing::TicTacToe; // the `testing` feature's game

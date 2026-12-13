@@ -67,6 +67,10 @@ pub struct Exchange<C> {
     hashes: Vec<StateHash>,
     /// The turns come and not yet played, each with the peer that sent it.
     ahead: BTreeMap<u32, (PeerId, Played<C>)>,
+    /// Whether a peer's hello has passed since this exchange began.
+    greeted: bool,
+    /// The most commands a peer's hello said it had played.
+    heard: u32,
     stop: Option<Stop<C>>,
 }
 
@@ -83,6 +87,8 @@ where
             played: Vec::new(),
             hashes: vec![start],
             ahead: BTreeMap::new(),
+            greeted: false,
+            heard: 0,
             stop: None,
         }
     }
@@ -126,6 +132,15 @@ where
     pub fn ready(&self) -> bool {
         let seated = self.peers.values().flatten().count();
         seated + 1 >= usize::from(self.setup.seats())
+    }
+
+    /// Whether this end may play its own turns: a peer's hello has passed
+    /// since it began, and it has played every command a peer's hello said
+    /// that peer had. A session that starts afresh in a match already under
+    /// way waits for its catch-up; one that has caught up plays on while a
+    /// peer is away.
+    pub fn caught_up(&self) -> bool {
+        self.greeted && self.turn() >= self.heard
     }
 
     /// What this end says first on a link, now.
@@ -239,8 +254,10 @@ where
         self.peers.entry(peer).or_insert(None);
         match message {
             Message::Hello(hello) => self.greet(transport, peer, &hello),
-            Message::Turn { turn, played } => self.take(transport, peer, turn, played),
-            Message::Parted { turn } => {
+            Message::Turn { turn, played } => self.take(transport, peer, turn, played, true),
+            Message::Caught { turn, played } => self.take(transport, peer, turn, played, false),
+            // Only a peer of the match stops it: one whose hello passed.
+            Message::Parted { turn } if self.seat_of(peer).is_some() => {
                 let command = self.command_at(turn);
                 self.halt(Stop::Desync(Desync {
                     turn,
@@ -249,18 +266,24 @@ where
                     parted: Parted::Told,
                 }));
             }
+            Message::Parted { .. } => {}
         }
     }
 
-    /// Checks `peer`'s hello: refused, it stops. Passed, the peer takes its
-    /// seat (from a peer gone that held it, whose link is closed), its
-    /// record is checked against this one where both have played, and it
-    /// is sent every command it lacks.
+    /// Checks `peer`'s hello: refused, it stops; a link that holds a seat
+    /// already and claims another breaks the protocol. Passed, the peer
+    /// takes its seat (from a peer gone that held it, whose link is
+    /// closed), its record is checked against this one where both have
+    /// played, and it is sent every command it lacks.
     fn greet<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, hello: &Hello) {
         if let Err(why) = self.setup.check(hello) {
             self.peers.remove(&peer);
             transport.disconnect(peer);
             return self.halt(Stop::Refused { peer, why });
+        }
+        if self.seat_of(peer).is_some_and(|seat| seat != hello.seat) {
+            let why = Broken::OtherSeat { seat: hello.seat };
+            return self.broken(transport, peer, why);
         }
         let stale: Vec<PeerId> = self
             .peers
@@ -273,6 +296,8 @@ where
             transport.disconnect(old);
         }
         self.peers.insert(peer, Some(hello.seat));
+        self.greeted = true;
+        self.heard = self.heard.max(hello.have);
         // A peer further on sends this end what it lacks, when it reads
         // this end's hello.
         let Some(&ours) = self.hashes.get(index(hello.have)) else {
@@ -288,26 +313,33 @@ where
         }
         for turn in hello.have.saturating_add(1)..=self.turn() {
             let played = self.played[index(turn) - 1].clone();
-            if !self.send(transport, peer, &Message::Turn { turn, played }) {
+            if !self.send(transport, peer, &Message::Caught { turn, played }) {
                 return;
             }
         }
     }
 
-    /// Takes `peer`'s turn `turn`: one played here already must agree with
-    /// this end's hash; a later one waits for its turn. One from a peer
-    /// whose hello hasn't passed is dropped: a peer that came back on a
-    /// link it took for the old one sends before its hello, and the
-    /// catch-up after the handshake sends it again.
+    /// Takes `peer`'s turn `turn`, its own when `live`, else one of a
+    /// catch-up: one played here already must agree with this end's hash;
+    /// a later one waits for its turn. A live turn of a seat that isn't
+    /// the peer's breaks the protocol. One from a peer whose hello hasn't
+    /// passed is dropped: a peer that came back on a link it took for the
+    /// old one sends before its hello, and the catch-up after the handshake
+    /// sends it again.
     fn take<T: Transport + ?Sized>(
         &mut self,
         transport: &mut T,
         peer: PeerId,
         turn: u32,
         played: Played<C>,
+        live: bool,
     ) {
-        if !matches!(self.peers.get(&peer), Some(Some(_))) {
+        let Some(seat) = self.seat_of(peer) else {
             return;
+        };
+        if live && played.seat != seat {
+            let why = Broken::OtherSeat { seat: played.seat };
+            return self.broken(transport, peer, why);
         }
         let next = self.turn().saturating_add(1);
         if turn == 0 || turn.saturating_sub(next) >= MAX_AHEAD {
@@ -396,6 +428,11 @@ where
                 false
             }
         }
+    }
+
+    /// The seat of `peer`, once its hello passed.
+    fn seat_of(&self, peer: PeerId) -> Option<Seat> {
+        self.peers.get(&peer).copied().flatten()
     }
 
     /// The command of turn `turn`, the first 1, if played here.

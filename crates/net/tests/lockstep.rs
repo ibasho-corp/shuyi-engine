@@ -8,7 +8,7 @@
 use proptest::prelude::*;
 use shuyi_core::{ContentHash, Made, SimRng, TurnRules};
 use shuyi_net::lockstep::testing::TicTacToe;
-use shuyi_net::lockstep::{LockstepSession, Parted, Refusal, Seat, Setup, Stop};
+use shuyi_net::lockstep::{CommandError, LockstepSession, Parted, Refusal, Seat, Setup, Stop};
 use shuyi_net::{Faults, MemoryEndpoint, MemoryNetwork, PeerId, Transport};
 
 /// The most steps a match may take before a test gives up on it.
@@ -50,7 +50,7 @@ impl Match {
             .map(|(seat, game)| End {
                 link: net.endpoint(),
                 session: session(made(), seat, game),
-                bot: SimRng::new(bots + u64::from(seat)),
+                bot: SimRng::new(bots.wrapping_add(u64::from(seat))),
             })
             .collect();
         net.connect(ends[0].link.id(), ends[1].link.id());
@@ -311,6 +311,73 @@ fn a_peer_that_leaves_and_comes_back_or_starts_afresh_catches_up() {
         assert_eq!((x.turn(), x.hashes()), (4, o.hashes()));
         assert_eq!(x.rules(), o.rules());
     }
+}
+
+#[test]
+fn a_session_started_afresh_on_its_turn_waits_for_its_catch_up() {
+    // X and O play two turns, then X's machine starts again, X to play.
+    let mut net = MemoryNetwork::new();
+    let (mut x_end, mut o_end) = (net.endpoint(), net.endpoint());
+    let mut x = session(made(), 0, TicTacToe::new());
+    let mut o = session(made(), 1, TicTacToe::new());
+    net.connect(x_end.id(), o_end.id());
+    settle(
+        &mut net,
+        &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+        2,
+    );
+    x.command(&mut x_end, 4).expect("X's turn");
+    settle(
+        &mut net,
+        &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+        1,
+    );
+    o.command(&mut o_end, 0).expect("O's turn");
+    settle(
+        &mut net,
+        &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+        1,
+    );
+    x_end.disconnect(o_end.id());
+    settle(
+        &mut net,
+        &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+        2,
+    );
+
+    let mut x = session(made(), 0, TicTacToe::new());
+    let mut back = net.endpoint();
+    net.connect(back.id(), o_end.id());
+    // Its board is empty and X moves first, but it hasn't heard from O,
+    // then has heard O played two turns it lacks: it waits.
+    for step in 0..2 {
+        settle(
+            &mut net,
+            &mut [(&mut back, &mut x), (&mut o_end, &mut o)],
+            1,
+        );
+        assert!(!x.my_turn(), "step {step}");
+        assert_eq!(
+            x.command(&mut back, 1),
+            Err(CommandError::Waiting),
+            "step {step}"
+        );
+    }
+    settle(
+        &mut net,
+        &mut [(&mut back, &mut x), (&mut o_end, &mut o)],
+        1,
+    );
+    assert_eq!((x.turn(), x.hashes()), (2, o.hashes()));
+    assert!(x.my_turn());
+    x.command(&mut back, 8).expect("X's turn, caught up");
+    settle(
+        &mut net,
+        &mut [(&mut back, &mut x), (&mut o_end, &mut o)],
+        1,
+    );
+    assert_eq!((o.turn(), o.hashes()), (3, x.hashes()));
+    assert_eq!(o.stop(), None);
 }
 
 #[test]

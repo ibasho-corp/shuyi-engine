@@ -110,6 +110,41 @@ mod tests {
     use super::*;
     use crate::lockstep::Played;
 
+    /// A command whose bytes don't bring it back: any one reads as 0.
+    #[derive(Debug, PartialEq)]
+    struct Forgetful(u8);
+
+    impl Serialize for Forgetful {
+        fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            serializer.serialize_u8(self.0)
+        }
+    }
+
+    impl<'de> Deserialize<'de> for Forgetful {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            u8::deserialize(deserializer).map(|_| Self(0))
+        }
+    }
+
+    #[test]
+    fn a_message_that_comes_back_from_its_bytes_passes() {
+        same_again(&Message::<Forgetful>::Parted { turn: 1 });
+        same_again(&Message::Turn {
+            turn: 1,
+            played: Played::new(Seat(0), Forgetful(0), StateHash(0)),
+        });
+    }
+
+    #[test]
+    #[cfg_attr(target_os = "wasi", ignore = "a panic aborts there")]
+    #[should_panic(expected = "doesn't decode from its own bytes")]
+    fn a_message_that_doesnt_come_back_from_its_bytes_fails() {
+        same_again(&Message::Turn {
+            turn: 1,
+            played: Played::new(Seat(0), Forgetful(3), StateHash(0)),
+        });
+    }
+
     #[test]
     fn a_turn_a_hello_and_garbage_each_go_through_the_session() {
         let turn = Message::Turn {

@@ -12,6 +12,11 @@
 //! forfeits at once; one that never comes forfeits when the game says its
 //! wait is over ([`Roll::forfeit`]: a time, a player leaving).
 //!
+//! That forfeit is this end's to declare, not a command: the seat it
+//! names is the one that won't play, so no command of its can close the
+//! roll, and no other seat may play in its turn. The game ends the match
+//! on this end, and says why; a secret that comes after is too late.
+//!
 //! The steps go through the game's own commands, so they are in its
 //! record and in every peer's order: the game's state holds the roll, its
 //! commands carry the commitments and the secrets, and while a roll is
@@ -104,8 +109,22 @@ impl Commitment {
 
 /// One roll of a match's seats: every seat commits, in seat order, then
 /// every seat reveals, in seat order ([`waiting_for`](Self::waiting_for)).
-/// It serializes, to sit in the game's state and its hash.
+/// It serializes, to sit in the game's state and its hash; one read back
+/// is checked to be a roll its steps could have made (a commitment and a
+/// secret place for each seat, a secret only after its commitment).
+///
+/// ```
+/// use shuyi_net::lockstep::reveal::Roll;
+///
+/// let roll = Roll::new(2);
+/// let text = ron::to_string(&roll)?;
+/// assert_eq!(ron::from_str::<Roll>(&text)?, roll);
+/// let uneven = "(commitments: [], secrets: [None], cheats: [])";
+/// assert!(ron::from_str::<Roll>(uneven).is_err());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "RollParts")]
 pub struct Roll {
     /// Each seat's commitment, once played.
     commitments: Vec<Option<Commitment>>,
@@ -194,6 +213,52 @@ impl Roll {
             });
         }
         Ok(())
+    }
+}
+
+/// A [`Roll`] as it is read, before it is checked.
+#[derive(Deserialize)]
+struct RollParts {
+    commitments: Vec<Option<Commitment>>,
+    secrets: Vec<Option<Secret>>,
+    cheats: Vec<Seat>,
+}
+
+impl TryFrom<RollParts> for Roll {
+    type Error = &'static str;
+
+    /// The roll, if its steps could have made it: as many secret places as
+    /// commitments, no more than 255 seats, a secret only where its seat
+    /// committed, and each cheat a seat that revealed.
+    fn try_from(parts: RollParts) -> Result<Self, &'static str> {
+        let RollParts {
+            commitments,
+            secrets,
+            cheats,
+        } = parts;
+        if commitments.len() != secrets.len() || commitments.len() > usize::from(u8::MAX) {
+            return Err("a roll has a commitment and a secret place for each of its seats");
+        }
+        let unbound = commitments
+            .iter()
+            .zip(&secrets)
+            .any(|(commitment, secret)| commitment.is_none() && secret.is_some());
+        if unbound {
+            return Err("a roll's secret comes after its seat's commitment");
+        }
+        let revealed = |seat: &Seat| {
+            secrets
+                .get(usize::from(seat.0))
+                .is_some_and(Option::is_some)
+        };
+        if !cheats.iter().all(revealed) {
+            return Err("a roll's cheat is a seat that revealed");
+        }
+        Ok(Self {
+            commitments,
+            secrets,
+            cheats,
+        })
     }
 }
 
@@ -341,6 +406,58 @@ mod tests {
         roll.reveal(Seat(1), secret(1)).expect("in order");
         let after = roll.reveal(Seat(0), secret(0)).unwrap_err();
         assert_eq!(after.to_string(), "seat 0 can't reveal: the roll is over");
+    }
+
+    #[test]
+    fn a_secret_and_a_commitment_give_back_their_bytes() {
+        let bytes: [u8; 32] = core::array::from_fn(|n| u8::try_from(n).unwrap_or(0));
+        assert_eq!(Secret::new(bytes).bytes(), bytes);
+        assert_eq!(Commitment::new(bytes).bytes(), bytes);
+        let commitment = Secret::new(bytes).commit(Seat(0));
+        assert_eq!(Commitment::new(commitment.bytes()), commitment);
+    }
+
+    #[test]
+    fn a_roll_read_back_is_one_its_steps_could_have_made() {
+        let mut roll = committed(2, 3);
+        roll.reveal(Seat(0), secret(9)).expect("in order");
+        let text = ron::to_string(&roll).unwrap_or_default();
+        assert_eq!(ron::from_str::<Roll>(&text).ok(), Some(roll));
+        let none = "None";
+        // A commitment and a secret are both 32 bytes: one form fits both.
+        let some = ron::to_string(&Some(secret(1))).unwrap_or_default();
+        let parts = |commitments: &[&str], secrets: &[&str], cheats: &str| {
+            format!(
+                "(commitments: [{}], secrets: [{}], cheats: [{cheats}])",
+                commitments.join(","),
+                secrets.join(",")
+            )
+        };
+        let wrong = [
+            (
+                parts(&[], &[none], ""),
+                "a commitment and a secret place for each",
+            ),
+            (
+                parts(&[none], &[&some], ""),
+                "comes after its seat's commitment",
+            ),
+            (
+                parts(&[&some], &[none], "0"),
+                "cheat is a seat that revealed",
+            ),
+            (
+                parts(&[&some], &[&some], "1"),
+                "cheat is a seat that revealed",
+            ),
+        ];
+        for (text, why) in wrong {
+            let error = ron::from_str::<Roll>(&text).expect_err(&text).to_string();
+            assert!(error.contains(why), "{text}: {error}");
+        }
+        assert!(ron::from_str::<Roll>(&parts(&[&some], &[&some], "0")).is_ok());
+        let many = vec![none; 256];
+        assert!(ron::from_str::<Roll>(&parts(&many, &many, "")).is_err());
     }
 
     #[test]

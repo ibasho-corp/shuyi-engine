@@ -41,9 +41,16 @@ use super::{Hello, Played};
 pub enum Message<C> {
     /// The handshake, first on each link.
     Hello(Hello),
-    /// A command played: by the peer that sent it, or, on a catch-up,
-    /// before the peer it is sent to came.
+    /// A command the sender played, for its own seat.
     Turn {
+        /// The command's number, the first 1.
+        turn: u32,
+        /// The command, its seat and the hash after it.
+        played: Played<C>,
+    },
+    /// A command of any seat, played before the peer it is sent to came
+    /// or came back: the catch-up its hello asked for.
+    Caught {
         /// The command's number, the first 1.
         turn: u32,
         /// The command, its seat and the hash after it.

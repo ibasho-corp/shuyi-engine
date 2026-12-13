@@ -128,3 +128,71 @@ impl TurnRules for TicTacToe {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A game with `squares` played in order.
+    fn played(squares: &[u8]) -> TicTacToe {
+        let mut game = TicTacToe::new();
+        for square in squares {
+            assert_eq!(game.apply(square), Ok(vec![*square]), "{squares:?}");
+        }
+        game
+    }
+
+    #[test]
+    fn every_line_of_three_wins_for_its_seat() {
+        let x = Some(Seat(0));
+        for line in LINES {
+            // X takes the line; O takes squares off it, never three in a row.
+            let mut others = (0..9u8).filter(|s| !line.contains(&usize::from(*s)));
+            let mut squares = Vec::new();
+            for &square in &line {
+                squares.push(u8::try_from(square).unwrap_or(0));
+                if squares.len() < 5 {
+                    squares.push(others.next().unwrap_or(0));
+                }
+            }
+            let game = played(&squares);
+            assert_eq!(game.outcome(), Some(x), "{line:?}");
+            assert_eq!(game.winner(), x, "{line:?}");
+            assert_eq!(game.legal_commands(), Vec::<u8>::new());
+        }
+        // O wins the middle row.
+        assert_eq!(played(&[0, 3, 1, 4, 8, 5]).outcome(), Some(Some(Seat(1))));
+        // A draw: the board full, no line.
+        assert_eq!(played(&[0, 1, 2, 4, 3, 5, 7, 6, 8]).outcome(), Some(None));
+    }
+
+    #[test]
+    fn a_square_off_the_board_taken_or_after_the_end_is_refused() {
+        let game = played(&[4]);
+        assert_eq!(game.check(&9), Err("no such square"));
+        assert_eq!(game.check(&4), Err("the square is taken"));
+        assert_eq!(game.check(&0), Ok(()));
+        let over = played(&[0, 3, 1, 4, 2]);
+        assert_eq!(over.check(&8), Err("the game is over"));
+        assert_eq!(game.legal_commands(), [0, 1, 2, 3, 5, 6, 7, 8]);
+        let mut board = [None; 9];
+        board[4] = Some(Seat(0));
+        assert_eq!(game.board(), board);
+        assert_eq!(game.whose_turn(), Seat(1));
+    }
+
+    #[test]
+    fn a_glitch_changes_the_count_at_its_turn_alone() {
+        let squares = [4, 0, 8];
+        let mut plain = TicTacToe::new();
+        let mut glitched = TicTacToe::new().with_glitch(2);
+        let mut counts = Vec::new();
+        for square in squares {
+            plain.apply(&square).unwrap_or_default();
+            glitched.apply(&square).unwrap_or_default();
+            counts.push((plain.played, glitched.played));
+        }
+        assert_eq!(counts, [(1, 1), (2, 102), (3, 103)]);
+        assert_eq!(plain.board(), glitched.board());
+    }
+}

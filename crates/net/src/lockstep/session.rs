@@ -94,9 +94,14 @@ where
     }
 
     /// Whether this end may play now: it isn't stopped, the game isn't
-    /// over, and it is this end's seat's turn.
+    /// over, it is this end's seat's turn, and it has caught up with its
+    /// peers ([`Exchange::caught_up`]): a peer has greeted it, and it has
+    /// played every command a peer's hello said that peer had.
     pub fn my_turn(&self) -> bool {
-        self.stop().is_none() && self.rules.outcome().is_none() && self.moving() == self.seat()
+        self.stop().is_none()
+            && self.rules.outcome().is_none()
+            && self.moving() == self.seat()
+            && self.exchange.caught_up()
     }
 
     /// How many commands have been played.
@@ -146,7 +151,7 @@ where
 
     /// Plays `command` for this end's seat: applies it and sends it to the
     /// peers, and returns what happened. Refused, it changes nothing and
-    /// sends nothing.
+    /// sends nothing; but see [`CommandError::Unhashable`].
     pub fn command<T: Transport + ?Sized>(
         &mut self,
         transport: &mut T,
@@ -159,14 +164,21 @@ where
         if moving != seat {
             return Err(CommandError::NotYourTurn { moving });
         }
+        if !self.exchange.caught_up() {
+            return Err(CommandError::Waiting);
+        }
         let events = self.rules.apply(&command).map_err(CommandError::Refused)?;
         match state_hash(&self.rules) {
-            Ok(hash) => self
-                .exchange
-                .play(transport, Played::new(seat, command, hash)),
-            Err(error) => self.exchange.halt(Stop::Unhashable(error)),
+            Ok(hash) => {
+                self.exchange
+                    .play(transport, Played::new(seat, command, hash));
+                Ok(events)
+            }
+            Err(error) => {
+                self.exchange.halt(Stop::Unhashable(error.clone()));
+                Err(CommandError::Unhashable(error))
+            }
         }
-        Ok(events)
     }
 
     /// Reads what the transport got since the last call (each peer's
@@ -218,8 +230,8 @@ where
     }
 }
 
-/// Why [`LockstepSession::command`] played nothing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+/// Why [`LockstepSession::command`] played nothing, or sent nothing.
+#[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CommandError<E> {
     /// The session stopped ([`LockstepSession::stop`]).
@@ -229,8 +241,15 @@ pub enum CommandError<E> {
         /// The seat whose turn it is.
         moving: Seat,
     },
+    /// It hasn't caught up with its peers yet ([`Exchange::caught_up`]):
+    /// no peer has greeted it, or a peer has played commands it hasn't.
+    Waiting,
     /// The rules refused the command, and why.
     Refused(E),
+    /// The rules **applied** the command, but their state then didn't hash
+    /// (its `Serialize` refused): the command wasn't sent, and the session
+    /// stopped ([`Stop::Unhashable`]). Don't play it again.
+    Unhashable(HashError),
 }
 
 impl<E: fmt::Display> fmt::Display for CommandError<E> {
@@ -238,9 +257,147 @@ impl<E: fmt::Display> fmt::Display for CommandError<E> {
         match self {
             Self::Stopped => f.write_str("the session stopped"),
             Self::NotYourTurn { moving } => write!(f, "it is {moving}'s turn"),
+            Self::Waiting => f.write_str("it hasn't caught up with its peers yet"),
             Self::Refused(error) => write!(f, "the rules refused it: {error}"),
+            Self::Unhashable(error) => write!(f, "applied, but not sent: {error}"),
         }
     }
 }
 
 impl<E: fmt::Debug + fmt::Display> core::error::Error for CommandError<E> {}
+
+#[cfg(test)]
+mod tests {
+    use serde::ser::Error as _;
+    use serde::{Serialize, Serializer};
+    use shuyi_core::{ContentHash, Made};
+
+    use super::*;
+    use crate::{MemoryEndpoint, MemoryNetwork};
+
+    /// A count two seats take turns adding one to, whose state won't hash
+    /// at 2.
+    #[derive(Debug, Clone, PartialEq)]
+    struct Fragile(u8);
+
+    impl Serialize for Fragile {
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            if self.0 == 2 {
+                return Err(S::Error::custom("two"));
+            }
+            serializer.serialize_u8(self.0)
+        }
+    }
+
+    impl TurnRules for Fragile {
+        type Command = u8;
+        type Event = u8;
+        type Error = &'static str;
+        type Outcome = ();
+
+        fn check(&self, add: &u8) -> Result<(), &'static str> {
+            if *add == 1 { Ok(()) } else { Err("add one") }
+        }
+
+        fn apply(&mut self, add: &u8) -> Result<Vec<u8>, &'static str> {
+            self.check(add)?;
+            self.0 += 1;
+            Ok(vec![self.0])
+        }
+
+        fn legal_commands(&self) -> Vec<u8> {
+            vec![1]
+        }
+
+        fn outcome(&self) -> Option<()> {
+            None
+        }
+    }
+
+    fn whose(count: &Fragile) -> Seat {
+        Seat(count.0 % 2)
+    }
+
+    /// Two ends of a count over one network, not yet stepped.
+    fn pair() -> (
+        MemoryNetwork,
+        [(MemoryEndpoint, LockstepSession<Fragile>); 2],
+    ) {
+        let mut net = MemoryNetwork::new();
+        let setup = Setup::new(Made::new("count", ContentHash(1)), 3);
+        let session = |seat| {
+            let setup = setup.clone().with_seat(Seat(seat));
+            LockstepSession::new(Fragile(0), setup, whose).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let ends = [(net.endpoint(), session(0)), (net.endpoint(), session(1))];
+        net.connect(ends[0].0.id(), ends[1].0.id());
+        (net, ends)
+    }
+
+    /// Moves `net` a step, and both ends read; what each end's peers did.
+    fn step(
+        net: &mut MemoryNetwork,
+        ends: &mut [(MemoryEndpoint, LockstepSession<Fragile>); 2],
+    ) -> [Vec<u8>; 2] {
+        net.step();
+        ends.each_mut().map(|(link, session)| session.update(link))
+    }
+
+    #[test]
+    fn a_session_waits_for_its_peer_then_plays_its_turns_and_stops_when_its_state_wont_hash() {
+        let (mut net, mut ends) = pair();
+        let [(a, x), (b, o)] = &mut ends;
+        assert!(!x.ready() && !x.my_turn());
+        assert_eq!(x.command(a, 1), Err(CommandError::Waiting));
+        assert_eq!(
+            o.command(b, 1),
+            Err(CommandError::NotYourTurn { moving: Seat(0) })
+        );
+        for _ in 0..2 {
+            step(&mut net, &mut ends);
+        }
+        let [(a, x), (_, o)] = &mut ends;
+        assert!(x.ready() && o.ready() && x.my_turn() && !o.my_turn());
+        assert_eq!(x.command(a, 5), Err(CommandError::Refused("add one")));
+        assert_eq!(x.command(a, 1), Ok(vec![1]));
+        assert_eq!(step(&mut net, &mut ends), [vec![], vec![1]]);
+
+        // O's command applies, then its state won't hash: not sent.
+        let [(_, x), (b, o)] = &mut ends;
+        let two = HashError("two".to_owned());
+        assert_eq!(o.command(b, 1), Err(CommandError::Unhashable(two.clone())));
+        assert_eq!(o.rules(), &Fragile(2));
+        assert_eq!(o.stop(), Some(&Stop::Unhashable(two)));
+        assert_eq!(o.command(b, 1), Err(CommandError::Stopped));
+        assert!(format!("{o:?}").starts_with("LockstepSession { rules: Fragile(2)"));
+        assert_eq!(x.turn(), 1);
+        assert_eq!(step(&mut net, &mut ends), [vec![], vec![]]);
+        assert_eq!(ends[0].1.turn(), 1, "nothing came");
+    }
+
+    #[test]
+    fn each_command_error_says_why() {
+        let cases: [(CommandError<&str>, &str); 5] = [
+            (CommandError::Stopped, "the session stopped"),
+            (
+                CommandError::NotYourTurn { moving: Seat(1) },
+                "it is seat 1's turn",
+            ),
+            (
+                CommandError::Waiting,
+                "it hasn't caught up with its peers yet",
+            ),
+            (
+                CommandError::Refused("taken"),
+                "the rules refused it: taken",
+            ),
+            (
+                CommandError::Unhashable(HashError("two".to_owned())),
+                "applied, but not sent: the state could not be hashed: two",
+            ),
+        ];
+        for (error, text) in cases {
+            assert_eq!(error.to_string(), text);
+        }
+    }
+}

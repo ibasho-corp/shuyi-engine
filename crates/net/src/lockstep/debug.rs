@@ -133,3 +133,117 @@ where
         y = y.saturating_add(cell_h);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use shuyi_core::{ContentHash, HashError, Made, StateHash};
+    use shuyi_ui::debug::gizmo::Drawn;
+    use shuyi_ui::frame::Rect;
+
+    use super::*;
+    use crate::PeerId;
+    use crate::lockstep::{Broken, Desync, Parted, Refusal, Seat, Setup};
+
+    fn exchange() -> Exchange<u8> {
+        let setup = Setup::new(Made::new("demo", ContentHash(0)), 1)
+            .with_seats(3)
+            .with_seat(Seat(2));
+        Exchange::new(setup, StateHash(0))
+    }
+
+    fn stats() -> NetStats {
+        let mut stats = NetStats::new();
+        stats.record_sent(40);
+        stats.record_sent(2);
+        stats.record_received(7);
+        stats.record_dropped();
+        stats.record_duplicated();
+        stats.record_duplicated();
+        stats
+    }
+
+    #[test]
+    fn the_lines_say_the_turn_the_peers_the_hashes_and_the_traffic() {
+        assert_eq!(
+            net_lines(&exchange(), stats()),
+            [
+                "turn 0, seat 2",
+                "peers 0 of 2",
+                "hashes agree",
+                "out 42 bytes, 2 msgs",
+                "in 7 bytes, 1 msgs",
+                "lost 1, twice 2",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_stopped_exchange_gets_a_banner_and_a_desync_says_where() {
+        let desync = Stop::Desync(Desync {
+            turn: 7,
+            command: None,
+            peer: PeerId(1),
+            parted: Parted::Told,
+        });
+        let refused = Stop::Refused {
+            peer: PeerId(1),
+            why: Refusal::Seat(Seat(2)),
+        };
+        let broken = Stop::Broken {
+            peer: PeerId(4),
+            why: Broken::OutOfRange { turn: 0 },
+        };
+        let unhashable = Stop::Unhashable(HashError("no".to_owned()));
+        let cases = [
+            (desync, "DESYNC at turn 7", "hashes differ at 7"),
+            (refused, "REFUSED peer 1", "hashes agree"),
+            (broken, "BROKEN BY peer 4", "hashes agree"),
+            (unhashable, "UNHASHABLE STATE", "hashes agree"),
+        ];
+        for (stop, banner, hashes) in cases {
+            let mut stopped = exchange();
+            stopped.halt(stop);
+            let lines = net_lines(&stopped, NetStats::new());
+            assert_eq!(
+                (lines.len(), lines[0].as_str(), lines[3].as_str()),
+                (7, banner, hashes)
+            );
+        }
+    }
+
+    #[test]
+    fn the_gizmos_are_notes_in_the_bottom_left_rows_and_none_while_off() {
+        let mut out = Gizmos::with_on(["net"]).within(Rect::new(16, 8, 320, 240));
+        net_gizmos(&exchange(), stats(), 10, &mut out);
+        let at: Vec<(i32, i32)> = out
+            .drawn()
+            .iter()
+            .map(|drawn: &Drawn| match &drawn.gizmo {
+                Gizmo::Label { at, .. } => *at,
+                other => panic!("not a label: {other:?}"),
+            })
+            .collect();
+        assert_eq!(
+            at,
+            [
+                (16, 188),
+                (16, 198),
+                (16, 208),
+                (16, 218),
+                (16, 228),
+                (16, 238)
+            ]
+        );
+        assert!(
+            out.drawn()
+                .iter()
+                .all(|d| d.role == GizmoRole::Note && d.channel == NET)
+        );
+
+        let mut off = Gizmos::new();
+        net_gizmos(&exchange(), stats(), 10, &mut off);
+        assert!(off.is_empty());
+        assert_eq!(off.offered(), [NET]);
+        assert_eq!((NET.id(), NET.label()), ("net", "Network"));
+    }
+}
