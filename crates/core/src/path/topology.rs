@@ -148,20 +148,26 @@ impl Topology {
         self.step_toward(from, dir, &open).map(|(_, weight)| weight)
     }
 
-    /// The least total weight from `a` to `b` on an open map (it
-    /// saturates). [`Topology::Square4`] is the Manhattan distance;
-    /// [`Topology::Square8`] is `straight × (hi − lo) + min(diagonal,
-    /// 2 × straight) × lo`, where `lo` and `hi` are the smaller and the
-    /// larger of the two coordinates' differences: the Chebyshev distance
-    /// with [`Diagonals::KING`], the octile one with [`Diagonals::OCTILE`].
+    /// The least total weight from `a` to `b` on an open map, and never
+    /// more than any path's (it saturates). [`Topology::Square4`] is the
+    /// Manhattan distance; [`Topology::Square8`] is `straight × (hi − lo) +
+    /// min(diagonal, 2 × straight) × lo`, where `lo` and `hi` are the
+    /// smaller and the larger of the two coordinates' differences: the
+    /// Chebyshev distance with [`Diagonals::KING`], the octile one with
+    /// [`Diagonals::OCTILE`]. Where a diagonal weighs less than a straight
+    /// step, two diagonals zig-zag past a straight one, so `straight` there
+    /// is `min(straight, diagonal)`: a bound that a path the map's edges
+    /// or the odd step leave no room to zig-zag may pass.
     pub fn distance(self, a: Pos, b: Pos) -> u32 {
         let (dx, dy) = (a.x.abs_diff(b.x), a.y.abs_diff(b.y));
         match self {
             Topology::Square4 => dx.saturating_add(dy),
             Topology::Square8(rule) => {
                 let (lo, hi) = (dx.min(dy), dx.max(dy));
-                let straight = rule.straight_weight();
-                let diagonal = rule.diagonal_weight().min(straight.saturating_mul(2));
+                let straight = rule.straight_weight().min(rule.diagonal_weight());
+                let diagonal = rule
+                    .diagonal_weight()
+                    .min(rule.straight_weight().saturating_mul(2));
                 straight
                     .saturating_mul(hi - lo)
                     .saturating_add(diagonal.saturating_mul(lo))

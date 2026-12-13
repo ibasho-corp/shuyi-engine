@@ -117,6 +117,8 @@ All in `shuyi_core` (the game crate names it through `shuyi`):
 | `TileSet` | a set of tiles of one grid |
 | `reachable(w, h, start, budget, cost)` | where a walker can go on a budget, as a `Reach`: `cost`, `contains`, `tiles`, `path_to` |
 | `flow_field(w, h, goals, cost)` | how far every tile is from the nearest goal |
+| `find_path(w, h, from, to, options, cost)` | the cheapest path from one tile to another, an A\* that stops at the goal, as a `TilePath` (`tiles`, `cost`, `reached`); `PathOptions::default()` is four-way, `.with_partial(true)` gives the path to the nearest tile when the goal is out of reach |
+| `Dir8`, `Topology`, `Diagonals`, `Corners` | eight-way moves: `Pos::step8`, `Grid::neighbors8`; `Topology::Square8(Diagonals::OCTILE)` (10 and 14) or `Diagonals::KING` (1 and 1), no cutting corners by default; pass it to `reachable_on`, `flow_field_on` or `PathOptions::with_topology`, and check one move with `topology.step_weight(from, to, open)`. Four-way (`Topology::Square4`) is the default |
 | `strike_area(stops, ranges)`, `strike_area_from(w, h, at, ranges)` | the tiles a piece can strike from where it can stop, or from where it stands; `ranges` are inclusive Manhattan `(min, max)` pairs |
 | `Threats<P>` | each piece's `Threat` (its id, its area): `reaches(tile)`, `safe(tile)`, `zone()`, and `danger(tile, forecast)` |
 | `GoalDistance<K>` | how far a piece walks from a tile to the nearest goal, one `flow_field` per movement kind, a goal's tile free to enter |
@@ -124,7 +126,7 @@ All in `shuyi_core` (the game crate names it through `shuyi`):
 | `History<R>` | the first state and every command since: `push`, `state_at(n)`, `replay`, `rewind_to(n)` |
 
 A cost function answers what entering a tile costs, or `None` when it
-can't be entered. Both searches break ties the same way every time.
+can't be entered. Every search breaks ties the same way every time.
 
 ## Luck
 

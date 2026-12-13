@@ -64,6 +64,9 @@
                 "shuyi_core::prelude::Solve", "shuyi_core::search::Solve", "shuyi_core::story::Cmp",
                 "shuyi_core::text::Part",
                 "shuyi_core::toy::DotEvent",
+                // 2117: the eight directions of a square grid, the four of `Dir`
+                // and the four diagonals between them; a square has no others.
+                "shuyi_core::Dir8", "shuyi_core::grid::Dir8", "shuyi_core::prelude::Dir8",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
