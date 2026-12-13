@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
 # 2171 — No dead ends in a level
@@ -141,33 +141,34 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On the fixture with the trapping corner, `check_no_dead_ends`
+- [x] On the fixture with the trapping corner, `check_no_dead_ends`
       with `goal = won` returns `DeadEnd`. Its line is the shortest one
       that pushes the box into the corner. Replaying it on the start
       gives a state with no outcome from which `solve` returns
       `Exhausted`.
-- [ ] With the corner opened, it returns `Live` with its state count.
-- [ ] A level winnable from the start (`solve` says `Solved`) that has
+- [x] With the corner opened, it returns `Live` with its state count
+      (opened by a second goal in it: see the deviations).
+- [x] A level winnable from the start (`solve` says `Solved`) that has
       a dead end beside the winning line returns `DeadEnd`, which shows
       the new check catches what `solve` cannot.
-- [ ] A state with an outcome the goal refuses (a loss) is never
+- [x] A state with an outcome the goal refuses (a loss) is never
       reported as a dead end. A state with no outcome and no listed
       command is one.
-- [ ] With a depth limit that cuts the search, a dead end whose every
+- [x] With a depth limit that cuts the search, a dead end whose every
       descendant was made is still reported (`DeadEnd`, `cut` above 0).
       With no such dead end, the answer is `LimitReached`, never `Live`.
-- [ ] On a fixture where one branch at depth 1 reaches only cut states
+- [x] On a fixture where one branch at depth 1 reaches only cut states
       and a proven dead end lies at depth 2, the answer is `DeadEnd`
       with the depth-2 line and `cut` above 0: the depth-1 state, which
       may be a dead end too, is not reported.
-- [ ] The keyed form gives the same answer as the plain one on a
+- [x] The keyed form gives the same answer as the plain one on a
       fixture whose key leaves out its turn.
-- [ ] Each new test is seen failing first: the completion notes name
+- [x] Each new test is seen failing first: the completion notes name
       the planted break and its failing output.
-- [ ] It builds `no_std` and passes on wasm32.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] It builds `no_std` and passes on wasm32.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -181,11 +182,124 @@ None.
   the search (`cut` is 0), no shorter line reaches a dead end; with a
   cut, no shorter line reaches a proven one.
 
-## Progress
-
-- Steps 1–4: `Store` pulled out of `Solver`, `Graph` (forward and
-  backward pass), `Liveness`, the two functions and their re-exports;
-  tests in `search/tests/dead_ends.rs`, 14 new, each seen failing under a
-  planted break. Next: step 5 (book section, skill line), then gates.
-
 ## Completion notes
+
+**What was done.** `shuyi_core::search` gains `check_no_dead_ends` and
+`check_no_dead_ends_keyed` (re-exported at the root and in the prelude)
+and the closed enum `Liveness<C>` (`Live`, `DeadEnd { commands, states,
+dead, cut }`, `LimitReached`) with `states()`. A forward pass makes every
+reachable state breadth first and keeps, for each, its line and the
+states with a command into it; a backward pass marks every state that
+reaches an accepted ending or a cut state; each unmarked state with no
+outcome is a proven dead end, and the first made is reported. The
+solver's state store (hashing, the plain and keyed comparison, the
+lines) moved out of `Solver` into a private `Store` both searches use;
+`Solver`'s answers are unchanged, and its tests pass as they were. The
+module docs have a *Dead ends* section with the rules. `Liveness` is
+listed `closed` in `tools/exhaustive.ron`, with its reason. The book's
+testing page has a section *Proving a level has no dead end*, its code in
+two tested snippets (`site/snippets/src/testing.rs`), and the
+`shuyi-test` skill a paragraph after the level solver's.
+
+**Tests** (`crates/core/src/search/tests/dead_ends.rs`): a box pusher
+fixture (`TRAP`, a room whose lower row's left corner traps the box,
+won by Down, Right, Right; `OPENED`, the same with a goal in the corner),
+a game on a graph given as data (`Net`) for the limits, and the solver
+tests' counter. Every unit test checks the plain answer against the
+keyed one, both with every state given one hash, and a second run from
+the same start. The property test checks random walled rooms up to 4 × 3
+inside, with one or two boxes and a random depth limit, against an
+oracle that runs `solve` from every reachable state: the answer's kind,
+its state, dead and cut counts, that the line replays into a proven dead
+end from which `solve` is `Exhausted`, and that no shorter line reaches
+a proven one (with no cut, the proven ones are every dead end). The
+expected counts in the unit tests were worked out by hand from the
+fixtures (the trap's 7 + 7 + 7 + 1 = 22 states, 7 dead; the opened
+room's 16), before the code ran.
+
+**Each new test seen failing first**, under eight planted breaks in
+`search.rs`, each restored after (`cargo test -p shuyi-core --lib
+search::tests::dead_ends`):
+
+1. Cut states not counted as live (`matches!(mark, Mark::Accepted)`):
+   6 failed: `a_cut_with_no_dead_end_proven_is_never_live`,
+   `a_dead_end_whose_every_descendant_was_made_is_proven_past_a_cut`,
+   `a_child_the_state_limit_keeps_out_cuts_its_parent_and_the_rest_go_on`,
+   `a_state_that_reaches_only_cut_states_is_never_reported`,
+   `a_keyed_check_of_a_state_that_counts_its_turns_answers_as_a_plain_one`,
+   `a_check_agrees_with_solving_from_every_state`.
+2. A refused ending counted dead (`mark != Accepted && mark != Cut`):
+   3 failed: `a_dead_start_is_reported_with_an_empty_line`,
+   `a_cut_with_no_dead_end_proven_is_never_live`,
+   `an_ending_the_goal_refuses_is_never_a_dead_end_and_a_state_with_no_command_is_one`.
+3. The last dead end reported, not the first (`dead.next_back()`):
+   4 failed: `a_state_that_reaches_only_cut_states_is_never_reported`,
+   `a_dead_start_is_reported_with_an_empty_line`,
+   `a_corner_that_traps_the_box_is_a_dead_end_beside_the_winning_line`,
+   `a_check_agrees_with_solving_from_every_state`.
+4. No edge kept into a state seen before: 5 failed:
+   `a_cut_with_no_dead_end_proven_is_never_live`,
+   `a_goal_in_the_corner_leaves_no_dead_end`,
+   `a_corner_that_traps_the_box_is_a_dead_end_beside_the_winning_line`,
+   `a_keyed_check_of_a_state_that_counts_its_turns_answers_as_a_plain_one`,
+   `a_check_agrees_with_solving_from_every_state`.
+5. A hash error read as a full store: 1 failed:
+   `a_state_that_fails_to_serialize_is_a_hash_error`.
+6. A refused command skipped (`continue`): 1 failed:
+   `a_listed_command_the_game_refuses_is_an_error_with_its_line`.
+7. `Liveness::states` gives 0 for `DeadEnd`: 1 failed:
+   `every_liveness_counts_its_states`.
+8. A check of one state never `Live` (`cut > 0 || states == 1`): 3
+   failed: `a_start_already_won_is_live`,
+   `an_ending_the_goal_refuses_is_never_a_dead_end_and_a_state_with_no_command_is_one`,
+   `a_check_agrees_with_solving_from_every_state`.
+
+Each failing line read `test search::tests::dead_ends::<name> ...
+FAILED`, and the run `test result: FAILED. <n> passed; <m> failed`. The
+property test's shrunk counterexamples from those runs are kept in
+`crates/core/proptest-regressions/search/tests/dead_ends.txt`, as the
+repository keeps the others.
+
+**Deviations:**
+- "The same level with the corner opened" is the level with a second
+  goal in its corner (`OPENED`), won when every box is on a goal. In a
+  box pusher every walled end is a corner, so opening one only moves the
+  trap; a goal there makes the corner a win instead.
+- The state limit, which the ticket left open: when a new state would
+  pass it, the check makes no new state, marks the state being expanded
+  cut, and goes on expanding the states already kept (the solver stops at
+  once). So a dead end every child of which was kept is still proven,
+  within the same memory bound. Tested by
+  `a_child_the_state_limit_keeps_out_cuts_its_parent_and_the_rest_go_on`.
+- The keyed criterion: the keyed check of `TRAP` with a turn counter
+  gives the plain check's answer on `TRAP` without one (a plain check of
+  the counting state never repeats a state, and answers `LimitReached`;
+  the test shows that too).
+- The tests are in `search/tests/dead_ends.rs`, a child module of
+  `search/tests.rs`, to keep each file short.
+- The book's snippets use the garden, the chapter's game: its player can
+  always walk on and its turn and luck change every step, so it answers
+  `LimitReached`, and the section says why and which games the check
+  proves. The box pusher's chapters are this ticket's **Out**.
+- No ADR: the solver it sits beside (2112) has none of its own, and the
+  one rule this adds (a cut state might win, so it marks its ancestors
+  live) is in the module's docs.
+- Passes on wasm32: the search tests ran under wasmtime on
+  `wasm32-wasip1` locally, as CI's `determinism` job runs them.
+
+Size: about 1,300 counted lines against the 900 estimated; it would
+split cleanly with the property test and its oracle in a second PR. It
+stays one PR: under 1,500, and the oracle is the acceptance's proof.
+
+Follow-ups: none
+Breaking: none. Additive: `Liveness`, `check_no_dead_ends`,
+`check_no_dead_ends_keyed` in `shuyi-core`, at the root and in the
+prelude. `gh search code --repo ibasho-corp/visions-of-shuyi` for
+`Liveness` and `check_no_dead_ends` finds nothing, so no name collides
+with the game's.
+Behaviour: none: `Solver`, `solve` and `solve_keyed` give the answers
+they gave (their tests unchanged).
+Book: updated, `site/content/learn/book/testing.md`, *Proving a level has
+no dead end*.
+Skills: updated, `skills/shuyi-test/SKILL.md`.
+Nick input: none.

@@ -232,6 +232,17 @@ search plays luck as the state holds it, so a line is a line for that
 seed. A `grid` game's `check` does this already (`prove_stage`, in its
 stage's `tools.rs`).
 
+A level won along one line can still trap the player beside it.
+`shuyi::core::prelude::check_no_dead_ends(&start, goal, limits)` (and
+`check_no_dead_ends_keyed`, with a key) makes every reachable state and
+answers `Liveness::Live` (no state the game hasn't ended has lost the
+way to `goal`), `Liveness::DeadEnd { commands, dead, cut, .. }` (a
+shortest line into a proven dead end: a `ContentError` naming it), or
+`Liveness::LimitReached` (no proof: a warning). An ending is never a dead
+end; `|_| true` as the goal checks for softlocks. A state whose luck or
+turn changes every step never repeats, so such a game only reaches
+`LimitReached`: check puzzles with a key and no luck.
+
 ## When it fails
 
 A test panics with its message. The contract's commands answer with a

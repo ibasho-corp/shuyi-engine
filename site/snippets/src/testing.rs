@@ -2,7 +2,9 @@
 //! that holds for any seed, a record replayed step by step with the hash of
 //! each step, and a whole session recorded and played to any frame.
 
-use shuyi::core::prelude::{Bot, Limits, RandomBot, Report, Solve, TurnRules, play, solve};
+use shuyi::core::prelude::{
+    Bot, Limits, Liveness, RandomBot, Report, Solve, TurnRules, check_no_dead_ends, play, solve,
+};
 
 use crate::assets::Plan;
 use crate::rules::{Command, Garden, Outcome};
@@ -46,6 +48,26 @@ pub fn winning_line(plan: &Plan, seed: u64, limits: Limits) -> Option<Vec<Comman
     }
 }
 // ANCHOR_END: solve
+
+// ANCHOR: dead_ends
+/// A shortest line into a dead end of the garden of `plan` on `seed`: a
+/// state not ended from which no line wins. `None` when the check proves
+/// there is none, and an error when a limit stopped it first.
+pub fn line_into_a_dead_end(
+    plan: &Plan,
+    seed: u64,
+    limits: Limits,
+) -> Result<Option<Vec<Command>>, String> {
+    let garden = Garden::new(plan, seed);
+    let won = |outcome: &Outcome| *outcome == Outcome::Won;
+    match check_no_dead_ends(&garden, won, limits).unwrap_or_else(|e| panic!("{e}")) {
+        Liveness::Live { .. } => Ok(None),
+        Liveness::DeadEnd { commands, .. } => Ok(Some(commands)),
+        // No dead end proven, but no proof there is none either.
+        Liveness::LimitReached { states } => Err(format!("no proof within {states} states")),
+    }
+}
+// ANCHOR_END: dead_ends
 
 /// A random bot's play, for a test to compare with.
 pub fn play_randomly(seed: u64) -> Report<Garden> {
@@ -99,6 +121,19 @@ mod tests {
         assert_eq!(winning_line(&Plan::new(3, 2, 75), 1, limits), None);
     }
     // ANCHOR_END: test_solve
+
+    // ANCHOR: test_dead_ends
+    #[test]
+    fn a_garden_that_counts_its_turns_is_never_proved_free_of_dead_ends() {
+        // The player can always walk on, and each turn is a new state, so
+        // no state's every descendant is ever made: nothing is proven.
+        let limits = Limits::DEFAULT.with_states(5_000);
+        assert_eq!(
+            line_into_a_dead_end(&Plan::new(6, 9, 75), 0, limits),
+            Err("no proof within 5000 states".to_string())
+        );
+    }
+    // ANCHOR_END: test_dead_ends
 
     // ANCHOR: property
     proptest! {
