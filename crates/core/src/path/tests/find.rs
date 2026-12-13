@@ -227,6 +227,29 @@ impl Asked<'_> {
     }
 }
 
+/// The searches ask the cost function about a tile once when they step
+/// onto it, and never about a tile already expanded: four-way, what
+/// `reachable` and `flow_field` asked before topologies.
+#[test]
+fn each_tile_is_asked_about_once() {
+    let line = Costs::parse(&["11111"]);
+    let asked = RefCell::new(Vec::new());
+    let ask = |q: Pos| {
+        asked.borrow_mut().push(q);
+        line.cost(q)
+    };
+    let all = [p(1, 0), p(2, 0), p(3, 0), p(4, 0)];
+    reachable(5, 1, p(0, 0), 9, ask);
+    assert_eq!(asked.take(), all);
+    // The flow field also asks about each tile as it expands it: what
+    // walking onto it costs.
+    flow_field(5, 1, [p(0, 0)], ask);
+    let twice = [0, 1, 1, 2, 2, 3, 3, 4, 4].map(|x| p(x, 0));
+    assert_eq!(asked.take(), twice);
+    find_path(5, 1, p(0, 0), p(4, 0), PathOptions::default(), ask);
+    assert_eq!(asked.take(), all);
+}
+
 #[test]
 fn find_path_asks_about_fewer_tiles_than_reachable_on() {
     let open = Costs {

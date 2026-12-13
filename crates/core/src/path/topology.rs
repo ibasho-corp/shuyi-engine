@@ -133,9 +133,27 @@ impl Topology {
     /// order), each of weight 1. A diagonal step also needs its two corner
     /// tiles open as its [`Corners`] rule says. Bounds are `open`'s job.
     pub fn steps(self, from: Pos, open: impl Fn(Pos) -> bool) -> impl Iterator<Item = (Pos, u32)> {
+        Dir8::ALL.into_iter().filter_map(move |dir| {
+            let look = |q: Pos| open(q).then_some(());
+            self.step_toward(from, dir, &look, &look)
+                .map(|(to, weight, ())| (to, weight))
+        })
+    }
+
+    /// [`Topology::steps`], where `look` answers `Some` for a tile that
+    /// may be stepped onto, with what the caller wants of it, and `corner`
+    /// whether a corner a diagonal passes is open: each asked once a tile.
+    /// The searches ask the cost function through them once a tile, and
+    /// skip the tiles they have expanded in `look` alone.
+    pub(crate) fn steps_by<T>(
+        self,
+        from: Pos,
+        corner: impl Fn(Pos) -> Option<()>,
+        look: impl Fn(Pos) -> Option<T>,
+    ) -> impl Iterator<Item = (Pos, u32, T)> {
         Dir8::ALL
             .into_iter()
-            .filter_map(move |dir| self.step_toward(from, dir, &open))
+            .filter_map(move |dir| self.step_toward(from, dir, &corner, &look))
     }
 
     /// The weight of one step from `from` to `to`, or `None` when `to`
@@ -145,7 +163,9 @@ impl Topology {
     pub fn step_weight(self, from: Pos, to: Pos, open: impl Fn(Pos) -> bool) -> Option<u32> {
         let delta = (to.x.checked_sub(from.x)?, to.y.checked_sub(from.y)?);
         let dir = Dir8::ALL.into_iter().find(|d| d.delta() == delta)?;
-        self.step_toward(from, dir, &open).map(|(_, weight)| weight)
+        let look = |q: Pos| open(q).then_some(());
+        self.step_toward(from, dir, &look, &look)
+            .map(|(_, weight, ())| weight)
     }
 
     /// The least total weight from `a` to `b` on an open map, and never
@@ -176,27 +196,31 @@ impl Topology {
     }
 
     /// The step from `from` in direction `dir`, if this topology has it
-    /// and `open` lets it be taken.
-    fn step_toward(self, from: Pos, dir: Dir8, open: &impl Fn(Pos) -> bool) -> Option<(Pos, u32)> {
+    /// and `look` and `corner` let it be taken, with what `look` answered
+    /// for the tile.
+    fn step_toward<T>(
+        self,
+        from: Pos,
+        dir: Dir8,
+        corner: &impl Fn(Pos) -> Option<()>,
+        look: &impl Fn(Pos) -> Option<T>,
+    ) -> Option<(Pos, u32, T)> {
         let (dx, dy) = dir.delta();
         let to = Pos::new(from.x.checked_add(dx)?, from.y.checked_add(dy)?);
-        let weight = match self {
+        let (weight, corners) = match self {
             Topology::Square4 if dir.is_diagonal() => return None,
-            Topology::Square4 => 1,
-            Topology::Square8(rule) if dir.is_diagonal() => {
-                if !open(to) {
-                    return None;
-                }
-                let beside = [Pos::new(to.x, from.y), Pos::new(from.x, to.y)];
-                let corners_ok = match rule.corners {
-                    Corners::BothOpen => beside.iter().all(|&c| open(c)),
-                    Corners::OneOpen => beside.iter().any(|&c| open(c)),
-                    Corners::Always => true,
-                };
-                return corners_ok.then_some((to, rule.diagonal_weight()));
-            }
-            Topology::Square8(rule) => rule.straight_weight(),
+            Topology::Square4 => (1, Corners::Always),
+            Topology::Square8(rule) if dir.is_diagonal() => (rule.diagonal_weight(), rule.corners),
+            Topology::Square8(rule) => (rule.straight_weight(), Corners::Always),
         };
-        open(to).then_some((to, weight))
+        let found = look(to)?;
+        let open = |q: Pos| corner(q).is_some();
+        let beside = [Pos::new(to.x, from.y), Pos::new(from.x, to.y)];
+        let corners_ok = match corners {
+            Corners::BothOpen => beside.iter().all(|&c| open(c)),
+            Corners::OneOpen => beside.iter().any(|&c| open(c)),
+            Corners::Always => true,
+        };
+        corners_ok.then_some((to, weight, found))
     }
 }

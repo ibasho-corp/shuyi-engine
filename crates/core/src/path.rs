@@ -266,13 +266,18 @@ fn dijkstra(
         let Some(out) = leave(pos) else {
             continue;
         };
-        let open = |q: Pos| inside(width, height, q) && enter(q).is_some();
-        for (next, weight) in topology.steps(pos, open) {
-            if done.contains(next) {
-                continue;
+        // A corner is open whether or not it was expanded; a tile already
+        // expanded is never stepped onto, and `enter` isn't asked about it.
+        let corner = |q: Pos| (inside(width, height, q) && enter(q).is_some()).then_some(());
+        let look = |q: Pos| {
+            if !inside(width, height, q) || done.contains(q) {
+                return None;
             }
-            let step = enter(next)
-                .and_then(|step| step.checked_add(out))
+            enter(q)
+        };
+        for (next, weight, entry) in topology.steps_by(pos, corner, look) {
+            let step = entry
+                .checked_add(out)
                 .and_then(|step| step.checked_mul(weight));
             let Some(next_cost) = step
                 .and_then(|step| c.checked_add(step))

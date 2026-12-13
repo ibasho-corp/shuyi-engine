@@ -4,10 +4,11 @@
 use alloc::collections::btree_map::Entry;
 use alloc::collections::{BTreeMap, BinaryHeap};
 use alloc::vec::Vec;
+use core::cell::RefCell;
 use core::cmp::Reverse;
 use core::ops::Add;
 
-use crate::grid::Pos;
+use crate::grid::{Pos, TileSet};
 
 use super::{Topology, inside};
 
@@ -296,16 +297,32 @@ pub fn find_path(
         return None;
     }
     let topology = options.topology;
-    let open = |p: Pos| inside(width, height, p) && cost(p).is_some();
-    let (open, cost_of) = (&open, &cost);
+    // The tiles expanded: `search` asks for a tile's neighbours once, as it
+    // expands it, and never steps back onto one, so the cost function
+    // isn't asked about them again.
+    let expanded = RefCell::new(TileSet::new(width, height));
+    let corner = |p: Pos| {
+        inside(width, height, p)
+            .then(|| cost(p))
+            .flatten()
+            .map(|_| ())
+    };
+    let look = |p: Pos| {
+        if !inside(width, height, p) || expanded.borrow().contains(p) {
+            return None;
+        }
+        cost(p)
+    };
+    let (look, corner, expanded) = (&look, &corner, &expanded);
     let found = search(
         RowMajor::of(from),
         RowMajor::of(to),
         move |tile: RowMajor| {
+            expanded.borrow_mut().insert(tile.pos());
             topology
-                .steps(tile.pos(), open)
-                .filter_map(move |(next, weight)| {
-                    let step = cost_of(next)?.checked_mul(weight)?;
+                .steps_by(tile.pos(), corner, look)
+                .filter_map(|(next, weight, entry)| {
+                    let step = entry.checked_mul(weight)?;
                     Some((RowMajor::of(next), u64::from(step)))
                 })
         },
