@@ -94,6 +94,14 @@ any of them may break on a day the engine can't choose. Today that is:
 
   Each of the `ubuntu-latest` ones fails on the same 403 today, or would
   if the script before it didn't fail first.
+- `shuyi setup --yes`'s fallback, for a folder with no
+  `scripts/setup-linux.sh`: `linux::install_all` in
+  `crates/cli/src/contract/doctor/linux.rs` (about line 172) gives
+  `{sudo}apt-get update && {sudo}env DEBIAN_FRONTEND=noninteractive
+  apt-get install -y --no-install-recommends …`, so a 403 skips the
+  install and setup fails (found by CodeRabbit on this ticket's PR).
+  The tests that pin that string are in
+  `crates/cli/src/contract/doctor/setup.rs` (about lines 483 and 521).
 - The shell scripts that run their own (`grep -rn "apt-get update"
   scripts tools`): `tools/export-check/identity.sh:57`
   (`desktop-file-utils`, through `sudo` on a runner) and
@@ -120,13 +128,20 @@ None.
   again first. The `dnf` and `pacman` branches don't change.
 - The template's copy gets the same bytes (the equality test above holds
   it).
-- **Steps after the script in the same job drop their own `apt-get
-  update`:** the script has just refreshed the lists. Checked on
-  2026-12-13, each of these jobs runs `bash scripts/setup-linux.sh` with
-  no `if:` a few steps before: `ci.yml`'s `render` (script at 413,
-  update at 416), `wasm` (539; 622), `bench` (1602; 1605 and 1682), and
-  `sound-parity.yml`'s `sound-parity` (54; 57).
-- **A step with no unconditional script before it writes the update as**
+- `linux::install_all`'s apt command becomes
+  `{sudo}apt-get update || true; {sudo}env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends …`:
+  the install runs whatever the update did, and the command's status is
+  the install's. `doctor`'s help text for a person (`linux.rs` about line
+  134, `apt-get install -y …`) runs no update and doesn't change. The
+  `dnf` and `pacman` lines don't change.
+- **Every workflow step keeps its own update, in the tolerant form.**
+  A step after the script can't count on the script's refresh: the
+  script runs `apt-get update` only when one of its packages is missing
+  (`install_missing` calls `add` only then), so on an image that has
+  them all it refreshes nothing. That is `ci.yml`'s `render` (416),
+  `wasm` (622), `bench` (1605 and 1682), and `sound-parity.yml`'s
+  `sound-parity` (57), as well as the steps below.
+- **Each workflow step writes the update as**
   `sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"`,
   then the install on its own line. This is `playtest.yml:209`, the
   private-files action (`$sudo apt-get update || …`), the Steam
@@ -137,7 +152,7 @@ None.
   hosts run both). In the two `tools/export-check/` scripts, the same
   form with `>&2` and no `::warning::`
   (`$as_root apt-get update -qq || echo "identity: apt-get update failed for some source; installing anyway" >&2`).
-- **The guard** (AGENTS.md rule 14), two tests that fail when the class
+- **The guard** (AGENTS.md rule 14), three tests that fail when the class
   comes back:
   1. A workflow scan, beside the existing one in
      `crates/cli/src/contract/new/tests.rs` that fails a workflow
@@ -149,11 +164,19 @@ None.
      plan has no such file), and every `*.sh` under `scripts/`, `tools/`
      and `templates/`. Keep this as its own test, so the existing
      "installs by hand" check doesn't start reading actions and scripts.
-     It fails any line that runs `apt-get update` without `||` after it
-     on the same line (`apt-get update && apt-get install` fails it, as
-     it should). The message names the file,
+     It fails any line where `apt-get update`, after its own flags
+     (`-qq`), isn't followed directly by `||`: so `apt-get update && apt-get
+     install …` fails, and so does `apt-get update && apt-get install foo
+     || echo failed`, whose `||` would also swallow a failed install. A
+     line ending at the update fails too: the next line's install would
+     never run under `set -e` or a step's default `bash -e`. The message names the file,
      the line, and the form to write.
-  2. A `#[cfg(unix)]` test that runs the engine's `scripts/setup-linux.sh`
+  2. A test in `crates/cli/src/contract/doctor/linux.rs`: for an
+     Ubuntu `os-release` with no script in the folder, `install_all`'s
+     command has `apt-get update` followed directly by `|| true;`, and
+     the install after it is not joined by `&&`, as root and through
+     `sudo`. The pinned strings in `setup.rs`'s tests follow.
+  3. A `#[cfg(unix)]` test that runs the engine's `scripts/setup-linux.sh`
      with `PATH` holding a scratch folder of fake commands first, `HOME`
      a scratch folder and `CI=1`. The fakes:
      `apt-get` (update exits 100 and prints the 403 lines above; install
@@ -193,7 +216,9 @@ None.
   has failed there.
 - 3591's work (which script `shuyi setup --yes` runs). 3591 compares a
   game's script with the template's copy, so it holds whichever lands
-  first: both copies change together here.
+  first: both copies change together here. 3591 also edits
+  `install_all`, its script check and its pacman line; this ticket
+  changes only its apt line, so the two meet only as a textual merge.
 
 ## Implementation steps
 
@@ -207,20 +232,22 @@ None.
    `scripts/setup-linux.sh` rows (lines 43, 94 and 136, hash
    `bc1bd62c158563b5` today) and the template's `export.yml` and
    private-files action rows move, and nothing else.
-3. The workflow steps listed in *Scope*: drop the update after the
-   script, or write the `|| echo "::warning::…"` form where no script
-   ran first. Same in the template's `export.yml` and private-files
-   action.
-4. The two tests of the guard (*Scope*).
-5. The one sentence of docs, in `docs/contract.md`'s `doctor` section
+3. The workflow steps listed in *Scope*: each keeps its update, in the
+   `|| echo "::warning::…"` form, with the install on its own line. Same
+   in the template's `export.yml` and private-files action, and the
+   `>&2` form in `tools/export-check/`.
+4. `linux::install_all`'s apt command, as *Scope* says, and the pinned
+   strings in `doctor/setup.rs`'s tests.
+5. The three tests of the guard (*Scope*).
+6. The one sentence of docs, in `docs/contract.md`'s `doctor` section
    (about line 1027, where it names the game's `scripts/setup-linux.sh`).
    The quick start (`site/content/learn/book/quick-start.md`) only tells
    the reader to run the script, so the book likely needs no change: say
    so on the `Book:` line.
-6. The completion notes: a `Behaviour:` line for the template (a new
+7. The completion notes: a `Behaviour:` line for the template (a new
    game's `setup-linux.sh` goes on when one apt source fails), as 2094's
    did; no `Breaking:` line (no Rust API changes); a `Guard:` line naming
-   the two tests.
+   the three tests.
 
 ## Acceptance criteria
 
@@ -229,12 +256,15 @@ None.
       fake-`apt-get` test passes, and its install-fails case still exits
       1 after three tries.
 - [ ] No workflow, action or shell script in `.github/`, `scripts/`,
-      `tools/` or `templates/` runs `apt-get update` without `||` on the
-      line, and the scan test fails one that
-      does (checked by adding such a line, seeing the test fail, and
-      removing it).
-- [ ] Each step that ran `apt-get update` after `setup-linux.sh` in the
-      same job no longer runs its own.
+      `tools/` or `templates/` has an `apt-get update` not followed
+      directly by `||`, and the scan test fails one that does, including
+      `apt-get update && apt-get install foo || echo failed` (checked by
+      adding such a line, seeing the test fail, and removing it).
+- [ ] Every workflow step that ran `apt-get update` still runs it, in
+      the tolerant form, before its install.
+- [ ] `shuyi setup --yes`'s apt fallback (no script in the folder) runs
+      the install after a failed update, and its exit status is the
+      install's: the `linux.rs` test passes.
 - [ ] On this ticket's PR, every Linux job that runs `setup-linux.sh`
       gets past it. If `packages.microsoft.com` still refuses then, a job's
       log shows the warning and the job goes on; if it has recovered, the
@@ -250,8 +280,11 @@ None.
   warning, the `APT` list installed), and an install that fails three
   times (exit 1, the message).
 - Unit (`crates/cli/src/contract/new/tests.rs`): the workflow scan fails
-  an `apt-get update` line with no `||`, across the engine's workflows and
-  actions and every made game's.
+  an `apt-get update` not followed directly by `||` (the `&& install ||
+  echo` form included), across the engine's workflows, actions and shell
+  scripts and every made game's.
+- Unit (`crates/cli/src/contract/doctor/linux.rs`): `install_all`'s apt
+  command, as root and through `sudo`.
 
 ## Completion notes
 
