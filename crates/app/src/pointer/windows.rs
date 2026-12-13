@@ -34,7 +34,7 @@ impl SideButtons {
             self.elsewhere &= now;
             (now & !self.elsewhere, tapped & !self.elsewhere)
         } else {
-            self.elsewhere |= now;
+            self.elsewhere = now;
             (0, 0)
         };
         let fresh = now & !self.down;
@@ -137,6 +137,14 @@ mod tests {
         // Back still held as the focus comes back: its press was given up.
         assert_eq!(side.next(true, BACK, 0), masks(0, 0, 0));
         assert_eq!(side.next(true, 0, 0), masks(0, 0, 0), "let go");
+        assert_eq!(side.next(true, BACK, BACK), masks(BACK, 0, BACK));
+    }
+
+    #[test]
+    fn a_button_let_go_while_unfocused_counts_again_once_focused() {
+        let mut side = SideButtons::default();
+        assert_eq!(side.next(false, BACK, BACK), masks(0, 0, 0));
+        assert_eq!(side.next(false, 0, 0), masks(0, 0, 0), "let go elsewhere");
         assert_eq!(side.next(true, BACK, BACK), masks(BACK, 0, BACK));
     }
 
