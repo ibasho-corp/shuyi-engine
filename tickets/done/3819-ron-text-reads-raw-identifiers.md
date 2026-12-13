@@ -101,8 +101,11 @@ segment that is a raw identifier (`/r#k`) keeps the meaning it had
 before: it names the string key `"r#k"`, and an `add` there adds that
 string key; a key written `r#k` is named `/k`, as `ron` reads it. With no
 such string key it names a key that keeps its `r#` (`/r#true`), never a
-plain one, so an edit's undo there resolves. An `add` at `/r#Wall(1)`
-writes the raw-named key as given.
+plain one, so an edit's undo there resolves; spaces around it (`/ r#k`)
+keep that meaning. An `add` at `/r#Wall(1)` writes the raw-named key as
+given, beside a string key `"Wall(1)"`, and `/r#Wall(1)` names it. The
+merger compares a struct's `id` by `key_text` too, so `id: r#Wall` is
+the `id` `Wall`.
 
 Deviations: the template merger's change, which the ticket didn't name:
 its fields compared the raw spelling, and a part writing `r#b` beside a

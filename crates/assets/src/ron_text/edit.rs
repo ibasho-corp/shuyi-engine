@@ -480,7 +480,14 @@ fn add(text: &str, path: &Pointer, value: &str) -> Result<(String, AddUndo), Edi
             }
             let key = new_key(text, container, last);
             let landed = path.with_last(key_text(&key));
-            if node.slot(&key_text(&key), 0).is_ok() {
+            let written = key_text(&key);
+            // By the key itself, never a string's text: `r#Wall(1)` is no
+            // `"Wall(1)"`.
+            if container
+                .items()
+                .iter()
+                .any(|i| i.map_key.as_deref() == Some(written.as_str()))
+            {
                 // The key the segment writes is there, spelled otherwise.
                 let (text, undo) = replace(text, &landed, value)?;
                 return Ok((text, AddUndo::Replace(undo)));

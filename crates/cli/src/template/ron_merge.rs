@@ -309,7 +309,7 @@ fn id_of(text: &str, node: &Node) -> Option<String> {
             item.key()
                 .is_some_and(|k| key_name(Delim::Paren, &text[k]) == "id")
         })
-        .map(|item| normalized(&text[item.value().span()]))
+        .map(|item| key_text(&text[item.value().span()]))
 }
 
 /// `other` merged into `base` (see the module's doc); or where they differ

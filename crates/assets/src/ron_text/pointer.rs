@@ -421,11 +421,12 @@ pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
             .iter()
             .position(|i| i.map_key.as_deref().and_then(unquoted) == Some(segment))
     };
-    let raw_name = segment.strip_prefix("r#").is_some_and(|rest| {
-        rest.bytes()
-            .next()
-            .is_some_and(super::is_raw_identifier_byte)
-    });
+    // A whole bare raw identifier, spaces around it too (`/ r#k`); a
+    // raw-named struct key (`r#Wall(1)`) is matched as a key.
+    let raw_name = segment
+        .trim()
+        .strip_prefix("r#")
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(super::is_raw_identifier_byte));
     if raw_name {
         by_quotes().or_else(|| exact.starts_with("r#").then(by_key).flatten())
     } else {
