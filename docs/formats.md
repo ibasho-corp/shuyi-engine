@@ -1614,7 +1614,10 @@ undoes to the same bytes; an `add` or a `remove` undoes to the same
 value, as a field put back goes last. Each undo names a map's key as
 the text writes it (`/'x'` for `/x`), checked by running the undos once
 on the text `apply` answers, so it names the entry its edit changed
-whatever a later edit of the list put beside it (`"x"` before `'x'`). When an edit fails, no edit is kept
+whatever a later edit of the list put beside it (`"x"` before `'x'`).
+The guard over every undo: `apply` runs the whole `inverse` on the text
+it answers, and refuses the edits (`AtEdit`, at the last) unless that
+gives back a text the `ron` crate reads as the first did. When an edit fails, no edit is kept
 and the error is `EditError::AtEdit`, with its index and why: a pointer
 that isn't one (`BadPointer`), one that names nothing (`NoValue`, with
 the deepest value it reached and what that holds: its fields, its keys or

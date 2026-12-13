@@ -133,6 +133,7 @@ pub fn apply(text: &str, edits: &[Edit]) -> Result<Applied, EditError> {
             one_value(value, header).map_err(at(index))?;
         }
     }
+    let original = text;
     let mut text = text.to_owned();
     let mut undo: Vec<Vec<Edit>> = Vec::with_capacity(edits.len());
     for (index, edit) in edits.iter().enumerate() {
@@ -147,8 +148,24 @@ pub fn apply(text: &str, edits: &[Edit]) -> Result<Applied, EditError> {
         text = next;
         undo.push(inverse);
     }
-    let inverse = undo.into_iter().rev().flatten().collect();
+    let inverse: Vec<Edit> = undo.into_iter().rev().flatten().collect();
+    // The guard over every undo, refused at the last edit.
+    gives_back(original, &text, &inverse).map_err(at(edits.len().saturating_sub(1)))?;
     Ok(Applied { text, inverse })
+}
+
+/// Whether `inverse`, run on `text`, gives back a text the `ron` crate
+/// reads as `original`: the guard that an edit list's undo undoes it.
+fn gives_back(original: &str, text: &str, inverse: &[Edit]) -> Result<(), EditError> {
+    let undone = replayed(text, inverse).ok();
+    let read = |t: &str| ::ron::from_str::<::ron::Value>(t).ok();
+    if undone.as_deref().and_then(read) == read(original) {
+        return Ok(());
+    }
+    Err(EditError::WrongKind {
+        pointer: String::new(),
+        message: "with the edits before it, its undo wouldn't give the text back".to_owned(),
+    })
 }
 
 /// `inverse`, the edits that undo one edit, each applied in turn from
@@ -162,26 +179,43 @@ fn pinned(text: &str, inverse: Vec<Edit>) -> Result<Vec<Edit>, EditError> {
     for edit in inverse {
         let root = parse(&text).map_err(EditError::Parse)?;
         let exact = |p: &Pointer| Pointer::of(root.exact_keys(p.segments()));
-        // A path an `add` or a `move` puts a value at keeps its last
-        // segment: the key it writes.
-        let place = |p: &Pointer| match p.segments().split_last() {
-            Some((last, before)) => {
-                let mut segments = root.exact_keys(before);
-                segments.push(last.clone());
-                Pointer::of(segments)
-            }
-            None => p.clone(),
-        };
         let edit = match edit {
             Edit::Replace { path, value } => Edit::replace(exact(&path), value),
-            Edit::Add { path, value } => Edit::add(place(&path), value),
+            Edit::Add { path, value } => Edit::add(placed(&root, &path), value),
             Edit::Remove { path } => Edit::remove(exact(&path)),
-            Edit::Move { from, path } => Edit::move_to(exact(&from), place(&path)),
+            Edit::Move { from, path } => {
+                // A move's `path` is read after `from` went: pin it there.
+                let from = exact(&from);
+                let gone = remove(&text, &from)?.text;
+                let after = parse(&gone).map_err(EditError::Parse)?;
+                Edit::move_to(from, placed(&after, &path))
+            }
         };
         text = apply_one(&text, &edit)?.0;
         out.push(edit);
     }
     Ok(out)
+}
+
+/// A path an `add` or a `move` puts a value at, its map keys before the
+/// last written as `root`'s text writes them; the last is the key it
+/// writes, and stays.
+fn placed(root: &Node, path: &Pointer) -> Pointer {
+    match path.segments().split_last() {
+        Some((last, before)) => {
+            let mut segments = root.exact_keys(before);
+            segments.push(last.clone());
+            Pointer::of(segments)
+        }
+        None => path.clone(),
+    }
+}
+
+/// `edits` applied to `text` in order, with no undo kept.
+fn replayed(text: &str, edits: &[Edit]) -> Result<String, EditError> {
+    edits
+        .iter()
+        .try_fold(text.to_owned(), |text, edit| Ok(apply_one(&text, edit)?.0))
 }
 
 /// One edit on `text`: the new text, and the edits that undo it, in order.

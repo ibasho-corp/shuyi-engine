@@ -766,6 +766,37 @@ fn an_undo_names_the_entry_its_edit_changed_whatever_comes_after() {
 }
 
 #[test]
+fn a_moves_undo_names_where_it_goes_after_what_it_moves_went() {
+    let text = "[{'x': [1]}, {\"x\": [2], 'x': []}]";
+    let applied = undoes(text, &[Edit::move_to(at("/1/x/0"), at("/0"))]);
+    assert_eq!(applied.text, "[2, {'x': [1]}, {\"x\": [], 'x': []}]");
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+    assert_eq!(applied.inverse, [Edit::move_to(at("/0"), at("/1/\"x\"/0"))]);
+}
+
+#[test]
+fn an_undo_that_wouldnt_give_the_text_back_is_refused() {
+    let back = |inverse: &[Edit]| super::gives_back("(a: 1)", "(a: 2)", inverse);
+    assert!(back(&[Edit::replace(at("/a"), "1")]).is_ok());
+    let e = back(&[]).unwrap_err();
+    assert!(
+        e.to_string()
+            .contains("its undo wouldn't give the text back"),
+        "{e}"
+    );
+    assert!(back(&[Edit::replace(at("/b"), "1")]).is_err());
+}
+
+#[test]
+fn a_field_named_some_or_like_its_struct_is_a_field() {
+    let applied = undoes("(a: (Some: 1, b: 2))", &[Edit::remove(at("/a/Some"))]);
+    assert_eq!(applied.text, "(a: (b: 2))");
+    let root = parse("(h: Hero(Hero: {'x': 1}))").unwrap();
+    let segments: Vec<String> = ["h", "Hero", "Hero", "x"].map(String::from).to_vec();
+    assert_eq!(root.exact_keys(&segments), ["h", "Hero", "Hero", "'x'"]);
+}
+
+#[test]
 fn restore_starts_at_the_deepest_value_that_holds_the_change() {
     let (old, new) = ("(a: [1])", "(a: [2])");
     let changed = 4..7;

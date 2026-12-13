@@ -98,9 +98,10 @@
 //! `replace` edits undo to the same bytes; the others undo to a text that
 //! reads as the same value, as a field added back goes last. An edit whose
 //! undo couldn't be checked to name what it left is refused. Each undo
-//! names a map's key as the text writes it (`/'x'` for `/x`), and `apply`
-//! runs the undos once on the text it answers, so they name the entry
-//! their edit changed whatever a later edit of the list put beside it.
+//! names a map's key as the text writes it (`/'x'` for `/x`; a move's
+//! destination as it reads after its source went), and `apply` runs the
+//! undos once on the text it answers: an edit list whose undo wouldn't
+//! give back a text the `ron` crate reads as the first is refused.
 //!
 //! ```
 //! use shuyi_assets::ron_text::{Edit, Pointer, apply};

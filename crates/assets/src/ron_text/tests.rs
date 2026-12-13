@@ -288,6 +288,7 @@ fn a_keys_text_keeps_what_is_in_its_strings_and_characters() {
         ("xr#\"a\" b\"#", "xr#\"a\"b\"#"),
         ("_r#\"a\" b\"#", "_r#\"a\"b\"#"),
         ("(a /* c */, b)", "(a,b)"),
+        ("(a/* c */,b// d\n)", "(a,b)"),
     ] {
         assert_eq!(key_text(key), text, "{key:?}");
     }

@@ -427,10 +427,20 @@ Deviations:
   writes it, checked by running the undos once on the answered text, so
   an undo of `/x` still names `'x'` after a later undo puts `'x'` back
   behind a `"x"`; a raw or byte string segment is a new key as written.
+- **From its sixth review**: a move's undo pins its destination as the
+  text reads after its source went. And the guard over the class:
+  `apply` runs the whole undo on its answer and refuses an edit list
+  whose undo wouldn't give back a text `ron` reads as the first, so an
+  undo that runs but restores the wrong value can't be answered.
+
+Guard: `gives_back` in `ron_text/edit.rs` runs every `apply`'s whole
+undo and refuses the edits unless it reads as the text did (tested by
+`an_undo_that_wouldnt_give_the_text_back_is_refused`), and the property
+`edits_give_ron_and_their_inverse_reads_as_the_text_did`.
 
 Follow-ups: 3773
 
-Size: 2,562 counted lines, the ticket's own split taken: the contract
+Size: 2,632 counted lines, the ticket's own split taken: the contract
 operation moved to 3773, and what is left is the pointers, the edits
 and their inverse, finished and tested, which can't land apart (every
 edit reads its place through a pointer, and the inverse is each edit's
