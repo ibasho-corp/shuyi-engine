@@ -334,4 +334,7 @@ crates' blocks than any `shuyi-ecs` one, so whoever lands second merges
 `main` and keeps both. 3475: both write `crates/cli/src/contract/flags.rs`
 and `docs/contract.md` (2107 one `--state` line each), whoever lands
 second keeps both. 3369 (#897) writes `.cargo/mutants.toml`, which 2107
-doesn't touch.
+doesn't touch. 1140 (#909): both write `tools/layers.ron`, `docs/modules.ron`,
+`docs/modules.md`, `tools/exhaustive.ron` and
+`tools/unestimated-tickets.txt`, each its own lines; whoever lands
+second keeps both.
