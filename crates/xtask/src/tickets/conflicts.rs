@@ -40,6 +40,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::footprint::{self, Footprint, Kind, PathEntry, ResourceEntry, Resources};
@@ -188,7 +189,7 @@ impl Precision {
 }
 
 /// Whether two tickets may run together, their score, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Verdict {
     pub together: bool,
     /// 1000 when a rule holds them apart.
@@ -505,7 +506,7 @@ pub fn pr_ticket(title: &str) -> Option<String> {
 }
 
 /// One pair's line of the report.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Row {
     pub a: String,
     /// A ticket, or an open PR (`#812`).
@@ -524,7 +525,7 @@ pub struct Row {
 }
 
 /// The report: the holds it used and every pair.
-#[derive(Debug, PartialEq, Eq, Serialize)]
+#[derive(Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Report {
     pub hold_at_permille: u16,
     pub hold_lift_permille: u32,
@@ -703,7 +704,7 @@ pub fn run(
     };
     let report = report(&tickets, &prs, &resources, precision.as_ref());
     let out = if json {
-        serde_json::to_string_pretty(&report).map_err(|e| e.to_string())? + "\n"
+        crate::ticket_commands::to_json(report)?
     } else {
         render(&report)
     };

@@ -40,6 +40,7 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::conflicts::overlap;
@@ -105,7 +106,9 @@ const FILLER: &[&str] = &[
 const BATCH: usize = 100;
 
 /// The kind of a doubt.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "kebab-case")]
 pub enum Kind {
     UsesWhatAnotherCreates,
@@ -126,11 +129,17 @@ impl Kind {
 }
 
 /// One doubt: its kind, the tickets it is about, and why.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema)]
 pub struct Doubt {
     pub kind: Kind,
     pub tickets: Vec<String>,
     pub evidence: String,
+}
+
+/// `tickets doubt --json`'s answer (ticket 3770): the doubts, sorted.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Report {
+    pub doubts: Vec<Doubt>,
 }
 
 /// A name and its qualifier: the path segment its span puts just before it
@@ -952,7 +961,7 @@ pub fn run(root: &Path, ids: &[String], json: bool) -> Result<(String, Vec<Strin
         found.retain(|d| d.tickets.iter().any(|t| ids.contains(t)));
     }
     let out = if json {
-        serde_json::to_string_pretty(&found).map_err(|e| e.to_string())? + "\n"
+        crate::ticket_commands::to_json(Report { doubts: found })?
     } else {
         render(&found)
     };

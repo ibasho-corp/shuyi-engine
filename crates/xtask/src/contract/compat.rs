@@ -13,6 +13,12 @@
 //!   field is required, an optional one becomes required, a value or a
 //!   variant goes, or it takes fewer types.
 //!
+//! - **A validated answer** ([`Side::Validated`], the ticket commands'
+//!   answers, ticket 3770): its reader may validate it against the
+//!   schema it knows, so only a new optional field passes. A type, a
+//!   value of an enum, a variant or a `required` name added or gone is a
+//!   break.
+//!
 //! Words that don't change the shape (`description`, `title`, `default`,
 //! `examples`) are ignored: a changed default is a `Behaviour:` line, not
 //! a break. Any other keyword that changed (`format`, `minimum`,
@@ -30,6 +36,9 @@ pub enum Side {
     Input,
     /// The client reads it.
     Answer,
+    /// The client reads it, and may validate it against the schema it
+    /// knows: only a new optional field keeps it valid.
+    Validated,
 }
 
 impl Side {
@@ -90,9 +99,15 @@ pub fn breaks_between(old: &BTreeMap<String, Value>, new: &BTreeMap<String, Valu
 /// Every break from `old` to `new`, the two versions of schema file
 /// `name`.
 pub fn breaks_in(name: &str, old: &Value, new: &Value) -> Vec<String> {
+    breaks_as(name, Side::of(name), old, new)
+}
+
+/// Every break from `old` to `new`, the two versions of schema file
+/// `name`, read as `side`.
+pub fn breaks_as(name: &str, side: Side, old: &Value, new: &Value) -> Vec<String> {
     let mut walk = Walk {
         name,
-        side: Side::of(name),
+        side,
         old_root: old,
         new_root: new,
         seen: HashSet::new(),
@@ -181,18 +196,19 @@ impl<'a> Walk<'a> {
     ) {
         match (types_of(old), types_of(new)) {
             (Some(o), Some(n)) => {
-                let (lost, why) = match self.side {
-                    Side::Answer => (
-                        n.difference(&o).cloned().collect::<Vec<_>>(),
-                        "it can now be",
-                    ),
-                    Side::Input => (
-                        o.difference(&n).cloned().collect::<Vec<_>>(),
-                        "it no longer takes",
-                    ),
+                let gained = n.difference(&o).cloned().collect::<Vec<_>>();
+                let lost = o.difference(&n).cloned().collect::<Vec<_>>();
+                let checks: &[(&Vec<String>, &str)] = match self.side {
+                    Side::Answer => &[(&gained, "it can now be")],
+                    Side::Input => &[(&lost, "it no longer takes")],
+                    Side::Validated => {
+                        &[(&gained, "it can now be"), (&lost, "it can no longer be")]
+                    }
                 };
-                if !lost.is_empty() {
-                    self.broke(path, format!("{why} {}", lost.join(", ")));
+                for (changed, why) in checks {
+                    if !changed.is_empty() {
+                        self.broke(path, format!("{why} {}", changed.join(", ")));
+                    }
                 }
             }
             (None, None) => {}
@@ -218,6 +234,14 @@ impl<'a> Walk<'a> {
                     .collect();
                 if !gone.is_empty() {
                     self.broke(path, format!("the value {} is gone", gone.join(", ")));
+                }
+                let added: Vec<String> = n
+                    .iter()
+                    .filter(|v| !o.contains(v))
+                    .map(ToString::to_string)
+                    .collect();
+                if self.side == Side::Validated && !added.is_empty() {
+                    self.broke(path, format!("the value {} is new", added.join(", ")));
                 }
             }
             (None, None) => {}
@@ -250,13 +274,17 @@ impl<'a> Walk<'a> {
             };
             let (was, is) = (old_required.contains(field), new_required.contains(field));
             match self.side {
-                Side::Answer if was && !is => self.broke(&at, "the field may now be absent"),
-                Side::Input if !was && is => self.broke(&at, "the field is now required"),
+                Side::Answer | Side::Validated if was && !is => {
+                    self.broke(&at, "the field may now be absent");
+                }
+                Side::Input | Side::Validated if !was && is => {
+                    self.broke(&at, "the field is now required");
+                }
                 _ => {}
             }
             self.node(&at, old_field, new_field);
         }
-        if self.side == Side::Input {
+        if matches!(self.side, Side::Input | Side::Validated) {
             for field in new_props.keys().filter(|f| !old_props.contains_key(*f)) {
                 if new_required.contains(field) {
                     self.broke(&join(path, field), "a new field is required");
@@ -287,7 +315,9 @@ impl<'a> Walk<'a> {
             .keys()
             .filter(|k| !old_variants.contains_key(*k))
         {
-            if self.side == Side::Answer && key == "type:null" {
+            if self.side == Side::Validated {
+                self.broke(path, format!("the variant {key} is new"));
+            } else if self.side == Side::Answer && key == "type:null" {
                 self.broke(path, "it can now be null");
             } else if old_kind == "allOf" {
                 self.broke(path, format!("a new part {key} is required"));

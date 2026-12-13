@@ -3554,6 +3554,7 @@ dependencies = [
  "insta",
  "pulldown-cmark",
  "ron",
+ "schemars",
  "serde",
  "serde_json",
  "serde_norway",

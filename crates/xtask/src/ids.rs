@@ -32,6 +32,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
@@ -272,6 +273,30 @@ pub struct Outcome {
     pub numbers: Vec<String>,
     pub warnings: Vec<String>,
     pub errors: Vec<String>,
+}
+
+/// Prints a run's outcome as `next-id` does, the form tools read
+/// (`docs/ticket-commands.md`, ticket 3770): one number a line on `stdout`
+/// and nothing else, each warning on `stderr` as `warning: …`. False when
+/// the numbers couldn't be printed, which `stderr` then says with them,
+/// as they are reserved.
+pub fn print(out: &Outcome, stdout: &mut impl Write, stderr: &mut impl Write) -> bool {
+    let printed = out
+        .numbers
+        .iter()
+        .all(|number| writeln!(stdout, "{number}").is_ok())
+        && stdout.flush().is_ok();
+    for warning in &out.warnings {
+        let _ = writeln!(stderr, "warning: {warning}");
+    }
+    if !printed {
+        let _ = writeln!(
+            stderr,
+            "error: the numbers could not be printed: {}",
+            out.numbers.join(", ")
+        );
+    }
+    printed
 }
 
 /// `next-id <kind> [--count <n>] [--dry-run]`: the next `count` numbers of

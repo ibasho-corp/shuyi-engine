@@ -18,6 +18,8 @@ serde_norway = "0.9"
 pulldown-cmark = { version = "0.13", default-features = false }
 # `check-layers`: `tools/layers.ron` and `cargo metadata`'s JSON.
 serde.workspace = true
+# The ticket commands' answers' JSON Schemas (`ticket-commands`, ticket 3770).
+schemars = { workspace = true, features = ["std"] }
 # `changes`: a previous entry of the feed is kept as it was written.
 serde_json = { version = "1", features = ["raw_value"] }
 ron = { workspace = true, features = ["std"] }

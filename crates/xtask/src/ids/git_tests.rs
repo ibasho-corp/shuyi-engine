@@ -480,3 +480,56 @@ fn a_name_with_non_ascii_bytes_is_read_from_main() {
     let paths = main_paths(&a).unwrap();
     assert!(IdKind::Adr.numbers(&paths).contains_key(&11), "{paths:?}");
 }
+
+#[test]
+fn next_id_prints_one_id_a_line_and_nothing_else() {
+    // Seeded 37xx tickets, no open PR: neither this checkout's
+    // reservations, its PRs nor a full block 37 change the answer
+    // (ticket 3770, `docs/ticket-commands.md`).
+    let remote = Remote::new("print");
+    let a = remote.clone_as("a");
+    for path in ["tickets/done/3701-a.md", "tickets/open/3702-b.md"] {
+        merge_to_main(&a, path);
+    }
+    git(&a, &["checkout", "-q", "-b", "ta2"]);
+    let out = next(&a, &no_prs(), &Kind::Ticket("37".into()), 3, false);
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    assert!(print(&out, &mut stdout, &mut stderr));
+    assert_eq!(String::from_utf8(stdout).unwrap(), "3703\n3704\n3705\n");
+    let stderr = String::from_utf8(stderr).unwrap();
+    assert!(
+        stderr.lines().all(|line| line.starts_with("warning: ")),
+        "{stderr}"
+    );
+}
+
+#[test]
+fn print_puts_warnings_on_stderr_and_says_when_stdout_fails() {
+    /// A stdout whose reader went away.
+    struct Closed;
+    impl std::io::Write for Closed {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let out = Outcome {
+        numbers: vec!["3703".to_owned()],
+        warnings: vec!["gh is not installed".to_owned()],
+        errors: Vec::new(),
+    };
+    let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+    assert!(print(&out, &mut stdout, &mut stderr));
+    assert_eq!(stdout, b"3703\n");
+    assert_eq!(stderr, b"warning: gh is not installed\n");
+
+    let mut stderr = Vec::new();
+    assert!(!print(&out, &mut Closed, &mut stderr));
+    let stderr = String::from_utf8(stderr).unwrap();
+    assert!(
+        stderr.ends_with("error: the numbers could not be printed: 3703\n"),
+        "{stderr}"
+    );
+}

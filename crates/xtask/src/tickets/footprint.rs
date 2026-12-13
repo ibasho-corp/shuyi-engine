@@ -26,6 +26,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::weights::{WEIGHTS, Weights};
@@ -94,7 +95,7 @@ pub struct Resource {
 }
 
 /// How two tickets touching a resource fare.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 pub enum Kind {
     /// They never run together.
     Exclusive,
@@ -276,7 +277,7 @@ impl Repo {
 }
 
 /// A ticket's predicted footprint.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Footprint {
     pub ticket: String,
     pub paths: Vec<PathEntry>,
@@ -286,7 +287,7 @@ pub struct Footprint {
 }
 
 /// A file (`a/b.rs`), a folder (`a/b/`) or a glob, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PathEntry {
     pub path: String,
     /// Not in the repository yet.
@@ -295,7 +296,7 @@ pub struct PathEntry {
 }
 
 /// A resource, its kind, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ResourceEntry {
     pub id: String,
     pub kind: Kind,
@@ -856,7 +857,7 @@ pub fn run(root: &Path, id: &str, json: bool) -> Result<(String, Vec<String>), S
     let (touches, body) = read_ticket(root, id)?;
     let footprint = predict(id, &touches, &body, &resources, &repo);
     let out = if json {
-        serde_json::to_string_pretty(&footprint).map_err(|e| e.to_string())? + "\n"
+        crate::ticket_commands::to_json(footprint)?
     } else {
         render(&footprint)
     };

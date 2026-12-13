@@ -1970,6 +1970,19 @@ jobs:
           title=$(bash scripts/pr-title.sh)
           bash scripts/pr-title.sh --notice "$title"
           cargo xtask docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+      # The ticket commands' answers keep to their schemas (ticket 3770): a
+      # break raises the command's version in a new file, and the PR's done
+      # ticket's notes say it on a `Ticket commands:` line. On a push, the
+      # files against the types alone.
+      - name: Check the ticket commands' schemas
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            title=$(bash scripts/pr-title.sh)
+            bash scripts/pr-title.sh --notice "$title"
+            cargo xtask ticket-commands --check --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+          else
+            cargo xtask ticket-commands --check --base HEAD
+          fi
       - name: Check Markdown links
         run: cargo xtask check-links
       # The sound replacement's footprint covers every file that names it

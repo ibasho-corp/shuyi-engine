@@ -1,0 +1,58 @@
+{
+  "$defs": {
+    "Doubt": {
+      "description": "One doubt: its kind, the tickets it is about, and why.",
+      "properties": {
+        "evidence": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "tickets": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "tickets",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    "Kind": {
+      "description": "The kind of a doubt.",
+      "enum": [
+        "uses-what-another-creates",
+        "planned-twice",
+        "blocker-may-be-false",
+        "second-word"
+      ],
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An answer: its schema's tag first, then the report's fields.",
+  "properties": {
+    "doubts": {
+      "items": {
+        "$ref": "#/$defs/Doubt"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "shuyi-tickets/doubt/v1",
+      "description": "`shuyi-tickets/<command>/v<N>`: the schema the answer keeps to.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "doubts"
+  ],
+  "title": "shuyi-tickets/doubt/v1",
+  "type": "object"
+}

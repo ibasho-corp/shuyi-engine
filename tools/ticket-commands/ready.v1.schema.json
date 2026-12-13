@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "Ready": {
+      "description": "A ready ticket.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "position": {
+          "description": "Its place in the order, from 1: the order `ready` prints.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rank": {
+          "description": "Its `rank:` field.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "roadmap_row": {
+          "description": "The line of the first `docs/ROADMAP.md` row naming it, from 1.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "position",
+        "rank",
+        "roadmap_row"
+      ],
+      "type": "object"
+    },
+    "Unread": {
+      "description": "The tickets that wait only on game tickets, which couldn't be read.",
+      "properties": {
+        "tickets": {
+          "items": {
+            "$ref": "#/$defs/Waiting"
+          },
+          "type": "array"
+        },
+        "why": {
+          "description": "Why the game's tickets couldn't be read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "why",
+        "tickets"
+      ],
+      "type": "object"
+    },
+    "Waiting": {
+      "description": "A ticket that isn't ready.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "reason": {
+          "description": "Why it isn't ready, as the text prints it (`after 2100`, `parked`).",
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "waits_for": {
+          "description": "The ids it waits for (`2100`, `game#1300`); none when it waits for\nsomething else (parked, in progress, the lint).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "waits_for",
+        "reason"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An answer: its schema's tag first, then the report's fields.",
+  "properties": {
+    "ready": {
+      "description": "The ready tickets, in the order a session takes them.",
+      "items": {
+        "$ref": "#/$defs/Ready"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "shuyi-tickets/ready/v1",
+      "description": "`shuyi-tickets/<command>/v<N>`: the schema the answer keeps to.",
+      "type": "string"
+    },
+    "unread": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Unread"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The tickets that wait only on game tickets, which couldn't be read:\nnot counted ready. Absent when there are none."
+    },
+    "waiting": {
+      "description": "With `--all`, the other open tickets and what each waits for.\nAbsent without `--all`.",
+      "items": {
+        "$ref": "#/$defs/Waiting"
+      },
+      "type": [
+        "array",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "schema",
+    "ready"
+  ],
+  "title": "shuyi-tickets/ready/v1",
+  "type": "object"
+}

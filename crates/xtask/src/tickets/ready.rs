@@ -13,6 +13,9 @@
 //!
 //! The order: a ticket with a `rank:` first, lower first; then by the first
 //! line of `docs/ROADMAP.md` whose ticket row names it; then by id.
+//!
+//! `--json` answers the same listing as a [`Report`], versioned as
+//! `crate::ticket_commands` says (ticket 3770).
 
 use std::cmp::Reverse;
 use std::fmt::Write as _;
@@ -20,6 +23,9 @@ use std::fs;
 use std::path::Path;
 
 use std::collections::HashSet;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use super::{
     Folder, GAME_PREFIX, GameSource, GameTickets, Ticket, game_ticket_ids, marks, release,
@@ -34,6 +40,13 @@ pub(super) struct Row<'a> {
     /// What it waits for (`after 2100, game#1300`, `in progress`), or
     /// `None` when it is ready.
     pub why: Option<String>,
+    /// The ids it waits for (`2100`, `game#1300`), none when it waits for
+    /// no ticket.
+    pub waits: Vec<&'a str>,
+    /// Its `rank:`.
+    pub rank: Option<u32>,
+    /// The line of the first `docs/ROADMAP.md` row naming it.
+    pub first_line: Option<usize>,
 }
 
 /// The listing: the ready tickets, those that wait only on game tickets
@@ -163,6 +176,9 @@ pub(super) fn ready<'a>(
             milestone: ticket.fields.milestone.as_deref().unwrap_or("none"),
             title: ticket.fields.title.as_deref().unwrap_or_default(),
             why,
+            waits,
+            rank: ticket.fields.rank,
+            first_line: first.get(id).copied(),
         };
         if row.why.is_none() {
             listing.ready.push(row);
@@ -217,13 +233,98 @@ pub(super) fn render(listing: &Listing, all: bool) -> String {
     text
 }
 
-/// `cargo xtask tickets ready`: the listing of `repo_root`'s tickets.
-pub fn run(repo_root: &Path, all: bool, game: &GameSource) -> Result<String, String> {
+/// `tickets ready --json`'s answer (ticket 3770): the listing, owned.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Report {
+    /// The ready tickets, in the order a session takes them.
+    pub ready: Vec<Ready>,
+    /// The tickets that wait only on game tickets, which couldn't be read:
+    /// not counted ready. Absent when there are none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unread: Option<Unread>,
+    /// With `--all`, the other open tickets and what each waits for.
+    /// Absent without `--all`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiting: Option<Vec<Waiting>>,
+}
+
+/// A ready ticket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Ready {
+    pub id: String,
+    pub title: String,
+    /// Its place in the order, from 1: the order `ready` prints.
+    pub position: u32,
+    /// Its `rank:` field.
+    pub rank: Option<u32>,
+    /// The line of the first `docs/ROADMAP.md` row naming it, from 1.
+    pub roadmap_row: Option<u32>,
+}
+
+/// A ticket that isn't ready.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Waiting {
+    pub id: String,
+    pub title: String,
+    /// The ids it waits for (`2100`, `game#1300`); none when it waits for
+    /// something else (parked, in progress, the lint).
+    pub waits_for: Vec<String>,
+    /// Why it isn't ready, as the text prints it (`after 2100`, `parked`).
+    pub reason: String,
+}
+
+/// The tickets that wait only on game tickets, which couldn't be read.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct Unread {
+    /// Why the game's tickets couldn't be read.
+    pub why: String,
+    pub tickets: Vec<Waiting>,
+}
+
+fn waiting(row: &Row) -> Waiting {
+    Waiting {
+        id: row.id.to_owned(),
+        title: row.title.to_owned(),
+        waits_for: row.waits.iter().map(|&id| id.to_owned()).collect(),
+        reason: row.why.clone().unwrap_or_default(),
+    }
+}
+
+/// The listing as `--json`'s report; the waiting tickets only with `all`.
+pub(super) fn report(listing: &Listing, all: bool) -> Report {
+    Report {
+        ready: listing
+            .ready
+            .iter()
+            .zip(1..)
+            .map(|(row, position)| Ready {
+                id: row.id.to_owned(),
+                title: row.title.to_owned(),
+                position,
+                rank: row.rank,
+                roadmap_row: row.first_line.and_then(|line| u32::try_from(line).ok()),
+            })
+            .collect(),
+        unread: listing.unread.as_ref().map(|(why, rows)| Unread {
+            why: why.clone(),
+            tickets: rows.iter().map(waiting).collect(),
+        }),
+        waiting: all.then(|| listing.waiting.iter().map(waiting).collect()),
+    }
+}
+
+/// `cargo xtask tickets ready [--json]`: the listing of `repo_root`'s
+/// tickets, as text or JSON.
+pub fn run(repo_root: &Path, all: bool, json: bool, game: &GameSource) -> Result<String, String> {
     let tickets = release::read_tickets(repo_root)?;
     let roadmap = fs::read_to_string(repo_root.join(release::ROADMAP))
         .map_err(|e| format!("{}: {e}", release::ROADMAP))?;
     let listing = ready(&tickets, &roadmap, all, || game_ticket_ids(game));
-    Ok(render(&listing, all))
+    if json {
+        crate::ticket_commands::to_json(report(&listing, all))
+    } else {
+        Ok(render(&listing, all))
+    }
 }
 
 #[cfg(test)]
@@ -455,6 +556,63 @@ mod tests {
         let tickets = [open("2100", "status: in-progress\n")];
         let listing = ready(&tickets, "", false, || unreachable!());
         assert_eq!(render(&listing, false), "No ticket is ready.\n");
+    }
+
+    #[test]
+    fn json_answers_the_listing_in_order_with_its_waits() {
+        let tickets = [
+            open("2100", "blocked_by: [\"game#1300\"]\n"),
+            open("2101", ""),
+            open("2102", "rank: 1\n"),
+            open("2103", "blocked_by: [\"2101\", \"game#1300\"]\n"),
+            open("2104", "status: in-progress\n"),
+        ];
+        let roadmap = "# R\n| 2101 | x |\n";
+        let unread = || GameTickets::Unavailable("gh: not logged in".to_owned());
+        let listing = ready(&tickets, roadmap, true, unread);
+        let answer = report(&listing, true);
+        let row = |id: &str, position, rank, roadmap_row| Ready {
+            id: id.to_owned(),
+            title: format!("Ticket {id}"),
+            position,
+            rank,
+            roadmap_row,
+        };
+        assert_eq!(
+            answer.ready,
+            [row("2102", 1, Some(1), None), row("2101", 2, None, Some(2))]
+        );
+        let waiting = |id: &str, waits_for: &[&str], reason: &str| Waiting {
+            id: id.to_owned(),
+            title: format!("Ticket {id}"),
+            waits_for: waits_for.iter().map(|&w| w.to_owned()).collect(),
+            reason: reason.to_owned(),
+        };
+        assert_eq!(
+            answer.unread,
+            Some(Unread {
+                why: "gh: not logged in".to_owned(),
+                tickets: vec![waiting("2100", &["game#1300"], "after game#1300")],
+            })
+        );
+        assert_eq!(
+            answer.waiting,
+            Some(vec![
+                waiting("2103", &["2101", "game#1300"], "after 2101, game#1300"),
+                waiting("2104", &[], "in progress"),
+            ])
+        );
+        // Without --all, no `waiting` at all, and the text is as it was.
+        let listing = ready(&tickets, roadmap, false, unread);
+        let short = report(&listing, false);
+        assert_eq!(short.waiting, None);
+        let text = crate::ticket_commands::to_json(short).unwrap();
+        assert!(
+            text.starts_with("{\n  \"schema\": \"shuyi-tickets/ready/v1\",\n"),
+            "{text}"
+        );
+        assert!(!text.contains("\"waiting\""), "{text}");
+        assert!(render(&listing, false).starts_with("2102  MVP  Ticket 2102\n"));
     }
 
     #[test]

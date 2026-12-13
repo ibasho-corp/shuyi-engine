@@ -195,8 +195,11 @@ that changes more than resolving its parents needs (ticket 2065).
   listed in `tools/moved-tickets.ron`; an open engine ticket writes them
   `crew#NNNN`, and the ticket lint fails a bare one.
 - Shuyi Crew reaches the engine through commands the engine owns
-  (`cargo xtask tickets footprint|conflicts|doubt`, `cargo xtask
-  next-id`). A request from Shuyi Crew becomes a ticket here, as a
+  (`cargo xtask tickets ready|footprint|conflicts|doubt`, `cargo xtask
+  next-id`), whose answers are versioned as
+  [`docs/ticket-commands.md`](docs/ticket-commands.md) says: a break
+  raises a command's version and needs a `Ticket commands:` line
+  (ADR-0211). A request from Shuyi Crew becomes a ticket here, as a
   request from the game does (the `write-ticket` skill).
 - Rule 12 is about other people's projects, not ours: a ticket may say
   what Shuyi Crew should change, but never waits on it.
