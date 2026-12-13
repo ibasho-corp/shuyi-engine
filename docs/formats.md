@@ -138,7 +138,8 @@ And for the script sandbox: any text compiles and runs within its
 panic, a stack overflow or a hang.
 
 And for lockstep's messages: any bytes from a peer are a message or a
-`WireError`, never a panic, nested no deeper than RON's limit of 128; a
+`WireError`, never a panic, nested no deeper than the form's limit of 128
+(ADR-0218); a
 session that reads them goes on, or stops with why, the same each time,
 holding no more than `MAX_AHEAD` turns ahead of its own and no turn longer
 than `MAX_TURN`.

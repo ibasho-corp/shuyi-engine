@@ -186,14 +186,13 @@ impl Compound<'_> {
         Ok(())
     }
 
-    fn end(self) -> Result<(), FormError> {
+    fn finish(self) {
         if let Some((at, count)) = self.count {
             self.writer.out[at..at + 4].copy_from_slice(&count.to_le_bytes());
             let needs = at + 4 + count as usize;
             self.writer.needs = self.writer.needs.max(needs);
         }
         self.writer.leave();
-        Ok(())
     }
 }
 
@@ -207,7 +206,8 @@ impl ser::SerializeSeq for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 
@@ -220,7 +220,8 @@ impl ser::SerializeTuple for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 
@@ -233,7 +234,8 @@ impl ser::SerializeTupleStruct for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 
@@ -246,7 +248,8 @@ impl ser::SerializeTupleVariant for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 
@@ -264,7 +267,8 @@ impl ser::SerializeMap for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 
@@ -288,7 +292,8 @@ impl ser::SerializeStruct for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 
@@ -309,7 +314,8 @@ impl ser::SerializeStructVariant for Compound<'_> {
     }
 
     fn end(self) -> Result<(), FormError> {
-        Compound::end(self)
+        self.finish();
+        Ok(())
     }
 }
 

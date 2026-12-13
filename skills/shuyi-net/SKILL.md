@@ -50,7 +50,10 @@ Today a game tests its online play on the in-memory network
 3. **The state is `Serialize`**, for `shuyi_core::state_hash`, the same
    on every machine when its maps are ordered.
 4. **Commands are serde** (`Serialize`, `Deserialize`), `Clone`: they
-   cross the network in RON, as a record keeps them.
+   cross the network in a binary form of the engine's own, by their type
+   alone. So a command holds no float, skips no field
+   (`skip_serializing_if`) and is no untagged enum: one that does is
+   refused before it is played (`CommandError::Unencodable`).
 5. **The game says whose turn it is**: a `fn(&Rules) -> Seat`, each
    player a seat from 0.
 

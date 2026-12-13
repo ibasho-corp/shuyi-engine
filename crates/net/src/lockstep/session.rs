@@ -15,7 +15,8 @@ use crate::transport::{PeerId, Transport};
 /// peers' as they come, in the same order on every end.
 ///
 /// The rules are `Serialize` for their [`state_hash`], and their commands
-/// cross the network as RON. The game says whose turn it is with a
+/// cross the network in lockstep's binary form ([`wire`](super::wire)).
+/// The game says whose turn it is with a
 /// `fn(&R) -> Seat`; a peer that plays out of turn, a command the rules
 /// here refuse, or a state that hashes otherwise, is a [`Desync`].
 ///
