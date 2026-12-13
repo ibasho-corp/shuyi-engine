@@ -119,5 +119,6 @@ None.
 - Coordinated: intent sent to the sessions of 3952, 2420, 2644, 3785, 3297, 3773, 2177, 3819, 2179, 3781, 3371 and 3787
 - Coordinated: 3773 (#919 and this PR share mcp.rs, schemas, contract.md, the book, `shuyi-test` and the tool list's budget, on different lines; the second to land merges main, regenerates the schemas, replaces its own fingerprint line and reruns the budget test)
 - Coordinated: 3785 (shares mcp.rs, host.rs, schemas, contract.md and the budget; this PR lands first, 3785 merges after)
+- Coordinated: 3781 (shares host.rs's `step` and docs/contract.md; this PR lands first, and 3781's `play -> Result` answers before the `until` runs)
 - Coordinated: 3952 (both edit docs/contract.md, different sections)
 - Follow-ups: none
