@@ -15,6 +15,7 @@
 - **Extended by [ADR-0015](0015-real-time-strategy-at-scale-command-sims-columns-flow-fields-and-ai-in-layers.md):** (lockstep over a tick game)
 - **Extended by [ADR-0051](0051-stamped-records-the-engine-version-the-games-word-and-a-fingerprint-of-the-content-and-the-tools-refuse-a-mismatch.md):** §2 (the handshake's hash of the loaded content)
 - **Amended by [ADR-0155](0155-real-time-rooms-a-server-broadcasts-each-steps-inputs.md):** §1 (the Transport row's order, and server-authoritative input broadcast as the first sync model for ticks), §5 (a systemd service on a free host beside Docker images), §6 (real time over WebSocket in the browser is built now, not left to 1147)
+- **Extended by [ADR-0215](0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md):** §1–§2 and §4 (lockstep for turn games, its handshake, its desync and its commit-reveal, built)
 <!-- /changed-by -->
 
 ## Context

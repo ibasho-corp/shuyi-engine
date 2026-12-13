@@ -775,7 +775,7 @@ is done.
 | 2338 | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
 | 2224 (done) | Proportional fonts: an ADR for text off the cell grid, a font kind of its own, and BMFont read directly |
 | 3804 (done) | TTF and OTF baked by the font tools: `font-atlas --px` for cells, and `text-font` for proportional fonts (after 2224) |
-| 2334 | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
+| 2334 (done) | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
 | 3296 | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
 | 3297 | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
 | 2339 | Screen transition looks: fade, wipe and dissolve, on every painter |
@@ -828,7 +828,7 @@ is done.
 | 2109 (done) | Ease curves in integers, and tweens drawn from the time alone |
 | 2114 (done) | RNG helpers: ranges, chances, picks, shuffles, bags, named streams and forks |
 | 2115 (done) | Timers in steps or turns |
-| 2117 | Eight-way moves with a corner rule, and point-to-point A* in the grid kit |
+| 2117 (done) | Eight-way moves with a corner rule, and point-to-point A* in the grid kit |
 | 2112 (done) | A level solver: breadth-first search over any `TurnRules` game |
 | 2150 (done) | The level solver in the tutorial, the book and the test skill (after 2112) |
 | 2113 | Search bots: minimax and MCTS over any `TurnRules` game, sliced by work units (after 2125, 2112 and 3009) |
