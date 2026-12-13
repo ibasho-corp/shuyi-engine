@@ -93,7 +93,7 @@ jobs:
       - name: Set up Binaryen
         if: inputs.target == 'web'
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get install -y --no-install-recommends binaryen
           wasm-opt --version
       - name: Set up Rust

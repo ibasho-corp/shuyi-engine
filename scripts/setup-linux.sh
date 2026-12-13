@@ -36,12 +36,16 @@ if command -v apt-get > /dev/null; then
   has() { dpkg-query -W -f '${Status}' "$1" 2> /dev/null | grep -q 'install ok installed'; }
   # Up to three tries: at a new container's first boot, the image's own
   # start-up work can touch apt's cache while it downloads (engine ticket
-  # 2094), and a later try passes.
+  # 2094), and a later try passes. A source that fails the update, such as
+  # the runner image's packages.microsoft.com (engine ticket 3952), only
+  # warns: apt still refreshed the others, and the install says what is
+  # really missing.
   add() {
     local try
     for try in 1 2 3; do
-      if as_root apt-get update &&
-        as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"; then
+      as_root apt-get update ||
+        echo "setup-linux: apt-get update failed for some source (above); installing from the lists it could refresh" >&2
+      if as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "$@"; then
         return 0
       fi
       if [ "$try" -lt 3 ]; then

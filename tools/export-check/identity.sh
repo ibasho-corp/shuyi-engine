@@ -54,7 +54,7 @@ case "$target" in
     if ! command -v desktop-file-validate > /dev/null; then
       as_root=""
       if [ "$(id -u)" != 0 ]; then as_root=sudo; fi
-      $as_root apt-get update -qq
+      $as_root apt-get update -qq || echo "identity: apt-get update failed for some source; installing anyway" >&2
       $as_root env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends desktop-file-utils
     fi
     desktop-file-validate "$out/$folder/share/applications/$id.desktop"

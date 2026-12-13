@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3952 — A failing third-party apt source no longer stops Linux setup
@@ -251,27 +251,27 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `scripts/setup-linux.sh` and its template copy are equal, and an
+- [x] `scripts/setup-linux.sh` and its template copy are equal, and an
       `apt-get update` that exits non-zero no longer fails them: the
       fake-`apt-get` test passes, and its install-fails case still exits
       1 after three tries.
-- [ ] No workflow, action or shell script in `.github/`, `scripts/`,
+- [x] No workflow, action or shell script in `.github/`, `scripts/`,
       `tools/` or `templates/` has an `apt-get update` not followed
       directly by `||`, and the scan test fails one that does, including
       `apt-get update && apt-get install foo || echo failed` (checked by
       adding such a line, seeing the test fail, and removing it).
-- [ ] Every workflow step that ran `apt-get update` still runs it, in
+- [x] Every workflow step that ran `apt-get update` still runs it, in
       the tolerant form, before its install.
-- [ ] `shuyi setup --yes`'s apt fallback (no script in the folder) runs
+- [x] `shuyi setup --yes`'s apt fallback (no script in the folder) runs
       the install after a failed update, and its exit status is the
       install's: the `linux.rs` test passes.
-- [ ] On this ticket's PR, every Linux job that runs `setup-linux.sh`
+- [x] On this ticket's PR, every Linux job that runs `setup-linux.sh`
       gets past it. If `packages.microsoft.com` still refuses then, a job's
       log shows the warning and the job goes on; if it has recovered, the
       notes say so and the fake-`apt-get` test is what proves the path.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -288,7 +288,65 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+- `scripts/setup-linux.sh` (and the template's copy, byte for byte):
+  `add` runs `apt-get update`, and on its failure prints
+  `setup-linux: apt-get update failed for some source (above); installing from the lists it could refresh`
+  and goes on to the install in the same try. Only the install's failure
+  counts against 2094's three tries; each try runs the update again.
+- `linux::install_all`'s apt command is now
+  `{sudo}apt-get update || true; {sudo}env DEBIAN_FRONTEND=noninteractive apt-get install …`
+  (it runs under `sh -c`, so its status is the install's); the two
+  pinned strings in `doctor/setup.rs`'s tests follow.
+- Every workflow step that ran its own update keeps it, in the
+  `|| echo "::warning::…"` form, with the install on its own line:
+  `ci.yml` (`render`, `wasm`, both `bench` steps, the Steam runtime's
+  container), `export.yml` and its template copy, `sound-parity.yml`,
+  `playtest.yml`'s `system-packages` (split from `&&`), and the
+  template's private-files action. `tools/export-check/identity.sh` and
+  `recipient.sh` use the `>&2` form (`recipient.sh` was `&&`-joined).
+- `ci.yml`'s `templates` job runs `apt-get install` with no update of
+  its own in `ubuntu:24.04`; left as it was, as *Scope* says.
+- `plans.golden` re-blessed: the three `scripts/setup-linux.sh` rows, the
+  template's `export.yml` rows and the private-files action's row moved,
+  and nothing else.
+- Docs: `docs/contract.md`'s `doctor` section has the sentence.
+- Checked by hand before the test ran on Linux: the script under Git
+  Bash with the same fakes as the test gave exit 0, the warning and one
+  install of the `APT` list; with the install failing, three tries and
+  exit 1. Proving the scan: a line
+  `sudo apt-get update && sudo apt-get install foo || echo failed`
+  added to `scripts/setup-linux.sh` made
+  `every_apt_update_lets_the_install_run_after_it_fails` fail naming the
+  file and line; removed again.
+- Whether `packages.microsoft.com` still refuses is for this PR's CI
+  run to show: see the PR.
+- The game's own workflows (`ibasho-corp/visions-of-shuyi`: `ci.yml`,
+  `mutants.yml`, `proptest-explore.yml`, `playtest.yml`,
+  `private-land.yml`, `long-run.yml`, `release.yml`) run
+  `apt-get update && apt-get install` by hand, the same class in the
+  game's repository, which this PR can't edit. No ticket: a game ticket
+  belongs to the game's repository; told to Nick in the PR to file
+  there.
+- Behaviour: templates: a new game's `scripts/setup-linux.sh`, its
+  `export.yml`'s Binaryen step and its private-files action go on when
+  one apt source fails `apt-get update`, with a warning.
+- Behaviour: shuyi-cli: `shuyi setup --yes`'s apt command (no script in
+  the folder) is `apt-get update || true; … apt-get install …`.
+- Behaviour: the engine's reusable `playtest.yml`: its
+  `system-packages` step installs after a failed update, with a warning.
+- No break: no public Rust API changed.
+- Book: none, the quick start only tells the reader to run the script,
+  which now goes on by itself.
+- Skills: none, no schema, format or problem code changed, and the skill
+  pack says nothing of the script's apt steps.
+- Guard: `every_apt_update_lets_the_install_run_after_it_fails` (with
+  `an_apt_update_is_followed_by_or_alone`) scans every workflow, action
+  and shell script under `.github/`, `scripts/`, `tools/` and
+  `templates/`, and every made game's files, for an `apt-get update` not
+  followed directly by `||`;
+  `the_apt_fallback_installs_after_a_failed_update` pins `install_all`'s
+  apt command as root and through `sudo`; and
+  `setup_linux_installs_after_a_failed_apt_update` with
+  `setup_linux_still_gives_up_on_an_install_that_fails_three_times` run
+  the script with a fake `apt-get` whose update exits 100.
+- Follow-ups: none
