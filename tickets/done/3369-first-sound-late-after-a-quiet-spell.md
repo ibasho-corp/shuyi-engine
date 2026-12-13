@@ -203,6 +203,10 @@ are held too, beyond the music's that the ticket names (rule 14). The probe's
 `firsts` line reads its moments on the scenario's clock, which starts after
 the output opens: an earlier moment is written below 0.
 
+**Size.** About 1,040 counted lines after the review's fixes. Where it would
+split: the measure (`Firsts`, `Output::firsts`, the probe's `firsts` line) apart
+from the fix (the stall watch's allowance, `Remote::reached` and the clocks).
+
 Follow-ups: 3370
 Guard: `the_musics_clock_waits_for_an_output_that_calls_back_late` (the in-house backend under the player, its callback first called two seconds after the play) and `the_clocks_of_a_play_wait_until_it_reaches_the_output` and `a_voice_ends_its_length_after_it_reached_the_output` (each clock the player keeps from a play) fail if a clock runs before the output took the play, and `the_later_of_two_tracks_waiting_for_the_output_is_the_one_playing` if a crossfade's order is lost to it; `one_late_callback_is_no_playing` fails if a late first callback keeps a dead device from being given up; `a_stream_waits_longer_for_its_first_callback_on_windows` fails if a stream with no callback yet is rebuilt at half a second on Windows; the platform-facts entry names them.
 Game: nothing to adopt, no API the game calls changed; its next pin move brings the clocks and the allowance.
