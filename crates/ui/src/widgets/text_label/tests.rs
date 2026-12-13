@@ -112,3 +112,55 @@ fn an_outline_and_a_shadow_are_drawn_inside_the_rect() {
     let short = painted("AV", Rect::new(20, 10, 30, 10), style);
     assert_eq!(short.texts(), []);
 }
+
+#[test]
+fn a_shadow_up_and_left_moves_the_glyphs_down_and_right() {
+    let black = Rgb::new(0, 0, 0);
+    // An outline, a shadow 1 left and 2 up: the glyphs start 2 right and 3
+    // down in the rect, and need 8 + 3 + 1 pixels down.
+    let style = |s: &mut TextStyle| {
+        s.outline = Some(black);
+        s.shadow = Some(Shadow::new(black, -1, -2));
+    };
+    let buf = painted("A", Rect::new(20, 10, 30, 12), style);
+    let glyph = buf.sprites().last().map(|s| s.dest);
+    assert_eq!(glyph, Some(Rect::new(22, 13, 4, 6)));
+    assert!(!buf.texts()[0].cut);
+    let short = painted("A", Rect::new(20, 10, 30, 11), style);
+    assert_eq!(short.texts(), []);
+}
+
+#[test]
+fn a_shadow_further_down_needs_its_rows() {
+    let black = Rgb::new(0, 0, 0);
+    let style = |s: &mut TextStyle| {
+        s.outline = Some(black);
+        s.shadow = Some(Shadow::new(black, 0, 2));
+    };
+    // A line of 8, the outline's row above and below, and 2 more below.
+    assert_eq!(painted("A", Rect::new(0, 0, 30, 11), style).texts(), []);
+    let buf = painted("A", Rect::new(0, 0, 30, 12), style);
+    assert!(!buf.texts()[0].cut);
+}
+
+#[test]
+fn a_rect_the_outline_leaves_no_width_in_draws_nothing() {
+    let outlined = |s: &mut TextStyle| s.outline = Some(Rgb::new(0, 0, 0));
+    let buf = painted("A", Rect::new(0, 0, 2, 30), outlined);
+    assert_eq!(buf.sprites(), []);
+    assert_eq!(buf.texts(), []);
+}
+
+#[test]
+fn a_font_of_no_line_height_keeps_the_styles_lines() {
+    let mut ctx = crate::toy::ctx();
+    let mut font = test_font::font();
+    font.line_height = 0;
+    let mut fonts = shuyi_assets::font::FontTable::new();
+    let id = fonts.insert(test_font::ID, font, &test_font::images()).unwrap();
+    ctx.game.fonts = fonts;
+    let mut buf = buf();
+    let label = TextLabel::new(Label::Text("AB".into()), TextStyle::new(id));
+    assert!(label.paint(&ctx, &mut buf, Rect::new(0, 0, 80, 8)).is_some());
+    assert_eq!(buf.sprites().len(), 2);
+}
