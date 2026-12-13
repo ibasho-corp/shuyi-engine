@@ -57,10 +57,9 @@ None.
     picture, so it is not text and not a text key. **Either order with
     2338:** if 2338 isn't done, leave the field out, and 2235
     (nine-slices in a data file, after 2338) adds it;
-  - **Either order with 3296:** if 3296 is done, `Text` takes an
-    optional `font` (an id in `GameData::fonts`, 2334) and is drawn as
-    3296's `TextLabel` in a layout in pixels; if not, 3296 adds the
-    field;
+  - **From 3296 (done):** `Text` takes an optional `font` (an id in
+    `GameData::fonts`, 2334) and is drawn as `widgets::TextLabel` in a
+    layout in pixels;
   - **From 2347 (done, ADR-0122):** a `Text` node paints its text with
     `Ctx::label_styled` and `GlyphBuffer::print_styled` (colours from
     `Palette::text_colors_on`), so a `{Confirm}` in it gets the key
@@ -141,8 +140,8 @@ None.
 3. Add reload, the reachability check in `shuyi check`, and a
    `check-keys` test over a `.ui.ron` in a game's asset folder.
 4. Move that screen over.
-5. Do the either-order parts whose tickets are done: 3296's `font`,
-   2338's `frame`, 2347's styled text, 3218's typed values for
+5. Add 3296's `font`, and do the either-order parts whose tickets are
+   done: 2338's `frame`, 2347's styled text, 3218's typed values for
    `set_arg`, 2351's test over the engine's `.ui.ron` keys, and the
    moved screen's folder in the root `shuyi.ron` (2006, done).
 6. Run the gates.

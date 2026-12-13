@@ -673,12 +673,12 @@ fn text_runs_match_their_reference() {
     let mut fonts = FontTable::new();
     let boxes = fonts.insert("fonts/boxes", font, &table).unwrap();
     let cells = fonts.insert_cells("fonts/tiny", &atlas, table.id(RUN_CELLS).unwrap());
-    let read = |path: &str| match path {
+    let file = |path: &str| match path {
         RUN_PAGE => Some(page_png.clone()),
         RUN_CELLS => Some(atlas_png.clone()),
         _ => None,
     };
-    let painter = Painter::new(atlas.clone(), &atlas_png, &table, read, CLEAR).unwrap();
+    let painter = Painter::new(atlas.clone(), &atlas_png, &table, file, CLEAR).unwrap();
     let ground = Rgb::new(40, 60, 120);
     let mut buf = GlyphBuffer::new(12, 6, Cell::new(' ', ground, ground));
     let (gold, black, red) = (
@@ -708,7 +708,10 @@ fn text_runs_match_their_reference() {
         (cells, "AA?A", (4, 64), in_cells),
     ];
     for (font, text, at, style) in runs {
-        assert!(buf.add_text(face(font), text, at, &style).is_some(), "{text}");
+        assert!(
+            buf.add_text(face(font), text, at, &style).is_some(),
+            "{text}"
+        );
     }
     assert_eq!(buf.texts().len(), 5);
     assert!(buf.texts().iter().all(|run| !run.cut));

@@ -34,7 +34,9 @@ fn a_key_is_drawn_in_the_players_language() {
     let (ctx, id) = ctx();
     let label = TextLabel::new(Label::key("layout_picker.legend.move"), TextStyle::new(id));
     let mut buf = buf();
-    let run = label.paint(&ctx, &mut buf, Rect::new(0, 0, 80, 16)).unwrap();
+    let run = label
+        .paint(&ctx, &mut buf, Rect::new(0, 0, 80, 16))
+        .unwrap();
     let drawn = &buf.texts()[run.index()];
     // The toy's English for the key.
     assert_eq!(drawn.text, "move");
@@ -51,7 +53,9 @@ fn a_rect_too_short_for_its_lines_keeps_those_that_fit() {
     let tops: Vec<i32> = buf.sprites().iter().map(|s| s.dest.y).collect();
     assert_eq!(tops, [2, 2, 10, 10]);
     // The style's own limit, if smaller, is kept.
-    let one = painted("AB AB AB", Rect::new(4, 2, 12, 20), |s| s.max_lines = Some(1));
+    let one = painted("AB AB AB", Rect::new(4, 2, 12, 20), |s| {
+        s.max_lines = Some(1);
+    });
     assert_eq!(one.sprites().len(), 2);
 }
 
@@ -73,15 +77,15 @@ fn a_font_the_table_lacks_draws_nothing() {
     let mut buf = buf();
     let label = TextLabel::new(Label::Text("AB".into()), TextStyle::new(id));
     assert_eq!(label.paint(&ctx, &mut buf, Rect::new(0, 0, 80, 64)), None);
-    assert!(buf.sprites().is_empty());
-    assert!(buf.texts().is_empty());
+    assert_eq!(buf.sprites(), []);
+    assert_eq!(buf.texts(), []);
 }
 
 #[test]
 fn a_rect_too_small_for_a_line_draws_nothing() {
     let buf = painted("AB", Rect::new(0, 0, 80, 7), |_| ());
-    assert!(buf.sprites().is_empty());
-    assert!(buf.texts().is_empty());
+    assert_eq!(buf.sprites(), []);
+    assert_eq!(buf.texts(), []);
 }
 
 #[test]
@@ -96,11 +100,15 @@ fn an_outline_and_a_shadow_are_drawn_inside_the_rect() {
     let buf = painted("AV", rect, style);
     let run = &buf.texts()[0];
     assert!(!run.cut);
-    assert!(rect.intersect(&run.rect) == Some(run.rect), "{:?}", run.rect);
+    assert!(
+        rect.intersect(&run.rect) == Some(run.rect),
+        "{:?}",
+        run.rect
+    );
     // The glyphs start a pixel in, past the outline.
     let glyph = buf.sprites().last().map(|s| s.dest);
     assert_eq!(glyph, Some(Rect::new(25, 11, 4, 6)));
     // A pixel shorter, and nothing fits.
     let short = painted("AV", Rect::new(20, 10, 30, 10), style);
-    assert!(short.texts().is_empty());
+    assert_eq!(short.texts(), []);
 }

@@ -18,7 +18,7 @@ pub use ask::{AnswerView, Ask, AskView};
 pub use list::{ListCursor, Scroll};
 pub use menu::{Menu, MenuEvent, MenuItem, MenuItemView, MenuView};
 pub use name_entry::{NameBox, NameEntry, NameEvent, NameRules};
-pub use text_label::TextLabel;
 pub use shuyi_assets::text::{
     clip_cells, column_width, pad_cells, pad_cells_left, word_wrap, wrap_hanging,
 };
+pub use text_label::TextLabel;

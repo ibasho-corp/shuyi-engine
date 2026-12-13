@@ -298,7 +298,12 @@ mod tests {
         // moving 6 pixels, lines 8 apart.
         let mut font = ProportionalFont::new(8);
         font.pages = vec!["title_0.png".into()];
-        let o = ImageRect { x: 0, y: 0, w: 5, h: 7 };
+        let o = ImageRect {
+            x: 0,
+            y: 0,
+            w: 5,
+            h: 7,
+        };
         font.glyphs.insert('o', Glyph::new(0, o, 6));
         let images = ImageTable::new([("fonts/title_0.png", ImageInfo::new(16, 8))].into());
         let mut fonts = FontTable::new();

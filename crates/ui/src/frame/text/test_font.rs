@@ -70,7 +70,10 @@ pub(crate) fn page_bits() -> Vec<u8> {
 
 /// The image table with the page.
 pub(crate) fn images() -> ImageTable {
-    ImageTable::new(BTreeMap::from([(PAGE, ImageInfo::new(u32::from(PAGE_SIZE.0), u32::from(PAGE_SIZE.1)))]))
+    ImageTable::new(BTreeMap::from([(
+        PAGE,
+        ImageInfo::new(u32::from(PAGE_SIZE.0), u32::from(PAGE_SIZE.1)),
+    )]))
 }
 
 /// The font table with the font as [`ID`], and the font's id.

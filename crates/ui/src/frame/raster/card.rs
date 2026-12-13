@@ -50,9 +50,7 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::rc::Rc;
 
-use shuyi_assets::font::{
-    CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, FontTable, InkBox,
-};
+use shuyi_assets::font::{CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, FontTable, InkBox};
 use shuyi_assets::image::{ImageId, ImageInfo, ImageTable};
 use shuyi_assets::lighting::Light;
 
