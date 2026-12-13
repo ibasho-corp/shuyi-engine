@@ -1021,3 +1021,29 @@ fn every_command_to_a_voice_goes_through_what_keeps_it() {
         assert_eq!(backend.matches(call).count(), times, "{call}");
     }
 }
+
+/// A play would overtake a stop still kept, were the queue to find room between
+/// the two: it waits its turn like any later command, refused and said, and goes
+/// once what was kept has gone.
+#[test]
+fn a_play_is_refused_while_a_command_sent_before_it_is_kept() {
+    let (mut backend, mut side) = backend();
+    let clip = effect(&mut backend, &wav(100));
+    let playing = backend.play(&clip, 1.0, true);
+    assert_eq!(left(&mut side, 1), [1]);
+    fill_queue(&mut backend, playing);
+    backend.stop_playing(playing);
+    assert_eq!(backend.play(&clip, 1.0, true), None);
+    assert_eq!(backend.said, [QUEUE_FULL]);
+    let track = stream(wav(4));
+    assert_eq!(backend.play(&track, 1.0, false), None, "a track the same");
+    assert_eq!(backend.said, [QUEUE_FULL, QUEUE_FULL]);
+    left(&mut side, 1);
+    let again = backend.play(&clip, 1.0, true);
+    assert!(again.is_some(), "the stop went first, then the play");
+    assert_eq!(
+        left(&mut side, 2),
+        [1, 2],
+        "the old voice stopped, the new one plays"
+    );
+}

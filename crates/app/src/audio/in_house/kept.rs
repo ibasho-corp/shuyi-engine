@@ -1,4 +1,4 @@
-//! What the mixer's queue refused, kept to be sent once it has room (ticket 3371).
+//! What the mixer's queue refused, kept to be sent once it has room.
 //!
 //! The queue fills only while no callback drains it: before a device's first
 //! callback, or while the output is held. A stop, a pause or a resume lost then

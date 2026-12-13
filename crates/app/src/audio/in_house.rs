@@ -7,7 +7,7 @@
 //!
 //! - **Commands** go as words through the mixer's own queue ([`Remote`]). A stop, a
 //!   pause, a resume or a volume the queue has no room for, before a device's first
-//!   callback, waits here and goes first once it has (`kept`, ticket 3371).
+//!   callback, waits here and goes first once it has (`kept`).
 //! - **Sounds and streams** go through a hand-over of boxes, which the callback fills
 //!   in and sends back to be freed here: it allocates and frees nothing. This side
 //!   names their places ([`Remote::reserve_sound`]), so nothing waits on the audio
@@ -84,6 +84,10 @@ const DEFAULT_RATE: u32 = 44_100;
 /// every program that plays on it, and neither there nor on Linux was a hold
 /// measured.
 const ASKS_THE_RATE: bool = !cfg!(windows);
+
+/// What a play is told while a stop, a pause or a volume sent before it still
+/// waits for room in the queue.
+const QUEUE_FULL: &str = "the sound queue is full: a sound was skipped";
 
 /// What a file of none of the kinds is told.
 const UNREAD: &str = "not a readable OGG, WAV, FLAC or MP3 file";
@@ -629,7 +633,7 @@ struct Engine {
     back: HandOut<Job>,
     /// How many boxes are away.
     away: usize,
-    /// What the queue refused, sent first once it has room (ticket 3371).
+    /// What the queue refused, sent first once it has room.
     kept: kept::Queue<VoiceId>,
     live: VecDeque<Live>,
     feedings: Feedings,
@@ -709,10 +713,21 @@ impl Engine {
         self.kept.send(command, |command| deliver(remote, command));
     }
 
-    /// Sends what was kept, as far as the queue has room.
-    fn flush(&mut self) {
+    /// Sends what was kept, as far as the queue has room: whether nothing is kept
+    /// now.
+    fn flush(&mut self) -> bool {
         let remote = &self.remote;
-        self.kept.flush(|command| deliver(remote, command));
+        self.kept.flush(|command| deliver(remote, command))
+    }
+
+    /// Whether a play may go: not while a command sent before it is still kept,
+    /// which the play would overtake, as the queue may find room in between.
+    fn may_play(&mut self) -> Result<(), String> {
+        if self.flush() {
+            Ok(())
+        } else {
+            Err(QUEUE_FULL.to_owned())
+        }
     }
 
     /// Hands `job` over, or does it here while the mixer is here. Whether that was
@@ -967,6 +982,7 @@ impl InHouse {
     ) -> Result<VoiceId, String> {
         let source = track_source(track, region)?;
         let engine = self.engine();
+        engine.may_play()?;
         engine.seat();
         let (feeder, feed) = stream::feed(source.format(), FEED_FRAMES);
         let stream = engine
@@ -1004,7 +1020,7 @@ impl InHouse {
         let Some(engine) = &mut self.engine else {
             return;
         };
-        engine.flush();
+        let _ = engine.flush();
         engine.collect();
         engine.sweep();
         let problems = engine.feedings.take_problems();
@@ -1024,7 +1040,7 @@ impl InHouse {
     }
 
     /// How many commands the queue refused and were kept to be sent later, and the
-    /// most kept at once (ticket 3371). For the probe's log.
+    /// most kept at once. For the probe's log.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     pub fn output_kept(&self) -> (u32, usize) {
         self.engine
@@ -1250,10 +1266,12 @@ impl Backend for InHouse {
                 let engine = self.engine();
                 engine.seat();
                 let params = if looped { params.looped() } else { params };
-                let played = engine
-                    .remote
-                    .play(*id, params)
-                    .map_err(|_| "no voice is free: a sound was skipped".to_owned());
+                let played = engine.may_play().and_then(|()| {
+                    engine
+                        .remote
+                        .play(*id, params)
+                        .map_err(|_| "no voice is free: a sound was skipped".to_owned())
+                });
                 if let Ok(voice) = played {
                     let remote = &mut engine.remote;
                     let mut voices = voices.borrow_mut();
@@ -1407,7 +1425,7 @@ impl Backend for InHouse {
                 engine.remote.hold();
             } else {
                 // What the queue refused goes in this frame's, ahead of nothing.
-                engine.flush();
+                let _ = engine.flush();
                 engine.remote.publish();
                 // Given once by the output, at the frame after: the device it gave
                 // up, said whatever the game asks of the player (ticket 3350).

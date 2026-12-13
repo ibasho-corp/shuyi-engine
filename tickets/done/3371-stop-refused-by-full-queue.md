@@ -112,9 +112,15 @@ None.
   and anything sent for it after; a pause or resume takes the place of the voice's
   kept pause or resume; a volume, of its kept volume. Past `KEPT` (`VOICES` × 2),
   the oldest volume change goes, then the oldest pause or resume; a stop never.
-- Step 3: a kept stop goes before any later play (`tidy` flushes first), and the
+- Step 3: a kept stop goes before any play sent after it (`tidy` flushes first), and the
   mixer's generation check makes a stop of a voice whose place was played again a
   no-op; a test holds it.
+- A play waits its turn like any command sent after a kept one (`Engine::may_play`, from the
+  review of #926): while anything is kept, a sound's or a track's play is
+  refused and said ("the sound queue is full: a sound was skipped"), as one
+  the full queue refused was before, so that it never overtakes a kept stop
+  should the queue find room between the flush and the play. A track's play
+  is refused before it takes a stream slot.
 - The probe's `output` line has `kept` (commands kept) and `kept_most` (the most
   at once); `tools/sound-parity/README.md` says what they mean.
 - Deviation: volume changes are kept too, as the scope's bound implies (it drops
@@ -128,8 +134,9 @@ None.
 
 Guard: `every_command_to_a_voice_goes_through_what_keeps_it` fails if the backend sends a command to a voice straight to the mixer's queue, past the kept queue; the stop, pause, resume and order tests fail if a refused command is lost or overtaken
 Behaviour: shuyi-app (`in-house-sound`): a stop, pause, resume or volume change sent while the sound's command queue is full (before a device's first callback, or while the output is held) now applies once the queue has room, instead of being lost
+Behaviour: shuyi-app (`in-house-sound`): a play while such a command still waits is refused, and logged "the sound queue is full: a sound was skipped"
 Breaking: none (the `in-house-sound` backend is outside the API gate; `InHouse::output_kept` is new, under `sound-probe`)
 Book: none, nothing a game calls changed: the backend keeps what it used to lose
 Skills: none, no schema, template, format or problem code changed
 Nick input: none
-Follow-ups: none
+Follow-ups: 3372 (a job that empties a stream slot or a bank place, refused while every box is away, is lost with its place: found in #926's review, there before this ticket)
