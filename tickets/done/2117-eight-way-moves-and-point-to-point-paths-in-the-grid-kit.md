@@ -252,7 +252,8 @@ None.
 
 **One generic search** (the redundancy sweep of 2026-11-28): the A* loop is
 `pub fn search<N: Ord + Copy, C: Ord + Add<Output = C> + Copy +
-Default>(start: N, goal: N, neighbours, heuristic) -> Found<N, C>` in
+Default>(start: N, goal: N, neighbours, heuristic) -> Found<N, C>`, with
+`neighbours(n, g)` told the cost `n` is expanded at, in
 `shuyi_core::path` (not at the crate root, where `search` is the level
 solver's module). It is generic over the node and the cost; its queue is
 ordered by `(f, h, n)`, so ties are broken by `N`'s order. `C::default()`
@@ -395,8 +396,14 @@ Deviations (each written into the scope above):
   costs and paths). It lives at `shuyi_core::path::search`, not at the
   root, where `search` is the level solver's module.
 - `find_path` counts `g` and `f` in `u64`, so `f` never overflows (the
-  ticket asked `f` to saturate) and a path past `u32::MAX` is out of
-  reach as `reachable_on` counts it.
+  ticket asked `f` to saturate), and queues no step past `u32::MAX`:
+  `search` tells `neighbours` the cost it expands a node at, so a goal
+  past the limit can't end the search on a tie before a tile at the
+  limit beside it is expanded (CodeRabbit found it on #903;
+  `a_goal_past_u32_max_doesnt_end_the_search` pins it). With tiles
+  cheaper than `least_cost`, a path near `u32::MAX` may then be missed:
+  each tile is expanded once, maybe by a dearer way, and the docs say
+  so.
 - The new items joined `shuyi_core::prelude` beside `reachable` and
   `flow_field` (ADR-0161: a game names nothing deeper than a prelude).
   `PathOptions::DEFAULT` was added beside `Default`, for `const` items.
