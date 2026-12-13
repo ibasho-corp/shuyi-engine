@@ -63,8 +63,11 @@ fn a_do_a_wait_and_a_set_give_their_cues_at_their_steps() {
     )]);
     let mut story = story();
     let mut runner = SequenceRunner::start("gate");
+    // Started, with nothing run yet and nothing waited on: not done.
+    assert!(!runner.is_done());
     assert_eq!(run(&mut runner, &sequences, &mut story), [Cue::Do(Act::A)]);
     assert_eq!(runner.waiting(), Some(&Waiting::Steps(3)));
+    assert!(!runner.is_done());
     runner.advance(2);
     assert_eq!(run(&mut runner, &sequences, &mut story), []);
     assert_eq!(story.get("$open"), Some(&Value::Bool(false)));
@@ -107,6 +110,25 @@ fn an_await_and_a_dialogue_wait_until_finish() {
     runner.finish().unwrap();
     assert_eq!(run(&mut runner, &sequences, &mut story), [Cue::Do(Act::B)]);
     assert!(runner.is_done());
+}
+
+#[test]
+fn a_sequence_whose_last_step_waits_ends_at_the_run_after_it() {
+    let sequences = book(vec![EventSequence::new(
+        "s",
+        vec![EventStep::Await(Act::A)],
+    )]);
+    let mut story = story();
+    let mut runner = SequenceRunner::start("s");
+    run(&mut runner, &sequences, &mut story);
+    assert!(!runner.is_done());
+    runner.finish().unwrap();
+    // Nothing waits, but the runner is still in the sequence until it runs.
+    assert_eq!(runner.waiting(), None);
+    assert!(!runner.is_done());
+    assert_eq!(run(&mut runner, &sequences, &mut story), []);
+    assert!(runner.is_done());
+    assert_eq!(runner.sequences().count(), 0);
 }
 
 #[test]

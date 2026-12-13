@@ -322,8 +322,8 @@ waits until the game says it is done; `Dialogue(scene)` waits until the scene en
 
 The `SequenceRunner` is where the morning is and what it waits on, kept in the state
 beside the story's variables, so it saves, hashes and replays with them. It never walks
-the gardener or shows a line itself. `run` goes as far as it can and gives back **cues**,
-what the game does now; `finish` says an `Await` or a scene is over, from a command in a
+the gardener or shows a line itself. `run` goes as far as it can and gives back what the
+game does now, each a `Cue`; `finish` says an `Await` or a scene is over, from a command in a
 turn game or a step in a real-time one; `advance(1)` counts a turn or a step off a
 `Wait`, and does nothing while none waits:
 

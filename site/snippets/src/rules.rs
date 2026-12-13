@@ -529,6 +529,7 @@ mod tests {
         assert!(story.done().is_err());
         story.end_turn();
         assert_eq!(story.run(&sequences).unwrap(), []);
+        assert!(!story.gate_open());
         story.end_turn();
         assert_eq!(story.run(&sequences).unwrap(), [Cue::Do(Chore::RingBell)]);
         assert!(story.gate_open());
