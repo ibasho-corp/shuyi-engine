@@ -1203,8 +1203,8 @@ impl<G: GameData> Ctx<G> {
     /// layout picker's keys while there is none) and the player's
     /// bindings: also after the game changed its keymap file
     /// ([`GameData::keymap_def`]), such as a console's own buttons. A layout
-    /// that came from the profile is worked out again
-    /// ([`resolve_layout`](Self::resolve_layout)), so one the keymap file
+    /// that came from the profile is worked out again (its chosen layout,
+    /// else its saved one, else the default), so one the keymap file
     /// gets back is used again; with none chosen or saved, the one in use
     /// stays while the file has it, even if the default moved. One the game
     /// set that the file no longer has gives way to the profile's.
