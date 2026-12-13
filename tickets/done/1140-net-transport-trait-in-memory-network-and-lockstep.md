@@ -286,5 +286,11 @@ Book: none, the book has no chapter on online play yet; 2854 writes it, and its 
 Game: game#0053, the game's multiplayer decision, which reads what the engine's networking has built. No code of the game links `shuyi-net` (searched the game for `shuyi-net` and `lockstep`: its copy of this skill and its docs only); its copy of the skill pack takes the new `shuyi-net` skill at its next pin.
 
 Coordinated: told the sessions of 2107, 2117, 2141, 2171, 2334, 2401,
-2415, 3369, 3417, 3475 and 3771 which files this ticket writes; none
-answered with an overlap.
+2415, 3369, 3417, 3475 and 3771 which files this ticket writes; 2107, 2117,
+2171, 2334 and 3417 answered, below.
+
+Coordinated: 2117 (both edit `tools/unestimated-tickets.txt`, each removing its own id, and `tools/exhaustive.ron`, each under its own crate; whoever lands second keeps both changes)
+Coordinated: 2107 (both edit `tools/layers.ron`, `docs/modules.ron`, `docs/modules.md`, `tools/exhaustive.ron`, `tools/unestimated-tickets.txt` and `Cargo.lock`, each its own entries; whoever lands second merges main and keeps both)
+Coordinated: 2171 (both add to `tools/exhaustive.ron`, each under its own crate; whoever lands second keeps both)
+Coordinated: 3417 (both edit `docs/formats.md`, different sections; #904 lands first and 1140 merges main after it)
+Coordinated: 2334 (both edit `tools/exhaustive.ron` and `tools/unestimated-tickets.txt`, each its own lines; whoever lands second keeps both)
