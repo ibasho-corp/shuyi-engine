@@ -296,10 +296,10 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
     ] {
         assert!(hint(reads, "readOnlyHint"), "{reads}");
     }
-    for loses in ["reset", "export", "start", "autobalance", "stop"] {
+    for loses in ["reset", "export", "start", "autobalance", "stop", "patch"] {
         assert!(hint(loses, "destructiveHint"), "{loses}");
     }
-    for writes in ["new", "add", "patch", "bake", "attach", "step"] {
+    for writes in ["new", "add", "bake", "attach", "step"] {
         assert!(
             !hint(writes, "readOnlyHint") && !hint(writes, "destructiveHint"),
             "{writes}"

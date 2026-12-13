@@ -752,7 +752,8 @@ it, in the input's shape: a patch of its own, sent with `base` set to
 `hash` (for `replace` ops alone, the same bytes back; otherwise a file
 that reads as the same value; it names the file by its path and its
 bytes, not by its checkout, so a restored copy holding the same bytes
-takes it too); `text` with `--print` or `--dry-run` (with
+passes its `base` check too, though that copy's kinds may still refuse
+its values); `text` with `--print` or `--dry-run` (with
 no ops, only for a file a kind reads, or a `.ron` file that is RON); and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
 nothing was written). When the new text reads as a kind the old didn't,
@@ -1827,8 +1828,8 @@ model's context, so it is kept small.
   | Hint | Tools |
   | ---- | ----- |
   | `readOnlyHint: true` | `check`, `lint`, `modules`, `run`, `replay`, `crash`, `import`, `doctor`, `explain`, `docs`, `changes`, and the session's `scene`, `frame_png`, `events`, `perf` |
-  | writes, `destructiveHint: false` | `new`, `add`, `patch` (it answers the ops that undo it), `bake`, `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
-  | `destructiveHint: true` | `autobalance` (`apply` writes the stage's files), `export` (replaces its `out`), `start`, `reset`, `stop` (the running game is lost) |
+  | writes, `destructiveHint: false` | `new`, `add`, `bake`, `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
+  | `destructiveHint: true` | `autobalance` (`apply` writes the stage's files), `export` (replaces its `out`), `patch` (writes over a data file; its undo may be refused), `start`, `reset`, `stop` (the running game is lost) |
   | `idempotentHint: true` | the read-only tools but `frame_png` (with `every`, each call plays on), `add` (`changed: false` the second time), `bake`, `sfx`, `clip`, `compare`, `stop` |
   | `openWorldHint: true` | `changes` alone (it fetches the change feed); `new` never makes a repository through MCP |
 

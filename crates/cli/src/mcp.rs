@@ -803,9 +803,9 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         // With `apply`, the stage's files are written over.
         (Op::Autobalance, _) => Access::loses("Balance a stage with its knobs", false),
         (Op::Import, _) => Access::reads("Read a file through the formats"),
-        // It writes over a data file, but answers the ops that undo it, and
-        // refuses a file that changed since its `base` was read.
-        (Op::Patch, _) => Access::writes("Edit a data file", false),
+        // It writes over a data file. It answers the ops that undo it, but a
+        // kind of the game's formats may refuse them, so a client asks first.
+        (Op::Patch, _) => Access::loses("Edit a data file", false),
         (Op::Bake, _) => Access::writes("Bake the game's pack", true),
         // It replaces its `out` folder.
         (Op::Export, _) => Access::loses("Build and package the game", false),

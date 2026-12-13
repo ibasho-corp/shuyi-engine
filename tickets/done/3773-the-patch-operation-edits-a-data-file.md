@@ -295,10 +295,13 @@ Deviations:
   `shuyi.ron` the lookup passes over is refused as not reading
   (`SH1002`), not as missing; `docs/contract.md` says an `inverse` names
   its file by path and bytes, not by checkout.
+- From its tenth review: the MCP tool `patch` is marked destructive
+  (`destructiveHint: true`): it writes over a file, and a kind may refuse
+  its undo, so a client asks before it runs.
 
 Follow-ups: 3783, 3818, 3793
 
-Size: 2,219 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 2,220 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
