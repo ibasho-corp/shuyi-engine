@@ -39,6 +39,7 @@ use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
 use crate::picture_set::{PictureRules, PictureSetRon};
 use crate::ron::{Ron, parse_ron};
+use crate::sequence::{self, SequenceRon, SequenceSource, StepFile};
 use crate::tileset::{TerrainTilesRon, TileRules};
 use shuyi_core::TerrainId;
 use std::collections::BTreeMap;
@@ -252,6 +253,23 @@ pub(crate) enum Shot {
     Logo,
     Card(char),
 }
+
+/// The tests' own steps of an event sequence.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub(crate) enum Act {
+    Bell,
+    Walk(i8, i8),
+}
+
+/// An event sequence of every kind of step, as `sequences/gate.ron`.
+pub(crate) const SEQUENCE: &str = r#"(steps: [
+    Await(Walk(2, 3)),
+    Dialogue("gate"),
+    Wait(30),
+    Set(var: "$open", value: "true"),
+    If(when: "$open", then: [Do(Bell)]),
+    Run("gate"),
+])"#;
 
 /// Every shot is fine, and kept as the letter of its card.
 struct AnyShot;
@@ -476,6 +494,12 @@ fn every_built_in_has_its_id_extensions_and_limit() {
     named(
         &CinematicRon::<Shot>::new(),
         "cinematic",
+        &["ron"],
+        TEXT_MAX_BYTES,
+    );
+    named(
+        &SequenceRon::<Act>::new(),
+        "sequence",
         &["ron"],
         TEXT_MAX_BYTES,
     );
@@ -1100,6 +1124,35 @@ fn cinematic_reads_a_file_as_written_and_check_takes_its_stem() {
     assert_eq!(read.err(), parsed.err().map(|e| vec![e]));
 }
 
+#[test]
+fn sequence_reads_a_file_as_written_and_check_takes_its_stem() {
+    let format = SequenceRon::<Act>::default();
+    let read = alone(&format, "sequences/gate.ron", SEQUENCE.as_bytes());
+    let parsed = sequence::parse::<Act>("sequences/gate.ron", SEQUENCE).map_err(|e| vec![e]);
+    assert_eq!(read, parsed);
+    let file = AssetPath::new("sequences/gate.ron");
+    let raw = read.unwrap_or_else(|e| panic!("{e:?}"));
+    let decls = shuyi_core::story::StoryDecls::new().bool("$open", false);
+    let sources = [SequenceSource::new(file.shown(), file.stem(), &raw)];
+    let checked = sequence::check(&sources, &["gate"], &decls);
+    // The sequence runs itself: refused at its line, the last.
+    assert_eq!(
+        shown(checked),
+        [
+            "sequences/gate.ron:7: Run(\"gate\"): a cycle of Runs, gate -> gate; a sequence \
+          can't run itself, even through others"
+        ]
+    );
+    let raw = sequence::SequenceFile::new(vec![StepFile::Do(Act::Bell)]);
+    let sources = [SequenceSource::new(file.shown(), file.stem(), &raw)];
+    let checked = sequence::check(&sources, &[], &decls).map(|s| s.len());
+    assert_eq!(checked, Ok(1));
+    let broken = SEQUENCE.replace("steps", "step");
+    let read = alone(&format, "sequences/gate.ron", broken.as_bytes());
+    let parsed = sequence::parse::<Act>("sequences/gate.ron", &broken);
+    assert_eq!(read.err(), parsed.err().map(|e| vec![e]));
+}
+
 /// The languages of the files under `lang/` of `bundle`, as
 /// [`lang::from_files`] reads them.
 fn languages(
@@ -1468,6 +1521,7 @@ fn every_text_format_refuses_bytes_that_arent_utf8() {
     refuses(&terrain_tiles());
     refuses(&KeymapRon::<sample::Action>::new());
     refuses(&CinematicRon::<Shot>::new());
+    refuses(&SequenceRon::<Act>::new());
     refuses(&lang_pack());
     refuses(&AnimationSetRon);
     refuses(&Ron::<Table>::new());
@@ -1481,6 +1535,7 @@ fn the_formats_of_a_games_types_show_what_they_are() {
         "KeymapRon"
     );
     assert_eq!(format!("{:?}", CinematicRon::<Shot>::new()), "CinematicRon");
+    assert_eq!(format!("{:?}", SequenceRon::<Act>::new()), "SequenceRon");
     assert_eq!(
         format!("{:?}", Ron::<Table>::named("table", &["tbl"])),
         "Ron { id: \"table\", extensions: [\"tbl\"] }"
@@ -1767,6 +1822,7 @@ proptest! {
         script in edited(SCRIPT),
         lines in "((@(scene|end|left|right|caption|music|choice|endchoice|if|else|endif|weather|shake)( [a-z_]{0,6}){0,2}|[a-z]{1,5}(\\[[a-z]{1,4}\\])?: [ -~]{0,20}|> [ -~]{0,20}|\\* [a-z]{1,5}: [ -~]{0,10}|  [a-z]{1,5}: [a-z ]{0,10}|)\n){0,30}",
         film in edited(FILM),
+        steps in edited(SEQUENCE),
         keymap in edited(sample::SOURCE),
     ) {
         let random_text = [random.as_slice(), text.as_bytes()];
@@ -1776,6 +1832,9 @@ proptest! {
         }
         for bytes in random_text.iter().copied().chain([film.as_bytes()]) {
             decodes(&CinematicRon::<Shot>::new(), "films/title.ron", bytes);
+        }
+        for bytes in random_text.iter().copied().chain([steps.as_bytes()]) {
+            decodes(&SequenceRon::<Act>::new(), "sequences/gate.ron", bytes);
         }
         for bytes in random_text.iter().copied().chain([keymap.as_bytes()]) {
             decodes(&KeymapRon::<sample::Action>::new(), "keymap.ron", bytes);

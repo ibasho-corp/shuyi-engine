@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["2141"]
 nick_input: none
 completed:
@@ -184,6 +184,10 @@ None.
 - Fuzz-style: `SequenceRon` joins the fuzzed decodes in
   `crates/assets/src/format/builtin_tests.rs` and never panics.
 - Snapshot / integration: the golden row.
+
+## Progress
+
+- Steps 1–3 done: `sequence.rs` and its tests, the format rows, golden row and fuzz line; `cargo test -p shuyi-assets --all-features` passes. Next: step 4, the docs.
 
 ## Completion notes
 
