@@ -5,7 +5,9 @@
 //! at the start go straight into its bank, and then moves to the callback, which only
 //! ever applies what comes and mixes. From there:
 //!
-//! - **Commands** go as words through the mixer's own queue ([`Remote`]).
+//! - **Commands** go as words through the mixer's own queue ([`Remote`]). A stop, a
+//!   pause, a resume or a volume the queue has no room for, before a device's first
+//!   callback, waits here and goes first once it has (`kept`, ticket 3371).
 //! - **Sounds and streams** go through a hand-over of boxes, which the callback fills
 //!   in and sends back to be freed here: it allocates and frees nothing. This side
 //!   names their places ([`Remote::reserve_sound`]), so nothing waits on the audio
@@ -34,7 +36,7 @@ use shuyi_sound::flac::FlacSource;
 use shuyi_sound::mix::queue::{Inbox, Remote};
 use shuyi_sound::mix::stream::{self, Feeder, LoopedRegion};
 use shuyi_sound::mix::{
-    Config, Mixer, Params, Region, SharedPcm, SoundId, StreamId, UNITY, VoiceId,
+    Config, Full, Mixer, Params, Region, SharedPcm, SoundId, StreamId, UNITY, VoiceId,
 };
 use shuyi_sound::mp3::Mp3Source;
 use shuyi_sound::vorbis::{SEEK_LEAD, VorbisSource};
@@ -45,6 +47,9 @@ use shuyi_ui::audio::{Samples, SharedSamples};
 
 #[cfg(not(target_arch = "wasm32"))]
 use super::native_music::Pending;
+
+mod kept;
+use kept::Kept;
 
 /// The most voices at once: what the cue rules let sound, while no manifest says.
 const VOICES: usize = 32;
@@ -624,6 +629,8 @@ struct Engine {
     back: HandOut<Job>,
     /// How many boxes are away.
     away: usize,
+    /// What the queue refused, sent first once it has room (ticket 3371).
+    kept: kept::Queue<VoiceId>,
     live: VecDeque<Live>,
     feedings: Feedings,
     #[cfg(not(target_arch = "wasm32"))]
@@ -668,6 +675,7 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         jobs: to_audio,
         back: from_audio,
         away: 0,
+        kept: kept::Queue::default(),
         live: VecDeque::new(),
         #[cfg(not(target_arch = "wasm32"))]
         _worker: Worker::start(feedings.clone()),
@@ -683,7 +691,30 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
     (engine, side)
 }
 
+/// `command`, through the mixer's queue.
+fn deliver(remote: &Remote, command: Kept<VoiceId>) -> Result<(), Full> {
+    match command {
+        Kept::Stop(voice) => remote.stop(voice),
+        Kept::Pause(voice) => remote.pause(voice),
+        Kept::Resume(voice) => remote.resume(voice),
+        Kept::Fade(voice, volume, millis) => remote.fade_to(voice, volume, millis),
+    }
+}
+
 impl Engine {
+    /// Sends `command` after what was kept, or keeps it while the queue has no
+    /// room: a stop the game sent is never lost to a device that wakes late.
+    fn send(&mut self, command: Kept<VoiceId>) {
+        let remote = &self.remote;
+        self.kept.send(command, |command| deliver(remote, command));
+    }
+
+    /// Sends what was kept, as far as the queue has room.
+    fn flush(&mut self) {
+        let remote = &self.remote;
+        self.kept.flush(|command| deliver(remote, command));
+    }
+
     /// Hands `job` over, or does it here while the mixer is here. Whether that was
     /// done: with every box away it wasn't.
     fn give(&mut self, mut job: Job) -> bool {
@@ -973,6 +1004,7 @@ impl InHouse {
         let Some(engine) = &mut self.engine else {
             return;
         };
+        engine.flush();
         engine.collect();
         engine.sweep();
         let problems = engine.feedings.take_problems();
@@ -989,6 +1021,15 @@ impl InHouse {
             .as_ref()
             .and_then(|engine| engine.output.as_ref())
             .map_or((0, 0), Output::stats)
+    }
+
+    /// How many commands the queue refused and were kept to be sent later, and the
+    /// most kept at once (ticket 3371). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_kept(&self) -> (u32, usize) {
+        self.engine
+            .as_ref()
+            .map_or((0, 0), |engine| (engine.kept.kept, engine.kept.most))
     }
 
     /// Why the output discards, if it does: the system's wouldn't open. For the probe's
@@ -1273,13 +1314,13 @@ impl Backend for InHouse {
 
     fn set_playing_volume(&mut self, playing: &Option<VoiceId>, volume: f32) {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.fade_to(*voice, level(volume), VOLUME_RAMP_MS);
+            engine.send(Kept::Fade(*voice, level(volume), VOLUME_RAMP_MS));
         }
     }
 
     fn stop_playing(&mut self, playing: Option<VoiceId>) {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.stop(voice);
+            engine.send(Kept::Stop(voice));
         }
     }
 
@@ -1288,7 +1329,7 @@ impl Backend for InHouse {
         playing: &Option<VoiceId>,
     ) -> Result<(), shuyi_platform::audio::player::Unsupported> {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.pause(*voice);
+            engine.send(Kept::Pause(*voice));
         }
         Ok(())
     }
@@ -1298,7 +1339,7 @@ impl Backend for InHouse {
         playing: &Option<VoiceId>,
     ) -> Result<(), shuyi_platform::audio::player::Unsupported> {
         if let (Some(voice), Some(engine)) = (playing, &mut self.engine) {
-            let _ = engine.remote.resume(*voice);
+            engine.send(Kept::Resume(*voice));
         }
         Ok(())
     }
@@ -1365,6 +1406,8 @@ impl Backend for InHouse {
             if open {
                 engine.remote.hold();
             } else {
+                // What the queue refused goes in this frame's, ahead of nothing.
+                engine.flush();
                 engine.remote.publish();
                 // Given once by the output, at the frame after: the device it gave
                 // up, said whatever the game asks of the player (ticket 3350).

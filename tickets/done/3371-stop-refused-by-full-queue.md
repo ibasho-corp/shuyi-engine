@@ -5,10 +5,10 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3371 — The in-house sound keeps a stop its full command queue refused, and sends it once there is room
@@ -84,14 +84,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A stop sent while the queue is full is applied once the audio thread
+- [x] A stop sent while the queue is full is applied once the audio thread
   drains it, by test.
-- [ ] A pause and a resume the same.
-- [ ] No kept command is overtaken by one sent after it, by test.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A pause and a resume the same.
+- [x] No kept command is overtaken by one sent after it, by test.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -101,10 +101,35 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+- `crates/app/src/audio/in_house/kept.rs`: a queue of the commands to a voice
+  that the mixer's queue refused (`Kept`: stop, pause, resume, a volume's fade),
+  oldest first. `Engine::send` sends a command after what waits, or keeps it;
+  `Engine::flush` sends what waits as far as there is room, at each `tidy` (so
+  before each play) and at `frame(false)`, before the frame's commands are
+  published. `stop_playing`, `pause`, `resume` and `set_playing_volume` go through
+  it, so a command is never sent past one kept before it.
+- Only the last word for a voice is kept: a stop drops what waited for its voice
+  and anything sent for it after; a pause or resume takes the place of the voice's
+  kept pause or resume; a volume, of its kept volume. Past `KEPT` (`VOICES` × 2),
+  the oldest volume change goes, then the oldest pause or resume; a stop never.
+- Step 3: a kept stop goes before any later play (`tidy` flushes first), and the
+  mixer's generation check makes a stop of a voice whose place was played again a
+  no-op; a test holds it.
+- The probe's `output` line has `kept` (commands kept) and `kept_most` (the most
+  at once); `tools/sound-parity/README.md` says what they mean.
+- Deviation: volume changes are kept too, as the scope's bound implies (it drops
+  the oldest ones past the bound), though the ticket's *In* names only stop,
+  pause and resume.
+- Tests: the queue's order, its replacing and its bound (`kept::tests`); the
+  backend's stop, pause and resume with a full queue and a late callback, a
+  command sent after a kept one, and a stale stop (`in_house/tests.rs`). Each of
+  the backend's tests was checked to fail with keeping stubbed out, and the order
+  tests with a command sent past what waits.
+
+Guard: `every_command_to_a_voice_goes_through_what_keeps_it` fails if the backend sends a command to a voice straight to the mixer's queue, past the kept queue; the stop, pause, resume and order tests fail if a refused command is lost or overtaken
+Behaviour: shuyi-app (`in-house-sound`): a stop, pause, resume or volume change sent while the sound's command queue is full (before a device's first callback, or while the output is held) now applies once the queue has room, instead of being lost
+Breaking: none (the `in-house-sound` backend is outside the API gate; `InHouse::output_kept` is new, under `sound-probe`)
+Book: none, nothing a game calls changed: the backend keeps what it used to lose
+Skills: none, no schema, template, format or problem code changed
+Nick input: none
+Follow-ups: none

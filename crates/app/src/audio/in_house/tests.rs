@@ -905,3 +905,119 @@ fn the_feeder_says_whether_its_thread_was_raised() {
         assert!(!backend.feeder_raised());
     }
 }
+
+/// Fills the mixer's queue with volume changes for `voice`, as a game that sends one
+/// to many sounds each frame does while no callback drains it (ticket 3371).
+fn fill_queue(backend: &mut InHouse, voice: Option<VoiceId>) {
+    let voice = voice.unwrap_or_else(|| panic!("played"));
+    let remote = &backend.engine().remote;
+    let mut sent = 0;
+    while remote.fade_to(voice, UNITY, VOLUME_RAMP_MS).is_ok() {
+        sent += 1;
+        assert!(sent <= COMMANDS, "the queue never filled");
+    }
+}
+
+#[test]
+fn a_stop_the_full_queue_refused_is_applied_once_the_callback_drains_it() {
+    let (mut backend, mut side) = backend();
+    let clip = effect(&mut backend, &wav(100));
+    let playing = backend.play(&clip, 1.0, true);
+    assert_eq!(left(&mut side, 1), [1]);
+    fill_queue(&mut backend, playing);
+    backend.frame(true);
+    backend.stop_playing(playing);
+    // The late callback drains what filled the queue: the stop waited behind it.
+    assert_eq!(left(&mut side, 1), [2], "the stop is not lost, only later");
+    backend.frame(false);
+    assert_eq!(
+        left(&mut side, 2),
+        [0, 0],
+        "silent after the callback that takes it"
+    );
+    assert!(
+        !backend
+            .engine()
+            .remote
+            .is_playing(playing.unwrap_or_else(|| panic!("played")))
+    );
+}
+
+#[test]
+fn a_pause_and_a_resume_the_full_queue_refused_are_applied_once_it_drains() {
+    let (mut backend, mut side) = backend();
+    let clip = effect(&mut backend, &wav(100));
+    let playing = backend.play(&clip, 1.0, true);
+    assert_eq!(left(&mut side, 1), [1]);
+    fill_queue(&mut backend, playing);
+    assert_eq!(backend.pause(&playing), Ok(()));
+    assert_eq!(left(&mut side, 1), [2], "the pause waited");
+    backend.frame(true);
+    backend.frame(false);
+    assert_eq!(left(&mut side, 2), [0, 0], "paused");
+    fill_queue(&mut backend, playing);
+    assert_eq!(backend.resume(&playing), Ok(()));
+    assert_eq!(left(&mut side, 1), [0], "the resume waited");
+    backend.frame(true);
+    backend.frame(false);
+    assert_eq!(left(&mut side, 2), [3, 4], "going on from where it paused");
+}
+
+#[test]
+fn a_command_sent_after_a_kept_one_does_not_overtake_it() {
+    let (mut backend, mut side) = backend();
+    let clip = effect(&mut backend, &wav(100));
+    let playing = backend.play(&clip, 1.0, true);
+    assert_eq!(left(&mut side, 1), [1]);
+    fill_queue(&mut backend, playing);
+    assert_eq!(backend.pause(&playing), Ok(()));
+    assert_eq!(left(&mut side, 1), [2], "drained, the pause still kept");
+    // No frame closed: the resume finds room, and the kept pause goes before it.
+    assert_eq!(backend.resume(&playing), Ok(()));
+    assert_eq!(left(&mut side, 2), [3, 4], "paused, then resumed: playing");
+    // A pause sent late, after the resume, would pause it at the frame's close.
+    backend.frame(true);
+    backend.frame(false);
+    assert_eq!(
+        left(&mut side, 2),
+        [5, 6],
+        "still playing, as the game said last"
+    );
+}
+
+#[test]
+fn a_kept_stop_of_a_voice_whose_place_was_played_again_stops_nothing() {
+    let (mut backend, mut side) = backend();
+    let short = effect(&mut backend, &wav(1));
+    let long = effect(&mut backend, &wav(100));
+    let first = backend.play(&short, 1.0, false);
+    fill_queue(&mut backend, first);
+    backend.stop_playing(first);
+    // The callback drains the queue and the short sound ends there.
+    left(&mut side, 4);
+    // The next play reuses its place: the stop went first, and the mixer's
+    // generation makes it a no-op on the new voice.
+    let second = backend.play(&long, 1.0, true);
+    assert_eq!(second.map(|v| v == first.unwrap_or(v)), Some(false));
+    backend.frame(true);
+    backend.frame(false);
+    assert_eq!(left(&mut side, 2), [1, 2], "the new voice plays on");
+}
+
+/// Every command to a voice goes through the kept queue, so that a full queue only
+/// delays it (ticket 3371): none is sent to the mixer's queue but by `deliver`, and
+/// none it doesn't keep is sent at all.
+#[test]
+fn every_command_to_a_voice_goes_through_what_keeps_it() {
+    let backend = include_str!("../in_house.rs");
+    for (call, times) in [
+        ("remote.stop(", 1),
+        ("remote.pause(", 1),
+        ("remote.resume(", 1),
+        ("remote.fade_to(", 1),
+        ("remote.set_volume(", 0),
+        ("remote.set_balance(", 0),
+    ] {
+        assert_eq!(backend.matches(call).count(), times, "{call}");
+    }
+}
