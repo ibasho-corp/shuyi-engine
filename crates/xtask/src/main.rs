@@ -381,7 +381,9 @@ usage:
       Check that every cache of CI's workflows is saved from the default
       branch only: each Swatinem/rust-cache step's save-if, no actions/cache
       step, each actions/cache/save step's if, and a key that names each
-      matrix value its workspaces name (ADR-0207).
+      matrix value its workspaces name (ADR-0207); and that a job needing a
+      job whose if calls always(), cancelled() or failure() calls one too,
+      so it isn't skipped silently.
   cargo xtask check-toolchain
       Check that the pinned Rust is the same everywhere (the bump-rust skill):
       the root's exact channel, the templates' channels, every workspace's

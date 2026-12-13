@@ -1,5 +1,6 @@
 //! `cargo xtask check-workflows`: CI's caches are saved from the default
-//! branch only (ticket 3923, ADR-0207).
+//! branch only (ticket 3923, ADR-0207), and no job is skipped silently
+//! after a job that runs past skips (ticket 3953).
 //!
 //! It reads every workflow file that `check-pins` reads (a `*.yml` or
 //! `*.yaml` in any `.github/workflows` folder) and fails on:
@@ -16,9 +17,16 @@
 //!    when it is set and not empty (the pinned rust-cache then ignores
 //!    `key:`), `key:` otherwise. Legs that build different workspaces under
 //!    one key overwrite each other's cache.
+//! 4. a job that needs a job running past skipped or failed jobs (whose
+//!    `if:` calls `always()`, `cancelled()` or `failure()`, as a gather
+//!    job like `ci-result` does) while its own `if:` calls none of the
+//!    three (ticket 3953). GitHub gives such an `if:` an implicit
+//!    `success()`, false once any job before it in the `needs` chain was
+//!    skipped, so the job is skipped silently. An explicit `success()` is
+//!    the same condition, and fails too.
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
-//! job and the step.
+//! job and the step (rule 4: the job and its need).
 
 use std::fs;
 use std::path::Path;
@@ -75,6 +83,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
     let Some(jobs) = yaml.get("jobs").and_then(Value::as_mapping) else {
         return errors;
     };
+    errors.extend(check_needs(display, jobs));
     for (job_id, job) in jobs {
         let job_id = text_of(job_id).unwrap_or_default();
         let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {
@@ -114,6 +123,67 @@ fn step_name(step: &Value, index: usize, action: &str) -> String {
     step.get("name")
         .and_then(text_of)
         .unwrap_or_else(|| format!("{action} (step {})", index + 1))
+}
+
+/// The status functions that run a job after a job before it was skipped
+/// or failed: all of them but `success()`, GitHub's implicit one.
+const PAST_SKIPS: [&str; 3] = ["always", "cancelled", "failure"];
+
+/// Rule 4 over a workflow's jobs: a job after a job that runs past skips
+/// runs past them too.
+fn check_needs(display: &str, jobs: &Mapping) -> Vec<String> {
+    let condition = |job: &Value| job.get("if").and_then(text_of).unwrap_or_default();
+    let mut errors = Vec::new();
+    for (job_id, job) in jobs {
+        if runs_past_skips(&condition(job)) {
+            continue;
+        }
+        let job_id = text_of(job_id).unwrap_or_default();
+        for need in needs_of(job) {
+            let Some(needed) = jobs.get(need.as_str()) else {
+                continue;
+            };
+            let needed_if = condition(needed);
+            if runs_past_skips(&needed_if) {
+                errors.push(format!(
+                    "{display}: job `{job_id}` needs `{need}`, which runs past skipped jobs \
+                     (`if: {}`), but its own `if:` calls none of `always()`, `cancelled()` \
+                     or `failure()`: GitHub adds `success()`, false once any job before it \
+                     was skipped, so it is skipped silently; start its `if:` with \
+                     `always() && needs.{need}.result == 'success'`",
+                    unwrap_expression(&needed_if)
+                ));
+            }
+        }
+    }
+    errors
+}
+
+/// A job's `needs:`, written as one id or a list of them.
+fn needs_of(job: &Value) -> Vec<String> {
+    match job.get("needs") {
+        Some(Value::Sequence(needs)) => needs.iter().filter_map(text_of).collect(),
+        Some(need) => text_of(need).into_iter().collect(),
+        None => Vec::new(),
+    }
+}
+
+/// Whether an `if:` calls one of [`PAST_SKIPS`], outside its quoted
+/// strings and as a whole name.
+fn runs_past_skips(condition: &str) -> bool {
+    let masked = mask_strings(condition);
+    PAST_SKIPS.iter().any(|name| calls(&masked, name))
+}
+
+/// Whether `masked` (an expression with its strings blanked) calls the
+/// function `name`: the name, not inside a longer one, then `(`.
+fn calls(masked: &str, name: &str) -> bool {
+    let is_name = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.';
+    masked.match_indices(name).any(|(at, _)| {
+        let before = masked[..at].chars().next_back();
+        let after = masked[at + name.len()..].trim_start();
+        !before.is_some_and(is_name) && after.starts_with('(')
+    })
 }
 
 /// Rules 1 and 3 on a `Swatinem/rust-cache` step's `with:`.
@@ -599,6 +669,87 @@ mod tests {
             save_if()
         )));
         assert_eq!(indexed_key, Vec::<String>::new());
+    }
+
+    /// A workflow of a gather job, `gather`, whose `if:` is `gather_if`,
+    /// and a job `after` that needs it (`needs` written as given), whose
+    /// `if:` is `after_if` (none when empty).
+    fn after_gather(gather_if: &str, needs: &str, after_if: &str) -> Vec<String> {
+        let after_if = if after_if.is_empty() {
+            String::new()
+        } else {
+            format!("    if: \"{after_if}\"\n")
+        };
+        let text = format!(
+            "on: push\njobs:\n  build:\n    if: github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    steps: []\n  gather:\n    needs: build\n    if: \"{gather_if}\"\n    runs-on: ubuntu-latest\n    steps: []\n  after:\n    needs: {needs}\n{after_if}    runs-on: ubuntu-latest\n    steps: []\n"
+        );
+        check("ci.yml", &text)
+    }
+
+    #[test]
+    fn a_job_after_a_gather_job_with_no_status_function_fails() {
+        let found = after_gather(
+            "always()",
+            "gather",
+            "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with(
+                "ci.yml: job `after` needs `gather`, which runs past skipped jobs (`if: always()`)"
+            ),
+            "{found:?}"
+        );
+        assert!(
+            found[0].contains("`always() && needs.gather.result == 'success'`"),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_job_after_a_gather_job_fails_with_no_if_success_or_a_quoted_always() {
+        for after_if in [
+            "",
+            "success()",
+            "success() && github.ref == 'refs/heads/main'",
+            "needs.gather.result == 'success'",
+            "github.event.head_commit.message != 'always()'",
+            "${{ github.ref == 'refs/heads/main' }}",
+        ] {
+            for gather_if in ["always()", "${{ !cancelled() }}", "failure()"] {
+                let found = after_gather(gather_if, "[build, gather]", after_if);
+                assert_eq!(found.len(), 1, "{gather_if} then {after_if:?}: {found:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_job_after_a_gather_job_that_runs_past_skips_passes() {
+        for after_if in [
+            "always() && needs.gather.result == 'success'",
+            "${{ !cancelled() && needs.gather.result == 'success' }}",
+            "failure()",
+            "always ( )",
+        ] {
+            for needs in ["gather", "[gather]", "[build, gather]"] {
+                let found = after_gather("always()", needs, after_if);
+                assert_eq!(found, Vec::<String>::new(), "{needs} then {after_if}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_job_after_an_ordinary_skippable_job_passes() {
+        for gather_if in [
+            "github.event_name == 'push'",
+            "success()",
+            "steps.always.outputs.ran == 'true'",
+            "contains(github.event.head_commit.message, 'always()')",
+            "inputs.notalways()",
+        ] {
+            let found = after_gather(gather_if, "gather", "github.ref == 'refs/heads/main'");
+            assert_eq!(found, Vec::<String>::new(), "{gather_if}");
+        }
     }
 
     #[test]

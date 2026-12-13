@@ -2299,10 +2299,16 @@ jobs:
   # The token is CREW_STATUS_TOKEN, fine-grained with only Commit statuses:
   # write on ibasho-corp/shuyi-crew, a secret of the `crew-status`
   # environment, which only main may deploy to. Without it, a notice.
+  # `always()` because ci-result runs past jobs skipped by design: an `if:`
+  # without a status function gets `success()`, false once any job before
+  # it was skipped, and the job would be skipped silently (ticket 3953;
+  # `cargo xtask check-workflows` fails that).
   crew-status:
     name: crew-status
     needs: ci-result
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      always() && needs.ci-result.result == 'success'
+      && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: crew-status
     permissions:
