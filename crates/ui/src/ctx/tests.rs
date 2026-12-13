@@ -1191,4 +1191,14 @@ fn a_new_storage_works_out_the_layout_again_unless_the_game_set_it() {
     let c = c.with_storage(Box::new(MemoryStorage::new()));
     assert_eq!(c.layout(), Some(LEFT_HANDED), "no choice: the default");
     assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+    // The player's new keys and the player's choice are the profile's,
+    // not the game's.
+    let mut c = left_default().with_storage(Box::new(MemoryStorage::new()));
+    let b = info_on_g(&c, LEFT_HANDED);
+    c.set_layout_bindings(LEFT_HANDED, b).unwrap();
+    let mut c = c.with_storage(saved_right());
+    assert_eq!(c.layout(), Some(RIGHT_HANDED), "after new keys");
+    c.choose_layout(RIGHT_HANDED).unwrap();
+    let c = c.with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED), "after a choice");
 }

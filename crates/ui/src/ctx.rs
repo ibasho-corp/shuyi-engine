@@ -1241,7 +1241,7 @@ impl<G: GameData> Ctx<G> {
         self.player_keys
             .set(self.game.keymap_def(), layout, bindings);
         if self.layout == Some(layout) {
-            self.use_layout(layout);
+            self.refresh_keymap();
         }
         self.storage
             .write(KEYBINDINGS_KEY, &self.player_keys.to_ron())
@@ -1468,6 +1468,8 @@ impl<G: GameData> Ctx<G> {
     /// then asked again next launch).
     pub fn choose_layout(&mut self, layout: Layout) -> Result<(), StorageError> {
         self.use_layout(layout);
+        // The player's choice is the profile's, not the game's.
+        self.layout_from = LayoutFrom::Profile;
         self.settings.layout = Some(layout);
         // Only the layout is saved: a change an options screen hasn't
         // kept yet stays unsaved.

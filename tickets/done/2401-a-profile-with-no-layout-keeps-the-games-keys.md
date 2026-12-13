@@ -99,7 +99,8 @@ None.
   the keymap file lacks is ignored. It is never written into the
   profile's settings, so `saved_layout` stays `None`. `Ctx::with_storage`
   works the layout out again (the profile's saved one, else the default)
-  unless the game set one with `use_layout`, so a launch opens where a
+  unless the game set one with `use_layout` (a player's choice or new keys
+  are the profile's, not the game's), so a launch opens where a
   switch would (CodeRabbit on #899). A private `LayoutFrom` in `Ctx`
   says which.
 - `BasicData` returns its keymap file's first layout, and
