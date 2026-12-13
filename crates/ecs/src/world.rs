@@ -211,14 +211,18 @@ impl World {
     }
 
     /// Despawns `entity` and drops its components; whether it was live.
+    ///
+    /// The components go first and the id last, so a component whose drop
+    /// panics leaves `entity` live with the components after it: a query
+    /// sees a whole entity, and despawning it again finishes the job.
     pub fn despawn(&mut self, entity: Entity) -> bool {
-        if !self.entities.free(entity) {
+        if !self.entities.is_live(entity) {
             return false;
         }
         for registered in &mut self.columns {
             registered.column.drop_value(entity);
         }
-        true
+        self.entities.free(entity)
     }
 
     /// Whether `entity` is live.
