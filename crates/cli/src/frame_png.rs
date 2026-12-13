@@ -289,8 +289,8 @@ pub fn parse_step(flag: &str, value: &str) -> Option<Result<Step, String>> {
 
 /// Whether the Harness can play every step of `script`: each step
 /// ([`Script::check`]), waits of at most [`MAX_WAIT`] seconds, and a file
-/// to drop that is there, from the working folder (the game's project
-/// folder). An error names the step.
+/// to drop that is there, as its path names it (rooted at the project's
+/// folder by [`check_at`]). An error names the step.
 pub fn check(script: &Script) -> Result<(), String> {
     script.check()?;
     check_waits(&script.steps, MAX_WAIT)?;
@@ -514,7 +514,9 @@ pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<Options, St
         step.check().map_err(|e| format!("--{e}"))?;
         parsed.script.steps.insert(0, step);
     }
-    check(&parsed.script)?;
+    // Its files to drop are the project's, checked as it runs (`check_at`).
+    parsed.script.check()?;
+    check_waits(&parsed.script.steps, MAX_WAIT)?;
     Ok(parsed)
 }
 
@@ -542,7 +544,8 @@ impl Shot {
     }
 }
 
-/// Runs the command: the game plays the script and paints the frame, as
+/// Runs the command: the game plays the script, each file it drops from
+/// the project's folder `root` ([`check_at`]), and paints the frame, as
 /// the display of `target` (the profile of [`Options::target`]) shows it,
 /// which is written under `root` (if `out` is relative); returns what to
 /// print.
@@ -552,7 +555,8 @@ pub fn run(
     game: &dyn GameTools,
     target: Option<&TargetProfile>,
 ) -> Result<String, String> {
-    let (game_options, script, scale) = (&options.game, &options.script, options.scale);
+    let script = &check_at(&options.script, root)?;
+    let (game_options, scale) = (&options.game, options.scale);
     let one_bit = one_bit(target);
     let painted = |script: &Script| paint(game, options, script, one_bit);
     let Some((capture, output)) = options.capture else {

@@ -1,8 +1,9 @@
 //! Input scripts: the steps of a player's input a tool plays (keys,
 //! controller buttons, an action by name, waits in seconds, the crank, the
 //! debug view's channels turned on, and a file dropped on the window) and the one plan that turns them into frames of raw input events
-//! ([`frames`]). The Harness plays a [`Script`] (`Script::play`, the
-//! `harness` feature), the live link's server plays a `Play` request's
+//! ([`frames`]). The Harness plays a [`Script`] (`Script::try_play`, which
+//! answers a step that can't play as it comes, or `Script::play`, a test's
+//! form that panics on it; the `harness` feature), the live link's server plays a `Play` request's
 //! steps, and a capture plan's input steps are these: a key
 //! press is written once.
 //!

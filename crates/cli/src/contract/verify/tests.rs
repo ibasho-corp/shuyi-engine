@@ -441,6 +441,28 @@ fn a_game_that_panics_fails_its_scenario_with_the_panic() {
 }
 
 #[test]
+fn a_step_that_cant_play_fails_its_scenario_with_the_step_and_the_frame() {
+    let dir = game_folder("cant-play", Some(PLAY));
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    let why = "act: Confirm has neither a key nor a button in the player's keymap now";
+    session.fails = Some((1, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let answer = verify(&game, &dir, &VerifyInput::default());
+    assert!(!answer.ok);
+    assert_eq!(answer.code, None, "a failure, not an error");
+    let output = answer.result.unwrap();
+    let failed = output.scenarios[0].failure.as_ref().unwrap();
+    assert_eq!(
+        failed.why,
+        format!("step 1: {why} ({})", super::run::stopped_on(0))
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn a_verdict_says_what_its_run_couldnt_show() {
     let dir = game_folder("quit", Some(PLAY));
     let mut session = crate::contract::fake::FakeSession::on("stage", "map");

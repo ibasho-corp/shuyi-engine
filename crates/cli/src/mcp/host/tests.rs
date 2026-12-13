@@ -789,3 +789,24 @@ fn verify_answers_as_the_cli_does() {
     assert_eq!(picked["ok"], true, "{picked}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_step_that_cant_play_is_steps_answer_and_the_game_stands_where_it_stopped() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "act: Confirm has neither a key nor a button in the player's keymap now";
+    session.fails = Some((2, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    assert_eq!(ask(&mut host, Op::Start, json!({}))["ok"], true);
+    let steps = json!({ "script": { "steps": [{ "keys": "Tab" }, { "act": "Confirm" }] } });
+    let stepped = ask(&mut host, Op::Step, steps);
+    assert_eq!(stepped["code"], codes::WRONG_ARGUMENTS.0, "{stepped}");
+    assert_eq!(stepped["error"], format!("step 2: {why}"));
+    assert_eq!(stepped["limits"], json!([run::stopped_on(2)]));
+    // The session goes on from the frame it stopped on.
+    let stepped = ask(&mut host, Op::Step, json!({ "frames": 1 }));
+    assert_eq!(stepped["result"]["frames"], 3, "{stepped}");
+}

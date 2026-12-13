@@ -862,3 +862,40 @@ fn path_and_shape_read_from_the_command_line() {
     assert!(usage("shuyi", Op::Scene, &[]).contains("--path <pointer>"));
     assert!(!usage("shuyi", Op::Run, &[]).contains("--path"));
 }
+
+/// The fake game, whose session can't play the script's second step: an
+/// action the layout the first switched to binds to nothing.
+fn switches_layouts() -> Fake {
+    let mut session = FakeSession::on("stage", "map");
+    session.fails = Some((
+        2,
+        "act: Confirm has neither a key nor a button in the player's keymap now",
+    ));
+    Fake {
+        session: Ok(session),
+        ..Fake::default()
+    }
+}
+
+#[test]
+fn an_action_a_layout_switch_unbound_is_answered_by_run_and_scene() {
+    let input = RunInput {
+        script: Script::new(vec![Step::Keys("Tab".into()), Step::Act("Confirm".into())]),
+        frames: 5,
+        ..RunInput::default()
+    };
+    let game = switches_layouts();
+    for answer in [
+        serde_json::to_value(run(&game, &input)).unwrap(),
+        serde_json::to_value(scene(&game, &input)).unwrap(),
+    ] {
+        assert_eq!(answer["ok"], false);
+        assert_eq!(answer["code"], codes::WRONG_ARGUMENTS.0);
+        assert_eq!(
+            answer["error"],
+            "step 2: act: Confirm has neither a key nor a button in the player's keymap now"
+        );
+        // The keys before it played; the idle frames after it didn't.
+        assert_eq!(answer["limits"], serde_json::json!([stopped_on(2)]));
+    }
+}

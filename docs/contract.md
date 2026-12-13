@@ -61,11 +61,21 @@ ids (`"all"`: every channel), from there on, and draws the frame again
 first, so the picture shows the channels a person would see. `--drop
 levels/one.txt` (`{"drop": "levels/one.txt"}`) drops that file, from the
 game's folder, on the window in one frame: the game's system hook hears
-it by its name, as the player's drop (`frame-png`, `run`, `scene` and
-`step` only, the live link and capture plans refuse it); a file that
-isn't there is refused before anything plays. Key and button names are the Harness's test-script
+it by its name, as the player's drop (`frame-png`, `run`, `scene`,
+`clip`, `compare`, `step`, `verify` and `bench`, the live link and
+capture plans refuse it). The file is the project's, whatever folder the
+tools run in: a relative path is read from the project's folder, and
+one that isn't there, or that leads outside the folder (through a link,
+or as an absolute path), is refused before anything plays (`SH0001`).
+Key and button names are the Harness's test-script
 names. An action the game has no key or button for is refused before
-anything plays (`SH0001`), and the error lists the game's actions; one
+anything plays (`SH0001`), and the error lists the game's actions. A
+step that can't play only as it comes (a dropped file that can't be
+read, an action that a layout a step before it switched to binds to
+nothing) is answered `SH0001` too, naming the step (`step 2: drop:
+levels/one.txt: …`), with the frame it stopped on in `limits`: the steps
+before it played, and over MCP the session's game stands there (`verify`
+fails that scenario with both instead); one
 wait is at most 33.3 seconds headless (the Harness's 2000 frames) and
 half an hour over the live link. The game's own start options (`frame-png --help` lists them, such
 as Hello, Grid's `--stage` and `--seed`) go to `run`, `scene`,
@@ -567,8 +577,9 @@ fails with why and no expectation, and so does one in which the game
 panicked, with the panic. A game that asked to quit fails its scenario
 unless an expectation reads `/quit` (`Has("/quit")` for a scenario about
 quitting). A `drop` step's file is the project's, whatever folder the
-tools run in, and one that leads outside it through a link fails its
-scenario; a `play.ron` that is such a link doesn't read. Over MCP, a client with tasks gets a task for
+tools run in, as for every operation ([Steps](#steps)), and one that
+leads outside it through a link fails its scenario; a `play.ron` that is
+such a link doesn't read. Over MCP, a client with tasks gets a task for
 it, as for `playtest`. Ok only when every scenario
 passed. A game with no `play.ron` passes with a line in `limits`.
 

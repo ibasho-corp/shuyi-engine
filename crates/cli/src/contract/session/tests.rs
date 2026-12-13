@@ -148,7 +148,8 @@ mod toy {
         s.play(&Script::new(vec![
             Step::Keys("f f".into()),
             Step::Wait(0.05),
-        ])).unwrap();
+        ]))
+        .unwrap();
         assert_eq!(s.frame_count(), 7);
         s.idle(3);
         assert_eq!(s.frame_count(), 10);
@@ -211,7 +212,8 @@ mod toy {
 
         let mut s = clicking();
         // Confirm opens the menu; Confirm there clicks, twice 2 frames apart.
-        s.play(&Script::new(vec![Step::Keys("f f f".into())])).unwrap();
+        s.play(&Script::new(vec![Step::Keys("f f f".into())]))
+            .unwrap();
         let (out, _) = run_output(&s);
         let click = |frame| Sound {
             frame,
@@ -244,7 +246,8 @@ mod toy {
     #[test]
     fn its_events_are_the_screens_the_quit_and_the_games_own() {
         let mut s = session().with_events(|h| vec![format!("{} frames", h.frame_count())]);
-        s.play(&Script::new(vec![Step::Keys("f d d".into())])).unwrap();
+        s.play(&Script::new(vec![Step::Keys("f d d".into())]))
+            .unwrap();
         assert_eq!(s.quit_frame(), Some(5));
         assert_eq!(
             s.events(),

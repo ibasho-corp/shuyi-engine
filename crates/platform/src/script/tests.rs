@@ -427,7 +427,9 @@ fn a_step_that_cant_play_is_answered_by_its_number_after_the_steps_before_it() {
     assert_eq!(frames, 2, "the step before it played");
     let (answer, frames) = tried(vec![act("Jump")]);
     assert!(
-        answer.unwrap_err().starts_with("step 1: act: the game has no action \"Jump\""),
+        answer
+            .unwrap_err()
+            .starts_with("step 1: act: the game has no action \"Jump\""),
     );
     assert_eq!(frames, 0);
     let (answer, _) = tried(vec![keys("NoSuchKey")]);
@@ -452,7 +454,10 @@ fn a_dropped_file_that_cant_be_read_is_answered_not_panicked() {
     let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/src/script");
     let (answer, frames) = tried(vec![Step::Wait(1.0 / 60.0), Step::Drop(folder.to_owned())]);
     let error = answer.unwrap_err();
-    assert!(error.starts_with(&format!("step 2: drop: {folder}: ")), "{error}");
+    assert!(
+        error.starts_with(&format!("step 2: drop: {folder}: ")),
+        "{error}"
+    );
     assert_eq!(frames, 1, "the step before it played");
 }
 

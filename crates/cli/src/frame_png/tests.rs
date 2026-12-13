@@ -615,6 +615,24 @@ fn a_drop_step_is_read_and_its_file_must_be_there() {
     assert!(check(&Script::new(vec![Step::Drop("src".into())])).is_err());
 }
 
+#[test]
+fn a_dropped_file_is_the_projects_wherever_frame_png_runs() {
+    let dir = temp_dir("drop");
+    // The tests run in the crate's folder, which has no `levels/one.txt`.
+    let drop = args(&["a.png", "--drop", "levels/one.txt"]);
+    let options = parse_args(&drop, &GAME).unwrap();
+    let error = run(&dir, &options, &Snapshot, None).unwrap_err();
+    assert!(
+        error.ends_with("is no file in the game's folder"),
+        "{error}"
+    );
+    fs::create_dir_all(dir.join("levels")).unwrap();
+    fs::write(dir.join("levels/one.txt"), "a level").unwrap();
+    let said = run(&dir, &options, &Snapshot, None).unwrap();
+    assert!(said.starts_with("frame-png: 1 steps → a.png"), "{said}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
 mod capture;
 mod formats;
 

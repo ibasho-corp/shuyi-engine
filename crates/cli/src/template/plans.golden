@@ -76,7 +76,7 @@ b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
 5f42b9ec9f9b69a6 crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
-3ec7c609f190f436 crates/game/src/stages/top_down_grid/tools.rs
+c3ac9e0efe30f19d crates/game/src/stages/top_down_grid/tools.rs
 df0f80e15e89256a crates/game/src/stages/top_down_grid.rs
 fa79fef809ca4800 crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs

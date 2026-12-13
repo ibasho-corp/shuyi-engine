@@ -243,10 +243,12 @@ pub(crate) fn play(
         .map(|step| Script::new(vec![step.clone()]))
         .collect();
     for _ in 0..scenario.repeat {
-        for step in &steps {
-            session
-                .play(step)
-                .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
+        for (i, step) in steps.iter().enumerate() {
+            // Each step plays as a script of its own: its error says step 1.
+            session.play(step).map_err(|e| {
+                let e = e.strip_prefix("step 1: ").unwrap_or(&e);
+                (codes::FILE, format!("{file}: script: step {}: {e}", i + 1))
+            })?;
             sampler.take(session.as_mut()).map_err(write)?;
         }
         for _ in 0..scenario.idle {
