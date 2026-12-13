@@ -231,5 +231,5 @@ Skills: `shuyi-dialogue`'s *A scene inside a sequence* shows a file and
 its loading.
 Follow-ups: none
 Coordinated: told 3785, 3772, 3774, 2419, 2643, 2171, 3370, 3773, 2177, 2107, 3296 (`[shuyi-intent]`).
-Coordinated: 2177 (both add format, golden and fuzz rows and docs after the sequence ones; 2178 lands first, 2177 adds its lines after these)
+Coordinated: 2177 (#923 adds a book section and a skill section right after this PR's sequence sections; whichever lands second resolves the seam. Its quest format moved to 2180, which adds its rows after these)
 Coordinated: 3773 (#919 changes another sentence of docs/formats.md; whichever lands second merges main)
