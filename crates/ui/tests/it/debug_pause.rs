@@ -11,6 +11,7 @@ use std::rc::Rc;
 
 use insta::assert_snapshot;
 use proptest::prelude::*;
+use shuyi_platform::SystemEvent;
 use shuyi_platform::harness::{FRAME_DT, Harness};
 use shuyi_ui::audio::AudioRequest;
 use shuyi_ui::debug::gizmo::READOUT;
@@ -244,6 +245,44 @@ fn a_pause_pressed_in_slow_motion_acts_at_once_and_drops_what_slow_motion_kept()
     h.keys("F3").wait(0.2);
     assert!(!log.borrow().is_empty());
     assert!(log.borrow().iter().all(|seen| seen.actions.is_empty()));
+}
+
+#[test]
+fn a_lost_focus_drops_the_presses_slow_motion_kept() {
+    let (mut h, log) = recorder();
+    h.ctx_mut().debug_view.set_slow(4);
+    // Frame 1 of 4 keeps the press; the focus lost meanwhile lets go of
+    // everything held, so frame 4 never sees it.
+    h.frame(&[down("f")], FRAME_DT);
+    h.system(SystemEvent::FocusLost);
+    h.frame(&[], FRAME_DT).frame(&[], FRAME_DT);
+    assert!(!log.borrow().is_empty());
+    assert!(log.borrow().iter().all(|seen| seen.actions.is_empty()));
+}
+
+#[test]
+fn a_resume_drops_the_presses_slow_motion_kept_whichever_frame_it_lands_on() {
+    // A press on frames 1 to 3 of 4 is kept (frame 4 runs it at once).
+    for skipped in 0..3 {
+        let (mut h, log) = recorder();
+        h.ctx_mut().debug_view.set_slow(4);
+        // Line the press up so the suspend and the resume land on
+        // different frames of the four.
+        for _ in 0..skipped {
+            h.frame(&[], FRAME_DT);
+        }
+        h.frame(&[down("f")], FRAME_DT);
+        h.system(SystemEvent::Suspend).system(SystemEvent::Resume);
+        for _ in 0..8 {
+            h.frame(&[], FRAME_DT);
+        }
+        let confirms = log
+            .borrow()
+            .iter()
+            .filter(|seen| seen.actions.contains(&Action::Confirm))
+            .count();
+        assert_eq!(confirms, 0, "{skipped} frames before the press");
+    }
 }
 
 /// A module that counts its `before_update` calls.

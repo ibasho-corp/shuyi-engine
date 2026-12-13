@@ -508,6 +508,8 @@ impl<G: GameData> Game<G> {
         self.input.release_all();
         self.pointer.forget();
         self.keys_down.forget();
+        // A press slow motion kept is held input too.
+        self.slow_events.clear();
     }
 
     /// In the frame after a resume (`resumed`), lets go of every key and
@@ -846,6 +848,11 @@ impl<G: GameData> Game<G> {
             self.ctx.clear_taking_text();
         }
         let mut kept = core::mem::take(&mut self.slow_events);
+        // What slow motion kept from before a suspend is dropped, as a
+        // skipped frame's resume drops it: everything held is let go.
+        if resumed {
+            kept.clear();
+        }
         kept.extend_from_slice(events);
         Some((kept, dt, ticks))
     }
