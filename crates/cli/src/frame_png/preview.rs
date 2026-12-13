@@ -75,7 +75,10 @@ pub fn check(project: &Project, game: &dyn GameTools) -> Result<(), String> {
     let Some((capture, Output::Apng)) = options.capture else {
         return Err(format!("{PART}: a preview is an APNG"));
     };
-    let shots = game.frames(&options.game, &options.script, options.scale, capture)?;
+    // Its files to drop are the project's, as `frame_png::run` plays them.
+    let script =
+        super::check_at(&options.script, &project.root).map_err(|e| format!("{PART}: {e}"))?;
+    let shots = game.frames(&options.game, &script, options.scale, capture)?;
     let remake = |problem: String| remake(project, "--preview", &problem);
     let path = project.root.join(FILE);
     let bytes = fs::read(&path).map_err(|e| remake(format!("{}: {e}", path.display())))?;
