@@ -324,7 +324,7 @@ version; the second to land merges `main` and keeps both).
 Coordinated: 2107 (#907 adds a `RENAMED` line to `contract/flags.rs` and
 `--state` to `docs/contract.md`'s `new`; different lines from `patch`'s;
 the second to land merges `main` and keeps both).
-Coordinated: 2178 and 2177 (each adds a row to `docs/formats.md`, this
+Coordinated: 2178, 2177 and 2179 (each adds a row or a line to `docs/formats.md`, this
 one changes one sentence of its section on editing a RON file; the
 second to land merges `main` and keeps both).
 Coordinated: 3952 (it adds a sentence to `docs/contract.md`'s `doctor`,
