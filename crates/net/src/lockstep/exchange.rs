@@ -163,25 +163,34 @@ where
     /// as `Turn`), as this end would send it; or why the command doesn't
     /// encode. Every peer holds a turn to [`MAX_TURN`] by this length.
     pub fn turn_len(&self, command: &C) -> Result<usize, WireError> {
+        Self::longest_turn(command).map(|bytes| bytes.len())
+    }
+
+    /// The bytes of a turn's message of `command`, at its longest.
+    fn longest_turn(command: &C) -> Result<Vec<u8>, WireError> {
         let played = Played::new(Seat(u8::MAX), command.clone(), StateHash(u64::MAX));
         let turn = Message::Turn {
             turn: u32::MAX,
             played,
         };
-        turn.encode().map(|bytes| bytes.len())
+        turn.encode()
     }
 
-    /// Whether this end may play a turn of `command`: it encodes, and its
-    /// message ([`turn_len`](Self::turn_len)) is no longer than `transport`
-    /// carries ([`Transport::max_message`]), nor than [`MAX_TURN`]. A driver
-    /// checks before it applies the command, so a command too long is
-    /// applied nowhere.
+    /// Whether this end may play a turn of `command`: it encodes, its bytes
+    /// decode again (a type that encodes but asks to read any value, an
+    /// untagged enum, doesn't), and its message
+    /// ([`turn_len`](Self::turn_len)) is no longer than `transport` carries
+    /// ([`Transport::max_message`]), nor than [`MAX_TURN`]. A driver checks
+    /// before it applies the command, so a command its peers couldn't read
+    /// is applied nowhere.
     pub fn admit<T: Transport + ?Sized>(
         &self,
         transport: &T,
         command: &C,
     ) -> Result<(), Unplayable> {
-        let len = self.turn_len(command).map_err(Unplayable::Unencodable)?;
+        let bytes = Self::longest_turn(command).map_err(Unplayable::Unencodable)?;
+        Message::<C>::decode(&bytes).map_err(Unplayable::Unencodable)?;
+        let len = bytes.len();
         let max = transport
             .max_message()
             .map_or(MAX_TURN, |max| max.min(MAX_TURN));

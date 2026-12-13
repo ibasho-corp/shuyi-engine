@@ -306,7 +306,8 @@ impl<C> Played<C> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Unplayable {
-    /// The command doesn't encode (its `Serialize` refused).
+    /// The command doesn't encode (its `Serialize` refused, or it holds
+    /// what lockstep's form doesn't), or its bytes don't decode again.
     Unencodable(WireError),
     /// Its message would be longer than the transport carries, or than
     /// [`MAX_TURN`].

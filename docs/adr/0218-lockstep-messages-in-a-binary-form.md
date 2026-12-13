@@ -62,6 +62,10 @@ Decoding stops with a reason, never a panic, at:
 - bytes that end early, and bytes left over after the message;
 - a length past the bytes left after it (so a list's length can't ask
   for more items than bytes, nor a string for more bytes);
+- lists holding more items in all than the message has bytes: a list of
+  `()` takes no bytes, and lists of them, each fitting the bytes after
+  its length, could otherwise ask for work that grows as the square of
+  the message's length, before the exchange holds a turn to `MAX_TURN`;
 - a value nested past 128 levels (an option's value, a newtype's, an
   enum's variant and every sequence, map, tuple and struct are each a
   level), as RON's limit was;
@@ -72,11 +76,14 @@ Decoding stops with a reason, never a panic, at:
   self-describing can't answer.
 
 Encoding refuses the values whose bytes wouldn't decode: one nested past
-128 levels, a field skipped (`skip_serializing_if`), and a list longer
-than the bytes after its length (a list of `()`, whose items take no
-bytes). So a command that encodes is a command every peer decodes, and
-`LockstepSession::command` refuses the rest before it is applied, as
-`CommandError::Unencodable`.
+128 levels, a field skipped (`skip_serializing_if`), a list longer than
+the bytes after its length, and lists of more items than the message's
+bytes. A type that encodes but reads any value back (an untagged enum)
+is found only by decoding, so `Exchange::admit` decodes the turn it
+would send: a command whose turn doesn't come back from its bytes is
+refused before it is applied (`LockstepSession::command`'s
+`CommandError::Unencodable`), and a command that is played is one every
+peer decodes.
 
 ### 3. `Message` on it, `PROTOCOL` 2
 

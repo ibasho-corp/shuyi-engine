@@ -21,9 +21,11 @@
 //! end early, a length past the bytes left, a value nested past
 //! [`MAX_DEPTH`] levels, a byte that is no `bool`, option or `char`, a
 //! string that isn't UTF-8, and bytes left over are each an error.
-//! Encoding refuses what decoding would: a value nested too deep, and a
-//! list longer than the bytes after its length (a list of `()`, which
-//! takes no bytes, could otherwise be long enough to loop on for minutes).
+//! Lists may hold no more items in all than the message has bytes, and
+//! each no more than the bytes after its length: a list of `()` takes no
+//! bytes, and lists of them could otherwise ask for work far past the
+//! message's length. Encoding refuses what decoding would: a value nested
+//! too deep, a field skipped, and lists of more items than that.
 //! A type that asks for any value (an untagged enum, a field skipped when
 //! empty) can't be read without a self-describing form: it doesn't
 //! decode.
@@ -75,6 +77,12 @@ fn too_deep() -> FormError {
     FormError::new(format_args!("nested past {MAX_DEPTH} levels"))
 }
 
+/// The error of lists holding more items in all than the message has
+/// bytes.
+fn too_many_items() -> FormError {
+    FormError::new("more list items than the message has bytes")
+}
+
 /// The error of a float, which the form doesn't hold.
 fn a_float() -> FormError {
     FormError::new("a float, which lockstep's messages don't hold")
@@ -86,6 +94,7 @@ pub fn to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, FormError> 
         out: Vec::new(),
         depth: 0,
         needs: 0,
+        items: 0,
     };
     value.serialize(&mut writer)?;
     if writer.needs > writer.out.len() {
@@ -93,12 +102,19 @@ pub fn to_bytes<T: Serialize + ?Sized>(value: &T) -> Result<Vec<u8>, FormError> 
             "a list longer than the bytes after its length",
         ));
     }
+    if writer.items > writer.out.len() {
+        return Err(too_many_items());
+    }
     Ok(writer.out)
 }
 
 /// The value of `bytes`, every byte read ([module docs](self)).
 pub fn from_bytes<'de, T: de::Deserialize<'de>>(bytes: &'de [u8]) -> Result<T, FormError> {
-    let mut reader = Reader { bytes, depth: 0 };
+    let mut reader = Reader {
+        bytes,
+        depth: 0,
+        items: bytes.len(),
+    };
     let value = T::deserialize(&mut reader)?;
     match reader.bytes.len() {
         0 => Ok(value),
@@ -115,6 +131,8 @@ struct Writer {
     /// The least length the bytes must reach: each list's items are no
     /// more than the bytes after its length.
     needs: usize,
+    /// Every list's items, which are no more than the message's bytes.
+    items: usize,
 }
 
 impl Writer {
@@ -189,8 +207,9 @@ impl Compound<'_> {
     fn finish(self) {
         if let Some((at, count)) = self.count {
             self.writer.out[at..at + 4].copy_from_slice(&count.to_le_bytes());
-            let needs = at + 4 + count as usize;
-            self.writer.needs = self.writer.needs.max(needs);
+            let count = count as usize;
+            self.writer.needs = self.writer.needs.max(at + 4 + count);
+            self.writer.items = self.writer.items.saturating_add(count);
         }
         self.writer.leave();
     }
@@ -520,10 +539,15 @@ impl<'a> Serializer for &'a mut Writer {
     }
 }
 
-/// The bytes not read yet, and how deep the value being read is.
+/// The bytes not read yet, how deep the value being read is, and how many
+/// list items the message may still hold.
 struct Reader<'de> {
     bytes: &'de [u8],
     depth: u32,
+    /// What is left of the message's length, less every list's items read
+    /// so far: lists of items that take no bytes (`()`) can't add up to
+    /// more work than the message has bytes.
+    items: usize,
 }
 
 impl<'de> Reader<'de> {
@@ -575,6 +599,14 @@ impl<'de> Reader<'de> {
                 self.bytes.len()
             )));
         }
+        Ok(len)
+    }
+
+    /// A list's number of items: a length, and no more than the items the
+    /// message may still hold.
+    fn count(&mut self) -> Result<usize, FormError> {
+        let len = self.length()?;
+        self.items = self.items.checked_sub(len).ok_or_else(too_many_items)?;
         Ok(len)
     }
 
@@ -719,7 +751,7 @@ impl<'de> Deserializer<'de> for &mut Reader<'de> {
 
     fn deserialize_seq<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, FormError> {
         self.nested(|reader| {
-            let left = reader.length()?;
+            let left = reader.count()?;
             visitor.visit_seq(Items { reader, left })
         })
     }
@@ -743,7 +775,7 @@ impl<'de> Deserializer<'de> for &mut Reader<'de> {
 
     fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, FormError> {
         self.nested(|reader| {
-            let left = reader.length()?;
+            let left = reader.count()?;
             visitor.visit_map(Items { reader, left })
         })
     }

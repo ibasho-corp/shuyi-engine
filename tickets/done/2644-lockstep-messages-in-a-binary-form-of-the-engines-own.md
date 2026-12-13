@@ -105,8 +105,16 @@ a new ticket.
   writes these bytes (ADR-0218 *Alternatives*).
 - Deviation: the form also refuses to encode what it wouldn't decode (a
   value nested past 128 levels, a field skipped, a list longer than the
-  bytes after its length, as a list of `()` can be), so a command that
-  encodes decodes on every peer; the Scope named only decoding's errors.
+  bytes after its length, as a list of `()` can be), and `Exchange::admit`
+  decodes the turn it would send, so a command that encodes but reads any
+  value back (an untagged enum) is refused before it is applied; the
+  Scope named only decoding's errors. Lists may hold no more items in all
+  than the message has bytes, so lists of `()` can't ask for work past
+  the message's length. Both were found by CodeRabbit's review.
+- CI's mutants found 20 the tests didn't kill (the depth counter's
+  `leave`, the `end` of tuples, structs and variants, `size_hint`,
+  `is_human_readable`, a variant's skipped field): tests of 200 values of
+  each shape side by side, and of each of those, now cover them.
 - Deviation: the fuzz driver's sample command gains `Nest(Box<Sample>)`,
   so the fuzzer reaches the depth limit (no command of the old sample
   nested); a test now holds the three kept inputs to what their folder's

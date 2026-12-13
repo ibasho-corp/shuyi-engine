@@ -255,7 +255,9 @@ pub enum CommandError<E> {
     Waiting,
     /// The rules refused the command, and why.
     Refused(E),
-    /// It doesn't encode (its `Serialize` refused): it is played nowhere.
+    /// It doesn't encode (its `Serialize` refused, or it holds what
+    /// lockstep's form doesn't), or its bytes don't decode again: it is
+    /// played nowhere.
     Unencodable(WireError),
     /// Its message is longer than the transport carries
     /// ([`Transport::max_message`]), or than [`MAX_TURN`](super::MAX_TURN) whatever the
@@ -426,19 +428,26 @@ mod tests {
         assert_eq!(step(&mut net, &mut ends), [Vec::<u8>::new(), vec![1]]);
     }
 
-    /// A command that won't serialize.
+    /// A command that won't serialize, and one that serializes as its
+    /// number alone and reads any value back, as an untagged enum does.
     #[derive(Debug, Clone, PartialEq)]
-    struct Mute;
+    enum Mute {
+        Quiet,
+        Loose(u8),
+    }
 
     impl Serialize for Mute {
-        fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-            Err(S::Error::custom("mute"))
+        fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+            match self {
+                Self::Quiet => Err(S::Error::custom("mute")),
+                Self::Loose(n) => serializer.serialize_u8(*n),
+            }
         }
     }
 
     impl<'de> serde::Deserialize<'de> for Mute {
         fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-            <()>::deserialize(deserializer).map(|()| Self)
+            serde::de::IgnoredAny::deserialize(deserializer).map(|_| Self::Loose(0))
         }
     }
 
@@ -462,7 +471,7 @@ mod tests {
         }
 
         fn legal_commands(&self) -> Vec<Mute> {
-            vec![Mute]
+            vec![Mute::Quiet]
         }
 
         fn outcome(&self) -> Option<()> {
@@ -487,13 +496,23 @@ mod tests {
             o.update(&mut b);
         }
         assert!(x.my_turn());
-        match x.command(&mut a, Mute) {
-            Err(CommandError::Unencodable(error)) => {
-                assert!(error.reason.contains("mute"), "{error}");
+        let refused = [
+            (Mute::Quiet, "mute"),
+            (Mute::Loose(1), "a type that reads any value"),
+        ];
+        for (command, why) in refused {
+            match x.command(&mut a, command) {
+                Err(CommandError::Unencodable(error)) => {
+                    assert!(error.reason.contains(why), "{error}");
+                }
+                other => panic!("not refused as unencodable: {other:?}"),
             }
-            other => panic!("not refused as unencodable: {other:?}"),
+            assert_eq!((x.rules(), x.turn(), x.stop()), (&Silent(0), 0, None));
         }
-        assert_eq!((x.rules(), x.turn(), x.stop()), (&Silent(0), 0, None));
+        // Nothing went to the peer.
+        net.step();
+        o.update(&mut b);
+        assert_eq!((o.turn(), o.stop()), (0, None));
     }
 
     /// Words said in turn, seat 0 then seat 1.

@@ -79,16 +79,16 @@ struct Unit;
 #[derive(Debug, PartialEq, Serialize, Deserialize)]
 struct Wrapped(u16);
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Pair(u8, i8);
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 struct Named {
     a: u8,
     b: Option<u16>,
 }
 
-#[derive(Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 enum Shape {
     Empty,
     One(u8),
@@ -198,6 +198,7 @@ fn a_type_that_reads_any_value_doesnt_decode() {
     let mut reader = Reader {
         bytes: &[1],
         depth: 0,
+        items: 1,
     };
     let any = (&mut reader).deserialize_any(IgnoredAny);
     assert_eq!(any.map(|_| ()).map_err(|e| e.to_string()), why);
@@ -225,6 +226,112 @@ fn a_skipped_field_and_a_list_longer_than_its_bytes_dont_encode() {
     );
     // Followed by three bytes, they fit, and come back.
     both_ways(&(vec![(); 3], [1_u8, 2, 3]), &[3, 0, 0, 0, 1, 2, 3]);
+}
+
+#[test]
+fn lists_hold_no_more_items_in_all_than_the_message_has_bytes() {
+    // Each list fits the bytes after its length, 12 then 8, but the two
+    // hold 20 items in 16 bytes.
+    let units = (vec![(); 12], vec![(); 8], [0_u8; 8]);
+    let why = "more list items than the message has bytes";
+    assert_eq!(to_bytes(&units).map_err(|e| e.to_string()), Err(why.into()));
+    let mut bytes = vec![12, 0, 0, 0, 8, 0, 0, 0];
+    bytes.extend([0; 8]);
+    assert_eq!(refused::<(Vec<()>, Vec<()>, [u8; 8])>(&bytes), why);
+    // Twelve and four fit: 16 items in 16 bytes.
+    both_ways(
+        &(vec![(); 12], vec![(); 4], [0_u8; 8]),
+        &[12, 0, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    );
+    // A map's pairs count as its items.
+    assert_eq!(refused::<(Pairs, Vec<()>, [u8; 8])>(&bytes), why);
+}
+
+/// A map's pairs of nothing, counted.
+#[derive(Debug)]
+struct Pairs;
+
+impl<'de> Deserialize<'de> for Pairs {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        /// Reads every pair.
+        struct Counting;
+
+        impl<'de> Visitor<'de> for Counting {
+            type Value = Pairs;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("pairs of nothing")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Pairs, A::Error> {
+                while map.next_entry::<(), ()>()?.is_some() {}
+                Ok(Pairs)
+            }
+        }
+
+        deserializer.deserialize_map(Counting)
+    }
+}
+
+#[test]
+fn every_level_is_left_as_it_is_entered() {
+    // Many values side by side, each a level or more, but never more than
+    // three deep.
+    let many = vec![(Some(1_u8), (2_u8, 3_u8), Pair(4, 5)); 200];
+    let bytes = to_bytes(&many).map_err(|e| e.to_string());
+    assert_eq!(bytes.as_ref().map(Vec::len), Ok(4 + 200 * 6));
+    let back = from_bytes::<Vec<(Option<u8>, (u8, u8), Pair)>>(&bytes.unwrap_or_default());
+    assert_eq!(back, Ok(many));
+    for shape in [
+        Shape::Empty,
+        Shape::One(1),
+        Shape::Two(1, 2),
+        Shape::Fields { x: 1, y: 2 },
+    ] {
+        let shapes = vec![shape; 200];
+        let bytes = to_bytes(&shapes).map_err(|e| e.to_string());
+        let back = from_bytes::<Vec<Shape>>(&bytes.unwrap_or_default());
+        assert_eq!(back, Ok(shapes));
+    }
+    let structs = vec![Named { a: 1, b: None }; 200];
+    let bytes = to_bytes(&structs).unwrap_or_default();
+    assert_eq!(from_bytes::<Vec<Named>>(&bytes), Ok(structs));
+}
+
+#[test]
+fn a_skipped_field_of_a_variant_doesnt_encode() {
+    /// A variant's field left out when empty.
+    #[derive(Serialize)]
+    enum Skips {
+        Some {
+            #[serde(skip_serializing_if = "Option::is_none")]
+            maybe: Option<u8>,
+        },
+    }
+    assert_eq!(
+        to_bytes(&Skips::Some { maybe: None }).map_err(|e| e.to_string()),
+        Err("the field `maybe` skipped, which the form can't tell".into())
+    );
+}
+
+#[test]
+fn the_form_is_not_human_readable_and_says_how_many_items_are_left() {
+    let writer = &mut Writer {
+        out: Vec::new(),
+        depth: 0,
+        needs: 0,
+        items: 0,
+    };
+    assert!(!writer.is_human_readable());
+    let reader = &mut Reader {
+        bytes: &[],
+        depth: 0,
+        items: 0,
+    };
+    assert!(!reader.is_human_readable());
+    let items = Items { reader, left: 3 };
+    assert_eq!(SeqAccess::size_hint(&items), Some(3));
+    assert_eq!(MapAccess::size_hint(&items), Some(3));
 }
 
 /// A command of every shape lockstep's tests and fuzz driver play.
