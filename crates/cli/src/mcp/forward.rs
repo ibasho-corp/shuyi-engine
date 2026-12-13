@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 
 use super::child::keep_tail;
 use super::server::PROTOCOL_VERSIONS;
+use crate::progress::Step;
 use crate::project::Project;
 
 /// The environment variable a forwarded server is started with: it hands
@@ -89,6 +90,13 @@ pub trait Forward {
     /// The response to the request [`Self::send`] sent under `id`, once it
     /// has come, or why there is none: it stopped. None while it works.
     fn response(&mut self, _: u64) -> Option<Result<Value, String>> {
+        None
+    }
+
+    /// How far it has got with the call it answers: the last
+    /// `notifications/progress` it sent, read as [`Self::response`] reads.
+    /// None if it sent none (the default).
+    fn progress(&self) -> Option<Step> {
         None
     }
 }
@@ -259,6 +267,8 @@ pub struct Process {
     /// The responses read while waiting for another, by id: a task's,
     /// read while a call waited.
     kept: BTreeMap<u64, Value>,
+    /// The last `notifications/progress` it sent.
+    progress: Option<Step>,
 }
 
 impl Process {
@@ -280,6 +290,7 @@ impl Process {
             state: None,
             next: INITIALIZE + 1,
             kept: BTreeMap::new(),
+            progress: None,
         };
         process.write(&json!({
             "jsonrpc": "2.0",
@@ -424,6 +435,9 @@ impl Process {
                 Some(of) => {
                     self.kept.insert(of, message);
                 }
+                None if message["method"] == "notifications/progress" => {
+                    self.progress = step_of_note(&message["params"]);
+                }
                 None => {}
             }
         }
@@ -443,6 +457,17 @@ impl Process {
         }
         Ok(id)
     }
+}
+
+/// The step a `notifications/progress`'s `params` say: its message, its
+/// progress and its total.
+fn step_of_note(params: &Value) -> Option<Step> {
+    let message = params["message"].as_str()?;
+    let mut step = Step::new(message).with_done(params["progress"].as_u64().unwrap_or(0));
+    if let Some(total) = params["total"].as_u64() {
+        step = step.with_total(total);
+    }
+    Some(step)
 }
 
 impl Forward for Process {
@@ -477,6 +502,10 @@ impl Forward for Process {
 
     fn response(&mut self, id: u64) -> Option<Result<Value, String>> {
         self.read_to(id, false).transpose()
+    }
+
+    fn progress(&self) -> Option<Step> {
+        self.progress.clone()
     }
 }
 

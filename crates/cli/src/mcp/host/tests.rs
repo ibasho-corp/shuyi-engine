@@ -1,8 +1,11 @@
 //! The host on the fake game: the session's tools, the one-off
 //! operations, and its lines in and out.
 
+use std::cell::RefCell;
 use std::fs;
+use std::io::Write;
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use super::*;
 use crate::contract::fake::{Fake, FakeSession};
@@ -14,6 +17,28 @@ fn scratch(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
     dir
+}
+
+/// What [`serve`] writes, kept where the test reads it after.
+#[derive(Clone, Default)]
+struct Shared(Rc<RefCell<Vec<u8>>>);
+
+impl Shared {
+    /// What was written, as text.
+    fn text(&self) -> String {
+        String::from_utf8(self.0.borrow().clone()).unwrap()
+    }
+}
+
+impl Write for Shared {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.borrow_mut().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn project(root: PathBuf) -> Project {
@@ -363,18 +388,18 @@ fn the_host_answers_a_line_with_a_line() {
     let game = Fake::default();
     let input =
         "{\"op\":\"start\",\"input\":{}}\n\n{\"op\":\"scene\"}\nnot json\n{\"op\":\"teleport\"}\n";
-    let mut output = Vec::new();
+    let output = Shared::default();
     assert_eq!(
         serve(
             &game,
             project(PathBuf::from(".")),
             input.as_bytes(),
-            &mut output
+            output.clone()
         ),
         0
     );
-    let replies: Vec<Reply> = String::from_utf8(output)
-        .unwrap()
+    let replies: Vec<Reply> = output
+        .text()
         .lines()
         .map(|line| serde_json::from_str(line.strip_prefix(REPLY).unwrap()).unwrap())
         .collect();
@@ -785,5 +810,47 @@ fn verify_answers_as_the_cli_does() {
     );
     let picked = ask(&mut host, Op::Verify, json!({ "scenarios": ["opens"] }));
     assert_eq!(picked["ok"], true, "{picked}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_long_tool_says_how_far_it_has_got_on_lines_before_its_reply() {
+    let game = Fake::default();
+    let dir = scratch("progress");
+    let request =
+        json!({ "op": "playtest", "input": { "tries": 4, "threads": 1, "no_history": true } });
+    let output = Shared::default();
+    let input = format!("{request}\n");
+    assert_eq!(
+        serve(
+            &game,
+            project(dir.clone()),
+            input.as_bytes(),
+            output.clone()
+        ),
+        0
+    );
+    let text = output.text();
+    let lines: Vec<&str> = text.lines().collect();
+    let (reply, steps) = lines.split_last().unwrap();
+    let reply: Reply = serde_json::from_str(reply.strip_prefix(REPLY).unwrap()).unwrap();
+    assert_eq!(reply.answer.unwrap()["op"], "playtest");
+    let steps: Vec<progress::Step> = steps
+        .iter()
+        .map(|line| serde_json::from_str(line.strip_prefix(PROGRESS).unwrap()).unwrap())
+        .collect();
+    // From none of the tries to all of them, each counted as it ends.
+    let first = steps.first().unwrap();
+    let last = steps.last().unwrap();
+    assert_eq!(
+        (first.done, last.done),
+        (0, last.total.unwrap()),
+        "{steps:?}"
+    );
+    assert!(last.message.contains("tries"), "{}", last.message);
+    assert!(
+        steps.windows(2).all(|w| w[0].done <= w[1].done),
+        "{steps:?}"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

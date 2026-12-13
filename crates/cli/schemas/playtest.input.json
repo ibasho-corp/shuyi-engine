@@ -66,6 +66,16 @@
       "default": null,
       "minimum": 0
     },
+    "time": {
+      "description": "Stop after this many seconds, with the tries of the seeds every\nentrant finished.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint64",
+      "default": null,
+      "minimum": 0
+    },
     "tries": {
       "description": "How many tries of each entrant.",
       "type": [

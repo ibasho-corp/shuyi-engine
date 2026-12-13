@@ -44,7 +44,7 @@ fn ids_count_from_one_and_each_state_has_its_status() {
     // An ended task isn't ended again.
     assert_eq!(tasks.end("shuyi-2", at(30), State::Cancelled), None);
     assert_eq!(tasks.end("shuyi-9", at(30), State::Cancelled), None);
-    let failed = tasks.detailed("shuyi-2").unwrap();
+    let failed = tasks.detailed("shuyi-2", at(50), |_| None).unwrap();
     assert_eq!(
         (failed["status"].as_str(), failed["statusMessage"].as_str()),
         (Some("failed"), Some("the host stopped"))
@@ -54,14 +54,14 @@ fn ids_count_from_one_and_each_state_has_its_status() {
     assert_eq!(failed["lastUpdatedAt"], "1970-01-01T00:00:25.000Z");
     assert_eq!(failed["pollIntervalMs"], 10_000);
 
-    let completed = tasks.detailed("shuyi-3").unwrap();
+    let completed = tasks.detailed("shuyi-3", at(50), |_| None).unwrap();
     assert_eq!(completed["status"], "completed");
     assert_eq!(completed["result"], json!({ "isError": false }));
     assert_eq!(completed["ttlMs"], 3_600_000);
     // `tools/call`'s answer carries no result.
     assert!(tasks.json("shuyi-3").unwrap()["result"].is_null());
 
-    let working = tasks.detailed("shuyi-1").unwrap();
+    let working = tasks.detailed("shuyi-1", at(50), |_| None).unwrap();
     assert_eq!(
         (
             working["status"].as_str(),
@@ -70,12 +70,16 @@ fn ids_count_from_one_and_each_state_has_its_status() {
         (Some("working"), Some(2_000))
     );
     assert!(working["ttlMs"].is_null());
+    // A work that says nothing is working, for as long as it has run.
+    assert_eq!(working["statusMessage"], "working, 40s");
     assert_eq!(tasks.end("shuyi-1", at(40), State::Cancelled), Some(7));
     tasks.ended("shuyi-1", State::Cancelled);
-    let cancelled = tasks.detailed("shuyi-1").unwrap();
+    let cancelled = tasks.detailed("shuyi-1", at(50), |_| None).unwrap();
     assert_eq!(cancelled["status"], "cancelled");
     assert!(cancelled["result"].is_null() && cancelled["error"].is_null());
-    assert!(tasks.json("shuyi-9").is_none() && tasks.detailed("shuyi-9").is_none());
+    assert!(
+        tasks.json("shuyi-9").is_none() && tasks.detailed("shuyi-9", at(50), |_| None).is_none()
+    );
 }
 
 #[test]
@@ -92,4 +96,98 @@ fn a_task_is_forgotten_an_hour_after_it_ends_but_never_while_it_works() {
     tasks.expire(at(100_000));
     assert!(tasks.has("shuyi-1") && !tasks.has("shuyi-3"));
     assert!(!tasks.has("shuyi-9"));
+}
+
+#[test]
+fn a_working_task_says_what_its_work_is_doing_and_how_long_it_has_run() {
+    let mut tasks = Tasks::<u32>::default();
+    let id = tasks.make(Op::Start, at(10), State::Working(212));
+    let step = |units: &u32| Some(Step::new(format!("building: {units} units done")));
+    let at_first = tasks.detailed(&id, at(12), step).unwrap();
+    assert_eq!(at_first["statusMessage"], "building: 212 units done, 2s");
+    *tasks.work(&id).unwrap() = 640;
+    let later = tasks.detailed(&id, at(200), step).unwrap();
+    assert_eq!(later["statusMessage"], "building: 640 units done, 3m10s");
+    // Once it has ended, its status is its end's.
+    tasks.end(&id, at(201), State::Completed(json!({})));
+    let ended = tasks.detailed(&id, at(202), step).unwrap();
+    assert!(ended["statusMessage"].is_null(), "{ended}");
+}
+
+#[test]
+fn a_progress_token_hears_each_new_step_its_progress_always_rising() {
+    let mut tasks = Tasks::<()>::default();
+    let id = tasks.make(Op::Start, at(0), State::Working(()));
+    let building = Step::new("building: 3 units done").with_done(3);
+    // No token: nothing to send.
+    assert!(tasks.progress(&id, &building).is_none());
+    tasks.heard_by(&id, json!("tok"));
+    let note = tasks.progress(&id, &building).unwrap();
+    assert_eq!(note["method"], "notifications/progress");
+    assert_eq!(
+        note["params"],
+        json!({ "progressToken": "tok", "progress": 3, "message": "building: 3 units done" })
+    );
+    // The same step again says nothing new.
+    assert!(tasks.progress(&id, &building).is_none());
+    // A stage that counts from 0 again goes on from the last.
+    let tries = Step::new("tries 0/8").with_total(8);
+    let note = tasks.progress(&id, &tries).unwrap();
+    assert_eq!(
+        (
+            note["params"]["progress"].as_u64(),
+            note["params"]["total"].as_u64()
+        ),
+        (Some(4), Some(12))
+    );
+    let tries = Step::new("tries 5/8").with_done(5).with_total(8);
+    let note = tasks.progress(&id, &tries).unwrap();
+    assert_eq!(
+        (
+            note["params"]["progress"].as_u64(),
+            note["params"]["total"].as_u64()
+        ),
+        (Some(9), Some(12))
+    );
+    // An ended task says no more.
+    tasks.end(&id, at(5), State::Cancelled);
+    assert!(tasks.progress(&id, &Step::new("after")).is_none());
+}
+
+#[test]
+fn a_call_that_asked_for_no_task_is_answered_once_when_it_ends() {
+    let mut tasks = Tasks::<()>::default();
+    let id = tasks.make(Op::Playtest, at(0), State::Working(()));
+    tasks.answering(&id, json!(7), false);
+    assert!(tasks.answers_a_call(&id));
+    assert_eq!(tasks.answering_call(&json!(7)), Some(id.clone()));
+    assert_eq!(tasks.answering_call(&json!(8)), None);
+    // Nothing is owed while it works.
+    assert!(tasks.answer(&id).is_none());
+    tasks.end(&id, at(3), State::Completed(json!({ "isError": false })));
+    let (answer, stateless) = tasks.answer(&id).unwrap();
+    assert_eq!(
+        answer,
+        json!({ "jsonrpc": "2.0", "id": 7, "result": { "isError": false } })
+    );
+    assert!(!stateless);
+    // Given once.
+    assert!(tasks.answer(&id).is_none());
+
+    let failed = tasks.make(Op::Bake, at(0), State::Working(()));
+    tasks.answering(&failed, json!("b"), true);
+    let error = json!({ "code": -32_603, "message": "the host stopped" });
+    tasks.end(&failed, at(1), State::Failed(error.clone()));
+    let (answer, stateless) = tasks.answer(&failed).unwrap();
+    assert_eq!(
+        answer,
+        json!({ "jsonrpc": "2.0", "id": "b", "error": error })
+    );
+    assert!(stateless);
+
+    // A cancelled call is owed nothing: its client stopped it.
+    let cancelled = tasks.make(Op::Verify, at(0), State::Working(()));
+    tasks.answering(&cancelled, json!(9), false);
+    tasks.end(&cancelled, at(1), State::Cancelled);
+    assert!(tasks.answer(&cancelled).is_none());
 }

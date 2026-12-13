@@ -101,6 +101,12 @@
           "type": "number",
           "format": "double"
         },
+        "seconds_per_try": {
+          "description": "The time a try took, on average over every try the search played,\nin seconds to the microsecond: it changes with the machine and the\nthread count, as `seconds` does.",
+          "type": "number",
+          "format": "double",
+          "default": 0.0
+        },
         "settings": {
           "description": "The search's numbers, the defaults filled in.",
           "$ref": "#/$defs/BalanceSettings"

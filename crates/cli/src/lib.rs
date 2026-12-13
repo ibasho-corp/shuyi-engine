@@ -72,6 +72,7 @@ pub mod notices;
 pub mod pool;
 mod preview;
 pub mod private_assets;
+pub mod progress;
 pub mod project;
 pub mod refs;
 mod repos;

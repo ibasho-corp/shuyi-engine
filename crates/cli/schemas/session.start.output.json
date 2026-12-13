@@ -184,6 +184,22 @@
       "description": "What `start` and `reset` started.",
       "type": "object",
       "properties": {
+        "build_seconds": {
+          "description": "How long `start`'s build of the game's tool program took, in whole\nseconds rounded up; left out when nothing was built (a `reset`, a\nbuild attached over the link, a game in the server's own process).\nWall time, beside the game's result and never in it.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "cold_build": {
+          "description": "Whether that build was cold: it compiled crates that aren't the\ngame's own, as the first build in a fresh worktree does (minutes),\nnot only what changed since (seconds).",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "frames": {
           "description": "The frames run (none yet).",
           "type": "integer",

@@ -8,6 +8,14 @@
 //! the process), its tool, its times and its state. It knows nothing of
 //! the work, `W`, which the server keeps while the task is
 //! [`State::Working`] and polls.
+//!
+//! While it works, a task says how far it has got: its work's last
+//! [`Step`] and the time it has run are its `statusMessage`, and a call
+//! that carried a `progressToken` hears each new step as
+//! `notifications/progress` ([`Tasks::progress`], ticket 3785). A long
+//! tool's call with a `progressToken` from a client that asked for no task
+//! is a task too, kept apart: its response is the `tools/call` response,
+//! sent once it ends ([`Tasks::answers`]).
 
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -15,6 +23,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use crate::contract::Op;
+use crate::progress::Step;
 
 /// The extension's name, as a client's capabilities and `server/discover`
 /// carry it.
@@ -56,6 +65,24 @@ struct Task<W> {
     /// When its state last changed.
     updated: SystemTime,
     state: State<W>,
+    /// Who hears its steps, if its call carried a `progressToken`.
+    heard: Option<Heard>,
+    /// The JSON-RPC id of the `tools/call` it answers when it ends, if it
+    /// is a call that asked for no task; and whether on 2026-07-28.
+    answers: Option<(Value, bool)>,
+}
+
+/// A `progressToken`'s notifications: what was last said.
+#[derive(Debug)]
+struct Heard {
+    token: Value,
+    /// The step last said, if one was.
+    said: Option<Step>,
+    /// The `progress` last sent: each next one is more, as MCP asks, even
+    /// when a new stage counts from 0 again.
+    sent: Option<u64>,
+    /// What is added to a step's count to make its `progress`.
+    offset: u64,
 }
 
 /// The tasks of the process, by id.
@@ -85,9 +112,102 @@ impl<W> Tasks<W> {
             created: now,
             updated: now,
             state,
+            heard: None,
+            answers: None,
         };
         self.tasks.insert(id.clone(), task);
         id
+    }
+
+    /// Task `id`'s steps are heard as `notifications/progress` with
+    /// `token`.
+    pub fn heard_by(&mut self, id: &str, token: Value) {
+        if let Some(task) = self.tasks.get_mut(id) {
+            task.heard = Some(Heard {
+                token,
+                said: None,
+                sent: None,
+                offset: 0,
+            });
+        }
+    }
+
+    /// Task `id` answers the `tools/call` of JSON-RPC id `call` when it
+    /// ends, on 2026-07-28 if `stateless`, instead of `tasks/get`.
+    pub fn answering(&mut self, id: &str, call: Value, stateless: bool) {
+        if let Some(task) = self.tasks.get_mut(id) {
+            task.answers = Some((call, stateless));
+        }
+    }
+
+    /// Whether task `id` answers a `tools/call` of its own when it ends:
+    /// its client never asked for a task.
+    pub fn answers_a_call(&self, id: &str) -> bool {
+        self.tasks
+            .get(id)
+            .is_some_and(|task| task.answers.is_some())
+    }
+
+    /// The task that answers the `tools/call` of JSON-RPC id `call`, if
+    /// one does.
+    pub fn answering_call(&self, call: &Value) -> Option<String> {
+        self.tasks
+            .iter()
+            .find(|(_, task)| task.answers.as_ref().is_some_and(|(id, _)| id == call))
+            .map(|(id, _)| id.clone())
+    }
+
+    /// The response task `id` owes its `tools/call`, once it has ended, and
+    /// whether on 2026-07-28: its result, or its JSON-RPC error. Given
+    /// once; none while it works, if it was cancelled, or if it owes none.
+    pub fn answer(&mut self, id: &str) -> Option<(Value, bool)> {
+        let task = self.tasks.get_mut(id)?;
+        let message = match &task.state {
+            State::Working(_) => return None,
+            State::Completed(result) => json!({ "result": result }),
+            State::Failed(error) => json!({ "error": error }),
+            State::Cancelled => json!(null),
+        };
+        let (call, stateless) = task.answers.take()?;
+        if message.is_null() {
+            return None;
+        }
+        let mut message = message;
+        message["jsonrpc"] = json!("2.0");
+        message["id"] = call;
+        Some((message, stateless))
+    }
+
+    /// The `notifications/progress` for task `id`'s `step`, if its call
+    /// carried a `progressToken` and the step says something new: its
+    /// words, and how far as `progress` and `total`, `progress` always more
+    /// than the last sent.
+    pub fn progress(&mut self, id: &str, step: &Step) -> Option<Value> {
+        let task = self.tasks.get_mut(id)?;
+        if !matches!(task.state, State::Working(_)) {
+            return None;
+        }
+        let heard = task.heard.as_mut()?;
+        if heard.said.as_ref() == Some(step) {
+            return None;
+        }
+        // A stage that counts from 0 again goes on from the last sent.
+        let mut progress = heard.offset + step.done;
+        if let Some(sent) = heard.sent.filter(|&sent| progress <= sent) {
+            heard.offset = sent + 1 - step.done;
+            progress = sent + 1;
+        }
+        heard.sent = Some(progress);
+        heard.said = Some(step.clone());
+        let mut params = json!({
+            "progressToken": heard.token,
+            "progress": progress,
+            "message": step.message,
+        });
+        if let Some(total) = step.total {
+            params["total"] = json!(heard.offset + total);
+        }
+        Some(json!({ "jsonrpc": "2.0", "method": "notifications/progress", "params": params }))
     }
 
     /// The ids of the tasks still working, of the tool `op` if given.
@@ -190,17 +310,30 @@ impl<W> Tasks<W> {
         }))
     }
 
-    /// Task `id` as `tasks/get` gives it: [`Self::json`], with its result
-    /// once completed, or its error once failed.
-    pub fn detailed(&self, id: &str) -> Option<Value> {
+    /// Task `id` as `tasks/get` gives it at `now`: [`Self::json`], with its
+    /// result once completed, or its error once failed. While it works, its
+    /// `statusMessage` is what its work is doing (`step` of it, if it says)
+    /// and how long it has run: `building: 212 units done, 3m10s`.
+    pub fn detailed(
+        &self,
+        id: &str,
+        now: SystemTime,
+        step: impl FnOnce(&W) -> Option<Step>,
+    ) -> Option<Value> {
         let mut detailed = self.json(id)?;
-        match &self.tasks.get(id)?.state {
+        let task = self.tasks.get(id)?;
+        match &task.state {
             State::Completed(result) => detailed["result"] = result.clone(),
             State::Failed(error) => {
                 detailed["error"] = error.clone();
                 detailed["statusMessage"] = error["message"].clone();
             }
-            State::Working(_) | State::Cancelled => {}
+            State::Working(work) => {
+                let ran = now.duration_since(task.created).unwrap_or_default();
+                let step = step(work).unwrap_or_else(|| Step::new("working"));
+                detailed["statusMessage"] = json!(step.status(ran));
+            }
+            State::Cancelled => {}
         }
         Some(detailed)
     }

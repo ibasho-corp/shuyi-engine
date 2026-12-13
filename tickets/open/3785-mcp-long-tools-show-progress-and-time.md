@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -97,5 +97,9 @@ None.
 - Unit: the progress handle; `detailed` with a working task.
 - Integration: a task's status changes between polls (a fake long tool);
   progress notifications for a token; `playtest` with `time`.
+
+## Progress
+
+- Steps 1-5: progress handle (crates/cli/src/progress.rs), host progress lines, cargo JSON build progress, tasks statusMessage and notifications, deferred calls with a token, StartOutput build_seconds/cold_build, playtest time, schemas and docs done; lib tests pass. Next: clippy, full tests, gates --fast, completion notes.
 
 ## Completion notes

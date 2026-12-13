@@ -287,7 +287,7 @@ fn what_it_finds_is_the_same_on_any_number_of_threads() {
     let game = Fake::default();
     let on = |threads: u32| {
         let mut output = found(&game, &input(|i| i.threads = Some(threads)));
-        output.seconds = 0.0;
+        (output.seconds, output.seconds_per_try) = (0.0, 0.0);
         output
     };
     let one = on(1);
@@ -344,6 +344,7 @@ fn a_time_of_0_stops_before_the_second_evaluation() {
     let mut timed = found(&Fake::default(), &input(|i| i.time = Some(3600)));
     let mut untimed = found(&Fake::default(), &input(|_| {}));
     (timed.seconds, untimed.seconds) = (0.0, 0.0);
+    (timed.seconds_per_try, untimed.seconds_per_try) = (0.0, 0.0);
     assert_eq!(timed, untimed);
 }
 

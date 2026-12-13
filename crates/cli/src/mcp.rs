@@ -255,6 +255,17 @@ pub struct StartOutput {
     /// carried it: the limits name the first.
     #[serde(default)]
     pub new_problems: u32,
+    /// How long `start`'s build of the game's tool program took, in whole
+    /// seconds rounded up; left out when nothing was built (a `reset`, a
+    /// build attached over the link, a game in the server's own process).
+    /// Wall time, beside the game's result and never in it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub build_seconds: Option<u32>,
+    /// Whether that build was cold: it compiled crates that aren't the
+    /// game's own, as the first build in a fresh worktree does (minutes),
+    /// not only what changed since (seconds).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cold_build: Option<bool>,
 }
 
 /// What `step` plays.
@@ -1114,7 +1125,8 @@ const STEP: &str = "Play on in the session: a script of keys, pad buttons and wa
 /// What `start`'s tool does.
 const START: &str = "Build the game's tool program and start its game headless in the session, as \
      its start options say (the answer lists them); a game already running is stopped. \
-     `project`: the game's folder. Call it again after changing the game's code. With `link` \
+     `project`: the game's folder. Call it again after changing the game's code. A fresh \
+     worktree's first build takes minutes, later ones seconds. With `link` \
      (`address` and `token`, from a debug build's log line `shuyi link: listening on ..., token \
      ...`), attach the session to that build running in its window instead: the session tools \
      play a player's input on it and read its frame, picture and log (no scene, events or \
@@ -1365,11 +1377,12 @@ const SCHEMA_PARTS: [&str; 8] = [
     "contains",
 ];
 
-/// `schema` with every `description` and `title` below its top level
-/// left out: what validates an answer (`type`, `properties`, `required`,
-/// `$defs`, `$ref`, `enum`, `items`, `anyOf`, ...) is kept, and the words
-/// stay in the schema files (`shuyi schema <name>`). A property named
-/// `description` or `title` is kept: only a schema's own words go.
+/// `schema` with every `description`, `title` and `default` below its top
+/// level left out: what validates an answer (`type`, `properties`,
+/// `required`, `$defs`, `$ref`, `enum`, `items`, `anyOf`, ...) is kept,
+/// and the words and defaults, which validate nothing, stay in the schema
+/// files (`shuyi schema <name>`). A property named `description`, `title`
+/// or `default` is kept: only a schema's own go.
 pub(crate) fn compact(schema: &mut Value) {
     let Some(object) = schema.as_object_mut() else {
         return;
@@ -1394,6 +1407,7 @@ fn compact_below(schema: &mut Value) {
     if let Some(object) = schema.as_object_mut() {
         object.remove("description");
         object.remove("title");
+        object.remove("default");
     }
     compact(schema);
 }

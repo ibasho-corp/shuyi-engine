@@ -53,6 +53,7 @@ use crate::export::{
     self as exporters, ExportCx, ExportError, Exporter, InCi, RunCx, disclosure, live_link,
 };
 use crate::game::GameTools;
+use crate::progress;
 use crate::project::{Config, Project};
 
 /// The report's file, beside the package.
@@ -436,6 +437,9 @@ pub fn export(
     }
     let exporter = exporters::find(&input.target);
     let profile = exporter.map_or(input.target.as_str(), |exporter| exporter.profile());
+    // The stages a task's status counts (`crate::progress`).
+    let stage = |at, words: &str| progress::stage(at, 4, &format!("export: {words}"));
+    stage(1, "checking the target");
     let checked = check::targets(
         &project.config,
         &project.root,
@@ -485,10 +489,12 @@ pub fn export(
         Ok(asked) => asked,
         Err(e) => return failed(&e),
     };
+    stage(2, "building and packaging");
     let mut report = match build(&cx, exporter, project, game) {
         Ok(report) => report,
         Err(e) => return failed(&e),
     };
+    stage(3, "checking what it discloses");
     let shipped = exporter.shipped(&cx, &report);
     if let Err((code, error)) = disclosure::gate(&cx, exporter, part, &shipped) {
         return Answer::failed(op, code, error);
@@ -511,6 +517,9 @@ pub fn export(
             Ok(copy) => report.recipient = Some(copy),
             Err((code, error)) => return Answer::failed(op, code, error),
         }
+    }
+    if input.run {
+        stage(4, "running the package");
     }
     if input.run
         && let Some(report) = &answer.result

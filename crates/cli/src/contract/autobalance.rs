@@ -24,10 +24,11 @@ use shuyi_core::{BalanceSettings, Balanced, Stop};
 use super::codes::Code;
 use super::playtest::options_text;
 use super::playtest::{
-    DEFAULT_TRIES, check_tries, checks_of, choose, played, rounded, seconds, threads,
+    DEFAULT_TRIES, Playing, check_tries, checks_of, choose, played, rounded, seconds, threads,
 };
 use super::{Answer, Op, codes};
 use crate::game::{GameArg, GameOption, GameTools, check_start, code_of, game_arg};
+use crate::progress::{self, Step};
 
 /// The evaluations when the input doesn't say.
 pub const DEFAULT_BUDGET: u32 = 100;
@@ -121,6 +122,11 @@ pub struct AutobalanceOutput {
     pub after: PlaytestReport,
     /// With `apply`: the files the game wrote, none when nothing changed.
     pub written: Option<Vec<String>>,
+    /// The time a try took, on average over every try the search played,
+    /// in seconds to the microsecond: it changes with the machine and the
+    /// thread count, as `seconds` does.
+    #[serde(default)]
+    pub seconds_per_try: f64,
     /// The search's wall time, in seconds to the millisecond: the one
     /// number that changes with the machine and the thread count.
     pub seconds: f64,
@@ -173,9 +179,31 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
     let started = Instant::now();
     let limit = input.time.map(Duration::from_secs);
     let mut should_stop = || limit.is_some_and(|limit| started.elapsed() >= limit);
+    // How far the search has got, for whoever listens: the evaluations made,
+    // the best distance seen, and the tries played (for the time a try
+    // took).
+    let (mut evaluations, mut best, mut tries_played) = (0_u64, None, 0_u64);
+    let budget = u64::from(settings.evaluations);
     let mut evaluate = |one: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
                         tries: &Tries| {
-        played(&plan.entrants, &chosen, &checks, tries, threads, one).map(|p| p.report)
+        let on = Playing {
+            threads,
+            until: None,
+            heard: &mut |_, _| {},
+        };
+        let report = played(&plan.entrants, &chosen, &checks, tries, one, on)?.report;
+        evaluations += 1;
+        let distance = distance(&report);
+        let lowest = best.map_or(distance, |best| distance.min(best));
+        best = Some(lowest);
+        tries_played += u64::from(tries.count) * u64::try_from(chosen.len()).unwrap_or(0);
+        let step = Step::new(format!(
+            "evaluation {evaluations}/{budget}, best distance {lowest}"
+        ))
+        .with_done(evaluations)
+        .with_total(budget);
+        progress::report(&step);
+        Ok(report)
     };
     let searched = match plan
         .stage
@@ -184,7 +212,10 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
         Ok(searched) => searched,
         Err(e) => return failed(codes::GAME_ERROR, e),
     };
-    let seconds = rounded(started.elapsed().as_secs_f64(), 3);
+    let took = started.elapsed().as_secs_f64();
+    let seconds = rounded(took, 3);
+    #[allow(clippy::cast_precision_loss)] // a time, not a simulation
+    let seconds_per_try = rounded(took / tries_played.max(1) as f64, 6);
     let found = searched.balanced;
     let limits = limits(&found, input.time, settings.tries.turns);
     let (written, write_error) = match searched.written {
@@ -205,6 +236,7 @@ pub fn autobalance(game: &dyn GameTools, input: &AutobalanceInput) -> Answer<Aut
         after: found.after,
         written,
         seconds,
+        seconds_per_try,
     };
     let answer = Answer::new(
         Op::Autobalance,

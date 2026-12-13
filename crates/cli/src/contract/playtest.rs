@@ -22,7 +22,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -36,6 +36,7 @@ use crate::game::{
     GameArg, GameOption, GameTools, PlaytestChecks, PlaytestPlan, check_start, code_of, game_arg,
 };
 use crate::pool;
+use crate::progress::{self, Step};
 
 mod history;
 mod summary;
@@ -79,6 +80,9 @@ pub struct PlaytestInput {
     /// The threads to play on; one a core if left out. The report never
     /// depends on it.
     pub threads: Option<u32>,
+    /// Stop after this many seconds, with the tries of the seeds every
+    /// entrant finished.
+    pub time: Option<u64>,
     /// The game's own options, in the order given.
     pub start: Vec<GameArg>,
     /// The folder the history is kept in, from the project's
@@ -208,6 +212,15 @@ pub struct PlaytestOutput {
     /// history has one.
     #[serde(default)]
     pub previous: Option<Previous>,
+    /// The tries each entrant played: fewer than asked when `time` ran
+    /// out.
+    #[serde(default)]
+    pub tries_played: u32,
+    /// The stage's wall time, in seconds to the millisecond: like each
+    /// entrant's `seconds_per_try`, it changes with the machine and the
+    /// thread count, and is never part of the report.
+    #[serde(default)]
+    pub seconds: f64,
 }
 
 /// `playtest`: `input`'s tries of `game`'s plan, played on threads and
@@ -242,7 +255,19 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     };
     let mut outputs = Vec::new();
     let mut limits = Vec::new();
-    for stage in stages {
+    let until = input
+        .time
+        .map(|time| Instant::now() + Duration::from_secs(time));
+    for (at, stage) in stages.iter().cloned().enumerate() {
+        if at > 0 && until.is_some_and(|until| Instant::now() >= until) {
+            let left: Vec<&str> = stages[at..].iter().flatten().map(String::as_str).collect();
+            limits.push(format!(
+                "the time limit ran out before the stages {}: they weren't played",
+                left.join(", ")
+            ));
+            break;
+        }
+        let started = Instant::now();
         let plan = match game.playtest_plan(stage.as_deref(), &given) {
             Ok(plan) => plan,
             Err(e) => return failed(code_of(&e), e),
@@ -256,11 +281,26 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             Ok(chosen) => chosen,
             Err((code, e)) => return failed(code, e),
         };
-        let mut output = match play(&plan, &chosen, &tries, threads) {
+        let on = stage.as_ref().map_or_default(|s| format!("{s}: "));
+        let mut heard = |done: usize, total: usize| {
+            let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+            let step = Step::new(format!("{on}tries {done}/{total}"))
+                .with_done(count(done))
+                .with_total(count(total));
+            progress::report(&step);
+        };
+        let mut output = match play(&plan, &chosen, &tries, threads, until, &mut heard) {
             Ok(report) => report,
             Err(e) => return failed(codes::GAME_ERROR, e),
         };
         summarize(&plan, &mut output);
+        if let Some(time) = input.time.filter(|_| output.played < tries.count) {
+            limits.push(format!(
+                "{on}the time limit of {time} seconds ran out: each entrant played {} of its {} \
+                 tries, the first seeds in order (the report `tries: {}` gives)",
+                output.played, tries.count, output.played
+            ));
+        }
         let unfinished = output
             .report
             .entrants
@@ -269,7 +309,6 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             .filter(|t| t.outcome.is_none())
             .count();
         if unfinished > 0 {
-            let on = stage.as_ref().map_or_default(|s| format!("{s}: "));
             limits.push(format!(
                 "{on}{unfinished} of the tries reached turn {} without an end: their outcome is unknown",
                 tries.turns
@@ -281,6 +320,8 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             report: output.report,
             entrants: output.entrants,
             previous: None,
+            tries_played: output.played,
+            seconds: rounded(started.elapsed().as_secs_f64(), 3),
         });
     }
     let ok = outputs.iter().all(|o| !o.report.blocked);
@@ -513,18 +554,41 @@ pub(crate) struct StagePlayed {
     pub(crate) report: PlaytestReport,
     /// Each entrant's speed, tally and tries kept.
     pub(crate) entrants: Vec<Played>,
+    /// The tries each entrant played: all of them, unless the time ran
+    /// out.
+    pub(crate) played: u32,
 }
 
 /// The `chosen` entrants of `plan` play `tries` on `threads` threads,
-/// judged by the plan's checks over them.
+/// judged by the plan's checks over them; no try starts once `until` has
+/// passed, and `heard` hears how many tries have ended of how many.
 fn play(
     plan: &PlaytestPlan,
     chosen: &[usize],
     tries: &Tries,
     threads: usize,
+    until: Option<Instant>,
+    heard: &mut dyn FnMut(usize, usize),
 ) -> Result<StagePlayed, String> {
     let checks = checks_of(&plan.checks, &plan.entrants, chosen)?;
-    played(&plan.entrants, chosen, &checks, tries, threads, &*plan.play)
+    let entrants = &plan.entrants;
+    let on = Playing {
+        threads,
+        until,
+        heard,
+    };
+    played(entrants, chosen, &checks, tries, &*plan.play, on)
+}
+
+/// How a stage's tries are played: on how many threads, until when, and
+/// who hears how many have ended of how many.
+pub(crate) struct Playing<'h> {
+    /// The threads to play on.
+    pub(crate) threads: usize,
+    /// No try starts once this has passed.
+    pub(crate) until: Option<Instant>,
+    /// Hears how many tries have ended, of how many, as each does.
+    pub(crate) heard: &'h mut dyn FnMut(usize, usize),
 }
 
 /// A plan's `checks` over the `chosen` of its `entrants`, or why they
@@ -545,33 +609,51 @@ pub(crate) fn checks_of(
     Ok(checks)
 }
 
-/// The `chosen` of a plan's `entrants` play `tries` on `threads` threads,
-/// each try by `play` (entrant index, seed, the turn it stops at), timed,
-/// and `checks` judge them once in seed order.
+/// The `chosen` of a plan's `entrants` play `tries` as `on` says, each try
+/// by `play` (entrant index, seed, the turn it stops at), timed, and
+/// `checks` judge them once in seed order. The tries are played seed by
+/// seed, every entrant's of a seed together, so when the time runs out
+/// the first seeds every entrant finished are judged: the report that
+/// many tries give.
 pub(crate) fn played(
     entrants: &[(String, Option<String>)],
     chosen: &[usize],
     checks: &[Check],
     tries: &Tries,
-    threads: usize,
     play: &(dyn Fn(usize, u64, u32) -> Result<PlayedTry, String> + Sync),
+    on: Playing<'_>,
 ) -> Result<StagePlayed, String> {
-    let work: Vec<(usize, u64)> = chosen
-        .iter()
-        .flat_map(|&e| tries.seeds().map(move |seed| (e, seed)))
+    let work: Vec<(usize, u64)> = tries
+        .seeds()
+        .flat_map(|seed| chosen.iter().map(move |&e| (e, seed)))
         .collect();
     let one = |&(e, seed): &(usize, u64)| {
         play(e, seed, tries.turns)
             .map_err(|error| format!("{}: try {seed}: {error}", entrants[e].0))
     };
-    let done = pool::run(&work, threads, &one)?;
+    let (total, heard) = (work.len(), on.heard);
+    heard(0, total);
+    let done = pool::run_until(&work, on.threads, &one, on.until, &mut |n| {
+        heard(n, total);
+    })?;
+    // The first seeds every entrant finished.
+    let whole = done
+        .chunks(chosen.len().max(1))
+        .take_while(|seed| seed.iter().all(Option::is_some))
+        .count();
+    let played = u32::try_from(whole).unwrap_or(u32::MAX);
     let mut parts: Vec<(String, Vec<Tried>)> = chosen
         .iter()
         .map(|&e| (entrants[e].0.clone(), Vec::new()))
         .collect();
     let mut took = vec![Duration::ZERO; chosen.len()];
     let mut kept: Vec<Vec<TryKept>> = vec![Vec::new(); chosen.len()];
-    for ((e, _), (one, elapsed)) in work.iter().zip(done) {
+    let finished = work
+        .iter()
+        .zip(done)
+        .take(whole * chosen.len())
+        .filter_map(|(w, done)| Some((w, done?)));
+    for ((e, _), (one, elapsed)) in finished {
         let at = chosen.iter().position(|c| c == e).unwrap_or_default();
         kept[at].push(TryKept {
             seed: one.tried.seed,
@@ -591,7 +673,7 @@ pub(crate) fn played(
             let mut played = Played {
                 name: entrants[e].0.clone(),
                 label: entrants[e].1.clone(),
-                seconds_per_try: rounded(took.as_secs_f64() / f64::from(tries.count), 6),
+                seconds_per_try: rounded(took.as_secs_f64() / f64::from(played.max(1)), 6),
                 summary: Vec::new(),
                 was: None,
                 outcomes: BTreeMap::new(),
@@ -603,7 +685,11 @@ pub(crate) fn played(
             played
         })
         .collect();
-    Ok(StagePlayed { report, entrants })
+    Ok(StagePlayed {
+        report,
+        entrants,
+        played,
+    })
 }
 
 /// The name an outcome is counted by: its `Debug` up to its fields
@@ -634,7 +720,7 @@ fn tally(played: &mut Played, tries: &[Tried]) {
 }
 
 /// `playtest`'s own options, for its usage.
-const OWN: [GameOption; 11] = [
+const OWN: [GameOption; 12] = [
     GameOption {
         flag: "--stage",
         value: Some("ID"),
@@ -669,6 +755,11 @@ const OWN: [GameOption; 11] = [
         flag: "--threads",
         value: Some("N"),
         help: "the threads to play on (one a core; the report never changes)",
+    },
+    GameOption {
+        flag: "--time",
+        value: Some("SECONDS"),
+        help: "stop after SECONDS with the tries every entrant finished (no limit)",
     },
     GameOption {
         flag: "--report",
@@ -769,6 +860,7 @@ pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<PlaytestArg
             "--tries" => input.tries = Some(small(number(&value()?)?)?),
             "--turns" => input.turns = Some(small(number(&value()?)?)?),
             "--threads" => input.threads = Some(small(number(&value()?)?)?),
+            "--time" => input.time = Some(number(&value()?)?),
             "--report" => out.report = Some(PathBuf::from(value()?)),
             "--history" => input.history = Some(value()?),
             "--no-history" => input.no_history = true,
