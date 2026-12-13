@@ -405,6 +405,18 @@ fn a_break_fails_without_its_line_and_passes_with_it() {
     let bot = check(&base, &head, &PrKind::Bot, &none, true);
     assert!(bot.errors.is_empty() && bot.warnings.len() == 1, "{bot:?}");
 
+    // A pin move breaks no command: the break is a ticket's work (3772).
+    let pin = PrKind::CrewPin {
+        from: "1234abcd".to_owned(),
+        to: "5678ef90".to_owned(),
+    };
+    let moved = check(&base, &head, &pin, &none, false);
+    assert_eq!(moved.errors.len(), 1, "{moved:?}");
+    assert!(
+        moved.errors[0].contains("a Crew pin PR breaks no ticket command"),
+        "{moved:?}"
+    );
+
     // An optional field added passes with no line and no new version.
     let compatible = schemas(&[("t", 1, schema_of::<optional_added::Report>())]);
     let quiet = check(&base, &compatible, &work, &none, true);
@@ -494,7 +506,7 @@ fn open_ids() -> Vec<String> {
 #[test]
 fn ready_answers_its_schema() {
     let no_game = repo_root().join("no-such-game-checkout");
-    let text = ready::run(&repo_root(), true, true, &Sources::at(&no_game)).unwrap();
+    let (text, _) = ready::run(&repo_root(), true, true, &Sources::at(&no_game)).unwrap();
     holds_to::<ready::Report>(&text);
 }
 

@@ -24,6 +24,8 @@
 //! - `cargo xtask check-imports`
 //! - `cargo xtask lint-copy`
 //! - `cargo xtask check-siblings`
+//! - `cargo xtask crew [--check]`
+//! - `cargo xtask crew-pin --check`
 //! - `cargo xtask check-targets`
 //! - `cargo xtask check-publish [--order | --index]`
 //! - `cargo xtask check-modules`
@@ -82,6 +84,7 @@ mod compile_times;
 mod compress;
 mod conflict_report;
 mod contract;
+mod crew;
 mod devcontainers;
 mod doc_examples;
 mod docs;
@@ -335,6 +338,18 @@ usage:
       Crew is installed,\", and no Cargo.toml names their packages while the
       pin is a revision. The engine's own hooks, workflows, gates and
       .claude/skills/ may run them, and are not read.
+  cargo xtask crew [--check]
+      Install the Shuyi Crew that shuyi-crew.rev pins into
+      target/shuyi-crew/<rev>/ (cargo install --locked --git … --rev), once
+      per revision, and print the program's path, alone, on stdout (ticket
+      3772). --check installs nothing, and fails unless the install at the
+      pin is there and cargo's record says it is the pin's.
+  cargo xtask crew-pin --check
+      Check docs/crew-pins.md, the ledger of the pin's moves: the last
+      section moves the pin to shuyi-crew.rev's commit, each move starts
+      where the one before ended, and each of a section's N Shuyi Crew PRs
+      has a row with a decision (`fixed: …`, `adopt → NNNN` naming a
+      ticket, `nothing for the engine: …`).
   cargo xtask check-targets
       Check that no two workspace packages build a binary, or an example, of
       the same name: their outputs are one file (ticket 2056).
@@ -702,6 +717,7 @@ fn main() -> ExitCode {
         }
         Some("lint-copy") if args.len() == 1 => report("lint-copy", &lint_copy::run(&root), &[]),
         Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
+        Some(c @ ("crew" | "crew-pin")) => crew(&root, c, &args[1..]),
         Some(c @ "check-targets") if args.len() == 1 => report(c, &targets::run(&root), &[]),
         Some("check-publish") => check_publish(&root, &args[1..]),
         Some("check-modules") if args.len() == 1 => {
@@ -1126,7 +1142,11 @@ fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
     }
     let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
     Some(match tickets::ready::run(root, all, json, &sources) {
-        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+        Ok((out, unread)) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) if !unread.is_empty() => {
+                eprint!("\n{unread}");
+                ExitCode::SUCCESS
+            }
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => report("tickets ready", &[format!("stdout: {e}")], &[]),
         },
@@ -1457,6 +1477,29 @@ fn trim_targets(root: &Path, args: &[String]) -> ExitCode {
     match shuyi_cli::worktrees::trim::run(root, &options, &mut out) {
         Ok(_) => ExitCode::SUCCESS,
         Err(e) => report("trim-targets", &[e], &[]),
+    }
+}
+
+/// `crew [--check]` and `crew-pin --check` (ticket 3772).
+fn crew(root: &Path, command: &str, args: &[String]) -> ExitCode {
+    if command == "crew-pin" {
+        if args != ["--check"] {
+            eprintln!("{USAGE}");
+            return ExitCode::FAILURE;
+        }
+        return report(command, &crew::check_ledger(root), &[]);
+    }
+    let Some(options) = crew::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    match crew::run(root, &options) {
+        // The path alone on stdout, for a script to take.
+        Ok(program) => match writeln!(std::io::stdout().lock(), "{}", program.display()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report(command, &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report(command, &[e], &[]),
     }
 }
 

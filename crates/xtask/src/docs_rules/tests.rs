@@ -315,6 +315,25 @@ fn a_ticket_not_done_fails_saying_so() {
 }
 
 #[test]
+fn a_crew_pin_pr_changes_the_home_as_it_has_no_ticket_to_waive_it() {
+    let changed = files(&["templates/shuyi-default/template.ron"]);
+    let pin = PrKind::CrewPin {
+        from: "1234abcd".to_owned(),
+        to: "5678ef90".to_owned(),
+    };
+    let outcome = check(&real_rules(), &pin, &changed, &no_ticket, true);
+    assert_ne!(outcome.errors, Vec::<String>::new());
+    assert!(
+        outcome
+            .errors
+            .iter()
+            .all(|e| e.contains("a Crew pin PR has no ticket")),
+        "{:?}",
+        outcome.errors
+    );
+}
+
+#[test]
 fn a_pr_for_no_tickets_work_is_reported_not_failed() {
     let changed = files(&["templates/shuyi-default/template.ron"]);
     for (kind, said) in [

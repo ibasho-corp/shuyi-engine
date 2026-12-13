@@ -199,8 +199,11 @@ fn line(text: &mut String, row: &Row) {
     text.push('\n');
 }
 
-/// The listing as the command prints it; the waiting tickets only with
-/// `all`.
+/// The listing as the command prints it on stdout; the waiting tickets
+/// only with `all`. The tickets that wait on siblings' unread tickets are
+/// [`render_unread`]'s, on stderr: a tool reads stdout's first lines as the
+/// ready list, or `No ticket is ready.` alone as none (Shuyi Crew's
+/// `items`, ticket 3772).
 pub(super) fn render(listing: &Listing, all: bool) -> String {
     let mut text = String::new();
     if listing.ready.is_empty() {
@@ -208,16 +211,6 @@ pub(super) fn render(listing: &Listing, all: bool) -> String {
     }
     for row in &listing.ready {
         line(&mut text, row);
-    }
-    if let Some((why, rows)) = &listing.unread {
-        let _ = writeln!(
-            text,
-            "\nWaiting only on tickets of the game or Shuyi Crew, which couldn't be read ({why}); \
-             not counted ready:"
-        );
-        for row in rows {
-            line(&mut text, row);
-        }
     }
     if all && !listing.waiting.is_empty() {
         text.push_str("\nNot ready:\n");
@@ -312,9 +305,32 @@ pub(super) fn report(listing: &Listing, all: bool) -> Report {
     }
 }
 
+/// The tickets that wait only on siblings' tickets that couldn't be read,
+/// with why: a warning, for stderr. Empty when every sibling was read.
+pub(super) fn render_unread(listing: &Listing) -> String {
+    let mut text = String::new();
+    if let Some((why, rows)) = &listing.unread {
+        let _ = writeln!(
+            text,
+            "Waiting only on tickets of the game or Shuyi Crew, which couldn't be read ({why}); \
+             not counted ready:"
+        );
+        for row in rows {
+            line(&mut text, row);
+        }
+    }
+    text
+}
+
 /// `cargo xtask tickets ready [--json]`: the listing of `repo_root`'s
-/// tickets, as text or JSON.
-pub fn run(repo_root: &Path, all: bool, json: bool, sources: &Sources) -> Result<String, String> {
+/// tickets, as text or JSON, for stdout, and, as text, the tickets
+/// [`render_unread`] lists, for stderr.
+pub fn run(
+    repo_root: &Path,
+    all: bool,
+    json: bool,
+    sources: &Sources,
+) -> Result<(String, String), String> {
     let tickets = release::read_tickets(repo_root)?;
     let roadmap = fs::read_to_string(repo_root.join(release::ROADMAP))
         .map_err(|e| format!("{}: {e}", release::ROADMAP))?;
@@ -322,9 +338,12 @@ pub fn run(repo_root: &Path, all: bool, json: bool, sources: &Sources) -> Result
         sibling_ticket_ids(sources, &tickets)
     });
     if json {
-        crate::ticket_commands::to_json(report(&listing, all))
+        Ok((
+            crate::ticket_commands::to_json(report(&listing, all))?,
+            String::new(),
+        ))
     } else {
-        Ok(render(&listing, all))
+        Ok((render(&listing, all), render_unread(&listing)))
     }
 }
 
@@ -474,7 +493,8 @@ mod tests {
         assert_eq!(why, "gh: not logged in");
         assert_eq!(ids(rows), ["2100"]);
         assert_eq!(ids(&listing.waiting), ["2102"]);
-        let text = render(&listing, false);
+        assert_eq!(render(&listing, false), "2101  MVP  Ticket 2101\n");
+        let text = render_unread(&listing);
         assert!(
             text.contains("couldn't be read (gh: not logged in)"),
             "{text}"
@@ -483,7 +503,6 @@ mod tests {
             text.contains("2100  MVP  Ticket 2100  (after game#1300)"),
             "{text}"
         );
-        assert!(text.starts_with("2101  MVP  Ticket 2101\n"), "{text}");
     }
 
     #[test]
@@ -547,7 +566,10 @@ mod tests {
             listing.waiting[0].why.as_deref(),
             Some("after game#1301, crew#0002")
         );
-        let text = render(&listing, false);
+        // Stdout is the none line alone, which Shuyi Crew's `items` reads as
+        // no item (ticket 3772); the unread tickets go to stderr.
+        assert_eq!(render(&listing, false), "No ticket is ready.\n");
+        let text = render_unread(&listing);
         assert!(
             text.contains("tickets of the game or Shuyi Crew, which couldn't be read"),
             "{text}"

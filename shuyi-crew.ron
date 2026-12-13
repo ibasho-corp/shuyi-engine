@@ -1,0 +1,17 @@
+// Shuyi Engine's profile for Shuyi Crew (ticket 3772): which of the
+// engine's commands answer Shuyi Crew's questions, in the schema the revision
+// in `shuyi-crew.rev` reads (Shuyi Crew's `docs/shuyi-crew-ron.md`,
+// version 1). It moves with the pin (docs/crew-pins.md), and CI's `crew` job
+// runs the pinned program on it.
+(
+    version: 1,
+    commands: (
+        items: "cargo xtask tickets ready",
+        items_none: Some("No ticket is ready."),
+        footprint: "cargo xtask tickets footprint {id} --json",
+        conflicts: "cargo xtask tickets conflicts {ids} --json",
+        doubts: Some("cargo xtask tickets doubt --json"),
+        new_id: Some("cargo xtask next-id ticket {block}"),
+        checks: ["cargo xtask gates --fast"],
+    ),
+)

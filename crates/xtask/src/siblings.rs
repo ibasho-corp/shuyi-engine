@@ -16,7 +16,7 @@
 //! - a `Cargo.toml` of the workspace names one of [`NO_PACKAGE`], or a
 //!   `crates/work` folder holds ADR-0187's in-engine plan. Until Shuyi Crew
 //!   ships versions the engine runs the program at a pinned revision
-//!   (3772), and `crates/xtask/Cargo.toml` is held too; a version there
+//!   (`cargo xtask crew`, `crate::crew`), and `crates/xtask/Cargo.toml` is held too; a version there
 //!   comes with 3775 (ADR-0214 §3).
 //!
 //! `cargo xtask gates --fast` runs it, so the pre-push hook and CI's

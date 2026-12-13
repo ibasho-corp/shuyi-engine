@@ -195,10 +195,13 @@ that changes more than resolving its parents needs (ticket 2065).
   without it (a game's developer may take it as a pass-through).
   `cargo xtask check-siblings` (in `gates --fast`) holds the shipped
   side.
-- **A pinned Shuyi Crew is part of the setup** (3772 writes how). The
-  pin is a Shuyi Crew revision for now, run as a program with no Cargo
-  edge; once Shuyi Crew ships versions it becomes a version in
-  `crates/xtask/Cargo.toml` (3775, [decision of 2026-12-12](docs/decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions)).
+- **A pinned Shuyi Crew is part of the setup.** `shuyi-crew.rev` pins a
+  Shuyi Crew revision for now, run as a program with no Cargo edge
+  (`cargo xtask crew`, *Environment*), on the engine's profile,
+  `shuyi-crew.ron`; CI's `crew` job runs it, and a pin moves by a
+  `Crew pin:` PR ([`docs/crew-pins.md`](docs/crew-pins.md)). Once Shuyi
+  Crew ships versions it becomes a version in `crates/xtask/Cargo.toml`
+  (3775, [decision of 2026-12-12](docs/decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions)).
 - Their tickets are written `crew#NNNN` here, and may go in
   `blocked_by`: done when Shuyi Crew's `main` has them in
   `tickets/done/`, read with `gh` as a `game#` id is. The tickets that
@@ -229,6 +232,10 @@ that changes more than resolving its parents needs (ticket 2065).
   scripts/setup-linux.sh` installs the C linker, `pkg-config`, the
   system libraries and the pinned Rust, and `shuyi doctor` checks the
   same list.
+- Install the pinned Shuyi Crew once per clone, and again after a pin
+  moves: `cargo xtask crew` builds it into `target/shuyi-crew/<rev>/`
+  and prints the program's path; `cargo xtask crew --check` says
+  whether the installed one is the pin's ([`docs/crew-pins.md`](docs/crew-pins.md)).
 - Set git's hooks once per clone: `git config core.hooksPath
   scripts/git-hooks` (`setup-linux.sh` does it on Linux). Its pre-push
   hook refuses a forced update of any branch and the deletion of `main`
