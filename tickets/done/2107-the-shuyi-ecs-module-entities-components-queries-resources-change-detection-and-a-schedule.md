@@ -337,4 +337,9 @@ second keeps both. 3369 (#897) writes `.cargo/mutants.toml`, which 2107
 doesn't touch. 1140 (#909): both write `tools/layers.ron`, `docs/modules.ron`,
 `docs/modules.md`, `tools/exhaustive.ron` and
 `tools/unestimated-tickets.txt`, each its own lines; whoever lands
-second keeps both.
+second keeps both. 3772 (#917): both write `.github/workflows/ci.yml` and
+`docs/README.md`, each its own lines. 2643: both add to
+`tools/exhaustive.ron`, in other crates' blocks. 3773: both write
+`crates/cli/src/contract/flags.rs` and `docs/contract.md`, each its
+own lines. 3774: both change `crates/cli/src/template/plans.golden`;
+whoever lands second blesses it again after merging `main`.
