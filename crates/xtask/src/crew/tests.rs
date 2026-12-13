@@ -194,13 +194,16 @@ fn a_pin_prs_title_is_the_last_sections_move() {
 
 /// The base as a pin PR's checks read it: the baseline ledger, and the open
 /// ticket 3777.
-fn at_base(path: &str) -> Option<String> {
+fn base_file(path: &str) -> Option<String> {
     match path {
         LEDGER => Some(BASELINE.to_owned()),
         "tickets/open/3777-x.md" => Some(String::new()),
         _ => None,
     }
 }
+
+/// [`base_file`] as a pin PR's checks read the base.
+const AT_BASE: AtBase<'static> = &|path| Ok(base_file(path));
 
 #[test]
 fn a_pin_prs_other_files_are_fixes_its_rows_name() {
@@ -212,9 +215,8 @@ fn a_pin_prs_other_files_are_fixes_its_rows_name() {
     );
     fs::write(scratch.join(LEDGER), text).expect("ledger");
     let files = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
-    let pin_pr = |changed: &[&str]| {
-        check_pin_pr(&scratch, "53803847", "92715055", &files(changed), &at_base)
-    };
+    let pin_pr =
+        |changed: &[&str]| check_pin_pr(&scratch, "53803847", "92715055", &files(changed), AT_BASE);
     let none = Vec::<String>::new();
     let named = [
         PIN,
@@ -270,6 +272,41 @@ fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
             .any(|e| e.contains("the base's pin is 92715055")),
         "{errors:?}"
     );
+    // A kept section is kept whole: its engine PR, date and words too.
+    for (old, new) in [
+        ("#950", "#999"),
+        ("2026-12-20", "2026-12-19"),
+        ("| plan |", "| a plan |"),
+    ] {
+        let edited = format!("{}{}", base.replace(old, new), &next[base.len()..]);
+        assert_ne!(ledger::check_kept(&base, &edited), none, "{old}");
+    }
+}
+
+#[test]
+fn any_pr_that_changes_the_ledger_keeps_its_history() {
+    let scratch = std::env::temp_dir().join(format!("xtask-crew-kept-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&scratch);
+    fs::create_dir_all(scratch.join("docs")).expect("docs");
+    let rewritten = BASELINE.replace("The first pin.", "Another first pin.");
+    fs::write(scratch.join(LEDGER), rewritten).expect("ledger");
+    let ledger_changed = vec![LEDGER.to_owned()];
+    assert_ne!(
+        check_ledger_kept(&scratch, &ledger_changed, AT_BASE),
+        Vec::<String>::new()
+    );
+    // Another PR's files leave it alone, and a base git can't read says so.
+    assert_eq!(
+        check_ledger_kept(&scratch, &["crates/a.rs".to_owned()], AT_BASE),
+        Vec::<String>::new()
+    );
+    let broken = |_: &str| Err("git: bad revision".to_owned());
+    let errors = check_ledger_kept(&scratch, &ledger_changed, &broken);
+    assert!(
+        errors[0].contains("couldn't be read: git: bad revision"),
+        "{errors:?}"
+    );
+    let _ = fs::remove_dir_all(&scratch);
 }
 
 #[test]

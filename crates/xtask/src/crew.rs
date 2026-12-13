@@ -239,19 +239,44 @@ pub fn check_ledger(root: &Path) -> Vec<String> {
 /// profile and the ledger.
 const PIN_FILES: &[&str] = &[PIN, "shuyi-crew.ron", LEDGER];
 
+/// Reads a file as the PR's base has it: `Ok(None)` when the base has no
+/// such file, `Err` when git couldn't say.
+pub type AtBase<'a> = &'a dyn Fn(&str) -> Result<Option<String>, String>;
+
+/// The errors of any PR that `changed` the ledger, whatever its kind (a
+/// ticket that breaks a command moves the pin in its own PR): the base's
+/// sections are kept as they were, and one move is added, from the base's
+/// pin.
+pub fn check_ledger_kept(root: &Path, changed: &[String], at_base: AtBase<'_>) -> Vec<String> {
+    if !changed.iter().any(|file| file == LEDGER) {
+        return Vec::new();
+    }
+    let text = match fs::read_to_string(root.join(LEDGER)) {
+        Ok(text) => text,
+        Err(e) => return vec![format!("{LEDGER}: {e}")],
+    };
+    match at_base(LEDGER) {
+        Ok(Some(base)) => ledger::check_kept(&base, &text)
+            .into_iter()
+            .map(|e| format!("{LEDGER}: {e}"))
+            .collect(),
+        Ok(None) => Vec::new(),
+        Err(e) => vec![format!("{LEDGER}: the base's ledger couldn't be read: {e}")],
+    }
+}
+
 /// The errors of a `Crew pin: <from> → <to>` PR on the repository at
 /// `root`, which `changed` these files; `at_base` reads a file as the base
-/// has it (`None` when it has none). The ledger keeps the base's sections
-/// as they were and adds one, that move, from the base's pin; and each file
-/// but [`PIN_FILES`] is a fix one of its `fixed:` rows names in backticks,
-/// or the ticket a row adopts, new in this PR: the PR carries nothing a
-/// ticket should.
+/// has it. The ledger's last section is that move ([`check_ledger_kept`]
+/// holds the rest), and each file but [`PIN_FILES`] is a fix one of its
+/// `fixed:` rows names in backticks, or the ticket a row adopts, new in
+/// this PR: the PR carries nothing a ticket should.
 pub fn check_pin_pr(
     root: &Path,
     from: &str,
     to: &str,
     changed: &[String],
-    at_base: &dyn Fn(&str) -> Option<String>,
+    at_base: AtBase<'_>,
 ) -> Vec<String> {
     let text = match fs::read_to_string(root.join(LEDGER)) {
         Ok(text) => text,
@@ -261,57 +286,40 @@ pub fn check_pin_pr(
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
         .collect();
-    if let Some(base) = at_base(LEDGER) {
-        errors.extend(
-            ledger::check_kept(&base, &text)
-                .into_iter()
-                .map(|e| format!("{LEDGER}: {e}")),
-        );
-    }
     let fixed = ledger::fixed_paths(&text);
     let adopted = ledger::adopted(&text);
     // The ticket an `adopt → NNNN` row names, `tickets/open/NNNN-….md`,
     // written in this PR: an open ticket that was there is edited as any
     // ticket is, in a ticket-only PR.
-    let adopts = |file: &str| {
+    let adopted_name = |file: &str| {
         file.strip_prefix("tickets/open/")
             .filter(|name| {
                 !name.contains('/') && Path::new(name).extension().is_some_and(|e| e == "md")
             })
             .and_then(|name| name.split_once('-'))
             .is_some_and(|(id, _)| adopted.iter().any(|a| a == id))
-            && at_base(file).is_none()
     };
     for file in changed {
-        if !PIN_FILES.contains(&file.as_str())
-            && !fixed.iter().any(|path| path == file)
-            && !adopts(file)
-        {
-            errors.push(format!(
-                "a Crew pin PR changes `{file}`, which no `fixed:` row of {LEDGER}'s last section \
-                 names: name it in the row of the Shuyi Crew PR it answers, or make it a \
-                 ticket's work"
-            ));
+        if PIN_FILES.contains(&file.as_str()) || fixed.iter().any(|path| path == file) {
+            continue;
         }
+        if adopted_name(file) {
+            match at_base(file) {
+                Ok(None) => continue,
+                Ok(Some(_)) => {}
+                Err(e) => {
+                    errors.push(format!("`{file}`: the base couldn't be read: {e}"));
+                    continue;
+                }
+            }
+        }
+        errors.push(format!(
+            "a Crew pin PR changes `{file}`, which no `fixed:` row of {LEDGER}'s last section \
+             names: name it in the row of the Shuyi Crew PR it answers, or make it a ticket's \
+             work"
+        ));
     }
     errors
-}
-
-/// The text of `path` at the merge base of `base` (by default
-/// `origin/main`) and `HEAD`, or `None` when the base has no such file or
-/// git can't say.
-pub fn file_at_base(root: &Path, base: Option<&str>, path: &str) -> Option<String> {
-    let git = |args: &[&str]| {
-        Command::new("git")
-            .args(args)
-            .current_dir(root)
-            .output()
-            .ok()
-            .filter(|out| out.status.success())
-            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
-    };
-    let merge_base = git(&["merge-base", base.unwrap_or("origin/main"), "HEAD"])?;
-    git(&["show", &format!("{}:{path}", merge_base.trim())])
 }
 
 /// The ids of every ticket, open or done: the first four characters of each

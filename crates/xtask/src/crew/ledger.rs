@@ -19,6 +19,9 @@ pub struct Section {
     /// The PRs the heading counts; 0 for the baseline.
     pub count: usize,
     pub rows: Vec<Row>,
+    /// Its lines as written, its heading's to the last before the next
+    /// `## `: what a later move keeps.
+    pub text: String,
 }
 
 /// A row of a section's table.
@@ -48,6 +51,12 @@ pub fn parse(text: &str) -> (Vec<Section>, Vec<String>) {
     let mut header_seen = false;
     for (i, line) in text.lines().enumerate() {
         let number = i + 1;
+        if !line.starts_with("## ")
+            && let Some(section) = sections.last_mut().filter(|_| in_section)
+        {
+            section.text.push('\n');
+            section.text.push_str(line);
+        }
         if let Some(heading) = line.strip_prefix("## ") {
             in_section = false;
             header_seen = false;
@@ -63,6 +72,7 @@ pub fn parse(text: &str) -> (Vec<Section>, Vec<String>) {
                         to,
                         count,
                         rows: Vec::new(),
+                        text: line.to_owned(),
                     });
                 }
                 None => errors.push(format!(
@@ -297,16 +307,9 @@ pub fn check_kept(base: &str, head: &str) -> Vec<String> {
     let Some(last) = before.last() else {
         return Vec::new();
     };
-    let same = |a: &Section, b: &Section| {
-        a.from == b.from
-            && a.to == b.to
-            && a.count == b.count
-            && a.rows.len() == b.rows.len()
-            && a.rows
-                .iter()
-                .zip(&b.rows)
-                .all(|(x, y)| x.pr == y.pr && x.decision == y.decision)
-    };
+    // A section is kept as it was written, its date, engine PR, rows and
+    // words, not only what the check reads.
+    let same = |a: &Section, b: &Section| a.text.trim_end() == b.text.trim_end();
     let mut errors = Vec::new();
     if after.len() != before.len() + 1 {
         errors.push(format!(

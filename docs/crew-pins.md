@@ -49,7 +49,8 @@ works the issue with the `work-ticket` skill's *A Crew pin PR*:
    ticket (`tickets/README.md`, *Pull requests*); the section's heading
    says `#0` until the PR has its number.
 
-A pin PR keeps every section `main` has as it was and adds one, from
+Any PR that changes this ledger, a pin PR or a ticket's that moves the
+pin, keeps every section `main` has as it was written and adds one, from
 `main`'s pin. It changes no file beside the pin, the profile and this
 ledger but one a `fixed:` row of its section names whole in backticks,
 or a new ticket a row adopts, adds nothing to the public API,

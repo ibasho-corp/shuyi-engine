@@ -394,31 +394,36 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
                         base_title.as_deref(),
                     ));
                 }
-                let changed = match &kind {
-                    PrKind::TicketsOnly(_) | PrKind::Post | PrKind::CrewPin { .. } => {
-                        changed_files(repo_root, base)
-                    }
-                    _ => Ok(Vec::new()),
-                };
-                match changed {
+                // The changed files: a ticket-only PR's, a post's and a Crew
+                // pin PR's are held to them, and any PR's to the Shuyi Crew
+                // pin's ledger. Only those kinds read them before the
+                // ledger's check (ticket 3772), so for the others git's
+                // failure (no repository) leaves them unread, as before.
+                let needs_files = matches!(
+                    kind,
+                    PrKind::TicketsOnly(_) | PrKind::Post | PrKind::CrewPin { .. }
+                );
+                match changed_files(repo_root, base) {
                     Ok(changed) => {
-                        // A Crew pin PR's title is its ledger's last move,
-                        // and each other file it changes is a fix a row
-                        // names (ticket 3772).
+                        // Any PR that changes the Shuyi Crew pin's ledger
+                        // keeps its history; a Crew pin PR's title is its
+                        // last move, and each other file it changes is a
+                        // fix a row names (ticket 3772).
+                        let at_base = |path: &str| file_at_base(repo_root, base, path);
+                        report.errors.extend(crate::crew::check_ledger_kept(
+                            repo_root, &changed, &at_base,
+                        ));
                         if let PrKind::CrewPin { from, to } = &kind {
                             report.errors.extend(crate::crew::check_pin_pr(
-                                repo_root,
-                                from,
-                                to,
-                                &changed,
-                                &|path| crate::crew::file_at_base(repo_root, base, path),
+                                repo_root, from, to, &changed, &at_base,
                             ));
                         }
                         report
                             .errors
                             .extend(pr::check_pr(&tickets, &kind, &changed));
                     }
-                    Err(e) => report.errors.push(e),
+                    Err(e) if needs_files => report.errors.push(e),
+                    Err(_) => {}
                 }
             }
             Err(e) => report.errors.push(e),
@@ -1690,6 +1695,22 @@ fn base_rev(repo_root: &Path, base: Option<&str>) -> Result<String, String> {
             .trim()
             .to_string()),
     }
+}
+
+/// The text of `path` as `base` has it (the same base as
+/// [`changed_files`]): `Ok(None)` when it has no such file, `Err` when git
+/// couldn't say.
+fn file_at_base(
+    repo_root: &Path,
+    base: Option<&str>,
+    path: &str,
+) -> Result<Option<String>, String> {
+    let rev = base_rev(repo_root, base)?;
+    let listed = git(repo_root, &["ls-tree", "--name-only", &rev, "--", path])?;
+    if listed.trim().is_empty() {
+        return Ok(None);
+    }
+    git(repo_root, &["show", &format!("{rev}:{path}")]).map(Some)
 }
 
 /// The files the head changed from `base` (or from where it left
