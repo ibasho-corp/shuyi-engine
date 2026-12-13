@@ -439,6 +439,9 @@ its strings (`gh search code --repo ibasho-corp/visions-of-shuyi
 'ron_text'` and `'EditError'`: `crates/content/src/battle/tune.rs`), so
 nothing there changes.
 
+Coordinated: 1140 (PR #909 edits docs/formats.md's *Untrusted files* and *Fuzzing* parts; #904 lands first, 1140 merges main after it)
+Coordinated: 2334 (both add a paragraph to the book's assets-and-formats.md, in different sections; #904 lands first)
+Coordinated: 2141 (its ticket 2178 reads `ron_text::parse`, `Node::field`, `Node::items`, `Item::value` and `Container::name`, which #904 leaves unchanged)
 Coordinated: local_4d4548de-a9fa-4ebc-a664-97ceab45661e,
 local_3eac9368-1f47-4135-9114-868c8782368c and
 local_e62e142e-3251-4999-93bb-2c9e78dd10c2 told of the files (3369,
