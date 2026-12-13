@@ -204,7 +204,7 @@ are held too, beyond the music's that the ticket names (rule 14). The probe's
 `firsts` line reads its moments on the scenario's clock, which starts after
 the output opens: an earlier moment is written below 0.
 
-**Size.** About 1,040 counted lines after the review's fixes. Where it would
+**Size.** About 1,060 counted lines after the review's fixes. Where it would
 split: the measure (`Firsts`, `Output::firsts`, the probe's `firsts` line) apart
 from the fix (the stall watch's allowance, `Remote::reached` and the clocks).
 
