@@ -538,7 +538,7 @@ mod tests {
             },
             crew: RepoTickets::Unavailable("gh: no network".to_owned()),
         });
-        assert!(listing.ready.is_empty());
+        assert_eq!(ids(&listing.ready), Vec::<&str>::new());
         let (why, rows) = listing.unread.as_ref().unwrap();
         assert_eq!(why, "gh: no network");
         assert_eq!(ids(rows), ["2100", "2101"]);

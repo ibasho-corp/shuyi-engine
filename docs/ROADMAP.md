@@ -385,7 +385,11 @@ also on disk, so losing it loses nothing.
    brief), 3733 (the `agents:` key), 3735, 3738, 3740, 3741, 3760 and 3769 (a
    session that waits on another), 3770 (versioned JSON for the ticket
    commands Shuyi Crew reads), 3771 (Shuyi Crew required to develop the
-   engine, never to use it) and 3772 (the engine pins Shuyi Crew).
+   engine, never to use it), 3772 (the engine pins Shuyi Crew), 3775
+   (the pin becomes a version once Shuyi Crew ships one) and 3776–3780
+   (the halves 3758 cut, restored: a pre-commit claim hook, hard rule 1
+   per worker, the `work-ticket` skill on the journal, tracked hooks that
+   deliver messages, and a `reference-transaction` hook).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, crew#3718, is parked.
 
