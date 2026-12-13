@@ -3767,3 +3767,24 @@ Asked later the same day whether the game pins Shuyi Crew too:
   Shuyi Studio live in their own repository, know no engine (they reach
   it through commands it owns), keep their state apart from the
   engine's, and are written `crew#NNNN` here.
+
+## 2026-12-13: shuyi-ecs's name is held
+
+Ticket 2107 makes the crate `shuyi-ecs` real (PR #907), and CI's
+`check-publish --index` fails an engine crate whose name isn't on
+crates.io. Claude checked crates.io's sparse index on 2026-12-13:
+`shuyi-ecs` was free. Its scope is the ECS alone (2107, 2179, 2108, the
+extras 2153 to 2156, and 2221's scenes build on it), and it overlaps no
+crate: the default arena stays in `shuyi-core` (ADR-0189). Asked whether
+to hold it now, as `shuyi-procgen`'s and `shuyi-server`'s were, with
+holding it now recommended, Nick chose:
+
+> "Hold it now (Recommended)"
+
+**Rules:**
+
+- **`shuyi-ecs` is held** as an empty 0.0.0 placeholder like
+  `shuyi-procgen` and `shuyi-server` (a library with no code, both
+  license files, a README that points here), owned by `Zafnok`,
+  published by Nick with a short-lived `publish-new` token for
+  `shuyi-*`. 2107's PR merges after it.
