@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2107"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2179 — The shuyi-ecs world dumped as RON, loaded back, hashed and cloned
@@ -108,25 +108,25 @@ ticket blocked by this one.
 
 ## Acceptance criteria
 
-- [ ] The same spawns, systems and despawns give the same hash in two
+- [x] The same spawns, systems and despawns give the same hash in two
       runs and in the web build (a test in CI's wasm job).
-- [ ] `World::dump` then `World::load` gives an equal world (property
+- [x] `World::dump` then `World::load` gives an equal world (property
       test over random worlds).
-- [ ] A world loaded from its dump iterates, spawns the next entity
+- [x] A world loaded from its dump iterates, spawns the next entity
       and hashes as the saved world does (the raw hash, not only the
       entities).
-- [ ] A write by a system that runs after its reader, saved before the
+- [x] A write by a system that runs after its reader, saved before the
       reader's next run, is still `Changed` to that reader after a
       load.
-- [ ] `World::load` refuses an allocator with a free index out of
+- [x] `World::load` refuses an allocator with a free index out of
       range, listed twice or live, a dead slot neither free nor retired,
       and a part or a column order that disagrees with the allocator,
       each with an error and no panic.
-- [ ] A clone of a world dumps as the world does, and changing one
+- [x] A clone of a world dumps as the world does, and changing one
       leaves the other as it was.
-- [ ] The crate still depends on nothing outside the workspace but
+- [x] The crate still depends on nothing outside the workspace but
       `serde`, and builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass, mutation testing in CI
+- [x] All gates in the `run-gates` skill pass, mutation testing in CI
       included.
 
 ## Tests required
@@ -136,12 +136,57 @@ ticket blocked by this one.
 - Property: dump and load round trip over random worlds; hashes equal
   across two runs of random command lists; a clone dumps as its world.
 
-## Progress
-
-- Steps 1–4 done: `value.rs` (a value's serde form), `dump.rs` (dump,
-  load with checks, hash), `World: Clone`, tests and docs; next: step 5,
-  the gates, then archive.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+What was done:
+
+- `crates/ecs/src/value.rs`: a value's serde form, kept (`Value`, and a
+  `Serializer` that records it). Each column and resource hands the dump
+  its values through it, since the dump can't name their types; its own
+  `Serialize` makes the same calls again, so RON writes a part as it
+  writes the part's type, and the hash reads the same form. A test
+  holds both equal over every kind of value serde has.
+- `crates/ecs/src/dump.rs`: `World::dump` (RON through
+  `shuyi_assets::ron::to_string_pretty`, two levels a line an item so
+  each entity is one line, ended by `\n`), `World::hash`
+  (`shuyi_core::state_hash` of the same form), `World::load` (read by
+  `ron_text::parse`'s spans and `parse_ron`, every check in the scope,
+  the world left as it was on an error), `DumpError` and `LoadError`
+  (`Shape`, `Unregistered`, `Broken`, each with a JSON Pointer).
+- `AnyColumn` gained `order`, `save`, `empty`, `load` and `clone_box`;
+  resources became `Slot<T>` behind `AnyResource` (`save`, `load`,
+  `empty`, `clone_box`); `Entities::from_parts` checks an allocator;
+  `World: Clone`.
+- `tools/layers.ron`: `shuyi-ecs` may depend on `shuyi-core` and
+  `shuyi-assets`; its one outside crate stays `serde`.
+- Docs: the crate's README (*The world's state*, the layout), the crate
+  doc, and a line in `docs/formats.md`'s *Untrusted files* (*Read, but
+  not fuzzed here*) for `World::load`.
+
+Deviations:
+
+- **The value tree** (about 440 lines) wasn't in the estimate. The
+  hash is of the dump's serde form, not its text, and a column can't
+  hand a generic `Serializer` through `dyn`, so each value is recorded
+  once as a `Value` that RON and the hash both read. No ticket: it is
+  the dump's own serde form.
+- **The dump's layout**, as the ticket left open: the top-level fields
+  are `slots` (`(generation, live)` each), `free`, `tick`, `last_runs`,
+  `resources`, `entities` and `columns`; an entity's parts and a
+  column's order are maps keyed by name (a string), not structs, so a
+  part's name is in the hash, which leaves a struct's field names out.
+- **A slot held for a deferred spawn** (seen only by a dump inside a
+  closure command) is written live, as its spawn will make it.
+- **Not split at `World: Clone`:** see `Size:` below.
+
+Size: 1,785 counted lines, the split point's `World: Clone` is about 60 lines of the 1,215 of code, finished and tested; moving it to a ticket of its own wouldn't bring the PR under 1,500. The rest is the dump, the load and the hash, which need the value tree together.
+
+Follow-ups: none
+
+No break: every item is new.
+
+Book: none, `shuyi-ecs` has no chapter of the book yet; its README holds the dump's layout, and 2108's example brings it into a stage.
+
+Skills: none, the dump is no asset format, schema or template of the skill pack.
+
+Behaviour: none, the crate is unreleased and no game uses it (`gh search code --repo ibasho-corp/visions-of-shuyi shuyi_ecs`: no hit).

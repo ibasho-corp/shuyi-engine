@@ -100,7 +100,7 @@ const SMALL: &str = r#"(
 "#;
 
 #[test]
-fn a_dump_writes_the_allocator_the_ticks_the_resources_and_each_entitys_parts() {
+fn a_dump_writes_the_allocator_the_ticks_the_resources_and_the_entities_parts() {
     let text = dump(&small());
     assert_eq!(text, SMALL, "{text}");
 }
