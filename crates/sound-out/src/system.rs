@@ -257,7 +257,7 @@ fn same_endpoint(a: &cpal::Device, b: &cpal::Device) -> bool {
     }
 }
 
-/// A stream on the default device, in the device's own format, playing unless held,
+/// A stream on the default device, in the device's own format, paused,
 /// or on the endpoint that is the default now where the system's own default device
 /// refused one ([`or_the_endpoint`]). Which it was, and why, is in the device's name.
 fn open_stream(
@@ -266,14 +266,13 @@ fn open_stream(
     callback: &Callback,
     lost: &Arc<AtomicBool>,
     stats: &Arc<Stats>,
-    held: bool,
 ) -> Result<(Stream, cpal::Device), OutputError> {
     let device = host.default_output_device().ok_or(OutputError::NoDevice)?;
-    let first = open_on(device, config, callback, lost, stats, held);
+    let first = open_on(device, config, callback, lost, stats);
     let endpoint = || {
         let id = host.default_output_device()?.id().ok()?;
         let endpoint = host.device_by_id(&id)?;
-        Some(open_on(endpoint, config, callback, lost, stats, held))
+        Some(open_on(endpoint, config, callback, lost, stats))
     };
     let (playing, refused) = or_the_endpoint(first, ENDPOINT_ITSELF, endpoint)?;
     if let Some(refused) = refused {
@@ -286,14 +285,13 @@ fn open_stream(
     Ok(playing)
 }
 
-/// A stream on `device`, in its own format, playing unless held.
+/// A stream on `device`, in its own format, paused: it plays when told.
 fn open_on(
     device: cpal::Device,
     config: OutputConfig,
     callback: &Callback,
     lost: &Arc<AtomicBool>,
     stats: &Arc<Stats>,
-    held: bool,
 ) -> Result<(Stream, cpal::Device), OutputError> {
     let default = device
         .default_output_config()
@@ -330,9 +328,6 @@ fn open_on(
         SampleFormat::U8 => build::<u8>(&device, stream_config, config, shared, flag, counted),
         other => Err(OutputError::Device(format!("a device format of {other:?}"))),
     }?;
-    if !held {
-        stream.play().map_err(|e| device_error(&e))?;
-    }
     let named = format!(
         "{} ({}): {format:?}, {} channels at {} Hz, {:?}",
         device
@@ -465,7 +460,7 @@ struct Opener<'a> {
 }
 
 impl Opener<'_> {
-    fn open(&self, held: bool) -> Result<Playing, OutputError> {
+    fn open(&self) -> Result<Playing, OutputError> {
         let Self {
             host,
             config,
@@ -473,7 +468,7 @@ impl Opener<'_> {
             lost,
             stats,
         } = self;
-        open_stream(host, *config, callback, lost, stats, held)
+        open_stream(host, *config, callback, lost, stats)
     }
 
     /// Builds a stream again on the default device, `current`'s dropped first as only
@@ -485,14 +480,13 @@ impl Opener<'_> {
         &self,
         current: Option<Playing>,
         before: Option<cpal::Device>,
-        held: bool,
         stall: &mut Stall,
     ) -> (Option<Playing>, Option<cpal::Device>) {
         let before = current.map(|(_, device)| device).or(before);
         // Before the stream starts: a callback that comes as it does is its first.
         let calls = self.stats.callbacks.load(Ordering::Relaxed);
         let now = self
-            .open(held)
+            .open()
             .inspect_err(|refused| {
                 // What the next stream built is said to be for, and why this one isn't.
                 let mut said = self
@@ -537,6 +531,34 @@ fn hold(playing: Option<&Playing>, on: bool, stall: &mut Stall, stats: &Stats) {
     }
 }
 
+/// Starts `current`, a stream built paused and never played. One that won't start is
+/// dropped, as one that didn't open, and its device answered for the next to be
+/// compared with: why goes in what the last build says, and, while none of the
+/// output's streams has played (`ever`), is told its owner once, as a first stream
+/// that didn't open.
+fn first_play(
+    current: &mut Option<Playing>,
+    ever: &mut bool,
+    stats: &Stats,
+) -> Option<cpal::Device> {
+    let (stream, _) = current.as_ref()?;
+    match stream.play() {
+        Ok(()) => {
+            *ever = true;
+            None
+        }
+        Err(refused) => {
+            let refused = device_error(&refused);
+            let mut said = stats.rebuilt.lock().unwrap_or_else(PoisonError::into_inner);
+            let _ = write!(said, "; it didn't start: {refused}");
+            if !*ever {
+                stats.refused.keep(refused);
+            }
+            current.take().map(|(_, device)| device)
+        }
+    }
+}
+
 /// The thread: builds the first stream, after the open has answered, then keeps a
 /// stream going until told otherwise, as with none if the first didn't open.
 fn run(
@@ -553,21 +575,17 @@ fn run(
         stats,
     };
     let host = &streams.host;
-    // Built paused: what the owner asked while it built, a hold or a close, is done
-    // before its first callback, as the open answered before it.
-    let mut current = first_stream(|| streams.open(true), &stats.refused);
-    let Some(mut held) = asked_meanwhile(inbox, false) else {
-        return;
-    };
+    // Every stream is built paused: what the owner asked while it built, a hold or a
+    // close, is done before its first callback, as the open answered before the
+    // first, and a stream that won't start is one that didn't open.
+    let mut current = first_stream(|| streams.open(), &stats.refused);
     // Before the stream starts: a callback that comes as it does is its first.
     let calls = stats.callbacks.load(Ordering::Relaxed);
-    if !held
-        && let Some((stream, _)) = &current
-        && let Err(refused) = stream.play()
-    {
-        stats.refused.keep(device_error(&refused));
-        current = None;
-    }
+    let mut started = Starts::default();
+    // The device of the last stream that opened, while none is open.
+    let Ok(mut opened_on) = started.built(inbox, &mut current, stats) else {
+        return;
+    };
     let mut quiet = Quiet::new(config);
     let mut moved_looks = 0;
     let mut stall = Stall::new(calls, Instant::now());
@@ -575,8 +593,6 @@ fn run(
     // the mix goes on unheard. Another default is looked for at the watch's pace.
     let mut given_up: Option<cpal::Device> = None;
     let mut looked = Instant::now();
-    // The device of the last stream that opened, while none is open.
-    let mut opened_on: Option<cpal::Device> = None;
     let mut retry = Retry::default();
     retry.opened(current.is_some(), Instant::now());
     loop {
@@ -587,8 +603,9 @@ fn run(
         }) {
             Ok(Order::Close) | Err(RecvTimeoutError::Disconnected) => return,
             Ok(Order::Hold(on)) => {
-                held = on;
-                hold(current.as_ref(), on, &mut stall, stats);
+                opened_on = started
+                    .hold(on, &mut current, &mut stall, stats)
+                    .or(opened_on);
             }
             Err(RecvTimeoutError::Timeout) => {}
         }
@@ -599,7 +616,7 @@ fn run(
         moved_looks = if moved { moved_looks + 1 } else { 0 };
         let calls = stats.callbacks.load(Ordering::Relaxed);
         let verdict = if current.is_some() {
-            stall.look(calls, held, Instant::now())
+            stall.look(calls, started.held, Instant::now())
         } else {
             Verdict::Plays
         };
@@ -638,14 +655,18 @@ fn run(
             moved_looks = 0;
             let retrying = given_up.is_some();
             let before = opened_on.take().or_else(|| given_up.take());
-            (current, opened_on) = streams.reopen(current.take(), before, held, &mut stall);
+            (current, opened_on) = streams.reopen(current.take(), before, &mut stall);
+            let Ok(refused) = started.built(inbox, &mut current, stats) else {
+                return;
+            };
+            opened_on = refused.or(opened_on);
             retry.opened(current.is_some(), Instant::now());
             // Another default that didn't open leaves the device given up as it was.
             if retrying && current.is_none() {
                 given_up = opened_on.take();
             }
         }
-        if current.is_none() && !held {
+        if current.is_none() && !started.held {
             // A stream that played up to this look owes nothing before it.
             if had_stream {
                 quiet.idle(Instant::now());
@@ -657,8 +678,63 @@ fn run(
     }
 }
 
-/// Whether the output is held after the orders its owner sent while the first
-/// stream built, `held` before them: `None` when it was closed.
+/// The owner closed the output while a stream built.
+#[derive(Debug)]
+struct Closed;
+
+/// Whether the output is held, and how its streams have started.
+#[derive(Debug, Default)]
+struct Starts {
+    held: bool,
+    /// Whether the current stream was built while the output was held, and hasn't
+    /// played since.
+    unplayed: bool,
+    /// Whether any of the output's streams has played.
+    ever: bool,
+}
+
+impl Starts {
+    /// A stream was built paused, or none was: what the owner asked meanwhile is
+    /// done, then the stream starts unless the output is held. The device of a
+    /// stream that wouldn't start, or [`Closed`] when the owner closed the output.
+    fn built(
+        &mut self,
+        inbox: &mpsc::Receiver<Order>,
+        current: &mut Option<Playing>,
+        stats: &Stats,
+    ) -> Result<Option<cpal::Device>, Closed> {
+        self.held = asked_meanwhile(inbox, self.held).ok_or(Closed)?;
+        self.unplayed = self.held && current.is_some();
+        Ok(if self.held {
+            None
+        } else {
+            first_play(current, &mut self.ever, stats)
+        })
+    }
+
+    /// The output held, or let go: a stream built while it was held starts as a
+    /// new one does. The device of a stream that wouldn't start.
+    fn hold(
+        &mut self,
+        on: bool,
+        current: &mut Option<Playing>,
+        stall: &mut Stall,
+        stats: &Stats,
+    ) -> Option<cpal::Device> {
+        self.held = on;
+        if self.unplayed && !on {
+            self.unplayed = false;
+            stall.resumed(stats.callbacks.load(Ordering::Relaxed), Instant::now());
+            first_play(current, &mut self.ever, stats)
+        } else {
+            hold(current.as_ref(), on, stall, stats);
+            None
+        }
+    }
+}
+
+/// Whether the output is held after the orders its owner sent while a stream built,
+/// `held` before them: `None` when it was closed.
 fn asked_meanwhile(inbox: &mpsc::Receiver<Order>, mut held: bool) -> Option<bool> {
     loop {
         match inbox.try_recv() {

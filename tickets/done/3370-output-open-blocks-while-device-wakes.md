@@ -193,10 +193,16 @@ covered the clocks; the new test covers the engine opening its own output at
 the first play. The platform-facts entry of the wake names this ticket's
 guards, and a new entry says what WASAPI does with a stream at another rate.
 
-**From the review.** The first stream is built paused, and what the owner
-asked while it built (a hold, a close) is done before it plays
-(`what_was_asked_while_the_first_stream_built_comes_first`): the open now answers
-before it, so a suspend could come first. The quiet output carries what is left
+**From the review.** Every stream is built paused, the first and each one
+built again, and what the owner asked while it built (a hold, a close) is done
+before it plays (`what_was_asked_while_the_first_stream_built_comes_first`): the
+open now answers before the first, so a suspend could come first, and a stream
+built again after a first that didn't open could have played through a suspend
+asked during its build. A stream that won't start, at once or at the end of a
+hold it was built in, is dropped as one that didn't open; while none of the
+output's streams has played, why is told once as a refused first stream. On
+Windows such a stream's endpoint is tried at the next attempt, a tenth of a
+second later, not within the same one. The quiet output carries what is left
 of a block to its next turn (`a_quiet_output_carries_what_is_left_of_a_block`):
 at 44,100 Hz in blocks of 256 frames its 20 ms turns mixed 3 blocks each, about
 13% slow, which a first stream that doesn't open now reaches too. Closing the
