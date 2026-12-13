@@ -58,12 +58,15 @@ None.
     2338:** if 2338 isn't done, leave the field out, and 2235
     (nine-slices in a data file, after 2338) adds it;
   - **From 3296 (done):** `Text` takes an optional `font` (an id in
-    `GameData::fonts`, 2334) and is drawn as `widgets::TextLabel` in a
-    layout in pixels;
-  - **From 2347 (done, ADR-0122):** a `Text` node paints its text with
-    `Ctx::label_styled` and `GlyphBuffer::print_styled` (colours from
-    `Palette::text_colors_on`), so a `{Confirm}` in it gets the key
-    role;
+    `GameData::fonts`, 2334). A `Text` that names one is drawn as
+    `widgets::TextLabel` in a layout in pixels, its text plain
+    (`Ctx::label`): a `{Confirm}` in it is the key's name in words, in
+    the run's one colour, with no key role. A `Text` with no `font` is
+    drawn in cells, as the next bullet says;
+  - **From 2347 (done, ADR-0122):** a `Text` node with no `font` paints
+    its text with `Ctx::label_styled` and `GlyphBuffer::print_styled`
+    (colours from `Palette::text_colors_on`), so a `{Confirm}` in it
+    gets the key role;
   - a widget node's `focus` field, mapped onto 2355's `FocusNode`:
     `keeps` (directions the widget never gives away) and a neighbour
     per direction by `id`, as in `focus: (right: "buy")`; a `Menu`
