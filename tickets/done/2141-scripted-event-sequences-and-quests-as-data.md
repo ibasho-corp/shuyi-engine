@@ -316,8 +316,11 @@ Follow-ups: 2177, 2178
 
 Coordinated: told the ten sessions `cargo xtask tickets peers` listed
 (2117, 3369, 2171, 3417, 2415, 2401, 2334, 3475, 2622, 2107) which files
-this ticket writes; each send was queued, and none answered with an
-overlap.
+this ticket writes; each send was queued.
+
+Coordinated: 2171 and 2117 (both add re-exports to `crates/core/src/lib.rs`
+and its prelude list, as this ticket does; whoever lands second merges
+`main` and keeps every name, sorted)
 
 No break: the API only grows (`shuyi_core::sequence`, `SequenceRunner`
 at the root and in the prelude). The game's code names neither
