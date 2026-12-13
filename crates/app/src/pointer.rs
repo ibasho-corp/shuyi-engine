@@ -16,7 +16,7 @@
 //! [`read`] is the thin shell that asks macroquad. macroquad 0.4 knows
 //! only the left, right and middle buttons (miniquad drops the side
 //! buttons on every platform, and the web's as `Unknown`), so the back and
-//! forward buttons are bindable but read nowhere yet (ticket 2419).
+//! forward buttons are bindable but read nowhere yet.
 //!
 //! macroquad turns touches into the left button (its
 //! `simulate_mouse_with_touch`, on by default on native and the web), and
