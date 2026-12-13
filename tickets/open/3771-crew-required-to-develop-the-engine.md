@@ -72,7 +72,12 @@ None: his answer above is the input.
   Shuyi Crew's `main` has it in `tickets/done/`, read with `gh` as a
   `game#NNNN` is (`tickets.rs`'s game reader, generalized to a sibling
   repository), and a warning when `gh` can't read it. `tickets ready`
-  waits on it as on a game ticket. A bare moved id still fails.
+  waits on it as on a game ticket. A bare moved id still fails. The
+  release list does too: `tickets/release.rs`'s `waits_for` keeps a
+  `game#` blocker and drops every other id that isn't an open engine
+  ticket, so it keeps a `crew#` one the same way (named, never
+  followed), and `cargo xtask roadmap` never marks a ticket ready while
+  its `crew#` blocker is open.
 - **`AGENTS.md`**'s *Sibling repositories*: the new rule in place of
   "the one rule", and that a pinned Shuyi Crew is part of the setup
   (3772 writes how). `docs/ROADMAP.md`'s north-star section says so too.
@@ -135,7 +140,9 @@ None: his answer above is the input.
 ## Tests required
 
 - Unit: `check-siblings` on a fixture tree per path above, passing and
-  failing; the lint's `crew#` blocker, done, open and unreadable.
+  failing; the lint's `crew#` blocker, done, open and unreadable; a
+  `crew#` blocker kept by `release::waits_for`, in the release's list
+  and in `tickets ready`.
 
 ## Completion notes
 

@@ -149,8 +149,9 @@ setup into a new ticket.
 
 ## Implementation steps
 
-1. `shuyi-crew.rev` at Shuyi Crew's `main`, the ledger's baseline, and
-   `shuyi-crew.ron`.
+1. `shuyi-crew.rev` at Shuyi Crew's newest release's commit, or at its
+   `main` if it has no release yet (*Context*), the ledger's baseline,
+   and `shuyi-crew.ron`.
 2. `cargo xtask crew` and `crew-pin --check`, with tests.
 3. CI's `crew` job, and `crew-pin --check` in the `tickets` job.
 4. `crew-watch.yml`; one manual run, its issue linked in the completion
