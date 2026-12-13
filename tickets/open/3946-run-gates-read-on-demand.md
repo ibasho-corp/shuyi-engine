@@ -1,0 +1,110 @@
+---
+id: "3946"
+title: The run-gates skill is the push procedure, and each CI job's reproduction is a file read when that job fails
+type: infra
+milestone: After MVP
+tier: 2
+model: sonnet-5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3946 — run-gates read on demand
+
+## Context
+
+The harness audit of 2026-12-13 (see 3945's Context). `run-gates` is
+7,872 words, and `work-ticket` §4 loads it on every ticket. What a push
+needs is its first section, *Before a push: the fast gates and the
+crates you touched* (about 30 lines, ADR-0166). The rest, from *The
+code gates (CI's `ci.yml`)* to *When CI fails but local passes*, says
+how to reproduce each CI job, which matters only once that job fails.
+
+Three smaller findings in the same file:
+
+- *Before a push* asks for the wasm32 golden run and the API check
+  "before the push" for some changes. CI's `determinism` and `api` jobs
+  run both on every code PR. Running them locally needs wasmtime, the
+  wasip1 target, a nightly and `cargo-semver-checks`, and on Windows
+  only part of it passes. That is a finished-work gate run mid-task,
+  against ADR-0166's own split. *The game at the next pin* is
+  different: no CI job covers it, so it stays.
+- The skill opens with "Verify shared skill discovery before the other
+  gates: `pwsh -File scripts/sync-agent-skills.ps1 -Check`". The
+  `skill loaders` gate in `crates/xtask/src/gates.rs` has no `.fast(…)`,
+  so `--fast` skips it and every session runs it by hand, for diffs
+  that touch no skill too.
+- *Environment facts* repeats `AGENTS.md`'s *Environment* (3945 makes
+  this section the one home of the machine's setup).
+- `tickets/TEMPLATE.md`'s box "All gates in the `run-gates` skill pass"
+  can't be ticked honestly before a push under ADR-0166, where most
+  gates are CI's; it invites the "all gates" claim `work-ticket` §6
+  warns about (#302).
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- `SKILL.md` keeps *Before a push*, *`cargo xtask gates`*, the hooks
+  and WIP push, *Environment facts* (the one home, after 3945), and a
+  table from each gate or CI job to its reference file.
+- Each section from *The code gates* on moves to
+  `.claude/skills/run-gates/reference/<job>.md`, unchanged but for
+  links. Each gate's hint in `gates.rs` that names a `run-gates`
+  section names its file instead.
+- *Before a push* drops the wasm32 golden run and the API check as
+  pre-push steps: push, read the job, reproduce on failure. It keeps
+  the game at the next pin for a `Breaking:` line and the full local run
+  for a Rust bump.
+- The `skill loaders` gate runs in `--fast` when a path under
+  `.claude/skills/`, `.agents/skills/` or `skills/`, or the generator
+  `scripts/sync-agent-skills.ps1`, changed; the preamble goes. Today's
+  `Fast::IfChanged` (`crates/xtask/src/gates.rs`) matches one suffix,
+  and `Local::When` would gate full local runs too: add a fast-only
+  predicate (e.g. `Fast::IfTouches(fn(&[String]) -> bool)`, as
+  `touches_tutorial_steps` is written) covering those paths, and leave
+  full runs as they are.
+- `tickets/TEMPLATE.md`'s gates box becomes "`gates --fast` and the
+  touched crates' clippy and tests pass locally". CI's result isn't a
+  box (it can't be green before the push that ticks it); the PR reports
+  it. The ticket lint accepts the old wording in existing tickets.
+
+**Out (do not do):**
+- Changing what any gate checks, or which gates CI runs.
+- The other skills (3947).
+
+## Implementation steps
+
+1. Split the file; fix the links (`cargo xtask check-links`).
+2. Grep `crates/xtask/src` for `run-gates` hints that name a section;
+   point them at the reference files.
+3. Add the fast-only path predicate and give it to the `skill loaders`
+   gate; delete the preamble.
+4. Edit *Before a push*; edit the template and the lint's accepted
+   wordings (`crates/xtask/src/tickets*`).
+5. `pwsh -File scripts/sync-agent-skills.ps1 -Check`.
+
+## Acceptance criteria
+
+- [ ] `run-gates/SKILL.md` is at most 1,500 words.
+- [ ] Every gate hint that names `run-gates` leads to text that exists.
+- [ ] `cargo xtask gates --fast` runs the skill-loader check on a diff
+      that touches a skill and skips it otherwise.
+- [ ] The template's gates box names the local checks only.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: the gate's fast condition, in `gates.rs`'s tests.
+- Unit: the ticket lint accepts both gates-box wordings.
+
+## Completion notes

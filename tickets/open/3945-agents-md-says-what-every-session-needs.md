@@ -1,0 +1,169 @@
+---
+id: "3945"
+title: AGENTS.md keeps what every session needs, and each task reads its docs when it needs them
+type: infra
+milestone: After MVP
+tier: 2
+model: sonnet-5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3945 — AGENTS.md keeps what every session needs
+
+## Context
+
+An audit of the repository's agent harness on 2026-12-13, against
+Anthropic's *Unhobbling agent harnesses* (claude.dev, 2026-12-08) and the
+`claude-api` skill's `prompt-audit` guide. Every Claude Code and Codex
+session loads `AGENTS.md` whole (2,453 words, through `CLAUDE.md`), and
+then reads a fixed list before its task starts:
+
+- `AGENTS.md` lines 9–10: "Read `README.md`, then `docs/ROADMAP.md`":
+  2,960 + 23,369 words, in every session. The docs map itself says
+  sessions read the roadmap "only to choose a ticket", and `work-ticket`
+  §0 says it needn't be read whole even for that. The two contradict.
+- `work-ticket` §0 step 1: "Read `AGENTS.md` and `docs/README.md`".
+  `AGENTS.md` is already in context. The map is 5,310 words and a task
+  needs one to three of its rows. Its per-block table then names a fixed
+  set of book chapters and ADRs, which `cargo xtask adrs-for <path>`
+  (the next step) finds for the files actually changed.
+- Rows 35, 36 and 152 of `docs/README.md` are about 1,100 words of
+  how-to (tutorial steps, shortcodes, the code pad) whose declared home
+  is `site/README.md`. The map's own rule 1 ("One home") says a pointer
+  never carries detail that could drift.
+- *Environment* is 608 words, a quarter of the file. Most of it
+  describes automation the agent never acts on: the post-commit merge
+  split, NTFS compression, trimming idle targets, the guard's full
+  refusal list (the guard names the allowed form when it refuses, and
+  the list drifts with each new refusal: 3939 added one). The GNU, MSYS2
+  and `--locked` facts are also in `run-gates`' *Environment facts*.
+- Task-only process always loaded: the skill-loader sync and its
+  no-symlink aside (lines 23–30, 40–46), the `crew#` id syntax,
+  `moved-tickets.ron`, ticket-command versioning and the 3772/3775 pin
+  plan (*Sibling repositories*, about 450 words), the carve history and
+  `blocked_by` spelling (*Working with the game repository*), the
+  model-pair rule (lines 19–21, which `tickets/README.md` holds), the
+  `pr-size`/`pr-title` hook bullet (which `work-ticket` §6 covers for
+  harnesses without hooks), and CI's scanner inventory in rule 6.
+- Rule 11 (no bare `@word` on GitHub) is restated in `work-ticket`,
+  `write-ticket` and `sonar-fix`; 3948 gives it a guard.
+- Nothing says what to do when the task or the setup is broken (a
+  missing tool, a failed credential, a tool that fails silently, a
+  ticket that contradicts the code). Sessions that run unattended work
+  around it silently or stall; the post recommends a stated way to
+  report it.
+
+The audit found no capitalised boosters and judged every hard rule a
+real boundary. Nothing here removes a rule: rules move to the one place
+they are needed, keep their why, and lose their copies.
+
+## Nick input
+
+None. The rules themselves (one ticket = one PR, the layers, licenses,
+no upstream PRs, the guard) are kept word for word or moved with their
+why; only their copies and the automation's descriptions go.
+
+## Scope
+
+**In:**
+- `AGENTS.md`:
+  - Lines 9–10 become a pointer: what the engine is (`README.md`); the
+    plan in product terms (`docs/ROADMAP.md`), read for a product
+    question; `cargo xtask tickets ready` reads its order.
+  - *Environment* to about 200 words: the machine (Windows, GNU, MSYS2
+    on `PATH`, no MSVC because it isn't installed) in one line with a
+    pointer to `run-gates`' *Environment facts*, which gets the
+    `winget`/`pacman` lines; the one-time `core.hooksPath` setup, the
+    WIP push form and "never `--no-verify`"; the guard in two sentences
+    (it reads every shell command; its refusal names the allowed form)
+    plus the hooks-off fallback list, which only `AGENTS.md` can say;
+    "never run mutation testing locally"; the toolchain pin's skill.
+    The hook, trim and compression mechanics move to `run-gates`
+    (*Hooks*), where they are already partly written.
+  - *Sibling repositories* to about 100 words: what Shuyi Crew is, the
+    rule (required to develop, optional to use) with its why and its
+    decision, `check-siblings` holding the shipped side, and that rule
+    12 doesn't cover our own projects. The `crew#` syntax and
+    `moved-tickets.ron` move to `write-ticket`; ticket-command
+    versioning stays in `docs/ticket-commands.md`; the pin-plan sentence
+    goes (3772 and 3775 hold it).
+  - *Working with the game repository*: keep the pin and the
+    `Breaking:` line, and how to read a four-digit id and "game
+    ADR-NNNN"; move the `blocked_by` spelling to `write-ticket`; the
+    carve history becomes "Origins: `docs/carve.md`".
+  - *Shared instructions and skills* to two sentences; the model-pair
+    lines become one line pointing to `tickets/README.md`'s *Model and
+    effort guidance*, which holds them.
+  - Rule 6 keeps the boundary and its why, about 50 words, and points
+    to `run-gates` and `sonar-triage` for the scanners.
+  - Delete the `pr-size`/`pr-title` hook bullet (`work-ticket` §6
+    keeps the step for harnesses without hooks).
+  - Add a short paragraph: when the task or the setup is broken, stop
+    that step, report the exact command and error to the user, and
+    write it into the ticket's completion notes or a new ticket
+    (`write-ticket`) as evidence. A broken setup is never a reason to
+    route around a gate.
+- `work-ticket` §0: drop "Read `AGENTS.md`"; "read the docs map" becomes
+  "look up the map's rows for what you will change"; `adrs-for` is the
+  required ADR step; the block table is where to start in an area new
+  to you.
+- `docs/README.md`: the per-block table is reworded as that starting
+  point; rows 35, 36 and 152 (and any row over about 80 words) keep
+  their fact, home and trigger, and their mechanism moves to the home
+  they already cite.
+- `work-ticket`, `write-ticket`, `sonar-fix`: rule 11 cited by number,
+  not restated.
+
+- **Either order with 3949:** if 3949 is done, the model-pair lines
+  are already a pointer to `tickets/README.md`; keep it. If not, make
+  them that pointer here.
+- **Either order with 3947:** the `crew#`/`game#` spelling moves to
+  `write-ticket`. If 3947 is done, add it beside 3947's edits there; if
+  not, nothing more to do (3947 builds on it).
+- **Either order with 3950:** if 3950 is done, keep its wording of the
+  `pr-size` hook's reason wherever this moves it; if not, nothing to do.
+
+**Out (do not do):**
+- Changing any rule's meaning, or any gate.
+- The workflow skills' own process (3947) and `run-gates`' structure
+  (3946), beyond receiving the text moved here.
+- The game's template `AGENTS.md` (3792).
+
+## Implementation steps
+
+1. Measure: `AGENTS.md`'s words per section, and the docs map's rows by
+   length. Write the numbers in the completion notes.
+2. Edit `AGENTS.md` section by section as the Scope says; for each
+   piece moved, add it to its new home in the same commit, and grep
+   that the new home didn't already say it.
+3. Edit `work-ticket` §0 and the docs map.
+4. `cargo xtask check-docs`, `cargo xtask docs-rules`,
+   `cargo xtask check-links`, the ticket lint and
+   `pwsh -File scripts/sync-agent-skills.ps1 -Check`.
+5. Measure again; write before and after in the completion notes.
+
+## Acceptance criteria
+
+- [ ] `AGENTS.md` is at most 1,400 words and still states every hard
+      rule, each with its why or its decision link.
+- [ ] No always-loaded text tells a session to read `docs/ROADMAP.md`
+      or the whole docs map.
+- [ ] Every fact moved out of `AGENTS.md` is in exactly one home, which
+      `AGENTS.md` or the docs map points to.
+- [ ] `AGENTS.md` says what to do when the task or the setup is broken.
+- [ ] The docs map has no row over about 80 words.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- The docs gates above (`check-docs`, `docs-rules`, `check-links`) and
+  the skill-loader check. No code changes.
+
+## Completion notes
