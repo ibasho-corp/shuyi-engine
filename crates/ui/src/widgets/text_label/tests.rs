@@ -170,4 +170,28 @@ fn a_font_of_no_line_height_keeps_the_styles_lines() {
             .is_some()
     );
     assert_eq!(buf.sprites().len(), 2);
+    // An outline that leaves it no height draws nothing still.
+    let mut outlined = label.clone();
+    outlined.style.outline = Some(Rgb::new(0, 0, 0));
+    let mut flat = super::tests::buf();
+    assert_eq!(
+        outlined.paint(&ctx, &mut flat, Rect::new(0, 0, 80, 2)),
+        None
+    );
+}
+
+#[test]
+fn a_shadow_to_the_right_takes_its_columns() {
+    let black = Rgb::new(0, 0, 0);
+    let style = |s: &mut TextStyle| {
+        s.outline = Some(black);
+        s.shadow = Some(Shadow::new(black, 2, 0));
+    };
+    // "AV" is 9 pixels, the outline a column each side and the shadow 2
+    // more right: 13 holds it on one line, 12 wraps its `V` to a second
+    // line, which 11 pixels down can't hold.
+    let fits = painted("AV", Rect::new(0, 0, 13, 11), style);
+    assert!(!fits.texts()[0].cut);
+    let narrow = painted("AV", Rect::new(0, 0, 12, 11), style);
+    assert!(narrow.texts()[0].cut);
 }
