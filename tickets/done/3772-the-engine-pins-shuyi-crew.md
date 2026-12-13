@@ -294,9 +294,10 @@ Deviations:
     issue's text.
   - With fewer than two tickets ready, the `crew` job fills in from the
     open ones, so `footprint` and `conflicts` always run.
-  - A section has one row per Shuyi Crew PR, and an `adopt → NNNN` may
-    name a ticket that later moved to a sibling (`tools/moved-tickets.ron`),
-    never a retired one, which has no owner.
+  - A section has one row per Shuyi Crew PR. An `adopt → NNNN` in the
+    section a PR adds names an open ticket, so the deferred work has an
+    owner; a section kept from before isn't asked again, so its ticket
+    may be done, moved to a sibling or retired since.
   - Whether the section lists exactly the PRs the move crosses is the
     session's to check, from the comparison (the skill's step 3), not
     CI's: the `tickets` job reads no other repository.
@@ -316,5 +317,5 @@ pack in `skills/` never names Shuyi Crew (ADR-0214 §2).
 Game: game#1483 (the game runs the Shuyi Crew its engine pin pins).
 No break: `xtask` alone changed in `crates/`.
 
-Size: 2,076 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
+Size: 2,074 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
 Follow-ups: none

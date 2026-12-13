@@ -218,7 +218,7 @@ pub fn run(root: &Path, options: &Options) -> Result<PathBuf, String> {
 }
 
 /// `crew-pin --check` on the repository at `root`: the ledger against the
-/// pin and the tickets.
+/// pin.
 pub fn check_ledger(root: &Path) -> Vec<String> {
     let rev = match pin(root) {
         Ok(rev) => rev,
@@ -228,8 +228,7 @@ pub fn check_ledger(root: &Path) -> Vec<String> {
         Ok(text) => text,
         Err(e) => return vec![format!("{LEDGER}: {e}")],
     };
-    let tickets = ticket_ids(root);
-    ledger::check(&text, &rev, &|id| tickets.iter().any(|t| t == id))
+    ledger::check(&text, &rev)
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
         .collect()
@@ -256,10 +255,13 @@ pub fn check_ledger_kept(root: &Path, changed: &[String], at_base: AtBase<'_>) -
         Err(e) => return vec![format!("{LEDGER}: {e}")],
     };
     match at_base(LEDGER) {
-        Ok(Some(base)) => ledger::check_kept(&base, &text)
-            .into_iter()
-            .map(|e| format!("{LEDGER}: {e}"))
-            .collect(),
+        Ok(Some(base)) => {
+            let open = open_ticket_ids(root);
+            ledger::check_kept(&base, &text, &|id| open.iter().any(|o| o == id))
+                .into_iter()
+                .map(|e| format!("{LEDGER}: {e}"))
+                .collect()
+        }
         Ok(None) => Vec::new(),
         Err(e) => vec![format!("{LEDGER}: the base's ledger couldn't be read: {e}")],
     }
@@ -322,31 +324,14 @@ pub fn check_pin_pr(
     errors
 }
 
-/// The ids of every ticket, open or done (the first four characters of each
-/// file name in `tickets/open/` and `tickets/done/`), and those that moved
-/// to a sibling (`tools/moved-tickets.ron`), but a retired one: an old
-/// `adopt → NNNN` still names a ticket that moved.
-fn ticket_ids(root: &Path) -> Vec<String> {
-    let mut ids: Vec<String> = ["tickets/open", "tickets/done"]
-        .iter()
-        .filter_map(|dir| fs::read_dir(root.join(dir)).ok())
+/// The ids of the open tickets: the first four characters of each file
+/// name in `tickets/open/`, as the working tree has them.
+fn open_ticket_ids(root: &Path) -> Vec<String> {
+    fs::read_dir(root.join("tickets/open"))
+        .into_iter()
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter_map(|name| name.get(..4).map(str::to_owned))
-        .collect();
-    ids.extend(moved_ids(
-        &crate::tickets::read_moved(root).unwrap_or_default(),
-    ));
-    ids
-}
-
-/// The ids of `moved` that went to a sibling, where their tickets live on;
-/// not a retired one, which went nowhere and so has no one to take a PR up.
-fn moved_ids(moved: &std::collections::BTreeMap<String, String>) -> Vec<String> {
-    moved
-        .iter()
-        .filter(|(_, sibling)| sibling.as_str() != "retired")
-        .map(|(id, _)| id.clone())
         .collect()
 }

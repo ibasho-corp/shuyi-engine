@@ -162,9 +162,26 @@ fn is_id(text: &str) -> bool {
     text.len() == 4 && text.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// What's wrong with `decision`, if anything; `ticket` says whether an id
-/// is one of the repository's tickets.
-fn decision_problem(decision: &str, ticket: &dyn Fn(&str) -> bool) -> Option<String> {
+/// The ids `decision` adopts, `adopt → NNNN`, each read whole: `adopt →
+/// 37750` is `37750`, no ticket 3775. One that isn't four digits is kept,
+/// for [`decision_problem`] to name.
+fn adopted_ids(decision: &str) -> Vec<&str> {
+    decision
+        .match_indices(ADOPT)
+        .map(|(at, _)| {
+            let rest = &decision[at + ADOPT.len()..];
+            &rest[..rest
+                .find(|c: char| !c.is_ascii_digit())
+                .unwrap_or(rest.len())]
+        })
+        .collect()
+}
+
+/// What's wrong with `decision`'s form, if anything. Whether the tickets it
+/// adopts are open is asked of the section a PR adds alone
+/// ([`check_kept`]): a ticket adopted then may be done, moved or retired
+/// since.
+fn decision_problem(decision: &str) -> Option<String> {
     let opened = [FIXED, NOTHING].iter().any(|opening| {
         decision
             .strip_prefix(opening)
@@ -176,28 +193,14 @@ fn decision_problem(decision: &str, ticket: &dyn Fn(&str) -> bool) -> Option<Str
              `adopt → NNNN` or `nothing for the engine: <why>`"
         ));
     }
-    for (at, _) in decision.match_indices(ADOPT) {
-        // The id is the digits that follow, all of them: `adopt → 37750`
-        // names no ticket 3775.
-        let rest = &decision[at + ADOPT.len()..];
-        let id = &rest[..rest
-            .find(|c: char| !c.is_ascii_digit())
-            .unwrap_or(rest.len())];
-        if !is_id(id) {
-            return Some(format!("`{decision}`: `adopt →` names no ticket NNNN"));
-        }
-        if !ticket(id) {
-            return Some(format!(
-                "`{decision}`: `adopt → {id}` names no ticket of tickets/open or tickets/done"
-            ));
-        }
-    }
-    None
+    adopted_ids(decision)
+        .iter()
+        .find(|id| !is_id(id))
+        .map(|_| format!("`{decision}`: `adopt →` names no ticket NNNN"))
 }
 
-/// The errors of the ledger `text` against the pin `rev` (a full commit);
-/// `ticket` says whether an id is one of the repository's tickets.
-pub fn check(text: &str, rev: &str, ticket: &dyn Fn(&str) -> bool) -> Vec<String> {
+/// The errors of the ledger `text` against the pin `rev` (a full commit).
+pub fn check(text: &str, rev: &str) -> Vec<String> {
     let (sections, mut errors) = parse(text);
     let Some(last) = sections.last() else {
         errors.push(
@@ -238,7 +241,7 @@ pub fn check(text: &str, rev: &str, ticket: &dyn Fn(&str) -> bool) -> Vec<String
                     row.line, row.pr
                 ));
             }
-            if let Some(problem) = decision_problem(&row.decision, ticket) {
+            if let Some(problem) = decision_problem(&row.decision) {
                 errors.push(format!(
                     "line {}: {} has no decision: {problem}",
                     row.line, row.pr
@@ -286,28 +289,19 @@ pub fn adopted(text: &str) -> Vec<String> {
     sections.last().map_or_default(|last| {
         last.rows
             .iter()
-            .flat_map(|row| {
-                row.decision
-                    .match_indices(ADOPT)
-                    .map(|(at, _)| {
-                        let rest = &row.decision[at + ADOPT.len()..];
-                        rest[..rest
-                            .find(|c: char| !c.is_ascii_digit())
-                            .unwrap_or(rest.len())]
-                            .to_owned()
-                    })
-                    .filter(|id| is_id(id))
-                    .collect::<Vec<_>>()
-            })
+            .flat_map(|row| adopted_ids(&row.decision))
+            .filter(|id| is_id(id))
+            .map(str::to_owned)
             .collect()
     })
 }
 
 /// The errors of a pin PR's ledger `head` against the ledger at its base,
 /// `base`: every section of the base is kept as it was, and one is added,
-/// moving the pin from where the base's last section left it. A base with
-/// no section asks nothing.
-pub fn check_kept(base: &str, head: &str) -> Vec<String> {
+/// moving the pin from where the base's last section left it, each ticket
+/// it adopts an `open` one: the work it defers has an owner. A base with no
+/// section asks nothing.
+pub fn check_kept(base: &str, head: &str, open: &dyn Fn(&str) -> bool) -> Vec<String> {
     let (before, _) = parse(base);
     let (after, _) = parse(head);
     let Some(last) = before.last() else {
@@ -331,6 +325,21 @@ pub fn check_kept(base: &str, head: &str) -> Vec<String> {
                  keeps the sections before it",
                 new.line, old.to
             ));
+        }
+    }
+    for row in after
+        .iter()
+        .skip(before.len())
+        .flat_map(|added| &added.rows)
+    {
+        for id in adopted_ids(&row.decision) {
+            if is_id(id) && !open(id) {
+                errors.push(format!(
+                    "line {}: {} adopts {id}, which is no ticket of tickets/open: the work it \
+                     defers needs an open ticket (write it in this PR)",
+                    row.line, row.pr
+                ));
+            }
         }
     }
     if let Some(added) = after.get(before.len())

@@ -75,8 +75,11 @@ move passes, with one decision each:
 
 `cargo xtask crew-pin --check` (CI's `tickets` job) fails when the last
 section's `to` isn't the pin, a section's `from` isn't the `to` before
-it, a section's rows aren't its N, a row has no decision, or an
-`adopt → NNNN` names no ticket of `tickets/`. The first section is the
+it, a section's rows aren't its N, a PR has two rows, or a row has no
+decision. The ticket lint asks the section a PR adds, once, that each
+`adopt → NNNN` names a ticket in `tickets/open/`: the work it defers
+has an owner. A section kept from before isn't asked again, as its
+ticket may be done, moved or retired since. The first section is the
 baseline, `## YYYY-MM-DD: baseline → <to 8 hex>`, with no table.
 
 ## 2026-12-13: baseline → 92715055

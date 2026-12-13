@@ -63,8 +63,6 @@ pub mod footprint;
 mod guard;
 mod marks;
 mod moved;
-/// The moved tickets, for the Crew pin ledger's adoptions (ticket 3772).
-pub use moved::read as read_moved;
 pub mod peers;
 mod pr;
 mod questions;

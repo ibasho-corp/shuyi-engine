@@ -105,10 +105,7 @@ fn tickets(id: &str) -> bool {
 
 #[test]
 fn a_good_ledger_passes() {
-    assert_eq!(
-        ledger::check(BASELINE, PIN_B, &tickets),
-        Vec::<String>::new()
-    );
+    assert_eq!(ledger::check(BASELINE, PIN_B), Vec::<String>::new());
     for decision in [
         "fixed: the profile's `items_none`",
         "nothing for the engine: Shuyi Crew's own CI",
@@ -116,7 +113,7 @@ fn a_good_ledger_passes() {
         "adopt → 3776 (the claim hook runs the pinned program)",
     ] {
         assert_eq!(
-            ledger::check(&moved(decision), PIN_A, &tickets),
+            ledger::check(&moved(decision), PIN_A),
             Vec::<String>::new(),
             "{decision}"
         );
@@ -125,11 +122,11 @@ fn a_good_ledger_passes() {
 
 #[test]
 fn a_last_section_that_is_not_the_pin_fails() {
-    let errors = ledger::check(BASELINE, PIN_A, &tickets);
+    let errors = ledger::check(BASELINE, PIN_A);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("pins 92715055"), "{errors:?}");
     assert_ne!(
-        ledger::check(&moved("fixed: x"), PIN_B, &tickets),
+        ledger::check(&moved("fixed: x"), PIN_B),
         Vec::<String>::new()
     );
 }
@@ -141,37 +138,43 @@ fn a_row_with_no_decision_fails() {
         "fixed: ",
         "TBD",
         "nothing for the engine:",
-        "adopt → 9999",
         "adopt → x",
         "adopt → 37760",
     ] {
-        let errors = ledger::check(&moved(decision), PIN_A, &tickets);
+        let errors = ledger::check(&moved(decision), PIN_A);
         assert_eq!(errors.len(), 1, "{decision}: {errors:?}");
         assert!(errors[0].contains("#15 has no decision"), "{errors:?}");
     }
 }
 
 #[test]
-fn a_moved_ticket_stays_adoptable_and_a_retired_one_never_is() {
-    let moved: std::collections::BTreeMap<String, String> = [
-        ("3701".to_owned(), "crew".to_owned()),
-        ("3702".to_owned(), "retired".to_owned()),
-    ]
-    .into();
-    assert_eq!(moved_ids(&moved), ["3701"]);
+fn the_section_a_pr_adds_adopts_open_tickets_and_older_ones_are_not_asked() {
+    let none = Vec::<String>::new();
+    // 3776 is open; 9999 is no open ticket (done, moved, retired or none).
+    let head = moved("adopt → 9999");
+    let errors = ledger::check_kept(BASELINE, &head, &tickets);
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("#15 adopts 9999"), "{errors:?}");
+    // Once kept, a section is not asked again: 9999 may be done or retired
+    // by then, and the ledger still holds.
+    assert_eq!(ledger::check(&head, PIN_A), none);
+    let next = format!(
+        "{head}\n## 2026-12-21: 92715055 → aaaaaaaa (1 Shuyi Crew PR), #951\n\n| PR | What | Decision |\n| - | - | - |\n| #16 | y | adopt → 3776 |\n"
+    );
+    assert_eq!(ledger::check_kept(&head, &next, &tickets), none);
 }
 
 #[test]
 fn a_pr_has_one_row() {
     let twice = moved("fixed: x").replace("| #15 | x |", "| #14 | x |");
-    let errors = ledger::check(&twice, PIN_A, &tickets);
+    let errors = ledger::check(&twice, PIN_A);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("#14 has a row already"), "{errors:?}");
 }
 
 #[test]
 fn a_ledger_with_no_section_fails() {
-    let errors = ledger::check("# Shuyi Crew pins\n\n## The pin\n", PIN_A, &tickets);
+    let errors = ledger::check("# Shuyi Crew pins\n\n## The pin\n", PIN_A);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("no section"), "{errors:?}");
 }
@@ -179,10 +182,10 @@ fn a_ledger_with_no_section_fails() {
 #[test]
 fn rows_must_be_the_headings_count_and_moves_must_chain() {
     let short = moved("fixed: x").replace("(2 Shuyi Crew PRs)", "(3 Shuyi Crew PRs)");
-    let errors = ledger::check(&short, PIN_A, &tickets);
+    let errors = ledger::check(&short, PIN_A);
     assert!(errors.iter().any(|e| e.contains("counts 3")), "{errors:?}");
     let broken = moved("fixed: x").replace("53803847 → 92715055", "aaaaaaaa → 92715055");
-    let errors = ledger::check(&broken, PIN_A, &tickets);
+    let errors = ledger::check(&broken, PIN_A);
     assert!(
         errors.iter().any(|e| e.contains("moved to 53803847")),
         "{errors:?}"
@@ -192,13 +195,13 @@ fn rows_must_be_the_headings_count_and_moves_must_chain() {
 #[test]
 fn a_heading_that_starts_like_a_section_must_be_one() {
     let text = format!("{BASELINE}\n## 2026-12-20: moved the pin\n");
-    let errors = ledger::check(&text, PIN_B, &tickets);
+    let errors = ledger::check(&text, PIN_B);
     assert!(
         errors.iter().any(|e| e.contains("not a section's heading")),
         "{errors:?}"
     );
     let one = "## 2026-12-13: baseline → 53803847\n\n## 2026-12-20: 53803847 → 92715055 (1 Shuyi Crew PR), #950\n\n| PR | What | Decision |\n| - | - | - |\n| #14 | x | fixed: y |\n";
-    assert_eq!(ledger::check(one, PIN_A, &tickets), Vec::<String>::new());
+    assert_eq!(ledger::check(one, PIN_A), Vec::<String>::new());
 }
 
 #[test]
@@ -265,17 +268,17 @@ fn a_pin_prs_other_files_are_fixes_its_rows_name() {
 fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
     let none = Vec::<String>::new();
     let head = moved("fixed: x");
-    assert_eq!(ledger::check_kept(BASELINE, &head), none);
-    assert_eq!(ledger::check_kept("# no section\n", &head), none);
+    assert_eq!(ledger::check_kept(BASELINE, &head, &tickets), none);
+    assert_eq!(ledger::check_kept("# no section\n", &head, &tickets), none);
     // A section of the base rewritten.
     let rewritten = head.replace("baseline → 53803847", "baseline → 5380384a");
-    assert_ne!(ledger::check_kept(BASELINE, &rewritten), none);
+    assert_ne!(ledger::check_kept(BASELINE, &rewritten, &tickets), none);
     // A move from another pin than the base's.
     let base = moved("fixed: x");
     let stale = format!(
         "{BASELINE}\n## 2026-12-21: 53803847 → aaaaaaaa (1 Shuyi Crew PR), #951\n\n| PR | What | Decision |\n| - | - | - |\n| #16 | y | fixed: z |\n"
     );
-    let errors = ledger::check_kept(&base, &stale);
+    let errors = ledger::check_kept(&base, &stale, &tickets);
     assert!(
         errors.iter().any(|e| e.contains("a pin PR adds one")),
         "{errors:?}"
@@ -283,7 +286,7 @@ fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
     let next = format!(
         "{base}\n## 2026-12-21: 53803847 → aaaaaaaa (1 Shuyi Crew PR), #951\n\n| PR | What | Decision |\n| - | - | - |\n| #16 | y | fixed: z |\n"
     );
-    let errors = ledger::check_kept(&base, &next);
+    let errors = ledger::check_kept(&base, &next, &tickets);
     assert!(
         errors
             .iter()
@@ -297,7 +300,7 @@ fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
         ("| plan |", "| a plan |"),
     ] {
         let edited = format!("{}{}", base.replace(old, new), &next[base.len()..]);
-        assert_ne!(ledger::check_kept(&base, &edited), none, "{old}");
+        assert_ne!(ledger::check_kept(&base, &edited, &tickets), none, "{old}");
     }
 }
 
