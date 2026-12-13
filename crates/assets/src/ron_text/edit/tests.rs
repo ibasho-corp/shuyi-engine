@@ -976,10 +976,22 @@ fn raw_names_reach_their_entries_and_fields() {
         set_entry("{(r#true: 1): 2}", &[], "(true: 1)", "9").unwrap(),
         "{(r#true: 1): 9}"
     );
-    // A segment written raw finds the string key it found before, then
-    // the raw key.
+    // A segment written raw names only the string key, as before; a key
+    // written raw is named as `ron` reads it.
     assert_eq!(read("{Wall: 1, \"r#Wall\": 2}", "/r#Wall"), Some("2"));
-    assert_eq!(read("{r#Wall: 1}", "/r#Wall"), Some("1"));
+    assert_eq!(read("{Wall: 1}", "/r#Wall"), None);
+    assert_eq!(read("{r#Wall: 1}", "/Wall"), Some("1"));
+    let applied = undoes("{Wall: 1}", &[Edit::add(at("/r#Wall"), "2")]);
+    assert_eq!(
+        value_of(&applied.text),
+        value_of("{Wall: 1, \"r#Wall\": 2}")
+    );
+    // In a map key a map's key keeps its `r#`, a struct's field drops it.
+    let text = "{{r#true: 1}: 2, {true: 1}: 3}";
+    assert_eq!(
+        set_entry(text, &[], "{true: 1}", "9").unwrap(),
+        "{{r#true: 1}: 2, {true: 1}: 9}"
+    );
     // A field named `1` or `foo-bar`, written raw.
     assert_eq!(read("(r#1: 7)", "/1"), Some("7"));
     assert_eq!(read("(r#1: 7)", "/2"), None);

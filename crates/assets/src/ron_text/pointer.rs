@@ -403,9 +403,10 @@ pub(super) fn seq_index(segment: &str, len: usize) -> Option<usize> {
 /// The entry of `items`, a map's, whose key (its [`key_text`]) matches
 /// `segment`: first the key itself, as the segment writes it with or
 /// without spaces (`'#'`, `(1, 8)`); then, if none is, the key with a
-/// string's or a character's quotes taken off (`#`). A segment written
-/// raw (`r#k`) tries the quotes first: a string key `"r#k"` is the one it
-/// named before raw identifiers were read.
+/// string's or a character's quotes taken off (`#`). A segment that is a
+/// raw identifier names only a string key (`"r#k"`), as it did before raw
+/// identifiers were read: a key written `r#k` is named `/k`, as `ron`
+/// reads it, so an `add` at `/r#k` beside `k` adds `"r#k"`.
 pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
     let exact = key_text(segment);
     let by_key = || {
@@ -418,8 +419,13 @@ pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
             .iter()
             .position(|i| i.map_key.as_deref().and_then(unquoted) == Some(segment))
     };
-    if segment.starts_with("r#") {
-        by_quotes().or_else(by_key)
+    let raw_name = segment.strip_prefix("r#").is_some_and(|rest| {
+        rest.bytes()
+            .next()
+            .is_some_and(super::is_raw_identifier_byte)
+    });
+    if raw_name {
+        by_quotes()
     } else {
         by_key().or_else(by_quotes)
     }

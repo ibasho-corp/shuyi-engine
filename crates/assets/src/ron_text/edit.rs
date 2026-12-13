@@ -514,7 +514,11 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
         .bytes()
         .next()
         .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b))
-        || ["r\"", "r#", "b\""].iter().any(|p| segment.starts_with(p));
+        || segment.starts_with("b\"")
+        // A raw string; `r#k` is a raw identifier, written as a string key.
+        || segment
+            .strip_prefix('r')
+            .is_some_and(|rest| rest.trim_start_matches('#').starts_with('"'));
     if literal && one_value(segment, super::header(text)) == Ok(segment) {
         return segment.to_owned();
     }

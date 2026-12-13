@@ -92,11 +92,14 @@ key keep them apart (`name_text`). The template merger
 (`crates/cli/src/template/ron_merge.rs`) matches a struct field by its
 name, and a struct's name and a map key by `ron_text::key_text`, now
 public, so `r#b` and `b`, `r#Game` and `Game`, `r#k` and `k` merge as one
-(`docs/templates.md` says so). In a struct-shaped map key a field's name
-always loses its `r#` (`(r#true: 1)` is `(true: 1)`). A pointer reaches a
-field named `1` or `foo-bar` written raw, removing such a field undoes by
-a restore (an `add` can't write its name), and a segment written raw
-(`/r#k`) tries a string key `"r#k"` first, the one it found before.
+(`docs/templates.md` says so). In a map key, a struct's field name inside it
+always loses its `r#` (`(r#true: 1)` is `(true: 1)`) and a nested map's
+key keeps it (`{r#true: 1}` stays apart from `{true: 1}`). A pointer
+reaches a field named `1` or `foo-bar` written raw, and removing such a
+field undoes by a restore (an `add` can't write its name). A pointer
+segment that is a raw identifier (`/r#k`) keeps the meaning it had
+before: it names only the string key `"r#k"`, and an `add` there adds
+that string key; a key written `r#k` is named `/k`, as `ron` reads it.
 
 Deviations: the template merger's change, which the ticket didn't name:
 its fields compared the raw spelling, and a part writing `r#b` beside a

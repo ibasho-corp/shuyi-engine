@@ -979,11 +979,15 @@ fn read_by_ron(text: &str) -> Result<(), ParseError> {
 /// plain name: `r#k` is `k`. One that is a word `ron` reads as a value
 /// (`r#true`, `r#Some`) or no plain name (`r#foo-bar`) keeps it, as
 /// `ron` reads `r#true` as no bool. A field's name in a struct key
-/// always loses it: `(r#true: 1)` is `(true:1)`.
+/// always loses it: `(r#true: 1)` is `(true:1)`, but a map's key in a
+/// map key doesn't: `{r#true: 1}` stays apart from `{true: 1}`.
 #[must_use]
 pub fn key_text(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     let mut parser = Parser::new(key);
+    // The brackets open around this point: a name before a `:` is a
+    // field's only in `( )`.
+    let mut open: Vec<u8> = Vec::new();
     for _ in parser.steps() {
         let start = parser.at;
         let word_before = out
@@ -1001,7 +1005,9 @@ pub fn key_text(key: &str) -> String {
                 parser.raw_identifier();
                 let name = &key[start..parser.at];
                 let end = parser.at;
-                let field = parser.trivia().is_ok() && parser.peek() == Some(b':');
+                let field = open.last() == Some(&b'(')
+                    && parser.trivia().is_ok()
+                    && parser.peek() == Some(b':');
                 parser.at = end;
                 out.push_str(if field {
                     field_text(name)
@@ -1011,7 +1017,14 @@ pub fn key_text(key: &str) -> String {
                 (Ok(()), false)
             }
             (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),
-            _ => {
+            (Some(b), _) => {
+                match b {
+                    b'(' | b'[' | b'{' => open.push(b),
+                    b')' | b']' | b'}' => {
+                        open.pop();
+                    }
+                    _ => {}
+                }
                 let width = key[start..].chars().next().map_or(1, char::len_utf8);
                 parser.advance(width);
                 (Ok(()), true)
