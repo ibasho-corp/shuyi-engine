@@ -29,8 +29,11 @@ then looks for its old request id on the new server, which never got
 it, and so may stay `working`. `tasks/cancel` stops the workspace's
 server, which is now the new one, and loses the session it started.
 
-Check this first: a test that sends a task to a forwarded server,
-replaces the server with a `start`, then polls and cancels the task.
+Check this first: a test that keeps a task (an `export`) pending on a
+forwarded server, starts a first `start` there that stays pending, then
+a second `start` that replaces the server (one `start` alone reuses it:
+`server.rs`, where a `start` that finds one still working replaces
+it), and then polls and cancels the task.
 If it holds, fix it. If it doesn't, write the test as the guard anyway
 and close the ticket with what you found.
 

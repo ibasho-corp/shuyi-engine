@@ -555,3 +555,14 @@ fn a_link_out_of_the_games_folder_is_refused() {
     let _ = fs::remove_dir_all(&dir);
     let _ = fs::remove_dir_all(&outside);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_play_ron_linked_to_nothing_is_broken_not_missing() {
+    let dir = game_folder("dangling", None);
+    std::os::unix::fs::symlink(dir.join("gone.ron"), dir.join(FILE)).unwrap();
+    let error = read(&dir).unwrap_err();
+    assert!(error.message.contains("a link to nothing"), "{error:?}");
+    assert_eq!(error.code, Some(PARSE));
+    let _ = fs::remove_dir_all(&dir);
+}

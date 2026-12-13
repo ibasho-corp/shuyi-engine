@@ -209,8 +209,18 @@ fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<Value>, 
 pub fn read(root: &Path) -> Result<Option<PlayFile>, ContentError> {
     let path = root.join(FILE);
     let failed = |message: String| ContentError::new(FILE, message).with_code(PARSE);
-    match fs::metadata(&path) {
+    // Only no entry at all is no guide: a link to nothing is a broken one.
+    match fs::symlink_metadata(&path) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(failed(e.to_string())),
+        Ok(_) => {}
+    }
+    match fs::metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Err(failed(
+                "play.ron is a link to nothing: point it at the guide, or remove it".to_owned(),
+            ));
+        }
         Err(e) => return Err(failed(e.to_string())),
         Ok(found) if !found.is_file() => {
             return Err(failed(
