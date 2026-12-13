@@ -609,9 +609,11 @@ impl<'a> Server<'a> {
             "notifications/cancelled" => {
                 let ended = &params["requestId"];
                 self.subscriptions.retain(|id| id != ended);
-                // A call answered later is stopped, and nothing else.
+                // A call answered later is stopped as its task would be: a
+                // forwarded one with its server, whatever that server's
+                // engine knows of cancelling one request.
                 if let Some(task) = self.tasks.answering_call(ended) {
-                    self.cancel_call(&task);
+                    self.cancel(&task);
                 }
                 Vec::new()
             }
@@ -975,7 +977,8 @@ impl<'a> Server<'a> {
             return error(id, INVALID_PARAMS, "taskId: a task's id");
         };
         self.advance();
-        if !self.tasks.has(task) {
+        // A call answered later is no task its client was given.
+        if !self.tasks.has(task) || self.tasks.answers_a_call(task) {
             return error(
                 id,
                 INVALID_PARAMS,
@@ -1173,23 +1176,6 @@ impl<'a> Server<'a> {
             && (away.id.is_none() || away.instance == self.instances.get(&away.workspace).copied())
         {
             self.lost(&away.workspace);
-        }
-    }
-
-    /// Stops the call answered later that task `id` answers, which its
-    /// client cancelled (`notifications/cancelled`), and only it: its host
-    /// is dropped, or the server that answers it told to stop that request
-    /// alone, so its other calls go on. A server still building for it
-    /// goes on building for the next.
-    fn cancel_call(&mut self, id: &str) {
-        let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled) else {
-            return;
-        };
-        let now = self.instances.get(&away.workspace).copied();
-        if let (Some(sent), true) = (away.id, away.instance == now)
-            && let Some(server) = self.forwarded.get_mut(&away.workspace)
-        {
-            server.cancel(sent);
         }
     }
 

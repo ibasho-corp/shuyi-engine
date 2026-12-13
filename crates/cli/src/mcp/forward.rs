@@ -100,11 +100,6 @@ pub trait Forward {
     fn progress(&self, _token: &str) -> Option<Step> {
         None
     }
-
-    /// Stops the request [`Self::send`] sent under `id`, and only it
-    /// (`notifications/cancelled`): its response, if one still comes, is
-    /// dropped. Nothing by default.
-    fn cancel(&mut self, _id: u64) {}
 }
 
 /// Looks up workspaces and starts forwarded servers.
@@ -278,8 +273,6 @@ pub struct Process {
     progress: BTreeMap<String, Step>,
     /// The `progressToken` of each request sent with one, by its id.
     tokens: BTreeMap<u64, String>,
-    /// The requests cancelled: a response to one is dropped.
-    cancelled: std::collections::BTreeSet<u64>,
 }
 
 impl Process {
@@ -303,7 +296,6 @@ impl Process {
             kept: BTreeMap::new(),
             progress: BTreeMap::new(),
             tokens: BTreeMap::new(),
-            cancelled: std::collections::BTreeSet::new(),
         };
         process.write(&json!({
             "jsonrpc": "2.0",
@@ -449,7 +441,6 @@ impl Process {
                     self.settled(id);
                     return Ok(Some(message));
                 }
-                Some(of) if self.cancelled.remove(&of) => {}
                 Some(of) => {
                     self.kept.insert(of, message);
                 }
@@ -539,16 +530,6 @@ impl Forward for Process {
 
     fn progress(&self, token: &str) -> Option<Step> {
         self.progress.get(token).cloned()
-    }
-
-    fn cancel(&mut self, id: u64) {
-        self.settled(id);
-        self.kept.remove(&id);
-        self.cancelled.insert(id);
-        let params = json!({ "requestId": id });
-        self.write(
-            &json!({ "jsonrpc": "2.0", "method": "notifications/cancelled", "params": params }),
-        );
     }
 }
 

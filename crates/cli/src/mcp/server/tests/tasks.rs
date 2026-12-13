@@ -977,7 +977,7 @@ fn a_call_sent_to_a_projects_server_since_replaced_reads_no_reply_of_the_new_one
 }
 
 #[test]
-fn a_client_cancelling_a_forwarded_call_answered_later_stops_that_call_alone() {
+fn a_client_cancelling_a_forwarded_call_answered_later_stops_its_server() {
     let own = scratch("tasks-away-call-cancel-own", GAME);
     let theirs = scratch("tasks-away-call-cancel-theirs", THEIRS);
     let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
@@ -989,17 +989,25 @@ fn a_client_cancelling_a_forwarded_call_answered_later_stops_that_call_alone() {
         "params": { "name": "autobalance", "arguments": project, "_meta": { "progressToken": "a" } } });
     assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
     assert_eq!(names(&asked), ["autobalance"]);
-    // Its own progress token goes with it, not the client's.
+    // It is no task its client can see: `tasks/get` doesn't know it.
+    let hidden = asked_task(&mut server, "shuyi-1");
+    assert_eq!(hidden["error"]["code"], -32_602, "{hidden}");
     let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
         "params": { "requestId": 5 } });
     assert_eq!(all_handled(&mut server, &cancel), Vec::<Value>::new());
-    // That request is cancelled there; the server runs on for the others.
-    assert_eq!(*asked.cancelled.borrow(), [7]);
-    assert_eq!(dropped.get(), 0);
+    // Its server is stopped, whatever its engine knows of cancelling one
+    // request, as `tasks/cancel` stops a forwarded task's; the next call
+    // starts it again.
+    assert_eq!(dropped.get(), 1);
     assert_eq!(polled(&mut server), Vec::<Value>::new());
     let again = called(&mut server, "check", &project);
     assert_eq!(again["structuredContent"]["by"], "forwarded", "{again}");
-    assert_eq!(asked.spawned.borrow().len(), 1, "the same server");
+    assert_eq!(asked.spawned.borrow().len(), 2, "started again");
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
+}
+
+/// The response to `tasks/get` of `task`, from a client with tasks.
+fn asked_task(server: &mut Server<'_>, task: &str) -> Value {
+    asked(server, "tasks/get", json!({ "taskId": task }))
 }

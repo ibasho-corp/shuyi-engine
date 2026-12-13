@@ -568,13 +568,12 @@ fn a_result_is_an_error_unless_its_answer_is_ok() {
 
 /// What the fake forwarded servers were asked: each server started (its
 /// words and folder), each tool called (its name and arguments), the
-/// folder of each server asked for its tools, and each request cancelled.
+/// folder of each server asked for its tools.
 #[derive(Default)]
 struct Asked {
     spawned: RefCell<Vec<(String, PathBuf)>>,
     called: RefCell<Vec<(String, Value)>>,
     listed: RefCell<Vec<PathBuf>>,
-    cancelled: RefCell<Vec<u64>>,
 }
 
 /// Workspaces by folder (the longest that a folder is in), and forwarded
@@ -736,11 +735,6 @@ impl Forward for Forwarded {
         let (sent, result) = self.sent.take()?;
         assert_eq!(sent, id);
         Some(Ok(json!({ "jsonrpc": "2.0", "id": id, "result": result })))
-    }
-
-    fn cancel(&mut self, id: u64) {
-        self.asked.cancelled.borrow_mut().push(id);
-        self.sent = None;
     }
 }
 

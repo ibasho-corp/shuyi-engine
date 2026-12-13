@@ -166,14 +166,18 @@ Deviations:
   and its failure or cancel leaves the new server running (CodeRabbit on
   #935; forwarded tasks had this before, calls answered later would have
   got it).
-- A call answered later stops on `notifications/cancelled`, and only
-  it: a forwarded one is cancelled in its server, which runs on for the
-  others (`Forward::cancel`). The ticket leaves cancel out, but a call
+- A call answered later stops on `notifications/cancelled`, as a task
+  does on `tasks/cancel`: a forwarded one stops its server, whose other
+  calls then answer `SH3005`. The ticket leaves cancel out, but a call
   that no longer blocks the server would otherwise be one nothing could
-  stop; task cancel is unchanged (`tasks/cancel` still stops a
-  forwarded task's server).
+  stop. Cancelling the one request in the forwarded server instead
+  (tried after CodeRabbit on #935) was taken out: a server of an older
+  engine ignores it, runs the call on with the next ones queued behind,
+  and a `start` it had finished would leave a game no session reaches.
+  Such a call is no task: `tasks/get` and `tasks/cancel` don't know its
+  id.
 
-Size: 2,053 counted lines, not split: the parts read one shape, the
+Size: 2,025 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written

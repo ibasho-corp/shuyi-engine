@@ -1855,12 +1855,15 @@ going on from there), `total` where it is known, and the step's
 from a client that asked for no task, on either protocol, is answered
 the same way: the server goes on answering other requests, sends the
 notifications, and sends the call's response when it ends;
-`notifications/cancelled` with its `requestId` stops it, and only it (a
-call forwarded to another workspace's server is cancelled there, and that
-server runs on for its other calls), and a `start` that a later `start`
-replaces is answered then, `SH0002` saying so. A call forwarded to a
-server that was since replaced is answered `SH3005`, never with the new
-server's reply. A forwarded call says the steps of the
+`notifications/cancelled` with its `requestId` stops it as `tasks/cancel`
+stops a task (a forwarded one with its server, whose other calls answer
+`SH3005`), and a `start` that a later `start` replaces is answered then,
+`SH0002` saying so. Such a call is no task: `tasks/get` and
+`tasks/cancel` don't know its id. A call forwarded to a server that was
+since replaced is answered `SH3005`, never with the new server's reply;
+the call the server makes to a fresh server of its own after the engine
+moved answers, then, the server's own answer, with the limit saying why
+the fresh one didn't answer. A forwarded call says the steps of the
 server that answers it, and `starting the project's own server` while
 that one builds. `start`'s answer has `build_seconds` (whole seconds,
 rounded up) and `cold_build` (it compiled crates that aren't the game's
