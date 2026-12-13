@@ -94,7 +94,14 @@ None.
   optional property and descriptions are not breaks. A break raises `<N>`: a new `v<N+1>`
   file, compared with the highest older version; the old file stays, so
   a tool can say which it read. A new version identical in shape to the
-  one before fails as a version raised with no break. With a break,
+  one before fails as a version raised with no break.
+- **Each engine commit answers one version.** The engine pins the Shuyi
+  Crew that reads these commands (3772), and CI runs the two together,
+  so no reader ever needs an older version than the engine's own: a PR
+  that breaks a command moves the pin, in the same PR, to a Shuyi Crew
+  commit that reads the new version (Nick, 2026-12-12: "it will just
+  speak the schema it knows on that commit or release tag"). The old
+  file stays only as the record of what the version was. With a break,
   the done ticket's `## Completion notes` carry a line starting
   `Ticket commands:` naming the command and what a reader changes:
   `Ticket commands: conflicts v2: verdict.reasons is a list of objects`.
