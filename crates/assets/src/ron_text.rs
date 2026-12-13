@@ -14,9 +14,112 @@
 //! - [`append_to_list`] adds an item as the last of a list;
 //! - [`set_field`] replaces a struct field's value, or adds the field.
 //!
+//! Two more on a map, keyed by its key's RON text (`'#'`, `(1, 8)`): an
+//! entry matches when its key's text equals the key with the white space
+//! outside strings and characters taken out of both, so `(1, 8)` matches
+//! `(1,8)`.
+//!
+//! - [`set_entry`] replaces an entry's value, or adds the entry;
+//! - [`remove_entry`] takes an entry out.
+//!
 //! **What is kept:** outside the edited span, the output equals the input
 //! byte for byte. An edit inserts its piece (and the comma the container
 //! needs before it), or replaces one value's span; nothing else moves.
+//!
+//! # Pointers
+//!
+//! [`apply`] edits by [`Pointer`]: a JSON Pointer (RFC 6901) read as
+//! ADR-0084 §5 reads one into a value's serde tree. `""` is the root, and
+//! [`Node::at_pointer`] reads each segment from the value reached so far:
+//!
+//! - in a struct, named or not (`( a: 1 )`), the field of that name;
+//! - in a list `[ ]` or a tuple `( 1, 2 )`, the item at that index (digits
+//!   only, no leading zero);
+//! - in a map `{ }`, the entry whose key matches: its text with the white
+//!   space outside strings taken out, as the segment's is (`(1,8)` or
+//!   `(1, 8)`); or, when no key is that, a string's or a character's with
+//!   its quotes off (`#` for `'#'`);
+//! - a named value with fields (`Won(turn: 3)`): a segment equal to its
+//!   name selects it, and the next segment reads its fields, as
+//!   `/outcome/Won/turn`. Any other segment reads its fields directly, as
+//!   `/x` in `Hero(x: 1)`. So a field named like its own struct is reached
+//!   through the name: `/Hero/Hero`;
+//! - `Some(v)` is looked through: a segment reads `v`, and a pointer that
+//!   ends at `Some(5)` names the `5`, as serde's tree has no `Some`. As a
+//!   named value's name does, a segment `Some` names the `Some(5)` itself
+//!   (`/hp/Some`).
+//!
+//! # Edits
+//!
+//! [`apply`] takes a list of [`Edit`]s, RFC 6902's (JSON Patch) with RON
+//! values, applies each to the text the one before gave, and answers the
+//! edits that undo them all ([`Applied::inverse`]):
+//!
+//! - [`Edit::replace`]: the value's span becomes the new value. One
+//!   reached through a `Some` is replaced inside it, unless the new value
+//!   is `None` or a `Some(…)`: then the `Some` is. The root may be
+//!   replaced. Undone by a `replace` with the old text, at the deepest
+//!   pointer that names, after the edit, the value it wrote, or one
+//!   around it (`Some` and all).
+//! - [`Edit::add`]: at a struct's field, the field is set, or added after
+//!   the last field as [`set_field`] adds one. At a list's or a tuple's
+//!   index, the item goes before that index: on a line of its own at its
+//!   neighbours' indentation when that item starts its line, else on the
+//!   line; `-` adds after the last, as [`append_to_list`]. At a map's key,
+//!   the entry is set or added: a new key is written as the segment when
+//!   it is a number (`+1` too), a string (raw or bytes too), a character
+//!   or a value in
+//!   brackets, else like the map's other keys (`'#'`, a word, or a
+//!   string); a key that is there, however spelled, is set. Undone by a
+//!   `remove` where it landed, or a `replace` when it set a value.
+//! - [`Edit::remove`]: the field, item or entry goes, with its comma. When
+//!   it sat alone on its lines, those lines go too (and a `//` comment
+//!   after it on its last line); the comment lines above it, and one
+//!   between it and its comma, stay. The root can't be removed. Undone by
+//!   an `add` of the removed value; or, when an `add` there wouldn't put
+//!   it back as it was (`Wall` in a map left empty, `1` beside a `"1"`, a
+//!   key that reads as another's, `"a"` beside `r"a"`, whose order picks
+//!   which wins; a field beside another of its name), by a `replace` of
+//!   the value around it.
+//! - [`Edit::move_to`]: a `remove` at `from`, then an `add` of its value
+//!   at `path`, read after the removal. `path` may not go into the value
+//!   at `from`: its container is neither that value nor in it, as the text
+//!   names them (`/#/0` holds `/'#'/0/1`). Undone by a `move_to` back, or
+//!   by the undo of each half (when a move back would go into itself, as
+//!   `/0/0` moved to `/0`).
+//!
+//! A segment `Some`, or a value's own name, names the value itself for
+//! `add` and `remove` too, so neither takes it: `/hp/Some` is no field.
+//!
+//! Every value is checked to be one RON value the `ron` crate reads too
+//! (`@` isn't), under the text's `#![enable(…)]` lines, and `apply` refuses a text it can't read, before and
+//! after each edit (two values may nest too deep together): an undo puts
+//! the text's own values back, and takes the text the edits gave. New lines end as the text's first line does.
+//! `replace` edits undo to the same bytes; the others undo to a text that
+//! reads as the same value, as a field added back goes last. An edit whose
+//! undo couldn't be checked to name what it left is refused. Each undo
+//! names a map's key as the text writes it (`/'x'` for `/x`; a move's
+//! destination as it reads after its source went), and `apply` runs the
+//! undos once on the text it answers: an edit list whose undo wouldn't
+//! give back a text the `ron` crate reads as the first is refused.
+//!
+//! ```
+//! use shuyi_assets::ron_text::{Edit, Pointer, apply};
+//!
+//! let text = "(\n    hero: (x: 1), // where they start\n    levels: [\"meadow\", \"caves\"],\n)\n";
+//! let at = |p: &str| Pointer::parse(p).unwrap();
+//! let edits = [
+//!     Edit::replace(at("/hero/x"), "3"),
+//!     Edit::add(at("/levels/1"), "\"summit\""),
+//! ];
+//! let applied = apply(text, &edits).unwrap();
+//! assert_eq!(
+//!     applied.text,
+//!     "(\n    hero: (x: 3), // where they start\n    levels: [\"meadow\", \"summit\", \"caves\"],\n)\n"
+//! );
+//! let undone = apply(&applied.text, &applied.inverse).unwrap();
+//! assert_eq!(undone.text, text);
+//! ```
 //!
 //! ```
 //! use shuyi_assets::ron_text::{append_to_list, set_field};
@@ -125,6 +228,8 @@ impl Node {
 pub struct Container {
     delim: Delim,
     name: Option<(usize, usize)>,
+    /// The name's text.
+    name_text: Option<String>,
     open: usize,
     close: usize,
     items: Vec<Item>,
@@ -179,7 +284,12 @@ pub struct Item {
     key: Option<(usize, usize)>,
     /// A struct field's name.
     field: Option<String>,
+    /// A map entry's key's text, its white space outside strings taken
+    /// out ([`key_text`]).
+    map_key: Option<String>,
     value: Node,
+    /// Where the comma after it is, if one is.
+    comma: Option<usize>,
 }
 
 impl Item {
@@ -282,6 +392,50 @@ pub enum EditError {
         /// The path, its names joined by `.`.
         path: String,
     },
+    /// The path names no map.
+    NoMap {
+        /// The path, its names joined by `.`.
+        path: String,
+    },
+    /// The map at the path has no entry with the key.
+    NoEntry {
+        /// The path, its names joined by `.`.
+        path: String,
+        /// The key, as given.
+        key: String,
+    },
+    /// The text isn't a JSON Pointer (RFC 6901).
+    BadPointer {
+        /// The text given.
+        pointer: String,
+        /// What is wrong with it.
+        message: String,
+    },
+    /// The pointer names nothing.
+    NoValue {
+        /// The pointer, as written.
+        pointer: String,
+        /// The deepest value it reached, as a pointer (`""` for the root).
+        reached: String,
+        /// What that value holds: `has the fields x, hp`, `has 3 items`,
+        /// `has the keys '#', (1,8)`.
+        holds: String,
+    },
+    /// The edit doesn't fit the value the pointer names: an index into a
+    /// struct, a name into a list, a field of a number, the root removed.
+    WrongKind {
+        /// The pointer, as written.
+        pointer: String,
+        /// What doesn't fit, in plain words.
+        message: String,
+    },
+    /// One edit of [`apply`]'s list failed, so none was kept.
+    AtEdit {
+        /// Its index in the list, from 0.
+        index: usize,
+        /// Why it failed.
+        error: Box<EditError>,
+    },
 }
 
 impl fmt::Display for EditError {
@@ -298,6 +452,27 @@ impl fmt::Display for EditError {
             EditError::NotAValue(e) => write!(f, "not one RON value: {e}"),
             EditError::NoList { path } => write!(f, "no list at {}", shown(path)),
             EditError::NoStruct { path } => write!(f, "no struct at {}", shown(path)),
+            EditError::NoMap { path } => write!(f, "no map at {}", shown(path)),
+            EditError::NoEntry { path, key } => {
+                write!(f, "no entry `{key}` in the map at {}", shown(path))
+            }
+            EditError::BadPointer { pointer, message } => {
+                write!(f, "`{pointer}` is no JSON Pointer: {message}")
+            }
+            EditError::NoValue {
+                pointer,
+                reached,
+                holds,
+            } => {
+                let at = if reached.is_empty() {
+                    "the root".to_owned()
+                } else {
+                    format!("`{reached}`")
+                };
+                write!(f, "no value at `{pointer}`: {at} {holds}")
+            }
+            EditError::WrongKind { pointer, message } => write!(f, "`{pointer}`: {message}"),
+            EditError::AtEdit { index, error } => write!(f, "the edit at index {index}: {error}"),
         }
     }
 }
@@ -584,18 +759,27 @@ impl<'a> Parser<'a> {
                 (Delim::Paren, Some((s, e))) => Some(self.text[s..e].to_owned()),
                 _ => None,
             };
+            let map_key = match (delim, key) {
+                (Delim::Brace, Some((s, e))) => Some(key_text(&self.text[s..e])),
+                _ => None,
+            };
             let value = self.value()?;
             items.push(Item {
                 lead,
                 start: item_start,
                 key,
                 field,
+                map_key,
                 value,
+                comma: None,
             });
             trailing_comma = false;
             self.trivia()?;
             match self.peek() {
                 Some(b',') => {
+                    if let Some(item) = items.last_mut() {
+                        item.comma = Some(self.at);
+                    }
                     self.advance(1);
                     trailing_comma = true;
                 }
@@ -619,6 +803,7 @@ impl<'a> Parser<'a> {
             container: Some(Container {
                 delim,
                 name,
+                name_text: name.map(|(s, e)| self.text[s..e].to_owned()),
                 open,
                 close,
                 items,
@@ -669,8 +854,12 @@ pub fn indent_at(text: &str, at: usize) -> String {
 }
 
 /// `piece` checked to be one RON value and nothing else, its spaces at
-/// either end trimmed.
-fn one_value(piece: &str) -> Result<&str, EditError> {
+/// either end trimmed: one value of this module's tree, which the `ron`
+/// crate reads too (so `@` or `1.2.3` is none).
+///
+/// `header` is the text the piece goes in's [`header`]: the `ron` crate
+/// reads the piece under its `#![enable(…)]` lines, as the text reads it.
+fn one_value<'a>(piece: &'a str, header: &str) -> Result<&'a str, EditError> {
     let piece = piece.trim();
     let mut parser = Parser::new(piece);
     let node = parser.value().map_err(EditError::NotAValue)?;
@@ -679,7 +868,104 @@ fn one_value(piece: &str) -> Result<&str, EditError> {
         let message = "more than one value".to_owned();
         return Err(EditError::NotAValue(ParseError::new(piece, at, message)));
     }
+    read_under(header, piece).map_err(EditError::NotAValue)?;
     Ok(piece)
+}
+
+/// What comes before a RON text's value: its `#![enable(…)]` lines and
+/// the comments around them; empty if the text isn't RON.
+fn header(text: &str) -> &str {
+    parse(text).map_or("", |node| &text[..node.start])
+}
+
+/// Whether the `ron` crate reads `piece` under `header` (a text's
+/// [`header`]): where it doesn't, in `piece`'s bytes.
+fn read_under(header: &str, piece: &str) -> Result<(), ParseError> {
+    if header.is_empty() {
+        return read_by_ron(piece);
+    }
+    read_by_ron(&format!("{header}{piece}")).map_err(|e| {
+        let at = e.offset().saturating_sub(header.len());
+        ParseError::new(piece, at, e.message().to_owned())
+    })
+}
+
+/// Whether the `ron` crate reads `text` as a value: a text this module's
+/// tree reads may still be none (`@`, `1.2.3`, `*/`).
+fn read_by_ron(text: &str) -> Result<(), ParseError> {
+    let Err(e) = ::ron::from_str::<::ron::Value>(text) else {
+        return Ok(());
+    };
+    let at = e.span.start;
+    let line_start = text
+        .split_inclusive('\n')
+        .take(at.line.saturating_sub(1))
+        .map(str::len)
+        .sum::<usize>();
+    let offset = text[line_start..]
+        .char_indices()
+        .nth(at.col.saturating_sub(1))
+        .map_or(text.len(), |(i, _)| line_start + i);
+    Err(ParseError::new(text, offset, e.code.to_string()))
+}
+
+/// A map key's text with the spaces and comments outside its strings and
+/// characters taken out: `(1, 8)` is `(1,8)`; `"a b"` and `r#"a" b"#`
+/// stay as they are.
+fn key_text(key: &str) -> String {
+    let mut out = String::with_capacity(key.len());
+    let mut parser = Parser::new(key);
+    for _ in parser.steps() {
+        let start = parser.at;
+        let word_before = out
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_');
+        let (read, keep) = match (parser.peek(), parser.peek_at(1)) {
+            (None, _) => break,
+            (Some(b), _) if b.is_ascii_whitespace() => (parser.trivia(), false),
+            (Some(b'/'), Some(b'/' | b'*')) => (parser.trivia(), false),
+            (Some(b'"'), _) => (parser.string(), true),
+            (Some(b'\''), _) => (parser.char_literal(), true),
+            // A byte string is a `b` and a string, which the arm above keeps.
+            (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),
+            _ => {
+                let width = key[start..].chars().next().map_or(1, char::len_utf8);
+                parser.advance(width);
+                (Ok(()), true)
+            }
+        };
+        let end = if read.is_ok() { parser.at } else { key.len() };
+        if keep {
+            out.push_str(&key[start..end]);
+        }
+        if read.is_err() {
+            break;
+        }
+    }
+    out
+}
+
+/// The first place after a line break between `from` and `to`, outside
+/// comments: where a new line can go.
+fn line_break(text: &str, from: usize, to: usize) -> Option<usize> {
+    let mut parser = Parser::new(text);
+    parser.at = from;
+    for _ in parser.steps() {
+        if parser.at >= to {
+            return None;
+        }
+        match (parser.peek(), parser.peek_at(1)) {
+            (Some(b'\n'), _) => return Some(parser.at + 1),
+            (Some(b'/'), Some(b'*')) => parser.block_comment().ok()?,
+            (Some(b'/'), Some(b'/')) => {
+                let rest = &text[parser.at..];
+                parser.advance(rest.find('\n').unwrap_or(rest.len()));
+            }
+            _ => parser.advance(1),
+        }
+    }
+    None
 }
 
 /// The line ending the text's first line ends with: `\r\n` or `\n`.
@@ -761,7 +1047,7 @@ fn splice(text: &str, edits: Vec<(usize, String)>) -> String {
 /// list.
 pub fn append_to_list(text: &str, path: &[&str], item: &str) -> Result<String, EditError> {
     let root = parse(text).map_err(EditError::Parse)?;
-    let item = one_value(item)?;
+    let item = one_value(item, header(text))?;
     let list = root
         .at(path)
         .and_then(Node::container)
@@ -789,7 +1075,7 @@ pub fn append_to_list(text: &str, path: &[&str], item: &str) -> Result<String, E
 /// no struct (a tuple `(1, 2)` isn't one).
 pub fn set_field(text: &str, path: &[&str], name: &str, value: &str) -> Result<String, EditError> {
     let root = parse(text).map_err(EditError::Parse)?;
-    let value = one_value(value)?;
+    let value = one_value(value, header(text))?;
     let (node, container) = root
         .at(path)
         .filter(|n| n.is_struct())
@@ -806,6 +1092,12 @@ pub fn set_field(text: &str, path: &[&str], name: &str, value: &str) -> Result<S
     }
     Ok(add_last(text, container, &format!("{name}: {value}")))
 }
+
+mod edit;
+mod pointer;
+
+pub use edit::{Applied, Edit, apply, remove_entry, set_entry};
+pub use pointer::Pointer;
 
 #[cfg(test)]
 mod tests;

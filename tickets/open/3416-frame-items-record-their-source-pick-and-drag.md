@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3417"]
+blocked_by: ["3417", "3773"]
 nick_input: none
 completed:
 ---
@@ -51,9 +51,9 @@ it.
 Moving a thing must stay "text is the source of truth" (ADR-0005 §4)
 and leave the link read-only but for a player's input (ADR-0047). So a
 drag never changes running state. The client turns the drag into an
-edit of the file through 3417's JSON-Pointer `patch` operation (with its
+edit of the file through 3773's JSON-Pointer `patch` operation (with its
 check of the file's hash), and hot reload (2220, done) brings the new
-value into the game. That is why 3417 comes first.
+value into the game. That is why 3773 comes first.
 
 Found by the engine blind-spot audit of 2026-11-23 ("No picking or
 dragging in the viewport, and no record of which file an object came
@@ -115,12 +115,12 @@ None.
   `--drag X,Y --to X,Y` finds the handle under the first point, reads
   the value at its pointer from the file, adds the drag's whole units
   (the pixel distance divided by `px_per_unit`, rounded toward zero, per
-  axis it moves), and writes it with 3417's `patch` operation, checked
+  axis it moves), and writes it with 3773's `patch` operation, checked
   against the file's hash. A drag of less than one unit writes nothing
   and says so. The same fields in `AttachInput` (`pick`, `drag`), so the
   MCP server's attach tool (`crates/cli/src/mcp/attached.rs`) has them.
 - **A drag is a patch.** A drag in the live view becomes a `patch`
-  (3417) on the file and JSON Pointer its item came from, sent with the
+  (3773) on the file and JSON Pointer its item came from, sent with the
   file's hash as `base`; its undo is the answer's `inverse`. `--drag`
   answers that `inverse`, so a client undoes the drag by sending it back
   as a patch with `base` set to the answer's `hash`.
@@ -148,7 +148,7 @@ None.
 - Dragging a tile, feature or unit of a `.map`: it needs a `.map`
   written back keeping comments (2273's writer), and then a ticket of
   its own, written when a game asks. Handles here move RON values that
-  3417 can patch.
+  3773 can patch.
 - Changing running state: a drag edits a file, and the game sees it by
   hot reload. A live edit through recorded debug commands is 2356's.
 - Showing sources in the in-game debug view's readout: no ticket plans
@@ -162,8 +162,8 @@ None.
 **Estimated size:** about 1,600 lines (code 800, tests 550, docs 250).
 
 **Split:** past 900 lines, split off steps 5–7 (handles, `Request::Handles`
-and `--drag`) into a new ticket blocked by this one and by 3417, and drop
-3417 from this ticket's `blocked_by`.
+and `--drag`) into a new ticket blocked by this one and by 3773, and drop
+3773 from this ticket's `blocked_by`.
 
 ## Implementation steps
 
@@ -171,7 +171,7 @@ and `--drag`) into a new ticket blocked by this one and by 3417, and drop
    `crates/ui/src/frame/hit.rs`, `glyph_buffer.rs` (`Hits`, `hit`,
    `hit_at`), `crates/ui/src/debug/gizmo.rs`,
    `crates/platform/src/link.rs`, `crates/cli/src/contract/attach.rs`
-   and `crates/cli/src/mcp/attached.rs`; 3417's `patch` operation; how
+   and `crates/cli/src/mcp/attached.rs`; 3773's `patch` operation; how
    2220's hot reload maps an `AssetPath` to a file on disk.
 2. Add `Source` and the frame's source list beside `Hits`: `source`,
    `sources_at`, `record_sources`, equality and snapshots ignoring it.
@@ -184,7 +184,7 @@ and `--drag`) into a new ticket blocked by this one and by 3417, and drop
    drawing of a handle.
 6. Add `Request::Handles` and its answer.
 7. Add `--pick` and `--drag` to `shuyi attach` and `AttachInput`, the
-   drag turning into 3417's `patch`, with its problem codes (no handle
+   drag turning into 3773's `patch`, with its problem codes (no handle
    there, file not in the project, hash changed, value not integers).
 8. Write the ADR, the docs and the skill section.
 9. Run the gates.
@@ -210,7 +210,7 @@ and `--drag`) into a new ticket blocked by this one and by 3417, and drop
       dragged 40 pixels right and 15 down with `XY`: the file reads
       `(x: 5, y: 2)` (40 / 16 = 2 units; 15 / 16 = 0), its comments
       kept, and one line differs in `git diff`.
-- [ ] That drag's answer carries 3417's `inverse`; sent back as a
+- [ ] That drag's answer carries 3773's `inverse`; sent back as a
       patch with `base` set to the answer's `hash`, it gives the file's
       bytes from before the drag.
 - [ ] A drag of 15 pixels on that handle writes nothing and says less
@@ -220,7 +220,7 @@ and `--drag`) into a new ticket blocked by this one and by 3417, and drop
 - [ ] A drag on an `X` handle moves only `x`, whatever the vertical
       distance.
 - [ ] A drag after the file changed on disk since it was read is refused
-      by 3417's hash check, and the file is untouched.
+      by 3773's hash check, and the file is untouched.
 - [ ] A drag whose source names a file not in the project answers its
       problem code and writes nothing.
 - [ ] The MCP attach tool answers `pick` and `drag` as the CLI does.

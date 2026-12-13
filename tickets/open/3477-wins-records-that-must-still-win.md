@@ -47,9 +47,11 @@ None.
     `replay::ticks`'s `outcome` words for a tick game.
   - `within` is the most steps.
   - `hold` holds expectations on the last state's data, through
-    `shuyi_cli::expect`. **Either order with 3472, 3475 and 3476:**
-    whichever lands first creates `shuyi_cli::expect`; if none is done,
-    this ticket moves `Expect` from xtask.
+    `shuyi_cli::expect` (`crates/cli/src/expect.rs`, which 3475, done,
+    moved there from xtask).
+  - **Either order with 3472** (held keys, pointer and wheel steps):
+    nothing passes between the two. `shuyi_cli::expect` is 3475's, and a
+    win replays a record's commands, never a script's steps.
 - **`shuyi prove [--win <record>]... [--write <record>]`**, an `Op`
   (`Op::Prove`, runs the game):
   - Each win plays once through the game's `GameTools::replay`, with

@@ -27,6 +27,7 @@ use shuyi_assets::audio::{AudioManifest, CreditRef, MusicCue, SoundCue};
 use shuyi_assets::dialogue::{
     DialogueLimits, DialogueTable, LineId, NoDirective, NoTokens, parse_dlg,
 };
+use shuyi_assets::font::FontTable;
 use shuyi_assets::image::{ImageId, ImageInfo, ImageRect, ImageTable, Picture};
 use shuyi_assets::keymap::{KeymapDef, Layout};
 use shuyi_assets::lang::{Lang, LangCode, PackRules, pack_from_sources};
@@ -486,8 +487,13 @@ pub struct Toy {
     pub applied: Vec<(u8, Option<u8>)>,
     /// The keys the toy kept a player's data under before profiles.
     pub old_keys: Vec<String>,
+    /// The layout it uses while the profile in use has none
+    /// ([`GameData::default_layout`]): none, so its layout picker opens.
+    pub default_layout: Option<Layout>,
     /// The images: [`CARD`] and the grid map's tiles ([`grid::TILES`]).
     pub images: ImageTable,
+    /// The text fonts ([`GameData::fonts`]): none, until a test adds one.
+    pub fonts: FontTable,
     /// The lights a grid map may be in ([`grid::lights`]).
     pub lights: Lighting,
     /// The toy's own level, one of [`SPEEDS`]' worth: an options row that
@@ -758,7 +764,9 @@ impl Toy {
             voice: Voice::Only,
             applied: Vec::new(),
             old_keys: Vec::new(),
+            default_layout: None,
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
+            fonts: FontTable::new(),
             lights: grid::lights(),
             level: None,
             first_language: FirstLanguage::System,
@@ -905,6 +913,10 @@ impl GameData for Toy {
         ConsoleSpec::text(40, 20)
     }
 
+    fn fonts(&self) -> &FontTable {
+        &self.fonts
+    }
+
     fn theme_def(&self, theme: Theme) -> Option<&PaletteDef> {
         if !self.themes {
             return None;
@@ -965,6 +977,10 @@ impl GameData for Toy {
 
     fn old_layout_key(&self) -> Option<&'static str> {
         Some("layout")
+    }
+
+    fn default_layout(&self) -> Option<Layout> {
+        self.default_layout
     }
 }
 

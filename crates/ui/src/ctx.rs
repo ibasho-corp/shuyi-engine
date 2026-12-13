@@ -19,7 +19,7 @@ use core::fmt::Debug;
 
 use shuyi_assets::audio::AudioManifest;
 use shuyi_assets::dialogue::LineId;
-use shuyi_assets::font::CellWidths;
+use shuyi_assets::font::{CellWidths, FontTable};
 use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
@@ -113,6 +113,15 @@ pub trait GameData: Debug + Sized + 'static {
 
     /// The console the game starts on ([`Ctx::console`]).
     fn console(&self) -> ConsoleSpec;
+
+    /// The proportional fonts the game draws text runs in, by id
+    /// ([`GlyphBuffer::add_text`], ADR-0178). A game builds its table once,
+    /// from the image table it hands the platform as `Look::images`
+    /// ([`FontTable::load`]), and keeps it. By default an empty table: a
+    /// game that draws only cells sets nothing.
+    fn fonts(&self) -> &FontTable {
+        &NO_FONTS
+    }
 
     /// The palette of a color `theme`; `None` keeps the palette there is.
     /// By default the game has one palette: always `None`.
@@ -233,6 +242,17 @@ pub trait GameData: Debug + Sized + 'static {
         None
     }
 
+    /// The layout used whenever the profile in use has none of its own: at
+    /// start, and after a switch to a profile that never chose one. It is
+    /// used, not chosen: it isn't saved into the profile's
+    /// settings. A layout its keymap file lacks is ignored. By default
+    /// `None`: a game with a layout picker opens it
+    /// ([`GameHooks::first_key`](crate::GameHooks::first_key)) until the
+    /// player picks one.
+    fn default_layout(&self) -> Option<Layout> {
+        None
+    }
+
     /// The look the engine's box of `kind` is drawn in, given the `look`
     /// its skin built (the engine's lines and colours): the same look
     /// with a [`PanelFrame`](crate::frame::draw::PanelFrame) for a picture
@@ -252,6 +272,9 @@ pub trait GameData: Debug + Sized + 'static {
     /// that sets nothing keeps the engine's bar.
     fn focus_row(_ctx: &Ctx<Self>, _buf: &mut GlyphBuffer, _row: &FocusRow) {}
 }
+
+/// The fonts of a game that has none ([`GameData::fonts`]).
+static NO_FONTS: FontTable = FontTable::new();
 
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -374,6 +397,9 @@ pub struct Ctx<G: GameData> {
     pub device: Device,
     /// The layout in use; `None` until the player has picked one.
     layout: Option<Layout>,
+    /// Where [`layout`](Self::layout) came from: a new storage works out
+    /// again one that came from the profile and the game's default.
+    layout_from: LayoutFrom,
     /// The player's key bindings for every layout and their controller
     /// buttons, loaded from `storage`.
     player_keys: PlayerKeys<G::Action>,
@@ -522,6 +548,16 @@ pub struct Ctx<G: GameData> {
     restart: Option<FirstScreen<G>>,
 }
 
+/// Where the layout in use came from ([`Ctx::layout`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LayoutFrom {
+    /// The game set it ([`Ctx::use_layout`]), or none is set yet.
+    Game,
+    /// Worked out from the profile's saved layout, else the game's
+    /// [default](GameData::default_layout).
+    Profile,
+}
+
 /// What makes the screen a game starts over at ([`Ctx::restart`]).
 type FirstScreen<G> = fn(&mut Ctx<G>) -> Box<dyn Screen<G>>;
 
@@ -529,8 +565,9 @@ impl<G: GameData> Ctx<G> {
     /// The shared context over the game's part. Fails with the names of
     /// the colors the game's palette lacks. Starts with a
     /// [`MemoryStorage`](crate::storage::MemoryStorage), the default
-    /// settings and no layout chosen (so the layout picker's keys are
-    /// active).
+    /// settings and no layout chosen: the game's
+    /// [default layout](GameData::default_layout) in use if it has one,
+    /// else the layout picker's keys.
     pub fn new(game: G) -> Result<Self, Vec<&'static str>> {
         let palette = Palette::new::<G::Colors>(game.palette_def())?;
         let keymap = Keymap::layout_picker(game.keymap_def());
@@ -540,7 +577,7 @@ impl<G: GameData> Ctx<G> {
         let sound_groups = SoundGroups::new(&game.audio_config(), game.audio_manifest());
         let profiles = Profiles::first(&numbered_profile(game.lang(), ProfileId::FIRST.get()));
         let lang = game.lang().source_lang().code.clone();
-        Ok(Self {
+        let mut ctx = Self {
             console: game.console(),
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
@@ -549,6 +586,7 @@ impl<G: GameData> Ctx<G> {
             keymap,
             device: Device::default(),
             layout: None,
+            layout_from: LayoutFrom::Game,
             player_keys: PlayerKeys::default(),
             log_lines: LogRing::new(LOG_LINES),
             perf: PerfState::default(),
@@ -581,7 +619,18 @@ impl<G: GameData> Ctx<G> {
             modules: module::States::default(),
             reload_errors: module::ReloadErrors::default(),
             restart: None,
-        })
+        };
+        if ctx.default_layout().is_some() {
+            ctx.resolve_layout();
+        }
+        Ok(ctx)
+    }
+
+    /// The game's [default layout](GameData::default_layout), if its
+    /// keymap file holds it.
+    fn default_layout(&self) -> Option<Layout> {
+        let def = self.game.keymap_def();
+        self.game.default_layout().filter(|l| def.has_layout(*l))
     }
 
     /// Milliseconds the game has been running: [`clock_s`](Self::clock_s)
@@ -1158,14 +1207,26 @@ impl<G: GameData> Ctx<G> {
     /// else its defaults) for this session, without saving the choice.
     pub fn use_layout(&mut self, layout: Layout) {
         self.layout = Some(layout);
+        self.layout_from = LayoutFrom::Game;
         self.refresh_keymap();
     }
 
     /// Rebuilds [`keymap`](Self::keymap) from the layout in use (the
     /// layout picker's keys while there is none) and the player's
     /// bindings: also after the game changed its keymap file
-    /// ([`GameData::keymap_def`]), such as a console's own buttons.
+    /// ([`GameData::keymap_def`]), such as a console's own buttons. A layout
+    /// that came from the profile is worked out again (its chosen layout,
+    /// else its saved one, else the default), so one the keymap file
+    /// gets back is used again; with none chosen or saved, the one in use
+    /// stays while the file has it, even if the default moved. One the game
+    /// set that the file no longer has gives way to the profile's.
     pub fn refresh_keymap(&mut self) {
+        let def = self.game.keymap_def();
+        let gone = self.layout.is_some_and(|l| !def.has_layout(l));
+        if gone || self.layout_from == LayoutFrom::Profile {
+            self.layout = self.profile_layout();
+            self.layout_from = LayoutFrom::Profile;
+        }
         self.keymap = match self.layout {
             Some(layout) => self.keymap_for(layout),
             None => self
@@ -1203,7 +1264,7 @@ impl<G: GameData> Ctx<G> {
         self.player_keys
             .set(self.game.keymap_def(), layout, bindings);
         if self.layout == Some(layout) {
-            self.use_layout(layout);
+            self.refresh_keymap();
         }
         self.storage
             .write(KEYBINDINGS_KEY, &self.player_keys.to_ron())
@@ -1430,6 +1491,8 @@ impl<G: GameData> Ctx<G> {
     /// then asked again next launch).
     pub fn choose_layout(&mut self, layout: Layout) -> Result<(), StorageError> {
         self.use_layout(layout);
+        // The player's choice is the profile's, not the game's.
+        self.layout_from = LayoutFrom::Profile;
         self.settings.layout = Some(layout);
         // Only the layout is saved: a change an options screen hasn't
         // kept yet stays unsaved.
@@ -1734,7 +1797,10 @@ impl<G: GameData> Ctx<G> {
     /// installs its own), loads the profiles from it ([`profiles::load`]:
     /// the last one used, the first made on a first launch, a player's
     /// keys from before profiles moved into it) and that profile's key
-    /// bindings and settings.
+    /// bindings and settings. A game with a
+    /// [default layout](GameData::default_layout) that hasn't set one with
+    /// [`use_layout`](Self::use_layout) switches to the profile's saved
+    /// layout, else the default.
     #[must_use]
     pub fn with_storage(mut self, mut storage: Box<dyn Storage>) -> Self {
         let old_keys = self.game.keys_before_profiles();
@@ -1748,6 +1814,11 @@ impl<G: GameData> Ctx<G> {
         self.profiles = profiles;
         self.load_player_keys();
         self.load_settings();
+        // A layout worked out from the last profile is worked out again; one
+        // the game set stays.
+        if self.layout_from == LayoutFrom::Profile {
+            self.resolve_layout();
+        }
         if self.debug_tools {
             self.load_debug_view();
         }
@@ -1791,7 +1862,9 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Makes `id` the profile in use: its settings, key bindings and layout
-    /// replace these (`None` if it has none yet: the layout picker's keys),
+    /// replace these (if it has no layout yet, the game's
+    /// [default](GameData::default_layout), else none: the layout picker's
+    /// keys),
     /// and whatever else it keeps is its own from the next read
     /// ([`storage`](Self::storage)). It is the one the next launch opens
     /// on. The switch happens even if the list can't be saved (the next
@@ -1809,8 +1882,31 @@ impl<G: GameData> Ctx<G> {
         self.storage.set_profile(self.profiles.current());
         self.load_player_keys();
         self.load_settings();
-        self.layout = self.settings.layout();
+        self.resolve_layout();
+    }
+
+    /// Makes the layout in use the profile's own, else the game's
+    /// [default](GameData::default_layout), else none (the layout picker's
+    /// keys).
+    fn resolve_layout(&mut self) {
+        // A new profile: the one in use before is not its own.
+        self.layout = None;
+        self.layout_from = LayoutFrom::Profile;
         self.refresh_keymap();
+    }
+
+    /// The profile's layout that the keymap file has: its chosen one, else
+    /// the one saved in its storage, else the one in use, else the game's
+    /// [default](GameData::default_layout), else none.
+    fn profile_layout(&self) -> Option<Layout> {
+        let def = self.game.keymap_def();
+        let has = |l: &Layout| def.has_layout(*l);
+        self.settings
+            .layout()
+            .filter(has)
+            .or_else(|| self.saved_layout())
+            .or_else(|| self.layout.filter(has))
+            .or_else(|| self.default_layout())
     }
 
     /// Adds a profile called `name`, starting from the default options and

@@ -469,7 +469,12 @@ fn choices_with_no_focused_row_are_not_painted() {
 #[test]
 fn every_chord_name_fits_a_slot() {
     for &key in Key::ALL {
-        let name = Chord::shifted(key).to_string();
+        // The longest chord of each key: shifted, if it ever is.
+        let chord = Chord {
+            key,
+            shift: key.takes_shift(),
+        };
+        let name = chord.to_string();
         assert!(name.chars().count() <= SLOT_W, "{name}");
     }
     assert!(slot_x(SLOTS) + 1 + i32::try_from(NOT_MAPPED.len()).unwrap() < PANEL.x + PANEL.w);

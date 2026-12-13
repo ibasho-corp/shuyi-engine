@@ -49,7 +49,10 @@ also expect one place where a player sees and withdraws consent.
 
 - 1140's lockstep handshake compares each peer's `Made` with
   `Made::check` (`crates/core/src/made.rs:134`), so a refusal names
-  what differs. That is right between two peers.
+  what differs. That is right between two peers. **From 1140 (done):**
+  the handshake is `shuyi_net::lockstep::Setup::check`, which gives
+  `Refusal::Build(Mismatch)`; the session stops with `Stop::Refused` on
+  both ends (ADR-0215 §3). `Refused::OtherBuild` replaces that refusal.
 - 1141's relay protocol has no version of its own. A relay upgraded
   under connected players can't tell an old client from a broken one.
 - 1148's matchmaking queue pairs by rating only. After a patch it pairs

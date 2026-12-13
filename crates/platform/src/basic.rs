@@ -24,7 +24,7 @@ use shuyi_ui::dialogue::preview::{DialogueFolder, DialoguePreview, PreviewGame};
 use shuyi_ui::frame::ConsoleSpec;
 use shuyi_ui::module::{Module, ModuleError};
 use shuyi_ui::settings::Background;
-use shuyi_ui::{Ctx, Game, GameData, GameHooks, Screen};
+use shuyi_ui::{Ctx, Game, GameHooks, Screen};
 
 use crate::app::{Card, CrashRecord, Start, SystemHook};
 use crate::app_info::AppInfo;
@@ -324,19 +324,16 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         BasicData::load(self.bundle(), self.console, self.own)
     }
 
-    /// Its context, in its keymap file's first layout; or every problem
-    /// of its files, one per line.
+    /// Its context, in its keymap file's first layout
+    /// ([`BasicData`]'s [default layout](shuyi_ui::GameData::default_layout));
+    /// or every problem of its files, one per line.
     pub fn ctx(&self) -> Result<Ctx<BasicData<A, T>>, String> {
         let data = self.data().map_err(|errors| {
             let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
             lines.join("\n")
         })?;
-        let mut ctx = Ctx::new(data)
-            .map_err(|missing| format!("the palette lacks colours: {}", missing.join(", ")))?;
-        if let Some(layout) = ctx.game.keymap_def().first_layout() {
-            ctx.use_layout(layout);
-        }
-        Ok(ctx)
+        Ctx::new(data)
+            .map_err(|missing| format!("the palette lacks colours: {}", missing.join(", ")))
     }
 
     /// The game on `ctx`, at its first screen, with its

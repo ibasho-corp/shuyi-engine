@@ -5,10 +5,10 @@ type: feature
 milestone: "Engine: networking"
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["2614"]
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
 # 2622 — Rooms keep a seat's input to its game's actions
@@ -67,16 +67,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] An `Input` whose `held` holds 250 ids, of which 3 are below
+- [x] An `Input` whose `held` holds 250 ids, of which 3 are below
       `ACTIONS`, makes step frames whose seat holds those 3, each once,
       in the order sent.
-- [ ] A bot's input with an id at `ACTIONS` is stepped and sent without
+- [x] A bot's input with an id at `ACTIONS` is stepped and sent without
       it.
-- [ ] Ids `0..ACTIONS` pass unchanged, repeats aside.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Ids `0..ACTIONS` pass unchanged, repeats aside.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -84,5 +84,27 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- `RoomGame::ACTIONS: u16` (default 16), its rustdoc saying what the
+  room drops. `Room` keeps each list of a seat's input, a player's (at
+  `receive`) and a bot's (at `play`), to ids below `ACTIONS`, each once,
+  in its order, and to its first 255 (`keep` in `room/host.rs`), where
+  `wire::fit` ran. `wire::fit` stays for `ClientMsg::encode` and
+  `Frame::encode`'s own cut.
+- `Dots` sets `ACTIONS` to 5.
+- Deviation: the server's test game `Loud` (`crates/server/tests/it/common.rs`)
+  sets `ACTIONS = 255`, since its bots hold ids 0..255 to make big frames;
+  with the default its frames would have shrunk and its test meant nothing.
+- Deviation: a fourth test, a game whose `ACTIONS` is `u16::MAX`, checks
+  that a list still keeps only its first 255 distinct ids, which the step
+  frame's byte form holds.
+- Trails (`examples/trails`) uses `UiAction`'s four moves (ids 0 to 3):
+  the default of 16 keeps them, so it sets nothing.
+- The game links no `shuyi-net` (`gh search code --repo
+  ibasho-corp/visions-of-shuyi 'RoomGame'` finds only `docs/engine/pins.md`,
+  which says so).
+
+Follow-ups: none
+Behaviour: shuyi-net: a room drops each id at or past its game's `RoomGame::ACTIONS` (16 unless the game says), and each repeat, from a seat's pressed, held and released lists before it steps and sends them
+Book: none, no chapter of the book covers rooms yet; `crates/net/README.md`'s *How to start* names `ACTIONS`
+Skills: none, no schema, template, format or problem code changed
+Game: nothing to adopt, the game links no `shuyi-net`

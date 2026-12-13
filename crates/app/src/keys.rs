@@ -12,7 +12,8 @@ use shuyi_ui::input::{Chord, Key};
 use crate::focus::Heard;
 
 /// The game key for a macroquad key code; `None` for keys the game ignores
-/// (bare modifiers, which only form `Shift+` chords, and rare keys).
+/// (the system key, Caps Lock and rare keys). A modifier is a key of its
+/// own too, either side's (ADR-0213): Shift also forms the `Shift+` chords.
 ///
 /// On the web, miniquad 0.4 reports neither `'` nor `/`, and reports the
 /// `` ` `` key as `'` (its JS key table); they work on native.
@@ -107,6 +108,9 @@ pub(crate) fn to_key(code: KeyCode) -> Option<Key> {
         KeyCode::KpMultiply => Key::KpMultiply,
         KeyCode::KpDivide => Key::KpDivide,
         KeyCode::KpDecimal => Key::KpDecimal,
+        KeyCode::LeftShift | KeyCode::RightShift => Key::Shift,
+        KeyCode::LeftControl | KeyCode::RightControl => Key::Ctrl,
+        KeyCode::LeftAlt | KeyCode::RightAlt => Key::Alt,
         _ => return None,
     })
 }
@@ -131,7 +135,7 @@ pub fn poll() -> Vec<RawInputEvent> {
             .filter_map(|code| Some((code, to_key(code)?)))
             .collect()
     };
-    let released = keys(get_keys_released().into_iter().collect());
+    let released = last_sides(keys(get_keys_released().into_iter().collect()), is_key_down);
     let pressed = keys(get_keys_pressed().into_iter().collect());
     let down = |key: Key| {
         pressed
@@ -144,6 +148,33 @@ pub fn poll() -> Vec<RawInputEvent> {
     events
 }
 
+/// The other side's code of a modifier's key code: either Shift, Control or
+/// Alt is the one key (ADR-0213).
+fn other_side(code: KeyCode) -> Option<KeyCode> {
+    Some(match code {
+        KeyCode::LeftShift => KeyCode::RightShift,
+        KeyCode::RightShift => KeyCode::LeftShift,
+        KeyCode::LeftControl => KeyCode::RightControl,
+        KeyCode::RightControl => KeyCode::LeftControl,
+        KeyCode::LeftAlt => KeyCode::RightAlt,
+        KeyCode::RightAlt => KeyCode::LeftAlt,
+        _ => return None,
+    })
+}
+
+/// The keys `released`, without a modifier's side whose other side is
+/// still `down`: a modifier is let go with its last side, so the action it
+/// holds stays held while either side is.
+fn last_sides(
+    released: Vec<(KeyCode, Key)>,
+    down: impl Fn(KeyCode) -> bool,
+) -> Vec<(KeyCode, Key)> {
+    released
+        .into_iter()
+        .filter(|&(code, _)| !other_side(code).is_some_and(&down))
+        .collect()
+}
+
 /// A frame's key events in the order they happened, from what the window
 /// says of the frame: the keys `released` and `pressed` in it, and whether
 /// a key is `down` at its end. Releases come first (a key let go, then
@@ -151,7 +182,9 @@ pub fn poll() -> Vec<RawInputEvent> {
 /// released in one frame was tapped if it is up at the end (pressed, then
 /// let go: its release comes after its press), or let go and pressed again
 /// if it is down; so a quick tap never reads as a key held down, which
-/// would repeat its action until the next release.
+/// would repeat its action until the next release. A key that is never
+/// shifted ([`Key::takes_shift`]: a modifier, a mouse button) goes down
+/// plain.
 pub fn ordered(
     released: &[Key],
     pressed: &[Key],
@@ -163,9 +196,12 @@ pub fn ordered(
         .iter()
         .filter(|&&key| !tapped(key))
         .map(|&key| RawInputEvent::Up(key));
-    let downs = pressed
-        .iter()
-        .map(|&key| RawInputEvent::Down(Chord { key, shift }));
+    let downs = pressed.iter().map(|&key| {
+        RawInputEvent::Down(Chord {
+            key,
+            shift: shift && key.takes_shift(),
+        })
+    });
     let taps = pressed
         .iter()
         .filter(|&&key| tapped(key))
@@ -299,6 +335,9 @@ mod tests {
             Key::KpMultiply => KeyCode::KpMultiply,
             Key::KpDivide => KeyCode::KpDivide,
             Key::KpDecimal => KeyCode::KpDecimal,
+            Key::Shift => KeyCode::LeftShift,
+            Key::Ctrl => KeyCode::LeftControl,
+            Key::Alt => KeyCode::LeftAlt,
             _ => panic!("no key code for {key}"),
         }
     }
@@ -329,13 +368,23 @@ mod tests {
             ordered(&[], &[Key::E, Key::F], none, true),
             [down(Chord::shifted(Key::E)), down(Chord::shifted(Key::F))]
         );
+        // A modifier is never shifted, Shift itself included.
+        assert_eq!(
+            ordered(&[], &[Key::Shift, Key::Ctrl, Key::E], none, true),
+            [
+                down(plain(Key::Shift)),
+                down(plain(Key::Ctrl)),
+                down(Chord::shifted(Key::E))
+            ]
+        );
         let found = ordered(&[], &[], none, false);
         assert!(found.is_empty(), "{found:?}");
     }
 
     #[test]
     fn every_key_is_mapped_from_a_key_code() {
-        for &key in Key::ALL {
+        // The mouse buttons come from the pointer's reader.
+        for &key in Key::ALL.iter().filter(|k| !k.is_mouse()) {
             assert_eq!(to_key(code_for(key)), Some(key), "{key}");
         }
     }
@@ -383,16 +432,52 @@ mod tests {
             ]
         );
         assert_eq!(to_key(KeyCode::KpEnter), Some(Key::Enter));
+        // Either side's modifier is the one key.
+        for (code, key) in [
+            (KeyCode::RightShift, Key::Shift),
+            (KeyCode::RightControl, Key::Ctrl),
+            (KeyCode::RightAlt, Key::Alt),
+        ] {
+            assert_eq!(to_key(code), Some(key));
+        }
+    }
+
+    #[test]
+    fn a_modifier_is_let_go_with_its_last_side() {
+        let shift_left = (KeyCode::LeftShift, Key::Shift);
+        let ctrl_right = (KeyCode::RightControl, Key::Ctrl);
+        let e = (KeyCode::E, Key::E);
+        // The right Shift still down: the left's release is no release.
+        let right_down = |code| code == KeyCode::RightShift;
+        assert_eq!(
+            last_sides(vec![shift_left, ctrl_right, e], right_down),
+            [ctrl_right, e]
+        );
+        // Nothing else down: every release stays.
+        let none = |_| false;
+        assert_eq!(
+            last_sides(vec![shift_left, ctrl_right, e], none),
+            [shift_left, ctrl_right, e]
+        );
+        // Each modifier's two sides are each other's, and only theirs.
+        for (left, right) in [
+            (KeyCode::LeftShift, KeyCode::RightShift),
+            (KeyCode::LeftControl, KeyCode::RightControl),
+            (KeyCode::LeftAlt, KeyCode::RightAlt),
+        ] {
+            assert_eq!(
+                (other_side(left), other_side(right)),
+                (Some(right), Some(left))
+            );
+        }
+        assert_eq!(other_side(KeyCode::E), None);
     }
 
     #[test]
     fn other_key_codes_are_ignored() {
         for code in [
-            KeyCode::LeftShift,
-            KeyCode::RightShift,
-            KeyCode::LeftControl,
-            KeyCode::LeftAlt,
             KeyCode::LeftSuper,
+            KeyCode::RightSuper,
             KeyCode::CapsLock,
             KeyCode::KpEqual,
             KeyCode::F13,

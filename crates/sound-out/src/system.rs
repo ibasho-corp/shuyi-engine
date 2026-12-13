@@ -25,6 +25,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{ErrorKind, OutputCallbackInfo, SampleFormat, SizedSample, Stream, StreamConfig};
 
 use crate::convert_impl::{Boundary, DeviceSample};
+use crate::firsts::Firsts;
 #[cfg(windows)]
 use crate::sys::raised::Raised;
 use crate::{Callback, OutputConfig, OutputError};
@@ -68,6 +69,9 @@ pub(crate) struct SystemOutput {
 /// What a session of the output has been through, for a probe to read.
 #[derive(Debug, Default)]
 pub(crate) struct Stats {
+    /// When any of its streams first called back, and first carried sound, from the
+    /// output's open.
+    pub(crate) firsts: Firsts,
     /// How many times a stream was built after the first.
     pub(crate) rebuilds: AtomicU32,
     /// How many callbacks were silence, the mix's lock held elsewhere.
@@ -200,6 +204,8 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
         .build_output_stream::<T, _, _>(
             stream,
             move |out: &mut [T], info: &OutputCallbackInfo| {
+                let began = Instant::now();
+                stats.firsts.called(began);
                 stats.callbacks.fetch_add(1, Ordering::Relaxed);
                 stats.frames.fetch_add(
                     u32::try_from(out.len() / channels).unwrap_or(u32::MAX),
@@ -224,6 +230,7 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                     stats.silent.fetch_add(1, Ordering::Relaxed);
                     out.fill(silence);
                 }
+                stats.firsts.gave(out, &silence, began);
             },
             on_error,
             Some(OPEN),
@@ -405,6 +412,12 @@ impl SystemOutput {
         Duration::from_micros(u64::from(self.stats.ahead_us.load(Ordering::Relaxed)))
     }
 
+    /// How long after the output opened its first callback came, and its first that
+    /// carried sound, of any of its streams: each `None` until it has.
+    pub(crate) fn firsts(&self) -> (Option<Instant>, Option<Instant>) {
+        self.stats.firsts.get()
+    }
+
     pub(crate) fn dry_callbacks(&self) -> u32 {
         self.stats.dry.load(Ordering::Relaxed)
     }
@@ -465,6 +478,8 @@ impl Opener<'_> {
         stall: &mut Stall,
     ) -> (Option<Playing>, Option<cpal::Device>) {
         let before = current.map(|(_, device)| device).or(before);
+        // Before the stream starts: a callback that comes as it does is its first.
+        let calls = self.stats.callbacks.load(Ordering::Relaxed);
         let now = self
             .open(held)
             .inspect_err(|refused| {
@@ -478,7 +493,6 @@ impl Opener<'_> {
             })
             .ok();
         self.stats.rebuilds.fetch_add(1, Ordering::Relaxed);
-        let calls = self.stats.callbacks.load(Ordering::Relaxed);
         match (&now, &before) {
             (Some((_, device)), Some(was)) if !same_endpoint(device, was) => {
                 *stall = Stall::new(calls, Instant::now());
@@ -501,12 +515,14 @@ fn is_default(host: &cpal::Host, device: &cpal::Device) -> bool {
 
 /// The output held, or let go: `playing`'s stream with it.
 fn hold(playing: Option<&Playing>, on: bool, stall: &mut Stall, stats: &Stats) {
+    // Before the stream starts again: a callback that comes as it does is its first.
+    let calls = stats.callbacks.load(Ordering::Relaxed);
     if let Some((stream, _)) = playing {
         // A device that can't pause is one whose voices the player holds.
         let _ = if on { stream.pause() } else { stream.play() };
     }
     if !on {
-        stall.resumed(stats.callbacks.load(Ordering::Relaxed), Instant::now());
+        stall.resumed(calls, Instant::now());
     }
 }
 
@@ -528,6 +544,8 @@ fn run(
     };
     let host = &streams.host;
     let mut held = false;
+    // Before the stream starts: a callback that comes as it does is its first.
+    let calls = stats.callbacks.load(Ordering::Relaxed);
     let mut current = match streams.open(held) {
         Ok(stream) => {
             let _ = opened.send(Ok(()));
@@ -540,7 +558,7 @@ fn run(
     };
     let mut quiet = Quiet::new(config);
     let mut moved_looks = 0;
-    let mut stall = Stall::new(stats.callbacks.load(Ordering::Relaxed), Instant::now());
+    let mut stall = Stall::new(calls, Instant::now());
     // The device given up on: no stream is built again while it is the default, and
     // the mix goes on unheard. Another default is looked for at the watch's pace.
     let mut given_up: Option<cpal::Device> = None;

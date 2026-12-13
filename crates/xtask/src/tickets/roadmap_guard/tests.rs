@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::super::release::{self, END, START};
-use super::super::{GameSource, Report, run};
+use super::super::{Report, Sources, run};
 use super::*;
 use crate::merges::git;
 
@@ -163,7 +163,7 @@ fn finish(root: &Path, id: &str) {
 }
 
 fn lint(root: &Path) -> Report {
-    run(root, None, None, &GameSource::Checkout(root))
+    run(root, None, None, &Sources::at(root))
 }
 
 /// The lint's warnings about `docs/ROADMAP.md`.

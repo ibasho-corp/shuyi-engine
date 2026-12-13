@@ -8,6 +8,10 @@ use alloc::string::String;
 use proptest::prelude::*;
 
 use super::*;
+use crate::grid::{Dir, Dir8};
+
+mod eight;
+mod find;
 
 /// What entering each tile of a grid costs (`None`: it can't be entered).
 #[derive(Debug, Clone)]
@@ -98,6 +102,92 @@ impl Costs {
                     let total = c + step;
                     if total <= budget && best.get(&next).is_none_or(|&old| total < old) {
                         best.insert(next, total);
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                return best;
+            }
+        }
+    }
+
+    /// Whether a walker may stand on `pos`: in the grid, and enterable.
+    fn open(&self, pos: Pos) -> bool {
+        self.in_bounds(pos) && self.cost(pos).is_some()
+    }
+
+    fn reach_on(&self, topology: Topology, start: Pos, budget: u32) -> Reach {
+        reachable_on(topology, self.width, self.height, start, budget, |p| {
+            self.cost(p)
+        })
+    }
+
+    fn flow_on(&self, topology: Topology, goals: &[Pos]) -> Grid<Option<u32>> {
+        flow_field_on(
+            topology,
+            self.width,
+            self.height,
+            goals.iter().copied(),
+            |p| self.cost(p),
+        )
+    }
+
+    /// What the step of `weight` onto `next` costs, `None` past `u32::MAX`.
+    fn step_cost(&self, next: Pos, weight: u32) -> Option<u32> {
+        self.cost(next)?.checked_mul(weight)
+    }
+
+    /// [`Costs::brute_reach`] relaxed over `topology`'s steps.
+    fn brute_reach_on(&self, topology: Topology, start: Pos, budget: u32) -> BTreeMap<Pos, u32> {
+        let mut best: BTreeMap<Pos, u32> = BTreeMap::new();
+        if self.in_bounds(start) {
+            best.insert(start, 0);
+        }
+        loop {
+            let mut changed = false;
+            for (&pos, &c) in &best.clone() {
+                for (next, weight) in topology.steps(pos, |q| self.open(q)) {
+                    let Some(total) = self
+                        .step_cost(next, weight)
+                        .and_then(|step| c.checked_add(step))
+                    else {
+                        continue;
+                    };
+                    if total <= budget && best.get(&next).is_none_or(|&old| total < old) {
+                        best.insert(next, total);
+                        changed = true;
+                    }
+                }
+            }
+            if !changed {
+                return best;
+            }
+        }
+    }
+
+    /// [`Costs::brute_flow`] relaxed over `topology`'s steps: a tile the
+    /// walker can stand on is its step onto a tile (paying the step's weight
+    /// times that tile's cost) plus that tile's distance.
+    fn brute_flow_on(&self, topology: Topology, goals: &[Pos]) -> BTreeMap<Pos, u32> {
+        let mut best: BTreeMap<Pos, u32> = goals
+            .iter()
+            .filter(|&&g| self.in_bounds(g))
+            .map(|&g| (g, 0))
+            .collect();
+        loop {
+            let mut changed = false;
+            for pos in self.positions().filter(|&q| self.open(q)) {
+                for (onto, weight) in topology.steps(pos, |q| self.open(q)) {
+                    let (Some(&rest), Some(step)) = (best.get(&onto), self.step_cost(onto, weight))
+                    else {
+                        continue;
+                    };
+                    let Some(total) = rest.checked_add(step) else {
+                        continue;
+                    };
+                    if best.get(&pos).is_none_or(|&old| total < old) {
+                        best.insert(pos, total);
                         changed = true;
                     }
                 }

@@ -68,7 +68,7 @@ None by default, or this.
 
 | Module | Serves | Status | Tickets |
 | ------ | ------ | ------ | ------- |
-| `shuyi-net` | rooms on a server (planned); lockstep, rollback and a referee (parked) | planned | 2613–2617, 1140–1150 |
+| `shuyi-net` | rooms on a server (planned); lockstep between peers, turn games (ready); rollback and a referee (parked) | planned | 2613–2617, 1140–1150 |
 
 ## Perspective and world drawing
 

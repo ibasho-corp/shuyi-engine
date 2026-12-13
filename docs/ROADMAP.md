@@ -349,10 +349,14 @@ an overlap the plan missed is found while both can still change course.
 The orchestrator is **Shuyi Crew** and the harness mod **Shuyi Studio**,
 both in `ibasho-corp/shuyi-crew`; ADR-0187's design is built there, and
 the engine plans no `crates/work` and no `shuyi work` subcommand.
-Since 2026-12-12 developing the engine requires Shuyi Crew, at a
-revision the engine pins, while nothing a game gets from the engine
-needs it ([decision](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine);
-3771 changes ADR-0210's rule and its guard, 3772 pins it). What stays engine work is the engine's own ticket tools
+Since 2026-12-12 developing the engine requires Shuyi Crew, while
+nothing a game gets from the engine names or needs it
+([decision](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine),
+[ADR-0214](adr/0214-crew-develops-the-engine.md)): the engine's gates, CI,
+hooks and `.claude/skills/` may run it, an engine ticket may wait on a
+`crew#` one, and `cargo xtask check-siblings` holds the shipped side. The
+engine pins a Shuyi Crew revision for now (3772), and a version in
+`crates/xtask/Cargo.toml` once Shuyi Crew ships versions (3775). What stays engine work is the engine's own ticket tools
 (below), the commands Shuyi Crew reads (`cargo xtask tickets
 footprint|conflicts|doubt`, `cargo xtask next-id`), and any change Shuyi
 Crew asks for with a ticket here.
@@ -381,7 +385,11 @@ also on disk, so losing it loses nothing.
    brief), 3733 (the `agents:` key), 3735, 3738, 3740, 3741, 3760 and 3769 (a
    session that waits on another), 3770 (versioned JSON for the ticket
    commands Shuyi Crew reads), 3771 (Shuyi Crew required to develop the
-   engine, never to use it) and 3772 (the engine pins Shuyi Crew).
+   engine, never to use it), 3772 (the engine pins Shuyi Crew), 3775
+   (the pin becomes a version once Shuyi Crew ships one) and 3776–3780
+   (the halves 3758 cut, restored: a pre-commit claim hook, hard rule 1
+   per worker, the `work-ticket` skill on the journal, tracked hooks that
+   deliver messages, and a `reference-transaction` hook).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, crew#3718, is parked.
 
@@ -591,6 +599,8 @@ tickets above and the amendments to open tickets its PR lists:
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
 | 3364 | The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket |
+| 3370 | The in-house sound's output opens without holding the game's thread while its device wakes |
+| 3371 | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
 | 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
 | 3913 | Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
@@ -765,7 +775,9 @@ is done.
 | 2338 | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
 | 2224 (done) | Proportional fonts: an ADR for text off the cell grid, a font kind of its own, and BMFont read directly |
 | 3804 (done) | TTF and OTF baked by the font tools: `font-atlas --px` for cells, and `text-font` for proportional fonts (after 2224) |
-| 2334 | Text runs: proportional text placed in pixels, with an outline and a shadow, and pixel-placed UI |
+| 2334 | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
+| 3296 | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
+| 3297 | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
 | 2339 | Screen transition looks: fade, wipe and dissolve, on every painter |
 | 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
 
@@ -1340,7 +1352,7 @@ parked below.
 | 2620 (done) | The in-memory network's seeded faults: loss, duplicates, reordering and delay |
 | 2614 (done) | Tick rooms: a server-authoritative room over TickSim with bots in empty seats |
 | 2621 (done) | Room client: `RoomClient` follows a room's frames, checks its hash and resyncs |
-| 2622 | Rooms keep a seat's input to its game's actions |
+| 2622 (done) | Rooms keep a seat's input to its game's actions |
 | 2615 (done) | Quick play: a black-box director that seats a player in a room with a free seat |
 | 2616 (done) | `shuyi-server`: a director's rooms over WebSocket, with TLS, limits, health and a cost guard |
 | 2617 (done) | A WebSocket client transport for native games, behind a `net` feature |

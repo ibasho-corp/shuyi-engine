@@ -26,7 +26,7 @@ use shuyi_assets::font::{FontAtlasDef, FontAtlasRon};
 use shuyi_assets::format::Formats;
 use shuyi_assets::hot::Reload;
 use shuyi_assets::image::ImageTable;
-use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon};
+use shuyi_assets::keymap::{ActionSet, KeymapDef, KeymapRon, Layout};
 use shuyi_assets::lang::{English, Lang};
 use shuyi_assets::pack::{Bake, Packed};
 use shuyi_assets::palette::{PaletteDef, PaletteRon};
@@ -388,6 +388,12 @@ impl<A: ActionSet, T: Debug + 'static> GameData for BasicData<A, T> {
 
     fn keymap_def(&self) -> &KeymapDef<A> {
         &self.keymap
+    }
+
+    /// Its keymap file's first layout: a game on the short path has no
+    /// layout picker.
+    fn default_layout(&self) -> Option<Layout> {
+        self.keymap.first_layout()
     }
 
     fn audio_manifest(&self) -> &AudioManifest {

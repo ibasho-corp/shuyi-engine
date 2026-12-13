@@ -68,6 +68,7 @@ fn the_tools_that_run_the_game_or_read_its_files_take_a_project() {
             "replay",
             "clip",
             "compare",
+            "verify",
             "playtest",
             "autobalance",
             "import",

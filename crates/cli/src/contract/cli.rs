@@ -19,7 +19,7 @@ use serde::Serialize;
 use super::codes::{self, Code};
 use super::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, playtest, replay, run, schemas, sfx,
+    export, import, lint, modules, new, playtest, replay, run, schemas, sfx, verify,
 };
 use crate::game::GameTools;
 use crate::project::Project;
@@ -347,6 +347,7 @@ pub fn runs_the_game(name: &str) -> bool {
             | "replay"
             | "clip"
             | "compare"
+            | "verify"
             | "playtest"
             | "autobalance"
             | "import"
@@ -402,6 +403,14 @@ pub fn with_game(project: &Project, name: &str, args: &[String], game: &dyn Game
             }
         }
         "clip" | "compare" => clips(json, name == "clip", &args, project, game),
+        "verify" => match verify::parse_args(&args) {
+            Ok(input) => print(
+                json,
+                &verify::verify(game, &project.root, &input),
+                verify::text,
+            ),
+            Err(e) => wrong(json, Op::Verify, &e, &verify::usage(command)),
+        },
         "replay" => {
             let Some(input) = replay_args(&args) else {
                 let usage = replay::usage(command);
@@ -842,7 +851,7 @@ mod tests {
             without_project("schema", &args(&["--out", "s"]), &dir, "shuyi"),
             Some(0)
         );
-        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 62);
+        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 64);
         // A file where the folder should be.
         fs::write(dir.join("f"), "").unwrap();
         assert_eq!(

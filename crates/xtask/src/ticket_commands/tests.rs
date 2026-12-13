@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::ids::git_tests::git;
-use crate::tickets::GameSource;
+use crate::tickets::Sources;
 
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
@@ -494,7 +494,7 @@ fn open_ids() -> Vec<String> {
 #[test]
 fn ready_answers_its_schema() {
     let no_game = repo_root().join("no-such-game-checkout");
-    let text = ready::run(&repo_root(), true, true, &GameSource::Checkout(&no_game)).unwrap();
+    let text = ready::run(&repo_root(), true, true, &Sources::at(&no_game)).unwrap();
     holds_to::<ready::Report>(&text);
 }
 

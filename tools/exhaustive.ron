@@ -64,6 +64,9 @@
                 "shuyi_core::prelude::Solve", "shuyi_core::search::Solve", "shuyi_core::story::Cmp",
                 "shuyi_core::text::Part",
                 "shuyi_core::toy::DotEvent",
+                // 2117: the eight directions of a square grid, the four of `Dir`
+                // and the four diagonals between them; a square has no others.
+                "shuyi_core::Dir8", "shuyi_core::grid::Dir8", "shuyi_core::prelude::Dir8",
 
                 // A dead-end check's answer (ticket 2171): every reachable
                 // state was made and none is a dead end, one was proven, or
@@ -146,6 +149,10 @@
                 "shuyi_assets::pack::Content", "shuyi_assets::voice::MadeBy",
             ],
             private: [
+                // Their one field is private, set only by a `FontTable`: no
+                // game builds one by literal, and a field can be added
+                // behind it (2334).
+                "shuyi_assets::font::FontId", "shuyi_assets::font::FontTable",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
@@ -204,6 +211,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Its one field is private, set only by the frame that drew the
+                // run: no game builds one by literal (2334).
+                "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::BasicData", "shuyi_ui::Ctx", "shuyi_ui::FrameInput", "shuyi_ui::Game",
                 "shuyi_ui::HurryClock", "shuyi_ui::ScreenResult", "shuyi_ui::ScreenStack",
@@ -260,6 +270,10 @@
                 "shuyi_ui::widgets::NameEntry", "shuyi_ui::widgets::ask::Ask", "shuyi_ui::widgets::list::ListCursor",
                 "shuyi_ui::widgets::menu::Menu", "shuyi_ui::widgets::name_entry::NameBox",
                 "shuyi_ui::widgets::name_entry::NameEntry",
+                // A bitset kept in a private field, built only by
+                // `ActionBits::of` and `ActionBits::EMPTY`: no game builds it by
+                // literal (ADR-0213).
+                "shuyi_ui::input::ActionBits", "shuyi_ui::input::pointer::ActionBits",
             ],
         ),
         "shuyi-platform": (
@@ -416,15 +430,25 @@
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::PeerId", "shuyi_net::director::RoomId", "shuyi_net::room::Full",
                 "shuyi_net::room::testing::Dot", "shuyi_net::room::testing::Dots",
+                // A newtype: a seat's number is its whole meaning.
+                "shuyi_net::lockstep::Seat",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::Channel", "shuyi_net::room::testing::DotEvent",
+                // The set is closed: a seat's step of a roll is to commit, then to
+                // reveal, and commit-reveal has no third.
+                "shuyi_net::lockstep::reveal::Step",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::MemoryEndpoint", "shuyi_net::MemoryNetwork", "shuyi_net::director::Director",
                 "shuyi_net::room::Room", "shuyi_net::room::RoomClient",
+                // Their fields are private: no game builds one by literal, only
+                // through its functions.
+                "shuyi_net::lockstep::Exchange", "shuyi_net::lockstep::LockstepSession",
+                "shuyi_net::lockstep::reveal::Commitment", "shuyi_net::lockstep::reveal::Roll",
+                "shuyi_net::lockstep::reveal::Secret", "shuyi_net::lockstep::testing::TicTacToe",
             ],
             open: [
                 "shuyi_net::room::testing::DotsSim", "shuyi_net::room::wire::Roster",

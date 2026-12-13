@@ -27,6 +27,7 @@ answers JSON ([The answer](#the-answer)).
 | `replay` | Re-runs a record, or a crash report's ([more](#replay)). | the game |
 | `clip` | Plays the game headless and writes a span of its frames as a GIF ([more](#clip)). | the game |
 | `compare` | Plays one replay with two values of a setting, side by side in one GIF ([more](#compare)). | the game |
+| `verify` | Plays the scenarios of the game's `play.ron` and judges them, or answers its play guide ([more](#verify)). | the game |
 | `playtest` | The game's bots play, and its checks judge them ([more](#playtest)). | the game |
 | `autobalance` | Changes a stage's knobs until each bot meets its checks ([more](#autobalance)). | the game |
 | `import` | Reads a file as every kind that knows it ([more](#import)). | the game's kinds, or the engine's |
@@ -180,7 +181,8 @@ Loads the game's content through every validator. Once the content
 loads without errors, every character of the game's text
 (`GameTools::lang`) its font atlas (`GameTools::font_atlas`) can't draw
 is an error too, one per language and character; a combining mark
-(U+0300 to U+036F) always is.
+(U+0300 to U+036F) always is. A `play.ron` that doesn't read is an
+error too, with its line ([`verify`](#verify)).
 
 Flags:
 
@@ -501,6 +503,88 @@ numbers are empty and a limit says why.
 Refuses: as `clip`, and `SH3002` for a file that isn't in the game's
 files or isn't RON, or a value that isn't one RON value; `SH3001` for a
 game whose tools don't offer `session_edited`.
+
+### `verify`
+
+```text
+shuyi verify [--scenario <name>]... [--guide]
+```
+
+Plays the scenarios of the game's play guide, `play.ron` at its root
+(beside `shuyi.ron`; ticket 3475), each in a fresh headless game
+(`GameTools::session`): its start options, then its steps, then each of
+its expectations (`shuyi_cli::expect`) read at a JSON pointer into what
+`run` would answer (`/top_screen`, `/screens`, `/scene/data/...`,
+`/events`, `/frame`, `/log`). So whether the game does what it must is
+the engine's verdict, which a CI step running `verify` judges again.
+
+```ron
+(
+    about: "Eat food, grow, don't hit a wall or yourself.",
+    win: [],                          // what holds once won; empty: never
+    lose: [Is("/scene/data/over", "true")],
+    scenarios: [
+        (name: "starts at three cells", steps: [act("Confirm")],
+         expect: [Is("/scene/data/length", "3"), Is("/top_screen", "stage")]),
+        (name: "a wall ends it", steps: [act("Confirm"), wait(5.0)],
+         expect: [Is("/scene/data/over", "true")]),
+    ],
+)
+```
+
+- A scenario's `start` is the game's start options
+  (`[(flag: "--stage")]`), and its `steps` are a script's, as RON writes
+  them ([Steps](#steps)): `keys("Enter Up")`, `pad("South")`,
+  `act("Confirm")`, `wait(0.5)`.
+- An expectation is `Is(pointer, value)` (a string without its quotes,
+  anything else as the JSON it reads as: `3`, `true`, `null`),
+  `Has(pointer)` (there, and not `null`), `Exists(pointer)` (there,
+  `null` too) or `Holds(pointer, value)` (an array with that item, or a
+  string with that text: an event, a word on the frame).
+- `until` is reserved for ticket 3469's condition: a scenario with one
+  fails, saying so. Wait with a `wait` step meanwhile.
+- The controls are never written here: `--guide` lists them from the
+  game's keymap.
+
+Flags:
+
+- `--scenario <name>` (`scenarios`): only that scenario, any number of
+  times; every one if none.
+- `--guide`: the guide as text instead (`guide`): `about`, each screen's
+  actions with their default keys and buttons, from the keymap file
+  (`GameTools::controls`, `Controls::listed`), how the game is won and
+  lost, and each scenario in words. An agent reads it first.
+
+Answers: each scenario played, in the file's order, with its `name`,
+whether it `passed`, its `outcome` (`won` when `win` held at its end,
+`lost` when `lose` did) and, for a failure, its first expectation that
+didn't hold as the file writes it, why, the value `found` at its pointer,
+and the `frame`'s characters, and the `limits` of its run, as `run`
+says them (the frames after the game asked to quit, the log's dropped
+lines, no scene). A scenario that couldn't play (an action the game
+hasn't, a start option it doesn't take, a step that can't play, `until`)
+fails with why and no expectation, and so does one in which the game
+panicked, with the panic. A game that asked to quit fails its scenario
+unless an expectation reads `/quit` (`Has("/quit")` for a scenario about
+quitting). A `drop` step's file is the project's, whatever folder the
+tools run in, and one that leads outside it through a link fails its
+scenario; a `play.ron` that is such a link doesn't read. Over MCP, a client with tasks gets a task for
+it, as for `playtest`. Ok only when every scenario
+passed. A game with no `play.ron` passes with a line in `limits`.
+
+Refuses:
+
+- `SH2001`: a `play.ron` that isn't a readable file of text, doesn't
+  read (an unknown field, a step or an expectation misspelled), names a
+  scenario twice or none, has a step that doesn't check (a key or button
+  it doesn't know, a wait under 0), or drops a file outside the game's
+  folder (an absolute path, a `..`): with its file and the scenario's
+  line. `check` fails on it too. What only playing finds, a dropped file
+  that isn't there or an action the game hasn't, fails that scenario
+  instead, and `check` doesn't look.
+- `SH0001`: a `--scenario` that names none of the file's.
+- `SH3001`: a game whose tools don't offer a game to play
+  (`GameTools::session`).
 
 ### `playtest`
 

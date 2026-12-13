@@ -11,7 +11,9 @@
 //! the one-bit renderer ([`onebit`]); with the `raster` feature, the
 //! software painter whose picture every backend must match
 //! ([`raster`]); with the `parts` feature, a part set's look painted
-//! into a painted picture (`parts`).
+//! into a painted picture (`parts`); and text placed in pixels in a
+//! proportional font ([`text`], drawn as a [`TextRun`] by
+//! [`GlyphBuffer::add_text`]).
 //!
 //! The drawing helpers skins share ([`draw`]): [`GlyphBuffer::panel`] (a
 //! box with a title in its border), [`GlyphBuffer::meter`] (a bar that
@@ -42,13 +44,14 @@ pub mod raster;
 pub mod shape;
 pub mod slice;
 pub mod snapshot;
+pub mod text;
 
 pub use color::{ColorSet, EngineColor, Palette, Rgb};
 pub use console::ConsoleSpec;
 pub use gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
 pub use glyph_buffer::{
     Backdrop, BackdropScale, BoxStyle, Cell, GlyphBuffer, GlyphStyle, Item, Layer, Overlay, Paint,
-    PxRect, Rect, SortKey, Sprite,
+    PxRect, Rect, SortKey, Sprite, TextRun, TextRunId,
 };
 pub use hit::{Hit, WidgetKey, grid_cell, grid_item};
 pub use key_cap::{KeyCapStyle, KeyCaps};

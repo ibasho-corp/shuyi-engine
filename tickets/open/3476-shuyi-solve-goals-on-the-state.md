@@ -56,9 +56,11 @@ None.
     as `scene --path` reads the scene's data.
   - `outcome` matches the outcome's serde variant name (`"Won"`).
   - At least one of `goal` or `outcome` is given, else `SH0001`.
-  - Uses 3475's `shuyi_cli::expect`. **Either order with 3472 and
-    3475:** if either is done, use its `shuyi_cli::expect`; if not,
-    create it here by moving `Expect` from xtask, and they reuse it.
+  - Uses `shuyi_cli::expect` (`crates/cli/src/expect.rs`), which 3475
+    (done) moved there from xtask: `Expect` and `holds`.
+  - **Either order with 3472** (held keys, pointer and wheel steps):
+    nothing passes between the two. `shuyi_cli::expect` is 3475's, and
+    `solve` searches the rules' commands, never a script's steps.
   - `SolveOutput`:
     - `found`: `solved`, `exhausted` or `limit`;
     - `states`;

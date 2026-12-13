@@ -586,3 +586,26 @@ fn a_trace_file_that_cant_be_written_fails_with_the_file_code() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn verify_plays_the_toys_scenarios_and_names_what_failed() {
+    use shuyi_cli::contract::verify::{self, VerifyInput};
+    let dir = scratch("toy-verify");
+    let plain = run_op::run_at(&ToyTools, &dir, &RunInput::default());
+    let top = plain.result.unwrap().top_screen;
+    let play = format!(
+        r#"(about: "The toy.", scenarios: [
+            (name: "opens", expect: [Is("/top_screen", "{top}"), Has("/frame")]),
+            (name: "waits", steps: [wait(0.1)], expect: [Is("/top_screen", "nowhere")]),
+        ])"#
+    );
+    fs::write(dir.join(verify::FILE), play).unwrap();
+    let answer = verify::verify(&ToyTools, &dir, &VerifyInput::default());
+    assert!(!answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    assert!(output.scenarios[0].passed, "{output:?}");
+    let failure = output.scenarios[1].failure.clone().unwrap();
+    assert_eq!(failure.found, Some(serde_json::json!(top)));
+    assert!(!failure.frame.unwrap().contains("--- colours ---"));
+    fs::remove_dir_all(&dir).unwrap();
+}

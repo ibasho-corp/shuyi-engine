@@ -97,6 +97,12 @@ None.
   build's; if not, nothing to do (3474 adds it).
 - **Either order with 2357:** if 2357 is done, `try` (its amendment)
   takes `until`, `checks` and `watch` too; if not, nothing to do.
+- **From 3475 (done):** a `play.ron` scenario reads `until` as any RON
+  value and refuses it (`verify::NEEDS_UNTIL`, "needs 3469's until
+  step"; `crates/cli/src/contract/verify.rs`). Give `Scenario::until`
+  the `Condition`'s shape, play it in `verify` as `step` plays `until`,
+  and drop the refusal; `checks` may reuse `shuyi_cli::expect`
+  (`crates/cli/src/expect.rs`), which 3475 moved there from xtask.
 - **From 3467 (done):** `answer: "new"` (`crates/cli/src/mcp/news.rs`)
   leaves `watched` and `expected` as they are (they are this step's).
   `step` and `frame_png` already take `expect`, 3467's precondition

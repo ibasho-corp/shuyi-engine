@@ -15,6 +15,11 @@
 //! ([`GlyphBuffer::fill_rect`], [`GlyphBuffer::blit`]) removes the parts of
 //! items over them.
 //!
+//! Text placed in pixels, in a proportional font, is a *text run*
+//! ([`GlyphBuffer::add_text`], ADR-0178 §6): ordinary sprites, each tagged
+//! with its run ([`Sprite::text`]), and a [`TextRun`] record the snapshot
+//! prints as one line ([`GlyphBuffer::texts`]).
+//!
 //! A buffer may also hold one [`Backdrop`]: a second buffer, the
 //! *scene*, shown through a window of cells at a pixel offset and a whole
 //! zoom, behind the cells marked [`Cell::see_through`].
@@ -28,6 +33,7 @@
 
 mod backdrop;
 mod caps;
+mod runs;
 mod sort;
 
 use crate::prelude::*;
@@ -36,6 +42,8 @@ use alloc::rc::Rc;
 use core::ops::Range;
 
 pub use backdrop::{Backdrop, BackdropScale, MAX_ZOOM};
+use runs::Runs;
+pub use runs::{TextRun, TextRunId};
 pub use sort::SortKey;
 
 use shuyi_assets::font::CellWidths;
@@ -369,6 +377,9 @@ pub struct Sprite {
     /// front when its `y` is its [`foot`](Self::foot)
     /// ([`sorted_by_foot`](Self::sorted_by_foot)).
     pub sort: SortKey,
+    /// The text run it draws part of ([`GlyphBuffer::add_text`]), or
+    /// `None`. Clipping and cutting keep it.
+    pub text: Option<TextRunId>,
 }
 
 impl Sprite {
@@ -388,6 +399,7 @@ impl Sprite {
             base: None,
             band: None,
             sort: SortKey::DEFAULT,
+            text: None,
         }
     }
 
@@ -673,6 +685,10 @@ pub struct GlyphBuffer {
     /// The cell where typed text goes, while a text box takes it
     /// ([`set_text_caret`](Self::set_text_caret)).
     text_caret: Option<(i32, i32)>,
+    /// The text runs, by [`TextRunId`]: each has a sprite among `items`.
+    /// Boxed, and `None` when there are none: most frames have none, and
+    /// every frame is moved about.
+    runs: Option<Box<Runs>>,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -708,6 +724,7 @@ impl GlyphBuffer {
             key_caps: None,
             hits: Hits::default(),
             text_caret: None,
+            runs: None,
         }
     }
 
@@ -1000,22 +1017,33 @@ impl GlyphBuffer {
     /// Draws a sprite, part of an image, at a pixel rectangle: adds `sprite`
     /// with its `clip` clipped to its `dest` and to the buffer; `src` and
     /// `dest` are kept as given. One with nothing to show (wholly outside,
-    /// or an empty `src`, `dest` or `clip`) is dropped.
+    /// or an empty `src`, `dest` or `clip`) is dropped. Its
+    /// [`text`](Sprite::text) is dropped too: a run's sprites belong to the
+    /// frame that drew the run ([`add_text`](Self::add_text)), so a sprite
+    /// copied from another frame is drawn as a sprite of its own.
     #[doc(alias = "draw_sprite")]
     #[doc(alias = "draw_texture")]
     #[doc(alias = "draw_image")]
     #[doc(alias = "spr")]
     pub fn add_sprite(&mut self, sprite: Sprite) {
+        self.add_sprite_clipped(Sprite {
+            text: None,
+            ..sprite
+        });
+    }
+
+    /// [`add_sprite`](Self::add_sprite), giving the `clip` it was added
+    /// with, or `None` if it was dropped.
+    fn add_sprite_clipped(&mut self, sprite: Sprite) -> Option<PxRect> {
         if sprite.src.is_empty() {
-            return;
+            return None;
         }
         let clip = sprite
             .clip
             .intersect(&sprite.dest)
-            .and_then(|clip| clip.intersect(&self.pixel_bounds()));
-        if let Some(clip) = clip {
-            self.place(Item::Sprite(Sprite { clip, ..sprite }));
-        }
+            .and_then(|clip| clip.intersect(&self.pixel_bounds()))?;
+        self.place(Item::Sprite(Sprite { clip, ..sprite }));
+        Some(clip)
     }
 
     /// Adds `painted` with its `clip` clipped to its `dest` and to the
@@ -1082,7 +1110,9 @@ impl GlyphBuffer {
     /// were just replaced, and items belong to the cells they were drawn
     /// with. A sprite is split into up to four with smaller `clip`s; one
     /// with a `base` also loses what it shows past the base's edges
-    /// beside the cells replaced.
+    /// beside the cells replaced. A text run that loses part of a sprite
+    /// is [cut](TextRun::cut), and one left with none is dropped
+    /// ([`texts`](Self::texts)).
     fn cut_items(&mut self, rect: Rect) {
         let Some(hole) = rect
             .intersect(&self.bounds())
@@ -1104,10 +1134,25 @@ impl GlyphBuffer {
         };
         let mut items = Vec::with_capacity(self.items.len() + 3);
         items.extend_from_slice(&self.items[..first]);
+        let mut runs_cut = false;
         for item in &self.items[first..] {
             if !meets(item) {
                 items.push(*item);
                 continue;
+            }
+            if let Item::Sprite(Sprite {
+                text: Some(run),
+                clip,
+                ..
+            }) = item
+                && clip.intersect(&hole).is_some()
+                && let Some(run) = self
+                    .runs
+                    .as_deref_mut()
+                    .and_then(|runs| runs.0.get_mut(run.index()))
+            {
+                run.cut = true;
+                runs_cut = true;
             }
             let overhang = item.overhang(hole);
             for part in subtract(item.visible(), hole) {
@@ -1122,6 +1167,9 @@ impl GlyphBuffer {
             }
         }
         self.items = items;
+        if runs_cut {
+            self.drop_bare_runs();
+        }
     }
 
     /// After `other` was copied into `target` from column `dest_x`: a wide
@@ -1479,7 +1527,10 @@ impl GlyphBuffer {
     /// removed, and `other`'s items come along, offset and clipped (a
     /// sprite's `dest` moves with it, its `clip` is clipped). Both buffers
     /// have cells of the same size. A wide character comes whole or not
-    /// at all: one this buffer's edge cuts becomes a space.
+    /// at all: one this buffer's edge cuts becomes a space. `other`'s text
+    /// runs whose sprites come along come too, numbered after this
+    /// buffer's own, their `rect` moved, and [cut](TextRun::cut) if the
+    /// copy clipped any of their sprites.
     pub fn blit(&mut self, other: &GlyphBuffer, dest_x: i32, dest_y: i32) {
         let target = Rect::new(
             dest_x,
@@ -1509,6 +1560,7 @@ impl GlyphBuffer {
             i64::from(dest_x) * i64::from(self.spec.cell_w),
             i64::from(dest_y) * i64::from(self.spec.cell_h),
         );
+        let runs = self.copy_runs(other, (dx, dy), bounds);
         for item in &other.items {
             let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
                 continue;
@@ -1523,10 +1575,14 @@ impl GlyphBuffer {
                             let frame = offset(band.frame, dx, dy)?;
                             Some(SliceBand { frame, ..band })
                         });
+                        let text = s
+                            .text
+                            .and_then(|run| runs.get(run.index()).copied().flatten());
                         let moved = Sprite {
                             dest,
                             base,
                             band,
+                            text,
                             ..s
                         };
                         self.place(Item::Sprite(moved).with_visible(visible));
@@ -1570,6 +1626,8 @@ mod gizmo_tests;
 mod sort_tests;
 #[cfg(test)]
 mod sprite_tests;
+#[cfg(test)]
+mod text_tests;
 
 #[cfg(test)]
 mod tests {

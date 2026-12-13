@@ -91,12 +91,12 @@ None.
       counts the hero's commands.
     - An attack hits on `chance(3, 4)` and takes the attacker's `attack`
       from the target's health.
-    - Moves are four-way. If 2117 is done, they are eight-way with its
-      corner rule (`Topology::Square8(Diagonals::KING)`): `Move` takes
+    - Moves are eight-way with 2117's (done) corner rule
+      (`Topology::Square8(Diagonals::KING)`): `Move` takes
       its `Dir8`, the keymap gains four diagonal actions, the foes chase
       by `flow_field_on`, and the stairs are placed by `flow_field_on`
       and checked by `reachable_on`, all with that topology. The tests
-      and the bot use it too. The example's README says which.
+      and the bot use it too. The example's README says so.
   - **Three floors, each from the run's seed and its depth alone**
     (`src/floor.rs`, `Floor::new(run_seed, depth, &Tables)`):
     - a floor's generator, its foes and its things draw from the
@@ -278,7 +278,7 @@ None.
    `src/screens.rs` and `tests/it/`), 2511's short path, 2118's ADR and
    README, and the APIs of 2119 (`carve`, `regions`, `WeightedTable`),
    2120 (`shuyi_core::sight`), 2114 (`SimRng::stream`, `mix_at`,
-   `chance`) and 2116 (hello-grid's golden table). Check which of 2117,
+   `chance`) and 2116 (hello-grid's golden table). Check which of
    2502, 2512, 2524, 2527, 2801, 2019 and the other examples
    (2736–2739) are done.
 2. Make `examples/roguelike`: its `Cargo.toml` on `shuyi` with
