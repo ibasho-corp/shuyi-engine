@@ -290,14 +290,19 @@ Deviations:
   is as it was: changing it moved `mcp --ready` and `import` too. Through
   MCP, a `project` written as the session folder's own path counts as
   none given, as `docs/contract.md` now says.
+- From its ninth review: the MCP check reads a `project` from the
+  session's folder, as the lookup does, and a project named there whose
+  `shuyi.ron` the lookup passes over is refused as not reading
+  (`SH1002`), not as missing; `docs/contract.md` says an `inverse` names
+  its file by path and bytes, not by checkout.
 
 Follow-ups: 3783, 3818, 3793
 
-Size: 2,208 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 2,219 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-the review's fixes guard its one write, and 926 of the lines are tests.
+the review's fixes guard its one write, and 932 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema

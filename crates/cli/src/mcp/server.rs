@@ -1394,13 +1394,16 @@ impl<'a> Server<'a> {
         // Nor from a project file that is there and doesn't load, or that
         // the lookup passed over.
         if op == Op::Patch {
+            // From the session's folder, as `project` reads it.
             let start = folder
                 .as_deref()
-                .map_or_else(|| self.folder().to_path_buf(), PathBuf::from);
-            let refused = match &project {
+                .map_or_else(|| self.folder().to_path_buf(), |f| self.folder().join(f));
+            // A `shuyi.ron` the lookup passed over first: a project named
+            // there is one that doesn't read, not one that isn't there.
+            let refused = crate::patch_refusal(&start, &project).or_else(|| match &project {
                 Err((code, error)) if named => Some((*code, error.clone())),
-                _ => crate::patch_refusal(&start, &project),
-            };
+                _ => None,
+            });
             if let Some((code, error)) = refused {
                 return answered(failed(op, code, error));
             }

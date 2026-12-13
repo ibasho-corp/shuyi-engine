@@ -67,10 +67,10 @@ impl Project {
         Self::load(root).map_err(|e| (codes::PROJECT_FILE, e))
     }
 
-    /// The first `shuyi.ron` from `start` up to `until` (the root [`find`]
+    /// The first `shuyi.ron` from `start` up to `until` (the root [`find`](Self::find)
     /// found, or the top if it found none) that is there but isn't a file
-    /// [`find`] reads: a folder, a link that leads nowhere, a pipe, or one
-    /// it may not look at. [`find`] passes over it to a project above, or
+    /// [`find`](Self::find) reads: a folder, a link that leads nowhere, a pipe, or one
+    /// it may not look at. [`find`](Self::find) passes over it to a project above, or
     /// to none; a tool that writes (`patch`) refuses it instead, as a
     /// project that doesn't read ([`codes::PROJECT_FILE`]). Never opened:
     /// a pipe would block.

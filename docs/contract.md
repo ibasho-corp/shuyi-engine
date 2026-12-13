@@ -750,7 +750,9 @@ Answers: `file`; `base` (the hash before) and `hash` (after); `changed`;
 `written`; `kinds`, each kind that read it; `inverse`, the ops that undo
 it, in the input's shape: a patch of its own, sent with `base` set to
 `hash` (for `replace` ops alone, the same bytes back; otherwise a file
-that reads as the same value); `text` with `--print` or `--dry-run` (with
+that reads as the same value; it names the file by its path and its
+bytes, not by its checkout, so a restored copy holding the same bytes
+takes it too); `text` with `--print` or `--dry-run` (with
 no ops, only for a file a kind reads, or a `.ron` file that is RON); and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
 nothing was written). When the new text reads as a kind the old didn't,

@@ -469,6 +469,12 @@ fn patch_below_a_shuyi_ron_the_lookup_passes_over_is_refused() {
             .unwrap()
             .contains("#000000")
     );
+    // Named, as a project, it is one that doesn't read, not none.
+    let named = json!({ "file": "colors.ron", "project": "sub", "ops": ops });
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let result = called(&mut server, "patch", &named);
+    assert_eq!(result["structuredContent"]["code"], "SH1002", "{result}");
+    let mut server = Server::new(below.clone(), Box::new(InProcess::new(&game)));
     // Another tool still reads the folder as no project.
     let result = called(&mut server, "import", &json!({ "file": "colors.ron" }));
     assert_eq!(result["structuredContent"]["ok"], true, "{result}");
