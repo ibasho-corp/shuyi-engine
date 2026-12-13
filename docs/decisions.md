@@ -3752,6 +3752,17 @@ decision of 2026-12-03:
 - **The engine pins a Shuyi Crew release**, and a new release reaches it
   as a pin PR the engine's CI checks, never as Shuyi Crew's `main` (3772,
   crew#0006).
+
+Asked later the same day whether the game pins Shuyi Crew too:
+
+> "probably the game will just use the ver of shuyi crew the pinned
+> engine distributes..? so why is game even needed to have a separate
+> pinning ticket"
+
+- **The game runs the Shuyi Crew its pinned engine pins**, read from the
+  engine's `shuyi-crew.rev` at the game's engine pin, and keeps no pin,
+  watcher or ledger of its own. A Shuyi Crew change reaches the game
+  when the game moves its engine pin.
 - **What still holds** of the decision of 2026-12-03: Shuyi Crew and
   Shuyi Studio live in their own repository, know no engine (they reach
   it through commands it owns), keep their state apart from the

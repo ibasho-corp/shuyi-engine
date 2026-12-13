@@ -74,7 +74,10 @@ Until the secret exists, the status job prints a notice and passes, as
 
 **In:**
 - **`shuyi-crew.rev`** at the root: one full commit of
-  `ibasho-corp/shuyi-crew` and a newline.
+  `ibasho-corp/shuyi-crew` and a newline. Projects that pin the engine
+  read it to run the same Shuyi Crew (the game keeps no pin of its own,
+  Nick, 2026-12-12), so its path and form are a promise: a change to
+  either is a `Breaking:` line, and `docs/crew-pins.md`'s head says so.
 - **`cargo xtask crew`**: installs the pinned `shuyi-crew` into
   `target/shuyi-crew/<rev>/` (`cargo install --locked --git
   https://github.com/ibasho-corp/shuyi-crew --rev <rev> --root …
@@ -132,7 +135,8 @@ Until the secret exists, the status job prints a notice and passes, as
 - Shuyi Crew's side: its release workflow that starts the watcher with
   its own dispatch token, and its release waiting for this status
   (crew#0006, crew#0005).
-- The game's pin of Shuyi Crew: a game ticket.
+- The game's use of Shuyi Crew: it runs the one this file pins at the
+  game's engine pin, by a game ticket.
 - Any use of Shuyi Crew in a skill step beyond the pin's procedure: the
   restored halves are 3771's tickets.
 - Anything a game gets from the engine (3771's ADR).

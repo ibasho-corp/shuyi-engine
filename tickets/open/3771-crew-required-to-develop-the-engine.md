@@ -94,8 +94,8 @@ None: his answer above is the input.
 **Out (do not do):**
 - Pinning Shuyi Crew, the engine's `shuyi-crew.ron` and the CI job that
   runs it: 3772.
-- Anything in Shuyi Crew's repository, or in the game's: the game's own
-  pin of Shuyi Crew is a game ticket.
+- Anything in Shuyi Crew's repository, or in the game's: the game runs
+  the Shuyi Crew its pinned engine pins, by a game ticket.
 - Changing the moved tickets in Shuyi Crew: their cuts stand there, and
   the restored halves are engine tickets.
 
