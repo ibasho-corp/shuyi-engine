@@ -163,8 +163,15 @@ where
             if let (NetEvent::Connected(peer), Stop::Desync(desync)) = (&event, stop) {
                 let parted = Message::<C>::Parted { turn: desync.turn };
                 for message in [Message::Hello(self.hello()), parted] {
-                    if let Ok(bytes) = message.encode() {
-                        let _ = transport.send(*peer, Channel::Reliable, &bytes);
+                    let Ok(bytes) = message.encode() else {
+                        continue;
+                    };
+                    // A full link is closed, for the peer to come back.
+                    if let Err(SendError::Full { .. }) =
+                        transport.send(*peer, Channel::Reliable, &bytes)
+                    {
+                        transport.disconnect(*peer);
+                        break;
                     }
                 }
             }

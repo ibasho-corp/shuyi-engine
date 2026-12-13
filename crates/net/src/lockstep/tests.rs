@@ -769,3 +769,33 @@ fn a_turn_and_the_same_turn_in_a_catch_up_are_as_long() {
         assert_eq!(len(&live), len(&past), "{command}");
     }
 }
+
+#[test]
+fn a_match_stopped_at_a_desync_closes_a_full_link_it_would_tell() {
+    let (mut net, ours, mut exchange, mut peers) = greeted(2);
+    send(&mut peers[0], &ours, &Message::Parted { turn: 0 });
+    net.step();
+    let mut back = net.endpoint();
+    let mut cramped = Cramped {
+        link: ours,
+        full: back.id(),
+    };
+    for event in cramped.poll() {
+        exchange.handle(&mut cramped, event);
+    }
+    assert!(matches!(exchange.stop(), Some(Stop::Desync(_))));
+    net.connect(cramped.link.id(), back.id());
+    net.step();
+    for event in cramped.poll() {
+        exchange.handle(&mut cramped, event);
+    }
+    net.step();
+    let events = back.poll();
+    assert!(
+        events
+            .iter()
+            .any(|e| matches!(e, NetEvent::Disconnected { .. })),
+        "{events:?}"
+    );
+    assert!(!events.iter().any(|e| matches!(e, NetEvent::Message { .. })));
+}
