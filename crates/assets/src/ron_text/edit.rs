@@ -157,14 +157,7 @@ fn apply_one(text: &str, edit: &Edit) -> Result<(String, Vec<Edit>), EditError> 
             Ok((removed.text, vec![removed.undo]))
         }
         Edit::Move { from, path } => {
-            // Each pointer as it names values in the text before the move,
-            // so two spellings of one key (`#`, `'#'`) are one.
-            let root = parse(text).map_err(EditError::Parse)?;
-            let (source, target) = (
-                Pointer::of(root.canonical(from.segments())),
-                Pointer::of(root.canonical(path.segments())),
-            );
-            if source.is_proper_prefix_of(&target) {
+            if moves_into_itself(text, from, path)? {
                 return Err(EditError::WrongKind {
                     pointer: from.to_string(),
                     message: format!("holds `{path}`: a value can't move into itself"),
@@ -173,14 +166,34 @@ fn apply_one(text: &str, edit: &Edit) -> Result<(String, Vec<Edit>), EditError> 
             let removed = remove(text, from)?;
             let (text, added) = add(&removed.text, path, &removed.value)?;
             let inverse = match (added, removed.undo) {
-                (AddUndo::Remove(landed), Edit::Add { path: back, .. }) => {
-                    vec![Edit::move_to(landed, back)]
+                (AddUndo::Remove(landed), Edit::Add { path: back, value }) => {
+                    // A move back that would go into itself undoes as its
+                    // two halves: `/0/0` moved to `/0` goes back so.
+                    if moves_into_itself(&text, &landed, &back)? {
+                        vec![Edit::remove(landed), Edit::add(back, value)]
+                    } else {
+                        vec![Edit::move_to(landed, back)]
+                    }
                 }
                 (added, undo) => vec![added.into_edit(), undo],
             };
             Ok((text, inverse))
         }
     }
+}
+
+/// Whether a move from `from` to `path` in `text` puts the value in
+/// itself: `path`'s container is the value at `from` or in it. Both are
+/// read as `text` names them, so two spellings of one key (`#`, `'#'`)
+/// or a value's own name (`/Board`) are one.
+fn moves_into_itself(text: &str, from: &Pointer, path: &Pointer) -> Result<bool, EditError> {
+    let root = parse(text).map_err(EditError::Parse)?;
+    let Some((_, container)) = path.segments().split_last() else {
+        return Ok(false);
+    };
+    let source = Pointer::of(root.canonical(from.segments()));
+    let into = Pointer::of(root.canonical(container));
+    Ok(source == into || source.is_proper_prefix_of(&into))
 }
 
 /// The value at `path` replaced by `value`, and the edit that undoes it.
@@ -525,10 +538,28 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
         Kind::Seq => path.with_last(index.to_string()),
         Kind::Struct => path.clone(),
     };
-    let undo = if kind != Kind::Map || adds_back_key(&new, &back, item.map_key.as_deref()) {
+    // An `add` puts it back unless a field of the same name is left (it
+    // would set that one), or a map's key couldn't be written back.
+    let adds_back = match kind {
+        Kind::Seq => true,
+        Kind::Struct => {
+            container
+                .items()
+                .iter()
+                .filter(|i| i.field == item.field)
+                .count()
+                == 1
+        }
+        Kind::Map => adds_back_key(&new, &back, item.map_key.as_deref()),
+    };
+    let undo = if adds_back {
         Edit::add(back, value.clone())
     } else {
-        let changed = cuts[0].start.min(cuts[1].start)..cuts[1].end;
+        let changed = if cuts[0].is_empty() {
+            cuts[1].clone()
+        } else {
+            cuts[0].start..cuts[1].end
+        };
         let above = &path.segments()[..path.segments().len() - 1];
         restore(text, &new, above, &changed).ok_or_else(|| unundoable(path))?
     };

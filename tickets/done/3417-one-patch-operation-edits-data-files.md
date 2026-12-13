@@ -408,10 +408,16 @@ Deviations:
   undo is always checked to name what its edit left, or the edit is
   refused. The parser records where each item's comma is, which took
   out a second comment reader.
+- **From its second review**: a move goes into itself when the
+  destination's container is the source or in it (so
+  `/Board/a/0` to `/a/0/Hero`, through the source's `Some`, is
+  refused); a move whose move back would go into itself (`/0/0` to `/0`)
+  undoes as its two halves; a field removed beside another of its name,
+  and a root map after a space, undo by a `replace` around them.
 
 Follow-ups: 3773
 
-Size: 2,198 counted lines, the ticket's own split taken: the contract
+Size: 2,289 counted lines, the ticket's own split taken: the contract
 operation moved to 3773, and what is left is the pointers, the edits
 and their inverse, finished and tested, which can't land apart (every
 edit reads its place through a pointer, and the inverse is each edit's

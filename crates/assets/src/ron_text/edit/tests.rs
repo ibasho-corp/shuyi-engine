@@ -636,6 +636,63 @@ fn edits_at_the_edges_of_where_they_fit() {
     assert_eq!(one("[a,  b]", Edit::remove(at("/1"))).unwrap().text, "[a]");
 }
 
+#[test]
+fn a_move_that_would_go_back_into_itself_undoes_as_two_halves() {
+    let text = "[[1, 2], [3]]";
+    let applied = undoes(text, &[Edit::move_to(at("/0/0"), at("/0"))]);
+    assert_eq!(applied.text, "[1, [2], [3]]");
+    assert_eq!(
+        applied.inverse,
+        [Edit::remove(at("/0")), Edit::add(at("/0/0"), "1")]
+    );
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+    // A destination named through the source's own name and its `Some`.
+    let e = one(
+        "Board(a: [Some(Hero(x: 1)), (Hero: 2)])",
+        Edit::move_to(at("/Board/a/0"), at("/a/0/Hero")),
+    )
+    .unwrap_err();
+    assert!(e.to_string().contains("can't move into itself"), "{e}");
+    // A field named like its struct is a field after the name.
+    let text = "(h: Hero(Hero: [1], x: [2]))";
+    let applied = undoes(
+        text,
+        &[Edit::move_to(at("/h/Hero/Hero"), at("/h/Hero/x/-"))],
+    );
+    assert_eq!(applied.text, "(h: Hero(x: [2, [1]]))");
+}
+
+#[test]
+fn an_undo_that_an_add_couldnt_do_puts_the_value_around_it_back() {
+    // Two fields of one name: an `add` would set the one left.
+    let text = "(a: 1, a: 2)";
+    let applied = one(text, Edit::remove(at("/a"))).unwrap();
+    assert_eq!(applied.text, "(a: 2)");
+    assert_eq!(applied.inverse, [Edit::replace(at(""), text)]);
+    // A root map after a space.
+    let text = " {Wall: 1}";
+    let applied = one(text, Edit::remove(at("/Wall"))).unwrap();
+    assert_eq!(applied.inverse, [Edit::replace(at(""), "{Wall: 1}")]);
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+    // A value replaced inside its `Some` undoes inside it.
+    let applied = one("(hp: Some(5))", Edit::replace(at("/hp"), "6")).unwrap();
+    assert_eq!(applied.inverse, [Edit::replace(at("/hp"), "5")]);
+}
+
+#[test]
+fn restore_takes_only_a_value_that_holds_the_change() {
+    // `/a` names the `1` in `Some(1)`, which is before the change and
+    // the same in both texts: only the root holds the change.
+    let old = "(a: Some(1), b: 2)";
+    let new = "(a: Some(1), b: 3)";
+    let changed = 16..17;
+    assert_eq!(&old[changed.clone()], "2");
+    assert_eq!(
+        super::restore(old, new, &["a".to_owned()], &changed),
+        Some(Edit::replace(at(""), old))
+    );
+}
+
 /// A text with a list, a map, a struct, a tuple and an option, across
 /// lines, with comments at random.
 fn texts() -> impl Strategy<Value = String> {

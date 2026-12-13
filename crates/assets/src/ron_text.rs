@@ -75,13 +75,16 @@
 //!   it sat alone on its lines, those lines go too (and a `//` comment
 //!   after it on its last line); the comment lines above it, and one
 //!   between it and its comma, stay. The root can't be removed. Undone by
-//!   an `add` of the removed value; or, when an `add` there wouldn't write
-//!   a map's key back as it was (`Wall` in a map left empty, `1` beside a
-//!   `"1"`), by a `replace` of the map.
+//!   an `add` of the removed value; or, when an `add` there wouldn't put
+//!   it back as it was (`Wall` in a map left empty, `1` beside a `"1"`, a
+//!   field beside another of its name), by a `replace` of the value
+//!   around it.
 //! - [`Edit::move_to`]: a `remove` at `from`, then an `add` of its value
-//!   at `path`, read after the removal. `from` may not hold `path`, as the
-//!   text names them (`/#/0` holds `/'#'/0/1`). Undone by a `move_to`
-//!   back, or by the undo of each half.
+//!   at `path`, read after the removal. `path` may not go into the value
+//!   at `from`: its container is neither that value nor in it, as the text
+//!   names them (`/#/0` holds `/'#'/0/1`). Undone by a `move_to` back, or
+//!   by the undo of each half (when a move back would go into itself, as
+//!   `/0/0` moved to `/0`).
 //!
 //! A segment `Some`, or a value's own name, names the value itself for
 //! `add` and `remove` too, so neither takes it: `/hp/Some` is no field.
