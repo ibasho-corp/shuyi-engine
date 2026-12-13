@@ -308,3 +308,4 @@ Coordinated: 2141 (PR #900 adds `pub mod sequence`, a re-export and a prelude na
 Coordinated: 3475 (both edit `skills/shuyi-test/SKILL.md`; this ticket's paragraph ends *Proving a level winnable*; whoever lands second keeps both)
 Coordinated: 2107 (both add to `tools/exhaustive.ron`, 2107 in a new shuyi_ecs block; no clash expected)
 Coordinated: 2334 (both add a block to `tools/exhaustive.ron`, 2334 under another crate's lists; no clash expected)
+Coordinated: 1140 (both add to `tools/exhaustive.ron`, 1140 under shuyi_net; no clash expected)
