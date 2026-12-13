@@ -169,9 +169,9 @@ fn needs_of(job: &Value) -> Vec<String> {
 }
 
 /// Whether an `if:` calls one of [`PAST_SKIPS`], outside its quoted
-/// strings and as a whole name.
+/// strings and as a whole name, in any case (GitHub's function names are).
 fn runs_past_skips(condition: &str) -> bool {
-    let masked = mask_strings(condition);
+    let masked = mask_strings(condition).to_ascii_lowercase();
     PAST_SKIPS.iter().any(|name| calls(&masked, name))
 }
 
@@ -716,7 +716,7 @@ mod tests {
             "github.event.head_commit.message != 'always()'",
             "${{ github.ref == 'refs/heads/main' }}",
         ] {
-            for gather_if in ["always()", "${{ !cancelled() }}", "failure()"] {
+            for gather_if in ["always()", "${{ !cancelled() }}", "failure()", "ALWAYS()"] {
                 let found = after_gather(gather_if, "[build, gather]", after_if);
                 assert_eq!(found.len(), 1, "{gather_if} then {after_if:?}: {found:?}");
             }
@@ -730,6 +730,8 @@ mod tests {
             "${{ !cancelled() && needs.gather.result == 'success' }}",
             "failure()",
             "always ( )",
+            "ALWAYS() && needs.gather.result == 'success'",
+            "!Cancelled()",
         ] {
             for needs in ["gather", "[gather]", "[build, gather]"] {
                 let found = after_gather("always()", needs, after_if);
