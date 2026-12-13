@@ -1,0 +1,40 @@
+#![cfg(feature = "std")]
+//! The cases that catch a panic, which needs `std`.
+
+extern crate std;
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+
+use serde::{Deserialize, Serialize};
+
+use super::{A, values};
+use crate::World;
+
+/// A component whose drop panics while `armed`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Bomb {
+    armed: bool,
+}
+
+impl Drop for Bomb {
+    fn drop(&mut self) {
+        assert!(!self.armed, "the bomb went off");
+    }
+}
+
+#[test]
+#[cfg_attr(target_arch = "wasm32", ignore = "a panic aborts on wasm32")]
+fn a_despawn_whose_drop_panics_leaves_a_live_entity_to_despawn_again() {
+    let mut world = World::new();
+    world.register::<Bomb>("bomb").register::<A>("alpha");
+    let it = world.spawn((Bomb { armed: true }, A(1)));
+    let blast = catch_unwind(AssertUnwindSafe(|| world.despawn(it)));
+    assert!(blast.is_err());
+    // The bomb is gone, the alpha after it stays, and the entity is live:
+    // a query and a get agree.
+    assert!(world.is_live(it) && !world.contains::<Bomb>(it));
+    assert_eq!(values::<()>(&world), [1]);
+    assert_eq!(world.get::<A>(it).as_deref(), Some(&A(1)));
+    assert!(world.despawn(it));
+    assert!(values::<()>(&world).is_empty() && !world.is_live(it));
+}

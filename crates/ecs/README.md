@@ -1,0 +1,79 @@
+# shuyi-ecs
+
+An ECS for a stage of many things that mix their parts, as in Bevy:
+entities, components as plain structs, queries with filters, resources,
+change detection, commands and a schedule of plain functions
+([ADR-0189](../../docs/adr/0189-an-opt-in-ecs-of-our-own-beside-the-arena.md)).
+A component is any `'static` serde type that is `Clone`, with no trait of
+the engine's and no derive: a game registers each under its name,
+`world.register::<Pos>("pos")`, so a kit's struct is a component as it
+is. Everything it does is deterministic: ids come back last freed first,
+a query's order is a function of the world's spawns, despawns, inserts
+and removes (`Query`'s doc states the rule), and the schedule runs one
+system at a time, in an order fixed when it is built. It is built for
+turn and fixed-tick games, and claims them once its example (2108)
+passes CI.
+
+## What it is not for
+
+- **A few hundred things of a few kinds.** A stage that picks nothing
+  keeps them as plain structs in `shuyi_core::Arena<T>` (a turn game, in
+  its state struct): it is faster, and its state is its serde form. On
+  ticket 2904's workload the arena's step took half this crate's at
+  1 000 units.
+- **An army at the scale of a real-time strategy game.** That is
+  `shuyi-rts`'s columns (2705, parked).
+- **Code written for Bevy, pasted in.** There is no derive, components
+  are registered by name, and queries iterate with `for_each`, not an
+  iterator: an iterator lending `&mut` across two columns needs
+  `unsafe`, which every engine crate forbids.
+- **A system that reads one column while another of its queries changes
+  it.** Queries borrow whole columns, so the schedule refuses such a
+  system when it is built, even when the queries' filters keep them
+  apart: split it in two.
+- **Saving, hashing and cloning a world, and running a schedule in a
+  stage.** Those come with 2179 (the dump, the load, the hash and
+  `World: Clone`) and 2108 (a stage's ECS, the parallel schedule and the
+  example).
+
+## What it costs
+
+- **Size:** about 18 KB of `.wasm` (ticket 2904's harness of the same
+  design added 17,715 bytes to a small game's web build;
+  `docs/research/ecs.md`). This crate's own measure comes with its
+  example (2108).
+- **Dependencies:** `serde` alone (MIT OR Apache-2.0), which every game
+  has already. It builds without `std`, for the Playdate too.
+
+## How to start
+
+Turn it on (`shuyi add ecs`, or the `ecs` feature of `shuyi`), then:
+
+```rust
+use serde::{Deserialize, Serialize};
+use shuyi::ecs::{Query, Schedule, World};
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Pos(i32);
+#[derive(Clone, Serialize, Deserialize)]
+struct Vel(i32);
+
+fn step(mut moving: Query<(&mut Pos, &Vel)>) {
+    moving.for_each(|(mut pos, vel)| pos.0 += vel.0);
+}
+
+let mut world = World::new();
+world.register::<Pos>("pos").register::<Vel>("vel");
+world.spawn((Pos(0), Vel(2)));
+let mut schedule = Schedule::builder().add("step", step).build()?;
+schedule.run(&mut world);
+```
+
+## Beside the arena
+
+The arena is the default answer to *Game state*; this is the other. A
+stage uses one store, and a game may use the arena in one stage and the
+ECS in another. Kits name neither (ADR-0189 §4): a kit's struct is a
+field of an arena struct or a component as it is, so moving a stage
+between them rewrites the stage's own steps as systems, and nothing of
+the kits.

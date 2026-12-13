@@ -64,6 +64,10 @@ name = "shuyi_procgen"
 text = "a module: maps made from a seed for grid games, value and gradient noise with octaves in integers, the same on every target"
 
 [[crate]]
+name = "shuyi_ecs"
+text = "a module: an ECS a stage keeps its things in, beside the default arena: entities, components as plain structs, queries, resources, change detection, commands and a deterministic schedule"
+
+[[crate]]
 name = "shuyi_sound"
 text = "decoded sound, its WAV, Ogg Vorbis, FLAC and MP3 adapters and an integer mixer, which only the backend of `shuyi-app`'s `in-house-sound` feature plays through yet"
 

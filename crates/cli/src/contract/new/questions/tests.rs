@@ -322,7 +322,7 @@ fn the_github_questions_are_listed_after_the_wizards_with_the_agents_field() {
 
 /// The flags that answer the wizard's questions but the name's (which
 /// [`Scratch::run`] gives) and the examples'.
-const WIZARD: [&str; 12] = [
+const WIZARD: [&str; 14] = [
     "--id",
     "com.example.moon-garden",
     // The id: the same as none, but given, so not asked.
@@ -334,6 +334,8 @@ const WIZARD: [&str; 12] = [
     "none",
     "--scripting",
     "none",
+    "--state",
+    "plain",
     "--targets",
     "desktop,web",
 ];

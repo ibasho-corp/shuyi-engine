@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["2107", "2220", "2907"]
+blocked_by: ["2107", "2179", "2220", "2907"]
 nick_input: none
 completed:
 ---
@@ -21,7 +21,7 @@ loading keeps entity ids, "useful for save games"; instancing makes
 linked copies with new ids (prefabs); changes to scene files apply to
 running apps.
 
-2107's `World` already dumps to RON and loads back. This ticket makes
+2179's `World` dumps to RON and loads back (2107 split it off). This ticket makes
 that an asset kind with a format, as ADR-0007 asks of every kind:
 standard text first, an optimized form derived and tested equal.
 
@@ -81,7 +81,7 @@ None.
   at its id. A scene keeps the live ids, not the allocator's free slots
   and generations, so a world loaded from a scene spawns its next entity
   at another id than the world that saved it. **So a save goes through
-  `World::dump()`** (2107), which holds the allocator, through
+  `World::dump()`** (2179), which holds the allocator, through
   `Storage` as saves are today in `shuyi_core::save`, and the module
   docs say why.
 - **Instancing gives new ids:** `scene.instance(&mut World) ->
@@ -130,7 +130,7 @@ None.
 ## Implementation steps
 
 1. Read ADR-0189 §3 and §6 and its sketches (`scene_file.rs`,
-   `registry.rs`, `scenes_ecs_only.rs`), 2107's dump and load, 2220's
+   `registry.rs`, `scenes_ecs_only.rs`), 2179's dump and load, 2220's
    `Hot`, ADR-0023 and ADR-0084.
 2. Write `SceneRegistry`, the format and its errors.
 3. Write saving, loading with ids, and instancing with remapping.
