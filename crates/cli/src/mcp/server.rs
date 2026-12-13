@@ -184,6 +184,11 @@ pub struct Server<'a> {
     workspaces: BTreeMap<PathBuf, Option<PathBuf>>,
     /// The projects' own servers, by workspace.
     forwarded: BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+    /// Which server each workspace runs now, counted as they are started:
+    /// a call sent to one that was replaced since is answered by none.
+    instances: BTreeMap<PathBuf, u64>,
+    /// How many of the projects' own servers it has started.
+    started: u64,
     /// The workspace whose server runs the session's game, if not this
     /// server.
     session_at: Option<PathBuf>,
@@ -261,6 +266,9 @@ struct Away {
     /// The id it was sent under ([`Forward::send`]); none until the server
     /// is ready.
     id: Option<u64>,
+    /// Which of the workspace's servers it was sent to (its count among
+    /// those started): only that one answers it.
+    instance: Option<u64>,
     /// When it is the engine-moved restart's call to a fresh server of the
     /// server's own workspace: this server's own answer and picture, which
     /// it answers if that one doesn't start.
@@ -284,6 +292,7 @@ impl Away {
             }),
             token,
             id: None,
+            instance: None,
             fallback: None,
         }
     }
@@ -324,19 +333,32 @@ fn progress_token(params: &Value) -> Option<Value> {
         .cloned()
 }
 
+/// The servers of the projects' workspaces, and which instance each is
+/// ([`Server`]'s `instances`).
+type Servers<'s, 'a> = (
+    &'s mut BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+    &'s BTreeMap<PathBuf, u64>,
+);
+
 /// The response of `away`'s server to its call, once it has come, or why
 /// there is none: none while that server builds or works. The call is
 /// sent once the server is ready; to a server that only answers as it
-/// waits, it is made then if `may_wait`.
-fn poll_away<'a>(
-    forwarded: &mut BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+/// waits, it is made then if `may_wait`. A call sent to a server since
+/// replaced is answered by none: the replacement's ids are its own.
+fn poll_away(
+    servers: Servers<'_, '_>,
     away: &mut Away,
     may_wait: bool,
 ) -> Option<Result<Value, String>> {
+    let (forwarded, instances) = servers;
+    let now = instances.get(&away.workspace).copied();
     let Some(server) = forwarded.get_mut(&away.workspace) else {
         return Some(Err(NOT_RUNNING.to_owned()));
     };
     if let Some(id) = away.id {
+        if away.instance != now {
+            return Some(Err(NOT_RUNNING.to_owned()));
+        }
         return server.response(id);
     }
     if let Err(why) = server.ready(false)? {
@@ -345,6 +367,7 @@ fn poll_away<'a>(
     match server.send("tools/call", &away.params) {
         Ok(Some(id)) => {
             away.id = Some(id);
+            away.instance = now;
             server.response(id)
         }
         Ok(None) if may_wait => Some(server.request("tools/call", &away.params)),
@@ -481,6 +504,8 @@ impl<'a> Server<'a> {
             folder: None,
             workspaces: BTreeMap::new(),
             forwarded: BTreeMap::new(),
+            instances: BTreeMap::new(),
+            started: 0,
             session_at: None,
             follow: None,
             listing: None,
@@ -584,9 +609,9 @@ impl<'a> Server<'a> {
             "notifications/cancelled" => {
                 let ended = &params["requestId"];
                 self.subscriptions.retain(|id| id != ended);
-                // A call answered later is stopped as its task would be.
+                // A call answered later is stopped, and nothing else.
                 if let Some(task) = self.tasks.answering_call(ended) {
-                    self.cancel(&task);
+                    self.cancel_call(&task);
                 }
                 Vec::new()
             }
@@ -926,8 +951,10 @@ impl<'a> Server<'a> {
     /// Whether the server of `workspace` answers a task's call now: a
     /// request to it would wait until the call ends.
     fn answers_a_task(&self, workspace: &Path) -> bool {
+        let now = self.instances.get(workspace).copied();
         self.tasks.works().any(|work| {
-            matches!(work, Work::There(away) if away.workspace == workspace && away.id.is_some())
+            matches!(work, Work::There(away)
+                if away.workspace == workspace && away.id.is_some() && away.instance == now)
         })
     }
 
@@ -1072,7 +1099,8 @@ impl<'a> Server<'a> {
             workspace = self.forward_to(root)?;
         }
         let mut away = Away::new(workspace, op, arguments);
-        Some(match poll_away(&mut self.forwarded, &mut away, false) {
+        let servers = (&mut self.forwarded, &self.instances);
+        Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
             None => State::Working(Work::There(away)),
         })
@@ -1095,7 +1123,8 @@ impl<'a> Server<'a> {
                     reply.map(Replied::Host)
                 }
                 Some(Work::There(away)) => {
-                    poll_away(&mut self.forwarded, away, true).map(Replied::Server)
+                    let servers = (&mut self.forwarded, &self.instances);
+                    poll_away(servers, away, true).map(Replied::Server)
                 }
                 None => None,
             };
@@ -1130,7 +1159,7 @@ impl<'a> Server<'a> {
         };
         let mut away = Away::new(workspace, op, &arguments);
         away.fallback = Some((answer, png));
-        match poll_away(&mut self.forwarded, &mut away, false) {
+        match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
             None => State::Working(Work::There(away)),
         }
@@ -1140,8 +1169,27 @@ impl<'a> Server<'a> {
     /// (the game's tool program and its build are killed), or the server
     /// that answers it, which is started again on the next call.
     fn cancel(&mut self, id: &str) {
-        if let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled) {
+        if let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled)
+            && (away.id.is_none() || away.instance == self.instances.get(&away.workspace).copied())
+        {
             self.lost(&away.workspace);
+        }
+    }
+
+    /// Stops the call answered later that task `id` answers, which its
+    /// client cancelled (`notifications/cancelled`), and only it: its host
+    /// is dropped, or the server that answers it told to stop that request
+    /// alone, so its other calls go on. A server still building for it
+    /// goes on building for the next.
+    fn cancel_call(&mut self, id: &str) {
+        let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled) else {
+            return;
+        };
+        let now = self.instances.get(&away.workspace).copied();
+        if let (Some(sent), true) = (away.id, away.instance == now)
+            && let Some(server) = self.forwarded.get_mut(&away.workspace)
+        {
+            server.cancel(sent);
         }
     }
 
@@ -1169,6 +1217,7 @@ impl<'a> Server<'a> {
         // `docs_at` stays: until the next call starts that server again and
         // it is ready, the server answers the skills itself.
         self.forwarded.remove(workspace);
+        self.instances.remove(workspace);
         if self.session_at.as_deref() == Some(workspace) {
             self.session_at = None;
         }
@@ -1194,7 +1243,11 @@ impl<'a> Server<'a> {
                 answered
             }
             Err(why) => {
-                self.lost(&away.workspace);
+                // A server since replaced is the replacement's to lose.
+                let now = self.instances.get(&away.workspace).copied();
+                if away.id.is_none() || away.instance == now {
+                    self.lost(&away.workspace);
+                }
                 let (answer, png) = match away.fallback {
                     Some((answer, png)) => {
                         self.restarted = false;
@@ -1230,6 +1283,8 @@ impl<'a> Server<'a> {
             let (words, run_in) = super::forward::words(root, &workspace)?;
             let server = self.forwarding.as_ref()?.spawn(&words, &run_in);
             self.forwarded.insert(workspace.clone(), server);
+            self.started += 1;
+            self.instances.insert(workspace.clone(), self.started);
         }
         Some(workspace)
     }

@@ -160,11 +160,20 @@ Deviations:
 - A `start` answered later that a later `start` replaces is answered
   then, `SH0002` saying so (CodeRabbit on #935): with no task to read
   `cancelled` from, its caller would otherwise wait for good.
-- A call answered later stops on `notifications/cancelled`. The ticket
-  leaves cancel out, but a call that no longer blocks the server would
-  otherwise be one nothing could stop; task cancel is unchanged.
+- A forwarded call is bound to the instance of the project's own server
+  it was sent to: one sent to a server since replaced fails, and never
+  reads the new server's reply (whose ids count from the same number),
+  and its failure or cancel leaves the new server running (CodeRabbit on
+  #935; forwarded tasks had this before, calls answered later would have
+  got it).
+- A call answered later stops on `notifications/cancelled`, and only
+  it: a forwarded one is cancelled in its server, which runs on for the
+  others (`Forward::cancel`). The ticket leaves cancel out, but a call
+  that no longer blocks the server would otherwise be one nothing could
+  stop; task cancel is unchanged (`tasks/cancel` still stops a
+  forwarded task's server).
 
-Size: 1,887 counted lines, not split: the parts read one shape, the
+Size: 2,053 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written

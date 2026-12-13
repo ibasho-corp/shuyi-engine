@@ -942,3 +942,64 @@ fn starts_answer_says_how_long_its_build_took_and_whether_it_was_cold() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_call_sent_to_a_projects_server_since_replaced_reads_no_reply_of_the_new_one() {
+    let own = scratch("tasks-away-replaced-own", GAME);
+    let theirs = scratch("tasks-away-replaced-theirs", THEIRS);
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.answers.set(false);
+    let answers = Rc::clone(&workspaces.answers);
+    let asked = Rc::clone(&workspaces.asked);
+    let (mut server, project) = forwards(&own, &theirs, &Gate::open(), workspaces);
+    tasked_call(&mut server, "playtest", &project);
+    tasked_call(&mut server, "verify", &project);
+    // Cancelling the second stops that server, and a third call starts a
+    // new one, which numbers its requests from the same id.
+    cancel(&mut server, "shuyi-2");
+    tasked_call(&mut server, "bake", &project);
+    assert_eq!(asked.spawned.borrow().len(), 2);
+    answers.set(true);
+    // The first was sent to the server that stopped: no reply of the new
+    // one is its.
+    let first = got(&mut server, "shuyi-1");
+    assert_eq!(first["status"], "completed", "{first}");
+    assert_eq!(first["result"]["isError"], true, "{first}");
+    assert_eq!(first["result"]["structuredContent"]["op"], "playtest");
+    let third = got(&mut server, "shuyi-3");
+    assert_eq!(
+        third["result"]["structuredContent"]["op"], "bake",
+        "{third}"
+    );
+    assert_eq!(third["result"]["structuredContent"]["by"], "forwarded");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
+fn a_client_cancelling_a_forwarded_call_answered_later_stops_that_call_alone() {
+    let own = scratch("tasks-away-call-cancel-own", GAME);
+    let theirs = scratch("tasks-away-call-cancel-theirs", THEIRS);
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.answers.set(false);
+    let dropped = Rc::clone(&workspaces.dropped);
+    let asked = Rc::clone(&workspaces.asked);
+    let (mut server, project) = forwards(&own, &theirs, &Gate::open(), workspaces);
+    let call = json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+        "params": { "name": "autobalance", "arguments": project, "_meta": { "progressToken": "a" } } });
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
+    assert_eq!(names(&asked), ["autobalance"]);
+    // Its own progress token goes with it, not the client's.
+    let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
+        "params": { "requestId": 5 } });
+    assert_eq!(all_handled(&mut server, &cancel), Vec::<Value>::new());
+    // That request is cancelled there; the server runs on for the others.
+    assert_eq!(*asked.cancelled.borrow(), [7]);
+    assert_eq!(dropped.get(), 0);
+    assert_eq!(polled(&mut server), Vec::<Value>::new());
+    let again = called(&mut server, "check", &project);
+    assert_eq!(again["structuredContent"]["by"], "forwarded", "{again}");
+    assert_eq!(asked.spawned.borrow().len(), 1, "the same server");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
