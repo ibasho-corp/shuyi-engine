@@ -223,9 +223,9 @@ Deviations:
 - `check_rows` in `golden_tests.rs` passed clippy's 100 lines with the new
   row: the cinematic's and the sequence's rows moved to
   `check_story_rows`.
-- The size: 1,449 counted lines, past the 900 planned;
-  the clean split would have been the graph checks (cycles and depth)
-  apart from the per-step checks.
+- The size grew past the 900 planned with the review's fixes and the
+  tests CI's mutants asked for; the clean split would have been the graph
+  checks (cycles and depth) apart from the per-step checks.
 
 Searched the game for `shuyi_assets::sequence` and `SequenceFile`
 (`gh search code --repo ibasho-corp/visions-of-shuyi`): no hit. An
@@ -235,6 +235,7 @@ Book: `rules-as-commands.md`'s *Scenes that wait* shows a file and what
 `check` refuses.
 Skills: `shuyi-dialogue`'s *A scene inside a sequence* shows a file and
 its loading.
+Size: 1,507 counted lines, the last 60 the tests CI's mutation run asked for on code already finished and tested in this PR (work-ticket §3: finished and tested work lands with a `Size:` line)
 Follow-ups: 3819 (`ron_text` reads `r#steps` as a raw string, so a file written so keeps no step lines)
 Coordinated: told 3785, 3772, 3774, 2419, 2643, 2171, 3370, 3773, 2177, 2107, 3296 (`[shuyi-intent]`).
 Coordinated: 2177 (#923 adds a book section and a skill section right after this PR's sequence sections; whichever lands second resolves the seam. Its quest format moved to 2180, which adds its rows after these)
