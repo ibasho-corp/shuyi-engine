@@ -1202,3 +1202,24 @@ fn a_new_storage_works_out_the_layout_again_unless_the_game_set_it() {
     let c = c.with_storage(Box::new(MemoryStorage::new()));
     assert_eq!(c.layout(), Some(LEFT_HANDED), "after a choice");
 }
+
+/// A profile with no layout of its own keeps the one in use when the
+/// game's default moves (a short-path game's keymap file reordered), while
+/// the keymap file still has it.
+#[test]
+fn a_moved_default_leaves_the_layout_in_use() {
+    let mut toy = Toy::new();
+    toy.default_layout = Some(LEFT_HANDED);
+    let mut c = Ctx::new(toy)
+        .unwrap()
+        .with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED));
+    c.game.default_layout = Some(RIGHT_HANDED);
+    c.refresh_keymap();
+    assert_eq!(c.layout(), Some(LEFT_HANDED));
+    assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+    // A profile switched to takes the new default.
+    let mei = c.add_profile("Mei").unwrap();
+    c.switch_profile(mei).unwrap();
+    assert_eq!(c.layout(), Some(RIGHT_HANDED));
+}

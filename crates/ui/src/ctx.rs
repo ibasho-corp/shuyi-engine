@@ -1205,8 +1205,9 @@ impl<G: GameData> Ctx<G> {
     /// ([`GameData::keymap_def`]), such as a console's own buttons. A layout
     /// that came from the profile is worked out again
     /// ([`resolve_layout`](Self::resolve_layout)), so one the keymap file
-    /// gets back is used again; one the game set that the file no longer
-    /// has gives way to the profile's.
+    /// gets back is used again; with none chosen or saved, the one in use
+    /// stays while the file has it, even if the default moved. One the game
+    /// set that the file no longer has gives way to the profile's.
     pub fn refresh_keymap(&mut self) {
         let def = self.game.keymap_def();
         let gone = self.layout.is_some_and(|l| !def.has_layout(l));
@@ -1876,19 +1877,23 @@ impl<G: GameData> Ctx<G> {
     /// [default](GameData::default_layout), else none (the layout picker's
     /// keys).
     fn resolve_layout(&mut self) {
+        // A new profile: the one in use before is not its own.
+        self.layout = None;
         self.layout_from = LayoutFrom::Profile;
         self.refresh_keymap();
     }
 
     /// The profile's layout that the keymap file has: its chosen one, else
-    /// the one saved in its storage, else the game's
+    /// the one saved in its storage, else the one in use, else the game's
     /// [default](GameData::default_layout), else none.
     fn profile_layout(&self) -> Option<Layout> {
         let def = self.game.keymap_def();
+        let has = |l: &Layout| def.has_layout(*l);
         self.settings
             .layout()
-            .filter(|l| def.has_layout(*l))
+            .filter(has)
             .or_else(|| self.saved_layout())
+            .or_else(|| self.layout.filter(has))
             .or_else(|| self.default_layout())
     }
 

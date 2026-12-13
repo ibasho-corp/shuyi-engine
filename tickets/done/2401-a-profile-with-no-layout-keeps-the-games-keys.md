@@ -103,8 +103,9 @@ None.
   are the profile's, not the game's), so a launch opens where a
   switch would (CodeRabbit on #899). A private `LayoutFrom` in `Ctx`
   says which. `Ctx::refresh_keymap` works a profile's layout out again
-  (its chosen one, else the one in its storage, else the default, else
-  none, each only if the keymap file has it), and replaces a layout the
+  (its chosen one, else the one in its storage, else the one in use,
+  else the default, else none, each only if the keymap file has it: a
+  reordered file doesn't move a profile off the layout it plays with), and replaces a layout the
   game set that the file no longer has the same way: a watched keymap
   edit never leaves a short-path game with no keys, and a layout back in
   the file is used again (CodeRabbit on #899).
@@ -123,7 +124,8 @@ Follow-ups: none
 Coordinated: 2334 (#905 adds `GameData::fonts` and `Toy::fonts` to the same files, placed apart from `default_layout`; whichever lands second merges main and keeps both)
 Guard: `a_profile_with_no_layout_keeps_the_games_default`,
 `a_default_layout_the_keymap_lacks_is_ignored`,
-`a_new_storage_works_out_the_layout_again_unless_the_game_set_it`
+`a_new_storage_works_out_the_layout_again_unless_the_game_set_it`,
+`a_moved_default_leaves_the_layout_in_use`
 (crates/ui/src/ctx/tests.rs)
 and `a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout`,
 `a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first`
