@@ -72,8 +72,10 @@ another version reads why it is refused.
   refused before it is applied (`CommandError::TooLarge`), so a move never
   reaches some peers and not others. `Transport` gains a provided
   `max_message`, `None` by default; the in-memory network and the
-  WebSocket client say theirs. A send that fails as too long anyway, on a
-  transport that doesn't say, still stops the match.
+  WebSocket client say theirs, and a limit stays the same while its
+  transport lives. A command that doesn't encode is refused the same way
+  (`CommandError::Unencodable`). A send that fails as too long anyway, on
+  a transport that doesn't say, still stops the match.
 - All messages go on the `Reliable` channel.
 
 ### 3. The handshake, and coming back

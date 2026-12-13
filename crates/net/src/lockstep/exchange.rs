@@ -7,7 +7,7 @@ use serde::de::DeserializeOwned;
 use shuyi_core::StateHash;
 
 use super::wire::Message;
-use super::{Broken, Desync, Hello, Parted, Played, Seat, Setup, Stop};
+use super::{Broken, Desync, Hello, Parted, Played, Seat, Setup, Stop, WireError};
 use crate::transport::{Channel, NetEvent, PeerId, SendError, Transport};
 
 /// The most turns a peer's message may run ahead of the next one this end
@@ -148,26 +148,17 @@ where
         self.heard_from.len() + 1 >= usize::from(self.setup.seats()) && self.turn() >= self.heard
     }
 
-    /// How long the message of this end's next turn of `command` could be,
-    /// when it is longer than `transport` carries: its length and the most
-    /// the transport takes. A turn's number and hash are taken at their
-    /// longest, so a command that fits now fits at any turn, and in a
-    /// catch-up (`Past` is as long as `Turn`).
-    pub fn too_long<T: Transport + ?Sized>(
-        &self,
-        transport: &T,
-        command: &C,
-    ) -> Option<(usize, usize)> {
-        let max = transport.max_message()?;
+    /// The length of the message of this end's next turn of `command`, at
+    /// its longest (its number and hash at their largest, so a command that
+    /// fits now fits at any turn, and in a catch-up: `Past` is as long as
+    /// `Turn`); or why the command doesn't encode.
+    pub fn turn_len(&self, command: &C) -> Result<usize, WireError> {
         let played = Played::new(self.setup.seat(), command.clone(), StateHash(u64::MAX));
-        let len = Message::Turn {
+        let turn = Message::Turn {
             turn: u32::MAX,
             played,
-        }
-        .encode()
-        .ok()?
-        .len();
-        (len > max).then_some((len, max))
+        };
+        turn.encode().map(|bytes| bytes.len())
     }
 
     /// What this end says first on a link, now.

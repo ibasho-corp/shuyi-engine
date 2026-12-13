@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use shuyi_core::{HashError, StateHash, TurnRules, state_hash};
 
-use super::{Desync, Exchange, Parted, Played, Seat, Setup, Stop};
+use super::{Desync, Exchange, Parted, Played, Seat, Setup, Stop, WireError};
 use crate::transport::{PeerId, Transport};
 
 /// A game's rules played in lockstep with its peers (the
@@ -167,7 +167,13 @@ where
         if !self.exchange.caught_up() {
             return Err(CommandError::Waiting);
         }
-        if let Some((len, max)) = self.exchange.too_long(transport, &command) {
+        let len = self
+            .exchange
+            .turn_len(&command)
+            .map_err(CommandError::Unencodable)?;
+        if let Some(max) = transport.max_message()
+            && len > max
+        {
             return Err(CommandError::TooLarge { len, max });
         }
         let events = self.rules.apply(&command).map_err(CommandError::Refused)?;
@@ -249,6 +255,8 @@ pub enum CommandError<E> {
     Waiting,
     /// The rules refused the command, and why.
     Refused(E),
+    /// It doesn't encode (its `Serialize` refused): it is played nowhere.
+    Unencodable(WireError),
     /// Its message is longer than the transport carries
     /// ([`Transport::max_message`]): it is played nowhere, so it never
     /// reaches some peers and not others.
@@ -271,6 +279,7 @@ impl<E: fmt::Display> fmt::Display for CommandError<E> {
             Self::NotYourTurn { moving } => write!(f, "it is {moving}'s turn"),
             Self::Waiting => f.write_str("it hasn't caught up with its peers yet"),
             Self::Refused(error) => write!(f, "the rules refused it: {error}"),
+            Self::Unencodable(error) => write!(f, "it doesn't encode: {error}"),
             Self::TooLarge { len, max } => {
                 write!(
                     f,
@@ -291,6 +300,7 @@ mod tests {
     use shuyi_core::{ContentHash, Made};
 
     use super::*;
+    use crate::lockstep::wire::Message;
     use crate::{MemoryEndpoint, MemoryNetwork};
 
     /// A count two seats take turns adding one to, whose state won't hash
@@ -414,9 +424,82 @@ mod tests {
         assert_eq!(step(&mut net, &mut ends), [Vec::<u8>::new(), vec![1]]);
     }
 
+    /// A command that won't serialize.
+    #[derive(Debug, Clone, PartialEq)]
+    struct Mute;
+
+    impl Serialize for Mute {
+        fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
+            Err(S::Error::custom("mute"))
+        }
+    }
+
+    impl<'de> serde::Deserialize<'de> for Mute {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            <()>::deserialize(deserializer).map(|()| Self)
+        }
+    }
+
+    /// A count any command of [`Mute`] adds one to, seat 0's to play.
+    #[derive(Debug, Clone, PartialEq, Serialize)]
+    struct Silent(u8);
+
+    impl TurnRules for Silent {
+        type Command = Mute;
+        type Event = u8;
+        type Error = &'static str;
+        type Outcome = ();
+
+        fn check(&self, _: &Mute) -> Result<(), &'static str> {
+            Ok(())
+        }
+
+        fn apply(&mut self, _: &Mute) -> Result<Vec<u8>, &'static str> {
+            self.0 += 1;
+            Ok(vec![self.0])
+        }
+
+        fn legal_commands(&self) -> Vec<Mute> {
+            vec![Mute]
+        }
+
+        fn outcome(&self) -> Option<()> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_command_that_doesnt_encode_is_refused_before_it_is_applied() {
+        let mut net = MemoryNetwork::new();
+        let setup = Setup::new(Made::new("silent", ContentHash(1)), 3);
+        let session = |seat| {
+            let setup = setup.clone().with_seat(Seat(seat));
+            LockstepSession::new(Silent(0), setup, |_| Seat(0)).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (mut a, mut b) = (net.endpoint(), net.endpoint());
+        let (mut x, mut o) = (session(0), session(1));
+        net.connect(a.id(), b.id());
+        for _ in 0..2 {
+            net.step();
+            x.update(&mut a);
+            o.update(&mut b);
+        }
+        assert!(x.my_turn());
+        match x.command(&mut a, Mute) {
+            Err(CommandError::Unencodable(error)) => {
+                assert!(error.reason.contains("mute"), "{error}");
+            }
+            other => panic!("not refused as unencodable: {other:?}"),
+        }
+        assert_eq!((x.rules(), x.turn(), x.stop()), (&Silent(0), 0, None));
+    }
+
     #[test]
     fn each_command_error_says_why() {
-        let cases: [(CommandError<&str>, &str); 6] = [
+        let wire = Message::<u8>::decode(b"Hello").unwrap_err();
+        let unencodable = format!("it doesn't encode: {wire}");
+        let cases: [(CommandError<&str>, &str); 7] = [
+            (CommandError::Unencodable(wire), &unencodable),
             (CommandError::Stopped, "the session stopped"),
             (
                 CommandError::NotYourTurn { moving: Seat(1) },

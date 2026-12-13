@@ -287,7 +287,9 @@ Deviations:
   would tell, and a command longer than the transport carries is refused
   before it is applied (`CommandError::TooLarge`), for which `Transport`
   gains a provided `max_message` (`None` by default; `MemoryNetwork`'s and
-  the WebSocket client's say theirs).
+  the WebSocket client's say theirs, fixed while the transport lives); a
+  command that doesn't encode is refused the same way
+  (`CommandError::Unencodable`).
 - CI's mutants found 39 the tests didn't kill, most in code only doc tests
   reached (cargo-mutants runs none): unit tests now cover the debug
   channel, the test game, the getters and each error's text, and the
@@ -306,7 +308,7 @@ relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
 client reaches a server, not a peer. Today lockstep plays in tests, over
 the in-memory network.
 
-Size: 4,683 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
+Size: 4,763 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
 
 Follow-ups: 2643, 2644
 
