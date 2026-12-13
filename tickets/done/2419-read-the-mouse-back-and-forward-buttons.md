@@ -120,12 +120,15 @@ None.
   (`shuyi_mouse_pressed`, `_released`, `_down`). Its Rust side is
   `crates/app/src/pointer/web.rs`; `index.html` loads it beside
   `gamepad.js`, `SHELL` and `SHELL_NOTICES` list it as the engine's,
-  `WORKAROUNDS.md` has its row, and `web.rs`' tests compare its functions,
-  its version and its place in the page.
+  `WORKAROUNDS.md` and `tools/export-check/web.txt` have its row, and
+  `web.rs`' tests compare its functions, its version and its place in the
+  page. Losing the page's focus lets a held button go, since its release
+  may never come.
 - **Windows:** `crates/app/src/pointer/windows.rs`' `SideButtons::next` is
   the pure rule (a press is down now and not at the last read, or the low
   bit; a tap between reads is a press and a release; unfocused, both are
-  up), tested on every host; `read` asks `GetAsyncKeyState` for
+  up, and a button held while unfocused stays up until let go, so a press
+  begun in another window is never the game's), tested on every host; `read` asks `GetAsyncKeyState` for
   `VK_XBUTTON1` and `VK_XBUTTON2` every frame, focused or not, so a click
   in another window is no tap once the focus is back.
 - Both put their masks in bits 2 and 3 of the `Reading`'s `other_*`
@@ -143,7 +146,7 @@ None.
   - the desktop build on Windows 11: a real `XBUTTON1` down and up sent
     with `SendInput` over the window, on the Options screen, took the game
     back to the title.
-- `tools/web-check/js-tests/index.html` has four `mouse:` cases, run by
+- `tools/web-check/js-tests/index.html` has five `mouse:` cases, run by
   hand in the Chromium pane from a copy of the shell (playwright isn't
   installed here; CI's `js-tests` runs them).
 
@@ -151,6 +154,11 @@ Deviations:
 - `pointer::read()` became `PointerReader::read(&mut self, focused)`: the
   reader keeps Windows' last state, as the ticket's Scope says, and a
   method keeps it there with no second piece of state in the backend.
+- ADR-0213 is left as accepted: its point 4 still says the side buttons
+  are read nowhere yet, naming this ticket; the book, the skill and
+  `pointer.rs` say where they are read now. An accepted ADR is never
+  rewritten (`.coderabbit.yaml`'s rule for `docs/adr/`), though the
+  ticket's step 4 asked for a sentence there.
 - The skill `shuyi-input` gained one sentence (the side buttons go down
   only on the web and Windows, so bind another key too), and
   `crates/cli/web/README.md` a section for `mouse.js`, as each plugin has.

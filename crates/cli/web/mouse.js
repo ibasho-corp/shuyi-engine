@@ -53,6 +53,14 @@
             released |= bit;
             down &= ~bit;
         });
+        // A release while the page is away (another tab, another window)
+        // may never come: losing the focus lets every button go, so its hold
+        // ends and the next press counts. A press not yet asked for stays,
+        // a tap.
+        window.addEventListener("blur", function () {
+            released |= down;
+            down = 0;
+        });
     }
 
     function register_plugin(importObject) {

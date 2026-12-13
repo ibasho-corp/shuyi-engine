@@ -400,6 +400,20 @@
     same(mouse.shuyi_mouse_down(), 0, "nothing down");
   });
 
+  test("mouse: losing the focus lets a held button go", function () {
+    mouse_event(glcanvas, "mousedown", 3);
+    same(mouse.shuyi_mouse_pressed(), 1, "back pressed");
+    window.dispatchEvent(new FocusEvent("blur"));
+    same(mouse.shuyi_mouse_down(), 0, "nothing down");
+    same(mouse.shuyi_mouse_released(), 1, "back released");
+    window.dispatchEvent(new FocusEvent("blur"));
+    same(mouse.shuyi_mouse_released(), 0, "released once");
+    mouse_event(glcanvas, "mousedown", 3);
+    same(mouse.shuyi_mouse_pressed(), 1, "the next press counts");
+    mouse_event(glcanvas, "mouseup", 3);
+    same(mouse.shuyi_mouse_released(), 1, "and its release");
+  });
+
   test("mouse: other buttons, and a press off the canvas, are not read", function () {
     for (var button = 0; button < 3; button++) {
       mouse_event(glcanvas, "mousedown", button);
