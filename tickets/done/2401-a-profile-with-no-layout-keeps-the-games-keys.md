@@ -115,6 +115,7 @@ None.
   'default_layout'`: no hit), so nothing in it changes.
 
 Follow-ups: none
+Coordinated: 2334 (#905 adds `GameData::fonts` and `Toy::fonts` to the same files, placed apart from `default_layout`; whichever lands second merges main and keeps both)
 Guard: `a_profile_with_no_layout_keeps_the_games_default`,
 `a_default_layout_the_keymap_lacks_is_ignored`,
 `a_new_storage_works_out_the_layout_again_unless_the_game_set_it`
