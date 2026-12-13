@@ -234,8 +234,8 @@ pub trait GameData: Debug + Sized + 'static {
     }
 
     /// The layout used whenever the profile in use has none of its own: at
-    /// start, and after a switch to a profile that never chose one (ticket
-    /// 2401). It is used, not chosen: it isn't saved into the profile's
+    /// start, and after a switch to a profile that never chose one. It is
+    /// used, not chosen: it isn't saved into the profile's
     /// settings. A layout its keymap file lacks is ignored. By default
     /// `None`: a game with a layout picker opens it
     /// ([`GameHooks::first_key`](crate::GameHooks::first_key)) until the
@@ -1757,7 +1757,9 @@ impl<G: GameData> Ctx<G> {
     /// installs its own), loads the profiles from it ([`profiles::load`]:
     /// the last one used, the first made on a first launch, a player's
     /// keys from before profiles moved into it) and that profile's key
-    /// bindings and settings.
+    /// bindings and settings. A game with a
+    /// [default layout](GameData::default_layout) still in use switches to
+    /// the layout the profile saved, if it saved one.
     #[must_use]
     pub fn with_storage(mut self, mut storage: Box<dyn Storage>) -> Self {
         let old_keys = self.game.keys_before_profiles();
@@ -1771,6 +1773,13 @@ impl<G: GameData> Ctx<G> {
         self.profiles = profiles;
         self.load_player_keys();
         self.load_settings();
+        // The profile's own layout, saved, replaces the game's default.
+        if let Some(saved) = self.settings.layout()
+            && self.default_layout().is_some()
+            && self.layout == self.default_layout()
+        {
+            self.use_layout(saved);
+        }
         if self.debug_tools {
             self.load_debug_view();
         }

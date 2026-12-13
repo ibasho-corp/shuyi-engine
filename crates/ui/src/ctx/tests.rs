@@ -1140,6 +1140,13 @@ fn a_profile_with_no_layout_keeps_the_games_default() {
     c.switch_profile(ProfileId::FIRST).unwrap();
     assert_eq!(c.layout(), Some(RIGHT_HANDED));
     assert_eq!(c.keymap, c.keymap_for(RIGHT_HANDED));
+    // A launch on it opens in the layout it saved, not the default.
+    let storage = core::mem::take(&mut c.storage).into_computer();
+    let mut toy = Toy::new();
+    toy.default_layout = Some(LEFT_HANDED);
+    let again = Ctx::new(toy).unwrap().with_storage(storage);
+    assert_eq!(again.layout(), Some(RIGHT_HANDED));
+    assert_eq!(again.keymap, again.keymap_for(RIGHT_HANDED));
 }
 
 /// A default layout the keymap file lacks is no default: the layout
