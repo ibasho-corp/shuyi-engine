@@ -5,6 +5,7 @@
 //! keeps the actions held as it went down, and neither a mouse button nor
 //! a modifier alone opens the first-key screen.
 
+use shuyi_platform::SystemEvent;
 use shuyi_platform::harness::Harness;
 use shuyi_ui::input::{Chord, Key};
 use shuyi_ui::screens::key_bindings::{KeyBindingsScreen, SlotView};
@@ -136,6 +137,20 @@ fn shift_let_go_and_pressed_again_in_one_frame_still_waits_for_its_key() {
     let names = slot_names(&h);
     assert!(names.iter().any(|n| n == "Shift+z"), "{names:?}");
     assert!(!names.iter().any(|n| n == "Shift"), "{names:?}");
+}
+
+#[test]
+fn shift_let_go_after_the_window_lost_focus_is_not_taken() {
+    let mut h = lobby();
+    h.click_text("Key bindings");
+    h.keys("f");
+    shift_down(&mut h);
+    // A window without focus hears no release: Shift went up and down
+    // again meanwhile, and this release is of a press never heard.
+    h.system(SystemEvent::FocusLost)
+        .system(SystemEvent::FocusGained);
+    shift_up(&mut h);
+    assert!(!slot_names(&h).contains(&"Shift".to_owned()));
 }
 
 #[test]

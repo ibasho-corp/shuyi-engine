@@ -92,6 +92,11 @@ None.
   pending, and binds it plainly when it is let go with no key or modifier
   down after it (a tap within one frame included). A key after it is
   captured as before and drops it; a second modifier takes its place.
+- From review: `released_keys` lists only keys `Game` heard go down
+  (`KeysDown`), leaves out a key pressed again later in its frame, and
+  forgets them on a focus loss and a resume, so a release the screen
+  never saw the press of can't end a capture; the screen also drops its
+  waiting modifier on a resume.
 - ADR-0217 amends ADR-0213 §6. The book's *Rebinding* has the sentence.
 - Unit tests in `key_bindings/tests.rs` (six); the Harness test that
   said a bare Shift never goes in a slot is now the two criteria's tests

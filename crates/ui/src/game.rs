@@ -282,6 +282,8 @@ pub struct Game<G: GameData> {
     pads: PadMerge,
     /// Where the pointer is and what its press began on.
     pointer: Pointer,
+    /// The keys down, bound or not, as this game heard them go down.
+    keys_down: KeysDown,
     ctx: Ctx<G>,
     hooks: GameHooks<G>,
     buffer: GlyphBuffer,
@@ -353,6 +355,7 @@ impl<G: GameData> Game<G> {
             input,
             pads: PadMerge::default(),
             pointer: Pointer::default(),
+            keys_down: KeysDown::default(),
             buffer: GlyphBuffer::with_spec(ctx.console, blank).with_widths(ctx.widths().clone()),
             ctx,
             hooks,
@@ -504,6 +507,17 @@ impl<G: GameData> Game<G> {
     pub fn forget_held_input(&mut self) {
         self.input.release_all();
         self.pointer.forget();
+        self.keys_down.forget();
+    }
+
+    /// In the frame after a resume (`resumed`), lets go of every key and
+    /// button held before the suspend, ahead of the frame's presses: a key
+    /// let go while the game was suspended never came up.
+    fn release_after_resume(&mut self, resumed: bool) {
+        if resumed {
+            self.input.release_all();
+            self.keys_down.forget();
+        }
     }
 
     /// Flips the Fullscreen setting, as a window's own shortcut does. The
@@ -687,11 +701,7 @@ impl<G: GameData> Game<G> {
         // and its modules wait.
         let game_runs = pace == Pace::Step || !self.is_paused();
         let played = if game_runs { dt } else { 0.0 };
-        // A key let go while the game was suspended never came up: let go
-        // of everything held before, ahead of this frame's presses.
-        if resumed {
-            self.input.release_all();
-        }
+        self.release_after_resume(resumed);
         let mut pressed = Vec::new();
         let mut text = Vec::new();
         let mut buttons_down = Vec::new();
@@ -767,6 +777,7 @@ impl<G: GameData> Game<G> {
         let mut actions = self.input.update(dt);
         actions.retain(|&a| !is_pace_action(a));
         let held = self.held();
+        let keys_up = self.keys_down.released(events);
         if game_runs {
             self.modules_before_update(dt);
         }
@@ -792,7 +803,7 @@ impl<G: GameData> Game<G> {
                 .with_presses(downs, ups)
                 .with_typing(pressed, text)
                 .with_buttons(buttons_down, buttons_up)
-                .with_released_keys(released_keys(events))
+                .with_released_keys(keys_up)
                 .with_pad(from_pad)
                 .with_ticks(ticks)
                 .with_resumed(resumed)
@@ -1227,19 +1238,40 @@ fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
 }
 
-/// The keys `events` let go and leave up, in order
-/// ([`FrameInput::released_keys`]): one let go and pressed again later in
-/// the frame ends it held, so it is not among them.
-fn released_keys(events: &[RawInputEvent]) -> Vec<Key> {
-    let mut up = Vec::new();
-    for event in events {
-        match *event {
-            RawInputEvent::Up(key) => up.push(key),
-            RawInputEvent::Down(chord) => up.retain(|&key| key != chord.key),
-            _ => {}
-        }
+/// The keys down, bound or not, as the game heard them go down: what a
+/// key let go is checked against ([`FrameInput::released_keys`]).
+#[derive(Debug, Default)]
+struct KeysDown(Vec<Key>);
+
+impl KeysDown {
+    /// Forgets every key: the window lost focus, or the game was suspended,
+    /// and what went down or up meanwhile never came.
+    fn forget(&mut self) {
+        self.0.clear();
     }
-    up
+
+    /// The keys `events` let go and leave up, in order: only a key heard
+    /// going down counts, and one let go and pressed again later in the
+    /// frame ends it held.
+    fn released(&mut self, events: &[RawInputEvent]) -> Vec<Key> {
+        let mut up = Vec::new();
+        for event in events {
+            match *event {
+                RawInputEvent::Up(key) if self.0.contains(&key) => {
+                    self.0.retain(|&k| k != key);
+                    up.push(key);
+                }
+                RawInputEvent::Down(chord) => {
+                    up.retain(|&k| k != chord.key);
+                    if !self.0.contains(&chord.key) {
+                        self.0.push(chord.key);
+                    }
+                }
+                _ => {}
+            }
+        }
+        up
+    }
 }
 
 fn is_pace_action<A: ActionSet>(action: A) -> bool {

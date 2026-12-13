@@ -213,8 +213,10 @@ impl<A: ActionSet> FrameInput<A> {
     }
 
     /// The keys let go this frame and still up at its end (bound or not;
-    /// mouse buttons and modifiers included): a key let go and pressed
-    /// again within the frame is not among them. For the Key bindings
+    /// mouse buttons and modifiers included), each heard going down first:
+    /// a key let go and pressed again within the frame is not among them,
+    /// nor one that went down before the window lost focus or the game was
+    /// suspended. For the Key bindings
     /// screen, which takes a bare modifier into a slot on its release
     /// (ADR-0217). Anything else reacts to [`released`](Self::released).
     pub fn released_keys(&self) -> &[Key] {

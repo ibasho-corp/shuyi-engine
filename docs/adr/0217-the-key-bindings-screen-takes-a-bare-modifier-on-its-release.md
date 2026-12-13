@@ -29,7 +29,10 @@ a modifier tapped alone from one held for the next key.
    `with_released_keys` beside `with_buttons`. `Game::frame` fills it
    from `RawInputEvent::Up`, leaving out a key pressed again later in the
    frame: it ends the frame held, so a modifier let go and pressed again
-   stays pending, never bound while still down. Like `pressed_chords`,
+   stays pending, never bound while still down. It lists only keys it
+   heard go down, and forgets them when the window loses focus or the
+   game resumes from a suspend, as `InputState::release_all` does the
+   held actions: a release after either never ends a capture. Like `pressed_chords`,
    it is for the key bindings screen; anything else reacts to
    `released()` actions.
 2. **While capturing, a modifier that goes down waits.** Only a press
