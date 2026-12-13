@@ -49,9 +49,11 @@ works the issue with the `work-ticket` skill's *A Crew pin PR*:
    ticket (`tickets/README.md`, *Pull requests*); the section's heading
    says `#0` until the PR has its number.
 
-A pin PR adds nothing to the public API, breaks no ticket command, and
-leaves behind no docs home a rule of `tools/docs-rules.ron` names: CI
-fails each, and such a fix is a ticket's work, which its row adopts.
+A pin PR changes no file beside the pin, the profile and this ledger but
+one a `fixed:` row of its section names, adds nothing to the public API,
+breaks no ticket command, and leaves behind no docs home a rule of
+`tools/docs-rules.ron` names: CI fails each, and such a fix is a ticket's
+work, which its row adopts.
 
 An engine PR that breaks a ticket command the pinned Shuyi Crew reads
 moves the pin in the same PR, to a Shuyi Crew commit that reads the new

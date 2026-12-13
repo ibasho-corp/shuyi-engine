@@ -243,6 +243,19 @@ pub fn check(text: &str, rev: &str, ticket: &dyn Fn(&str) -> bool) -> Vec<String
     errors
 }
 
+/// The decisions of the last section's rows that say `fixed: …`: where a
+/// pin PR names the files it changes beside the pin.
+pub fn fixes(text: &str) -> Vec<String> {
+    let (sections, _) = parse(text);
+    sections.last().map_or_default(|last| {
+        last.rows
+            .iter()
+            .filter(|row| row.decision.contains(FIXED.trim_end()))
+            .map(|row| row.decision.clone())
+            .collect()
+    })
+}
+
 /// The errors of a PR titled `Crew pin: <from> → <to>` against the ledger
 /// `text`: its last section must be that move.
 pub fn check_title(text: &str, from: &str, to: &str) -> Vec<String> {

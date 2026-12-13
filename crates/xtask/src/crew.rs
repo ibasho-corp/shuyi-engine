@@ -235,17 +235,36 @@ pub fn check_ledger(root: &Path) -> Vec<String> {
         .collect()
 }
 
+/// The files a Crew pin PR changes without a row naming them: the pin, the
+/// profile and the ledger.
+const PIN_FILES: &[&str] = &[PIN, "shuyi-crew.ron", LEDGER];
+
 /// The errors of a `Crew pin: <from> → <to>` PR on the repository at
-/// `root`: the ledger's last section must be that move.
-pub fn check_pin_pr(root: &Path, from: &str, to: &str) -> Vec<String> {
+/// `root`, which `changed` these files: the ledger's last section must be
+/// that move, and each file but [`PIN_FILES`] a fix one of its `fixed:`
+/// rows names, so the PR carries nothing a ticket should.
+pub fn check_pin_pr(root: &Path, from: &str, to: &str, changed: &[String]) -> Vec<String> {
     let text = match fs::read_to_string(root.join(LEDGER)) {
         Ok(text) => text,
         Err(e) => return vec![format!("{LEDGER}: {e}")],
     };
-    ledger::check_title(&text, from, to)
+    let mut errors: Vec<String> = ledger::check_title(&text, from, to)
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
-        .collect()
+        .collect();
+    let fixes = ledger::fixes(&text);
+    for file in changed {
+        if !PIN_FILES.contains(&file.as_str())
+            && !fixes.iter().any(|fix| fix.contains(file.as_str()))
+        {
+            errors.push(format!(
+                "a Crew pin PR changes `{file}`, which no `fixed:` row of {LEDGER}'s last section \
+                 names: name it in the row of the Shuyi Crew PR it answers, or make it a \
+                 ticket's work"
+            ));
+        }
+    }
+    errors
 }
 
 /// The ids of every ticket, open or done: the first four characters of each

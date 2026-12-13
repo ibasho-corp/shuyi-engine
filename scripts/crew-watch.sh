@@ -14,6 +14,8 @@
 #   CREW_SHA  the commit Shuyi Crew's release workflow sent (crew#0006), or
 #             empty
 #   RUN_URL   the run, for the issue's last line; may be empty
+#   CREATOR   the login whose issues are the watcher's; by default the
+#             workflow token's, github-actions[bot]
 #
 # Every value comes in through the environment, never into the script.
 set -euo pipefail
@@ -54,13 +56,16 @@ else
 fi
 
 ahead=$(gh api "repos/$crew/compare/$pin...$target" --jq .ahead_by)
-# The watcher's own issues: open, labelled, and carrying its marker, so an
-# issue someone else labelled is never edited or closed. The issues
+# The watcher's own issues: open, labelled, opened by the workflow's token
+# (CREATOR) and carrying its marker, so an issue someone else opened, or
+# labelled, or quoted the marker in, is never edited or closed. The issues
 # endpoint, not `gh issue list`: that reads the search index, which can miss
 # an issue created a moment before, and a second run would open another.
 marker="<!-- crew-pin:v1 "
+creator=${CREATOR:-github-actions[bot]}
 issues=$(gh api --paginate "repos/$GH_REPO/issues?labels=$label&state=open&per_page=100" \
-  --jq ".[] | select(.pull_request | not) | select((.body // \"\") | contains(\"$marker\")) | .number")
+  --jq ".[] | select(.pull_request | not) | select(.user.login == \"$creator\")
+    | select((.body // \"\") | contains(\"$marker\")) | .number")
 open=$(sort -n <<<"$issues")
 issue=$(head -n 1 <<<"$open")
 

@@ -400,16 +400,20 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
                     }
                     _ => Ok(Vec::new()),
                 };
-                // A Crew pin PR's title is its ledger's last move (ticket 3772).
-                if let PrKind::CrewPin { from, to } = &kind {
-                    report
-                        .errors
-                        .extend(crate::crew::check_pin_pr(repo_root, from, to));
-                }
                 match changed {
-                    Ok(changed) => report
-                        .errors
-                        .extend(pr::check_pr(&tickets, &kind, &changed)),
+                    Ok(changed) => {
+                        // A Crew pin PR's title is its ledger's last move,
+                        // and each other file it changes is a fix a row
+                        // names (ticket 3772).
+                        if let PrKind::CrewPin { from, to } = &kind {
+                            report
+                                .errors
+                                .extend(crate::crew::check_pin_pr(repo_root, from, to, &changed));
+                        }
+                        report
+                            .errors
+                            .extend(pr::check_pr(&tickets, &kind, &changed));
+                    }
                     Err(e) => report.errors.push(e),
                 }
             }

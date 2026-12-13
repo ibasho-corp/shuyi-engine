@@ -2214,9 +2214,11 @@ jobs:
           set -o pipefail
           "$CREW" items | tee "$RUNNER_TEMP/items.txt"
           mapfile -t ids < <(awk '{ print $1 }' "$RUNNER_TEMP/items.txt" | head -n 3)
+          # With none ready, the first open tickets: footprint and conflicts
+          # are read either way.
           if [ "${#ids[@]}" -eq 0 ]; then
-            echo "::notice::no ticket is ready: footprint and conflicts not run"
-            exit 0
+            mapfile -t ids < <(ls tickets/open | grep -E '^[0-9]{4}-' | cut -c1-4 | head -n 3)
+            echo "::notice::no ticket is ready: footprint and conflicts run on ${ids[*]}"
           fi
           for id in "${ids[@]}"; do
             echo "::group::footprint $id"

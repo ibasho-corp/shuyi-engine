@@ -193,6 +193,35 @@ fn a_pin_prs_title_is_the_last_sections_move() {
 }
 
 #[test]
+fn a_pin_prs_other_files_are_fixes_its_rows_name() {
+    let scratch = std::env::temp_dir().join(format!("xtask-crew-pin-pr-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&scratch);
+    fs::create_dir_all(scratch.join("docs")).expect("docs");
+    let text = moved("fixed: `crates/xtask/src/tickets/ready.rs` prints the none line alone");
+    fs::write(scratch.join(LEDGER), text).expect("ledger");
+    let files = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
+    let named = files(&[
+        PIN,
+        "shuyi-crew.ron",
+        LEDGER,
+        "crates/xtask/src/tickets/ready.rs",
+    ]);
+    assert_eq!(
+        check_pin_pr(&scratch, "53803847", "92715055", &named),
+        Vec::<String>::new()
+    );
+    let errors = check_pin_pr(
+        &scratch,
+        "53803847",
+        "92715055",
+        &files(&[PIN, "crates/a.rs"]),
+    );
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("`crates/a.rs`"), "{errors:?}");
+    let _ = fs::remove_dir_all(&scratch);
+}
+
+#[test]
 fn the_ledger_of_this_repository_holds() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_eq!(check_ledger(&root), Vec::<String>::new());
