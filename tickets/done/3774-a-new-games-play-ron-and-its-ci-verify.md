@@ -126,3 +126,6 @@ Book: updated, `site/content/learn/book/testing.md`.
 Skills: updated, `shuyi-new-game` and `shuyi-gates`.
 Behaviour: shuyi-cli: `shuyi new` writes a `play.ron` at a new game's root, and the new game's CI and `AGENTS.md` gates run `cargo shuyi verify`.
 Follow-ups: none
+Coordinated: 2107 (#907 changes `plans.golden`'s `shuyi.ron` hashes: whoever lands second merges main and re-blesses it, never hand-merges)
+Coordinated: 2171 (#901 adds its own section to the book's *Testing* page: whoever lands second merges main and keeps both)
+Coordinated: 3772 (its `crew` jobs and this ticket's `templates` job are apart in `.github/workflows/ci.yml`)
