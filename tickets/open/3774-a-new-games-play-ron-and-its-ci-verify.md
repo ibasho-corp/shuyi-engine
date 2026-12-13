@@ -53,6 +53,13 @@ None.
   of YAML. `cargo xtask template-lines` is unaffected; check it.
 - `skills/shuyi-new-game`: a new game's `play.ron`, and the first thing
   to read.
+- **Either order with 3791:** `skills/shuyi-test` says a game's CI runs
+  `verify` from its template. If 3791 is done, it said no template's CI
+  runs `verify` yet: say now that it does. If not, nothing to do (3791
+  drops its interim sentence).
+- **Either order with 3792:** 3792 slims the base `AGENTS.md` and its
+  gate list. If 3792 is done, put the `verify` line in its slimmer
+  gate list and tool lines; if not, nothing to do (3792 keeps it).
 
 **Out (do not do):**
 - `until` in a scenario: 3469's.
