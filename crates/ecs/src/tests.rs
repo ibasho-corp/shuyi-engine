@@ -632,6 +632,29 @@ fn a_deferred_spawn_into_a_world_replaced_before_it_panics() {
 }
 
 #[test]
+#[cfg_attr(target_arch = "wasm32", ignore = "a panic aborts on wasm32")]
+#[should_panic(expected = "found its slot not held")]
+fn a_deferred_spawn_into_a_free_slot_of_a_replaced_world_panics() {
+    let mut world = world();
+    world.spawn((A(0),));
+    let replace_then_spawn = |mut commands: Commands| {
+        commands.add(|world| {
+            // Another world whose slot 1 is free, on its free stack, at
+            // the generation the reserved id names: free, not held.
+            let mut other = self::world();
+            other.spawn((A(7),));
+            let gone = other.spawn((A(8),));
+            other.despawn(gone);
+            other.entities.set_generation(gone.index(), 0);
+            *world = other;
+        });
+        commands.spawn((A(1),));
+    };
+    let mut schedule = schedule(Schedule::builder().add("replace", replace_then_spawn));
+    schedule.run(&mut world);
+}
+
+#[test]
 fn a_types_name_is_cut_to_what_a_person_writes() {
     assert_eq!(
         crate::schedule::short(

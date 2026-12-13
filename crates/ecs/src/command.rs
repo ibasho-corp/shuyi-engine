@@ -58,7 +58,9 @@ impl<'w> Commands<'w> {
         Self { world, run }
     }
 
-    /// Queues any change to the world.
+    /// Queues any change to the world. The closure changes the world it is
+    /// given and never puts another in its place: the commands after it,
+    /// their ids reserved in this one, would act on the other.
     pub fn add(&mut self, command: impl FnOnce(&mut World) + 'static) {
         self.run.queue.borrow_mut().push(Box::new(command));
     }

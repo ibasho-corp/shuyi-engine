@@ -82,7 +82,18 @@ impl<'de> Deserialize<'de> for Entity {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Slot {
     generation: u32,
-    live: bool,
+    state: State,
+}
+
+/// What a slot is now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum State {
+    /// Free (on the free stack), or retired at its last generation.
+    Dead,
+    /// Taken for a deferred spawn whose command hasn't run yet.
+    Held,
+    /// An entity's.
+    Live,
 }
 
 /// The allocator: a slot per index ever handed out, and a stack of the
@@ -123,7 +134,7 @@ impl Entities {
     /// When the world already has 2<sup>32</sup> slots, none of them free.
     pub(crate) fn alloc(&mut self) -> Entity {
         let entity = self.hold();
-        self.slots[entity.index as usize].live = true;
+        self.slots[entity.index as usize].state = State::Live;
         entity
     }
 
@@ -136,17 +147,19 @@ impl Entities {
         if self.free.pop().is_none() {
             self.slots.push(Slot {
                 generation: 0,
-                live: false,
+                state: State::Dead,
             });
         }
+        self.slots[entity.index as usize].state = State::Held;
         entity
     }
 
-    /// Makes a held `entity` live; whether it was held.
+    /// Makes a held `entity` live; whether it was held. A free, retired or
+    /// live slot is never held, so a reserved id that names one is refused.
     pub(crate) fn activate(&mut self, entity: Entity) -> bool {
         match self.slots.get_mut(entity.index as usize) {
-            Some(slot) if !slot.live && slot.generation == entity.generation => {
-                slot.live = true;
+            Some(slot) if slot.state == State::Held && slot.generation == entity.generation => {
+                slot.state = State::Live;
                 true
             }
             _ => false,
@@ -160,7 +173,7 @@ impl Entities {
             return false;
         }
         let slot = &mut self.slots[entity.index as usize];
-        slot.live = false;
+        slot.state = State::Dead;
         if let Some(next) = slot.generation.checked_add(1) {
             slot.generation = next;
             self.free.push(entity.index);
@@ -172,20 +185,23 @@ impl Entities {
     pub(crate) fn is_live(&self, entity: Entity) -> bool {
         self.slots
             .get(entity.index as usize)
-            .is_some_and(|slot| slot.live && slot.generation == entity.generation)
+            .is_some_and(|slot| slot.state == State::Live && slot.generation == entity.generation)
     }
 
     /// Every live entity, in index order.
     pub(crate) fn live(&self) -> impl Iterator<Item = Entity> + '_ {
         (0..)
             .zip(&self.slots)
-            .filter(|(_, slot)| slot.live)
+            .filter(|(_, slot)| slot.state == State::Live)
             .map(|(index, slot)| Entity::new(index, slot.generation))
     }
 
     /// How many entities are live.
     pub(crate) fn len(&self) -> usize {
-        self.slots.iter().filter(|slot| slot.live).count()
+        self.slots
+            .iter()
+            .filter(|slot| slot.state == State::Live)
+            .count()
     }
 
     /// Sets the generation of `index`'s slot, for a test of the last one.
