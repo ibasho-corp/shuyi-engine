@@ -479,3 +479,5 @@ Coordinated: 2107, 2117, 2171 and 2415 (#901, #902, #903;
 `tools/exhaustive.ron`: blocks in other crates' lists, or 2415's at the
 end of `shuyi-ui`'s `private` list, this one's at its top).
 Coordinated: 3369 (#897; `docs/ROADMAP.md`: rows in another table).
+Coordinated: 1140 (#909; `tools/exhaustive.ron` and
+`tools/unestimated-tickets.txt`: its own section and line).
