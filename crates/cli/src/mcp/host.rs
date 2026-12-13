@@ -188,32 +188,7 @@ pub fn one_off(
                 (Some(_), Err((code, error))) => failed(op, *code, error.clone()),
             }
         }
-        Op::Import | Op::Patch => {
-            let (importers, limit) = match (game, project) {
-                (Some(game), _) => (game.importers(), None),
-                (None, Ok(_)) => (
-                    Importers::standard(),
-                    Some(format!(
-                        "{FILE} names no game tool program: only the engine's standard kinds \
-                         were tried"
-                    )),
-                ),
-                (None, Err(_)) => (
-                    Importers::standard(),
-                    Some("no project here: only the engine's standard kinds were tried".to_owned()),
-                ),
-            };
-            let root = project.as_ref().map_or(cwd, |p| p.root.as_path());
-            if op == Op::Patch {
-                answered(op, input, |i| {
-                    limited(patch::patch(&importers, root, &i), limit.as_deref())
-                })
-            } else {
-                answered(op, input, |i| {
-                    limited(import::import(&importers, root, &i), limit.as_deref())
-                })
-            }
-        }
+        Op::Import | Op::Patch => with_kinds(op, input, cwd, project, game),
         Op::Export => match project {
             Ok(p) if input.get("plan") == Some(&Value::Bool(true)) => {
                 answered(op, input, |i| export::plan(p, &i))
@@ -255,6 +230,41 @@ pub fn one_off(
                 format!("{} is a session tool, not an operation", op.name()),
             )
         }
+    }
+}
+
+/// `import`'s or `patch`'s (`op`) answer to `input`: with the game's
+/// kinds where its tools are at hand, else the engine's standard ones, and
+/// a limit that says so; from the project's root, or `cwd` outside one.
+fn with_kinds(
+    op: Op,
+    input: Value,
+    cwd: &Path,
+    project: &Result<Project, (Code, String)>,
+    game: Option<&dyn GameTools>,
+) -> Value {
+    let (importers, limit) = match (game, project) {
+        (Some(game), _) => (game.importers(), None),
+        (None, Ok(_)) => (
+            Importers::standard(),
+            Some(format!(
+                "{FILE} names no game tool program: only the engine's standard kinds were tried"
+            )),
+        ),
+        (None, Err(_)) => (
+            Importers::standard(),
+            Some("no project here: only the engine's standard kinds were tried".to_owned()),
+        ),
+    };
+    let root = project.as_ref().map_or(cwd, |p| p.root.as_path());
+    if op == Op::Patch {
+        answered(op, input, |i| {
+            limited(patch::patch(&importers, root, &i), limit.as_deref())
+        })
+    } else {
+        answered(op, input, |i| {
+            limited(import::import(&importers, root, &i), limit.as_deref())
+        })
     }
 }
 

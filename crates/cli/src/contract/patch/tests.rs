@@ -276,7 +276,7 @@ fn a_result_a_kind_that_read_it_cant_read_is_refused_with_its_errors() {
     let output = answer.result.unwrap();
     assert!(!output.written && output.changed);
     assert_eq!(output.kinds, KINDS);
-    assert!(!output.errors.is_empty());
+    assert!(!output.errors.is_empty(), "{:?}", output.errors);
     let error = &output.errors[0];
     assert_eq!(error.file, "colors.ron");
     assert_eq!(error.line, Some(3), "{error}");

@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["3417"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3773 — `shuyi patch` edits a data file, with undo
@@ -103,30 +103,10 @@ None.
   - `patch.input.json`, `patch.output.json` and the fingerprint in
     `schemas/versions.json`. A new operation breaks no client, so the
     contract's `VERSION` stays (ADR-0150).
-- **Either order with 2273:** if 2273 is done, a patch to a `.map` or
-  `.dlg` file edits the value its format reads, not the text: the ops'
-  pointers address that value's serde tree (ADR-0084 §5), a `GridMap`
-  (`/name`, `/tiles/...`, `/features/...`) or a `DialogueFile`
-  (`/scenes/0/...`); the file is read through its kind, the edits apply
-  to the value, the result is written through 2273's
-  `MapText::write_back` and `dialogue::write_scene` (and `remove_scene`
-  for a scene that goes), and the inverse ops are computed on the value
-  the same way. **The value's tree is RON's, not JSON's:** a
-  `GridMap`'s `features` is keyed by `Pos`, a struct, and `serde_json`
-  refuses a non-string object key (`key must be a string`), so the value
-  is never turned into a `serde_json::Value`. It is printed as RON
-  (`ron::to_string`), edited with 3417's `ron_text::apply` (whose map
-  keys read as RON text, `/features/(1,8)`, and whose inverse is checked
-  there), and read back through the kind's format, which refuses what
-  doesn't decode. A test patches a map with one feature at
-  `/features/(1,8)` and at `/name`. The kinds hook for this sits beside `ImportKind::read`
-  in `contract/import.rs`, for the engine's map and dialogue kinds and a
-  game's (`GameTools::importers`). If 2273 isn't done, a `.map` or
-  `.dlg` file is refused as not RON (`SH3004`), and this ticket writes a
-  ticket for that part, blocked by 2273.
-- **Either order with 2294:** if 2294 is done, move its pointer
-  application into this operation's code and have it call that; if not,
-  nothing to do (2294 applies its overrides through this operation).
+- **2273 wasn't done:** a `.map` or `.dlg` file is refused as not RON
+  (`SH3004`); 3783, blocked by 2273, edits the value its format reads.
+- **2294 wasn't done:** nothing to do here; 2294 applies its overrides
+  through this operation's code.
 - Docs: a `patch` row in `docs/contract.md`'s operations table; the
   book's `tools-for-agents.md` shows an agent's patch with `base` and its
   undo; the skill pack's `shuyi-test` skill names `patch` as the way an
@@ -177,27 +157,27 @@ new ticket blocked by this one.
 
 ## Acceptance criteria
 
-- [ ] `shuyi patch` with a stale `--base` answers the new code, and the
+- [x] `shuyi patch` with a stale `--base` answers the new code, and the
       file's bytes don't change.
-- [ ] `shuyi patch` whose result a kind that read the file can't read
+- [x] `shuyi patch` whose result a kind that read the file can't read
       (a palette's color made `"blue"`) is refused with that kind's
       `ContentError` and its line, and nothing is written.
-- [ ] `shuyi patch` on a path outside the project, or with a `copy` op,
+- [x] `shuyi patch` on a path outside the project, or with a `copy` op,
       answers `SH0001`.
-- [ ] If 2273 is done: a `shuyi patch` that renames a map (`/name`)
+- [ ] ~~If 2273 is done: a `shuyi patch` that renames a map (`/name`)
       changes only the `name` line of a `.map` file with comments, and
       one that edits a scene's step keeps the `.dlg` file's comment
-      lines.
-- [ ] `shuyi patch --dry-run` and `--print` give the new text and write
+      lines.~~ (not done: moved to 3783)
+- [x] `shuyi patch --dry-run` and `--print` give the new text and write
       nothing; an empty op list answers the file's hash.
-- [ ] The answer's `inverse`, sent back as a patch with `base` set to
+- [x] The answer's `inverse`, sent back as a patch with `base` set to
       the answer's `hash`, gives a file that reads as the same value as
       before; for a patch of `replace` ops only, the same bytes.
-- [ ] The MCP tool `patch` gives the same answer as the CLI's `--json`
+- [x] The MCP tool `patch` gives the same answer as the CLI's `--json`
       on the same input.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -208,16 +188,76 @@ new ticket blocked by this one.
   through the CLI and through the MCP host, with its schemas checked by
   the contract's schema test.
 
-## Progress
-
-- Steps 1–5: `contract/patch.rs` (flat RFC 6902 `PatchOp`), `Op::Patch`
-  wired in the CLI, MCP and host, `SH3021`, schemas and fingerprint;
-  the tool list kept under its budget by dropping each listed schema's
-  top `$schema` and `title`. Lib tests pass. Next: the binary test, the
-  book, the skill, the follow-up ticket 3783 (`.map`/`.dlg`, blocked by
-  2273), gates.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+
+- `crates/cli/src/contract/patch.rs`: `Op::Patch`, `shuyi patch <file>
+  [--ops <json | @file.json>] [--base <hash>] [--dry-run] [--print]`, and
+  the MCP tool `patch`. The file is read from the project's root (a path
+  with `..`, a root or a drive, or a link leading out, is `SH0001`), its
+  hash checked against `base`, the ops applied through
+  `ron_text::apply`, the new text read as every kind that read the old
+  one through `import`'s `Importers` (a new `FileCx` and
+  `Importers::read_each` in `contract/import.rs`, which `import` now
+  uses too), and the file written to a temporary file beside it, its
+  hash checked again, then renamed over it.
+- `SH3021` (`stale-base`) with its page, `crates/cli/errors/SH3021.md`.
+- `patch.input.json`, `patch.output.json` and a fingerprint line; the
+  contract stays at version 62 (`cargo xtask contract`: no break).
+- Docs: `docs/contract.md` (the row, the section, the MCP tables),
+  `docs/formats.md`'s pointer to it, the book's `tools-for-agents.md`
+  (*Changing a data file*), the `shuyi-test` skill (step 7), the README's
+  `shuyi-cli` row and the program's usage.
+- Settled what named it: 2273 (its `.map`/`.dlg` line points at 3783),
+  2294 (applies overrides through `contract/patch.rs`).
+
+Deviations:
+
+- `PatchOp` is one flat object, as RFC 6902's are: `op` (`PatchOpKind`:
+  `replace`, `add`, `remove`, `move`), `from`, `path`, `value`, with
+  constructors. A field its kind lacks or doesn't take is `SH0001` with
+  the op's index (`op 0: \`remove\` takes no \`value\``); `copy` and
+  `test` are refused by serde's `unknown variant \`copy\``. An enum
+  tagged by `op` was tried first: its listed schema was 1,800 bytes
+  longer, and its tags wrote `"const": "add"`, which the answer schemas'
+  test reads as another operation's name.
+- `PatchOutput` has `errors` too, the ticket's "each `ContentError` and
+  its line": a format refusal is `ok: false` with them and no code, as
+  `import`'s and `check`'s errors are.
+- `--ops` is optional: none is the empty list (the file's hash). An
+  `@file.json` is read from the project's root, as the file is: the
+  game's tool program runs there.
+- The inverse's map keys are written as the file writes them
+  (`/"text"`, not `/text`): 3417's `ron_text` pins them so.
+- The MCP tool list was 48 bytes under its budget (`TOOLS_LIST_BUDGET`),
+  and `patch` adds about 4 KB. Room was made, not budget: the listed
+  input and output schemas leave out their top's `$schema` (MCP reads a
+  schema without one as 2020-12, ours) and `title` (the Rust type's
+  name), about 5 KB over 31 tools. The checked-in schema files keep
+  both; `docs/contract.md` says so.
+- The ticket counted 29 operations; `Op` had 30 (`verify` too).
+- Three functions passed clippy's 100 lines with the new branch:
+  `patch` (its read and its apply are helpers), the host's `one_off`
+  (`with_kinds`) and `lib.rs`'s `run` (`with_standard_kinds`).
+
+Follow-ups: 3783
+
+Size: 1,600 counted lines, not split further: the `.map`/`.dlg` path,
+the ticket's split point, moved to 3783; what is left is one operation
+that can't land in parts (an `Op` without its CLI and MCP wiring, its
+schemas or its section of `docs/contract.md` fails the contract's tests),
+and 557 of the lines are its tests.
+
+Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
+and output schema without its top's `$schema` and `title` (the schema
+files and `shuyi schema` keep them). Searched the game for `$schema` and
+`inputSchema` (`gh search code --repo ibasho-corp/visions-of-shuyi`): no
+hit.
+
+Book: `site/content/learn/book/tools-for-agents.md`, *Changing a data
+file*.
+
+Coordinated: told the sessions of 2107, 2141, 2171, 2419, 2643, 3296,
+3370, 3772 and 3774 (`cargo xtask tickets peers`); none answered with an
+overlap.

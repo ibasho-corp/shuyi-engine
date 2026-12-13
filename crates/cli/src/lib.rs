@@ -216,6 +216,8 @@ the tool contract (each also with --json; a wrong argument prints its usage):
                                      change the stage until each named bot is in its band:
                                      the changes, before and after; --apply writes it
   import <file> [--print]            read a file through the format registry
+  patch <file> [--ops JSON] [--base <hash>] [--dry-run]
+                                     edit a data file by RFC 6902 ops, on its hash, with its undo
   bake [--target <id>] [--out <file>]
                                      bake the game's sources into one pack: sizes and times
   export <windows | linux | macos | web | playdate> [--out <dir>] [--release] [--run]
@@ -424,6 +426,26 @@ fn in_tools(project: &Project, name: &str, args: &[String]) -> bool {
     project.config.game.is_some() && !(name == "export" && args.iter().any(|arg| arg == "--plan"))
 }
 
+/// `import` or `patch` (`name`) with `args` on `project`, which names no
+/// game tool program: with the engine's standard kinds, and a limit that
+/// says so.
+fn with_standard_kinds(project: &Project, name: &str, args: &[String]) -> u8 {
+    let (json, rest) = contract::cli::split_json(args);
+    let limit = format!(
+        "{} names no game tool program: only the engine's standard kinds were tried",
+        project::FILE
+    );
+    contract::cli::with_kinds(
+        name,
+        json,
+        &rest,
+        &contract::import::Importers::standard(),
+        &project.root,
+        Some(&limit),
+        project.config.command(),
+    )
+}
+
 /// Runs the command `args` on `project`, with the game's tools if they are
 /// at hand (otherwise a command that runs the game runs the game's tool
 /// program), and returns the exit code (see [`main_with`]).
@@ -474,20 +496,7 @@ pub fn run(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> 
         return match game {
             Some(game) => contract::cli::with_game(project, name, args, game),
             None if (name == "import" || name == "patch") && project.config.game.is_none() => {
-                let (json, rest) = contract::cli::split_json(args);
-                let limit = format!(
-                    "{} names no game tool program: only the engine's standard kinds were tried",
-                    project::FILE
-                );
-                contract::cli::with_kinds(
-                    name,
-                    json,
-                    &rest,
-                    &contract::import::Importers::standard(),
-                    &project.root,
-                    Some(&limit),
-                    command,
-                )
+                with_standard_kinds(project, name, args)
             }
             None if project.config.game.is_none() => contract::cli::no_game(name, args),
             None => game::run_in_game_program(project, name, args),

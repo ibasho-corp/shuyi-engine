@@ -82,8 +82,9 @@ None.
   `remove_entry` takes out the entry with its comma, and its lines when
   it sat alone on them (the comment lines above it stay); a path with no
   map, or no such entry, is an `EditError`. Call them; step 2 is done.
-  The contract's `patch` operation, and its path for `.map` and `.dlg`
-  files through this ticket's `write_back` and `write_scene`, are 3773's.
+  The contract's `patch` operation is 3773's (done); its path for `.map`
+  and `.dlg` files through this ticket's `write_back` and `write_scene` is
+  3783's.
 - `MapText::write_back(&self, source, map) -> Result<String,
   WriteError>`, for `F: MapFeature + PartialEq + Clone`. It parses
   `source` with the format's own rules, compares it with `map`, and

@@ -1639,7 +1639,7 @@ its length), or an edit that doesn't fit the value (`WrongKind`: an
 index into a struct, a name into a list, the root removed, an edit whose
 undo couldn't be checked to name what it left). The contract
 operation that edits a game's file this way, checked against its formats
-and its hash, is ticket 3773.
+and its hash, is `shuyi patch` ([`contract.md`](contract.md#patch)).
 
 ## Optimized formats
 

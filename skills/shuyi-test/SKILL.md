@@ -157,6 +157,20 @@ colours or the frame's text.
 
    Show the GIF to whoever decides; don't read pictures in a test.
 
+   Then change the data file with `patch`, the way an agent changes one:
+   never by rewriting the file. First `cargo shuyi patch tuning.ron`
+   with no ops answers its `hash`; send that as `--base` with RFC 6902
+   ops whose values are RON text:
+
+   ```bash
+   cargo shuyi patch tuning.ron --base <hash> --ops '[{"op": "replace", "path": "/first_period", "value": "6"}]'
+   ```
+
+   It keeps the file's comments, refuses a file changed since (`SH3021`:
+   read it again) or a value the game's formats don't read, and answers
+   `inverse`, the ops that undo it, to send back with `base` set to its
+   `hash`.
+
 8. **Play it live, headless.** The engine's MCP server keeps one game
    running between calls: `start` (with the game's options), `step` (a
    script, then idle frames), `scene` (the scene and the log; `path`

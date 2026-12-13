@@ -298,28 +298,10 @@ fn is_hash(base: &str) -> bool {
 /// `importers`.
 pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<PatchOutput> {
     let fail = |code, error: String| Answer::failed(Op::Patch, code, error);
-    let path = match inside(root, &input.file) {
-        Ok(path) => path,
-        Err(e) => return fail(codes::WRONG_ARGUMENTS, e),
+    let (path, bytes, base) = match read(root, input) {
+        Ok(read) => read,
+        Err((code, error)) => return fail(code, error),
     };
-    if let Some(base) = &input.base
-        && !is_hash(base)
-    {
-        return fail(
-            codes::WRONG_ARGUMENTS,
-            format!("base `{base}`: not a hash, 16 lowercase hex digits as `patch` answers it"),
-        );
-    }
-    let bytes = match fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(e) => return fail(codes::FILE, format!("{}: {e}", input.file)),
-    };
-    let base = hash_of(&bytes);
-    if let Some(given) = &input.base
-        && *given != base
-    {
-        return stale(&input.file, given, &base);
-    }
     let mut limits = Vec::new();
     if input.base.is_none() && !input.ops.is_empty() {
         limits.push(
@@ -349,25 +331,9 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
     if input.ops.is_empty() {
         return Answer::new(Op::Patch, true, output, limits);
     }
-    let Ok(text) = std::str::from_utf8(&bytes) else {
-        return fail(
-            codes::FILE,
-            format!("{}: not UTF-8 text, so not RON", input.file),
-        );
-    };
-    let mut edits = Vec::with_capacity(input.ops.len());
-    for (index, op) in input.ops.iter().enumerate() {
-        match op.edit() {
-            Ok(edit) => edits.push(edit),
-            Err(e) => return fail(codes::WRONG_ARGUMENTS, format!("op {index}: {e}")),
-        }
-    }
-    let applied = match ron_text::apply(text, &edits) {
+    let applied = match applied(input, &bytes) {
         Ok(applied) => applied,
-        Err(EditError::AtEdit { index, error }) => {
-            return fail(codes::WRONG_ARGUMENTS, format!("op {index}: {error}"));
-        }
-        Err(e) => return fail(codes::FILE, format!("{}: {e}", input.file)),
+        Err((code, error)) => return fail(code, error),
     };
     let new = applied.text.into_bytes();
     output.hash = hash_of(&new);
@@ -411,15 +377,67 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
             output.written = true;
             Answer::new(Op::Patch, true, output, limits)
         }
-        Err(Written::Stale(now)) => stale(&input.file, &base, &now),
+        Err(Written::Stale(now)) => {
+            let (code, error) = stale(&input.file, &base, &now);
+            fail(code, error)
+        }
         Err(Written::Failed(e)) => fail(codes::FILE, format!("{}: {e}", input.file)),
     }
 }
 
-/// The answer for a file whose hash is `now`, not the `base` given.
-fn stale(file: &str, base: &str, now: &str) -> Answer<PatchOutput> {
-    Answer::failed(
-        Op::Patch,
+/// `input`'s file under `root`, its bytes and their hash, or the answer
+/// that refuses it: a path outside the root, a `base` that isn't a hash or
+/// isn't the file's.
+fn read(root: &Path, input: &PatchInput) -> Result<(PathBuf, Vec<u8>, String), Refusal> {
+    let fail = |code, error: String| (code, error);
+    let path = inside(root, &input.file).map_err(|e| fail(codes::WRONG_ARGUMENTS, e))?;
+    if let Some(base) = &input.base
+        && !is_hash(base)
+    {
+        return Err(fail(
+            codes::WRONG_ARGUMENTS,
+            format!("base `{base}`: not a hash, 16 lowercase hex digits as `patch` answers it"),
+        ));
+    }
+    let bytes = fs::read(&path).map_err(|e| fail(codes::FILE, format!("{}: {e}", input.file)))?;
+    let base = hash_of(&bytes);
+    match &input.base {
+        Some(given) if *given != base => Err(stale(&input.file, given, &base)),
+        _ => Ok((path, bytes, base)),
+    }
+}
+
+/// `input`'s ops applied to the file's `bytes`, or the answer that
+/// refuses them: a file not RON, an op that fails, with its index.
+fn applied(input: &PatchInput, bytes: &[u8]) -> Result<ron_text::Applied, Refusal> {
+    let fail = |code, error: String| (code, error);
+    let text = std::str::from_utf8(bytes).map_err(|_| {
+        fail(
+            codes::FILE,
+            format!("{}: not UTF-8 text, so not RON", input.file),
+        )
+    })?;
+    let mut edits = Vec::with_capacity(input.ops.len());
+    for (index, op) in input.ops.iter().enumerate() {
+        let edit = op
+            .edit()
+            .map_err(|e| fail(codes::WRONG_ARGUMENTS, format!("op {index}: {e}")))?;
+        edits.push(edit);
+    }
+    ron_text::apply(text, &edits).map_err(|e| match e {
+        EditError::AtEdit { index, error } => {
+            fail(codes::WRONG_ARGUMENTS, format!("op {index}: {error}"))
+        }
+        e => fail(codes::FILE, format!("{}: {e}", input.file)),
+    })
+}
+
+/// Why a patch is refused: its problem code and what is wrong.
+type Refusal = (codes::Code, String);
+
+/// The refusal of a file whose hash is `now`, not the `base` given.
+fn stale(file: &str, base: &str, now: &str) -> Refusal {
+    (
         codes::STALE_BASE,
         format!("{file} changed since it was read: its hash is {now}, not {base}"),
     )
