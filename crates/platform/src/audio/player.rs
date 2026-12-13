@@ -706,7 +706,7 @@ impl<B: Backend> Player<B> {
         backend.frame(false);
     }
 
-    /// Holds at `now` the clocks of what hasn't reached the output yet (ticket 3369):
+    /// Holds at `now` the clocks of what hasn't reached the output yet:
     /// a track's start, and the end of a counted copy or a voice clip. An output whose
     /// device wakes late plays them that late, from their first frame.
     fn hold_unheard(&mut self, backend: &mut B, now: f64) {
@@ -2146,7 +2146,7 @@ mod tests {
         assert_eq!(audio.music_playing(101.0), None);
     }
 
-    /// Ticket 3369: while the output hasn't taken a play, as one whose device wakes
+    /// While the output hasn't taken a play, as one whose device wakes
     /// late, the clocks the player keeps from it wait at each frame: a track's
     /// seconds and a counted copy's end. Once it has, they run, and the backend isn't
     /// asked again.

@@ -687,7 +687,7 @@ mod tests {
     }
 
     /// A clip the output hasn't taken yet, as one whose device wakes late, ends its
-    /// length after the frame it was taken by, not after its play (ticket 3369).
+    /// length after the frame it was taken by, not after its play.
     #[test]
     fn a_voice_ends_its_length_after_it_reached_the_output() {
         let mut fake = all_ready();

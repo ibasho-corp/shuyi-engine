@@ -148,8 +148,8 @@ no counters. Medians of three runs each:
 4 ms. The "first stream left to start" build waited 10 s for a first
 callback; the change waits 2 s.)
 
-**What it is.** The device's wake, the system's floor: quad-snd starts later
-still, by about 0.6 s. Opening the stream takes about 0.9 s cold (against
+**What it is.** The device's wake, the system's floor: quad-snd starts
+about 0.6 s after the in-house backend. Opening the stream takes about 0.9 s cold (against
 tens of ms warm) and its first WASAPI event comes about 0.6 s after, past the
 stall watch's half second, so the watch built a stream again each time, which
 cost about 100 ms more. PortCls powers an audio device down after its

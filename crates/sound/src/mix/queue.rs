@@ -596,7 +596,7 @@ mod tests {
     }
 
     /// A mark of what was sent is read up to once the reader has passed it, across
-    /// the counters' wrap too (ticket 3369).
+    /// the counters' wrap too.
     #[test]
     fn a_mark_is_read_up_to_across_the_counters_wrap() {
         let ring = Ring::new(4, 1);

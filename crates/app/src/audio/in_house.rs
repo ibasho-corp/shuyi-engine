@@ -945,7 +945,7 @@ impl InHouse {
     }
 
     /// When the output's system first called for samples, and first took samples that
-    /// weren't silence, each `None` until it has (ticket 3369). For the probe's log.
+    /// weren't silence, each `None` until it has. For the probe's log.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     pub fn output_firsts(&self) -> (Option<std::time::Instant>, Option<std::time::Instant>) {
         let Some(engine) = &self.engine else {
@@ -1244,8 +1244,8 @@ impl Backend for InHouse {
     }
 
     /// Whether the callback has taken the play: an output whose device wakes late
-    /// calls back late, and the mix starts the voice from its first frame then
-    /// (ticket 3369). A play that found no voice plays nothing to wait for.
+    /// calls back late, and the mix starts the voice from its first frame then.
+    /// A play that found no voice plays nothing to wait for.
     fn reached(&mut self, playing: &Option<VoiceId>) -> Option<bool> {
         let engine = self.engine.as_ref()?;
         Some(playing.is_none_or(|voice| engine.remote.reached(voice)))

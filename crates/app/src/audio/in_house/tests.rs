@@ -362,7 +362,7 @@ fn an_added_sound_mixes_as_the_same_samples_as_a_cue_of_the_manifest() {
 
 /// An output whose device wakes late calls back seconds after a track was started,
 /// and the mix plays it from its first frame then: the music's clock doesn't count
-/// the time before as played (ticket 3369). Here the callback isn't called until 12.0
+/// the time before as played. Here the callback isn't called until 12.0
 /// on the player's clock, for a track started at 10.0; from its first callback the
 /// clock runs, ahead of the track by no more than the frame it came in.
 #[test]

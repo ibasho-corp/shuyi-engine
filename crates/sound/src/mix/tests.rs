@@ -1091,7 +1091,7 @@ fn what_a_remote_holds_back_arrives_together_when_published() {
 }
 
 /// A play has reached the mixer once the audio thread has taken it, not when it was
-/// sent (ticket 3369): held back, or waiting for an audio thread that hasn't called,
+/// sent: held back, or waiting for an audio thread that hasn't called,
 /// it hasn't, and what was sent after it doesn't hold it back.
 #[test]
 fn a_remote_says_a_play_reached_the_mixer_once_the_audio_thread_took_it() {

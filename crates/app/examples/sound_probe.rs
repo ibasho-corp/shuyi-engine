@@ -319,8 +319,8 @@ async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     Ok(())
 }
 
-/// When the in-house output's system first called for samples, and first took sound
-/// (ticket 3369): in milliseconds from the output's open (`*_from_open_ms`), and on the
+/// When the in-house output's system first called for samples, and first took sound:
+/// in milliseconds from the output's open (`*_from_open_ms`), and on the
 /// scenario's clock, whose 0 is its first step (`*_at_ms`, below 0 before it). `null`
 /// for one that never came. A sound asked for at 0 is heard no sooner than
 /// `first_sound_at_ms`.

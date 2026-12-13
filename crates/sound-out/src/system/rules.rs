@@ -97,7 +97,7 @@ pub(super) const fn ends_the_stream(kind: ErrorKind, backend_passes: bool) -> bo
 const STALLED: Duration = Duration::from_millis(500);
 
 /// How long a stream that has made no callback since it started may wait for its
-/// first before it counts as lost (ticket 3369). On Windows a device that has idled
+/// first before it counts as lost. On Windows a device that has idled
 /// a while powers up as the stream opens and starts: on a Realtek laptop's S/PDIF
 /// output, idle a minute, WASAPI's first event came about 0.6 s after the stream
 /// opened, past [`STALLED`], and the stream built again for it waited too, a tenth
@@ -404,7 +404,7 @@ mod tests {
     }
 
     /// A stream that has made no callback since it started waits its allowance for
-    /// its first, as a device waking from a power save takes (ticket 3369): on
+    /// its first, as a device waking from a power save takes: on
     /// Windows 2 s, where one was measured at about 0.6 s after its stream opened;
     /// elsewhere half a second, where a stream that never calls back is built again
     /// soon (3350). One that has called back stalls after half a second, as before
