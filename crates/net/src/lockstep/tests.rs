@@ -272,7 +272,7 @@ fn ready_and_caught_up_wait_for_every_seat_and_every_turn_a_peer_has() {
         send(
             &mut theirs,
             &ours,
-            &Message::Caught {
+            &Message::Past {
                 turn,
                 played: turn_of(0, turn, n),
             },
@@ -351,7 +351,7 @@ fn a_catch_up_carries_any_seat_and_a_desync_told_before_a_hello_is_dropped() {
     send(
         &mut theirs,
         &ours,
-        &Message::Caught {
+        &Message::Past {
             turn: 1,
             played: turn_of(0, 1, 4),
         },
@@ -422,10 +422,14 @@ fn a_turn_again_or_held_twice_must_agree_with_the_first() {
             },
         );
         let again = Played::new(Seat(seat), 3, StateHash(hash));
+        // It says hello again, having played three: its catch-up may carry
+        // any seat's turn 3.
+        let hello = Hello::new(&setup(1), 3, StateHash(3));
+        send(&mut peers[0], &ours, &Message::Hello(hello));
         send(
             &mut peers[0],
             &ours,
-            &Message::Caught {
+            &Message::Past {
                 turn: 3,
                 played: again,
             },
@@ -447,10 +451,12 @@ fn a_turn_played_here_that_a_peer_played_otherwise_is_a_desync() {
     for (seat, hash, desync) in [(0, 7, false), (0, 8, true), (1, 7, true)] {
         let (mut net, mut ours, mut exchange, mut peers) = greeted(2);
         let held = Played::new(Seat(seat), 7, StateHash(hash));
+        let hello = Hello::new(&setup(1), 1, StateHash(hash));
+        send(&mut peers[0], &ours, &Message::Hello(hello));
         send(
             &mut peers[0],
             &ours,
-            &Message::Caught {
+            &Message::Past {
                 turn: 1,
                 played: held,
             },
@@ -690,4 +696,76 @@ fn a_full_link_is_closed_for_its_peer_to_come_back_and_a_message_too_long_stops(
         why: Broken::Send(too_long),
     };
     assert_eq!(exchange.stop(), Some(&stop));
+}
+
+#[test]
+fn a_catch_up_brings_what_its_sender_announced_and_its_own_turns_and_nothing_more() {
+    // Three seats; seat 1 says it has played one command.
+    let mut net = MemoryNetwork::new();
+    let mut ours = net.endpoint();
+    let mut exchange: Exchange<u8> = Exchange::new(setup(0).with_seats(3), StateHash(0));
+    let mut one = net.endpoint();
+    net.connect(ours.id(), one.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    let hello = Hello::new(&setup(1).with_seats(3), 1, StateHash(4));
+    send(&mut one, &ours, &Message::Hello(hello));
+    let past = |turn, seat, n| Message::Past {
+        turn,
+        played: turn_of(seat, turn, n),
+    };
+    // Turn 1 (seat 0's, announced), turn 2 (its own), turn 3 (seat 2's,
+    // not announced): the last is dropped.
+    for message in [past(1, 0, 4), past(2, 1, 0), past(3, 2, 8)] {
+        send(&mut one, &ours, &message);
+    }
+    net.step();
+    read(&mut ours, &mut exchange);
+    let mut came = Vec::new();
+    while let Some((peer, played)) = exchange.next_turn() {
+        came.push(played.command);
+        let hash = played.hash;
+        exchange.confirm(&mut ours, peer, played, hash);
+    }
+    assert_eq!((came, exchange.stop()), (vec![4, 0], None));
+}
+
+#[test]
+fn a_match_stopped_at_a_desync_tells_a_peer_that_comes_back() {
+    let (mut net, ours, mut exchange, mut peers) = greeted(2);
+    let mut ours = ours;
+    send(&mut peers[0], &ours, &Message::Parted { turn: 0 });
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert!(matches!(exchange.stop(), Some(Stop::Desync(_))));
+    // Seat 1 comes back on a new link, as a session that never heard.
+    let mut back = net.endpoint();
+    let mut theirs: Exchange<u8> = Exchange::new(setup(1), StateHash(0));
+    net.connect(ours.id(), back.id());
+    for _ in 0..3 {
+        net.step();
+        read(&mut ours, &mut exchange);
+        read(&mut back, &mut theirs);
+    }
+    let told = Desync {
+        turn: 0,
+        command: None,
+        peer: ours.id(),
+        parted: Parted::Told,
+    };
+    assert_eq!(theirs.stop(), Some(&Stop::Desync(told)));
+}
+
+#[test]
+fn a_turn_and_the_same_turn_in_a_catch_up_are_as_long() {
+    for command in ["", "a move", "a much longer move than that"] {
+        let played = Played::new(Seat(1), command.to_owned(), StateHash(u64::MAX));
+        let live = Message::Turn {
+            turn: 300,
+            played: played.clone(),
+        };
+        let past = Message::Past { turn: 300, played };
+        let len = |message: &Message<String>| message.encode().map_or(0, |bytes| bytes.len());
+        assert_eq!(len(&live), len(&past), "{command}");
+    }
 }

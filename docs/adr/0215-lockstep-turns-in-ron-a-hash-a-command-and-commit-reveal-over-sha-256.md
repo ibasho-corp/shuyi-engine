@@ -39,7 +39,7 @@ What 1140 found when it was built:
 ### 1. Messages in RON
 
 A lockstep message is one serde enum, `Message<C>` (`Hello`, `Turn`,
-`Caught`, `Parted`), written in RON with no spaces. The game's command is written as
+`Past`, `Parted`), written in RON with no spaces. The game's command is written as
 its own serde type writes it, as a record of the game keeps it (a game's
 records are RON already). A turn game sends a few messages a turn, so text
 costs nothing that matters, and `ron` is in every game already through
@@ -59,7 +59,10 @@ another version reads why it is refused.
   doesn't need the bots. Only that seat's peer plays the next turn: a
   peer's own turns go as `Turn`, bound to the seat its hello took (one of
   another seat breaks the protocol), and the turns of a catch-up as
-  `Caught`, any seat's as the sender recorded them. A turn of the seat
+  `Past`, any seat's as the sender recorded them, up to the turn its
+  hello said it had (its own seat's beyond; another seat's beyond is
+  dropped, for that seat to send on its own link). `Past` is as long a
+  name as `Turn`, so a turn that went live always fits a catch-up. A turn of the seat
   whose turn it isn't, one the rules here refuse, or a hash that differs
   is a desync at that turn. The end that finds it stops and sends `Parted`, so
   its peers stop at the same turn and both keep their record.
@@ -84,7 +87,9 @@ another version reads why it is refused.
   close.
 - A send that finds a link's queue full closes that link, not the match:
   the peer comes back on a new link, and its hello brings it what it
-  missed.
+  missed. An end stopped at a desync tells a peer that connects so (its
+  hello, then `Parted`), so a peer cut off before it heard comes back to
+  the stop.
 - A turn from a peer whose hello hasn't passed is dropped, not a broken
   protocol: the catch-up after the handshake sends it again. (A cut pair
   linked again under the same ids sends such a turn, found by the
@@ -124,7 +129,9 @@ for turn games; 2720's for command sims is another.
   names won't play one, and no other seat may play in its turn. The game
   ends the match on that end.
 - A `Roll` read back (a saved game's state) is checked to be one its steps
-  could have made, so a damaged one can't reach a step out of bounds.
+  could have made (in seat order, every commitment before any secret,
+  ending at its one cheat if any), so a damaged one can't reach a step
+  out of bounds or name a forfeit no step made.
 - The secret's bytes are the game's to draw: `shuyi-net` has no source of
   randomness.
 - Behind the `commit-reveal` feature, off by default (`AGENTS.md`

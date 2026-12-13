@@ -68,6 +68,8 @@ pub struct Exchange<C> {
     hashes: Vec<StateHash>,
     /// The turns come and not yet played, each with the peer that sent it.
     ahead: BTreeMap<u32, (PeerId, Played<C>)>,
+    /// How many commands each peer's last hello said it had played.
+    announced: BTreeMap<PeerId, u32>,
     /// The seats whose hello has passed since this exchange began.
     heard_from: BTreeSet<Seat>,
     /// The most commands a peer's hello said it had played.
@@ -88,6 +90,7 @@ where
             played: Vec::new(),
             hashes: vec![start],
             ahead: BTreeMap::new(),
+            announced: BTreeMap::new(),
             heard_from: BTreeSet::new(),
             heard: 0,
             stop: None,
@@ -152,20 +155,29 @@ where
 
     /// Takes one event of the transport's: greets a peer that connected,
     /// forgets one gone, and reads a message (a hello, a turn, a desync
-    /// told). Does nothing once stopped.
+    /// told). Once stopped, it reads nothing; stopped at a desync, it tells
+    /// a peer that connects so (its hello, then the desync), as a peer cut
+    /// off before it heard comes back on a new link.
     pub fn handle<T: Transport + ?Sized>(&mut self, transport: &mut T, event: NetEvent) {
-        if self.stop.is_some() {
+        if let Some(stop) = &self.stop {
+            if let (NetEvent::Connected(peer), Stop::Desync(desync)) = (&event, stop) {
+                let parted = Message::<C>::Parted { turn: desync.turn };
+                for message in [Message::Hello(self.hello()), parted] {
+                    if let Ok(bytes) = message.encode() {
+                        let _ = transport.send(*peer, Channel::Reliable, &bytes);
+                    }
+                }
+            }
             return;
         }
         match event {
             NetEvent::Connected(peer) => {
+                self.announced.remove(&peer);
                 self.peers.insert(peer, None);
                 let hello = Message::<C>::Hello(self.hello());
                 self.send(transport, peer, &hello);
             }
-            NetEvent::Disconnected { peer, .. } => {
-                self.peers.remove(&peer);
-            }
+            NetEvent::Disconnected { peer, .. } => self.forget(peer),
             NetEvent::Message { peer, bytes, .. } => self.receive(transport, peer, &bytes),
         }
     }
@@ -257,7 +269,7 @@ where
         match message {
             Message::Hello(hello) => self.greet(transport, peer, &hello),
             Message::Turn { turn, played } => self.take(transport, peer, turn, played, true),
-            Message::Caught { turn, played } => self.take(transport, peer, turn, played, false),
+            Message::Past { turn, played } => self.take(transport, peer, turn, played, false),
             // Only a peer of the match stops it: one whose hello passed.
             Message::Parted { turn } if self.seat_of(peer).is_some() => {
                 let command = self.command_at(turn);
@@ -279,7 +291,7 @@ where
     /// played, and it is sent every command it lacks.
     fn greet<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, hello: &Hello) {
         if let Err(why) = self.setup.check(hello) {
-            self.peers.remove(&peer);
+            self.forget(peer);
             transport.disconnect(peer);
             return self.halt(Stop::Refused { peer, why });
         }
@@ -294,10 +306,11 @@ where
             .map(|(other, _)| *other)
             .collect();
         for old in stale {
-            self.peers.remove(&old);
+            self.forget(old);
             transport.disconnect(old);
         }
         self.peers.insert(peer, Some(hello.seat));
+        self.announced.insert(peer, hello.have);
         self.heard_from.insert(hello.seat);
         self.heard = self.heard.max(hello.have);
         // A peer further on sends this end what it lacks, when it reads
@@ -315,7 +328,7 @@ where
         }
         for turn in hello.have.saturating_add(1)..=self.turn() {
             let played = self.played[index(turn) - 1].clone();
-            if !self.send(transport, peer, &Message::Caught { turn, played }) {
+            if !self.send(transport, peer, &Message::Past { turn, played }) {
                 return;
             }
         }
@@ -324,7 +337,9 @@ where
     /// Takes `peer`'s turn `turn`, its own when `live`, else one of a
     /// catch-up: one played here already must agree with this end's hash;
     /// a later one waits for its turn. A live turn of a seat that isn't
-    /// the peer's breaks the protocol. One from a peer whose hello hasn't
+    /// the peer's breaks the protocol; a catch-up's turn of another seat
+    /// past what the peer's hello said it had is dropped (that seat sends
+    /// it on its own link). One from a peer whose hello hasn't
     /// passed is dropped: a peer that came back on a link it took for the
     /// old one sends before its hello, and the catch-up after the handshake
     /// sends it again.
@@ -342,6 +357,12 @@ where
         if live && played.seat != seat {
             let why = Broken::OtherSeat { seat: played.seat };
             return self.broken(transport, peer, why);
+        }
+        // A catch-up carries the turns the sender's hello said it had, and
+        // its own since: another seat's later turn comes from that seat.
+        let announced = self.announced.get(&peer).copied().unwrap_or(0);
+        if !live && played.seat != seat && turn > announced {
+            return;
         }
         let next = self.turn().saturating_add(1);
         if turn == 0 || turn.saturating_sub(next) >= MAX_AHEAD {
@@ -393,7 +414,7 @@ where
 
     /// Stops: `peer` broke the protocol, and its link is closed.
     fn broken<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, why: Broken) {
-        self.peers.remove(&peer);
+        self.forget(peer);
         transport.disconnect(peer);
         self.halt(Stop::Broken { peer, why });
     }
@@ -429,7 +450,7 @@ where
         match transport.send(peer, Channel::Reliable, &bytes) {
             Ok(()) | Err(SendError::Closed(_) | SendError::UnknownPeer(_)) => true,
             Err(SendError::Full { .. }) => {
-                self.peers.remove(&peer);
+                self.forget(peer);
                 transport.disconnect(peer);
                 false
             }
@@ -438,6 +459,12 @@ where
                 false
             }
         }
+    }
+
+    /// Forgets `peer`: its seat and what its hello said.
+    fn forget(&mut self, peer: PeerId) {
+        self.peers.remove(&peer);
+        self.announced.remove(&peer);
     }
 
     /// The seat of `peer`, once its hello passed.

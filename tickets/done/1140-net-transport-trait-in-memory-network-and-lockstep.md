@@ -263,7 +263,7 @@ Deviations:
   which fails without the fix.
 - The review (CodeRabbit) found five real flaws, fixed with a test each:
   a peer could play a live turn as another seat (live turns now go as
-  `Turn`, bound to the sender's seat, and a catch-up's as `Caught`); a
+  `Turn`, bound to the sender's seat, and a catch-up's as `Past`); a
   session started afresh could play before its catch-up (`my_turn` and
   `command` now wait until caught up, `CommandError::Waiting`); a desync
   told by a link whose hello hadn't passed stopped the match, and a
@@ -278,7 +278,12 @@ Deviations:
   `Roll` read back must have its steps in seat order and its cheats
   exactly the seats whose secret isn't their commitment's; and a link
   whose queue is full is closed for its peer to come back, rather than
-  stopping the match.
+  stopping the match. Its third pass found four more, fixed with tests:
+  a catch-up carries another seat's turn only up to what its sender's
+  hello announced; an end stopped at a desync tells a peer that comes
+  back; `Past` (the catch-up's message) is as long as `Turn`, so a turn
+  that went live always fits a catch-up; and a `Roll` read back ends at
+  its one cheat.
 - CI's mutants found 39 the tests didn't kill, most in code only doc tests
   reached (cargo-mutants runs none): unit tests now cover the debug
   channel, the test game, the getters and each error's text, and the
@@ -297,7 +302,7 @@ relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
 client reaches a server, not a peer. Today lockstep plays in tests, over
 the in-memory network.
 
-Size: 4,407 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
+Size: 4,532 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
 
 Follow-ups: 2643, 2644
 

@@ -49,8 +49,9 @@ pub enum Message<C> {
         played: Played<C>,
     },
     /// A command of any seat, played before the peer it is sent to came
-    /// or came back: the catch-up its hello asked for.
-    Caught {
+    /// or came back: the catch-up its hello asked for. Its name is as long
+    /// as `Turn`'s, so a turn that went live always fits a catch-up.
+    Past {
         /// The command's number, the first 1.
         turn: u32,
         /// The command, its seat and the hash after it.

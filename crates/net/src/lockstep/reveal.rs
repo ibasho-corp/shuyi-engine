@@ -231,8 +231,8 @@ impl TryFrom<RollParts> for Roll {
 
     /// The roll, if its steps could have made it: as many secret places as
     /// commitments, no more than 255 seats, its steps in seat order with
-    /// every commitment before any secret, and its cheats the seats whose
-    /// secret isn't their commitment's.
+    /// every commitment before any secret, and its cheat, if any, the seat
+    /// that revealed last, whose secret isn't its commitment's.
     fn try_from(parts: RollParts) -> Result<Self, &'static str> {
         let RollParts {
             commitments,
@@ -258,6 +258,10 @@ impl TryFrom<RollParts> for Roll {
             })
             .map(|(seat, _)| seat)
             .collect();
+        // A roll ends at its first cheat: no seat reveals after it.
+        if found.iter().any(|seat| usize::from(seat.0) + 1 != revealed) {
+            return Err("a roll ends at its first cheat, the last seat that revealed");
+        }
         if cheats != found {
             return Err("a roll's cheats are the seats whose secret isn't their commitment's");
         }
@@ -477,6 +481,14 @@ mod tests {
             (parts(&[&some], &[&some], "1"), "cheats are the seats"),
             (parts(&[&some], &[&some], ""), "cheats are the seats"),
             (parts(&[&some], &[&some], "0,0"), "cheats are the seats"),
+            (
+                parts(&[&some, &some], &[&some, &some], "0,1"),
+                "ends at its first cheat",
+            ),
+            (
+                parts(&[&some, &some], &[&some, &some], "0"),
+                "ends at its first cheat",
+            ),
             (
                 parts(&[&commitment], &[&secret_1], "0"),
                 "cheats are the seats",
