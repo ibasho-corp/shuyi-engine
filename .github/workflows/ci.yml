@@ -279,6 +279,16 @@ jobs:
             (cd "$dir" && cargo shuyi check --target all)
             echo "::endgroup::"
           done
+      # Every example's play guide (ticket 3475): the scenarios of its
+      # play.ron, each played in a fresh game and judged by the engine.
+      - name: Each example's scenarios pass
+        run: |
+          for play in examples/*/play.ron; do
+            dir="$(dirname "$play")"
+            echo "::group::$dir"
+            (cd "$dir" && cargo shuyi verify)
+            echo "::endgroup::"
+          done
       # The code compiled for the web alone: the capture mode's and the
       # render card's (ticket 2019), and the live link's page (2522).
       - name: Clippy on the web's code

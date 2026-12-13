@@ -150,8 +150,10 @@ fn a_failed_expectation_names_the_scenario_the_pointer_the_value_and_the_frame()
 #[test]
 fn scenarios_are_picked_by_name_and_an_unknown_name_is_refused() {
     let dir = game_folder("pick", Some(PLAY));
-    let mut input = VerifyInput::default();
-    input.scenarios = vec!["starts on turn one".to_owned()];
+    let mut input = VerifyInput {
+        scenarios: vec!["starts on turn one".to_owned()],
+        ..VerifyInput::default()
+    };
     let answer = verify(&Fake::default(), &dir, &input);
     let names: Vec<String> = answer
         .result
@@ -244,11 +246,13 @@ fn a_broken_play_file_fails_verify_and_check_with_its_line() {
     assert_eq!(answer.code.as_deref(), Some("SH2001"));
     let error = answer.error.unwrap();
     assert!(error.starts_with("play.ron:3:"), "{error}");
-    let mut input = CheckInput::default();
-    input.project = Some(Project {
-        root: dir.clone(),
-        config: Config::default(),
-    });
+    let input = CheckInput {
+        project: Some(Project {
+            root: dir.clone(),
+            config: Config::default(),
+        }),
+        ..CheckInput::default()
+    };
     let checked = check(&Fake::default(), &input);
     assert!(!checked.ok);
     let errors = checked.result.unwrap().errors;
@@ -263,8 +267,10 @@ fn a_broken_play_file_fails_verify_and_check_with_its_line() {
 #[test]
 fn the_guide_says_what_the_game_is_its_controls_its_ends_and_its_scenarios() {
     let dir = game_folder("guide", Some(PLAY));
-    let mut input = VerifyInput::default();
-    input.guide = true;
+    let input = VerifyInput {
+        guide: true,
+        ..VerifyInput::default()
+    };
     let game = Fake {
         controls: Some(Ok(())),
         ..Fake::default()
@@ -273,7 +279,7 @@ fn the_guide_says_what_the_game_is_its_controls_its_ends_and_its_scenarios() {
     assert!(answer.ok);
     assert_eq!(answer.limits, Vec::<String>::new());
     let output = answer.result.unwrap();
-    assert!(output.scenarios.is_empty());
+    assert_eq!(output.scenarios, []);
     let guide = output.guide.clone().unwrap();
     assert!(guide.starts_with("about: Take turns.\n"), "{guide}");
     // The fake's controls: a title that declares nothing, and a keymap

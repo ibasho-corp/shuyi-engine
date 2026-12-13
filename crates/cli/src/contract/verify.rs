@@ -1,5 +1,5 @@
 //! `verify`: the game's play guide, `play.ron` at its root (beside
-//! `shuyi.ron`), played and judged by the engine (ticket 3475). The file
+//! `shuyi.ron`), played and judged by the engine. The file
 //! says what the game is (`about`), what holds once it is won (`win`) and
 //! once it is lost (`lose`), and its **scenarios**: each a name, the game's
 //! start options, a script of steps, and the expectations
@@ -32,8 +32,8 @@
 //!
 //! A game with no `play.ron` passes with a limit saying so; one that
 //! doesn't read fails with its file and line, and `check` fails on it too
-//! ([`problems`]). A scenario's `until` is 3469's, which isn't played yet:
-//! such a scenario fails, saying so.
+//! ([`problems`]). A scenario's `until`, a condition to play on until,
+//! isn't played yet: such a scenario fails, saying so ([`NEEDS_UNTIL`]).
 
 use std::fmt::Write as _;
 use std::fs;
@@ -97,8 +97,8 @@ pub struct Scenario {
     /// `act("Confirm")`, `keys("Enter Up")`, `wait(0.5)`.
     #[serde(default)]
     pub steps: Vec<Step>,
-    /// 3469's condition to play on until: read as any value until 3469
-    /// gives it its shape, and refused ([`NEEDS_UNTIL`]).
+    /// A condition to play on until: read as any value until it has its
+    /// shape, and refused ([`NEEDS_UNTIL`]).
     #[serde(default)]
     pub until: Option<ron::Value>,
     /// What must hold of the `run` answer's `result` after the steps.
@@ -383,14 +383,11 @@ pub fn guide(game: &dyn GameTools, file: Option<&PlayFile>) -> (String, Vec<Stri
     let mut out = String::new();
     let mut limits = Vec::new();
     // Writing to a `String` can't fail.
-    match file {
-        Some(file) => {
-            let _ = writeln!(out, "about: {}", file.about);
-        }
-        None => {
-            let _ = writeln!(out, "about: (no play.ron: write one at the game's root)");
-            limits.push(NO_FILE.to_owned());
-        }
+    if let Some(file) = file {
+        let _ = writeln!(out, "about: {}", file.about);
+    } else {
+        let _ = writeln!(out, "about: (no play.ron: write one at the game's root)");
+        limits.push(NO_FILE.to_owned());
     }
     let _ = writeln!(
         out,
@@ -485,7 +482,7 @@ fn scenario_words(scenario: &Scenario) -> String {
         parts.push(steps.join(", "));
     }
     if scenario.until.is_some() {
-        parts.push("until a condition (3469's, not played yet)".to_owned());
+        parts.push("until a condition (not played yet)".to_owned());
     }
     if scenario.expect.is_empty() {
         parts.push("expect nothing".to_owned());

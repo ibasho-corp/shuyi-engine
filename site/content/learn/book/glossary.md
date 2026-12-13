@@ -108,6 +108,8 @@ as the notes in the pages say.
 | Snapshot | Shuyi | A frame as text | [Step 9](@/learn/book/box-pusher/09-test.md#a-frame), [chapter 8](@/learn/book/testing.md#a-look) |
 | Session | Shuyi | A game the tools start and play, a step at a time | [Chapter 10](@/learn/book/tools-for-agents.md#the-mcp-server) |
 | Session record | Shuyi | Everything the platform gave the whole game, frame by frame, to play it again | [Chapter 8](@/learn/book/testing.md#recording-a-session) |
+| Play guide | Shuyi | A game's `play.ron`: what it is, how it is won and lost, and its scenarios; `cargo shuyi verify --guide` prints it with the controls | [Chapter 8](@/learn/book/testing.md#the-game-s-scenarios) |
+| Scenario, scenarios | Shuyi | A name, the steps a script plays and what must hold after them, which `cargo shuyi verify` plays in a fresh game and judges | [Chapter 8](@/learn/book/testing.md#the-game-s-scenarios) |
 | Id | Shuyi | What says which game this is; its saves are kept under it | [Step 10](@/learn/book/box-pusher/10-ship.md#who-it-is), [chapter 9](@/learn/book/targets-and-export.md#who-the-game-is) |
 | Platform backend | Shuyi | The part of the engine that talks to a machine's window, files and sound | [Chapter 9](@/learn/book/targets-and-export.md) |
 | Reveal kit | Shuyi | What shows which art and clips are yours and when they existed, made before a game is first shown | [Chapter 9](@/learn/book/targets-and-export.md#before-the-reveal) |

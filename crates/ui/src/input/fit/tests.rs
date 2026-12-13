@@ -462,6 +462,15 @@ proptest! {
     }
 }
 
+/// Controls that list no keys: [`Controls::listed`]'s default.
+struct Silent;
+
+impl Controls for Silent {
+    fn fit(&self, _: &TargetProfile) -> Vec<FitProblem> {
+        Vec::new()
+    }
+}
+
 #[test]
 fn the_controls_list_each_screens_actions_with_the_keymaps_keys_and_buttons() {
     use crate::input::sample::{self, Action};
@@ -488,11 +497,5 @@ fn the_controls_list_each_screens_actions_with_the_keymaps_keys_and_buttons() {
     // its keys lists nothing.
     let controls: &dyn Controls = &game;
     assert_eq!(controls.listed(), listed);
-    struct Silent;
-    impl Controls for Silent {
-        fn fit(&self, _: &TargetProfile) -> Vec<FitProblem> {
-            Vec::new()
-        }
-    }
-    assert!(Silent.listed().is_empty());
+    assert_eq!(Silent.listed(), []);
 }

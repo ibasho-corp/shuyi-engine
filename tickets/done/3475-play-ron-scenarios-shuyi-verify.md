@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
 # 3475 — play.ron and `shuyi verify`
@@ -92,24 +92,15 @@ None.
   content's code `parse_ron` gives, `SH2001`);
   a missing `play.ron` is a limit, not an error. `check` reads it too,
   so a broken one fails `check`.
-- **Templates:**
-  - the base part writes a starter `play.ron` (one scenario: the title
-    opens);
-  - the grid stage's part writes three (start, a step, the goal reached
-    by the solver's line, `prove_stage`'s commands as `act` steps);
-  - the base `AGENTS.md` gains a first line under *The tools*: "read
-    `cargo shuyi verify --guide` first; add a scenario for each thing
-    the game must do, and `verify` must pass";
-  - the base `ci.yml` runs `cargo shuyi verify` after the tests. This is
-    data and one line of YAML, so `cargo xtask template-lines` is
-    unaffected; check it.
+- The templates' `play.ron` (the base part's starter, the grid stage's
+  three), the base `AGENTS.md`'s first line under *The tools* and the
+  base `ci.yml`'s `cargo shuyi verify`, and `skills/shuyi-new-game`:
+  split to 3774 at the **Split:** point below.
 - Hello, Grid and snake get a `play.ron` that CI's examples job
   verifies.
-- `skills/shuyi-test` (a step after 4), `skills/shuyi-new-game` and
-  `docs/contract.md`.
-
-- **Either order with 3476** (`shuyi solve`; written 2026-11-28 from the analysis of other engines): 3476 builds beside this ticket and its scope says what it takes from here. If 3476 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3476 does its part when it lands).
-- **Either order with 3483** (Frame lint; written 2026-11-28 from the analysis of other engines): 3483 builds beside this ticket and its scope says what it takes from here. If 3483 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3483 does its part when it lands).
+- `skills/shuyi-test` (a step after 4) and `docs/contract.md`.
+- 3476 (`shuyi solve`) and 3483 (frame lint) aren't done: they build on
+  `shuyi_cli::expect` when they land (their tickets say so).
 
 **Out (do not do):**
 - Scenarios from a session record: a `session` field can come later
@@ -142,18 +133,18 @@ their own.
 
 ## Acceptance criteria
 
-- [ ] Snake's `play.ron` with the two scenarios above passes `verify`.
+- [x] Snake's `play.ron` with the two scenarios above passes `verify`.
       Changed to expect `/scene/data/length` 4, it fails, naming the
       scenario, the pointer, the value 3 and the frame.
-- [ ] `verify --guide` on Hello, Grid lists its controls from its keymap.
+- [x] `verify --guide` on Hello, Grid lists its controls from its keymap.
       A key rebound in `keymap.ron` changes the guide with no other edit.
-- [ ] A `play.ron` with an unknown field fails `check` with its line.
-- [ ] A new grid game's `verify` passes, and its CI runs it.
-- [ ] MCP's `verify` tool answers as the CLI does.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A `play.ron` with an unknown field fails `check` with its line.
+- [ ] ~~A new grid game's `verify` passes, and its CI runs it.~~ (not done: moved to 3774)
+- [x] MCP's `verify` tool answers as the CLI does.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -161,13 +152,71 @@ their own.
 - Integration: `verify` on the toy game and on snake; the template's
   gates.
 
-## Progress
-
-- Steps 1–4: `shuyi_cli::expect` (moved from xtask), `contract/verify.rs`,
-  `Op::Verify` in the CLI, MCP and schemas (contract 62, a new
-  fingerprint), `check` reads `play.ron`, `Controls::listed` in shuyi-ui;
-  the MCP tool list's budget kept by shorter schema words for five script
-  steps. Hello, Grid's and snake's `play.ron` pass. Next: step 5, the
-  templates, CI and docs.
-
 ## Completion notes
+
+What was done:
+
+- `shuyi_cli::expect` (`crates/cli/src/expect.rs`): `Expect` and `holds`
+  moved from xtask, which imports them; `Expect` gained `pointer`,
+  `words` (for the guide) and `Display` (as `play.ron` writes it), and is
+  `#[non_exhaustive]`.
+- `shuyi verify` (`crates/cli/src/contract/verify.rs`), `Op::Verify` in
+  the CLI, the MCP server (group `test`, read-only) and the schemas:
+  each scenario of `play.ron` in a fresh `GameTools::session`, its steps
+  through `Session::play`, its expectations on `run`'s answer; a failure
+  names the expectation, the value found and the frame's characters. A
+  verdict also says `won` or `lost` when the file's `win` or `lose` held
+  at its end. `--guide` answers the guide as text. `check` reads
+  `play.ron` too. `docs/contract.md`'s *`verify`*.
+- The guide's controls: `Controls::listed` (shuyi-ui, a defaulted trait
+  method) and `GameControls::listed`, each screen's actions with the
+  keymap's first layout's keys, the fixed keys, and the pad's buttons.
+- Hello, Grid and snake have a `play.ron`; CI's examples step runs
+  `cargo shuyi verify` on every example with one.
+- The book's *Testing* (*The game's scenarios*) and *Tools for agents*,
+  and `skills/shuyi-test` step 5 (1.7).
+
+Deviations:
+
+- **The ticket was 14 days old; fixed before the code.** `until` is
+  3469's (its `until` condition), not 3472's, which has none; neither is
+  done, so `verify` refuses a scenario with `until` ("needs 3469's until
+  step") and 3469 now says how it takes it over. A broken `play.ron` is
+  `SH2001`, the content's parse code, not `SH1001` (no project). A step
+  is written as the script's RON already writes it, `act("Confirm")`,
+  not `Act("Confirm")`. Snake's second scenario waits five seconds in
+  place of the `until` it can't have yet.
+- **`until` reads any RON value** (`ron::Value`) until 3469 gives it its
+  shape, so a file written for 3469 reads today and fails with why.
+- **Split at the ticket's point:** the templates' `play.ron`, the base
+  `AGENTS.md` and `ci.yml` lines and `skills/shuyi-new-game` are 3774.
+  The examples' `play.ron` and their CI step stay here: they were
+  written and tested before the split point, and a `play.ron` no CI runs
+  guards nothing.
+- **The MCP tool list's budget** (`TOOLS_LIST_BUDGET`, which only goes
+  down) had no room for a new tool: five script steps (`keys`, `pad`,
+  `crank`, `debug`, `drop`), whose schema is in six tools, got short
+  `schemars(description)`s; their rustdoc is unchanged. `verify`'s own
+  description is short too.
+- `--guide` lists a screen's fixed keys (`Escape` on Cancel) even beside
+  no key of its own: Esc does cancel there.
+
+Follow-ups: 3774
+
+No break: `Controls::listed` is a defaulted trait method, `Op` is
+`#[non_exhaustive]`, and the rest is new. The contract stays 62
+(`cargo xtask contract`: no break of a client); its schemas have a new
+fingerprint in `versions.json`.
+
+Behaviour: shuyi-cli: `check` on a project reads `play.ron` at its root and fails on one that doesn't read, with its line. (Searched the game for `play.ron`: its one is a replay record a test writes in a temporary folder for `replay`, which `check` never reads.)
+Behaviour: shuyi-cli, shuyi-platform: the contract's input schemas say the `keys`, `pad`, `crank`, `debug` and `drop` steps in shorter words.
+
+Book: `testing.md` (*The game's scenarios*) and `tools-for-agents.md` (the operations and the `test` group).
+Skills: `shuyi-test` 1.7 (step 5, `play.ron` and `verify`); `shuyi-new-game` waits for the template's `play.ron` (3774).
+Guides: none, `verify` adds no direction, module or move under `docs/guides/`.
+
+Game: nothing to adopt, a game gains `verify` with the pin and needs no change.
+
+Size: 1,771 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing; what could wait, the templates, went to 3774, and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
+
+Coordinated: no peer answered; told 2117, 3369, 2171, 3417, 2415, 2401, 2334, 2622, 2141 and 2107 (`tickets peers`).

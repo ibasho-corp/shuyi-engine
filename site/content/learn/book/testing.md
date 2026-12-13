@@ -367,6 +367,35 @@ SHUYI_BLESS=1 cargo test golden
 this command finds it. Read what changed in the file before you commit it. If the game now reads
 its keys differently, blessing fails and says so, and you record the session again.
 
+## The game's scenarios
+
+A game keeps its **play guide** in `play.ron`, beside `shuyi.ron`: what the game is, what
+holds once it is won and once it is lost, and its **scenarios**. A scenario is a name, the
+game's start options, the steps a script plays, and what must hold after them, each read at a
+pointer into what `cargo shuyi run` answers:
+
+```ron
+(
+    about: "Eat food, grow, don't hit a wall or yourself.",
+    win: [],
+    lose: [Is("/scene/data/over", "true")],
+    scenarios: [
+        (name: "starts at three cells", steps: [act("Confirm")],
+         expect: [Is("/scene/data/length", "3"), Is("/top_screen", "stage")]),
+        (name: "a wall ends it", steps: [act("Confirm"), wait(5.0)],
+         expect: [Is("/scene/data/over", "true")]),
+    ],
+)
+```
+
+`Is` compares the value there, `Has` wants one, `Exists` wants the pointer to be there, and
+`Holds` finds an item in a list or a word on the `/frame`. `cargo shuyi verify` plays each
+scenario in a fresh game and judges it; it passes only when every one does, and a failure
+names the scenario, the expectation, the value it found and the frame. So "it works" is the
+engine's verdict, which CI runs again. `cargo shuyi verify --guide` prints the guide: the
+game's controls by screen come from its keymap file, never from `play.ron`, so they can't
+drift. Add a scenario for each thing the game must do.
+
 ## Golden values
 
 A record kept in the repository pins what the game does: its hash at every step, in a
