@@ -138,7 +138,7 @@ None.
   - The unreadable file is held by a handle with no sharing on Windows and
     mode 000 on Unix (`contract::fake::unreadable`); a superuser on Unix
     reads it anyway, and that test then has nothing to check.
-- Follow-ups: none
+- Follow-ups: 3794
 - Guard: `a_step_that_cant_play_is_answered_by_its_number_after_the_steps_before_it`
   and `a_dropped_file_that_cant_be_read_is_answered_not_panicked` play
   each step kind's failure through `try_play`;
