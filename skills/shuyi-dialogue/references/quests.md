@@ -9,6 +9,7 @@ counts nothing itself.
 @var $letter_delivered false
 
 @scene mayor_letter
+@left mayor neutral
 mayor: Would you take this letter to the smith?
 @set $has_letter = true
 @end
@@ -35,9 +36,13 @@ fn letter() -> Option<QuestDef> {
 ```
 
 - The rules keep a `QuestLog` (`shuyi::core::prelude`) beside the
-  `StoryState`. After applying a scene's `player.story_changes()`, call
-  `log.update(&quests, &story)`: it gives back each `QuestEvent` once
-  (`Started`, `ObjectiveDone`, `Done`, `Failed`), for a toast or a sound.
+  `StoryState`. Call `log.update(&quests, &story)` after anything that
+  changes the story: a scene's `player.story_changes()` applied, a
+  sequence's `runner.run` (its `Set` steps), the game's own code setting
+  a variable. It gives back each `QuestEvent` once (`Started`,
+  `ObjectiveDone`, `Done`, `Failed`), for a toast or a sound, whichever
+  change it followed. Called where nothing changed, it gives back
+  nothing.
 - Its title, summary and objective texts are text keys, which the quest
   screen looks up in the game's text.
 - `QuestEvent::Done` names the quest's sequence, if it has one
