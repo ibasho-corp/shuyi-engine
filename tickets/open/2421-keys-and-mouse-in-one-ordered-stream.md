@@ -41,9 +41,17 @@ None.
 **In:**
 - A subscriber that replays the frame's key downs and ups and mouse
   button downs and ups in order, from which `poll_input` builds one
-  ordered list of `RawInputEvent`s: the keys' as `keys::ordered` gives
-  them, the pointer's by `PointerReader`'s rules, interleaved as they
-  came.
+  list of `RawInputEvent`s in the order they happened, event by event:
+  a key A pressed and then a key B let go in one frame give A's `Down`
+  before B's `Up`, and a key tapped within the frame gives its `Down`
+  before its `Up`. The pointer's events keep `PointerReader`'s rules (a
+  press outside the frame dropped, every press sent getting its
+  release), each where its button event came.
+- `keys::ordered`, which works from the frame's sets of keys pressed and
+  let go, puts every release before every press, so it can't give that
+  order across keys: it stays only as the fallback for a frame whose
+  events the subscriber didn't replay (none came, as on a frame after a
+  lost focus), and the replayed stream replaces it otherwise.
 - A pure function from the replayed events to the ordered list, tested
   without a window: a release after a press in one frame stays after
   it, for a key and a button alike.
@@ -61,17 +69,22 @@ None.
    (`PointerReader::events`) and `focus.rs` (its subscriber).
 2. Replay the key and mouse button events in order through one
    subscriber; keep the place and the wheel from the per-frame reading.
-3. Merge them in `poll_input`, so the keys' and the pointer's events
-   come in the order they happened; keep each reader's own rules (a
-   tap's release after its press, a press outside the frame dropped,
-   every press sent getting its release).
+3. Build the list in `poll_input` from the replayed events, one by one,
+   keeping the pointer reader's rules (a press outside the frame
+   dropped, every press sent getting its release); fall back to
+   `keys::ordered` and the per-frame pointer reading only for a frame
+   with nothing replayed.
 
 ## Acceptance criteria
 
 - [ ] Shift down, the primary button down, Shift up in one frame give
   `Down(Shift)`, `PointerDown`, `Up(Shift)` in that order (a unit test
   of the merge), and the click's `held` has Shift's action.
-- [ ] The keys' and the pointer's existing tests still pass unchanged.
+- [ ] A key A pressed and then a key B let go in one frame give A's
+  `Down` before B's `Up` (a unit test of the merge), and a tap still
+  gives its `Down` before its `Up`.
+- [ ] `keys::ordered`'s tests and the pointer reader's still pass, as the
+  fallback's.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
