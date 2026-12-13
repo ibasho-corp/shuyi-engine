@@ -1184,8 +1184,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         ),
         Replace(
             file: "crates/cli/src/web.rs",
-            find: "const SHELL: [(&str, &str); 11] = [",
-            with: "const SHELL: [(&str, &str); 10] = [",
+            find: "const SHELL: [(&str, &str); 12] = [",
+            with: "const SHELL: [(&str, &str); 11] = [",
         ),
         Replace(
             file: "crates/cli/src/web.rs",
@@ -1194,8 +1194,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         ),
         Replace(
             file: "crates/cli/src/web.rs",
-            find: "const SHELL_NOTICES: [(&str, Origin); 11] = [",
-            with: "const SHELL_NOTICES: [(&str, Origin); 10] = [",
+            find: "const SHELL_NOTICES: [(&str, Origin); 12] = [",
+            with: "const SHELL_NOTICES: [(&str, Origin); 11] = [",
         ),
         Replace(
             file: "crates/cli/src/web.rs",
@@ -1228,8 +1228,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         ),
         Replace(
             file: "crates/cli/src/export/tests.rs",
-            find: "const WEB_FILES: [&str; 14] = [",
-            with: "const WEB_FILES: [&str; 13] = [",
+            find: "const WEB_FILES: [&str; 15] = [",
+            with: "const WEB_FILES: [&str; 14] = [",
         ),
         Replace(
             file: "crates/cli/src/export/tests.rs",
