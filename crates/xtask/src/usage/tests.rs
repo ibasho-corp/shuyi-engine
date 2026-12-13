@@ -75,6 +75,7 @@ fn the_arguments_a_synopsis_names_pass() {
         &["trim-targets", "--idle-days", "3", "--dry-run"],
         &["update-locks", "-p", "serde", "--allow-others"],
         &["update-locks", "--package", "serde"],
+        &["eval-grade", "-task.ron", "-game", "--out", "r.json"],
         &["ticket-lint", "--pr-branch", "b", "--pr-title", "--help"],
         &["api", "--pr-title", "--help", "--base", "main"],
         &[

@@ -1082,6 +1082,16 @@ fn takes_arguments(entry: &Entry) -> bool {
         .any(|line| line.split_whitespace().count() > 2 + words)
 }
 
+/// Whether `arg` is read as a flag: `--name`, or one letter after a dash
+/// (`-p`). Anything else starting with a dash (`-task.ron`) is a value, as
+/// the commands' own parsers read it.
+fn looks_like_a_flag(arg: &str) -> bool {
+    match arg.strip_prefix("--") {
+        Some(name) => !name.is_empty(),
+        None => arg.len() == 2 && arg.starts_with('-'),
+    }
+}
+
 /// The first argument of `rest` the entry's synopsis can't read, and what
 /// is wrong with it: a flag it doesn't name, a flag with no value, or any
 /// argument to a command that takes none.
@@ -1092,7 +1102,7 @@ fn unreadable(entry: &Entry, rest: &[String]) -> Option<(&'static str, String)> 
     let flags = flags(entry);
     let mut args = rest.iter();
     while let Some(arg) = args.next() {
-        if !arg.starts_with('-') || arg.len() < 2 {
+        if !looks_like_a_flag(arg) {
             continue;
         }
         match flags.iter().find(|(name, _)| name == arg) {
