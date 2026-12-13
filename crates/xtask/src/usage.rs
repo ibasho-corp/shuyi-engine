@@ -871,6 +871,7 @@ cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)
         runs: Runs::You,
         text: "\
 cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]
+cargo xtask update-locks --package <spec> [--precise <version>] [--allow-others]
     Move one crate in every kept lock: `cargo update -p
     <spec>` in each tracked Cargo.lock with a Cargo.toml beside it that
     holds <spec> (a name, or name@version where a lock holds two; a lock
@@ -1105,6 +1106,22 @@ fn unreadable(entry: &Entry, rest: &[String]) -> Option<(&'static str, String)> 
     None
 }
 
+/// Whether `rest` asks for help: `--help` where a flag stands, never as the
+/// value of a flag that takes one (`--pr-title --help` is a title).
+fn asks_help(entry: &Entry, rest: &[String]) -> bool {
+    let flags = flags(entry);
+    let mut args = rest.iter();
+    while let Some(arg) = args.next() {
+        if arg == "--help" {
+            return true;
+        }
+        if flags.iter().any(|(name, value)| *value && name == arg) {
+            args.next();
+        }
+    }
+    false
+}
+
 /// The family's synopses, for a word it doesn't know.
 fn family_text(family: &[&Entry]) -> String {
     let first = family[0].command.split(' ').next().unwrap_or_default();
@@ -1163,10 +1180,11 @@ pub(crate) fn check(args: &[String]) -> Option<Stop> {
         Some("help") => return Some(help_of(&args[1..])),
         _ => {}
     }
-    let wants_help = args.iter().any(|a| a == "--help");
     match find(args) {
         Found::Unknown => Some(unknown(args)),
-        Found::Family(family) if wants_help => Some(Stop::Help(family_text(&family))),
+        Found::Family(family) if args.get(1).is_some_and(|a| a == "--help") => {
+            Some(Stop::Help(family_text(&family)))
+        }
         Found::Family(family) => {
             let (what, argument) = match args.get(1) {
                 Some(word) => ("unknown subcommand", word.as_str()),
@@ -1178,7 +1196,9 @@ pub(crate) fn check(args: &[String]) -> Option<Stop> {
                 family_text(&family)
             )))
         }
-        Found::One(entry, _) if wants_help => Some(Stop::Help(entry.text.to_owned())),
+        Found::One(entry, words) if asks_help(entry, &args[words..]) => {
+            Some(Stop::Help(entry.text.to_owned()))
+        }
         Found::One(entry, words) => unreadable(entry, &args[words..])
             .map(|(what, argument)| Stop::Refused(refusal_of(entry, what, &argument))),
     }

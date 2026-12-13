@@ -74,6 +74,9 @@ fn the_arguments_a_synopsis_names_pass() {
         &["next-id", "reserve", "adr", "212", "--for", "o/r:b"],
         &["trim-targets", "--idle-days", "3", "--dry-run"],
         &["update-locks", "-p", "serde", "--allow-others"],
+        &["update-locks", "--package", "serde"],
+        &["ticket-lint", "--pr-branch", "b", "--pr-title", "--help"],
+        &["api", "--pr-title", "--help", "--base", "main"],
         &[
             "eval-reference",
             "--all",

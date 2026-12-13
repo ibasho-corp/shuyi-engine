@@ -474,3 +474,24 @@ fn mend_merges_refuses_an_argument_and_repairs_nothing() {
         "{err}"
     );
 }
+
+#[test]
+fn flaky_refuses_what_its_subcommand_cannot_read_with_its_usage_alone() {
+    for (args, what) in [
+        (&["flaky", "report", "extra"][..], "unexpected `extra`"),
+        (&["flaky", "rerun", "--failures", "f"], "needs --attempt"),
+    ] {
+        let (ok, err) = xtask(args);
+        assert!(!ok, "{args:?}");
+        let first = err.lines().next().unwrap_or_default();
+        assert!(
+            first.starts_with(&format!("{} {}: {what}", args[0], args[1])),
+            "{first}"
+        );
+        assert!(
+            err.contains(&format!("cargo xtask {} {}", args[0], args[1])),
+            "{err}"
+        );
+        assert!(err.len() < 3 * 1024, "{args:?}");
+    }
+}

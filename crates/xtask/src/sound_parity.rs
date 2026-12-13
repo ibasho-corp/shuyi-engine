@@ -167,6 +167,31 @@ struct CorpusOptions {
     oracle: bool,
 }
 
+/// `cargo xtask sound-parity <args>`: arguments it can't read go through
+/// the one refusal (ticket 3787), what failed through `report`.
+pub(crate) fn command(root: &Path, args: &[String]) -> std::process::ExitCode {
+    if !reads(args) {
+        return crate::usage_error(crate::DONT_FIT);
+    }
+    crate::report("sound-parity", &run(root, args), &[])
+}
+
+/// Whether `run` reads `args`: one of its shapes.
+fn reads(args: &[String]) -> bool {
+    let strs: Vec<&str> = args.iter().map(String::as_str).collect();
+    matches!(
+        strs.as_slice(),
+        ["corpus", "--out", _]
+            | ["corpus", "--out", _, "--oracle"]
+            | ["gate", "--dir", _, "--revision", _]
+            | ["port-ready", _, "--matrix", _]
+            | ["perf", _, "--dir", _]
+            | ["decoders", "--dir", _]
+            | ["mixer" | "give-up"]
+            | ["give-up", "--apply"]
+    )
+}
+
 /// Runs `cargo xtask sound-parity <args>`: what failed, if anything.
 pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
     let strs: Vec<&str> = args.iter().map(String::as_str).collect();

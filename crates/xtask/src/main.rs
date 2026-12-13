@@ -258,6 +258,9 @@ fn main() -> ExitCode {
         Some("game-green") => game_green(&args[1..]),
         Some("ci-jobs") => ci_jobs_command(&root, &args[1..]),
         Some("flaky") => {
+            if let Some(what) = flaky::unreadable(&args[1..]) {
+                return usage_error(&what);
+            }
             let (errors, warnings) = flaky::run(&root, &args[1..]);
             report("flaky", &errors, &warnings)
         }
@@ -271,7 +274,7 @@ fn main() -> ExitCode {
         Some("update-locks") => update_locks(&root, &args[1..]),
         Some("golden") if args[1..] == ["--bless"] => bless(&root),
         Some("golden") => usage_error("needs --bless"),
-        Some("sound-parity") => report("sound-parity", &sound_parity::run(&root, &args[1..]), &[]),
+        Some("sound-parity") => sound_parity::command(&root, &args[1..]),
         Some("seed-target") => seed_target(&root, &args[1..]),
         Some("tools-reuse") => tools_reuse_command(&args[1..]),
         // `usage::check` refused every other command already.

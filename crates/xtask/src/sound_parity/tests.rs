@@ -1474,3 +1474,14 @@ fn the_regions_scenario_holds_the_intro_once_and_catches_a_whole_file_loop() {
     let late = heard(&[&music, &music[..music.len() / 4], region, region]);
     assert_ne!(check(&late), Vec::<String>::new(), "an intro played twice");
 }
+
+#[test]
+fn only_the_shapes_run_takes_are_read() {
+    let read =
+        |words: &[&str]| super::reads(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>());
+    assert!(read(&["gate", "--dir", "d", "--revision", "abc"]));
+    assert!(read(&["corpus", "--out", "d", "--oracle"]));
+    assert!(read(&["give-up", "--apply"]));
+    assert!(!read(&["gate", "--dir", "d"]));
+    assert!(!read(&["mixer", "extra"]));
+}

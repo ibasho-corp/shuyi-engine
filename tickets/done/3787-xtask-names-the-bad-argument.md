@@ -114,6 +114,14 @@ None.
   - `eval-grade`'s and `eval-reference`'s argument errors now exit 1, as
     every refusal does, not 2 ("couldn't grade"): no workflow reads the
     code of a call with wrong arguments.
+  - `flaky` and `sound-parity` check their arguments before they run
+    (`flaky::unreadable`, `sound_parity::reads`), so a stray or missing
+    argument goes through `usage_error` too; `flaky`'s own usage string
+    is gone.
+  - `--help` asks for help only where a flag stands: as the value of a
+    flag (`--pr-title --help`) it is that value, so CI's checks never
+    exit 0 on a title. `update-locks --package`, the one spelling a
+    parser took that no synopsis named, has its synopsis line.
   - A value error inside a module (`ci-jobs --runs x`, `flaky rerun`
     without `--attempt`) keeps its own one-line message, which names the
     argument already.
