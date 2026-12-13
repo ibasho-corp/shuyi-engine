@@ -178,7 +178,11 @@ comes when the link opens, every message on `Reliable` (an `Unreliable`
 send goes reliably too), and `Disconnected` ends it, `Refused` or
 `TimedOut` when the connect failed (5 seconds). On the web it is
 `ConnectError::Unsupported` until 1142. `stats()` counts each end's bytes and messages both ways, and
-the messages the faults lost (`dropped`) and sent twice (`duplicated`).
+the messages the faults lost (`dropped`) and sent twice (`duplicated`): in
+all, and by peer and channel (`stats.peer(id)`, then `.channel(Channel::Reliable)`),
+with each peer's last round trip (`RoundTrip`): in steps on the in-memory
+network, in milliseconds from a WebSocket ping on a desktop client and on
+the server, and none in a web page, which can't ping.
 
 To put a tick game in a room, implement `room::RoomGame` for it: its
 `TickSim`, its seats (at most 8), its steps a second, its longest round
@@ -300,7 +304,10 @@ record and its hashes, as `replay` gives them; `session.desync()` names
 the first command whose result differs. A peer that comes back, on a new
 link with its session kept or a new session from the same rules, is sent
 every command it lacks. `lockstep::debug::net_gizmos`, called from a
-screen's `debug_draw`, shows the match in the debug view's `net` channel.
+screen's `debug_draw`, shows the match in the debug view's `net` channel:
+the totals of the transport's `NetStats`, then each peer's round trip,
+loss and bytes a second on each channel, from a `NetRates` the screen
+samples with its clock (this crate keeps none).
 
 For a roll no one peer chooses, a game's state holds a `reveal::Roll`
 (the `commit-reveal` feature), its commands carry each seat's commitment

@@ -228,3 +228,58 @@ fn a_players_messages_and_end_reach_the_director() {
         Err(SendError::Closed(PeerId(7)))
     );
 }
+
+#[test]
+fn a_players_traffic_and_round_trip_are_counted_by_peer() {
+    let (inbound, inbound_rx) = mpsc::channel(8);
+    let mut links = Links::new(inbound_rx);
+    let _seven = link(&mut links, &inbound, 7, 4);
+    let _eight = link(&mut links, &inbound, 8, 4);
+    for inbound_msg in [
+        Inbound::Message {
+            peer: PeerId(8),
+            bytes: vec![1, 2, 3],
+        },
+        Inbound::RoundTrip {
+            peer: PeerId(7),
+            millis: 42,
+        },
+        // A peer not linked: nothing counted.
+        Inbound::RoundTrip {
+            peer: PeerId(9),
+            millis: 1,
+        },
+    ] {
+        inbound.try_send(inbound_msg).expect("room");
+    }
+    assert_eq!(links.poll().len(), 1);
+    links
+        .send(PeerId(7), Channel::Unreliable, b"step")
+        .expect("room");
+    let stats = links.stats();
+    let seven = stats.peer(PeerId(7)).expect("seven");
+    assert_eq!(seven.round_trip(), Some(shuyi_net::RoundTrip::Millis(42)));
+    assert_eq!(seven.channel(Channel::Unreliable).bytes_out(), 4);
+    let eight = stats.peer(PeerId(8)).expect("eight");
+    assert_eq!(
+        (
+            eight.channel(Channel::Reliable).bytes_in(),
+            eight.round_trip()
+        ),
+        (3, None)
+    );
+    assert_eq!(stats.peer(PeerId(9)), None);
+
+    // A player gone is forgotten; what it carried stays in the totals.
+    inbound
+        .try_send(Inbound::Gone {
+            peer: PeerId(8),
+            reason: DisconnectReason::Closed,
+        })
+        .expect("room");
+    links.poll();
+    links.disconnect(PeerId(7));
+    let stats = links.stats();
+    assert_eq!((stats.peer(PeerId(7)), stats.peer(PeerId(8))), (None, None));
+    assert_eq!((stats.bytes_in(), stats.bytes_out()), (3, 4));
+}

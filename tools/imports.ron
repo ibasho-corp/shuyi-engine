@@ -181,8 +181,8 @@
         ),
         (
             path: "shuyi::net",
-            in: ["examples/hello-grid/tests/it/lockstep.rs"],
-            why: "lockstep for a turn game (`LockstepSession`, `Setup`, `Seat`, ADR-0215) and the in-memory network with its seeded faults (`MemoryNetwork`, `Faults`) a test of it plays over (ticket 1140): only a game that plays online names them, behind the front door's `net` feature, so no prelude of every game holds them",
+            in: ["examples/hello-grid/tests/it/lockstep.rs", "site/content/learn/book/frame-and-skins.md"],
+            why: "lockstep for a turn game (`LockstepSession`, `Setup`, `Seat`, ADR-0215), its `net` debug channel (`lockstep::debug::net_gizmos`, ticket 2643), and the in-memory network with its seeded faults (`MemoryNetwork`, `Faults`) a test of it plays over (ticket 1140): only a game that plays online names them, behind the front door's `net` feature, so no prelude of every game holds them",
         ),
         (
             path: "shuyi_server",

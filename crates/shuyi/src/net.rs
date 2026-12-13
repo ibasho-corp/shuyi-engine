@@ -24,7 +24,9 @@ mod ws {
 
     pub use shuyi_app::net::ConnectError;
     use shuyi_app::net::{WsClient, WsClose, WsError, WsEvent, WsOptions};
-    use shuyi_net::{Channel, DisconnectReason, NetEvent, NetStats, PeerId, SendError, Transport};
+    use shuyi_net::{
+        Channel, DisconnectReason, NetEvent, NetStats, PeerId, RoundTrip, SendError, Transport,
+    };
 
     /// The one peer of a client's transport: the server.
     const SERVER: PeerId = PeerId(0);
@@ -42,7 +44,10 @@ mod ws {
     /// WebSocket does. A send before the link opens waits, and goes once
     /// it does. A send the client's outbound cap (1 MiB) can't take now is
     /// [`SendError::Full`], and one longer than the cap
-    /// [`SendError::TooLarge`].
+    /// [`SendError::TooLarge`]. Its [`stats`](Transport::stats) count the
+    /// server's traffic by the channel each send named, and on a desktop
+    /// its round trip in milliseconds, from a ping every 2 seconds; a web
+    /// page can't ping, so there it has none.
     ///
     /// ```no_run
     /// use shuyi::net::{Channel, NetEvent, PeerId, connect};
@@ -73,7 +78,7 @@ mod ws {
     }
 
     impl Transport for WsTransport {
-        fn send(&mut self, peer: PeerId, _channel: Channel, bytes: &[u8]) -> Result<(), SendError> {
+        fn send(&mut self, peer: PeerId, channel: Channel, bytes: &[u8]) -> Result<(), SendError> {
             if peer != SERVER {
                 return Err(SendError::UnknownPeer(peer));
             }
@@ -82,7 +87,7 @@ mod ws {
             }
             match self.client.send(bytes) {
                 Ok(()) => {
-                    self.stats.record_sent(bytes.len());
+                    self.stats.record_sent(SERVER, channel, bytes.len());
                     Ok(())
                 }
                 Err(WsError::Full { len, room }) => Err(SendError::Full { len, room }),
@@ -97,7 +102,8 @@ mod ws {
                 events.push(match event {
                     WsEvent::Open => NetEvent::Connected(SERVER),
                     WsEvent::Binary(bytes) => {
-                        self.stats.record_received(bytes.len());
+                        self.stats
+                            .record_received(SERVER, Channel::Reliable, bytes.len());
                         NetEvent::Message {
                             peer: SERVER,
                             channel: Channel::Reliable,
@@ -127,7 +133,12 @@ mod ws {
         }
 
         fn stats(&self) -> NetStats {
-            self.stats
+            let mut stats = self.stats.clone();
+            if let Some(trip) = self.client.stats().round_trip() {
+                let millis = u64::try_from(trip.as_millis()).unwrap_or(u64::MAX);
+                stats.record_round_trip(SERVER, RoundTrip::Millis(millis));
+            }
+            stats
         }
 
         /// The client's outbound cap: `connect` opens it with
