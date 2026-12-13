@@ -90,7 +90,11 @@ None.
 - Raw identifiers (`r#name`) and the names that need them: 3819 does
   those, and its PR may add them to this ticket's property test if it
   lands after. Both edit `field_name`: whichever lands second merges
-  `main` and keeps both.
+  `main` and keeps both. 3819 (#925) shapes `field_name` as a raw
+  identifier's branch, then the plain name's, then none: the Unicode
+  change goes in the plain branch only. 3819's undo of a removed field
+  adds it back only when `is_name` takes it, so `is_name("foo-bar")`
+  stays false (a unit test).
 - Any change to what `ron` writes, or to `shuyi_ecs`'s dump layout.
 
 ## Implementation steps
@@ -110,7 +114,8 @@ None.
 - [ ] `ron_text::parse("(café: 1)")` reads one field named `café`, and a
       struct name, an enum variant and a word map key with Unicode
       letters are read too.
-- [ ] `set_field` adds a field `café` plainly, and still refuses `a.b`.
+- [ ] `set_field` adds a field `café` plainly, and `is_name` still
+      refuses `a.b` and `foo-bar`.
 - [ ] A property test checks that `ron_text::parse` reads every text
       `ron` writes and reads back, over generated values whose names are
       ASCII and Unicode, finding each struct field by name. This is the
