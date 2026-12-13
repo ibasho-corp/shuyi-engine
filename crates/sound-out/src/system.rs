@@ -474,8 +474,9 @@ impl Opener<'_> {
     /// Builds a stream again on the default device, `current`'s dropped first as only
     /// one may hold the callback. A stream on another device than `before`'s, the
     /// last stream's, gets a count of its own: the streams that never played are the
-    /// device's. What it answers is the new stream, and the device to compare the
-    /// next with while there is none.
+    /// device's. What it answers is the new stream, paused, and the device to compare
+    /// the next with if there is none, or if this one won't start: the one it was
+    /// compared with.
     fn reopen(
         &self,
         current: Option<Playing>,
@@ -504,11 +505,7 @@ impl Opener<'_> {
             }
             _ => stall.rebuilt(calls, Instant::now()),
         }
-        if now.is_some() {
-            (now, None)
-        } else {
-            (now, before)
-        }
+        (now, before)
     }
 }
 
@@ -655,11 +652,14 @@ fn run(
             moved_looks = 0;
             let retrying = given_up.is_some();
             let before = opened_on.take().or_else(|| given_up.take());
-            (current, opened_on) = streams.reopen(current.take(), before, &mut stall);
-            let Ok(refused) = started.built(inbox, &mut current, stats) else {
+            let compared;
+            (current, compared) = streams.reopen(current.take(), before, &mut stall);
+            if started.built(inbox, &mut current, stats).is_err() {
                 return;
-            };
-            opened_on = refused.or(opened_on);
+            }
+            // A stream that won't start is one that didn't open: the next is
+            // compared with what this one was, and a device given up stays so.
+            opened_on = if current.is_some() { None } else { compared };
             retry.opened(current.is_some(), Instant::now());
             // Another default that didn't open leaves the device given up as it was.
             if retrying && current.is_none() {
