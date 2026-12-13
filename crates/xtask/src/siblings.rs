@@ -67,26 +67,40 @@ const SKIPPED: &[&str] = &["target", "node_modules"];
 /// names or needs them.
 pub fn run(root: &Path) -> Vec<String> {
     let mut errors = Vec::new();
-    for (path, why) in SHIPPED {
-        for file in files_under(&root.join(path), true) {
-            let path = shown(root, &file);
-            if DEVELOPMENT
-                .iter()
-                .any(|dev| path.strip_prefix(dev).is_some_and(|r| r.starts_with('/')))
-            {
-                continue;
+    let pruned: Vec<PathBuf> = DEVELOPMENT.iter().map(|dev| root.join(dev)).collect();
+    // Each text file of a walk, or an error for what it couldn't read.
+    let texts = |walk: Walk, errors: &mut Vec<String>| -> Vec<(PathBuf, String)> {
+        let mut texts = Vec::new();
+        // The manifests' walk reads the shipped folders again: one error
+        // for each folder it couldn't read.
+        for (path, why) in walk.unread {
+            let error = unread(root, &path, &why);
+            if !errors.contains(&error) {
+                errors.push(error);
             }
-            let text = fs::read_to_string(&file).unwrap_or_default();
+        }
+        for file in walk.files {
+            match read_text(&file) {
+                Ok(Some(text)) => texts.push((file, text)),
+                Ok(None) => {}
+                Err(why) => errors.push(unread(root, &file, &why)),
+            }
+        }
+        texts
+    };
+    for (path, why) in SHIPPED {
+        let walk = files_under(&root.join(path), true, &pruned);
+        for (file, text) in texts(walk, &mut errors) {
             for (line, _) in lines_naming(&text) {
                 errors.push(format!(
-                    "{path}:{line}: names Shuyi Crew or Shuyi Studio, and {why}: using the \
-                     engine never requires them (ADR-0214)"
+                    "{}:{line}: names Shuyi Crew or Shuyi Studio, and {why}: using the \
+                     engine never requires them (ADR-0214)",
+                    shown(root, &file)
                 ));
             }
         }
     }
-    for file in files_under(&root.join(PACK), true) {
-        let text = fs::read_to_string(&file).unwrap_or_default();
+    for (file, text) in texts(files_under(&root.join(PACK), true, &[]), &mut errors) {
         for (line, why) in check_skill(&text) {
             errors.push(format!("{}:{line}: {why}", shown(root, &file)));
         }
@@ -96,11 +110,11 @@ pub fn run(root: &Path) -> Vec<String> {
             "{NO_FOLDER}: ADR-0187's crate is Shuyi Crew's, in its own repository (ADR-0210)"
         ));
     }
-    for file in files_under(root, false)
-        .into_iter()
-        .filter(|f| f.file_name().is_some_and(|n| n == "Cargo.toml"))
-    {
-        let text = fs::read_to_string(&file).unwrap_or_default();
+    let mut manifests = files_under(root, false, &[]);
+    manifests
+        .files
+        .retain(|f| f.file_name().is_some_and(|n| n == "Cargo.toml"));
+    for (file, text) in texts(manifests, &mut errors) {
         for (i, line) in text.lines().enumerate() {
             for name in NO_PACKAGE.iter().filter(|n| has_word(line, n)) {
                 errors.push(format!(
@@ -367,35 +381,71 @@ fn has_word(line: &str, word: &str) -> bool {
     })
 }
 
-/// Every file under `path` (or `path` itself), skipping [`SKIPPED`] and
-/// another checkout inside it (a folder with its own `.git`: a clone of
-/// Shuyi Crew beside the engine's files is not the engine's), and hidden
-/// folders unless `hidden`. Under a root the guard names (`hidden`), a
-/// hidden file still ships (a template's `.mcp.json`), and a link to a
-/// folder (a template's folder that points elsewhere) is followed, each
-/// folder read once, so a link to its own parent ends; elsewhere links to
-/// folders are not followed.
-fn files_under(path: &Path, hidden: bool) -> Vec<PathBuf> {
-    walk(path, hidden, &mut std::collections::HashSet::new())
+/// What a walk found: the files, and each folder or entry it couldn't read,
+/// with why. A guard that skipped those would pass what it never read.
+#[derive(Default)]
+struct Walk {
+    files: Vec<PathBuf>,
+    unread: Vec<(PathBuf, String)>,
 }
 
-fn walk(path: &Path, hidden: bool, seen: &mut std::collections::HashSet<PathBuf>) -> Vec<PathBuf> {
+/// Every file under `path` (or `path` itself; none when it doesn't exist),
+/// skipping [`SKIPPED`], the folders `pruned` names, and another checkout
+/// inside it (a folder with its own `.git`: a clone of Shuyi Crew beside
+/// the engine's files is not the engine's), and hidden folders unless
+/// `hidden`. Under a root the guard names (`hidden`), a hidden file still
+/// ships (a template's `.mcp.json`), and a link to a folder (a template's
+/// folder that points elsewhere) is followed, each folder read once, so a
+/// link to its own parent ends; elsewhere links to folders are not followed.
+/// A pruned folder is left before anything under it is marked read, so a
+/// link inside it can't hide the folder it points to.
+fn files_under(path: &Path, hidden: bool, pruned: &[PathBuf]) -> Walk {
+    let mut found = Walk::default();
+    if path.exists() {
+        walk(
+            path,
+            hidden,
+            pruned,
+            &mut std::collections::HashSet::new(),
+            &mut found,
+        );
+    }
+    found
+}
+
+fn walk(
+    path: &Path,
+    hidden: bool,
+    pruned: &[PathBuf],
+    seen: &mut std::collections::HashSet<PathBuf>,
+    found: &mut Walk,
+) {
     if path.is_file() {
-        return vec![path.to_path_buf()];
+        found.files.push(path.to_path_buf());
+        return;
     }
-    let mut files = Vec::new();
     if !seen.insert(fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())) {
-        return files;
+        return;
     }
-    let Ok(entries) = fs::read_dir(path) else {
-        return files;
+    let entries = match fs::read_dir(path) {
+        Ok(entries) => entries,
+        Err(e) => {
+            found.unread.push((path.to_path_buf(), e.to_string()));
+            return;
+        }
     };
-    let mut entries: Vec<_> = entries
-        .flatten()
-        .filter_map(|e| Some((e.path(), e.file_type().ok()?)))
-        .collect();
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
-    for (entry, kind) in entries {
+    let mut kept = Vec::new();
+    for entry in entries {
+        match entry.and_then(|e| Ok((e.path(), e.file_type()?))) {
+            Ok(entry) => kept.push(entry),
+            Err(e) => found.unread.push((path.to_path_buf(), e.to_string())),
+        }
+    }
+    kept.sort_by(|a, b| a.0.cmp(&b.0));
+    for (entry, kind) in kept {
+        if pruned.contains(&entry) {
+            continue;
+        }
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
         let linked = kind.is_symlink() && entry.is_dir();
         if linked && !hidden {
@@ -407,13 +457,31 @@ fn walk(path: &Path, hidden: bool, seen: &mut std::collections::HashSet<PathBuf>
                 || (!hidden && name.starts_with('.'))
                 || entry.join(".git").exists();
             if !skip {
-                files.extend(walk(&entry, hidden, seen));
+                walk(&entry, hidden, pruned, seen, found);
             }
         } else {
-            files.push(entry);
+            found.files.push(entry);
         }
     }
-    files
+}
+
+/// The text of `file`, `None` for one that isn't UTF-8 (a picture, a
+/// font), which names nothing; or why it couldn't be read.
+fn read_text(file: &Path) -> Result<Option<String>, String> {
+    match fs::read_to_string(file) {
+        Ok(text) => Ok(Some(text)),
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+/// The error for a folder, an entry or a file the guard couldn't read.
+fn unread(root: &Path, path: &Path, why: &str) -> String {
+    format!(
+        "{}: can't be read ({why}), so check-siblings can't say it names neither Shuyi Crew nor \
+         Shuyi Studio",
+        shown(root, path)
+    )
 }
 
 /// `file` relative to `root`, with `/`.
@@ -657,6 +725,67 @@ mod tests {
         std::os::unix::fs::symlink("../tools/grid", tree.0.join("templates/grid")).unwrap();
         let found = run(&tree.0);
         assert_eq!(found.len(), 1, "{found:?}");
+    }
+
+    /// A link under `crates/xtask` to a shipped crate can't hide it: the
+    /// development folder is left before anything under it is marked read.
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_a_development_folder_hides_no_shipped_crate() {
+        let tree = Tree::new(
+            "dev-alias",
+            &[
+                ("crates/xtask/src/main.rs", "fn main() {}\n"),
+                ("crates/zeta/src/lib.rs", "// runs shuyi-crew\n"),
+            ],
+        );
+        std::os::unix::fs::symlink("../zeta", tree.0.join("crates/xtask/alias")).unwrap();
+        let found = run(&tree.0);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("crates/zeta/src/lib.rs:1: "),
+            "{found:?}"
+        );
+    }
+
+    /// A folder the guard can't read fails it, never passes unread; a file
+    /// that isn't text (a picture) names nothing and passes.
+    #[cfg(unix)]
+    #[test]
+    fn an_unreadable_folder_fails_and_a_binary_file_passes() {
+        use std::os::unix::fs::PermissionsExt;
+        let tree = Tree::new(
+            "unreadable",
+            &[("templates/grid/private/README.md", "shuyi-crew\n")],
+        );
+        fs::write(
+            tree.0.join("templates/grid/logo.png"),
+            [0xff, 0xfe, 0x00, 0x9f],
+        )
+        .unwrap();
+        let private = tree.0.join("templates/grid/private");
+        fs::set_permissions(&private, fs::Permissions::from_mode(0o000)).unwrap();
+        let readable_anyway = fs::read_dir(&private).is_ok();
+        let found = run(&tree.0);
+        fs::set_permissions(&private, fs::Permissions::from_mode(0o755)).unwrap();
+        if readable_anyway {
+            // Running as root, which reads every folder: the mention fails.
+            assert_eq!(found.len(), 1, "{found:?}");
+            return;
+        }
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].starts_with("templates/grid/private: can't be read ("),
+            "{found:?}"
+        );
+    }
+
+    #[test]
+    fn a_missing_root_is_no_error() {
+        assert_eq!(
+            errors("empty", &[("README.md", "x\n")]),
+            Vec::<String>::new()
+        );
     }
 
     /// A hidden file of a template is read; another checkout inside the

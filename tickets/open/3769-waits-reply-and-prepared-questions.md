@@ -43,6 +43,10 @@ whether or not Shuyi Crew is installed (ADR-0210 §5):
 
 Shuyi Crew's copies name this ticket as `engine#3769` (3758's step 4).
 
+**Either order with 3778:** if 3778 is done, §3's answers go through
+Shuyi Crew's journal, and `waits` is sent the same way; if not, nothing
+to do (3778 moves `waits` onto the journal with the other answers).
+
 **Either order with 3760:** if 3760 is done, a `waits` reply is followed
 by its `Waits on: #N` line and its background `cargo xtask tickets
 wait`, and §3's text for `waits` says so; if not, nothing to do (3760

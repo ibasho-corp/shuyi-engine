@@ -32,6 +32,10 @@ Since 2026-12-12 developing the engine requires Shuyi Crew (ADR-0214
 §1), so the skill moves onto the journal here, at the pinned Shuyi Crew
 (3772).
 
+**Either order with 3769:** if 3769 is done, its `waits` reply moves
+onto the journal with §3's other answers; if not, nothing to do (3769
+sends `waits` through whatever §3 uses when it lands).
+
 ## Nick input
 
 None.

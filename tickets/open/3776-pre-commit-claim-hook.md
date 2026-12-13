@@ -38,8 +38,9 @@ None.
 **In:**
 - `scripts/git-hooks/pre-commit`: runs the pinned `shuyi-crew claim
   --staged` (the path `cargo xtask crew` prints) and refuses the commit
-  when it exits 1, printing its message. A merge commit's own staging is
-  claimed too.
+  when it exits 1, printing its message.
+- `scripts/git-hooks/pre-merge-commit`: the same claim for a merge commit,
+  which runs that hook and not `pre-commit` (`git merge --no-ff`).
 - When the pinned program isn't installed, the hook refuses with the
   command that installs it (`cargo xtask crew`), as the pre-push hook
   refuses a gate that fails: Shuyi Crew is part of the setup
@@ -61,9 +62,9 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A commit runs the pinned `shuyi-crew claim --staged`, and its
-      refusal stops the commit with Shuyi Crew's message (test with a
-      stand-in program).
+- [ ] A commit and a merge commit each run the pinned `shuyi-crew claim
+      --staged`, and its refusal stops them with Shuyi Crew's message
+      (test with a stand-in program).
 - [ ] Without the pinned program, the commit is refused with
       `cargo xtask crew` named.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -73,7 +74,8 @@ None.
 ## Tests required
 
 - Integration: a temporary repository with `core.hooksPath` set to the
-  hooks and a stand-in `shuyi-crew` that refuses, then accepts.
+  hooks and a stand-in `shuyi-crew` that refuses, then accepts, for a
+  commit and for a `git merge --no-ff`.
 
 ## Completion notes
 
