@@ -66,7 +66,9 @@ pub const PROTOCOL: u16 = 1;
 ///
 /// assert_eq!(Seat(1).to_string(), "seat 1");
 /// ```
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
+)]
 #[serde(transparent)]
 pub struct Seat(pub u8);
 
@@ -354,7 +356,11 @@ pub struct Desync<C> {
 
 impl<C> fmt::Display for Desync<C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "a desync with {} at turn {}: {}", self.peer, self.turn, self.parted)
+        write!(
+            f,
+            "a desync with {} at turn {}: {}",
+            self.peer, self.turn, self.parted
+        )
     }
 }
 

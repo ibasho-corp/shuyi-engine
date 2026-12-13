@@ -70,9 +70,21 @@ where
     let others = setup.seats().saturating_sub(1);
     lines.push(format!("peers {} of {others}", exchange.peers().len()));
     lines.push(agree);
-    lines.push(format!("out {} bytes, {} msgs", stats.bytes_out(), stats.messages_out()));
-    lines.push(format!("in {} bytes, {} msgs", stats.bytes_in(), stats.messages_in()));
-    lines.push(format!("lost {}, twice {}", stats.dropped(), stats.duplicated()));
+    lines.push(format!(
+        "out {} bytes, {} msgs",
+        stats.bytes_out(),
+        stats.messages_out()
+    ));
+    lines.push(format!(
+        "in {} bytes, {} msgs",
+        stats.bytes_in(),
+        stats.messages_in()
+    ));
+    lines.push(format!(
+        "lost {}, twice {}",
+        stats.dropped(),
+        stats.duplicated()
+    ));
     lines
 }
 

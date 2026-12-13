@@ -1,6 +1,6 @@
 # shuyi-net
 
-Online play for fixed-tick games, without the sockets. A game's online
+Online play for fixed-tick games and turn games, without the sockets. A game's online
 code talks through the `Transport` trait: it sends bytes to a peer on a
 reliable channel (ordered and lossless, as a WebSocket is) or an
 unreliable one, and polls for peers connected, messages and disconnects.
@@ -23,8 +23,15 @@ differs. Its `director` module is quick play: a `Director` greets each
 client, checks its build, seats each that asks to play in the room with
 the most players that has a free seat, and opens rooms up to a cap, with
 no lobby, account or name. The server around it is `shuyi-server`
-(2616), which serves a director's rooms over WebSocket; lockstep,
-rollback and a referee are parked (1140–1150).
+(2616), which serves a director's rooms over WebSocket. Its `lockstep`
+module plays a turn game between peers
+([ADR-0215](../../docs/adr/0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md)):
+each runs the same `TurnRules` from the same seed and sends only its
+commands, each with the state's hash after it, so a desync stops the
+match at the first command whose result differs; its handshake refuses
+another build, and a peer that comes back is sent the history. With the
+`commit-reveal` feature, `lockstep::reveal` makes rolls no one peer
+chooses. Rollback and a referee are parked (1146, 1147).
 
 ## What it is not for
 
@@ -33,7 +40,14 @@ rollback and a referee are parked (1140–1150).
   client's `shuyi-app`'s behind its `net` feature, which the front door's
   `shuyi::net::connect` adapts (2617), and the web's our own JS plugin's
   (1142).
-- **A turn game played by two peers.** That is lockstep (1140), parked.
+- **A link between two players' machines, for lockstep.** Lockstep runs
+  over any `Transport`; the links between two machines are the relay
+  (1141) and LAN play (1143), both parked. `shuyi::net::connect` reaches a
+  server, not a peer.
+- **Strangers, or a ranked game, in lockstep.** Every peer holds the whole
+  state and the seed (ADR-0006 §4): a ranked game needs a referee (1146,
+  parked). Commit-reveal stops a peer choosing a roll, not one seeing what
+  the state holds.
 - **Matchmaking by skill, lobbies, invites and room codes.** The
   director seats strangers by free seats alone; accounts and ratings
   are 1148's, lobbies and invites 1145's, both parked.
@@ -53,8 +67,21 @@ rollback and a referee are parked (1140–1150).
   the faults too: it is `with_faults(Faults::none())`. A game that
   doesn't turn the front door's `net` feature on builds none of it: no
   default feature reaches the crate.
-- **Dependencies:** `shuyi-core`, for the faults' `SimRng`, which every
-  game has already; nothing outside the engine.
+- **Lockstep**, measured on 2026-12-13 with Hello, Grid playing two of
+  its stages in a `LockstepSession` over a `MemoryNetwork`, release
+  builds before `wasm-opt`: **+201,324 bytes** of `.wasm` over the same
+  game using the `MemoryNetwork` alone (4,758,669 → 4,959,993; the
+  network alone is +37,944 over the game without it, 4,720,725). Of that,
+  RON's messages are about 159 KB (decoding them about 80 KB), the
+  session's own code about 37 KB, and the state's hash about 6 KB; 2644
+  moves the messages to a form of the engine's own, to take most of the
+  159 KB away. Commit-reveal and the debug channel are features of their
+  own, off unless named.
+- **Dependencies:** `shuyi-core`, for the faults' `SimRng` and lockstep's
+  `state_hash`; `serde` and `ron`, which carry lockstep's messages and
+  which every game has already through `shuyi-assets`; with the
+  `commit-reveal` feature, `sha2` (MIT OR Apache-2.0); with `debug`, the
+  engine's `shuyi-ui`, which the front door's `net` feature turns on.
 - **The WebSocket client** behind `shuyi::net::connect`, on a desktop:
   measured on 2026-11-30 with snake calling `connect`, sending, polling
   and disconnecting, stripped release builds: **+1,607,168 bytes** on
@@ -242,11 +269,47 @@ the seat back to the bot, and `Play` again seats it anew. `RoomClient`
 passes over the handshake's frames: the game reads them with
 `Frame::decode`.
 
+A turn game plays in lockstep with a `LockstepSession` on each peer: the
+same rules from the same seed, a `Setup` naming the build's stamp, the
+seed and this end's seat, and the game's whose-turn function. The peer
+whose seat it is plays with `command`; every peer calls `update` once a
+frame, which applies the others' commands in order:
+
+```rust
+use shuyi_net::lockstep::testing::TicTacToe; // the `testing` feature's game
+use shuyi_net::lockstep::{LockstepSession, Seat, Setup};
+
+let setup = Setup::new(made, seed).with_seat(Seat(1));
+let mut session = LockstepSession::new(TicTacToe::new(), setup, TicTacToe::whose_turn)?;
+// Once a frame:
+let events = session.update(&mut transport); // the peers' commands, applied
+if session.my_turn() {
+    session.command(&mut transport, square)?; // this end's, sent to them
+}
+if let Some(stop) = session.stop() {
+    // a desync, a refused build or a broken peer: show it, keep the record
+}
+```
+
+The rules are `Serialize` (for their hash) and their commands serde, as a
+record already needs. `session.played()` and `session.hashes()` are the
+record and its hashes, as `replay` gives them; `session.desync()` names
+the first command whose result differs. A peer that comes back, on a new
+link with its session kept or a new session from the same rules, is sent
+every command it lacks. `lockstep::debug::net_gizmos`, called from a
+screen's `debug_draw`, shows the match in the debug view's `net` channel.
+
+For a roll no one peer chooses, a game's state holds a `reveal::Roll`
+(the `commit-reveal` feature), its commands carry each seat's commitment
+then its secret, and its whose-turn is the roll's while one is open. A
+seat that won't reveal forfeits, when the game says its wait is over.
+
 ## Beside its alternatives
 
 The other answer to *Online play* is none, the default. A game moves to
 online play by keeping its rules deterministic, which every Shuyi game
-already does, and sending inputs through a `Transport`; it writes no
-state codec. Moving back is turning the feature off. Lockstep, rollback
-and a referee (parked) will be other sync models over the same
-transport.
+already does, and sending inputs or commands through a `Transport`; it
+writes no state codec. Moving back is turning the feature off. Rooms
+serve a fixed-tick game from a server; lockstep plays a turn game between
+peers, each holding the whole game. Rollback and a referee (parked) will
+be other sync models over the same transport.

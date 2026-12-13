@@ -34,8 +34,14 @@ fn a_hello_of_the_same_match_passes_and_each_difference_is_named() {
             theirs(&setup(1).with_seats(3)),
             "the match has 2 seats, theirs 3".to_owned(),
         ),
-        (theirs(&setup(0)), "seat 0 is this end's or no seat of the match".to_owned()),
-        (theirs(&setup(2)), "seat 2 is this end's or no seat of the match".to_owned()),
+        (
+            theirs(&setup(0)),
+            "seat 0 is this end's or no seat of the match".to_owned(),
+        ),
+        (
+            theirs(&setup(2)),
+            "seat 2 is this end's or no seat of the match".to_owned(),
+        ),
     ];
     for (hello, why) in cases {
         let refusal = ours.check(&hello).expect_err(&why);
@@ -57,7 +63,13 @@ fn every_message_survives_its_bytes() {
         let bytes = message.encode().expect("a string serializes");
         assert_eq!(Message::decode(&bytes), Ok(message));
     }
-    for garbage in [&b""[..], b"Turn", b"Parted(turn:-1)", b"\xff\xfe", b"Hello(())"] {
+    for garbage in [
+        &b""[..],
+        b"Turn",
+        b"Parted(turn:-1)",
+        b"\xff\xfe",
+        b"Hello(())",
+    ] {
         assert!(Message::<String>::decode(garbage).is_err(), "{garbage:?}");
     }
 }
@@ -77,8 +89,13 @@ fn read(link: &mut MemoryEndpoint, exchange: &mut Exchange<u8>) {
 /// Sends `message` from `from` to `to`.
 fn send(from: &mut MemoryEndpoint, to: &MemoryEndpoint, message: &Message<u8>) {
     let bytes = message.encode().expect("a message of a number serializes");
-    from.send(to.id(), Channel::Reliable, &bytes).expect("linked");
+    from.send(to.id(), Channel::Reliable, &bytes)
+        .expect("linked");
 }
+
+/// What a peer sends, the bytes it sends after, and how that breaks the
+/// protocol.
+type Case<'a> = (Vec<Message<u8>>, Option<&'a [u8]>, Broken);
 
 #[test]
 fn garbage_and_a_turn_out_of_range_break_the_protocol() {
@@ -87,14 +104,24 @@ fn garbage_and_a_turn_out_of_range_break_the_protocol() {
         played: Played::new(Seat(1), 0, StateHash(0)),
     };
     let hello = Message::Hello(Hello::new(&setup(1), 0, StateHash(0)));
-    let cases: [(Vec<Message<u8>>, Option<&[u8]>, Broken); 3] = [
-        (vec![hello.clone(), turn(0)], None, Broken::OutOfRange { turn: 0 }),
+    let cases: [Case<'_>; 3] = [
+        (
+            vec![hello.clone(), turn(0)],
+            None,
+            Broken::OutOfRange { turn: 0 },
+        ),
         (
             vec![hello.clone(), turn(1 + MAX_AHEAD)],
             None,
-            Broken::OutOfRange { turn: 1 + MAX_AHEAD },
+            Broken::OutOfRange {
+                turn: 1 + MAX_AHEAD,
+            },
         ),
-        (vec![hello], Some(b"Turn("), Broken::Wire(Message::<u8>::decode(b"Turn(").unwrap_err())),
+        (
+            vec![hello],
+            Some(b"Turn("),
+            Broken::Wire(Message::<u8>::decode(b"Turn(").unwrap_err()),
+        ),
     ];
     for (messages, garbage, why) in cases {
         let mut net = MemoryNetwork::new();
@@ -106,7 +133,9 @@ fn garbage_and_a_turn_out_of_range_break_the_protocol() {
             send(&mut theirs, &ours, message);
         }
         if let Some(bytes) = garbage {
-            theirs.send(ours.id(), Channel::Reliable, bytes).expect("linked");
+            theirs
+                .send(ours.id(), Channel::Reliable, bytes)
+                .expect("linked");
         }
         net.step();
         read(&mut ours, &mut exchange);
@@ -117,7 +146,12 @@ fn garbage_and_a_turn_out_of_range_break_the_protocol() {
         assert_eq!(exchange.stop(), Some(&stop), "{why}");
         // Its link is closed.
         net.step();
-        assert!(theirs.poll().iter().any(|e| matches!(e, NetEvent::Disconnected { .. })));
+        assert!(
+            theirs
+                .poll()
+                .iter()
+                .any(|e| matches!(e, NetEvent::Disconnected { .. }))
+        );
     }
 }
 
@@ -134,19 +168,26 @@ fn a_turn_before_the_hello_is_dropped_later_ones_wait_and_a_desync_told_stops() 
     };
     // Sent before its hello: dropped, as the catch-up brings it again.
     send(&mut theirs, &ours, &turn(1, 99));
-    send(&mut theirs, &ours, &Message::Hello(Hello::new(&setup(1), 0, StateHash(0))));
+    send(
+        &mut theirs,
+        &ours,
+        &Message::Hello(Hello::new(&setup(1), 0, StateHash(0))),
+    );
     send(&mut theirs, &ours, &turn(2, 20));
     send(&mut theirs, &ours, &turn(1, 10));
     net.step();
     read(&mut ours, &mut exchange);
     assert!(exchange.ready());
     for (number, hash) in [(1, 10), (2, 20)] {
-        let (peer, played) = exchange.next().expect("its turn came");
+        let (peer, played) = exchange.next_turn().expect("its turn came");
         assert_eq!((peer, played.command), (theirs.id(), number));
         exchange.confirm(&mut ours, peer, played.clone(), StateHash(hash));
     }
-    assert_eq!(exchange.next(), None);
-    assert_eq!(exchange.hashes(), [StateHash(0), StateHash(10), StateHash(20)]);
+    assert_eq!(exchange.next_turn(), None);
+    assert_eq!(
+        exchange.hashes(),
+        [StateHash(0), StateHash(10), StateHash(20)]
+    );
 
     send(&mut theirs, &ours, &Message::Parted { turn: 2 });
     net.step();

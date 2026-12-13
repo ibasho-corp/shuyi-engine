@@ -63,8 +63,7 @@ the `net` debug channel) into a new ticket.
 - 2613's `NetStats` counts the whole transport (bytes and messages each
   way, lost, sent twice): no round trip, no channel, no peer, and
   `shuyi-net` has no clock for "a second". The `net` channel shows those
-  totals; the round trip and the counts by peer and channel are a new
-  ticket's.
+  totals; the round trip and the counts by peer and channel are 2643's.
 - `changes.yml`'s `assets` doesn't count `crates/net/` yet: this ticket
   adds it.
 - The stage screen of `hello-grid` plays no lockstep (that is a game's

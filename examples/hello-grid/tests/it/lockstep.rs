@@ -49,14 +49,14 @@ fn two_stages_in_lockstep_under_faults_end_with_the_same_hashes() {
         let session = |setup| LockstepSession::new(stage.clone(), setup, whose_turn);
         let mut hero = session(setup.clone()).unwrap_or_else(|e| panic!("{e}"));
         let mut foe = session(setup.with_seat(Seat(1))).unwrap_or_else(|e| panic!("{e}"));
-        let mut next = script.iter().copied().peekable();
+        let mut to_play = script.iter().copied().peekable();
         for _ in 0..MOST_STEPS {
             net.step();
             hero.update(&mut a);
             foe.update(&mut b);
             // A cut link is linked again.
             net.connect(a.id(), b.id());
-            let Some(&command) = next.peek() else {
+            let Some(&command) = to_play.peek() else {
                 if foe.turn() == hero.turn() {
                     break;
                 }
@@ -70,19 +70,25 @@ fn two_stages_in_lockstep_under_faults_end_with_the_same_hashes() {
                 continue;
             };
             played.unwrap_or_else(|e| panic!("seed {seed}: {command:?}: {e}"));
-            next.next();
+            to_play.next();
         }
 
-        assert_eq!(next.peek(), None, "seed {seed}: the play didn't end");
+        assert_eq!(to_play.peek(), None, "seed {seed}: the play didn't end");
         assert_eq!((hero.stop(), foe.stop()), (None, None), "seed {seed}");
         assert_eq!(hero.hashes(), foe.hashes(), "seed {seed}");
         let played: Vec<Command> = foe.played().iter().map(|p| p.command).collect();
         assert_eq!(played, script, "seed {seed}");
         let mut alone = stage.clone();
         for command in &script {
-            alone.apply(command).unwrap_or_else(|e| panic!("{command:?}: {e}"));
+            alone
+                .apply(command)
+                .unwrap_or_else(|e| panic!("{command:?}: {e}"));
         }
-        assert_eq!(hero.hashes().last(), state_hash(&alone).ok().as_ref(), "seed {seed}");
+        assert_eq!(
+            hero.hashes().last(),
+            state_hash(&alone).ok().as_ref(),
+            "seed {seed}"
+        );
         assert!(foe.rules().outcome().is_some(), "seed {seed}");
     }
 }

@@ -119,12 +119,19 @@ mod tests {
         let bytes = turn.encode().unwrap_or_default();
         assert!(messages(&bytes));
         // Seat 1 played on seat 0's turn: a desync.
-        assert!(once(&bytes).stop.is_some_and(|stop| stop.contains("played on seat 0's turn")));
+        assert!(
+            once(&bytes)
+                .stop
+                .is_some_and(|stop| stop.contains("played on seat 0's turn"))
+        );
         let sample = Message::Turn {
             turn: 1,
             played: Played::new(Seat(1), Sample::Say("hi".to_owned()), StateHash(0)),
         };
-        assert_eq!(once(&sample.encode().unwrap_or_default()).decoded, (false, true));
+        assert_eq!(
+            once(&sample.encode().unwrap_or_default()).decoded,
+            (false, true)
+        );
         assert!(!messages(b"\x00\xff garbage"));
         let deep = format!("{}{}", "Hello(".repeat(200), ")".repeat(200));
         assert!(!messages(deep.as_bytes()));

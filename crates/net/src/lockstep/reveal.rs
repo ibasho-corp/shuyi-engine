@@ -289,7 +289,8 @@ mod tests {
     fn committed(seats: u8, base: u8) -> Roll {
         let mut roll = Roll::new(seats);
         for seat in (0..seats).map(Seat) {
-            roll.commit(seat, secret(seat.0 + base).commit(seat)).expect("in order");
+            roll.commit(seat, secret(seat.0 + base).commit(seat))
+                .expect("in order");
         }
         roll
     }
@@ -320,13 +321,22 @@ mod tests {
         let mut roll = Roll::new(2);
         let commit = secret(1).commit(Seat(1));
         let refused = roll.commit(Seat(1), commit).unwrap_err();
-        assert_eq!(refused.to_string(), "seat 1 can't commit: the roll waits for seat 0 to commit");
+        assert_eq!(
+            refused.to_string(),
+            "seat 1 can't commit: the roll waits for seat 0 to commit"
+        );
         assert_eq!(roll, Roll::new(2));
         let mut roll = committed(2, 0);
         let twice = roll.commit(Seat(0), commit).unwrap_err();
-        assert_eq!(twice.to_string(), "seat 0 can't commit: the roll waits for seat 0 to reveal");
+        assert_eq!(
+            twice.to_string(),
+            "seat 0 can't commit: the roll waits for seat 0 to reveal"
+        );
         let early = roll.reveal(Seat(1), secret(1)).unwrap_err();
-        assert_eq!(early.to_string(), "seat 1 can't reveal: the roll waits for seat 0 to reveal");
+        assert_eq!(
+            early.to_string(),
+            "seat 1 can't reveal: the roll waits for seat 0 to reveal"
+        );
         roll.reveal(Seat(0), secret(0)).expect("in order");
         roll.reveal(Seat(1), secret(1)).expect("in order");
         let after = roll.reveal(Seat(0), secret(0)).unwrap_err();
@@ -336,7 +346,8 @@ mod tests {
     #[test]
     fn a_wait_over_forfeits_the_seat_the_roll_waits_for() {
         let mut roll = Roll::new(3);
-        roll.commit(Seat(0), secret(0).commit(Seat(0))).expect("in order");
+        roll.commit(Seat(0), secret(0).commit(Seat(0)))
+            .expect("in order");
         assert_eq!(roll.forfeit(), Rolled::Forfeit(vec![Seat(1)]));
         // Another seat's commitment doesn't open with its secret.
         assert_ne!(secret(0).commit(Seat(0)), secret(0).commit(Seat(1)));

@@ -161,7 +161,9 @@ where
         }
         let events = self.rules.apply(&command).map_err(CommandError::Refused)?;
         match state_hash(&self.rules) {
-            Ok(hash) => self.exchange.play(transport, Played::new(seat, command, hash)),
+            Ok(hash) => self
+                .exchange
+                .play(transport, Played::new(seat, command, hash)),
             Err(error) => self.exchange.halt(Stop::Unhashable(error)),
         }
         Ok(events)
@@ -182,7 +184,7 @@ where
 
     /// Applies every peer's command that is next.
     fn play_next<T: Transport + ?Sized>(&mut self, transport: &mut T, events: &mut Vec<R::Event>) {
-        while let Some((peer, played)) = self.exchange.next() {
+        while let Some((peer, played)) = self.exchange.next_turn() {
             let moving = self.moving();
             if moving != played.seat {
                 let parted = Parted::NotTheirTurn {

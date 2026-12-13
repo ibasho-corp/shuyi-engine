@@ -65,7 +65,8 @@ impl Match {
     /// linked again, and the end whose turn it is plays its bot's square.
     fn step(&mut self) {
         self.read();
-        self.net.connect(self.ends[0].link.id(), self.ends[1].link.id());
+        self.net
+            .connect(self.ends[0].link.id(), self.ends[1].link.id());
         for end in &mut self.ends {
             if !end.session.my_turn() {
                 continue;
@@ -101,7 +102,12 @@ impl Match {
         let [x, o] = [&self.ends[0].session, &self.ends[1].session];
         panic!(
             "no end in {MOST_STEPS} steps: X at {} {:?} peers {:?}, O at {} {:?} peers {:?}",
-            x.turn(), x.stop(), x.peers(), o.turn(), o.stop(), o.peers()
+            x.turn(),
+            x.stop(),
+            x.peers(),
+            o.turn(),
+            o.stop(),
+            o.peers()
         );
     }
 
@@ -193,22 +199,49 @@ fn a_forced_desync_stops_both_ends_at_the_first_command_whose_result_differs() {
         game.play_out();
         for end in &game.ends {
             let desync = end.session.desync().unwrap_or_else(|| {
-                panic!("{} didn't stop at a desync: {:?}", end.session.seat(), end.session.stop())
+                panic!(
+                    "{} didn't stop at a desync: {:?}",
+                    end.session.seat(),
+                    end.session.stop()
+                )
             });
             assert_eq!(desync.turn, turn, "{}", end.session.seat());
-            assert_eq!(desync.command, Some(game.authored[usize::try_from(turn - 1).unwrap_or(0)]));
-            assert_eq!(end.session.turn(), turn, "{}: nothing after it", end.session.seat());
+            assert_eq!(
+                desync.command,
+                Some(game.authored[usize::try_from(turn - 1).unwrap_or(0)])
+            );
+            assert_eq!(
+                end.session.turn(),
+                turn,
+                "{}: nothing after it",
+                end.session.seat()
+            );
         }
         // The end that applied it to another hash found it; the other was
         // told.
-        let parted: Vec<Parted> = game.ends.iter().filter_map(|e| e.session.desync()).map(|d| d.parted).collect();
-        assert!(matches!(parted.as_slice(), [Parted::Hashes { .. }, Parted::Told] | [Parted::Told, Parted::Hashes { .. }]), "{parted:?}");
+        let parted: Vec<Parted> = game
+            .ends
+            .iter()
+            .filter_map(|e| e.session.desync())
+            .map(|d| d.parted)
+            .collect();
+        assert!(
+            matches!(
+                parted.as_slice(),
+                [Parted::Hashes { .. }, Parted::Told] | [Parted::Told, Parted::Hashes { .. }]
+            ),
+            "{parted:?}"
+        );
     }
 }
 
 /// Moves the network `steps` steps, each end reading what came, without a
 /// move.
-fn settle(net: &mut MemoryNetwork, ends: &mut [(&mut MemoryEndpoint, &mut LockstepSession<TicTacToe>)], steps: u32) {
+fn settle(
+    net: &mut MemoryNetwork,
+    ends: &mut [(&mut MemoryEndpoint, &mut LockstepSession<TicTacToe>)],
+    steps: u32,
+) {
     for _ in 0..steps {
         net.step();
         for (link, session) in ends.iter_mut() {
@@ -221,36 +254,60 @@ fn settle(net: &mut MemoryNetwork, ends: &mut [(&mut MemoryEndpoint, &mut Lockst
 fn a_peer_that_leaves_and_comes_back_or_starts_afresh_catches_up() {
     for afresh in [false, true] {
         let mut net = MemoryNetwork::new();
-        let (mut a, mut b) = (net.endpoint(), net.endpoint());
+        let (mut x_end, mut o_end) = (net.endpoint(), net.endpoint());
         let mut x = session(made(), 0, TicTacToe::new());
         let mut o = session(made(), 1, TicTacToe::new());
-        net.connect(a.id(), b.id());
-        settle(&mut net, &mut [(&mut a, &mut x), (&mut b, &mut o)], 2);
-        x.command(&mut a, 4).expect("X's turn");
-        settle(&mut net, &mut [(&mut a, &mut x), (&mut b, &mut o)], 1);
-        o.command(&mut b, 0).expect("O's turn");
-        settle(&mut net, &mut [(&mut a, &mut x), (&mut b, &mut o)], 1);
+        net.connect(x_end.id(), o_end.id());
+        settle(
+            &mut net,
+            &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+            2,
+        );
+        x.command(&mut x_end, 4).expect("X's turn");
+        settle(
+            &mut net,
+            &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+            1,
+        );
+        o.command(&mut o_end, 0).expect("O's turn");
+        settle(
+            &mut net,
+            &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+            1,
+        );
 
         // O leaves; X plays on to a link that is gone.
-        b.disconnect(a.id());
-        settle(&mut net, &mut [(&mut a, &mut x), (&mut b, &mut o)], 2);
+        o_end.disconnect(x_end.id());
+        settle(
+            &mut net,
+            &mut [(&mut x_end, &mut x), (&mut o_end, &mut o)],
+            2,
+        );
         assert!(x.peers().is_empty(), "afresh {afresh}");
-        x.command(&mut a, 8).expect("X's turn");
+        x.command(&mut x_end, 8).expect("X's turn");
         assert_eq!((x.turn(), o.turn()), (3, 2));
 
         // O comes back on a new link: as it was, or as a new session.
         if afresh {
             o = session(made(), 1, TicTacToe::new());
         }
-        let mut c = net.endpoint();
-        net.connect(a.id(), c.id());
-        settle(&mut net, &mut [(&mut a, &mut x), (&mut c, &mut o)], 3);
-        assert_eq!(x.peers(), [(c.id(), Seat(1))], "afresh {afresh}");
+        let mut o_back = net.endpoint();
+        net.connect(x_end.id(), o_back.id());
+        settle(
+            &mut net,
+            &mut [(&mut x_end, &mut x), (&mut o_back, &mut o)],
+            3,
+        );
+        assert_eq!(x.peers(), [(o_back.id(), Seat(1))], "afresh {afresh}");
         assert_eq!(o.turn(), 3, "afresh {afresh}");
         assert_eq!(o.hashes(), x.hashes(), "afresh {afresh}");
         assert!(o.my_turn(), "afresh {afresh}");
-        o.command(&mut c, 2).expect("O's turn");
-        settle(&mut net, &mut [(&mut a, &mut x), (&mut c, &mut o)], 1);
+        o.command(&mut o_back, 2).expect("O's turn");
+        settle(
+            &mut net,
+            &mut [(&mut x_end, &mut x), (&mut o_back, &mut o)],
+            1,
+        );
         assert_eq!((x.turn(), x.hashes()), (4, o.hashes()));
         assert_eq!(x.rules(), o.rules());
     }
@@ -261,13 +318,18 @@ fn another_build_is_refused_on_both_ends_naming_what_differs() {
     let mut net = MemoryNetwork::new();
     let (mut a, mut b) = (net.endpoint(), net.endpoint());
     let mut x = session(made(), 0, TicTacToe::new());
-    let mut o = session(Made::new("tic-tac-toe 2", ContentHash(0x77)), 1, TicTacToe::new());
+    let mut o = session(
+        Made::new("tic-tac-toe 2", ContentHash(0x77)),
+        1,
+        TicTacToe::new(),
+    );
     net.connect(a.id(), b.id());
     settle(&mut net, &mut [(&mut a, &mut x), (&mut b, &mut o)], 2);
     let refused = |session: &LockstepSession<TicTacToe>, peer: PeerId| match session.stop() {
-        Some(Stop::Refused { peer: by, why: Refusal::Build(mismatch) }) if *by == peer => {
-            mismatch.to_string()
-        }
+        Some(Stop::Refused {
+            peer: by,
+            why: Refusal::Build(mismatch),
+        }) if *by == peer => mismatch.to_string(),
         other => panic!("not refused for its build: {other:?}"),
     };
     assert_eq!(

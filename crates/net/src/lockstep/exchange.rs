@@ -25,7 +25,7 @@ pub const MAX_AHEAD: u32 = 1_024;
 /// turns) drives it the same way:
 ///
 /// 1. hand it each [`NetEvent`] of the transport ([`handle`](Self::handle));
-/// 2. take each turn that is next ([`next`](Self::next)), apply it, and
+/// 2. take each turn that is next ([`next_turn`](Self::next_turn)), apply it, and
 ///    hand back the hash after it ([`confirm`](Self::confirm)), or why it
 ///    couldn't be applied ([`part`](Self::part));
 /// 3. play this end's own turns with [`play`](Self::play).
@@ -51,7 +51,7 @@ pub const MAX_AHEAD: u32 = 1_024;
 /// ours.play(&mut a, Played::new(Seat(0), "e4".to_owned(), StateHash(1)));
 /// net.step();
 /// b.poll().into_iter().for_each(|e| theirs.handle(&mut b, e));
-/// let (from, turn) = theirs.next().expect("turn 1 came");
+/// let (from, turn) = theirs.next_turn().expect("turn 1 came");
 /// assert_eq!((from, turn.command.as_str()), (a.id(), "e4"));
 /// theirs.confirm(&mut b, from, turn, StateHash(1)); // the same hash
 /// assert_eq!(theirs.hashes(), ours.hashes());
@@ -156,7 +156,7 @@ where
     /// The next turn to play, with the peer that sent it, once it has
     /// come. Its caller applies it, then calls [`confirm`](Self::confirm)
     /// or [`part`](Self::part). `None` once stopped.
-    pub fn next(&mut self) -> Option<(PeerId, Played<C>)> {
+    pub fn next_turn(&mut self) -> Option<(PeerId, Played<C>)> {
         if self.stop.is_some() {
             return None;
         }
@@ -164,7 +164,7 @@ where
         self.ahead.remove(&next)
     }
 
-    /// Records the turn [`next`](Self::next) gave, applied here to a state
+    /// Records the turn [`next_turn`](Self::next_turn) gave, applied here to a state
     /// of hash `ours`; a hash other than the peer's stops at a desync.
     pub fn confirm<T: Transport + ?Sized>(
         &mut self,
@@ -175,7 +175,8 @@ where
     ) {
         let theirs = played.hash;
         let command = (ours != theirs).then(|| played.command.clone());
-        self.played.push(Played::new(played.seat, played.command, ours));
+        self.played
+            .push(Played::new(played.seat, played.command, ours));
         self.hashes.push(ours);
         if let Some(command) = command {
             let turn = self.turn();
@@ -184,7 +185,7 @@ where
         }
     }
 
-    /// Stops at a desync: the turn [`next`](Self::next) gave couldn't be
+    /// Stops at a desync: the turn [`next_turn`](Self::next_turn) gave couldn't be
     /// applied here, as `parted` says. It isn't recorded.
     pub fn part<T: Transport + ?Sized>(
         &mut self,
@@ -375,7 +376,12 @@ where
     /// Sends `message` to `peer` on the `Reliable` channel. A link closed
     /// meanwhile is told at the transport's next poll; any other failure
     /// stops. Whether it may go on sending.
-    fn send<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, message: &Message<C>) -> bool {
+    fn send<T: Transport + ?Sized>(
+        &mut self,
+        transport: &mut T,
+        peer: PeerId,
+        message: &Message<C>,
+    ) -> bool {
         let bytes = match message.encode() {
             Ok(bytes) => bytes,
             Err(error) => {

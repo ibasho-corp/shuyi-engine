@@ -29,5 +29,8 @@ fn fuzz_messages_takes_every_kept_input() {
         })
         .map(|path| path.display().to_string())
         .collect();
-    assert!(failed.is_empty(), "the messages driver panicked on {failed:?}");
+    assert!(
+        failed.is_empty(),
+        "the messages driver panicked on {failed:?}"
+    );
 }

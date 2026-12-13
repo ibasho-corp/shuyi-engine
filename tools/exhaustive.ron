@@ -410,15 +410,25 @@
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::PeerId", "shuyi_net::director::RoomId", "shuyi_net::room::Full",
                 "shuyi_net::room::testing::Dot", "shuyi_net::room::testing::Dots",
+                // A newtype: a seat's number is its whole meaning.
+                "shuyi_net::lockstep::Seat",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::Channel", "shuyi_net::room::testing::DotEvent",
+                // The set is closed: a seat's step of a roll is to commit, then to
+                // reveal, and commit-reveal has no third.
+                "shuyi_net::lockstep::reveal::Step",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3938 gives each a reason, or moves it.
                 "shuyi_net::MemoryEndpoint", "shuyi_net::MemoryNetwork", "shuyi_net::director::Director",
                 "shuyi_net::room::Room", "shuyi_net::room::RoomClient",
+                // Their fields are private: no game builds one by literal, only
+                // through its functions.
+                "shuyi_net::lockstep::Exchange", "shuyi_net::lockstep::LockstepSession",
+                "shuyi_net::lockstep::reveal::Commitment", "shuyi_net::lockstep::reveal::Roll",
+                "shuyi_net::lockstep::reveal::Secret", "shuyi_net::lockstep::testing::TicTacToe",
             ],
             open: [
                 "shuyi_net::room::testing::DotsSim", "shuyi_net::room::wire::Roster",
