@@ -283,6 +283,16 @@ fn inside(root: &Path, file: &str) -> Result<PathBuf, String> {
     {
         return Err(format!("{file}: it leads out of the project's root"));
     }
+    // The project file says how the game is built and run: not data, and
+    // a patch that broke it would leave its project unfound for the undo.
+    if path
+        .file_name()
+        .is_some_and(|name| name == crate::project::FILE)
+    {
+        return Err(format!(
+            "{file}: the project file, not a data file: edit it by hand"
+        ));
+    }
     // The new file replaces the path given: a link there would be replaced,
     // not the file it names, which the hash was read from.
     if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -337,7 +347,7 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
     };
     if input.ops.is_empty() {
         if input.print || input.dry_run {
-            output.text = Some(String::from_utf8_lossy(&bytes).into_owned());
+            output.text = data_text(&bytes, !kinds.is_empty(), &mut limits);
         }
         return Answer::new(Op::Patch, true, output, limits);
     }
@@ -404,6 +414,21 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
         }
         Err(Written::Failed(e)) => fail(codes::FILE, format!("{}: {e}", input.file)),
     }
+}
+
+/// A file's `bytes` as text if they are a data file's: one a kind reads
+/// (`read`), or RON; else none, and a limit that says so.
+fn data_text(bytes: &[u8], read: bool, limits: &mut Vec<String>) -> Option<String> {
+    let text = std::str::from_utf8(bytes)
+        .ok()
+        .filter(|text| read || ron_text::apply(text, &[]).is_ok());
+    if text.is_none() {
+        limits.push(
+            "its text isn't given: no kind of the game's formats reads it, and it isn't RON"
+                .to_owned(),
+        );
+    }
+    text.map(str::to_owned)
 }
 
 /// `input`'s file under `root`, its bytes and their hash, or the answer

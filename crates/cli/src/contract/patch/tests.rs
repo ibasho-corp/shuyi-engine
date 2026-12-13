@@ -354,12 +354,14 @@ fn a_path_outside_the_project_is_refused() {
     fs::write(dir.join("secret.ron"), "1").unwrap();
     let root = dir.join("in");
     let outside = dir.join("secret.ron").to_string_lossy().into_owned();
+    fs::write(root.join("shuyi.ron"), "()").unwrap();
     for file in [
         "../secret.ron",
         "",
         ".",
         outside.as_str(),
         "a/../../secret.ron",
+        "shuyi.ron",
     ] {
         let answer = run(&root, file, Vec::new(), None);
         assert_eq!(answer.code.as_deref(), Some("SH0001"), "{file}: {answer:?}");
@@ -441,6 +443,19 @@ fn no_ops_with_print_or_a_dry_run_give_the_text_as_it_is() {
         let output = patch(&Importers::standard(), &dir, &input).result.unwrap();
         assert_eq!(output.text.as_deref(), Some(PALETTE));
     }
+    // A file no format reads, and not RON, isn't given.
+    fs::write(dir.join(".env"), "TOKEN=x\n").unwrap();
+    let mut input = PatchInput::new(".env", Vec::new());
+    input.print = true;
+    let answer = patch(&Importers::standard(), &dir, &input);
+    assert!(answer.ok, "{answer:?}");
+    assert!(
+        answer
+            .limits
+            .iter()
+            .any(|l| l.starts_with("its text isn't given"))
+    );
+    assert_eq!(answer.result.unwrap().text, None);
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -260,14 +260,18 @@ Deviations:
   is never sent again to a fresh server when the engine moved under the
   MCP session. The new file takes the old one's mode or read-only flag,
   not its owner or access lists: `docs/contract.md` says so.
+- From its third review: a project's `shuyi.ron` is refused (it says how
+  the game is built and run, and a patch that broke it would leave its
+  project unfound for the undo); an empty patch gives a file's text only
+  when a kind reads it or it is RON.
 
 Follow-ups: 3783
 
-Size: 1,907 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 1,948 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-the review's fixes guard its one write, and 781 of the lines are tests.
+the review's fixes guard its one write, and 796 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema

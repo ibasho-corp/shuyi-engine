@@ -748,7 +748,8 @@ Answers: `file`; `base` (the hash before) and `hash` (after); `changed`;
 `written`; `kinds`, each kind that read it; `inverse`, the ops that undo
 it, in the input's shape: a patch of its own, sent with `base` set to
 `hash` (for `replace` ops alone, the same bytes back; otherwise a file
-that reads as the same value); `text` with `--print` or `--dry-run`; and
+that reads as the same value); `text` with `--print` or `--dry-run` (with
+no ops, only for a file a kind reads or RON); and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
 nothing was written). When the new text reads as a kind the old didn't,
 `limits` says that `inverse` may be refused by that kind.
@@ -756,7 +757,7 @@ nothing was written). When the new text reads as a kind the old didn't,
 Refuses:
 
 - `SH0001`: a path outside the project, a link (give the file it
-  names), a `base` that isn't a hash, an op `copy` or `test`, an op that
+  names), a `shuyi.ron` (the project file, edited by hand), a `base` that isn't a hash, an op `copy` or `test`, an op that
   fails (`op 1: …`, its index first).
 - `SH3004`: a file that can't be read, is read-only, or isn't RON.
 - `SH3021`: a file whose hash isn't `base`, before the edits or just
