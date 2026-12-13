@@ -108,10 +108,10 @@ None.
   `Arena<T>` nor `shuyi-ecs`'s `World` (2904's ADR), and a game keeps
   each follower's `Path` in whichever store it uses.
 
-**Either order with 2117:** if 2117 is done, route through
-`shuyi_core::path::search` (generic over the node and the cost, ties by
-the node's order) rather than writing a search here. If not, write the
-search here as generic, and 2117 moves it into `shuyi_core::path`.
+**From 2117 (done):** route through `shuyi_core::path::search`
+(`search(start, goal, neighbours, heuristic) -> Found`, generic over the
+node and the cost, whose `Default` is a cost of nothing; ties by the
+node's order) rather than writing a search here.
 
 ## Implementation steps
 

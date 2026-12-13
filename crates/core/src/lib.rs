@@ -5,8 +5,11 @@
 //! ([`angle`]), the simulation traits (turns, [`turn`]: [`TurnRules`], and fixed
 //! steps in time, [`tick`]: [`TickSim`], its input, its records and their
 //! [`replay`](tick::replay)), a toy one for the engine's tests (`toy`, with
-//! the `toy` feature) and the tactics kit (a square grid, [`grid`], paths
-//! over it, [`path`], turns and their history, [`history`], and with the
+//! the `toy` feature) and the tactics kit (a square grid, four- or
+//! eight-way ([`grid`]: [`Dir`] and [`Dir8`]), paths over it ([`path`]: a
+//! [`Topology`] with its [`Diagonals`] and [`Corners`], [`reachable_on`],
+//! [`flow_field_on`], and the A\* [`find_path`] with its [`PathOptions`]
+//! and [`TilePath`]), turns and their history, [`history`], and with the
 //! `bots` feature the tiles each
 //! piece can strike, the danger at a tile and bots that play a game to its
 //! end), a hash of a state that replays
@@ -108,11 +111,14 @@ pub use bots::{
 pub use character::CharacterId;
 pub use ease::{Ease, Easing, Family, Lerp, Tween};
 pub use fx::{Fixed, Fx, FxRect, FxVec2};
-pub use grid::{Dir, Grid, GridSizeError, Pos, TerrainId, TerrainNames, TileSet};
+pub use grid::{Dir, Dir8, Grid, GridSizeError, Pos, TerrainId, TerrainNames, TileSet};
 pub use hash::{HashError, StateHash, state_hash};
 pub use history::{History, NoSuchPoint, Replayed};
 pub use made::{ContentHash, Made};
-pub use path::{Reach, flow_field, reachable};
+pub use path::{
+    Corners, Diagonals, PathOptions, Reach, TilePath, Topology, find_path, flow_field,
+    flow_field_on, reachable, reachable_on,
+};
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
 pub use save::{SaveFormat, SaveHeader};
 pub use search::{Limits, SearchKey, Solve, SolveError, Solver, solve, solve_keyed};
@@ -146,11 +152,13 @@ pub mod prelude {
     pub use crate::bots::tick::{LookaheadPilot, Pilot, RandomPilot};
     pub use crate::tick;
     pub use crate::{
-        ActionId, Angle, Arena, Bag, ContentHash, Countdown, Dir, Ease, Every, Family, Fx, FxRect,
-        FxVec2, Grid, History, Id, Limits, Made, Move, Pos, RandomSource, Reach, Reconciled,
-        SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput, SimRng, Solve, SolveError,
-        Solver, StateHash, StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord,
-        TickSim, TurnRules, Tween, flow_field, reachable, solve, solve_keyed, state_hash,
+        ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
+        Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Made, Move, PathOptions, Pos,
+        RandomSource, Reach, Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput,
+        SimRng, Solve, SolveError, Solver, StateHash, StoryDecls, StoryState, TerrainId,
+        TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween,
+        find_path, flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed,
+        state_hash,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

@@ -137,10 +137,9 @@ None.
       otherwise;
   - the defaults: `CaveRules { fill_percent: 45, steps: 4, solid_at: 5,
     stay_solid_at: 4 }`;
-  - the eight neighbours: if 2117 is done, `Grid::neighbors8` (in-bounds
+  - the eight neighbours: `Grid::neighbors8` (from 2117, done; in-bounds
     only, so the neighbours it leaves out are off the map and count as
-    `Solid`). If not, a private table of the eight offsets in
-    `carve.rs`.
+    `Solid`).
 - **Rooms by binary space partition**, `rooms(width, height, &RoomRules,
   rng) -> Rooms`:
   - one depth-first pass, from the inner rectangle as the first leaf.
@@ -313,8 +312,7 @@ their clauses say so).
 ## Implementation steps
 
 1. Read 2118's ADR, crate and README, 2114's helpers and ADR, 2116's
-   `shuyi_assets::golden` and ADR-0039. Check whether
-   2117 is done.
+   `shuyi_assets::golden` and ADR-0039.
 2. Write `Cell`, the three rules types with their raw forms and checks,
    and the corridor helper, with unit tests.
 3. Write `caves`, then `rooms`, then `walk`, each with its unit and
