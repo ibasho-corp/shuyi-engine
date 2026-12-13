@@ -193,7 +193,8 @@ What was done:
   wait*) with the snippet anchors `quest` and `quest-test` in
   `site/snippets/src/rules.rs` (the garden's harvest). The
   `shuyi-dialogue` skill's *Quests a scene starts*, after *A scene inside
-  a sequence*. `tools/imports.ron` allows `shuyi::core::quest` in those
+  a sequence*, its worked quest in `skills/shuyi-dialogue/references/quests.md`:
+  with 2178's sequence files beside it the skill passed its 500 lines. `tools/imports.ron` allows `shuyi::core::quest` in those
   three places, as it does `shuyi::core::sequence`.
 - `cargo xtask check-layers`: ok, `shuyi-core` gains no dependency.
 
