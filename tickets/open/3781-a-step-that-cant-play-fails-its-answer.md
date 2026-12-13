@@ -55,7 +55,9 @@ None.
   its `caught` around the play.
 - Every operation that plays a script roots a relative `drop` path at
   the project's folder (move `verify::rooted` to `frame_png`, and call
-  it where `frame_png::check` is called with a root at hand).
+  it where `frame_png::check` is called with a root at hand), and
+  refuses one that leads outside it through a link, as `verify` does
+  (`verify::inside`, by the path's real place).
 - The guard: a test per operation with an unreadable dropped file and
   with an action a layout switch unbinds, and one from a folder below
   the project's.
