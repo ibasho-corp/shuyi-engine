@@ -5,10 +5,10 @@ type: feature
 milestone: "Engine: networking"
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["1140"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2643 — NetStats by peer and by channel, and a round trip
@@ -102,6 +102,10 @@ None (technical).
   with `none` before a round trip. `crates/app/tests/net.rs` checks a
   ping's round trip against a real socket. `hub/tests.rs` covers the
   server's counts by peer and its round trip.
+- About 1,400 counted lines, past the 1,000 a ticket is planned at. A
+  clean split would put the backends' round trips (`shuyi-app`,
+  `shuyi-server`, `shuyi`) in a second PR after `NetStats`, `NetRates` and
+  the channel, but they all landed finished and tested together.
 - Searched the game for `NetStats`, `WsStats` and `net_gizmos`
   (`gh search code --repo ibasho-corp/visions-of-shuyi`): no hits.
 
