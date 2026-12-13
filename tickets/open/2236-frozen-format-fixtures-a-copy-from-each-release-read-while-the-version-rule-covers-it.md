@@ -171,7 +171,7 @@ None.
   names the release and the parse error, and says what to do as above.
 - **`cargo xtask freeze-formats [--release X.Y.Z] [--check]`**
   (`crates/xtask/src/freeze.rs`, with its tests; its lines in
-  `main.rs`'s `USAGE`, `match` and module doc, and in
+  `main.rs`'s `match` and module doc, its entry in `usage.rs`, and in
   `crates/xtask/Cargo.toml`'s `description`):
   - the version is `--release`, or `version` in the root
     `Cargo.toml`'s `[workspace.package]`, read with `toolchain.rs`'s

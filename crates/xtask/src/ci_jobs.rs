@@ -226,17 +226,15 @@ pub fn merge(
 
 /// What `ci-jobs` was asked to do.
 #[derive(Debug, PartialEq, Eq)]
-enum Mode {
+pub(crate) enum Mode {
     /// `--check`.
     Check,
     /// `--measure`: the last `runs` runs, of `branch` if given.
     Measure { runs: usize, branch: Option<String> },
 }
 
-const USAGE: &str = "usage: cargo xtask ci-jobs (--check | --measure [--runs N] [--branch B])";
-
 /// The command's arguments, after `ci-jobs`.
-fn parse_args(args: &[String]) -> Result<Mode, String> {
+pub(crate) fn parse_args(args: &[String]) -> Result<Mode, String> {
     match args.first().map(String::as_str) {
         Some("--check") if args.len() == 1 => Ok(Mode::Check),
         Some("--measure") => {
@@ -253,12 +251,16 @@ fn parse_args(args: &[String]) -> Result<Mode, String> {
                             .ok_or_else(|| format!("--runs: `{n}` isn't a count of runs"))?;
                     }
                     ("--branch", Some(b)) => branch = Some(b.clone()),
-                    _ => return Err(format!("ci-jobs --measure: unknown `{flag}`; {USAGE}")),
+                    _ => {
+                        return Err(format!(
+                            "--measure reads --runs N and --branch B, not `{flag}`"
+                        ));
+                    }
                 }
             }
             Ok(Mode::Measure { runs, branch })
         }
-        _ => Err(USAGE.into()),
+        _ => Err("needs --check or --measure".into()),
     }
 }
 

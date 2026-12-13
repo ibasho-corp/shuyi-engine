@@ -230,7 +230,8 @@ not this ticket's.
   - `shuyi-assets` by path, as `crates/cli/Cargo.toml` has it, for
     `credits`. The xtask is never published, and 2015's `check-layers`
     rules cover `shuyi-*` crates only.
-- **Wiring:** `main.rs` (the match, `USAGE` and the module doc's list),
+- **Wiring:** `main.rs` (the match and the module doc's list), its
+  entry in `usage.rs`,
   the xtask's `description` in its `Cargo.toml`, a step in `ci.yml`'s
   `tickets` job after `check-links`, and a line in the `run-gates`
   skill after `check-links`.
