@@ -330,7 +330,8 @@ second to land merges `main` and keeps both).
 Coordinated: 3952 (it adds a sentence to `docs/contract.md`'s `doctor`,
 this one the `patch` row, section and MCP tables; the second to land
 merges `main` and keeps both).
-Coordinated: 3785 (both edit `crates/cli/src/mcp/{server,host}.rs`,
-`mcp.rs`, the schemas and `docs/contract.md`, on different lines; the
+Coordinated: 3785 and 3790 (each edits `crates/cli/src/mcp/{server,host}.rs`,
+`mcp.rs`, the schemas and `docs/contract.md` (3790 the `shuyi-test`
+skill and the book's chapter too), on different lines; the
 second to land merges `main`, regenerates the schemas and their last
 fingerprint line, and checks the tool list's budget).
