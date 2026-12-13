@@ -70,13 +70,21 @@ impl<'w> Commands<'w> {
     ///
     /// # Panics
     ///
-    /// When the world would pass 2<sup>32</sup> slots.
+    /// When the world would pass 2<sup>32</sup> slots; and when the command
+    /// is applied, if its slot isn't held any more: a command queued before
+    /// it replaced the world, so the reserved id names nothing there (or
+    /// another entity), and the spawn refuses rather than lose the bundle or
+    /// give it to that entity.
     pub fn spawn<B: Bundle>(&mut self, bundle: B) -> Entity {
         let nth = self.run.reserved.get();
         let entity = self.world.entities.reserved(nth);
         self.run.reserved.set(nth + 1);
         self.add(move |world| {
-            world.entities.activate(entity);
+            assert!(
+                world.entities.activate(entity),
+                "the deferred spawn of {entity:?} found its slot not held: a command before it \
+                 replaced the world"
+            );
             bundle.insert_into(world, entity);
         });
         entity

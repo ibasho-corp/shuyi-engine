@@ -302,7 +302,7 @@ tutorial's locks and the compile budget (230 crates).
 
 Follow-ups: 2179
 
-Size: 3,508 counted lines, not split further: the store, the queries,
+Size: 3,558 counted lines, not split further: the store, the queries,
 the access check, the change ticks, the commands and the schedule are
 one API whose parts test each other (a system needs queries and the
 schedule's ticks; the access check needs systems), and they were
