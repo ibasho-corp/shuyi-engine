@@ -125,6 +125,17 @@ fn the_steps_keep_their_lines_an_ifs_too() {
 }
 
 #[test]
+fn the_steps_keep_their_lines_under_a_raw_identifier() {
+    let plain = "(steps: [\n  Wait(1),\n  If(\n    when: \"$gold >= 3\",\n    then: [\n      Wait(2),\n    ],\n  ),\n])";
+    let raw = plain
+        .replace("(steps", "(r#steps")
+        .replace("then:", "r#then:");
+    let lines = |text: &str| parse::<Act>("a.ron", text).unwrap().lines;
+    assert_eq!(lines(plain).len(), 2);
+    assert_eq!(lines(&raw), lines(plain));
+}
+
+#[test]
 fn otherwise_may_be_left_out() {
     let text = r#"(steps: [If(when: "$stalls_open", then: [Do(Coin)])])"#;
     let sequences = load(&[("a", text)]).unwrap();

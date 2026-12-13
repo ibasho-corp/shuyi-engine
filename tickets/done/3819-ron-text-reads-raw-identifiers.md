@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3819 — The RON text reader reads a raw identifier (`r#steps`) as a field's name, not as a raw string
@@ -58,11 +58,11 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `ron_text::parse` reads `(r#steps: [Wait(0)])` and `.field("steps")`
+- [x] `ron_text::parse` reads `(r#steps: [Wait(0)])` and `.field("steps")`
       finds the list.
-- [ ] Raw strings read as before.
-- [ ] `sequence::parse` keeps a step's line under `r#steps`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Raw strings read as before.
+- [x] `sequence::parse` keeps a step's line under `r#steps`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -71,5 +71,34 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`ron_text`'s scanner reads `r#` before a letter or `_` as a raw
+identifier: a field's name (`field_name` skips the `r#`, and the field's
+text drops it, so `.field("steps")` finds `r#steps`; `Item::key` still
+spans `r#steps`), a struct's or variant's name (`r#Some(…)` is `Some` to
+the pointer code), a bare value, and a map key (`key_text` drops the
+`r#`, so `r#k` and `k` are one key). Any other `r#` or `r"` is a raw
+string as before, with its old errors (`r#1`, `r##x`). The class, every
+reader of an `r#` in `ron_text` (the value scanner, the field names,
+`key_text`), is covered; the other RON scanner, the bundle layout's
+`raw_string_len`, already needed a `"` after the hashes. The property
+test's pieces gain `r#x`.
+
+Deviations: none.
+
+Docs: none, the module's docs say it reads RON, and RON's raw
+identifiers are now read as RON reads them.
+
+Guard: `a_raw_identifier_is_the_name_it_writes` compares the tree of
+each place a name goes (field, nested field, struct, variant, map key,
+bare value) written raw and plain, and
+`the_steps_keep_their_lines_under_a_raw_identifier` holds `sequence::parse`.
+
+Behaviour: shuyi-assets: `ron_text::parse` (and `set_field`,
+`append_to_list`, `apply`, `shuyi patch`) reads a file with raw
+identifiers that it refused; a sequence file's `r#steps` keeps its lines.
+The game's RON files hold no raw identifier (`gh search code --repo
+ibasho-corp/visions-of-shuyi 'r#' --extension ron`: no hit).
+
+No break.
+
+Follow-ups: none

@@ -250,7 +250,8 @@ fn text_that_isnt_ron_is_an_error_with_its_message() {
         ("(1: 2)", "expected `,` or `)`"),
         ("{\"a\" 1}", "a map entry with no `:`"),
         ("r#\"x\"", "a raw string never closed"),
-        ("r#x", "a raw string with no quote"),
+        ("r#1", "a raw string with no quote"),
+        ("(a: r##x)", "a raw string with no quote"),
         ("'a", "a character never closed"),
         ("/* a /* b */", "a comment never closed"),
         ("#![x", "an attribute never closed"),
@@ -393,7 +394,7 @@ proptest! {
     fn no_edit_panics_on_any_text(pieces in prop::collection::vec(
         prop::sample::select(vec![
             "(", ")", "[", "]", "{", "}", ",", ":", "\"", "'", "a", "l", "1", " ", "\n",
-            "\r\n", "//", "/*", "*/", "r#", "#!", "é", "a:", "l:",
+            "\r\n", "//", "/*", "*/", "r#", "r#x", "#!", "é", "a:", "l:",
         ]),
         0..40,
     )) {
@@ -412,4 +413,78 @@ proptest! {
             prop_assert!(parse(&out).is_ok());
         }
     }
+}
+
+/// A tree as names and values, without its spans: what two texts that
+/// differ only in how they write a name share.
+fn shape(text: &str, node: &Node) -> String {
+    let Some(c) = node.container() else {
+        return identifier(&text[node.span()]).to_owned();
+    };
+    let items: Vec<String> = c
+        .items()
+        .iter()
+        .map(|item| {
+            let key = item.field.as_deref().or(item.map_key.as_deref());
+            let value = shape(text, item.value());
+            key.map_or(value.clone(), |k| format!("{k}: {value}"))
+        })
+        .collect();
+    let name = c.name_text.as_deref().unwrap_or("");
+    format!("{name}{:?}[{}]", c.delim(), items.join(", "))
+}
+
+#[test]
+fn a_raw_identifier_is_the_name_it_writes() {
+    for (raw, plain) in [
+        ("(r#steps: [Wait(0)])", "(steps: [Wait(0)])"),
+        (
+            "(a: (r#type: 1, r#b_2 : r#Some(r#x)))",
+            "(a: (type: 1, b_2 : Some(x)))",
+        ),
+        ("r#Game(r#title: \"t\")", "Game(title: \"t\")"),
+        ("{r#k: 1, r#\"s\"#: 2}", "{k: 1, r#\"s\"#: 2}"),
+        ("[r#None, r#V(1)]", "[None, V(1)]"),
+    ] {
+        ron_reads(raw);
+        let (a, b) = (parse(raw).unwrap(), parse(plain).unwrap());
+        assert_eq!(shape(raw, &a), shape(plain, &b), "{raw}");
+    }
+    let text = "(r#steps: [Wait(0)])";
+    let root = parse(text).unwrap();
+    let steps = root.field("steps").unwrap();
+    assert_eq!(&text[steps.span()], "[Wait(0)]");
+    assert_eq!(&text[root.items()[0].key().unwrap()], "r#steps");
+    assert!(root.field("r#steps").is_none());
+    let nested = parse("(a: (r#b: 3))").unwrap();
+    assert!(nested.at(&["a", "b"]).is_some());
+}
+
+#[test]
+fn raw_strings_still_read_beside_raw_identifiers() {
+    for (text, value) in [
+        ("(a: r\"x\")", "r\"x\""),
+        ("(a: r#\"x\"#)", "r#\"x\"#"),
+        ("(a: r##\"x\"# y\"##)", "r##\"x\"# y\"##"),
+    ] {
+        let root = parse(text).unwrap();
+        assert_eq!(&text[root.field("a").unwrap().span()], value, "{text}");
+    }
+    assert!(parse("(a: r#\"never closed)").is_err());
+    assert_eq!(key_text("( r#a , r#\"b\"# )"), "(a,r#\"b\"#)");
+    // After a word's letter, an `r#` is the word's: no raw identifier.
+    assert_eq!(key_text("xr#a"), "xr#a");
+}
+
+#[test]
+fn an_edit_finds_a_field_written_raw() {
+    let text = "(r#steps: [1])";
+    assert_eq!(
+        append_to_list(text, &["steps"], "2").unwrap(),
+        "(r#steps: [1, 2])"
+    );
+    assert_eq!(
+        set_field(text, &[], "steps", "[]").unwrap(),
+        "(r#steps: [])"
+    );
 }

@@ -579,6 +579,17 @@ impl<'a> Parser<'a> {
         self.fail("a string never closed")
     }
 
+    /// Whether a raw identifier starts here: `r#` and a name's first
+    /// letter (`r#steps`, `r#Some`). Any other `r#` or `r"` starts a raw
+    /// string.
+    fn at_raw_identifier(&self) -> bool {
+        self.peek() == Some(b'r')
+            && self.peek_at(1) == Some(b'#')
+            && self
+                .peek_at(2)
+                .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+    }
+
     /// Past a raw string, `r#"…"#`, at its `r`.
     fn raw_string(&mut self) -> Result<(), ParseError> {
         self.advance(1);
@@ -654,7 +665,7 @@ impl<'a> Parser<'a> {
                 self.char_literal()?;
                 Ok(self.scalar(start))
             }
-            (Some(b'r'), Some(b'"' | b'#')) => {
+            (Some(b'r'), Some(b'"' | b'#')) if !self.at_raw_identifier() => {
                 self.raw_string()?;
                 Ok(self.scalar(start))
             }
@@ -688,9 +699,13 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// A field's name and its `:`, if one is next: the name's end.
+    /// A field's name and its `:`, if one is next: the name's end. A raw
+    /// identifier (`r#steps`) is one.
     fn field_name(&mut self) -> Result<Option<usize>, ParseError> {
         let start = self.at;
+        if self.at_raw_identifier() {
+            self.advance(2);
+        }
         if !self
             .peek()
             .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
@@ -756,7 +771,7 @@ impl<'a> Parser<'a> {
                 Delim::Bracket => None,
             };
             let field = match (delim, key) {
-                (Delim::Paren, Some((s, e))) => Some(self.text[s..e].to_owned()),
+                (Delim::Paren, Some((s, e))) => Some(identifier(&self.text[s..e]).to_owned()),
                 _ => None,
             };
             let map_key = match (delim, key) {
@@ -803,7 +818,7 @@ impl<'a> Parser<'a> {
             container: Some(Container {
                 delim,
                 name,
-                name_text: name.map(|(s, e)| self.text[s..e].to_owned()),
+                name_text: name.map(|(s, e)| identifier(&self.text[s..e]).to_owned()),
                 open,
                 close,
                 items,
@@ -811,6 +826,12 @@ impl<'a> Parser<'a> {
             }),
         })
     }
+}
+
+/// A name as `ron` reads it: a raw identifier's (`r#steps`) without its
+/// `r#`.
+fn identifier(name: &str) -> &str {
+    name.strip_prefix("r#").unwrap_or(name)
 }
 
 /// The value a whole RON text holds, after any `#![enable(…)]`.
@@ -911,7 +932,8 @@ fn read_by_ron(text: &str) -> Result<(), ParseError> {
 
 /// A map key's text with the spaces and comments outside its strings and
 /// characters taken out: `(1, 8)` is `(1,8)`; `"a b"` and `r#"a" b"#`
-/// stay as they are.
+/// stay as they are. A raw identifier loses its `r#`: `r#a` is `a`, as
+/// `ron` reads it.
 fn key_text(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     let mut parser = Parser::new(key);
@@ -928,6 +950,10 @@ fn key_text(key: &str) -> String {
             (Some(b'"'), _) => (parser.string(), true),
             (Some(b'\''), _) => (parser.char_literal(), true),
             // A byte string is a `b` and a string, which the arm above keeps.
+            (Some(b'r'), _) if !word_before && parser.at_raw_identifier() => {
+                parser.advance(2);
+                (Ok(()), false)
+            }
             (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),
             _ => {
                 let width = key[start..].chars().next().map_or(1, char::len_utf8);
