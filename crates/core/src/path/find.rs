@@ -335,10 +335,12 @@ pub fn find_path(
         },
     );
     // A cost past `u32::MAX` is out of reach, as `reachable_on` counts it.
+    // Only an expanded tile has a cost, and the goal is expanded only when
+    // the search reached it.
     let cost_at = |tile: RowMajor| u32::try_from(found.cost(tile)?).ok();
     let goal = RowMajor::of(to);
     let (end, path_cost, reached) = match cost_at(goal) {
-        Some(c) if found.reached() => (goal, c, true),
+        Some(c) => (goal, c, true),
         _ if options.partial => {
             let (end, c) = found
                 .expanded()

@@ -83,8 +83,8 @@ fn arrowhead(from: Pos, to: Pos, grid: &Grid) -> Vec<PxRect> {
 /// The overlays drawing `path` (the unit's tile first) in `color`: the
 /// line `Under` the glyphs, then the arrowhead `Over` them; nothing for a
 /// path of one tile. It draws four-way steps, each to a tile beside the
-/// last; a diagonal step of an eight-way path is not drawn yet (ticket
-/// 2374). Clipped to the tiles of `grid`. On a zoomed grid
+/// last; a diagonal step of an eight-way path is not drawn. Clipped to the
+/// tiles of `grid`. On a zoomed grid
 /// the line and the arrowhead are the art-sized tile's, every pixel a
 /// square of the zoom's.
 pub fn path_overlays(path: &[Pos], grid: &Grid, color: Rgb) -> Vec<Overlay> {

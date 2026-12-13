@@ -54,7 +54,7 @@ pub struct MapScene<U> {
     /// The selected unit's path, its own tile first; empty = none. Its
     /// tiles may lie outside the view. Each step is a four-way one, to a
     /// tile beside the last ([`Dir`](shuyi_core::Dir)): the path arrow
-    /// draws no diagonal step yet (ticket 2374).
+    /// draws no diagonal step.
     pub path: Vec<Pos>,
     /// Those that could attack a tile, if the game shows them; `None` =
     /// nothing to show.
