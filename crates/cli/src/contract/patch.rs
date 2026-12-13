@@ -283,6 +283,13 @@ fn inside(root: &Path, file: &str) -> Result<PathBuf, String> {
     {
         return Err(format!("{file}: it leads out of the project's root"));
     }
+    // The new file replaces the path given: a link there would be replaced,
+    // not the file it names, which the hash was read from.
+    if fs::symlink_metadata(&path).is_ok_and(|m| m.file_type().is_symlink()) {
+        return Err(format!(
+            "{file}: a link, not a file: give the path of the file it names"
+        ));
+    }
     Ok(path)
 }
 
@@ -329,6 +336,9 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
         errors: Vec::new(),
     };
     if input.ops.is_empty() {
+        if input.print || input.dry_run {
+            output.text = Some(String::from_utf8_lossy(&bytes).into_owned());
+        }
         return Answer::new(Op::Patch, true, output, limits);
     }
     let applied = match applied(input, &bytes) {
@@ -349,12 +359,23 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
     }
     // Each kind that read the old text reads the new one.
     let after = importers.read_each(&file, &new);
+    let mut gained = Vec::new();
     for (kind, read) in after {
-        if let Err(errors) = read
-            && kinds.contains(&kind)
-        {
-            output.errors.extend(errors.iter().map(Problem::from));
+        match read {
+            Err(errors) if kinds.contains(&kind) => {
+                output.errors.extend(errors.iter().map(Problem::from));
+            }
+            Ok(()) if !kinds.contains(&kind) => gained.push(kind),
+            _ => {}
         }
+    }
+    if !gained.is_empty() {
+        // Its undo is checked against these too, which never read the old
+        // text: it may be refused.
+        limits.push(format!(
+            "the new text reads as {} too, which the old didn't: `inverse` may be refused by it",
+            gained.join(", ")
+        ));
     }
     if kinds.is_empty() {
         limits.push(
@@ -400,6 +421,13 @@ fn read(root: &Path, input: &PatchInput) -> Result<(PathBuf, Vec<u8>, String), R
         ));
     }
     let bytes = fs::read(&path).map_err(|e| fail(codes::FILE, format!("{}: {e}", input.file)))?;
+    // Its permissions go to the new file, which must be written.
+    if fs::metadata(&path).is_ok_and(|m| m.permissions().readonly()) {
+        return Err(fail(
+            codes::FILE,
+            format!("{}: read-only: make it writable to patch it", input.file),
+        ));
+    }
     let base = hash_of(&bytes);
     match &input.base {
         Some(given) if *given != base => Err(stale(&input.file, given, &base)),
@@ -454,12 +482,9 @@ enum Written {
 /// `bytes` written over `path` whose hash is `base`: to a temporary file
 /// beside it, then, if `path`'s hash is still `base`, renamed over it.
 fn write(path: &Path, bytes: &[u8], base: &str) -> Result<(), Written> {
-    let name = path
-        .file_name()
-        .map_or_default(|n| n.to_string_lossy().into_owned());
-    let temp = path.with_file_name(format!(".{name}.patch-{}.tmp", std::process::id()));
-    fs::write(&temp, bytes).map_err(Written::Failed)?;
-    let now = fs::read(path).map(|now| hash_of(&now));
+    let (temp, file) = temporary(path).map_err(Written::Failed)?;
+    let written = write_through(file, path, bytes);
+    let now = written.and_then(|()| fs::read(path).map(|now| hash_of(&now)));
     let done = match now {
         Ok(now) if now == base => fs::rename(&temp, path).map_err(Written::Failed),
         Ok(now) => Err(Written::Stale(now)),
@@ -470,6 +495,39 @@ fn write(path: &Path, bytes: &[u8], base: &str) -> Result<(), Written> {
         let _ = fs::remove_file(&temp);
     }
     done
+}
+
+/// A new file beside `path` to write its new bytes to, and its handle:
+/// made with `create_new`, so neither a file nor a link already there is
+/// followed or written over (a link there could lead out of the root).
+fn temporary(path: &Path) -> std::io::Result<(PathBuf, fs::File)> {
+    static NEXT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let name = path
+        .file_name()
+        .map_or_default(|n| n.to_string_lossy().into_owned());
+    let mut tries = 0;
+    loop {
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let temp = path.with_file_name(format!(".{name}.patch-{}-{n}.tmp", std::process::id()));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+        {
+            Ok(file) => return Ok((temp, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && tries < 16 => tries += 1,
+            Err(e) => return Err(e),
+        }
+    }
+}
+
+/// `bytes` written to `file`, a new temporary file, given `path`'s
+/// permissions first: a file only its owner could read stays so.
+fn write_through(mut file: fs::File, path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+    file.set_permissions(fs::metadata(path)?.permissions())?;
+    file.write_all(bytes)?;
+    file.sync_all()
 }
 
 /// `patch`'s usage, with `command` as the tool's name.
@@ -537,12 +595,10 @@ pub fn text(output: &PatchOutput) -> String {
         let _ = writeln!(out, "  read as: {}", output.kinds.join(", "));
     }
     if !output.inverse.is_empty() {
-        let _ = writeln!(
-            out,
-            "  undo: --base {} --ops '{}'",
-            output.hash,
-            ops_json(&output.inverse)
-        );
+        // In single quotes for a shell: a `'` in a value closes, escapes and
+        // reopens them.
+        let ops = ops_json(&output.inverse).replace('\'', "'\\''");
+        let _ = writeln!(out, "  undo: --base {} --ops '{ops}'", output.hash);
     }
     if let Some(text) = &output.text {
         out.push_str(text);

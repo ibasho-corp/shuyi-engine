@@ -429,3 +429,122 @@ fn a_file_no_kind_reads_is_checked_as_ron_alone_and_says_so() {
     assert!(!output.changed && !output.written);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn no_ops_with_print_or_a_dry_run_give_the_text_as_it_is() {
+    let dir = scratch("empty-print");
+    fs::write(dir.join("colors.ron"), PALETTE).unwrap();
+    for (print, dry_run) in [(true, false), (false, true)] {
+        let mut input = PatchInput::new("colors.ron", Vec::new());
+        input.print = print;
+        input.dry_run = dry_run;
+        let output = patch(&Importers::standard(), &dir, &input).result.unwrap();
+        assert_eq!(output.text.as_deref(), Some(PALETTE));
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_edit_a_new_kind_reads_says_its_undo_may_be_refused() {
+    let dir = scratch("gained");
+    // No palette: `blue` is no color. A names table reads it.
+    let names = "{ \"text\": \"blue\" }";
+    fs::write(dir.join("colors.ron"), names).unwrap();
+    let answer = run(
+        &dir,
+        "colors.ron",
+        vec![replace("/text", "\"#0000ff\"")],
+        None,
+    );
+    assert!(answer.ok, "{answer:?}");
+    assert_eq!(answer.result.as_ref().unwrap().kinds, ["names table"]);
+    let limit = answer
+        .limits
+        .iter()
+        .find(|l| l.contains("`inverse` may be refused"));
+    assert!(
+        limit.is_some_and(|l| l.contains("palette")),
+        "{:?}",
+        answer.limits
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_undo_line_quotes_a_value_with_an_apostrophe_for_a_shell() {
+    let output = PatchOutput {
+        file: "a.ron".into(),
+        base: "0".repeat(16),
+        hash: "1".repeat(16),
+        changed: true,
+        written: true,
+        kinds: Vec::new(),
+        inverse: vec![replace("/name", "\"O'Brien\"")],
+        text: None,
+        errors: Vec::new(),
+    };
+    let said = text(&output);
+    assert!(
+        said.contains(r#"--ops '[{"op":"replace","path":"/name","value":"\"O'\''Brien\""}]'"#),
+        "{said}"
+    );
+}
+
+#[test]
+fn a_read_only_file_is_refused() {
+    let dir = scratch("read-only");
+    let path = dir.join("colors.ron");
+    fs::write(&path, PALETTE).unwrap();
+    let mut permissions = fs::metadata(&path).unwrap().permissions();
+    permissions.set_readonly(true);
+    fs::set_permissions(&path, permissions.clone()).unwrap();
+    let answer = run(
+        &dir,
+        "colors.ron",
+        vec![replace("/text", "\"#ff0000\"")],
+        None,
+    );
+    assert_eq!(answer.code.as_deref(), Some("SH3004"), "{answer:?}");
+    assert!(answer.error.unwrap().contains("read-only"));
+    assert_eq!(fs::read_to_string(&path).unwrap(), PALETTE);
+    // Writable again, so the folder can go.
+    #[cfg(unix)]
+    std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o600);
+    #[cfg(not(unix))]
+    #[expect(
+        clippy::permissions_set_readonly_false,
+        reason = "a scratch file, to delete it"
+    )]
+    permissions.set_readonly(false);
+    fs::set_permissions(&path, permissions).unwrap();
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_private_file_stays_private_and_a_link_is_refused() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("private");
+    let path = dir.join("colors.ron");
+    fs::write(&path, PALETTE).unwrap();
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
+    let answer = run(
+        &dir,
+        "colors.ron",
+        vec![replace("/text", "\"#ff0000\"")],
+        None,
+    );
+    assert!(answer.ok, "{answer:?}");
+    let mode = fs::metadata(&path).unwrap().permissions().mode() & 0o777;
+    assert_eq!(mode, 0o600);
+    std::os::unix::fs::symlink(&path, dir.join("alias.ron")).unwrap();
+    let answer = run(
+        &dir,
+        "alias.ron",
+        vec![replace("/text", "\"#00ff00\"")],
+        None,
+    );
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert!(answer.error.unwrap().contains("a link"));
+    fs::remove_dir_all(&dir).unwrap();
+}

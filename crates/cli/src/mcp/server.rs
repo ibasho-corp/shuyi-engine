@@ -1379,6 +1379,11 @@ impl<'a> Server<'a> {
             return answered(failed(op, codes::WRONG_ARGUMENTS, error));
         }
         let project = self.project(folder.as_deref());
+        // A write never falls back to the session's folder from a project
+        // named and not found: it could write a file of the same name there.
+        if let (Op::Patch, Some(_), Err((code, error))) = (op, &folder, &project) {
+            return answered(failed(op, *code, error.clone()));
+        }
         let runs_in_game = crate::contract::cli::runs_the_game(op.name())
             && project
                 .as_ref()

@@ -105,8 +105,9 @@ None.
     contract's `VERSION` stays (ADR-0150).
 - **2273 wasn't done:** a `.map` or `.dlg` file is refused as not RON
   (`SH3004`); 3783, blocked by 2273, edits the value its format reads.
-- **2294 wasn't done:** nothing to do here; 2294 applies its overrides
-  through this operation's code.
+- **2294 wasn't done:** nothing to do here. A scene's loader can't link
+  `shuyi-cli`, so 2294 applies its overrides with `ron_text::apply`, the
+  edits this operation makes.
 - Docs: a `patch` row in `docs/contract.md`'s operations table; the
   book's `tools-for-agents.md` shows an agent's patch with `base` and its
   undo; the skill pack's `shuyi-test` skill names `patch` as the way an
@@ -168,8 +169,9 @@ new ticket blocked by this one.
       changes only the `name` line of a `.map` file with comments, and
       one that edits a scene's step keeps the `.dlg` file's comment
       lines.~~ (not done: moved to 3783)
-- [x] `shuyi patch --dry-run` and `--print` give the new text and write
-      nothing; an empty op list answers the file's hash.
+- [x] `shuyi patch --dry-run` and `--print` give the new text, and
+      `--dry-run` writes nothing (`--print` writes, as Scope says); an
+      empty op list answers the file's hash.
 - [x] The answer's `inverse`, sent back as a patch with `base` set to
       the answer's `hash`, gives a file that reads as the same value as
       before; for a patch of `replace` ops only, the same bytes.
@@ -210,7 +212,7 @@ What was done:
   (*Changing a data file*), the `shuyi-test` skill (step 7), the README's
   `shuyi-cli` row and the program's usage.
 - Settled what named it: 2273 (its `.map`/`.dlg` line points at 3783),
-  2294 (applies overrides through `contract/patch.rs`).
+  2294 (applies overrides with `ron_text::apply`, never `shuyi-cli`).
 
 Deviations:
 
@@ -241,13 +243,24 @@ Deviations:
   `patch` (its read and its apply are helpers), the host's `one_off`
   (`with_kinds`) and `lib.rs`'s `run` (`with_standard_kinds`).
 
+- From CodeRabbit's review: a link is refused (the rename would replace
+  the link, not the file it names), and so is a read-only file; the
+  temporary file is made with `create_new` (never through a link already
+  there) and takes the file's permissions before its bytes; through MCP a
+  `project` named and not found is refused for `patch`, never read as
+  the session's folder; an edit that a new kind reads says in `limits`
+  that `inverse` may be refused by it; the printed undo line escapes an
+  apostrophe for a shell; an empty patch with `--print` gives the text.
+  The window between the second hash check and the rename stays: no file
+  system offers a rename on condition, and `docs/contract.md` says so.
+
 Follow-ups: 3783
 
-Size: 1,600 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 1,814 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-and 557 of the lines are its tests.
+the review's fixes guard its one write, and 702 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema

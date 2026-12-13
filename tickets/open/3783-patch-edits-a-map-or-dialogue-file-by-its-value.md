@@ -31,9 +31,13 @@ ops' pointers address the value the format reads (ADR-0084 §5): a
 keyed by `Pos`, a struct, and `serde_json` refuses a non-string object
 key (`key must be a string`), so the value is never turned into a
 `serde_json::Value`. It is printed as RON (`ron::to_string`), edited with
-3417's `ron_text::apply` (whose map keys read as RON text,
-`/features/(1,8)`, and whose inverse is checked there), and read back
-through the kind's format, which refuses what doesn't decode.
+3417's `ron_text::apply` (whose inverse is checked there), deserialized
+back into the kind's value, and only then written as the file's text and
+read by the format's own reader (`MapText::read` needs the `---` line, so
+it never reads the edited RON). `ron_text` matches a map key by its RON
+text, and `Pos` is a struct with named fields, so `ron::to_string` writes
+a feature's key `(x:1,y:8)` and its pointer is `/features/(x:1,y:8)`, not
+`/features/(1,8)`; a test pins the form the printing gives.
 
 ## Nick input
 
@@ -48,11 +52,12 @@ None.
   engine's map and dialogue kinds have it, and a game's
   (`GameTools::importers`) can.
 - In `patch`: for a file such a kind reads, the ops apply to the printed
-  value through `ron_text::apply`, the result is read back through the
-  kind's format, written through 2273's `MapText::write_back` or
+  value through `ron_text::apply`, the edited RON is deserialized as the
+  kind's value, written through 2273's `MapText::write_back` or
   `dialogue::write_scene` (`remove_scene` for a scene that goes), and the
-  inverse ops are those `ron_text::apply` gave on the value. The hash
-  check, the temporary file and the answer stay 3773's.
+  inverse ops are those `ron_text::apply` gave on the value. The written
+  text is read by the format's reader before it replaces the file. The
+  hash check, the temporary file and the answer stay 3773's.
 - `docs/contract.md`'s `patch` section: the `.map` and `.dlg` path
   replaces its line saying they are refused.
 
@@ -75,7 +80,7 @@ None.
 
 - [ ] A `shuyi patch` that renames a map (`/name`) changes only the
       `name` line of a `.map` file with comments.
-- [ ] A `shuyi patch` of a map with one feature at `/features/(1,8)`
+- [ ] A `shuyi patch` of a map with one feature at `/features/(x:1,y:8)`
       moves it, and its inverse puts it back.
 - [ ] A `shuyi patch` that edits a scene's step keeps the `.dlg` file's
       comment lines.
@@ -84,7 +89,7 @@ None.
 
 ## Tests required
 
-- Unit: a `.map` rename, a feature at `/features/(1,8)` and its inverse,
+- Unit: a `.map` rename, a feature at `/features/(x:1,y:8)` and its inverse,
   a `.dlg` step edit with comments kept, a value the format refuses.
 - Snapshot / integration: `shuyi patch --json` on a fixture map.
 

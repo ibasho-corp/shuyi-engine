@@ -374,6 +374,30 @@ fn a_project_with_no_game_program_answers_what_needs_none() {
     assert_eq!(result["structuredContent"]["code"], "SH1002");
     let result = called(&mut server, "import", &json!({ "file": "colors.ron" }));
     assert_eq!(result["structuredContent"]["ok"], true, "{result}");
+    // A patch in a project named and not found never writes the session
+    // folder's file of the same name.
+    let ops = json!([{ "op": "replace", "path": "/text", "value": "\"#000000\"" }]);
+    let nowhere = std::env::temp_dir().join(format!("shuyi-mcp-nowhere-{}", std::process::id()));
+    let arguments = json!({ "file": "colors.ron", "project": nowhere, "ops": ops });
+    let result = called(&mut server, "patch", &arguments);
+    assert_eq!(result["isError"], true, "{result}");
+    assert!(
+        result["structuredContent"]["code"]
+            .as_str()
+            .unwrap()
+            .starts_with("SH1"),
+        "{result}"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.join("colors.ron")).unwrap(),
+        "{ \"text\": \"#ffffff\" }"
+    );
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["ok"], true, "{result}");
     fs::remove_dir_all(&dir).unwrap();
 }
 

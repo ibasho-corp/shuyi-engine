@@ -55,9 +55,10 @@ None.
   into a RON text, and `ron_text::apply` replaces, adds, removes and
   moves values at them, keeping comments: apply a text's overrides
   through them. **From 3773 (done):** the contract's `patch` operation
-  (`crates/cli/src/contract/patch.rs`) reads RFC 6902 ops (`PatchOp`)
-  into `ron_text` edits and applies them: apply overrides through that
-  code, not a second pointer application.
+  (`crates/cli/src/contract/patch.rs`) reads RFC 6902 ops into the same
+  `ron_text` edits. A scene's loader never links `shuyi-cli`: it applies
+  its overrides with `ron_text::apply` itself, so an override and a
+  `patch` op mean the same edit.
 - New types follow ADR-0039; errors are `ContentError`s with a line.
 
 **Out (do not do):**
@@ -74,7 +75,8 @@ a new ticket.
 ## Implementation steps
 
 1. Read 2221's scene format and loader, ADR-0084, 3417's
-   `ron_text::apply`, and 3773's `contract/patch.rs`.
+   `ron_text::apply`, and how 3773's `contract/patch.rs` reads its ops
+   into edits.
 2. Add `base`, `set`, `add` and `remove` to the format and its schema.
 3. Write resolution with the cycle check.
 4. Add instances.

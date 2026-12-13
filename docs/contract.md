@@ -718,9 +718,15 @@ root, inside it. The ops are applied in order through
 read the old one, through the importers `import` uses, and a kind that
 read it and doesn't now refuses the patch. A file no kind reads is only
 checked to parse as RON, and `limits` says so. The file is written to a
-temporary file beside it, its hash checked once more, and the temporary
-file renamed over it. A `.map` or `.dlg` file isn't RON, so it is
-refused (`SH3004`) until 3783 edits the value its format reads.
+new temporary file beside it (made with `create_new`, never through a
+link already there) that takes the file's permissions, its hash is
+checked once more, and the temporary file is renamed over it. The second
+check narrows the race with another writer to the moment between it and
+the rename, which no file system closes for a rename: two patches of one
+file at the same instant can both pass it. A `.map` or `.dlg` file isn't
+RON, so it is refused (`SH3004`) until 3783 edits the value its format
+reads. Through MCP, a `project` given that isn't found is refused, never
+read as the session's folder.
 
 Flags:
 
@@ -741,13 +747,15 @@ it, in the input's shape: a patch of its own, sent with `base` set to
 `hash` (for `replace` ops alone, the same bytes back; otherwise a file
 that reads as the same value); `text` with `--print` or `--dry-run`; and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
-nothing was written).
+nothing was written). When the new text reads as a kind the old didn't,
+`limits` says that `inverse` may be refused by that kind.
 
 Refuses:
 
-- `SH0001`: a path outside the project, a `base` that isn't a hash, an
-  op `copy` or `test`, an op that fails (`op 1: …`, its index first).
-- `SH3004`: a file that can't be read, or isn't RON.
+- `SH0001`: a path outside the project, a link (give the file it
+  names), a `base` that isn't a hash, an op `copy` or `test`, an op that
+  fails (`op 1: …`, its index first).
+- `SH3004`: a file that can't be read, is read-only, or isn't RON.
 - `SH3021`: a file whose hash isn't `base`, before the edits or just
   before the write.
 
