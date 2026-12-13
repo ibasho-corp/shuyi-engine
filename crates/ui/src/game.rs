@@ -509,7 +509,7 @@ impl<G: GameData> Game<G> {
         self.pointer.forget();
         self.keys_down.forget();
         // A press slow motion kept is held input too.
-        self.slow_events.clear();
+        drop_presses(&mut self.slow_events);
     }
 
     /// In the frame after a resume (`resumed`), lets go of every key and
@@ -834,7 +834,7 @@ impl<G: GameData> Game<G> {
             Pace::Step => (STEP_DT, 1),
             Pace::Skip => {
                 if resumed {
-                    self.slow_events.clear();
+                    drop_presses(&mut self.slow_events);
                     self.resumed = true;
                 } else {
                     self.slow_events.extend_from_slice(events);
@@ -848,10 +848,10 @@ impl<G: GameData> Game<G> {
             self.ctx.clear_taking_text();
         }
         let mut kept = core::mem::take(&mut self.slow_events);
-        // What slow motion kept from before a suspend is dropped, as a
-        // skipped frame's resume drops it: everything held is let go.
+        // The presses slow motion kept from before a suspend are dropped:
+        // everything held is let go.
         if resumed {
-            kept.clear();
+            drop_presses(&mut kept);
         }
         kept.extend_from_slice(events);
         Some((kept, dt, ticks))
@@ -1243,6 +1243,22 @@ const CRANK_HINT_ENGLISH: &str = "Unfold the crank to go on";
 /// and no modifier alone (ADR-0213), which never open the first-key screen.
 fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
+}
+
+/// Drops the presses from `events` (a key's, a button's, the pointer's,
+/// and the text typed with them), keeping the releases and removals in
+/// order: what was held is let go, and the pads' merge still hears each
+/// button let go and each pad removed.
+fn drop_presses(events: &mut Vec<RawInputEvent>) {
+    events.retain(|event| {
+        !matches!(
+            event,
+            RawInputEvent::Down(_)
+                | RawInputEvent::Text(_)
+                | RawInputEvent::PadDown(..)
+                | RawInputEvent::PointerDown
+        )
+    });
 }
 
 /// The keys down, bound or not, as the game heard them go down: what a

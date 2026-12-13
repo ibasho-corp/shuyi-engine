@@ -16,7 +16,7 @@ use shuyi_platform::harness::{FRAME_DT, Harness};
 use shuyi_ui::audio::AudioRequest;
 use shuyi_ui::debug::gizmo::READOUT;
 use shuyi_ui::frame::{GizmoShape, GlyphBuffer};
-use shuyi_ui::input::{Chord, Key};
+use shuyi_ui::input::{Button, Chord, Key, PadKind};
 use shuyi_ui::module::{Hook, Install, Module};
 use shuyi_ui::toy::grid::Field;
 use shuyi_ui::toy::tick::DotStage;
@@ -283,6 +283,40 @@ fn a_resume_drops_the_presses_slow_motion_kept_whichever_frame_it_lands_on() {
             .count();
         assert_eq!(confirms, 0, "{skipped} frames before the press");
     }
+}
+
+#[test]
+fn a_lost_focus_keeps_a_buttons_release_slow_motion_kept() {
+    let (mut h, log) = recorder();
+    h.ctx_mut().debug_view.set_slow(4);
+    let south = Button::parse("South").unwrap_or_else(|e| panic!("{e}"));
+    let confirms = |log: &Log| {
+        log.borrow()
+            .iter()
+            .filter(|seen| seen.actions.contains(&Action::Confirm))
+            .count()
+    };
+    // Frame 4 of 4 runs the press; frame 1 of the next four keeps the
+    // release, and the focus lost after it must not drop it: the pads'
+    // merge would think the button still down and swallow its next press.
+    h.frame(&[], FRAME_DT)
+        .frame(&[], FRAME_DT)
+        .frame(&[], FRAME_DT);
+    h.frame(
+        &[RawInputEvent::PadDown(south, PadKind::Generic, 0)],
+        FRAME_DT,
+    );
+    assert_eq!(confirms(&log), 1);
+    h.frame(&[RawInputEvent::PadUp(south, 0)], FRAME_DT);
+    h.system(SystemEvent::FocusLost)
+        .system(SystemEvent::FocusGained);
+    h.ctx_mut().debug_view.set_slow(1);
+    h.frame(&[], FRAME_DT);
+    h.frame(
+        &[RawInputEvent::PadDown(south, PadKind::Generic, 0)],
+        FRAME_DT,
+    );
+    assert_eq!(confirms(&log), 2);
 }
 
 /// A module that counts its `before_update` calls.

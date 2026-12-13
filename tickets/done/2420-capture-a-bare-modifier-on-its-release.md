@@ -98,7 +98,8 @@ None.
   never saw the press of can't end a capture; the screen also drops its
   waiting modifier on a resume. A focus loss and a resume also drop the
   presses slow motion kept (a resume landing on a running frame replayed
-  them after letting go of everything held).
+  them after letting go of everything held), keeping its releases and a
+  pad's removal, which the pads' merge needs.
 - ADR-0217 amends ADR-0213 §6. The book's *Rebinding* has the sentence.
 - Unit tests in `key_bindings/tests.rs` (six); the Harness test that
   said a bare Shift never goes in a slot is now the two criteria's tests
@@ -110,7 +111,7 @@ None.
 
 Follow-ups: none
 Behaviour: shuyi-ui: on the key bindings screen, a bare Shift, Ctrl or Alt let go with no key or modifier pressed after it goes in the slot (before, it never did)
-Behaviour: shuyi-ui: with the debug view's slow motion on, presses kept from the skipped frames are dropped when the window loses focus or the game resumes from a suspend, as everything held is let go
+Behaviour: shuyi-ui: with the debug view's slow motion on, presses kept from the skipped frames are dropped when the window loses focus or the game resumes from a suspend, as everything held is let go (releases still arrive; a resume on a skipped frame used to drop those too)
 Book: the *Rebinding* section of `site/content/learn/book/actions.md` says a bare modifier goes in a slot when let go alone
 Skills: none, no schema, template, format or problem code changed, and `shuyi-input`'s rebinding paragraph names no capture rule
 Guides: none, no new direction, module or move
