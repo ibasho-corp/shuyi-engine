@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -53,10 +53,9 @@ None.
       win: [], // pointers that hold once won; empty: no win
       lose: [Is("/over", "true")],
       scenarios: [
-          (name: "starts at three cells", steps: [Act("Confirm")],
+          (name: "starts at three cells", steps: [act("Confirm")],
            expect: [Is("/scene/data/length", "3"), Is("/top_screen", "stage")]),
-          (name: "a wall ends it", steps: [Act("Confirm")],
-           until: ("/scene/data/over", "true", 30.0),
+          (name: "a wall ends it", steps: [act("Confirm"), wait(5.0)],
            expect: [Is("/scene/data/over", "true")]),
       ],
   )
@@ -65,7 +64,12 @@ None.
   - `expect` pointers read the `run` answer's `result` (`/top_screen`,
     `/screens`, `/scene/data/...`, `/events`, `/frame`, `/log`).
   - `Holds` finds an event or a word on the frame.
-  - `until` is 3472's (below).
+  - A step is written as the contract's script writes it in RON
+    (`act("Confirm")`, `keys("Enter Up")`, `wait(0.5)`;
+    `shuyi_platform::script::Step`), so a step has one form.
+  - `until` is 3469's (its `until` condition, which isn't done): a
+    scenario with one is refused with "needs 3469's until step"; the
+    field reads any RON value until 3469 gives it its shape.
   - Controls are never written here: the guide lists them from the
     game's tools (`controls`, the keymap), so it never drifts.
 - **`shuyi verify [--scenario <name>]... [--guide]`**, an `Op`
@@ -73,10 +77,9 @@ None.
   MCP's `one_off`, `mcp::description`):
   - each scenario in a fresh `GameTools::session`, its steps through
     `Session::play`, then each expectation through `shuyi_cli::expect`
-    (moved there from xtask; **either order with 3472:** if 3472 is
-    done, use its `shuyi_cli::expect` and play `until`; if not, move
-    `Expect` here and refuse `until` with "needs 3472's until step",
-    and 3472 then reuses this module);
+    (moved there from xtask; 3469, which adds `until`, isn't done, so
+    `until` is refused with "needs 3469's until step", and 3469 then
+    reuses this module);
   - `VerifyOutput { scenarios: Vec<ScenarioVerdict> }`, each with
     `name`, `passed`, and for a failure the first expectation that
     failed, the value found, and the frame as text;
@@ -85,7 +88,8 @@ None.
     by screen (from `GameTools::controls`), win and lose, and the
     scenarios' names and steps in words. An agent reads it first, as
     VibeGame's agents read `play.md`.
-- `play.ron`'s errors carry file and line, as `check`'s do (`SH1001`);
+- `play.ron`'s errors carry file and line, as `check`'s do (the
+  content's code `parse_ron` gives, `SH2001`);
   a missing `play.ron` is a limit, not an error. `check` reads it too,
   so a broken one fails `check`.
 - **Templates:**
@@ -156,5 +160,14 @@ their own.
 - Unit: `PlayFile` parsing; each `Expect` against answers.
 - Integration: `verify` on the toy game and on snake; the template's
   gates.
+
+## Progress
+
+- Steps 1–4: `shuyi_cli::expect` (moved from xtask), `contract/verify.rs`,
+  `Op::Verify` in the CLI, MCP and schemas (contract 62, a new
+  fingerprint), `check` reads `play.ron`, `Controls::listed` in shuyi-ui;
+  the MCP tool list's budget kept by shorter schema words for five script
+  steps. Hello, Grid's and snake's `play.ron` pass. Next: step 5, the
+  templates, CI and docs.
 
 ## Completion notes

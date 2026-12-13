@@ -461,3 +461,38 @@ proptest! {
         prop_assert!(problems.iter().all(|p| matches!(p.rule, FitRule::Unreachable | FitRule::Shared)));
     }
 }
+
+#[test]
+fn the_controls_list_each_screens_actions_with_the_keymaps_keys_and_buttons() {
+    use crate::input::sample::{self, Action};
+    let keymap = sample::load_keymap().unwrap_or_else(|e| panic!("{e:?}"));
+    let game = GameControls::new(keymap)
+        .with(ScreenActions::declared(
+            "menu",
+            vec![Action::Cancel, Action::Confirm],
+        ))
+        .with(ScreenActions::undeclared("map"));
+    let listed = game.listed();
+    assert_eq!(listed.len(), 2);
+    // Declared actions in the set's order; the first layout's keys, then
+    // the fixed one (Esc cancels everywhere), then the pad's buttons.
+    assert_eq!(listed[0].screen, "menu");
+    let names: Vec<_> = listed[0].actions.iter().map(|a| a.action).collect();
+    assert_eq!(names, ["Confirm", "Cancel"]);
+    let cancel = &listed[0].actions[1];
+    assert_eq!(cancel.keys, ["d", "Escape"]);
+    assert_eq!(cancel.buttons, ["East"]);
+    // A screen that declares nothing lists every action.
+    assert_eq!(listed[1].actions.len(), Action::ALL.len());
+    // Through the trait, as the tools ask; a `Controls` that doesn't list
+    // its keys lists nothing.
+    let controls: &dyn Controls = &game;
+    assert_eq!(controls.listed(), listed);
+    struct Silent;
+    impl Controls for Silent {
+        fn fit(&self, _: &TargetProfile) -> Vec<FitProblem> {
+            Vec::new()
+        }
+    }
+    assert!(Silent.listed().is_empty());
+}

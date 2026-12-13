@@ -15,7 +15,7 @@
 
 use super::{
     Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain, export,
-    import, lint, modules, new, playtest, replay, run, sfx,
+    import, lint, modules, new, playtest, replay, run, sfx, verify,
 };
 
 /// Every op's flag that is the CLI's alone: the op (`None` for every op),
@@ -145,6 +145,7 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
     (Op::Attach, "--wait", "steps"),
     (Op::Attach, "--crank", "steps"),
     (Op::Docs, "--kind", "kinds"),
+    (Op::Verify, "--scenario", "scenarios"),
 ];
 
 /// A flag the CLI reads before the op's parser, which never sees it.
@@ -184,6 +185,7 @@ pub(crate) fn usage(op: Op) -> String {
         Op::Replay => replay::usage(command),
         Op::Clip | Op::Compare => clip::usage(command, op, &[]),
         Op::Crash => crash::usage(command),
+        Op::Verify => verify::usage(command),
         Op::Playtest => playtest::usage(command, &[]),
         Op::Autobalance => autobalance::usage(command, &[]),
         Op::Import => import::usage(command),

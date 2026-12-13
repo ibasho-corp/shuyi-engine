@@ -1,0 +1,44 @@
+// Hello, Grid's play guide (`cargo shuyi verify`, ticket 3475): what the
+// game is, how it is won and lost, and the scenarios the engine plays, each
+// in a fresh game, and judges. CI's examples job runs them. Each
+// expectation reads a pointer into what `cargo shuyi run` answers:
+// `/top_screen`, the scene's data at `/scene/data/...`, `/frame`.
+// `cargo shuyi verify --guide` lists the controls from `files/keymap.ron`:
+// they are never written here.
+(
+    about: "Walk your piece (@) to the goal ([]) before the foe (&) catches \
+            it. Each turn you pick your piece up, steer it a few cells and \
+            send it; then the foe steps toward you.",
+    win: [Is("/top_screen", "end"), Holds("/frame", "You reached the goal")],
+    lose: [Is("/top_screen", "end"), Holds("/frame", "The foe caught you")],
+    scenarios: [
+        (
+            name: "the title opens",
+            expect: [Is("/top_screen", "title"), Is("/screens", "[\"title\"]")],
+        ),
+        (
+            name: "the stage starts on your move",
+            start: [(flag: "--stage")],
+            expect: [
+                Is("/top_screen", "stage"),
+                Is("/scene/data/turn", "1"),
+                Is("/scene/data/side", "Hero"),
+                Holds("/frame", "Your move"),
+            ],
+        ),
+        (
+            name: "a move hands the turn to the foe and back",
+            start: [(flag: "--stage")],
+            steps: [
+                act("Confirm"), act("Up"), act("Right"), act("Right"), act("Confirm"),
+                wait(1.0),
+            ],
+            expect: [
+                Is("/scene/data/turn", "2"),
+                Is("/scene/data/side", "Hero"),
+                Is("/scene/data/hero/x", "3"),
+                Is("/scene/data/hero/y", "7"),
+            ],
+        ),
+    ],
+)

@@ -1,0 +1,584 @@
+//! `verify`: the game's play guide, `play.ron` at its root (beside
+//! `shuyi.ron`), played and judged by the engine (ticket 3475). The file
+//! says what the game is (`about`), what holds once it is won (`win`) and
+//! once it is lost (`lose`), and its **scenarios**: each a name, the game's
+//! start options, a script of steps, and the expectations
+//! ([`crate::expect`]) that must hold of the `run` answer's `result` once
+//! the steps have played (`/top_screen`, `/scene/data/length`, `/events`,
+//! `/frame`, `/log`).
+//!
+//! ```ron
+//! (
+//!     about: "Eat food, grow, don't hit a wall or yourself.",
+//!     win: [],
+//!     lose: [Is("/scene/data/over", "true")],
+//!     scenarios: [
+//!         (name: "starts at three cells", steps: [act("Confirm")],
+//!          expect: [Is("/scene/data/length", "3"), Is("/top_screen", "stage")]),
+//!     ],
+//! )
+//! ```
+//!
+//! Each scenario plays in a fresh game ([`GameTools::session`]), and the
+//! answer passes only when every one does; a failed one names its first
+//! expectation that didn't hold, the value found there, and the frame as
+//! text. So whether the game does what it must is the engine's verdict,
+//! which CI runs again, never an agent's word.
+//!
+//! With `guide`, it answers the guide as text instead: `about`, the
+//! controls by screen from the game's keymap ([`GameTools::controls`],
+//! never written in the file, so they never drift), how it is won and
+//! lost, and the scenarios in words. An agent reads it first.
+//!
+//! A game with no `play.ron` passes with a limit saying so; one that
+//! doesn't read fails with its file and line, and `check` fails on it too
+//! ([`problems`]). A scenario's `until` is 3469's, which isn't played yet:
+//! such a scenario fails, saying so.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::Path;
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use shuyi_assets::ContentError;
+use shuyi_assets::ron::parse_ron_implicit_some;
+use shuyi_ui::input::fit::ScreenKeys;
+
+use super::run::{check_actions, run_output};
+use super::{Answer, Op, Problem, codes};
+use crate::expect::{Expect, holds};
+use crate::frame_png::{self, Script, Step};
+use crate::game::{GameArg, GameTools, check_start, is_unsupported};
+
+/// The play guide's file, at the project's root.
+pub const FILE: &str = "play.ron";
+
+/// The limit of a game with no [`FILE`].
+pub const NO_FILE: &str =
+    "no play.ron at the game's root: no scenarios to play (`verify --guide` says how to write one)";
+
+/// What a scenario with `until` fails with.
+pub const NEEDS_UNTIL: &str =
+    "needs 3469's until step, which isn't played yet: wait with a `wait(<seconds>)` step instead";
+
+/// A game's play guide, [`FILE`], as written.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+// Read from the file only, never built: it grows with the file (ADR-0039).
+#[non_exhaustive]
+pub struct PlayFile {
+    /// What the game is and how it is played, in a sentence or two.
+    pub about: String,
+    /// What holds once the game is won; empty if it is never won.
+    #[serde(default)]
+    pub win: Vec<Expect>,
+    /// What holds once the game is lost; empty if it is never lost.
+    #[serde(default)]
+    pub lose: Vec<Expect>,
+    /// The scenarios `verify` plays, in order.
+    #[serde(default)]
+    pub scenarios: Vec<Scenario>,
+}
+
+/// One scenario of a [`PlayFile`].
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+// Read from the file only, never built: it grows with the file (ADR-0039).
+#[non_exhaustive]
+pub struct Scenario {
+    /// Its name, unique in the file: what a failure and `--scenario` name.
+    pub name: String,
+    /// The game's start options (`(flag: "--stage")`), in order.
+    #[serde(default)]
+    pub start: Vec<GameArg>,
+    /// The steps played, as the contract's script writes them in RON:
+    /// `act("Confirm")`, `keys("Enter Up")`, `wait(0.5)`.
+    #[serde(default)]
+    pub steps: Vec<Step>,
+    /// 3469's condition to play on until: read as any value until 3469
+    /// gives it its shape, and refused ([`NEEDS_UNTIL`]).
+    #[serde(default)]
+    pub until: Option<ron::Value>,
+    /// What must hold of the `run` answer's `result` after the steps.
+    #[serde(default)]
+    pub expect: Vec<Expect>,
+}
+
+/// What `verify` plays.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields, default)]
+// An input: built with `default()` and its fields assigned, it may grow
+// (ADR-0039).
+#[non_exhaustive]
+pub struct VerifyInput {
+    /// Only the scenarios of these names, in the file's order; every one
+    /// if empty.
+    pub scenarios: Vec<String>,
+    /// Answer the guide as text instead of playing.
+    pub guide: bool,
+}
+
+/// What `verify` found.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An answer, read field by field: it may grow (ADR-0039).
+#[non_exhaustive]
+pub struct VerifyOutput {
+    /// Each scenario played, in the file's order; none with `guide`.
+    pub scenarios: Vec<ScenarioVerdict>,
+    /// With `guide`, the guide as text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guide: Option<String>,
+}
+
+/// How one scenario went.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An answer, read field by field: it may grow (ADR-0039).
+#[non_exhaustive]
+pub struct ScenarioVerdict {
+    /// Its name.
+    pub name: String,
+    /// Whether every expectation held.
+    pub passed: bool,
+    /// `won` when the file's `win` held at its end, `lost` when its `lose`
+    /// did; left out when neither (or the scenario didn't play).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outcome: Option<String>,
+    /// Why it failed, if it did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<Failure>,
+}
+
+/// Why a scenario failed: its first expectation that didn't hold, or what
+/// stopped it before its expectations.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An answer, read field by field: it may grow (ADR-0039).
+#[non_exhaustive]
+pub struct Failure {
+    /// The expectation, as the file writes it (`Is("/scene/data/length",
+    /// "4")`); left out when the scenario didn't play to its end.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expectation: Option<String>,
+    /// What didn't hold, or what stopped it.
+    pub why: String,
+    /// The value at the expectation's pointer, if there was one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub found: Option<Value>,
+    /// The last frame, as text (its characters, without the colours).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<String>,
+}
+
+/// The play guide of the project at `root`: `None` if it has no [`FILE`],
+/// else the file read and checked, or its first problem, with its line
+/// where it has one.
+///
+/// # Errors
+/// The file doesn't read as RON of a [`PlayFile`] (an unknown field, a
+/// step or an expectation misspelled), names a scenario twice or none, or
+/// has a step that can't play ([`Script::check`]).
+pub fn read(root: &Path) -> Result<Option<PlayFile>, ContentError> {
+    let path = root.join(FILE);
+    if !path.is_file() {
+        return Ok(None);
+    }
+    let text = fs::read_to_string(&path).map_err(|e| ContentError::new(FILE, e.to_string()))?;
+    parse(&text).map(Some)
+}
+
+/// `text`, a [`FILE`], read and checked as [`read`] does.
+///
+/// # Errors
+/// As [`read`]'s.
+pub fn parse(text: &str) -> Result<PlayFile, ContentError> {
+    let file: PlayFile = parse_ron_implicit_some(FILE, text)?;
+    let at = |name: &str, message: String| {
+        let line = line_of(text, &format!("{name:?}"));
+        let error = ContentError::new(FILE, message).with_code(shuyi_assets::error::codes::PARSE);
+        match line {
+            Some(line) => error.at(line, None),
+            None => error,
+        }
+    };
+    let mut seen: Vec<&str> = Vec::new();
+    for scenario in &file.scenarios {
+        let name = scenario.name.as_str();
+        if name.trim().is_empty() {
+            return Err(at(name, "a scenario has no name".to_owned()));
+        }
+        if seen.contains(&name) {
+            return Err(at(name, format!("scenario {name:?} is named twice")));
+        }
+        seen.push(name);
+        Script::new(scenario.steps.clone())
+            .check()
+            .map_err(|e| at(name, format!("scenario {name:?}: {e}")))?;
+    }
+    Ok(file)
+}
+
+/// The 1-based line of `text` the first `needle` is on.
+fn line_of(text: &str, needle: &str) -> Option<u32> {
+    let at = text.find(needle)?;
+    let line = text.get(..at)?.matches('\n').count() + 1;
+    u32::try_from(line).ok()
+}
+
+/// `check`'s problems with the project at `root`'s [`FILE`]: none if it
+/// reads, or has none.
+pub fn problems(root: &Path) -> Vec<ContentError> {
+    read(root).err().into_iter().collect()
+}
+
+/// `verify`: plays the scenarios of the play guide of the project at
+/// `root` in `game` and judges them, or with `guide`, answers the guide.
+pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<VerifyOutput> {
+    let file = match read(root) {
+        Ok(file) => file,
+        Err(e) => {
+            let code = e.code.unwrap_or(shuyi_assets::error::codes::PARSE);
+            return Answer::failed(Op::Verify, code, Problem::from(&e).to_string());
+        }
+    };
+    if input.guide {
+        let (guide, limits) = guide(game, file.as_ref());
+        let output = VerifyOutput {
+            scenarios: Vec::new(),
+            guide: Some(guide),
+        };
+        return Answer::new(Op::Verify, true, output, limits);
+    }
+    let Some(file) = file else {
+        return Answer::new(
+            Op::Verify,
+            true,
+            VerifyOutput::default(),
+            vec![NO_FILE.to_owned()],
+        );
+    };
+    let unknown: Vec<&str> = (input.scenarios.iter())
+        .filter(|name| !file.scenarios.iter().any(|s| &s.name == *name))
+        .map(String::as_str)
+        .collect();
+    if !unknown.is_empty() {
+        let names: Vec<&str> = file.scenarios.iter().map(|s| s.name.as_str()).collect();
+        let error = format!(
+            "no scenario {} in play.ron; its scenarios are {}",
+            quoted(&unknown),
+            quoted(&names)
+        );
+        return Answer::failed(Op::Verify, codes::WRONG_ARGUMENTS, error);
+    }
+    let mut verdicts = Vec::new();
+    for scenario in (file.scenarios.iter())
+        .filter(|s| input.scenarios.is_empty() || input.scenarios.contains(&s.name))
+    {
+        match play(game, &file, scenario) {
+            Ok(verdict) => verdicts.push(verdict),
+            Err(e) => return Answer::failed(Op::Verify, codes::NOT_OFFERED, e),
+        }
+    }
+    let mut limits = Vec::new();
+    if file.scenarios.is_empty() {
+        limits.push("play.ron has no scenarios: nothing was played".to_owned());
+    }
+    let ok = verdicts.iter().all(|v| v.passed);
+    let output = VerifyOutput {
+        scenarios: verdicts,
+        guide: None,
+    };
+    Answer::new(Op::Verify, ok, output, limits)
+}
+
+/// `names`, each quoted, joined with commas.
+fn quoted(names: &[&str]) -> String {
+    let quoted: Vec<String> = names.iter().map(|name| format!("{name:?}")).collect();
+    quoted.join(", ")
+}
+
+/// `scenario` of `file` played in a fresh game of `game`, and judged; an
+/// error if the game's tools don't offer a game to play
+/// ([`GameTools::session`]).
+fn play(
+    game: &dyn GameTools,
+    file: &PlayFile,
+    scenario: &Scenario,
+) -> Result<ScenarioVerdict, String> {
+    let stopped = |why: String| ScenarioVerdict {
+        name: scenario.name.clone(),
+        passed: false,
+        outcome: None,
+        failure: Some(Failure {
+            expectation: None,
+            why,
+            found: None,
+            frame: None,
+        }),
+    };
+    if scenario.until.is_some() {
+        return Ok(stopped(format!("until: {NEEDS_UNTIL}")));
+    }
+    if let Err(e) = check_start(game.frame_options(), &scenario.start) {
+        return Ok(stopped(format!("start: {e}")));
+    }
+    let script = Script::new(scenario.steps.clone());
+    if let Err(e) = frame_png::check(&script) {
+        return Ok(stopped(e));
+    }
+    let mut session = match game.session(&scenario.start) {
+        Ok(session) => session,
+        Err(e) if is_unsupported(&e) => return Err(e),
+        Err(e) => return Ok(stopped(e)),
+    };
+    if let Err(e) = check_actions(&*session, &script) {
+        return Ok(stopped(e));
+    }
+    session.play(&script);
+    let (output, _) = run_output(&*session);
+    let frame = characters(&output.frame);
+    // A struct of strings, numbers and lists: serializing can't fail.
+    let answer = serde_json::to_value(&output).unwrap_or_default();
+    let all = |expects: &[Expect]| {
+        !expects.is_empty() && expects.iter().all(|e| holds(&answer, e).is_ok())
+    };
+    let outcome = if all(&file.win) {
+        Some("won".to_owned())
+    } else if all(&file.lose) {
+        Some("lost".to_owned())
+    } else {
+        None
+    };
+    let failure = scenario.expect.iter().find_map(|expect| {
+        holds(&answer, expect).err().map(|why| Failure {
+            expectation: Some(expect.to_string()),
+            why,
+            found: answer.pointer(expect.pointer()).cloned(),
+            frame: Some(frame.clone()),
+        })
+    });
+    Ok(ScenarioVerdict {
+        name: scenario.name.clone(),
+        passed: failure.is_none(),
+        outcome,
+        failure,
+    })
+}
+
+/// A frame's snapshot text without its colours and legend: its
+/// characters alone.
+fn characters(snapshot: &str) -> String {
+    snapshot
+        .split_once("\n--- colours ---")
+        .map_or(snapshot, |(characters, _)| characters)
+        .to_owned()
+}
+
+/// The guide to `game` and its play guide `file`, as text, with what it
+/// couldn't say.
+pub fn guide(game: &dyn GameTools, file: Option<&PlayFile>) -> (String, Vec<String>) {
+    let mut out = String::new();
+    let mut limits = Vec::new();
+    // Writing to a `String` can't fail.
+    match file {
+        Some(file) => {
+            let _ = writeln!(out, "about: {}", file.about);
+        }
+        None => {
+            let _ = writeln!(out, "about: (no play.ron: write one at the game's root)");
+            limits.push(NO_FILE.to_owned());
+        }
+    }
+    let _ = writeln!(
+        out,
+        "\ncontrols, by screen (the keymap file's default keys):"
+    );
+    match game.controls() {
+        Some(Ok(controls)) => {
+            let listed = controls.listed();
+            if listed.is_empty() {
+                let _ = writeln!(out, "  (the game's controls list no keys)");
+            }
+            out.push_str(&controls_text(&listed));
+        }
+        Some(Err(e)) => {
+            let _ = writeln!(out, "  (the keymap didn't load: {e})");
+            limits.push(format!("the controls aren't listed: {e}"));
+        }
+        None => {
+            let _ = writeln!(out, "  (the game's tools don't list them)");
+            limits.push(
+                "the controls aren't listed: the game's tools don't offer them \
+                 (GameTools::controls)"
+                    .to_owned(),
+            );
+        }
+    }
+    let Some(file) = file else {
+        return (out, limits);
+    };
+    let ends = |expects: &[Expect], never: &str| {
+        if expects.is_empty() {
+            never.to_owned()
+        } else {
+            let words: Vec<String> = expects.iter().map(Expect::words).collect();
+            words.join(" and ")
+        }
+    };
+    let _ = writeln!(out, "\nwon when: {}", ends(&file.win, "never (no win)"));
+    let _ = writeln!(out, "lost when: {}", ends(&file.lose, "never (no loss)"));
+    let _ = writeln!(
+        out,
+        "\nscenarios (`verify` plays each in a fresh game and judges it):"
+    );
+    if file.scenarios.is_empty() {
+        let _ = writeln!(out, "  (none yet: add one for each thing the game must do)");
+    }
+    for scenario in &file.scenarios {
+        let _ = writeln!(out, "  - {}: {}", scenario.name, scenario_words(scenario));
+    }
+    (out, limits)
+}
+
+/// Each screen of `listed` with its actions' keys and buttons, a line an
+/// action.
+fn controls_text(listed: &[ScreenKeys]) -> String {
+    let mut out = String::new();
+    for screen in listed {
+        // Writing to a `String` can't fail.
+        let _ = writeln!(out, "  {}:", screen.screen);
+        for action in &screen.actions {
+            let keys = if action.keys.is_empty() {
+                "no key".to_owned()
+            } else {
+                action.keys.join(", ")
+            };
+            let _ = write!(out, "    {}: {keys}", action.action);
+            if !action.buttons.is_empty() {
+                let _ = write!(out, "; pad {}", action.buttons.join(", "));
+            }
+            out.push('\n');
+        }
+    }
+    out
+}
+
+/// What `scenario` plays and expects, in words.
+fn scenario_words(scenario: &Scenario) -> String {
+    let mut parts = Vec::new();
+    if !scenario.start.is_empty() {
+        let options: Vec<String> = (scenario.start.iter())
+            .map(|arg| match &arg.value {
+                Some(value) => format!("{} {value}", arg.flag),
+                None => arg.flag.clone(),
+            })
+            .collect();
+        parts.push(format!("start with {}", options.join(" ")));
+    }
+    if scenario.steps.is_empty() {
+        parts.push("play nothing".to_owned());
+    } else {
+        let steps: Vec<String> = scenario.steps.iter().map(step_words).collect();
+        parts.push(steps.join(", "));
+    }
+    if scenario.until.is_some() {
+        parts.push("until a condition (3469's, not played yet)".to_owned());
+    }
+    if scenario.expect.is_empty() {
+        parts.push("expect nothing".to_owned());
+    } else {
+        let expects: Vec<String> = scenario.expect.iter().map(Expect::words).collect();
+        parts.push(format!("then {}", expects.join(" and ")));
+    }
+    parts.join("; ")
+}
+
+/// `step` in words: `press Confirm`, `wait 0.5 s`.
+fn step_words(step: &Step) -> String {
+    match step {
+        Step::Keys(keys) => format!("keys {keys}"),
+        Step::Pad(buttons) => format!("pad {buttons}"),
+        Step::Act(action) => format!("press {action}"),
+        Step::Wait(seconds) => format!("wait {seconds} s"),
+        Step::Crank(degrees) => format!("crank {degrees} degrees"),
+        Step::Debug(channels) => format!("debug {channels}"),
+        Step::Drop(file) => format!("drop {file}"),
+        other => format!("{other:?}"),
+    }
+}
+
+/// `verify`'s answer for people: the guide, or a line a scenario and why
+/// each failed one did, then how many passed.
+pub fn text(output: &VerifyOutput) -> String {
+    if let Some(guide) = &output.guide {
+        return guide.clone();
+    }
+    let mut out = String::new();
+    for verdict in &output.scenarios {
+        let mark = if verdict.passed { "pass" } else { "FAIL" };
+        // Writing to a `String` can't fail.
+        let _ = write!(out, "{mark}  {}", verdict.name);
+        if let Some(outcome) = &verdict.outcome {
+            let _ = write!(out, " ({outcome})");
+        }
+        out.push('\n');
+        if let Some(failure) = &verdict.failure {
+            if let Some(expectation) = &failure.expectation {
+                let _ = writeln!(out, "      expected {expectation}");
+            }
+            let _ = writeln!(out, "      {}", failure.why);
+            if let Some(frame) = &failure.frame {
+                let _ = writeln!(out, "      the frame:");
+                for line in frame.lines() {
+                    let _ = writeln!(out, "      | {line}");
+                }
+            }
+        }
+    }
+    let passed = output.scenarios.iter().filter(|v| v.passed).count();
+    let _ = writeln!(
+        out,
+        "{passed} of {} scenario(s) passed",
+        output.scenarios.len()
+    );
+    out
+}
+
+/// `verify`'s input from `args` (without `--json`): `--scenario <name>`,
+/// any number of times, and `--guide`.
+///
+/// # Errors
+/// An argument it doesn't take, or `--scenario` with no name.
+pub fn parse_args(args: &[String]) -> Result<VerifyInput, String> {
+    let mut input = VerifyInput::default();
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--guide" => input.guide = true,
+            "--scenario" => match args.next() {
+                Some(name) => input.scenarios.push(name.clone()),
+                None => return Err("--scenario needs a scenario's name".to_owned()),
+            },
+            other => return Err(format!("unknown argument: {other}")),
+        }
+    }
+    Ok(input)
+}
+
+/// `verify`'s usage, run as `command`.
+pub fn usage(command: &str) -> String {
+    format!(
+        "usage: {command} verify [--scenario <name>]... [--guide] [--json]\n\
+         plays each scenario of the game's play.ron in a fresh game and judges its \
+         expectations; ok only when every one holds.\n\
+         --scenario <name>  only this scenario (any number of times)\n\
+         --guide            the guide as text instead: what the game is, its controls by \
+         screen from its keymap, how it is won and lost, the scenarios in words"
+    )
+}
+
+#[cfg(test)]
+mod tests;
