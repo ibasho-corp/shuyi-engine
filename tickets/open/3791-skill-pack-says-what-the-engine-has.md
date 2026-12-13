@@ -52,10 +52,6 @@ that tells a game's agent something untrue or irrelevant:
    there and the length is under `MAX_DESCRIPTION` (1,024), not where
    it is.
 
-Also: `shuyi-test` says "A game made before its template ran `verify`
-in CI has no such step", implying current templates run it; none does
-until 3774.
-
 ## Nick input
 
 None.
@@ -75,17 +71,13 @@ None.
 - Every `skills/*/SKILL.md` description leads with "Use when …", then
   one clause of scope, then "Not for …", at most 350 characters; the
   inventory moves into the body.
-- **Either order with 3774:** `shuyi-test`'s `verify` sentence implies
-  templates run `verify` in CI. If 3774 is done, they do: leave it. If
-  not, say no template's CI runs `verify` yet (3774 adds it and then
-  says so).
 - The guards: `check-skills` fails a description over 350 characters
   or one that doesn't start with "Use when"; a test that the
   file `new` writes names no repository-internal file of the engine
   (`AGENTS.md`, `tickets/`).
 
 **Out (do not do):**
-- Writing 2855's online guidance or 3774's verify step.
+- Writing 2855's online guidance.
 - The game's template `AGENTS.md` (3792).
 
 ## Implementation steps

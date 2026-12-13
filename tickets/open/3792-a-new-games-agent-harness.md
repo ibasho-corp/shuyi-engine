@@ -99,11 +99,10 @@ agent only writes the note.
   `engine-notes.md` in the game, and tell the developer. The developer
   decides whether to report it.
 
-- **Either order with 3774:** 3774 adds `cargo shuyi verify` to the
-  template's CI and a line to *The tools*. The result is the same in
-  either order: whichever of 3774 and 3792 lands second, a new game's gate list ends with `cargo shuyi verify` (a change is done when its scenarios pass), its tool lines name it, and its CI runs it after the tests. If 3774 is done, keep its lines in the
-  slimmer file and give the gate list its `verify` line; if not, nothing
-  to do (3774 adds them to the slimmer file).
+- From 3774 (done): the template's gate list ends with `cargo shuyi
+  verify`, its tool table names it, and its CI runs it after the tests.
+  Keep all three in the slimmer file: a change is done when its
+  scenarios pass.
 
 **Out (do not do):**
 - The game's CI list itself, other than `check-keys`.
