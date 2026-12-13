@@ -68,9 +68,13 @@ another version reads why it is refused.
   its peers stop at the same turn and both keep their record.
 - Turns that come early wait (at most `MAX_AHEAD`, 1,024, past the next);
   one already played must agree with this end's hash.
-- A command whose message could be longer than the transport carries is
-  refused before it is applied (`CommandError::TooLarge`), so a move never
-  reaches some peers and not others. `Transport` gains a provided
+- A command whose message could be longer than the transport carries, or
+  than `MAX_TURN` (16 KiB) whatever the transport, is refused before it is
+  applied (`CommandError::TooLarge`), so a move never reaches some peers
+  and not others; a turn received longer than `MAX_TURN` breaks the
+  protocol. Every peer holds every turn to the one bound, so whoever keeps
+  a turn can send it again in a catch-up, on any transport that carries
+  16 KiB: a transport lockstep runs on must. `Transport` gains a provided
   `max_message`, `None` by default; the in-memory network and the
   WebSocket client say theirs, and a limit stays the same while its
   transport lives. A command that doesn't encode is refused the same way
@@ -102,7 +106,8 @@ another version reads why it is refused.
   protocol: the catch-up after the handshake sends it again. (A cut pair
   linked again under the same ids sends such a turn, found by the
   property test.) A desync told by such a peer is dropped too: only a
-  peer of the match stops it. A link whose hello passed and says hello
+  peer of the match stops it. Bytes from it that aren't a message close
+  its link, not the match. A link whose hello passed and says hello
   again for another seat breaks the protocol.
 - An end plays its own turns only once caught up: every other seat's
   hello has passed since it began (any seat may hold turns the others

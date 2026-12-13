@@ -15,6 +15,11 @@ use crate::transport::{Channel, NetEvent, PeerId, SendError, Transport};
 /// bounded.
 pub const MAX_AHEAD: u32 = 1_024;
 
+/// The longest a turn's message may be, in bytes: 16 KiB. Every peer holds
+/// every turn to it, played or received, so whoever keeps a turn can send
+/// it again in a catch-up on any transport that carries 16 KiB.
+pub const MAX_TURN: usize = 16 * 1024;
+
 /// Lockstep's turn exchange, which knows no rules: it greets each peer and
 /// checks its [`Hello`], numbers the commands played in one order, holds
 /// a peer's turns until they are next, compares the hashes, catches a
@@ -283,8 +288,19 @@ where
     fn receive<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, bytes: &[u8]) {
         let message = match Message::<C>::decode(bytes) {
             Ok(message) => message,
+            // A link not yet of the match is closed: it breaks no match.
+            Err(_) if self.seat_of(peer).is_none() => {
+                self.forget(peer);
+                return transport.disconnect(peer);
+            }
             Err(error) => return self.broken(transport, peer, Broken::Wire(error)),
         };
+        let turn_too_long = matches!(message, Message::Turn { .. } | Message::Past { .. })
+            && bytes.len() > MAX_TURN;
+        if turn_too_long && self.seat_of(peer).is_some() {
+            let why = Broken::TooLong { len: bytes.len() };
+            return self.broken(transport, peer, why);
+        }
         self.peers.entry(peer).or_insert(None);
         match message {
             Message::Hello(hello) => self.greet(transport, peer, &hello),

@@ -140,7 +140,8 @@ panic, a stack overflow or a hang.
 And for lockstep's messages: any bytes from a peer are a message or a
 `WireError`, never a panic, nested no deeper than RON's limit of 128; a
 session that reads them goes on, or stops with why, the same each time,
-holding no more than `MAX_AHEAD` turns ahead of its own.
+holding no more than `MAX_AHEAD` turns ahead of its own and no turn longer
+than `MAX_TURN`.
 
 **Not promised:**
 

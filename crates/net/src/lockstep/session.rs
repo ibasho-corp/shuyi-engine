@@ -6,7 +6,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use shuyi_core::{HashError, StateHash, TurnRules, state_hash};
 
-use super::{Desync, Exchange, Parted, Played, Seat, Setup, Stop, WireError};
+use super::{Desync, Exchange, MAX_TURN, Parted, Played, Seat, Setup, Stop, WireError};
 use crate::transport::{PeerId, Transport};
 
 /// A game's rules played in lockstep with its peers (the
@@ -171,9 +171,10 @@ where
             .exchange
             .turn_len(&command)
             .map_err(CommandError::Unencodable)?;
-        if let Some(max) = transport.max_message()
-            && len > max
-        {
+        let max = transport
+            .max_message()
+            .map_or(MAX_TURN, |max| max.min(MAX_TURN));
+        if len > max {
             return Err(CommandError::TooLarge { len, max });
         }
         let events = self.rules.apply(&command).map_err(CommandError::Refused)?;
@@ -258,8 +259,9 @@ pub enum CommandError<E> {
     /// It doesn't encode (its `Serialize` refused): it is played nowhere.
     Unencodable(WireError),
     /// Its message is longer than the transport carries
-    /// ([`Transport::max_message`]): it is played nowhere, so it never
-    /// reaches some peers and not others.
+    /// ([`Transport::max_message`]), or than [`MAX_TURN`] whatever the
+    /// transport: it is played nowhere, so it never reaches some peers and
+    /// not others, and every peer that keeps a turn can send it again.
     TooLarge {
         /// The message's length, in bytes, at its longest.
         len: usize,
@@ -492,6 +494,61 @@ mod tests {
             other => panic!("not refused as unencodable: {other:?}"),
         }
         assert_eq!((x.rules(), x.turn(), x.stop()), (&Silent(0), 0, None));
+    }
+
+    /// Words said in turn, seat 0 then seat 1.
+    #[derive(Debug, Clone, Default, PartialEq, Serialize)]
+    struct Words(Vec<String>);
+
+    impl TurnRules for Words {
+        type Command = String;
+        type Event = usize;
+        type Error = &'static str;
+        type Outcome = ();
+
+        fn check(&self, _: &String) -> Result<(), &'static str> {
+            Ok(())
+        }
+
+        fn apply(&mut self, word: &String) -> Result<Vec<usize>, &'static str> {
+            self.0.push(word.clone());
+            Ok(vec![self.0.len()])
+        }
+
+        fn legal_commands(&self) -> Vec<String> {
+            Vec::new()
+        }
+
+        fn outcome(&self) -> Option<()> {
+            None
+        }
+    }
+
+    #[test]
+    fn a_command_longer_than_the_turn_bound_is_refused_whatever_the_transport() {
+        let mut net = MemoryNetwork::new();
+        let setup = Setup::new(Made::new("words", ContentHash(1)), 3);
+        let whose = |words: &Words| Seat(u8::from(words.0.len() % 2 == 1));
+        let session = |seat| {
+            let setup = setup.clone().with_seat(Seat(seat));
+            LockstepSession::new(Words::default(), setup, whose).unwrap_or_else(|e| panic!("{e}"))
+        };
+        let (mut a, mut b) = (net.endpoint(), net.endpoint());
+        let (mut x, mut o) = (session(0), session(1));
+        net.connect(a.id(), b.id());
+        for _ in 0..2 {
+            net.step();
+            x.update(&mut a);
+            o.update(&mut b);
+        }
+        // The network carries 64 KiB; a turn may be 16.
+        let long = "x".repeat(MAX_TURN);
+        match x.command(&mut a, long) {
+            Err(CommandError::TooLarge { len, max: MAX_TURN }) => assert!(len > MAX_TURN),
+            other => panic!("not refused for its length: {other:?}"),
+        }
+        assert_eq!((x.turn(), x.rules()), (0, &Words::default()));
+        assert_eq!(x.command(&mut a, "hello".to_owned()), Ok(vec![1]));
     }
 
     #[test]

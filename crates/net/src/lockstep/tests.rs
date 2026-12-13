@@ -799,3 +799,60 @@ fn a_match_stopped_at_a_desync_closes_a_full_link_it_would_tell() {
     );
     assert!(!events.iter().any(|e| matches!(e, NetEvent::Message { .. })));
 }
+
+#[test]
+fn garbage_from_a_link_not_of_the_match_closes_that_link_alone() {
+    let (mut net, mut ours, mut exchange, _peers) = greeted(2);
+    let mut stranger = net.endpoint();
+    net.connect(ours.id(), stranger.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    stranger
+        .send(ours.id(), Channel::Reliable, b"Turn(")
+        .expect("linked");
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert_eq!(exchange.stop(), None);
+    assert_eq!(exchange.peers(), [(PeerId(1), Seat(1))]);
+    net.step();
+    let closed = stranger
+        .poll()
+        .iter()
+        .any(|e| matches!(e, NetEvent::Disconnected { .. }));
+    assert!(closed);
+}
+
+#[test]
+fn a_turn_longer_than_the_bound_breaks_the_protocol() {
+    let mut net = MemoryNetwork::new();
+    let mut ours = net.endpoint();
+    let mut exchange: Exchange<String> = Exchange::new(setup(0), StateHash(0));
+    let mut theirs = net.endpoint();
+    net.connect(ours.id(), theirs.id());
+    net.step();
+    let hello = Message::<String>::Hello(Hello::new(&setup(1), 0, StateHash(0)));
+    let played = Played::new(Seat(1), "x".repeat(MAX_TURN), StateHash(0));
+    let long = Message::Turn { turn: 1, played };
+    let mut len = 0;
+    for message in [hello, long] {
+        let bytes = message.encode().unwrap_or_default();
+        len = bytes.len();
+        theirs
+            .send(ours.id(), Channel::Reliable, &bytes)
+            .expect("linked");
+    }
+    net.step();
+    for event in ours.poll() {
+        exchange.handle(&mut ours, event);
+    }
+    assert!(len > MAX_TURN);
+    let stop = Stop::Broken {
+        peer: theirs.id(),
+        why: Broken::TooLong { len },
+    };
+    assert_eq!(exchange.stop(), Some(&stop));
+    assert_eq!(
+        Broken::TooLong { len: 20_000 }.to_string(),
+        "a turn of 20000 bytes, over 16384"
+    );
+}

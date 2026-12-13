@@ -50,7 +50,7 @@ pub mod reveal;
 #[cfg_attr(docsrs, doc(cfg(feature = "testing")))]
 pub mod testing;
 
-pub use exchange::{Exchange, MAX_AHEAD};
+pub use exchange::{Exchange, MAX_AHEAD, MAX_TURN};
 pub use session::{CommandError, LockstepSession};
 pub use wire::WireError;
 
@@ -413,6 +413,11 @@ pub enum Broken {
         /// The seat it claimed.
         seat: Seat,
     },
+    /// It sent a turn's message longer than [`MAX_TURN`].
+    TooLong {
+        /// The message's length, in bytes.
+        len: usize,
+    },
     /// It sent turn 0, which no command is, or a turn [`MAX_AHEAD`] or
     /// more past the next one here.
     OutOfRange {
@@ -431,6 +436,7 @@ impl fmt::Display for Broken {
             Self::Wire(error) => error.fmt(f),
             Self::OtherSeat { seat } => write!(f, "it claimed {seat}, not its own"),
             Self::OutOfRange { turn } => write!(f, "turn {turn}, out of range"),
+            Self::TooLong { len } => write!(f, "a turn of {len} bytes, over {MAX_TURN}"),
             Self::Send(error) => error.fmt(f),
         }
     }
