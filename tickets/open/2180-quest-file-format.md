@@ -44,18 +44,18 @@ The format follows the cinematic's (`crates/assets/src/cinematic.rs`:
 `Node::field`, `Node::items`, `Item::key`, `Item::value`), as
 `ContentError::at` takes them.
 
-2178 (the `sequence` file, PR #922) adds the same rows for its own
-format, and this ticket waits for it: a quest's `sequence` is checked
-against its sequence ids, and its rows go after 2178's. Where they are
-(2178's session, 2026-12-13, on its branch): the golden rows of the
-story formats are in `check_story_rows` of `golden_tests.rs`, where the
-quest row goes, and `kind::<SequenceFile<Act>>` follows the cinematic's
-in `missing_rows`; `crates/assets/src/fuzz/tests.rs`'s `GAMES` lists each
+**From 2178 (done):** the `sequence` file (`shuyi_assets::sequence`,
+`SequenceRon<A>`) has the same rows, and this ticket's go after them:
+the golden rows of the story formats are in `check_story_rows` of
+`crates/assets/src/format/golden_tests.rs`, where the quest row goes,
+and `kind::<SequenceFile<Act>>` follows the cinematic's in
+`missing_rows`; `crates/assets/src/fuzz/tests.rs`'s `GAMES` lists each
 format `register_games` registers, so it needs `("quest", "quest")`;
 `tools/imports.ron` has a `shuyi::assets::sequence` entry, and a
 `shuyi::assets::quest` one goes beside it. A quest names a sequence by
-its file stem: `sequence::check` gives a `BTreeMap<String,
-EventSequence<A>>` keyed by it, whose keys are the ids `check` takes.
+its id, the file's stem: `sequence::check` gives a `BTreeMap<String,
+EventSequence<A>>` keyed by it, whose keys are the ids this `check`
+takes.
 
 ## Nick input
 
