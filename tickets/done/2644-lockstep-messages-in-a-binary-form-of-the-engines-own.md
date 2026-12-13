@@ -130,8 +130,9 @@ a new ticket.
   of the skill pack and its engine docs; no code.
 - The split named (the form's property tests into a ticket of their own)
   wasn't taken: they were finished and tested, about 40 lines, before
-  the size was measured, and the PR stays under 1,500 counted lines
-  (1,490).
+  the size was measured.
+
+Size: 1,705 counted lines, 1,490 when the PR opened; the review's two fixes and the tests CI's mutants asked for belong to the form they fix and test, and the property tests named as the split were finished and tested before the size was measured.
 
 Follow-ups: none
 
