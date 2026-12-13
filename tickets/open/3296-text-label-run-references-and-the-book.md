@@ -133,6 +133,13 @@ None.
 - Snapshot / integration: the card's snapshot; the `frame-png` reference;
   the one-bit render.
 
+## Progress
+
+- Steps 1–3: `TextLabel` and `add_text_in` with unit tests; the card's
+  run and its snapshot line. Next: the references.
+- Step 4: the `frame-png` reference (`text_runs.png`) and the one-bit
+  test. Next: the book.
+
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*

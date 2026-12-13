@@ -1,0 +1,6 @@
+---
+source: crates/cli/src/frame_png/tests.rs
+expression: png
+extension: png
+snapshot_kind: binary
+---
