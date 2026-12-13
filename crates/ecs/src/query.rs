@@ -104,7 +104,10 @@ impl<T: 'static> Fetch for &mut T {
     fn borrow(world: &World) -> Self::State<'_> {
         let column = world.column::<T>();
         let data = column.data().try_borrow_mut().unwrap_or_else(|_| {
-            panic!("{} is borrowed already: two queries clash", type_name::<T>())
+            panic!(
+                "{} is borrowed already: two queries clash",
+                type_name::<T>()
+            )
         });
         (column, data)
     }
@@ -203,7 +206,11 @@ impl Fetch for Entity {
     fn fetch((): &mut Self::State<'_>, entity: Entity, _: SystemTicks) -> Option<Entity> {
         Some(entity)
     }
-    fn fetch_pair((): &mut Self::State<'_>, pair: [Entity; 2], _: SystemTicks) -> Option<[Entity; 2]> {
+    fn fetch_pair(
+        (): &mut Self::State<'_>,
+        pair: [Entity; 2],
+        _: SystemTicks,
+    ) -> Option<[Entity; 2]> {
         Some(pair)
     }
 }
@@ -212,7 +219,10 @@ impl Fetch for Entity {
 fn read<T: 'static>(world: &World) -> (&Column<T>, Ref<'_, Vec<T>>) {
     let column = world.column::<T>();
     let data = column.data().try_borrow().unwrap_or_else(|_| {
-        panic!("{} is borrowed to change: two queries clash", type_name::<T>())
+        panic!(
+            "{} is borrowed to change: two queries clash",
+            type_name::<T>()
+        )
     });
     (column, data)
 }
@@ -423,9 +433,8 @@ impl<'w, Q: Fetch, F: Filter> Query<'w, Q, F> {
     /// match: a pair to change together, such as two bodies that touch.
     pub fn get_many_mut(&mut self, pair: [Entity; 2]) -> Option<[Q::Item<'_>; 2]> {
         let [a, b] = pair;
-        let fits = |entity| {
-            self.world.is_live(entity) && F::matches(&self.filter, entity, self.ticks)
-        };
+        let fits =
+            |entity| self.world.is_live(entity) && F::matches(&self.filter, entity, self.ticks);
         if a == b || !fits(a) || !fits(b) {
             return None;
         }

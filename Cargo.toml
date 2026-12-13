@@ -26,6 +26,7 @@ shuyi-alloc-count = { path = "crates/alloc-count", version = "=0.1.0", default-f
 shuyi-app = { path = "crates/app", version = "=0.1.0", default-features = false }
 shuyi-assets = { path = "crates/assets", version = "=0.1.0", default-features = false }
 shuyi-core = { path = "crates/core", version = "=0.1.0", default-features = false }
+shuyi-ecs = { path = "crates/ecs", version = "=0.1.0", default-features = false }
 shuyi-embed = { path = "crates/embed", version = "=0.1.0", default-features = false }
 shuyi-embed-macros = { path = "crates/embed-macros", version = "=0.1.0", default-features = false }
 shuyi-net = { path = "crates/net", version = "=0.1.0", default-features = false }

@@ -126,5 +126,18 @@
                 (id: "rhai", name: "Rhai scripts", by: "shuyi-script", status: planned, tickets: ["2101", "2102"]),
             ],
         ),
+        (
+            // Where a stage keeps its things (ADR-0189 §1): a stage uses one
+            // store, and a game may pick another per stage.
+            id: "state",
+            name: "Game state",
+            alternatives: true,
+            pick: One,
+            question: "Where does the game keep its things?",
+            answers: [
+                (id: "plain", name: "plain structs and the arena", by: "default", status: ready, tickets: []),
+                (id: "ecs", name: "an ECS: many things with mixed parts, as in Bevy", by: "shuyi-ecs", status: planned, tickets: ["2107", "2108"]),
+            ],
+        ),
     ],
 )

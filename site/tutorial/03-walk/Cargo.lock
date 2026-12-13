@@ -1493,6 +1493,7 @@ dependencies = [
  "shuyi-app",
  "shuyi-assets",
  "shuyi-core",
+ "shuyi-ecs",
  "shuyi-platform",
  "shuyi-procgen",
  "shuyi-ui",
@@ -1579,6 +1580,13 @@ name = "shuyi-core"
 version = "0.1.0"
 dependencies = [
  "schemars",
+ "serde",
+]
+
+[[package]]
+name = "shuyi-ecs"
+version = "0.1.0"
+dependencies = [
  "serde",
 ]
 

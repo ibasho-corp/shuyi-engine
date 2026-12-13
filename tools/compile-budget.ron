@@ -66,5 +66,8 @@ Budget(
     // platform), the FLAC and MP3 decoders (`claxon`, `nanomp3`,
     // `nanomp3-core`) and `num-derive`. A game turning the default features off
     // goes back to quad-snd and builds none of them.
-    dependencies: 229,
+    // 230: plus `shuyi-ecs`, the front door's optional `ecs` module (ticket
+    // 2107), which the lock holds though a game builds it only with the
+    // feature.
+    dependencies: 230,
 )

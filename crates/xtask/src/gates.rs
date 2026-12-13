@@ -424,7 +424,7 @@ pub const GATES: &[Gate] = &[
     // lines build them, so each stays `no_std` (ADR-0173). The host test
     // has every kit: each crate's dev-dependency on itself names them.
     gate("no-std", "no-std", CODE).steps(&[
-        "cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen --no-default-features --target thumbv7em-none-eabihf --locked",
+        "cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen -p shuyi-ecs --no-default-features --target thumbv7em-none-eabihf --locked",
         "cargo build -p shuyi-core --no-default-features --features bots --target thumbv7em-none-eabihf --locked",
         "cargo build -p shuyi-ui --no-default-features --features grid,dialogue,cinematic --target thumbv7em-none-eabihf --locked",
         "cargo build -p shuyi-assets --no-default-features --target thumbv7em-none-eabihf --locked",
@@ -435,7 +435,7 @@ pub const GATES: &[Gate] = &[
         "RUSTFLAGS=\"--cfg shuyi_playdate_sdk\" cargo build -p shuyi-playdate --target thumbv7em-none-eabihf --locked",
         "cargo build -p hello-grid --lib --no-default-features --features playdate --target thumbv7em-none-eabihf --locked",
         "cargo xtask check-no-std",
-        "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen --no-default-features --locked --no-fail-fast",
+        "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
     ]),
     // The default engine without its kits, the macroquad backend's too, and
     // `shuyi-ui` with each kit off in turn (ADR-0173): a part of one that

@@ -130,7 +130,9 @@ impl World {
             return self;
         }
         assert!(
-            self.columns.iter().all(|registered| registered.name != name),
+            self.columns
+                .iter()
+                .all(|registered| registered.name != name),
             "the name `{name}` is another component's: give {} a name of its own",
             type_name::<T>()
         );

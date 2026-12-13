@@ -196,6 +196,7 @@ pub const API_CRATES: &[ApiCrate] = &[
             "script",
             "net",
             "procgen",
+            "ecs",
             "system-languages",
             "grid",
             "dialogue",
@@ -245,6 +246,11 @@ pub const API_CRATES: &[ApiCrate] = &[
     // Maps made from a seed (ADR-0185): `std` its one feature.
     ApiCrate {
         name: "shuyi-procgen",
+        features: Features::Only(&["std"]),
+    },
+    // The opt-in ECS (ADR-0189): `std` its one feature.
+    ApiCrate {
+        name: "shuyi-ecs",
         features: Features::Only(&["std"]),
     },
     // The headless server backend (ADR-0155 §5): the crate has no feature.

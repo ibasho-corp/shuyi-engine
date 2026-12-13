@@ -2182,6 +2182,7 @@ fn the_prompts_game_is_the_printed_commands_game() {
         // Online play: `none`, its one ready answer.
         picked(&["none"]),
         picked(&["none"]),
+        picked(&["plain"]),
         picked(&["no"]),
         picked(&["desktop", "playdate"]),
         picked(&["no"]),

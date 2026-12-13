@@ -2412,6 +2412,7 @@ dependencies = [
  "shuyi-app",
  "shuyi-assets",
  "shuyi-core",
+ "shuyi-ecs",
  "shuyi-net",
  "shuyi-platform",
  "shuyi-procgen",

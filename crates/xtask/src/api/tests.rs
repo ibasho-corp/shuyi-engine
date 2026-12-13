@@ -1961,6 +1961,7 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
             "script",
             "net",
             "procgen",
+            "ecs",
             "system-languages",
             "grid",
             "dialogue",
@@ -1977,6 +1978,7 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
     ("shuyi-script", &["fuzz"]),
     ("shuyi-net", &["testing"]),
     ("shuyi-procgen", &["std"]),
+    ("shuyi-ecs", &["std"]),
     ("shuyi-server", &[]),
 ];
 

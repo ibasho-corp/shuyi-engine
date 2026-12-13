@@ -24,6 +24,9 @@
 //!   WebSocket client.
 //! - `procgen` (feature `procgen`): `shuyi-procgen`, maps made from a seed
 //!   for grid games: noise in integers, the same on every target.
+//! - `ecs` (feature `ecs`): `shuyi-ecs`, an ECS a stage keeps its things
+//!   in, beside the default arena: entities, components as plain structs,
+//!   queries, resources, change detection, commands and a schedule.
 //! - `system-languages` (feature, on by default): the macroquad backend
 //!   reads the system's preferred languages on a desktop (`sys-locale`),
 //!   so a new player starts in the system's language when the game has
@@ -164,6 +167,8 @@ pub use shuyi_assets as assets;
 /// makes a layer of.
 pub use shuyi_assets::files;
 pub use shuyi_core as core;
+#[cfg(feature = "ecs")]
+pub use shuyi_ecs as ecs;
 #[cfg(feature = "net")]
 pub mod net;
 pub use shuyi_platform as platform;

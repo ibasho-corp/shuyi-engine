@@ -92,7 +92,10 @@ impl fmt::Display for ScheduleError {
                  have"
             ),
             Self::Duplicate { system } => {
-                write!(f, "two systems are named `{system}`: give each a name of its own")
+                write!(
+                    f,
+                    "two systems are named `{system}`: give each a name of its own"
+                )
             }
             Self::NothingToOrder { other } => write!(
                 f,
@@ -286,7 +289,11 @@ impl Walk<'_> {
         match self.state[at] {
             Mark::Placed => return Ok(()),
             Mark::Placing => {
-                let start = self.path.iter().position(|&on| on == at).unwrap_or_default();
+                let start = self
+                    .path
+                    .iter()
+                    .position(|&on| on == at)
+                    .unwrap_or_default();
                 return Err(self.path[start..].iter().rev().copied().collect());
             }
             Mark::New => {}

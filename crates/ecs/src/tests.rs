@@ -156,7 +156,10 @@ fn a_query_that_requires_no_column_visits_in_index_order() {
     world
         .query::<(Entity, Option<&A>), Without<B>>()
         .for_each(|(entity, a)| order.push((entity, a.map(|a| a.0))));
-    assert_eq!(order, [(again, Some(5)), (all[1], Some(1)), (all[2], Some(2))]);
+    assert_eq!(
+        order,
+        [(again, Some(5)), (all[1], Some(1)), (all[2], Some(2))]
+    );
 }
 
 // Fetches and filters.
@@ -253,7 +256,9 @@ fn two_components_under_one_name_panic() {
 fn registering_a_type_again_under_its_name_changes_nothing() {
     let mut world = world();
     let it = world.spawn((A(3),));
-    world.register::<A>("alpha").register_resource::<Seen>("seen");
+    world
+        .register::<A>("alpha")
+        .register_resource::<Seen>("seen");
     assert_eq!(world.get::<A>(it).as_deref(), Some(&A(3)));
 }
 
@@ -263,7 +268,10 @@ fn registering_a_type_again_under_its_name_changes_nothing() {
 fn a_resource_is_read_changed_and_taken_out() {
     let mut world = world();
     world.resource_mut::<Seen>().0.push(1);
-    assert_eq!(world.get_resource::<Seen>().map(|s| s.0.clone()), Some(vec![1]));
+    assert_eq!(
+        world.get_resource::<Seen>().map(|s| s.0.clone()),
+        Some(vec![1])
+    );
     assert_eq!(world.remove_resource::<Seen>(), Some(Seen(vec![1])));
     assert!(world.get_resource::<Seen>().is_none());
     assert!(world.remove_resource::<Seen>().is_none());
@@ -421,7 +429,13 @@ fn ticks_compare_by_age_across_the_wrap() {
     assert!(ticks(u32::MAX - 1, 2).is_new(1));
     assert!(!ticks(u32::MAX - 1, 2).is_new(u32::MAX - 1));
     assert!(!ticks(u32::MAX - 1, 2).is_new(u32::MAX - 5));
-    assert!(SystemTicks { last_run: None, this_run: 2 }.is_new(3));
+    assert!(
+        SystemTicks {
+            last_run: None,
+            this_run: 2
+        }
+        .is_new(3)
+    );
     // Clamped to the oldest age, a tick reads as seen.
     assert_eq!(clamp(0, MAX_AGE + 10), 10);
     assert_eq!(clamp(5, MAX_AGE), 5);
@@ -653,7 +667,10 @@ fn a_loop_in_the_order_is_an_error_naming_its_systems() {
 
 #[test]
 fn a_bad_order_is_an_error() {
-    let unknown = Schedule::builder().add("one", push(1)).after("nobody").build();
+    let unknown = Schedule::builder()
+        .add("one", push(1))
+        .after("nobody")
+        .build();
     assert_eq!(
         unknown.err(),
         Some(ScheduleError::Unknown {
@@ -661,9 +678,18 @@ fn a_bad_order_is_an_error() {
             other: "nobody"
         })
     );
-    let twice = Schedule::builder().add("one", push(1)).add("one", push(2)).build();
-    assert_eq!(twice.err(), Some(ScheduleError::Duplicate { system: "one" }));
-    let early = Schedule::builder().before("one").add("one", push(1)).build();
+    let twice = Schedule::builder()
+        .add("one", push(1))
+        .add("one", push(2))
+        .build();
+    assert_eq!(
+        twice.err(),
+        Some(ScheduleError::Duplicate { system: "one" })
+    );
+    let early = Schedule::builder()
+        .before("one")
+        .add("one", push(1))
+        .build();
     let error = early.err().unwrap();
     assert_eq!(error, ScheduleError::NothingToOrder { other: "one" });
     for error in [
@@ -715,7 +741,10 @@ fn a_query_that_clashes_with_itself_and_two_resources_are_refused() {
             if first == "Query<(&mut A, Option<&A>)>" && first == second
     ));
     let resources = |_: Res<Seen>, _: ResMut<Seen>| {};
-    let error = Schedule::builder().add("resources", resources).build().err();
+    let error = Schedule::builder()
+        .add("resources", resources)
+        .build()
+        .err();
     assert!(matches!(error, Some(ScheduleError::Clash { part, .. }) if part == "Seen"));
 }
 
