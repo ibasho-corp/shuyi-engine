@@ -240,11 +240,12 @@ fn add_sets_or_adds_a_map_entry_written_like_its_keys() {
     assert_eq!(added("/empty/x").0, "\"x\"");
     assert_eq!(added("/empty/3").0, "3");
     assert_eq!(added("/empty/'x'").0, "'x'");
-    // A key that is there is set, by either form.
+    // A key that is there is set, by either form; the undo names it as
+    // the text writes it.
     for pointer in ["/legend/#", "/legend/'#'"] {
         let applied = undoes(text, &[Edit::add(at(pointer), "Floor")]);
         assert!(applied.text.contains("'#': Floor,"));
-        assert_eq!(applied.inverse, [Edit::replace(at(pointer), "Wall")]);
+        assert_eq!(applied.inverse, [Edit::replace(at("/legend/'#'"), "Wall")]);
     }
     let text = "(\r\n    legend: {\r\n        '#': Wall,\r\n    },\r\n)";
     let applied = one(text, Edit::add(at("/legend/."), "Floor")).unwrap();
@@ -568,7 +569,7 @@ fn a_map_key_is_found_and_put_back_as_the_file_wrote_it() {
     // Spelled with spaces, the key that is there is set.
     let applied = undoes("{(1,8): 1}", &[Edit::add(at("/(1, 8)"), "2")]);
     assert_eq!(applied.text, "{(1,8): 2}");
-    assert_eq!(applied.inverse, [Edit::replace(at("/(1, 8)"), "1")]);
+    assert_eq!(applied.inverse, [Edit::replace(at("/(1,8)"), "1")]);
     // A signed number is a number.
     assert_eq!(
         one("{0: 1}", Edit::add(at("/+1"), "2")).unwrap().text,
@@ -741,6 +742,27 @@ fn values_and_keys_are_read_under_the_texts_extensions() {
         applied.inverse
     );
     assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+}
+
+#[test]
+fn an_undo_names_the_entry_its_edit_changed_whatever_comes_after() {
+    // `/x` names `'x'`, the first; the remove's undo puts `'x'` back after
+    // `"x"`, so the replace's undo names `'x'` as the text writes it.
+    let text = "{'x': 1, \"x\": 2}";
+    let applied = undoes(
+        text,
+        &[Edit::replace(at("/x"), "9"), Edit::remove(at("/'x'"))],
+    );
+    assert_eq!(applied.text, "{\"x\": 2}");
+    assert_eq!(
+        applied.inverse,
+        [Edit::add(at("/'x'"), "9"), Edit::replace(at("/'x'"), "1")]
+    );
+    // A raw string or a byte string as a new key is written as it is.
+    for key in ["r\"a b\"", "r#\"a\"#", "b\"a\""] {
+        let applied = undoes("{}", &[Edit::add(at(&format!("/{key}")), "1")]);
+        assert_eq!(applied.text, format!("{{{key}: 1}}"));
+    }
 }
 
 #[test]

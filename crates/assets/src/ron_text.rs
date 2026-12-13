@@ -67,7 +67,8 @@
 //!   neighbours' indentation when that item starts its line, else on the
 //!   line; `-` adds after the last, as [`append_to_list`]. At a map's key,
 //!   the entry is set or added: a new key is written as the segment when
-//!   it is a number (`+1` too), a string, a character or a value in
+//!   it is a number (`+1` too), a string (raw or bytes too), a character
+//!   or a value in
 //!   brackets, else like the map's other keys (`'#'`, a word, or a
 //!   string); a key that is there, however spelled, is set. Undone by a
 //!   `remove` where it landed, or a `replace` when it set a value.
@@ -96,7 +97,10 @@
 //! the text's own values back, and takes the text the edits gave. New lines end as the text's first line does.
 //! `replace` edits undo to the same bytes; the others undo to a text that
 //! reads as the same value, as a field added back goes last. An edit whose
-//! undo couldn't be checked to name what it left is refused.
+//! undo couldn't be checked to name what it left is refused. Each undo
+//! names a map's key as the text writes it (`/'x'` for `/x`), and `apply`
+//! runs the undos once on the text it answers, so they name the entry
+//! their edit changed whatever a later edit of the list put beside it.
 //!
 //! ```
 //! use shuyi_assets::ron_text::{Edit, Pointer, apply};

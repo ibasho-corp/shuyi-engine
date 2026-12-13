@@ -423,10 +423,14 @@ Deviations:
   under the text's `#![enable(…)]` lines, so a value the text holds
   (`Some(1, 2)` under `unwrap_variant_newtypes`) passes its own undo,
   and a sibling key that still can't be read counts as a twin.
+- **From its fifth review**: each undo names a map's key as the text
+  writes it, checked by running the undos once on the answered text, so
+  an undo of `/x` still names `'x'` after a later undo puts `'x'` back
+  behind a `"x"`; a raw or byte string segment is a new key as written.
 
 Follow-ups: 3773
 
-Size: 2,462 counted lines, the ticket's own split taken: the contract
+Size: 2,562 counted lines, the ticket's own split taken: the contract
 operation moved to 3773, and what is left is the pointers, the edits
 and their inverse, finished and tested, which can't land apart (every
 edit reads its place through a pointer, and the inverse is each edit's

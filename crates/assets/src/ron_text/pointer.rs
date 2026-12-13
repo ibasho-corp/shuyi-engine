@@ -296,6 +296,41 @@ impl Node {
 }
 
 impl Node {
+    /// `segments` with each map key written as the text writes it (`'x'`
+    /// for `x`), so the pointer names the same entry whatever is added
+    /// beside it later (a `"x"` before it); the rest stays as given.
+    pub(super) fn exact_keys(&self, segments: &[String]) -> Vec<String> {
+        let mut node = self;
+        let mut named = false;
+        let mut out = Vec::with_capacity(segments.len());
+        for (depth, segment) in segments.iter().enumerate() {
+            let segment = segment.as_str();
+            if !named && node.own_name() == Some(segment) {
+                named = true;
+                out.push(segment.to_owned());
+                continue;
+            }
+            node = node.looked_through().0;
+            if !named && node.own_name() == Some(segment) {
+                named = true;
+                out.push(segment.to_owned());
+                continue;
+            }
+            let Ok(slot) = node.slot(segment, depth) else {
+                out.extend(segments[depth..].iter().cloned());
+                return out;
+            };
+            let item = &node.items()[slot];
+            out.push(match &item.map_key {
+                Some(key) => key.clone(),
+                None => segment.to_owned(),
+            });
+            node = &item.value;
+            named = false;
+        }
+        out
+    }
+
     /// `segments` as they name values from here, each written one way: a
     /// map key as the file writes it (`'#'` for `#`), and a value's own
     /// name left out. The segments past the first that names nothing stay

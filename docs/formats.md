@@ -1595,7 +1595,7 @@ The four edits:
 | Edit | What it does | What undoes it |
 | ---- | ------------ | -------------- |
 | `Edit::replace(path, value)` | The value's span becomes `value`. One reached through a `Some` is replaced inside it, unless `value` is `None` or a `Some(…)`: then the `Some` is. The root may be replaced. | A `replace` with the old text, at the deepest pointer that names what it wrote, or a value around it (`Some` and all). |
-| `Edit::add(path, value)` | A struct's field is set, or added after the last field as `set_field` adds one. A list's or a tuple's item goes before the index: on a line of its own at its neighbours' indentation when that item starts its line, else on its line; `-` (or the length) adds after the last, as `append_to_list`. A map's entry is set, or added: a new key is the segment when it is a number (`+1` too), a string, a character or a value in brackets, else written like the map's keys (`'.'`, a word, or a string); a key that is there, however spelled, is set. | A `remove` where it landed, or a `replace` when it set a value. |
+| `Edit::add(path, value)` | A struct's field is set, or added after the last field as `set_field` adds one. A list's or a tuple's item goes before the index: on a line of its own at its neighbours' indentation when that item starts its line, else on its line; `-` (or the length) adds after the last, as `append_to_list`. A map's entry is set, or added: a new key is the segment when it is a number (`+1` too), a string (raw or bytes too), a character or a value in brackets, else written like the map's keys (`'.'`, a word, or a string); a key that is there, however spelled, is set. | A `remove` where it landed, or a `replace` when it set a value. |
 | `Edit::remove(path)` | The field, item or entry goes, with its comma. Alone on its lines, its lines go too, with a `//` comment after it; the comment lines above it, and one between it and its comma, stay. Removing `/1` from `[a, b]` gives `[a]`. The root can't be removed. | An `add` of the removed value, its map key as the file wrote it; a `replace` of the value around it when an `add` couldn't put it back as it was (`Wall` in a map left empty, `1` beside a `"1"`, `"a"` beside `r"a"`, which `ron` reads as one key whose later entry wins, a field beside another of its name). |
 | `Edit::move_to(from, path)` | A `remove` at `from`, then an `add` of its value at `path`, read after the removal. `path` may not go into the value at `from` (its container is neither that value nor in it), as the text names them (`/#/0` holds `/'#'/0/1`). | A `move_to` back; its two halves' undos when it landed on a value, or when a move back would go into itself (`/0/0` moved to `/0`). |
 
@@ -1611,7 +1611,10 @@ text, inverse }`: `inverse` lists the edits that undo the whole list, in
 the order to apply them, so `apply(&applied.text, &applied.inverse)`
 gives a text that reads as the same value. A list of `replace` edits
 undoes to the same bytes; an `add` or a `remove` undoes to the same
-value, as a field put back goes last. When an edit fails, no edit is kept
+value, as a field put back goes last. Each undo names a map's key as
+the text writes it (`/'x'` for `/x`), checked by running the undos once
+on the text `apply` answers, so it names the entry its edit changed
+whatever a later edit of the list put beside it (`"x"` before `'x'`). When an edit fails, no edit is kept
 and the error is `EditError::AtEdit`, with its index and why: a pointer
 that isn't one (`BadPointer`), one that names nothing (`NoValue`, with
 the deepest value it reached and what that holds: its fields, its keys or

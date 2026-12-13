@@ -143,11 +143,45 @@ pub fn apply(text: &str, edits: &[Edit]) -> Result<Applied, EditError> {
         super::read_by_ron(&next)
             .map_err(EditError::Parse)
             .map_err(at(index))?;
+        let inverse = pinned(&next, inverse).map_err(at(index))?;
         text = next;
         undo.push(inverse);
     }
     let inverse = undo.into_iter().rev().flatten().collect();
     Ok(Applied { text, inverse })
+}
+
+/// `inverse`, the edits that undo one edit, each applied in turn from
+/// `text`, the text that edit gave, with its map keys written as that
+/// text writes them ([`Node::exact_keys`]): a later edit in the list may
+/// add a key the same segment would match first (`"x"` before `'x'` for
+/// `/x`), and its undo puts it back before this undo runs.
+fn pinned(text: &str, inverse: Vec<Edit>) -> Result<Vec<Edit>, EditError> {
+    let mut text = text.to_owned();
+    let mut out = Vec::with_capacity(inverse.len());
+    for edit in inverse {
+        let root = parse(&text).map_err(EditError::Parse)?;
+        let exact = |p: &Pointer| Pointer::of(root.exact_keys(p.segments()));
+        // A path an `add` or a `move` puts a value at keeps its last
+        // segment: the key it writes.
+        let place = |p: &Pointer| match p.segments().split_last() {
+            Some((last, before)) => {
+                let mut segments = root.exact_keys(before);
+                segments.push(last.clone());
+                Pointer::of(segments)
+            }
+            None => p.clone(),
+        };
+        let edit = match edit {
+            Edit::Replace { path, value } => Edit::replace(exact(&path), value),
+            Edit::Add { path, value } => Edit::add(place(&path), value),
+            Edit::Remove { path } => Edit::remove(exact(&path)),
+            Edit::Move { from, path } => Edit::move_to(exact(&from), place(&path)),
+        };
+        text = apply_one(&text, &edit)?.0;
+        out.push(edit);
+    }
+    Ok(out)
 }
 
 /// One edit on `text`: the new text, and the edits that undo it, in order.
@@ -436,7 +470,8 @@ fn is_name(name: &str) -> bool {
 
 /// The RON text of a new map key named by `segment`.
 ///
-/// A segment that is a number (`+1` too), a string, a character or a value in
+/// A segment that is a number (`+1` too), a string (raw or bytes too), a
+/// character or a value in
 /// brackets is the key as written. Otherwise it is written like the map's
 /// keys: a character (`'#'`) when they are characters and it is one, a
 /// word when they are words and it is one, else a string (`"#"`).
@@ -444,7 +479,8 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
     let literal = segment
         .bytes()
         .next()
-        .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b));
+        .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b))
+        || ["r\"", "r#", "b\""].iter().any(|p| segment.starts_with(p));
     if literal && one_value(segment, super::header(text)) == Ok(segment) {
         return segment.to_owned();
     }
