@@ -464,9 +464,6 @@ fn walk(
         found.files.push(path.to_path_buf());
         return;
     }
-    if !seen.insert(fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())) {
-        return;
-    }
     let entries = match fs::read_dir(path) {
         Ok(entries) => entries,
         // Gone since its parent was listed (a build beside the walk): it
@@ -477,6 +474,12 @@ fn walk(
             return;
         }
     };
+    // Marked read only once it opened, so a link that vanished before its
+    // read can't make the folder it named be skipped; a folder already
+    // read (a link to a parent) ends the walk there.
+    if !seen.insert(fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())) {
+        return;
+    }
     let mut kept = Vec::new();
     for entry in entries {
         match entry.and_then(|e| Ok((e.path(), e.file_type()?))) {
