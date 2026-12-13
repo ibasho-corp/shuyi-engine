@@ -45,7 +45,7 @@ impl NullOutput {
     }
 
     /// When it first called the callback, and the callback first gave sound.
-    pub(crate) fn firsts(&self) -> (Option<Duration>, Option<Duration>) {
+    pub(crate) fn firsts(&self) -> (Option<Instant>, Option<Instant>) {
         self.firsts.get()
     }
 
@@ -85,8 +85,10 @@ fn run(
             continue;
         }
         if let Ok(mut callback) = callback.try_lock() {
+            let began = Instant::now();
+            firsts.called(began);
             callback(&mut block);
-            firsts.called(&block, &0, Instant::now());
+            firsts.gave(&block, &0, began);
         }
     }
 }

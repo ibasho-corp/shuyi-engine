@@ -1117,6 +1117,27 @@ fn a_remote_says_a_play_reached_the_mixer_once_the_audio_thread_took_it() {
     assert!(remote.reached(second), "a command after it doesn't hold it");
 }
 
+/// A voice whose place a later play took was taken itself, whatever the later play's
+/// way: its place came free only once the audio thread said it ended.
+#[test]
+fn a_voice_whose_place_was_played_again_reached_the_mixer() {
+    let mut mixer = stereo_mixer(1);
+    let sound = mixer.add_sound(ramp(1)).unwrap_or_else(|e| panic!("{e}"));
+    let (mut remote, mut inbox) = mixer.remote(4);
+    let first = remote
+        .play(sound, Params::new())
+        .unwrap_or_else(|e| panic!("{e}"));
+    inbox.apply(&mut mixer);
+    render(&mut mixer, 2);
+    inbox.apply(&mut mixer);
+    assert!(!remote.is_playing(first), "it ended");
+    let second = remote
+        .play(sound, Params::new())
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(!remote.reached(second), "waiting in the queue");
+    assert!(remote.reached(first), "not the later play's way");
+}
+
 #[test]
 fn a_remote_says_full_when_its_voices_are_taken_until_it_hears_one_ended() {
     let mut mixer = stereo_mixer(1);

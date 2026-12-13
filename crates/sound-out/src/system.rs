@@ -204,6 +204,8 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
         .build_output_stream::<T, _, _>(
             stream,
             move |out: &mut [T], info: &OutputCallbackInfo| {
+                let began = Instant::now();
+                stats.firsts.called(began);
                 stats.callbacks.fetch_add(1, Ordering::Relaxed);
                 stats.frames.fetch_add(
                     u32::try_from(out.len() / channels).unwrap_or(u32::MAX),
@@ -228,7 +230,7 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                     stats.silent.fetch_add(1, Ordering::Relaxed);
                     out.fill(silence);
                 }
-                stats.firsts.called(out, &silence, Instant::now());
+                stats.firsts.gave(out, &silence, began);
             },
             on_error,
             Some(OPEN),
@@ -412,7 +414,7 @@ impl SystemOutput {
 
     /// How long after the output opened its first callback came, and its first that
     /// carried sound, of any of its streams: each `None` until it has.
-    pub(crate) fn firsts(&self) -> (Option<Duration>, Option<Duration>) {
+    pub(crate) fn firsts(&self) -> (Option<Instant>, Option<Instant>) {
         self.stats.firsts.get()
     }
 

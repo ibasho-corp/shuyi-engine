@@ -493,12 +493,18 @@ impl Remote {
     /// Whether the audio thread has taken the play that started `voice`, so that the
     /// mixer has it from its next block: false while that play waits in the queue,
     /// held back ([`hold`](Self::hold)) or for an audio thread that hasn't called
-    /// since, as when a device wakes late. Of a voice whose place has since been
-    /// played again, it says whether the later play was taken, which came after.
+    /// since, as when a device wakes late. A voice whose place has been played again
+    /// was taken: its place came free only once the audio thread said it ended.
     pub fn reached(&self, voice: VoiceId) -> bool {
-        usize::try_from(voice.0.index)
-            .ok()
-            .and_then(|index| self.plays.get(index))
+        let Some(index) = usize::try_from(voice.0.index).ok() else {
+            return true;
+        };
+        let latest = self.voices.get(index).map(|entry| entry.0);
+        if latest != Some(voice.0.generation) {
+            return true;
+        }
+        self.plays
+            .get(index)
             .is_none_or(|sent| self.commands.read_up_to(*sent))
     }
 

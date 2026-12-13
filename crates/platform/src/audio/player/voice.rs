@@ -203,7 +203,7 @@ impl<B: Backend> Voices<B> {
                     file,
                     ends: length.map(|length| now + length),
                     length,
-                    reach: super::Reach::Asking,
+                    reach: super::Reach::of(backend, &playback),
                     playback,
                     held_at: None,
                 });
@@ -691,8 +691,9 @@ mod tests {
         let _ = (Provided::default(), fake.length(&String::new()));
     }
 
-    /// A clip the output hasn't taken yet, as one whose device wakes late, ends its
-    /// length after the frame it was taken by, not after its play.
+    /// A clip the output hasn't taken yet, as one whose device wakes late, sounds,
+    /// from its play on and however long between frames, and ends its length after
+    /// the frame that saw it taken, not after its play.
     #[test]
     fn a_voice_ends_its_length_after_it_reached_the_output() {
         let mut fake = all_ready();
@@ -706,6 +707,11 @@ mod tests {
         fake.ready.push("voice/en/test/a.ogg".into());
         voices.request(&mut fake, &say, 0.0, &mut abandoned);
         voices.poll(&mut fake, 0.0, &mut warnings, &mut abandoned);
+        assert_eq!(
+            voices.sounding(1.5),
+            Some("test/a.ogg"),
+            "read before the next frame, past its length"
+        );
         for now in [0.5, 1.0, 2.0] {
             voices.hold_unheard(&mut fake, now);
             voices.poll(&mut fake, now, &mut warnings, &mut abandoned);
@@ -719,11 +725,11 @@ mod tests {
         fake.reached = Some(true);
         voices.hold_unheard(&mut fake, 2.5);
         voices.poll(&mut fake, 2.5, &mut warnings, &mut abandoned);
-        assert_eq!(voices.sounding(2.9), Some("test/a.ogg"));
+        assert_eq!(voices.sounding(3.4), Some("test/a.ogg"));
         assert_eq!(
-            voices.sounding(3.0),
+            voices.sounding(3.5),
             None,
-            "a second after the frame at 2.0"
+            "a second after the frame that saw it taken"
         );
     }
 

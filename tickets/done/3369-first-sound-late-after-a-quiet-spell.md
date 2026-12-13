@@ -170,11 +170,14 @@ the device awake before the game runs isn't the engine's to do.
   callback, not after its start, so that one late callback inside the allowance
   doesn't keep a device whose streams never play from being given up; and the
   callbacks are counted before a stream starts, so a callback that comes as it
-  does is its first. `Output::firsts` gives the first callback's and the first sound's
-  moments from the open, for the probe, of the system's output and of the null
-  output alike, so that it is tested on a machine with no device.
+  does is its first. `Output::firsts` gives when the first callback began and when
+  the first that carried sound began, for the probe, of the system's output and of
+  the null output alike, so that it is tested on a machine with no device; the
+  probe counts them from when the backend asked for its output.
 - `crates/sound`: `Remote::reached(voice)`, whether the audio thread has taken
-  the play that started a voice, from the queue's own counters.
+  the play that started a voice, from the queue's own counters; a voice whose
+  place was played again was taken, as its place came free only once the audio
+  thread said it ended.
 - `crates/platform`: a provided `Backend::reached(playing)` (`None` by
   default), and the player holds the clocks it keeps from a play at each frame
   while it says `Some(false)`: a track's start (`music_playing`), a voice clip's
@@ -182,7 +185,13 @@ the device awake before the game runs isn't the engine's to do.
   music alone: each of the three counted time nobody heard. While a play waits,
   what the clocks report holds between frames too (a game reads them before its
   frame), a voice clip waiting sounds, and of two tracks started while waiting the
-  later is the one playing, by the order they started in.
+  later is the one playing, by the order they started in. A play is asked about
+  as it is made, and a clock that waited starts at the frame that sees the play
+  taken, so it may run behind what is heard by a frame but never ahead: on the
+  in-house backend a play always waits out its own frame, so even warm the music's
+  clock now starts at the frame after its start, about 16 ms later, while what the
+  play sends reaches the speakers a few tens of milliseconds after it. The table's
+  clock column was measured before this; it ran up to 11 ms ahead then.
 - `crates/app`: the in-house backend answers `reached` from the mixer's queue;
   the probe's `firsts` line.
 
@@ -197,7 +206,7 @@ the output opens: an earlier moment is written below 0.
 Follow-ups: 3370
 Guard: `the_musics_clock_waits_for_an_output_that_calls_back_late` (the in-house backend under the player, its callback first called two seconds after the play) and `the_clocks_of_a_play_wait_until_it_reaches_the_output` and `a_voice_ends_its_length_after_it_reached_the_output` (each clock the player keeps from a play) fail if a clock runs before the output took the play, and `the_later_of_two_tracks_waiting_for_the_output_is_the_one_playing` if a crossfade's order is lost to it; `one_late_callback_is_no_playing` fails if a late first callback keeps a dead device from being given up; `a_stream_waits_longer_for_its_first_callback_on_windows` fails if a stream with no callback yet is rebuilt at half a second on Windows; the platform-facts entry names them.
 Game: nothing to adopt, no API the game calls changed; its next pin move brings the clocks and the allowance.
-Behaviour: shuyi-platform, shuyi-app: on the in-house backend `music_playing`, `voice_playing` and a counted copy's end count from when the output took the play, not from the play: after a quiet spell a game's `MusicClock` reads 0 until the music is heard.
+Behaviour: shuyi-platform, shuyi-app: on the in-house backend `music_playing`, `voice_playing` and a counted copy's end count from the frame that saw the output take the play, not from the play: after a quiet spell a game's `MusicClock` reads 0 until the music is heard, and warm it starts a frame after the play.
 Behaviour: shuyi-sound-out: on Windows a stream that hasn't called back yet is built again after 2 s without one, not half a second.
 Skills: none, no schema, template, format or problem code changed.
 Coordinated: 3770 (told the files; no overlap answered)

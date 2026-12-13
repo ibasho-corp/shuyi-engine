@@ -515,7 +515,9 @@ failed to load, which then plays nothing. A backend writes its
   1.5 s), and plays what was asked meanwhile from its first frame then. While it
   says `Some(false)`, the player holds the clocks it keeps from that play, a
   track's seconds and the end of a voice clip or of a counted copy, at each frame,
-  so `music_playing` never counts a second nobody heard. `None` by default: the
+  and starts them at the frame that sees it taken, so `music_playing` never counts
+  a second nobody heard. It asks as it plays, so a clock read before the next frame
+  holds too. `None` by default: the
   backend can't say, and each clock runs from the play, as on quad-snd and the
   headless `Speaker`. The in-house backend says it from the mixer's queue
   (`Remote::reached`);

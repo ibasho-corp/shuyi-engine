@@ -363,8 +363,8 @@ fn an_added_sound_mixes_as_the_same_samples_as_a_cue_of_the_manifest() {
 /// An output whose device wakes late calls back seconds after a track was started,
 /// and the mix plays it from its first frame then: the music's clock doesn't count
 /// the time before as played. Here the callback isn't called until 12.0
-/// on the player's clock, for a track started at 10.0; from its first callback the
-/// clock runs, ahead of the track by no more than the frame it came in.
+/// on the player's clock, for a track started at 10.0; from the frame after its first
+/// callback the clock runs, behind the track by no more than that frame, never ahead.
 #[test]
 fn the_musics_clock_waits_for_an_output_that_calls_back_late() {
     use shuyi_assets::audio::{AudioManifest, CreditRef, Files, MusicCue};
@@ -407,9 +407,9 @@ fn the_musics_clock_waits_for_an_output_that_calls_back_late() {
     // The device wakes: the track from its first frame.
     assert_eq!(left(&mut side, 4), [1, 2, 3, 4]);
     player.play(&mut backend, &[], &[], 12.5);
-    assert_eq!(player.music_playing(12.5), Some(("theme", 0.5)));
+    assert_eq!(player.music_playing(12.5), Some(("theme", 0.0)), "taken");
     player.play(&mut backend, &[], &[], 14.0);
-    assert_eq!(player.music_playing(14.0), Some(("theme", 2.0)));
+    assert_eq!(player.music_playing(14.0), Some(("theme", 1.5)));
     let found = player.take_warnings();
     assert!(found.is_empty(), "{found:?}");
 }

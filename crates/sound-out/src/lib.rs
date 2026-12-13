@@ -319,13 +319,15 @@ impl Output {
         std::time::Duration::ZERO
     }
 
-    /// How long after the output opened its callback was first called, by any of
-    /// the system's streams or by [`null`](Self::null)'s timer, and first gave
-    /// samples that weren't silence: each `None` until it has. A device that wakes
-    /// from a power save calls back late, and a sound asked for at the open is heard
-    /// that late. Nothing asks this but a probe; `None` and `None` on the web.
+    /// When its callback was first called, by any of the system's streams or by
+    /// [`null`](Self::null)'s timer, and when a call first gave samples that weren't
+    /// silence (the moment that call began): each `None` until it has. A device that
+    /// wakes from a power save calls back late, and a sound asked for at the open is
+    /// heard that late; the caller counts from when it asked for the output, the
+    /// system's attempts and a fallback to `null` included. Nothing asks this but a
+    /// probe; `None` and `None` on the web.
     #[cfg_attr(target_arch = "wasm32", allow(clippy::unused_self))]
-    pub fn firsts(&self) -> (Option<std::time::Duration>, Option<std::time::Duration>) {
+    pub fn firsts(&self) -> (Option<std::time::Instant>, Option<std::time::Instant>) {
         match &self.inner {
             #[cfg(not(target_arch = "wasm32"))]
             Inner::Null(output) => output.firsts(),
@@ -447,12 +449,13 @@ mod tests {
     fn the_null_output_says_when_it_first_called_and_first_sounded() {
         let calls = Arc::new(AtomicUsize::new(0));
         let counted = Arc::clone(&calls);
+        let asked = Instant::now();
         let output = Output::null(CONFIG, move |out: &mut [i16]| {
             if counted.fetch_add(1, Ordering::AcqRel) >= 3 {
                 out.fill(7);
             }
         });
-        let firsts = |done: &dyn Fn((Option<Duration>, Option<Duration>)) -> bool| {
+        let firsts = |done: &dyn Fn((Option<Instant>, Option<Instant>)) -> bool| {
             let start = Instant::now();
             loop {
                 let firsts = output.firsts();
@@ -464,7 +467,7 @@ mod tests {
             }
         };
         let (call, _) = firsts(&|(call, _)| call.is_some());
-        assert!(call.is_some_and(|call| call > Duration::ZERO), "{call:?}");
+        assert!(call.is_some_and(|call| call >= asked), "{call:?}");
         let (again, sound) = firsts(&|(_, sound)| sound.is_some());
         assert_eq!(again, call, "the first is kept");
         assert!(
