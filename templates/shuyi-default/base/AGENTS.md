@@ -69,6 +69,11 @@ caches (`cargo shuyi trim-targets`); neither ever removes a worktree.
 
 ## The tools
 
+Read `cargo shuyi verify --guide` first: what the game is, its controls,
+how it is won and lost, and its scenarios, from `play.ron`. Add a
+scenario there for each thing the game must do, and `cargo shuyi verify`
+must pass: it plays each in a fresh game and judges it, and CI runs it.
+
 `cargo shuyi <command>` runs the engine's tools on this game, in its own
 tool program (`crates/game/examples/tools.rs`, with the game's tools,
 `game::stages::tools()`). Each takes `--json` for an
@@ -82,6 +87,7 @@ same command again; 1, it ran and found something wrong.
 
 | Command | What it tells you |
 | ------- | ----------------- |
+| `cargo shuyi verify` | plays each scenario of `play.ron` in a fresh game and judges its expectations; `--guide` prints the guide, `--scenario <name>` plays one |
 | `cargo shuyi check` | every error in `files/`, with file and line, and every character of the text the font atlas lacks, with its file and key |
 | `cargo shuyi font-atlas files-src/ter-u16n.bdf crates/game/files/font` | remakes the font atlas from the font, with every character the text uses that the font has: run it when `check` names one |
 | `cargo shuyi run --act Confirm --frames 30` | the screens, what happened and the sounds, after pressing the game's `Confirm` action by its key (an action the game lacks is refused, with the list of the game's); `--keys`, `--pad` and `--wait` are the other steps |
@@ -217,6 +223,7 @@ Tests are the review. Before every commit, run what CI runs
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo shuyi verify
 cargo shuyi check
 cargo shuyi check --target all
 cargo shuyi check-keys

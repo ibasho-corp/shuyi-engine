@@ -375,8 +375,11 @@ Any other file two parts write fails, naming both.
 The built-in template's `stage-top-down-grid` part writes, beside the
 files of its own, a `Cargo.toml` with its workspace's dependencies, a
 `crates/game/Cargo.toml` with its game crate's, a `shuyi.ron` with its
-`rules`, `check_text` and the folder `check_keys` adds, and the
-`en.ron` and `palette.ron` of its stage's text and colours.
+`rules`, `check_text` and the folder `check_keys` adds, the
+`en.ron` and `palette.ron` of its stage's text and colours, and a
+`play.ron` with its stage's `win`, `lose` and three scenarios, after the
+base's one, the title's (ticket 3774): the game's CI runs them with
+`cargo shuyi verify`.
 
 ## Stages
 

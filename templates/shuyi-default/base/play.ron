@@ -1,0 +1,21 @@
+// {{name}}'s play guide: what the game is, how it is won and lost, and the
+// scenarios `cargo shuyi verify` plays, each in a fresh game, and judges.
+// CI runs it after the tests. Read `cargo shuyi verify --guide` first: it
+// says how to write this file, and lists the controls from
+// `files/keymap.ron`, which are never written here. Each expectation reads
+// a pointer into what `cargo shuyi run --json` answers: `/top_screen`, the
+// scene's data at `/scene/data/...`, `/frame`, `/events`. Add a scenario
+// for each thing the game must do.
+(
+    about: "{{name}}: say here, in a sentence or two, what the game is and how it is played.",
+    // What holds once the game is won, and once it is lost: a stage's part
+    // adds its own.
+    win: [],
+    lose: [],
+    scenarios: [
+        (
+            name: "the title opens",
+            expect: [Is("/top_screen", "title")],
+        ),
+    ],
+)

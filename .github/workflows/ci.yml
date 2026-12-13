@@ -932,9 +932,13 @@ jobs:
           - template: grid
             private: --set private-files=yes --private-url https://github.com/o/demo-assets.git --no-examples
             answers: --no-input --perspective top-down-grid --online none --world-drawing flat --kind tactics --scripting none --targets desktop,web,playdate,steam-deck --id org.example.demo
+            # play.ron's scenarios (ticket 3774): the base's title, and the
+            # grid stage's three.
+            scenarios: 4
           - template: blank
             private: ""
             answers: ""
+            scenarios: 1
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     defaults:
@@ -944,6 +948,7 @@ jobs:
       TEMPLATE: ${{ matrix.template }}
       PRIVATE: ${{ matrix.private }}
       ANSWERS: ${{ matrix.answers }}
+      SCENARIOS: ${{ matrix.scenarios }}
     steps:
       # The image has no git: checkout downloads the commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -976,6 +981,12 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
+          # Ticket 3774: every scenario of its play.ron passes, as many as
+          # its parts wrote.
+          cargo shuyi verify
+          cargo shuyi verify --json > verify.json
+          jq -e --argjson n "$SCENARIOS" '.ok and (.result.scenarios | length) == $n and all(.result.scenarios[]; .passed)' verify.json
+          rm verify.json
           cargo shuyi check
           cargo shuyi check --target all
           cargo shuyi check-keys

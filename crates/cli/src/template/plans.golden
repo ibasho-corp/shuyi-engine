@@ -6,12 +6,12 @@
 [blank] base
 83704d78ca4c46ba .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-f2056d12100a81de .github/workflows/ci.yml
+ff569add73c2ffe1 .github/workflows/ci.yml
 02a6ca8918b1a4d7 .github/workflows/engine-changes.yml
 17237b56eb57de1c .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-0963eb6ab207d17f AGENTS.md
+c77f148cfc74680e AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
 c73cd6e53b0e6812 README.md
@@ -37,6 +37,7 @@ c2a32153feca5b36 crates/game/src/main.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
 cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
+3c0cdfd043cbd90d play.ron
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
@@ -46,13 +47,13 @@ c3c371288a292ea9 shuyi.ron
 [grid] base, stage-top-down-grid
 83704d78ca4c46ba .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-f2056d12100a81de .github/workflows/ci.yml
+ff569add73c2ffe1 .github/workflows/ci.yml
 02a6ca8918b1a4d7 .github/workflows/engine-changes.yml
 17237b56eb57de1c .github/workflows/export.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-0963eb6ab207d17f AGENTS.md
+c77f148cfc74680e AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 05ebe663f8e29b66 Cargo.toml
 c73cd6e53b0e6812 README.md
@@ -81,13 +82,14 @@ fa79fef809ca4800 crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
 cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 5345aaa7d287c113 crates/game/tests/reload.rs
-df34aa9601210af8 crates/game/tests/stage.rs
+995f5a5d3b0a216a crates/game/tests/stage.rs
 a3cd68b7f9ac4a3c crates/rules/AGENTS.md
 b7aa8f2f58462c41 crates/rules/Cargo.toml
 a9360fff8f48cb78 crates/rules/clippy.toml
 edbe15a3cc9f78c2 crates/rules/src/lib.rs
 e71f6b9b1b8aac5f crates/rules/tests/layers.rs
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
+32b2e767e10c59e9 play.ron
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
@@ -98,12 +100,12 @@ bc1bd62c158563b5 scripts/setup-linux.sh
 83704d78ca4c46ba .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 f40f9293286d0c58 .github/actions/private-files/action.yml
-f2056d12100a81de .github/workflows/ci.yml
+ff569add73c2ffe1 .github/workflows/ci.yml
 02a6ca8918b1a4d7 .github/workflows/engine-changes.yml
 17237b56eb57de1c .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-32fb7421ef1a4301 AGENTS.md
+69f06994bca17a64 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
 ef12aa049b5398f1 README.md
@@ -129,6 +131,7 @@ c2a32153feca5b36 crates/game/src/main.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
 cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 2c9f60d4bc882b74 files-src/ter-u16n.bdf
+3c0cdfd043cbd90d play.ron
 cbf29ce484222325 private.rev
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
