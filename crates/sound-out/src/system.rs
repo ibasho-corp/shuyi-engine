@@ -23,7 +23,7 @@
 
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, RecvTimeoutError, Sender, TryRecvError};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -553,10 +553,21 @@ fn run(
         stats,
     };
     let host = &streams.host;
-    let mut held = false;
+    // Built paused: what the owner asked while it built, a hold or a close, is done
+    // before its first callback, as the open answered before it.
+    let mut current = first_stream(|| streams.open(true), &stats.refused);
+    let Some(mut held) = asked_meanwhile(inbox, false) else {
+        return;
+    };
     // Before the stream starts: a callback that comes as it does is its first.
     let calls = stats.callbacks.load(Ordering::Relaxed);
-    let mut current = first_stream(|| streams.open(false), &stats.refused);
+    if !held
+        && let Some((stream, _)) = &current
+        && let Err(refused) = stream.play()
+    {
+        stats.refused.keep(device_error(&refused));
+        current = None;
+    }
     let mut quiet = Quiet::new(config);
     let mut moved_looks = 0;
     let mut stall = Stall::new(calls, Instant::now());
@@ -646,11 +657,27 @@ fn run(
     }
 }
 
+/// Whether the output is held after the orders its owner sent while the first
+/// stream built, `held` before them: `None` when it was closed.
+fn asked_meanwhile(inbox: &mpsc::Receiver<Order>, mut held: bool) -> Option<bool> {
+    loop {
+        match inbox.try_recv() {
+            Ok(Order::Hold(on)) => held = on,
+            Ok(Order::Close) | Err(TryRecvError::Disconnected) => return None,
+            Err(TryRecvError::Empty) => return Some(held),
+        }
+    }
+}
+
 /// With no device for now the mix still goes on, discarded, so that what plays ends
 /// when it should and the game's commands don't pile up. It owes the mix only the time
 /// with no stream: while a stream plays, or the output is held, its clock waits
 /// ([`idle`](Self::idle)), so a stream lost minutes in isn't pulled through at once,
 /// faster than a worker feeds a track's ring.
+/// The most blocks a quiet output mixes at a turn: past that, what a pause in its
+/// thread owed is let go.
+const QUIET_MOST: f64 = 64.0;
+
 struct Quiet {
     block: Vec<i16>,
     frames: u32,
@@ -678,16 +705,24 @@ impl Quiet {
     }
 
     /// Mixes, discarded, the whole blocks of what went by since it last did or idled.
+    /// What is left of a block is owed at the next turn, so that the mix keeps the
+    /// rate's time whatever its turns' length: up to what a pause in here could owe.
     fn run(&mut self, now: Instant, callback: &Callback) {
         let frames = now.saturating_duration_since(self.last).as_secs_f64() * f64::from(self.rate);
+        let owed = frames / f64::from(self.frames);
         // Whole blocks of what has gone by, and the most a pause in here could owe.
-        let blocks = (frames / f64::from(self.frames)).min(64.0);
+        let blocks = owed.min(QUIET_MOST);
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let blocks = blocks as u32;
         if blocks == 0 {
             return;
         }
-        self.last = now;
+        self.last = if owed >= QUIET_MOST {
+            now
+        } else {
+            let mixed = f64::from(blocks) * f64::from(self.frames) / f64::from(self.rate);
+            self.last + Duration::from_secs_f64(mixed)
+        };
         if let Ok(mut callback) = callback.try_lock() {
             for _ in 0..blocks {
                 callback(&mut self.block);
@@ -763,6 +798,27 @@ mod tests {
         drop(output);
     }
 
+    /// A hold the owner asked while the first stream built is kept before the stream
+    /// plays, and so is the hold's end; a close ends the thread before it plays.
+    #[test]
+    fn what_was_asked_while_the_first_stream_built_comes_first() {
+        let (orders, inbox) = mpsc::channel();
+        assert_eq!(asked_meanwhile(&inbox, false), Some(false), "nothing asked");
+        let _ = orders.send(Order::Hold(true));
+        assert_eq!(asked_meanwhile(&inbox, false), Some(true));
+        let _ = orders.send(Order::Hold(false));
+        assert_eq!(asked_meanwhile(&inbox, true), Some(false));
+        for asked in [true, false] {
+            let _ = orders.send(Order::Hold(asked));
+        }
+        assert_eq!(asked_meanwhile(&inbox, false), Some(false), "the last");
+        let _ = orders.send(Order::Hold(true));
+        let _ = orders.send(Order::Close);
+        assert_eq!(asked_meanwhile(&inbox, false), None, "closed");
+        drop(orders);
+        assert_eq!(asked_meanwhile(&inbox, false), None, "its owner gone");
+    }
+
     /// A first stream that doesn't open is said once, at a later ask, as a device
     /// given up is: not by the open, which answered before it.
     #[test]
@@ -819,6 +875,32 @@ mod tests {
         quiet.idle(ms(70_000));
         quiet.run(ms(70_020), &callback);
         assert_eq!(blocks.load(Ordering::Relaxed), 7);
+    }
+
+    /// A quiet output whose turns don't end on a block's edge keeps the rate's time:
+    /// at 44,100 Hz in blocks of 256 frames, turns of 20 ms owe 882 frames each, and
+    /// a second of them mixes the 172 whole blocks of 44,100 frames, not 3 a turn.
+    /// A pause past what it may owe is let go.
+    #[test]
+    fn a_quiet_output_carries_what_is_left_of_a_block() {
+        let blocks = Arc::new(AtomicU32::new(0));
+        let counted = Arc::clone(&blocks);
+        let callback: Callback = Arc::new(Mutex::new(move |_: &mut [i16]| {
+            counted.fetch_add(1, Ordering::Relaxed);
+        }));
+        let config = OutputConfig::new(44_100, crate::Channels::Stereo, 256);
+        let mut quiet = Quiet::new(config);
+        let start = quiet.last;
+        let ms = |ms| start + Duration::from_millis(ms);
+        for at in (20..=1_000).step_by(20) {
+            quiet.run(ms(at), &callback);
+        }
+        assert_eq!(blocks.load(Ordering::Relaxed), 172);
+        // Ten seconds' pause: 64 blocks, and the rest let go.
+        quiet.run(ms(11_000), &callback);
+        assert_eq!(blocks.load(Ordering::Relaxed), 236);
+        quiet.run(ms(11_020), &callback);
+        assert_eq!(blocks.load(Ordering::Relaxed), 239, "from the pause's end");
     }
 
     /// A first callback given less than the buffer: the empty buffer later is larger.

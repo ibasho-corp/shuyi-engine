@@ -193,6 +193,16 @@ covered the clocks; the new test covers the engine opening its own output at
 the first play. The platform-facts entry of the wake names this ticket's
 guards, and a new entry says what WASAPI does with a stream at another rate.
 
+**From the review.** The first stream is built paused, and what the owner
+asked while it built (a hold, a close) is done before it plays
+(`what_was_asked_while_the_first_stream_built_comes_first`): the open now answers
+before it, so a suspend could come first. The quiet output carries what is left
+of a block to its next turn (`a_quiet_output_carries_what_is_left_of_a_block`):
+at 44,100 Hz in blocks of 256 frames its 20 ms turns mixed 3 blocks each, about
+13% slow, which a first stream that doesn't open now reaches too. Closing the
+output while its first stream builds waits for that build, as the open did
+before.
+
 Follow-ups: none
 Guard: `the_open_answers_before_its_first_stream` fails if the system's output waits for its first stream before answering, and `a_first_stream_that_does_not_open_is_said_once_later` and `a_first_stream_that_does_not_open_is_kept_to_be_said_once` if a refused first stream isn't said, or is said twice; `the_musics_clock_waits_for_an_output_that_opened_before_its_stream` fails if the in-house backend's clocks or mix run before an output that opened without its stream calls back; the class is every caller of the system's output (`Output::open` and `open_or_null` both go through `SystemOutput::open`), and the rate the backend asks on the game's thread, which `ASKS_THE_RATE` keeps off on Windows.
 Game: nothing to adopt, no API the game calls changed (searched the game for `open_or_null`, `preferred_rate`, `take_problem` and "runs silent": only the done ticket 1241 and `docs/engine/pins.md` name them); its next pin move brings the open that doesn't wait.

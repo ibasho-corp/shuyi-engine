@@ -501,7 +501,16 @@ fn the_musics_clock_waits_for_an_output_that_opened_before_its_stream() {
     }
     player.play(&mut backend, &[], &[], 14.0);
     assert_eq!(player.music_playing(14.0), Some(("theme", 1.5)));
-    let first = heard.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    // The play is taken inside the callback, before the block it mixed is kept.
+    let recording = Instant::now();
+    let first = loop {
+        let first = heard.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        if first.len() >= 4 {
+            break first;
+        }
+        assert!(recording.elapsed() < Duration::from_secs(20), "never heard");
+        std::thread::sleep(Duration::from_millis(1));
+    };
     assert_eq!(first[..4], [1, 2, 3, 4], "from its first frame: {first:?}");
     let found = player.take_warnings();
     assert!(found.is_empty(), "{found:?}");
