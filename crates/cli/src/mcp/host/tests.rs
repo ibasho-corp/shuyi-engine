@@ -192,7 +192,9 @@ fn a_game_that_wont_start_or_paint_says_why() {
 struct Unpainted;
 
 impl Session for Unpainted {
-    fn play(&mut self, _: &crate::frame_png::Script) {}
+    fn play(&mut self, _: &crate::frame_png::Script) -> Result<(), String> {
+        Ok(())
+    }
     fn idle(&mut self, _: u32) {}
     fn frame_count(&self) -> u32 {
         0

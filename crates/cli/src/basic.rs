@@ -372,7 +372,7 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = self.harness_of(options)?;
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         Ok(Shot {
             image: Self::picture(&h, scale.unwrap_or(1))?,
             shows: h.top_screen().to_owned(),

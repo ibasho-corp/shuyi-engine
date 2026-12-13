@@ -137,7 +137,7 @@ fn a_session_plays_the_game_and_paints_it() {
     assert_eq!(session.screens(), ["hello"]);
     assert!(session.picture(Some(1)).is_ok());
     assert!(session.scene().is_err());
-    session.play(&Script::new(vec![Step::Keys("Backspace".to_owned())]));
+    session.play(&Script::new(vec![Step::Keys("Backspace".to_owned())])).unwrap();
     assert_eq!(session.quit_frame(), Some(1));
 }
 
@@ -447,7 +447,7 @@ fn the_events_are_the_stages_in_order_each_as_its_debug_text() {
     assert!(matches!(count.said[0], Said::Counted(2)));
     // A session says them too.
     let mut session = tools.session(&[]).unwrap();
-    session.play(&enter());
+    session.play(&enter()).unwrap();
     session.idle(1);
     let events: Vec<String> = session.events().iter().map(|e| format!("{e:?}")).collect();
     assert!(
@@ -472,7 +472,7 @@ fn the_seed_is_an_option_that_sets_the_games_part() {
     let h = tools.harness_seeded(40).unwrap();
     assert_eq!(h.ctx().game.own.seed, 40);
     let mut session = tools.session(&[arg("--seed", Some("9"))]).unwrap();
-    session.play(&enter());
+    session.play(&enter()).unwrap();
     // The stage counts up from the seed, a frame at a time.
     let total = session.scene().unwrap().data["total"].as_u64();
     assert!(

@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::contract::codes;
 use crate::contract::session::{Session, measured_start};
-use crate::frame_png::Script;
+use crate::frame_png::{self, Script};
 use crate::game::{GameArg, GameTools, check_start, code_of};
 
 use super::Failed;
@@ -235,15 +235,18 @@ pub(crate) fn play(
     let write = |e: std::io::Error| (codes::FILE, format!("writing {}: {e}", out.display()));
     // One step at a time, so the samples fall all through the script, not
     // only at its end: made once, before the frames measured.
-    let steps: Vec<Script> = scenario
-        .script
+    let script = frame_png::check_at(&scenario.script, root)
+        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
+    let steps: Vec<Script> = script
         .steps
         .iter()
         .map(|step| Script::new(vec![step.clone()]))
         .collect();
     for _ in 0..scenario.repeat {
         for step in &steps {
-            session.play(step);
+            session
+                .play(step)
+                .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
             sampler.take(session.as_mut()).map_err(write)?;
         }
         for _ in 0..scenario.idle {

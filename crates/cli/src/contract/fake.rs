@@ -62,8 +62,12 @@ pub struct FakeSession {
     /// [`Session::heap_snapshot`] takes the first left.
     pub snapshots: Vec<HeapSnapshot>,
     /// What [`Session::play`] panics with, if anything: a game that
-    /// panics, or a step that can't play.
+    /// panics.
     pub panics: Option<&'static str>,
+    /// The step that can't play, counted from 1, and why, if one can't:
+    /// [`Session::play`] plays the steps before it, then answers
+    /// `step N: why`.
+    pub fails: Option<(usize, &'static str)>,
 }
 
 impl FakeSession {
@@ -87,16 +91,22 @@ impl FakeSession {
             perf_on: false,
             snapshots: Vec::new(),
             panics: None,
+            fails: None,
         }
     }
 }
 
 impl Session for FakeSession {
-    fn play(&mut self, script: &Script) {
+    fn play(&mut self, script: &Script) -> Result<(), String> {
         if let Some(message) = self.panics {
             panic!("{message}");
         }
-        for step in &script.steps {
+        for (i, step) in script.steps.iter().enumerate() {
+            if let Some((n, why)) = self.fails
+                && n == i + 1
+            {
+                return Err(format!("step {n}: {why}"));
+            }
             self.frames += match step {
                 Step::Keys(keys) | Step::Pad(keys) => {
                     2 * u32::try_from(keys.split_whitespace().count()).unwrap_or(0)
@@ -107,6 +117,7 @@ impl Session for FakeSession {
                 _ => 1,
             };
         }
+        Ok(())
     }
 
     fn idle(&mut self, frames: u32) {

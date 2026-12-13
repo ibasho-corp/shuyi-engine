@@ -307,6 +307,50 @@ pub fn check(script: &Script) -> Result<(), String> {
     Ok(())
 }
 
+/// `script` with each file a `drop` step names from the project's folder
+/// `root`, as a game's files name it, whatever folder the tools run in: a
+/// game hears a dropped file's name, never its path.
+pub fn rooted(script: &Script, root: &Path) -> Script {
+    let steps = (script.steps.iter())
+        .map(|step| match step {
+            Step::Drop(path) => Step::Drop(root.join(path).display().to_string()),
+            other => other.clone(),
+        })
+        .collect();
+    Script::new(steps)
+}
+
+/// Whether `path`, where its links lead, is inside the project's folder
+/// `root`: a path that leads out through a link isn't, and neither is
+/// one that can't be resolved (not there, or not readable).
+pub fn inside(root: &Path, path: &Path) -> bool {
+    match (fs::canonicalize(root), fs::canonicalize(path)) {
+        (Ok(root), Ok(path)) => path.starts_with(root),
+        _ => false,
+    }
+}
+
+/// `script` [`rooted`] at the project's folder `root`, if the Harness can
+/// play every step of it there ([`check`]) and each file it drops is the
+/// game's own: inside `root` where its links lead ([`inside`]). An error
+/// names the step.
+pub fn check_at(script: &Script, root: &Path) -> Result<Script, String> {
+    let script = rooted(script, root);
+    check(&script)?;
+    for (i, step) in script.steps.iter().enumerate() {
+        if let Step::Drop(path) = step
+            && !inside(root, Path::new(path))
+        {
+            return Err(format!(
+                "step {}: drop: {path} leads outside the game's folder through a link: a \
+                 script drops only the game's own files",
+                i + 1
+            ));
+        }
+    }
+    Ok(script)
+}
+
 /// The command's arguments.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]

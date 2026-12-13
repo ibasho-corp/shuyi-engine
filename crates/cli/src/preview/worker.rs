@@ -128,7 +128,13 @@ impl Visit {
             };
         }
         let script = Script::new(vec![Step::Act(action.to_owned())]);
-        self.session.play(&script);
+        if let Err(refused) = self.session.play(&script) {
+            // An action the keymap in use binds to nothing now.
+            return Reply {
+                refused: Some(refused),
+                ..Reply::default()
+            };
+        }
         self.settle();
         self.shown()
     }

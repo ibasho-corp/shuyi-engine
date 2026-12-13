@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -96,5 +96,9 @@ None.
 - Unit: the fallible play's errors per step kind.
 - Integration: each operation's answer on the two failures, and the
   rooted drop.
+
+## Progress
+
+- Steps 1–3: `Script::try_play`, `Session::play` returns it, run/scene/clip/compare/step/verify/bench answer it; `frame_png::{rooted, inside, check_at}` root drops everywhere. Existing tests pass. Next: step 4's new tests and docs.
 
 ## Completion notes

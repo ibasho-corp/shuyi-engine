@@ -205,23 +205,18 @@ impl Script {
         Ok(())
     }
 
-    /// Plays the steps in `h`, each frame [`FRAME_DT`] long: the frames of
-    /// [`frames`] with the game's keymap and the Harness's pad, a crank
-    /// step with `Harness::crank` and a drop with `Harness::drop_file`.
+    /// Plays the steps in `h`, as [`try_play`](Self::try_play) does: the
+    /// form of a test, which a step that can't play fails.
     ///
     /// # Panics
     ///
-    /// On a step [`Step::check`] refuses, an action the game has no key or
-    /// button for, a wait longer than `harness::MAX_WAIT`, and a file to
-    /// drop that can't be read.
+    /// On the error [`try_play`](Self::try_play) answers, after `Harness: `.
     #[cfg(any(test, feature = "harness"))]
     pub fn play<G: shuyi_ui::GameData>(&self, h: &mut crate::harness::Harness<G>) {
         self.play_each(h, &mut |_| {});
     }
 
-    /// As [`play`](Self::play), calling `each` with the Harness after every
-    /// frame a key, a button, an action or a wait plays, and after each
-    /// crank, debug or drop step: what a clip paints its frames from.
+    /// As [`try_play_each`](Self::try_play_each), the form of a test.
     ///
     /// # Panics
     ///
@@ -232,6 +227,46 @@ impl Script {
         h: &mut crate::harness::Harness<G>,
         each: &mut dyn FnMut(&crate::harness::Harness<G>),
     ) {
+        if let Err(e) = self.try_play_each(h, each) {
+            panic!("Harness: {e}");
+        }
+    }
+
+    /// Plays the steps in `h`, each frame [`FRAME_DT`] long: the frames of
+    /// [`frames`] with the game's keymap and the Harness's pad, a crank
+    /// step with `Harness::crank` and a drop with `Harness::drop_file`.
+    ///
+    /// # Errors
+    ///
+    /// A step that can't play, named (`step 3: drop: levels/one.txt: …`),
+    /// with the steps before it played: a wait longer than
+    /// `harness::MAX_WAIT` (before any step plays), a step [`Step::check`]
+    /// refuses, an action the keymap in use as it plays binds to no key
+    /// or button (a step before it may have switched layouts), and a file
+    /// to drop that can't be read.
+    #[cfg(any(test, feature = "harness"))]
+    pub fn try_play<G: shuyi_ui::GameData>(
+        &self,
+        h: &mut crate::harness::Harness<G>,
+    ) -> Result<(), String> {
+        self.try_play_each(h, &mut |_| {})
+    }
+
+    /// As [`try_play`](Self::try_play), calling `each` with the Harness
+    /// after every frame a key, a button, an action or a wait plays, and
+    /// after each crank, debug or drop step: what a clip paints its frames
+    /// from.
+    ///
+    /// # Errors
+    ///
+    /// As [`try_play`](Self::try_play).
+    #[cfg(any(test, feature = "harness"))]
+    pub fn try_play_each<G: shuyi_ui::GameData>(
+        &self,
+        h: &mut crate::harness::Harness<G>,
+        each: &mut dyn FnMut(&crate::harness::Harness<G>),
+    ) -> Result<(), String> {
+        check_waits(&self.steps, crate::harness::MAX_WAIT)?;
         for (i, step) in self.steps.iter().enumerate() {
             let pad = h.pad_kind();
             let planned = match step {
@@ -251,12 +286,13 @@ impl Script {
                 Step::Act(_) => step_frames(step, h.game().input().keymap(), pad),
                 _ => plain_frames(step, pad),
             };
-            let planned = planned.unwrap_or_else(|e| panic!("Harness: step {}: {e}", i + 1));
+            let planned = planned.map_err(|e| format!("step {}: {e}", i + 1))?;
             if planned.is_empty() {
                 each(h);
             }
             h.play_planned_each(&planned, each);
         }
+        Ok(())
     }
 }
 

@@ -225,7 +225,7 @@ impl GameTools for HelloTools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = Start::from_options(options)?.harness();
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         Ok(Shot::new(picture(&h, scale.unwrap_or(1))?, h.top_screen()))
     }
 
@@ -238,7 +238,7 @@ impl GameTools for HelloTools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = Start::from_options(options)?.harness_on(target);
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         Ok(Shot::new(
             one_bit_picture(&h, scale.unwrap_or(1))?,
             h.top_screen(),

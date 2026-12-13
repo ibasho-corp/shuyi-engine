@@ -67,7 +67,7 @@ use crate::contract::codes::{self, Code};
 use crate::contract::export::{ExportOutput, REPORT};
 use crate::contract::session::{Session, measure_with_a_fake_clock, measured_start, process_heap};
 use crate::contract::target;
-use crate::frame_png::Script;
+use crate::frame_png::{self, Script};
 use crate::game::{GameArg, GameTools, check_start, code_of, is_unsupported};
 use crate::project::{FILE, Project};
 
@@ -1093,6 +1093,8 @@ pub(crate) fn play(
     let scenario = Scenario::read(file, &text).map_err(|e| (codes::FILE, e))?;
     check_start(game.frame_options(), &scenario.start)
         .map_err(|e| (codes::FILE, format!("{file}: start: {e}")))?;
+    let script = frame_png::check_at(&scenario.script, root)
+        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
     let mut limits = Vec::new();
     let start = || -> Result<Box<dyn Session>, String> {
         let Some(target) = target else {
@@ -1115,7 +1117,9 @@ pub(crate) fn play(
     // The start ends here: Callgrind dumps what it took apart from the
     // first frame's count.
     let _ = process_heap();
-    session.play(&scenario.script);
+    session
+        .play(&script)
+        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
     session.idle(scenario.frames);
     let read = session.perf(0, u32::try_from(PERF_FRAMES).unwrap_or(u32::MAX));
     if read.dropped > 0 {
