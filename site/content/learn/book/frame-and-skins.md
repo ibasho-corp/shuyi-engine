@@ -330,6 +330,36 @@ adds earrings leaves every other face of a saved game as it was. The
 formats page has [the whole
 file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part-sets-the-parts-feature).
 
+## Text off the grid
+
+Cells hold one glyph each, all the same width. A title, a speech
+bubble or a button's label often wants more: letters of their own
+widths, placed anywhere in pixels, with an outline or a shadow. That is
+a **text run**: a string in a *proportional font*, drawn into the frame
+with `GlyphBuffer::add_text`. A `TextStyle` says how, its font and
+colour, its alignment in a width, where it wraps, an outline and a
+shadow:
+
+{{ snippet(file="src/frame.rs", anchor="text_run") }}
+
+A font is named by its **id**, as a picture is by its path. The game
+loads its fonts once into a `FontTable` (chapter 3 says from which
+files) and hands it to its screens with `GameData::fonts`, and a style
+holds the id, never the font. The cell font itself can draw runs too:
+`FontTable::insert_cells` makes it a text font, each glyph its cell.
+
+The run's glyphs go into the frame as sprites, the shadow first, then
+the outline, then the glyphs, so no outline covers a neighbour. The
+frame keeps a record of each run, `texts()`, with what it says, what it
+covers and whether some of it was cut off; the frame's snapshot prints
+it as a line. A test of a run reads that record:
+
+{{ snippet(file="src/frame.rs", anchor="test_text_run") }}
+
+A label in a box is `widgets::TextLabel`: its `paint` draws a label in
+the player's language inside a rectangle of pixels, wrapped to its
+width, cut to the lines that fit, and clipped to its edges.
+
 ## Why tests read the view
 
 A test of what happened reads the view, or the state behind it:
@@ -433,6 +463,17 @@ of a `shuyi new --template grid` game offer it already. A test reads the gizmos 
 reads a view, never their pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_gizmos") }}
+
+Online play offers the `net` channel (the `net` feature): a turn game's screen calls
+`shuyi::net::lockstep::debug::net_gizmos` from its `debug_draw` with its session, its
+transport's `stats()` and a `NetRates`. Its lines say the turn, the peers, whether their
+hashes agree and what went out and in, then, for each peer, its round trip, the messages
+to it the network lost, and its bytes a second on each channel. The engine's networking
+keeps no clock, so the screen samples the rates in `update` with
+`rates.sample(ctx.clock_ms(), &link.stats())`. The round trip is in the transport's own
+unit: steps on the in-memory network of the tests, milliseconds over a WebSocket on a
+desktop (the server's pong to a ping every 2 seconds), and none in a web page, which
+can't send a ping.
 
 To see the same as a picture, `cargo shuyi frame-png out.png --debug plots` turns the
 channels on from the first frame (`--debug all` turns on every one).

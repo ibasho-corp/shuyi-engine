@@ -35,11 +35,13 @@ as the notes in the pages say.
 | Pixel | Making games | One dot of a picture | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
 | Sort key, band | Making games | Where a picture is drawn among the others of its layer: its band (ground, units, effects), then the row of its foot, then a tie-break; lower is behind | [Chapter 2](@/learn/book/frame-and-skins.md#what-is-drawn-in-front) |
 | Sprite atlas | Making games | Many small pictures packed onto a few big ones, its pages, so the graphics card holds one picture for many sprites | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
+| Text run, proportional font | Making games | A string drawn anywhere in pixels, its letters each their own width (a proportional font's), with an outline or a shadow if wanted | [Chapter 2](@/learn/book/frame-and-skins.md#text-off-the-grid), [chapter 3](@/learn/book/assets-and-formats.md) |
 | Nine slices | Making games | A picture cut into its four corners, four edges and middle, so it frames a rectangle of any size: the corners kept, the edges and middle stretched or repeated | [Chapter 2](@/learn/book/frame-and-skins.md#the-frame) |
 | Sound effect | Making games | A sound written as a few numbers in a `.sfx.ron` file: a wave, a pitch, how loud | [Step 8](@/learn/book/box-pusher/08-polish.md#sounds), [chapter 3](@/learn/book/assets-and-formats.md) |
 | Dither | Making games | Turn colors into patterns of black and white dots | [Chapter 3](@/learn/book/assets-and-formats.md#a-target-s-own-files) |
 | Bot | Making games | A player made of code | [Step 9](@/learn/book/box-pusher/09-test.md#a-bot), [chapter 8](@/learn/book/testing.md#bots) |
 | Pilot | Making games | A bot for a game that steps in time: it gives one player's input every step | [Chapter 8](@/learn/book/testing.md#bots) |
+| Dead end | Making games | A place the game hasn't ended from which the level can no longer be won, like a box pushed into a corner | [Chapter 8](@/learn/book/testing.md#proving-a-level-has-no-dead-end) |
 | Test | Programming | A small program that plays part of your game and checks what happened | [Step 1](@/learn/book/box-pusher/01-new.md#run-it), [chapter 8](@/learn/book/testing.md) |
 | Record, replay | Making games | A level and its commands, and playing it again | [Step 9](@/learn/book/box-pusher/09-test.md#a-replay), [chapter 8](@/learn/book/testing.md#records-and-replays) |
 | Fixed point, fixed-point | Programming | A number with a fraction kept as a whole number underneath (an `Fx` counts in steps of 1/256 of a pixel), so every computer adds and multiplies it the same | [Chapter 5](@/learn/book/rules-as-commands.md#positions-and-angles) |

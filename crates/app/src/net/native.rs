@@ -7,12 +7,14 @@
 //! handshakes and the link's life: each turn of its loop flushes what is
 //! waiting, reads one message, and takes the next send, or waits up to
 //! [`IDLE`] for one when nothing came in. So a send leaves at once, and a
-//! message in waits at most about [`IDLE`] plus the game's frame.
+//! message in waits at most about [`IDLE`] plus the game's frame. Every
+//! [`WsOptions::ping_every`] it pings, numbered, and times the server's
+//! pong of the last.
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -62,6 +64,9 @@ struct Shared {
     /// `close` was called: the link ends within twice [`CLOSE_WAIT`], even
     /// behind a send the server never takes.
     close_asked: AtomicBool,
+    /// The last round trip from a ping to its pong, in microseconds; 0
+    /// before the first.
+    round_trip_us: AtomicU64,
 }
 
 /// Where to connect, read from the URL.
@@ -169,6 +174,13 @@ impl Client {
         events
     }
 
+    pub(super) fn round_trip(&self) -> Option<Duration> {
+        match self.shared.round_trip_us.load(Ordering::Acquire) {
+            0 => None,
+            micros => Some(Duration::from_micros(micros)),
+        }
+    }
+
     pub(super) fn close(&mut self) {
         self.take_events();
         if !self.opened {
@@ -250,7 +262,7 @@ fn run(
     let close = match open(target, options, deadline, shared) {
         Ok(socket) => {
             let _ = events.send(WsEvent::Open);
-            serve(socket, shared, commands, events)
+            serve(socket, options.ping_every(), shared, commands, events)
         }
         Err(close) => close,
     };
@@ -443,6 +455,7 @@ fn wait(deadline: Instant, shared: &Shared) -> Result<(), WsClose> {
 /// The open link's loop, until it closes.
 fn serve(
     mut socket: WebSocket<Stream>,
+    ping_every: Duration,
     shared: &Shared,
     commands: &Receiver<Command>,
     events: &Sender<WsEvent>,
@@ -451,6 +464,7 @@ fn serve(
     let mut unflushed: Option<usize> = None;
     let mut closing: Option<Instant> = None;
     let mut asked: Option<Instant> = None;
+    let mut pings = Pings::new(ping_every);
     loop {
         if shared.close_asked.load(Ordering::Acquire) {
             // The close command waits behind an unflushed send; this
@@ -503,6 +517,10 @@ fn serve(
                 idle = false;
                 closing.get_or_insert_with(|| Instant::now() + CLOSE_WAIT);
             }
+            Ok(Message::Pong(payload)) => {
+                idle = false;
+                pings.pong(&payload, shared);
+            }
             // A ping is answered at the next flush.
             Ok(_) => idle = false,
             Err(error) if is_ws_would_block(&error) => {}
@@ -523,15 +541,10 @@ fn serve(
             }
             continue;
         }
-        let next = if idle {
-            commands.recv_timeout(IDLE)
-        } else {
-            commands.try_recv().map_err(|e| match e {
-                mpsc::TryRecvError::Empty => RecvTimeoutError::Timeout,
-                mpsc::TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
-            })
-        };
-        match next {
+        if let Err(close) = pings.send_due(&mut socket) {
+            return close;
+        }
+        match next_command(commands, idle) {
             Ok(Command::Send(bytes)) => {
                 let len = bytes.len();
                 match socket.write(Message::Binary(bytes.into())) {
@@ -556,6 +569,92 @@ fn serve(
                 shared.cancelled.store(true, Ordering::Release);
             }
         }
+    }
+}
+
+/// The pings of a link: each numbered, and the last one's time, to time
+/// its pong. A pong of an earlier ping is not timed. While a ping waits
+/// for its pong, the next waits [`UNANSWERED`] intervals: a link that
+/// writes nothing gets no more pings piled up behind it.
+struct Pings {
+    every: Duration,
+    next_at: Instant,
+    /// Pings sent.
+    sent: u64,
+    /// The ping waiting for its pong: its number and when it went.
+    waiting: Option<(u64, Instant)>,
+}
+
+/// How many intervals a ping waits for its pong before the next is sent.
+const UNANSWERED: u32 = 4;
+
+impl Pings {
+    fn new(every: Duration) -> Self {
+        Self {
+            every,
+            next_at: Instant::now()
+                .checked_add(every)
+                .unwrap_or_else(|| Instant::now() + FAR),
+            sent: 0,
+            waiting: None,
+        }
+    }
+
+    /// The next ping's payload, when one is due.
+    fn due(&mut self) -> Option<[u8; 8]> {
+        let now = Instant::now();
+        if now < self.next_at {
+            return None;
+        }
+        if let Some((_, at)) = self.waiting
+            && now.saturating_duration_since(at) < self.every.saturating_mul(UNANSWERED)
+        {
+            return None;
+        }
+        let number = self.sent;
+        self.sent += 1;
+        self.waiting = Some((number, now));
+        self.next_at = now.checked_add(self.every).unwrap_or(now + FAR);
+        Some(number.to_le_bytes())
+    }
+
+    /// Sends the next ping on `socket`, when one is due.
+    fn send_due(&mut self, socket: &mut WebSocket<Stream>) -> Result<(), WsClose> {
+        let Some(payload) = self.due() else {
+            return Ok(());
+        };
+        match socket.write(Message::Ping(payload.to_vec().into())) {
+            // Written, or into tungstenite's buffer for a later flush.
+            Ok(()) => Ok(()),
+            Err(error) if is_ws_would_block(&error) => Ok(()),
+            Err(error) => Err(ws_close(error)),
+        }
+    }
+
+    /// Keeps the round trip of the ping waiting in `shared`, if `payload`
+    /// is its pong: each ping is timed once.
+    fn pong(&mut self, payload: &[u8], shared: &Shared) {
+        let Some((number, at)) = self.waiting else {
+            return;
+        };
+        if payload == number.to_le_bytes() {
+            self.waiting = None;
+            let micros = u64::try_from(at.elapsed().as_micros()).unwrap_or(u64::MAX);
+            shared.round_trip_us.store(micros.max(1), Ordering::Release);
+        }
+    }
+}
+
+/// The game's next command: waited for up to [`IDLE`] when the link was
+/// `idle`, else taken only if it is there.
+fn next_command(commands: &Receiver<Command>, idle: bool) -> Result<Command, RecvTimeoutError> {
+    if idle {
+        commands.recv_timeout(IDLE)
+    } else {
+        commands.try_recv().map_err(|e| match e {
+            mpsc::TryRecvError::Empty => RecvTimeoutError::Timeout,
+            mpsc::TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+        })
     }
 }
 

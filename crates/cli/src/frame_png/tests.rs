@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 
-use shuyi_assets::font::FALLBACK_GLYPH;
+use shuyi_assets::font::{FALLBACK_GLYPH, FontTable, Glyph, ProportionalFont};
+use shuyi_assets::image::{ImageInfo, ImageRect};
 use shuyi_ui::frame::Cell;
 
 use super::*;
@@ -616,3 +617,105 @@ fn a_drop_step_is_read_and_its_file_must_be_there() {
 
 mod capture;
 mod formats;
+
+/// A proportional font's page: 24 × 8, its glyphs' boxes white.
+const RUN_PAGE: &str = "fonts/boxes_0.png";
+/// The cell font's picture, [`tiny_atlas`]'s.
+const RUN_CELLS: &str = "fonts/tiny.png";
+
+/// A proportional font of boxes on one 24 × 8 page, lines 8 pixels apart:
+/// `A`, `V` and `B` 4 × 6 (`A` then `V` kerned a pixel closer), `j` 2 × 5
+/// a pixel right and 3 down, the space 2 pixels; and its page, each
+/// glyph's box white.
+fn box_font() -> (ProportionalFont, Vec<u8>) {
+    // (character, left edge on the page, width, height, offset, advance)
+    let glyphs = [
+        ('A', 0, 4, 6, (0, 0), 5),
+        ('V', 4, 4, 6, (0, 0), 5),
+        ('B', 8, 4, 6, (0, 0), 5),
+        ('j', 12, 2, 5, (1, 3), 4),
+        (' ', 0, 0, 0, (0, 0), 2),
+    ];
+    let mut font = ProportionalFont::new(8);
+    font.baseline = 6;
+    font.pages = vec!["boxes_0.png".into()];
+    let mut rgba = vec![0; 24 * 8 * 4];
+    for (c, x, w, h, offset, advance) in glyphs {
+        let mut glyph = Glyph::new(0, ImageRect { x, y: 0, w, h }, advance);
+        glyph.offset = offset;
+        font.glyphs.insert(c, glyph);
+        for py in 0..h {
+            for px in x..x + w {
+                let at = usize::try_from((py * 24 + px) * 4).unwrap();
+                rgba[at..at + 4].copy_from_slice(&[255; 4]);
+            }
+        }
+    }
+    font.kerning.insert(('A', 'V'), -1);
+    (font, encode_png(24, 8, &rgba).unwrap())
+}
+
+/// Text runs as `frame-png` paints them, at scale 2, on a blue ground of
+/// 12 × 6 cells: `AVB jAB` plain in the page's white, outlined in gold
+/// and black, shadowed in red 2 pixels right and down, `AB B` centred in
+/// 88 pixels, and `AA?A` in the cell font `tiny_atlas` made a text font
+/// with `insert_cells` (its `?` a column, its `A` a 4 × 4 box), cyan,
+/// outlined. Review a change with `cargo insta review`.
+#[test]
+fn text_runs_match_their_reference() {
+    use shuyi_ui::frame::text::{Shadow, TextAlign, TextStyle};
+    let (atlas, atlas_png) = tiny_atlas();
+    let (font, page_png) = box_font();
+    let table = ImageTable::new(BTreeMap::from([
+        (RUN_PAGE, ImageInfo::new(24, 8)),
+        (RUN_CELLS, ImageInfo::new(24, 16)),
+    ]));
+    let mut fonts = FontTable::new();
+    let boxes = fonts.insert("fonts/boxes", font, &table).unwrap();
+    let cells = fonts.insert_cells("fonts/tiny", &atlas, table.id(RUN_CELLS).unwrap());
+    let file = |path: &str| match path {
+        RUN_PAGE => Some(page_png.clone()),
+        RUN_CELLS => Some(atlas_png.clone()),
+        _ => None,
+    };
+    let painter = Painter::new(atlas.clone(), &atlas_png, &table, file, CLEAR).unwrap();
+    let ground = Rgb::new(40, 60, 120);
+    let mut buf = GlyphBuffer::new(12, 6, Cell::new(' ', ground, ground));
+    let (gold, black, red) = (
+        Rgb::new(250, 200, 60),
+        Rgb::new(0, 0, 0),
+        Rgb::new(200, 40, 50),
+    );
+    let face = |id| fonts.get(id).unwrap();
+    let text = "AVB jAB";
+    let plain = TextStyle::new(boxes);
+    let mut outlined = plain;
+    outlined.color = Some(gold);
+    outlined.outline = Some(black);
+    let mut shadowed = plain;
+    shadowed.shadow = Some(Shadow::new(red, 2, 2));
+    let mut centred = outlined;
+    centred.max_width = Some(88);
+    centred.align = TextAlign::Center;
+    let mut in_cells = TextStyle::new(cells);
+    in_cells.color = Some(Rgb::new(90, 220, 240));
+    in_cells.outline = Some(black);
+    let runs = [
+        (boxes, text, (4, 4), plain),
+        (boxes, text, (4, 18), outlined),
+        (boxes, text, (4, 32), shadowed),
+        (boxes, "AB B", (4, 48), centred),
+        (cells, "AA?A", (4, 64), in_cells),
+    ];
+    for (font, text, at, style) in runs {
+        assert!(
+            buf.add_text(face(font), text, at, &style).is_some(),
+            "{text}"
+        );
+    }
+    assert_eq!(buf.texts().len(), 5);
+    assert!(buf.texts().iter().all(|run| !run.cut));
+    let image = painter.render(&buf, 2);
+    let png = encode_png(image.width, image.height, &image.rgba).unwrap();
+    insta::assert_binary_snapshot!("text_runs.png", png);
+}

@@ -1442,7 +1442,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-      - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen --no-default-features --target thumbv7em-none-eabihf --locked
+      - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen -p shuyi-ecs --no-default-features --target thumbv7em-none-eabihf --locked
       # The default engine's kits, each `no_std` too (ADR-0173): the build
       # above has none of them.
       - run: cargo build -p shuyi-core --no-default-features --features bots --target thumbv7em-none-eabihf --locked
@@ -1472,7 +1472,7 @@ jobs:
       - name: The tests without std
         env:
           CARGO_BUILD_WARNINGS: deny
-        run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen --no-default-features --locked --no-fail-fast
+        run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast
 
   # The same state on every platform (ADR-0002 §2, ticket 2116). x64 and
   # ARM64 are the `test` job's legs (`macos-latest` is Apple silicon); this
@@ -1507,7 +1507,7 @@ jobs:
         with:
           tool: wasmtime@49.0.3
       - name: The engine's crates' tests on wasm32
-        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -- --nocapture
+        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture
       - name: Hello, Grid's golden table on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p hello-grid --no-default-features --test golden -- --nocapture
       - name: Snake's golden table on wasm32

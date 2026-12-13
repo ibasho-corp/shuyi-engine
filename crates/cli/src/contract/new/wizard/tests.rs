@@ -365,8 +365,8 @@ fn the_command_names_every_answer_by_its_flag() {
     assert_eq!(
         line,
         "shuyi new moon --no-input --name 'Moon Garden' --perspective top-down-grid --online none \
-         --world-drawing flat --kind tactics --scripting none --targets desktop,web --set \
-         private-files=no --examples"
+         --world-drawing flat --kind tactics --scripting none --state plain --targets desktop,web \
+         --set private-files=no --examples"
     );
     // No perspective is `--set perspective=`; `--id`, `--no-examples`, the
     // engine and the private repository follow.
@@ -384,8 +384,8 @@ fn the_command_names_every_answer_by_its_flag() {
     assert_eq!(
         line,
         "shuyi new games/moon --no-input --name Moon --id org.example.moon --set perspective= \
-         --online none --world-drawing flat --kind tactics --scripting none --targets web --set \
-         private-files=yes --no-examples --engine-rev abc1234 --private-url \
+         --online none --world-drawing flat --kind tactics --scripting none --state plain --targets web \
+         --set private-files=yes --no-examples --engine-rev abc1234 --private-url \
          https://github.com/o/moon-assets.git"
     );
     let mut input = NewInput::new("moon");

@@ -213,7 +213,8 @@ fn each_load_check_names_the_file_and_the_field() {
         (
             broken("\"plain\": {}", "\"plain\": { \"size\": [\"big\"] }"),
             "fixtures/t/template.ron: short_names[plain]: no question `size`: `shuyi new` asks \
-             `perspective`, `bodies`, `online`, `world-drawing`, `kind`, `scripting`, `targets`, \
+             `perspective`, `bodies`, `online`, `world-drawing`, `kind`, `scripting`, `state`, \
+             `targets`, \
              `look`, `one`, `spare`, `extra`",
         ),
         (

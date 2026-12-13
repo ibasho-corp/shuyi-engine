@@ -216,6 +216,14 @@ It writes `my-pixel-font.ron` and its page `my-pixel-font_0.png`, with the glyph
 the atlas's ranges; `--glyphs "ЖЁ"` keeps more, and fails if the font lacks one.
 `--smooth` keeps the edges' coverage, for a font that isn't pixel art.
 
+A font is named by its id, its path in the bundle without the extension
+(`fonts/my-pixel-font`), and its pages are found beside it in the image table. The game
+loads its fonts once, after its pictures, with `FontTable::load(&bundle, &formats,
+&images, &["fonts/my-pixel-font"])`, which reads each as a RON file or a `.fnt` and names
+every page the image table lacks, and hands the table to its screens with
+`GameData::fonts`. The font atlas joins it as a text font with
+`FontTable::insert_cells`, so a run can be drawn in the same letters as the cells.
+
 Japanese and Chinese characters are twice as wide as a letter: each takes *two cells*
 of the screen. They come from a second font, twice as wide (16 × 16 pixels beside
 8 × 16), given with `--wide`:

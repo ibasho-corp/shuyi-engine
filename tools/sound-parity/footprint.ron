@@ -74,18 +74,18 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
         // Ticket 3030: the mixer's tests in the jobs and the gates that run others.
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen --no-default-features --locked --no-fail-fast",
-            with: "run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-procgen --no-default-features --locked --no-fail-fast",
+            find: "run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
+            with: "run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
         ),
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -- --nocapture",
-            with: "run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-script -p shuyi-net -p shuyi-procgen -- --nocapture",
+            find: "run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
+            with: "run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
-            find: "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen --no-default-features --locked --no-fail-fast",
-            with: "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-procgen --no-default-features --locked --no-fail-fast",
+            find: "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
+            with: "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
@@ -99,8 +99,8 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
-            find: "cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -- --nocapture",
-            with: "cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-script -p shuyi-net -p shuyi-procgen -- --nocapture",
+            find: "cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
+            with: "cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
         ),
         Replace(
             file: "crates/app/Cargo.toml",
@@ -120,18 +120,20 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
     "crates/platform",
     "crates/sound",
     "crates/procgen",
+    "crates/ecs",
 ];"##,
             with: r##"&[
     "crates/core",
     "crates/ui",
     "crates/platform",
     "crates/procgen",
+    "crates/ecs",
 ];"##,
         ),
         Replace(
             file: "crates/xtask/src/api/tests.rs",
-            find: "assert_eq!(API_CRATES.len(), 17);",
-            with: "assert_eq!(API_CRATES.len(), 15);",
+            find: "assert_eq!(API_CRATES.len(), 18);",
+            with: "assert_eq!(API_CRATES.len(), 16);",
         ),
         Replace(
             file: "crates/xtask/src/api.rs",
@@ -699,9 +701,16 @@ in-house-sound = []
     // platform), the FLAC and MP3 decoders (`claxon`, `nanomp3`,
     // `nanomp3-core`) and `num-derive`. A game turning the default features off
     // goes back to quad-snd and builds none of them.
-    dependencies: 229,
+    // 230: plus `shuyi-ecs`, the front door's optional `ecs` module (ticket
+    // 2107), which the lock holds though a game builds it only with the
+    // feature.
+    dependencies: 230,
 "##,
-            with: "    dependencies: 189,\n",
+            with: r##"    // 190: plus `shuyi-ecs`, the front door's optional `ecs` module (ticket
+    // 2107), which the lock holds though a game builds it only with the
+    // feature.
+    dependencies: 190,
+"##,
         ),
         Replace(
             file: "templates/shuyi-default/base/Cargo.toml.tmpl",
@@ -1430,8 +1439,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         // Ticket 2054: the local gates mirror CI's jobs.
         Replace(
             file: "crates/xtask/src/gates.rs",
-            find: " -p shuyi-platform -p shuyi-sound -p shuyi-procgen --no-default-features",
-            with: " -p shuyi-platform -p shuyi-procgen --no-default-features",
+            find: " -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features",
+            with: " -p shuyi-platform -p shuyi-procgen -p shuyi-ecs --no-default-features",
         ),
         Replace(
             file: "crates/xtask/src/gates.rs",

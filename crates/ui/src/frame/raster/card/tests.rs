@@ -242,6 +242,38 @@ fn it_holds_an_atlas_sprite_and_an_inserted_one() {
 }
 
 #[test]
+fn it_draws_a_text_run_with_an_outline_and_a_shadow() {
+    let card = build();
+    let runs = card.buffer.texts();
+    assert_eq!(runs.len(), 1);
+    let run = &runs[0];
+    assert_eq!(run.text, RUN_TEXT);
+    assert!(run.style.outline.is_some() && run.style.shadow.is_some());
+    assert!(!run.cut);
+    // Six glyphs of 8 from x 66, the outline a pixel round, the shadow 2
+    // right and 1 down.
+    assert_eq!(run.rect, Rect::new(65, 157, 52, 19));
+    let atlas = card.table.id(FONT_ATLAS_PATH).unwrap();
+    assert_eq!(card.images.get(&atlas), Some(&card.atlas_image));
+    // Its pixels: the glyphs, the outline and the shadow each show.
+    let image = card.painter().render(&card.buffer, 1);
+    let mut colours = BTreeSet::new();
+    for y in 157..176 {
+        for x in 65..117 {
+            colours.insert(image.pixel(x, y).unwrap());
+        }
+    }
+    for Rgb { r, g, b } in [FOREGROUNDS[1], FOREGROUNDS[4], BACKGROUNDS[1]] {
+        assert!(colours.contains(&[r, g, b, 255]), "{colours:?}");
+    }
+    // The `#`'s ink in gold, the outline left of it in black.
+    let Rgb { r, g, b } = FOREGROUNDS[1];
+    assert_eq!(image.pixel(66 + 3, 158 + 5), Some([r, g, b, 255]));
+    let Rgb { r, g, b } = FOREGROUNDS[4];
+    assert_eq!(image.pixel(66, 158 + 5), Some([r, g, b, 255]));
+}
+
+#[test]
 fn the_card_is_the_same_every_time() {
     assert_eq!(build(), build());
     let card = build();

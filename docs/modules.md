@@ -106,6 +106,18 @@ as text the game runs.
 | ------ | ------ | ------ | ------- |
 | `shuyi-script` | rules from Rhai scripts in the bundle, deterministic and sandboxed: turns, fixed ticks | planned | 2101, 2102 |
 
+## Game state
+
+Plain structs by default: a turn game's state is a struct, and a tick
+stage keeps its things in `shuyi_core::Arena<T>`. This keeps them in an
+ECS instead, for a stage of many things with mixed parts. A stage uses
+one store; a game may pick another per stage
+([ADR-0189](adr/0189-an-opt-in-ecs-of-our-own-beside-the-arena.md)).
+
+| Module | Serves | Status | Tickets |
+| ------ | ------ | ------ | ------- |
+| `shuyi-ecs` | many things with mixed parts, as in Bevy: turns, fixed ticks | building | 2107, 2108, 2179 |
+
 ## Format plugins
 
 Formats are cargo features of `shuyi-assets` (ADR-0007), not modules:

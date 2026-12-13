@@ -8,9 +8,8 @@ use std::rc::Rc;
 use shuyi_core::SimRng;
 
 use crate::faults::{Faults, PER_MILLE};
-use crate::transport::{
-    Channel, DisconnectReason, NetEvent, NetStats, PeerId, SendError, Transport,
-};
+use crate::stats::{NetStats, RoundTrip};
+use crate::transport::{Channel, DisconnectReason, NetEvent, PeerId, SendError, Transport};
 
 /// The default [`MemoryNetwork::max_message`]: 64 KiB.
 const DEFAULT_MAX_MESSAGE: usize = 64 * 1024;
@@ -188,6 +187,8 @@ struct Way {
     gone: bool,
     /// The last step a stall holds it; none at or before now.
     stalled_until: u64,
+    /// The steps the last message delivered on it took, from its send.
+    last_delay: Option<u64>,
 }
 
 /// When an item is delivered: by its step, then the held back last, then
@@ -204,6 +205,8 @@ struct Slot {
 struct Item {
     from: PeerId,
     to: PeerId,
+    /// The step it was sent at.
+    sent: u64,
     what: What,
 }
 
@@ -296,6 +299,7 @@ impl MemoryNetwork {
                     reliable_due: due,
                     gone,
                     stalled_until: 0,
+                    last_delay: None,
                 },
             );
             shared.push(due, false, from, to, What::Connected);
@@ -367,8 +371,16 @@ impl Shared {
     fn push(&mut self, due: u64, held: bool, from: PeerId, to: PeerId, what: What) {
         let seq = self.next_seq;
         self.next_seq += 1;
-        self.flight
-            .insert(Slot { due, held, seq }, Item { from, to, what });
+        let sent = self.now;
+        self.flight.insert(
+            Slot { due, held, seq },
+            Item {
+                from,
+                to,
+                sent,
+                what,
+            },
+        );
     }
 
     /// The step a send made now is delivered at: one draw.
@@ -386,7 +398,12 @@ impl Shared {
     /// Hands `item` to its endpoint, unless the endpoint was told its
     /// sender is gone and this isn't a new link.
     fn deliver(&mut self, item: Item) {
-        let Item { from, to, what } = item;
+        let Item {
+            from,
+            to,
+            sent,
+            what,
+        } = item;
         let way = self.ways.entry((from, to)).or_default();
         if matches!(what, What::Connected) {
             way.gone = false;
@@ -396,7 +413,11 @@ impl Shared {
         let event = match what {
             What::Connected => NetEvent::Connected(from),
             What::Message(channel, bytes) => {
-                self.ends[index(to)].stats.record_received(bytes.len());
+                way.last_delay = Some(self.now - sent);
+                self.ends[index(to)]
+                    .stats
+                    .record_received(from, channel, bytes.len());
+                self.time_round_trip(from, to);
                 NetEvent::Message {
                     peer: from,
                     channel,
@@ -421,6 +442,22 @@ impl Shared {
         self.ends[index(to)].inbox.push(event);
     }
 
+    /// After a message from `from` reached `to`: when one has gone each
+    /// way, both ends' round trip is the two last delays added.
+    fn time_round_trip(&mut self, from: PeerId, to: PeerId) {
+        let delay = |way| self.ways.get(&way).and_then(|way: &Way| way.last_delay);
+        let (Some(there), Some(back)) = (delay((from, to)), delay((to, from))) else {
+            return;
+        };
+        let round_trip = RoundTrip::Steps(there + back);
+        self.ends[index(from)]
+            .stats
+            .record_round_trip(to, round_trip);
+        self.ends[index(to)]
+            .stats
+            .record_round_trip(from, round_trip);
+    }
+
     /// Sends `bytes` from `from` to `to` on `channel`.
     fn send(
         &mut self,
@@ -440,7 +477,9 @@ impl Shared {
                 max: self.max_message,
             });
         }
-        self.ends[index(from)].stats.record_sent(bytes.len());
+        self.ends[index(from)]
+            .stats
+            .record_sent(to, channel, bytes.len());
         self.draw_stall(from, to);
         match channel {
             Channel::Reliable => {
@@ -466,11 +505,11 @@ impl Shared {
         let copy_due = self.draw_due();
         let stats = &mut self.ends[index(from)].stats;
         if lost {
-            stats.record_dropped();
+            stats.record_dropped(to, Channel::Unreliable);
             return;
         }
         if twice {
-            stats.record_duplicated();
+            stats.record_duplicated(to, Channel::Unreliable);
         }
         let message = || What::Message(Channel::Unreliable, bytes.to_vec());
         self.push(due, held, from, to, message());
@@ -586,7 +625,7 @@ impl Transport for MemoryEndpoint {
     }
 
     fn stats(&self) -> NetStats {
-        self.shared.borrow().ends[index(self.id)].stats
+        self.shared.borrow().ends[index(self.id)].stats.clone()
     }
 
     fn max_message(&self) -> Option<usize> {

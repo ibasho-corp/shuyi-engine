@@ -319,7 +319,8 @@ fn on_this_repository_the_catalog_is_its_own_with_the_modules_it_builds() {
             "online",
             "world-drawing",
             "kind",
-            "scripting"
+            "scripting",
+            "state"
         ]
     );
     let built: Vec<(&str, &str)> = catalog
@@ -330,6 +331,7 @@ fn on_this_repository_the_catalog_is_its_own_with_the_modules_it_builds() {
     assert_eq!(
         built,
         [
+            ("shuyi-ecs", "ecs"),
             ("shuyi-net", "net"),
             ("shuyi-procgen", "procgen"),
             ("shuyi-script", "script")

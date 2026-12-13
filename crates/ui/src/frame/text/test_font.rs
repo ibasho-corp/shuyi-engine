@@ -1,6 +1,7 @@
 //! The tests' own proportional font, made in code: boxes on one 24 × 8
 //! page, a kerning pair (`A` then `V`), a glyph with an offset (`j`), a
-//! space and the fallback glyph `?`.
+//! space and the fallback glyph `?`; and the page's pixels, each glyph's
+//! rectangle solid ([`page_bits`]).
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
 
@@ -12,7 +13,9 @@ pub(crate) const PAGE: &str = "fonts/test_0.png";
 /// The font's id in [`fonts`].
 pub(crate) const ID: &str = "fonts/test";
 /// The page's size.
-const SIZE: (u32, u32) = (24, 8);
+pub(crate) const PAGE_SIZE: (u16, u16) = (24, 8);
+/// Bytes a row of [`page_bits`].
+pub(crate) const PAGE_STRIDE: usize = 3;
 
 /// A glyph: its character, its rectangle's left edge and width on the
 /// page (6 pixels high from the top, but `j`'s 5), its offset and its
@@ -48,9 +51,29 @@ pub(crate) fn font() -> ProportionalFont {
     font
 }
 
+/// The page's pixels as a one-bit picture, [`PAGE_STRIDE`] bytes a row, a
+/// byte's highest bit its left pixel: each glyph's rectangle set, the
+/// rest clear. Its mask is the same.
+pub(crate) fn page_bits() -> Vec<u8> {
+    let mut bits = vec![0; PAGE_STRIDE * usize::from(PAGE_SIZE.1)];
+    let at = |v: u32| usize::try_from(v).unwrap_or(usize::MAX);
+    for glyph in font().glyphs.values() {
+        let r = glyph.rect;
+        for y in at(r.y)..at(r.y + r.h) {
+            for x in at(r.x)..at(r.x + r.w) {
+                bits[y * PAGE_STRIDE + x / 8] |= 0x80 >> (x % 8);
+            }
+        }
+    }
+    bits
+}
+
 /// The image table with the page.
 pub(crate) fn images() -> ImageTable {
-    ImageTable::new(BTreeMap::from([(PAGE, ImageInfo::new(SIZE.0, SIZE.1))]))
+    ImageTable::new(BTreeMap::from([(
+        PAGE,
+        ImageInfo::new(u32::from(PAGE_SIZE.0), u32::from(PAGE_SIZE.1)),
+    )]))
 }
 
 /// The font table with the font as [`ID`], and the font's id.

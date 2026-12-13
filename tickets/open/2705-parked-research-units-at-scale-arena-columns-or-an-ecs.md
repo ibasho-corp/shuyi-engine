@@ -85,11 +85,9 @@ None.
   - Check each crate's license from its `Cargo.toml` and repository on
     the day (both are believed MIT OR Apache-2.0) and run `cargo deny
     check licenses` on the bench crate. Record the versions.
-  - **Either order with 2107:** if 2107 is done, `shuyi-ecs`'s `World`
-    is a fifth contender, E (it wraps no crate: ADR-0189 chose an ECS
-    of our own), and if an ECS wins, the new ADR says which one 2707
-    builds on; if not, the four above, with the harness's own ECS
-    (`research/ecs/src/own/ecs/`, the one 2107 builds) as E.
+  - **From 2107 (done):** `shuyi-ecs`'s `World` is a fifth contender,
+    E (it wraps no crate: ADR-0189 chose an ECS of our own), and if an
+    ECS wins, the new ADR says which one 2707 builds on.
 - **The workload**, the same for all four, in `Fx` only (no floats):
   - a 256 × 256 tile map, units placed by the core's seeded random
     numbers, half on each of two teams;

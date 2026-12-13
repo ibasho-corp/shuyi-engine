@@ -129,7 +129,7 @@ Flags:
 - `--answers <file.ron>`: a file of answers.
 - `--set <question>=<answer[,answer]>`: one question's answer.
 - `--perspective`, `--bodies`, `--online`, `--world-drawing`, `--kind`,
-  `--scripting` and `--targets`: the wizard's questions.
+  `--scripting`, `--state` and `--targets`: the wizard's questions.
 - `--examples` and `--no-examples`: the engine skills' worked examples,
   as `--set examples=yes|no` does.
 - `--name`: the game's name.

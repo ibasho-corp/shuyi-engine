@@ -59,6 +59,7 @@ pub struct WsOptions {
     connect_timeout: Duration,
     outbound_cap: usize,
     test_roots: Vec<Vec<u8>>,
+    ping_every: Duration,
 }
 
 impl WsOptions {
@@ -66,15 +67,18 @@ impl WsOptions {
     pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
     /// The outbound cap of [`WsOptions::new`]: 1 MiB.
     pub const DEFAULT_OUTBOUND_CAP: usize = 1 << 20;
+    /// Between two pings of [`WsOptions::new`]: 2 seconds.
+    pub const DEFAULT_PING_EVERY: Duration = Duration::from_secs(2);
 
     /// The defaults: a connect timeout of 5 seconds, an outbound cap of
-    /// 1 MiB, and only the system's trusted roots.
+    /// 1 MiB, only the system's trusted roots, and a ping every 2 seconds.
     #[must_use]
     pub fn new() -> Self {
         Self {
             connect_timeout: Self::DEFAULT_CONNECT_TIMEOUT,
             outbound_cap: Self::DEFAULT_OUTBOUND_CAP,
             test_roots: Vec::new(),
+            ping_every: Self::DEFAULT_PING_EVERY,
         }
     }
 
@@ -107,6 +111,15 @@ impl WsOptions {
         self
     }
 
+    /// How often the client pings the server once the link is open, to
+    /// time the round trip ([`WsStats::round_trip`]). On the web it does
+    /// nothing: a page's WebSocket can't send a ping.
+    #[must_use]
+    pub fn with_ping_every(mut self, every: Duration) -> Self {
+        self.ping_every = every;
+        self
+    }
+
     /// How long the connect may take.
     pub fn connect_timeout(&self) -> Duration {
         self.connect_timeout
@@ -120,6 +133,11 @@ impl WsOptions {
     /// The roots trusted beside the system's, in DER.
     pub fn test_roots(&self) -> &[Vec<u8>] {
         &self.test_roots
+    }
+
+    /// Between two pings.
+    pub fn ping_every(&self) -> Duration {
+        self.ping_every
     }
 }
 
@@ -237,7 +255,8 @@ impl fmt::Display for ConnectError {
 impl std::error::Error for ConnectError {}
 
 /// What a [`WsClient`] has carried, counted from its start: what was
-/// handed to [`WsClient::send`], and what [`WsClient::poll`] handed back.
+/// handed to [`WsClient::send`], and what [`WsClient::poll`] handed back;
+/// and the last round trip it timed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct WsStats {
@@ -245,6 +264,7 @@ pub struct WsStats {
     bytes_in: u64,
     messages_out: u64,
     messages_in: u64,
+    round_trip: Option<Duration>,
 }
 
 impl WsStats {
@@ -266,6 +286,13 @@ impl WsStats {
     /// How many messages were received.
     pub const fn messages_in(&self) -> u64 {
         self.messages_in
+    }
+
+    /// The last round trip timed, from a ping to the server's pong
+    /// ([`WsOptions::with_ping_every`]): none before the first pong, and
+    /// none on the web, where a page can't ping.
+    pub const fn round_trip(&self) -> Option<Duration> {
+        self.round_trip
     }
 }
 
@@ -347,9 +374,12 @@ impl WsClient {
         }
     }
 
-    /// What this client has carried.
+    /// What this client has carried, and its last round trip.
     pub fn stats(&self) -> WsStats {
-        self.stats
+        WsStats {
+            round_trip: self.inner.round_trip(),
+            ..self.stats
+        }
     }
 }
 

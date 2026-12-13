@@ -3,12 +3,15 @@
 //! and the view never name a color or a glyph; only the skin does. And a
 //! skin that paints a picture's pixels itself, a plasma moving with the
 //! steps. And the garden's own channel of the debug view: where each plot
-//! is, drawn over the running game.
+//! is, drawn over the running game. And a title drawn as a text run,
+//! off the cells, in a proportional font named by id.
 
+use shuyi::assets::font::FontTable;
 use shuyi::core::prelude::{Ease, Family, TurnRules, Tween};
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
-use shuyi::ui::frame::{Layer, Painted, PaintedId, PaintedSprite};
+use shuyi::ui::frame::text::{Shadow, TextAlign, TextStyle};
+use shuyi::ui::frame::{Layer, Painted, PaintedId, PaintedSprite, TextRunId};
 
 use crate::Data;
 use crate::rules::Outcome;
@@ -127,6 +130,26 @@ pub fn paint_plasma(step: u32, (x, y): (i32, i32), buf: &mut GlyphBuffer) {
     buf.add_painted(PaintedSprite::new(PLASMA, whole, place, Layer::Over));
 }
 // ANCHOR_END: plasma
+
+// ANCHOR: text_run
+/// The title's font: its id in the game's font table.
+pub const TITLE_FONT: &str = "fonts/title";
+
+/// Draws `title` as a text run in the font [`TITLE_FONT`] of `fonts`
+/// (a screen hands in `ctx.game.fonts()`): gold, with a dark outline and
+/// a shadow a pixel right and down, centred in the frame's width, its top
+/// 8 pixels down. `None` if the table lacks the font, or nothing shows.
+pub fn paint_title(fonts: &FontTable, title: &str, buf: &mut GlyphBuffer) -> Option<TextRunId> {
+    let font = fonts.id(TITLE_FONT)?;
+    let mut style = TextStyle::new(font);
+    style.color = Some(Rgb::new(250, 200, 60));
+    style.outline = Some(Rgb::new(40, 20, 10));
+    style.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 1, 1));
+    style.align = TextAlign::Center;
+    style.max_width = u16::try_from(buf.pixel_bounds().w).ok();
+    buf.add_text(fonts.get(font)?, title, (0, 8), &style)
+}
+// ANCHOR_END: text_run
 
 // ANCHOR: gizmos
 /// The garden's channel of the debug view.
@@ -265,6 +288,38 @@ mod tests {
         let row: Vec<char> = frame.lines().nth(10).unwrap().chars().collect();
         assert_eq!((row[13], row[33]), ('·', '·'));
     }
+
+    // ANCHOR: test_text_run
+    #[test]
+    fn the_title_is_a_run_a_test_reads() {
+        use shuyi::assets::font::{Glyph, ProportionalFont};
+        use shuyi::assets::image::{ImageInfo, ImageRect, ImageTable};
+        // A font of one glyph, `o`: a 5 × 7 box on a 16 × 8 page, the pen
+        // moving 6 pixels, lines 8 apart.
+        let mut font = ProportionalFont::new(8);
+        font.pages = vec!["title_0.png".into()];
+        let o = ImageRect {
+            x: 0,
+            y: 0,
+            w: 5,
+            h: 7,
+        };
+        font.glyphs.insert('o', Glyph::new(0, o, 6));
+        let images = ImageTable::new([("fonts/title_0.png", ImageInfo::new(16, 8))].into());
+        let mut fonts = FontTable::new();
+        fonts.insert(TITLE_FONT, font, &images).unwrap();
+        let black = Rgb::new(0, 0, 0);
+        let mut buf = GlyphBuffer::new(10, 4, Cell::new(' ', black, black));
+        let run = paint_title(&fonts, "oo", &mut buf).unwrap();
+        // A test reads the run's record, not its pixels: what it says
+        // and what it covers. "oo" is 12 pixels, centred in 80 from x 34;
+        // the outline adds a pixel all round, the shadow one right and down.
+        let drawn = &buf.texts()[run.index()];
+        assert_eq!(drawn.text, "oo");
+        assert_eq!(drawn.rect, Rect::new(33, 7, 15, 11));
+        assert!(!drawn.cut);
+    }
+    // ANCHOR_END: test_text_run
 
     // ANCHOR: test_plasma
     #[test]

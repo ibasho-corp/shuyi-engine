@@ -698,7 +698,7 @@ pub fn usage(command: &str) -> String {
     format!(
         "usage: {command} new <dir> [--template NAME] [--answers FILE] [--set QUESTION=ANSWER[,ANSWER]]...\n\
          \x20          [--perspective IDS] [--bodies IDS] [--online ID] [--world-drawing IDS]\n\
-         \x20          [--kind IDS] [--scripting ID] [--targets IDS] [--no-input] [--questions]\n\
+         \x20          [--kind IDS] [--scripting ID] [--state ID] [--targets IDS] [--no-input] [--questions]\n\
          \x20          [--name NAME] [--id ID] [--storage NAME]\n\
          \x20          [--engine-rev COMMIT | --engine-path DIR] [--private-url URL]\n\
          \x20          [--force] [--json] [--examples | --no-examples]\n\
