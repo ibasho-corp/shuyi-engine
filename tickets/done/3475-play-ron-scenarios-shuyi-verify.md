@@ -208,7 +208,9 @@ Deviations:
   own scenario; a `drop` path is the project's; a game that panics in a
   scenario fails it with the panic (`replay::caught`), not the answer;
   the frame's characters end at the colours' header by the rows' count;
-  `verify` is on MCP's task path. The same panics and `drop` paths in
+  `verify` is on MCP's task path; a game that panics as it starts fails
+  its scenario too; a `drop` that leaves the game's folder (a root, a
+  drive, a `..`) is refused when the file reads. The same panics and `drop` paths in
   `run`, `scene`, `clip` and the session's `step` are 3781.
 
 Follow-ups: 3774, 3781
@@ -227,7 +229,7 @@ Guides: none, `verify` adds no direction, module or move under `docs/guides/`.
 
 Game: nothing to adopt, a game gains `verify` with the pin and needs no change.
 
-Size: 2,069 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing, and the review's fixes (about 290 with their tests) belong with the code they fix; what could wait went to 3774 (the templates) and 3781 (the other operations' playing), and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
+Size: 2,140 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing, and the review's fixes (about 360 with their tests) belong with the code they fix; what could wait went to 3774 (the templates) and 3781 (the other operations' playing), and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
 
 Coordinated: 2107 (both edit `contract/flags.rs`'s `RENAMED` and `docs/contract.md`'s flag lists, on different lines; 2107 changes no schema; the second to land merges main and keeps both)
 Coordinated: 2171 (both edit `skills/shuyi-test/SKILL.md`, different sections; #901 keeps the skill at 1.6, so this PR's 1.7 stands)

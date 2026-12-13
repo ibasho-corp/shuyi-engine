@@ -254,6 +254,9 @@ pub struct Fake {
     pub check: Result<Vec<ContentError>, String>,
     /// `session`'s session, or why there is none.
     pub session: Result<FakeSession, String>,
+    /// What starting a session panics with, if anything: a game whose
+    /// first screen panics.
+    pub start_panics: Option<&'static str>,
     /// `replay`: a run of the record's text, a hash a line.
     pub replay: Result<(), String>,
     /// This build's stamp, or none.
@@ -304,6 +307,7 @@ impl Default for Fake {
         Self {
             check: Ok(Vec::new()),
             session: Ok(FakeSession::on("stage", "map")),
+            start_panics: None,
             replay: Ok(()),
             made: None,
             fixed: false,
@@ -461,6 +465,9 @@ impl GameTools for Fake {
     }
 
     fn session(&self, _: &[GameArg]) -> Result<Box<dyn Session>, String> {
+        if let Some(message) = self.start_panics {
+            panic!("{message}");
+        }
         let session = self.session.clone()?;
         Ok(Box::new(session))
     }

@@ -466,3 +466,39 @@ fn the_frames_characters_end_at_the_colours_of_as_many_rows() {
     assert_eq!(characters("--- colours ---\n--- legend ---\n"), "");
     assert_eq!(characters("AB\n--- colours ---\nab\n"), "AB");
 }
+
+#[test]
+fn a_game_that_panics_as_it_starts_fails_each_scenario_and_verify_goes_on() {
+    let dir = game_folder("start-panics", Some(PLAY));
+    let game = Fake {
+        start_panics: Some("no first screen"),
+        ..Fake::default()
+    };
+    let output = verify(&game, &dir, &VerifyInput::default()).result.unwrap();
+    assert_eq!(output.scenarios.len(), 2);
+    for verdict in &output.scenarios {
+        let why = &verdict.failure.as_ref().unwrap().why;
+        assert!(why.ends_with(": no first screen"), "{why}");
+    }
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_play_guide_drops_only_the_games_own_files() {
+    for path in ["../secret.txt", "levels/../../x", "/etc/passwd", "C:/x.txt"] {
+        let text = format!(
+            "(about: \"x\",\n scenarios: [(name: \"d\", steps: [wait(0.1), drop({path:?})])])"
+        );
+        let error = parse(&text).unwrap_err();
+        assert!(
+            error
+                .message
+                .starts_with(&format!("scenario \"d\": step 2: drop: {path} leaves")),
+            "{path}: {error:?}"
+        );
+        assert_eq!(error.line, Some(2));
+    }
+    assert!(
+        parse(r#"(about: "x", scenarios: [(name: "d", steps: [drop("levels/one.txt")])])"#).is_ok()
+    );
+}

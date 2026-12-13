@@ -47,7 +47,7 @@ use shuyi_assets::error::codes::PARSE;
 use shuyi_assets::ron::parse_ron_implicit_some;
 use shuyi_ui::input::fit::ScreenKeys;
 
-use super::replay::caught;
+use super::replay::{PanicAt, caught};
 use super::run::{check_actions, run_output};
 use super::{Answer, Op, Problem, codes};
 use crate::expect::{Expect, holds};
@@ -250,6 +250,17 @@ pub fn parse(text: &str) -> Result<PlayFile, ContentError> {
         Script::new(scenario.steps.clone())
             .check()
             .map_err(|e| at(format!("scenario {name:?}: {e}")))?;
+        for (n, step) in scenario.steps.iter().enumerate() {
+            if let Step::Drop(path) = step
+                && leaves_the_game(path)
+            {
+                let step = n + 1;
+                return Err(at(format!(
+                    "scenario {name:?}: step {step}: drop: {path} leaves the game's folder: a \
+                     play guide drops only the game's own files"
+                )));
+            }
+        }
     }
     Ok(file)
 }
@@ -383,27 +394,21 @@ fn play(
     if let Err(e) = frame_png::check(&script) {
         return Ok(stopped(e));
     }
-    let mut session = match game.session(&scenario.start) {
-        Ok(session) => session,
-        Err(e) if is_unsupported(&e) => return Err(e),
-        Err(e) => return Ok(stopped(e)),
+    let mut session = match caught(|| game.session(&scenario.start)) {
+        Ok(Ok(session)) => session,
+        Ok(Err(e)) if is_unsupported(&e) => return Err(e),
+        Ok(Err(e)) => return Ok(stopped(e)),
+        Err(panic) => return Ok(stopped(panicked(panic))),
     };
-    if let Err(e) = check_actions(&*session, &script) {
-        return Ok(stopped(e));
-    }
     let played = caught(|| {
+        check_actions(&*session, &script)?;
         session.play(&script);
-        run_output(&*session)
+        Ok(run_output(&*session))
     });
     let (output, limits) = match played {
-        Ok(played) => played,
-        Err(panic) => {
-            let place = panic.location.map_or_default(|at| format!(" at {at}"));
-            return Ok(stopped(format!(
-                "the game panicked{place}: {}",
-                panic.message
-            )));
-        }
+        Ok(Ok(played)) => played,
+        Ok(Err(e)) => return Ok(stopped(e)),
+        Err(panic) => return Ok(stopped(panicked(panic))),
     };
     let frame = characters(&output.frame);
     // A struct of strings, numbers and lists: serializing can't fail.
@@ -435,15 +440,34 @@ fn play(
     })
 }
 
+/// What a scenario whose game panicked fails with: the panic and its place.
+fn panicked(panic: PanicAt) -> String {
+    let place = panic.location.map_or_default(|at| format!(" at {at}"));
+    format!("the game panicked{place}: {}", panic.message)
+}
+
+/// Whether a `drop` step's `path` leaves the game's folder: from a root
+/// (`/` or `\`), from a drive (`C:`), or with a `..`, read the same on
+/// every system, as a play guide is shared between them. A play guide
+/// drops only the game's own files, so running `verify` never hands the
+/// game a file elsewhere on the machine.
+fn leaves_the_game(path: &str) -> bool {
+    let mut parts = path.split(['/', '\\']);
+    path.starts_with(['/', '\\'])
+        || parts
+            .clone()
+            .next()
+            .is_some_and(|first| first.contains(':'))
+        || parts.any(|part| part == "..")
+}
+
 /// `steps` with each file a `drop` step names from the project's folder
 /// `root`, as the file says it is, whatever folder the tools run in: the
 /// game hears a dropped file's name, never its path.
 fn rooted(steps: &[Step], root: &Path) -> Vec<Step> {
     (steps.iter())
         .map(|step| match step {
-            Step::Drop(path) if Path::new(path).is_relative() => {
-                Step::Drop(root.join(path).display().to_string())
-            }
+            Step::Drop(path) => Step::Drop(root.join(path).display().to_string()),
             other => other.clone(),
         })
         .collect()

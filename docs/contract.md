@@ -573,8 +573,12 @@ Refuses:
 
 - `SH2001`: a `play.ron` that isn't a readable file of text, doesn't
   read (an unknown field, a step or an expectation misspelled), names a
-  scenario twice or none, or has a step that can't play: with its file
-  and the scenario's line. `check` fails on it too.
+  scenario twice or none, has a step that doesn't check (a key or button
+  it doesn't know, a wait under 0), or drops a file outside the game's
+  folder (an absolute path, a `..`): with its file and the scenario's
+  line. `check` fails on it too. What only playing finds, a dropped file
+  that isn't there or an action the game hasn't, fails that scenario
+  instead, and `check` doesn't look.
 - `SH0001`: a `--scenario` that names none of the file's.
 - `SH3001`: a game whose tools don't offer a game to play
   (`GameTools::session`).
