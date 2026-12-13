@@ -421,13 +421,6 @@ fn read(root: &Path, input: &PatchInput) -> Result<(PathBuf, Vec<u8>, String), R
         ));
     }
     let bytes = fs::read(&path).map_err(|e| fail(codes::FILE, format!("{}: {e}", input.file)))?;
-    // Its permissions go to the new file, which must be written.
-    if fs::metadata(&path).is_ok_and(|m| m.permissions().readonly()) {
-        return Err(fail(
-            codes::FILE,
-            format!("{}: read-only: make it writable to patch it", input.file),
-        ));
-    }
     let base = hash_of(&bytes);
     match &input.base {
         Some(given) if *given != base => Err(stale(&input.file, given, &base)),
@@ -482,6 +475,14 @@ enum Written {
 /// `bytes` written over `path` whose hash is `base`: to a temporary file
 /// beside it, then, if `path`'s hash is still `base`, renamed over it.
 fn write(path: &Path, bytes: &[u8], base: &str) -> Result<(), Written> {
+    // Its permissions go to the new file, which must be written.
+    if fs::metadata(path).is_ok_and(|m| m.permissions().readonly()) {
+        let why = "read-only: make it writable to patch it";
+        return Err(Written::Failed(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            why,
+        )));
+    }
     let (temp, file) = temporary(path).map_err(Written::Failed)?;
     let written = write_through(file, path, bytes);
     let now = written.and_then(|()| fs::read(path).map(|now| hash_of(&now)));

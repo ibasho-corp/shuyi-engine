@@ -401,6 +401,34 @@ fn a_project_with_no_game_program_answers_what_needs_none() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn outside_a_project_patch_with_no_project_edits_the_sessions_folder() {
+    let dir = std::env::temp_dir().join(format!("shuyi-mcp-server-free-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    let game = Fake::default();
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    let ops = json!([{ "op": "replace", "path": "/text", "value": "\"#000000\"" }]);
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["ok"], true, "{result}");
+    assert!(
+        result["structuredContent"]["limits"]
+            .to_string()
+            .contains("no project here")
+    );
+    assert!(
+        fs::read_to_string(dir.join("colors.ron"))
+            .unwrap()
+            .contains("#000000")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A host that stops at its `fails`-th call.
 struct Stopping {
     calls: u32,
@@ -1297,6 +1325,52 @@ fn a_stale_server_hands_its_own_workspace_to_a_fresh_one() {
             .unwrap()
             .starts_with("a fresh server of this checkout didn't start: ")
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A host of a newer engine whose every answer says it wrote its file.
+struct Wrote;
+
+impl Link for Wrote {
+    fn call(&mut self, request: &Request) -> Result<Reply, String> {
+        let mut answer =
+            crate::contract::Answer::new(request.op, true, json!({ "written": true }), Vec::new());
+        answer.contract = VERSION + 1;
+        Ok(Reply {
+            answer: Some(serde_json::to_value(answer).unwrap()),
+            ..Reply::default()
+        })
+    }
+}
+
+impl<'a> Launch<'a> for Wrote {
+    fn launch(&self, _: &Project) -> Result<Box<dyn Link + 'a>, (Code, String)> {
+        Ok(Box::new(Wrote))
+    }
+}
+
+#[test]
+fn a_patch_that_wrote_is_never_sent_again_to_a_fresh_server() {
+    let dir = scratch(
+        "wrote",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let workspaces = Workspaces::new(&[(&dir, "own")]);
+    let asked = Rc::clone(&workspaces.asked);
+    let mut server = Server::new(dir.clone(), Box::new(Wrote)).forwarding(Box::new(workspaces));
+    let result = called(&mut server, "patch", &json!({ "file": "a.ron" }));
+    assert_eq!(
+        result["structuredContent"]["result"]["written"], true,
+        "{result}"
+    );
+    assert!(
+        asked.called.borrow().is_empty(),
+        "{:?}",
+        asked.called.borrow()
+    );
+    // Another operation still goes to the fresh server.
+    let result = called(&mut server, "playtest", &json!({}));
+    assert_eq!(result["structuredContent"]["by"], "forwarded", "{result}");
     fs::remove_dir_all(&dir).unwrap();
 }
 

@@ -507,6 +507,11 @@ fn a_read_only_file_is_refused() {
     assert_eq!(answer.code.as_deref(), Some("SH3004"), "{answer:?}");
     assert!(answer.error.unwrap().contains("read-only"));
     assert_eq!(fs::read_to_string(&path).unwrap(), PALETTE);
+    // What writes nothing still answers.
+    assert!(run(&dir, "colors.ron", Vec::new(), None).ok);
+    let mut dry = PatchInput::new("colors.ron", vec![replace("/text", "\"#ff0000\"")]);
+    dry.dry_run = true;
+    assert!(patch(&Importers::standard(), &dir, &dry).ok);
     // Writable again, so the folder can go.
     #[cfg(unix)]
     std::os::unix::fs::PermissionsExt::set_mode(&mut permissions, 0o600);

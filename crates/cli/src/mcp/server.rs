@@ -1179,6 +1179,11 @@ impl<'a> Server<'a> {
         answer: Value,
         png: Option<String>,
     ) -> Value {
+        // A patch that wrote its file is answered as it is: sent again, it
+        // would edit the file twice, or find it stale and lose its undo.
+        if op == Op::Patch && answer["result"]["written"] == true {
+            return response(id, &tool_result(&answer, png));
+        }
         let Some(workspace) = self.restart_to(op, root, &answer) else {
             return response(id, &tool_result(&answer, png));
         };
@@ -1381,7 +1386,12 @@ impl<'a> Server<'a> {
         let project = self.project(folder.as_deref());
         // A write never falls back to the session's folder from a project
         // named and not found: it could write a file of the same name there.
-        if let (Op::Patch, Some(_), Err((code, error))) = (op, &folder, &project) {
+        // `absolute` names the session's folder when the call names none:
+        // that one still patches from the folder outside a project.
+        let named = folder
+            .as_deref()
+            .is_some_and(|folder| Path::new(folder) != self.folder());
+        if let (Op::Patch, true, Err((code, error))) = (op, named, &project) {
             return answered(failed(op, *code, error.clone()));
         }
         let runs_in_game = crate::contract::cli::runs_the_game(op.name())
