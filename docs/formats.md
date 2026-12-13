@@ -299,6 +299,7 @@ The ones a game registers with its own types or rules:
 | part set | `parts::PartsDef`: pictures made of grey-keyed parts, as written (behind the `parts` feature, [below](#part-sets-the-parts-feature)) | `parts::PartsRon` | `parts` | `ron` | nothing; `PartsDef::resolve` takes its image table |
 | keymap | `keymap::KeymapDef<A>` | `keymap::KeymapRon<A>` | `keymap` | `ron` | its actions |
 | cinematic | `cinematic::CinematicFile<S, P>` | `cinematic::CinematicRon<S, P>` | `cinematic` | `ron` | its shots and shared lists |
+| sequence | `sequence::SequenceFile<A>`: an event sequence as written, one a file | `sequence::SequenceRon<A>` | `sequence` | `ron` | its step type; `sequence::check` takes its dialogue scenes and story declarations |
 | dialogue | `dialogue::DialogueFile<D>` | `dialogue::Dlg<D>` | `dlg` | `dlg` | its directives |
 | language pack | `lang::LangPack` | `lang::LangPackRon` | `lang-pack` | `ron` | its limits, tokens, variants, data-text rules and data text |
 | english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it | `ron::Ron<English>` | `ron` | `ron` | nothing |
@@ -714,9 +715,10 @@ What each one reads:
   or `Cells(…)`; ticket 3803). A patch, an inside corner or a kit's cell outside its
   picture fails naming the recipe's file and line and the picture; a quarter kit's tile
   has even sides.
-- **`.dlg`, `.map`, keymaps, cinematics and the RON sidecars** read what
-  their parsers read (`dialogue::parse_dlg`, `grid_map::parse`,
-  `KeymapDef::from_source`, `cinematic::parse`, each module's
+- **`.dlg`, `.map`, keymaps, cinematics, event sequences and the RON
+  sidecars** read what their parsers read (`dialogue::parse_dlg`,
+  `grid_map::parse`, `KeymapDef::from_source`, `cinematic::parse`,
+  `sequence::parse`, each module's
   `from_source`), with the file named as the bundle shows it.
 
 ### Tables in JSON and CSV
@@ -1170,6 +1172,12 @@ assets loaded, with the functions that were there before the registry:
   with the game's `SceneRules`;
 - a cinematic against the music and the game's shots:
   `cinematic::check`, with the file's stem (`AssetPath::stem`);
+- every event sequence at once (`sequence::check`, ADR-0212), each with
+  its file's stem, its id: against the game's dialogue scene ids and
+  story declarations, and against each other (a `Run` of an unknown id,
+  a cycle of `Run`s, a chain of `Run`s or `If`s past `MAX_DEPTH`), each
+  problem at its step's line. It builds the `EventSequence`s
+  `SequenceRunner::run` takes;
 - a voice manifest against the dialogue (`voice::from_source`), a cast
   against who speaks and the game's clip variants
   (`voice::cast_from_source`, with the voice tool's own settings type), tips against the

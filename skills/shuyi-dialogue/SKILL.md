@@ -333,6 +333,46 @@ fn festival() -> Option<EventSequence<Act>> {
 - A sequence's tests (`EventStep::If`) read story variables only, never
   who is there.
 
+A game writes its sequences in files, one a file, its id the file's name
+(`sequences/festival.ron` is `festival`): the format
+`shuyi::assets::sequence::SequenceRon::<Act>`, registered at start-up,
+reads each as written, and `sequence::check` checks them all at load
+and builds the sequences `run` takes. `Act` derives `Deserialize`, and
+`Clone` for the check.
+
+```ron
+(
+    steps: [
+        Await(WalkTo("square")),
+        Dialogue("festival_speech"),
+        Set(var: "$stalls_open", value: "true"),
+        If(when: "$gold >= 3", then: [Run("stalls_open")]),
+    ],
+)
+```
+
+```rust
+use shuyi::assets::format::AssetPath;
+use shuyi::assets::sequence::{self, SequenceFile, SequenceSource};
+
+let files = formats.load_under::<SequenceFile<Act>>(&bundle, "sequences")?;
+let paths: Vec<AssetPath> = files.keys().map(|p| AssetPath::in_bundle(&bundle, p)).collect();
+let sources: Vec<_> = paths
+    .iter()
+    .zip(files.values())
+    .map(|(path, file)| SequenceSource::new(path.shown(), path.stem(), file))
+    .collect();
+let sequences = sequence::check(&sources, &scene_ids, &decls)?;
+```
+
+`check` gets the ids of the game's scenes and its story declarations,
+and names each problem's file and step's line: a `Run` of an id no file
+has, a cycle of `Run`s, a chain of `Run`s or `If`s more than 16 deep,
+`Wait(0)`, a scene the game lacks, a test or a value that doesn't read
+or whose type is wrong, a variable never declared, and a character's id
+in a test or a value. A `Set`'s value and an `If`'s test are text in the
+story language; `otherwise` may be left out.
+
 ## A preview for your writer
 
 A writer with no source checks their scenes in a **dialogue preview**: a
