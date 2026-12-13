@@ -52,10 +52,15 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   "You have about <time_box_minutes> minutes. No one will answer
   questions during this run: decide, and note what you assumed. If the
   environment blocks you (an install, the network, a tool failing),
-  write `PROBLEMS.md` in this folder, its first line one of `install`,
-  `network`, `tool`, `credential`, `docs` or `other`, then what and
-  how, then go on if you can. Name what is broken, never a secret or a
+  write `PROBLEMS.md` in this folder, its first line the kinds that
+  apply, comma-separated, from `install`, `network`, `tool`,
+  `credential`, `docs` and `other` (e.g. `network, tool`), then what
+  and how for each, then go on if you can. Name what is broken, never a secret or a
   file's contents." 2525 adds its spend cap to the line.
+- The report is not the game: `eval-grade`'s line count
+  (`crates/xtask/src/eval/grade.rs`, the game folder against its base)
+  leaves out `PROBLEMS.md`, and the smoke test and 2525 move it out of
+  the folder before grading, keeping it for the steps below.
 - `release-smoke-test` §3 sends it; §4's log gets *Reported by the
   agent*: the operator's reviewed summary of what the agent said was
   broken (its `PROBLEMS.md` and its last message), with transcript
@@ -70,7 +75,8 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   the transcript. What survives is data, not text: `eval-run.json` gains
   `problems`, the kinds the agent reported, each one of a fixed list
   (`install`, `network`, `tool`, `credential`, `docs`, `other`) that the
-  run line names and the agent writes on each report's first line, and
+  run line names and the agent writes, comma-separated, on the report's
+  first line (a list, so one run can report several kinds), and
   `stopped_before_result` (no final `result` event). Keeping the text
   itself, anywhere, waits on Nick's word, as 2525's transcripts do.
 - 2525's upload takes only a finalized record: step 8 writes a marker
@@ -101,6 +107,8 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
       `stopped_before_result` in `eval-run.json`, and takes every
       agent-written report out of the project before its upload.
 - [ ] 2525's upload takes only a record whose key search finished.
+- [ ] `eval-grade`'s line count leaves out `PROBLEMS.md`, and a
+      report naming two kinds records both.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -109,5 +117,7 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
 ## Tests required
 
 - Unit, if the line is a `const`: it names the task's minutes.
+- Unit: `eval-grade` counts the same lines with and without a
+  `PROBLEMS.md`; a first line `network, tool` parses to both kinds.
 
 ## Completion notes
