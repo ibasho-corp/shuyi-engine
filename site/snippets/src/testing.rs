@@ -36,11 +36,15 @@ pub fn play_once(bot: &mut dyn Bot<Garden>, seed: u64) -> Report<Garden> {
 // ANCHOR_END: bot
 
 // ANCHOR: solve
+/// The goal of the searches below: the garden won.
+pub fn won(outcome: &Outcome) -> bool {
+    *outcome == Outcome::Won
+}
+
 /// A shortest line that wins the garden of `plan` on `seed`, if the level
 /// solver finds one within `limits`.
 pub fn winning_line(plan: &Plan, seed: u64, limits: Limits) -> Option<Vec<Command>> {
     let garden = Garden::new(plan, seed);
-    let won = |outcome: &Outcome| *outcome == Outcome::Won;
     match solve(&garden, won, limits).unwrap_or_else(|e| panic!("{e}")) {
         Solve::Solved { commands, .. } => Some(commands),
         // Every line was tried, or the search stopped first: no proof.
@@ -59,7 +63,6 @@ pub fn line_into_a_dead_end(
     limits: Limits,
 ) -> Result<Option<Vec<Command>>, String> {
     let garden = Garden::new(plan, seed);
-    let won = |outcome: &Outcome| *outcome == Outcome::Won;
     match check_no_dead_ends(&garden, won, limits).unwrap_or_else(|e| panic!("{e}")) {
         Liveness::Live { .. } => Ok(None),
         Liveness::DeadEnd { commands, .. } => Ok(Some(commands)),
