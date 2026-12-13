@@ -152,7 +152,7 @@ None.
   response curves in `Fx`; it may use `Selector` when it is unparked.
 - Search bots for turn games (2113). They play a whole game; this
   ticket is for things inside one.
-- Story variables, event sequences and quests (2140, 2141), and stats
+- Story variables, event sequences and quests (2140, 2141, 2178, 2177), and stats
   and effects (2142). A game can drive a machine from them; none of them
   is needed here.
 - Script-written rules (2146): a script may call these later, through
