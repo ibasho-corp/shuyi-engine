@@ -324,14 +324,22 @@ pub fn check_pin_pr(
     errors
 }
 
-/// The ids of the open tickets: the first four characters of each file
-/// name in `tickets/open/`, as the working tree has them.
+/// The ids of the open tickets, as the working tree has them: each
+/// `NNNN-….md` file of `tickets/open/` (any other file is no ticket, and
+/// the ticket reader skips it).
 fn open_ticket_ids(root: &Path) -> Vec<String> {
     fs::read_dir(root.join("tickets/open"))
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
         .filter_map(|entry| entry.file_name().into_string().ok())
-        .filter_map(|name| name.get(..4).map(str::to_owned))
+        .filter_map(|name| ticket_file_id(&name).map(str::to_owned))
         .collect()
+}
+
+/// The id of a ticket's file name, `NNNN-….md`, or `None` for another file.
+fn ticket_file_id(name: &str) -> Option<&str> {
+    let (id, rest) = name.split_once('-')?;
+    let is_md = Path::new(rest).extension().is_some_and(|e| e == "md");
+    (id.len() == 4 && id.bytes().all(|b| b.is_ascii_digit()) && is_md).then_some(id)
 }

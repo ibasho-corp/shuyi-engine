@@ -165,6 +165,20 @@ fn the_section_a_pr_adds_adopts_open_tickets_and_older_ones_are_not_asked() {
 }
 
 #[test]
+fn only_a_tickets_file_names_an_open_ticket() {
+    assert_eq!(ticket_file_id("3776-the-hook.md"), Some("3776"));
+    for name in [
+        "3776-notes.txt",
+        "3776.md",
+        "377-x.md",
+        "README.md",
+        "37760-x.md",
+    ] {
+        assert_eq!(ticket_file_id(name), None, "{name}");
+    }
+}
+
+#[test]
 fn a_pr_has_one_row() {
     let twice = moved("fixed: x").replace("| #15 | x |", "| #14 | x |");
     let errors = ledger::check(&twice, PIN_A);
