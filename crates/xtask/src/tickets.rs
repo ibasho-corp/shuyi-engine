@@ -406,9 +406,13 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
                         // and each other file it changes is a fix a row
                         // names (ticket 3772).
                         if let PrKind::CrewPin { from, to } = &kind {
-                            report
-                                .errors
-                                .extend(crate::crew::check_pin_pr(repo_root, from, to, &changed));
+                            report.errors.extend(crate::crew::check_pin_pr(
+                                repo_root,
+                                from,
+                                to,
+                                &changed,
+                                &|path| crate::crew::file_at_base(repo_root, base, path),
+                            ));
                         }
                         report
                             .errors

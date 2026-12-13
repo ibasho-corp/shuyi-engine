@@ -192,46 +192,84 @@ fn a_pin_prs_title_is_the_last_sections_move() {
     assert_ne!(ledger::check_title(BASELINE, "53803847", "92715055"), none);
 }
 
+/// The base as a pin PR's checks read it: the baseline ledger, and the open
+/// ticket 3777.
+fn at_base(path: &str) -> Option<String> {
+    match path {
+        LEDGER => Some(BASELINE.to_owned()),
+        "tickets/open/3777-x.md" => Some(String::new()),
+        _ => None,
+    }
+}
+
 #[test]
 fn a_pin_prs_other_files_are_fixes_its_rows_name() {
     let scratch = std::env::temp_dir().join(format!("xtask-crew-pin-pr-{}", std::process::id()));
     let _ = fs::remove_dir_all(&scratch);
     fs::create_dir_all(scratch.join("docs")).expect("docs");
-    let text = moved("fixed: `crates/xtask/src/tickets/ready.rs` prints the none line alone");
+    let text = moved(
+        "fixed: `crates/xtask/src/tickets/ready.rs` prints the none line alone; adopt → 3777",
+    );
     fs::write(scratch.join(LEDGER), text).expect("ledger");
     let files = |names: &[&str]| names.iter().map(|n| (*n).to_owned()).collect::<Vec<_>>();
-    let named = files(&[
+    let pin_pr = |changed: &[&str]| {
+        check_pin_pr(&scratch, "53803847", "92715055", &files(changed), &at_base)
+    };
+    let none = Vec::<String>::new();
+    let named = [
         PIN,
         "shuyi-crew.ron",
         LEDGER,
         "crates/xtask/src/tickets/ready.rs",
-    ]);
-    assert_eq!(
-        check_pin_pr(&scratch, "53803847", "92715055", &named),
-        Vec::<String>::new()
-    );
-    let errors = check_pin_pr(
-        &scratch,
-        "53803847",
-        "92715055",
-        &files(&[PIN, "crates/a.rs"]),
-    );
+    ];
+    assert_eq!(pin_pr(&named), none);
+    let errors = pin_pr(&[PIN, "crates/a.rs"]);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("`crates/a.rs`"), "{errors:?}");
-    let pin_pr = |changed: &[&str]| check_pin_pr(&scratch, "53803847", "92715055", &files(changed));
     // A path is named whole: `ready.rs` is not `crates/xtask/src/tickets/ready.rs`.
     assert_eq!(pin_pr(&["ready.rs"]).len(), 1);
-    // The ticket a row adopts may be written; another may not.
-    assert_eq!(
-        pin_pr(&["tickets/open/3776-the-hook.md"]),
-        Vec::<String>::new()
-    );
+    // The ticket a row adopts may be written new, as `NNNN-….md`; not
+    // another file of its number, and not an open ticket the base has.
+    assert_eq!(pin_pr(&["tickets/open/3776-the-hook.md"]), none);
+    assert_eq!(pin_pr(&["tickets/open/3776-notes.txt"]).len(), 1);
     assert_eq!(pin_pr(&["tickets/open/3777-x.md"]).len(), 1);
+    assert_eq!(pin_pr(&["tickets/open/3778-y.md"]).len(), 1);
     // Only a decision that opens `fixed:` names a fix.
     let nothing = moved("nothing for the engine: already fixed: `crates/a.rs` upstream");
     fs::write(scratch.join(LEDGER), nothing).expect("ledger");
     assert_eq!(pin_pr(&["crates/a.rs"]).len(), 1);
     let _ = fs::remove_dir_all(&scratch);
+}
+
+#[test]
+fn a_pin_pr_keeps_the_bases_sections_and_moves_from_its_pin() {
+    let none = Vec::<String>::new();
+    let head = moved("fixed: x");
+    assert_eq!(ledger::check_kept(BASELINE, &head), none);
+    assert_eq!(ledger::check_kept("# no section\n", &head), none);
+    // A section of the base rewritten.
+    let rewritten = head.replace("baseline → 53803847", "baseline → 5380384a");
+    assert_ne!(ledger::check_kept(BASELINE, &rewritten), none);
+    // A move from another pin than the base's.
+    let base = moved("fixed: x");
+    let stale = format!(
+        "{BASELINE}\n## 2026-12-21: 53803847 → aaaaaaaa (1 Shuyi Crew PR), #951\n\n| PR | What | Decision |\n| - | - | - |\n| #16 | y | fixed: z |\n"
+    );
+    let errors = ledger::check_kept(&base, &stale);
+    assert!(
+        errors.iter().any(|e| e.contains("a pin PR adds one")),
+        "{errors:?}"
+    );
+    let next = format!(
+        "{base}\n## 2026-12-21: 53803847 → aaaaaaaa (1 Shuyi Crew PR), #951\n\n| PR | What | Decision |\n| - | - | - |\n| #16 | y | fixed: z |\n"
+    );
+    let errors = ledger::check_kept(&base, &next);
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("the base's pin is 92715055")),
+        "{errors:?}"
+    );
 }
 
 #[test]

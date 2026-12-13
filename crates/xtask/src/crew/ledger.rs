@@ -287,6 +287,57 @@ pub fn adopted(text: &str) -> Vec<String> {
     })
 }
 
+/// The errors of a pin PR's ledger `head` against the ledger at its base,
+/// `base`: every section of the base is kept as it was, and one is added,
+/// moving the pin from where the base's last section left it. A base with
+/// no section asks nothing.
+pub fn check_kept(base: &str, head: &str) -> Vec<String> {
+    let (before, _) = parse(base);
+    let (after, _) = parse(head);
+    let Some(last) = before.last() else {
+        return Vec::new();
+    };
+    let same = |a: &Section, b: &Section| {
+        a.from == b.from
+            && a.to == b.to
+            && a.count == b.count
+            && a.rows.len() == b.rows.len()
+            && a.rows
+                .iter()
+                .zip(&b.rows)
+                .all(|(x, y)| x.pr == y.pr && x.decision == y.decision)
+    };
+    let mut errors = Vec::new();
+    if after.len() != before.len() + 1 {
+        errors.push(format!(
+            "the base has {} sections and this has {}: a pin PR adds one",
+            before.len(),
+            after.len()
+        ));
+    }
+    for (old, new) in before.iter().zip(&after) {
+        if !same(old, new) {
+            errors.push(format!(
+                "line {}: the section of the move to {} is not as the base has it: a pin PR \
+                 keeps the sections before it",
+                new.line, old.to
+            ));
+        }
+    }
+    if let Some(added) = after.get(before.len())
+        && added.from.as_deref() != Some(last.to.as_str())
+    {
+        errors.push(format!(
+            "line {}: the move starts from {}, but the base's pin is {}: merge main, and move \
+             from there",
+            added.line,
+            added.from.as_deref().unwrap_or("baseline"),
+            last.to
+        ));
+    }
+    errors
+}
+
 /// The errors of a PR titled `Crew pin: <from> → <to>` against the ledger
 /// `text`: its last section must be that move.
 pub fn check_title(text: &str, from: &str, to: &str) -> Vec<String> {

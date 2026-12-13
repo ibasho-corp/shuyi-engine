@@ -282,8 +282,11 @@ Deviations:
   - A `Crew pin:` PR's files beside the pin, the profile and the ledger
     are each named whole, in backticks, in a row of its section that
     opens `fixed:`, or are a ticket a row adopts; otherwise the ticket
-    lint fails it. The skill lists the move's Shuyi Crew PRs from the
-    comparison itself, not from the issue.
+    lint fails it. An adopted ticket is a new `tickets/open/NNNN-….md`.
+    The ledger keeps the base's sections as they were and adds one move,
+    from the base's pin (read with `git show` at the merge base). The
+    skill lists the move's Shuyi Crew PRs from the comparison itself, not
+    from the issue.
   - The watcher touches only issues the workflow's own token opened, and
     the skill takes a pin's new commit from GitHub's API, not from the
     issue's text.
@@ -305,5 +308,5 @@ pack in `skills/` never names Shuyi Crew (ADR-0214 §2).
 Game: game#1483 (the game runs the Shuyi Crew its engine pin pins).
 No break: `xtask` alone changed in `crates/`.
 
-Size: 1,802 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
+Size: 1,934 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
 Follow-ups: none

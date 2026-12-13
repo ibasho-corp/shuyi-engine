@@ -240,11 +240,19 @@ pub fn check_ledger(root: &Path) -> Vec<String> {
 const PIN_FILES: &[&str] = &[PIN, "shuyi-crew.ron", LEDGER];
 
 /// The errors of a `Crew pin: <from> → <to>` PR on the repository at
-/// `root`, which `changed` these files: the ledger's last section must be
-/// that move, and each file but [`PIN_FILES`] a fix one of its `fixed:`
-/// rows names in backticks, or a ticket one of its rows adopts, so the PR
-/// carries nothing a ticket should.
-pub fn check_pin_pr(root: &Path, from: &str, to: &str, changed: &[String]) -> Vec<String> {
+/// `root`, which `changed` these files; `at_base` reads a file as the base
+/// has it (`None` when it has none). The ledger keeps the base's sections
+/// as they were and adds one, that move, from the base's pin; and each file
+/// but [`PIN_FILES`] is a fix one of its `fixed:` rows names in backticks,
+/// or the ticket a row adopts, new in this PR: the PR carries nothing a
+/// ticket should.
+pub fn check_pin_pr(
+    root: &Path,
+    from: &str,
+    to: &str,
+    changed: &[String],
+    at_base: &dyn Fn(&str) -> Option<String>,
+) -> Vec<String> {
     let text = match fs::read_to_string(root.join(LEDGER)) {
         Ok(text) => text,
         Err(e) => return vec![format!("{LEDGER}: {e}")],
@@ -253,13 +261,26 @@ pub fn check_pin_pr(root: &Path, from: &str, to: &str, changed: &[String]) -> Ve
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
         .collect();
+    if let Some(base) = at_base(LEDGER) {
+        errors.extend(
+            ledger::check_kept(&base, &text)
+                .into_iter()
+                .map(|e| format!("{LEDGER}: {e}")),
+        );
+    }
     let fixed = ledger::fixed_paths(&text);
     let adopted = ledger::adopted(&text);
-    // A ticket an `adopt → NNNN` row names, written in the same PR.
+    // The ticket an `adopt → NNNN` row names, `tickets/open/NNNN-….md`,
+    // written in this PR: an open ticket that was there is edited as any
+    // ticket is, in a ticket-only PR.
     let adopts = |file: &str| {
         file.strip_prefix("tickets/open/")
-            .and_then(|name| name.get(..4))
-            .is_some_and(|id| adopted.iter().any(|a| a == id))
+            .filter(|name| {
+                !name.contains('/') && Path::new(name).extension().is_some_and(|e| e == "md")
+            })
+            .and_then(|name| name.split_once('-'))
+            .is_some_and(|(id, _)| adopted.iter().any(|a| a == id))
+            && at_base(file).is_none()
     };
     for file in changed {
         if !PIN_FILES.contains(&file.as_str())
@@ -274,6 +295,23 @@ pub fn check_pin_pr(root: &Path, from: &str, to: &str, changed: &[String]) -> Ve
         }
     }
     errors
+}
+
+/// The text of `path` at the merge base of `base` (by default
+/// `origin/main`) and `HEAD`, or `None` when the base has no such file or
+/// git can't say.
+pub fn file_at_base(root: &Path, base: Option<&str>, path: &str) -> Option<String> {
+    let git = |args: &[&str]| {
+        Command::new("git")
+            .args(args)
+            .current_dir(root)
+            .output()
+            .ok()
+            .filter(|out| out.status.success())
+            .map(|out| String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let merge_base = git(&["merge-base", base.unwrap_or("origin/main"), "HEAD"])?;
+    git(&["show", &format!("{}:{path}", merge_base.trim())])
 }
 
 /// The ids of every ticket, open or done: the first four characters of each
