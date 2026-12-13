@@ -379,8 +379,9 @@ A quest ("bring the mayor's letter to the smith") is objectives over the
 story's variables: a scene sets one with `@set`, and a quest that tests
 it starts, or an objective is done. The quest counts nothing itself.
 The rules keep a `QuestLog` (`shuyi::core::prelude`) beside the
-`StoryState`, and call `log.update(&quests, &story)` after anything
-that changes the story (a scene's changes applied, a sequence's `run`):
+`StoryState`, and call `log.update(&quests, &story)` when a game
+starts or loads, and after anything that changes the story (a scene's
+changes applied, a sequence's `run`):
 it gives back each `QuestEvent` once. A worked quest,
 and what to do with its events, is in
 [references/quests.md](references/quests.md).
