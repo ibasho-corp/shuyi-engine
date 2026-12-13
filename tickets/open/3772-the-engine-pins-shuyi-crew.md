@@ -92,9 +92,10 @@ Until the secret exists, the status job prints a notice and passes, as
   or the profile. The pin lags Shuyi Crew's head on purpose (Nick,
   2026-12-12: "game on crew v1 engine on crew v50 crew on v100 at
   head"), so this job is also what catches an engine PR that breaks a
-  ticket command the pinned Shuyi Crew reads: the PR keeps the old
-  version answerable (3770's `--schema`), or moves the pin to a Shuyi
-  Crew that reads the new one, in the same PR.
+  ticket command the pinned Shuyi Crew reads: the PR moves the pin, in
+  the same PR, to a Shuyi Crew commit that reads the new version (3770),
+  which Shuyi Crew lands first (it may read both while the engine's
+  `main` is on the old one).
 - **The watcher**, `.github/workflows/crew-watch.yml`: hourly (the
   backstop) and by `workflow_dispatch` with a `crew_sha` input, which
   Shuyi Crew's release workflow sends (crew#0006). With
