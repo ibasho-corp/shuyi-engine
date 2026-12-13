@@ -67,6 +67,12 @@
                 // 2117: the eight directions of a square grid, the four of `Dir`
                 // and the four diagonals between them; a square has no others.
                 "shuyi_core::Dir8", "shuyi_core::grid::Dir8", "shuyi_core::prelude::Dir8",
+
+                // A dead-end check's answer (ticket 2171): every reachable
+                // state was made and none is a dead end, one was proven, or
+                // a limit cut the search with none proven. A search answers
+                // one of the three; there is no fourth.
+                "shuyi_core::Liveness", "shuyi_core::prelude::Liveness", "shuyi_core::search::Liveness",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
