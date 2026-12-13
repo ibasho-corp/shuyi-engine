@@ -12,7 +12,7 @@ repository.workspace = true
 # in `API_CRATES` (crates/xtask/src/api.rs), which a test holds this
 # list to (ticket 2872). `--cfg docsrs` labels each item with them.
 [package.metadata.docs.rs]
-features = ["testing", "commit-reveal", "debug"]
+features = ["testing", "commit-reveal", "debug", "fuzz"]
 rustdoc-args = ["--cfg", "docsrs"]
 targets = ["x86_64-unknown-linux-gnu"]
 
