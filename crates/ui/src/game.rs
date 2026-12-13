@@ -1227,15 +1227,19 @@ fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
 }
 
-/// The keys `events` let go, in order ([`FrameInput::released_keys`]).
+/// The keys `events` let go and leave up, in order
+/// ([`FrameInput::released_keys`]): one let go and pressed again later in
+/// the frame ends it held, so it is not among them.
 fn released_keys(events: &[RawInputEvent]) -> Vec<Key> {
-    events
-        .iter()
-        .filter_map(|event| match *event {
-            RawInputEvent::Up(key) => Some(key),
-            _ => None,
-        })
-        .collect()
+    let mut up = Vec::new();
+    for event in events {
+        match *event {
+            RawInputEvent::Up(key) => up.push(key),
+            RawInputEvent::Down(chord) => up.retain(|&key| key != chord.key),
+            _ => {}
+        }
+    }
+    up
 }
 
 fn is_pace_action<A: ActionSet>(action: A) -> bool {

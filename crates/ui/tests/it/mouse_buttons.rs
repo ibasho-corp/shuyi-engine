@@ -115,6 +115,30 @@ fn a_bare_shift_goes_in_a_slot_when_let_go_alone() {
 }
 
 #[test]
+fn shift_let_go_and_pressed_again_in_one_frame_still_waits_for_its_key() {
+    let mut h = lobby();
+    h.click_text("Key bindings");
+    h.keys("f");
+    shift_down(&mut h);
+    h.frame(
+        &[
+            shuyi_ui::RawInputEvent::Up(Key::Shift),
+            shuyi_ui::RawInputEvent::Down(Chord::plain(Key::Shift)),
+        ],
+        0.016,
+    );
+    assert!(
+        !slot_names(&h).contains(&"Shift".to_owned()),
+        "Shift is down again"
+    );
+    h.keys("Shift+z");
+    shift_up(&mut h);
+    let names = slot_names(&h);
+    assert!(names.iter().any(|n| n == "Shift+z"), "{names:?}");
+    assert!(!names.iter().any(|n| n == "Shift"), "{names:?}");
+}
+
+#[test]
 fn shift_down_then_a_key_then_shift_up_takes_the_shifted_key() {
     let mut h = lobby();
     h.click_text("Key bindings");

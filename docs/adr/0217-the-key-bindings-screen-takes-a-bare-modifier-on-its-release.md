@@ -27,8 +27,11 @@ a modifier tapped alone from one held for the next key.
 1. **`FrameInput` carries the keys let go this frame:**
    `released_keys()`, a `Vec<Key>` in order, set by
    `with_released_keys` beside `with_buttons`. `Game::frame` fills it
-   from `RawInputEvent::Up`. Like `pressed_chords`, it is for the key
-   bindings screen; anything else reacts to `released()` actions.
+   from `RawInputEvent::Up`, leaving out a key pressed again later in the
+   frame: it ends the frame held, so a modifier let go and pressed again
+   stays pending, never bound while still down. Like `pressed_chords`,
+   it is for the key bindings screen; anything else reacts to
+   `released()` actions.
 2. **While capturing, a modifier that goes down waits.** Only a press
    the screen saw while capturing counts: one held as the capture began
    is not taken on its release.

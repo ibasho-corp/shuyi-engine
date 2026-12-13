@@ -34,7 +34,7 @@ pub struct FrameInput<A: ActionSet> {
     pressed: Vec<Chord>,
     /// The characters typed this frame, in order.
     text: Vec<char>,
-    /// The keys let go this frame, in order.
+    /// The keys let go this frame and still up at its end, in order.
     keys_up: Vec<Key>,
     /// Whether a controller button went down this frame.
     pad: bool,
@@ -212,10 +212,11 @@ impl<A: ActionSet> FrameInput<A> {
         self
     }
 
-    /// The keys let go this frame (bound or not; mouse buttons and
-    /// modifiers included), for the Key bindings screen, which takes a
-    /// bare modifier into a slot on its release (ADR-0217). Anything else
-    /// reacts to [`released`](Self::released).
+    /// The keys let go this frame and still up at its end (bound or not;
+    /// mouse buttons and modifiers included): a key let go and pressed
+    /// again within the frame is not among them. For the Key bindings
+    /// screen, which takes a bare modifier into a slot on its release
+    /// (ADR-0217). Anything else reacts to [`released`](Self::released).
     pub fn released_keys(&self) -> &[Key] {
         &self.keys_up
     }
