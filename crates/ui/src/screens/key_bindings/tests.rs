@@ -1601,3 +1601,89 @@ fn the_games_hook_frames_the_key_bindings_panel_by_its_kind() {
     let kind = crate::toy::kind_tile(crate::frame::draw::PanelKind::KeyBindings);
     assert_eq!(crate::toy::framed_tiles(&buf), [kind].into());
 }
+
+/// A frame where `keys` were let go.
+fn let_go(keys: &[&str]) -> FrameInput {
+    act(&[]).with_released_keys(keys.iter().map(|k| chord(k).key).collect())
+}
+
+#[test]
+fn a_bare_modifier_goes_in_the_slot_when_let_go_alone() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    assert!(s.is_capturing(), "waiting for the key it may shift");
+    // Another key let go meanwhile changes nothing.
+    s.update(&mut c, &let_go(&["g"]));
+    assert!(s.is_capturing());
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Shift")));
+}
+
+#[test]
+fn a_modifier_tapped_within_one_frame_goes_in_the_slot() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Ctrl").with_released_keys(vec![Key::Ctrl]));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Ctrl")));
+}
+
+#[test]
+fn a_key_after_the_modifier_is_captured_and_drops_it() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    s.update(&mut c, &press("Shift+z"));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Shift+z")));
+    // Ctrl then z puts plain z in the slot: a chord has only Shift.
+    focus_on(&mut s, &mut c, CursorUp, 1);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Ctrl"));
+    s.update(&mut c, &press("z"));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[1], Some(chord("z")));
+    // Its release after the capture ends binds nothing more.
+    let after = s.bindings().clone();
+    s.update(&mut c, &let_go(&["Ctrl"]));
+    assert_eq!(s.bindings(), &after);
+}
+
+#[test]
+fn a_key_down_in_the_frame_the_modifier_is_let_go_wins() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Alt"));
+    s.update(&mut c, &press("g").with_released_keys(vec![Key::Alt]));
+    assert!(!s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("g")));
+}
+
+#[test]
+fn a_second_modifier_drops_the_first() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    s.update(&mut c, &press("Ctrl"));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(s.is_capturing(), "Ctrl went down after Shift");
+    s.update(&mut c, &let_go(&["Ctrl"]));
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Ctrl")));
+}
+
+#[test]
+fn a_modifier_held_before_the_capture_is_not_taken_on_its_release() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &press("Shift"));
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(s.is_capturing());
+}

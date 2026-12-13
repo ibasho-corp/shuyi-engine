@@ -792,6 +792,7 @@ impl<G: GameData> Game<G> {
                 .with_presses(downs, ups)
                 .with_typing(pressed, text)
                 .with_buttons(buttons_down, buttons_up)
+                .with_released_keys(released_keys(events))
                 .with_pad(from_pad)
                 .with_ticks(ticks)
                 .with_resumed(resumed)
@@ -1224,6 +1225,17 @@ const CRANK_HINT_ENGLISH: &str = "Unfold the crank to go on";
 /// and no modifier alone (ADR-0213), which never open the first-key screen.
 fn types(event: &RawInputEvent) -> bool {
     matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
+}
+
+/// The keys `events` let go, in order ([`FrameInput::released_keys`]).
+fn released_keys(events: &[RawInputEvent]) -> Vec<Key> {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            RawInputEvent::Up(key) => Some(key),
+            _ => None,
+        })
+        .collect()
 }
 
 fn is_pace_action<A: ActionSet>(action: A) -> bool {

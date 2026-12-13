@@ -10,7 +10,7 @@
 
 use super::pointer::PointerInput;
 use crate::prelude::*;
-use shuyi_assets::keymap::{ActionSet, Button, Chord};
+use shuyi_assets::keymap::{ActionSet, Button, Chord, Key};
 
 /// `dt` as seconds that can pass: itself when finite and at least 0, else
 /// 0 (a NaN, an infinity or a negative frame time is a platform's
@@ -34,6 +34,8 @@ pub struct FrameInput<A: ActionSet> {
     pressed: Vec<Chord>,
     /// The characters typed this frame, in order.
     text: Vec<char>,
+    /// The keys let go this frame, in order.
+    keys_up: Vec<Key>,
     /// Whether a controller button went down this frame.
     pad: bool,
     /// The controller buttons that went down this frame, in order.
@@ -78,6 +80,7 @@ impl<A: ActionSet> FrameInput<A> {
             held,
             pressed: Vec::new(),
             text: Vec::new(),
+            keys_up: Vec::new(),
             pad: false,
             buttons_down: Vec::new(),
             buttons_up: Vec::new(),
@@ -199,6 +202,22 @@ impl<A: ActionSet> FrameInput<A> {
         self.buttons_down = down;
         self.buttons_up = up;
         self
+    }
+
+    /// The same input with the keys let go this frame, in order (the
+    /// platform's `RawInputEvent::Up`).
+    #[must_use]
+    pub fn with_released_keys(mut self, up: Vec<Key>) -> Self {
+        self.keys_up = up;
+        self
+    }
+
+    /// The keys let go this frame (bound or not; mouse buttons and
+    /// modifiers included), for the Key bindings screen, which takes a
+    /// bare modifier into a slot on its release (ADR-0217). Anything else
+    /// reacts to [`released`](Self::released).
+    pub fn released_keys(&self) -> &[Key] {
+        &self.keys_up
     }
 
     /// The delta time: seconds since the previous frame, always finite and

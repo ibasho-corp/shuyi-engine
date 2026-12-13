@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["2415"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2420 — Capture a bare modifier on its release
@@ -68,13 +68,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] On the key bindings screen, Confirm on a slot, then Shift pressed
+- [x] On the key bindings screen, Confirm on a slot, then Shift pressed
   and let go alone, puts `Shift` in the slot (a Harness test).
-- [ ] Confirm, Shift down, `z`, Shift up still puts `Shift+z` in it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] Confirm, Shift down, `z`, Shift up still puts `Shift+z` in it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -85,4 +85,25 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `FrameInput` gains `released_keys()` and its builder
+  `with_released_keys`, filled by `Game::frame` from
+  `RawInputEvent::Up`.
+- The key bindings screen keeps a modifier pressed while capturing
+  pending, and binds it plainly when it is let go with no key or modifier
+  down after it (a tap within one frame included). A key after it is
+  captured as before and drops it; a second modifier takes its place.
+- ADR-0217 amends ADR-0213 §6. The book's *Rebinding* has the sentence.
+- Unit tests in `key_bindings/tests.rs` (six); the Harness test that
+  said a bare Shift never goes in a slot is now the two criteria's tests
+  in `tests/it/mouse_buttons.rs`.
+- Game search: `gh search code --repo ibasho-corp/visions-of-shuyi
+  'KeyBindingsScreen'` and `'pressed_chords'`: the game opens the
+  engine's screen and reads no released key itself, so its players see
+  the new capture (the `Behaviour:` line) and nothing breaks.
+
+Follow-ups: none
+Behaviour: shuyi-ui: on the key bindings screen, a bare Shift, Ctrl or Alt let go with no key or modifier pressed after it goes in the slot (before, it never did)
+Book: the *Rebinding* section of `site/content/learn/book/actions.md` says a bare modifier goes in a slot when let go alone
+Skills: none, no schema, template, format or problem code changed, and `shuyi-input`'s rebinding paragraph names no capture rule
+Guides: none, no new direction, module or move
+Coordinated: 12 sessions told (no overlap reported)

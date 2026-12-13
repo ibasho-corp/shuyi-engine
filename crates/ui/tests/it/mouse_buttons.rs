@@ -1,8 +1,9 @@
 //! The mouse's other buttons and the modifiers held on a click, through
 //! the Harness (ticket 2415, ADR-0213): a right click acts as the action a
 //! keymap binds `MouseRight` to, the key bindings screen names it and
-//! takes it, a click keeps the actions held as it went down, and neither a
-//! mouse button nor a modifier alone opens the first-key screen.
+//! takes it, and takes a bare Shift let go alone (ticket 2420), a click
+//! keeps the actions held as it went down, and neither a mouse button nor
+//! a modifier alone opens the first-key screen.
 
 use shuyi_platform::harness::Harness;
 use shuyi_ui::input::{Chord, Key};
@@ -84,22 +85,46 @@ fn the_key_bindings_screen_takes_a_right_click_into_a_slot() {
     assert!(names.iter().any(|n| n == "MouseRight"), "{names:?}");
 }
 
-#[test]
-fn a_bare_modifier_never_goes_in_a_slot_but_shifts_the_key_after_it() {
-    let mut h = lobby();
-    h.click_text("Key bindings");
-    h.keys("f");
+/// Shift goes down on the key bindings screen, capturing.
+fn shift_down(h: &mut Harness<Toy>) {
     h.frame(
         &[shuyi_ui::RawInputEvent::Down(Chord::plain(Key::Shift))],
         0.016,
     );
+}
+
+/// Shift is let go.
+fn shift_up(h: &mut Harness<Toy>) {
+    h.frame(&[shuyi_ui::RawInputEvent::Up(Key::Shift)], 0.016);
+}
+
+#[test]
+fn a_bare_shift_goes_in_a_slot_when_let_go_alone() {
+    let mut h = lobby();
+    h.click_text("Key bindings");
+    assert!(!slot_names(&h).contains(&"Shift".to_owned()));
+    h.keys("f");
+    shift_down(&mut h);
     assert!(
         !slot_names(&h).contains(&"Shift".to_owned()),
-        "still capturing"
+        "still capturing while it is down"
     );
+    shift_up(&mut h);
+    let names = slot_names(&h);
+    assert!(names.iter().any(|n| n == "Shift"), "{names:?}");
+}
+
+#[test]
+fn shift_down_then_a_key_then_shift_up_takes_the_shifted_key() {
+    let mut h = lobby();
+    h.click_text("Key bindings");
+    h.keys("f");
+    shift_down(&mut h);
     h.keys("Shift+z");
+    shift_up(&mut h);
     let names = slot_names(&h);
     assert!(names.iter().any(|n| n == "Shift+z"), "{names:?}");
+    assert!(!names.iter().any(|n| n == "Shift"), "{names:?}");
 }
 
 #[test]

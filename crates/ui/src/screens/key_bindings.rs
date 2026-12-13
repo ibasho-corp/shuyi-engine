@@ -4,6 +4,9 @@
 //! the two. Confirm on a slot captures the next key or button pressed into
 //! it; one taken from another slot moves; leaving is blocked while a
 //! required action has no key or no button; Restore defaults asks first.
+//! A bare Shift, Ctrl or Alt goes in the slot when it is let go with no
+//! key or modifier down after it; a key after it is captured instead
+//! (ADR-0217).
 //!
 //! The screen edits a copy of the layout's [`LayoutBindings`] and of the
 //! [`PadBindings`] and hands them to [`Ctx`] when it closes, so it is steered
@@ -24,7 +27,8 @@
 //! only that every required action has a button.
 //!
 //! Capture is the one place that reads raw key presses
-//! ([`FrameInput::pressed_chords`]) and raw button presses
+//! ([`FrameInput::pressed_chords`]), the keys let go
+//! ([`FrameInput::released_keys`]) and raw button presses
 //! ([`FrameInput::pressed_buttons`]); which keys back out or clear a slot is
 //! asked of `input` ([`is_capture_abort`], [`is_clear_slot`]), and a
 //! button's name of [`PadKind::button_name`], never named here.
@@ -58,7 +62,7 @@ pub use view::{
 
 use core::fmt;
 
-use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Layout, SLOTS, UiAction};
+use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Key, Layout, SLOTS, UiAction};
 
 use super::layout_picker;
 use crate::audio::MenuSound;
@@ -275,6 +279,9 @@ pub struct KeyBindingsScreen<G: GameData> {
     /// the slot (or held to back out) may be one under the opened-with
     /// keymap, still down and repeating.
     await_release: bool,
+    /// A modifier that went down while capturing with no key or modifier
+    /// down after it: let go so, it goes in the slot (ADR-0217).
+    modifier: Option<Chord>,
 }
 
 impl<G: GameData> fmt::Debug for KeyBindingsScreen<G> {
@@ -313,6 +320,7 @@ impl<G: GameData> Clone for KeyBindingsScreen<G> {
             moved: self.moved,
             restoring: self.restoring.clone(),
             await_release: self.await_release,
+            modifier: self.modifier,
         }
     }
 }
@@ -353,6 +361,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             moved: None,
             restoring: None,
             await_release: false,
+            modifier: None,
         }
     }
 
@@ -756,6 +765,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
     fn end_capture(&mut self) {
         self.capturing = false;
         self.held = None;
+        self.modifier = None;
         self.message = None;
     }
 
@@ -769,8 +779,10 @@ impl<G: GameData> KeyBindingsScreen<G> {
 
     /// A key pressed while capturing. Returns whether capturing ended.
     fn capture(&mut self, ctx: &mut Ctx<G>, chord: Chord) -> bool {
-        // A modifier goes down before the key it shifts: waiting for that
-        // key, it is never taken alone (ticket 2420 takes it on release).
+        // A modifier goes down before the key it shifts: it waits, and
+        // goes in the slot only when let go with nothing down after it
+        // (`capture_modifier`). Any key after it drops it.
+        self.modifier = chord.key.is_modifier().then_some(chord);
         if is_clear_slot(chord) || chord.key.is_modifier() {
             return false;
         }
@@ -778,6 +790,27 @@ impl<G: GameData> KeyBindingsScreen<G> {
             self.abort_capture(ctx);
             return true;
         }
+        self.take(ctx, chord)
+    }
+
+    /// The waiting modifier, let go this frame (`released`) with no key or
+    /// modifier down after it, goes in the slot. Returns whether capturing
+    /// ended.
+    fn capture_modifier(&mut self, ctx: &mut Ctx<G>, released: &[Key]) -> bool {
+        match self.modifier {
+            // A modifier always goes down plain (ADR-0213 §3): the chord
+            // pressed is the one to bind.
+            Some(chord) if released.contains(&chord.key) => {
+                self.modifier = None;
+                self.take(ctx, chord)
+            }
+            _ => false,
+        }
+    }
+
+    /// `chord` goes in the focused slot of the keyboard side. Returns
+    /// whether capturing ended.
+    fn take(&mut self, ctx: &mut Ctx<G>, chord: Chord) -> bool {
         let Some((action, slot)) = self.focus() else {
             self.end_capture();
             return true;
@@ -1062,7 +1095,9 @@ impl<G: GameData> Screen<G> for KeyBindingsScreen<G> {
         if self.capturing {
             // This frame's actions and repeats are ignored: the key or
             // button is for the slot.
-            if !input.pressed_chords().iter().any(|&c| self.capture(ctx, c)) {
+            if !input.pressed_chords().iter().any(|&c| self.capture(ctx, c))
+                && !self.capture_modifier(ctx, input.released_keys())
+            {
                 self.capture_buttons(ctx, input);
             }
             if !self.capturing {
