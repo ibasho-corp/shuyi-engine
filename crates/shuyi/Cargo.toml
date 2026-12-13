@@ -95,7 +95,7 @@ script = ["std", "dep:shuyi-script"]
 # 5,411,928 to 7,100,368), and about 18 KB to its web build's `.wasm`
 # (+18,215 bytes before wasm-opt, ticket 1142), where it is the browser's
 # own WebSocket.
-net = ["std", "dep:shuyi-net", "shuyi-app?/net"]
+net = ["std", "dep:shuyi-net", "shuyi-net/debug", "shuyi-app?/net"]
 # `shuyi-procgen` (ADR-0185): maps made from a seed, noise in integers; a
 # library the rules call, so no `Module`. It builds without `std`.
 procgen = ["dep:shuyi-procgen"]

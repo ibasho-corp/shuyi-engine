@@ -1,0 +1,410 @@
+//! The turn exchange: lockstep without the rules.
+
+use std::collections::BTreeMap;
+
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use shuyi_core::StateHash;
+
+use super::wire::Message;
+use super::{Broken, Desync, Hello, Parted, Played, Seat, Setup, Stop};
+use crate::transport::{Channel, NetEvent, PeerId, SendError, Transport};
+
+/// The most turns a peer's message may run ahead of the next one this end
+/// plays: one further is [`Broken::OutOfRange`], so what waits stays
+/// bounded.
+pub const MAX_AHEAD: u32 = 1_024;
+
+/// Lockstep's turn exchange, which knows no rules: it greets each peer and
+/// checks its [`Hello`], numbers the commands played in one order, holds
+/// a peer's turns until they are next, compares the hashes, catches a
+/// peer up from the history, and stops at a desync.
+///
+/// [`LockstepSession`](super::LockstepSession) drives it over a game's
+/// `TurnRules`; a driver of another kind of turn (a tick game's command
+/// turns) drives it the same way:
+///
+/// 1. hand it each [`NetEvent`] of the transport ([`handle`](Self::handle));
+/// 2. take each turn that is next ([`next`](Self::next)), apply it, and
+///    hand back the hash after it ([`confirm`](Self::confirm)), or why it
+///    couldn't be applied ([`part`](Self::part));
+/// 3. play this end's own turns with [`play`](Self::play).
+///
+/// ```
+/// use shuyi_core::{ContentHash, Made, StateHash};
+/// use shuyi_net::lockstep::{Exchange, Played, Seat, Setup};
+/// use shuyi_net::{MemoryNetwork, Transport};
+///
+/// let setup = Setup::new(Made::new("demo 1", ContentHash(0)), 1);
+/// let mut net = MemoryNetwork::new();
+/// let (mut a, mut b) = (net.endpoint(), net.endpoint());
+/// let mut ours: Exchange<String> = Exchange::new(setup.clone(), StateHash(0));
+/// let mut theirs: Exchange<String> = Exchange::new(setup.with_seat(Seat(1)), StateHash(0));
+/// net.connect(a.id(), b.id());
+/// for _ in 0..2 {
+///     net.step();
+///     a.poll().into_iter().for_each(|e| ours.handle(&mut a, e));
+///     b.poll().into_iter().for_each(|e| theirs.handle(&mut b, e));
+/// }
+/// assert!(ours.ready() && theirs.ready());
+///
+/// ours.play(&mut a, Played::new(Seat(0), "e4".to_owned(), StateHash(1)));
+/// net.step();
+/// b.poll().into_iter().for_each(|e| theirs.handle(&mut b, e));
+/// let (from, turn) = theirs.next().expect("turn 1 came");
+/// assert_eq!((from, turn.command.as_str()), (a.id(), "e4"));
+/// theirs.confirm(&mut b, from, turn, StateHash(1)); // the same hash
+/// assert_eq!(theirs.hashes(), ours.hashes());
+/// ```
+#[derive(Debug, Clone)]
+pub struct Exchange<C> {
+    setup: Setup,
+    /// Each linked peer, and its seat once its hello passed.
+    peers: BTreeMap<PeerId, Option<Seat>>,
+    /// The commands played here, in order.
+    played: Vec<Played<C>>,
+    /// The state's hash before the first command and after each, here.
+    hashes: Vec<StateHash>,
+    /// The turns come and not yet played, each with the peer that sent it.
+    ahead: BTreeMap<u32, (PeerId, Played<C>)>,
+    stop: Option<Stop<C>>,
+}
+
+impl<C> Exchange<C>
+where
+    C: Serialize + DeserializeOwned + Clone,
+{
+    /// The exchange of an end of `setup`, whose state's hash before any
+    /// command is `start`.
+    pub fn new(setup: Setup, start: StateHash) -> Self {
+        Self {
+            setup,
+            peers: BTreeMap::new(),
+            played: Vec::new(),
+            hashes: vec![start],
+            ahead: BTreeMap::new(),
+            stop: None,
+        }
+    }
+
+    /// What this end plays.
+    pub fn setup(&self) -> &Setup {
+        &self.setup
+    }
+
+    /// How many commands have been played here.
+    pub fn turn(&self) -> u32 {
+        u32::try_from(self.played.len()).unwrap_or(u32::MAX)
+    }
+
+    /// The commands played here, in order.
+    pub fn played(&self) -> &[Played<C>] {
+        &self.played
+    }
+
+    /// The state's hash before the first command and after each, here:
+    /// one more than the commands, as `replay::turns` gives them.
+    pub fn hashes(&self) -> &[StateHash] {
+        &self.hashes
+    }
+
+    /// Why it stopped, once it has.
+    pub fn stop(&self) -> Option<&Stop<C>> {
+        self.stop.as_ref()
+    }
+
+    /// Each peer whose hello passed, with its seat, by id.
+    pub fn peers(&self) -> Vec<(PeerId, Seat)> {
+        self.peers
+            .iter()
+            .filter_map(|(peer, seat)| seat.map(|seat| (*peer, seat)))
+            .collect()
+    }
+
+    /// Whether every other seat of the match has a peer whose hello
+    /// passed.
+    pub fn ready(&self) -> bool {
+        let seated = self.peers.values().flatten().count();
+        seated + 1 >= usize::from(self.setup.seats())
+    }
+
+    /// What this end says first on a link, now.
+    pub fn hello(&self) -> Hello {
+        Hello::new(&self.setup, self.turn(), self.last_hash())
+    }
+
+    /// Takes one event of the transport's: greets a peer that connected,
+    /// forgets one gone, and reads a message (a hello, a turn, a desync
+    /// told). Does nothing once stopped.
+    pub fn handle<T: Transport + ?Sized>(&mut self, transport: &mut T, event: NetEvent) {
+        if self.stop.is_some() {
+            return;
+        }
+        match event {
+            NetEvent::Connected(peer) => {
+                self.peers.insert(peer, None);
+                let hello = Message::<C>::Hello(self.hello());
+                self.send(transport, peer, &hello);
+            }
+            NetEvent::Disconnected { peer, .. } => {
+                self.peers.remove(&peer);
+            }
+            NetEvent::Message { peer, bytes, .. } => self.receive(transport, peer, &bytes),
+        }
+    }
+
+    /// The next turn to play, with the peer that sent it, once it has
+    /// come. Its caller applies it, then calls [`confirm`](Self::confirm)
+    /// or [`part`](Self::part). `None` once stopped.
+    pub fn next(&mut self) -> Option<(PeerId, Played<C>)> {
+        if self.stop.is_some() {
+            return None;
+        }
+        let next = self.turn().checked_add(1)?;
+        self.ahead.remove(&next)
+    }
+
+    /// Records the turn [`next`](Self::next) gave, applied here to a state
+    /// of hash `ours`; a hash other than the peer's stops at a desync.
+    pub fn confirm<T: Transport + ?Sized>(
+        &mut self,
+        transport: &mut T,
+        peer: PeerId,
+        played: Played<C>,
+        ours: StateHash,
+    ) {
+        let theirs = played.hash;
+        let command = (ours != theirs).then(|| played.command.clone());
+        self.played.push(Played::new(played.seat, played.command, ours));
+        self.hashes.push(ours);
+        if let Some(command) = command {
+            let turn = self.turn();
+            let parted = Parted::Hashes { ours, theirs };
+            self.desync(transport, peer, turn, Some(command), parted);
+        }
+    }
+
+    /// Stops at a desync: the turn [`next`](Self::next) gave couldn't be
+    /// applied here, as `parted` says. It isn't recorded.
+    pub fn part<T: Transport + ?Sized>(
+        &mut self,
+        transport: &mut T,
+        peer: PeerId,
+        played: Played<C>,
+        parted: Parted,
+    ) {
+        let turn = self.turn().saturating_add(1);
+        self.desync(transport, peer, turn, Some(played.command), parted);
+    }
+
+    /// Plays this end's own turn, applied here to a state of hash
+    /// `played.hash`: records it and sends it to every peer whose hello
+    /// passed (a peer that comes later is caught up). A peer's turn of the
+    /// same number with another result stops at a desync. Does nothing
+    /// once stopped.
+    pub fn play<T: Transport + ?Sized>(&mut self, transport: &mut T, played: Played<C>) {
+        if self.stop.is_some() {
+            return;
+        }
+        let ours = played.hash;
+        self.played.push(played.clone());
+        self.hashes.push(ours);
+        let turn = self.turn();
+        if let Some((peer, theirs)) = self.ahead.remove(&turn)
+            && (theirs.hash != ours || theirs.seat != played.seat)
+        {
+            let parted = Parted::Hashes {
+                ours,
+                theirs: theirs.hash,
+            };
+            self.desync(transport, peer, turn, Some(played.command), parted);
+            return;
+        }
+        self.broadcast(transport, &Message::Turn { turn, played });
+    }
+
+    /// Stops with `stop`, unless already stopped: nothing more is sent or
+    /// played.
+    pub fn halt(&mut self, stop: Stop<C>) {
+        self.stop.get_or_insert(stop);
+    }
+
+    /// Reads one message of `peer`'s.
+    fn receive<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, bytes: &[u8]) {
+        let message = match Message::<C>::decode(bytes) {
+            Ok(message) => message,
+            Err(error) => return self.broken(transport, peer, Broken::Wire(error)),
+        };
+        self.peers.entry(peer).or_insert(None);
+        match message {
+            Message::Hello(hello) => self.greet(transport, peer, &hello),
+            Message::Turn { turn, played } => self.take(transport, peer, turn, played),
+            Message::Parted { turn } => {
+                let command = self.command_at(turn);
+                self.halt(Stop::Desync(Desync {
+                    turn,
+                    command,
+                    peer,
+                    parted: Parted::Told,
+                }));
+            }
+        }
+    }
+
+    /// Checks `peer`'s hello: refused, it stops. Passed, the peer takes its
+    /// seat (from a peer gone that held it, whose link is closed), its
+    /// record is checked against this one where both have played, and it
+    /// is sent every command it lacks.
+    fn greet<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, hello: &Hello) {
+        if let Err(why) = self.setup.check(hello) {
+            self.peers.remove(&peer);
+            transport.disconnect(peer);
+            return self.halt(Stop::Refused { peer, why });
+        }
+        let stale: Vec<PeerId> = self
+            .peers
+            .iter()
+            .filter(|(other, seat)| **other != peer && **seat == Some(hello.seat))
+            .map(|(other, _)| *other)
+            .collect();
+        for old in stale {
+            self.peers.remove(&old);
+            transport.disconnect(old);
+        }
+        self.peers.insert(peer, Some(hello.seat));
+        // A peer further on sends this end what it lacks, when it reads
+        // this end's hello.
+        let Some(&ours) = self.hashes.get(index(hello.have)) else {
+            return;
+        };
+        if ours != hello.hash {
+            let command = self.command_at(hello.have);
+            let parted = Parted::Hashes {
+                ours,
+                theirs: hello.hash,
+            };
+            return self.desync(transport, peer, hello.have, command, parted);
+        }
+        for turn in hello.have.saturating_add(1)..=self.turn() {
+            let played = self.played[index(turn) - 1].clone();
+            if !self.send(transport, peer, &Message::Turn { turn, played }) {
+                return;
+            }
+        }
+    }
+
+    /// Takes `peer`'s turn `turn`: one played here already must agree with
+    /// this end's hash; a later one waits for its turn. One from a peer
+    /// whose hello hasn't passed is dropped: a peer that came back on a
+    /// link it took for the old one sends before its hello, and the
+    /// catch-up after the handshake sends it again.
+    fn take<T: Transport + ?Sized>(
+        &mut self,
+        transport: &mut T,
+        peer: PeerId,
+        turn: u32,
+        played: Played<C>,
+    ) {
+        if !matches!(self.peers.get(&peer), Some(Some(_))) {
+            return;
+        }
+        let next = self.turn().saturating_add(1);
+        if turn == 0 || turn.saturating_sub(next) >= MAX_AHEAD {
+            return self.broken(transport, peer, Broken::OutOfRange { turn });
+        }
+        if turn < next {
+            let ours = self.hashes[index(turn)];
+            if ours != played.hash {
+                let parted = Parted::Hashes {
+                    ours,
+                    theirs: played.hash,
+                };
+                self.desync(transport, peer, turn, Some(played.command), parted);
+            }
+            return;
+        }
+        match self.ahead.get(&turn) {
+            Some((_, held)) if held.hash != played.hash || held.seat != played.seat => {
+                let parted = Parted::Hashes {
+                    ours: held.hash,
+                    theirs: played.hash,
+                };
+                self.desync(transport, peer, turn, Some(played.command), parted);
+            }
+            Some(_) => {}
+            None => {
+                self.ahead.insert(turn, (peer, played));
+            }
+        }
+    }
+
+    /// Stops at a desync with `peer` at `turn`, and tells every peer.
+    fn desync<T: Transport + ?Sized>(
+        &mut self,
+        transport: &mut T,
+        peer: PeerId,
+        turn: u32,
+        command: Option<C>,
+        parted: Parted,
+    ) {
+        self.broadcast(transport, &Message::Parted { turn });
+        self.halt(Stop::Desync(Desync {
+            turn,
+            command,
+            peer,
+            parted,
+        }));
+    }
+
+    /// Stops: `peer` broke the protocol, and its link is closed.
+    fn broken<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, why: Broken) {
+        self.peers.remove(&peer);
+        transport.disconnect(peer);
+        self.halt(Stop::Broken { peer, why });
+    }
+
+    /// Sends `message` to every peer whose hello passed.
+    fn broadcast<T: Transport + ?Sized>(&mut self, transport: &mut T, message: &Message<C>) {
+        for (peer, _) in self.peers() {
+            if !self.send(transport, peer, message) {
+                return;
+            }
+        }
+    }
+
+    /// Sends `message` to `peer` on the `Reliable` channel. A link closed
+    /// meanwhile is told at the transport's next poll; any other failure
+    /// stops. Whether it may go on sending.
+    fn send<T: Transport + ?Sized>(&mut self, transport: &mut T, peer: PeerId, message: &Message<C>) -> bool {
+        let bytes = match message.encode() {
+            Ok(bytes) => bytes,
+            Err(error) => {
+                self.broken(transport, peer, Broken::Wire(error));
+                return false;
+            }
+        };
+        match transport.send(peer, Channel::Reliable, &bytes) {
+            Ok(()) | Err(SendError::Closed(_) | SendError::UnknownPeer(_)) => true,
+            Err(error) => {
+                self.broken(transport, peer, Broken::Send(error));
+                false
+            }
+        }
+    }
+
+    /// The command of turn `turn`, the first 1, if played here.
+    fn command_at(&self, turn: u32) -> Option<C> {
+        let at = index(turn).checked_sub(1)?;
+        self.played.get(at).map(|played| played.command.clone())
+    }
+
+    /// The state's hash after the last command played here.
+    fn last_hash(&self) -> StateHash {
+        self.hashes.last().copied().unwrap_or_default()
+    }
+}
+
+/// A turn's number as an index.
+fn index(turn: u32) -> usize {
+    usize::try_from(turn).unwrap_or(usize::MAX)
+}

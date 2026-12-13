@@ -6,7 +6,7 @@ milestone: "Engine: networking"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: xhigh
-status: todo
+status: in-progress
 blocked_by: ["2613", "2620"]
 nick_input: none
 completed:
@@ -41,12 +41,46 @@ None (technical). Scheduling: see above.
 
 ## Scope
 
+**Estimated size:** about 3,000 lines (code 1,400, tests 1,200, docs 400).
+
+**Split:** past 1,500 lines, split off steps 3 and 5 (commit-reveal and
+the `net` debug channel) into a new ticket.
+
+**Checked against the code (2026-12-13):**
+- serde alone gives a command no bytes: the messages carry the game's
+  command in RON (`ron`, which `shuyi-assets` and `shuyi-ui` already
+  use), and their own fields beside it. ADR-0215 records it.
+- 1116's tic-tac-toe lives in `shuyi-core`'s own tests
+  (`crates/core/src/bots/tests.rs`), which no other crate reaches: the
+  lockstep tests get a `TicTacToe` of their own behind `shuyi-net`'s
+  `testing` feature, beside `room::testing::Dots`.
+- `TurnRules` doesn't say whose turn it is: the session takes the game's
+  `fn(&R) -> Seat`.
+- A commitment hashed with FNV (`state_hash`'s) can be inverted: a
+  commitment is SHA-256 (`sha2`, already in `Cargo.lock` through
+  `shuyi-cli`), behind a `commit-reveal` feature, off by default
+  (`AGENTS.md` rule 13).
+- 2613's `NetStats` counts the whole transport (bytes and messages each
+  way, lost, sent twice): no round trip, no channel, no peer, and
+  `shuyi-net` has no clock for "a second". The `net` channel shows those
+  totals; the round trip and the counts by peer and channel are a new
+  ticket's.
+- `changes.yml`'s `assets` doesn't count `crates/net/` yet: this ticket
+  adds it.
+- The stage screen of `hello-grid` plays no lockstep (that is a game's
+  work), so the `hello-grid` test plays two `Stage`s in sessions in its
+  `tests/it/`, not through the Harness's screens.
+- 2854 (the book's online chapter) and 2855 (the skill's rooms) are
+  open: the book has no online chapter to sit beside, and the skill
+  gets lockstep alone.
+
 **In:**
 - A module `shuyi_net::lockstep` in 2613's crate `crates/net`. The
-  lockstep messages need serde, so add `serde` to `shuyi-net`'s
-  `outside` list in `tools/layers.ron` (2613 wrote it as `Only([])`);
-  the fuzz driver and the debug channel sit behind features of their
-  own (below). No sockets in this ticket.
+  lockstep messages need serde and RON, so add `serde` and `ron` to
+  `shuyi-net`'s `outside` list in `tools/layers.ron` (2613 wrote it as
+  `Only([])`); commit-reveal (`sha2`), the fuzz driver and the debug
+  channel sit behind features of their own (below). No sockets in this
+  ticket.
 - **The transport is 2613's and 2620's** (both done before this
   ticket): `Transport`, `PeerId`, `Channel`, `NetEvent`, `NetStats`, and
   `MemoryNetwork` (2613) with `Faults` (2620: whole numbers, loss,
@@ -175,5 +209,17 @@ None (technical). Scheduling: see above.
   and in order).
 - Integration: toy and `hello-grid` lockstep, desync, reconnect.
 - Fuzz: the kept inputs of the messages' driver, replayed on stable.
+
+## Progress
+
+- §0–§2: oriented, ticket checked against the code, estimate and split
+  written, ADR-0215 reserved, peers told. Next: step 1 (serde and RON
+  in `shuyi-net`, `layers.ron`).
+- Steps 1–3: serde, RON and `sha2` in `shuyi-net` and `layers.ron`;
+  `lockstep` (`Exchange`, `LockstepSession`, `wire`, `testing`),
+  `reveal`, `debug` and the `fuzz` driver written; unit, doc and
+  integration tests pass (the property test found a turn sent before its
+  hello on a relinked pair: such a turn is now dropped). Next: step 4's
+  fuzz target and kept inputs, then the `hello-grid` test.
 
 ## Completion notes
