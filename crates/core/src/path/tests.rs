@@ -8,6 +8,7 @@ use alloc::string::String;
 use proptest::prelude::*;
 
 use super::*;
+use crate::grid::Dir;
 
 /// What entering each tile of a grid costs (`None`: it can't be entered).
 #[derive(Debug, Clone)]

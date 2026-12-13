@@ -103,6 +103,20 @@ impl Pos {
         let (dx, dy) = dir.delta();
         Pos::new(self.x + dx, self.y + dy)
     }
+
+    /// The adjacent position in one of the eight directions `dir`, a
+    /// diagonal included (may be out of bounds).
+    #[must_use]
+    pub fn step8(self, dir: Dir8) -> Pos {
+        let (dx, dy) = dir.delta();
+        Pos::new(self.x + dx, self.y + dy)
+    }
+
+    /// Chebyshev (8-way, a king's) distance between `a` and `b`: the
+    /// larger of the two coordinates' differences.
+    pub fn chebyshev(a: Pos, b: Pos) -> u32 {
+        a.x.abs_diff(b.x).max(a.y.abs_diff(b.y))
+    }
 }
 
 /// One of the four grid directions.
@@ -142,6 +156,79 @@ impl Dir {
             Dir::Down => Dir::Up,
             Dir::Left => Dir::Right,
             Dir::Up => Dir::Down,
+        }
+    }
+}
+
+/// One of the eight grid directions: the four of [`Dir`] and the four
+/// diagonals between them. Four-way games use [`Dir`]; an eight-way game
+/// moves with these ([`Pos::step8`], [`Topology`](crate::path::Topology)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+pub enum Dir8 {
+    /// `+x`.
+    Right,
+    /// `+x`, `+y`.
+    DownRight,
+    /// `+y`.
+    Down,
+    /// `-x`, `+y`.
+    DownLeft,
+    /// `-x`.
+    Left,
+    /// `-x`, `-y`.
+    UpLeft,
+    /// `-y`.
+    Up,
+    /// `+x`, `-y`.
+    UpRight,
+}
+
+impl Dir8 {
+    /// Every direction in the fixed order used for deterministic
+    /// iteration: clockwise from [`Dir8::Right`], as [`Dir::ALL`] is, so
+    /// the straight ones come in [`Dir::ALL`]'s order.
+    pub const ALL: [Dir8; 8] = [
+        Dir8::Right,
+        Dir8::DownRight,
+        Dir8::Down,
+        Dir8::DownLeft,
+        Dir8::Left,
+        Dir8::UpLeft,
+        Dir8::Up,
+        Dir8::UpRight,
+    ];
+
+    /// The `(dx, dy)` offset of one step in this direction.
+    pub const fn delta(self) -> (i32, i32) {
+        match self {
+            Dir8::Right => (1, 0),
+            Dir8::DownRight => (1, 1),
+            Dir8::Down => (0, 1),
+            Dir8::DownLeft => (-1, 1),
+            Dir8::Left => (-1, 0),
+            Dir8::UpLeft => (-1, -1),
+            Dir8::Up => (0, -1),
+            Dir8::UpRight => (1, -1),
+        }
+    }
+
+    /// Whether the step moves along both axes at once.
+    pub const fn is_diagonal(self) -> bool {
+        matches!(
+            self,
+            Dir8::DownRight | Dir8::DownLeft | Dir8::UpLeft | Dir8::UpRight
+        )
+    }
+}
+
+impl From<Dir> for Dir8 {
+    fn from(dir: Dir) -> Self {
+        match dir {
+            Dir::Right => Dir8::Right,
+            Dir::Down => Dir8::Down,
+            Dir::Left => Dir8::Left,
+            Dir::Up => Dir8::Up,
         }
     }
 }
@@ -227,6 +314,16 @@ impl<T> Grid<T> {
         Dir::ALL
             .into_iter()
             .map(move |d| pos.step(d))
+            .filter(|&p| self.in_bounds(p))
+    }
+
+    /// The in-bounds neighbours of `pos`, diagonals included, in
+    /// [`Dir8::ALL`] order. It knows no costs, so it has no corner rule:
+    /// a path's steps are [`Topology::steps`](crate::path::Topology::steps).
+    pub fn neighbors8(&self, pos: Pos) -> impl Iterator<Item = Pos> + '_ {
+        Dir8::ALL
+            .into_iter()
+            .map(move |d| pos.step8(d))
             .filter(|&p| self.in_bounds(p))
     }
 
@@ -510,6 +607,80 @@ mod tests {
     }
 
     #[test]
+    fn dir8_runs_clockwise_from_right_and_keeps_dirs_order() {
+        let deltas: Vec<(i32, i32)> = Dir8::ALL.iter().map(|d| d.delta()).collect();
+        assert_eq!(
+            deltas,
+            [
+                (1, 0),
+                (1, 1),
+                (0, 1),
+                (-1, 1),
+                (-1, 0),
+                (-1, -1),
+                (0, -1),
+                (1, -1)
+            ]
+        );
+        let diagonal: Vec<bool> = Dir8::ALL.iter().map(|d| d.is_diagonal()).collect();
+        assert_eq!(
+            diagonal,
+            [false, true, false, true, false, true, false, true]
+        );
+        // The straight ones are `Dir::ALL`, in its order, and `From` agrees.
+        let straight: Vec<Dir8> = Dir8::ALL.into_iter().filter(|d| !d.is_diagonal()).collect();
+        assert_eq!(straight, Dir::ALL.map(Dir8::from));
+        for dir in Dir::ALL {
+            assert_eq!(Dir8::from(dir).delta(), dir.delta(), "{dir:?}");
+        }
+        assert_eq!(Dir8::ALL.iter().collect::<BTreeSet<_>>().len(), 8);
+    }
+
+    #[test]
+    fn step8_follows_the_delta_and_chebyshev_counts_king_steps() {
+        let o = p(5, 5);
+        assert_eq!(o.step8(Dir8::DownRight), p(6, 6));
+        assert_eq!(o.step8(Dir8::UpLeft), p(4, 4));
+        assert_eq!(o.step8(Dir8::DownLeft), p(4, 6));
+        assert_eq!(o.step8(Dir8::UpRight), p(6, 4));
+        for dir in Dir::ALL {
+            assert_eq!(o.step8(dir.into()), o.step(dir));
+        }
+        for dir in Dir8::ALL {
+            assert_eq!(Pos::chebyshev(o, o.step8(dir)), 1, "{dir:?}");
+        }
+        assert_eq!(Pos::chebyshev(p(0, 0), p(3, 4)), 4);
+        assert_eq!(Pos::chebyshev(p(3, -4), p(0, 0)), 4);
+        assert_eq!(Pos::chebyshev(p(-2, 5), p(1, 1)), 4);
+        assert_eq!(Pos::chebyshev(p(2, 2), p(2, 2)), 0);
+        assert_eq!(Pos::chebyshev(p(i32::MIN, 0), p(i32::MAX, 0)), u32::MAX);
+    }
+
+    #[test]
+    fn neighbors8_in_fixed_order() {
+        let g = grid(3, 3);
+        let middle: Vec<Pos> = g.neighbors8(p(1, 1)).collect();
+        assert_eq!(
+            middle,
+            [
+                p(2, 1),
+                p(2, 2),
+                p(1, 2),
+                p(0, 2),
+                p(0, 1),
+                p(0, 0),
+                p(1, 0),
+                p(2, 0)
+            ]
+        );
+        let corner: Vec<Pos> = g.neighbors8(p(0, 0)).collect();
+        assert_eq!(corner, [p(1, 0), p(1, 1), p(0, 1)]);
+        let far: Vec<Pos> = g.neighbors8(p(2, 2)).collect();
+        assert_eq!(far, [p(1, 2), p(1, 1), p(2, 1)]);
+        assert_eq!(g.neighbors8(p(3, 3)).collect::<Vec<_>>(), [p(2, 2)]);
+    }
+
+    #[test]
     fn positions_are_row_major() {
         let g = grid(2, 2);
         let p: Vec<Pos> = g.positions().collect();
@@ -631,6 +802,12 @@ mod tests {
                 let expected = Dir::ALL.iter().filter(|&&d| g.in_bounds(pos.step(d))).count();
                 prop_assert_eq!(g.neighbors4(pos).count(), expected);
             }
+            for n in g.neighbors8(pos) {
+                prop_assert!(g.in_bounds(n));
+                prop_assert_eq!(Pos::chebyshev(pos, n), 1);
+            }
+            let expected = Dir8::ALL.iter().filter(|&&d| g.in_bounds(pos.step8(d))).count();
+            prop_assert_eq!(g.neighbors8(pos).count(), expected);
         }
 
         #[test]

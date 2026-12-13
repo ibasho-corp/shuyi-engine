@@ -1,26 +1,87 @@
 //! Paths over a square grid: where a walker can go on a budget and the
-//! cheapest path there ([`reachable`]), and how far every tile is from a
-//! set of goals ([`flow_field`]). The game says what a tile costs with a
+//! cheapest path there ([`reachable`]), how far every tile is from a set
+//! of goals ([`flow_field`]), and the cheapest path from one tile to
+//! another ([`find_path`]). Four-way by default; eight-way on a
+//! [`Topology::Square8`] ([`reachable_on`], [`flow_field_on`],
+//! [`PathOptions::with_topology`]). The game says what a tile costs with a
 //! cost function; the rules of who may stand where stay the game's.
+//!
+//! An eight-way walk round a wall, cutting no corner:
+//!
+//! ```
+//! use shuyi_core::{Diagonals, PathOptions, Pos, Topology, find_path};
+//!
+//! // A 5 × 3 room; the wall stands on (2, 0) and (2, 1).
+//! let wall = |p: Pos| p.x == 2 && p.y < 2;
+//! let cost = |p: Pos| (!wall(p)).then_some(1);
+//! let eight = Topology::Square8(Diagonals::OCTILE);
+//! let options = PathOptions::default().with_topology(eight);
+//! let path = find_path(5, 3, Pos::new(0, 0), Pos::new(4, 0), options, cost).unwrap();
+//!
+//! assert!(path.reached);
+//! // Two diagonals (14 each) and four straight steps (10 each).
+//! assert_eq!(path.cost, 68);
+//! assert_eq!(path.tiles.len(), 7);
+//! assert!(path.tiles.iter().all(|&p| !wall(p)));
+//! // Each step is one the topology allows: none passes the wall's corner.
+//! let open = |p: Pos| p.x >= 0 && p.y >= 0 && p.x < 5 && p.y < 3 && !wall(p);
+//! for pair in path.tiles.windows(2) {
+//!     assert!(eight.step_weight(pair[0], pair[1], open).is_some());
+//! }
+//! // Four-way, the same walk is eight steps.
+//! let four = find_path(5, 3, Pos::new(0, 0), Pos::new(4, 0), PathOptions::default(), cost);
+//! assert_eq!(four.map(|p| p.cost), Some(8));
+//! ```
 //!
 //! # Rules
 //!
-//! - **Steps.** Only the four grid directions ([`Dir`]) are steps. A step
-//!   pays the cost of the tile it enters: the cost function's answer for
-//!   that tile, or no step at all when it answers `None`. The start costs
-//!   nothing. The cost function is only asked about tiles inside the grid.
+//! - **Steps.** A [`Topology`] says which tiles are one step apart.
+//!   [`Topology::Square4`], the default, steps the four grid directions
+//!   ([`Dir`](crate::Dir)), each of weight 1. [`Topology::Square8`] steps
+//!   the eight of [`Dir8`](crate::Dir8), with its [`Diagonals`]' weights:
+//!   one for a straight step, one for a diagonal step. A step from `a` to
+//!   `b` costs its weight times the cost of the tile it enters: the cost
+//!   function's answer for `b`, or no step at all when it answers `None`.
+//!   The start costs nothing. The cost function is only asked about tiles
+//!   inside the grid.
+//! - **Corners.** A diagonal step passes two straight tiles beside it. Its
+//!   [`Corners`] rule says when it may: both open ([`Corners::BothOpen`],
+//!   the default: no cutting corners), at least one ([`Corners::OneOpen`])
+//!   or always ([`Corners::Always`]). A tile is open when it is inside the
+//!   grid and the cost function answers `Some` for it.
 //! - **Budget.** [`reachable`] keeps the tiles whose cheapest cost is at
 //!   most the budget.
-//! - **Determinism.** Both searches are one Dijkstra. Its queue is ordered
-//!   by `(cost, y, x)`, neighbours are visited in [`Dir::ALL`] order, and a
-//!   tile's recorded predecessor only changes for a strictly cheaper cost.
-//!   So among equally cheap paths to a tile, the one through the neighbour
-//!   expanded first wins, every time. When every step costs at least 1,
-//!   tiles are expanded in `(cost, y, x)` order, so that neighbour is the
-//!   one with the smallest `(cost, y, x)` among those on a cheapest path.
-//!   Steps that cost 0 can reach a tile at the cost being expanded but with
-//!   a smaller `(y, x)` than tiles already expanded at that cost, so then
-//!   the order is only cheapest first.
+//! - **Determinism.** [`reachable`] and [`flow_field`] (and their `_on`
+//!   forms) are one Dijkstra. Its queue is ordered by `(cost, y, x)`,
+//!   neighbours are visited in [`Dir8::ALL`](crate::Dir8::ALL) order (the
+//!   straight ones alone for four-way, [`Dir::ALL`](crate::Dir::ALL)'s
+//!   order), and a tile's recorded predecessor only changes for a strictly
+//!   cheaper cost. So among equally cheap paths to a tile, the one through
+//!   the neighbour expanded first wins, every time. When every step costs
+//!   at least 1, tiles are expanded in `(cost, y, x)` order, so that
+//!   neighbour is the one with the smallest `(cost, y, x)` among those on a
+//!   cheapest path. Steps that cost 0 can reach a tile at the cost being
+//!   expanded but with a smaller `(y, x)` than tiles already expanded at
+//!   that cost, so then the order is only cheapest first.
+//! - **A\*.** [`find_path`] is an A\* through [`search`], with the
+//!   heuristic `h = least_cost × topology.distance(tile, to)`
+//!   ([`PathOptions::least_cost`], [`Topology::distance`]). Its queue is
+//!   ordered by `(f, h, y, x)`, smallest first, where `f = g + h`, `g` is
+//!   the cost so far, `h` saturates at `u32::MAX`, and `f` is counted in
+//!   64 bits, so it never overflows; neighbours are
+//!   visited in the same order as the Dijkstra's, a tile's predecessor
+//!   changes only for a strictly cheaper `g`, and each tile is expanded
+//!   once. It stops when `to` is expanded. With `least_cost` at most every
+//!   tile's cost the heuristic is consistent, so an expanded tile's cost
+//!   is final and the path is a cheapest one; a tile that costs less than
+//!   `least_cost` still gets a valid path, but maybe not the cheapest.
+//!   With a `least_cost` of 0, `h` is 0 and the order is the Dijkstra's
+//!   `(cost, y, x)`: a Dijkstra that stops at the goal.
+//! - **Partial paths.** With [`PathOptions::partial`] on and `to` out of
+//!   reach (or off the grid), [`find_path`] ends on the expanded tile
+//!   nearest `to` by [`Topology::distance`], then the cheapest, then the
+//!   smallest `(y, x)`, with [`TilePath::reached`] `false`. That may be
+//!   `from` alone. A `from` off the grid has no path at all.
 //! - A cost that would pass `u32::MAX` is no step.
 
 use alloc::collections::BinaryHeap;
@@ -28,7 +89,13 @@ use alloc::vec;
 use alloc::vec::Vec;
 use core::cmp::Reverse;
 
-use crate::grid::{Dir, Grid, Pos, TileSet};
+use crate::grid::{Grid, Pos, TileSet};
+
+mod find;
+mod topology;
+
+pub use find::{Found, PathOptions, TilePath, find_path, search};
+pub use topology::{Corners, Diagonals, Topology};
 
 /// Where a walker can go from one tile on a budget, with the cheapest path
 /// to each tile. Built by [`reachable`].
@@ -99,7 +166,21 @@ pub fn reachable(
     budget: u32,
     cost: impl Fn(Pos) -> Option<u32>,
 ) -> Reach {
-    let found = search(width, height, [start], budget, |_| Some(0), cost);
+    reachable_on(Topology::Square4, width, height, start, budget, cost)
+}
+
+/// [`reachable`] on any [`Topology`]: where a walker on `start` can go with
+/// `budget` to spend, stepping as `topology` says. A step costs its weight
+/// times the cost of the tile it enters.
+pub fn reachable_on(
+    topology: Topology,
+    width: u16,
+    height: u16,
+    start: Pos,
+    budget: u32,
+    cost: impl Fn(Pos) -> Option<u32>,
+) -> Reach {
+    let found = dijkstra(topology, width, height, [start], budget, |_| Some(0), cost);
     Reach {
         origin: start,
         budget,
@@ -121,28 +202,44 @@ pub fn flow_field(
     goals: impl IntoIterator<Item = Pos>,
     cost: impl Fn(Pos) -> Option<u32>,
 ) -> Grid<Option<u32>> {
+    flow_field_on(Topology::Square4, width, height, goals, cost)
+}
+
+/// [`flow_field`] on any [`Topology`]: how far every tile is from the
+/// nearest of `goals`, stepping as `topology` says. A step costs its weight
+/// times the cost of the tile walked onto.
+pub fn flow_field_on(
+    topology: Topology,
+    width: u16,
+    height: u16,
+    goals: impl IntoIterator<Item = Pos>,
+    cost: impl Fn(Pos) -> Option<u32>,
+) -> Grid<Option<u32>> {
     // Searched from the goals outwards, so each step is a walk's step
     // backwards: from a tile to the neighbour a walker comes from. It pays
     // for the tile walked onto, and the walker must be able to stand on the
     // neighbour.
-    let found = search(width, height, goals, u32::MAX, &cost, |pos| {
+    let found = dijkstra(topology, width, height, goals, u32::MAX, &cost, |pos| {
         cost(pos).map(|_| 0)
     });
     found.cost
 }
 
-/// What [`search`] found: each tile's cheapest cost and the tile it was
+/// What [`dijkstra`] found: each tile's cheapest cost and the tile it was
 /// reached from.
 struct Search {
     cost: Grid<Option<u32>>,
     prev: Grid<Option<Pos>>,
 }
 
-/// The one Dijkstra (see the module docs): from every tile of `sources` at
-/// cost 0, a step from a tile `a` to its neighbour `b` costs
-/// `leave(a) + enter(b)` (no step if either is `None`), and only costs
-/// within `budget` are kept.
-fn search(
+/// The one Dijkstra over a grid (see the module docs): from every tile of
+/// `sources` at cost 0, a step of `topology` from a tile `a` to a tile `b`
+/// costs its weight times `leave(a) + enter(b)` (no step if either is
+/// `None`), and only costs within `budget` are kept. A tile is open, to
+/// step onto or for a diagonal to pass, when it is in bounds and `enter`
+/// answers `Some` for it.
+fn dijkstra(
+    topology: Topology,
     width: u16,
     height: u16,
     sources: impl IntoIterator<Item = Pos>,
@@ -169,11 +266,14 @@ fn search(
         let Some(out) = leave(pos) else {
             continue;
         };
-        for next in Dir::ALL.map(|dir| pos.step(dir)) {
-            if !cost.in_bounds(next) || done.contains(next) {
+        let open = |q: Pos| inside(width, height, q) && enter(q).is_some();
+        for (next, weight) in topology.steps(pos, open) {
+            if done.contains(next) {
                 continue;
             }
-            let step = enter(next).and_then(|step| step.checked_add(out));
+            let step = enter(next)
+                .and_then(|step| step.checked_add(out))
+                .and_then(|step| step.checked_mul(weight));
             let Some(next_cost) = step
                 .and_then(|step| c.checked_add(step))
                 .filter(|&total| total <= budget)
@@ -193,6 +293,11 @@ fn search(
         }
     }
     Search { cost, prev }
+}
+
+/// Whether `pos` is a tile of a `width × height` grid.
+fn inside(width: u16, height: u16, pos: Pos) -> bool {
+    pos.x >= 0 && pos.y >= 0 && pos.x < i32::from(width) && pos.y < i32::from(height)
 }
 
 #[cfg(test)]

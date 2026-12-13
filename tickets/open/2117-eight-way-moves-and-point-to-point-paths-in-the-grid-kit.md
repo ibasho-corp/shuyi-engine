@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -110,8 +110,11 @@ None.
     `Deserialize`. `Topology` is `#[non_exhaustive]`, because 2121
     (parked) adds hex grids as a third;
   - `Diagonals { straight: u32, diagonal: u32, corners: Corners }`, with
-    `Diagonals::new(straight, diagonal, corners)` and two constants:
-    `OCTILE` (10, 14, `BothOpen`) and `KING` (1, 1, `BothOpen`). A
+    two constants, `OCTILE` (10, 14, `BothOpen`) and `KING` (1, 1,
+    `BothOpen`), and `with_straight`, `with_diagonal` and `with_corners`.
+    No `new(straight, diagonal, corners)`: its two neighbouring `u32`s
+    break ADR-0151 (settled by doc: ADR-0151 §1, a type with no field a
+    game must choose starts from a constant). A
     weight of 0 counts as 1 wherever a weight is read, since a saved
     `Diagonals` can hold 0;
   - `Corners`: `BothOpen` (the `Default`: a diagonal step only when
@@ -241,12 +244,28 @@ None.
 - changing `Dir`, `reachable`, `flow_field` or `neighbors4`.
 
 **One generic search** (the redundancy sweep of 2026-11-28): the A* loop is
-`pub fn search<N: Ord + Copy, C: Ord + Add<Output = C> + Copy>(start,
-goal, neighbours, heuristic)` in `shuyi_core::path`. It is generic over
-the node and the cost, and its ties are broken by `N`'s order, so a
-caller orders `(f, g, id)`. `find_path` wraps it. 2106's navigation mesh
-(fixed-point costs), 2709's portal graph and 2744's automap route call
-it rather than writing their own.
+`pub fn search<N: Ord + Copy, C: Ord + Add<Output = C> + Copy +
+Default>(start: N, goal: N, neighbours, heuristic) -> Found<N, C>` in
+`shuyi_core::path` (not at the crate root, where `search` is the level
+solver's module). It is generic over the node and the cost; its queue is
+ordered by `(f, h, n)`, so ties are broken by `N`'s order. `C::default()`
+is the start's cost of nothing (settled by agent: `Add` alone has no
+zero; `u32`, `u64` and `Fx` all give 0). `Found` (`#[non_exhaustive]`,
+private fields) answers `reached`, `expanded` (in order), `cost` and
+`path_to` of an expanded node, which a partial path needs. `find_path`
+wraps it with its tiles ordered by `(y, x)` and its costs counted in
+`u64`, so `f = g + h` never overflows and a path past `u32::MAX` is out
+of reach as `reachable_on` counts it (settled by agent). The grid's
+Dijkstra under `reachable_on` and `flow_field_on` stays its own loop
+over a `Grid` (several sources, a budget, `leave` and `enter` costs),
+renamed `dijkstra`. 2106's navigation mesh (fixed-point costs), 2709's
+portal graph and 2744's automap route call `search` rather than writing
+their own.
+
+**The prelude** (settled by agent, ADR-0161): a game names nothing
+deeper than a prelude, and `shuyi_core::prelude` holds the grid's
+positions and paths, so the new items join it beside `reachable` and
+`flow_field`.
 
 **Either order with 2106 and 2744:** if one is done, move its own A*
 onto `search`. If not, nothing to do (they call `search`, their clauses
@@ -322,6 +341,15 @@ their tests) moves to a follow-up ticket of the same milestone (the
 - Property: the criteria above, over the random `Costs` maps of
   `path/tests.rs`.
 - Doc test: the eight-way `find_path` in the module docs.
+
+## Progress
+
+- Steps 1–4: read; `Dir8`, `step8`, `chebyshev`, `neighbors8` with
+  tests; `topology.rs`; `dijkstra` takes a topology, `reachable_on` and
+  `flow_field_on`; `find.rs` (`search`, `find_path`) written. Existing
+  tests pass unchanged (one `use crate::grid::Dir;` added to
+  `path/tests.rs`, which got `Dir` from `path.rs`'s imports). Next: step
+  5's brute-force references and the property tests.
 
 ## Completion notes
 
