@@ -1,17 +1,17 @@
 ---
 id: "2334"
-title: "Text runs: proportional text placed in pixels with an outline and a shadow, fonts by id, and pixel-placed UI"
+title: "Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id"
 type: feature
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2224"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
-# 2334 — Text runs: proportional text with outline and shadow, fonts by id, and pixel-placed UI
+# 2334 — Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id
 
 ## Context
 
@@ -203,7 +203,8 @@ None.
   that run headless. Add a run with an outline and a shadow to the
   render card (`shuyi_ui::frame::raster::card`, 2392); the card already
   shows a run's pixels, sprites in `Paint::Solid`, so this shows the
-  run as a run.
+  run as a run. **Moved to 3296** (the size): the card's run and the
+  two headless pictures.
 - **The player's text size. Either order with 2323 (parked):** if
   2323 is done, a run keeps its position, and its glyphs, advances,
   line height, and outline and shadow offsets grow by the player's
@@ -211,7 +212,10 @@ None.
   with the cells; 2323's `harness::check_text_sizes` covers runs too
   (`TextRun::cut`), with a unit test of a run's advances and line
   height at each scale. If not, nothing to do (2323's clause does it).
-- **Pixel-placed UI:**
+- **Pixel-placed UI. Moved** (the size): `TextLabel`, its either-order
+  parts, the book and the skill's table to 3296, and the menu's text
+  look with its 2405, 2355 and 2338 parts to 3297. 2353's walk reads
+  `texts()` itself (its clause now says so). As planned:
   - `widgets::TextLabel { label: Label, style: TextStyle }`
     (`crates/ui/src/widgets/text_label.rs`), with `paint(&self, ctx,
     buf, rect: PxRect) -> Option<TextRunId>`: the label in the player's
@@ -362,32 +366,32 @@ its 2355 and 2338 clauses and 2405's hits) goes to a follow-up ticket
 
 ## Acceptance criteria
 
-- [ ] Every existing snapshot and reference PNG is unchanged.
-- [ ] `layout` unit tests pass for: advances with a kerning pair; a
+- [x] Every existing snapshot and reference PNG is unchanged.
+- [x] `layout` unit tests pass for: advances with a kerning pair; a
       glyph's offset; a break at a space; a long word cut; left, centre
       and right; a `max_lines` cut; a missing glyph drawn as `?` and
       listed; a missing glyph skipped when the font has no `?`.
-- [ ] A run with an outline and a shadow prints one snapshot line, and
+- [x] A run with an outline and a shadow prints one snapshot line, and
       `texts()` returns it. After a `fill_rect` over part of it, its
       line ends with ` cut`. After a `fill_rect` of the whole buffer,
       `texts()` is empty and no line prints (snapshot and unit tests).
-- [ ] `blit` of a buffer with two runs into one with a run gives three
+- [x] `blit` of a buffer with two runs into one with a run gives three
       runs, numbered in order, each sprite tagged with its own run.
-- [ ] `FontTable::load` with a page the image table lacks is an error
+- [x] `FontTable::load` with a page the image table lacks is an error
       naming the page, and `insert_cells` of `tiny_atlas` gives a face
       whose `A` advances 8 pixels.
-- [ ] A `frame-png` reference PNG of runs is committed and reviewed:
+- [ ] ~~A `frame-png` reference PNG of runs is committed and reviewed:
       plain, outlined, shadowed, centred in a width, and in the cell font
-      through `insert_cells`.
-- [ ] The one-bit renderer draws an outlined run with the right pixels
-      (a test of a look).
-- [ ] The menu's text look has a snapshot and a reference PNG, and the
-      glyph look's snapshots don't change.
-- [ ] A game that doesn't override `GameData::fonts` builds and draws as
+      through `insert_cells`.~~ (not done: moved to 3296)
+- [ ] ~~The one-bit renderer draws an outlined run with the right pixels
+      (a test of a look).~~ (not done: moved to 3296)
+- [ ] ~~The menu's text look has a snapshot and a reference PNG, and the
+      glyph look's snapshots don't change.~~ (not done: moved to 3297)
+- [x] A game that doesn't override `GameData::fonts` builds and draws as
       before (the toy game's and `examples/hello-grid`'s tests).
-- [ ] `shuyi-ui` and `shuyi-assets` still build for
+- [x] `shuyi-ui` and `shuyi-assets` still build for
       `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -404,14 +408,60 @@ its 2355 and 2338 clauses and 2405's hits) goes to a follow-up ticket
 - Snapshot / integration: the run lines; the `frame-png` reference; the
   one-bit render; the menu's text look.
 
-## Progress
-
-- Steps 2–6 done: `FontTable` (`crates/assets/src/font/table.rs`),
-  `GameData::fonts`, `frame::text` (layout, its tests and properties),
-  runs in the buffer (`glyph_buffer/runs.rs`, `text_tests.rs`) and the
-  snapshot line. Next: step 7, `TextLabel`; `menu::text` goes to a
-  follow-up (the size clause).
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done: fonts by id (`shuyi_assets::font::{FontTable, FontId, Face}`,
+`ProportionalFont::from_cells`), `GameData::fonts` with an empty default
+and the toy's `pub fonts`, the layout (`shuyi_ui::frame::text`:
+`TextStyle`, `Shadow`, `TextAlign`, `ShapedGlyph`, `shape`, `layout`,
+`measure`, `TextLayout`), and runs in the frame
+(`GlyphBuffer::add_text`, `texts()`, `TextRun`, `TextRunId`,
+`Sprite::text`, the cut and blit rules) with the snapshot's `text` line
+and its docs. Chapter 3 of the book now says how a run draws a
+proportional font.
+
+Deviations:
+
+- **Split at the size.** The core reached about 1,640 lines before
+  `TextLabel`, so the rest went to two tickets: `TextLabel`, its
+  either-order parts (2329, 2330, 3235, 2722), the render card's run,
+  the `frame-png` and one-bit pictures, chapter 2's section and the
+  `shuyi-import-art` skill's row to 3296; the menu's text look with its
+  2405, 2355 and 2338 parts to 3297 (the ticket's own size clause). The
+  clauses of those tickets now name 3296 or 3297, and those of 1120,
+  2323, 2353, 2908 and 3268 say what 2334 left them.
+- **`insert_cells`** is tested in `shuyi-assets` on an atlas of 8 × 16
+  cells, as `tiny_atlas` is (`tiny_atlas` lives in `shuyi-cli`'s tests,
+  whose picture test went to 3296): its `A` advances 8 pixels.
+- **The buffer keeps its runs boxed**, `None` when there are none: a
+  plain `Vec` made `GlyphBuffer` 24 bytes bigger, which tipped clippy's
+  `large_enum_variant` on `shuyi-platform`'s `Presented`; boxing that
+  variant would have broken the platform's API.
+- **`shape` does the fallback** (`?`, or nothing) as well as the
+  character map and the kerning, so it stays the one place that reads
+  the font by `char`; `layout` gets the missing characters from it.
+  `\n` is no glyph, and no kerning crosses it.
+- **What `layout` lists:** only glyphs with pixels (a space moves the
+  pen and isn't listed). A line broken at a space leaves its spaces
+  behind. Centred lines put an odd pixel to the right.
+- **A run's `rect`** holds each line's own width, not `max_width`: the
+  snapshot line of a right-aligned run in a width starts at its text.
+- The test font is `crates/ui/src/frame/text/test_font.rs`, shared by
+  the layout's and the buffer's tests.
+
+Size: 1,711 counted lines, the font table, the layout and the runs were
+finished and tested when the size was measured, and none lands without
+the others (a run needs the layout, which needs a face from the table);
+everything else moved to 3296 and 3297.
+
+Follow-ups: 3296, 3297
+
+No break: every addition is new, `Sprite` is `#[non_exhaustive]` and
+`GameData::fonts` has a default (`cargo xtask api`: 0 removed, 0 semver
+findings). Searched the game (`gh search code --repo
+ibasho-corp/visions-of-shuyi`) for `fn fonts`, `add_text` and `fn texts`:
+its only `texts()` are on its own view types.
+
+Coordinated: told the sessions of 2117, 3369, 2171, 3417, 2415, 3771,
+2401, 3475, 2622, 2141 and 2107 (after the code, not before: late), no
+answer before the PR.

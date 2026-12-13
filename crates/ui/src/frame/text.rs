@@ -222,7 +222,10 @@ struct Line {
 pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     let font = &face.font;
     let (glyphs, missing) = shaped(font, text);
-    let is_space = |g: &ShapedGlyph| text.get(byte(g.cluster)..).is_some_and(|t| t.starts_with(' '));
+    let is_space = |g: &ShapedGlyph| {
+        text.get(byte(g.cluster)..)
+            .is_some_and(|t| t.starts_with(' '))
+    };
     let max_width = style.max_width.map(i32::from);
     let mut lines: Vec<Line> = Vec::new();
     // A paragraph's glyphs: those whose cluster lies between two `\n`.
@@ -348,26 +351,23 @@ fn wrap(
             && i > start
             && pen.saturating_add(g.advance) > most
         {
-            match space.filter(|&s| s >= start) {
-                Some(s) => {
-                    // Up to the space's word; the spaces stay behind.
-                    let end = (start..s)
-                        .rev()
-                        .find(|&j| !is_space(&glyphs[j]))
-                        .map_or(start, |j| j + 1);
-                    lines.push(Line {
-                        glyphs: start..end,
-                        width: width(start, end),
-                    });
-                    start = s + 1;
-                }
-                None => {
-                    lines.push(Line {
-                        glyphs: start..i,
-                        width: width(start, i),
-                    });
-                    start = i;
-                }
+            if let Some(s) = space.filter(|&s| s >= start) {
+                // Up to the space's word; the spaces stay behind.
+                let end = (start..s)
+                    .rev()
+                    .find(|&j| !is_space(&glyphs[j]))
+                    .map_or(start, |j| j + 1);
+                lines.push(Line {
+                    glyphs: start..end,
+                    width: width(start, end),
+                });
+                start = s + 1;
+            } else {
+                lines.push(Line {
+                    glyphs: start..i,
+                    width: width(start, i),
+                });
+                start = i;
             }
             space = None;
             pen = glyphs[start..i]

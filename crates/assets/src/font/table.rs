@@ -138,7 +138,12 @@ impl FontTable {
     /// Adds the cell font `atlas`, whose picture is `page`, as a text font
     /// `id` ([`ProportionalFont::from_cells`]): text runs in the font the
     /// game draws its cells in, placed in pixels.
-    pub fn insert_cells(&mut self, id: &'static str, atlas: &FontAtlasDef, page: ImageId) -> FontId {
+    pub fn insert_cells(
+        &mut self,
+        id: &'static str,
+        atlas: &FontAtlasDef,
+        page: ImageId,
+    ) -> FontId {
         let font = ProportionalFont::from_cells(atlas, page.path());
         self.faces.insert(
             id,

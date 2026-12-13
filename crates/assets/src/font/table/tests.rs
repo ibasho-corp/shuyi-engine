@@ -20,8 +20,13 @@ fn images(paths: &[&'static str]) -> ImageTable {
 #[test]
 fn a_font_is_loaded_with_its_pages_from_the_image_table() {
     let images = images(&["fonts/tiny_0.png", "fonts/tiny_1.png"]);
-    let table = FontTable::load(tiny_bundle(), &Formats::standard(), &images, &["fonts/tiny"])
-        .unwrap_or_else(|e| panic!("{e:?}"));
+    let table = FontTable::load(
+        tiny_bundle(),
+        &Formats::standard(),
+        &images,
+        &["fonts/tiny"],
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
     let id = table.id("fonts/tiny").unwrap();
     assert_eq!(id.as_str(), "fonts/tiny");
     let face = table.get(id).unwrap();
@@ -36,8 +41,13 @@ fn a_font_is_loaded_with_its_pages_from_the_image_table() {
 fn a_page_the_image_table_lacks_is_an_error_naming_it() {
     // Left out, as `ImageTable::load`'s `skip` list may leave it.
     let images = images(&["fonts/tiny_0.png"]);
-    let errors = FontTable::load(tiny_bundle(), &Formats::standard(), &images, &["fonts/tiny"])
-        .unwrap_err();
+    let errors = FontTable::load(
+        tiny_bundle(),
+        &Formats::standard(),
+        &images,
+        &["fonts/tiny"],
+    )
+    .unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(errors[0].file, "fonts/tiny");
     assert!(
@@ -102,7 +112,7 @@ fn a_cell_font_is_a_text_font_of_its_cells() {
             h: 16
         }
     );
-    assert!(font.problems(" A?").is_empty());
+    assert_eq!(font.problems(" A?"), Vec::<String>::new());
 
     let images = images(&["fonts/atlas.png"]);
     let page = images.id("fonts/atlas.png").unwrap();

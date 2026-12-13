@@ -4,7 +4,7 @@
 use alloc::collections::BTreeMap;
 
 use shuyi_assets::font::{Face, FontId, FontTable, Glyph, ProportionalFont};
-use shuyi_assets::image::{Image, ImageId, ImageInfo, ImageRect, ImageTable};
+use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable};
 
 /// The page's path in [`images`].
 pub(crate) const PAGE: &str = "fonts/test_0.png";
@@ -13,10 +13,13 @@ pub(crate) const ID: &str = "fonts/test";
 /// The page's size.
 const SIZE: (u32, u32) = (24, 8);
 
-/// Each glyph: its character, its rectangle's left edge and width on the
+/// A glyph: its character, its rectangle's left edge and width on the
 /// page (6 pixels high from the top, but `j`'s 5), its offset and its
 /// advance.
-const GLYPHS: [(char, u32, u32, (i16, i16), u16); 6] = [
+type Spec = (char, u32, u32, (i16, i16), u16);
+
+/// Each glyph.
+const GLYPHS: [Spec; 6] = [
     ('A', 0, 4, (0, 0), 5),
     ('V', 4, 4, (0, 0), 5),
     ('B', 8, 4, (0, 0), 5),
@@ -69,30 +72,4 @@ pub(crate) fn face_without_fallback() -> Face {
     let mut face = face();
     face.font.glyphs.remove(&'?');
     face
-}
-
-/// The page's id in [`images`].
-pub(crate) fn page() -> ImageId {
-    images().id(PAGE).unwrap_or_else(|| unreachable!())
-}
-
-/// The page's pixels: each glyph's rectangle solid white, the rest clear.
-pub(crate) fn page_image() -> Image {
-    let font = font();
-    let (width, height) = SIZE;
-    let mut rgba = vec![0; (width * height * 4) as usize];
-    for glyph in font.glyphs.values() {
-        let r = glyph.rect;
-        for y in r.y..r.y + r.h {
-            for x in r.x..r.x + r.w {
-                let at = ((y * width + x) * 4) as usize;
-                rgba[at..at + 4].copy_from_slice(&[255; 4]);
-            }
-        }
-    }
-    Image {
-        width,
-        height,
-        rgba,
-    }
 }

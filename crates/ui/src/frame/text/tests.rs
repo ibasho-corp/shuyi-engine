@@ -64,10 +64,7 @@ fn lines_start_at_a_newline_a_line_height_apart() {
 fn a_line_breaks_at_the_last_space_that_fits() {
     let wrapped = style(|s| s.max_width = Some(12));
     // `AB` is 10, `AB A` would end at 17.
-    assert_eq!(
-        spots("AB AB", &wrapped),
-        [(0, 0), (5, 0), (0, 8), (5, 8)]
-    );
+    assert_eq!(spots("AB AB", &wrapped), [(0, 0), (5, 0), (0, 8), (5, 8)]);
     // Two spaces: both stay behind.
     assert_eq!(spots("AB  B", &wrapped), [(0, 0), (5, 0), (0, 8)]);
     // `AB B` ends at 17 too, but `A B` fits in 12.

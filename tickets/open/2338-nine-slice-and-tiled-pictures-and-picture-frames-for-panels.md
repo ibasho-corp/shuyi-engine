@@ -247,11 +247,11 @@ None.
     `WidgetLook::ONE_BIT` has none. The text box keeps its argument. If
     not, add the argument as written, and 2371 moves it into
     `WidgetLook` (its clause says so).
-  - **Either order with 2334:** if 2334 is done, its menu's text look
+  - **Either order with 3297:** if 3297 is done, its menu's text look
     (`widgets::menu::text::paint`) draws the game's panel frame
     (`ctx.panel_frame(BoxStyle::Single)`), when it has one, over its
     `Panel` rectangle with `GlyphBuffer::nine_slice`, in its
-    `style.layer`, before the items, with a look test; if not, 2334
+    `style.layer`, before the items, with a look test; if not, 3297
     does it.
   - **Either order with 3235:** if 3235 is done, add an optional
     `frame: "name"` to each look in `UiLook` (`*.look.ron`), resolved
@@ -319,7 +319,7 @@ None.
 - the debug view's boxes (`crates/ui/src/debug/glyph.rs`), which stay
   plain glyphs;
 - other panels placed in pixels, which call `nine_slice` with their own
-  rect (2334's menu text look is its clause above);
+  rect (3297's menu text look is its clause above);
 - the parallax backdrop on world layers (1127, with `tiled_sprites`) and
   the visual novel's boxes (2722);
 - frames in the templates and the examples.

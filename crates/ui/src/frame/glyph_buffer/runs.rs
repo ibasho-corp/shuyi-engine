@@ -41,6 +41,11 @@ pub struct TextRun {
     pub cut: bool,
 }
 
+/// A frame's text runs, by [`TextRunId`]: never empty where a buffer
+/// keeps it (it keeps `None` instead), so two frames with no runs are equal.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) struct Runs(pub(super) Vec<TextRun>);
+
 /// The eight places one pixel away, where an outline draws each glyph.
 const AROUND: [(i32, i32); 8] = [
     (-1, -1),
@@ -100,7 +105,7 @@ impl GlyphBuffer {
         style: &TextStyle,
     ) -> Option<TextRunId> {
         let placed = layout(face, text, style);
-        let id = TextRunId(u32::try_from(self.runs.len()).ok()?);
+        let id = TextRunId(u32::try_from(self.texts().len()).ok()?);
         let mut passes: Vec<(Paint, (i32, i32))> = Vec::with_capacity(AROUND.len() + 2);
         if let Some(shadow) = style.shadow {
             passes.push((
@@ -137,7 +142,7 @@ impl GlyphBuffer {
         if !shown {
             return None;
         }
-        self.runs.push(TextRun {
+        self.push_run(TextRun {
             text: text.to_owned(),
             rect: moved(placed.rect, at),
             style: *style,
@@ -150,15 +155,25 @@ impl GlyphBuffer {
     /// [`blit`](Self::blit)), each with a sprite still showing, by
     /// [`TextRunId`].
     pub fn texts(&self) -> &[TextRun] {
-        &self.runs
+        self.runs.as_deref().map_or(&[], |runs| &runs.0)
+    }
+
+    /// Adds `run` after the others.
+    fn push_run(&mut self, run: TextRun) {
+        match &mut self.runs {
+            Some(runs) => runs.0.push(run),
+            None => self.runs = Some(Box::new(Runs(vec![run]))),
+        }
     }
 
     /// Drops the runs no sprite shows any more, renumbering those after
     /// each and their sprites.
     pub(super) fn drop_bare_runs(&mut self) {
-        let mut shown = vec![false; self.runs.len()];
+        let mut shown = vec![false; self.texts().len()];
         for item in &self.items {
-            if let Item::Sprite(Sprite { text: Some(run), .. }) = item
+            if let Item::Sprite(Sprite {
+                text: Some(run), ..
+            }) = item
                 && let Some(seen) = shown.get_mut(run.index())
             {
                 *seen = true;
@@ -178,10 +193,15 @@ impl GlyphBuffer {
             })
             .collect();
         let mut index = 0;
-        self.runs.retain(|_| {
-            index += 1;
-            shown[index - 1]
-        });
+        if let Some(runs) = &mut self.runs {
+            runs.0.retain(|_| {
+                index += 1;
+                shown[index - 1]
+            });
+            if runs.0.is_empty() {
+                self.runs = None;
+            }
+        }
         for item in &mut self.items {
             if let Item::Sprite(sprite) = item
                 && let Some(run) = sprite.text
@@ -201,14 +221,19 @@ impl GlyphBuffer {
         (dx, dy): (i64, i64),
         bounds: PxRect,
     ) -> Vec<Option<TextRunId>> {
-        if other.runs.is_empty() {
+        let theirs = other.texts();
+        if theirs.is_empty() {
             return Vec::new();
         }
         // Per run of `other`: whether a sprite shows here, and whether one
         // was clipped or dropped.
-        let mut seen = vec![(false, false); other.runs.len()];
+        let mut seen = vec![(false, false); theirs.len()];
         for item in &other.items {
-            if let Item::Sprite(Sprite { text: Some(run), clip, .. }) = item
+            if let Item::Sprite(Sprite {
+                text: Some(run),
+                clip,
+                ..
+            }) = item
                 && let Some((shows, clipped)) = seen.get_mut(run.index())
             {
                 match offset_clipped(*clip, dx, dy, bounds) {
@@ -220,15 +245,24 @@ impl GlyphBuffer {
                 }
             }
         }
-        let mut ids = Vec::with_capacity(other.runs.len());
-        for (run, &(shows, clipped)) in other.runs.iter().zip(&seen) {
-            let id = u32::try_from(self.runs.len()).ok().filter(|_| shows);
+        let mut ids = Vec::with_capacity(theirs.len());
+        for (run, &(shows, clipped)) in theirs.iter().zip(&seen) {
+            let id = u32::try_from(self.texts().len()).ok().filter(|_| shows);
             if id.is_some() {
                 let at = |v: i32, d: i64| {
-                    i32::try_from(i64::from(v) + d).unwrap_or(if d < 0 { i32::MIN } else { i32::MAX })
+                    i32::try_from(i64::from(v) + d).unwrap_or(if d < 0 {
+                        i32::MIN
+                    } else {
+                        i32::MAX
+                    })
                 };
-                let rect = Rect::new(at(run.rect.x, dx), at(run.rect.y, dy), run.rect.w, run.rect.h);
-                self.runs.push(TextRun {
+                let rect = Rect::new(
+                    at(run.rect.x, dx),
+                    at(run.rect.y, dy),
+                    run.rect.w,
+                    run.rect.h,
+                );
+                self.push_run(TextRun {
                     rect,
                     cut: run.cut || clipped,
                     ..run.clone()

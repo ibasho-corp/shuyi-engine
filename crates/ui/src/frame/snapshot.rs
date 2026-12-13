@@ -101,8 +101,8 @@ use crate::frame::glyph_buffer::Cell;
 use crate::frame::glyph_buffer::{
     Backdrop, BackdropScale, GlyphBuffer, Item, Paint, PxRect, SortKey, Sprite, TextRun,
 };
-use crate::frame::text::TextAlign;
 use crate::frame::painted::{PaintedSprite, PaintedTable};
+use crate::frame::text::TextAlign;
 
 /// What a see-through cell's background is called in the legend.
 const SEE_THROUGH: &str = "see-through";
@@ -174,7 +174,9 @@ impl GlyphBuffer {
             match item {
                 Item::Sprite(Sprite { text: Some(id), .. }) => {
                     let run = self.texts().get(id.index());
-                    let first = runs_written.get_mut(id.index()).map(|written| core::mem::replace(written, true));
+                    let first = runs_written
+                        .get_mut(id.index())
+                        .map(|written| core::mem::replace(written, true));
                     if let (Some(run), Some(false)) = (run, first) {
                         let _ = writeln!(out, "{layer:<5} {}", run_line(run, &name));
                     }

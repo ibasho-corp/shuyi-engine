@@ -166,9 +166,9 @@ None.
    menus without the focus. The glyph skin (`menu/glyph.rs`, `paint`)
    paints an inactive menu's focused item as an ordinary row, with no
    bar and no note, and `menu::glyph::size` doesn't change with it, so
-   nothing moves when the focus does. **Either order with 2334:** if its
+   nothing moves when the focus does. **Either order with 3297:** if its
    `menu::text` look is done, it paints an inactive menu the same way,
-   and its `size` doesn't change with it either; if not, 2334 does it.
+   and its `size` doesn't change with it either; if not, 3297 does it.
    **Either order with 2371:** if 2371 is done, `menu::glyph::paint`
    takes a `WidgetLook`: an inactive menu leaves out the look's focus
    bar and note in `WidgetLook::GLYPH` and `WidgetLook::ONE_BIT` alike,
@@ -254,7 +254,7 @@ None.
    `menu/glyph.rs`, `screen.rs`, `game.rs`,
    `crates/platform/src/harness.rs` and `crates/ui/tests/it/main.rs`.
    Read 2405's `input/pointer.rs` and `frame/hit.rs`. Check whether
-   2354 and 2334 are done.
+   2354 and 3297 are done.
 2. Write `FocusNode`, `FocusMap` and `FocusError` in
    `crates/ui/src/focus.rs`, declare the module in `lib.rs`, with unit
    and property tests.

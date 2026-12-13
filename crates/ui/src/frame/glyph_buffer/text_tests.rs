@@ -120,7 +120,9 @@ fn the_snapshot_line_names_every_option_set() {
 #[test]
 fn a_run_the_buffers_edge_clips_is_cut_and_one_wholly_off_is_none() {
     let mut buf = buffer();
-    let run = buf.add_text(&face(), "AB", (60, 0), &style(|_| {})).unwrap();
+    let run = buf
+        .add_text(&face(), "AB", (60, 0), &style(|_| {}))
+        .unwrap();
     assert!(buf.texts()[run.index()].cut);
     // `B` is wholly off: a run with nothing on the buffer keeps no record.
     assert_eq!(buf.add_text(&face(), "A", (70, 0), &style(|_| {})), None);
@@ -140,7 +142,9 @@ fn a_fill_over_part_of_a_run_cuts_it_and_over_all_of_it_drops_it() {
         buf.texts().iter().map(|r| r.cut).collect::<Vec<_>>(),
         [true, false]
     );
-    assert!(overlays(&buf).starts_with("over  text 4,4 10x8  fonts/test \"AB\" solid=highlight cut\n"));
+    assert!(
+        overlays(&buf).starts_with("over  text 4,4 10x8  fonts/test \"AB\" solid=highlight cut\n")
+    );
     // All of the first: the second becomes the first, its sprites too.
     buf.fill_rect(Rect::new(0, 0, 2, 1), Cell::new(' ', HIGHLIGHT, PANEL));
     let [left] = buf.texts() else {
@@ -150,7 +154,7 @@ fn a_fill_over_part_of_a_run_cuts_it_and_over_all_of_it_drops_it() {
     assert_eq!(tags(&buf), [Some(0)]);
     // The frame's clear leaves no run and no line.
     buf.fill_rect(buf.bounds(), Cell::new(' ', HIGHLIGHT, PANEL));
-    assert!(buf.texts().is_empty());
+    assert_eq!(buf.texts(), []);
     assert!(!buf.to_snapshot(&engine_palette()).contains("text"));
 }
 
@@ -170,7 +174,13 @@ fn a_blit_brings_its_runs_numbered_after_the_buffers_own() {
     let mut small = GlyphBuffer::new(2, 3, Cell::new(' ', HIGHLIGHT, PANEL));
     small.blit(&other, 0, 1);
     let rects: Vec<(Rect, bool)> = small.texts().iter().map(|r| (r.rect, r.cut)).collect();
-    assert_eq!(rects, [(Rect::new(0, 16, 5, 8), false), (Rect::new(8, 32, 5, 8), false)]);
+    assert_eq!(
+        rects,
+        [
+            (Rect::new(0, 16, 5, 8), false),
+            (Rect::new(8, 32, 5, 8), false)
+        ]
+    );
     let mut edge = GlyphBuffer::new(2, 2, Cell::new(' ', HIGHLIGHT, PANEL));
     edge.blit(&other, 1, 0);
     // `B` lands at 8..13 and shows; `V` at 16..21 is off the 16-pixel buffer.

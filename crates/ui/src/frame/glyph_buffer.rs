@@ -42,6 +42,7 @@ use alloc::rc::Rc;
 use core::ops::Range;
 
 pub use backdrop::{Backdrop, BackdropScale, MAX_ZOOM};
+use runs::Runs;
 pub use runs::{TextRun, TextRunId};
 pub use sort::SortKey;
 
@@ -685,7 +686,9 @@ pub struct GlyphBuffer {
     /// ([`set_text_caret`](Self::set_text_caret)).
     text_caret: Option<(i32, i32)>,
     /// The text runs, by [`TextRunId`]: each has a sprite among `items`.
-    runs: Vec<TextRun>,
+    /// Boxed, and `None` when there are none: most frames have none, and
+    /// every frame is moved about.
+    runs: Option<Box<Runs>>,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -721,7 +724,7 @@ impl GlyphBuffer {
             key_caps: None,
             hits: Hits::default(),
             text_caret: None,
-            runs: Vec::new(),
+            runs: None,
         }
     }
 
@@ -1131,9 +1134,16 @@ impl GlyphBuffer {
                 items.push(*item);
                 continue;
             }
-            if let Item::Sprite(Sprite { text: Some(run), clip, .. }) = item
+            if let Item::Sprite(Sprite {
+                text: Some(run),
+                clip,
+                ..
+            }) = item
                 && clip.intersect(&hole).is_some()
-                && let Some(run) = self.runs.get_mut(run.index())
+                && let Some(run) = self
+                    .runs
+                    .as_deref_mut()
+                    .and_then(|runs| runs.0.get_mut(run.index()))
             {
                 run.cut = true;
                 runs_cut = true;
@@ -1559,7 +1569,9 @@ impl GlyphBuffer {
                             let frame = offset(band.frame, dx, dy)?;
                             Some(SliceBand { frame, ..band })
                         });
-                        let text = s.text.and_then(|run| runs.get(run.index()).copied().flatten());
+                        let text = s
+                            .text
+                            .and_then(|run| runs.get(run.index()).copied().flatten());
                         let moved = Sprite {
                             dest,
                             base,
