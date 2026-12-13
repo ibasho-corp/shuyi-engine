@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
 status: todo
-blocked_by: ["2177"]
+blocked_by: ["2177", "2178"]
 nick_input: none
 completed:
 ---
@@ -45,7 +45,9 @@ The format follows the cinematic's (`crates/assets/src/cinematic.rs`:
 `ContentError::at` takes them.
 
 2178 (the `sequence` file, PR #922) adds the same rows for its own
-format, and says where (its session, 2026-12-13): the golden rows of the
+format, and this ticket waits for it: a quest's `sequence` is checked
+against its sequence ids, and its rows go after 2178's. Where they are
+(2178's session, 2026-12-13, on its branch): the golden rows of the
 story formats are in `check_story_rows` of `golden_tests.rs`, where the
 quest row goes, and `kind::<SequenceFile<Act>>` follows the cinematic's
 in `missing_rows`; `crates/assets/src/fuzz/tests.rs`'s `GAMES` lists each

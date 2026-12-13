@@ -228,6 +228,39 @@ fn entries_are_kept_across_changed_defs() {
 }
 
 #[test]
+fn of_two_quests_of_one_id_only_the_first_is_read() {
+    let objective = |id: &str| ObjectiveDef::new(id, id, test("true"));
+    let first = QuestDef::new(
+        "q",
+        "t",
+        "s",
+        test("true"),
+        vec![objective("a"), ObjectiveDef::new("b", "b", test("false"))],
+    );
+    let second = QuestDef::new(
+        "q",
+        "t",
+        "s",
+        test("true"),
+        vec![objective("b"), ObjectiveDef::new("c", "c", test("false"))],
+    );
+    let quests = [first, second];
+    let story = decls().start();
+    let mut log = QuestLog::new();
+    assert_eq!(
+        log.update(&quests, &story),
+        [
+            QuestEvent::started("q"),
+            QuestEvent::objective_done("q", "a")
+        ]
+    );
+    // The second's "b" is never read, so the first is never finished by it.
+    assert_eq!(log.update(&quests, &story), []);
+    assert_eq!(log.state("q"), QuestState::Active);
+    assert!(!log.objective_done("q", "b"));
+}
+
+#[test]
 fn a_characters_id_reads_as_nobody_there() {
     let scout = QuestDef::new(
         "scout",

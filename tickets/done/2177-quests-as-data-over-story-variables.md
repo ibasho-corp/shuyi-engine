@@ -98,8 +98,10 @@ None.
     neighbouring numbers or `bool`s (ADR-0151); `QuestState` and
     `QuestEvent` are `#[non_exhaustive]` enums.
 - `QuestLog::update` takes the quests as a slice (`&[QuestDef]`) and
-  orders them by id itself, so a game builds them in a `vec!`; two of one
-  id share one entry (settled by agent, when written).
+  orders them by id itself, so a game builds them in a `vec!`; of two of
+  one id only the first is read, so a repeated `update` still reports
+  nothing (settled by agent, when written; the second rule after
+  CodeRabbit's review of #923).
 - Docs: the crate docs; a section in the book's
   `site/content/learn/book/rules-as-commands.md` after *Scenes that
   wait*, with a snippet in `site/snippets/src/rules.rs` (a quest over the

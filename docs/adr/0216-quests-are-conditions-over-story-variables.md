@@ -74,8 +74,11 @@ the log holds no runner.
 
 A quest new in the defs starts `Hidden`. **A log entry for a quest no
 longer in the defs is kept as it is**, so a save made before a quest was
-cut loads, and the quest's state comes back if it returns. Two defs of
-one id share one entry.
+cut loads, and the quest's state comes back if it returns. Of two defs
+of one id, only the first in the slice is read: two read in turn could
+finish the quest on a second call over the same story, from objectives
+each recorded on the first. The `quest` file refuses a duplicate id
+(2180).
 
 ### 4. A view reads, and changes nothing
 

@@ -383,13 +383,16 @@ impl QuestLog {
     ///   first: a quest both done and failing is done. Either stays so.
     ///
     /// A quest new in `defs` starts hidden; the log's entry for a quest no
-    /// longer in `defs` is kept as it is. Two quests of one id in `defs`
-    /// share one entry. Tests read story variables only: a character's id
+    /// longer in `defs` is kept as it is. Of two quests of one id in
+    /// `defs`, only the first is read, and the others are left out. Tests read story variables only: a character's id
     /// reads as nobody there. Called again over the same story, it reports
     /// nothing.
     pub fn update(&mut self, defs: &[QuestDef], story: &StoryState) -> Vec<QuestEvent> {
         let mut order: Vec<&QuestDef> = defs.iter().collect();
+        // A stable sort: of two quests of one id, the first in `defs` stays
+        // first, and is the one read.
         order.sort_by(|a, b| a.id.cmp(&b.id));
+        order.dedup_by(|later, first| later.id == first.id);
         let mut events = Vec::new();
         for def in order {
             let entry = self.quests.entry(def.id.clone()).or_default();
