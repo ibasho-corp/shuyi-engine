@@ -152,6 +152,16 @@ fn a_row_with_no_decision_fails() {
 }
 
 #[test]
+fn a_moved_ticket_stays_adoptable_and_a_retired_one_never_is() {
+    let moved: std::collections::BTreeMap<String, String> = [
+        ("3701".to_owned(), "crew".to_owned()),
+        ("3702".to_owned(), "retired".to_owned()),
+    ]
+    .into();
+    assert_eq!(moved_ids(&moved), ["3701"]);
+}
+
+#[test]
 fn a_pr_has_one_row() {
     let twice = moved("fixed: x").replace("| #15 | x |", "| #14 | x |");
     let errors = ledger::check(&twice, PIN_A, &tickets);

@@ -324,8 +324,8 @@ pub fn check_pin_pr(
 
 /// The ids of every ticket, open or done (the first four characters of each
 /// file name in `tickets/open/` and `tickets/done/`), and those that moved
-/// to a sibling (`tools/moved-tickets.ron`): an old `adopt → NNNN` still
-/// names a ticket that moved.
+/// to a sibling (`tools/moved-tickets.ron`), but a retired one: an old
+/// `adopt → NNNN` still names a ticket that moved.
 fn ticket_ids(root: &Path) -> Vec<String> {
     let mut ids: Vec<String> = ["tickets/open", "tickets/done"]
         .iter()
@@ -335,10 +335,18 @@ fn ticket_ids(root: &Path) -> Vec<String> {
         .filter_map(|entry| entry.file_name().into_string().ok())
         .filter_map(|name| name.get(..4).map(str::to_owned))
         .collect();
-    ids.extend(
-        crate::tickets::read_moved(root)
-            .unwrap_or_default()
-            .into_keys(),
-    );
+    ids.extend(moved_ids(
+        &crate::tickets::read_moved(root).unwrap_or_default(),
+    ));
     ids
+}
+
+/// The ids of `moved` that went to a sibling, where their tickets live on;
+/// not a retired one, which went nowhere and so has no one to take a PR up.
+fn moved_ids(moved: &std::collections::BTreeMap<String, String>) -> Vec<String> {
+    moved
+        .iter()
+        .filter(|(_, sibling)| sibling.as_str() != "retired")
+        .map(|(id, _)| id.clone())
+        .collect()
 }
