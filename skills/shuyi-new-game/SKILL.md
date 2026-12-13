@@ -137,7 +137,13 @@ game one part at a time.
 3. **Read the game's `AGENTS.md`.** It holds the rules a game on the
    engine keeps (the layers, skins, actions), the tools, the short path
    and the gates. It names the engine's own rules and docs. Every later
-   step assumes them.
+   step assumes them. Its first tool is `cargo shuyi verify --guide`:
+   the play guide, `play.ron` at the game's root (what the game is, its
+   controls from the keymap, how it is won and lost, its scenarios).
+   Read it before anything else once the game builds. A new game's
+   `play.ron` has the title's scenario, and a grid game's three of its
+   stage: write its `about`, and add a scenario for each thing the game
+   must do.
 
 4. **Build it and run its gates** from the game's folder. `cargo shuyi
    <command>` runs the engine's tools in the game's own tool program
@@ -145,12 +151,14 @@ game one part at a time.
 
    ```bash
    cargo test --workspace
+   cargo shuyi verify
    cargo shuyi check
    cargo shuyi run --frames 30
    cargo shuyi frame-png title.png
    ```
 
-   `run` answers with the top screen, the screens, the scene, what
+   `verify` plays each scenario of `play.ron` in a fresh game and judges
+   it; the game's CI runs it too. `run` answers with the top screen, the screens, the scene, what
    happened and the sounds. `frame-png` draws a frame with no window:
    look at it. `cargo run` opens the game in a window for a person.
 

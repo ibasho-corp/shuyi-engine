@@ -392,10 +392,14 @@ pointer into what `cargo shuyi run` answers:
 `Holds` finds an item in a list or a word on the `/frame`. `cargo shuyi verify` plays each
 scenario in a fresh game and judges it; it passes only when every one does, and a failure
 names the scenario, the expectation, the value it found and the frame. So "it works" is the
-engine's verdict, not your word. Add `cargo shuyi verify` to your game's CI, after the tests,
-and it judges every pull request. `cargo shuyi verify --guide` prints the guide: the
-game's controls by screen come from its keymap file, never from `play.ron`, so they can't
-drift. Add a scenario for each thing the game must do.
+engine's verdict, not your word. A game made with `shuyi new` has a `play.ron` from the
+start, and its CI runs `cargo shuyi verify` after the tests, so it judges every pull request:
+a blank game's one scenario opens the title, and a grid game's adds three of its stage (it
+starts, one step, and the goal reached by the solver's shortest winning line, which a test
+of the stage keeps in step with its map). Its `about` is a placeholder sentence: write your
+own. `cargo shuyi verify --guide` prints the guide, and an agent reads it first: the game's
+controls by screen come from its keymap file, never from `play.ron`, so they can't drift. Add
+a scenario for each thing the game must do.
 
 ## Golden values
 

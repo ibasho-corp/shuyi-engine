@@ -308,6 +308,31 @@ generation is large. `JSON.parse` alone already rounds it before a `BigInt` sees
 the number's own digits (a reviver's `context.source`, or a JSON parser that keeps
 integers whole), then make the `BigInt` from them.
 
+## Scenes that wait
+
+"The gardener walks to the gate, says good morning, waits two turns, rings the bell, and
+the gate is open from then on" is an **event sequence**: steps the rules run one at a
+time, where a step may wait. An `EventSequence` (`shuyi::core::sequence`) is an id and
+its steps. `Do(chore)` hands the game a chore and goes on; `Await(chore)` hands it one and
+waits until the game says it is done; `Dialogue(scene)` waits until the scene ends;
+`Wait(n)` waits `n` turns or steps; `Set` writes a story variable and `If` tests them;
+`Run(id)` runs another sequence and comes back. The chores are the game's own type:
+
+{{ snippet(file="src/rules.rs", anchor="sequence") }}
+
+The `SequenceRunner` is where the morning is and what it waits on, kept in the state
+beside the story's variables, so it saves, hashes and replays with them. It never walks
+the gardener or shows a line itself. `run` goes as far as it can and gives back what the
+game does now, each a `Cue`; `finish` says an `Await` or a scene is over, from a command in a
+turn game or a step in a real-time one; `advance(1)` counts a turn or a step off a
+`Wait`, and does nothing while none waits:
+
+{{ snippet(file="src/rules.rs", anchor="sequence-test") }}
+
+`finish` while nothing waits on it is an error, and changes nothing. A sequence's tests
+read story variables only: a game that branches on who is there sets a variable for it.
+A game runs several sequences at once with a runner each. ADR-0212 has the details.
+
 ## A rules crate of their own
 
 A game made with `--template grid` keeps its rules in a crate of their own,

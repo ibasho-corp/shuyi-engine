@@ -1,17 +1,17 @@
 ---
 id: "2141"
-title: A game runs scripted event sequences and quests as data over story variables
+title: A game runs scripted event sequences over story variables
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2140"]
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
-# 2141 — Scripted event sequences and quests as data over story variables
+# 2141 — Scripted event sequences over story variables
 
 ## Context
 
@@ -124,54 +124,31 @@ None.
     `finish()` while nothing waits is an error value, not a panic.
   - A game runs several sequences at once with several runners. There
     is no parallel step.
-- **The format** (ADR-0007): asset kind `sequence`,
-  `SequenceRon<A>` in `crates/assets/src/sequence.rs`, extension
-  `ron`, one sequence per file, its id the file stem, unknown fields
-  refused. `check` refuses with a `ContentError` (file and line, as
-  `cinematic::check` does): a `Run` of an unknown id, a cycle of
-  `Run`s, nesting past `MAX_DEPTH`, `Wait(0)`, a `Dialogue` of a scene
-  the game doesn't have (the game passes its scene ids, as cinematics
-  get the audio manifest), and a variable or a value 2140's checks
-  refuse. A golden row `sequence: sequence`.
-- **`shuyi_core::quest`** (`crates/core/src/quest.rs`, tests beside):
-  - `QuestDef`: an id, a title and a summary as text keys (ADR-0020),
-    `starts_when: Condition`, an optional `fails_when: Condition`, its
-    `ObjectiveDef`s, and an optional sequence id run when it is done.
-  - `ObjectiveDef`: an id, a text key, `done_when: Condition`,
-    `optional: bool`, an optional `shown_when: Condition`, and an
-    optional `progress: (var, target)` so a view can say "3 of 5".
-  - `QuestLog`: each quest's state (`Hidden`, `Active`, `Done`,
-    `Failed`) and its objectives' done or not. `update(&mut self, defs,
-    story) -> Vec<QuestEvent>` works the states out from the variables,
-    quests in the order of their ids, and reports `Started`,
-    `ObjectiveDone`, `Done` and `Failed` once each. A done or failed
-    quest stays so. `Serialize`, `Deserialize`, `Eq`, `Hash`, so it
-    saves beside 2140's variables.
-  - A quest is done when every objective that isn't optional is done.
-    "Defeat five wolves" is the game counting a variable and the
-    objective's `done_when` reading it: quests read only story
-    variables.
-- **The quest format**: asset kind `quest`, `QuestRon` in
-  `crates/assets/src/quest.rs`, a list of quests per file, checked for
-  duplicate ids, empty objective lists, text keys missing from the
-  English text the game passes to `check`, unknown sequence ids and
-  what 2140 refuses in a condition. A golden row `quest: quest`.
-- New public types follow ADR-0039: `EventSequence`, `QuestDef`,
-  `ObjectiveDef` and `QuestLog` are `#[non_exhaustive]` with
-  constructors; `EventStep`, `Cue` and `QuestEvent` are
+  - A sequence's tests read story variables only: `check` refuses a
+    bare character id in one, and the runner reads one as nobody there
+    (settled by agent: `run` has no `present`, as the signature above
+    says, and quests read only variables too).
+- New public types follow ADR-0039: `EventSequence` and
+  `SequenceRunner` are `#[non_exhaustive]` with constructors;
+  `EventStep`, `Cue`, `Waiting` and `SequenceError` are
   `#[non_exhaustive]` enums.
 - An ADR (the `write-adr` skill): how a sequence advances inside the
-  rules (a cue out, `finish` back in through a command or a step), why
-  quests are conditions and not counters of their own, and the names.
-- Docs: rows for both kinds in `docs/formats.md`'s table of generic
-  kinds, the crate docs, a section in the book's
-  `site/content/learn/book/rules-as-commands.md`, and a section in
+  rules (a cue out, `finish` back in through a command or a step), and
+  the names.
+- Docs: the crate docs, a section in the book's
+  `site/content/learn/book/rules-as-commands.md` (with its snippet in
+  `site/snippets/src/rules.rs`), and a section in
   `skills/shuyi-dialogue/SKILL.md` (a sequence that runs a scene and
   sets a variable after it).
 - **What changes for the game:** nothing. The API grows (CI's `api`
   job lists the additions). The PR says so.
 
 **Out (do not do):**
+- the `sequence` file format (`SequenceRon`, its `check` of unknown
+  `Run` ids, cycles, depth, `Wait(0)`, unknown scenes and variables, and
+  its golden row): 2178, split off at the size valve;
+- quests and objectives (`shuyi_core::quest`, the `quest` format and
+  their docs): 2177, split off at the size valve;
 - story variables, `@set` and `@if <expr>` in `.dlg`: 2140;
 - the Yarn and Ink import (2202);
 - cinematic files and `cinematic::Timeline` stay as they are. Keyframed
@@ -193,6 +170,7 @@ None.
 
 **Split:** past 900 lines, split off steps 6–8 (quests: `shuyi_core::quest`,
 the quest format and their docs) into a new ticket blocked by this one.
+Done: quests are 2177, and step 4 (the format) is 2178 too.
 
 ## Implementation steps
 
@@ -229,37 +207,43 @@ the quest format and their docs) into a new ticket blocked by this one.
 
 ## Acceptance criteria
 
-- [ ] A sequence of `Do(a)`, `Wait(3)`, `Set { var, value }` and
+- [x] A sequence of `Do(a)`, `Wait(3)`, `Set { var, value }` and
       `Do(b)` gives cue `a` on the first `run`, nothing after
       `advance(2)`, and cue `b` with the variable set after one more
       `advance(1)`.
-- [ ] `Await(a)` and `Dialogue(id)` each stop the runner until
+- [x] `Await(a)` and `Dialogue(id)` each stop the runner until
       `finish()`; `finish()` with nothing waiting returns an error and
       changes nothing.
-- [ ] `If` takes `then` when 2140's condition holds and `otherwise`
+- [x] `If` takes `then` when 2140's condition holds and `otherwise`
       when it doesn't, read at the moment the runner reaches it.
-- [ ] `Run(id)` plays the other sequence and comes back to the next
-      step. Nesting of exactly `MAX_DEPTH` loads; one deeper is refused
-      at load.
-- [ ] A runner saved to RON mid-`Wait` and mid-`Await`, read back and
+- [x] `Run(id)` plays the other sequence and comes back to the next
+      step. Nesting of exactly `MAX_DEPTH` runs; one deeper is refused
+      by the runner (`SequenceError::TooDeep`).
+- [ ] ~~Nesting of exactly `MAX_DEPTH` loads; one deeper is refused at
+      load.~~ (not done: moved to 2178)
+- [x] A runner saved to RON mid-`Wait` and mid-`Await`, read back and
       run on, gives the same cues and the same `state_hash` as one that
       was never saved.
-- [ ] `check` refuses each of: an unknown `Run` id, `a` running `b`
+- [ ] ~~`check` refuses each of: an unknown `Run` id, `a` running `b`
       running `a`, `Wait(0)`, an unknown scene, an unknown variable,
-      and an unknown field, each with the file and line.
-- [ ] A quest with two objectives, one optional, is `Hidden` until
+      and an unknown field, each with the file and line.~~ (not done:
+      moved to 2178)
+- [ ] ~~A quest with two objectives, one optional, is `Hidden` until
       `starts_when` holds, `Active` after, and `Done` when the one that
       isn't optional is done; `update` reports `Started`,
-      `ObjectiveDone` and `Done` once each, however often it is called.
-- [ ] A quest whose `fails_when` holds is `Failed` and stays so when
+      `ObjectiveDone` and `Done` once each, however often it is called.~~
+      (not done: moved to 2177)
+- [ ] ~~A quest whose `fails_when` holds is `Failed` and stays so when
       the condition stops holding; a `Done` quest never becomes
-      `Failed`.
-- [ ] The quest `check` refuses a duplicate quest id, a quest with no
-      objectives, an unknown text key and an unknown sequence id.
-- [ ] Golden rows `sequence: sequence` and `quest: quest` pass on x64
-      and wasm32 (CI's `determinism` job).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+      `Failed`.~~ (not done: moved to 2177)
+- [ ] ~~The quest `check` refuses a duplicate quest id, a quest with no
+      objectives, an unknown text key and an unknown sequence id.~~ (not
+      done: moved to 2177)
+- [ ] ~~Golden rows `sequence: sequence` and `quest: quest` pass on x64
+      and wasm32 (CI's `determinism` job).~~ (not done: moved to 2178
+      and 2177)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -279,5 +263,88 @@ the quest format and their docs) into a new ticket blocked by this one.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+**What was done.**
+
+- `shuyi_core::sequence` (`crates/core/src/sequence.rs`, tests in
+  `sequence/tests.rs`): `EventSequence<A>`, `EventStep<A>` (with
+  `EventStep::set` and `EventStep::when`), `Cue<A>`, `Waiting`,
+  `SequenceError`, `SequenceRunner` (`start`, `run`, `advance`,
+  `finish`, `is_done`, `waiting`, `sequences`) and `MAX_DEPTH` (16).
+  `SequenceRunner` is at the crate's root and in its prelude. The runner
+  keeps a step path (a stack of frames: the sequence's id, the `If`s it
+  is inside, the next step's index), derives `Serialize`, `Deserialize`,
+  `Eq`, `Hash` and, under `schema`, `JsonSchema`.
+- ADR-0212: cues out, `advance` and `finish` back in; tests that read
+  variables only; a loop bounded by `MAX_DEPTH`; the names.
+- Docs: the crate docs and the module's doc example (a tick game's `Do`,
+  `Wait(30)` and `Set`); the book's *Scenes that wait* in chapter 5
+  (`rules-as-commands.md`) with the `sequence` and `sequence-test`
+  snippets (`site/snippets/src/rules.rs`, a turn game's morning); the
+  `shuyi-dialogue` skill's *A scene inside a sequence*;
+  `tools/imports.ron` allows `shuyi::core::sequence` in those three
+  places and `shuyi::core::story` in the snippet.
+- 2143 and 3526 name 2178 and 2177 beside 2141.
+
+**Deviations.**
+
+- **Split at the size valve.** The core alone measured 1,070 counted
+  lines, and the whole ticket would have run near 2,000. Quests (steps
+  6–8) are 2177, as the **Split** line said, and the `sequence` file
+  format (step 4, and the `formats.md` row of step 5) is 2178: it lands
+  apart, so it was split rather than argued with a `Size:` line. The
+  title drops quests, and the criteria for the format and quests are
+  unticked and moved. Both new tickets were cold-read by a fresh reader
+  (2178: 15 questions, 2177: 17; all fact or technical, all settled in
+  the tickets' text, none open, no product question).
+- A sequence's tests read story variables only: `run` takes no
+  `present`, and a character's id in a test reads as nobody there
+  (ADR-0212 §3); 2178's `check` refuses one. Folded into the Scope
+  before the code.
+- `Set`'s value is a 2140 `Expr`, read when reached (`$wolves + 1`), not
+  a fixed `Value`; an expression with no value sets nothing.
+- `run` returns `Result<(), SequenceError>` (an unknown sequence, a
+  `Run` past `MAX_DEPTH`, or a place lost since a save), and stays at
+  the step that failed; the sequences are a `BTreeMap<String,
+  EventSequence<A>>`. A `Wait(0)` built in code doesn't wait (the file
+  refuses one, 2178).
+- `advance` while nothing waits on a `Wait` does nothing (a tick game
+  may call it every step), and steps past a wait's end are not kept.
+- `MAX_DEPTH` bounds both the sequences a runner holds at once and,
+  at load (2178), `If`s nested in a sequence.
+- **`MAX_STEPS` (4096) a call** (from the review): step 3's "never more
+  steps than the sequence holds" doesn't hold for `Run`s side by side
+  that fan out (4^15 cues from 61 steps, never past `MAX_DEPTH`). One
+  `run` takes at most `MAX_STEPS` steps, and the next goes on. A place
+  saved past a shortened list's end is `Lost`, not the list's end.
+- `SequenceRunner::pending` (from the review): a save holds the runner,
+  not the game's work on a cue, so after a load mid-`Await` or
+  mid-`Dialogue` the game asks for the cue waited on and starts it again.
+
+Size: 1,606 counted lines, the format and quests already split off (2178, 2177); the lines past 1,500 are the review's fixes to this PR's own runner (the `MAX_STEPS` bound, a place lost past a list's end, `pending` for a load mid-wait) and their tests, which can't land apart from the code they fix
+
+Follow-ups: 2177, 2178
+
+Coordinated: told the ten sessions `cargo xtask tickets peers` listed
+(2117, 3369, 2171, 3417, 2415, 2401, 2334, 3475, 2622, 2107) which files
+this ticket writes; each send was queued.
+
+Coordinated: 2171 and 2117 (both add re-exports to `crates/core/src/lib.rs`
+and its prelude list, as this ticket does; whoever lands second merges
+`main` and keeps every name, sorted)
+
+No break: the API only grows (`shuyi_core::sequence`, `SequenceRunner`
+at the root and in the prelude). The game's code names neither
+(`gh search code --repo ibasho-corp/visions-of-shuyi SequenceRunner`
+and `"core::sequence"`: no hits), so a glob import of the prelude
+clashes with nothing.
+
+Book: chapter 5's *Scenes that wait* (`rules-as-commands.md`), with its
+snippets in `site/snippets/src/rules.rs`
+
+Skills: the `shuyi-dialogue` skill's *A scene inside a sequence*; no
+schema, template, format or problem code changed
+
+Game: nothing to adopt, the side quests of game#1072 and game#1074 stay
+in the game's code, which need not move to sequences; 2177 builds quests
+
+Nick input: none.

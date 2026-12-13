@@ -284,6 +284,55 @@ The game keeps the story in its own save, as plain data:
   `test.holds(&story, &|who| here(who))` (`shuyi::core::story`) test the
   same way.
 
+## A scene inside a sequence
+
+A scene that is one step of more ("the mayor walks to the square, gives
+his speech, and the stalls open from then on") is an event sequence
+(`shuyi::core::sequence`): steps the rules run one at a time, which may
+wait. A sequence that runs a scene and sets a variable after it:
+
+```rust
+use shuyi::core::sequence::{EventSequence, EventStep};
+use shuyi::core::story::{Expr, VarName};
+
+/// The game's own steps: what a cue asks the game to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Act {
+    WalkTo(&'static str),
+}
+
+fn festival() -> Option<EventSequence<Act>> {
+    Some(EventSequence::new(
+        "festival",
+        vec![
+            EventStep::Await(Act::WalkTo("square")),
+            EventStep::Dialogue("festival_speech".to_owned()),
+            EventStep::set(VarName::new("$stalls_open")?, Expr::Bool(true)),
+        ],
+    ))
+}
+```
+
+- The rules keep a `SequenceRunner` (`shuyi::core::prelude`) beside the
+  `StoryState`, and call `runner.run(&sequences, &mut story, &mut cues)`:
+  it runs until a step waits, setting the story's variables, and pushes a
+  `Cue` for each step the game does. On `Cue::Dialogue(scene)`, play that
+  scene (`DialoguePlayer::with_story`). When it ends, check that the
+  runner still waits on that scene (`runner.waiting() ==
+  Some(&Waiting::Dialogue(scene))`, `shuyi::core::sequence::Waiting`):
+  only then apply `player.story_changes()` and call `runner.finish()`,
+  then `run` again. A scene that outlived its wait (the runner was
+  loaded or replaced meanwhile) changes nothing.
+- `Await` waits on `finish()` too (an actor arrived). `Wait(n)` waits on
+  `runner.advance(k)`, `k` the turns or steps that passed: call
+  `advance(1)` once a turn or a step, never `advance(n)` once. In a turn
+  game each of these is a command.
+- After loading a save, `runner.pending(&sequences)` is the cue it still
+  waits on, if any: start that scene or walk again, since the save holds
+  the runner but not the game's work on it.
+- A sequence's tests (`EventStep::If`) read story variables only, never
+  who is there.
+
 ## A preview for your writer
 
 A writer with no source checks their scenes in a **dialogue preview**: a

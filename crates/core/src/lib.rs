@@ -18,7 +18,9 @@
 //! assets: character ids ([`character`]), the `{token}` splitter
 //! ([`text`]), and a story's variables
 //! ([`story`]: [`StoryDecls`] and the [`StoryState`] a game keeps in its
-//! save, at the root).
+//! save, at the root) and the event sequences that run over them
+//! ([`sequence`]: the [`SequenceRunner`] a game keeps in its state, at the
+//! root).
 //!
 //! **The `bots` feature**, on by default (ADR-0173): the bots and the
 //! threat areas. A game whose rules need no bot turns it off, and its
@@ -89,6 +91,7 @@ pub mod path;
 pub mod rng;
 pub mod save;
 pub mod search;
+pub mod sequence;
 pub mod story;
 pub mod text;
 #[cfg(feature = "bots")]
@@ -122,6 +125,7 @@ pub use path::{
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
 pub use save::{SaveFormat, SaveHeader};
 pub use search::{Limits, SearchKey, Solve, SolveError, Solver, solve, solve_keyed};
+pub use sequence::SequenceRunner;
 pub use story::{Reconciled, StoryDecls, StoryState};
 pub use text::{Part, split_tokens};
 #[cfg(feature = "bots")]
@@ -140,7 +144,8 @@ pub use turn::TurnRules;
 /// the timers, the grid's positions and paths, the arena a tick stage
 /// keeps its things in and its ids ([`arena`]), fixed-point numbers,
 /// vectors, rectangles and angles ([`fx`], [`angle`]), the ease and tween types, a
-/// state's hash and a save's header, a story's variables, the bots that
+/// state's hash and a save's header, a story's variables and the runner of
+/// its event sequences, the bots that
 /// play a turn game and the pilots that play a tick game (with the `bots`
 /// feature) and the level solver that proves a level winnable
 /// (the playtest runner and the autobalance search are in
@@ -155,9 +160,9 @@ pub mod prelude {
         ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
         Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Made, Move, PathOptions, Pos,
         RandomSource, Reach, Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput,
-        SimRng, Solve, SolveError, Solver, StateHash, StoryDecls, StoryState, TerrainId,
-        TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules, Tween,
-        find_path, flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed,
+        SequenceRunner, SimRng, Solve, SolveError, Solver, StateHash, StoryDecls, StoryState,
+        TerrainId, TerrainNames, TickInput, TickRecord, TickSim, TilePath, Topology, TurnRules,
+        Tween, find_path, flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed,
         state_hash,
     };
     #[cfg(feature = "bots")]
