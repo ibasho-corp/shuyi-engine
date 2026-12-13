@@ -82,7 +82,7 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A cold `start` as a task shows a changing `statusMessage` with
+- [x] A cold `start` as a task shows a changing `statusMessage` with
       units built and elapsed time.
 - [x] A call with a `progressToken` gets progress notifications.
 - [x] `StartOutput` has `build_seconds` and cold or warm.
@@ -134,6 +134,17 @@ What was done:
   `versions.json`. `docs/contract.md` (*Tasks*, `playtest`,
   `autobalance`), the book's *Tools for agents* and the skill
   `shuyi-balance-bots` say so.
+
+Manual evidence, at `3f54741a9` (the merge of `main`, which brought
+only `docs/ROADMAP.md`): this branch's `shuyi mcp` drove
+`examples/hello-grid` from a script (JSON-RPC over stdio). A `start` as a
+task on 2026-07-28, with an empty `CARGO_TARGET_DIR`, polled with
+`tasks/get` every 2 seconds, showed 45 statuses from `building: 23 units
+done, 2s` to `building: 249 units done, 1m28s`, and completed with
+`build_seconds: 89` and `cold_build: true`. The same `start` on the old
+protocol with a `progressToken`, warm, heard `notifications/progress`
+rising (0, then 250 units at `built in 0s; starting the game's tools`)
+and answered `build_seconds: 1`, `cold_build: false`.
 
 Deviations:
 
