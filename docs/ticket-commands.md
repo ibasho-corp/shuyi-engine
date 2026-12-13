@@ -14,7 +14,7 @@ Run them from the engine's checkout, at the revision the tool pins.
 
 | Command | Arguments | Answer | Schema |
 |---|---|---|---|
-| `cargo xtask tickets ready --json` | `[--all] [--game-repo <path>]` | the tickets that can start, in the order a session takes them | [`ready.v1`](../tools/ticket-commands/ready.v1.schema.json) |
+| `cargo xtask tickets ready --json` | `[--all] [--game-repo <path>] [--crew-repo <path>]` | the tickets that can start, in the order a session takes them | [`ready.v1`](../tools/ticket-commands/ready.v1.schema.json) |
 | `cargo xtask tickets footprint <NNNN> --json` | one ticket id, open or done | the files, folders and shared resources the ticket will likely touch, each with why | [`footprint.v1`](../tools/ticket-commands/footprint.v1.schema.json) |
 | `cargo xtask tickets conflicts <NNNN> <MMMM>… --json` | two ids or more, or one with `--open` (each open PR too) | each pair: together or apart, its score and why, and whether an `apart` is trusted | [`conflicts.v1`](../tools/ticket-commands/conflicts.v1.schema.json) |
 | `cargo xtask tickets doubt [<NNNN>…] --json` | none (every open ticket), or the ids a doubt must name | where the open tickets' graph is probably wrong | [`doubt.v1`](../tools/ticket-commands/doubt.v1.schema.json) |
