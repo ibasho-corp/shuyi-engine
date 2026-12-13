@@ -206,6 +206,13 @@ the `LOOPSTART` and `LOOPLENGTH` tags many music tools write, and the cue wins w
 both say. `ctx.music_clock` follows it round. A backend that can only loop whole files
 plays the whole track, and the log says so once; the game needs nothing else for it.
 
+With the engine's own sound, `ctx.music_clock` counts from when the sound output takes the
+track, not from when it was asked for. A machine whose sound device has been quiet a while
+can take a second or more to wake, and plays the track from its start then: the clock waits
+with it, so a scene kept in time with the music stays in time, and so does
+`ctx.voice_playing()`. On a machine with no sound device the output still takes the track at
+once, unheard, and the clock runs as if it were heard.
+
 A game can also make a sound while it runs, from samples rather than a file: a synth, a
 mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,
 samples)` makes the samples a cue, and from then on it plays as a cue of the manifest
