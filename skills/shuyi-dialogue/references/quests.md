@@ -38,7 +38,10 @@ fn letter() -> Option<QuestDef> {
 - The rules keep a `QuestLog` (`shuyi::core::prelude`) beside the
   `StoryState`. Call `log.update(&quests, &story)` once when a game
   starts or loads a save (a quest may start from the story's first
-  values, or be new since the save), and after anything that changes
+  values, or be new since the save); on a load, after
+  `story.reconcile(&decls)`, so a variable the save lacks has its
+  default before a quest's test reads it, since a quest that fails
+  stays failed. Then call it after anything that changes
   the story: a scene's `player.story_changes()` applied, a
   sequence's `runner.run` (its `Set` steps), the game's own code setting
   a variable. It gives back each `QuestEvent` once (`Started`,
