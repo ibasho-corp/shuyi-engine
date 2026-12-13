@@ -400,3 +400,25 @@ fn a_close_ends_the_link_behind_a_send_the_server_never_takes() {
     assert_eq!(events.last(), Some(&WsEvent::Closed(WsClose::Normal)));
     assert!(start.elapsed() < Duration::from_secs(3));
 }
+
+#[test]
+fn a_ping_times_the_round_trip_once_the_link_is_open() {
+    let address = server(Server::Echo);
+    let options = WsOptions::new().with_ping_every(Duration::from_millis(10));
+    assert_eq!(WsOptions::new().ping_every(), WsOptions::DEFAULT_PING_EVERY);
+    let mut client = WsClient::connect(&format!("ws://{address}/echo"), options)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(client.stats().round_trip(), None);
+    let start = Instant::now();
+    let trip = loop {
+        client.poll();
+        if let Some(trip) = client.stats().round_trip() {
+            break trip;
+        }
+        assert!(start.elapsed() < Duration::from_secs(10), "no pong");
+        thread::sleep(Duration::from_millis(1));
+    };
+    assert!(trip > Duration::ZERO && trip <= start.elapsed(), "{trip:?}");
+    // Pings and pongs are no messages.
+    assert_eq!(client.stats().messages_in(), 0);
+}

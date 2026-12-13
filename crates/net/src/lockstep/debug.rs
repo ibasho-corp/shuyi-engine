@@ -3,12 +3,19 @@
 //! lines of text in the frame's bottom-left corner. A game's screen that
 //! plays a [`LockstepSession`](super::LockstepSession) offers it by
 //! calling [`net_gizmos`] from its
-//! [`debug_draw`](shuyi_ui::screen::Screen::debug_draw):
+//! [`debug_draw`](shuyi_ui::screen::Screen::debug_draw), with the
+//! [`NetRates`] it samples each frame with its clock (this crate keeps
+//! none):
 //!
 //! ```ignore
+//! fn update(&mut self, ctx: &mut Ctx<MyGame>, input: &FrameInput<MyAction>) -> Transition<MyGame> {
+//!     self.rates.sample(ctx.clock_ms(), &self.link.stats());
+//!     // …
+//! }
+//!
 //! fn debug_draw(&self, ctx: &Ctx<MyGame>, out: &mut Gizmos) {
 //!     let (_, cell_h) = ctx.console.cell_px();
-//!     net_gizmos(self.session.exchange(), self.link.stats(), cell_h, out);
+//!     net_gizmos(self.session.exchange(), &self.link.stats(), &self.rates, cell_h, out);
 //! }
 //! ```
 
@@ -17,15 +24,17 @@ use serde::de::DeserializeOwned;
 use shuyi_ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
 
 use super::{Exchange, Stop};
-use crate::transport::NetStats;
+use crate::stats::{NetRates, NetStats};
+use crate::transport::Channel as Way;
 
 /// Lockstep's channel: the turn, the peers, whether their hashes agree,
-/// and what the transport carried.
+/// what the transport carried, and each peer's round trip, loss and bytes
+/// a second.
 pub const NET: Channel = Channel::new("net", "Network");
 
 /// The [`NET`] channel's lines for `exchange` over a transport that has
-/// carried `stats` (its [`stats`](crate::Transport::stats)), first to
-/// last:
+/// carried `stats` (its [`stats`](crate::Transport::stats)), at the
+/// `rates` the screen sampled, first to last:
 ///
 /// - a banner while it is stopped: `DESYNC at turn 7`, `REFUSED peer 1`,
 ///   `BROKEN BY peer 1` or `UNHASHABLE STATE`;
@@ -33,23 +42,29 @@ pub const NET: Channel = Channel::new("net", "Network");
 /// - `peers 1 of 1`: the other seats with a peer, of all of them;
 /// - `hashes agree` until a desync, then `hashes differ at 7`;
 /// - `out 1204 bytes, 31 msgs` and `in 1178 bytes, 30 msgs`;
-/// - `lost 0, twice 0`: messages the network lost and sent twice.
+/// - `lost 0, twice 0`: messages the network lost and sent twice;
+/// - then three lines for each peer whose hello passed, by id:
+///   - `peer 1 round trip 3 steps, lost 2`: its last round trip in the
+///     transport's unit ([`RoundTrip`](crate::RoundTrip)), `none` before
+///     one, and the messages to it lost;
+///   - `peer 1 reliable out 120, in 80 bytes a second`;
+///   - `peer 1 unreliable out 0, in 0 bytes a second`.
 ///
 /// ```
 /// use shuyi_core::{ContentHash, Made, StateHash};
-/// use shuyi_net::NetStats;
 /// use shuyi_net::lockstep::debug::net_lines;
 /// use shuyi_net::lockstep::{Exchange, Setup};
+/// use shuyi_net::{Channel, NetRates, NetStats, PeerId};
 ///
 /// let exchange: Exchange<u8> = Exchange::new(Setup::new(Made::new("demo", ContentHash(0)), 1), StateHash(0));
 /// let mut stats = NetStats::new();
-/// stats.record_sent(40);
+/// stats.record_sent(PeerId(1), Channel::Reliable, 40);
 /// assert_eq!(
-///     net_lines(&exchange, stats),
+///     net_lines(&exchange, &stats, &NetRates::new()),
 ///     ["turn 0, seat 0", "peers 0 of 1", "hashes agree", "out 40 bytes, 1 msgs", "in 0 bytes, 0 msgs", "lost 0, twice 0"]
 /// );
 /// ```
-pub fn net_lines<C>(exchange: &Exchange<C>, stats: NetStats) -> Vec<String>
+pub fn net_lines<C>(exchange: &Exchange<C>, stats: &NetStats, rates: &NetRates) -> Vec<String>
 where
     C: Serialize + DeserializeOwned + Clone,
 {
@@ -85,6 +100,24 @@ where
         stats.dropped(),
         stats.duplicated()
     ));
+    for (peer, _) in exchange.peers() {
+        let counted = stats.peer(peer).copied().unwrap_or_default();
+        let round_trip = counted
+            .round_trip()
+            .map_or_else(|| "none".to_owned(), |trip| trip.to_string());
+        lines.push(format!(
+            "{peer} round trip {round_trip}, lost {}",
+            counted.total().dropped()
+        ));
+        for (way, name) in [(Way::Reliable, "reliable"), (Way::Unreliable, "unreliable")] {
+            let rate = rates.rate(peer, way);
+            lines.push(format!(
+                "{peer} {name} out {}, in {} bytes a second",
+                rate.bytes_out(),
+                rate.bytes_in()
+            ));
+        }
+    }
     lines
 }
 
@@ -95,7 +128,7 @@ where
 ///
 /// ```
 /// use shuyi_core::{ContentHash, Made, StateHash};
-/// use shuyi_net::NetStats;
+/// use shuyi_net::{NetRates, NetStats};
 /// use shuyi_net::lockstep::debug::{NET, net_gizmos};
 /// use shuyi_net::lockstep::{Exchange, Setup};
 /// use shuyi_ui::debug::gizmo::{Gizmo, Gizmos};
@@ -103,24 +136,30 @@ where
 ///
 /// let exchange: Exchange<u8> = Exchange::new(Setup::new(Made::new("demo", ContentHash(0)), 1), StateHash(0));
 /// let mut out = Gizmos::with_on(["net"]).within(Rect::new(0, 0, 320, 240));
-/// net_gizmos(&exchange, NetStats::new(), 8, &mut out);
+/// let (stats, rates) = (NetStats::new(), NetRates::new());
+/// net_gizmos(&exchange, &stats, &rates, 8, &mut out);
 /// assert_eq!(out.len(), 6);
 /// let Gizmo::Label { at, text } = &out.drawn()[5].gizmo else { panic!("a label") };
 /// assert_eq!((*at, text.as_str()), ((0, 232), "lost 0, twice 0"));
 ///
 /// let mut off = Gizmos::new();
-/// net_gizmos(&exchange, NetStats::new(), 8, &mut off);
+/// net_gizmos(&exchange, &stats, &rates, 8, &mut off);
 /// assert!(off.is_empty());
 /// assert_eq!(off.offered(), [NET]);
 /// ```
-pub fn net_gizmos<C>(exchange: &Exchange<C>, stats: NetStats, cell_h: i32, out: &mut Gizmos)
-where
+pub fn net_gizmos<C>(
+    exchange: &Exchange<C>,
+    stats: &NetStats,
+    rates: &NetRates,
+    cell_h: i32,
+    out: &mut Gizmos,
+) where
     C: Serialize + DeserializeOwned + Clone,
 {
     if !out.channel_on(NET) {
         return;
     }
-    let lines = net_lines(exchange, stats);
+    let lines = net_lines(exchange, stats, rates);
     let frame = out.frame();
     let rows = i32::try_from(lines.len()).unwrap_or(i32::MAX);
     let mut y = frame
@@ -153,19 +192,19 @@ mod tests {
 
     fn stats() -> NetStats {
         let mut stats = NetStats::new();
-        stats.record_sent(40);
-        stats.record_sent(2);
-        stats.record_received(7);
-        stats.record_dropped();
-        stats.record_duplicated();
-        stats.record_duplicated();
+        stats.record_sent(PeerId(1), Way::Reliable, 40);
+        stats.record_sent(PeerId(1), Way::Unreliable, 2);
+        stats.record_received(PeerId(1), Way::Reliable, 7);
+        stats.record_dropped(PeerId(1), Way::Unreliable);
+        stats.record_duplicated(PeerId(1), Way::Unreliable);
+        stats.record_duplicated(PeerId(1), Way::Unreliable);
         stats
     }
 
     #[test]
     fn the_lines_say_the_turn_the_peers_the_hashes_and_the_traffic() {
         assert_eq!(
-            net_lines(&exchange(), stats()),
+            net_lines(&exchange(), &stats(), &NetRates::new()),
             [
                 "turn 0, seat 2",
                 "peers 0 of 2",
@@ -203,7 +242,7 @@ mod tests {
         for (stop, banner, hashes) in cases {
             let mut stopped = exchange();
             stopped.halt(stop);
-            let lines = net_lines(&stopped, NetStats::new());
+            let lines = net_lines(&stopped, &NetStats::new(), &NetRates::new());
             assert_eq!(
                 (lines.len(), lines[0].as_str(), lines[3].as_str()),
                 (7, banner, hashes)
@@ -214,7 +253,7 @@ mod tests {
     #[test]
     fn the_gizmos_are_notes_in_the_bottom_left_rows_and_none_while_off() {
         let mut out = Gizmos::with_on(["net"]).within(Rect::new(16, 8, 320, 240));
-        net_gizmos(&exchange(), stats(), 10, &mut out);
+        net_gizmos(&exchange(), &stats(), &NetRates::new(), 10, &mut out);
         let at: Vec<(i32, i32)> = out
             .drawn()
             .iter()
@@ -241,7 +280,7 @@ mod tests {
         );
 
         let mut off = Gizmos::new();
-        net_gizmos(&exchange(), stats(), 10, &mut off);
+        net_gizmos(&exchange(), &stats(), &NetRates::new(), 10, &mut off);
         assert!(off.is_empty());
         assert_eq!(off.offered(), [NET]);
         assert_eq!((NET.id(), NET.label()), ("net", "Network"));

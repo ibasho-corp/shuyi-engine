@@ -971,3 +971,36 @@ fn a_desync_is_told_to_a_peer_whose_hello_hasnt_come() {
     assert!(matches!(told[0], Message::Hello(_)), "{told:?}");
     assert_eq!(told[1], Message::Parted { turn: 1 });
 }
+
+/// The `net` channel's lines for each peer, two of them, in id order: a
+/// round trip none before one is measured, and the rates the screen
+/// sampled.
+#[cfg(feature = "debug")]
+#[test]
+fn the_net_channel_has_three_lines_for_each_peer() {
+    use crate::lockstep::debug::net_lines;
+    use crate::{Channel, NetRates, NetStats, RoundTrip};
+
+    let (_net, _ours, exchange, peers) = greeted(3);
+    let (one, two) = (peers[0].id(), peers[1].id());
+    let mut stats = NetStats::new();
+    let mut rates = NetRates::new();
+    rates.sample(0, &stats);
+    stats.record_sent(two, Channel::Unreliable, 10);
+    stats.record_dropped(two, Channel::Unreliable);
+    stats.record_received(two, Channel::Reliable, 4);
+    stats.record_round_trip(two, RoundTrip::Millis(30));
+    rates.sample(2_000, &stats);
+    let lines = net_lines(&exchange, &stats, &rates);
+    assert_eq!(
+        lines[6..],
+        [
+            format!("{one} round trip none, lost 0"),
+            format!("{one} reliable out 0, in 0 bytes a second"),
+            format!("{one} unreliable out 0, in 0 bytes a second"),
+            format!("{two} round trip 30 ms, lost 1"),
+            format!("{two} reliable out 0, in 2 bytes a second"),
+            format!("{two} unreliable out 5, in 0 bytes a second"),
+        ]
+    );
+}

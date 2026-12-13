@@ -434,6 +434,17 @@ reads a view, never their pixels:
 
 {{ snippet(file="src/frame.rs", anchor="test_gizmos") }}
 
+Online play offers the `net` channel (the `net` feature): a turn game's screen calls
+`shuyi::net::lockstep::debug::net_gizmos` from its `debug_draw` with its session, its
+transport's `stats()` and a `NetRates`. Its lines say the turn, the peers, whether their
+hashes agree and what went out and in, then, for each peer, its round trip, the messages
+to it the network lost, and its bytes a second on each channel. The engine's networking
+keeps no clock, so the screen samples the rates in `update` with
+`rates.sample(ctx.clock_ms(), &link.stats())`. The round trip is in the transport's own
+unit: steps on the in-memory network of the tests, milliseconds over a WebSocket on a
+desktop (the server's pong to a ping every 2 seconds), and none in a web page, which
+can't send a ping.
+
 To see the same as a picture, `cargo shuyi frame-png out.png --debug plots` turns the
 channels on from the first frame (`--debug all` turns on every one).
 

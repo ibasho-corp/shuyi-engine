@@ -7,12 +7,14 @@
 //! handshakes and the link's life: each turn of its loop flushes what is
 //! waiting, reads one message, and takes the next send, or waits up to
 //! [`IDLE`] for one when nothing came in. So a send leaves at once, and a
-//! message in waits at most about [`IDLE`] plus the game's frame.
+//! message in waits at most about [`IDLE`] plus the game's frame. Every
+//! [`WsOptions::ping_every`] it pings, numbered, and times the server's
+//! pong of the last.
 
 use std::io::{self, Read, Write};
 use std::net::{IpAddr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -62,6 +64,9 @@ struct Shared {
     /// `close` was called: the link ends within twice [`CLOSE_WAIT`], even
     /// behind a send the server never takes.
     close_asked: AtomicBool,
+    /// The last round trip from a ping to its pong, in microseconds; 0
+    /// before the first.
+    round_trip_us: AtomicU64,
 }
 
 /// Where to connect, read from the URL.
@@ -169,6 +174,13 @@ impl Client {
         events
     }
 
+    pub(super) fn round_trip(&self) -> Option<Duration> {
+        match self.shared.round_trip_us.load(Ordering::Acquire) {
+            0 => None,
+            micros => Some(Duration::from_micros(micros)),
+        }
+    }
+
     pub(super) fn close(&mut self) {
         self.take_events();
         if !self.opened {
@@ -250,7 +262,7 @@ fn run(
     let close = match open(target, options, deadline, shared) {
         Ok(socket) => {
             let _ = events.send(WsEvent::Open);
-            serve(socket, shared, commands, events)
+            serve(socket, options.ping_every(), shared, commands, events)
         }
         Err(close) => close,
     };
@@ -443,6 +455,7 @@ fn wait(deadline: Instant, shared: &Shared) -> Result<(), WsClose> {
 /// The open link's loop, until it closes.
 fn serve(
     mut socket: WebSocket<Stream>,
+    ping_every: Duration,
     shared: &Shared,
     commands: &Receiver<Command>,
     events: &Sender<WsEvent>,
@@ -451,6 +464,7 @@ fn serve(
     let mut unflushed: Option<usize> = None;
     let mut closing: Option<Instant> = None;
     let mut asked: Option<Instant> = None;
+    let mut pings = Pings::new(ping_every);
     loop {
         if shared.close_asked.load(Ordering::Acquire) {
             // The close command waits behind an unflushed send; this
@@ -503,6 +517,13 @@ fn serve(
                 idle = false;
                 closing.get_or_insert_with(|| Instant::now() + CLOSE_WAIT);
             }
+            Ok(Message::Pong(payload)) => {
+                idle = false;
+                if let Some(trip) = pings.pong(&payload) {
+                    let micros = u64::try_from(trip.as_micros()).unwrap_or(u64::MAX);
+                    shared.round_trip_us.store(micros.max(1), Ordering::Release);
+                }
+            }
             // A ping is answered at the next flush.
             Ok(_) => idle = false,
             Err(error) if is_ws_would_block(&error) => {}
@@ -522,6 +543,14 @@ fn serve(
                 thread::sleep(IDLE);
             }
             continue;
+        }
+        if let Some(payload) = pings.due() {
+            match socket.write(Message::Ping(payload.to_vec().into())) {
+                // Written, or into tungstenite's buffer for a later flush.
+                Ok(()) => {}
+                Err(error) if is_ws_would_block(&error) => {}
+                Err(error) => return ws_close(error),
+            }
         }
         let next = if idle {
             commands.recv_timeout(IDLE)
@@ -556,6 +585,45 @@ fn serve(
                 shared.cancelled.store(true, Ordering::Release);
             }
         }
+    }
+}
+
+/// The pings of a link: each numbered, and the last one's time, to time
+/// its pong. A pong of an earlier ping is not timed.
+struct Pings {
+    every: Duration,
+    next_at: Instant,
+    /// The last ping's number and when it went.
+    last: Option<(u64, Instant)>,
+}
+
+impl Pings {
+    fn new(every: Duration) -> Self {
+        Self {
+            every,
+            next_at: Instant::now()
+                .checked_add(every)
+                .unwrap_or_else(|| Instant::now() + FAR),
+            last: None,
+        }
+    }
+
+    /// The next ping's payload, when one is due.
+    fn due(&mut self) -> Option<[u8; 8]> {
+        let now = Instant::now();
+        if now < self.next_at {
+            return None;
+        }
+        let number = self.last.map_or(0, |(number, _)| number + 1);
+        self.last = Some((number, now));
+        self.next_at = now.checked_add(self.every).unwrap_or(now + FAR);
+        Some(number.to_le_bytes())
+    }
+
+    /// The round trip of the last ping, if `payload` is its pong.
+    fn pong(&mut self, payload: &[u8]) -> Option<Duration> {
+        let (number, at) = self.last?;
+        (payload == number.to_le_bytes()).then(|| at.elapsed())
     }
 }
 
