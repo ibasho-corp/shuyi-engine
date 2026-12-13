@@ -243,7 +243,9 @@ Deviations:
   deletes crates without committing, and the new tests run
   `footprint`, `conflicts` and `doubt` there. Before, all three failed
   in such a checkout. The two readers of `crates/*/Cargo.toml` in these
-  commands now agree.
+  commands now agree. Each skipped manifest is a warning, and `conflict-report`,
+  which writes what it learns, refuses such a checkout as it did before
+  (found in review).
 - `contract::compat`'s walk keyed its memo of compared references on
   the reference's name paired with `""` for an inline node, so two
   inline nodes paired with one reference were compared once (found in

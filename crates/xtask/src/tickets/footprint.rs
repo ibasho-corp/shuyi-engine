@@ -252,6 +252,12 @@ impl Resources {
     }
 }
 
+/// The words of [`read_repo`]'s warning for a crate manifest git tracks
+/// and the working tree deleted: `conflict-report`, which writes what it
+/// learns, refuses such a checkout.
+pub const DELETED_CRATE: &str =
+    "is tracked, and the working tree deleted it: its crate is left out";
+
 /// What a prediction reads of the repository, apart so a test makes it up.
 #[derive(Debug, Default)]
 pub struct Repo {
@@ -789,6 +795,7 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
         Err(e) => return Err(format!("{WEIGHTS}: {e}")),
     }
     let tracked = tracked_files(root)?;
+    let mut warnings = Vec::new();
     let mut crates = BTreeMap::new();
     for manifest in tracked.iter().filter(|t| matches("crates/*/Cargo.toml", t)) {
         // A crate deleted and not yet committed is no crate: the working
@@ -796,7 +803,10 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
         // crates and runs these commands).
         let text = match fs::read_to_string(root.join(manifest)) {
             Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                warnings.push(format!("{manifest} {DELETED_CRATE}"));
+                continue;
+            }
             Err(e) => return Err(format!("{manifest}: {e}")),
         };
         let table: toml::Table = toml::from_str(&text).map_err(|e| format!("{manifest}: {e}"))?;
@@ -810,7 +820,6 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
         }
     }
     let template = fs::read_to_string(root.join(TEMPLATE)).unwrap_or_default();
-    let mut warnings = Vec::new();
     let log = |rev: &str| {
         super::git(
             root,
