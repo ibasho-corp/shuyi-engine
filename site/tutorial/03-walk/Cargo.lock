@@ -1588,6 +1588,8 @@ name = "shuyi-ecs"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "shuyi-assets",
+ "shuyi-core",
 ]
 
 [[package]]
