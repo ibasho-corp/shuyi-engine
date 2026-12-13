@@ -317,6 +317,23 @@ impl Output {
         std::time::Duration::ZERO
     }
 
+    /// How long after the output opened the system first called for samples, of any
+    /// of its streams, and first took samples that weren't silence: `None` until it
+    /// has. A device that wakes from a power save calls back late, and a sound asked
+    /// for at the open is heard that late. Nothing asks this but a probe; `None` and
+    /// `None` where there is no stream.
+    #[cfg_attr(
+        not(any(windows, target_os = "linux", target_os = "macos")),
+        allow(clippy::unused_self)
+    )]
+    pub fn firsts(&self) -> (Option<std::time::Duration>, Option<std::time::Duration>) {
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        if let Inner::System(output) = &self.inner {
+            return output.firsts();
+        }
+        (None, None)
+    }
+
     /// The system's device and format its stream plays on, as the system names them:
     /// for a probe's log, to say where the sound went. Empty where there is no stream.
     #[cfg_attr(

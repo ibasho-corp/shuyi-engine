@@ -408,8 +408,8 @@ and the cursor (desktop)*, below), so a game must not use it for its own data.
 The sound device:
 
 - `music_playing(now)`: the music cue sounding and the seconds since it
-  really started (once its file loaded), or `None`; of two tracks
-  sounding (a crossfade), the newest;
+  really started (once its file loaded, and once the output took it), or
+  `None`; of two tracks sounding (a crossfade), the newest;
 - `voice_playing(now)`: the file of the voice clip sounding, or asked for
   and still loading, or `None` once it has ended or was stopped,
   replaced, failed or given up on as late; a clip held by `suspend`
@@ -512,7 +512,17 @@ failed to load, which then plays nothing. A backend writes its
 - **provided, with a default that works:** `load_sound_file`, for a device that
   loads a sound from its own path, `hold_output`, for a device whose whole output
   can stop while the system suspends the game, and `warn`, which says the player's
-  problems in the backend's log.
+  problems in the backend's log;
+- **provided, for an output that starts late** (ticket 3369): `reached(playing)`,
+  whether the output has taken a play yet. A device that wakes from a power save
+  calls back seconds after its stream opened (a Windows laptop's S/PDIF output, at
+  1.5 s), and plays what was asked meanwhile from its first frame then. While it
+  says `Some(false)`, the player holds the clocks it keeps from that play, a
+  track's seconds and the end of a voice clip or of a counted copy, at each frame,
+  so `music_playing` never counts a second nobody heard. `None` by default: the
+  backend can't say, and each clock runs from the play, as on quad-snd and the
+  headless `Speaker`. The in-house backend says it from the mixer's queue
+  (`Remote::reached`).
 
 A feature some backends lack is always added as a provided method, so that no
 backend breaks. `shuyi_platform::Silent` plays nothing, for a backend with no

@@ -225,11 +225,7 @@ async fn wait_for_gesture() {
 fn seconds() -> f64 {
     #[cfg(not(target_arch = "wasm32"))]
     {
-        static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
-        START
-            .get_or_init(std::time::Instant::now)
-            .elapsed()
-            .as_secs_f64()
+        clock_start().elapsed().as_secs_f64()
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -237,6 +233,13 @@ fn seconds() -> f64 {
         #[allow(clippy::disallowed_methods)]
         macroquad::miniquad::date::now()
     }
+}
+
+/// Where [`seconds`] counts from, natively.
+#[cfg(not(target_arch = "wasm32"))]
+fn clock_start() -> std::time::Instant {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    *START.get_or_init(std::time::Instant::now)
 }
 
 /// Seconds since 1970 on the system's clock: a step's `wall`, which
@@ -312,7 +315,49 @@ async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     }
     player.stop_all(&mut backend);
     say_output(&backend);
+    say_firsts(&backend, started);
     Ok(())
+}
+
+/// When the in-house output's system first called for samples, and first took sound
+/// (ticket 3369): in milliseconds from the output's open (`*_from_open_ms`), and on the
+/// scenario's clock, whose 0 is its first step (`*_at_ms`, below 0 before it). `null`
+/// for one that never came. A sound asked for at 0 is heard no sooner than
+/// `first_sound_at_ms`.
+fn say_firsts(backend: &SoundProbeBackend, started: f64) {
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
+    {
+        let (call, sound) = backend.output_firsts();
+        let opened = backend.output_opened();
+        let ms = |from: Option<std::time::Instant>, at: Option<std::time::Instant>| {
+            let (Some(from), Some(at)) = (from, at) else {
+                return "null".to_owned();
+            };
+            format!("{:.1}", at.saturating_duration_since(from).as_secs_f64() * 1000.0)
+        };
+        let on_clock = |at: Option<std::time::Instant>| {
+            at.map_or_else(
+                || "null".to_owned(),
+                |at| {
+                    // The output may open before the probe's clock is first read.
+                    let zero = clock_start();
+                    let secs = at.checked_duration_since(zero).map_or_else(
+                        || -zero.duration_since(at).as_secs_f64(),
+                        |since| since.as_secs_f64(),
+                    );
+                    format!("{:.1}", (secs - started) * 1000.0)
+                },
+            )
+        };
+        let opened_at = on_clock(opened);
+        let (call_open, sound_open) = (ms(opened, call), ms(opened, sound));
+        let (call_at, sound_at) = (on_clock(call), on_clock(sound));
+        say(&format!(
+            r#"{{"event":"firsts","opened_at_ms":{opened_at},"first_callback_from_open_ms":{call_open},"first_sound_from_open_ms":{sound_open},"first_callback_at_ms":{call_at},"first_sound_at_ms":{sound_at}}}"#
+        ));
+    }
+    #[cfg(not(all(feature = "in-house-sound", not(target_arch = "wasm32"))))]
+    let _ = (backend, started);
 }
 
 /// What the in-house output went through natively: streams built again, callbacks

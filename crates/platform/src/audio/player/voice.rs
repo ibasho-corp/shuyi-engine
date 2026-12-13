@@ -55,6 +55,10 @@ struct Speaking<B: Backend> {
     file: String,
     /// When it ends, if its length is known.
     ends: Option<f64>,
+    /// How long it plays, if that is known.
+    length: Option<f64>,
+    /// Whether it has reached the output: until then its end moves with the clock.
+    reached: bool,
     playback: B::Playing,
     /// When the backend paused it, until the frame after its resume.
     held_at: Option<f64>,
@@ -193,10 +197,12 @@ impl<B: Backend> Voices<B> {
         if let Some((file, at)) = self.asked.take() {
             if let Some(Clip::Ready(sound)) = self.clips.get(&file) {
                 let playback = backend.play(sound, self.volume, false);
-                let ends = backend.length(sound).map(|length| now + length);
+                let length = backend.length(sound);
                 self.playing = Some(Speaking {
                     file,
-                    ends,
+                    ends: length.map(|length| now + length),
+                    length,
+                    reached: false,
                     playback,
                     held_at: None,
                 });
@@ -242,6 +248,17 @@ impl<B: Backend> Voices<B> {
             && on
         {
             speaking.held_at = now;
+        }
+    }
+
+    /// Holds the end of the clip playing at `now`'s while it hasn't reached the
+    /// output ([`super::unheard`]): before [`poll`](Self::poll) frees what ended.
+    pub(crate) fn hold_unheard(&mut self, backend: &mut B, now: f64) {
+        if let Some(speaking) = &mut self.playing
+            && speaking.held_at.is_none()
+            && super::unheard(backend, &speaking.playback, &mut speaking.reached)
+        {
+            speaking.ends = speaking.length.map(|length| now + length);
         }
     }
 
@@ -667,6 +684,33 @@ mod tests {
         assert_eq!(voices.held(), [] as [&str; 0]);
         assert_eq!(voices.sounding(9.5), None);
         let _ = (Provided::default(), fake.length(&String::new()));
+    }
+
+    /// A clip the output hasn't taken yet, as one whose device wakes late, ends its
+    /// length after the frame it was taken by, not after its play (ticket 3369).
+    #[test]
+    fn a_voice_ends_its_length_after_it_reached_the_output() {
+        let mut fake = all_ready();
+        fake.length = Some(1.0);
+        fake.reached = Some(false);
+        let mut voices = Voices::<Fake>::new("voice/en".into());
+        let (mut abandoned, mut warnings) = (Vec::new(), Vec::new());
+        let say = SoundRequest::Voice {
+            clip: "test/a.ogg".into(),
+        };
+        fake.ready.push("voice/en/test/a.ogg".into());
+        voices.request(&mut fake, &say, 0.0, &mut abandoned);
+        voices.poll(&mut fake, 0.0, &mut warnings, &mut abandoned);
+        for now in [0.5, 1.0, 2.0] {
+            voices.hold_unheard(&mut fake, now);
+            voices.poll(&mut fake, now, &mut warnings, &mut abandoned);
+            assert_eq!(voices.sounding(now + 0.9), Some("test/a.ogg"), "{now}");
+        }
+        fake.reached = Some(true);
+        voices.hold_unheard(&mut fake, 2.5);
+        voices.poll(&mut fake, 2.5, &mut warnings, &mut abandoned);
+        assert_eq!(voices.sounding(2.9), Some("test/a.ogg"));
+        assert_eq!(voices.sounding(3.0), None, "a second after the frame at 2.0");
     }
 
     /// The clip sounding is reported while it is asked for and while it

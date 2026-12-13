@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -110,6 +110,12 @@ None.
 - Unit: the stall watch's rule for a stream that hasn't called back yet,
   if it changes (`crates/sound-out/src/system/rules.rs`).
 - Integration: the music's clock after a late first callback.
+
+## Progress
+
+- Step 1: done. `Output::firsts`, `InHouse::output_firsts`/`output_opened`, the probe's `firsts` line. Next: measure.
+- Step 2: measuring (round 1 of 3 in: cold in-house 820 ms play to engine, 671 unrebuilt, quad-snd 1,432). Next: steps 3 and 4.
+- Step 3: written, not built yet: `FIRST_CALL` (2 s on Windows), `Remote::reached`, `Backend::reached`, the player's clocks held while unheard; tests in rules.rs, queue.rs, mix tests, player.rs, voice.rs, in_house tests. Next: build and run them.
 
 ## Completion notes
 

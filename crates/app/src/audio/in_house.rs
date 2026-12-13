@@ -619,6 +619,9 @@ struct Engine {
     output: Option<Output>,
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     reached: Arc<Reached>,
+    /// When the output was asked to open: what its firsts are counted from.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    opened: std::time::Instant,
 }
 
 /// Makes the mixer and its two sides, with no output yet.
@@ -655,6 +658,8 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         output: None,
         #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
         reached,
+        #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+        opened: std::time::Instant::now(),
     };
     (engine, side)
 }
@@ -939,6 +944,23 @@ impl InHouse {
             .map_or(0.0, |output| output.ahead().as_secs_f64() * 1000.0)
     }
 
+    /// When the output's system first called for samples, and first took samples that
+    /// weren't silence, each `None` until it has (ticket 3369). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_firsts(&self) -> (Option<std::time::Instant>, Option<std::time::Instant>) {
+        let Some(engine) = &self.engine else {
+            return (None, None);
+        };
+        let (call, sound) = engine.output.as_ref().map_or((None, None), Output::firsts);
+        (call.map(|d| engine.opened + d), sound.map(|d| engine.opened + d))
+    }
+
+    /// When the output was opened. For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_opened(&self) -> Option<std::time::Instant> {
+        self.engine.as_ref().map(|engine| engine.opened)
+    }
+
     /// The device and format the output plays on, empty with none. For the probe's log.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     pub fn output_device(&self) -> String {
@@ -1216,6 +1238,14 @@ impl Backend for InHouse {
         };
         at.set(found);
         Ok(found.map_or(Looping::Whole, |found| track.seconds(found)))
+    }
+
+    /// Whether the callback has taken the play: an output whose device wakes late
+    /// calls back late, and the mix starts the voice from its first frame then
+    /// (ticket 3369). A play that found no voice plays nothing to wait for.
+    fn reached(&mut self, playing: &Option<VoiceId>) -> Option<bool> {
+        let engine = self.engine.as_ref()?;
+        Some(playing.is_none_or(|voice| engine.remote.reached(voice)))
     }
 
     fn hold_output(&mut self, on: bool) {

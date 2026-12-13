@@ -1090,6 +1090,33 @@ fn what_a_remote_holds_back_arrives_together_when_published() {
     assert!(!mixer.is_playing(first), "sent at once after a publish");
 }
 
+/// A play has reached the mixer once the audio thread has taken it, not when it was
+/// sent (ticket 3369): held back, or waiting for an audio thread that hasn't called,
+/// it hasn't, and what was sent after it doesn't hold it back.
+#[test]
+fn a_remote_says_a_play_reached_the_mixer_once_the_audio_thread_took_it() {
+    let mut mixer = stereo_mixer(2);
+    let sound = mixer.add_sound(ramp(100)).unwrap_or_else(|e| panic!("{e}"));
+    let (mut remote, mut inbox) = mixer.remote(4);
+    let first = remote
+        .play(sound, Params::new())
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(!remote.reached(first), "no callback yet");
+    inbox.apply(&mut mixer);
+    assert!(remote.reached(first));
+    remote.hold();
+    let second = remote
+        .play(sound, Params::new())
+        .unwrap_or_else(|e| panic!("{e}"));
+    inbox.apply(&mut mixer);
+    assert!(!remote.reached(second), "held back");
+    assert!(remote.reached(first), "an earlier play stays reached");
+    remote.publish();
+    assert_eq!(remote.set_volume(second, 0), Ok(()));
+    inbox.apply(&mut mixer);
+    assert!(remote.reached(second), "a command after it doesn't hold it");
+}
+
 #[test]
 fn a_remote_says_full_when_its_voices_are_taken_until_it_hears_one_ended() {
     let mut mixer = stereo_mixer(1);
