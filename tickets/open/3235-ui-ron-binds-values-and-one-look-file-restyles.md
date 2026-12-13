@@ -162,10 +162,9 @@ takes `frame: "name"`, a nine-slice resolved by `GameData::nine_slice`,
 passed to `WidgetLook::framed`; if not, nothing to do (2338 adds the
 field to `UiLook` when it lands).
 
-**Either order with 3296:** if 3296 is done, a look also takes `font:
-"id"` (an id in `GameData::fonts`), used by a `Text` node under it that
-names no `font` of its own; if not, nothing to do (3296 adds the field
-to `UiLook` when it lands).
+**From 3296 (done):** a look also takes `font: "id"` (an id in
+`GameData::fonts`), used by a `Text` node under it that names no `font`
+of its own.
 
 **Through 3230's contract:** bindings and the look reach a widget
 through 3230's `Widget`. The look is the `look` field of `PaintCtx`
@@ -206,8 +205,8 @@ No `Behaviour:` line is expected: every existing snapshot is unchanged.
 **Estimated size:** about 1,800 lines (code 850, tests 700, docs 250).
 
 **Split:** past 900 lines, split off part B (steps 5–8, the look file)
-into a new ticket blocked by this one, with the 2338 and 3296 clauses
-moved to it.
+into a new ticket blocked by this one, with the 2338 clause and 3296's
+`font` moved to it.
 
 ## Implementation steps
 
@@ -231,8 +230,8 @@ moved to it.
 7. **`look: "name"`** on `.ui.ron` nodes, and `shuyi check` for an
    unknown name.
 8. **Reload** of the look file through `Hot<UiLook>`.
-9. **Do the either-order parts** whose tickets are done (2338's
-   `frame`, 3296's `font`, 3234's nodes).
+9. **Add 3296's `font`**, and do the either-order parts whose tickets
+   are done (2338's `frame`, 3234's nodes).
 10. **Docs**, then the gates.
 
 ## Acceptance criteria

@@ -204,7 +204,7 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   `FocusNode` from `Widget::keeps` and `Handled::Unused`.
 - The `.ui.ron` node that names a registered kind, and `DocScreen`
   holding its widgets as `dyn Widget`: 2330, which comes after 2329.
-- `TextLabel`'s measure in pixels: 3296, through 2329's clause with it.
+- `TextLabel`'s measure in pixels: 2329 (3296 built `TextLabel`).
 - New widgets (toggle, slider, choice, scroll panel, tab bar, tooltip,
   image node): 3234. Text editing: 3232, and drag and drop: 3233; both
   wait for this ticket and implement this contract (3232 puts

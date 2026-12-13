@@ -106,6 +106,7 @@ over  painted 48,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0
 over  painted 92,140 16x16  card/masked 8x8 one-bit r2 c20cd8efcf7608a3
 over  painted 136,140 16x16  card/painted-missing missing src=0,0 8x8
 over  painted 26,158 16x16  card/atlas#0 32x32 rgba r2 9d243dc1235958e1 src=1,1 8x8
+over  text 65,157 52x19  card/cells "#o -|Z" solid=#fac83c outline=#0a0a0a shadow=#782832:2,1
 over  sprite 4,77 16x16  card/test_card.png 0,0 8x8 sort=0,88,0
 over  sprite 88,77 16x16  card/test_card.png 0,0 8x8 sort=0,88,0
 over  sprite 67,78 16x16  card/test_card.png 8,0 8x8 solid=#5adcf0 sort=0,89,0

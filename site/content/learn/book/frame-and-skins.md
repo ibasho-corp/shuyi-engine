@@ -330,6 +330,36 @@ adds earrings leaves every other face of a saved game as it was. The
 formats page has [the whole
 file](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#part-sets-the-parts-feature).
 
+## Text off the grid
+
+Cells hold one glyph each, all the same width. A title, a speech
+bubble or a button's label often wants more: letters of their own
+widths, placed anywhere in pixels, with an outline or a shadow. That is
+a **text run**: a string in a *proportional font*, drawn into the frame
+with `GlyphBuffer::add_text`. A `TextStyle` says how, its font and
+colour, its alignment in a width, where it wraps, an outline and a
+shadow:
+
+{{ snippet(file="src/frame.rs", anchor="text_run") }}
+
+A font is named by its **id**, as a picture is by its path. The game
+loads its fonts once into a `FontTable` (chapter 3 says from which
+files) and hands it to its screens with `GameData::fonts`, and a style
+holds the id, never the font. The cell font itself can draw runs too:
+`FontTable::insert_cells` makes it a text font, each glyph its cell.
+
+The run's glyphs go into the frame as sprites, the shadow first, then
+the outline, then the glyphs, so no outline covers a neighbour. The
+frame keeps a record of each run, `texts()`, with what it says, what it
+covers and whether some of it was cut off; the frame's snapshot prints
+it as a line. A test of a run reads that record:
+
+{{ snippet(file="src/frame.rs", anchor="test_text_run") }}
+
+A label in a box is `widgets::TextLabel`: its `paint` draws a label in
+the player's language inside a rectangle of pixels, wrapped to its
+width, cut to the lines that fit, and clipped to its edges.
+
 ## Why tests read the view
 
 A test of what happened reads the view, or the state behind it:
