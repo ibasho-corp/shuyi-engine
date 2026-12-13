@@ -175,8 +175,10 @@ None.
   3297 notes `add_text_in` and `TextLabel`.
 - Nothing in the game must change: `gh search code` for `raster::card`
   and `add_text` in the game finds nothing; the API only grows.
-- Coordinated: no answers; told 3772, 3774, 2419, 2643, 2171, 3370,
-  3773, 2141 and 2107 (their sessions held the messages, queued).
+- Told 3772, 3774, 2419, 2643, 2171, 3370, 3773, 2141 and 2107. 2141
+  and 2171 edit other snippet files: no overlap.
+- Coordinated: 2643 (both add to `frame-and-skins.md`, in different
+  sections; whoever lands second merges `main` and keeps both)
 
 Follow-ups: none
 
