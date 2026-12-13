@@ -51,6 +51,17 @@ fn normalized(text: &str) -> String {
     out
 }
 
+/// A key of a container of `delim`, `text`, to compare: [`normalized`], and
+/// a struct field's raw identifier (`r#steps`) as its name (`steps`), as
+/// `ron` reads it.
+fn key_name(delim: Delim, text: &str) -> String {
+    let key = normalized(text);
+    match (delim, key.strip_prefix("r#")) {
+        (Delim::Paren, Some(name)) => name.to_owned(),
+        _ => key,
+    }
+}
+
 /// A value's text on one line, cut short, for an error.
 fn shown(text: &str) -> String {
     let one_line: Vec<&str> = text.split_whitespace().collect();
@@ -190,16 +201,16 @@ impl Merge<'_> {
                     }
                 }
                 Some(key) => {
-                    let key = normalized(&self.other[key]);
+                    let key = key_name(base.delim(), &self.other[key]);
                     let here = match base.delim() {
                         Delim::Brace => format!("{at}[{key}]"),
                         _ if at.is_empty() => key.clone(),
                         _ => format!("{at}.{key}"),
                     };
-                    let same = base
-                        .items()
-                        .iter()
-                        .find(|b| b.key().is_some_and(|k| normalized(&self.base[k]) == key));
+                    let same = base.items().iter().find(|b| {
+                        b.key()
+                            .is_some_and(|k| key_name(base.delim(), &self.base[k]) == key)
+                    });
                     match same {
                         Some(b) => self.nodes(b.value(), item.value(), &here)?,
                         None => added.push(item),
@@ -293,7 +304,10 @@ fn id_of(text: &str, node: &Node) -> Option<String> {
     container
         .items()
         .iter()
-        .find(|item| item.key().is_some_and(|k| normalized(&text[k]) == "id"))
+        .find(|item| {
+            item.key()
+                .is_some_and(|k| key_name(Delim::Paren, &text[k]) == "id")
+        })
         .map(|item| normalized(&text[item.value().span()]))
 }
 

@@ -83,7 +83,18 @@ reader of an `r#` in `ron_text` (the value scanner, the field names,
 `raw_string_len`, already needed a `"` after the hashes. The property
 test's pieces gain `r#x`.
 
-Deviations: none.
+After CodeRabbit's review: a raw identifier takes `.`, `+`, `-` and a
+digit first, as `ron` does (`r#foo-bar`, `r#1a`). Where a value goes (a
+struct's or variant's name, a bare value, a map key) a raw identifier
+that is no plain name keeps its `r#`: `ron` reads `r#Some(…)` as a
+variant, not an option, and `r#true` as no bool, so a pointer and a map
+key keep them apart (`name_text`). The template merger
+(`crates/cli/src/template/ron_merge.rs`) matches a struct field by its
+name, so `r#b` and `b` merge as one field.
+
+Deviations: the template merger's change, which the ticket didn't name:
+its fields compared the raw spelling, and a part writing `r#b` beside a
+base writing `b` would have given both.
 
 Docs: none, the module's docs say it reads RON, and RON's raw
 identifiers are now read as RON reads them.
@@ -96,6 +107,8 @@ bare value) written raw and plain, and
 Behaviour: shuyi-assets: `ron_text::parse` (and `set_field`,
 `append_to_list`, `apply`, `shuyi patch`) reads a file with raw
 identifiers that it refused; a sequence file's `r#steps` keeps its lines.
+Behaviour: shuyi-cli: a template part's `r#name` field merges with the
+base's `name` field.
 The game's RON files hold no raw identifier (`gh search code --repo
 ibasho-corp/visions-of-shuyi 'r#' --extension ron`: no hit).
 

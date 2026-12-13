@@ -250,7 +250,7 @@ fn text_that_isnt_ron_is_an_error_with_its_message() {
         ("(1: 2)", "expected `,` or `)`"),
         ("{\"a\" 1}", "a map entry with no `:`"),
         ("r#\"x\"", "a raw string never closed"),
-        ("r#1", "a raw string with no quote"),
+        ("r#", "a raw string with no quote"),
         ("(a: r##x)", "a raw string with no quote"),
         ("'a", "a character never closed"),
         ("/* a /* b */", "a comment never closed"),
@@ -419,7 +419,7 @@ proptest! {
 /// differ only in how they write a name share.
 fn shape(text: &str, node: &Node) -> String {
     let Some(c) = node.container() else {
-        return identifier(&text[node.span()]).to_owned();
+        return name_text(&text[node.span()]).to_owned();
     };
     let items: Vec<String> = c
         .items()
@@ -439,12 +439,12 @@ fn a_raw_identifier_is_the_name_it_writes() {
     for (raw, plain) in [
         ("(r#steps: [Wait(0)])", "(steps: [Wait(0)])"),
         (
-            "(a: (r#type: 1, r#b_2 : r#Some(r#x)))",
-            "(a: (type: 1, b_2 : Some(x)))",
+            "(a: (r#type: 1, r#b_2 : r#Hit(r#x)))",
+            "(a: (type: 1, b_2 : Hit(x)))",
         ),
         ("r#Game(r#title: \"t\")", "Game(title: \"t\")"),
         ("{r#k: 1, r#\"s\"#: 2}", "{k: 1, r#\"s\"#: 2}"),
-        ("[r#None, r#V(1)]", "[None, V(1)]"),
+        ("[r#n, r#V(1)]", "[n, V(1)]"),
     ] {
         ron_reads(raw);
         let (a, b) = (parse(raw).unwrap(), parse(plain).unwrap());
@@ -458,6 +458,35 @@ fn a_raw_identifier_is_the_name_it_writes() {
     assert!(root.field("r#steps").is_none());
     let nested = parse("(a: (r#b: 3))").unwrap();
     assert!(nested.at(&["a", "b"]).is_some());
+    // `ron` takes `.`, `+` and `-` in a raw identifier, and a digit first.
+    for (text, name) in [
+        ("(r#foo-bar: 1)", "foo-bar"),
+        ("(r#a.b+c: 1)", "a.b+c"),
+        ("(r#1a: 1)", "1a"),
+    ] {
+        ron_reads(text);
+        assert!(parse(text).unwrap().field(name).is_some(), "{text}");
+    }
+}
+
+#[test]
+fn a_raw_identifier_that_is_no_plain_name_keeps_its_r_hash() {
+    // `ron` reads `r#Some(…)` as a variant, not an option, and `r#true`
+    // as no bool.
+    let text = "r#Some([1, 2])";
+    ron_reads(text);
+    let name = parse(text).unwrap().container().unwrap().name_text.clone();
+    assert_eq!(name.as_deref(), Some("r#Some"));
+    for (key, text) in [
+        ("r#true", "r#true"),
+        ("r#None", "r#None"),
+        ("r#foo-bar", "r#foo-bar"),
+        ("r#1", "r#1"),
+        ("r#k", "k"),
+        ("(r#k, r#true)", "(k,r#true)"),
+    ] {
+        assert_eq!(key_text(key), text, "{key:?}");
+    }
 }
 
 #[test]

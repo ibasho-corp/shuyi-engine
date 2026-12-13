@@ -952,3 +952,19 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_raw_some_is_a_variant_and_a_raw_true_key_no_bool() {
+    // `ron` reads `r#Some([1, 2])` as a variant holding the list, so `/0`
+    // is the list, where `Some([1, 2])`'s `/0` is the list's first item.
+    assert_eq!(read("r#Some([1, 2])", "/0"), Some("[1, 2]"));
+    assert_eq!(read("Some([1, 2])", "/0"), Some("1"));
+    let text = "{r#true: 1, true: 2}";
+    value_of(text);
+    assert_eq!(
+        set_entry(text, &[], "true", "9").unwrap(),
+        "{r#true: 1, true: 9}"
+    );
+    let text = "{true: 1, \"r#true\": 2}";
+    assert_eq!(read(text, "/r#true"), Some("2"));
+}

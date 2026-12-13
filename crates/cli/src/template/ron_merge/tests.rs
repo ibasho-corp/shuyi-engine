@@ -232,3 +232,11 @@ fn a_merge_never_panics_on_any_text() {
         let _ = merge(&a.concat(), &b.concat());
     });
 }
+
+#[test]
+fn a_field_written_raw_merges_with_the_same_field_written_plain() {
+    // `r#b` is the field `b`, as `ron` reads it: one field, never two.
+    assert_eq!(merge("(b: [1])", "(r#b: [2])").unwrap(), "(b: [1, 2])");
+    assert_eq!(merge("(r#b: [1])", "(b: [2])").unwrap(), "(r#b: [1, 2])");
+    assert!(merge("(b: 1)", "(r#b: 2)").is_err());
+}
