@@ -98,8 +98,11 @@ key keeps it (`{r#true: 1}` stays apart from `{true: 1}`). A pointer
 reaches a field named `1` or `foo-bar` written raw, and removing such a
 field undoes by a restore (an `add` can't write its name). A pointer
 segment that is a raw identifier (`/r#k`) keeps the meaning it had
-before: it names only the string key `"r#k"`, and an `add` there adds
-that string key; a key written `r#k` is named `/k`, as `ron` reads it.
+before: it names the string key `"r#k"`, and an `add` there adds that
+string key; a key written `r#k` is named `/k`, as `ron` reads it. With no
+such string key it names a key that keeps its `r#` (`/r#true`), never a
+plain one, so an edit's undo there resolves. An `add` at `/r#Wall(1)`
+writes the raw-named key as given.
 
 Deviations: the template merger's change, which the ticket didn't name:
 its fields compared the raw spelling, and a part writing `r#b` beside a

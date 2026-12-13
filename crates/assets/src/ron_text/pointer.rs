@@ -404,9 +404,11 @@ pub(super) fn seq_index(segment: &str, len: usize) -> Option<usize> {
 /// `segment`: first the key itself, as the segment writes it with or
 /// without spaces (`'#'`, `(1, 8)`); then, if none is, the key with a
 /// string's or a character's quotes taken off (`#`). A segment that is a
-/// raw identifier names only a string key (`"r#k"`), as it did before raw
+/// raw identifier names a string key (`"r#k"`), as it did before raw
 /// identifiers were read: a key written `r#k` is named `/k`, as `ron`
-/// reads it, so an `add` at `/r#k` beside `k` adds `"r#k"`.
+/// reads it, so an `add` at `/r#k` beside `k` adds `"r#k"`. With no such
+/// string key it names a key that keeps its `r#` ([`key_text`]: `r#true`),
+/// never a plain one.
 pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
     let exact = key_text(segment);
     let by_key = || {
@@ -425,7 +427,7 @@ pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
             .is_some_and(super::is_raw_identifier_byte)
     });
     if raw_name {
-        by_quotes()
+        by_quotes().or_else(|| exact.starts_with("r#").then(by_key).flatten())
     } else {
         by_key().or_else(by_quotes)
     }

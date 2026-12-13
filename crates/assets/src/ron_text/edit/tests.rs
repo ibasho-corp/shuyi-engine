@@ -998,3 +998,14 @@ fn raw_names_reach_their_entries_and_fields() {
     let applied = undoes("(r#foo-bar: 1, a: 2)", &[Edit::remove(at("/foo-bar"))]);
     assert_eq!(applied.text, "(a: 2)");
 }
+
+#[test]
+fn a_raw_key_that_keeps_its_r_hash_is_named_by_it_and_added_as_written() {
+    // `r#true` is no bool: `/r#true` names it, and an edit there undoes.
+    assert_eq!(read("{r#true: 1}", "/r#true"), Some("1"));
+    let applied = undoes("{r#true: 1}", &[Edit::replace(at("/ r#true"), "2")]);
+    assert_eq!(applied.text, "{r#true: 2}");
+    // A raw-named struct key is added as written, not as a string.
+    let applied = undoes("{}", &[Edit::add(at("/r#Wall(1)"), "2")]);
+    assert_eq!(applied.text, "{r#Wall(1): 2}");
+}

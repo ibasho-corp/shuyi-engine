@@ -515,10 +515,15 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
         .next()
         .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b))
         || segment.starts_with("b\"")
-        // A raw string; `r#k` is a raw identifier, written as a string key.
+        // A raw string, or a raw name with more after it (`r#Wall(1)`); a
+        // bare raw identifier, `r#k`, is written as a string key.
         || segment
             .strip_prefix('r')
-            .is_some_and(|rest| rest.trim_start_matches('#').starts_with('"'));
+            .is_some_and(|rest| rest.trim_start_matches('#').starts_with('"'))
+        || segment.strip_prefix("r#").is_some_and(|rest| {
+            let name = rest.bytes().take_while(|b| super::is_raw_identifier_byte(*b)).count();
+            name > 0 && name < rest.len()
+        });
     if literal && one_value(segment, super::header(text)) == Ok(segment) {
         return segment.to_owned();
     }
