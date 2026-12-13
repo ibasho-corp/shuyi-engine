@@ -118,7 +118,8 @@ ticket 3552).
 - downloaded content;
 - packs (`.shuyipak`);
 - saves and records a player shares;
-- later, network messages (ticket 1140).
+- network messages: lockstep's, from a peer (`shuyi_net::lockstep::wire`,
+  ticket 1140).
 
 **Promised**, for every registered format and the pack:
 
@@ -135,6 +136,11 @@ ticket 3552).
 And for the script sandbox: any text compiles and runs within its
 `Limits` to a value or a `ScriptError`, the same one each time, never a
 panic, a stack overflow or a hang.
+
+And for lockstep's messages: any bytes from a peer are a message or a
+`WireError`, never a panic, nested no deeper than RON's limit of 128; a
+session that reads them goes on, or stops with why, the same each time,
+holding no more than `MAX_AHEAD` turns ahead of its own.
 
 **Not promised:**
 
@@ -177,7 +183,14 @@ workspace, on a dated nightly, on Linux in CI only:
   that is written, changed, its checksum made right again, and opened;
   each file of a pack that opens goes through every format;
 - `script`: each input as a script (`shuyi_script::fuzz::script`),
-  compiled, run and its `main` called in the sandbox.
+  compiled, run and its `main` called in the sandbox;
+- `net_messages`: each input as a lockstep message
+  (`shuyi_net::fuzz::messages`): decoded with two commands, tic-tac-toe's
+  square and one of many shapes, a message that decodes encoded and
+  decoded again to itself, then sent by a peer whose hello passed to a
+  session of tic-tac-toe, which reads it: the handshake, a command and
+  its state hash, a catch-up's turns and a desync told are all its one
+  `Message`.
 
 Each driver makes its pass twice and fails when the two differ. A pull
 request that changes the crates fuzzed runs each target for 60 seconds,

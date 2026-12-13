@@ -221,5 +221,9 @@ the `net` debug channel) into a new ticket.
   integration tests pass (the property test found a turn sent before its
   hello on a relinked pair: such a turn is now dropped). Next: step 4's
   fuzz target and kept inputs, then the `hello-grid` test.
+- Step 4 and the `hello-grid` test: the `net_messages` target, its kept
+  inputs and replay test, `fuzz.yml`'s leg, `changes.yml`, `formats.md`;
+  `examples/hello-grid/tests/it/lockstep.rs` passes. Next: steps 6–7
+  (README, ADR-0215, modules, the skill), then the API lists.
 
 ## Completion notes

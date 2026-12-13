@@ -813,7 +813,17 @@ version = "0.0.0"
 dependencies = [
  "libfuzzer-sys",
  "shuyi-assets",
+ "shuyi-net",
  "shuyi-script",
+]
+
+[[package]]
+name = "shuyi-net"
+version = "0.1.0"
+dependencies = [
+ "ron",
+ "serde",
+ "shuyi-core",
 ]
 
 [[package]]

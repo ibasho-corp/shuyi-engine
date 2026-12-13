@@ -167,6 +167,22 @@ proptest! {
 }
 
 #[test]
+fn a_turn_played_on_a_relinked_pair_before_its_hello_comes_again_by_the_catch_up() {
+    // The case the property test found: a cut pair is linked again, and O
+    // plays on the new link before it knows it is new, so before its
+    // hello. X drops that turn, and O's catch-up brings it again.
+    let faults = rough(1_340_118_333_460_160_395)
+        .with_delay_max(6)
+        .with_stall(1, 4)
+        .with_cut(16);
+    let mut game = Match::new(faults, [TicTacToe::new(), TicTacToe::new()], 0);
+    game.play_out();
+    assert_eq!(game.ends[0].session.stop(), None);
+    assert_eq!(game.applied(0), game.authored);
+    assert_eq!(game.applied(1), game.authored);
+}
+
+#[test]
 fn a_forced_desync_stops_both_ends_at_the_first_command_whose_result_differs() {
     // A glitch on the end that plays the turn, then on the end that
     // receives it.
