@@ -148,6 +148,28 @@ where
         self.heard_from.len() + 1 >= usize::from(self.setup.seats()) && self.turn() >= self.heard
     }
 
+    /// How long the message of this end's next turn of `command` could be,
+    /// when it is longer than `transport` carries: its length and the most
+    /// the transport takes. A turn's number and hash are taken at their
+    /// longest, so a command that fits now fits at any turn, and in a
+    /// catch-up (`Past` is as long as `Turn`).
+    pub fn too_long<T: Transport + ?Sized>(
+        &self,
+        transport: &T,
+        command: &C,
+    ) -> Option<(usize, usize)> {
+        let max = transport.max_message()?;
+        let played = Played::new(self.setup.seat(), command.clone(), StateHash(u64::MAX));
+        let len = Message::Turn {
+            turn: u32::MAX,
+            played,
+        }
+        .encode()
+        .ok()?
+        .len();
+        (len > max).then_some((len, max))
+    }
+
     /// What this end says first on a link, now.
     pub fn hello(&self) -> Hello {
         Hello::new(&self.setup, self.turn(), self.last_hash())

@@ -167,6 +167,9 @@ where
         if !self.exchange.caught_up() {
             return Err(CommandError::Waiting);
         }
+        if let Some((len, max)) = self.exchange.too_long(transport, &command) {
+            return Err(CommandError::TooLarge { len, max });
+        }
         let events = self.rules.apply(&command).map_err(CommandError::Refused)?;
         match state_hash(&self.rules) {
             Ok(hash) => {
@@ -246,6 +249,15 @@ pub enum CommandError<E> {
     Waiting,
     /// The rules refused the command, and why.
     Refused(E),
+    /// Its message is longer than the transport carries
+    /// ([`Transport::max_message`]): it is played nowhere, so it never
+    /// reaches some peers and not others.
+    TooLarge {
+        /// The message's length, in bytes, at its longest.
+        len: usize,
+        /// The most the transport carries, in bytes.
+        max: usize,
+    },
     /// The rules **applied** the command, but their state then didn't hash
     /// (its `Serialize` refused): the command wasn't sent, and the session
     /// stopped ([`Stop::Unhashable`]). Don't play it again.
@@ -259,6 +271,12 @@ impl<E: fmt::Display> fmt::Display for CommandError<E> {
             Self::NotYourTurn { moving } => write!(f, "it is {moving}'s turn"),
             Self::Waiting => f.write_str("it hasn't caught up with its peers yet"),
             Self::Refused(error) => write!(f, "the rules refused it: {error}"),
+            Self::TooLarge { len, max } => {
+                write!(
+                    f,
+                    "its message of {len} bytes is over the transport's {max}"
+                )
+            }
             Self::Unhashable(error) => write!(f, "applied, but not sent: {error}"),
         }
     }
@@ -376,8 +394,29 @@ mod tests {
     }
 
     #[test]
+    fn a_command_longer_than_the_transport_carries_is_refused_before_it_is_applied() {
+        let (mut net, mut ends) = pair();
+        for _ in 0..2 {
+            step(&mut net, &mut ends);
+        }
+        let [(a, x), _] = &mut ends;
+        assert_eq!(a.max_message(), Some(64 * 1024));
+        net.set_max_message(60);
+        let len = match x.command(a, 1) {
+            Err(CommandError::TooLarge { len, max: 60 }) => len,
+            other => panic!("not refused for its length: {other:?}"),
+        };
+        assert!(len > 60, "{len}");
+        assert_eq!((x.rules(), x.turn(), x.stop()), (&Fragile(0), 0, None));
+        // As long as the transport carries: it goes.
+        net.set_max_message(len);
+        assert_eq!(x.command(a, 1), Ok(vec![1]));
+        assert_eq!(step(&mut net, &mut ends), [Vec::<u8>::new(), vec![1]]);
+    }
+
+    #[test]
     fn each_command_error_says_why() {
-        let cases: [(CommandError<&str>, &str); 5] = [
+        let cases: [(CommandError<&str>, &str); 6] = [
             (CommandError::Stopped, "the session stopped"),
             (
                 CommandError::NotYourTurn { moving: Seat(1) },
@@ -390,6 +429,10 @@ mod tests {
             (
                 CommandError::Refused("taken"),
                 "the rules refused it: taken",
+            ),
+            (
+                CommandError::TooLarge { len: 80, max: 60 },
+                "its message of 80 bytes is over the transport's 60",
             ),
             (
                 CommandError::Unhashable(HashError("two".to_owned())),

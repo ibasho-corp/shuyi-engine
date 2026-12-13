@@ -283,7 +283,11 @@ Deviations:
   hello announced; an end stopped at a desync tells a peer that comes
   back; `Past` (the catch-up's message) is as long as `Turn`, so a turn
   that went live always fits a catch-up; and a `Roll` read back ends at
-  its one cheat.
+  its one cheat. Later passes: a stopped match closes a full link it
+  would tell, and a command longer than the transport carries is refused
+  before it is applied (`CommandError::TooLarge`), for which `Transport`
+  gains a provided `max_message` (`None` by default; `MemoryNetwork`'s and
+  the WebSocket client's say theirs).
 - CI's mutants found 39 the tests didn't kill, most in code only doc tests
   reached (cargo-mutants runs none): unit tests now cover the debug
   channel, the test game, the getters and each error's text, and the
@@ -302,7 +306,7 @@ relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
 client reaches a server, not a peer. Today lockstep plays in tests, over
 the in-memory network.
 
-Size: 4,569 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
+Size: 4,659 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
 
 Follow-ups: 2643, 2644
 

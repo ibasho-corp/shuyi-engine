@@ -586,6 +586,10 @@ impl Transport for MemoryEndpoint {
     fn stats(&self) -> NetStats {
         self.shared.borrow().ends[index(self.id)].stats
     }
+
+    fn max_message(&self) -> Option<usize> {
+        Some(self.shared.borrow().max_message)
+    }
 }
 
 #[cfg(test)]

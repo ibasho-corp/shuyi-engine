@@ -68,6 +68,12 @@ another version reads why it is refused.
   its peers stop at the same turn and both keep their record.
 - Turns that come early wait (at most `MAX_AHEAD`, 1,024, past the next);
   one already played must agree with this end's hash.
+- A command whose message could be longer than the transport carries is
+  refused before it is applied (`CommandError::TooLarge`), so a move never
+  reaches some peers and not others. `Transport` gains a provided
+  `max_message`, `None` by default; the in-memory network and the
+  WebSocket client say theirs. A send that fails as too long anyway, on a
+  transport that doesn't say, still stops the match.
 - All messages go on the `Reliable` channel.
 
 ### 3. The handshake, and coming back

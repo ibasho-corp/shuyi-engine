@@ -315,6 +315,13 @@ pub trait Transport {
 
     /// What this end has carried.
     fn stats(&self) -> NetStats;
+
+    /// The longest message a send takes, in bytes, when the transport
+    /// knows it: a longer one is [`SendError::TooLarge`]. `None` (the
+    /// default) when it doesn't say.
+    fn max_message(&self) -> Option<usize> {
+        None
+    }
 }
 
 #[cfg(test)]
