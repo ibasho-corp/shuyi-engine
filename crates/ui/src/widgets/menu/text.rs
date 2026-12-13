@@ -109,7 +109,9 @@ pub fn size<G: GameData>(ctx: &Ctx<G>, view: &MenuView, style: &TextStyle) -> (i
 /// with its runs in the panel's colour; a two-pixel
 /// [`Text`](EngineColor::Text) bar along the top edge if items are
 /// scrolled out above, and along the bottom edge if below; and the focused
-/// item's note in a run under the items. Each run is clipped to the box.
+/// item's note in a run under the items. Each run is clipped to the box,
+/// and drawn after every rectangle, so no bar covers a run's shadow or
+/// outline.
 /// It records the box as a hit area of the view's widget ([`Hit::AREA`]),
 /// then each row shown as its item's index. Draws nothing for a font
 /// [`GameData::fonts`] lacks.
@@ -128,33 +130,48 @@ pub fn paint<G: GameData>(
     let (w, h) = size_in(face, view, &labels, style);
     let (x, y) = at;
     let rect = Rect::new(x, y, w, h);
-    let overlay = |buf: &mut GlyphBuffer, r: PxRect, e| {
-        buf.add_overlay(Overlay::new(r, color(e), style.layer));
+    let overlay = |buf: &mut GlyphBuffer, area: PxRect, fill| {
+        buf.add_overlay(Overlay::new(area, color(fill), style.layer));
     };
-    overlay(buf, rect, EngineColor::Panel);
-    buf.hit(rect, view.widget, Hit::AREA);
     let line = i32::from(face.font.line_height);
     let first = view.first_shown.min(view.items.len());
-    let shown = (first..).zip(view.shown_items()).zip(&labels[first..]);
-    let mut top = y.saturating_add(PAD);
-    for ((index, item), label) in shown {
-        let row = Rect::new(x, top, w, line);
-        let index = u32::try_from(index).unwrap_or(Hit::AREA);
-        buf.hit(row, view.widget, index);
+    let shown = || (first..).zip(view.shown_items()).zip(&labels[first..]);
+    let top_of = |row: i32| {
+        y.saturating_add(PAD)
+            .saturating_add(row.saturating_mul(line))
+    };
+    // Every rectangle first, then every run: a later bar never covers an
+    // earlier run's shadow or outline.
+    overlay(buf, rect, EngineColor::Panel);
+    buf.hit(rect, view.widget, Hit::AREA);
+    for (row, ((index, item), _)) in (0..).zip(shown()) {
+        let bar = Rect::new(x, top_of(row), w, line);
+        buf.hit(bar, view.widget, u32::try_from(index).unwrap_or(Hit::AREA));
+        if item.focused {
+            let shade = if item.enabled {
+                EngineColor::Focus
+            } else {
+                EngineColor::Border
+            };
+            overlay(buf, bar, shade);
+        }
+    }
+    if view.more_above() {
+        overlay(buf, Rect::new(x, y, w, MORE), EngineColor::Text);
+    }
+    if view.more_below() {
+        let bottom = y.saturating_add(h).saturating_sub(MORE);
+        overlay(buf, Rect::new(x, bottom, w, MORE), EngineColor::Text);
+    }
+    let left = x.saturating_add(PAD);
+    let mut rows = 0;
+    for (row, ((_, item), label)) in (0..).zip(shown()) {
+        let top = top_of(row);
         let fg = match (item.focused, item.enabled) {
-            (true, enabled) => {
-                let bar = if enabled {
-                    EngineColor::Focus
-                } else {
-                    EngineColor::Border
-                };
-                overlay(buf, row, bar);
-                EngineColor::Panel
-            }
+            (true, _) => EngineColor::Panel,
             (false, false) => EngineColor::TextDim,
             (false, true) => EngineColor::Text,
         };
-        let left = x.saturating_add(PAD);
         let run = run_style(style, Some(color(fg)));
         buf.add_text_in(face, label, (left, top), &run, rect);
         if let Some((text, kind)) = &item.suffix {
@@ -170,18 +187,11 @@ pub fn paint<G: GameData>(
             let run = run_style(style, Some(color(fg)));
             buf.add_text_in(face, text, (after, top), &run, rect);
         }
-        top = top.saturating_add(line);
+        rows = row + 1;
     }
     if let Some(note) = view.focused().and_then(|i| i.note.as_ref()) {
         let run = run_style(style, Some(color(EngineColor::Text)));
-        buf.add_text_in(face, note, (x.saturating_add(PAD), top), &run, rect);
-    }
-    if view.more_above() {
-        overlay(buf, Rect::new(x, y, w, MORE), EngineColor::Text);
-    }
-    if view.more_below() {
-        let bottom = y.saturating_add(h).saturating_sub(MORE);
-        overlay(buf, Rect::new(x, bottom, w, MORE), EngineColor::Text);
+        buf.add_text_in(face, note, (left, top_of(rows)), &run, rect);
     }
 }
 

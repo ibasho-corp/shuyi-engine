@@ -161,3 +161,32 @@ fn a_suffix_keeps_its_colour_except_on_the_focus_bar() {
     // The suffix is 4 pixels after its label: `A` is 5 wide, at x = 8.
     assert_eq!(buf.texts()[1].rect.x, 8 + 5 + 4);
 }
+
+#[test]
+fn every_bar_is_drawn_before_every_run_so_none_covers_a_shadow() {
+    use crate::frame::glyph_buffer::Item;
+    use crate::frame::text::Shadow;
+    // A shadow 3 pixels down reaches past its row, into the next row's
+    // focus bar and the bottom bar.
+    let (ctx, id) = ctx();
+    let mut style = TextStyle::new(id);
+    style.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 1, 3));
+    let mut view = MenuView::new(vec![
+        item("j", true, false),
+        item("A", true, true),
+        item("B", true, false),
+    ]);
+    (view.first_shown, view.shown) = (0, 2);
+    let background = ctx.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(8, 4, Cell::new(' ', background, background));
+    paint(&ctx, &view, &mut buf, (0, 0), &style);
+    let kinds: Vec<bool> = buf
+        .items()
+        .iter()
+        .map(|i| matches!(i, Item::Rect(_)))
+        .collect();
+    let first_run = kinds.iter().position(|is_rect| !is_rect).unwrap();
+    // The panel, the focus bar and the bottom bar, then only glyphs.
+    assert_eq!(first_run, 3);
+    assert!(kinds[first_run..].iter().all(|is_rect| !is_rect));
+}

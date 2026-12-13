@@ -123,7 +123,9 @@ None.
   its suffix is 4 pixels (the padding); the focused row's bar is the
   box's full width by one line, as is its hit area; the scroll bars lie
   in the top and bottom padding, so they never cover a run; each run is
-  clipped to the box. Widths come from `text::measure`, so an outline
+  clipped to the box. Every rectangle (the panel, the focus bar, the
+  scroll bars) is drawn before every run, so no bar covers a run's
+  shadow or outline that reaches past its row (CodeRabbit on #931). Widths come from `text::measure`, so an outline
   or a shadow in `style` widens the box.
 - The either-order parts: 2355 and 2338 are open, so the look has no
   `active` and draws a plain rectangle. Their clauses now say

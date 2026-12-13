@@ -15,10 +15,10 @@ aaaaaaaa
 a = fg:background bg:background
 --- overlays ---
 over  4,4 31x40  panel
+over  4,24 31x8  focus
 over  text 8,8 15x8  fonts/test "BAB" solid=text lines=1
 over  text 8,16 14x8  fonts/test "AVB" solid=text_dim lines=1
 over  text 26,16 5x8  fonts/test "B" solid=warning lines=1
-over  4,24 31x8  focus
 over  text 8,24 10x8  fonts/test "AB" solid=panel lines=1
 over  text 22,24 5x8  fonts/test "V" solid=panel lines=1
 over  text 8,32 9x8  fonts/test "jA" solid=text lines=1
