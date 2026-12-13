@@ -29,7 +29,11 @@ refused: `stop_playing` does `let _ = engine.remote.stop(voice)`, and
 `pause`, `resume` and `set_playing_volume` (`fade_to`) the same. The player has let go of the
 playback by then (`Player`'s handled sounds, its copies, a track stopped), so
 nothing sends the stop again: a looped sound plays on, and the game can't stop
-it.
+it. A pause and a resume are lost the same way, and worse, unseen: `pause`
+answers `Ok` whatever the queue did, so the player doesn't fall back to muting,
+and a `PauseSounds` sent again finds the sound paused already and sends nothing.
+A loop then sounds under a menu that holds it, and a lost resume leaves a voice
+silent that the player says is playing.
 
 The queue fills only while no callback drains it: before a device's first
 callback, which 3369 measured at about 1.6 s after the output's open on a
