@@ -257,8 +257,9 @@ Deviations:
 - **A gate of `gates.rs` for each new job** (`crew`, CI-only, and the
   ledger's check); `crew-status` joins the jobs that are no gate.
 - **Not split** at the ticket's *Split:* point: the status job is about
-  40 lines of `ci.yml`, finished and tested here, and the PR is 1,483
-  counted lines with it, under the 1,500 limit.
+  40 lines of `ci.yml`, finished and tested here, and taking it out
+  leaves the PR over 1,500 lines all the same. The review's fixes (below)
+  took the PR past the limit, each to a piece already in it.
 - **From CodeRabbit's review**:
   - `cargo xtask tickets ready` prints the tickets that wait on siblings'
     unread tickets on stderr, not stdout. With none ready, the pinned
@@ -294,4 +295,5 @@ pack in `skills/` never names Shuyi Crew (ADR-0214 §2).
 Game: game#1483 (the game runs the Shuyi Crew its engine pin pins).
 No break: `xtask` alone changed in `crates/`.
 
+Size: 1,658 counted lines, finished and tested before the split point was reached; the review's fixes harden the pieces already here, and the status job, the ticket's split, is about 40 of them
 Follow-ups: none
