@@ -42,9 +42,18 @@ The format follows the cinematic's (`crates/assets/src/cinematic.rs`:
 `parse`, then `check` with what the game gives). Its lines come from
 `shuyi_assets::ron_text` (`parse` gives a `Node` tree with byte spans;
 `Node::field`, `Node::items`, `Item::key`, `Item::value`), as
-`ContentError::at` takes them. 2178 (the `sequence` file) adds the same
-rows for its own format; whichever lands second merges beside the
-other's.
+`ContentError::at` takes them.
+
+2178 (the `sequence` file, PR #922) adds the same rows for its own
+format, and says where (its session, 2026-12-13): the golden rows of the
+story formats are in `check_story_rows` of `golden_tests.rs`, where the
+quest row goes, and `kind::<SequenceFile<Act>>` follows the cinematic's
+in `missing_rows`; `crates/assets/src/fuzz/tests.rs`'s `GAMES` lists each
+format `register_games` registers, so it needs `("quest", "quest")`;
+`tools/imports.ron` has a `shuyi::assets::sequence` entry, and a
+`shuyi::assets::quest` one goes beside it. A quest names a sequence by
+its file stem: `sequence::check` gives a `BTreeMap<String,
+EventSequence<A>>` keyed by it, whose keys are the ids `check` takes.
 
 ## Nick input
 
@@ -77,7 +86,8 @@ None.
   UTF-8 refusal, the fuzzed decode), the golden row `quest: quest` in
   `crates/assets/src/format/golden_tests.rs` and
   `crates/assets/tests/golden/formats.ron`, and
-  `crates/assets/src/fuzz.rs`'s `register_games` (`docs/formats.md`,
+  `crates/assets/src/fuzz.rs`'s `register_games` with its line in
+  `crates/assets/src/fuzz/tests.rs`'s `GAMES` (`docs/formats.md`,
   *Fuzzing*).
 - Docs: a row for the kind in `docs/formats.md`'s table of the formats a
   game registers, and a line under its *Checks after loading*; the

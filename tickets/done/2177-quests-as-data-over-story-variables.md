@@ -222,4 +222,16 @@ root and in the prelude).
 
 Coordinated: told the sessions of 3785, 3772, 2178, 3774, 2419, 2643,
 2171, 3370, 3773, 2107 and 3296 (`[shuyi-intent]`, from `cargo xtask
-tickets peers`); none answered with an overlap before the PR.
+tickets peers`).
+
+Coordinated: 2178 (PR #922 lands first; this PR merges `main` after it
+in the book's chapter, the `shuyi-dialogue` skill and
+`tools/imports.ron`; what it told of the format tables is in 2180's
+Context)
+
+Coordinated: 2171 (PR #901 and this PR both add names to the core's
+prelude list in `crates/core/src/lib.rs`; whoever lands second merges
+and keeps both, sorted)
+
+Coordinated: 3773 (PR #919 changes `docs/formats.md`, which this PR no
+longer touches since the format moved to 2180)
