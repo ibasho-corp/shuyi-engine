@@ -155,3 +155,4 @@ Book: none, the book names no form of lockstep's messages; the skill pack's `shu
 Game: nothing to adopt, the game has no lockstep code.
 
 Coordinated: 3773 (#919 changes the root README.md and another sentence of docs/formats.md; this PR changes crates/net/README.md and the fuzzing promise of docs/formats.md: different lines, the second to land merges main)
+Coordinated: 2179 (#934 adds a bullet to docs/formats.md's *Untrusted files*; this PR changes its fuzzing promise: different lines, the second to land merges main)
