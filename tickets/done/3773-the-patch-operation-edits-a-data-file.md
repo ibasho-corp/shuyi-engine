@@ -259,5 +259,10 @@ Book: `site/content/learn/book/tools-for-agents.md`, *Changing a data
 file*.
 
 Coordinated: told the sessions of 2107, 2141, 2171, 2419, 2643, 3296,
-3370, 3772 and 3774 (`cargo xtask tickets peers`); none answered with an
-overlap.
+3370, 3772 and 3774 (`cargo xtask tickets peers`).
+Coordinated: 2171 (#901 adds a paragraph to `skills/shuyi-test/SKILL.md`'s
+*Proving a level winnable*, this one to its step 7; neither raises its
+version; the second to land merges `main` and keeps both).
+Coordinated: 2107 (#907 adds a `RENAMED` line to `contract/flags.rs` and
+`--state` to `docs/contract.md`'s `new`; different lines from `patch`'s;
+the second to land merges `main` and keeps both).
