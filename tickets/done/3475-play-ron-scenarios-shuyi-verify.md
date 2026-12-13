@@ -217,7 +217,7 @@ Guides: none, `verify` adds no direction, module or move under `docs/guides/`.
 
 Game: nothing to adopt, a game gains `verify` with the pin and needs no change.
 
-Size: 1,771 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing; what could wait, the templates, went to 3774, and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
+Size: 1,779 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing; what could wait, the templates, went to 3774, and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
 
 Coordinated: 2107 (both edit `contract/flags.rs`'s `RENAMED` and `docs/contract.md`'s flag lists, on different lines; 2107 changes no schema; the second to land merges main and keeps both)
 Coordinated: 2171 (both edit `skills/shuyi-test/SKILL.md`, different sections; #901 keeps the skill at 1.6, so this PR's 1.7 stands)
