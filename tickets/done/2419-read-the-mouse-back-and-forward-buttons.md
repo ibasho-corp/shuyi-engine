@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["2415"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2419 — Read the mouse's back and forward buttons on the web and on Windows
@@ -96,14 +96,14 @@ None.
 
 ## Acceptance criteria
 
-- [ ] In the web build, a keymap binding `Cancel` to `MouseBack` cancels
+- [x] In the web build, a keymap binding `Cancel` to `MouseBack` cancels
   on the back button, and the page stays (checked by hand in Chromium;
   the notes name the commit).
-- [ ] On Windows, the same in a desktop build.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] On Windows, the same in a desktop build.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -114,4 +114,59 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- **The web:** `crates/cli/web/mouse.js`, the `shuyi_mouse` plugin
+  (`VERSION = 1`), listens to `mousedown` on the canvas and `mouseup` on
+  the window for buttons 3 and 4, and answers three masks
+  (`shuyi_mouse_pressed`, `_released`, `_down`). Its Rust side is
+  `crates/app/src/pointer/web.rs`; `index.html` loads it beside
+  `gamepad.js`, `SHELL` and `SHELL_NOTICES` list it as the engine's,
+  `WORKAROUNDS.md` and `tools/export-check/web.txt` have its row, and
+  `web.rs`' tests compare its functions, its version and its place in the
+  page. Losing the page's focus lets a held button go, since its release
+  may never come.
+- **Windows:** `crates/app/src/pointer/windows.rs`' `SideButtons::next` is
+  the pure rule (a press is down now and not at the last read, or the low
+  bit; a tap between reads is a press and a release; unfocused, both are
+  up, and a button held while unfocused stays up until let go, so a press
+  begun in another window is never the game's), tested on every host; `read` asks `GetAsyncKeyState` for
+  `VK_XBUTTON1` and `VK_XBUTTON2` every frame, focused or not, so a click
+  in another window is no tap once the focus is back.
+- Both put their masks in bits 2 and 3 of the `Reading`'s `other_*`
+  through `SideMasks::put_in`, and `other_events` does the rest as for the
+  right and middle buttons.
+- **Checked by hand,** on `7cd85a679` with this branch's changes
+  (`origin/main` had moved only by `2f4268a6b`, an index refresh), with
+  `examples/hello-grid`'s keymap given `"Cancel": ["Backspace", "x",
+  "MouseBack"]` for the check and put back after:
+  - the web build (`cargo shuyi web`) in the app's Chromium pane: on the
+    Options screen, a `mousedown` and `mouseup` of button 3 over the
+    canvas (dispatched from the page's console, not a real mouse)
+    cancelled, Options asked to keep its changes, the `mouseup` came back
+    `defaultPrevented` and the page's URL stayed;
+  - the desktop build on Windows 11: a real `XBUTTON1` down and up sent
+    with `SendInput` over the window, on the Options screen, took the game
+    back to the title.
+- `tools/web-check/js-tests/index.html` has five `mouse:` cases, run by
+  hand in the Chromium pane from a copy of the shell (playwright isn't
+  installed here; CI's `js-tests` runs them).
+
+Deviations:
+- `pointer::read()` became `PointerReader::read(&mut self, focused)`: the
+  reader keeps Windows' last state, as the ticket's Scope says, and a
+  method keeps it there with no second piece of state in the backend.
+- ADR-0213 is left as accepted: its point 4 still says the side buttons
+  are read nowhere yet, naming this ticket; the book, the skill and
+  `pointer.rs` say where they are read now. An accepted ADR is never
+  rewritten (`.coderabbit.yaml`'s rule for `docs/adr/`), though the
+  ticket's step 4 asked for a sentence there.
+- The skill `shuyi-input` gained one sentence (the side buttons go down
+  only on the web and Windows, so bind another key too), and
+  `crates/cli/web/README.md` a section for `mouse.js`, as each plugin has.
+
+Behaviour: shuyi-app: a keymap's `MouseBack` and `MouseForward` now go down and up on the web and on Windows (on Linux and macOS still never); nothing in the game binds them (`gh search code --repo ibasho-corp/visions-of-shuyi 'MouseBack'`, `'MouseForward'`: no hits)
+Behaviour: shuyi-cli: `cargo shuyi web` writes `mouse.js` beside the page, and `NOTICES.txt` lists it as the engine's
+No break.
+Book: `site/content/learn/book/actions.md`, *The other buttons, and a shift-click*, says which platforms read the side buttons.
+Skills: `skills/shuyi-input/SKILL.md` point 10 says the same.
+Follow-ups: none
+Coordinated: local_b8f13c45 (3772), local_22b698ea (2171), local_e62e142e (2141), local_ebd7d3d7 (2107) told the files; each held the message while busy, and none answered

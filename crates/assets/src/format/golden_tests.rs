@@ -10,9 +10,9 @@ use serde::Serialize;
 use shuyi_core::state_hash;
 
 use super::builtin_tests::{
-    ATLAS, CREDITS, FILM, LIGHTS, MANIFEST, MAP, NAMES, PALETTE, PATTERN_MAP, PICTURE_SET, SCRIPT,
-    Shot, TABLE, TERRAIN_TILES, TINY_FNT, TINY_RON, Table, bundle, lang_pack, map_text, ogg,
-    ogg_file, pack_files, picture_set, png_file, terrain_tiles, wav,
+    ATLAS, Act, CREDITS, FILM, LIGHTS, MANIFEST, MAP, NAMES, PALETTE, PATTERN_MAP, PICTURE_SET,
+    SCRIPT, SEQUENCE, Shot, TABLE, TERRAIN_TILES, TINY_FNT, TINY_RON, Table, bundle, lang_pack,
+    map_text, ogg, ogg_file, pack_files, picture_set, png_file, terrain_tiles, wav,
 };
 use super::codec_tests::{FLAC, JPEG, JPEG_XL, MP3, QOI, WEBP};
 use super::*;
@@ -43,6 +43,7 @@ use crate::names::{Names, NamesRon};
 use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
 use crate::ron::Ron;
+use crate::sequence::{SequenceFile, SequenceRon};
 use crate::sfx::{SfxDef, SfxDefRon, SfxRon};
 use crate::target::{TargetProfile, TargetRon};
 
@@ -115,6 +116,7 @@ fn missing_rows(formats: &Formats, rows: &BTreeSet<String>) -> Vec<String> {
     kind::<GridMap<u8, NoFeature>>(formats, rows, &mut missing);
     kind::<KeymapDef<sample::Action>>(formats, rows, &mut missing);
     kind::<CinematicFile<Shot>>(formats, rows, &mut missing);
+    kind::<SequenceFile<Act>>(formats, rows, &mut missing);
     kind::<LangPack>(formats, rows, &mut missing);
     kind::<Table>(formats, rows, &mut missing);
     kind::<Atlas>(formats, rows, &mut missing);
@@ -172,6 +174,23 @@ fn check_animation_row(rows: &mut Rows) {
         "anim/water.ron",
         animations.as_bytes(),
         Some(water),
+    );
+}
+
+/// Checks the rows of the story formats a game registers with its own
+/// types: cinematics and event sequences.
+fn check_story_rows(rows: &mut Rows) {
+    rows.format(
+        &CinematicRon::<Shot>::new(),
+        "films/title.ron",
+        FILM.as_bytes(),
+        None,
+    );
+    rows.format(
+        &SequenceRon::<Act>::new(),
+        "sequences/gate.ron",
+        SEQUENCE.as_bytes(),
+        None,
     );
 }
 
@@ -247,12 +266,7 @@ fn check_rows() -> Rows {
     );
     let keymap = KeymapRon::<sample::Action>::new();
     rows.format(&keymap, "keymap.ron", sample::SOURCE.as_bytes(), None);
-    rows.format(
-        &CinematicRon::<Shot>::new(),
-        "films/title.ron",
-        FILM.as_bytes(),
-        None,
-    );
+    check_story_rows(&mut rows);
     let pack = bundle(pack_files().into());
     let info = pack.bytes("lang/xx/lang.ron").unwrap_or_default();
     rows.format(&lang_pack(), "lang/xx/lang.ron", &info, Some(pack));

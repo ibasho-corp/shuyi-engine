@@ -13,10 +13,14 @@
 //!   [`RawInputEvent::Down`] of its key, and its release an `Up`;
 //! - **how far** ([`Notches`]): the wheel's raw deltas in whole notches.
 //!
-//! [`read`] is the thin shell that asks macroquad. macroquad 0.4 knows
-//! only the left, right and middle buttons (miniquad drops the side
-//! buttons on every platform, and the web's as `Unknown`), so the back and
-//! forward buttons are bindable but read nowhere yet.
+//! [`PointerReader::read`] is the thin shell that asks macroquad.
+//! macroquad 0.4 knows only the left, right and middle buttons (miniquad
+//! drops the side buttons on every platform, and the web's as `Unknown`),
+//! so the back and forward buttons are read beside it (2419): on the web
+//! from the engine's `shuyi_mouse` plugin (`web`), on Windows from
+//! `GetAsyncKeyState` while the window has the focus (`windows`). Linux and
+//! macOS don't read them: miniquad's X11 backend drops buttons 8 and 9, and
+//! its macOS backend reads every other button as the middle one.
 //!
 //! macroquad turns touches into the left button (its
 //! `simulate_mouse_with_touch`, on by default on native and the web), and
@@ -36,6 +40,11 @@ use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode, frame_of};
 use shuyi_ui::input::{Chord, Key};
 
 use crate::render::placement;
+
+#[cfg(target_arch = "wasm32")]
+mod web;
+#[cfg(any(windows, test))]
+mod windows;
 
 /// One wheel notch in the unit `mouse_wheel().1` comes in on this build's
 /// platform, positive away from the player everywhere:
@@ -69,6 +78,31 @@ pub(crate) const OTHER: [Key; 4] = [
     Key::MouseBack,
     Key::MouseForward,
 ];
+
+/// The back and forward buttons since the last read, bit 0 back and bit 1
+/// forward, as `web` and `windows` read them.
+#[cfg(any(windows, target_arch = "wasm32", test))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct SideMasks {
+    /// Which went down.
+    pub pressed: u32,
+    /// Which went up.
+    pub released: u32,
+    /// Which are down now.
+    pub down: u32,
+}
+
+#[cfg(any(windows, target_arch = "wasm32", test))]
+impl SideMasks {
+    /// `reading`'s other buttons with these: back and forward are bits 2
+    /// and 3 of [`OTHER`].
+    fn put_in(self, reading: &mut Reading) {
+        let bits = |mask: u32| u8::try_from(mask & 0b11).unwrap_or(0) << 2;
+        reading.other_pressed |= bits(self.pressed);
+        reading.other_released |= bits(self.released);
+        reading.other_down |= bits(self.down);
+    }
+}
 
 /// What macroquad says of the mouse in one frame.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -154,6 +188,9 @@ pub(crate) struct PointerReader {
     /// release, a bit each.
     other_held: u8,
     notches: Notches,
+    /// The side buttons down at the last read, on Windows.
+    #[cfg(windows)]
+    side: windows::SideButtons,
 }
 
 impl Default for PointerReader {
@@ -171,6 +208,8 @@ impl PointerReader {
             touch: false,
             other_held: 0,
             notches: Notches::new(notch),
+            #[cfg(windows)]
+            side: windows::SideButtons::default(),
         }
     }
 
@@ -265,8 +304,31 @@ fn other_mask(ask: impl Fn(MouseButton) -> bool) -> u8 {
     u8::from(ask(MouseButton::Right)) | (u8::from(ask(MouseButton::Middle)) << 1)
 }
 
-/// This frame's mouse, from macroquad.
-pub(crate) fn read() -> Reading {
+impl PointerReader {
+    /// This frame's mouse, from macroquad, with the side buttons where this
+    /// platform reads them; `focused` is whether the window has the focus.
+    pub(crate) fn read(&mut self, focused: bool) -> Reading {
+        let reading = read_macroquad();
+        #[cfg(windows)]
+        let reading = {
+            let mut reading = reading;
+            self.side.read(focused).put_in(&mut reading);
+            reading
+        };
+        #[cfg(target_arch = "wasm32")]
+        let reading = {
+            let mut reading = reading;
+            web::read().put_in(&mut reading);
+            reading
+        };
+        #[cfg(not(windows))]
+        let _ = (&self, focused);
+        reading
+    }
+}
+
+/// This frame's mouse, as macroquad reports it.
+fn read_macroquad() -> Reading {
     Reading {
         at: mouse_position(),
         window: (screen_width(), screen_height()),
@@ -692,6 +754,47 @@ mod tests {
         assert_eq!(
             reader.events(DRAWN, &again),
             [RawInputEvent::Up(Key::MouseRight), down(Key::MouseRight)]
+        );
+    }
+
+    #[test]
+    fn the_side_buttons_are_the_last_two_bits() {
+        const BACK: u8 = 4;
+        let mut reading = Reading {
+            other_pressed: RIGHT,
+            other_down: RIGHT,
+            ..Reading::default()
+        };
+        let side = SideMasks {
+            pressed: 1,
+            released: 2,
+            down: 1 | 4,
+        };
+        side.put_in(&mut reading);
+        assert_eq!(reading.other_pressed, RIGHT | BACK);
+        assert_eq!(reading.other_released, FORWARD);
+        assert_eq!(reading.other_down, RIGHT | BACK, "no bit past forward");
+        assert_eq!(OTHER[2], Key::MouseBack);
+        assert_eq!(OTHER[3], Key::MouseForward);
+    }
+
+    #[test]
+    fn a_back_press_read_on_the_side_is_the_down_and_up_of_its_key() {
+        let mut reader = PointerReader::new(120.0);
+        let mut reading = over((961.0, 541.0));
+        SideMasks {
+            pressed: 1,
+            released: 1,
+            down: 0,
+        }
+        .put_in(&mut reading);
+        assert_eq!(
+            reader.events(DRAWN, &reading),
+            [
+                moved(400, 256),
+                down(Key::MouseBack),
+                RawInputEvent::Up(Key::MouseBack)
+            ]
         );
     }
 

@@ -144,7 +144,9 @@ the player's keymap.
     `Shift`, `Ctrl` and `Alt` like any key, never shifted
     (`Shift+MouseRight` is refused). A shift-click is a click whose
     `PointerInput::held` has the game's own Shift-like action, never
-    a check of the Shift key.
+    a check of the Shift key. `MouseBack` and `MouseForward` go down
+    only on the web and on Windows: an action bound to one has another
+    key too.
 
 ## The short path's actions, and leaving them
 

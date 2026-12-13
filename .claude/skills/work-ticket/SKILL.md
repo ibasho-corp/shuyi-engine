@@ -75,6 +75,8 @@ so discipline here is the whole quality system.
 - If the user named a ticket, use it, and read neither file below.
 - A Dependabot PR or an `advisory` issue is worked with the
   `dependency-upkeep` skill instead (ADR-0037 §5).
+- An open issue labelled `crew-pin`, or a user asking to move the Shuyi
+  Crew pin, is worked as *A Crew pin PR* (below) says, with no ticket.
 - Otherwise, first check for waiting Dependabot PRs: `gh issue list
   --label dependabot-waiting --state open`. The daily run
   `.github/workflows/dependabot-waiting.yml` keeps that one issue, listing
@@ -90,7 +92,7 @@ so discipline here is the whole quality system.
   `rank:`, then the first `docs/ROADMAP.md` row naming the ticket, then
   the id. Take its first row, unless your one sentence about the pick
   says why not, and tell the user which one you picked and why, in that
-  sentence. Tickets under its heading *Waiting only on tickets of the
+  sentence. Tickets under its heading (on stderr) *Waiting only on tickets of the
   game or Shuyi Crew, which couldn't be read* are not ready: say why
   they couldn't be read. `--all` adds the open tickets that wait, with what each waits
   for. Neither `docs/ROADMAP.md` nor `tickets/README.md` needs reading
@@ -688,6 +690,54 @@ the PR.
   wakes a session.
 - If a check fails, fix it on the branch. Never disable a gate, lower a
   threshold, or add a skip or an allow just to pass.
+
+## A Crew pin PR
+
+The engine pins Shuyi Crew (`shuyi-crew.rev`, ticket 3772,
+`docs/crew-pins.md`). `crew-watch.yml` keeps one issue labelled
+`crew-pin` open while the pin is behind Shuyi Crew's newest release (its
+`main`, before the first), listing the Shuyi Crew PRs between them. Its
+move is one PR, with no ticket:
+
+1. `git switch -c crew-pin-<to 8 hex> origin/main`; tell the other
+   sessions (§2), naming `shuyi-crew.rev`, `shuyi-crew.ron` and
+   `docs/crew-pins.md`.
+2. Write the new commit into `shuyi-crew.rev` (40 hex digits and a
+   newline), as GitHub gives it, not as the issue's text does: `gh api
+   repos/ibasho-corp/shuyi-crew/releases/latest --jq .tag_name`, then
+   `gh api repos/ibasho-corp/shuyi-crew/commits/<tag> --jq .sha` (its
+   `main`'s, `commits/main`, before the first release). Then run `cargo xtask crew`, then the program it prints with
+   `items`, and `plan --agents 4`, as CI's `crew` job does.
+3. List the Shuyi Crew PRs between the old pin and the new commit
+   yourself, as the watcher does (`gh api
+   repos/ibasho-corp/shuyi-crew/compare/<old>...<new> --paginate --jq
+   '.commits[].sha'`, then each commit's `pulls`): the issue's list may
+   be of an older target. Read each: its changes to
+   `docs/shuyi-crew-ron.md` and to what it reads from the engine's
+   commands. Change `shuyi-crew.ron` as the new revision reads it, and
+   the engine where a PR needs it.
+4. Add the move's section to `docs/crew-pins.md`, headed `## YYYY-MM-DD:
+   <from 8 hex> → <to 8 hex> (N Shuyi Crew PRs), #<this PR>`, with a row
+   for each of the N PRs and its decision: `fixed: <what the engine
+   changed>`, `adopt → NNNN` (a ticket written now with `write-ticket`
+   for what the engine should take up), or `nothing for the engine:
+   <why>`. The PR has no number yet: write `#0` in the heading for now.
+5. Run the gates (§4), then open the PR titled `Crew pin: <from 8 hex> →
+   <to 8 hex>`, its body the section's table and the gates' summary.
+6. Put the PR's number in the heading in place of `#0`, run `cargo xtask
+   crew-pin --check`, commit, and push. Each file the PR changes but the
+   pin, the profile, the ledger and a ticket a row adopts is named whole,
+   in backticks, in the `fixed:` row of the Shuyi Crew PR it answers.
+   CI's `tickets` job holds the title to the ledger's last section, and
+   its `api` job fails a pin PR that adds to the public API, as
+   `docs-rules` fails one that leaves a docs home behind and
+   `ticket-commands` one that breaks a command: such a fix is a ticket's
+   work, and its row says `adopt → NNNN`. Its merge closes the issue at
+   the watcher's next run.
+
+An engine PR that breaks a ticket command Shuyi Crew reads moves the pin
+in its own PR instead, to a Shuyi Crew commit that reads the new version
+(`docs/ticket-commands.md`), and adds the section there.
 
 ## Don'ts
 

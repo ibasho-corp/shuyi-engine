@@ -10,6 +10,9 @@
 //!   (the `write-ticket` skill) and adds nothing to the public API;
 //! - `Post: …`: a post for the website's News, which changes only
 //!   `site/content/news/` and needs no ticket (ticket 2805);
+//! - `Crew pin: <from 8 hex> → <to 8 hex>`: a move of the Shuyi Crew pin,
+//!   which changes `shuyi-crew.rev` and adds its section to
+//!   `docs/crew-pins.md`, and needs no ticket (ticket 3772);
 //! - `sonar(…)`, `[advisory #N] …`, `engine-pin…`, or a `dependabot/` branch:
 //!   the bots' and the Sonar batches' PRs, which keep their own rules.
 //!
@@ -28,6 +31,9 @@ const TICKET_ONLY_PATHS: &[&str] = &["tickets/", "docs/ROADMAP.md", "docs/decisi
 /// The paths a post's PR may change: News's posts and their pictures, and
 /// the list of pictures someone else made (`AGENTS.md` rule 7).
 const POST_PATHS: &[&str] = &["site/content/news/", "THIRD_PARTY_ASSETS.md"];
+
+/// The files a Crew pin PR always changes: the pin and its ledger.
+const CREW_PIN_PATHS: &[&str] = &["shuyi-crew.rev", "docs/crew-pins.md"];
 
 /// Whether `file` is one of `paths`: under a folder (a path ending in `/`),
 /// or exactly a file: a name that only starts like an allowed file is not it.
@@ -68,6 +74,9 @@ pub enum PrKind {
     GameSmall(String),
     /// `Post: …`: a post for News, and nothing else.
     Post,
+    /// `Crew pin: <from> → <to>`: a move of the Shuyi Crew pin, each a
+    /// commit's first 8 hex digits.
+    CrewPin { from: String, to: String },
     /// Dependabot, an advisory or the game's pin watcher.
     Bot,
     /// A batch of Sonar findings (ADR-0017).
@@ -113,8 +122,8 @@ pub fn pr_kind(title: Option<&str>, branch: &str) -> Result<PrKind, String> {
 pub fn title_forms() -> &'static str {
     "Title a ticket's work `[NNNN] …`, a PR that only writes or edits tickets `Ticket NNNN: …` \
      (or `Tickets NNNN, MMMM: …`), a game ticket's small change `Game NNNN: …`, an advisory's \
-     fix `[advisory #N] …` (N its issue's number), and a post for News `Post: …` \
-     (tickets/README.md, *Pull requests*)."
+     fix `[advisory #N] …` (N its issue's number), a post for News `Post: …`, and a move of the Shuyi \
+     Crew pin `Crew pin: <from 8 hex> → <to 8 hex>` (tickets/README.md, *Pull requests*)."
 }
 
 /// The kind of `pr` as the ticket lint reads it, given every ticket and the
@@ -170,6 +179,13 @@ fn title_kind(title: &str) -> Option<PrKind> {
     if title.starts_with("Post: ") {
         return Some(PrKind::Post);
     }
+    if let Some(rest) = title.strip_prefix("Crew pin: ") {
+        let (from, to) = rest.split_once(" → ")?;
+        return (is_short_commit(from) && is_short_commit(to)).then(|| PrKind::CrewPin {
+            from: from.to_owned(),
+            to: to.to_owned(),
+        });
+    }
     if let Some(rest) = title.strip_prefix('[') {
         let (id, _) = rest.split_once(']')?;
         return is_four_digits(id).then(|| PrKind::Work(id.to_string()));
@@ -183,6 +199,11 @@ fn title_kind(title: &str) -> Option<PrKind> {
         .or_else(|| title.strip_prefix("Ticket "))?;
     let (list, _) = rest.split_once(':')?;
     id_list(list).map(PrKind::TicketsOnly)
+}
+
+/// Whether `text` is a commit's first 8 hex digits, lowercase.
+fn is_short_commit(text: &str) -> bool {
+    text.len() == 8 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// The ids of `2051-2053, 2256 and 2257`: four-digit ids or ranges, joined
@@ -269,6 +290,17 @@ pub(super) fn check_pr(tickets: &[Ticket], kind: &PrKind, changed: &[String]) ->
             })
             .into_iter()
             .collect(),
+        PrKind::CrewPin { .. } => CREW_PIN_PATHS
+            .iter()
+            .filter(|path| !changed.iter().any(|file| file == *path))
+            .map(|path| {
+                format!(
+                    "a Crew pin PR changes {}, but this one doesn't change `{path}` \
+                     (docs/crew-pins.md, *How a pin moves*)",
+                    CREW_PIN_PATHS.join(" and ")
+                )
+            })
+            .collect(),
         PrKind::GameSmall(_) | PrKind::Bot | PrKind::Sonar | PrKind::None => Vec::new(),
     }
 }
@@ -332,6 +364,46 @@ mod tests {
         assert!(pr_kind(Some("Post: x"), "t2051-x").is_err());
         let why = pr_kind(Some("Post snake"), "patch-1").unwrap_err();
         assert!(why.contains("`Post: …`"), "{why}");
+    }
+
+    #[test]
+    fn a_crew_pin_title_is_a_pin_move_on_any_branch_but_a_tickets() {
+        let pin = PrKind::CrewPin {
+            from: "1234abcd".to_owned(),
+            to: "5678ef90".to_owned(),
+        };
+        for branch in ["crew-pin-5678ef90", "claude/x-1a2b"] {
+            assert_eq!(
+                pr_kind(Some("Crew pin: 1234abcd → 5678ef90"), branch),
+                Ok(pin.clone())
+            );
+        }
+        assert!(pr_kind(Some("Crew pin: 1234abcd → 5678ef90"), "t2051-x").is_err());
+        for title in [
+            "Crew pin: 1234abcd -> 5678ef90",
+            "Crew pin: 1234ABCD → 5678ef90",
+            "Crew pin: 1234abc → 5678ef90",
+            "Crew pin: 1234abcd → 5678ef90 and more",
+        ] {
+            let why = pr_kind(Some(title), "crew-pin-x").unwrap_err();
+            assert!(
+                why.contains("`Crew pin: <from 8 hex> → <to 8 hex>`"),
+                "{why}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_crew_pin_pr_changes_the_pin_and_its_ledger() {
+        let pin = PrKind::CrewPin {
+            from: "1234abcd".to_owned(),
+            to: "5678ef90".to_owned(),
+        };
+        let both = ids(&["shuyi-crew.rev", "docs/crew-pins.md", "shuyi-crew.ron"]);
+        assert_eq!(check_pr(&[], &pin, &both), Vec::<String>::new());
+        let errors = check_pr(&[], &pin, &ids(&["shuyi-crew.rev"]));
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("`docs/crew-pins.md`"), "{errors:?}");
     }
 
     #[test]

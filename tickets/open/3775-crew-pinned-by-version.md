@@ -52,6 +52,14 @@ None.
   (`docs/crew-pins.md`, its sections headed by versions) and the
   `Crew pin:` PR's form. Projects that read `shuyi-crew.rev` (the game,
   3772's *Scope*) read the version instead: a `Breaking:` line.
+  **From 3772 (done):** the pieces are `crates/xtask/src/crew.rs` (the
+  pin's reader, the install, `--check` against cargo's `.crates.toml`)
+  and `crew/ledger.rs` (`crew-pin --check`); `scripts/crew-watch.sh`,
+  which `crew-watch.yml` runs; CI's `crew` job (its cache keyed by
+  `shuyi-crew.rev`) and `crew-status` job (it reads the pinned commit
+  from `shuyi-crew.rev`); and `PrKind::CrewPin` in
+  `crates/xtask/src/tickets/pr.rs`, whose title names two 8-hex commits,
+  read by `api.rs`, `pr_size.rs` and `docs_rules.rs`.
 - **The guard**: `check-siblings` lets `crates/xtask/Cargo.toml` alone
   name Shuyi Crew's packages; every other manifest, the root's
   included, still fails. Its tests change to match.

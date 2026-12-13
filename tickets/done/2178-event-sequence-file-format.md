@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["2141"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2178 — A game writes its event sequences in files, checked at load
@@ -163,19 +163,19 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `check` refuses each of: an unknown `Run` id, `a` running `b`
+- [x] `check` refuses each of: an unknown `Run` id, `a` running `b`
       running `a`, `Wait(0)`, an unknown scene, an unknown variable, a
       character id in a test, and an unknown field, each with the file
       and line.
-- [ ] A chain of exactly `MAX_DEPTH` sequences loads and runs; one
+- [x] A chain of exactly `MAX_DEPTH` sequences loads and runs; one
       deeper is refused at load.
-- [ ] A checked file runs through `SequenceRunner` to the same cues as
+- [x] A checked file runs through `SequenceRunner` to the same cues as
       the same sequence built in code.
-- [ ] The golden row `sequence: sequence` passes on x64 and wasm32
+- [x] The golden row `sequence: sequence` passes on x64 and wasm32
       (CI's `determinism` job).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -187,5 +187,56 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+`shuyi_assets::sequence`: `SequenceRon<A>` (format `sequence`, `.ron`)
+reads a file as written, `SequenceFile<A>` of `StepFile<A>`s, keeping
+each step's line (and those of an `If`'s two lists) from
+`ron_text::parse` in a field serde skips. `check(&[SequenceSource],
+scenes, decls)` checks every sequence of the game at once and builds
+the `BTreeMap<String, EventSequence<A>>` `SequenceRunner::run` takes, or
+returns every problem at its file and step's line. Cycles are found by
+reachability between the sequences (each cycle once, at the first `Run`
+on it in its smallest id's sequence, with its shortest path); depth is
+the longest chain with the `Run`s inside cycles left out (Kahn's order).
+The format has its rows beside the cinematic's in `builtin_tests.rs`
+(id, extension, limit, `Debug`, the refusal of bytes that aren't UTF-8,
+the fuzzed decode), its golden row (`sequence: sequence`), and a line in
+`fuzz.rs`'s `register_games` with a step type of its own (and in
+`fuzz/tests.rs`'s list of the games' formats).
+
+Deviations:
+
+- `check` also refuses two files of one stem (two sequences of one id),
+  which the map it returns can't hold.
+- A character's id is refused in a `Set`'s value too, not only in a
+  test: the runner reads it as nobody there either (ADR-0212 §3).
+- An `If` nested past `MAX_DEPTH` is reported once, at the `If` of level
+  17, not again at each deeper one.
+- After CodeRabbit's review: `SequenceFile`'s steps are read-only
+  (`steps()`), so the lines kept beside them can't go stale; a step's
+  line comes from an index of the file's line breaks, made once; the
+  sets of sequences that run each other are found by Tarjan's algorithm,
+  with no matrix of every pair. A set with several circles is one problem,
+  naming one circle and the set's other sequences.
+- `from_source` was left out: no test or doc wanted it.
+- `check` needs `A: Clone`, as it builds the sequences from the files it
+  borrows.
+- `check_rows` in `golden_tests.rs` passed clippy's 100 lines with the new
+  row: the cinematic's and the sequence's rows moved to
+  `check_story_rows`.
+- The size grew past the 900 planned with the review's fixes and the
+  tests CI's mutants asked for; the clean split would have been the graph
+  checks (cycles and depth) apart from the per-step checks.
+
+Searched the game for `shuyi_assets::sequence` and `SequenceFile`
+(`gh search code --repo ibasho-corp/visions-of-shuyi`): no hit. An
+addition, no break.
+
+Book: `rules-as-commands.md`'s *Scenes that wait* shows a file and what
+`check` refuses.
+Skills: `shuyi-dialogue`'s *A scene inside a sequence* shows a file and
+its loading.
+Size: 1,507 counted lines, the last 60 the tests CI's mutation run asked for on code already finished and tested in this PR (work-ticket §3: finished and tested work lands with a `Size:` line)
+Follow-ups: 3819 (`ron_text` reads `r#steps` as a raw string, so a file written so keeps no step lines)
+Coordinated: told 3785, 3772, 3774, 2419, 2643, 2171, 3370, 3773, 2177, 2107, 3296 (`[shuyi-intent]`).
+Coordinated: 2177 (#923 adds a book section and a skill section right after this PR's sequence sections; whichever lands second resolves the seam. Its quest format moved to 2180, which adds its rows after these)
+Coordinated: 3773 (#919 changes another sentence of docs/formats.md; whichever lands second merges main)

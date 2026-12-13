@@ -1,0 +1,91 @@
+name: Crew watch
+
+# Watches Shuyi Crew for the engine's pin of it (ticket 3772, ADR-0214):
+# compares Shuyi Crew's newest release, or its `main` before the first, with
+# `shuyi-crew.rev`, and keeps one open issue labelled `crew-pin` listing the
+# Shuyi Crew PRs between them; it closes the issue when the pin reaches it.
+# A session moves the pin with a `Crew pin: …` PR (docs/crew-pins.md): a PR
+# a workflow opened with GITHUB_TOKEN would start no CI, so this files an
+# issue instead, as the game's engine watcher does.
+#
+# Hourly, the backstop, and by workflow_dispatch with `crew_sha`, which Shuyi
+# Crew's release workflow sends with a token of its own (crew#0006). Shuyi
+# Crew is public: GITHUB_TOKEN reads it. A PR that changes the watcher runs
+# it as a dry run, changing no issue. The work is scripts/crew-watch.sh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      crew_sha:
+        description: "The Shuyi Crew commit its release workflow sends (crew#0006)"
+        type: string
+        required: false
+        default: ""
+  schedule:
+    # Hourly, off the hour: GitHub's schedules run late on the hour.
+    - cron: "41 * * * *"
+  pull_request:
+    paths:
+      - .github/workflows/crew-watch.yml
+      - scripts/crew-watch.sh
+
+permissions: {}
+
+concurrency:
+  group: crew-watch-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  # On main's schedule or a dispatch: the checkout is the default branch's,
+  # whatever ref a dispatch names, so the issue follows main's pin.
+  watch:
+    name: watch
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: |
+            shuyi-crew.rev
+            scripts/crew-watch.sh
+          sparse-checkout-cone-mode: false
+      # Everything goes in through env, never into the script itself.
+      - name: Sync the crew-pin issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPLY: "true"
+          CREW_SHA: ${{ inputs.crew_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bash scripts/crew-watch.sh
+
+  # A PR that changes the watcher runs its own version as a dry run, with a
+  # token that can't write an issue.
+  dry-run:
+    name: dry run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            shuyi-crew.rev
+            scripts/crew-watch.sh
+          sparse-checkout-cone-mode: false
+      - name: Report what the watcher would do
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          APPLY: "false"
+        run: bash scripts/crew-watch.sh

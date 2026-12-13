@@ -259,6 +259,13 @@ pub fn judge(
         PrKind::Bot => return Verdict::Exempt(format!("a bot's PR. {ways}")),
         PrKind::Sonar => return Verdict::Exempt(format!("a Sonar batch. {ways}")),
         PrKind::Post => return Verdict::Exempt(format!("a post for News. {ways}")),
+        // A pin move has no ticket to waive a rule in: it changes the home
+        // (ticket 3772).
+        PrKind::CrewPin { .. } => {
+            return Verdict::Missing(format!(
+                "a Crew pin PR has no ticket whose notes could say why not: {ways}"
+            ));
+        }
         PrKind::None => return Verdict::Exempt(format!("no ticket is named. {ways}")),
     };
     match waived(id, ticket(id).as_deref(), &rule.mark, &ways) {

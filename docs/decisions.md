@@ -3808,3 +3808,23 @@ holding it now recommended, Nick chose:
   license files, a README that points here), owned by `Zafnok`,
   published by Nick with a short-lived `publish-new` token for
   `shuyi-*`. 2107's PR merges after it.
+
+## 2026-12-13: the tickets' model pairs move to the current models
+
+Source: Nick, in a Claude Code session on 2026-12-13, asked whether the
+pairs move to the current Claude models (`haiku-5.5`, `sonnet-5.5`,
+`opus-5.5`, `fable-5.2`) and the open tickets' `model` lines are
+rewritten (ticket 3949):
+
+> "yes, and rewrite open tickets, also use the new OpenAI equivs I think
+> they're on 6.2 and 6.3"
+
+**Rules:**
+
+- **The pairs name current models on both sides:** the Claude halves
+  are `haiku-5.5`, `sonnet-5.5`, `opus-5.5` and `fable-5.2`; the OpenAI
+  halves move to OpenAI's current equivalents (Nick thinks the 6.2 and
+  6.3 generations), checked against OpenAI's model list when 3949 is
+  worked.
+- **Open and parked tickets' `model` lines are rewritten** to the new
+  pairs in the same PR; done tickets keep theirs as history.

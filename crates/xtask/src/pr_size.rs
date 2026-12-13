@@ -540,6 +540,11 @@ fn pr_ticket(
     let ticket = match &kind {
         PrKind::Work(id) => ticket_file(repo_root, id, !strict),
         PrKind::Bot | PrKind::Sonar | PrKind::TicketsOnly(_) | PrKind::Post => TicketSource::Exempt,
+        // A pin move with more to fix than a pin PR holds is a ticket's work.
+        PrKind::CrewPin { .. } => TicketSource::Missing(
+            "a Crew pin PR has no ticket to say why: past the limit, its fixes are a ticket's work"
+                .to_owned(),
+        ),
         PrKind::GameSmall(id) => TicketSource::Missing(format!(
             "game ticket {id}'s small change (`Game {id}: …`) has no ticket here to say why"
         )),

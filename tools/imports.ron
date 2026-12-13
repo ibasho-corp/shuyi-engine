@@ -83,7 +83,7 @@
         ),
         (
             path: "shuyi::assets::format",
-            in: ["examples/hello-grid", "examples/snake", "examples/trails", "site/snippets/src/assets.rs"],
+            in: ["examples/hello-grid", "examples/snake", "examples/trails", "site/snippets/src/assets.rs", "skills/shuyi-dialogue"],
             why: "the formats' registry and the asset kinds, named where a game loads its files and the assets chapter shows them",
         ),
         (
@@ -214,6 +214,11 @@
             path: "shuyi::ui::dialogue",
             in: ["examples/hello-grid", "site/snippets/src/preview.rs", "site/content/learn/book/tools-for-agents.md", "skills/shuyi-dialogue"],
             why: "the dialogue player, its text box and its preview, named by their module where a game talks",
+        ),
+        (
+            path: "shuyi::assets::sequence",
+            in: ["skills/shuyi-dialogue", "site/content/learn/book/rules-as-commands.md"],
+            why: "the event sequence files, named by their module where a game loads its sequences, as the shuyi-dialogue skill and the rules chapter show",
         ),
         (
             path: "shuyi::assets::cinematic",

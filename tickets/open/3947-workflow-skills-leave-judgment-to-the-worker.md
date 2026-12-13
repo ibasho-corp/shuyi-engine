@@ -1,0 +1,143 @@
+---
+id: "3947"
+title: The workflow skills give the goal and the reasons and leave the judgment to the worker, with one home for each rule
+type: infra
+milestone: After MVP
+tier: 2
+model: opus-5.5 / gpt-6.1-sol
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3947 — Workflow skills leave judgment to the worker
+
+## Context
+
+The harness audit of 2026-12-13 (see 3945's Context) read the 15 skills
+in `.claude/skills/`. They are well calibrated in tone: no capitalised
+boosters, and nearly every rule cites the incident behind it. What it
+found is fixed process where the worker can judge, delegation fixed in
+advance, and rules written three or four times:
+
+1. **The cold read on every ticket.** `write-ticket`'s *The cold read*
+   sends a fresh subagent over every new ticket, small follow-ups and
+   tickets the same session works next included, and `work-ticket` §0
+   runs the same question pass again at pickup. In 3735's own trial,
+   none of the 66 questions on three tickets reached Nick; 36 were
+   facts the linked files answered. `retro` §5 has each filing agent
+   follow `write-ticket` "exactly", so a batch of 20 tickets starts 20
+   more subagents. The post's guidance: say when delegation pays, and
+   never mandate it.
+2. **`retro`'s fixed team.** "Reviewers: about 20", "split them about
+   half and half", "Always include these seven" themes, and a claim
+   about how many subagents Claude Code runs at once. A window of 15 PRs
+   gets the same 20 reviewers as one of 100. The number came from one
+   request of Nick's (2026-11-17).
+3. **`retro`'s merge advice is out of date.** It says to rebuild a bad
+   merge as a new PR; since 3532 the hooks split and check merges, and
+   `work-ticket` §6 says never to replace a PR for this.
+4. **The conflict switch that never fires.** `work-ticket` §1 spends
+   about 30 lines on when a `conflicts` result is trusted, with measured
+   rates that go stale, and concludes "None reaches 0.5, so today no
+   `apart` switches tickets". The command already marks a result
+   `trusted`.
+5. **Implementation steps in order.** `work-ticket` §3: "Follow the
+   Implementation steps in order. If a step turns out to be wrong,
+   deviate minimally and explain it". The writer numbered the steps
+   without the code; completion notes fill with reorderings instead of
+   real deviations.
+6. **Dependabot before any ticket.** `work-ticket` §1 diverts any
+   "next ticket" request to the oldest Dependabot PR while the waiting
+   issue is open. Nick works tracks in parallel; the daily
+   `dependabot-waiting` issue already makes the backlog visible.
+7. **One rule, four homes.** "A fix closes the class" with its survey
+   story is in `AGENTS.md` rule 14, `work-ticket` §3 and `write-ticket`;
+   the 3210 story is told twice (with two different numbers), the 2350
+   story three times; `work-ticket` §3 restates hard rules 4, 5, 8 and
+   12. A worker reads `AGENTS.md`, `work-ticket` and often
+   `write-ticket`, so the same rule up to four times, and the copies
+   drift.
+
+Kept, and checked: `work-ticket` §0.3 (check a ticket older than 7 days
+against the code, backed by the retro), the Progress line (3573),
+CodeRabbit's one-round rule, `retro`'s check of every high-severity
+claim, `sonar-fix`'s recheck against HEAD, and every boundary.
+
+## Nick input
+
+None. `retro` keeps the user's number of agents as a hard cap when one is
+given.
+
+## Scope
+
+**In:**
+- `write-ticket`: the cold read runs when another session or harness
+  will work the ticket later and it is effort `high` or above, a
+  request from the game, or has `nick_input`; skipped for a follow-up
+  the same session works next, small mechanical tickets, and tickets
+  filed inside a `retro` (the worker's §0 pass covers them). Say why.
+  It also receives the `crew#`/`game#` id spelling from 3945 if that
+  hasn't landed (whichever lands second merges them).
+- `retro`: the goal (enough independent reviewers that no single view
+  anchors the result, the whole window covered), the user's number as a
+  hard cap when given, otherwise the orchestrator sizes it (about one
+  batch reviewer per 10 PRs, plus themes). The seven themes become
+  "themes earlier retros found productive"; docs drift and recurrences
+  stay required with their stories. Drop the harness-limit sentence and
+  "follows it exactly". The merge paragraph: a merge not yet pushed is
+  `work-ticket` §6's (the hooks split and check it); a bad merge already
+  on the remote keeps its recovery, the work on a new branch, because
+  `mend-merges` refuses it there (`crates/xtask/src/merges/mend.rs`,
+  `refuse_pushed`). Only the manual pre-push steps the hooks now do go.
+- `work-ticket` §1: the conflict check shortened to what it decides
+  (run it; switch only on an `apart` it marks `trusted`; mention an
+  untrusted `apart`). `already open as #N` keeps its text unchanged:
+  never a second branch, another ticket for a pick, and for a ticket the
+  user named, the user's choice to continue PR #N or leave it, with its
+  checkout steps. The precision numbers move to
+  `tools/conflict-precision.ron`'s header.
+- `work-ticket` §1: an open `dependabot-waiting` issue is named in the
+  sentence about the pick; the worker takes its oldest PR instead when
+  it has waited over a week, blocks CI, or the user asked for upkeep.
+- `work-ticket` §3: the steps are the writer's plan; order and merge
+  them as the code needs. A deviation in the notes is a change in what
+  ships or how, not in the order. Scope stays bound by In/Out.
+- One home per rule: rule 14's class-and-guard rule lives in `AGENTS.md`
+  (the rule) and `work-ticket` §3 (how), and `write-ticket` points
+  there; each story is told once; `work-ticket` §3 cites hard rules 4,
+  5, 8 and 12 by number and keeps only what `AGENTS.md` lacks.
+
+**Out (do not do):**
+- `run-gates` (3946), `AGENTS.md` (3945), the PR body check (3948).
+- Changing any rule's meaning or any check of finished work.
+
+## Implementation steps
+
+1. Grep the three skills and `AGENTS.md` for each story and rule named
+   in Context 7; list the copies in the completion notes.
+2. Edit `write-ticket`, `retro` and `work-ticket` as the Scope says.
+3. `pwsh -File scripts/sync-agent-skills.ps1 -Check`,
+   `cargo xtask check-links`, the ticket lint.
+
+## Acceptance criteria
+
+- [ ] `write-ticket` says when the cold read runs and why, and `retro`'s
+      filing doesn't start one per ticket.
+- [ ] `retro` sets no fixed reviewer count or split, and keeps the
+      user's number as a cap.
+- [ ] `retro` no longer tells anyone to replace a PR for a merge.
+- [ ] Each story and rule named in Context 7 appears once, with
+      pointers elsewhere.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- None beyond the docs and skill-loader gates: no code changes.
+
+## Completion notes

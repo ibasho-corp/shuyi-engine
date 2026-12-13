@@ -51,7 +51,7 @@ use crate::pacing::Held;
 use crate::pads::PadInput;
 use crate::pictures::{self, PictureErrors, decode_each, remakes};
 use crate::player_files::{self, PlayerFiles};
-use crate::pointer::{self, PointerReader};
+use crate::pointer::PointerReader;
 use crate::render::{Renderer, Stretch, color, decode, physical, upload};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::watch::{Poller, RealDisk};
@@ -651,7 +651,8 @@ impl Platform for Macroquad {
             out.extend(pads.poll(self.focus.is_focused()));
         }
         let (reader, drawn) = &mut self.pointer;
-        out.extend(reader.events(*drawn, &pointer::read()));
+        let reading = reader.read(self.focus.is_focused());
+        out.extend(reader.events(*drawn, &reading));
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
