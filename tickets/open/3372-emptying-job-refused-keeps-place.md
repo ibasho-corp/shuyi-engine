@@ -57,7 +57,7 @@ None.
 
 **In:**
 - Every job that empties a place (`Job::Take`, `Job::Unsound`) that `give`
-  refuses is kept in `Engine`, in order, and given again at each `tidy`,
+  refuses is kept in `Engine`, in order, and given again at each `tidy` and each frame's close,
   until it goes: its place is freed when it comes back (`Engine::done`), as
   now.
 - `remove_sound` no longer says a sound stays in memory: it is removed once
@@ -82,13 +82,15 @@ None.
    away. A track's play then sends its `Job::Stream` in the last box, is
    refused a voice, and its `Take` is refused too. Likewise a
    `remove_sound` with every box away. Each place must come back (a new
-   `reserve_stream`, a new `reserve_sound` of that place) once the callback
-   has run and a later call collects.
+   `reserve_stream`, a new `reserve_sound` of that place) after: a callback,
+   which sends the boxes away back; a call that gives the kept job; a second
+   callback, which runs it; and a call that collects it.
 2. A `VecDeque<Job>` of refused emptying jobs in `Engine`, beside `kept`
    (`crates/app/src/audio/in_house/kept.rs` is typed to voice commands, and
    stays so). `start_stream` and `remove_sound` push the refused job there
-   in place of dropping it; `tidy` gives what waits, oldest first, before
-   `sweep`, stopping at the first refusal.
+   in place of dropping it; `tidy` and the close of a frame (`frame(false)`,
+   which a game's loop calls each frame whatever it plays) give what waits,
+   oldest first, stopping at the first refusal; `tidy` before `sweep`.
 3. A guard test over the class, a source scan as 3371's
    `every_command_to_a_voice_goes_through_what_keeps_it` is: no
    `give(Job::Take` or `give(Job::Unsound` in `in_house.rs` whose result is
