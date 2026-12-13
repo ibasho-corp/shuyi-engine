@@ -85,8 +85,9 @@ pub struct PointerInput {
     /// The actions held as the press went down, on each frame that has it:
     /// a game's Shift-like action held makes a shift-click, read as data
     /// and never as a key (ADR-0213). On a frame that lets go of one press
-    /// and starts another, the press let go's, whose click it is. Empty
-    /// with no press.
+    /// and starts another, the press let go's, whose click it is, while
+    /// [`down_at`](Self::down_at) is the new press's: read the new press's
+    /// own from the next frame on. Empty with no press.
     pub held: ActionBits,
 }
 
