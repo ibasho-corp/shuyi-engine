@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -180,5 +180,12 @@ None.
   state from which `solve` returns `Exhausted`. With no limit cutting
   the search (`cut` is 0), no shorter line reaches a dead end; with a
   cut, no shorter line reaches a proven one.
+
+## Progress
+
+- Steps 1–4: `Store` pulled out of `Solver`, `Graph` (forward and
+  backward pass), `Liveness`, the two functions and their re-exports;
+  tests in `search/tests/dead_ends.rs`, 14 new, each seen failing under a
+  planted break. Next: step 5 (book section, skill line), then gates.
 
 ## Completion notes

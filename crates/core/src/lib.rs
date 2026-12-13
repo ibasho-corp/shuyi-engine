@@ -54,7 +54,10 @@
 //! [`SearchKey`] it compares, a [`Solver`] stepped in slices, its
 //! [`Limits`], [`Solve`] and [`SolveError`], at the root): a breadth-first
 //! search over any [`TurnRules`] game's states, which proves a level can
-//! be won and gives its shortest line.
+//! be won and gives its shortest line. Beside it, [`check_no_dead_ends`]
+//! and [`check_no_dead_ends_keyed`] prove the level can still be won from
+//! every state it can reach, or answer a shortest line into a dead end
+//! ([`Liveness`]).
 //!
 //! Where a tick stage keeps its things ([`arena`]): plain structs in an
 //! [`Arena`], named by generational [`Id`]s, iterated in id order, saved
@@ -115,7 +118,10 @@ pub use made::{ContentHash, Made};
 pub use path::{Reach, flow_field, reachable};
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
 pub use save::{SaveFormat, SaveHeader};
-pub use search::{Limits, SearchKey, Solve, SolveError, Solver, solve, solve_keyed};
+pub use search::{
+    Limits, Liveness, SearchKey, Solve, SolveError, Solver, check_no_dead_ends,
+    check_no_dead_ends_keyed, solve, solve_keyed,
+};
 pub use story::{Reconciled, StoryDecls, StoryState};
 pub use text::{Part, split_tokens};
 #[cfg(feature = "bots")]
@@ -147,10 +153,11 @@ pub mod prelude {
     pub use crate::tick;
     pub use crate::{
         ActionId, Angle, Arena, Bag, ContentHash, Countdown, Dir, Ease, Every, Family, Fx, FxRect,
-        FxVec2, Grid, History, Id, Limits, Made, Move, Pos, RandomSource, Reach, Reconciled,
-        SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput, SimRng, Solve, SolveError,
-        Solver, StateHash, StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord,
-        TickSim, TurnRules, Tween, flow_field, reachable, solve, solve_keyed, state_hash,
+        FxVec2, Grid, History, Id, Limits, Liveness, Made, Move, Pos, RandomSource, Reach,
+        Reconciled, SaveFormat, SaveHeader, ScriptedRng, SearchKey, SeatInput, SimRng, Solve,
+        SolveError, Solver, StateHash, StoryDecls, StoryState, TerrainId, TerrainNames, TickInput,
+        TickRecord, TickSim, TurnRules, Tween, check_no_dead_ends, check_no_dead_ends_keyed,
+        flow_field, reachable, solve, solve_keyed, state_hash,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

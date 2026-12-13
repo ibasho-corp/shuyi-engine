@@ -64,6 +64,12 @@
                 "shuyi_core::prelude::Solve", "shuyi_core::search::Solve", "shuyi_core::story::Cmp",
                 "shuyi_core::text::Part",
                 "shuyi_core::toy::DotEvent",
+
+                // A dead-end check's answer (ticket 2171): every reachable
+                // state was made and none is a dead end, one was proven, or
+                // a limit cut the search with none proven. A search answers
+                // one of the three; there is no fourth.
+                "shuyi_core::Liveness", "shuyi_core::prelude::Liveness", "shuyi_core::search::Liveness",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
