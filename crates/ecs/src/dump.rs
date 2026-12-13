@@ -364,15 +364,19 @@ impl World {
         .map_err(|(at, message)| LoadError::Broken { at, message })?;
         let resources = self.load_resources(text, &root)?;
         let columns = self.load_columns(text, &root, &entities)?;
+        // Every part swapped in first, the old values dropped last: a value
+        // whose drop panics leaves the world loaded whole, never half.
         self.entities = entities;
-        for (registered, column) in self.columns.iter_mut().zip(columns) {
-            registered.column = column;
-        }
-        for (resource, slot) in self.resources.iter_mut().zip(resources) {
-            resource.slot = slot;
-        }
+        let old_columns: Vec<_> = (self.columns.iter_mut().zip(columns))
+            .map(|(registered, column)| core::mem::replace(&mut registered.column, column))
+            .collect();
+        let old_resources: Vec<_> = (self.resources.iter_mut().zip(resources))
+            .map(|(resource, slot)| core::mem::replace(&mut resource.slot, slot))
+            .collect();
         self.tick = head.tick;
         self.last_runs = head.last_runs;
+        drop(old_columns);
+        drop(old_resources);
         Ok(())
     }
 

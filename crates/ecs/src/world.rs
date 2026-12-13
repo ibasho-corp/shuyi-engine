@@ -65,7 +65,9 @@ impl Clone for World {
     /// as the world does, and changing one leaves the other as it was.
     /// A value whose `Clone` shares its state (an `Rc<RefCell<_>>`) shares
     /// it between the copies too; no component or resource holds such
-    /// state (ADR-0189 §3).
+    /// state (ADR-0189 §3). A clone taken inside a schedule's commands,
+    /// while a deferred spawn waits, keeps that slot held with no command
+    /// to fill it, so it is never dumped: clone between a schedule's runs.
     ///
     /// # Panics
     ///

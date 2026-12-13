@@ -188,11 +188,18 @@ Deviations:
   `f64::NAN`, the one RON reads back, so a world hashes as its dump loads.
   A field or variant RON writes as a raw identifier (`r#triangle-list`)
   doesn't load until `ron_text` reads raw identifiers: 3819 does that.
+  A Unicode one (`café: 1`) doesn't load either, as `ron_text` reads
+  ASCII names only: 3821, written here, makes `ron_text` read every
+  identifier `ron` writes, with a property test over the class.
+- **Review (CodeRabbit, third):** `load` swaps every column and resource
+  in before it drops the old ones, so a value whose drop panics leaves
+  the world loaded whole (a test in `tests/unwind.rs`); `Clone`'s doc
+  says a clone taken inside a schedule's commands isn't dumped.
 - **Not split at `World: Clone`:** see `Size:` below.
 
 Size: 1,785 counted lines, the split point's `World: Clone` is about 60 lines of the 1,215 of code, finished and tested; moving it to a ticket of its own wouldn't bring the PR under 1,500. The rest is the dump, the load and the hash, which need the value tree together.
 
-Follow-ups: none
+Follow-ups: 3821
 
 Coordinated: 3773 (both write `docs/formats.md`, in different sections: 2179 adds a bullet under *Untrusted files*, #919 changes one sentence on editing a RON file; whoever lands second merges `main` and keeps both)
 

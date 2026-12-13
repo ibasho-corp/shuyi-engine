@@ -38,3 +38,24 @@ fn a_despawn_whose_drop_panics_leaves_a_live_entity_to_despawn_again() {
     assert!(world.despawn(it));
     assert!(values::<()>(&world).is_empty() && !world.is_live(it));
 }
+
+#[test]
+#[cfg_attr(target_arch = "wasm32", ignore = "a panic aborts on wasm32")]
+fn a_load_whose_old_values_panic_as_they_drop_leaves_the_world_loaded_whole() {
+    let registered = || {
+        let mut world = World::new();
+        world.register::<Bomb>("bomb").register::<A>("alpha");
+        world
+    };
+    let mut saved = registered();
+    saved.spawn((A(7),));
+    let text = saved.dump().unwrap_or_else(|e| panic!("{e}"));
+    let mut world = registered();
+    world.spawn((Bomb { armed: true }, A(1)));
+    world.spawn((A(2),));
+    let blast = catch_unwind(AssertUnwindSafe(|| world.load(&text)));
+    assert!(blast.is_err());
+    // The bomb went off as the old values dropped, after every column of
+    // the dump was in.
+    assert_eq!(world.dump().ok().as_deref(), Some(text.as_str()));
+}
