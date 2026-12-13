@@ -68,6 +68,7 @@ fn a_freed_index_comes_back_last_freed_first_with_a_new_generation() {
     assert_eq!(world.spawn(()).index(), e0.index());
     assert_eq!(world.len(), 3);
     assert!(!world.is_empty());
+    assert!(World::new().is_empty());
 }
 
 #[test]
@@ -147,6 +148,35 @@ fn the_shortest_required_column_drives_the_first_named_on_a_tie() {
 }
 
 #[test]
+fn a_query_of_mut_and_one_filtered_by_added_or_changed_go_in_dense_order() {
+    let mut world = world();
+    let all: Vec<Entity> = (0..4).map(|n| world.spawn((A(n),))).collect();
+    world.despawn(all[1]);
+    let mut order = Vec::new();
+    world.query::<&mut A, ()>().for_each(|a| order.push(a.0));
+    assert_eq!(order, [0, 3, 2], "alpha's dense order, not the index order");
+    // Gamma given out of index order: an `Added` or `Changed` drives.
+    for at in [3, 0] {
+        world.insert(all[at], C(0));
+    }
+    let entities = |world: &World, added: bool| {
+        let mut seen = Vec::new();
+        if added {
+            world
+                .query::<Entity, Added<C>>()
+                .for_each(|entity| seen.push(entity));
+        } else {
+            world
+                .query::<Entity, Changed<C>>()
+                .for_each(|entity| seen.push(entity));
+        }
+        seen
+    };
+    assert_eq!(entities(&world, true), [all[3], all[0]]);
+    assert_eq!(entities(&world, false), [all[3], all[0]]);
+}
+
+#[test]
 fn a_query_that_requires_no_column_visits_in_index_order() {
     let mut world = world();
     let all: Vec<Entity> = (0..3).map(|n| world.spawn((A(n),))).collect();
@@ -215,6 +245,22 @@ fn get_many_mut_lends_two_entities_at_once() {
     world.despawn(c);
     assert!(world.query::<&mut A, ()>().get_many_mut([a, c]).is_none());
     assert!(world.query::<&A, With<B>>().get_many_mut([a, b]).is_none());
+    // Twice the same entity, read only: still refused.
+    assert!(world.query::<&A, ()>().get_many_mut([a, a]).is_none());
+    // One of the two filtered out, though it holds what the fetch reads.
+    let b2 = world.spawn((A(5), B));
+    assert!(
+        world
+            .query::<&A, Without<B>>()
+            .get_many_mut([a, b2])
+            .is_none()
+    );
+    assert!(
+        world
+            .query::<&A, Without<B>>()
+            .get_many_mut([b2, a])
+            .is_none()
+    );
 }
 
 #[test]
@@ -541,6 +587,47 @@ fn every_command_does_what_it_says() {
 }
 
 #[test]
+fn a_command_before_a_spawn_never_sees_the_entity_spawned() {
+    let mut world = world();
+    let sweep_then_spawn = |mut commands: Commands| {
+        commands.add(|world| {
+            let live: Vec<Entity> = world.entities().collect();
+            assert!(live.is_empty(), "the spawn after is not live yet");
+            for entity in live {
+                world.despawn(entity);
+            }
+        });
+        commands.spawn((A(1),));
+        commands.add(|world| {
+            // A spawn by a closure takes no reserved slot.
+            world.spawn((A(2),));
+        });
+    };
+    let mut schedule = schedule(Schedule::builder().add("sweep", sweep_then_spawn));
+    schedule.run(&mut world);
+    assert_eq!(values::<()>(&world), [1, 2]);
+    let ids: Vec<u32> = world.entities().map(Entity::index).collect();
+    assert_eq!(ids, [0, 1]);
+}
+
+#[test]
+fn a_types_name_is_cut_to_what_a_person_writes() {
+    assert_eq!(
+        crate::schedule::short(
+            "core::option::Option<&'static alloc::string::String, shuyi_ecs::query::Query<'_, &a::B>>"
+        ),
+        "Option<&'static String, Query<&B>>"
+    );
+    assert_eq!(crate::schedule::short("x::Y<'_>"), "Y<>");
+}
+
+#[test]
+fn the_oldest_age_leaves_two_checks_before_the_wrap() {
+    assert_eq!(MAX_AGE, 3_258_167_296);
+    assert_eq!(u64::from(MAX_AGE) + 2 * u64::from(CHECK_EVERY), 1 << 32);
+}
+
+#[test]
 fn a_reserved_spawn_despawned_in_a_later_command_stays_gone() {
     let mut world = world();
     let flash = |mut commands: Commands| {
@@ -643,7 +730,11 @@ fn a_loop_in_the_order_is_an_error_naming_its_systems() {
             systems: vec!["second", "first"]
         }
     );
-    assert!(error.to_string().contains("`second` and `first`"));
+    assert_eq!(
+        error.to_string(),
+        "the systems `second` and `first` are ordered in a loop by `.after` and `.before`: each \
+         runs after the one before it, and the first after the last"
+    );
     let three = Schedule::builder()
         .add("free", push(0))
         .add("a", push(1))

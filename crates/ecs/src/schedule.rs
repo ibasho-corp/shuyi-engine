@@ -117,7 +117,6 @@ struct Pending {
 }
 
 /// Builds a [`Schedule`]: [`Schedule::builder`].
-#[derive(Default)]
 pub struct ScheduleBuilder {
     systems: Vec<Pending>,
     orphan: Option<&'static str>,
@@ -192,7 +191,7 @@ impl ScheduleBuilder {
 /// A type's name as a person writes it in a system: each path cut to its
 /// last part, and no elided lifetime. `shuyi_ecs::query::Query<'_, &mut
 /// game::Pos>` is `Query<&mut Pos>`.
-fn short(name: &str) -> String {
+pub(crate) fn short(name: &str) -> String {
     let mut out = String::with_capacity(name.len());
     let mut word = String::new();
     let mut chars = name.chars().peekable();
@@ -349,7 +348,10 @@ impl Schedule {
     /// A builder: [`ScheduleBuilder::add`] each system, then
     /// [`ScheduleBuilder::build`].
     pub fn builder() -> ScheduleBuilder {
-        ScheduleBuilder::default()
+        ScheduleBuilder {
+            systems: Vec::new(),
+            orphan: None,
+        }
     }
 
     /// The systems' names, in the order they run.

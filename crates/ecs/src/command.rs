@@ -31,11 +31,14 @@ impl Run {
         }
     }
 
-    /// Hands out the ids the run reserved, then applies its commands in
-    /// the order queued.
+    /// Holds the ids the run reserved, so no other spawn takes them, then
+    /// applies its commands in the order queued: each reserved entity is
+    /// live from its own spawn on, so a command before it never sees it.
+    /// A command that panics leaves the slots of the spawns after it held:
+    /// dead, never reused, and never live.
     pub(crate) fn apply(self, world: &mut World) {
         for _ in 0..self.reserved.get() {
-            world.entities.alloc();
+            world.entities.hold();
         }
         for command in self.queue.into_inner() {
             command(world);
@@ -72,7 +75,10 @@ impl<'w> Commands<'w> {
         let nth = self.run.reserved.get();
         let entity = self.world.entities.reserved(nth);
         self.run.reserved.set(nth + 1);
-        self.add(move |world| bundle.insert_into(world, entity));
+        self.add(move |world| {
+            world.entities.activate(entity);
+            bundle.insert_into(world, entity);
+        });
         entity
     }
 
@@ -85,6 +91,12 @@ impl<'w> Commands<'w> {
 
     /// Queues giving `entity` this component (nothing if it is gone by
     /// then).
+    ///
+    /// # Panics
+    ///
+    /// When the command is applied, if `T` isn't registered, whether
+    /// `entity` is gone or not: an unregistered type is the game's
+    /// mistake, found the same way whatever ran before.
     pub fn insert<T: 'static>(&mut self, entity: Entity, value: T) {
         self.add(move |world| {
             world.insert(entity, value);
@@ -92,6 +104,10 @@ impl<'w> Commands<'w> {
     }
 
     /// Queues taking `entity`'s `T` out.
+    ///
+    /// # Panics
+    ///
+    /// When the command is applied, if `T` isn't registered.
     pub fn remove<T: 'static>(&mut self, entity: Entity) {
         self.add(move |world| {
             world.remove::<T>(entity);

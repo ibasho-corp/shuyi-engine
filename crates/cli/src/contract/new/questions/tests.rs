@@ -408,7 +408,7 @@ fn github_changes(fake: &Fake) -> Vec<String> {
 fn every_default_taken_makes_the_game_and_both_repositories() {
     let scratch = Scratch::new("defaults");
     let mut fake = scratch.fake();
-    let (made, shown) = scratch.run(&[], Some(Scripted::enters(14)), &mut fake);
+    let (made, shown) = scratch.run(&[], Some(Scripted::enters(13)), &mut fake);
     assert!(made.answer.ok, "{:?}", made.answer);
     let report = made.repos.as_ref().unwrap();
     assert!(report.ok, "{report:?}");
@@ -423,7 +423,6 @@ fn every_default_taken_makes_the_game_and_both_repositories() {
         "Which perspectives?",
         "How do players play online?",
         "How are the rules written?",
-        "Where does the game keep its things?",
         "Include the engine skills' worked examples",
         "Which targets does it ship on?",
         "Put Moon Garden on GitHub?",

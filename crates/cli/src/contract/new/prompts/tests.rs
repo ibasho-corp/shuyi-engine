@@ -221,7 +221,6 @@ fn the_wizard_asks_the_name_the_id_the_perspectives_then_the_rest_in_order() {
         Step::Enter,
         picked(&["none"]),
         picked(&["none"]),
-        picked(&["plain"]),
         picked(&["no"]),
         picked(&["desktop"]),
     ]);
@@ -240,7 +239,6 @@ fn the_wizard_asks_the_name_the_id_the_perspectives_then_the_rest_in_order() {
             "Which perspectives?",
             "How do players play online?",
             "How are the rules written?",
-            "Where does the game keep its things?",
             "Include the engine skills' worked examples (bots.rs, playtest.ron…)?",
             "Which targets does it ship on?",
         ]
@@ -268,7 +266,6 @@ fn the_wizard_asks_the_name_the_id_the_perspectives_then_the_rest_in_order() {
                 ("perspective", vec!["top-down-grid"]),
                 ("online", vec!["none"]),
                 ("scripting", vec!["none"]),
-                ("state", vec!["plain"]),
                 ("examples", vec!["no"]),
                 ("targets", vec!["desktop"]),
             ]
@@ -289,12 +286,11 @@ fn the_wizard_asks_again_for_the_perspectives_picked_and_not_what_is_given() {
     input.id = Some("org.example.demo".to_owned());
     input.set = Answers::parse("set", r#"{ "scripting": ["none"], "examples": ["yes"] }"#).unwrap();
     // No perspective: the questions are listed again for none. Enter
-    // takes online play's default, the game state's, then the targets'.
+    // takes online play's default, then the targets'.
     let mut script = Scripted::new([
         typed("demo"),
         Step::Enter,
         picked(&[]),
-        Step::Enter,
         Step::Enter,
         Step::Enter,
     ]);

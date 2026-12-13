@@ -136,7 +136,7 @@
             question: "Where does the game keep its things?",
             answers: [
                 (id: "plain", name: "plain structs and the arena", by: "default", status: ready, tickets: []),
-                (id: "ecs", name: "an ECS: many things with mixed parts, as in Bevy", by: "shuyi-ecs", status: planned, tickets: ["2107", "2108", "2179"]),
+                (id: "ecs", name: "an ECS: many things with mixed parts, as in Bevy", by: "shuyi-ecs", status: building, tickets: ["2107", "2108", "2179"]),
             ],
         ),
     ],

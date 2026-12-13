@@ -153,7 +153,9 @@ None.
   system, and what differs from Bevy. 2107 found no ticket writing it.
 - **The catalog:** with the example passing CI, set `shuyi-ecs`'s
   answer in `docs/modules.ron` and its row in `docs/modules.md` to
-  `ready` (2107 added both as `planned`).
+  `ready` (2107 added both as `building`); the wizard of `shuyi new`
+  then asks the *Game state* concern, which it skips while `ecs` is the
+  one answer not ready (its `skipped`).
 
 **Out (do not do):**
 - messages from 2154 collected as a command's or a step's events.

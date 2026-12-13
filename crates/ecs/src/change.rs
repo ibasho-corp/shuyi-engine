@@ -51,11 +51,7 @@ impl SystemTicks {
 
 /// `tick` clamped to at most [`MAX_AGE`] before `now`.
 pub(crate) fn clamp(tick: u32, now: u32) -> u32 {
-    if now.wrapping_sub(tick) > MAX_AGE {
-        now.wrapping_sub(MAX_AGE)
-    } else {
-        tick
-    }
+    now.wrapping_sub(now.wrapping_sub(tick).min(MAX_AGE))
 }
 
 /// A component lent to change, as a query's `&mut T` hands it out:

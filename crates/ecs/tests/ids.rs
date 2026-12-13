@@ -16,6 +16,34 @@ fn ops() -> impl Strategy<Value = Vec<Option<u16>>> {
     prop::collection::vec(prop::option::weighted(0.5, any::<u16>()), 0..200)
 }
 
+#[test]
+fn deferred_spawns_take_a_freed_slot_then_a_new_one() {
+    let mut world = World::new();
+    world.register::<Tag>("tag");
+    let kept = world.spawn((Tag(0),));
+    let freed = world.spawn((Tag(1),));
+    world.despawn(freed);
+    let spawn_two = |mut commands: Commands| {
+        let first = commands.spawn((Tag(10),));
+        let second = commands.spawn((Tag(11),));
+        commands.add(move |world| {
+            assert_eq!(world.get::<Tag>(first).as_deref(), Some(&Tag(10)));
+            assert_eq!(world.get::<Tag>(second).as_deref(), Some(&Tag(11)));
+        });
+    };
+    let mut schedule = Schedule::builder()
+        .add("spawn_two", spawn_two)
+        .build()
+        .unwrap();
+    schedule.run(&mut world);
+    let ids: Vec<(u32, u32)> = world
+        .entities()
+        .map(|entity| (entity.index(), entity.generation()))
+        .collect();
+    // The freed slot at its next generation, then a new slot.
+    assert_eq!(ids, [(kept.index(), 0), (freed.index(), 1), (2, 0)]);
+}
+
 proptest! {
     #[test]
     fn a_spawn_never_reuses_a_live_or_a_despawned_id(ops in ops()) {

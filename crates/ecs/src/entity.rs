@@ -45,7 +45,9 @@ impl Entity {
 
     /// The `u64` it saves as: the generation high, the index low.
     pub const fn to_bits(self) -> u64 {
-        ((self.generation as u64) << 32) | self.index as u64
+        let [g0, g1, g2, g3] = self.generation.to_be_bytes();
+        let [i0, i1, i2, i3] = self.index.to_be_bytes();
+        u64::from_be_bytes([g0, g1, g2, g3, i0, i1, i2, i3])
     }
 
     /// The entity a `u64` from [`Entity::to_bits`] names.
@@ -120,15 +122,35 @@ impl Entities {
     ///
     /// When the world already has 2<sup>32</sup> slots, none of them free.
     pub(crate) fn alloc(&mut self) -> Entity {
+        let entity = self.hold();
+        self.slots[entity.index as usize].live = true;
+        entity
+    }
+
+    /// The entity [`Entities::alloc`] would hand out, its slot taken off
+    /// the free stack (or pushed) but not live: no spawn takes it, and no
+    /// query or despawn sees it until [`Entities::activate`]. A deferred
+    /// spawn's slot is held so from the start of its commands to its own.
+    pub(crate) fn hold(&mut self) -> Entity {
         let entity = self.reserved(0);
         if self.free.pop().is_none() {
             self.slots.push(Slot {
                 generation: 0,
-                live: true,
+                live: false,
             });
         }
-        self.slots[entity.index as usize].live = true;
         entity
+    }
+
+    /// Makes a held `entity` live; whether it was held.
+    pub(crate) fn activate(&mut self, entity: Entity) -> bool {
+        match self.slots.get_mut(entity.index as usize) {
+            Some(slot) if !slot.live && slot.generation == entity.generation => {
+                slot.live = true;
+                true
+            }
+            _ => false,
+        }
     }
 
     /// Frees `entity` at its slot's next generation (or retires the slot,

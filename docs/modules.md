@@ -116,7 +116,7 @@ one store; a game may pick another per stage
 
 | Module | Serves | Status | Tickets |
 | ------ | ------ | ------ | ------- |
-| `shuyi-ecs` | many things with mixed parts, as in Bevy: turns, fixed ticks | planned | 2107, 2108, 2179 |
+| `shuyi-ecs` | many things with mixed parts, as in Bevy: turns, fixed ticks | building | 2107, 2108, 2179 |
 
 ## Format plugins
 

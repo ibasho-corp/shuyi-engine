@@ -405,19 +405,19 @@ impl<'w, Q: Fetch, F: Filter> Query<'w, Q, F> {
     /// `&mut` across two columns without `unsafe`, hence a closure.
     pub fn for_each(&mut self, mut f: impl FnMut(Q::Item<'_>)) {
         let driver = shorter(Q::dense(&self.fetch), F::dense(&self.filter));
-        let all: Vec<Entity>;
-        let order = if let Some(driver) = driver {
-            driver
-        } else {
-            all = self.world.entities().collect();
-            &all
-        };
-        for &entity in order {
+        let world = self.world;
+        let mut visit = |entity| {
             if F::matches(&self.filter, entity, self.ticks)
                 && let Some(item) = Q::fetch(&mut self.fetch, entity, self.ticks)
             {
                 f(item);
             }
+        };
+        match driver {
+            Some(driver) => driver.iter().copied().for_each(&mut visit),
+            // A shared borrow of the world: nothing spawns or despawns
+            // while the live entities are walked.
+            None => world.entities().for_each(visit),
         }
     }
 

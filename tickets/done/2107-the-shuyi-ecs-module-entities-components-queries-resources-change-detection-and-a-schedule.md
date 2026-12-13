@@ -119,7 +119,7 @@ None.
   - the concern in `docs/modules.ron`, which has no "simulation": a new
     one, `state`, *Game state* (ADR-0189 §1), with `plain` (plain
     structs and the arena, by `default`, `ready`) and `ecs` (by
-    `shuyi-ecs`, `planned`, tickets 2107 and 2108). 2108 sets `ecs` to
+    `shuyi-ecs`, `building`, tickets 2107, 2108 and 2179). 2108 sets `ecs` to
     `ready` when its example passes CI;
   - its section and row in `docs/modules.md` ("many things with mixed
     parts, as in Bevy"), and the README in ADR-0009 §4's order;
@@ -248,7 +248,7 @@ for `thumbv7em-none-eabihf` and its tests pass without `std`.
 
 The module joins the catalog: `docs/modules.ron`'s new concern `state`
 (*Game state*: `plain` by default, ready; `ecs` by `shuyi-ecs`,
-planned), its section and row in `docs/modules.md`, the crate's README
+building), its section and row in `docs/modules.md`, the crate's README
 in ADR-0009 §4's order, the `ecs` feature of `shuyi` (`shuyi::ecs`), its
 `tools/layers.ron` entry (no engine crate yet; `serde`; no devices, no
 floats), the float ban in `lib.rs`, and the crate in the API gate, the
@@ -281,11 +281,16 @@ tutorial's locks and the compile budget (230 crates).
   Each system runs in the order added, once the systems it runs after
   have; a loop is an error listing its systems in the order they would
   run.
-- **The new concern is asked by `shuyi new`:** its answers `plain` and
-  `ecs` (planned) are two to pick between, so the wizard asks "Where
-  does the game keep its things?", `--state` answers it, and a new
+- **`ecs` is `building`, not `planned`:** its crate is begun and usable,
+  its example not yet passing (CodeRabbit's review). So `shuyi new`
+  doesn't ask the new concern (one answer is ready or planned, nothing
+  to pick between) and takes `plain`; `--state` answers it, and a new
   game's `shuyi.ron` holds `state: "plain"` (the templates' plans golden
-  moved with it).
+  moved with it). When 2108 makes `ecs` ready, the wizard asks it.
+- **A deferred spawn's slot is held, not live, until its own command**
+  (CodeRabbit's review): a command queued before it never sees or
+  despawns it, and no other spawn takes its slot. A command that panics
+  leaves the later spawns' slots held: dead and never reused.
 - **No engine crate in `shuyi-ecs`'s layers entry:** nothing uses
   `shuyi-core` until 2179's hash; 2179 adds `shuyi-core` and
   `shuyi-assets` with why.
@@ -297,20 +302,20 @@ tutorial's locks and the compile budget (230 crates).
 
 Follow-ups: 2179
 
-Size: 3,363 counted lines, not split further: the store, the queries,
+Size: 3,508 counted lines, not split further: the store, the queries,
 the access check, the change ticks, the commands and the schedule are
 one API whose parts test each other (a system needs queries and the
 schedule's ticks; the access check needs systems), and they were
 finished and tested past the split point; the part that could wait,
 the dump, moved to 2179.
 
-Behaviour: shuyi-cli: `shuyi new` asks one more question, "Where does
-the game keep its things?" (answered by `--state`, default `plain`), and
-writes `state` into a new game's `shuyi.ron`; `shuyi modules` lists the
-*Game state* concern and `shuyi-ecs`.
+Behaviour: shuyi-cli: `shuyi new` takes a `--state` flag (the new
+*Game state* concern, `plain` by default, not asked while `ecs` is
+building) and writes `state: "plain"` into a new game's `shuyi.ron`;
+`shuyi modules` lists the *Game state* concern and `shuyi-ecs`.
 
 Book: none, the book's chapter on the ECS is 2108's, with its example;
-until then the module is `planned` in the catalog.
+until then the module is `building` in the catalog.
 
 Skills: none, the module's skill `skills/shuyi-ecs` is 2108's, written
 with the example it points at; no other skill names an ECS.
