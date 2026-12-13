@@ -210,8 +210,10 @@ With the engine's own sound, `ctx.music_clock` counts from when the sound output
 track, not from when it was asked for. A machine whose sound device has been quiet a while
 can take a second or more to wake, and plays the track from its start then: the clock waits
 with it, so a scene kept in time with the music stays in time, and so does
-`ctx.voice_playing()`. On a machine with no sound device the output still takes the track at
-once, unheard, and the clock runs as if it were heard.
+`ctx.voice_playing()`. The game doesn't wait for the device meanwhile: its frames go on
+being drawn, a title screen's included, while the first sound loads. On a machine with no
+sound device the output still takes the track at once, unheard, the clock runs as if it
+were heard, and the log says once that the game runs silent.
 
 A game can also make a sound while it runs, from samples rather than a file: a synth, a
 mod's sounds, sounds read from a file the player gives it. `ctx.audio.add_sound(cue,

@@ -13,6 +13,13 @@
 //! `PulseAudio` when its blocks are longer than the variable's latency, the device is
 //! given up: the mix goes on unheard, and the owner is told why once. Another default
 //! device, when the system has one, gets streams of its own.
+//!
+//! The output answers its open at once, and builds its first stream on its thread
+//! after ([`first_stream`]): a device asleep holds that build until it wakes, past
+//! a second, and the one who opens is the game's thread. Until the stream calls
+//! back nothing mixes, and the mixer's own queue holds what is sent. A first stream
+//! that doesn't open leaves the thread as a stream lost later does, and the owner is
+//! told why once ([`SystemOutput::take_problem`]).
 
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -36,7 +43,8 @@ mod rules;
 use rules::Raised;
 use rules::{
     ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, PASSING_BACKEND_ERRORS, PULSE_LATENCY, Retry, Stall,
-    Verdict, buffer_size, ends_the_stream, or_the_endpoint, plays_on, pulse_latency,
+    TellOnce, Verdict, buffer_size, ends_the_stream, first_stream, or_the_endpoint, plays_on,
+    pulse_latency,
 };
 
 /// How often the thread looks at the default device: well under the second a player
@@ -99,9 +107,11 @@ pub(crate) struct Stats {
     /// Why a stream was last built again.
     pub(crate) rebuilt: Mutex<String>,
     /// Why the output gave its device up and went on as having none, if it did
-    /// ([`Verdict::GiveUp`]), and whether its owner was told.
-    pub(crate) gave_up: Mutex<Option<String>>,
-    pub(crate) told: AtomicBool,
+    /// ([`Verdict::GiveUp`]), told its owner once.
+    gave_up: TellOnce,
+    /// Why its first stream didn't open, if it didn't ([`first_stream`]), told its
+    /// owner once.
+    refused: TellOnce,
 }
 
 impl Stats {
@@ -110,15 +120,14 @@ impl Stats {
     fn give_up(&self) {
         let why = format!("{GIVE_UP} streams in a row stopped calling back before they had played");
         *self.rebuilt.lock().unwrap_or_else(PoisonError::into_inner) = format!("given up: {why}");
-        *self.gave_up.lock().unwrap_or_else(PoisonError::into_inner) = Some(why);
+        self.gave_up.keep(OutputError::Stalled(why));
     }
 
-    /// Why the device was given up, the first time it is asked after it was: told
-    /// once, however often the owner asks.
-    fn take_gave_up(&self) -> Option<String> {
-        let gave_up = self.gave_up.lock().unwrap_or_else(PoisonError::into_inner);
-        let why = gave_up.as_ref()?;
-        (!self.told.swap(true, Ordering::AcqRel)).then(|| why.clone())
+    /// Why the output's first stream didn't open, then why its device was given up,
+    /// each the first time it is asked after it was so: told once, however often
+    /// the owner asks.
+    fn take_problem(&self) -> Option<OutputError> {
+        self.refused.take().or_else(|| self.gave_up.take())
     }
 }
 
@@ -341,29 +350,30 @@ fn open_on(
 }
 
 impl SystemOutput {
+    /// The output, answered at once: its thread builds the first stream after
+    /// ([`first_stream`]). Only a thread that won't start is an error.
     pub(crate) fn open(config: OutputConfig, callback: Callback) -> Result<Self, OutputError> {
+        Self::start(move |stats, inbox| run(config, &callback, stats, inbox))
+    }
+
+    /// The output's thread, running `body` with what the thread counts and what its
+    /// owner asks, answered as soon as the thread starts: never after anything
+    /// `body` does.
+    fn start(
+        body: impl FnOnce(&Arc<Stats>, &mpsc::Receiver<Order>) + Send + 'static,
+    ) -> Result<Self, OutputError> {
         let (orders, inbox) = mpsc::channel();
-        let (opened, answer) = mpsc::channel();
         let stats = Arc::new(Stats::default());
         let counted = Arc::clone(&stats);
         let thread = std::thread::Builder::new()
             .name("sound-out".to_owned())
-            .spawn(move || run(config, &callback, &counted, &inbox, &opened))
+            .spawn(move || body(&counted, &inbox))
             .map_err(|e| OutputError::Device(e.to_string()))?;
-        match answer.recv_timeout(OPEN * 2) {
-            Ok(Ok(())) => Ok(Self {
-                orders,
-                thread: Some(thread),
-                stats,
-            }),
-            Ok(Err(error)) => {
-                let _ = thread.join();
-                Err(error)
-            }
-            Err(_) => Err(OutputError::Device(
-                "the device didn't open in time".to_owned(),
-            )),
-        }
+        Ok(Self {
+            orders,
+            thread: Some(thread),
+            stats,
+        })
     }
 
     pub(crate) fn hold(&self, on: bool) {
@@ -426,9 +436,10 @@ impl SystemOutput {
         self.stats.raised.load(Ordering::Relaxed)
     }
 
-    /// Why the output gave its device up, the first time it is asked after it did.
+    /// Why the output's first stream didn't open, or why it gave its device up,
+    /// each the first time it is asked after it did.
     pub(crate) fn take_problem(&self) -> Option<OutputError> {
-        self.stats.take_gave_up().map(OutputError::Stalled)
+        self.stats.take_problem()
     }
 }
 
@@ -526,14 +537,13 @@ fn hold(playing: Option<&Playing>, on: bool, stall: &mut Stall, stats: &Stats) {
     }
 }
 
-/// The thread: opens the stream, says how that went, then keeps a stream going until
-/// told otherwise.
+/// The thread: builds the first stream, after the open has answered, then keeps a
+/// stream going until told otherwise, as with none if the first didn't open.
 fn run(
     config: OutputConfig,
     callback: &Callback,
     stats: &Arc<Stats>,
     inbox: &mpsc::Receiver<Order>,
-    opened: &Sender<Result<(), OutputError>>,
 ) {
     let streams = Opener {
         host: cpal::default_host(),
@@ -546,16 +556,7 @@ fn run(
     let mut held = false;
     // Before the stream starts: a callback that comes as it does is its first.
     let calls = stats.callbacks.load(Ordering::Relaxed);
-    let mut current = match streams.open(held) {
-        Ok(stream) => {
-            let _ = opened.send(Ok(()));
-            Some(stream)
-        }
-        Err(error) => {
-            let _ = opened.send(Err(error));
-            return;
-        }
-    };
+    let mut current = first_stream(|| streams.open(false), &stats.refused);
     let mut quiet = Quiet::new(config);
     let mut moved_looks = 0;
     let mut stall = Stall::new(calls, Instant::now());
@@ -566,6 +567,7 @@ fn run(
     // The device of the last stream that opened, while none is open.
     let mut opened_on: Option<cpal::Device> = None;
     let mut retry = Retry::default();
+    retry.opened(current.is_some(), Instant::now());
     loop {
         match inbox.recv_timeout(if current.is_some() {
             WATCH
@@ -714,17 +716,81 @@ mod tests {
     #[test]
     fn a_device_given_up_is_told_once() {
         let stats = Stats::default();
-        assert_eq!(stats.take_gave_up(), None, "nothing given up");
-        assert_eq!(stats.take_gave_up(), None);
+        assert_eq!(stats.take_problem(), None, "nothing given up");
+        assert_eq!(stats.take_problem(), None);
         stats.give_up();
         let why = "3 streams in a row stopped calling back before they had played";
-        assert_eq!(stats.take_gave_up().as_deref(), Some(why));
+        assert_eq!(
+            stats.take_problem(),
+            Some(OutputError::Stalled(why.to_owned()))
+        );
         assert_eq!(
             *stats.rebuilt.lock().unwrap_or_else(PoisonError::into_inner),
             format!("given up: {why}")
         );
-        assert_eq!(stats.take_gave_up(), None, "told already");
-        assert_eq!(stats.take_gave_up(), None);
+        assert_eq!(stats.take_problem(), None, "told already");
+        assert_eq!(stats.take_problem(), None);
+    }
+
+    /// The output's thread as `run` starts it, apart from CPAL: its first stream from
+    /// `build`, then nothing until it is closed.
+    fn first_then_wait(
+        build: impl FnOnce() -> Result<(), OutputError> + Send + 'static,
+    ) -> impl FnOnce(&Arc<Stats>, &mpsc::Receiver<Order>) + Send + 'static {
+        move |stats, inbox| {
+            let _ = first_stream(build, &stats.refused);
+            while !matches!(inbox.recv(), Ok(Order::Close) | Err(_)) {}
+        }
+    }
+
+    /// The open answers before its first stream is built: a build that waits ten
+    /// seconds, as a device waking past any frame, doesn't hold the one who opened,
+    /// and nothing is said while it builds. Were the open to wait for it, the
+    /// assertion would fail after the build's ten seconds.
+    #[test]
+    fn the_open_answers_before_its_first_stream() {
+        let (go, wait) = mpsc::channel::<()>();
+        let asked = Instant::now();
+        let output = SystemOutput::start(first_then_wait(move || {
+            let _ = wait.recv_timeout(Duration::from_secs(10));
+            Ok(())
+        }));
+        let waited = asked.elapsed();
+        let output = output.unwrap_or_else(|e| panic!("{e}"));
+        assert!(waited < Duration::from_secs(1), "waited {waited:?}");
+        assert_eq!(output.take_problem(), None, "still building");
+        let _ = go.send(());
+        drop(output);
+    }
+
+    /// A first stream that doesn't open is said once, at a later ask, as a device
+    /// given up is: not by the open, which answered before it.
+    #[test]
+    fn a_first_stream_that_does_not_open_is_said_once_later() {
+        let (built, done) = mpsc::channel();
+        let output = SystemOutput::start(first_then_wait(move || {
+            let _ = built.send(());
+            Err(OutputError::NoDevice)
+        }))
+        .unwrap_or_else(|e| panic!("{e}"));
+        done.recv_timeout(Duration::from_secs(20))
+            .unwrap_or_else(|e| panic!("{e}"));
+        let start = Instant::now();
+        let told = loop {
+            if let Some(told) = output.take_problem() {
+                break told;
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "never said");
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        assert_eq!(told, OutputError::NoDevice);
+        assert_eq!(output.take_problem(), None, "said once");
+        output.stats.give_up();
+        assert!(
+            matches!(output.take_problem(), Some(OutputError::Stalled(_))),
+            "a device given up after is said too"
+        );
+        assert_eq!(output.take_problem(), None);
     }
 
     /// A quiet output owes the mix the time since its stream went, not the time since

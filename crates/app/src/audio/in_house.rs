@@ -64,8 +64,21 @@ const FEED_FRAMES: usize = 4096;
 const BLOCK_FRAMES: u32 = 256;
 /// A volume change's ramp, in milliseconds: a step in a mix's level clicks.
 const VOLUME_RAMP_MS: u64 = 8;
-/// The mix's rate when the device doesn't say: the corpus's own.
+/// The mix's rate when the device isn't asked ([`ASKS_THE_RATE`]) or doesn't say:
+/// the corpus's own.
 const DEFAULT_RATE: u32 = 44_100;
+/// Whether the backend asks the device its rate before it opens the output, on the
+/// game's thread: not on Windows. There the answer is an audio client activated on
+/// the device, which waits on a device asleep as its stream's build does: on a
+/// Realtek laptop's S/PDIF output it held the game's thread 0.56 to 2.5 s after a
+/// quiet minute, and 0.17 to 0.43 s warm, never within a frame (ticket 3370). The
+/// mix is then [`DEFAULT_RATE`]'s, fixed from its start, and WASAPI's shared-mode
+/// stream takes it and converts to the device's itself (CPAL's output streams ask
+/// for `AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM`). Elsewhere the device's own rate is
+/// still asked: on macOS CPAL sets a device's own rate to what its stream asks, for
+/// every program that plays on it, and neither there nor on Linux was a hold
+/// measured.
+const ASKS_THE_RATE: bool = !cfg!(windows);
 
 /// What a file of none of the kinds is told.
 const UNREAD: &str = "not a readable OGG, WAV, FLAC or MP3 file";
@@ -622,6 +635,10 @@ struct Engine {
     /// When the output was asked to open: what its firsts are counted from.
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     opened: std::time::Instant,
+    /// How long the game's thread waited on the device's rate, and on the output's
+    /// open, as the engine was made (ticket 3370).
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    holds: (std::time::Duration, std::time::Duration),
 }
 
 /// Makes the mixer and its two sides, with no output yet.
@@ -660,6 +677,8 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         reached,
         #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
         opened: std::time::Instant::now(),
+        #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+        holds: Default::default(),
     };
     (engine, side)
 }
@@ -753,6 +772,56 @@ const fn probe_rate() -> Option<u32> {
     None
 }
 
+/// How long the game's thread is held as the engine is made: on the device's rate,
+/// then on the output's open. Counted for the probe alone.
+#[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+struct Holds {
+    start: std::time::Instant,
+    rated: Option<std::time::Instant>,
+}
+
+#[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+impl Holds {
+    fn start() -> Self {
+        Self {
+            start: std::time::Instant::now(),
+            rated: None,
+        }
+    }
+
+    /// The rate is known.
+    fn rated(self) -> Self {
+        Self {
+            rated: Some(std::time::Instant::now()),
+            ..self
+        }
+    }
+
+    /// The output opened: both holds go to `engine`.
+    fn opened(self, engine: &mut Engine) {
+        let rated = self.rated.unwrap_or(self.start);
+        engine.holds = (rated - self.start, rated.elapsed());
+    }
+}
+
+/// Nothing counted outside the probe.
+#[cfg(not(all(feature = "sound-probe", not(target_arch = "wasm32"))))]
+struct Holds;
+
+#[cfg(not(all(feature = "sound-probe", not(target_arch = "wasm32"))))]
+impl Holds {
+    const fn start() -> Self {
+        Self
+    }
+
+    const fn rated(self) -> Self {
+        self
+    }
+
+    #[allow(clippy::unused_self)]
+    const fn opened(self, _: &mut Engine) {}
+}
+
 /// Plays through the mixer, which it opens with the first sound.
 #[derive(Default)]
 pub struct InHouse {
@@ -765,7 +834,16 @@ pub struct InHouse {
     silent_because: Option<String>,
     #[cfg(test)]
     said: Vec<String>,
+    /// What a test opens in place of the system's output, and the rate it asks.
+    #[cfg(test)]
+    open_with: Option<(u32, TestOpen)>,
 }
+
+/// How a test opens an output for the backend: from the config and the callback.
+#[cfg(test)]
+type TestOpen = Box<
+    dyn FnMut(OutputConfig, Box<dyn FnMut(&mut [i16]) + Send>) -> (Output, Option<OutputError>),
+>;
 
 impl InHouse {
     /// Says a problem in the log, as the player's are.
@@ -789,12 +867,27 @@ impl InHouse {
     /// sound, and one line to say so, rather than a crash.
     fn engine(&mut self) -> &mut Engine {
         if self.engine.is_none() {
-            let rate = probe_rate()
-                .or_else(Output::preferred_rate)
+            let held = Holds::start();
+            #[cfg(test)]
+            let asked = self.open_with.as_ref().map(|(rate, _)| *rate);
+            #[cfg(not(test))]
+            let asked = None;
+            let rate = asked
+                .or_else(probe_rate)
+                .or_else(|| ASKS_THE_RATE.then(Output::preferred_rate).flatten())
                 .unwrap_or(DEFAULT_RATE);
+            let held = held.rated();
             let (mut engine, mut side) = sides(rate);
             let config = OutputConfig::new(rate, Channels::Stereo, BLOCK_FRAMES);
-            let (output, problem) = Output::open_or_null(config, move |out| side.fill(out));
+            let fill = move |out: &mut [i16]| side.fill(out);
+            #[cfg(test)]
+            let (output, problem) = match &mut self.open_with {
+                Some((_, open)) => open(config, Box::new(fill)),
+                None => Output::open_or_null(config, fill),
+            };
+            #[cfg(not(test))]
+            let (output, problem) = Output::open_or_null(config, fill);
+            held.opened(&mut engine);
             if let Some(problem) = problem {
                 self.silent(&problem);
             }
@@ -958,6 +1051,14 @@ impl InHouse {
     #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
     pub fn output_opened(&self) -> Option<std::time::Instant> {
         self.engine.as_ref().map(|engine| engine.opened)
+    }
+
+    /// How long the game's thread was held as the output opened: asking the device's
+    /// rate, then opening it; `None` before the output was asked for. For the
+    /// probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_holds(&self) -> Option<(std::time::Duration, std::time::Duration)> {
+        self.engine.as_ref().map(|engine| engine.holds)
     }
 
     /// The device and format the output plays on, empty with none. For the probe's log.

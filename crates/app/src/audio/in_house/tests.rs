@@ -414,6 +414,100 @@ fn the_musics_clock_waits_for_an_output_that_calls_back_late() {
     assert!(found.is_empty(), "{found:?}");
 }
 
+/// The output opens before its stream (ticket 3370): the backend opens it at the
+/// first play, the game's frames go on, and the callback isn't called until the
+/// device wakes. Here the backend makes its engine and output itself, as in a game,
+/// on an output whose callback reaches the mix only once `awake` is set, two seconds
+/// on the player's clock after the play. Nothing mixes before that, the play waits
+/// in the mixer's queue, the track is heard from its first frame, and the music's
+/// clock counts from the frame that saw the play taken.
+#[test]
+fn the_musics_clock_waits_for_an_output_that_opened_before_its_stream() {
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
+
+    use shuyi_assets::audio::{AudioManifest, CreditRef, Files, MusicCue};
+    use shuyi_platform::audio::player::Player;
+    use shuyi_ui::audio::MusicCommand;
+    let dir = tempfile::tempdir().unwrap_or_else(|e| panic!("{e}"));
+    let written = std::fs::write(dir.path().join("theme.wav"), wav(4_000));
+    written.unwrap_or_else(|e| panic!("{e}"));
+    let mut manifest = AudioManifest::default();
+    let cue = MusicCue::new("theme.wav".to_owned(), 1_000, CreditRef::Own);
+    manifest.music.insert("theme".to_owned(), cue);
+    let files = Files::new(
+        &|_: &str| None,
+        &|file: &str| file.to_owned(),
+        &|_: &str| false,
+        "music",
+    );
+    let folder = dir.path().to_string_lossy().into_owned();
+    let awake = Arc::new(AtomicBool::new(false));
+    let heard = Arc::new(Mutex::new(Vec::new()));
+    let (waking, hearing) = (Arc::clone(&awake), Arc::clone(&heard));
+    let mut backend = InHouse {
+        open_with: Some((
+            RATE,
+            Box::new(move |config, mut fill| {
+                let (awake, heard) = (Arc::clone(&waking), Arc::clone(&hearing));
+                let output = Output::null(config, move |out: &mut [i16]| {
+                    if !awake.load(Ordering::Acquire) {
+                        out.fill(0);
+                        return;
+                    }
+                    fill(out);
+                    let mut heard = heard.lock().unwrap_or_else(PoisonError::into_inner);
+                    if heard.len() < 8 {
+                        heard.extend(out.iter().step_by(2).copied());
+                    }
+                });
+                (output, None)
+            }),
+        )),
+        ..InHouse::default()
+    };
+    let load = Player::load(&mut backend, manifest, &files, folder.clone(), folder);
+    let mut player = block_on(load);
+    let start = [
+        MusicCommand::Load {
+            cue: "theme".to_owned(),
+        },
+        MusicCommand::start("theme", 1.0),
+    ];
+    player.play(&mut backend, &[], &start, 10.0);
+    let loading = Instant::now();
+    while player.music_playing(10.0).is_none() {
+        assert!(loading.elapsed() < Duration::from_secs(20), "never loaded");
+        std::thread::sleep(Duration::from_millis(1));
+        player.play(&mut backend, &[], &[], 10.0);
+    }
+    assert!(backend.engine.is_some(), "the play opened the output");
+    // The stream isn't there yet: the frames go by, and nothing is mixed or heard.
+    for now in [10.5, 11.0, 11.5, 12.0] {
+        player.play(&mut backend, &[], &[], now);
+        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(player.music_playing(now), Some(("theme", 0.0)), "{now}");
+    }
+    let unmixed = heard.lock().unwrap_or_else(PoisonError::into_inner).len();
+    assert_eq!(unmixed, 0, "nothing mixed before the stream");
+    // The device wakes: the clock starts at the frame that sees the play taken.
+    awake.store(true, Ordering::Release);
+    let waking = Instant::now();
+    while player.music_playing(13.0) != Some(("theme", 0.5)) {
+        assert!(waking.elapsed() < Duration::from_secs(20), "never taken");
+        assert_eq!(player.music_playing(12.5), Some(("theme", 0.0)));
+        std::thread::sleep(Duration::from_millis(1));
+        player.play(&mut backend, &[], &[], 12.5);
+    }
+    player.play(&mut backend, &[], &[], 14.0);
+    assert_eq!(player.music_playing(14.0), Some(("theme", 1.5)));
+    let first = heard.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    assert_eq!(first[..4], [1, 2, 3, 4], "from its first frame: {first:?}");
+    let found = player.take_warnings();
+    assert!(found.is_empty(), "{found:?}");
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
+}
+
 #[test]
 fn a_sound_removed_stops_and_gives_its_place_back() {
     let (mut backend, mut side) = backend();
