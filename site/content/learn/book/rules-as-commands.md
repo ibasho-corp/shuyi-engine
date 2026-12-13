@@ -338,7 +338,7 @@ A game writes its sequences in files, one a file, named by its id (`sequences/mo
 ```ron
 (
     steps: [
-        Await(WalkTo(gate)),
+        Await(WalkToGate),
         Dialogue("good_morning"),
         Wait(2),
         Do(RingBell),

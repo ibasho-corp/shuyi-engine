@@ -233,6 +233,30 @@ fn a_cycle_of_three_is_named_from_its_smallest_id() {
 }
 
 #[test]
+fn two_circles_of_one_set_are_one_problem_naming_the_set() {
+    let files = [
+        ("a", "(steps: [Run(\"b\")])"),
+        ("b", "(steps: [Run(\"a\"), Run(\"c\")])"),
+        ("c", "(steps: [Run(\"b\")])"),
+    ];
+    assert_eq!(
+        load(&files).err().unwrap_or_default(),
+        [
+            "sequences/a.ron:1: Run(\"b\"): a cycle of Runs, a -> b -> a (c run in circles with \
+          it too); a sequence can't run itself, even through others"
+        ]
+    );
+}
+
+#[test]
+fn many_sequences_with_no_run_check_quickly() {
+    let files: Vec<(String, String)> = (0..20_000)
+        .map(|i| (format!("s{i}"), "(steps: [Wait(1)])".to_owned()))
+        .collect();
+    assert_eq!(load_owned(&files).map(|s| s.len()), Ok(20_000));
+}
+
+#[test]
 fn check_refuses_wait_0() {
     assert_eq!(
         problems("(steps: [\n  Wait(0),\n])"),

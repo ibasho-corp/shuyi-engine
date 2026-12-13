@@ -296,16 +296,16 @@ use shuyi::core::sequence::{EventSequence, EventStep};
 use shuyi::core::story::{Expr, VarName};
 
 /// The game's own steps: what a cue asks the game to do.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
 enum Act {
-    WalkTo(&'static str),
+    WalkTo(String),
 }
 
 fn festival() -> Option<EventSequence<Act>> {
     Some(EventSequence::new(
         "festival",
         vec![
-            EventStep::Await(Act::WalkTo("square")),
+            EventStep::Await(Act::WalkTo("square".to_owned())),
             EventStep::Dialogue("festival_speech".to_owned()),
             EventStep::set(VarName::new("$stalls_open")?, Expr::Bool(true)),
         ],
@@ -337,8 +337,8 @@ A game writes its sequences in files, one a file, its id the file's name
 (`sequences/festival.ron` is `festival`): the format
 `shuyi::assets::sequence::SequenceRon::<Act>`, registered at start-up,
 reads each as written, and `sequence::check` checks them all at load
-and builds the sequences `run` takes. `Act` derives `Deserialize`, and
-`Clone` for the check.
+and builds the sequences `run` takes. `Act` derives `Deserialize` (it
+owns its text), and `Clone` for the check.
 
 ```ron
 (

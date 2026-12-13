@@ -211,6 +211,12 @@ Deviations:
   test: the runner reads it as nobody there either (ADR-0212 §3).
 - An `If` nested past `MAX_DEPTH` is reported once, at the `If` of level
   17, not again at each deeper one.
+- After CodeRabbit's review: `SequenceFile`'s steps are read-only
+  (`steps()`), so the lines kept beside them can't go stale; a step's
+  line comes from an index of the file's line breaks, made once; the
+  sets of sequences that run each other are found by Tarjan's algorithm,
+  with no matrix of every pair. A set with several circles is one problem,
+  naming one circle and the set's other sequences.
 - `from_source` was left out: no test or doc wanted it.
 - `check` needs `A: Clone`, as it builds the sequences from the files it
   borrows.
@@ -229,7 +235,7 @@ Book: `rules-as-commands.md`'s *Scenes that wait* shows a file and what
 `check` refuses.
 Skills: `shuyi-dialogue`'s *A scene inside a sequence* shows a file and
 its loading.
-Follow-ups: none
+Follow-ups: 3819 (`ron_text` reads `r#steps` as a raw string, so a file written so keeps no step lines)
 Coordinated: told 3785, 3772, 3774, 2419, 2643, 2171, 3370, 3773, 2177, 2107, 3296 (`[shuyi-intent]`).
 Coordinated: 2177 (#923 adds a book section and a skill section right after this PR's sequence sections; whichever lands second resolves the seam. Its quest format moved to 2180, which adds its rows after these)
 Coordinated: 3773 (#919 changes another sentence of docs/formats.md; whichever lands second merges main)

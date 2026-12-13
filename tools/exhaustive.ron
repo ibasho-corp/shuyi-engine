@@ -168,7 +168,8 @@
                 "shuyi_assets::onebit::Pattern", "shuyi_assets::pack::Bake", "shuyi_assets::pack::InMemory",
                 "shuyi_assets::pack::Pack", "shuyi_assets::pack::Packed", "shuyi_assets::pack::SourceFiles",
                 "shuyi_assets::palette::PaletteRon", "shuyi_assets::picture_set::PictureSetRon",
-                "shuyi_assets::ron::Ron", "shuyi_assets::tileset::TerrainTilesRon", "shuyi_assets::voice::Playable",
+                "shuyi_assets::ron::Ron", "shuyi_assets::sequence::SequenceRon",
+                "shuyi_assets::tileset::TerrainTilesRon", "shuyi_assets::voice::Playable",
             ],
         ),
         "shuyi-ui": (

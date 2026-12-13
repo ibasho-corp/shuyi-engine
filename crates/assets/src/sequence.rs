@@ -103,8 +103,9 @@ impl<A: DeserializeOwned + 'static> TextFormat for SequenceRon<A> {
 )]
 #[non_exhaustive]
 pub struct SequenceFile<A> {
-    /// The steps, in order.
-    pub steps: Vec<StepFile<A>>,
+    /// The steps, in order: read-only, so the lines kept beside them stay
+    /// theirs.
+    steps: Vec<StepFile<A>>,
     /// Each step's line, beside `steps`; empty for a file built in code.
     #[serde(skip)]
     lines: Vec<StepLine>,
@@ -119,6 +120,12 @@ impl<A> SequenceFile<A> {
             steps,
             lines: Vec::new(),
         }
+    }
+
+    /// The steps, in order.
+    #[must_use]
+    pub fn steps(&self) -> &[StepFile<A>] {
+        &self.steps
     }
 }
 
@@ -208,20 +215,22 @@ pub fn parse<A: DeserializeOwned>(
     if let Ok(root) = ron_text::parse(source)
         && let Some(steps) = root.field("steps")
     {
-        raw.lines = lines_of(source, steps.items(), &raw.steps);
+        let breaks: Vec<usize> = source.match_indices('\n').map(|(at, _)| at).collect();
+        raw.lines = lines_of(&breaks, steps.items(), &raw.steps);
     }
     Ok(raw)
 }
 
-/// The lines of `steps`, read from `items`, the list's items in `source`.
-fn lines_of<A>(source: &str, items: &[Item], steps: &[StepFile<A>]) -> Vec<StepLine> {
+/// The lines of `steps`, read from `items`, the list's items in a text
+/// whose line breaks are at `breaks`.
+fn lines_of<A>(breaks: &[usize], items: &[Item], steps: &[StepFile<A>]) -> Vec<StepLine> {
     items
         .iter()
         .zip(steps)
         .map(|(item, step)| {
             let node = item.value();
             let mut line = StepLine {
-                line: line_at(source, node.span().start),
+                line: line_at(breaks, node.span().start),
                 ..StepLine::default()
             };
             if let StepFile::If {
@@ -229,18 +238,18 @@ fn lines_of<A>(source: &str, items: &[Item], steps: &[StepFile<A>]) -> Vec<StepL
             } = step
             {
                 let list = |name| node.field(name).map_or(&[][..], |n| n.items());
-                line.then = lines_of(source, list("then"), then);
-                line.otherwise = lines_of(source, list("otherwise"), otherwise);
+                line.then = lines_of(breaks, list("then"), then);
+                line.otherwise = lines_of(breaks, list("otherwise"), otherwise);
             }
             line
         })
         .collect()
 }
 
-/// The 1-based line of byte `at` of `source`.
-fn line_at(source: &str, at: usize) -> u32 {
-    let before = source.get(..at).unwrap_or(source);
-    let n = before.bytes().filter(|&b| b == b'\n').count() + 1;
+/// The 1-based line of byte `at` of a text whose line breaks are at
+/// `breaks`, in order.
+fn line_at(breaks: &[usize], at: usize) -> u32 {
+    let n = breaks.partition_point(|&b| b < at) + 1;
     u32::try_from(n).unwrap_or(u32::MAX)
 }
 
@@ -261,8 +270,9 @@ fn line_at(source: &str, at: usize) -> u32 {
 /// - a character's id in a test or a value: a sequence reads story
 ///   variables only (ADR-0212 §3);
 /// - a `Run` of an id no file has;
-/// - each cycle of `Run`s, once, at the first `Run` on it in the
-///   sequence of its smallest id, naming it (`a -> b -> a`);
+/// - each set of sequences that run each other in circles, once: at the
+///   first `Run` on a circle in the sequence of the set's smallest id,
+///   naming that circle (`a -> b -> a`) and the set's other sequences;
 /// - each sequence that heads a chain of `Run`s more than [`MAX_DEPTH`]
 ///   sequences long (one alone is 1), counted with the cycles out.
 ///
@@ -540,8 +550,12 @@ struct Graph<'a, 's, A> {
     /// the same stem is left out.
     order: Vec<usize>,
     runs: Vec<Vec<Run>>,
-    /// `reach[i][j]`: whether `i` runs `j`, through others or not.
-    reach: Vec<Vec<bool>>,
+    /// Each sequence's set of those that run each other (its strongly
+    /// connected component).
+    set: Vec<usize>,
+    /// Whether each set runs in circles: more than one sequence, or one
+    /// that runs itself.
+    circles: Vec<bool>,
 }
 
 impl<'a, 's, A> Graph<'a, 's, A> {
@@ -550,22 +564,25 @@ impl<'a, 's, A> Graph<'a, 's, A> {
         ids: &BTreeMap<&str, usize>,
         runs: Vec<Vec<Run>>,
     ) -> Self {
-        let n = files.len();
-        let mut reach = vec![vec![false; n]; n];
-        for (from, row) in reach.iter_mut().enumerate() {
-            let mut queue: VecDeque<usize> = runs[from].iter().map(|r| r.to).collect();
-            while let Some(i) = queue.pop_front() {
-                if !row[i] {
-                    row[i] = true;
-                    queue.extend(runs[i].iter().map(|r| r.to));
-                }
+        let set = sets(&runs);
+        let count = set.iter().copied().max().map_or(0, |m| m + 1);
+        let mut size = vec![0usize; count];
+        let mut circles = vec![false; count];
+        for (from, to) in runs.iter().enumerate() {
+            size[set[from]] += 1;
+            if to.iter().any(|r| r.to == from) {
+                circles[set[from]] = true;
             }
+        }
+        for (circle, size) in circles.iter_mut().zip(size) {
+            *circle |= size > 1;
         }
         Self {
             files,
             order: ids.values().copied().collect(),
             runs,
-            reach,
+            set,
+            circles,
         }
     }
 
@@ -573,37 +590,49 @@ impl<'a, 's, A> Graph<'a, 's, A> {
         self.files[i].stem
     }
 
-    /// Whether `a` and `b` run each other: on one cycle.
+    /// Whether `a` and `b` run each other (or `a` itself, when `a` is
+    /// `b`): on one circle.
     fn together(&self, a: usize, b: usize) -> bool {
-        self.reach[a][b] && self.reach[b][a]
+        self.set[a] == self.set[b] && self.circles[self.set[a]]
     }
 
-    /// Reports each cycle of `Run`s once: at the first `Run` on it of its
-    /// smallest id's sequence.
+    /// Reports each set of sequences that run each other in circles once:
+    /// at the first `Run` on a circle of its smallest id's sequence, with
+    /// that circle and the set's other sequences.
     fn cycles(&self, problems: &mut Vec<ContentError>) {
-        let mut reported = vec![false; self.files.len()];
+        let mut reported = vec![false; self.circles.len()];
         for &head in &self.order {
-            if reported[head] || !self.reach[head][head] {
+            let set = self.set[head];
+            if reported[set] || !self.circles[set] {
                 continue;
             }
-            for &i in &self.order {
-                if self.together(head, i) {
-                    reported[i] = true;
-                }
-            }
+            reported[set] = true;
             let Some(first) = self.runs[head].iter().find(|r| self.together(head, r.to)) else {
                 continue;
             };
-            let mut path = vec![self.id(head)];
-            path.extend(self.path(first.to, head).into_iter().map(|i| self.id(i)));
+            let mut path = vec![head];
+            path.extend(self.path(first.to, head));
+            let others: Vec<&str> = self
+                .order
+                .iter()
+                .copied()
+                .filter(|&i| self.set[i] == set && !path.contains(&i))
+                .map(|i| self.id(i))
+                .collect();
+            let names: Vec<&str> = path.iter().map(|&i| self.id(i)).collect();
+            let with = if others.is_empty() {
+                String::new()
+            } else {
+                format!(" ({} run in circles with it too)", others.join(", "))
+            };
             problems.push(at(
                 self.files[head].file,
                 first.line,
                 format!(
-                    "Run(\"{}\"): a cycle of Runs, {}; a sequence can't run itself, \
+                    "Run(\"{}\"): a cycle of Runs, {}{with}; a sequence can't run itself, \
                      even through others",
                     self.id(first.to),
-                    path.join(" -> ")
+                    names.join(" -> ")
                 ),
             ));
         }
@@ -708,6 +737,64 @@ impl<'a, 's, A> Graph<'a, 's, A> {
             ));
         }
     }
+}
+
+/// Each sequence's set of those that run each other, by Tarjan's
+/// algorithm without recursion: `runs[i]` are sequence `i`'s.
+fn sets(runs: &[Vec<Run>]) -> Vec<usize> {
+    const NONE: usize = usize::MAX;
+    let n = runs.len();
+    let mut index = vec![NONE; n];
+    let mut low = vec![0usize; n];
+    let mut on_stack = vec![false; n];
+    let mut stack = Vec::new();
+    let mut set = vec![NONE; n];
+    let (mut next_index, mut next_set) = (0usize, 0usize);
+    for root in 0..n {
+        if index[root] != NONE {
+            continue;
+        }
+        let mut calls = vec![(root, 0usize)];
+        index[root] = next_index;
+        low[root] = next_index;
+        next_index += 1;
+        stack.push(root);
+        on_stack[root] = true;
+        while let Some(&(v, edge)) = calls.last() {
+            if let Some(run) = runs[v].get(edge) {
+                if let Some(top) = calls.last_mut() {
+                    top.1 += 1;
+                }
+                let w = run.to;
+                if index[w] == NONE {
+                    index[w] = next_index;
+                    low[w] = next_index;
+                    next_index += 1;
+                    stack.push(w);
+                    on_stack[w] = true;
+                    calls.push((w, 0));
+                } else if on_stack[w] {
+                    low[v] = low[v].min(index[w]);
+                }
+            } else {
+                calls.pop();
+                if let Some(&(u, _)) = calls.last() {
+                    low[u] = low[u].min(low[v]);
+                }
+                if low[v] == index[v] {
+                    while let Some(w) = stack.pop() {
+                        on_stack[w] = false;
+                        set[w] = next_set;
+                        if w == v {
+                            break;
+                        }
+                    }
+                    next_set += 1;
+                }
+            }
+        }
+    }
+    set
 }
 
 #[cfg(test)]
