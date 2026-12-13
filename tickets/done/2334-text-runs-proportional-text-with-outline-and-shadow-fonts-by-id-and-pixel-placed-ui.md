@@ -467,7 +467,7 @@ Coordinated: told the sessions of 2117, 3369, 2171, 3417, 2415, 3771,
 Coordinated: 2401 (#899; `ctx.rs` and `toy.rs`: its `default_layout` and
 this ticket's `fonts` sit in different places; whichever lands second
 keeps both).
-Coordinated: 3417 (#904; the book's chapter 3 and `tools/*.ron`: lines in
+Coordinated: 3417 (#904; the book's chapter 3 only: paragraphs in
 different sections; #904 lands first).
 Coordinated: 2107, 2117, 2171 and 2415 (#901, #902, #903;
 `tools/exhaustive.ron`: blocks in other crates' lists, or 2415's at the
