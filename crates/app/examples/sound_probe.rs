@@ -333,7 +333,10 @@ fn say_firsts(backend: &SoundProbeBackend, started: f64) {
             let (Some(from), Some(at)) = (from, at) else {
                 return "null".to_owned();
             };
-            format!("{:.1}", at.saturating_duration_since(from).as_secs_f64() * 1000.0)
+            format!(
+                "{:.1}",
+                at.saturating_duration_since(from).as_secs_f64() * 1000.0
+            )
         };
         let on_clock = |at: Option<std::time::Instant>| {
             at.map_or_else(

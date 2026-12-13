@@ -952,7 +952,10 @@ impl InHouse {
             return (None, None);
         };
         let (call, sound) = engine.output.as_ref().map_or((None, None), Output::firsts);
-        (call.map(|d| engine.opened + d), sound.map(|d| engine.opened + d))
+        (
+            call.map(|d| engine.opened + d),
+            sound.map(|d| engine.opened + d),
+        )
     }
 
     /// When the output was opened. For the probe's log.

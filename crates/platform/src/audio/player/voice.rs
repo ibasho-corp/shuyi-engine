@@ -710,7 +710,11 @@ mod tests {
         voices.hold_unheard(&mut fake, 2.5);
         voices.poll(&mut fake, 2.5, &mut warnings, &mut abandoned);
         assert_eq!(voices.sounding(2.9), Some("test/a.ogg"));
-        assert_eq!(voices.sounding(3.0), None, "a second after the frame at 2.0");
+        assert_eq!(
+            voices.sounding(3.0),
+            None,
+            "a second after the frame at 2.0"
+        );
     }
 
     /// The clip sounding is reported while it is asked for and while it

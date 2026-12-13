@@ -140,7 +140,9 @@ impl Stats {
     /// thread, with no wait.
     fn first(&self, first: &AtomicU32, now: Instant) {
         let micros = now.saturating_duration_since(self.opened).as_micros();
-        let micros = u32::try_from(micros).unwrap_or(NOT_YET - 1).min(NOT_YET - 1);
+        let micros = u32::try_from(micros)
+            .unwrap_or(NOT_YET - 1)
+            .min(NOT_YET - 1);
         let _ = first.compare_exchange(NOT_YET, micros, Ordering::Relaxed, Ordering::Relaxed);
     }
 

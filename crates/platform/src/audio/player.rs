@@ -230,7 +230,11 @@ pub trait Backend {
 /// hasn't ([`Backend::reached`]): its clock then starts again at this frame.
 /// `reached` is set once it has, or once the backend can't say, and the backend
 /// isn't asked again.
-pub(crate) fn unheard<B: Backend>(backend: &mut B, playing: &B::Playing, reached: &mut bool) -> bool {
+pub(crate) fn unheard<B: Backend>(
+    backend: &mut B,
+    playing: &B::Playing,
+    reached: &mut bool,
+) -> bool {
     if *reached {
         return false;
     }
@@ -2166,7 +2170,11 @@ mod tests {
         assert_eq!(ends(&audio), Some(11.5), "it runs");
         fake.reached = Some(false);
         audio.play(&mut fake, &[], &[], 11.5);
-        assert_eq!(audio.music_playing(11.5), Some(("title", 0.5)), "not asked again");
+        assert_eq!(
+            audio.music_playing(11.5),
+            Some(("title", 0.5)),
+            "not asked again"
+        );
         assert_eq!(ends(&audio), None, "ended");
     }
 
@@ -2176,7 +2184,12 @@ mod tests {
         let mut fake = Fake::default();
         fake.ready.push("music/title.ogg".into());
         let mut audio = audio(&mut fake);
-        audio.play(&mut fake, &[], &[cmd(load, "title"), cmd(start, "title")], 10.0);
+        audio.play(
+            &mut fake,
+            &[],
+            &[cmd(load, "title"), cmd(start, "title")],
+            10.0,
+        );
         audio.play(&mut fake, &[], &[], 11.0);
         assert_eq!(audio.music_playing(11.0), Some(("title", 1.0)));
     }

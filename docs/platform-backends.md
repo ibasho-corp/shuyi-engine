@@ -509,10 +509,6 @@ failed to load, which then plays nothing. A backend writes its
   default, and the cue then plays nothing, with a warning; `remove_sound` stops
   one and drops it by default, and a device that frees it says so there. Every
   backend of the engine's has both;
-- **provided, with a default that works:** `load_sound_file`, for a device that
-  loads a sound from its own path, `hold_output`, for a device whose whole output
-  can stop while the system suspends the game, and `warn`, which says the player's
-  problems in the backend's log;
 - **provided, for an output that starts late** (ticket 3369): `reached(playing)`,
   whether the output has taken a play yet. A device that wakes from a power save
   calls back seconds after its stream opened (a Windows laptop's S/PDIF output, at
@@ -522,7 +518,11 @@ failed to load, which then plays nothing. A backend writes its
   so `music_playing` never counts a second nobody heard. `None` by default: the
   backend can't say, and each clock runs from the play, as on quad-snd and the
   headless `Speaker`. The in-house backend says it from the mixer's queue
-  (`Remote::reached`).
+  (`Remote::reached`);
+- **provided, with a default that works:** `load_sound_file`, for a device that
+  loads a sound from its own path, `hold_output`, for a device whose whole output
+  can stop while the system suspends the game, and `warn`, which says the player's
+  problems in the backend's log.
 
 A feature some backends lack is always added as a provided method, so that no
 backend breaks. `shuyi_platform::Silent` plays nothing, for a backend with no
