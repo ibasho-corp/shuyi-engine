@@ -6,7 +6,7 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -143,6 +143,15 @@ None: his answer above is the input.
   failing; the lint's `crew#` blocker, done, open and unreadable; a
   `crew#` blocker kept by `release::waits_for`, in the release's list
   and in `tickets ready`.
+
+## Progress
+
+- Steps 2–3: `check-siblings` holds the shipped side (crates but xtask,
+  templates, the pack, every manifest); the lint, `tickets ready` and the
+  release list take `crew#` blockers (`--crew-repo`). Tests pass. Next: the
+  ADR (0214), with Nick's adjustment: the revision pin is a stopgap, a
+  version in `crates/xtask/Cargo.toml` once Shuyi Crew ships versions
+  (3775).
 
 ## Completion notes
 

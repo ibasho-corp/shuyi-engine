@@ -1,15 +1,23 @@
-//! `cargo xtask check-siblings` (ticket 3756, ADR-0210): the engine never
-//! waits on Shuyi Crew or Shuyi Studio. Dependencies point from them to the
-//! engine's commands, never back, so this fails when:
+//! `cargo xtask check-siblings` (ticket 3756, ADR-0210, turned to what the
+//! engine ships by ticket 3771, ADR-0214): developing the engine requires
+//! Shuyi Crew, and using it never does. The engine's own process (its
+//! gates, CI, git hooks, tracked harness hooks and `.claude/skills/`) may
+//! run Shuyi Crew; nothing a game gets from the engine names or needs it.
+//! So this fails when:
 //!
-//! - a gate, a CI workflow, a git hook or a tracked harness setting names
-//!   them ([`NO_MENTION`], and the `hooks` of [`CLAUDE_SETTINGS`]);
-//! - a skill names them in a sentence that doesn't open with the condition
-//!   for each one it names ("If Shuyi Crew is installed,"), or that goes on
-//!   to what to do without them ([`OPTIONAL_ONLY`]): no required skill step
-//!   runs them;
-//! - the workspace holds ADR-0187's in-engine plan: a `crates/work` folder,
-//!   or a package or dependency named in [`NO_PACKAGE`].
+//! - a crate a game builds on (every one of `crates/` but
+//!   [`DEVELOPMENT`]), or a template `shuyi new` writes, names Shuyi Crew
+//!   or Shuyi Studio ([`SHIPPED`]);
+//! - a skill of the pack names them in a sentence that doesn't open with
+//!   the condition for each one it names ("If Shuyi Crew is installed,"),
+//!   or that goes on to what to do without them ([`OPTIONAL_ONLY`]): a
+//!   game's developer may take Shuyi Crew as a pass-through, offered and
+//!   never needed;
+//! - a `Cargo.toml` of the workspace names one of [`NO_PACKAGE`], or a
+//!   `crates/work` folder holds ADR-0187's in-engine plan. Until Shuyi Crew
+//!   ships versions the engine runs the program at a pinned revision
+//!   (3772), and `crates/xtask/Cargo.toml` is held too; a version there
+//!   comes with 3775 (ADR-0214 §3).
 //!
 //! `cargo xtask gates --fast` runs it, so the pre-push hook and CI's
 //! `tickets` job both do.
@@ -17,33 +25,20 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Files and folders that may never name them: each runs on every change of
-/// the engine, so a mention there makes the engine wait on them.
-const NO_MENTION: &[(&str, &str)] = &[
-    (".github/workflows", "a CI job runs on every PR"),
-    (
-        "scripts",
-        "git's hooks, the workflows and the gates run these scripts",
-    ),
-    (".github/actions", "the workflows run these actions"),
-    (
-        "crates/xtask/src/gates.rs",
-        "the gates are the engine's review",
-    ),
-    (".mcp.json", "every Claude Code session starts its servers"),
-    (
-        ".codex/config.toml",
-        "every Codex session reads its servers and hooks",
-    ),
+/// The folders a game gets from the engine, which may never name them, and
+/// why.
+const SHIPPED: &[(&str, &str)] = &[
+    ("crates", "a game builds on the engine's crates"),
+    ("templates", "`shuyi new` writes them into a game"),
 ];
 
-/// Claude Code's tracked settings: only its `hooks` object is read, as an
-/// `enabledPlugins` or `extraKnownMarketplaces` entry is each user's
-/// choice to enable, and the mod fails open (3757).
-const CLAUDE_SETTINGS: &str = ".claude/settings.json";
+/// The folders of [`SHIPPED`] that are the engine's development, not what it
+/// ships, and may name them.
+const DEVELOPMENT: &[&str] = &["crates/xtask"];
 
-/// The skills' folders: a step there is one every session follows.
-const SKILLS: &[&str] = &[".claude/skills", "skills"];
+/// The skill pack, which a game's developer installs: a step there is one
+/// every game's session follows.
+const PACK: &str = "skills";
 
 /// The openings that make a skill's sentence optional: one for each set of
 /// names it may hold, by whether it names Shuyi Crew, and Shuyi Studio.
@@ -58,7 +53,8 @@ const OPENINGS: &[(bool, bool, &str)] = &[
 const OPTIONAL_ONLY: &[&str] = &["otherwise", "else", "if not", "install"];
 
 /// The packages of ADR-0187's in-engine plan, and Shuyi Crew's own, which
-/// no `Cargo.toml` of the workspace names (no Cargo edge to them).
+/// no `Cargo.toml` of the workspace names: no Cargo edge to them while the
+/// engine pins Shuyi Crew by revision (ADR-0214 §3).
 const NO_PACKAGE: &[&str] = &["shuyi-work", "shuyi-crew", "shuyi-crew-plan"];
 
 /// ADR-0187's crate, which stays out of the engine.
@@ -67,29 +63,32 @@ const NO_FOLDER: &str = "crates/work";
 /// Folders the walk never enters: build output, git's, and other worktrees.
 const SKIPPED: &[&str] = &["target", "node_modules"];
 
-/// Runs every check under `root`; empty means the engine names them nowhere
-/// it would wait on them.
+/// Runs every check under `root`; empty means nothing the engine ships
+/// names or needs them.
 pub fn run(root: &Path) -> Vec<String> {
     let mut errors = Vec::new();
-    for (path, why) in NO_MENTION {
+    for (path, why) in SHIPPED {
         for file in files_under(&root.join(path), true) {
+            let path = shown(root, &file);
+            if DEVELOPMENT
+                .iter()
+                .any(|dev| path.strip_prefix(dev).is_some_and(|r| r.starts_with('/')))
+            {
+                continue;
+            }
             let text = fs::read_to_string(&file).unwrap_or_default();
             for (line, _) in lines_naming(&text) {
                 errors.push(format!(
-                    "{}:{line}: names Shuyi Crew or Shuyi Studio, and {why}: the engine never \
-                     waits on them (ADR-0210)",
-                    shown(root, &file)
+                    "{path}:{line}: names Shuyi Crew or Shuyi Studio, and {why}: using the \
+                     engine never requires them (ADR-0214)"
                 ));
             }
         }
     }
-    errors.extend(check_settings(root));
-    for folder in SKILLS {
-        for file in files_under(&root.join(folder), true) {
-            let text = fs::read_to_string(&file).unwrap_or_default();
-            for (line, why) in check_skill(&text) {
-                errors.push(format!("{}:{line}: {why}", shown(root, &file)));
-            }
+    for file in files_under(&root.join(PACK), true) {
+        let text = fs::read_to_string(&file).unwrap_or_default();
+        for (line, why) in check_skill(&text) {
+            errors.push(format!("{}:{line}: {why}", shown(root, &file)));
         }
     }
     if root.join(NO_FOLDER).exists() {
@@ -105,8 +104,9 @@ pub fn run(root: &Path) -> Vec<String> {
         for (i, line) in text.lines().enumerate() {
             for name in NO_PACKAGE.iter().filter(|n| has_word(line, n)) {
                 errors.push(format!(
-                    "{}:{}: names the package `{name}`: the engine has no Cargo edge to Shuyi \
-                     Crew, and builds none of it (ADR-0210)",
+                    "{}:{}: names the package `{name}`: the engine runs Shuyi Crew at a pinned \
+                     revision, with no Cargo edge to it, until Shuyi Crew ships versions \
+                     (ADR-0214 §3)",
                     shown(root, &file),
                     i + 1
                 ));
@@ -114,28 +114,6 @@ pub fn run(root: &Path) -> Vec<String> {
         }
     }
     errors
-}
-
-/// The `hooks` object of [`CLAUDE_SETTINGS`], which a session runs on its
-/// own.
-fn check_settings(root: &Path) -> Vec<String> {
-    let Ok(text) = fs::read_to_string(root.join(CLAUDE_SETTINGS)) else {
-        return Vec::new();
-    };
-    let settings: serde_json::Value = match serde_json::from_str(&text) {
-        Ok(v) => v,
-        Err(e) => return vec![format!("{CLAUDE_SETTINGS}: {e}")],
-    };
-    let hooks = settings.get("hooks").map_or_default(ToString::to_string);
-    if lines_naming(&hooks).is_empty() {
-        Vec::new()
-    } else {
-        vec![format!(
-            "{CLAUDE_SETTINGS}: a hook names Shuyi Crew or Shuyi Studio, and every session runs \
-             it: the engine never waits on them; enabling the plugin is each user's choice \
-             (ADR-0210)"
-        )]
-    }
 }
 
 /// Each line of `text` that names them as a command or by name, counted
@@ -182,8 +160,8 @@ fn skill_block(block: &str) -> Option<String> {
             .map(|(_, _, opening)| *opening)?;
         if !sentence.starts_with(opening) {
             return Some(format!(
-                "names Shuyi Crew or Shuyi Studio in a sentence every session follows: open \
-                 it with \"{opening}\" (ADR-0210)"
+                "names Shuyi Crew or Shuyi Studio in a sentence every game's session follows: \
+                 open it with \"{opening}\" (ADR-0214)"
             ));
         }
         opened = true;
@@ -199,7 +177,7 @@ fn skill_block(block: &str) -> Option<String> {
     let word = OPTIONAL_ONLY.iter().find(|w| starts_a_word(&rest, w))?;
     Some(format!(
         "says what to do without Shuyi Crew or Shuyi Studio (\"{word}\"), which makes the \
-         step required: keep only the opening and what to do with them (ADR-0210)"
+         step required: keep only the opening and what to do with them (ADR-0214)"
     ))
 }
 
@@ -393,9 +371,10 @@ fn has_word(line: &str, word: &str) -> bool {
 /// another checkout inside it (a folder with its own `.git`: a clone of
 /// Shuyi Crew beside the engine's files is not the engine's), and hidden
 /// folders unless `hidden`. Under a root the guard names (`hidden`), a
-/// hidden action or script still runs, and a link to a folder (a hooks
-/// folder that points elsewhere) is followed, each folder read once, so a
-/// link to its own parent ends; elsewhere links to folders are not followed.
+/// hidden file still ships (a template's `.mcp.json`), and a link to a
+/// folder (a template's folder that points elsewhere) is followed, each
+/// folder read once, so a link to its own parent ends; elsewhere links to
+/// folders are not followed.
 fn files_under(path: &Path, hidden: bool) -> Vec<PathBuf> {
     walk(path, hidden, &mut std::collections::HashSet::new())
 }
@@ -476,10 +455,30 @@ mod tests {
         run(&Tree::new(name, files).0)
     }
 
+    /// A step of a pack skill, which every game's session follows.
     fn skill(name: &str, step: &str) -> Vec<String> {
-        let text = format!("# A skill\n\nSome text.\n\n1. A step.\n2. {step}\n3. Another.\n");
-        errors(name, &[(".claude/skills/a/SKILL.md", &text)])
+        errors(name, &[("skills/a/SKILL.md", &steps(step))])
     }
+
+    fn steps(step: &str) -> String {
+        format!("# A skill\n\nSome text.\n\n1. A step.\n2. {step}\n3. Another.\n")
+    }
+
+    /// The steps [`a_required_skill_step_fails`] holds to the pack.
+    const REQUIRED_STEPS: &[(&str, &str)] = &[
+        ("command", "Run `shuyi-crew status`."),
+        ("helps", "Run `shuyi-crew status` (it helps if installed)."),
+        ("by-name", "Run Shuyi Crew before starting a ticket."),
+        (
+            "otherwise",
+            "If Shuyi Crew is installed, report its version; otherwise install and run \
+             `shuyi-crew status`.",
+        ),
+        (
+            "other-one",
+            "If Shuyi Crew is installed, run `shuyi-studio`.",
+        ),
+    ];
 
     #[test]
     fn this_repository_passes() {
@@ -487,68 +486,83 @@ mod tests {
         assert_eq!(run(&root), Vec::<String>::new());
     }
 
+    /// The engine's development may run Shuyi Crew (ADR-0214): its CI, git
+    /// hooks, gates, harness settings and `.claude/skills/` steps pass,
+    /// required or not (each failed under ADR-0210).
     #[test]
-    fn a_workflow_or_a_git_hook_naming_them_fails() {
-        let found = errors(
-            "ci",
-            &[
-                (
-                    ".github/workflows/ci.yml",
-                    "jobs:\n  run: shuyi-crew status\n",
-                ),
-                (
-                    "scripts/git-hooks/pre-push",
-                    "#!/bin/sh\nshuyi-studio check\n",
-                ),
-            ],
-        );
-        assert_eq!(found.len(), 2, "{found:?}");
-        assert!(
-            found[0].starts_with(".github/workflows/ci.yml:2: "),
-            "{found:?}"
-        );
-        assert!(
-            found[1].starts_with("scripts/git-hooks/pre-push:2: "),
-            "{found:?}"
-        );
+    fn the_engines_own_process_may_run_them() {
+        let hook = r#"{"hooks": {"PreToolUse": [{"hooks": [{"command": "shuyi-crew claim"}]}]}}"#;
+        let mut files = vec![
+            (
+                ".github/workflows/ci.yml",
+                "jobs:\n  run: shuyi-crew status\n".to_owned(),
+            ),
+            (
+                "scripts/git-hooks/pre-push",
+                "#!/bin/sh\nshuyi-studio check\n".to_owned(),
+            ),
+            (
+                ".github/actions/.prepare/action.yml",
+                "run: shuyi-crew status\n".to_owned(),
+            ),
+            ("scripts/pr-title.sh", "shuyi-studio x\n".to_owned()),
+            (
+                "crates/xtask/src/gates.rs",
+                "// runs shuyi-crew check\n".to_owned(),
+            ),
+            (".mcp.json", r#"{"shuyi-crew": {}}"#.to_owned()),
+            (".codex/config.toml", "[shuyi-crew]\n".to_owned()),
+            (".claude/settings.json", hook.to_owned()),
+        ];
+        let skills: Vec<(String, String)> = REQUIRED_STEPS
+            .iter()
+            .map(|(name, step)| (format!(".claude/skills/{name}/SKILL.md"), steps(step)))
+            .collect();
+        files.extend(skills.iter().map(|(p, t)| (p.as_str(), t.clone())));
+        let files: Vec<(&str, &str)> = files.iter().map(|(p, t)| (*p, t.as_str())).collect();
+        assert_eq!(errors("process", &files), Vec::<String>::new());
     }
 
+    /// What a game gets never names them: a crate but `xtask`, and a
+    /// template, hidden files included.
     #[test]
-    fn a_claude_hook_naming_them_fails_and_an_enabled_plugin_passes() {
-        let hook = r#"{"hooks": {"PreToolUse": [{"hooks": [{"command": "shuyi-crew claim"}]}]}}"#;
-        let found = errors("hook", &[(CLAUDE_SETTINGS, hook)]);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].contains("a hook names"), "{found:?}");
-        let plugin = r#"{"enabledPlugins": {"shuyi-studio@shuyi-crew": true},
-            "extraKnownMarketplaces": {"shuyi-crew": {}}, "hooks": {}}"#;
-        assert_eq!(
-            errors("plugin", &[(CLAUDE_SETTINGS, plugin)]),
-            Vec::<String>::new()
+    fn a_shipped_crate_or_template_naming_them_fails() {
+        let found = errors(
+            "shipped",
+            &[
+                ("crates/cli/src/main.rs", "// then shuyi-crew status\n"),
+                ("templates/grid/README.md", "Run Shuyi Studio.\n"),
+                ("templates/grid/.mcp.json", r#"{"shuyi-crew": {}}"#),
+                ("crates/xtask/src/crew.rs", "// runs shuyi-crew\n"),
+                ("crates/xtaskish/src/lib.rs", "// shuyi-crew\n"),
+            ],
+        );
+        assert_eq!(found.len(), 4, "{found:?}");
+        assert!(
+            found[0].starts_with("crates/cli/src/main.rs:1: "),
+            "{found:?}"
+        );
+        assert!(found[0].contains("ADR-0214"), "{found:?}");
+        assert!(
+            found[1].starts_with("crates/xtaskish/src/lib.rs:1: "),
+            "{found:?}"
+        );
+        assert!(
+            found[2].starts_with("templates/grid/.mcp.json:1: "),
+            "{found:?}"
+        );
+        assert!(
+            found[3].starts_with("templates/grid/README.md:1: "),
+            "{found:?}"
         );
     }
 
     #[test]
     fn a_required_skill_step_fails() {
-        for (name, step) in [
-            ("command", "Run `shuyi-crew status`."),
-            ("helps", "Run `shuyi-crew status` (it helps if installed)."),
-            ("by-name", "Run Shuyi Crew before starting a ticket."),
-            (
-                "otherwise",
-                "If Shuyi Crew is installed, report its version; otherwise install and run \
-                 `shuyi-crew status`.",
-            ),
-            (
-                "other-one",
-                "If Shuyi Crew is installed, run `shuyi-studio`.",
-            ),
-        ] {
+        for (name, step) in REQUIRED_STEPS {
             let found = skill(name, step);
             assert_eq!(found.len(), 1, "{step}: {found:?}");
-            assert!(
-                found[0].starts_with(".claude/skills/a/SKILL.md:6: "),
-                "{found:?}"
-            );
+            assert!(found[0].starts_with("skills/a/SKILL.md:6: "), "{found:?}");
         }
     }
 
@@ -631,28 +645,29 @@ mod tests {
     }
 
     /// A linked folder under a guarded root is read once: a link to its own
-    /// parent ends, and a hooks folder that points elsewhere is read.
+    /// parent ends, and a template folder that points elsewhere is read.
     #[cfg(unix)]
     #[test]
     fn a_linked_folder_is_read_once() {
-        let tree = Tree::new("link", &[("scripts/a.sh", "echo\n")]);
-        std::os::unix::fs::symlink(".", tree.0.join("scripts/.a")).unwrap();
+        let tree = Tree::new("link", &[("templates/a.txt", "x\n")]);
+        std::os::unix::fs::symlink(".", tree.0.join("templates/.a")).unwrap();
         assert_eq!(run(&tree.0), Vec::<String>::new());
-        let tree = Tree::new("alias", &[("tools/hooks/pre-push", "shuyi-crew status\n")]);
-        fs::create_dir_all(tree.0.join("scripts")).unwrap();
-        std::os::unix::fs::symlink("../tools/hooks", tree.0.join("scripts/git-hooks")).unwrap();
+        let tree = Tree::new("alias", &[("tools/grid/README.md", "shuyi-crew status\n")]);
+        fs::create_dir_all(tree.0.join("templates")).unwrap();
+        std::os::unix::fs::symlink("../tools/grid", tree.0.join("templates/grid")).unwrap();
         let found = run(&tree.0);
         assert_eq!(found.len(), 1, "{found:?}");
     }
 
-    /// A hidden action is read; another checkout inside the tree is not.
+    /// A hidden file of a template is read; another checkout inside the
+    /// tree is not.
     #[test]
-    fn a_hidden_action_is_read_and_a_nested_checkout_is_not() {
+    fn a_hidden_template_file_is_read_and_a_nested_checkout_is_not() {
         let found = errors(
             "hidden",
             &[(
-                ".github/actions/.prepare/action.yml",
-                "run: shuyi-crew status\n",
+                "templates/grid/.claude/settings.json",
+                r#"{"hooks": {"Stop": "shuyi-crew check"}}"#,
             )],
         );
         assert_eq!(found.len(), 1, "{found:?}");
@@ -667,21 +682,6 @@ mod tests {
             ],
         );
         assert_eq!(nested, Vec::<String>::new());
-    }
-
-    #[test]
-    fn an_action_or_a_script_naming_them_fails() {
-        let found = errors(
-            "scripts",
-            &[
-                (
-                    ".github/actions/a/action.yml",
-                    "runs:\n  using: shuyi-crew\n",
-                ),
-                ("scripts/pr-title.sh", "shuyi-studio x\n"),
-            ],
-        );
-        assert_eq!(found.len(), 2, "{found:?}");
     }
 
     #[test]
@@ -710,10 +710,28 @@ mod tests {
             found[1].starts_with("crates/work/Cargo.toml:2: "),
             "{found:?}"
         );
+        // A shipped crate's manifest both names it and depends on it.
         let dependency = "[dependencies]\nshuyi-crew-plan = { git = \"x\" }\n";
         let found = errors("dep", &[("crates/a/Cargo.toml", dependency)]);
-        assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].contains("`shuyi-crew-plan`"), "{found:?}");
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found[1].contains("`shuyi-crew-plan`"), "{found:?}");
+    }
+
+    /// Until Shuyi Crew ships versions, the engine runs it at a pinned
+    /// revision with no Cargo edge, so `xtask`'s manifest is held too, and
+    /// the root's (ADR-0214 §3, 3775).
+    #[test]
+    fn no_manifest_depends_on_them_while_the_pin_is_a_revision() {
+        let dependency = "[dependencies]\nshuyi-crew = \"0.1\"\n";
+        for manifest in ["crates/xtask/Cargo.toml", "Cargo.toml"] {
+            let found = errors("pin", &[(manifest, dependency)]);
+            assert_eq!(found.len(), 1, "{manifest}: {found:?}");
+            assert!(
+                found[0].starts_with(&format!("{manifest}:2: names the package `shuyi-crew`")),
+                "{found:?}"
+            );
+            assert!(found[0].contains("pinned revision"), "{found:?}");
+        }
     }
 
     #[test]
@@ -743,15 +761,12 @@ mod tests {
         assert_eq!(skill("fenced", fenced), Vec::<String>::new());
         let apart =
             "# A skill\n\n1. If Shuyi Crew is installed, run:\n\n```sh\nshuyi-crew status\n```\n";
-        let found = errors("apart", &[(".claude/skills/a/SKILL.md", apart)]);
+        let found = errors("apart", &[("skills/a/SKILL.md", apart)]);
         assert_eq!(found.len(), 1, "{found:?}");
         let heading = "# A skill\n\nIf Shuyi Crew is installed, report its version.\n\
                        ## Required checks\nRun `shuyi-crew status` before starting.\n";
-        let found = errors("heading", &[(".claude/skills/a/SKILL.md", heading)]);
+        let found = errors("heading", &[("skills/a/SKILL.md", heading)]);
         assert_eq!(found.len(), 1, "{found:?}");
-        assert!(
-            found[0].starts_with(".claude/skills/a/SKILL.md:5: "),
-            "{found:?}"
-        );
+        assert!(found[0].starts_with("skills/a/SKILL.md:5: "), "{found:?}");
     }
 }
