@@ -187,4 +187,8 @@ None.
 - Book: none, the book's one line on `drop` already says the file is the game's folder's (`targets-and-export.md`), now true wherever the tools run; the step errors are the contract's (`docs/contract.md`'s *Steps*).
 - Skills: none, the template's frame hook plays with `try_play`, and no skill names `Script::play` or shows a frame hook's body.
 - Guides: none, no direction, module or move.
-- Coordinated: see the PR body.
+- Coordinated: 3773 (#919 and this PR both edit mcp/host.rs and docs/contract.md on other lines; whoever lands second merges main and keeps both)
+- Coordinated: 3952 (#930 and this PR both move crates/cli/src/template/plans.golden; whoever lands second merges main and re-blesses it with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`)
+- Coordinated: 3790 (#929 lands first; on merging main, `step` answers a `play` error before `until` runs)
+- Coordinated: 3297 (#931 adds a test at the end of frame_png/tests.rs; whoever lands second keeps both)
+- Coordinated: 3785 (this PR lands first; 3785 writes against `Session::play -> Result`, `step(live, &root, …)` and verify's `check_at`)
