@@ -53,14 +53,11 @@ impl Project {
     /// The project of the first folder from `start` up that holds a
     /// `shuyi.ron`, or the problem code and the message why there is
     /// none: no file ([`codes::NO_PROJECT`]), or one that doesn't read
-    /// ([`codes::PROJECT_FILE`]). Anything named `shuyi.ron` marks its
-    /// folder, a link that leads nowhere or a folder too: the project is
-    /// there and doesn't read, not missing (a folder above, or none, would
-    /// stand in for it).
+    /// ([`codes::PROJECT_FILE`]).
     pub fn find(start: &Path) -> Result<Self, (Code, String)> {
         let root = start
             .ancestors()
-            .find(|dir| fs::symlink_metadata(dir.join(FILE)).is_ok())
+            .find(|dir| dir.join(FILE).is_file())
             .ok_or_else(|| {
                 (
                     codes::NO_PROJECT,
@@ -68,6 +65,35 @@ impl Project {
                 )
             })?;
         Self::load(root).map_err(|e| (codes::PROJECT_FILE, e))
+    }
+
+    /// The first `shuyi.ron` from `start` up to `until` (the root [`find`]
+    /// found, or the top if it found none) that is there but isn't a file
+    /// [`find`] reads: a folder, a link that leads nowhere, a pipe, or one
+    /// it may not look at. [`find`] passes over it to a project above, or
+    /// to none; a tool that writes (`patch`) refuses it instead, as a
+    /// project that doesn't read ([`codes::PROJECT_FILE`]). Never opened:
+    /// a pipe would block.
+    pub fn passed_over(start: &Path, until: Option<&Path>) -> Option<(Code, String)> {
+        for dir in start.ancestors() {
+            if Some(dir) == until {
+                return None;
+            }
+            let file = dir.join(FILE);
+            let why = match fs::metadata(&file) {
+                Ok(meta) if meta.is_file() => return None,
+                Ok(_) => "not a file".to_owned(),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                    if fs::symlink_metadata(&file).is_err() {
+                        continue;
+                    }
+                    "a link that leads nowhere".to_owned()
+                }
+                Err(e) => e.to_string(),
+            };
+            return Some((codes::PROJECT_FILE, format!("{}: {why}", file.display())));
+        }
+        None
     }
 
     /// The part `part` of the config, named `name`, or the error that
@@ -1286,16 +1312,33 @@ mod tests {
         assert!(error.contains(FILE), "{error}");
         let missing = project.part(&project.config.web, "web").unwrap_err();
         assert_eq!(missing, "shuyi.ron has no `web`");
-        // A folder named `shuyi.ron` is a project that doesn't read, not
-        // none: a project above, or none, never stands in for it.
-        fs::create_dir_all(dir.join("a").join(FILE)).unwrap();
-        let (code, _) = Project::find(&deep).unwrap_err();
-        assert_eq!(code, codes::PROJECT_FILE);
-        fs::remove_dir_all(dir.join("a").join(FILE)).unwrap();
         fs::remove_file(dir.join(FILE)).unwrap();
         let (code, error) = Project::find(&deep).unwrap_err();
         assert_eq!(code, codes::NO_PROJECT);
         assert!(error.starts_with("no shuyi.ron in "), "{error}");
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_shuyi_ron_find_passes_over_is_named_for_a_tool_that_writes() {
+        let dir = std::env::temp_dir().join(format!("shuyi-passed-{}", std::process::id()));
+        let deep = dir.join("a/b");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&deep).unwrap();
+        fs::write(dir.join(FILE), "()").unwrap();
+        let found = Project::find(&deep).unwrap();
+        assert_eq!(Project::passed_over(&deep, Some(&found.root)), None);
+        // A folder named `shuyi.ron` between: `find` goes on above it.
+        fs::create_dir_all(dir.join("a").join(FILE)).unwrap();
+        assert_eq!(Project::find(&deep).unwrap().root, dir);
+        let (code, why) = Project::passed_over(&deep, Some(&dir)).unwrap();
+        assert_eq!(code, codes::PROJECT_FILE);
+        assert!(why.ends_with("not a file"), "{why}");
+        // With no project above, the top is the end.
+        fs::remove_file(dir.join(FILE)).unwrap();
+        assert!(Project::passed_over(&deep, None).is_some());
+        fs::remove_dir_all(dir.join("a").join(FILE)).unwrap();
+        assert_eq!(Project::passed_over(&deep, None), None);
         fs::remove_dir_all(&dir).unwrap();
     }
 

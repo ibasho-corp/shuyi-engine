@@ -447,6 +447,34 @@ fn outside_a_project_patch_with_no_project_edits_the_sessions_folder() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn patch_below_a_shuyi_ron_the_lookup_passes_over_is_refused() {
+    let dir = std::env::temp_dir().join(format!("shuyi-mcp-server-marker-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let below = dir.join("sub");
+    fs::create_dir_all(dir.join("shuyi.ron")).unwrap();
+    fs::create_dir_all(&below).unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    let game = Fake::default();
+    let mut server = Server::new(below.clone(), Box::new(InProcess::new(&game)));
+    let ops = json!([{ "op": "replace", "path": "/text", "value": "\"#000000\"" }]);
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["code"], "SH1002", "{result}");
+    assert!(
+        !fs::read_to_string(below.join("colors.ron"))
+            .unwrap()
+            .contains("#000000")
+    );
+    // Another tool still reads the folder as no project.
+    let result = called(&mut server, "import", &json!({ "file": "colors.ron" }));
+    assert_eq!(result["structuredContent"]["ok"], true, "{result}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// A host that stops at its `fails`-th call.
 struct Stopping {
     calls: u32,

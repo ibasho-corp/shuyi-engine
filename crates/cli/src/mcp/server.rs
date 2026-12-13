@@ -1391,11 +1391,19 @@ impl<'a> Server<'a> {
         let named = folder
             .as_deref()
             .is_some_and(|folder| Path::new(folder) != self.folder());
-        // Nor from a project file that is there and doesn't load.
-        if let (Op::Patch, Err((code, error))) = (op, &project)
-            && (named || *code != codes::NO_PROJECT)
-        {
-            return answered(failed(op, *code, error.clone()));
+        // Nor from a project file that is there and doesn't load, or that
+        // the lookup passed over.
+        if op == Op::Patch {
+            let start = folder
+                .as_deref()
+                .map_or_else(|| self.folder().to_path_buf(), PathBuf::from);
+            let refused = match &project {
+                Err((code, error)) if named => Some((*code, error.clone())),
+                _ => crate::patch_refusal(&start, &project),
+            };
+            if let Some((code, error)) = refused {
+                return answered(failed(op, code, error));
+            }
         }
         let runs_in_game = crate::contract::cli::runs_the_game(op.name())
             && project

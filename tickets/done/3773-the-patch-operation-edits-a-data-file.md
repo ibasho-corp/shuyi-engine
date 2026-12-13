@@ -282,24 +282,22 @@ Deviations:
   `.mcp.json` or an agent's settings say what to run); a file is written
   only if this process may open it to write, not when its read-only flag
   is merely clear.
-- From its seventh review: anything named `shuyi.ron` marks its folder's
-  project (a link that leads nowhere, or a folder of that name, too), so
-  a project that doesn't read is never skipped for one above it or for
-  none; through MCP, a `project` naming the session's folder itself is
-  read as none given, as `docs/contract.md` now says.
+- From its seventh and eighth reviews: `patch` refuses a `shuyi.ron`
+  between the folder and its project that the lookup passes over (a
+  folder, a link that leads nowhere, a pipe, one it may not look at), so
+  neither the project above nor none stands in for it
+  (`Project::passed_over`). The lookup itself, which every command uses,
+  is as it was: changing it moved `mcp --ready` and `import` too. Through
+  MCP, a `project` written as the session folder's own path counts as
+  none given, as `docs/contract.md` now says.
 
 Follow-ups: 3783, 3818, 3793
 
-Size: 2,115 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 2,208 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-the review's fixes guard its one write, and 898 of the lines are tests.
-
-Behaviour: shuyi-cli: a `shuyi.ron` that isn't a readable file (a link
-that leads nowhere, a folder of that name) is now its folder's project,
-which every command refuses as not reading (`SH1002`), not skipped for a
-project above it or for none.
+the review's fixes guard its one write, and 926 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema

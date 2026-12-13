@@ -728,8 +728,9 @@ the rename, which no file system closes for a rename: two patches of one
 file at the same instant can both pass it. A `.map` or `.dlg` file isn't
 RON, so it is refused (`SH3004`) until 3783 edits the value its format
 reads. Through MCP, a `project` given that isn't found is refused, never
-read as the session's folder (a `project` that names the session's folder
-itself is read as none given), and a patch that wrote its file is never
+read as the session's folder (a `project` written as the session folder's
+own path, as an omitted one is filled in, counts as none given; one that
+reaches it another way, `sub/..`, counts as named), and a patch that wrote its file is never
 sent again to a fresh server when the engine moved under the session.
 
 Flags:
@@ -762,8 +763,11 @@ Refuses:
   isn't data (neither named `.ron` nor read by a kind of the game's
   formats: JSON reads as RON, and `.mcp.json` says what to run), a `base` that isn't a hash, an op `copy` or `test`, an op that
   fails (`op 1: …`, its index first).
-- `SH1002`: a project file that is there and doesn't load: never read
-  as "no project", which would make the working folder the root.
+- `SH1002`: a project file that is there and doesn't load, or a
+  `shuyi.ron` between the folder and its project that isn't a file the
+  lookup reads (a folder, a link that leads nowhere, one it may not look
+  at): never read as "no project", or as the project above, either of
+  which would make another folder the root.
 - `SH3004`: a file that can't be read, that this process may not write,
   or that isn't RON.
 - `SH3021`: a file whose hash isn't `base`, before the edits or just

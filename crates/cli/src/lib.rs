@@ -353,12 +353,12 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
             return check_skills(&here, rest, command);
         }
         // A project file that doesn't load isn't "no project": `patch`
-        // would write the working folder's file of the same name instead.
+        // would write the working folder's file of the same name, or a
+        // project's above it, instead.
         if name == "patch"
-            && let Err((code, e)) = &project
-            && *code != contract::codes::NO_PROJECT
+            && let Some((code, e)) = patch_refusal(&here, &project)
         {
-            return contract::cli::setup_failed(name, rest, *code, e);
+            return contract::cli::setup_failed(name, rest, code, &e);
         }
         if (name == "import" || name == "patch") && project.is_err() {
             let (json, rest) = contract::cli::split_json(rest);
@@ -390,6 +390,20 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
             }
             exit
         }
+    }
+}
+
+/// Why `patch` from `start`, whose project lookup gave `project`, is
+/// refused: a project file there that doesn't load, or a `shuyi.ron` the
+/// lookup passed over ([`Project::passed_over`]). Either would make
+/// another folder the root it writes in.
+pub(crate) fn patch_refusal(
+    start: &Path,
+    project: &Result<Project, (contract::codes::Code, String)>,
+) -> Option<(contract::codes::Code, String)> {
+    match project {
+        Err((code, e)) if *code != contract::codes::NO_PROJECT => Some((*code, e.clone())),
+        _ => Project::passed_over(start, project.as_ref().ok().map(|p| p.root.as_path())),
     }
 }
 
