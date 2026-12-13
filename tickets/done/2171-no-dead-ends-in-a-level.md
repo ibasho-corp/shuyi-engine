@@ -303,3 +303,7 @@ Book: updated, `site/content/learn/book/testing.md`, *Proving a level has
 no dead end*.
 Skills: updated, `skills/shuyi-test/SKILL.md`.
 Nick input: none.
+Coordinated: 2117 (both add names to `crates/core/src/lib.rs`'s re-exports and prelude and a reason block to `tools/exhaustive.ron`'s shuyi_core `closed` list; additive on both sides, whoever lands second merges main and keeps both, sorted)
+Coordinated: 2141 (PR #900 adds `pub mod sequence`, a re-export and a prelude name to `crates/core/src/lib.rs`; whoever lands second keeps both)
+Coordinated: 3475 (both edit `skills/shuyi-test/SKILL.md`; this ticket's paragraph ends *Proving a level winnable*; whoever lands second keeps both)
+Coordinated: 2107 (both add to `tools/exhaustive.ron`, 2107 in a new shuyi_ecs block; no clash expected)
