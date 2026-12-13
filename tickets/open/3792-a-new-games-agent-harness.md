@@ -77,7 +77,11 @@ agent only writes the note.
   crates' clippy and tests; CI runs the full list on every PR; run its
   other commands locally to reproduce a CI failure. "Tests are the
   review" and "never weaken a gate" stay.
-- `check-keys` leaves the list and `ci.yml` (`lint` runs it).
+- `check-keys` leaves the agent's pre-push list (`lint` runs it when
+  `shuyi.ron` has `check_keys`) but stays in `ci.yml`: with `check_keys`
+  missing, `lint` reports a limit and passes without scanning
+  (`crates/cli/src/contract/lint.rs`), while `check-keys` fails, so CI
+  keeps it as the gate that catches an unscanned game.
   `trim-targets` leaves the list for `shuyi-worktrees` ("when the disk
   runs low, or now and then").
 - `shuyi-gates` step 4 becomes "Commit `Cargo.lock`: CI fails without
@@ -105,7 +109,7 @@ agent only writes the note.
   scenarios pass.
 
 **Out (do not do):**
-- The game's CI list itself, other than `check-keys`.
+- The game's CI list itself.
 - The skill pack's stale capability text and descriptions (3791).
 - Visions of Shuyi's own `AGENTS.md`: it takes what it wants at its
   next template update.
@@ -116,7 +120,7 @@ tests 150).
 ## Implementation steps
 
 1. Measure the template `AGENTS.md` by section; write it in the notes.
-2. Edit *The gates*, `ci.yml`, `shuyi-gates`, `shuyi-input`,
+2. Edit *The gates*, `shuyi-gates`, `shuyi-input`,
    `shuyi-worktrees`.
 3. Slim the template `AGENTS.md`, moving each piece to the skill that
    holds it (grep first that it does).

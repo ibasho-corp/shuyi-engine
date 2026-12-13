@@ -72,7 +72,12 @@ None.
   one clause of scope, then "Not for …", at most 350 characters; the
   inventory moves into the body.
 - The guards: `check-skills` fails a description over 350 characters
-  or one that doesn't start with "Use when"; a test that the
+  or one that doesn't start with "Use when" in the engine's own pack
+  only (`skills/`, through the mode the engine's gate runs it in). A
+  game's own skills, which `check-skills` also checks
+  (`crates/cli/src/skills/tests.rs`), get a warning for either, never a
+  failure, so no game's gate breaks at an engine update; a test holds
+  both. Also a test that the
   file `new` writes names no repository-internal file of the engine
   (`AGENTS.md`, `tickets/`).
 
