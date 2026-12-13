@@ -406,10 +406,9 @@ fn a_ping_times_the_round_trip_once_the_link_is_open() {
     let address = server(Server::Echo);
     let options = WsOptions::new().with_ping_every(Duration::from_millis(10));
     assert_eq!(WsOptions::new().ping_every(), WsOptions::DEFAULT_PING_EVERY);
+    let start = Instant::now();
     let mut client = WsClient::connect(&format!("ws://{address}/echo"), options)
         .unwrap_or_else(|e| panic!("{e}"));
-    assert_eq!(client.stats().round_trip(), None);
-    let start = Instant::now();
     let trip = loop {
         client.poll();
         if let Some(trip) = client.stats().round_trip() {
@@ -421,4 +420,19 @@ fn a_ping_times_the_round_trip_once_the_link_is_open() {
     assert!(trip > Duration::ZERO && trip <= start.elapsed(), "{trip:?}");
     // Pings and pongs are no messages.
     assert_eq!(client.stats().messages_in(), 0);
+}
+
+#[test]
+fn a_server_that_never_pongs_gives_no_round_trip() {
+    // The deaf server reads nothing, so it answers no ping.
+    let address = server(Server::Deaf);
+    let options = WsOptions::new().with_ping_every(Duration::from_millis(5));
+    let mut client = WsClient::connect(&format!("ws://{address}/deaf"), options)
+        .unwrap_or_else(|e| panic!("{e}"));
+    poll_until(&mut client, Duration::from_secs(10), |events| {
+        events.contains(&WsEvent::Open)
+    });
+    thread::sleep(Duration::from_millis(100));
+    client.poll();
+    assert_eq!(client.stats().round_trip(), None);
 }

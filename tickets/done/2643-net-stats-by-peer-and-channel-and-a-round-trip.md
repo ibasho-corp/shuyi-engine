@@ -83,6 +83,12 @@ None (technical).
   same way. `WsStats::round_trip` reads it, and `shuyi::net::connect`'s
   transport reports it as the server's round trip. A web page's
   WebSocket can't send a ping, so the web client never has a round trip.
+- `NetStats::forget` drops a gone peer's own counts and keeps them in
+  the totals: the server's `Links` forgets a player when its link ends,
+  so a long-running server keeps only its live players' rows. Each ping
+  is timed once. The desktop client sends no new ping while one has gone
+  unanswered for fewer than four intervals, so pings don't pile up
+  behind a link that writes nothing.
 - `NetRates` gives the bytes a second over a window of at least a second,
   sampled with the time the caller hands in (`ctx.clock_ms()` in a
   screen's `update`), so `shuyi-net` keeps no clock. `net_lines` and
@@ -120,8 +126,8 @@ Breaking: shuyi-net, shuyi: `NetStats`: no longer `Copy`, and its `record_sent`,
 ```migration
 since: 0.1.0
 what: A transport's NetStats counts by peer and channel, and is no longer Copy.
-old: NetStats::record_sent(bytes: usize)
-new: NetStats::record_sent(peer: PeerId, channel: Channel, bytes: usize)
+old: "NetStats::record_sent(bytes: usize)"
+new: "NetStats::record_sent(peer: PeerId, channel: Channel, bytes: usize)"
 before: |
   self.stats.record_sent(bytes.len());
   self.stats.record_received(bytes.len());
@@ -138,8 +144,8 @@ Breaking: shuyi-net, shuyi: `lockstep::debug::net_lines`, `net_gizmos`: take `&N
 ```migration
 since: 0.1.0
 what: The net debug channel takes the stats by reference and the rates a screen samples with its clock.
-old: net_gizmos(exchange, stats: NetStats, cell_h, out)
-new: net_gizmos(exchange, stats: &NetStats, rates: &NetRates, cell_h, out)
+old: "net_gizmos(exchange, stats: NetStats, cell_h, out)"
+new: "net_gizmos(exchange, stats: &NetStats, rates: &NetRates, cell_h, out)"
 before: |
   net_gizmos(self.session.exchange(), self.link.stats(), cell_h, out);
 after: |

@@ -269,4 +269,17 @@ fn a_players_traffic_and_round_trip_are_counted_by_peer() {
         (3, None)
     );
     assert_eq!(stats.peer(PeerId(9)), None);
+
+    // A player gone is forgotten; what it carried stays in the totals.
+    inbound
+        .try_send(Inbound::Gone {
+            peer: PeerId(8),
+            reason: DisconnectReason::Closed,
+        })
+        .expect("room");
+    links.poll();
+    links.disconnect(PeerId(7));
+    let stats = links.stats();
+    assert_eq!((stats.peer(PeerId(7)), stats.peer(PeerId(8))), (None, None));
+    assert_eq!((stats.bytes_in(), stats.bytes_out()), (3, 4));
 }

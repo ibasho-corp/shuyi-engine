@@ -82,6 +82,8 @@ pub(crate) struct Links {
     closing: Vec<(Instant, oneshot::Sender<()>)>,
     /// Events made here: cuts and closes, told at the next poll.
     events: Vec<NetEvent>,
+    /// The totals since the start, and each linked player's own counts:
+    /// a player's are forgotten when its link ends.
     stats: NetStats,
     /// Players cut for a full queue.
     pub(crate) cuts: u64,
@@ -137,6 +139,7 @@ impl Transport for Links {
             Err(TrySendError::Full(_)) => {
                 // Dropping the link's kill sender ends its task at once.
                 self.open.remove(&peer);
+                self.stats.forget(peer);
                 self.cuts += 1;
                 self.events.push(NetEvent::Disconnected {
                     peer,
@@ -147,6 +150,7 @@ impl Transport for Links {
             Err(TrySendError::Closed(_)) => {
                 // Its task ended; its `Gone` is on the way, and finds no link.
                 self.open.remove(&peer);
+                self.stats.forget(peer);
                 self.events.push(NetEvent::Disconnected {
                     peer,
                     reason: DisconnectReason::Closed,
@@ -184,6 +188,7 @@ impl Transport for Links {
                 }
                 Inbound::Gone { peer, reason } => {
                     if self.open.remove(&peer).is_some() {
+                        self.stats.forget(peer);
                         events.push(NetEvent::Disconnected { peer, reason });
                     }
                 }
@@ -194,6 +199,7 @@ impl Transport for Links {
 
     fn disconnect(&mut self, peer: PeerId) {
         if let Some(Link { out, kill }) = self.open.remove(&peer) {
+            self.stats.forget(peer);
             // After its frames, in the place kept for it; if it can't be
             // written within the grace, the link is cut.
             if out.try_send(Out::Close).is_ok() {
@@ -305,7 +311,7 @@ pub(crate) async fn direct<G: RoomGame + Clone>(
                     director: director.stats(),
                     skipped: clock.skipped,
                     cuts: links.cuts,
-                    bytes_sent: links.stats().bytes_out(),
+                    bytes_sent: links.stats.bytes_out(),
                 };
                 publish.send_replace(snapshot);
                 if clock.count_due(elapsed) {

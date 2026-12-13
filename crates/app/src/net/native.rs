@@ -573,13 +573,20 @@ fn serve(
 }
 
 /// The pings of a link: each numbered, and the last one's time, to time
-/// its pong. A pong of an earlier ping is not timed.
+/// its pong. A pong of an earlier ping is not timed. While a ping waits
+/// for its pong, the next waits [`UNANSWERED`] intervals: a link that
+/// writes nothing gets no more pings piled up behind it.
 struct Pings {
     every: Duration,
     next_at: Instant,
-    /// The last ping's number and when it went.
-    last: Option<(u64, Instant)>,
+    /// Pings sent.
+    sent: u64,
+    /// The ping waiting for its pong: its number and when it went.
+    waiting: Option<(u64, Instant)>,
 }
+
+/// How many intervals a ping waits for its pong before the next is sent.
+const UNANSWERED: u32 = 4;
 
 impl Pings {
     fn new(every: Duration) -> Self {
@@ -588,7 +595,8 @@ impl Pings {
             next_at: Instant::now()
                 .checked_add(every)
                 .unwrap_or_else(|| Instant::now() + FAR),
-            last: None,
+            sent: 0,
+            waiting: None,
         }
     }
 
@@ -598,8 +606,14 @@ impl Pings {
         if now < self.next_at {
             return None;
         }
-        let number = self.last.map_or(0, |(number, _)| number + 1);
-        self.last = Some((number, now));
+        if let Some((_, at)) = self.waiting
+            && now.saturating_duration_since(at) < self.every.saturating_mul(UNANSWERED)
+        {
+            return None;
+        }
+        let number = self.sent;
+        self.sent += 1;
+        self.waiting = Some((number, now));
         self.next_at = now.checked_add(self.every).unwrap_or(now + FAR);
         Some(number.to_le_bytes())
     }
@@ -617,13 +631,14 @@ impl Pings {
         }
     }
 
-    /// Keeps the round trip of the last ping in `shared`, if `payload` is
-    /// its pong.
-    fn pong(&self, payload: &[u8], shared: &Shared) {
-        let Some((number, at)) = self.last else {
+    /// Keeps the round trip of the ping waiting in `shared`, if `payload`
+    /// is its pong: each ping is timed once.
+    fn pong(&mut self, payload: &[u8], shared: &Shared) {
+        let Some((number, at)) = self.waiting else {
             return;
         };
         if payload == number.to_le_bytes() {
+            self.waiting = None;
             let micros = u64::try_from(at.elapsed().as_micros()).unwrap_or(u64::MAX);
             shared.round_trip_us.store(micros.max(1), Ordering::Release);
         }

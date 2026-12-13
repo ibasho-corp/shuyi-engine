@@ -301,6 +301,13 @@ impl NetStats {
         self.on(peer, channel).duplicated += 1;
     }
 
+    /// Drops `peer`'s own counts and round trip, for a peer gone for good:
+    /// what it carried stays in the totals. A transport whose peers come
+    /// and go keeps only its live ones this way.
+    pub fn forget(&mut self, peer: PeerId) {
+        self.peers.remove(&peer);
+    }
+
     /// Keeps `round_trip` as `peer`'s last.
     pub fn record_round_trip(&mut self, peer: PeerId, round_trip: RoundTrip) {
         self.peers.entry(peer).or_default().round_trip = Some(round_trip);
@@ -343,6 +350,8 @@ pub struct NetRates {
     /// When the window began, in the caller's milliseconds, and the stats
     /// then.
     start: Option<(u64, NetStats)>,
+    /// The last sample's time, to find a clock that went back.
+    last_ms: u64,
     /// The last whole window's rates.
     rates: BTreeMap<(PeerId, Channel), Rate>,
 }
@@ -377,19 +386,22 @@ impl NetRates {
     pub const fn new() -> Self {
         Self {
             start: None,
+            last_ms: 0,
             rates: BTreeMap::new(),
         }
     }
 
     /// Hands in `stats` at `now_ms`, milliseconds on the caller's clock.
-    /// The first sample, and one whose clock went back, begins a window
-    /// and keeps the rates.
+    /// The first sample, and one whose clock is behind the last sample's,
+    /// begins a window and keeps the rates.
     pub fn sample(&mut self, now_ms: u64, stats: &NetStats) {
+        let went_back = now_ms < self.last_ms;
+        self.last_ms = now_ms;
         let Some((began, before)) = &self.start else {
             self.start = Some((now_ms, stats.clone()));
             return;
         };
-        if now_ms < *began {
+        if went_back {
             self.start = Some((now_ms, stats.clone()));
             return;
         }
