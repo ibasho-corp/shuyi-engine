@@ -137,6 +137,9 @@ None.
 - Book: none, `cargo xtask` is this repository's own tool and no chapter
   of the book describes it; the docs map's row now names `usage.rs`.
 - Skills: none, no schema, template, format or problem code changed.
+- Sound parity: none, `sound_parity.rs` only checks its arguments before it
+  runs (`reads`); no gate, cell, budget or command the README names
+  changed.
 - No break: `xtask` is not shipped, and the versioned `tickets` and
   `next-id` answers are unchanged.
 - Size: 2,395 counted lines, about 1,500 of them the old `USAGE` moving
