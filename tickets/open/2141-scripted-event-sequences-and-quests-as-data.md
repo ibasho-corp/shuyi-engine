@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2140"]
 nick_input: none
 completed:
@@ -124,10 +124,17 @@ None.
     `finish()` while nothing waits is an error value, not a panic.
   - A game runs several sequences at once with several runners. There
     is no parallel step.
+  - A sequence's tests read story variables only: `check` refuses a
+    bare character id in one, and the runner reads one as nobody there
+    (settled by agent: `run` has no `present`, as the signature above
+    says, and quests read only variables too).
 - **The format** (ADR-0007): asset kind `sequence`,
   `SequenceRon<A>` in `crates/assets/src/sequence.rs`, extension
   `ron`, one sequence per file, its id the file stem, unknown fields
-  refused. `check` refuses with a `ContentError` (file and line, as
+  refused. The file is `(steps: [...])`; a test and a `Set`'s value are
+  written as text in 2140's language (`If(when: "$gold >= 3", then:
+  [...])`, `Set(var: "$gate_open", value: "true")`), and `check` reads
+  each step's line with `ron_text` (settled by agent). `check` refuses with a `ContentError` (file and line, as
   `cinematic::check` does): a `Run` of an unknown id, a cycle of
   `Run`s, nesting past `MAX_DEPTH`, `Wait(0)`, a `Dialogue` of a scene
   the game doesn't have (the game passes its scene ids, as cinematics
@@ -276,6 +283,12 @@ the quest format and their docs) into a new ticket blocked by this one.
 - Snapshot / integration: a toy tick game (`crates/core/src/toy.rs`'s
   pattern) that runs a sequence from a step, finishes an `Await` from a
   later step, and replays to the same `state_hash`.
+
+## Progress
+
+- Steps 1–3: `shuyi_core::sequence` (runner, cues, errors) with 20 tests
+  passing; quests split off to 2177 (the **Split** line). Next: step 4,
+  the `sequence` format.
 
 ## Completion notes
 
