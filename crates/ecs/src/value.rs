@@ -7,7 +7,9 @@
 //!
 //! The integers keep no width: an `i8` and an `i64` record alike, as RON
 //! writes them alike and `shuyi_core::state_hash` hashes them alike. A
-//! float keeps its bits.
+//! float keeps its bits, but a NaN records as `f32::NAN` or `f64::NAN`:
+//! RON writes every NaN as `NaN`, which reads back as that one, so a world
+//! hashes as its dump reads back.
 
 use alloc::boxed::Box;
 use alloc::string::{String, ToString};
@@ -242,10 +244,12 @@ impl Serializer for Record {
     }
 
     fn serialize_f32(self, v: f32) -> Result<Value, ValueError> {
+        let v = if v.is_nan() { f32::NAN } else { v };
         Ok(Value::F32(v.to_bits()))
     }
 
     fn serialize_f64(self, v: f64) -> Result<Value, ValueError> {
+        let v = if v.is_nan() { f64::NAN } else { v };
         Ok(Value::F64(v.to_bits()))
     }
 

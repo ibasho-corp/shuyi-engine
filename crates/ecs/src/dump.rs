@@ -323,13 +323,22 @@ impl World {
     /// free, or retired at the last generation), each part on a live
     /// entity, and each column's order listing exactly the entities with
     /// that part. So a loaded world never holds two entities on one id.
+    /// A text nested deeper than RON's limit of 128 is refused before it is
+    /// read further.
+    ///
+    /// An [`Entity`] kept from before the load names the dump's entity at
+    /// its id, if one is live there: a load is a jump to the dump's state,
+    /// its allocator included, so a host drops or maps the ids it held.
     ///
     /// # Errors
     ///
     /// A [`LoadError`] naming where the dump is wrong, and how.
     pub fn load(&mut self, text: &str) -> Result<(), LoadError> {
-        let root = ron_text::parse(text).map_err(|e| shape("", &e.to_string()))?;
+        // RON's own read first: it refuses a value nested past its limit of
+        // 128, so the span parser after it, which has no limit, never meets
+        // one deep enough to run out of stack.
         let head: Dump = read(text, "")?;
+        let root = ron_text::parse(text).map_err(|e| shape("", &e.to_string()))?;
         let entities = Entities::from_parts(
             head.slots.iter().map(|slot| (slot.generation, slot.live)),
             head.free,

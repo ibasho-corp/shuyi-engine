@@ -63,6 +63,9 @@ pub struct World {
 impl Clone for World {
     /// A copy of the world, each value cloned through its type: it dumps
     /// as the world does, and changing one leaves the other as it was.
+    /// A value whose `Clone` shares its state (an `Rc<RefCell<_>>`) shares
+    /// it between the copies too; no component or resource holds such
+    /// state (ADR-0189 §3).
     ///
     /// # Panics
     ///

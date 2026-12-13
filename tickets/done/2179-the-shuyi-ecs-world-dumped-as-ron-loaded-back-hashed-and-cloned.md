@@ -177,6 +177,12 @@ Deviations:
   part's name is in the hash, which leaves a struct's field names out.
 - **A slot held for a deferred spawn** (seen only by a dump inside a
   closure command) is written live, as its spawn will make it.
+- **Review (CodeRabbit):** `load` reads the text with RON first, whose
+  limit of 128 refuses a deep nesting before `ron_text::parse`, which has
+  none, can run out of stack; and a NaN records as `f32::NAN` or
+  `f64::NAN`, the one RON reads back, so a world hashes as its dump loads.
+  A field or variant RON writes as a raw identifier (`r#triangle-list`)
+  doesn't load until `ron_text` reads raw identifiers: 3819 does that.
 - **Not split at `World: Clone`:** see `Size:` below.
 
 Size: 1,785 counted lines, the split point's `World: Clone` is about 60 lines of the 1,215 of code, finished and tested; moving it to a ticket of its own wouldn't bring the PR under 1,500. The rest is the dump, the load and the hash, which need the value tree together.

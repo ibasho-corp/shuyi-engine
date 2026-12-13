@@ -245,7 +245,7 @@ fn a_text_that_isnt_a_dump_is_refused() {
     let unread = refusal("columns: {", "columns: [");
     assert_eq!(
         unread.to_string(),
-        "the dump is refused at ``: expected `,` or `]` at 25:16"
+        "the dump is refused at ``: 25:16: Expected comma"
     );
     let LoadError::Shape { at, .. } = refusal("(", "[") else {
         panic!("a text that isn't RON is a shape");
@@ -256,6 +256,44 @@ fn a_text_that_isnt_a_dump_is_refused() {
         broken.to_string(),
         "the dump is refused at `/free/0`: slot 9 is live"
     );
+}
+
+#[test]
+fn a_text_nested_past_rons_limit_is_refused_before_the_span_parser_reads_it() {
+    // Deep enough to run the span parser, which has no limit, out of stack.
+    let deep = "[".repeat(100_000);
+    let mut world = world();
+    let Err(LoadError::Shape { at, .. }) = world.load(&deep) else {
+        panic!("a text nested past the limit loads");
+    };
+    assert_eq!(at, "");
+}
+
+/// A component of floats.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Floats(f32, f64);
+
+fn floats(value: Floats) -> World {
+    let mut world = world();
+    world.register::<Floats>("floats");
+    world.spawn((value,));
+    world
+}
+
+#[test]
+fn every_nan_dumps_and_hashes_as_the_one_ron_reads_back() {
+    let odd = floats(Floats(
+        f32::from_bits(0x7fc0_0001),
+        f64::from_bits(0x7ff8_0000_0000_0001),
+    ));
+    let plain = floats(Floats(f32::NAN, f64::NAN));
+    assert_eq!(dump(&odd), dump(&plain));
+    assert_eq!(odd.hash(), plain.hash());
+    let mut back = floats(Floats(0.0, 0.0));
+    back.load(&dump(&odd)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(back.hash(), odd.hash());
+    let finite = floats(Floats(1.5, -0.25));
+    assert_ne!(finite.hash(), plain.hash());
 }
 
 #[test]
