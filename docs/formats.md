@@ -1571,6 +1571,76 @@ text isn't RON, the piece isn't one value, or the path names no list or
 no struct; nothing changes then. `shuyi new`'s composer (`ron_merge`)
 reads the same tree.
 
+Two edits on a map, keyed by an entry's key as RON text (ticket 3417):
+`set_entry(text, path, key, value)` replaces the entry's value or adds
+the entry after the last one, and `remove_entry(text, path, key)` takes
+it out (as `remove` below takes an item). A key matches when its text
+equals `key` with the white space outside strings and characters taken
+out of both: `(1, 8)` matches `(1,8)`. A path with no map, or a map with
+no such entry, is an `EditError`.
+
+### Edits by JSON Pointer, and their undo
+
+`ron_text::apply(text, &edits)` takes a list of `Edit`s at `Pointer`s
+(ticket 3417), RFC 6902's (JSON Patch) with RON values, and applies each
+to the text the one before gave. A `Pointer` is RFC 6901 (`""` the root,
+`~1` a `/`, `~0` a `~`), read as ADR-0084 §5 reads one into a value's
+serde tree; `Node::at_pointer` reads one. Each segment reads the value
+reached so far:
+
+- in a struct, named or not, the field of that name;
+- in a list or a tuple, the item at that index (digits, no leading zero);
+- in a map, the entry whose key's text, with its white space outside
+  strings taken out, equals the segment's (`(1, 8)` is `/features/(1,8)`
+  or `/features/(1, 8)`); or, when none does, the entry whose string or
+  character key, its quotes off, equals it: `'#'` is `/legend/#` (or
+  `/legend/'#'`), and a key `'x'` wins `/'x'` over a key `"'x'"`;
+- a named value with fields (`Won(turn: 3)`): a segment equal to its
+  name selects it, and the next reads its fields (`/outcome/Won/turn`);
+  any other segment reads its fields directly (`/x` in `Hero(x: 1)`), so
+  a field named like its own struct is `/Hero/Hero`;
+- `Some(v)` is looked through: `/hp` names the `5` in `hp: Some(5)`, as
+  serde's tree has no `Some`; the segment `Some` names the `Some(5)`
+  itself (`/hp/Some`), so `add` and `remove` there are refused, as at a
+  value's own name.
+
+The four edits:
+
+| Edit | What it does | What undoes it |
+| ---- | ------------ | -------------- |
+| `Edit::replace(path, value)` | The value's span becomes `value`. One reached through a `Some` is replaced inside it, unless `value` is `None` or a `Some(…)`: then the `Some` is. The root may be replaced. | A `replace` with the old text, at the deepest pointer that names what it wrote, or a value around it (`Some` and all). |
+| `Edit::add(path, value)` | A struct's field is set, or added after the last field as `set_field` adds one. A list's or a tuple's item goes before the index: on a line of its own at its neighbours' indentation when that item starts its line, else on its line; `-` (or the length) adds after the last, as `append_to_list`. A map's entry is set, or added: a new key is the segment when it is a number (`+1` too), a string (raw or bytes too), a character or a value in brackets, else written like the map's keys (`'.'`, a word, or a string); a key that is there, however spelled, is set. | A `remove` where it landed, or a `replace` when it set a value. |
+| `Edit::remove(path)` | The field, item or entry goes, with its comma. Alone on its lines, its lines go too, with a `//` comment after it; the comment lines above it, and one between it and its comma, stay. Removing `/1` from `[a, b]` gives `[a]`. The root can't be removed. | An `add` of the removed value, its map key as the file wrote it; a `replace` of the value around it when an `add` couldn't put it back as it was (`Wall` in a map left empty, `1` beside a `"1"`, `"a"` beside `r"a"`, which `ron` reads as one key whose later entry wins, a field beside another of its name). |
+| `Edit::move_to(from, path)` | A `remove` at `from`, then an `add` of its value at `path`, read after the removal. `path` may not go into the value at `from` (its container is neither that value nor in it), as the text names them (`/#/0` holds `/'#'/0/1`). | A `move_to` back; its two halves' undos when it landed on a value, or when a move back would go into itself (`/0/0` moved to `/0`). |
+
+Every value is checked, before anything changes, to be one RON value
+that the `ron` crate reads too (`@` and `1.2.3` aren't) under the text's
+`#![enable(…)]` lines, as the text reads it, and `apply`
+refuses a text the `ron` crate can't read (`EditError::Parse`), before
+and after each edit, as an undo puts the text's own values back and
+takes the text the edits gave (two values may nest too deep together); `set_field`, `append_to_list` and
+`set_entry` check their values the same way. New lines end as the text's
+first line does. `apply` answers `Applied {
+text, inverse }`: `inverse` lists the edits that undo the whole list, in
+the order to apply them, so `apply(&applied.text, &applied.inverse)`
+gives a text that reads as the same value. A list of `replace` edits
+undoes to the same bytes; an `add` or a `remove` undoes to the same
+value, as a field put back goes last. Each undo names a map's key as
+the text writes it (`/'x'` for `/x`), checked by running the undos once
+on the text `apply` answers, so it names the entry its edit changed
+whatever a later edit of the list put beside it (`"x"` before `'x'`).
+The guard over every undo: `apply` runs the whole `inverse` on the text
+it answers, and refuses the edits (`AtEdit`, at the last) unless that
+gives back a text the `ron` crate reads as the first did. When an edit fails, no edit is kept
+and the error is `EditError::AtEdit`, with its index and why: a pointer
+that isn't one (`BadPointer`), one that names nothing (`NoValue`, with
+the deepest value it reached and what that holds: its fields, its keys or
+its length), or an edit that doesn't fit the value (`WrongKind`: an
+index into a struct, a name into a list, the root removed, an edit whose
+undo couldn't be checked to name what it left). The contract
+operation that edits a game's file this way, checked against its formats
+and its hash, is ticket 3773.
+
 ## Optimized formats
 
 An optimized format is derived from a text source by a tool and tested
