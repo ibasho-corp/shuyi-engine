@@ -1,6 +1,7 @@
 //! The tests' own proportional font, made in code: boxes on one 24 × 8
 //! page, a kerning pair (`A` then `V`), a glyph with an offset (`j`), a
 //! space and the fallback glyph `?`.
+use crate::prelude::*;
 use alloc::collections::BTreeMap;
 
 use shuyi_assets::font::{Face, FontId, FontTable, Glyph, ProportionalFont};

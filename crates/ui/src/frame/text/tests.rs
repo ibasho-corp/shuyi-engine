@@ -85,6 +85,36 @@ fn a_word_wider_than_the_width_is_cut_between_its_letters() {
 }
 
 #[test]
+fn no_kerning_reaches_across_a_line_broken_by_the_width() {
+    let right = |width| {
+        style(|s| {
+            s.max_width = Some(width);
+            s.align = TextAlign::Right;
+        })
+    };
+    // `A` then `V` is kerned: in 5 it breaks, and `A` is its own 5 wide.
+    assert_eq!(spots("AV", &right(5)), [(0, 0), (0, 8)]);
+    assert_eq!(spots("A\nV", &right(5)), [(0, 0), (0, 8)]);
+    // In 9 it fits, kerned.
+    assert_eq!(spots("AV", &right(9)), [(0, 0), (4, 0)]);
+}
+
+#[test]
+fn text_taller_than_the_pixels_can_count_lays_out_without_overflow() {
+    let mut face = face();
+    face.font.line_height = u16::MAX;
+    let text = "A\n".repeat(40_000);
+    let tall = style(|s| {
+        s.outline = Some(Rgb::new(0, 0, 0));
+        s.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 3, 3));
+    });
+    let placed = layout(&face, &text, &tall);
+    assert_eq!(placed.rect.y, -1);
+    assert_eq!(placed.rect.h, i32::MAX);
+    assert_eq!(placed.glyphs.last().map(|(_, r)| r.y), Some(i32::MAX));
+}
+
+#[test]
 fn trailing_spaces_take_no_width() {
     let right = style(|s| {
         s.max_width = Some(20);

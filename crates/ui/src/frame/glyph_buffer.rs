@@ -1017,13 +1017,19 @@ impl GlyphBuffer {
     /// Draws a sprite, part of an image, at a pixel rectangle: adds `sprite`
     /// with its `clip` clipped to its `dest` and to the buffer; `src` and
     /// `dest` are kept as given. One with nothing to show (wholly outside,
-    /// or an empty `src`, `dest` or `clip`) is dropped.
+    /// or an empty `src`, `dest` or `clip`) is dropped. Its
+    /// [`text`](Sprite::text) is dropped too: a run's sprites belong to the
+    /// frame that drew the run ([`add_text`](Self::add_text)), so a sprite
+    /// copied from another frame is drawn as a sprite of its own.
     #[doc(alias = "draw_sprite")]
     #[doc(alias = "draw_texture")]
     #[doc(alias = "draw_image")]
     #[doc(alias = "spr")]
     pub fn add_sprite(&mut self, sprite: Sprite) {
-        self.add_sprite_clipped(sprite);
+        self.add_sprite_clipped(Sprite {
+            text: None,
+            ..sprite
+        });
     }
 
     /// [`add_sprite`](Self::add_sprite), giving the `clip` it was added

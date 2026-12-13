@@ -47,7 +47,10 @@ None.
   `TextLabel::new(label, style)`), with `paint(&self, ctx, buf, rect:
   PxRect) -> Option<TextRunId>`: the label in the player's language
   (`Ctx::label`) at the rect's top-left, `max_width` the rect's width and
-  `max_lines` as many lines as fit its height. The face is
+  `max_lines` as many lines as fit its height, its sprites clipped to the
+  rect: a glyph wider than the rect, which `max_width` still places, is
+  cut at its edge (`add_text` clips only to the buffer today, so this
+  needs a clip rectangle for a run), and the run is `cut`. The face is
   `ctx.game.fonts().get(style.font)`; a font the table lacks draws
   nothing. **Either order with 2329:** if 2329 is done, `TextLabel`
   implements 3230's `Widget` contract, its `measure` in pixels, with
@@ -88,7 +91,7 @@ None.
 - the menu's text look (3297);
 - anything 2334's **Out** lists.
 
-**Estimated size:** about 700 lines (code 250, tests 300, docs 150).
+**Estimated size:** about 750 lines (code 280, tests 320, docs 150).
 
 ## Implementation steps
 
@@ -120,8 +123,9 @@ None.
 
 ## Tests required
 
-- Unit: `TextLabel` in a rect too short for its lines, and with a font
-  the table lacks.
+- Unit: `TextLabel` in a rect too short for its lines, in a rect
+  narrower than a glyph (the glyph cut at the rect's edge), and with a
+  font the table lacks.
 - Snapshot / integration: the card's snapshot; the `frame-png` reference;
   the one-bit render.
 

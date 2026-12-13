@@ -58,7 +58,8 @@
 //! Then, each only when it is set: ` solid=colour` (every glyph in one
 //! colour), ` outline=colour`, ` shadow=colour:dx,dy`, ` align=center` or
 //! ` align=right`, ` width=N` (its `max_width`), ` lines=N` (its
-//! `max_lines`), and last ` cut` (some of it isn't shown,
+//! `max_lines`), ` bright=N` (its first sprite's brightness, below 255:
+//! [`GlyphBuffer::fade`]), and last ` cut` (some of it isn't shown,
 //! [`TextRun::cut`](crate::frame::TextRun::cut)).
 //!
 //! A gizmo of the debug view (ADR-0085) is `over  gizmo channel role` and
@@ -172,13 +173,18 @@ impl GlyphBuffer {
         for item in self.items() {
             let layer = item.layer().name();
             match item {
-                Item::Sprite(Sprite { text: Some(id), .. }) => {
+                Item::Sprite(Sprite {
+                    text: Some(id),
+                    brightness,
+                    ..
+                }) => {
                     let run = self.texts().get(id.index());
                     let first = runs_written
                         .get_mut(id.index())
                         .map(|written| core::mem::replace(written, true));
                     if let (Some(run), Some(false)) = (run, first) {
-                        let _ = writeln!(out, "{layer:<5} {}", run_line(run, &name));
+                        let line = run_line(run, *brightness, &name);
+                        let _ = writeln!(out, "{layer:<5} {line}");
                     }
                 }
                 Item::Rect(o) => {
@@ -296,7 +302,7 @@ fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
 }
 
 /// A text run's snapshot line, after the layer; `name` names a colour.
-fn run_line(run: &TextRun, name: &dyn Fn(Rgb) -> String) -> String {
+fn run_line(run: &TextRun, brightness: u8, name: &dyn Fn(Rgb) -> String) -> String {
     let style = &run.style;
     let mut line = format!(
         "text {}  {} {:?}",
@@ -329,6 +335,9 @@ fn run_line(run: &TextRun, name: &dyn Fn(Rgb) -> String) -> String {
     }
     if let Some(lines) = style.max_lines {
         let _ = write!(line, " lines={lines}");
+    }
+    if brightness != u8::MAX {
+        let _ = write!(line, " bright={brightness}");
     }
     if run.cut {
         line.push_str(" cut");

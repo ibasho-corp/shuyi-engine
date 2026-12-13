@@ -75,8 +75,9 @@ impl FontTable {
     ///
     /// # Errors
     ///
-    /// One error a page `images` lacks, naming the page (a game may have
-    /// left it out with the `skip` list of [`ImageTable::load`]).
+    /// One error naming every page `images` lacks (a game may have left
+    /// them out with the `skip` list of [`ImageTable::load`]); the table is
+    /// left as it was.
     pub fn insert(
         &mut self,
         id: &'static str,
@@ -85,18 +86,23 @@ impl FontTable {
     ) -> Result<FontId, ContentError> {
         let file = AssetPath::new(id);
         let mut pages = Vec::with_capacity(font.pages.len());
+        let mut missing = Vec::new();
         for name in &font.pages {
             let path = file.sibling(name);
-            let Some(page) = images.id(&path) else {
-                return Err(ContentError::new(
-                    id,
-                    format!(
-                        "its page {path} is not in the image table (was it left out with \
-                         `ImageTable::load`'s skip list?)"
-                    ),
-                ));
-            };
-            pages.push(page);
+            match images.id(&path) {
+                Some(page) => pages.push(page),
+                None => missing.push(path),
+            }
+        }
+        if !missing.is_empty() {
+            return Err(ContentError::new(
+                id,
+                format!(
+                    "its pages not in the image table: {} (left out with \
+                     `ImageTable::load`'s skip list?)",
+                    missing.join(", ")
+                ),
+            ));
         }
         self.faces.insert(id, Face { font, pages });
         Ok(FontId(id))

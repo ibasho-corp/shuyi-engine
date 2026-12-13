@@ -78,6 +78,54 @@ fn a_run_is_its_sprites_and_one_record() {
 }
 
 #[test]
+fn an_outline_is_the_glyph_at_the_eight_places_one_pixel_away() {
+    let mut buf = buffer();
+    buf.add_text(&face(), "A", (10, 20), &style(|s| s.outline = Some(BLACK)));
+    let mut around: Vec<(i32, i32)> = buf.sprites()[..8]
+        .iter()
+        .map(|s| (s.dest.x - 10, s.dest.y - 20))
+        .collect();
+    around.sort_unstable();
+    assert_eq!(
+        around,
+        [
+            (-1, -1),
+            (-1, 0),
+            (-1, 1),
+            (0, -1),
+            (0, 1),
+            (1, -1),
+            (1, 0),
+            (1, 1)
+        ]
+    );
+}
+
+#[test]
+fn a_sprite_copied_from_a_run_into_another_frame_is_a_sprite_of_its_own() {
+    let mut buf = buffer();
+    buf.add_text(&face(), "A", (0, 0), &style(|_| {}));
+    let mut other = buffer();
+    other.add_text(&face(), "B", (20, 20), &style(|_| {}));
+    other.add_sprite(buf.sprites()[0]);
+    assert_eq!(tags(&other), [Some(0), None]);
+    // Clearing the run's own glyph drops it, whatever the copy shows.
+    other.fill_rect(Rect::new(2, 1, 1, 1), Cell::new(' ', HIGHLIGHT, PANEL));
+    assert_eq!(other.texts(), []);
+    assert!(overlays(&other).starts_with("over  sprite 0,0 4x6  fonts/test_0.png"));
+}
+
+#[test]
+fn a_faded_run_says_how_bright_it_is() {
+    let mut buf = buffer();
+    buf.add_text(&face(), "A", (2, 40), &style(|_| {}));
+    buf.fade(0.0);
+    assert_snapshot!(overlays(&buf), @r#"
+    over  text 2,40 5x8  fonts/test "A" solid=highlight bright=0
+    "#);
+}
+
+#[test]
 fn a_run_without_a_colour_keeps_its_pages_colours() {
     let mut buf = buffer();
     buf.add_text(&face(), "A", (0, 0), &style(|s| s.color = None));

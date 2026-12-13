@@ -226,6 +226,12 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
         text.get(byte(g.cluster)..)
             .is_some_and(|t| t.starts_with(' '))
     };
+    // A glyph's own advance: the kerning with the next glyph left out, as
+    // at the end of a line.
+    let own = |g: &ShapedGlyph| {
+        font.get(g.glyph)
+            .map_or(g.advance, |d| i32::from(d.advance))
+    };
     let max_width = style.max_width.map(i32::from);
     let mut lines: Vec<Line> = Vec::new();
     // A paragraph's glyphs: those whose cluster lies between two `\n`.
@@ -234,9 +240,14 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
         let end = start
             + glyphs[start..]
                 .iter()
-                .take_while(|g| byte(g.cluster) < paragraph.end)
+                .take_while(|g| paragraph.contains(&byte(g.cluster)))
                 .count();
-        wrap(&glyphs, start..end, max_width, &is_space, &mut lines);
+        let line_of = Glyphs {
+            all: &glyphs,
+            is_space: &is_space,
+            own: &own,
+        };
+        wrap(&line_of, start..end, max_width, &mut lines);
         start = end;
     }
     let cut = style
@@ -250,20 +261,20 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     let line_height = i32::from(font.line_height);
     let mut placed = Vec::new();
     let mut bounds: Option<PxRect> = None;
-    for (row, line) in (0..).zip(&lines) {
+    for (row, line) in (0_i32..).zip(&lines) {
         let left = match style.align {
-            TextAlign::Center => (room - line.width) / 2,
-            TextAlign::Right => room - line.width,
+            TextAlign::Center => room.saturating_sub(line.width) / 2,
+            TextAlign::Right => room.saturating_sub(line.width),
             _ => 0,
         };
-        let top = row * line_height;
+        let top = row.saturating_mul(line_height);
         bounds = Some(union(bounds, Rect::new(left, top, line.width, line_height)));
         let mut pen = left;
         for shaped in &glyphs[line.glyphs.clone()] {
             if let Some(glyph) = font.get(shaped.glyph) {
                 let rect = Rect::new(
-                    pen + shaped.offset.0,
-                    top + shaped.offset.1,
+                    pen.saturating_add(shaped.offset.0),
+                    top.saturating_add(shaped.offset.1),
                     px(glyph.rect.w),
                     px(glyph.rect.h),
                 );
@@ -277,16 +288,16 @@ pub fn layout(face: &Face, text: &str, style: &TextStyle) -> TextLayout {
     }
     let mut rect = bounds.unwrap_or(Rect::new(0, 0, 0, 0));
     if style.outline.is_some() {
-        rect = Rect::new(rect.x - 1, rect.y - 1, rect.w + 2, rect.h + 2);
+        rect = Rect::new(
+            rect.x.saturating_sub(1),
+            rect.y.saturating_sub(1),
+            rect.w.saturating_add(2),
+            rect.h.saturating_add(2),
+        );
     }
     if let Some(shadow) = style.shadow {
-        let moved = Rect::new(
-            rect.x + i32::from(shadow.dx),
-            rect.y + i32::from(shadow.dy),
-            rect.w,
-            rect.h,
-        );
-        rect = union(Some(rect), moved);
+        let by = (i32::from(shadow.dx), i32::from(shadow.dy));
+        rect = union(Some(rect), moved(rect, by));
     }
     TextLayout {
         glyphs: placed,
@@ -312,28 +323,42 @@ fn paragraphs(text: &str) -> impl Iterator<Item = core::ops::Range<usize>> + '_ 
     })
 }
 
+/// The shaped glyphs [`wrap`] breaks into lines, and what it asks of each.
+struct Glyphs<'a> {
+    all: &'a [ShapedGlyph],
+    /// Whether the glyph draws a space.
+    is_space: &'a dyn Fn(&ShapedGlyph) -> bool,
+    /// Its advance without the kerning with the next glyph.
+    own: &'a dyn Fn(&ShapedGlyph) -> i32,
+}
+
 /// Breaks the glyphs `range` of one paragraph into lines no wider than
 /// `max_width`, pushed onto `lines`: at the last space that fits, or, in a
 /// word wider than it, before the glyph that doesn't fit. A line's width
-/// is where its pen ends, its trailing spaces left out, and a line
-/// broken at a space leaves its trailing spaces out.
+/// is where its pen ends, its trailing spaces left out and its last
+/// glyph's kerning with the next line's first too, and a line broken at a
+/// space leaves its trailing spaces out.
 fn wrap(
-    glyphs: &[ShapedGlyph],
+    paragraph: &Glyphs<'_>,
     range: core::ops::Range<usize>,
     max_width: Option<i32>,
-    is_space: &dyn Fn(&ShapedGlyph) -> bool,
     lines: &mut Vec<Line>,
 ) {
+    let Glyphs {
+        all: glyphs,
+        is_space,
+        own,
+    } = *paragraph;
     // The width of glyphs `from..to`: where the pen ends after the last
-    // that isn't a space.
+    // that isn't a space, with its own advance.
     let width = |from: usize, to: usize| {
         let mut pen = 0;
         let mut end = 0;
         for g in &glyphs[from..to] {
-            pen = i32::saturating_add(pen, g.advance);
             if !is_space(g) {
-                end = pen;
+                end = i32::saturating_add(pen, own(g));
             }
+            pen = i32::saturating_add(pen, g.advance);
         }
         end
     };
@@ -349,7 +374,7 @@ fn wrap(
         }
         while let Some(most) = max_width
             && i > start
-            && pen.saturating_add(g.advance) > most
+            && pen.saturating_add(own(g)) > most
         {
             if let Some(s) = space.filter(|&s| s >= start) {
                 // Up to the space's word; the spaces stay behind.
@@ -387,11 +412,23 @@ fn union(a: Option<PxRect>, b: PxRect) -> PxRect {
     let Some(a) = a else {
         return b;
     };
-    let left = a.x.min(b.x);
-    let top = a.y.min(b.y);
-    let right = (a.x + a.w).max(b.x + b.w);
-    let bottom = (a.y + a.h).max(b.y + b.h);
-    Rect::new(left, top, right - left, bottom - top)
+    // In `i64`: no sum of two `i32`s overflows it. A side past `i32` is
+    // cut to `i32::MAX`.
+    let edges = |r: PxRect| {
+        let (left, top) = (i64::from(r.x), i64::from(r.y));
+        (left, top, left + i64::from(r.w), top + i64::from(r.h))
+    };
+    let (al, at, ar, ab) = edges(a);
+    let (bl, bt, br, bb) = edges(b);
+    let (left, top) = (al.min(bl), at.min(bt));
+    let (right, bottom) = (ar.max(br), ab.max(bb));
+    let fit = |v: i64| i32::try_from(v).unwrap_or(i32::MAX);
+    Rect::new(fit(left), fit(top), fit(right - left), fit(bottom - top))
+}
+
+/// `r` moved by `(dx, dy)`, saturating.
+fn moved(r: PxRect, (dx, dy): (i32, i32)) -> PxRect {
+    Rect::new(r.x.saturating_add(dx), r.y.saturating_add(dy), r.w, r.h)
 }
 
 /// A cluster as a byte offset.

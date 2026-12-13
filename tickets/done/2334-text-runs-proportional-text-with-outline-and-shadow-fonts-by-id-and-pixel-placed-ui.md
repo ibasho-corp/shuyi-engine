@@ -448,6 +448,12 @@ Deviations:
   snapshot line of a right-aligned run in a width starts at its text.
 - The test font is `crates/ui/src/frame/text/test_font.rs`, shared by
   the layout's and the buffer's tests.
+- From CodeRabbit's review: `add_sprite` drops a sprite's `text`, so only
+  `add_text` and `blit` tag sprites and a run's sprites stay in its own
+  frame; a run's snapshot line says ` bright=N` after a fade; a line's
+  width leaves out its last glyph's kerning with the next line's first;
+  `layout` saturates instead of overflowing; `FontTable::insert` names
+  every missing page in one error.
 
 Size: 1,711 counted lines, the font table, the layout and the runs were
 finished and tested when the size was measured, and none lands without

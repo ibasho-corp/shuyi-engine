@@ -53,7 +53,7 @@ fn a_page_the_image_table_lacks_is_an_error_naming_it() {
     assert!(
         errors[0]
             .message
-            .starts_with("its page fonts/tiny_1.png is not in the image table"),
+            .starts_with("its pages not in the image table: fonts/tiny_1.png ("),
         "{}",
         errors[0].message
     );
@@ -78,7 +78,14 @@ fn every_error_of_every_font_is_kept() {
     )
     .unwrap_err();
     assert_eq!(errors.len(), 2, "{errors:?}");
-    assert!(errors[0].message.contains("fonts/tiny_0.png"));
+    // Both of the tiny font's pages, in one error.
+    assert!(
+        errors[0]
+            .message
+            .contains(": fonts/tiny_0.png, fonts/tiny_1.png ("),
+        "{}",
+        errors[0].message
+    );
     assert!(errors[1].file.contains("fonts/none"), "{:?}", errors[1]);
 }
 
