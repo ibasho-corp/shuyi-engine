@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A canvas the browser's menu opens over</title>
+</head>
+<body>
+<!-- check.py's fixture: no error, a canvas of two colours, and nothing
+     that keeps a right click or a side button over it from the browser,
+     which must fail `boot` (ticket 2415). -->
+<canvas id="glcanvas" width="64" height="64"></canvas>
+<script>
+  const context = document.getElementById("glcanvas").getContext("2d");
+  context.fillStyle = "#000000";
+  context.fillRect(0, 0, 64, 64);
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, 32, 32);
+</script>
+</body>
+</html>

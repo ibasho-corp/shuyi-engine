@@ -49,9 +49,15 @@ listed in its `key_files`, with the reason.
    it and `controls_fit` never sees it. It is never the only way: a
    screen that takes the pointer takes the same keys as before. Its
    painter records its hit areas (`GlyphBuffer::hit`). Pointer buttons
-   as game actions, stick axes and the pointer in `TickInput` are
+   as game actions in `TickInput`, stick axes and the pointer there are
    parked ticket 1121's: rebindable actions and axes, quantized to
    integers for deterministic records.
+5. **The other mouse buttons and the modifiers are `Key`s** (ADR-0213):
+   `shuyi-app`'s pointer reader sends `MouseRight` and the rest as
+   `Down`/`Up` by the primary's rules, its key reader `Shift`, `Ctrl` and
+   `Alt`, always plain chords. A click carries the actions held as it went
+   down (`PointerInput::held`, an `ActionBits`); engine code never reads a
+   modifier any other way.
 
 ## Tests
 

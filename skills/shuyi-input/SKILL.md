@@ -139,6 +139,12 @@ the player's keymap.
    grid screen turns a click on a tile (`GridSkin::tile_at`) into what
    Confirm does there. Nothing binds the pointer, and it never enters a
    command: the command sent is the one a key would send.
+10. **The other mouse buttons and the modifiers are keys.** A keymap
+    binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
+    `Shift`, `Ctrl` and `Alt` like any key, never shifted
+    (`Shift+MouseRight` is refused). A shift-click is a click whose
+    `PointerInput::held` has the game's own Shift-like action, never
+    a check of the Shift key.
 
 ## The short path's actions, and leaving them
 

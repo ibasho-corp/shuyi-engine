@@ -33,7 +33,7 @@ use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
 use crate::input::pad::{PadId, PadKind, PadState, Pads};
-use crate::input::pointer::Pointer;
+use crate::input::pointer::{ActionBits, Pointer};
 use crate::input::state::{Device, InputState};
 use crate::log::{LogCategory, LogLevel};
 use crate::module::{self, Hook, Install, InstalledModule, Module, ModuleError};
@@ -50,7 +50,9 @@ use shuyi_assets::font::CellWidths;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub enum RawInputEvent {
-    /// A key went down, with the Shift state at the time.
+    /// A key went down, with the Shift state at the time: a mouse button
+    /// other than the primary, and a modifier alone, are keys too, never
+    /// shifted (ADR-0213).
     Down(Chord),
     /// A key went up.
     Up(Key),
@@ -694,6 +696,7 @@ impl<G: GameData> Game<G> {
         let mut text = Vec::new();
         let mut buttons_down = Vec::new();
         let mut buttons_up = Vec::new();
+        let mut press_held = Vec::new();
         // Several pads as one: what the input hears of the pads.
         let events = self.pads.merge(events);
         let events = events.as_slice();
@@ -705,7 +708,7 @@ impl<G: GameData> Game<G> {
                 && self.ctx.platform.keyboard == Keyboard::Present
                 && self.ctx.layout().is_none()
                 && !self.stack.names().contains(&hook.name)
-                && events.iter().any(|e| matches!(e, RawInputEvent::Down(_)))
+                && events.iter().any(types)
         });
         for &event in events {
             // Any key, controller button or pointer press ends the wait
@@ -734,9 +737,10 @@ impl<G: GameData> Game<G> {
                 | RawInputEvent::PadRemoved(_)
                 | RawInputEvent::PointerMoved { .. }
                 | RawInputEvent::PointerLeft
-                | RawInputEvent::PointerDown
                 | RawInputEvent::PointerUp
                 | RawInputEvent::Wheel(_) => {}
+                // A press keeps the actions held as it goes down: a shift-click.
+                RawInputEvent::PointerDown => press_held.push(ActionBits::of(&self.held())),
                 RawInputEvent::PadDown(button, kind, _) => {
                     self.input.pad_down(button, kind);
                     if ends_wait {
@@ -754,8 +758,8 @@ impl<G: GameData> Game<G> {
         }
         // Looked up in the frame last shown, before it is drawn again: a
         // click lands on what the player saw.
-        let buffer = &self.buffer;
-        let pointer = self.pointer.frame(events, |x, y| buffer.hit_at(x, y));
+        let hit_at = |x, y| self.buffer.hit_at(x, y);
+        let pointer = self.pointer.frame_holding(events, &press_held, hit_at);
         self.ctx.clock_s += f64::from(played);
         // The pointer never changes the device the help text names.
         self.ctx.device = self.input.device();
@@ -1216,6 +1220,12 @@ const CRANK_HINT_ENGLISH: &str = "Unfold the crank to go on";
 
 /// Whether `action` is the debug pause's (`DebugPause` or `DebugStep`), which
 /// the game takes and no screen gets.
+/// Whether `event` is a key going down that could type: no mouse button
+/// and no modifier alone (ADR-0213), which never open the first-key screen.
+fn types(event: &RawInputEvent) -> bool {
+    matches!(event, RawInputEvent::Down(c) if c.key.takes_shift())
+}
+
 fn is_pace_action<A: ActionSet>(action: A) -> bool {
     matches!(
         action.ui(),

@@ -167,6 +167,26 @@ wheel scrolls a menu that shows fewer rows than it has, and a list of your own w
 reaches the rules, so a game played with the mouse keeps the same record. It works in
 your desktop build and your web build, and on a touch screen a tap is a click.
 
+### The other buttons, and a shift-click
+
+The right, middle, back and forward buttons are keys: a keymap binds `MouseRight`,
+`MouseMiddle`, `MouseBack` and `MouseForward` to actions as it binds `Escape`, and help text
+and the key bindings screen name them so. To cancel on a right click on a grid map, give
+Cancel the button beside its key in each layout:
+
+```text
+"Cancel": ["k", "MouseRight"],
+```
+
+The screen reacts to Cancel as before, and reads where the click was from
+`input.pointer()`, as for the primary button. `Shift`, `Ctrl` and `Alt` are keys of their
+own too, never shifted. Bind one to an action of your game's (a `Split` that moves half a
+stack) and a click keeps the actions held as it went down: `pointer.held.contains(Split)`
+is a shift-click, read as data, and the player can move `Split` to another key. Your
+desktop and web builds read the right and middle buttons today; the back and forward
+buttons can be bound, and are read once the platform reports them. The web page keeps the
+browser's menu off a right click over the game.
+
 ## Actions of a game's own
 
 The short path plays with `UiAction`'s six moves, which the engine's menus and screens
