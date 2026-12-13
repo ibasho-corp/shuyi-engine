@@ -480,6 +480,10 @@ fn flaky_refuses_what_its_subcommand_cannot_read_with_its_usage_alone() {
     for (args, what) in [
         (&["flaky", "report", "extra"][..], "unexpected `extra`"),
         (&["flaky", "rerun", "--failures", "f"], "needs --attempt"),
+        (
+            &["flaky", "report", "--failures", "f", "--attempt", "nope"],
+            "--attempt takes a number, not `nope`",
+        ),
     ] {
         let (ok, err) = xtask(args);
         assert!(!ok, "{args:?}");

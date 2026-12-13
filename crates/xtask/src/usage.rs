@@ -1062,9 +1062,9 @@ fn flags(entry: &Entry) -> Vec<(&'static str, bool)> {
                 t.trim_start_matches(['[', '('])
                     .trim_end_matches([']', ')', '|'])
             });
-            let value = !closed
-                && (next.starts_with('<')
-                    || (!next.is_empty() && next.bytes().all(|b| b.is_ascii_uppercase())));
+            // A value: `<rev>`, `N`, or a literal word (`--format
+            // keep-a-changelog`); not `|`, another flag or the end.
+            let value = !closed && !next.is_empty() && next != "|" && !next.starts_with('-');
             match found.iter_mut().find(|(n, _)| *n == name) {
                 Some((_, takes)) => *takes |= value,
                 None => found.push((name, value)),

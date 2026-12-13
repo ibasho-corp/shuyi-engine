@@ -226,6 +226,17 @@ fn a_synopsis_says_which_flags_take_a_value() {
     assert!(found.contains(&("--idle-days", true)), "{found:?}");
     assert!(found.contains(&("--dry-run", false)), "{found:?}");
     assert!(found.contains(&("--log", true)), "{found:?}");
+    let entry = ENTRIES
+        .iter()
+        .find(|e| e.command == "changelog")
+        .expect("changelog");
+    assert!(
+        flags(entry).contains(&("--format", true)),
+        "{:?}",
+        flags(entry)
+    );
+    // So its value is never read as a request for help.
+    assert_eq!(check(&args(&["changelog", "--format", "--help"])), None);
 }
 
 #[test]

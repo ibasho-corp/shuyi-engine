@@ -765,10 +765,13 @@ pub(crate) fn unreadable(args: &[String]) -> Option<String> {
         Ok(options) => options,
         Err(errors) => return Some(errors.join("; ")),
     };
-    required
-        .iter()
-        .find(|key| !options.contains_key(**key))
-        .map(|key| format!("needs --{key}"))
+    if let Some(key) = required.iter().find(|key| !options.contains_key(**key)) {
+        return Some(format!("needs --{key}"));
+    }
+    options
+        .get("attempt")
+        .filter(|n| n.parse::<u32>().is_err())
+        .map(|n| format!("--attempt takes a number, not `{n}`"))
 }
 
 fn command(repo_root: &Path, args: &[String]) -> Result<Vec<String>, Vec<String>> {
