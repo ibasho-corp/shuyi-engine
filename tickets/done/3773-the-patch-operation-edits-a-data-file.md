@@ -327,3 +327,6 @@ the second to land merges `main` and keeps both).
 Coordinated: 2178 and 2177 (each adds a row to `docs/formats.md`, this
 one changes one sentence of its section on editing a RON file; the
 second to land merges `main` and keeps both).
+Coordinated: 3952 (it adds a sentence to `docs/contract.md`'s `doctor`,
+this one the `patch` row, section and MCP tables; the second to land
+merges `main` and keeps both).
