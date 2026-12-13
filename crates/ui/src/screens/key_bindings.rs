@@ -1093,6 +1093,11 @@ impl<G: GameData> Screen<G> for KeyBindingsScreen<G> {
             return Transition::None;
         }
         if self.capturing {
+            // Keys let go and pressed while suspended never came: the press
+            // the waiting modifier was is no longer the one held.
+            if input.resumed() {
+                self.modifier = None;
+            }
             // This frame's actions and repeats are ignored: the key or
             // button is for the slot.
             if !input.pressed_chords().iter().any(|&c| self.capture(ctx, c))

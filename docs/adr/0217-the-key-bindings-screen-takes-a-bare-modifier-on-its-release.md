@@ -34,7 +34,8 @@ a modifier tapped alone from one held for the next key.
    `released()` actions.
 2. **While capturing, a modifier that goes down waits.** Only a press
    the screen saw while capturing counts: one held as the capture began
-   is not taken on its release.
+   is not taken on its release, and a resume from a suspend forgets the
+   one waiting (what was let go and pressed meanwhile never came).
 3. **Let go with nothing down after it, it goes in the slot,** a tap
    within one frame included. The slot and the prompt show nothing new
    while it waits.

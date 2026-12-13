@@ -1687,3 +1687,17 @@ fn a_modifier_held_before_the_capture_is_not_taken_on_its_release() {
     s.update(&mut c, &let_go(&["Shift"]));
     assert!(s.is_capturing());
 }
+
+#[test]
+fn a_resume_forgets_the_waiting_modifier() {
+    let mut c = ctx();
+    let mut s = screen(&c);
+    s.update(&mut c, &act(&[Confirm]));
+    s.update(&mut c, &press("Shift"));
+    // Shift let go and pressed again while suspended: its release after
+    // the resume is a press the screen never saw.
+    s.update(&mut c, &act(&[]).with_resumed(true));
+    s.update(&mut c, &let_go(&["Shift"]));
+    assert!(s.is_capturing());
+    assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Up")));
+}
