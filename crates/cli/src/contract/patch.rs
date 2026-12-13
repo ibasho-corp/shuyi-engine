@@ -347,11 +347,11 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
     };
     if input.ops.is_empty() {
         if input.print || input.dry_run {
-            output.text = data_text(&bytes, !kinds.is_empty(), &mut limits);
+            output.text = data_text(&input.file, &bytes, !kinds.is_empty(), &mut limits);
         }
         return Answer::new(Op::Patch, true, output, limits);
     }
-    let applied = match applied(input, &bytes) {
+    let applied = match applied(input, &bytes, !kinds.is_empty()) {
         Ok(applied) => applied,
         Err((code, error)) => return fail(code, error),
     };
@@ -418,10 +418,10 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
 
 /// A file's `bytes` as text if they are a data file's: one a kind reads
 /// (`read`), or RON; else none, and a limit that says so.
-fn data_text(bytes: &[u8], read: bool, limits: &mut Vec<String>) -> Option<String> {
+fn data_text(file: &str, bytes: &[u8], read: bool, limits: &mut Vec<String>) -> Option<String> {
     let text = std::str::from_utf8(bytes)
         .ok()
-        .filter(|text| read || ::ron::from_str::<::ron::Value>(text).is_ok());
+        .filter(|text| read || (ron_named(file) && ::ron::from_str::<::ron::Value>(text).is_ok()));
     if text.is_none() {
         limits.push(
             "its text isn't given: no kind of the game's formats reads it, and it isn't RON"
@@ -455,7 +455,17 @@ fn read(root: &Path, input: &PatchInput) -> Result<(PathBuf, Vec<u8>, String), R
 
 /// `input`'s ops applied to the file's `bytes`, or the answer that
 /// refuses them: a file not RON, an op that fails, with its index.
-fn applied(input: &PatchInput, bytes: &[u8]) -> Result<ron_text::Applied, Refusal> {
+/// Whether `file` is named as RON (`.ron`): with the files a kind of the
+/// game's formats reads, what `patch` takes as data. JSON's maps, strings
+/// and lists read as RON too, so `.mcp.json` or an agent's settings, which
+/// say what to run, would otherwise be edited as data.
+fn ron_named(file: &str) -> bool {
+    Path::new(file)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("ron"))
+}
+
+fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<ron_text::Applied, Refusal> {
     let fail = |code, error: String| (code, error);
     let text = std::str::from_utf8(bytes).map_err(|_| {
         fail(
@@ -467,6 +477,16 @@ fn applied(input: &PatchInput, bytes: &[u8]) -> Result<ron_text::Applied, Refusa
     // parser, which has none, would run out of stack (3818).
     ::ron::from_str::<::ron::Value>(text)
         .map_err(|e| fail(codes::FILE, format!("{}: not RON: {e}", input.file)))?;
+    if !read && !ron_named(&input.file) {
+        return Err(fail(
+            codes::WRONG_ARGUMENTS,
+            format!(
+                "{}: not a data file: `patch` edits `.ron` files and the files the game's \
+                 formats read",
+                input.file
+            ),
+        ));
+    }
     let mut edits = Vec::with_capacity(input.ops.len());
     // Its `#![enable(…)]` lines, which each value is read under, as the
     // text reads it: `ron` read it, so `ron_text` parses it safely.
@@ -516,13 +536,12 @@ enum Written {
 /// `bytes` written over `path` whose hash is `base`: to a temporary file
 /// beside it, then, if `path`'s hash is still `base`, renamed over it.
 fn write(path: &Path, bytes: &[u8], base: &str) -> Result<(), Written> {
-    // Its permissions go to the new file, which must be written.
-    if fs::metadata(path).is_ok_and(|m| m.permissions().readonly()) {
-        let why = "read-only: make it writable to patch it";
-        return Err(Written::Failed(std::io::Error::new(
-            std::io::ErrorKind::PermissionDenied,
-            why,
-        )));
+    // Only a file this process may write is replaced: a directory that
+    // lets it rename over one it may only read doesn't make it writable.
+    // Opened to write, not truncated, it is left as it is.
+    if let Err(e) = fs::OpenOptions::new().write(true).open(path) {
+        let why = format!("not writable here: {e}");
+        return Err(Written::Failed(std::io::Error::new(e.kind(), why)));
     }
     let (temp, file) = temporary(path).map_err(Written::Failed)?;
     let written = write_through(file, path, bytes);

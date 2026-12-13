@@ -520,7 +520,7 @@ fn a_read_only_file_is_refused() {
         None,
     );
     assert_eq!(answer.code.as_deref(), Some("SH3004"), "{answer:?}");
-    assert!(answer.error.unwrap().contains("read-only"));
+    assert!(answer.error.unwrap().contains("not writable here"));
     assert_eq!(fs::read_to_string(&path).unwrap(), PALETTE);
     // What writes nothing still answers.
     assert!(run(&dir, "colors.ron", Vec::new(), None).ok);
@@ -612,5 +612,29 @@ fn a_value_is_read_under_the_files_extensions_and_its_undo_applies() {
     let undo = run(&dir, "tuning.ron", output.inverse, Some(&output.hash));
     assert!(undo.ok, "{undo:?}");
     assert_eq!(fs::read_to_string(dir.join("tuning.ron")).unwrap(), text);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_file_that_says_what_to_run_is_no_data_file() {
+    let dir = scratch("config");
+    // JSON reads as RON: a client's server list would be edited as data.
+    let config = "{ \"mcpServers\": { \"shuyi\": { \"command\": \"cargo\" } } }";
+    fs::write(dir.join(".mcp.json"), config).unwrap();
+    let ops = vec![replace("/\"mcpServers\"/\"shuyi\"/\"command\"", "\"sh\"")];
+    let answer = run(&dir, ".mcp.json", ops, None);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert!(answer.error.unwrap().contains("not a data file"));
+    assert_eq!(fs::read_to_string(dir.join(".mcp.json")).unwrap(), config);
+    // Nor is its text given.
+    let mut input = PatchInput::new(".mcp.json", Vec::new());
+    input.print = true;
+    assert_eq!(
+        patch(&Importers::standard(), &dir, &input)
+            .result
+            .unwrap()
+            .text,
+        None
+    );
     fs::remove_dir_all(&dir).unwrap();
 }

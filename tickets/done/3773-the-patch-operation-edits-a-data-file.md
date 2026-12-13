@@ -277,14 +277,19 @@ Deviations:
   for `patch`, from the CLI and through MCP, never taken as "no
   project" with the working folder as the root. A patch whose answer is
   lost after its write (the host stops before its reply) is 3793.
+- From its sixth review: `patch` edits only data, a file named `.ron` or
+  one a kind of the game's formats reads (JSON reads as RON, and
+  `.mcp.json` or an agent's settings say what to run); a file is written
+  only if this process may open it to write, not when its read-only flag
+  is merely clear.
 
 Follow-ups: 3783, 3818, 3793
 
-Size: 2,053 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 2,101 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-the review's fixes guard its one write, and 874 of the lines are tests.
+the review's fixes guard its one write, and 898 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema
