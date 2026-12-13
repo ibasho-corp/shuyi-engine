@@ -106,6 +106,16 @@ pub trait RoomGame {
     /// The steps between a round's end and the next round's start.
     const PAUSE_STEPS: u32;
 
+    /// How many actions the game has: its ids are `0..ACTIONS`, as
+    /// `shuyi_ui::tick::ActionIds` numbers an action set's (the length of
+    /// its `ActionSet::ALL`). Before it steps the sim and sends a step,
+    /// the room keeps each list of a seat's input, a player's and a
+    /// bot's, to these ids, each once, in the order given (and to its
+    /// first 255): an id at or past `ACTIONS`, and a repeat, are dropped,
+    /// so a client can't make every peer's step frame longer with ids the
+    /// game never reads. A game of more actions than 16 says so.
+    const ACTIONS: u16 = 16;
+
     /// The build's stamp, which a handshake compares.
     fn made(&self) -> Made;
 
