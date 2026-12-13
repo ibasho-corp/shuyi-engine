@@ -14,6 +14,8 @@
 //! ([`dialogue`]), voice clips by line ([`voice`]), tips ([`tip`]) and
 //! word wrap for text boxes ([`text`]); and
 //! cinematics, timed shots of a game's own kinds ([`cinematic`]); and
+//! event sequences, the steps a game's rules run, as files
+//! ([`sequence`]); and
 //! export targets' profiles ([`target`]); and sprite atlases, images
 //! packed into pages ([`atlas`]); and named pictures per id
 //! ([`picture_set`]); and animation clips, frames shown by the time
@@ -102,6 +104,7 @@ pub mod picture_set;
 pub mod recipient;
 pub mod ron;
 pub mod ron_text;
+pub mod sequence;
 #[cfg(feature = "sfx")]
 pub mod sfx;
 pub mod target;

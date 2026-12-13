@@ -333,6 +333,27 @@ turn game or a step in a real-time one; `advance(1)` counts a turn or a step off
 read story variables only: a game that branches on who is there sets a variable for it.
 A game runs several sequences at once with a runner each. ADR-0212 has the details.
 
+A game writes its sequences in files, one a file, named by its id (`sequences/morning.ron`):
+
+```ron
+(
+    steps: [
+        Await(WalkToGate),
+        Dialogue("good_morning"),
+        Wait(2),
+        Do(RingBell),
+        Set(var: "$gate_open", value: "true"),
+    ],
+)
+```
+
+The format `shuyi::assets::sequence::SequenceRon` reads each file, and
+`sequence::check` checks them all at load, with the game's dialogue scenes and story
+declarations, and builds the sequences `run` takes. It names the file and the step's
+line of each problem: a `Run` of a sequence no file has, sequences that run each other in
+a circle, a chain of `Run`s or `If`s more than 16 deep, `Wait(0)`, a scene or a variable
+the game lacks, a value of the wrong type, and a character in a test.
+
 ## A rules crate of their own
 
 A game made with `--template grid` keeps its rules in a crate of their own,

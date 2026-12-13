@@ -43,6 +43,7 @@ use crate::pack::{self, Content, Index, Pack, PackInfo, Packed, Raw};
 use crate::palette::PaletteDef;
 use crate::picture_set::{PictureRules, PictureSetRon};
 use crate::ron::Ron;
+use crate::sequence::SequenceRon;
 use crate::target::TargetProfile;
 use crate::tileset::{TerrainTilesRon, TileRules};
 
@@ -54,6 +55,13 @@ pub const STAMP: &str = "fuzz";
 enum Shot {
     Logo,
     Card(char),
+}
+
+/// A game's own steps, for its event sequences.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+enum Act {
+    Bell,
+    Walk(i8, i8),
 }
 
 /// A game's data table, read with [`Ron`].
@@ -211,6 +219,7 @@ fn register_games(formats: &mut Formats) -> Result<(), RegisterError> {
     formats.register(KeymapRon::<sample::Action>::new())?;
     formats.register(MapText::<u8, NoFeature>::new(MAP_FORMAT, terrain))?;
     formats.register(CinematicRon::<Shot>::new())?;
+    formats.register(SequenceRon::<Act>::new())?;
     formats.register(LangPackRon::new(LIMITS, &NoTokens))?;
     formats.register(Ron::<Table>::new())?;
     formats.register(Json::<Table>::new())?;

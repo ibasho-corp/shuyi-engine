@@ -153,6 +153,10 @@
                 // game builds one by literal, and a field can be added
                 // behind it (2334).
                 "shuyi_assets::font::FontId", "shuyi_assets::font::FontTable",
+                // A format's marker of the game's step type, with one private
+                // field and built by `new`: nothing to add, and no game
+                // builds it by literal (2178).
+                "shuyi_assets::sequence::SequenceRon",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
