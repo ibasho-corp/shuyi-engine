@@ -3,7 +3,7 @@
 
 use core::fmt;
 
-use super::{Delim, EditError, Node};
+use super::{Delim, EditError, Item, Node, key_text};
 use crate::prelude::*;
 
 /// A JSON Pointer (RFC 6901): `""` is the root, `/hero/x` field `x` of
@@ -205,9 +205,7 @@ impl Node {
                 .position(|i| i.field.as_deref() == Some(segment)),
             Kind::Seq => Some(index(segment).ok_or_else(|| Miss::WrongKind(seq_segment(segment)))?)
                 .filter(|i| *i < items.len()),
-            Kind::Map => items
-                .iter()
-                .position(|i| key_matches(i.map_key.as_deref(), segment)),
+            Kind::Map => map_slot(items, segment),
         };
         found.ok_or_else(|| Miss::NoValue {
             depth,
@@ -296,6 +294,43 @@ impl Node {
     }
 }
 
+impl Node {
+    /// `segments` as they name values from here, each written one way: a
+    /// map key as the file writes it (`'#'` for `#`), and a value's own
+    /// name left out. The segments past the first that names nothing stay
+    /// as given.
+    pub(super) fn canonical(&self, segments: &[String]) -> Vec<String> {
+        let mut node = self;
+        let mut named = false;
+        let mut out = Vec::with_capacity(segments.len());
+        for (depth, segment) in segments.iter().enumerate() {
+            let segment = segment.as_str();
+            if !named && node.own_name() == Some(segment) {
+                named = true;
+                continue;
+            }
+            node = node.looked_through().0;
+            if !named && node.own_name() == Some(segment) {
+                named = true;
+                continue;
+            }
+            let Ok(slot) = node.slot(segment, depth) else {
+                out.extend(segments[depth..].iter().cloned());
+                return out;
+            };
+            let item = &node.items()[slot];
+            out.push(match node.kind() {
+                Some(Kind::Map) => item.map_key.clone().unwrap_or_default(),
+                Some(Kind::Seq) => slot.to_string(),
+                _ => segment.to_owned(),
+            });
+            node = &item.value;
+            named = false;
+        }
+        out
+    }
+}
+
 /// A sequence's index: digits only, and no leading zero; `usize::MAX`
 /// past it, which no sequence reaches. `None` if `segment` isn't one.
 fn index(segment: &str) -> Option<usize> {
@@ -324,14 +359,20 @@ pub(super) fn seq_index(segment: &str, len: usize) -> Option<usize> {
     index(segment)
 }
 
-/// Whether a map entry's key (its [`super::key_text`]) matches `segment`:
-/// the key itself (`'#'`, `(1,8)`), or the key with a string's or a
-/// character's quotes taken off (`#`).
-pub(super) fn key_matches(key: Option<&str>, segment: &str) -> bool {
-    let Some(key) = key else {
-        return false;
-    };
-    key == segment || unquoted(key) == Some(segment)
+/// The entry of `items`, a map's, whose key (its [`key_text`]) matches
+/// `segment`: first the key itself, as the segment writes it with or
+/// without spaces (`'#'`, `(1, 8)`); then, if none is, the key with a
+/// string's or a character's quotes taken off (`#`).
+pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
+    let exact = key_text(segment);
+    items
+        .iter()
+        .position(|i| i.map_key.as_deref() == Some(exact.as_str()))
+        .or_else(|| {
+            items
+                .iter()
+                .position(|i| i.map_key.as_deref().and_then(unquoted) == Some(segment))
+        })
 }
 
 /// A string's or a character's text inside its quotes.

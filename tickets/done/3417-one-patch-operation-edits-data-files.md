@@ -393,10 +393,25 @@ Deviations:
 - `add` at the root replaces it (RFC 6902); `-` is refused by `remove`.
 - The tests are in `ron_text/edit/tests.rs` (the edit module's), not
   `ron_text/tests.rs`, which keeps 2244's.
+- **From the review of #904** (CodeRabbit), each a bug fixed with its
+  test: a value is checked by the `ron` crate too (`@` passed this
+  module's tree), so `apply` refuses a text `ron` can't read, as an undo
+  puts its values back; a map key is matched as the segment writes it
+  with or without spaces, an exact key before a quote-stripped one, and
+  in raw and escaped strings; a key that is there, spelled otherwise, is
+  set, not added twice; `+1` is a number; a move into itself is found
+  however its keys are spelled; `/o/Some` is refused by `add` and
+  `remove`, as it names the `Some`; a new item goes after a line break
+  outside a comment; a comment between an item and its comma stays; a
+  map's key that an `add` couldn't write back (`Wall` in a map left
+  empty, `1` beside `"1"`) is undone by a `replace` of the map; and an
+  undo is always checked to name what its edit left, or the edit is
+  refused. The parser records where each item's comma is, which took
+  out a second comment reader.
 
 Follow-ups: 3773
 
-Size: 1,877 counted lines, the ticket's own split taken: the contract
+Size: 2,198 counted lines, the ticket's own split taken: the contract
 operation moved to 3773, and what is left is the pointers, the edits
 and their inverse, finished and tested, which can't land apart (every
 edit reads its place through a pointer, and the inverse is each edit's
@@ -408,6 +423,8 @@ tools call, and no skill names it; the `shuyi-test` skill learns the
 
 Book: updated, *A tool that edits a file* in
 `site/content/learn/book/assets-and-formats.md`.
+
+Behaviour: shuyi-assets: `ron_text::set_field` and `append_to_list` refuse a value the `ron` crate can't read (`@`, `1.2.3`) as `EditError::NotAValue`, where they wrote it into the text; so does `shuyi clip compare`, which calls `set_field`.
 
 No break: only new items, and new variants of the `#[non_exhaustive]`
 `EditError`. `set_field`, `append_to_list` and `parse` are unchanged.

@@ -111,7 +111,15 @@ None.
   to the value, the result is written through 2273's
   `MapText::write_back` and `dialogue::write_scene` (and `remove_scene`
   for a scene that goes), and the inverse ops are computed on the value
-  the same way. The kinds hook for this sits beside `ImportKind::read`
+  the same way. **The value's tree is RON's, not JSON's:** a
+  `GridMap`'s `features` is keyed by `Pos`, a struct, and `serde_json`
+  refuses a non-string object key (`key must be a string`), so the value
+  is never turned into a `serde_json::Value`. It is printed as RON
+  (`ron::to_string`), edited with 3417's `ron_text::apply` (whose map
+  keys read as RON text, `/features/(1,8)`, and whose inverse is checked
+  there), and read back through the kind's format, which refuses what
+  doesn't decode. A test patches a map with one feature at
+  `/features/(1,8)` and at `/name`. The kinds hook for this sits beside `ImportKind::read`
   in `contract/import.rs`, for the engine's map and dialogue kinds and a
   game's (`GameTools::importers`). If 2273 isn't done, a `.map` or
   `.dlg` file is refused as not RON (`SH3004`), and this ticket writes a

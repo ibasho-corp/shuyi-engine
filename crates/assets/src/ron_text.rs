@@ -36,8 +36,9 @@
 //! - in a list `[ ]` or a tuple `( 1, 2 )`, the item at that index (digits
 //!   only, no leading zero);
 //! - in a map `{ }`, the entry whose key matches: its text with the white
-//!   space outside strings taken out (`(1,8)`), with or without a
-//!   string's or a character's quotes (`#` or `'#'`);
+//!   space outside strings taken out, as the segment's is (`(1,8)` or
+//!   `(1, 8)`); or, when no key is that, a string's or a character's with
+//!   its quotes off (`#` for `'#'`);
 //! - a named value with fields (`Won(turn: 3)`): a segment equal to its
 //!   name selects it, and the next segment reads its fields, as
 //!   `/outcome/Won/turn`. Any other segment reads its fields directly, as
@@ -57,27 +58,40 @@
 //! - [`Edit::replace`]: the value's span becomes the new value. One
 //!   reached through a `Some` is replaced inside it, unless the new value
 //!   is `None` or a `Some(…)`: then the `Some` is. The root may be
-//!   replaced. Undone by a `replace` with the old text.
+//!   replaced. Undone by a `replace` with the old text, at the deepest
+//!   pointer that names, after the edit, the value it wrote, or one
+//!   around it (`Some` and all).
 //! - [`Edit::add`]: at a struct's field, the field is set, or added after
 //!   the last field as [`set_field`] adds one. At a list's or a tuple's
 //!   index, the item goes before that index: on a line of its own at its
 //!   neighbours' indentation when that item starts its line, else on the
 //!   line; `-` adds after the last, as [`append_to_list`]. At a map's key,
 //!   the entry is set or added: a new key is written as the segment when
-//!   it is a number, a string, a character or a value in brackets, else
-//!   like the map's other keys (`'#'`, a word, or a string). Undone by a
+//!   it is a number (`+1` too), a string, a character or a value in
+//!   brackets, else like the map's other keys (`'#'`, a word, or a
+//!   string); a key that is there, however spelled, is set. Undone by a
 //!   `remove` where it landed, or a `replace` when it set a value.
 //! - [`Edit::remove`]: the field, item or entry goes, with its comma. When
 //!   it sat alone on its lines, those lines go too (and a `//` comment
-//!   after it on its last line); the comment lines above it stay. The root
-//!   can't be removed. Undone by an `add` of the removed value.
+//!   after it on its last line); the comment lines above it, and one
+//!   between it and its comma, stay. The root can't be removed. Undone by
+//!   an `add` of the removed value; or, when an `add` there wouldn't write
+//!   a map's key back as it was (`Wall` in a map left empty, `1` beside a
+//!   `"1"`), by a `replace` of the map.
 //! - [`Edit::move_to`]: a `remove` at `from`, then an `add` of its value
-//!   at `path`, read after the removal. `from` may not hold `path`.
-//!   Undone by a `move_to` back.
+//!   at `path`, read after the removal. `from` may not hold `path`, as the
+//!   text names them (`/#/0` holds `/'#'/0/1`). Undone by a `move_to`
+//!   back, or by the undo of each half.
 //!
-//! New lines end as the text's first line does. `replace` edits undo to
-//! the same bytes; the others undo to a text that reads as the same value,
-//! as a field added back goes last.
+//! A segment `Some`, or a value's own name, names the value itself for
+//! `add` and `remove` too, so neither takes it: `/hp/Some` is no field.
+//!
+//! Every value is checked to be one RON value the `ron` crate reads too
+//! (`@` isn't), and `apply` refuses a text it can't read: an undo puts the
+//! text's own values back. New lines end as the text's first line does.
+//! `replace` edits undo to the same bytes; the others undo to a text that
+//! reads as the same value, as a field added back goes last. An edit whose
+//! undo couldn't be checked to name what it left is refused.
 //!
 //! ```
 //! use shuyi_assets::ron_text::{Edit, Pointer, apply};
@@ -264,6 +278,8 @@ pub struct Item {
     /// out ([`key_text`]).
     map_key: Option<String>,
     value: Node,
+    /// Where the comma after it is, if one is.
+    comma: Option<usize>,
 }
 
 impl Item {
@@ -745,11 +761,15 @@ impl<'a> Parser<'a> {
                 field,
                 map_key,
                 value,
+                comma: None,
             });
             trailing_comma = false;
             self.trivia()?;
             match self.peek() {
                 Some(b',') => {
+                    if let Some(item) = items.last_mut() {
+                        item.comma = Some(self.at);
+                    }
                     self.advance(1);
                     trailing_comma = true;
                 }
@@ -824,7 +844,8 @@ pub fn indent_at(text: &str, at: usize) -> String {
 }
 
 /// `piece` checked to be one RON value and nothing else, its spaces at
-/// either end trimmed.
+/// either end trimmed: one value of this module's tree, which the `ron`
+/// crate reads too (so `@` or `1.2.3` is none).
 fn one_value(piece: &str) -> Result<&str, EditError> {
     let piece = piece.trim();
     let mut parser = Parser::new(piece);
@@ -834,37 +855,89 @@ fn one_value(piece: &str) -> Result<&str, EditError> {
         let message = "more than one value".to_owned();
         return Err(EditError::NotAValue(ParseError::new(piece, at, message)));
     }
+    read_by_ron(piece).map_err(EditError::NotAValue)?;
     Ok(piece)
 }
 
-/// A map key's text with the white space outside its strings and
-/// characters taken out: `(1, 8)` is `(1,8)`, `"a b"` stays `"a b"`.
+/// Whether the `ron` crate reads `text` as a value: a text this module's
+/// tree reads may still be none (`@`, `1.2.3`, `*/`).
+fn read_by_ron(text: &str) -> Result<(), ParseError> {
+    let Err(e) = ::ron::from_str::<::ron::Value>(text) else {
+        return Ok(());
+    };
+    let at = e.span.start;
+    let line_start = text
+        .split_inclusive('\n')
+        .take(at.line.saturating_sub(1))
+        .map(str::len)
+        .sum::<usize>();
+    let offset = text[line_start..]
+        .char_indices()
+        .nth(at.col.saturating_sub(1))
+        .map_or(text.len(), |(i, _)| line_start + i);
+    Err(ParseError::new(text, offset, e.code.to_string()))
+}
+
+/// A map key's text with the spaces and comments outside its strings and
+/// characters taken out: `(1, 8)` is `(1,8)`; `"a b"` and `r#"a" b"#`
+/// stay as they are.
 fn key_text(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
-    let mut quote: Option<char> = None;
-    let mut escaped = false;
-    for c in key.chars() {
-        match quote {
-            Some(q) => {
-                if escaped {
-                    escaped = false;
-                } else if c == '\\' {
-                    escaped = true;
-                } else if c == q {
-                    quote = None;
-                }
-                out.push(c);
+    let mut parser = Parser::new(key);
+    for _ in parser.steps() {
+        let start = parser.at;
+        let word_before = out
+            .chars()
+            .last()
+            .is_some_and(|c| c.is_alphanumeric() || c == '_');
+        let (read, keep) = match (parser.peek(), parser.peek_at(1)) {
+            (None, _) => break,
+            (Some(b), _) if b.is_ascii_whitespace() => (parser.trivia(), false),
+            (Some(b'/'), Some(b'/' | b'*')) => (parser.trivia(), false),
+            (Some(b'"'), _) => (parser.string(), true),
+            (Some(b'\''), _) => (parser.char_literal(), true),
+            (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),
+            (Some(b'b'), Some(b'"')) if !word_before => {
+                parser.advance(1);
+                (parser.string(), true)
             }
-            None if c.is_whitespace() => {}
-            None => {
-                if c == '"' || c == '\'' {
-                    quote = Some(c);
-                }
-                out.push(c);
+            _ => {
+                let width = key[start..].chars().next().map_or(1, char::len_utf8);
+                parser.advance(width);
+                (Ok(()), true)
             }
+        };
+        let end = if read.is_ok() { parser.at } else { key.len() };
+        if keep {
+            out.push_str(&key[start..end]);
+        }
+        if read.is_err() {
+            break;
         }
     }
     out
+}
+
+/// The first place after a line break between `from` and `to`, outside
+/// comments: where a new line can go.
+fn line_break(text: &str, from: usize, to: usize) -> Option<usize> {
+    let mut parser = Parser::new(text);
+    parser.at = from;
+    for _ in parser.steps() {
+        if parser.at >= to {
+            return None;
+        }
+        match (parser.peek(), parser.peek_at(1)) {
+            (Some(b'\n'), _) => return Some(parser.at + 1),
+            (Some(b'/'), Some(b'*')) => parser.block_comment().ok()?,
+            (Some(b'/'), Some(b'/')) => {
+                let rest = &text[parser.at..];
+                parser.advance(rest.find('\n').unwrap_or(rest.len()));
+            }
+            _ => parser.advance(1),
+        }
+    }
+    None
 }
 
 /// The line ending the text's first line ends with: `\r\n` or `\n`.

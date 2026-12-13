@@ -66,6 +66,7 @@ fn each_segment_reads_a_field_an_item_or_an_entry() {
     assert_eq!(read(text, "/legend/'#'"), Some("Wall"));
     assert_eq!(read(text, "/legend/door"), Some("Door"));
     assert_eq!(read(text, "/legend/(1,8)"), Some("Sign"));
+    assert_eq!(read(text, "/legend/(1, 8)"), Some("Sign"));
     assert_eq!(read(text, "/s/hp"), Some("3"));
     // Not an index: a leading zero, a sign, past the end.
     for missing in [
@@ -73,7 +74,7 @@ fn each_segment_reads_a_field_an_item_or_an_entry() {
         "/levels/-",
         "/levels/+1",
         "/levels/2",
-        "/legend/(1, 8)",
+        "/legend/(1,9)",
     ] {
         assert_eq!(read(text, missing), None, "{missing}");
     }
@@ -142,8 +143,8 @@ fn some_names_the_some_itself_and_an_undo_finds_what_was_written() {
         ("/hp", "Some(7)", "/hp/Some"),
         ("/outcome/Won", "Lost(turn: 1)", "/outcome"),
         // A `Some(…)` in a `Some`: no pointer names the inner one, so the
-        // undo is the value above it that one names, here the root.
-        ("/outcome/Won", "Some(Lost)", ""),
+        // undo puts back the value above it, `Some` and all.
+        ("/outcome/Won", "Some(Lost)", "/outcome"),
     ] {
         let applied = undoes(text, &[Edit::replace(at(pointer), value)]);
         assert_eq!(applied.inverse.len(), 1);
@@ -467,6 +468,172 @@ fn set_entry_and_remove_entry_edit_a_map_by_its_keys_text() {
             .unwrap()
             .contains("\"ab\": 2")
     );
+}
+
+#[test]
+fn a_map_key_keeps_the_spaces_and_quotes_in_its_strings() {
+    let text = "{r#\"a\" b\"#: 1, r#\"a\"b\"#: 2, \"c\\\" d\": 3, \"'x'\": 4, 'x': 5}";
+    assert_eq!(read(text, "/r#\"a\" b\"#"), Some("1"));
+    assert_eq!(read(text, "/r#\"a\"b\"#"), Some("2"));
+    assert_eq!(read(text, "/\"c\\\" d\""), Some("3"));
+    // A key as written wins over one whose quotes come off to it.
+    assert_eq!(read(text, "/'x'"), Some("5"));
+    assert_eq!(read(text, "/x"), Some("5"));
+    let out = set_entry(text, &[], "r#\"a\"b\"#", "9").unwrap();
+    assert!(out.contains("r#\"a\" b\"#: 1, r#\"a\"b\"#: 9"), "{out}");
+    // A word with an `r` or a `b` before a string is no raw or byte string.
+    assert_eq!(
+        set_entry("{(br, \"x\"): 1}", &[], "(br,\"x\")", "2").unwrap(),
+        "{(br, \"x\"): 2}"
+    );
+}
+
+#[test]
+fn a_value_the_ron_crate_cant_read_is_refused() {
+    let text = "(a: 1, l: [1])";
+    for bad in ["@", "1.2.3", "a b"] {
+        let e = one(text, Edit::replace(at("/a"), bad)).unwrap_err();
+        assert!(
+            matches!(&e, EditError::AtEdit { error, .. } if matches!(**error, EditError::NotAValue(_))),
+            "{bad}: {e:?}"
+        );
+        assert!(matches!(
+            set_entry("{}", &[], "\"a\"", bad),
+            Err(EditError::NotAValue(_))
+        ));
+        assert!(matches!(
+            crate::ron_text::set_field(text, &[], "a", bad),
+            Err(EditError::NotAValue(_))
+        ));
+        assert!(matches!(
+            crate::ron_text::append_to_list(text, &["l"], bad),
+            Err(EditError::NotAValue(_))
+        ));
+    }
+    for good in [
+        "Sign(\"hi\")",
+        "Won(turn: 3)",
+        "Wall",
+        "'#'",
+        "b\"x\"",
+        "r#\"a\"#",
+        "+1",
+        "()",
+    ] {
+        assert!(one(text, Edit::replace(at("/a"), good)).is_ok(), "{good}");
+    }
+    // A text only this module's tree reads is no text to edit.
+    assert!(matches!(apply("*/", &[]), Err(EditError::Parse(_))));
+    let Err(EditError::Parse(e)) = apply("(\n  a: @,\n)", &[]) else {
+        panic!("not a Parse");
+    };
+    assert_eq!(e.line_column().0, 2);
+}
+
+#[test]
+fn a_move_into_itself_is_refused_however_its_keys_are_spelled() {
+    let text = "{'#': [[1], [2]]}";
+    for (from, path) in [("/#/0", "/'#'/0/0"), ("/'#'", "/#/0"), ("/#/0", "/#/0/-")] {
+        let e = one(text, Edit::move_to(at(from), at(path))).unwrap_err();
+        assert!(
+            e.to_string().contains("a value can't move into itself"),
+            "{from} {path}: {e}"
+        );
+    }
+    // Into its neighbour, read after it went, is no move into itself.
+    let applied = undoes(text, &[Edit::move_to(at("/#/1"), at("/'#'/0/0"))]);
+    assert_eq!(applied.text, "{'#': [[[2], 1]]}");
+}
+
+#[test]
+fn some_as_a_last_segment_names_the_wrapper_for_add_and_remove_too() {
+    let text = "(o: Some((Some: 1, a: 2)))";
+    assert_eq!(read(text, "/o/Some"), Some("Some((Some: 1, a: 2))"));
+    for edit in [Edit::remove(at("/o/Some")), Edit::add(at("/o/Some"), "3")] {
+        let e = one(text, edit).unwrap_err().to_string();
+        assert!(e.contains("`Some` names the value itself"), "{e}");
+    }
+    let applied = undoes(text, &[Edit::remove(at("/o/Some/Some"))]);
+    assert_eq!(applied.text, "(o: Some((a: 2)))");
+    // A `Some(…)` in a `Some` at the root: the undo puts the root back.
+    let text = "Some(Won(turn: 3))";
+    let applied = undoes(text, &[Edit::replace(at("/Won"), "Some(Lost)")]);
+    assert_eq!(applied.text, "Some(Some(Lost))");
+    assert_eq!(applied.inverse, [Edit::replace(at(""), text)]);
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+}
+
+#[test]
+fn a_map_key_is_found_and_put_back_as_the_file_wrote_it() {
+    // Spelled with spaces, the key that is there is set.
+    let applied = undoes("{(1,8): 1}", &[Edit::add(at("/(1, 8)"), "2")]);
+    assert_eq!(applied.text, "{(1,8): 2}");
+    assert_eq!(applied.inverse, [Edit::replace(at("/(1, 8)"), "1")]);
+    // A signed number is a number.
+    assert_eq!(
+        one("{0: 1}", Edit::add(at("/+1"), "2")).unwrap().text,
+        "{0: 1, +1: 2}"
+    );
+    // An enum's key in a map left empty, and a number beside its string:
+    // an `add` couldn't write them back, so the undo puts the map back.
+    for (text, pointer, out) in [
+        ("(m: {Wall: 1})", "/m/Wall", "(m: {})"),
+        ("{1: a, \"1\": b}", "/1", "{\"1\": b}"),
+    ] {
+        let applied = undoes(text, &[Edit::remove(at(pointer))]);
+        assert_eq!(applied.text, out);
+        assert!(
+            matches!(&applied.inverse[..], [Edit::Replace { .. }]),
+            "{:?}",
+            applied.inverse
+        );
+        assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+        let moved = undoes(text, &[Edit::move_to(at(pointer), at("/zz"))]);
+        assert_eq!(moved.inverse.len(), 2, "{:?}", moved.inverse);
+    }
+}
+
+#[test]
+fn comments_stay_where_an_edit_finds_them() {
+    // A new item goes after the line the comma ends, not in a comment.
+    let text = "[\n  1, /* note\n  */\n  2\n]";
+    let applied = undoes(text, &[Edit::add(at("/1"), "9")]);
+    assert_eq!(applied.text, "[\n  1, /* note\n  */\n  9,\n  2\n]");
+    assert_eq!(applied.inverse, [Edit::remove(at("/1"))]);
+    let text = "[\n  1, // a /* b\n  2\n]";
+    assert_eq!(
+        one(text, Edit::add(at("/1"), "9")).unwrap().text,
+        "[\n  1, // a /* b\n  9,\n  2\n]"
+    );
+    // A comment between an item and its comma stays.
+    let applied = undoes("[1\n  /* keep */\n  , 2]", &[Edit::remove(at("/0"))]);
+    assert_eq!(applied.text, "[\n  /* keep */\n   2]");
+    let applied = undoes("[1, 2 /* keep */ ,\n]", &[Edit::remove(at("/1"))]);
+    assert_eq!(applied.text, "[1,  /* keep */ \n]");
+}
+
+#[test]
+fn edits_at_the_edges_of_where_they_fit() {
+    let e = one("(l: [1, 2, 3])", Edit::add(at("/l/5"), "4")).unwrap_err();
+    let EditError::AtEdit { error, .. } = &e else {
+        panic!("{e:?}");
+    };
+    assert_eq!(error.to_string(), "no value at `/l/5`: `/l` has 3 items");
+    assert_eq!(
+        one("(a: 1)", Edit::add(at("/_a"), "2")).unwrap().text,
+        "(a: 1, _a: 2)"
+    );
+    // Across lines, but the item shares its line: on that line.
+    assert_eq!(
+        one("[a, b,\n c]", Edit::add(at("/1"), "x")).unwrap().text,
+        "[a, x, b,\n c]"
+    );
+    // The only item, with a trailing comma, and spaces before it.
+    assert_eq!(
+        one("(  a: 1, )", Edit::remove(at("/a"))).unwrap().text,
+        "(  )"
+    );
+    assert_eq!(one("[a,  b]", Edit::remove(at("/1"))).unwrap().text, "[a]");
 }
 
 /// A text with a list, a map, a struct, a tuple and an option, across

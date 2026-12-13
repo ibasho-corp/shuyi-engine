@@ -111,11 +111,14 @@ pub struct Applied {
 ///
 /// # Errors
 ///
-/// [`EditError::Parse`] if `text` isn't RON; otherwise
+/// [`EditError::Parse`] if `text` isn't RON (for this module's tree or for
+/// the `ron` crate); otherwise
 /// [`EditError::AtEdit`], with the index of the first edit that failed and
 /// why. No edit is kept.
 pub fn apply(text: &str, edits: &[Edit]) -> Result<Applied, EditError> {
     parse(text).map_err(EditError::Parse)?;
+    // Every value an undo puts back is the text's: it must read as one.
+    super::read_by_ron(text).map_err(EditError::Parse)?;
     let at = |index: usize| {
         move |error: EditError| EditError::AtEdit {
             index,
@@ -151,11 +154,17 @@ fn apply_one(text: &str, edit: &Edit) -> Result<(String, Vec<Edit>), EditError> 
         }
         Edit::Remove { path } => {
             let removed = remove(text, path)?;
-            let inverse = Edit::add(removed.path, removed.value);
-            Ok((removed.text, vec![inverse]))
+            Ok((removed.text, vec![removed.undo]))
         }
         Edit::Move { from, path } => {
-            if from.is_proper_prefix_of(path) {
+            // Each pointer as it names values in the text before the move,
+            // so two spellings of one key (`#`, `'#'`) are one.
+            let root = parse(text).map_err(EditError::Parse)?;
+            let (source, target) = (
+                Pointer::of(root.canonical(from.segments())),
+                Pointer::of(root.canonical(path.segments())),
+            );
+            if source.is_proper_prefix_of(&target) {
                 return Err(EditError::WrongKind {
                     pointer: from.to_string(),
                     message: format!("holds `{path}`: a value can't move into itself"),
@@ -163,9 +172,11 @@ fn apply_one(text: &str, edit: &Edit) -> Result<(String, Vec<Edit>), EditError> 
             }
             let removed = remove(text, from)?;
             let (text, added) = add(&removed.text, path, &removed.value)?;
-            let inverse = match added {
-                AddUndo::Remove(landed) => vec![Edit::move_to(landed, removed.path)],
-                AddUndo::Replace(edit) => vec![edit, Edit::add(removed.path, removed.value)],
+            let inverse = match (added, removed.undo) {
+                (AddUndo::Remove(landed), Edit::Add { path: back, .. }) => {
+                    vec![Edit::move_to(landed, back)]
+                }
+                (added, undo) => vec![added.into_edit(), undo],
             };
             Ok((text, inverse))
         }
@@ -197,37 +208,58 @@ fn replace(text: &str, path: &Pointer, value: &str) -> Result<(String, Edit), Ed
         back.push("Some".to_owned());
     }
     let new = splice_range(text, span.clone(), value);
-    let undo = undo_of(text, &new, path, Pointer::of(back), &span);
+    let old = &text[span.clone()];
+    let back = Pointer::of(back);
+    let undo = if lands_on(&new, &back, old) == Some(grown(text, &new, &span)) {
+        Edit::replace(back, old)
+    } else {
+        let above = &path.segments()[..path.segments().len().saturating_sub(1)];
+        restore(text, &new, above, &span).ok_or_else(|| unundoable(path))?
+    };
     Ok((new, undo))
 }
 
-/// The `replace` that turns `new` back into `old`, which differ in
-/// `replaced` (`old`'s bytes), the value `path` named: at `back` with the
-/// old value's text when that names the value written, else at the
-/// nearest value above it that names, in `new`, what it held in `old`.
-fn undo_of(old: &str, new: &str, path: &Pointer, back: Pointer, replaced: &Range<usize>) -> Edit {
-    // A span of `old` that holds `replaced`, as it is in `new`.
-    let grown = |span: &Range<usize>| span.start..span.end + new.len() - old.len();
-    let value = &old[replaced.clone()];
-    if lands_on(new, &back, value) == Some(grown(replaced)) {
-        return Edit::replace(back, value);
+/// The error for an edit no pointer can undo.
+fn unundoable(path: &Pointer) -> EditError {
+    EditError::WrongKind {
+        pointer: path.to_string(),
+        message: "no pointer names what this edit leaves, so it couldn't be undone".to_owned(),
     }
-    if let Ok(root) = parse(old) {
-        for depth in (0..path.segments().len()).rev() {
-            let prefix = &path.segments()[..depth];
-            let Ok(reached) = root.walk(prefix) else {
+}
+
+/// `span`, a span of `old` that holds what changed, as it is in `new`.
+fn grown(old: &str, new: &str, span: &Range<usize>) -> Range<usize> {
+    span.start..span.end + new.len() - old.len()
+}
+
+/// The `replace` that turns `new` back into `old`, which differ only in
+/// `changed` (`old`'s bytes): at the deepest pointer of `segments`'
+/// prefixes that names, in `new`, a value whose text in `old` holds
+/// `changed`, by that text; at the prefix itself, or by its `Some`.
+/// `None` if none does: then the undo couldn't be checked.
+fn restore(old: &str, new: &str, segments: &[String], changed: &Range<usize>) -> Option<Edit> {
+    let root = parse(old).ok()?;
+    for depth in (0..=segments.len()).rev() {
+        let prefix = &segments[..depth];
+        let Ok(reached) = root.walk(prefix) else {
+            continue;
+        };
+        let mut by_some = prefix.to_vec();
+        by_some.push("Some".to_owned());
+        for node in [Some(reached.node), reached.some].into_iter().flatten() {
+            let span = node.span();
+            if span.start > changed.start || changed.end > span.end {
                 continue;
-            };
-            let span = reached.node.span();
+            }
             let held = &old[span.clone()];
-            let pointer = Pointer::of(prefix.to_vec());
-            let holds = span.start <= replaced.start && replaced.end <= span.end;
-            if holds && lands_on(new, &pointer, held) == Some(grown(&span)) {
-                return Edit::replace(pointer, held);
+            for pointer in [Pointer::of(prefix.to_vec()), Pointer::of(by_some.clone())] {
+                if lands_on(new, &pointer, held) == Some(grown(old, new, &span)) {
+                    return Some(Edit::replace(pointer, held));
+                }
             }
         }
     }
-    Edit::replace(back, value)
+    None
 }
 
 /// The span a `replace` at `path` by `value` would take in `text`.
@@ -282,7 +314,11 @@ fn parent<'a>(root: &'a Node, path: &'a Pointer) -> Result<Parent<'a>, EditError
     };
     let reached = root.walk(before).map_err(|miss| miss.into_error(path))?;
     let node = reached.node.looked_through().0;
-    if !reached.named && node.own_name() == Some(last.as_str()) {
+    // As the walk reads a last segment: a value's own name, or `Some` for
+    // the `Some(…)` looked through, names the value itself.
+    let own = node.own_name() == Some(last.as_str())
+        || (last == "Some" && (reached.some.is_some() || reached.node.own_name() == Some("Some")));
+    if !reached.named && own {
         return Err(EditError::WrongKind {
             pointer: path.to_string(),
             message: format!("`{last}` names the value itself, not a field, an item or an entry"),
@@ -354,6 +390,11 @@ fn add(text: &str, path: &Pointer, value: &str) -> Result<(String, AddUndo), Edi
             }
             let key = new_key(text, container, last);
             let landed = path.with_last(key_text(&key));
+            if node.slot(&key_text(&key), 0).is_ok() {
+                // The key the segment writes is there, spelled otherwise.
+                let (text, undo) = replace(text, &landed, value)?;
+                return Ok((text, AddUndo::Replace(undo)));
+            }
             Ok((
                 add_last(text, container, &format!("{key}: {value}")),
                 AddUndo::Remove(landed),
@@ -373,7 +414,7 @@ fn is_name(name: &str) -> bool {
 
 /// The RON text of a new map key named by `segment`.
 ///
-/// A segment that is a number, a string, a character or a value in
+/// A segment that is a number (`+1` too), a string, a character or a value in
 /// brackets is the key as written. Otherwise it is written like the map's
 /// keys: a character (`'#'`) when they are characters and it is one, a
 /// word when they are words and it is one, else a string (`"#"`).
@@ -381,7 +422,7 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
     let literal = segment
         .bytes()
         .next()
-        .is_some_and(|b| b.is_ascii_digit() || b"-\"'([{".contains(&b));
+        .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b));
     if literal && one_value(segment) == Ok(segment) {
         return segment.to_owned();
     }
@@ -420,9 +461,7 @@ fn insert_before(text: &str, container: &Container, index: usize, value: &str) -
     let multiline = text[container.open()..container.close()].contains('\n');
     if multiline && starts_its_line(text, start) {
         let eol = line_ending(text);
-        let at = text[item.lead()..start]
-            .find('\n')
-            .map_or(line_start(text, start), |i| item.lead() + i + 1);
+        let at = super::line_break(text, item.lead(), start).unwrap_or(line_start(text, start));
         let indent = indent_at(text, start);
         splice(text, vec![(at, format!("{indent}{value},{eol}"))])
     } else {
@@ -448,8 +487,9 @@ struct Removed {
     text: String,
     /// The removed value's text.
     value: String,
-    /// The path that adds it back: the map key written as the file had it.
-    path: Pointer,
+    /// What undoes it: an `add` where it was, or, when an `add` there
+    /// wouldn't write its map key back as it was, a `replace` above it.
+    undo: Edit,
 }
 
 /// The field, item or entry at `path` removed.
@@ -478,56 +518,44 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
         .map_err(|miss| miss.into_error(path))?;
     let item = &container.items()[index];
     let value = text[item.value().span()].to_owned();
+    let cuts = removal(text, container, index);
+    let new = cut(text, &cuts);
     let back = match kind {
         Kind::Map => path.with_last(item.map_key.clone().unwrap_or_default()),
         Kind::Seq => path.with_last(index.to_string()),
         Kind::Struct => path.clone(),
     };
+    let undo = if kind != Kind::Map || adds_back_key(&new, &back, item.map_key.as_deref()) {
+        Edit::add(back, value.clone())
+    } else {
+        let changed = cuts[0].start.min(cuts[1].start)..cuts[1].end;
+        let above = &path.segments()[..path.segments().len() - 1];
+        restore(text, &new, above, &changed).ok_or_else(|| unundoable(path))?
+    };
     Ok(Removed {
-        text: cut(text, &removal(text, container, index)),
+        text: new,
         value,
-        path: back,
+        undo,
     })
 }
 
-/// Past spaces and comments from `at`.
-fn skip_trivia(text: &str, at: usize) -> usize {
-    let mut at = at;
-    loop {
-        let rest = &text[at..];
-        let trimmed = rest.trim_start();
-        at += rest.len() - trimmed.len();
-        if trimmed.starts_with("//") {
-            at += trimmed.find('\n').unwrap_or(trimmed.len());
-        } else if trimmed.starts_with("/*") {
-            at += block_end(trimmed);
-        } else {
-            return at;
-        }
-    }
-}
-
-/// The length of the nested `/* … */` comment `text` starts with.
-fn block_end(text: &str) -> usize {
-    let bytes = text.as_bytes();
-    let (mut depth, mut i) = (0usize, 0);
-    while i + 1 < bytes.len() {
-        match (bytes[i], bytes[i + 1]) {
-            (b'/', b'*') => {
-                depth += 1;
-                i += 2;
-            }
-            (b'*', b'/') => {
-                depth -= 1;
-                i += 2;
-                if depth == 0 {
-                    return i;
-                }
-            }
-            _ => i += 1,
-        }
-    }
-    text.len()
+/// Whether an `add` at `back` in `text` would write a new entry keyed as
+/// `key` (a [`key_text`]) was: no entry there matches, and the key it
+/// writes reads as `key`.
+fn adds_back_key(text: &str, back: &Pointer, key: Option<&str>) -> bool {
+    let Ok(root) = parse(text) else {
+        return false;
+    };
+    let Ok(Parent {
+        node,
+        container,
+        last,
+        ..
+    }) = parent(&root, back)
+    else {
+        return false;
+    };
+    node.slot(last, 0).is_err() && Some(key_text(&new_key(text, container, last)).as_str()) == key
 }
 
 /// The byte ranges that take item `index` out of `container`, in order
@@ -535,6 +563,7 @@ fn block_end(text: &str) -> usize {
 ///
 /// - Alone on its lines (only spaces before it on its first line; only
 ///   spaces or a `//` comment after its comma on its last): those lines.
+/// - With a comment between it and its comma: it, and the comma, apart.
 /// - With a comma after it: it, the comma and the spaces after; the
 ///   spaces before instead when it is the last, `(a: 1, b: 2,)`.
 /// - The last item, with no comma after: the comma before it, and it with
@@ -543,8 +572,12 @@ fn removal(text: &str, container: &Container, index: usize) -> [Range<usize>; 2]
     let items = container.items();
     let item = &items[index];
     let (start, end) = (item.span().start, item.span().end);
-    let after = skip_trivia(text, end);
-    let comma = (text.as_bytes().get(after) == Some(&b',')).then_some(after);
+    let comma = item.comma;
+    if let Some(comma) = comma
+        && !text[end..comma].trim().is_empty()
+    {
+        return [start..end, comma..comma + 1];
+    }
     let tail = comma.map_or(end, |c| c + 1);
     let line_end = text[tail..].find('\n').map(|i| tail + i + 1);
     if let Some(line_end) = line_end
@@ -570,12 +603,9 @@ fn removal(text: &str, container: &Container, index: usize) -> [Range<usize>; 2]
             .count();
         return [0..0, start..comma + 1 + after];
     }
-    match index.checked_sub(1).map(|i| &items[i]) {
-        Some(before) => {
-            let before_comma = skip_trivia(text, before.span().end);
-            let from = (start - spaces).max(before_comma + 1);
-            [before_comma..before_comma + 1, from..end]
-        }
+    match index.checked_sub(1).and_then(|i| items[i].comma) {
+        // The spaces before it stop at that comma, or at a comment after it.
+        Some(before_comma) => [before_comma..before_comma + 1, start - spaces..end],
         None => [0..0, start..end],
     }
 }
