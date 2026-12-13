@@ -268,17 +268,17 @@ Deviations:
   its name (`SHUYI.RON`); whether a file is RON is asked of the `ron`
   crate, which reads raw names (`r#type`) and stops at 128 levels of
   nesting. `ron_text`'s own parser has no such limit and runs out of
-  stack on a text nested 100,000 deep, so `patch` reads the file and each
-  op's value with `ron` before `ron_text` sees them. The limit in
+  stack on a text nested 100,000 deep, so `patch` refuses a file or an
+  op's value that `ron` doesn't read before `ron_text` sees it. The limit in
   `ron_text` itself, for its other callers, is 3818.
 
 Follow-ups: 3783, 3818
 
-Size: 1,990 counted lines, not split further: the `.map`/`.dlg` path,
+Size: 1,993 counted lines, not split further: the `.map`/`.dlg` path,
 the ticket's split point, moved to 3783; what is left is one operation
 that can't land in parts (an `Op` without its CLI and MCP wiring, its
 schemas or its section of `docs/contract.md` fails the contract's tests),
-the review's fixes guard its one write, and 824 of the lines are tests.
+the review's fixes guard its one write, and 828 of the lines are tests.
 
 Behaviour: shuyi-cli: `shuyi mcp`'s `tools/list` lists each tool's input
 and output schema without its top's `$schema` and `title` (the schema

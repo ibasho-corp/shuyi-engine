@@ -583,7 +583,11 @@ fn deep_nesting_is_refused_before_it_is_parsed_and_raw_names_are_ron() {
     fs::write(dir.join("tuning.ron"), "(x: 1)").unwrap();
     let answer = run(&dir, "tuning.ron", vec![replace("/x", &deep)], None);
     assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
-    assert!(answer.error.unwrap().contains("nested deeper"));
+    assert!(answer.error.unwrap().contains("its value is not RON"));
+    // A value `ron` stops reading early for another reason is refused too.
+    let early = format!("[1u999, {deep}]");
+    let answer = run(&dir, "tuning.ron", vec![replace("/x", &early)], None);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
     // A raw identifier is RON: its text is given.
     fs::write(dir.join("raw.ron"), "(r#type: 1)").unwrap();
     let mut input = PatchInput::new("raw.ron", Vec::new());

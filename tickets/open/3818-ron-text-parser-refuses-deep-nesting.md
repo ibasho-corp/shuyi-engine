@@ -17,7 +17,7 @@ completed:
 
 Found by CodeRabbit's review of 3773 (PR #919). `shuyi_assets::ron_text`
 (2244, 3417) has its own comment-keeping parser, `ron_text::parse`. It
-recurses once per level of nesting with no limit (`parse_value` and the
+recurses once per level of nesting with no limit (`Parser::value` and the
 container parser in `crates/assets/src/ron_text.rs`). A text nested
 100,000 deep, such as `[[[[…]]]]`, runs the thread out of stack and
 aborts the process.
@@ -33,7 +33,7 @@ every caller of `ron_text` parses the text before `ron` does:
 - `shuyi new`'s template merge (`template/ron_merge.rs`, through `parse`).
 
 3773's `patch` guards its own calls: it reads the file, and each op's
-value, with `ron` first, and refuses what passes `ron`'s limit
+value, with `ron` first, and refuses what `ron` doesn't read
 (`crates/cli/src/contract/patch.rs`, `applied`). That guard covers one
 caller only.
 

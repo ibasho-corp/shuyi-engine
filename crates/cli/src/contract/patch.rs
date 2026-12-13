@@ -469,15 +469,14 @@ fn applied(input: &PatchInput, bytes: &[u8]) -> Result<ron_text::Applied, Refusa
         .map_err(|e| fail(codes::FILE, format!("{}: not RON: {e}", input.file)))?;
     let mut edits = Vec::with_capacity(input.ops.len());
     for (index, op) in input.ops.iter().enumerate() {
-        let too_deep = op.value.as_deref().is_some_and(|value| {
-            ::ron::from_str::<::ron::Value>(value)
-                .is_err_and(|e| e.code == ::ron::Error::ExceededRecursionLimit)
-        });
-        if too_deep {
-            return Err(fail(
-                codes::WRONG_ARGUMENTS,
-                format!("op {index}: its value is nested deeper than RON reads"),
-            ));
+        // Each value too: one `ron` can't read never reaches `ron_text`.
+        if let Some(value) = op.value.as_deref() {
+            ::ron::from_str::<::ron::Value>(value).map_err(|e| {
+                fail(
+                    codes::WRONG_ARGUMENTS,
+                    format!("op {index}: its value is not RON: {e}"),
+                )
+            })?;
         }
         let edit = op
             .edit()
