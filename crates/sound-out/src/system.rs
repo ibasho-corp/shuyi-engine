@@ -515,13 +515,42 @@ fn is_default(host: &cpal::Host, device: &cpal::Device) -> bool {
         .is_some_and(|now| same_endpoint(&now, device))
 }
 
+/// A stream as the output starts and holds it: CPAL's with its device, or a test's.
+trait Paused {
+    /// What the next stream is compared with once this one is gone.
+    type Device;
+    fn play(&self) -> Result<(), OutputError>;
+    fn pause(&self);
+    fn into_device(self) -> Self::Device;
+}
+
+impl Paused for Playing {
+    type Device = cpal::Device;
+
+    fn play(&self) -> Result<(), OutputError> {
+        self.0.play().map_err(|e| device_error(&e))
+    }
+
+    fn pause(&self) {
+        // A device that can't pause is one whose voices the player holds.
+        let _ = self.0.pause();
+    }
+
+    fn into_device(self) -> cpal::Device {
+        self.1
+    }
+}
+
 /// The output held, or let go: `playing`'s stream with it.
-fn hold(playing: Option<&Playing>, on: bool, stall: &mut Stall, stats: &Stats) {
+fn hold<P: Paused>(playing: Option<&P>, on: bool, stall: &mut Stall, stats: &Stats) {
     // Before the stream starts again: a callback that comes as it does is its first.
     let calls = stats.callbacks.load(Ordering::Relaxed);
-    if let Some((stream, _)) = playing {
-        // A device that can't pause is one whose voices the player holds.
-        let _ = if on { stream.pause() } else { stream.play() };
+    if let Some(stream) = playing {
+        if on {
+            stream.pause();
+        } else {
+            let _ = stream.play();
+        }
     }
     if !on {
         stall.resumed(calls, Instant::now());
@@ -533,25 +562,24 @@ fn hold(playing: Option<&Playing>, on: bool, stall: &mut Stall, stats: &Stats) {
 /// compared with: why goes in what the last build says, and, while none of the
 /// output's streams has played (`ever`), is told its owner once, as a first stream
 /// that didn't open.
-fn first_play(
-    current: &mut Option<Playing>,
+fn first_play<P: Paused>(
+    current: &mut Option<P>,
     ever: &mut bool,
     stats: &Stats,
-) -> Option<cpal::Device> {
-    let (stream, _) = current.as_ref()?;
+) -> Option<P::Device> {
+    let stream = current.as_ref()?;
     match stream.play() {
         Ok(()) => {
             *ever = true;
             None
         }
         Err(refused) => {
-            let refused = device_error(&refused);
             let mut said = stats.rebuilt.lock().unwrap_or_else(PoisonError::into_inner);
             let _ = write!(said, "; it didn't start: {refused}");
             if !*ever {
                 stats.refused.keep(refused);
             }
-            current.take().map(|(_, device)| device)
+            current.take().map(Paused::into_device)
         }
     }
 }
@@ -650,8 +678,8 @@ fn run(
             moved_looks = 0;
             let retrying = given_up.is_some();
             let before = opened_on.take().or_else(|| given_up.take());
-            let Ok(rebuilt) = started.rebuild(&streams, current.take(), before, &mut stall, inbox)
-            else {
+            let reopen = |stall: &mut Stall| streams.reopen(current.take(), before, stall);
+            let Ok(rebuilt) = started.rebuild(reopen, &mut stall, inbox, stats) else {
                 return;
             };
             (current, opened_on) = rebuilt;
@@ -692,12 +720,12 @@ impl Starts {
     /// A stream was built paused, or none was: what the owner asked meanwhile is
     /// done, then the stream starts unless the output is held. The device of a
     /// stream that wouldn't start, or [`Closed`] when the owner closed the output.
-    fn built(
+    fn built<P: Paused>(
         &mut self,
         inbox: &mpsc::Receiver<Order>,
-        current: &mut Option<Playing>,
+        current: &mut Option<P>,
         stats: &Stats,
-    ) -> Result<Option<cpal::Device>, Closed> {
+    ) -> Result<Option<P::Device>, Closed> {
         self.held = asked_meanwhile(inbox, self.held).ok_or(Closed)?;
         self.unplayed = self.held && current.is_some();
         Ok(if self.held {
@@ -707,29 +735,25 @@ impl Starts {
         })
     }
 
-    /// [`Opener::reopen`], then [`built`](Self::built): the new stream, started
+    /// `reopen` ([`Opener::reopen`]), then [`built`](Self::built): the new stream, started
     /// unless held, and the device to compare the next with while there is none. A
     /// stream that won't start is one that didn't open: the next is compared with
     /// what this one was, a device given up stays so, and the streams that never
     /// played go on counting as that device's.
-    fn rebuild(
+    fn rebuild<P: Paused>(
         &mut self,
-        streams: &Opener<'_>,
-        current: Option<Playing>,
-        before: Option<cpal::Device>,
+        reopen: impl FnOnce(&mut Stall) -> (Option<P>, Option<P::Device>),
         stall: &mut Stall,
         inbox: &mpsc::Receiver<Order>,
-    ) -> Result<(Option<Playing>, Option<cpal::Device>), Closed> {
+        stats: &Stats,
+    ) -> Result<(Option<P>, Option<P::Device>), Closed> {
         let kept = *stall;
-        let (mut now, compared) = streams.reopen(current, before, stall);
+        let (mut now, compared) = reopen(stall);
         let opened = now.is_some();
-        self.built(inbox, &mut now, streams.stats)?;
+        self.built(inbox, &mut now, stats)?;
         if opened && now.is_none() {
             *stall = kept;
-            stall.rebuilt(
-                streams.stats.callbacks.load(Ordering::Relaxed),
-                Instant::now(),
-            );
+            stall.rebuilt(stats.callbacks.load(Ordering::Relaxed), Instant::now());
         }
         let compared = if now.is_some() { None } else { compared };
         Ok((now, compared))
@@ -740,20 +764,20 @@ impl Starts {
     /// does: the stall watch builds it again, and counts it toward giving its device
     /// up. While none of the output's streams has played, why is told its owner
     /// once, as a first stream that didn't open.
-    fn hold(&mut self, on: bool, current: Option<&Playing>, stall: &mut Stall, stats: &Stats) {
+    fn hold<P: Paused>(&mut self, on: bool, current: Option<&P>, stall: &mut Stall, stats: &Stats) {
         self.held = on;
         if !self.unplayed || on {
             hold(current, on, stall, stats);
             return;
         }
         self.unplayed = false;
-        let Some((stream, _)) = current else {
+        let Some(stream) = current else {
             return;
         };
         stall.resumed(stats.callbacks.load(Ordering::Relaxed), Instant::now());
         match stream.play() {
             Ok(()) => self.ever = true,
-            Err(refused) if !self.ever => stats.refused.keep(device_error(&refused)),
+            Err(refused) if !self.ever => stats.refused.keep(refused),
             Err(_) => {}
         }
     }
@@ -771,15 +795,15 @@ fn asked_meanwhile(inbox: &mpsc::Receiver<Order>, mut held: bool) -> Option<bool
     }
 }
 
+/// The most blocks a quiet output mixes at a turn: past that, what a pause in its
+/// thread owed is let go.
+const QUIET_MOST: f64 = 64.0;
+
 /// With no device for now the mix still goes on, discarded, so that what plays ends
 /// when it should and the game's commands don't pile up. It owes the mix only the time
 /// with no stream: while a stream plays, or the output is held, its clock waits
 /// ([`idle`](Self::idle)), so a stream lost minutes in isn't pulled through at once,
 /// faster than a worker feeds a track's ring.
-/// The most blocks a quiet output mixes at a turn: past that, what a pause in its
-/// thread owed is let go.
-const QUIET_MOST: f64 = 64.0;
-
 struct Quiet {
     block: Vec<i16>,
     frames: u32,
@@ -919,6 +943,178 @@ mod tests {
         assert_eq!(asked_meanwhile(&inbox, false), None, "closed");
         drop(orders);
         assert_eq!(asked_meanwhile(&inbox, false), None, "its owner gone");
+    }
+
+    /// A stream as a test builds it: whether it starts, and how often it was told
+    /// to play and to pause.
+    struct Fake {
+        starts: bool,
+        device: u8,
+        played: std::cell::Cell<u32>,
+        paused: std::cell::Cell<u32>,
+    }
+
+    impl Paused for Fake {
+        type Device = u8;
+
+        fn play(&self) -> Result<(), OutputError> {
+            self.played.set(self.played.get() + 1);
+            if self.starts {
+                Ok(())
+            } else {
+                Err(OutputError::Device("busy".to_owned()))
+            }
+        }
+
+        fn pause(&self) {
+            self.paused.set(self.paused.get() + 1);
+        }
+
+        fn into_device(self) -> u8 {
+            self.device
+        }
+    }
+
+    fn fake(starts: bool, device: u8) -> Fake {
+        Fake {
+            starts,
+            device,
+            played: std::cell::Cell::new(0),
+            paused: std::cell::Cell::new(0),
+        }
+    }
+
+    /// A stream built while nothing held the output starts at once; one built while
+    /// a hold was asked waits, paused, and starts when the output is let go.
+    #[test]
+    fn a_built_stream_starts_unless_held() {
+        let (stats, mut started) = (Stats::default(), Starts::default());
+        let (orders, inbox) = mpsc::channel();
+        let mut stall = Stall::new(0, Instant::now());
+        let mut current = Some(fake(true, 1));
+        assert!(matches!(
+            started.built(&inbox, &mut current, &stats),
+            Ok(None)
+        ));
+        assert_eq!(current.as_ref().map(|s| s.played.get()), Some(1));
+        assert!(started.ever && !started.unplayed && !started.held);
+        let _ = orders.send(Order::Hold(true));
+        let mut current = Some(fake(true, 2));
+        assert!(matches!(
+            started.built(&inbox, &mut current, &stats),
+            Ok(None)
+        ));
+        assert_eq!(current.as_ref().map(|s| s.played.get()), Some(0), "held");
+        assert!(started.unplayed && started.held);
+        started.hold(true, current.as_ref(), &mut stall, &stats);
+        assert_eq!(current.as_ref().map(|s| s.paused.get()), Some(1));
+        started.hold(false, current.as_ref(), &mut stall, &stats);
+        assert_eq!(current.as_ref().map(|s| s.played.get()), Some(1), "let go");
+        assert!(!started.unplayed);
+        started.hold(false, current.as_ref(), &mut stall, &stats);
+        assert_eq!(current.as_ref().map(|s| s.played.get()), Some(2));
+        assert_eq!(stats.take_problem(), None);
+        let _ = orders.send(Order::Close);
+        assert!(
+            started
+                .built(&inbox, &mut Some(fake(true, 3)), &stats)
+                .is_err()
+        );
+    }
+
+    /// A stream that builds but won't start is dropped as one that didn't open, its
+    /// device answered; while none has played, why is said once, and not after one
+    /// has.
+    #[test]
+    fn a_stream_that_will_not_start_is_one_that_did_not_open() {
+        let (stats, mut started) = (Stats::default(), Starts::default());
+        let (_orders, inbox) = mpsc::channel();
+        let mut current = Some(fake(false, 7));
+        assert!(matches!(
+            started.built(&inbox, &mut current, &stats),
+            Ok(Some(7))
+        ));
+        assert!(current.is_none());
+        assert!(
+            stats
+                .rebuilt
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .contains("it didn't start")
+        );
+        assert_eq!(
+            stats.take_problem(),
+            Some(OutputError::Device("busy".to_owned()))
+        );
+        assert_eq!(stats.take_problem(), None, "said once");
+        let mut fresh = (Stats::default(), Starts::default());
+        let mut playing = Some(fake(true, 1));
+        let _ = fresh.1.built(&inbox, &mut playing, &fresh.0);
+        let mut current = Some(fake(false, 8));
+        assert!(matches!(
+            fresh.1.built(&inbox, &mut current, &fresh.0),
+            Ok(Some(8))
+        ));
+        assert_eq!(fresh.0.take_problem(), None, "a stream has played");
+    }
+
+    /// A stream built while held that won't start when let go stays, for the stall
+    /// watch to build again; why is said once while none has played.
+    #[test]
+    fn a_stream_built_while_held_that_will_not_start_stays() {
+        let (stats, mut started) = (Stats::default(), Starts::default());
+        let (orders, inbox) = mpsc::channel();
+        let mut stall = Stall::new(0, Instant::now());
+        let _ = orders.send(Order::Hold(true));
+        let mut current = Some(fake(false, 4));
+        assert!(matches!(
+            started.built(&inbox, &mut current, &stats),
+            Ok(None)
+        ));
+        started.hold(false, current.as_ref(), &mut stall, &stats);
+        assert_eq!(
+            current.as_ref().map(|s| s.played.get()),
+            Some(1),
+            "it stays"
+        );
+        assert_eq!(
+            stats.take_problem(),
+            Some(OutputError::Device("busy".to_owned()))
+        );
+        assert!(!started.ever);
+    }
+
+    /// A rebuilt stream on another device that won't start leaves what the watch
+    /// counted as it was, the streams that never played still the compared
+    /// device's, and answers that device; one that starts answers none.
+    #[test]
+    fn a_rebuilt_stream_that_will_not_start_keeps_the_count_and_the_device() {
+        let (stats, mut started) = (Stats::default(), Starts::default());
+        let (_orders, inbox) = mpsc::channel();
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let wait = Duration::from_millis(500);
+        let mut stall = Stall::with_first(0, start, wait);
+        // Two streams in a row stalled before they had played.
+        for ms in [500, 1_000] {
+            assert_eq!(stall.look(0, false, at(ms)), Verdict::Stalled);
+            stall.rebuilt(0, at(ms));
+        }
+        let other = |stall: &mut Stall| {
+            *stall = Stall::with_first(0, Instant::now(), wait);
+            (Some(fake(false, 2)), Some(1))
+        };
+        let rebuilt = started.rebuild(other, &mut stall, &inbox, &stats);
+        assert!(matches!(rebuilt, Ok((None, Some(1)))));
+        let later = Instant::now() + Duration::from_millis(600);
+        assert_eq!(
+            stall.look(0, false, later),
+            Verdict::GiveUp,
+            "the third in a row"
+        );
+        let opens = |_: &mut Stall| (Some(fake(true, 3)), Some(1));
+        let rebuilt = started.rebuild(opens, &mut stall, &inbox, &stats);
+        assert!(matches!(rebuilt, Ok((Some(_), None))));
     }
 
     /// A first stream that doesn't open is said once, at a later ask, as a device
