@@ -49,7 +49,7 @@ fn a_play_file_reads_with_its_steps_and_expectations() {
         [Step::Keys("Enter Up".into()), Step::Wait(0.5)]
     );
     assert_eq!(second.start[0].value.as_deref(), Some("3"));
-    assert_eq!(second.until, None);
+    assert!(!second.has_until());
     // The least a file holds: what the game is.
     let bare = parse(r#"(about: "A toy.")"#).unwrap();
     assert!(bare.win.is_empty() && bare.lose.is_empty() && bare.scenarios.is_empty());

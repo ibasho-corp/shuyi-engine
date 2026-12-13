@@ -98,12 +98,20 @@ pub struct Scenario {
     #[serde(default)]
     pub steps: Vec<Step>,
     /// A condition to play on until: read as any value until it has its
-    /// shape, and refused ([`NEEDS_UNTIL`]).
+    /// shape, and refused ([`NEEDS_UNTIL`]). Private: its type is RON's,
+    /// which the public API doesn't name ([`has_until`](Self::has_until)).
     #[serde(default)]
-    pub until: Option<ron::Value>,
+    until: Option<ron::Value>,
     /// What must hold of the `run` answer's `result` after the steps.
     #[serde(default)]
     pub expect: Vec<Expect>,
+}
+
+impl Scenario {
+    /// Whether it has an `until`, which isn't played yet ([`NEEDS_UNTIL`]).
+    pub fn has_until(&self) -> bool {
+        self.until.is_some()
+    }
 }
 
 /// What `verify` plays.
@@ -319,7 +327,7 @@ fn play(
             frame: None,
         }),
     };
-    if scenario.until.is_some() {
+    if scenario.has_until() {
         return Ok(stopped(format!("until: {NEEDS_UNTIL}")));
     }
     if let Err(e) = check_start(game.frame_options(), &scenario.start) {
@@ -481,7 +489,7 @@ fn scenario_words(scenario: &Scenario) -> String {
         let steps: Vec<String> = scenario.steps.iter().map(step_words).collect();
         parts.push(steps.join(", "));
     }
-    if scenario.until.is_some() {
+    if scenario.has_until() {
         parts.push("until a condition (not played yet)".to_owned());
     }
     if scenario.expect.is_empty() {
