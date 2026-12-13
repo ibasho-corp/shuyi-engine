@@ -3718,3 +3718,41 @@ touches, Nick answered: "go ahead".
   Freehand's finding, that a harness's own prompt and tools cost
   frontier models points and spend, is why the question is asked, and
   an arm that tests that finding itself is 3766's to propose.
+
+## 2026-12-12: Shuyi Crew is required to develop the engine and the game, and optional to use the engine
+
+Source: Nick, in a Claude Code session on 2026-12-12, after 3758 moved
+the studio's tickets to Shuyi Crew and Claude had written crew#0006 as
+Shuyi Crew pinning the engine:
+
+> "ok I think u misunderstood me or smth cuz doesnt the engine need crew
+> to be more efficient so then isnt the idea engine needs to pin crew"
+
+Asked whether Shuyi Crew stays optional for the engine (pinned, never
+required) or whether the engine requires it, which reverses part of the
+decision of 2026-12-03:
+
+> "it will be optional for game developers as a pass thru but I want to
+> use crew for both game and engine development so as far as developing
+> the engine - it is required, as far as using the engine - optional"
+
+**Rules:**
+
+- **Developing the engine requires Shuyi Crew**, and so does developing
+  Visions of Shuyi. The engine's own process (its gates, CI, git hooks,
+  tracked harness hooks and the skills that work its tickets) may run
+  Shuyi Crew, at a version the engine pins, as the game pins the
+  engine. This replaces the decision of 2026-12-03's rule *the engine
+  never waits on them* for the engine's development (3771).
+- **Using the engine never requires it.** Nothing a game gets from the
+  engine (its crates, the `shuyi` command, the templates `shuyi new`
+  writes, the skill pack in `skills/`, the MCP server) depends on Shuyi
+  Crew. A game's developer may take it as a pass-through: offered, never
+  needed, and a game without it works as before.
+- **The engine pins a Shuyi Crew release**, and a new release reaches it
+  as a pin PR the engine's CI checks, never as Shuyi Crew's `main` (3772,
+  crew#0006).
+- **What still holds** of the decision of 2026-12-03: Shuyi Crew and
+  Shuyi Studio live in their own repository, know no engine (they reach
+  it through commands it owns), keep their state apart from the
+  engine's, and are written `crew#NNNN` here.
