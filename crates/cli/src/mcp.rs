@@ -1286,14 +1286,14 @@ fn description(op: Op, session: bool) -> &'static str {
 /// client that declared the extension (`mcp::tasks`): the tools that wait on
 /// a build of the game and then run it for minutes. `start` builds the
 /// game first (a cold build in a fresh worktree outlasts a client's
-/// timeout); `playtest` and `autobalance` play many runs; `bake` and
-/// `export` build a target. The others answer as they do today: `run`,
+/// timeout); `playtest`, `autobalance` and `verify` play many runs (a
+/// scenario each, for `verify`); `bake` and `export` build a target. The others answer as they do today: `run`,
 /// `check` and `replay` build the game too but play it once, and the
 /// session's tools play the game `start` built.
 pub fn tasked(op: Op) -> bool {
     matches!(
         op,
-        Op::Start | Op::Playtest | Op::Autobalance | Op::Bake | Op::Export
+        Op::Start | Op::Playtest | Op::Autobalance | Op::Verify | Op::Bake | Op::Export
     )
 }
 

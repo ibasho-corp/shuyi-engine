@@ -58,9 +58,9 @@ None.
   - At least one of `goal` or `outcome` is given, else `SH0001`.
   - Uses `shuyi_cli::expect` (`crates/cli/src/expect.rs`), which 3475
     (done) moved there from xtask: `Expect` and `holds`.
-  - **Either order with 3472** (held keys, pointer and wheel steps): it
-    no longer brings `shuyi_cli::expect`; if 3472 is done, its new steps
-    play here too; if not, nothing to do.
+  - **Either order with 3472** (held keys, pointer and wheel steps):
+    nothing passes between the two. `shuyi_cli::expect` is 3475's, and
+    `solve` searches the rules' commands, never a script's steps.
   - `SolveOutput`:
     - `found`: `solved`, `exhausted` or `limit`;
     - `states`;

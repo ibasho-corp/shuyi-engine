@@ -43,9 +43,11 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use shuyi_assets::ContentError;
+use shuyi_assets::error::codes::PARSE;
 use shuyi_assets::ron::parse_ron_implicit_some;
 use shuyi_ui::input::fit::ScreenKeys;
 
+use super::replay::caught;
 use super::run::{check_actions, run_output};
 use super::{Answer, Op, Problem, codes};
 use crate::expect::{Expect, holds};
@@ -158,6 +160,10 @@ pub struct ScenarioVerdict {
     /// Why it failed, if it did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<Failure>,
+    /// What its run couldn't show, as `run`'s limits say it: the frames
+    /// after the game asked to quit, the log's dropped lines, no scene.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub limits: Vec<String>,
 }
 
 /// Why a scenario failed: its first expectation that didn't hold, or what
@@ -173,12 +179,23 @@ pub struct Failure {
     pub expectation: Option<String>,
     /// What didn't hold, or what stopped it.
     pub why: String,
-    /// The value at the expectation's pointer, if there was one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The value at the expectation's pointer, if there was one (`null`
+    /// too: a present `null` reads back as `Some`).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "present"
+    )]
     pub found: Option<Value>,
     /// The last frame, as text (its characters, without the colours).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame: Option<String>,
+}
+
+/// Any value that is there, `null` too, as `Some`: an absent field is
+/// `None` by its `default`.
+fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<Value>, D::Error> {
+    Value::deserialize(value).map(Some)
 }
 
 /// The play guide of the project at `root`: `None` if it has no [`FILE`],
@@ -191,10 +208,18 @@ pub struct Failure {
 /// has a step that can't play ([`Script::check`]).
 pub fn read(root: &Path) -> Result<Option<PlayFile>, ContentError> {
     let path = root.join(FILE);
-    if !path.is_file() {
-        return Ok(None);
+    let failed = |message: String| ContentError::new(FILE, message).with_code(PARSE);
+    match fs::metadata(&path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(failed(e.to_string())),
+        Ok(found) if !found.is_file() => {
+            return Err(failed(
+                "play.ron is no file: a folder or another kind".to_owned(),
+            ));
+        }
+        Ok(_) => {}
     }
-    let text = fs::read_to_string(&path).map_err(|e| ContentError::new(FILE, e.to_string()))?;
+    let text = fs::read_to_string(&path).map_err(|e| failed(e.to_string()))?;
     parse(&text).map(Some)
 }
 
@@ -204,36 +229,52 @@ pub fn read(root: &Path) -> Result<Option<PlayFile>, ContentError> {
 /// As [`read`]'s.
 pub fn parse(text: &str) -> Result<PlayFile, ContentError> {
     let file: PlayFile = parse_ron_implicit_some(FILE, text)?;
-    let at = |name: &str, message: String| {
-        let line = line_of(text, &format!("{name:?}"));
-        let error = ContentError::new(FILE, message).with_code(shuyi_assets::error::codes::PARSE);
-        match line {
-            Some(line) => error.at(line, None),
-            None => error,
-        }
-    };
+    let declared = names_declared(text);
     let mut seen: Vec<&str> = Vec::new();
-    for scenario in &file.scenarios {
+    for (i, scenario) in file.scenarios.iter().enumerate() {
         let name = scenario.name.as_str();
+        let at = |message: String| {
+            let error = ContentError::new(FILE, message).with_code(PARSE);
+            match declared.get(i) {
+                Some(&line) => error.at(line, None),
+                None => error,
+            }
+        };
         if name.trim().is_empty() {
-            return Err(at(name, "a scenario has no name".to_owned()));
+            return Err(at("a scenario has no name".to_owned()));
         }
         if seen.contains(&name) {
-            return Err(at(name, format!("scenario {name:?} is named twice")));
+            return Err(at(format!("scenario {name:?} is named twice")));
         }
         seen.push(name);
         Script::new(scenario.steps.clone())
             .check()
-            .map_err(|e| at(name, format!("scenario {name:?}: {e}")))?;
+            .map_err(|e| at(format!("scenario {name:?}: {e}")))?;
     }
     Ok(file)
 }
 
-/// The 1-based line of `text` the first `needle` is on.
-fn line_of(text: &str, needle: &str) -> Option<u32> {
-    let at = text.find(needle)?;
-    let line = text.get(..at)?.matches('\n').count() + 1;
-    u32::try_from(line).ok()
+/// The 1-based line of each scenario's `name:` in `text`, in order: the
+/// lines whose code (before a `//` comment) has a `name` field. A file
+/// that reads names every scenario this way, and `about` and the other
+/// fields have other names, so the `n`th is the `n`th scenario's.
+fn names_declared(text: &str) -> Vec<u32> {
+    let mut lines = Vec::new();
+    for (i, line) in text.lines().enumerate() {
+        let code = line.split("//").next().unwrap_or_default();
+        let mut rest = code;
+        while let Some(at) = rest.find("name") {
+            let before = rest.get(..at).and_then(|b| b.chars().next_back());
+            let after = rest.get(at + "name".len()..).unwrap_or_default();
+            let field = before.is_none_or(|c| !(c.is_alphanumeric() || c == '_'))
+                && after.trim_start().starts_with(':');
+            if field && let Ok(line) = u32::try_from(i + 1) {
+                lines.push(line);
+            }
+            rest = after;
+        }
+    }
+    lines
 }
 
 /// `check`'s problems with the project at `root`'s [`FILE`]: none if it
@@ -248,7 +289,7 @@ pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<
     let file = match read(root) {
         Ok(file) => file,
         Err(e) => {
-            let code = e.code.unwrap_or(shuyi_assets::error::codes::PARSE);
+            let code = e.code.unwrap_or(PARSE);
             return Answer::failed(Op::Verify, code, Problem::from(&e).to_string());
         }
     };
@@ -285,7 +326,7 @@ pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<
     for scenario in (file.scenarios.iter())
         .filter(|s| input.scenarios.is_empty() || input.scenarios.contains(&s.name))
     {
-        match play(game, &file, scenario) {
+        match play(game, root, &file, scenario) {
             Ok(verdict) => verdicts.push(verdict),
             Err(e) => return Answer::failed(Op::Verify, codes::NOT_OFFERED, e),
         }
@@ -308,11 +349,15 @@ fn quoted(names: &[&str]) -> String {
     quoted.join(", ")
 }
 
-/// `scenario` of `file` played in a fresh game of `game`, and judged; an
-/// error if the game's tools don't offer a game to play
-/// ([`GameTools::session`]).
+/// `scenario` of `file` played in a fresh game of `game`, from the
+/// project's folder `root`, and judged; an error if the game's tools don't
+/// offer a game to play ([`GameTools::session`]). A step that panics as it
+/// plays (a file it drops that can't be read, an action a layout it
+/// switched to doesn't bind) or a game that panics fails the scenario,
+/// with the panic.
 fn play(
     game: &dyn GameTools,
+    root: &Path,
     file: &PlayFile,
     scenario: &Scenario,
 ) -> Result<ScenarioVerdict, String> {
@@ -326,6 +371,7 @@ fn play(
             found: None,
             frame: None,
         }),
+        limits: Vec::new(),
     };
     if scenario.has_until() {
         return Ok(stopped(format!("until: {NEEDS_UNTIL}")));
@@ -333,7 +379,7 @@ fn play(
     if let Err(e) = check_start(game.frame_options(), &scenario.start) {
         return Ok(stopped(format!("start: {e}")));
     }
-    let script = Script::new(scenario.steps.clone());
+    let script = Script::new(rooted(&scenario.steps, root));
     if let Err(e) = frame_png::check(&script) {
         return Ok(stopped(e));
     }
@@ -345,8 +391,20 @@ fn play(
     if let Err(e) = check_actions(&*session, &script) {
         return Ok(stopped(e));
     }
-    session.play(&script);
-    let (output, _) = run_output(&*session);
+    let played = caught(|| {
+        session.play(&script);
+        run_output(&*session)
+    });
+    let (output, limits) = match played {
+        Ok(played) => played,
+        Err(panic) => {
+            let place = panic.location.map_or_default(|at| format!(" at {at}"));
+            return Ok(stopped(format!(
+                "the game panicked{place}: {}",
+                panic.message
+            )));
+        }
+    };
     let frame = characters(&output.frame);
     // A struct of strings, numbers and lists: serializing can't fail.
     let answer = serde_json::to_value(&output).unwrap_or_default();
@@ -373,16 +431,41 @@ fn play(
         passed: failure.is_none(),
         outcome,
         failure,
+        limits,
     })
 }
 
+/// `steps` with each file a `drop` step names from the project's folder
+/// `root`, as the file says it is, whatever folder the tools run in: the
+/// game hears a dropped file's name, never its path.
+fn rooted(steps: &[Step], root: &Path) -> Vec<Step> {
+    (steps.iter())
+        .map(|step| match step {
+            Step::Drop(path) if Path::new(path).is_relative() => {
+                Step::Drop(root.join(path).display().to_string())
+            }
+            other => other.clone(),
+        })
+        .collect()
+}
+
 /// A frame's snapshot text without its colours and legend: its
-/// characters alone.
+/// characters alone. The colours have a line for each line of
+/// characters, so the colours' header is the one whose lines after it
+/// end, as many later, at the legend's header or the text's end: a row of
+/// the frame that reads `--- colours ---` is never taken for it.
 fn characters(snapshot: &str) -> String {
-    snapshot
-        .split_once("\n--- colours ---")
-        .map_or(snapshot, |(characters, _)| characters)
-        .to_owned()
+    let lines: Vec<&str> = snapshot.lines().collect();
+    let header = (0..lines.len()).find(|&rows| {
+        lines[rows] == "--- colours ---"
+            && lines
+                .get(2 * rows + 1)
+                .is_none_or(|line| *line == "--- legend ---")
+    });
+    match header {
+        Some(rows) => lines[..rows].join("\n"),
+        None => snapshot.to_owned(),
+    }
 }
 
 /// The guide to `game` and its play guide `file`, as text, with what it
@@ -541,6 +624,9 @@ pub fn text(output: &VerifyOutput) -> String {
                     let _ = writeln!(out, "      | {line}");
                 }
             }
+        }
+        for limit in &verdict.limits {
+            let _ = writeln!(out, "      limit: {limit}");
         }
     }
     let passed = output.scenarios.iter().filter(|v| v.passed).count();

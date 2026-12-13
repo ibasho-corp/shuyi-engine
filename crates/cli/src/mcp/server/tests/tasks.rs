@@ -227,6 +227,7 @@ fn a_tool_not_in_the_list_never_answers_a_task() {
     let attached = tasked_call(&mut server, "start", &link);
     assert_eq!(attached["resultType"], "complete", "{attached}");
     assert!(tasked(Op::Export) && tasked(Op::Bake) && tasked(Op::Autobalance));
+    assert!(tasked(Op::Verify));
     assert!(!tasked(Op::Step) && !tasked(Op::Run) && !tasked(Op::Docs));
     fs::remove_dir_all(&dir).unwrap();
 }

@@ -37,11 +37,15 @@ None.
   - the base part a starter one: its `about` a placeholder sentence, and
     one scenario, the title opens;
   - the grid stage's part (`templates/shuyi-default/stages/top-down-grid`)
-    three: the stage starts, one step, and the goal reached by the
-    solver's line (`prove_stage`'s commands as `act` steps), its `win`
-    and `lose` the stage's outcome in the scene's data. Parts merge
-    their files as `template.ron` says; check how two parts give one
-    file before writing the second.
+    three more: the stage starts, one step, and the goal reached by the
+    stage's shortest winning line, its `win` and `lose` the stage's
+    outcome in the scene's data. The line is `solve`'s
+    (`Solve::Solved { commands }`, `crates/core/src/search.rs`), which
+    `prove_stage` drops: print it from a test of the stage, and write its
+    commands as the moves' `act` steps. Parts merge their files as
+    `template.ron` says: check how two parts give one `play.ron`, so a
+    grid game has the base's title scenario and the grid's three, four in
+    all.
 - The base `AGENTS.md` gains a first line under *The tools*: "read
   `cargo shuyi verify --guide` first; add a scenario for each thing the
   game must do, and `verify` must pass".
@@ -70,7 +74,7 @@ None.
 ## Acceptance criteria
 
 - [ ] A new blank game's `verify` passes its one scenario.
-- [ ] A new grid game's `verify` passes its three, and its CI runs it.
+- [ ] A new grid game's `verify` passes its four (the title's and the grid's three), and its CI runs it.
 - [ ] Its `AGENTS.md` names `verify --guide` first under *The tools*.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

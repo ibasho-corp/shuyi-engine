@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::contract::check::{CheckInput, check};
@@ -29,7 +29,7 @@ const PLAY: &str = r#"// The fake's play guide.
          expect: [Is("/top_screen", "stage"), Has("/scene")]),
         (name: "starts on turn one", start: [(flag: "--seed", value: "3")],
          steps: [keys("Enter Up"), wait(0.5)],
-         expect: [Is("/scene/data/turn", "1"), Holds("/frame", "AB")]),
+         expect: [Is("/scene/data/turn", "1"), Holds("/frame", "AB"), Is("/frames", "34")]),
     ],
 )
 "#;
@@ -69,12 +69,12 @@ fn a_broken_play_file_names_its_line() {
     )
     .unwrap_err();
     assert_eq!(twice.message, "scenario \"a\" is named twice");
-    // The first line naming it: where the reader looks.
-    assert_eq!(twice.line, Some(2));
+    // The second one's line: the one to rename.
+    assert_eq!(twice.line, Some(4));
     let nameless = parse("(about: \"x\", scenarios: [(name: \" \")])").unwrap_err();
     assert_eq!(nameless.message, "a scenario has no name");
     let bad_key =
-        parse("(about: \"x\",\n scenarios: [(name: \"k\", steps: [keys(\"Nope\")])])").unwrap_err();
+        parse("(about: \"k\",\n scenarios: [(name: \"k\", steps: [keys(\"Nope\")])])").unwrap_err();
     assert!(
         bad_key.message.starts_with("scenario \"k\": step 1: keys:"),
         "{bad_key:?}"
@@ -300,7 +300,7 @@ fn the_guide_says_what_the_game_is_its_controls_its_ends_and_its_scenarios() {
     assert!(
         guide.contains(
             "  - starts on turn one: start with --seed 3; keys Enter Up, wait 0.5 s; then \
-             /scene/data/turn is 1 and /frame holds AB\n"
+             /scene/data/turn is 1 and /frame holds AB and /frames is 34\n"
         ),
         "{guide}"
     );
@@ -364,4 +364,105 @@ fn the_arguments_pick_scenarios_and_the_guide() {
         Err("unknown argument: a".to_owned())
     );
     assert!(usage("cargo shuyi").starts_with("usage: cargo shuyi verify "));
+}
+
+#[test]
+fn a_found_null_reads_back_as_found() {
+    let read = |json: &str| serde_json::from_str::<Failure>(json).unwrap().found;
+    assert_eq!(read(r#"{"why": "x", "found": null}"#), Some(Value::Null));
+    assert_eq!(
+        read(r#"{"why": "x", "found": 3}"#),
+        Some(serde_json::json!(3))
+    );
+    assert_eq!(read(r#"{"why": "x"}"#), None);
+}
+
+#[test]
+fn a_play_file_that_isnt_a_readable_file_is_an_error_not_a_missing_one() {
+    let folder = game_folder("folder", None);
+    fs::create_dir(folder.join(FILE)).unwrap();
+    let error = read(&folder).unwrap_err();
+    assert_eq!(error.code, Some(PARSE));
+    assert!(error.message.contains("no file"), "{error:?}");
+    let answer = verify(&Fake::default(), &folder, &VerifyInput::default());
+    assert_eq!(answer.code.as_deref(), Some("SH2001"));
+    let not_text = game_folder("not-text", None);
+    fs::write(not_text.join(FILE), [0xff, 0xfe, b'(']).unwrap();
+    let input = CheckInput {
+        project: Some(Project {
+            root: not_text.clone(),
+            config: Config::default(),
+        }),
+        ..CheckInput::default()
+    };
+    let errors = check(&Fake::default(), &input).result.unwrap().errors;
+    assert_eq!(errors[0].code.as_deref(), Some("SH2001"), "{errors:?}");
+    let _ = fs::remove_dir_all(&folder);
+    let _ = fs::remove_dir_all(&not_text);
+}
+
+#[test]
+fn a_dropped_file_is_the_projects_whatever_folder_the_tools_run_in() {
+    let dir = game_folder(
+        "drop",
+        Some(r#"(about: "x", scenarios: [(name: "drops", steps: [drop("level.txt")])])"#),
+    );
+    fs::write(dir.join("level.txt"), "a level").unwrap();
+    // The tools run in another folder: the file is still the project's.
+    assert!(!Path::new("level.txt").exists());
+    let answer = verify(&Fake::default(), &dir, &VerifyInput::default());
+    assert!(answer.ok, "{answer:?}");
+    let rooted = rooted(&[Step::Drop("level.txt".into()), Step::Wait(1.0)], &dir);
+    assert_eq!(
+        rooted[0],
+        Step::Drop(dir.join("level.txt").display().to_string())
+    );
+    assert_eq!(rooted[1], Step::Wait(1.0));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_game_that_panics_fails_its_scenario_with_the_panic() {
+    let dir = game_folder("panics", Some(PLAY));
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    session.panics = Some("the map has no floor");
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let answer = verify(&game, &dir, &VerifyInput::default());
+    assert!(!answer.ok);
+    let output = answer.result.unwrap();
+    let why = &output.scenarios[0].failure.as_ref().unwrap().why;
+    assert!(why.starts_with("the game panicked"), "{why}");
+    assert!(why.ends_with(": the map has no floor"), "{why}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_verdict_says_what_its_run_couldnt_show() {
+    let dir = game_folder("quit", Some(PLAY));
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    session.quit = Some(1);
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let output = verify(&game, &dir, &VerifyInput::default()).result.unwrap();
+    let limits = &output.scenarios[0].limits;
+    assert!(
+        limits
+            .iter()
+            .any(|l| l.starts_with("the game asked to quit on frame 1")),
+        "{limits:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_frames_characters_end_at_the_colours_of_as_many_rows() {
+    let frame = "ab\n--- colours ---\ncd\n--- colours ---\naa\naa\naa\n--- legend ---\na = x\n";
+    assert_eq!(characters(frame), "ab\n--- colours ---\ncd");
+    assert_eq!(characters("--- colours ---\n--- legend ---\n"), "");
+    assert_eq!(characters("AB\n--- colours ---\nab\n"), "AB");
 }

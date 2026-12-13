@@ -199,9 +199,19 @@ Deviations:
   `schemars(description)`s; their rustdoc is unchanged. `verify`'s own
   description is short too.
 - `--guide` lists a screen's fixed keys (`Escape` on Cancel) even beside
-  no key of its own: Esc does cancel there.
+  no key of its own: Esc does cancel there. A layout's key that a fixed
+  key of another action takes is left out.
+- **From the review (CodeRabbit on #908):** each verdict keeps its run's
+  `limits` (the game quit, the log dropped lines); `found` keeps a
+  present `null`; a `play.ron` that is a folder or can't be read is an
+  error (`SH2001`), not a missing guide; an error names the line of its
+  own scenario; a `drop` path is the project's; a game that panics in a
+  scenario fails it with the panic (`replay::caught`), not the answer;
+  the frame's characters end at the colours' header by the rows' count;
+  `verify` is on MCP's task path. The same panics and `drop` paths in
+  `run`, `scene`, `clip` and the session's `step` are 3781.
 
-Follow-ups: 3774
+Follow-ups: 3774, 3781
 
 No break: `Controls::listed` is a defaulted trait method, `Op` is
 `#[non_exhaustive]`, and the rest is new. The contract stays 62
@@ -217,7 +227,7 @@ Guides: none, `verify` adds no direction, module or move under `docs/guides/`.
 
 Game: nothing to adopt, a game gains `verify` with the pin and needs no change.
 
-Size: 1,779 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing; what could wait, the templates, went to 3774, and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
+Size: 2,069 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing, and the review's fixes (about 290 with their tests) belong with the code they fix; what could wait went to 3774 (the templates) and 3781 (the other operations' playing), and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
 
 Coordinated: 2107 (both edit `contract/flags.rs`'s `RENAMED` and `docs/contract.md`'s flag lists, on different lines; 2107 changes no schema; the second to land merges main and keeps both)
 Coordinated: 2171 (both edit `skills/shuyi-test/SKILL.md`, different sections; #901 keeps the skill at 1.6, so this PR's 1.7 stands)

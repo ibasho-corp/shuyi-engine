@@ -30,7 +30,7 @@
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
 
-use shuyi_assets::keymap::{ActionSet, ButtonChord, KeymapDef, PadKeys};
+use shuyi_assets::keymap::{ActionSet, ButtonChord, Chord, KeymapDef, PadKeys};
 use shuyi_assets::target::TargetProfile;
 
 use crate::ctx::GameData;
@@ -384,13 +384,21 @@ impl<A: ActionSet> GameControls<A> {
     /// Each screen listed, in order, with its actions' default keys (the
     /// keymap's first layout, then the fixed keys) and buttons (its `pad`
     /// table), named as the keymap file names them: a play guide's
-    /// controls, which change when the file does.
+    /// controls, which change when the file does. A layout's key that a
+    /// fixed key of another action of its group takes is left out: the
+    /// fixed one is what it does.
     pub fn listed(&self) -> Vec<ScreenKeys> {
         let layout = self.keymap.first_layout();
         let keys_of = |action: A| -> Vec<String> {
             let own = layout.map_or(&[][..], |layout| self.keymap.chords(layout, action));
+            let taken = |chord: &Chord| {
+                A::fixed_keys().iter().any(|&(fixed, other)| {
+                    fixed == *chord && other != action && other.group() == action.group()
+                })
+            };
             let fixed = A::fixed_keys().iter().filter(|&&(_, a)| a == action);
             own.iter()
+                .filter(|chord| !taken(chord))
                 .chain(fixed.map(|(chord, _)| chord))
                 .map(ToString::to_string)
                 .collect()

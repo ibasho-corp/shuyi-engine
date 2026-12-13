@@ -516,7 +516,7 @@ Plays the scenarios of the game's play guide, `play.ron` at its root
 its expectations (`shuyi_cli::expect`) read at a JSON pointer into what
 `run` would answer (`/top_screen`, `/screens`, `/scene/data/...`,
 `/events`, `/frame`, `/log`). So whether the game does what it must is
-the engine's verdict, and CI runs it again.
+the engine's verdict, which a CI step running `verify` judges again.
 
 ```ron
 (
@@ -559,16 +559,22 @@ Answers: each scenario played, in the file's order, with its `name`,
 whether it `passed`, its `outcome` (`won` when `win` held at its end,
 `lost` when `lose` did) and, for a failure, its first expectation that
 didn't hold as the file writes it, why, the value `found` at its pointer,
-and the `frame`'s characters. A scenario that couldn't play (an action
-the game hasn't, a start option it doesn't take, a step that can't play,
-`until`) fails with why and no expectation. Ok only when every scenario
+and the `frame`'s characters, and the `limits` of its run, as `run`
+says them (the frames after the game asked to quit, the log's dropped
+lines, no scene). A scenario that couldn't play (an action the game
+hasn't, a start option it doesn't take, a step that can't play, `until`)
+fails with why and no expectation, and so does one in which the game
+panicked, with the panic. A `drop` step's file is the project's, whatever
+folder the tools run in. Over MCP, a client with tasks gets a task for
+it, as for `playtest`. Ok only when every scenario
 passed. A game with no `play.ron` passes with a line in `limits`.
 
 Refuses:
 
-- `SH2001`: a `play.ron` that doesn't read (an unknown field, a step or
-  an expectation misspelled), names a scenario twice or none, or has a
-  step that can't play: with its file and line. `check` fails on it too.
+- `SH2001`: a `play.ron` that isn't a readable file of text, doesn't
+  read (an unknown field, a step or an expectation misspelled), names a
+  scenario twice or none, or has a step that can't play: with its file
+  and the scenario's line. `check` fails on it too.
 - `SH0001`: a `--scenario` that names none of the file's.
 - `SH3001`: a game whose tools don't offer a game to play
   (`GameTools::session`).

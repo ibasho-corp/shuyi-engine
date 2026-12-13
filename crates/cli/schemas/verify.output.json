@@ -79,7 +79,7 @@
           ]
         },
         "found": {
-          "description": "The value at the expectation's pointer, if there was one."
+          "description": "The value at the expectation's pointer, if there was one (`null`\ntoo: a present `null` reads back as `Some`)."
         },
         "frame": {
           "description": "The last frame, as text (its characters, without the colours).",
@@ -112,6 +112,13 @@
               "type": "null"
             }
           ]
+        },
+        "limits": {
+          "description": "What its run couldn't show, as `run`'s limits say it: the frames\nafter the game asked to quit, the log's dropped lines, no scene.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "name": {
           "description": "Its name.",

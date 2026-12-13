@@ -49,9 +49,9 @@ None.
   - `hold` holds expectations on the last state's data, through
     `shuyi_cli::expect` (`crates/cli/src/expect.rs`, which 3475, done,
     moved there from xtask).
-  - **Either order with 3472** (held keys, pointer and wheel steps): it
-    no longer brings `shuyi_cli::expect`; if 3472 is done, its new steps
-    play here too; if not, nothing to do.
+  - **Either order with 3472** (held keys, pointer and wheel steps):
+    nothing passes between the two. `shuyi_cli::expect` is 3475's, and a
+    win replays a record's commands, never a script's steps.
 - **`shuyi prove [--win <record>]... [--write <record>]`**, an `Op`
   (`Op::Prove`, runs the game):
   - Each win plays once through the game's `GameTools::replay`, with

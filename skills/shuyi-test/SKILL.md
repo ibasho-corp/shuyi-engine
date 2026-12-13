@@ -108,8 +108,9 @@ colours or the frame's text.
    `Is` compares a value, `Has` wants one, `Exists` wants the pointer
    there, `Holds` finds an item in a list or a word on the `/frame`.
    `cargo shuyi verify` plays each in a fresh game and must pass: the
-   verdict is the engine's, and CI runs it again, never "it works" on
-   your word. A failure names the expectation, the value found and the
+   verdict is the engine's, never "it works" on your word. A game made
+   before its template ran `verify` in CI has no such step: add `cargo
+   shuyi verify` to its CI's steps after the tests. A failure names the expectation, the value found and the
    frame. Never write the controls in `play.ron`: the guide reads them
    from the keymap.
 
