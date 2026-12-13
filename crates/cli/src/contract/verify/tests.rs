@@ -413,7 +413,7 @@ fn a_dropped_file_is_the_projects_whatever_folder_the_tools_run_in() {
     let answer = verify(&Fake::default(), &dir, &VerifyInput::default());
     assert!(answer.ok, "{answer:?}");
     let script = Script::new(vec![Step::Drop("level.txt".into()), Step::Wait(1.0)]);
-    let rooted = crate::frame_png::rooted(&script, &dir).steps;
+    let rooted = crate::frame_png::rooted(&script, &dir).unwrap().steps;
     assert_eq!(
         rooted[0],
         Step::Drop(dir.join("level.txt").display().to_string())

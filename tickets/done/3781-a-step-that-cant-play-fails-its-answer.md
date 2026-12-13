@@ -154,9 +154,9 @@ None.
 
   ```migration
   since: 0.1.0
-  what: A session's play answers a step that can't play instead of panicking.
-  old: fn play(&mut self, script: &Script)
-  new: fn play(&mut self, script: &Script) -> Result<(), String>
+  what: 'A session''s play answers a step that can''t play instead of panicking.'
+  old: 'fn play(&mut self, script: &Script)'
+  new: 'fn play(&mut self, script: &Script) -> Result<(), String>'
   before: |
     fn play(&mut self, script: &Script) {
         script.play(&mut self.harness);
@@ -170,19 +170,21 @@ None.
 
   ```migration
   since: 0.1.0
-  what: A session's painting play answers its problem code with its error.
-  old: fn play_painting(&mut self, script: &Script, scale: Option<u32>, wants: &mut dyn FnMut(u32) -> bool) -> Result<Vec<(u32, Image)>, String>
-  new: fn play_painting(&mut self, script: &Script, scale: Option<u32>, wants: &mut dyn FnMut(u32) -> bool) -> Result<Vec<(u32, Image)>, (Code, String)>
+  what: 'A session''s painting play answers its problem code with its error.'
+  old: 'fn play_painting(&mut self, script: &Script, scale: Option<u32>, wants: &mut dyn FnMut(u32) -> bool) -> Result<Vec<(u32, Image)>, String>'
+  new: 'fn play_painting(&mut self, script: &Script, scale: Option<u32>, wants: &mut dyn FnMut(u32) -> bool) -> Result<Vec<(u32, Image)>, (Code, String)>'
   before: |
-    Err(e)
+    ) -> Result<Vec<(u32, Image)>, String> {
+        picture(h).map_err(|e| e)
   after: |
-    Err((code_of(&e), e))
-  find: ["-> Result<Vec<(u32, Image)>, String>"]
+    ) -> Result<Vec<(u32, Image)>, (Code, String)> {
+        picture(h).map_err(|e| (code_of(&e), e))
+  find: ["Result<Vec<(u32, Image)>, String>"]
   ```
 
 - Behaviour: shuyi-cli: `run`, `scene`, `clip`, `compare`, MCP's `step`, `verify`, `bench` and `frame-png` read a relative `drop` path from the project's folder, not the folder the tools run in, and refuse one outside it (through a link, or an absolute path) with `SH0001`.
 - Behaviour: shuyi-cli: a dropped file that can't be read, or an action the keymap then in use doesn't bind, is `SH0001` naming the step with `the script stopped on frame N: …` in `limits`, where the tool program panicked.
-- Behaviour: shuyi-cli: `frame_png::parse_args` no longer refuses a dropped file that isn't there; `frame_png::run` does, from the project's folder.
+- Behaviour: shuyi-cli: the parsers (`frame_png::parse_args`, `clip`'s and `compare`'s) and `RunInput::check`/`ClipInput::check` no longer look for a dropped file (`frame_png::check_steps`); the operation does, from the project's folder (`frame_png::check_at`), and refuses a project folder whose path isn't UTF-8 text, naming the step.
 - Behaviour: shuyi-platform: `Script::play` panics on a wait too long with `Harness: step N: wait: at most 33.3 seconds in one step, not …`, not the Harness's `more than 2000 frames in one wait`. The game's frame hook (`crates/tools/src/game_tools.rs`, found with `gh search code --repo ibasho-corp/visions-of-shuyi "script.play"`) still builds; it may switch to `try_play` to answer such a step.
 - Book: none, the book's one line on `drop` already says the file is the game's folder's (`targets-and-export.md`), now true wherever the tools run; the step errors are the contract's (`docs/contract.md`'s *Steps*).
 - Skills: none, the template's frame hook plays with `try_play`, and no skill names `Script::play` or shows a frame hook's body.

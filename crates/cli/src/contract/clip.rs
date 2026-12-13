@@ -116,11 +116,12 @@ impl Default for ClipInput {
 }
 
 impl ClipInput {
-    /// Whether it can be played and painted: its script
-    /// ([`frame_png::check`]), its numbers in their ranges, and `to` not
+    /// Whether it can be played and painted: its script as it reads
+    /// ([`frame_png::check_steps`]: its files to drop are the project's,
+    /// looked at by [`frame_png::check_at`] as it plays), its numbers in their ranges, and `to` not
     /// before `from`. An error names the field.
     pub fn check(&self) -> Result<(), String> {
-        frame_png::check(&self.script)?;
+        frame_png::check_steps(&self.script)?;
         let within = |name: &str, n: u64, low: u64, high: u64| {
             if (low..=high).contains(&n) {
                 Ok(())

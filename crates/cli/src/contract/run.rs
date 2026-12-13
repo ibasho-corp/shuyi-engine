@@ -145,13 +145,14 @@ pub struct SceneAsk<'a> {
 }
 
 impl RunInput {
-    /// Whether the Harness can play it: every step of its script
-    /// ([`frame_png::check`]), at most [`MAX_IDLE_FRAMES`] frames after, and
+    /// Whether the Harness can play it: every step of its script as it
+    /// reads ([`frame_png::check_steps`]: its files to drop are the
+    /// project's, looked at by [`frame_png::check_at`] as it plays), at most [`MAX_IDLE_FRAMES`] frames after, and
     /// no start options with a session record, whose start is the game's
     /// real one. Its actions' names are the game's to check
     /// ([`check_actions`]).
     pub fn check(&self) -> Result<(), String> {
-        frame_png::check(&self.script)?;
+        frame_png::check_steps(&self.script)?;
         if self.session.is_some() && !self.start.is_empty() {
             return Err(
                 "session: a record starts as the game really starts, with no start options"

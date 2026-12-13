@@ -633,6 +633,20 @@ fn a_dropped_file_is_the_projects_wherever_frame_png_runs() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+#[cfg(unix)]
+fn a_game_folder_whose_path_isnt_text_is_refused_by_name_not_misread() {
+    use std::os::unix::ffi::OsStrExt;
+    let root = Path::new(std::ffi::OsStr::from_bytes(b"/tmp/shuyi-\xff-game"));
+    let script = Script::new(vec![Step::Drop("level.txt".into())]);
+    let error = check_at(&script, root).unwrap_err();
+    assert!(
+        error.starts_with("step 1: drop: level.txt: the game's folder "),
+        "{error}"
+    );
+    assert!(error.ends_with("isn't UTF-8 text, as a dropped file's path must be"));
+}
+
 mod capture;
 mod formats;
 

@@ -466,3 +466,31 @@ fn a_dropped_file_is_the_projects_wherever_the_tools_run() {
     );
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn the_cli_leaves_a_dropped_file_to_the_projects_folder() {
+    // From a folder below the project's, `levels/one.txt` isn't there: the
+    // parsers read the step, and the operation looks for the file in the
+    // project's folder.
+    let args = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+    let clip = parse_args(&args("--drop levels/one.txt"), &[]).unwrap();
+    assert_eq!(clip.script, dropping_only());
+    let compared = parse_compare_args(
+        &args("--file s.ron --field step --a 1 --b 2 --drop levels/one.txt"),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(compared.clip.script, dropping_only());
+    let run = run::RunInput {
+        script: dropping_only(),
+        ..run::RunInput::default()
+    };
+    assert_eq!(run.check(), Ok(()));
+}
+
+/// `levels/one.txt` dropped, alone.
+fn dropping_only() -> Script {
+    Script::new(vec![crate::frame_png::Step::Drop(
+        "levels/one.txt".to_owned(),
+    )])
+}

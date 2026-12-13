@@ -221,6 +221,10 @@ pub(crate) fn play(
     let scenario = LongScenario::read(file, &text).map_err(|e| (codes::FILE, e))?;
     check_start(game.frame_options(), &scenario.start)
         .map_err(|e| (codes::FILE, format!("{file}: start: {e}")))?;
+    // Checked before the game starts or `out` is written: a refusal
+    // leaves the last run's samples.
+    let script = frame_png::check_at(&scenario.script, root)
+        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
     let mut session =
         measured_start(|| game.session(&scenario.start)).map_err(|e| (code_of(&e), e))?;
     session.set_perf(true);
@@ -235,8 +239,6 @@ pub(crate) fn play(
     let write = |e: std::io::Error| (codes::FILE, format!("writing {}: {e}", out.display()));
     // One step at a time, so the samples fall all through the script, not
     // only at its end: made once, before the frames measured.
-    let script = frame_png::check_at(&scenario.script, root)
-        .map_err(|e| (codes::FILE, format!("{file}: script: {e}")))?;
     let steps: Vec<Script> = script
         .steps
         .iter()
