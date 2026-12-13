@@ -297,6 +297,55 @@ fn every_nan_dumps_and_hashes_as_the_one_ron_reads_back() {
 }
 
 #[test]
+fn a_value_nested_past_rons_limit_inside_a_dump_is_refused_by_its_limit() {
+    let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
+    let error = refusal(
+        "\"seen\": ([0, 1, 99, 0, 1, 100])",
+        &format!("\"seen\": {deep}"),
+    );
+    let LoadError::Shape { at, message } = error else {
+        panic!("a value nested past the limit is a shape");
+    };
+    assert_eq!(at, "");
+    assert!(message.contains("recursion limit"), "{message}");
+}
+
+#[test]
+fn a_world_inside_its_commands_while_a_spawn_waits_is_not_dumped() {
+    let mut world = world();
+    world.spawn((A(0),));
+    let dump_then_spawn = |mut commands: crate::Commands| {
+        commands.add(|world: &mut World| {
+            let Err(e) = world.dump() else {
+                panic!("a world with a held slot dumps");
+            };
+            assert_eq!(e.at, "/slots/1");
+            assert_eq!(world.hash().err(), Some(e));
+            world.resource_mut::<Seen>().0.push(1);
+        });
+        commands.spawn((A(5),));
+    };
+    let mut schedule = schedule(Schedule::builder().add("dump", dump_then_spawn));
+    schedule.run(&mut world);
+    assert_eq!(seen(&world), [1]);
+    assert!(world.dump().is_ok());
+}
+
+#[test]
+fn the_order_types_are_registered_in_changes_no_dump_and_no_hash() {
+    let mut other = World::new();
+    other
+        .register_resource::<Seen>("seen")
+        .register::<C>("gamma")
+        .register::<B>("beta")
+        .register::<A>("alpha");
+    let saved = small();
+    other.load(&dump(&saved)).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(dump(&other), dump(&saved));
+    assert_eq!(other.hash(), saved.hash());
+}
+
+#[test]
 fn a_slot_retired_at_the_last_generation_loads_off_the_free_stack() {
     let mut world = world();
     let kept = world.spawn((A(1),));

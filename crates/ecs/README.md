@@ -122,6 +122,11 @@ value through its type, for a search or a check on a copy.
   `added` and `changed` ticks, so a loaded world visits, spawns and
   hashes as the saved one would.
 
+Names are written in name order, so the order types are registered in
+changes no dump and no hash. A world is dumped between a schedule's
+runs: inside its commands, while a deferred spawn waits, `dump` and
+`hash` are an error.
+
 `load` checks the allocator, that each part is on a live entity and that
 each column's order lists exactly the entities with that part; it refuses
 a broken dump, or a name no type is registered under, with a `LoadError`

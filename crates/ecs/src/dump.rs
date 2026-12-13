@@ -30,15 +30,16 @@
 //! their item's line, so each entity is one line.
 //!
 //! - `slots`: the allocator, one per index ever handed out, in index
-//!   order: its generation and whether an entity holds it. A slot held
-//!   for a deferred spawn (inside a closure command) is written live.
+//!   order: its generation and whether an entity holds it. A world with a
+//!   slot held for a deferred spawn (inside a schedule's commands) isn't
+//!   dumped: the spawn's bundle is in no dump.
 //! - `free`: the free stack, the next to reuse last.
 //! - `tick`, `last_runs`: the change tick, and each system's last run by
 //!   its name.
 //! - `resources`: each registered resource that holds a value, by its
-//!   name, in registration order.
+//!   name, in name order.
 //! - `entities`: each live entity by id (the `u64` an [`Entity`] saves
-//!   as), in index order, with its parts by name in registration order. A
+//!   as), in index order, with its parts by name in name order. A
 //!   part's value sits under its name: `/entities/12/pos/x` as a JSON
 //!   Pointer.
 //! - `columns`: each registered component's dense order, its entities by
@@ -46,7 +47,8 @@
 //!   spawns and hashes as the saved one would.
 //!
 //! A value is written through its own serde derive, so a part reads as its
-//! type does in any RON file.
+//! type does in any RON file. Names go in name order, so the order types
+//! are registered in changes no dump and no hash.
 
 use alloc::boxed::Box;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -242,7 +244,8 @@ impl World {
     ///
     /// # Errors
     ///
-    /// When a value's own `Serialize` refuses, or RON can't write it.
+    /// When a value's own `Serialize` refuses, or RON can't write it; or
+    /// inside a schedule's commands, while a deferred spawn waits.
     ///
     /// # Panics
     ///
@@ -262,7 +265,8 @@ impl World {
     ///
     /// # Errors
     ///
-    /// When a value's own `Serialize` refuses.
+    /// When a value's own `Serialize` refuses; or inside a schedule's
+    /// commands, while a deferred spawn waits.
     ///
     /// # Panics
     ///
@@ -275,17 +279,31 @@ impl World {
     }
 
     fn form(&self) -> Result<Form<'_>, DumpError> {
+        if let Some(index) = self.entities.held() {
+            return Err(DumpError {
+                at: format!("/slots/{index}"),
+                message: "the slot is held for a deferred spawn that hasn't run: dump between \
+                          a schedule's runs, not inside its commands"
+                    .into(),
+            });
+        }
+        // By name, not by registration order, so two worlds that register
+        // the same types in another order dump and hash alike.
+        let mut by_name: Vec<_> = self.resources.iter().collect();
+        by_name.sort_by_key(|resource| resource.name);
         let mut resources = Vec::new();
-        for resource in &self.resources {
+        for resource in by_name {
             let at = format!("/resources/{}", escape(resource.name));
             if let Some(value) = resource.slot.save() {
                 resources.push((resource.name, value.map_err(failed(at))?));
             }
         }
+        let mut columns: Vec<_> = self.columns.iter().collect();
+        columns.sort_by_key(|registered| registered.name);
         let mut entities = Vec::new();
         for entity in self.entities.live() {
             let mut parts = Vec::new();
-            for registered in &self.columns {
+            for registered in &columns {
                 if let Some(value) = registered.column.save(entity) {
                     let at = format!("/entities/{}/{}", entity.to_bits(), escape(registered.name));
                     parts.push((registered.name, value.map_err(failed(at))?));
@@ -293,7 +311,7 @@ impl World {
             }
             entities.push((entity, Entries(parts)));
         }
-        let columns = self.columns.iter().map(|registered| {
+        let columns = columns.into_iter().map(|registered| {
             let order = registered.column.order().into_iter();
             let order = order.map(|(id, added, changed)| PlaceForm { id, added, changed });
             (registered.name, order.collect())

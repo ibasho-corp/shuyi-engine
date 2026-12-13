@@ -175,8 +175,13 @@ Deviations:
   `resources`, `entities` and `columns`; an entity's parts and a
   column's order are maps keyed by name (a string), not structs, so a
   part's name is in the hash, which leaves a struct's field names out.
-- **A slot held for a deferred spawn** (seen only by a dump inside a
-  closure command) is written live, as its spawn will make it.
+- **A slot held for a deferred spawn** (seen only inside a schedule's
+  commands) makes `dump` and `hash` a `DumpError` naming the slot: the
+  spawn's bundle and its command are in no dump, so no dump is written
+  mid-commands (CodeRabbit's review).
+- **Names in name order:** a dump writes resources, parts and columns by
+  name, not in registration order, so a world that registers the same
+  types in another order dumps and hashes alike (CodeRabbit's review).
 - **Review (CodeRabbit):** `load` reads the text with RON first, whose
   limit of 128 refuses a deep nesting before `ron_text::parse`, which has
   none, can run out of stack; and a NaN records as `f32::NAN` or

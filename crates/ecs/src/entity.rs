@@ -205,13 +205,17 @@ impl Entities {
             .count()
     }
 
-    /// Each slot's generation and whether it is taken, in index order: a
-    /// slot held for a deferred spawn counts as taken, as its spawn will
-    /// make it live.
+    /// Each slot's generation and whether it is live, in index order.
     pub(crate) fn slots(&self) -> impl Iterator<Item = (u32, bool)> + '_ {
         self.slots
             .iter()
-            .map(|slot| (slot.generation, slot.state != State::Dead))
+            .map(|slot| (slot.generation, slot.state == State::Live))
+    }
+
+    /// The first slot held for a deferred spawn that hasn't run, if one
+    /// is: only while a schedule applies its commands.
+    pub(crate) fn held(&self) -> Option<usize> {
+        self.slots.iter().position(|slot| slot.state == State::Held)
     }
 
     /// The free stack, the next to reuse last.
