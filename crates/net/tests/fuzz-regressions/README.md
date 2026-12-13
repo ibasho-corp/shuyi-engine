@@ -15,4 +15,7 @@ tmin` when that works. Name it in lowercase words joined by `-`, after the
 bug ticket that fixed it (`2391-a-panic-in-a-map-index`), with no
 extension. The folder started with three: `hello`, a handshake that
 passes; `turn-out-of-turn`, a turn of the seat whose turn it isn't; and
-`deep-nesting`, a command nested past RON's limit of 128.
+`deep-nesting`, a command nested past the form's limit of 128 levels.
+All three were written again in the binary form when it replaced RON
+(ticket 2644, ADR-0218), and `the_first_kept_inputs_are_what_the_folder_says`
+holds them to what this says.

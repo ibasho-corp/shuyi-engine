@@ -5,7 +5,7 @@ type: feature
 milestone: "Engine: networking"
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["1140"]
 nick_input: none
 completed:
@@ -85,5 +85,12 @@ a new ticket.
 - Unit: each serde shape's bytes; each decoding error.
 - Property: any sample command comes back from its bytes.
 - Fuzz: the kept inputs, replayed on stable.
+
+## Progress
+
+- Steps 1–3: the form (`lockstep::wire::form`, in `shuyi-net`, private),
+  its unit and property tests, `Message` on it, `PROTOCOL` 2, the fuzz
+  driver's sample nests, the kept inputs written again; `cargo test -p
+  shuyi-net --all-features` passes. Next: step 4, the measurement.
 
 ## Completion notes

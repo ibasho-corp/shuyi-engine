@@ -412,12 +412,12 @@ mod tests {
         }
         let [(a, x), _] = &mut ends;
         assert_eq!(a.max_message(), Some(64 * 1024));
-        net.set_max_message(60);
+        net.set_max_message(12);
         let len = match x.command(a, 1) {
-            Err(CommandError::TooLarge { len, max: 60 }) => len,
+            Err(CommandError::TooLarge { len, max: 12 }) => len,
             other => panic!("not refused for its length: {other:?}"),
         };
-        assert!(len > 60, "{len}");
+        assert!(len > 12, "{len}");
         assert_eq!((x.rules(), x.turn(), x.stop()), (&Fragile(0), 0, None));
         // As long as the transport carries: it goes.
         net.set_max_message(len);

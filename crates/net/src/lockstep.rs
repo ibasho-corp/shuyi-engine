@@ -56,7 +56,7 @@ pub use wire::WireError;
 
 /// The version of lockstep's messages: peers of other versions refuse
 /// each other.
-pub const PROTOCOL: u16 = 1;
+pub const PROTOCOL: u16 = 2;
 
 /// A player's place in a match, from 0: each peer holds one, and the game
 /// says which one may play the next command.
