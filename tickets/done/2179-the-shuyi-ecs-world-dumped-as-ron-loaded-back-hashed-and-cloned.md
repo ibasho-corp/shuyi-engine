@@ -185,7 +185,7 @@ Follow-ups: none
 
 Coordinated: 3773 (both write `docs/formats.md`, in different sections: 2179 adds a bullet under *Untrusted files*, #919 changes one sentence on editing a RON file; whoever lands second merges `main` and keeps both)
 
-Coordinated: 2644 (both write `docs/formats.md`: 2179 adds a bullet under *Untrusted files*, 2644 changes the `net_messages` line under *Fuzzing*; whoever lands second merges `main` and keeps both)
+Coordinated: 2644 (both write `docs/formats.md`: 2179 adds a bullet under *Untrusted files*, #932 changes the promise for lockstep's messages under *Untrusted files*; whoever lands second merges `main` and keeps both)
 
 No break: every item is new.
 
