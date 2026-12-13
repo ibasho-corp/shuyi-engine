@@ -296,7 +296,8 @@ Deviations:
   match. Every end measures a turn alike, as it would send it again
   (`Exchange::turn_len`), and a driver of the exchange checks its command
   with `Exchange::admit` before applying it (`play` refuses what `admit`
-  refuses).
+  refuses); a desync is told to every linked peer, one whose hello
+  hasn't come yet too.
 - CI's mutants found 39 the tests didn't kill, most in code only doc tests
   reached (cargo-mutants runs none): unit tests now cover the debug
   channel, the test game, the getters and each error's text, and the
@@ -315,7 +316,7 @@ relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
 client reaches a server, not a peer. Today lockstep plays in tests, over
 the in-memory network.
 
-Size: 5,046 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
+Size: 5,086 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
 
 Follow-ups: 2643, 2644
 

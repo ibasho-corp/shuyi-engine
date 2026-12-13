@@ -64,8 +64,10 @@ another version reads why it is refused.
   dropped, for that seat to send on its own link). `Past` is as long a
   name as `Turn`, so a turn that went live always fits a catch-up. A turn of the seat
   whose turn it isn't, one the rules here refuse, or a hash that differs
-  is a desync at that turn. The end that finds it stops and sends `Parted`, so
-  its peers stop at the same turn and both keep their record.
+  is a desync at that turn. The end that finds it stops and sends `Parted` to
+  every linked peer (one whose hello hasn't come yet reads it after this
+  end's hello, sent when the link opened), so its peers stop at the same
+  turn and both keep their record.
 - Turns that come early wait (at most `MAX_AHEAD`, 1,024, past the next);
   one already played must agree with this end's hash.
 - A command whose message could be longer than the transport carries, or

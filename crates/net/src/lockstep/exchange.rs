@@ -465,7 +465,9 @@ where
         }
     }
 
-    /// Stops at a desync with `peer` at `turn`, and tells every peer.
+    /// Stops at a desync with `peer` at `turn`, and tells every linked
+    /// peer, those whose hello hasn't come yet too: this end's hello went
+    /// to each when its link opened, so it reads the desync after it.
     fn desync<T: Transport + ?Sized>(
         &mut self,
         transport: &mut T,
@@ -474,7 +476,10 @@ where
         command: Option<C>,
         parted: Parted,
     ) {
-        self.broadcast(transport, &Message::Parted { turn });
+        let linked: Vec<PeerId> = self.peers.keys().copied().collect();
+        for other in linked {
+            self.send(transport, other, &Message::Parted { turn });
+        }
         self.halt(Stop::Desync(Desync {
             turn,
             command,

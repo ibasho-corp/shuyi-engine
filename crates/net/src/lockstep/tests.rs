@@ -938,3 +938,36 @@ fn a_turn_is_held_to_the_bound_as_it_would_be_sent_again() {
         "a turn of 20000 bytes, over 16384"
     );
 }
+
+#[test]
+fn a_desync_is_told_to_a_peer_whose_hello_hasnt_come() {
+    // Seat 1 greets; seat 2 is linked, its hello still on its way.
+    let mut net = MemoryNetwork::new();
+    let mut ours = net.endpoint();
+    let mut exchange: Exchange<u8> = Exchange::new(setup(0).with_seats(3), StateHash(0));
+    let (mut one, mut two) = (net.endpoint(), net.endpoint());
+    net.connect(ours.id(), one.id());
+    net.connect(ours.id(), two.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    let hello = Hello::new(&setup(1).with_seats(3), 0, StateHash(0));
+    send(&mut one, &ours, &Message::Hello(hello));
+    send(
+        &mut one,
+        &ours,
+        &Message::Turn {
+            turn: 1,
+            played: turn_of(1, 1, 4),
+        },
+    );
+    net.step();
+    read(&mut ours, &mut exchange);
+    let (peer, played) = exchange.next_turn().expect("seat 1's turn came");
+    exchange.confirm(&mut ours, peer, played, StateHash(5));
+    assert!(matches!(exchange.stop(), Some(Stop::Desync(_))));
+    net.step();
+    let told = sent_to(&mut two);
+    assert_eq!(told.len(), 2, "{told:?}");
+    assert!(matches!(told[0], Message::Hello(_)), "{told:?}");
+    assert_eq!(told[1], Message::Parted { turn: 1 });
+}
