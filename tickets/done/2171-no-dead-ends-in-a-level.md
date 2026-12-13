@@ -309,3 +309,6 @@ Coordinated: 3475 (both edit `skills/shuyi-test/SKILL.md`; this ticket's paragra
 Coordinated: 2107 (both add to `tools/exhaustive.ron`, 2107 in a new shuyi_ecs block; no clash expected)
 Coordinated: 2334 (both add a block to `tools/exhaustive.ron`, 2334 under another crate's lists; no clash expected)
 Coordinated: 1140 (both add to `tools/exhaustive.ron`, 1140 under shuyi_net; no clash expected)
+Coordinated: 2643 (both add to `tools/exhaustive.ron`, 2643 under shuyi_net; no clash expected)
+Coordinated: 3773 (both edit `skills/shuyi-test/SKILL.md`, in different sections; whoever lands second keeps both)
+Coordinated: 3296 (both edit `site/snippets/`; this ticket only `src/testing.rs`; whoever lands second keeps both)
