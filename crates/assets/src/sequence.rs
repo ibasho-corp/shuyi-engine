@@ -420,7 +420,8 @@ impl Walk<'_, '_> {
                 then,
                 otherwise,
             } => {
-                let deep = level > MAX_DEPTH;
+                // Reported once, at the level past the most; the check then
+                // fails, so the deeper ones need no report of their own.
                 if level == MAX_DEPTH + 1 {
                     self.problem(
                         line,
@@ -432,8 +433,7 @@ impl Walk<'_, '_> {
                 let test = self.test(when, line);
                 let then = self.steps(then, line.map(|l| &l.then[..]), level + 1);
                 let otherwise = self.steps(otherwise, line.map(|l| &l.otherwise[..]), level + 1);
-                let (test, then, otherwise) = (test?, then?, otherwise?);
-                (!deep).then(|| EventStep::when(test, then, otherwise))
+                Some(EventStep::when(test?, then?, otherwise?))
             }
             StepFile::Run(id) => {
                 self.runs.push((id.clone(), line.map(|l| l.line)));
@@ -494,7 +494,8 @@ impl Walk<'_, '_> {
         characters.then(|| EventStep::set(name, expr))
     }
 
-    /// Reads and checks an `If`'s test, `when`.
+    /// Reads and checks an `If`'s test, `when`: the test if it reads,
+    /// with or without other problems, which fail the check anyway.
     fn test(&mut self, when: &str, line: Option<&StepLine>) -> Option<Test> {
         let test = match Test::parse(when) {
             Ok(test) => test,
@@ -503,13 +504,11 @@ impl Walk<'_, '_> {
                 return None;
             }
         };
-        let fine = self.characters(&test.characters(), "when", when, line);
-        let errors = test.check(self.decls);
-        let checked = errors.is_empty();
-        for e in errors {
+        self.characters(&test.characters(), "when", when, line);
+        for e in test.check(self.decls) {
             self.problem(line, format!("If: when \"{when}\": {e}"));
         }
-        (fine && checked).then_some(test)
+        Some(test)
     }
 
     /// Whether `characters`, those an expression reads, are none: each is
@@ -638,8 +637,8 @@ impl<'a, 's, A> Graph<'a, 's, A> {
         }
     }
 
-    /// The shortest path of `Run`s from `from` to `to` inside their cycle,
-    /// both included.
+    /// The shortest path of `Run`s from `from` to `to`, both included,
+    /// `to` reachable from `from`.
     fn path(&self, from: usize, to: usize) -> Vec<usize> {
         let mut came: Vec<Option<usize>> = vec![None; self.files.len()];
         let mut queue = VecDeque::from([from]);
@@ -650,7 +649,8 @@ impl<'a, 's, A> Graph<'a, 's, A> {
                 break;
             }
             for r in &self.runs[i] {
-                if !seen[r.to] && self.together(r.to, to) {
+                // Only a sequence of the circle's set leads back to `to`.
+                if !seen[r.to] {
                     seen[r.to] = true;
                     came[r.to] = Some(i);
                     queue.push_back(r.to);

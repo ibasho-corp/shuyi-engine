@@ -257,6 +257,50 @@ fn many_sequences_with_no_run_check_quickly() {
 }
 
 #[test]
+fn a_cycle_is_named_from_its_first_run_on_it_not_one_leaving_it() {
+    let files = [
+        ("a", "(steps: [Run(\"out\"), Run(\"b\")])"),
+        ("b", "(steps: [Run(\"out\"), Run(\"a\")])"),
+        ("out", "(steps: [Wait(1)])"),
+    ];
+    assert_eq!(
+        load(&files).err().unwrap_or_default(),
+        [
+            "sequences/a.ron:1: Run(\"b\"): a cycle of Runs, a -> b -> a; a sequence can't run \
+          itself, even through others"
+        ]
+    );
+}
+
+#[test]
+fn a_chain_past_max_depth_is_named_by_its_first_longest_branch() {
+    let mut files = chain(MAX_DEPTH + 1);
+    files[0].1 = "(steps: [Run(\"s01\"), Run(\"t01\")])".into();
+    files.push(("t01".into(), "(steps: [Run(\"s02\")])".into()));
+    let errors = load_owned(&files).unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("s00 -> s01 -> s02"), "{errors:?}");
+}
+
+#[test]
+fn a_step_on_a_line_break_is_on_the_line_it_ends() {
+    // `at` is never a line break for a step, which starts at a value; the
+    // rule still holds there: the break is its line's last byte.
+    assert_eq!(line_at(&[5, 9], 5), 1);
+    assert_eq!(line_at(&[5, 9], 6), 2);
+    assert_eq!(line_at(&[5, 9], 10), 3);
+}
+
+#[test]
+fn a_files_steps_read_as_written() {
+    let raw: SequenceFile<Act> = parse("a.ron", "(steps: [Wait(2), Run(\"b\")])").unwrap();
+    assert_eq!(
+        raw.steps(),
+        [StepFile::Wait(2), StepFile::Run("b".to_owned())]
+    );
+}
+
+#[test]
 fn check_refuses_wait_0() {
     assert_eq!(
         problems("(steps: [\n  Wait(0),\n])"),
@@ -415,18 +459,31 @@ fn a_cycle_doesnt_count_toward_a_chains_depth() {
     assert!(errors[0].contains("s99 -> s99"));
 }
 
-/// An `If` holding `levels` `If`s, one inside another.
-fn ifs(levels: usize) -> String {
+/// `levels` `If`s, one inside another in each one's `branch`.
+fn ifs_in(branch: &str, levels: usize) -> String {
     let mut text = "Wait(1)".to_owned();
     for _ in 0..levels {
-        text = format!("If(when: \"$stalls_open\", then: [{text}])");
+        text = if branch == "then" {
+            format!("If(when: \"$stalls_open\", then: [{text}])")
+        } else {
+            format!("If(when: \"$stalls_open\", then: [], otherwise: [{text}])")
+        };
     }
     format!("(steps: [{text}])")
 }
 
+fn ifs(levels: usize) -> String {
+    ifs_in("then", levels)
+}
+
 #[test]
 fn ifs_nest_max_depth_deep_and_no_deeper() {
-    assert!(load(&[("a", &ifs(MAX_DEPTH))]).is_ok());
+    for branch in ["then", "otherwise"] {
+        let built = load(&[("a", &ifs_in(branch, MAX_DEPTH))]).unwrap();
+        assert_eq!(built["a"].steps.len(), 1, "{branch}");
+        let deeper = load(&[("a", &ifs_in(branch, MAX_DEPTH + 1))]);
+        assert_eq!(deeper.err().map(|e| e.len()), Some(1), "{branch}");
+    }
     assert_eq!(
         load(&[("a", &ifs(MAX_DEPTH + 1))])
             .err()
