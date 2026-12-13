@@ -40,8 +40,10 @@ use crate::ron::parse_ron;
 
 pub mod bmfont;
 mod proportional;
+mod table;
 
 pub use proportional::{Glyph, GlyphRef, ProportionalFont, ProportionalFontRon};
+pub use table::{Face, FontId, FontTable};
 
 impl AssetKind for FontAtlasDef {
     const NAME: &str = "font atlas";

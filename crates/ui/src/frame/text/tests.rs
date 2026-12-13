@@ -1,0 +1,211 @@
+//! Layout's tests, on the tests' own font ([`test_font`]): one case each,
+//! then its properties.
+use super::*;
+use crate::frame::text::test_font::{self, face, face_without_fallback};
+
+/// The test font's style, with `edit` applied.
+fn style(edit: impl FnOnce(&mut TextStyle)) -> TextStyle {
+    let (_, id) = test_font::fonts();
+    let mut style = TextStyle::new(id);
+    edit(&mut style);
+    style
+}
+
+/// Where each glyph of `text` lands, as `(x, y)`.
+fn spots(text: &str, style: &TextStyle) -> Vec<(i32, i32)> {
+    layout(&face(), text, style)
+        .glyphs
+        .iter()
+        .map(|(_, r)| (r.x, r.y))
+        .collect()
+}
+
+#[test]
+fn shaped_glyphs_name_their_clusters_in_bytes_and_carry_the_kerning() {
+    // `é` is two bytes, and the font lacks it: the fallback, at 0.
+    let glyphs = shape(&test_font::font(), "éAV\nA");
+    let clusters: Vec<u32> = glyphs.iter().map(|g| g.cluster).collect();
+    assert_eq!(clusters, [0, 2, 3, 5]);
+    let advances: Vec<i32> = glyphs.iter().map(|g| g.advance).collect();
+    // `A` then `V` one pixel closer; none across the `\n`.
+    assert_eq!(advances, [5, 4, 5, 5]);
+    let font = test_font::font();
+    assert_eq!(glyphs[0].glyph, font.glyph('?').unwrap());
+}
+
+#[test]
+fn the_pen_moves_by_each_advance_with_the_kerning() {
+    assert_eq!(spots("AVA", &style(|_| {})), [(0, 0), (4, 0), (9, 0)]);
+    assert_eq!(spots("VA", &style(|_| {})), [(0, 0), (5, 0)]);
+}
+
+#[test]
+fn a_glyph_is_placed_at_its_offset() {
+    let placed = layout(&face(), "Aj", &style(|_| {}));
+    assert_eq!(placed.glyphs[1].1, Rect::new(6, 3, 2, 5));
+}
+
+#[test]
+fn a_space_moves_the_pen_and_draws_nothing() {
+    let placed = layout(&face(), "A A", &style(|_| {}));
+    assert_eq!(placed.glyphs.len(), 2);
+    assert_eq!(placed.glyphs[1].1.x, 7);
+    assert_eq!(placed.glyphs[1].0.cluster, 2);
+}
+
+#[test]
+fn lines_start_at_a_newline_a_line_height_apart() {
+    assert_eq!(spots("A\nB", &style(|_| {})), [(0, 0), (0, 8)]);
+    let placed = layout(&face(), "A\n\nB", &style(|_| {}));
+    assert_eq!(placed.rect, Rect::new(0, 0, 5, 24));
+}
+
+#[test]
+fn a_line_breaks_at_the_last_space_that_fits() {
+    let wrapped = style(|s| s.max_width = Some(12));
+    // `AB` is 10, `AB A` would end at 17.
+    assert_eq!(
+        spots("AB AB", &wrapped),
+        [(0, 0), (5, 0), (0, 8), (5, 8)]
+    );
+    // Two spaces: both stay behind.
+    assert_eq!(spots("AB  B", &wrapped), [(0, 0), (5, 0), (0, 8)]);
+    // `AB B` ends at 17 too, but `A B` fits in 12.
+    assert_eq!(spots("A B AB", &wrapped), [(0, 0), (7, 0), (0, 8), (5, 8)]);
+}
+
+#[test]
+fn a_word_wider_than_the_width_is_cut_between_its_letters() {
+    let wrapped = style(|s| s.max_width = Some(12));
+    let rows: Vec<i32> = spots("ABABAB", &wrapped).iter().map(|s| s.1).collect();
+    assert_eq!(rows, [0, 0, 8, 8, 16, 16]);
+    // After a space, a long word starts its own line, then is cut.
+    let rows: Vec<i32> = spots("A BABAB", &wrapped).iter().map(|s| s.1).collect();
+    assert_eq!(rows, [0, 8, 8, 16, 16, 24]);
+    // A glyph wider than the width still goes on a line of its own.
+    let narrow = style(|s| s.max_width = Some(3));
+    assert_eq!(spots("AB", &narrow), [(0, 0), (0, 8)]);
+}
+
+#[test]
+fn trailing_spaces_take_no_width() {
+    let right = style(|s| {
+        s.max_width = Some(20);
+        s.align = TextAlign::Right;
+    });
+    assert_eq!(spots("AB  ", &right), [(10, 0), (15, 0)]);
+}
+
+#[test]
+fn each_line_is_aligned_in_the_widest_or_the_width() {
+    // `AB` is 10 wide, `A` 5.
+    let at = |align, max_width| {
+        let style = style(|s| {
+            s.align = align;
+            s.max_width = max_width;
+        });
+        spots("AB\nA", &style)
+    };
+    assert_eq!(at(TextAlign::Left, None), [(0, 0), (5, 0), (0, 8)]);
+    assert_eq!(at(TextAlign::Center, None), [(0, 0), (5, 0), (2, 8)]);
+    assert_eq!(at(TextAlign::Right, None), [(0, 0), (5, 0), (5, 8)]);
+    assert_eq!(at(TextAlign::Center, Some(21)), [(5, 0), (10, 0), (8, 8)]);
+    assert_eq!(at(TextAlign::Right, Some(21)), [(11, 0), (16, 0), (16, 8)]);
+}
+
+#[test]
+fn lines_past_max_lines_are_dropped_and_the_run_is_cut() {
+    let two = style(|s| s.max_lines = Some(2));
+    let placed = layout(&face(), "A\nB\nA", &two);
+    assert!(placed.cut);
+    assert_eq!(placed.glyphs.len(), 2);
+    assert_eq!(placed.rect, Rect::new(0, 0, 5, 16));
+    assert!(!layout(&face(), "A\nB", &two).cut);
+    // Wrapped lines count.
+    let wrapped = style(|s| {
+        s.max_lines = Some(1);
+        s.max_width = Some(12);
+    });
+    assert!(layout(&face(), "AB AB", &wrapped).cut);
+}
+
+#[test]
+fn a_missing_glyph_is_drawn_as_the_fallback_and_listed() {
+    let placed = layout(&face(), "AZéZ", &style(|_| {}));
+    let font = test_font::font();
+    let fallback = font.glyph('?').unwrap();
+    let glyphs: Vec<_> = placed.glyphs.iter().map(|(g, _)| g.glyph).collect();
+    assert_eq!(glyphs[1..], [fallback; 3]);
+    assert_eq!(placed.missing, ['Z', 'é']);
+}
+
+#[test]
+fn a_missing_glyph_is_skipped_without_a_fallback() {
+    let placed = layout(&face_without_fallback(), "AZB", &style(|_| {}));
+    let xs: Vec<i32> = placed.glyphs.iter().map(|(_, r)| r.x).collect();
+    assert_eq!(xs, [0, 5]);
+    assert_eq!(placed.missing, ['Z']);
+}
+
+#[test]
+fn the_rect_grows_for_an_outline_and_stretches_for_a_shadow() {
+    let white = Rgb::new(255, 255, 255);
+    // One line, 5 by 8.
+    assert_eq!(measure(&face(), "A", &style(|_| {})), Rect::new(0, 0, 5, 8));
+    let outlined = style(|s| s.outline = Some(white));
+    assert_eq!(measure(&face(), "A", &outlined), Rect::new(-1, -1, 7, 10));
+    let shadowed = style(|s| {
+        s.outline = Some(white);
+        s.shadow = Some(Shadow::new(white, 2, -3));
+    });
+    assert_eq!(measure(&face(), "A", &shadowed), Rect::new(-1, -4, 9, 13));
+    // A glyph below the line reaches past its box.
+    assert_eq!(measure(&face(), "j", &style(|_| {})), Rect::new(0, 0, 4, 8));
+    assert_eq!(
+        measure(&face(), "j\nj", &style(|_| {})).h,
+        16,
+        "the second j ends at the line's bottom"
+    );
+}
+
+/// A text of the test font's glyphs, spaces, newlines and a character it
+/// lacks.
+fn text() -> impl proptest::strategy::Strategy<Value = String> {
+    proptest::collection::vec(
+        proptest::sample::select(vec!['A', 'V', 'B', 'j', ' ', '\n', 'Z']),
+        0..40,
+    )
+    .prop_map(|chars| chars.into_iter().collect())
+}
+
+use proptest::prelude::*;
+
+proptest! {
+    #[test]
+    fn every_glyph_lies_inside_a_width_at_least_the_widest_advance(
+        text in text(),
+        width in 5u16..40,
+        align in proptest::sample::select(vec![TextAlign::Left, TextAlign::Center, TextAlign::Right]),
+    ) {
+        let style = style(|s| {
+            s.max_width = Some(width);
+            s.align = align;
+        });
+        for (_, rect) in layout(&face(), &text, &style).glyphs {
+            prop_assert!(rect.x >= 0 && rect.x + rect.w <= i32::from(width), "{rect:?}");
+        }
+    }
+
+    #[test]
+    fn the_same_text_and_style_lay_out_the_same(
+        text in text(),
+        width in proptest::option::of(1u16..40),
+        lines in proptest::option::of(0u16..4),
+    ) {
+        let style = style(|s| {
+            s.max_width = width;
+            s.max_lines = lines;
+        });
+        prop_assert_eq!(layout(&face(), &text, &style), layout(&face(), &text, &style));
+    }
+}

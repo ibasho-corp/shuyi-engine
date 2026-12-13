@@ -10,6 +10,7 @@
 //! --- overlays ---
 //! over  18,46 11x2  hp_mid
 //! over  sprite 8,8 80x80  images/test_card.png 0,0 16x16
+//! over  text 8,96 30x8  fonts/ui "Score 100"
 //! ```
 //!
 //! Each distinct (fg, bg) pair gets a key in first-seen order (row-major):
@@ -43,6 +44,22 @@
 //! `id missing` when the frame's table lacks it. After that come
 //! ` src=x,y wxh` (not the whole picture), ` bright=N` and ` clip=x,y wxh`,
 //! only when they aren't the default.
+//!
+//! A text run ([`GlyphBuffer::add_text`], ADR-0178) prints one line, where
+//! its first sprite still shown is, and its sprites print nothing on their
+//! own:
+//!
+//! ```text
+//! over  text 11,3 48x11  fonts/ui "Score 100" solid=highlight outline=#000000 shadow=#000000:1,1 align=center
+//! ```
+//!
+//! After the layer come `text`, the run's [`rect`](crate::frame::TextRun::rect),
+//! its font's id and its text, quoted as Rust's `{:?}` prints a `str`.
+//! Then, each only when it is set: ` solid=colour` (every glyph in one
+//! colour), ` outline=colour`, ` shadow=colour:dx,dy`, ` align=center` or
+//! ` align=right`, ` width=N` (its `max_width`), ` lines=N` (its
+//! `max_lines`), and last ` cut` (some of it isn't shown,
+//! [`TextRun::cut`](crate::frame::TextRun::cut)).
 //!
 //! A gizmo of the debug view (ADR-0085) is `over  gizmo channel role` and
 //! its shape: `rect x,y wxh`, `line x,y x,y` (from, to), `cross x,y n`
@@ -82,8 +99,9 @@ use crate::frame::color::{Palette, Rgb};
 use crate::frame::gizmo::{GizmoItem, GizmoShape};
 use crate::frame::glyph_buffer::Cell;
 use crate::frame::glyph_buffer::{
-    Backdrop, BackdropScale, GlyphBuffer, Item, Paint, PxRect, SortKey, Sprite,
+    Backdrop, BackdropScale, GlyphBuffer, Item, Paint, PxRect, SortKey, Sprite, TextRun,
 };
+use crate::frame::text::TextAlign;
 use crate::frame::painted::{PaintedSprite, PaintedTable};
 
 /// What a see-through cell's background is called in the legend.
@@ -149,9 +167,18 @@ impl GlyphBuffer {
         if !self.items().is_empty() {
             out.push_str("--- overlays ---\n");
         }
+        // The runs whose line is written: at their first sprite.
+        let mut runs_written = vec![false; self.texts().len()];
         for item in self.items() {
             let layer = item.layer().name();
             match item {
+                Item::Sprite(Sprite { text: Some(id), .. }) => {
+                    let run = self.texts().get(id.index());
+                    let first = runs_written.get_mut(id.index()).map(|written| core::mem::replace(written, true));
+                    if let (Some(run), Some(false)) = (run, first) {
+                        let _ = writeln!(out, "{layer:<5} {}", run_line(run, &name));
+                    }
+                }
                 Item::Rect(o) => {
                     let sort = sort_part(o.sort);
                     let _ = writeln!(out, "{layer:<5} {}  {}{sort}", px(o.rect), name(o.color));
@@ -263,6 +290,47 @@ fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
         let _ = write!(line, " band={column},{row}+half of {}", px(band.frame));
     }
     line.push_str(&sort_part(s.sort));
+    line
+}
+
+/// A text run's snapshot line, after the layer; `name` names a colour.
+fn run_line(run: &TextRun, name: &dyn Fn(Rgb) -> String) -> String {
+    let style = &run.style;
+    let mut line = format!(
+        "text {}  {} {:?}",
+        px(run.rect),
+        style.font.as_str(),
+        run.text.as_str()
+    );
+    if let Some(color) = style.color {
+        let _ = write!(line, " solid={}", name(color));
+    }
+    if let Some(color) = style.outline {
+        let _ = write!(line, " outline={}", name(color));
+    }
+    if let Some(shadow) = style.shadow {
+        let _ = write!(
+            line,
+            " shadow={}:{},{}",
+            name(shadow.color),
+            shadow.dx,
+            shadow.dy
+        );
+    }
+    match style.align {
+        TextAlign::Center => line.push_str(" align=center"),
+        TextAlign::Right => line.push_str(" align=right"),
+        _ => {}
+    }
+    if let Some(width) = style.max_width {
+        let _ = write!(line, " width={width}");
+    }
+    if let Some(lines) = style.max_lines {
+        let _ = write!(line, " lines={lines}");
+    }
+    if run.cut {
+        line.push_str(" cut");
+    }
     line
 }
 

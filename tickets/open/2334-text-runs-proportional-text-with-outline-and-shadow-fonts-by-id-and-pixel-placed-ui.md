@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2224"]
 nick_input: none
 completed:
@@ -403,6 +403,14 @@ its 2355 and 2338 clauses and 2405's hits) goes to a follow-up ticket
   lies inside the run's `rect`.
 - Snapshot / integration: the run lines; the `frame-png` reference; the
   one-bit render; the menu's text look.
+
+## Progress
+
+- Steps 2–6 done: `FontTable` (`crates/assets/src/font/table.rs`),
+  `GameData::fonts`, `frame::text` (layout, its tests and properties),
+  runs in the buffer (`glyph_buffer/runs.rs`, `text_tests.rs`) and the
+  snapshot line. Next: step 7, `TextLabel`; `menu::text` goes to a
+  follow-up (the size clause).
 
 ## Completion notes
 
