@@ -271,9 +271,14 @@ Deviations:
   panic in `reveal` (it is now checked as it is read); and a state that
   wouldn't hash after `apply` returned `Ok` (now
   `CommandError::Unhashable`). The test of the afresh session fails
-  without its fix. A catch-up the transport hasn't room for still stops
-  the match, and a roll's forfeit stays the waiting end's to declare:
-  ADR-0215 says why.
+  without its fix. A roll's forfeit stays the waiting end's to declare:
+  ADR-0215 says why. Its second pass found four more, fixed with tests:
+  a first turn now waits for every other seat's hello, not one; the
+  turn exchange's docs say to take the next turns after each event; a
+  `Roll` read back must have its steps in seat order and its cheats
+  exactly the seats whose secret isn't their commitment's; and a link
+  whose queue is full is closed for its peer to come back, rather than
+  stopping the match.
 - CI's mutants found 39 the tests didn't kill, most in code only doc tests
   reached (cargo-mutants runs none): unit tests now cover the debug
   channel, the test game, the getters and each error's text, and the
@@ -292,7 +297,7 @@ relay (1141) and LAN play (1143) are parked, and the engine's WebSocket
 client reaches a server, not a peer. Today lockstep plays in tests, over
 the in-memory network.
 
-Size: 4,255 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
+Size: 4,407 counted lines, the session, its messages, their fuzz target and the tests that prove them couldn't land apart; commit-reveal and the `net` channel were finished and tested before the split point was measured, and the review's fixes and the tests CI's mutants asked for belong to the code they test.
 
 Follow-ups: 2643, 2644
 

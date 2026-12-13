@@ -111,7 +111,9 @@ impl Commitment {
 /// every seat reveals, in seat order ([`waiting_for`](Self::waiting_for)).
 /// It serializes, to sit in the game's state and its hash; one read back
 /// is checked to be a roll its steps could have made (a commitment and a
-/// secret place for each seat, a secret only after its commitment).
+/// secret place for each seat, the steps in seat order with every
+/// commitment before any secret, and its cheats the seats whose secret
+/// isn't their commitment's).
 ///
 /// ```
 /// use shuyi_net::lockstep::reveal::Roll;
@@ -228,8 +230,9 @@ impl TryFrom<RollParts> for Roll {
     type Error = &'static str;
 
     /// The roll, if its steps could have made it: as many secret places as
-    /// commitments, no more than 255 seats, a secret only where its seat
-    /// committed, and each cheat a seat that revealed.
+    /// commitments, no more than 255 seats, its steps in seat order with
+    /// every commitment before any secret, and its cheats the seats whose
+    /// secret isn't their commitment's.
     fn try_from(parts: RollParts) -> Result<Self, &'static str> {
         let RollParts {
             commitments,
@@ -239,20 +242,24 @@ impl TryFrom<RollParts> for Roll {
         if commitments.len() != secrets.len() || commitments.len() > usize::from(u8::MAX) {
             return Err("a roll has a commitment and a secret place for each of its seats");
         }
-        let unbound = commitments
-            .iter()
-            .zip(&secrets)
-            .any(|(commitment, secret)| commitment.is_none() && secret.is_some());
-        if unbound {
-            return Err("a roll's secret comes after its seat's commitment");
+        let committed = commitments.iter().take_while(|c| c.is_some()).count();
+        let revealed = secrets.iter().take_while(|s| s.is_some()).count();
+        let in_order = commitments[committed..].iter().all(Option::is_none)
+            && secrets[revealed..].iter().all(Option::is_none)
+            && (revealed == 0 || committed == commitments.len());
+        if !in_order {
+            return Err("a roll's steps come in seat order, every commitment before any secret");
         }
-        let revealed = |seat: &Seat| {
-            secrets
-                .get(usize::from(seat.0))
-                .is_some_and(Option::is_some)
-        };
-        if !cheats.iter().all(revealed) {
-            return Err("a roll's cheat is a seat that revealed");
+        let found: Vec<Seat> = (0..=u8::MAX)
+            .map(Seat)
+            .zip(commitments.iter().zip(&secrets))
+            .filter(|(seat, (commitment, secret))| {
+                secret.is_some_and(|secret| **commitment != Some(secret.commit(*seat)))
+            })
+            .map(|(seat, _)| seat)
+            .collect();
+        if cheats != found {
+            return Err("a roll's cheats are the seats whose secret isn't their commitment's");
         }
         Ok(Self {
             commitments,
@@ -419,10 +426,18 @@ mod tests {
 
     #[test]
     fn a_roll_read_back_is_one_its_steps_could_have_made() {
-        let mut roll = committed(2, 3);
-        roll.reveal(Seat(0), secret(9)).expect("in order");
-        let text = ron::to_string(&roll).unwrap_or_default();
-        assert_eq!(ron::from_str::<Roll>(&text).ok(), Some(roll));
+        // A roll half revealed, one done, and one a seat cheated in all come
+        // back from their bytes.
+        let mut half = committed(2, 3);
+        half.reveal(Seat(0), secret(3)).expect("in order");
+        let mut done = half.clone();
+        done.reveal(Seat(1), secret(4)).expect("in order");
+        let mut cheated = committed(2, 3);
+        cheated.reveal(Seat(0), secret(9)).expect("in order");
+        for roll in [Roll::new(2), committed(2, 3), half, done, cheated] {
+            let text = ron::to_string(&roll).unwrap_or_default();
+            assert_eq!(ron::from_str::<Roll>(&text).ok(), Some(roll), "{text}");
+        }
         let none = "None";
         // A commitment and a secret are both 32 bytes: one form fits both.
         let some = ron::to_string(&Some(secret(1))).unwrap_or_default();
@@ -433,6 +448,10 @@ mod tests {
                 secrets.join(",")
             )
         };
+        // Seat 0's commitment and secret, which agree, and a secret that
+        // isn't its commitment's.
+        let commitment = ron::to_string(&Some(secret(1).commit(Seat(0)))).unwrap_or_default();
+        let secret_1 = ron::to_string(&Some(secret(1))).unwrap_or_default();
         let wrong = [
             (
                 parts(&[], &[none], ""),
@@ -440,21 +459,34 @@ mod tests {
             ),
             (
                 parts(&[none], &[&some], ""),
-                "comes after its seat's commitment",
+                "every commitment before any secret",
             ),
             (
-                parts(&[&some], &[none], "0"),
-                "cheat is a seat that revealed",
+                parts(&[none, &some], &[none, &some], ""),
+                "every commitment before any secret",
             ),
             (
-                parts(&[&some], &[&some], "1"),
-                "cheat is a seat that revealed",
+                parts(&[&some, none], &[&some, none], "0"),
+                "every commitment before any secret",
+            ),
+            (
+                parts(&[&some, &some], &[none, &some], ""),
+                "every commitment before any secret",
+            ),
+            (parts(&[&some], &[none], "0"), "cheats are the seats"),
+            (parts(&[&some], &[&some], "1"), "cheats are the seats"),
+            (parts(&[&some], &[&some], ""), "cheats are the seats"),
+            (parts(&[&some], &[&some], "0,0"), "cheats are the seats"),
+            (
+                parts(&[&commitment], &[&secret_1], "0"),
+                "cheats are the seats",
             ),
         ];
         for (text, why) in wrong {
             let error = ron::from_str::<Roll>(&text).expect_err(&text).to_string();
             assert!(error.contains(why), "{text}: {error}");
         }
+        assert!(ron::from_str::<Roll>(&parts(&[&commitment], &[&secret_1], "")).is_ok());
         assert!(ron::from_str::<Roll>(&parts(&[&some], &[&some], "0")).is_ok());
         // 255 seats, the most a `Seat` numbers, and no more.
         let most = vec![none; 255];

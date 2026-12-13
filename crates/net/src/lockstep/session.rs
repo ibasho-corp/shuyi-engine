@@ -95,8 +95,8 @@ where
 
     /// Whether this end may play now: it isn't stopped, the game isn't
     /// over, it is this end's seat's turn, and it has caught up with its
-    /// peers ([`Exchange::caught_up`]): a peer has greeted it, and it has
-    /// played every command a peer's hello said that peer had.
+    /// peers ([`Exchange::caught_up`]): every other seat has greeted it, and
+    /// it has played every command a peer's hello said that peer had.
     pub fn my_turn(&self) -> bool {
         self.stop().is_none()
             && self.rules.outcome().is_none()
@@ -241,8 +241,8 @@ pub enum CommandError<E> {
         /// The seat whose turn it is.
         moving: Seat,
     },
-    /// It hasn't caught up with its peers yet ([`Exchange::caught_up`]):
-    /// no peer has greeted it, or a peer has played commands it hasn't.
+    /// It hasn't caught up with its peers yet ([`Exchange::caught_up`]): a
+    /// seat hasn't greeted it, or a peer has played commands it hasn't.
     Waiting,
     /// The rules refused the command, and why.
     Refused(E),

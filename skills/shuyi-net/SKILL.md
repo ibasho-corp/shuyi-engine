@@ -70,7 +70,8 @@ Today a game tests its online play on the in-memory network
    `session.command(&mut transport, command)`: applied here, sent to the
    peers. A refused one changes nothing. `my_turn` waits until the session
    has caught up with its peers (`CommandError::Waiting` meanwhile): until
-   one has greeted it, and it has every command they had played.
+   every other seat has greeted it, and it has every command they had
+   played.
 6. Watch `session.stop()`: a refused peer (another build, seed or seats,
    named part by part), a desync, or a broken peer. Show it, and keep the
    record: `session.played()` and `session.hashes()`.

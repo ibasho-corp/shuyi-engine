@@ -1,6 +1,6 @@
 //! The turn exchange: lockstep without the rules.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -24,10 +24,11 @@ pub const MAX_AHEAD: u32 = 1_024;
 /// `TurnRules`; a driver of another kind of turn (a tick game's command
 /// turns) drives it the same way:
 ///
-/// 1. hand it each [`NetEvent`] of the transport ([`handle`](Self::handle));
+/// 1. hand it one [`NetEvent`] of the transport ([`handle`](Self::handle));
 /// 2. take each turn that is next ([`next_turn`](Self::next_turn)), apply it, and
 ///    hand back the hash after it ([`confirm`](Self::confirm)), or why it
-///    couldn't be applied ([`part`](Self::part));
+///    couldn't be applied ([`part`](Self::part)), before the next event, so
+///    the turns it holds ahead ([`MAX_AHEAD`]) move on with a long catch-up;
 /// 3. play this end's own turns with [`play`](Self::play).
 ///
 /// ```
@@ -67,8 +68,8 @@ pub struct Exchange<C> {
     hashes: Vec<StateHash>,
     /// The turns come and not yet played, each with the peer that sent it.
     ahead: BTreeMap<u32, (PeerId, Played<C>)>,
-    /// Whether a peer's hello has passed since this exchange began.
-    greeted: bool,
+    /// The seats whose hello has passed since this exchange began.
+    heard_from: BTreeSet<Seat>,
     /// The most commands a peer's hello said it had played.
     heard: u32,
     stop: Option<Stop<C>>,
@@ -87,7 +88,7 @@ where
             played: Vec::new(),
             hashes: vec![start],
             ahead: BTreeMap::new(),
-            greeted: false,
+            heard_from: BTreeSet::new(),
             heard: 0,
             stop: None,
         }
@@ -134,13 +135,14 @@ where
         seated + 1 >= usize::from(self.setup.seats())
     }
 
-    /// Whether this end may play its own turns: a peer's hello has passed
-    /// since it began, and it has played every command a peer's hello said
-    /// that peer had. A session that starts afresh in a match already under
-    /// way waits for its catch-up; one that has caught up plays on while a
-    /// peer is away.
+    /// Whether this end may play its own turns: every other seat's hello
+    /// has passed since it began, and it has played every command a peer's
+    /// hello said that peer had. A session that starts afresh in a match
+    /// already under way waits for its catch-up from every seat, any of
+    /// which may hold turns the others lack; one that has caught up plays
+    /// on while a peer is away.
     pub fn caught_up(&self) -> bool {
-        self.greeted && self.turn() >= self.heard
+        self.heard_from.len() + 1 >= usize::from(self.setup.seats()) && self.turn() >= self.heard
     }
 
     /// What this end says first on a link, now.
@@ -296,7 +298,7 @@ where
             transport.disconnect(old);
         }
         self.peers.insert(peer, Some(hello.seat));
-        self.greeted = true;
+        self.heard_from.insert(hello.seat);
         self.heard = self.heard.max(hello.have);
         // A peer further on sends this end what it lacks, when it reads
         // this end's hello.
@@ -399,15 +401,18 @@ where
     /// Sends `message` to every peer whose hello passed.
     fn broadcast<T: Transport + ?Sized>(&mut self, transport: &mut T, message: &Message<C>) {
         for (peer, _) in self.peers() {
-            if !self.send(transport, peer, message) {
+            if self.stop.is_some() {
                 return;
             }
+            self.send(transport, peer, message);
         }
     }
 
     /// Sends `message` to `peer` on the `Reliable` channel. A link closed
-    /// meanwhile is told at the transport's next poll; any other failure
-    /// stops. Whether it may go on sending.
+    /// meanwhile is told at the transport's next poll. A link whose queue
+    /// is full is closed: the peer comes back on a new one, and its hello
+    /// brings it what it missed. Any other failure stops. Whether `peer`
+    /// still takes messages.
     fn send<T: Transport + ?Sized>(
         &mut self,
         transport: &mut T,
@@ -423,6 +428,11 @@ where
         };
         match transport.send(peer, Channel::Reliable, &bytes) {
             Ok(()) | Err(SendError::Closed(_) | SendError::UnknownPeer(_)) => true,
+            Err(SendError::Full { .. }) => {
+                self.peers.remove(&peer);
+                transport.disconnect(peer);
+                false
+            }
             Err(error) => {
                 self.broken(transport, peer, Broken::Send(error));
                 false

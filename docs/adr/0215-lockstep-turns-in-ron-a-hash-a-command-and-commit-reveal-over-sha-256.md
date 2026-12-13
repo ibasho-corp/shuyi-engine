@@ -82,15 +82,19 @@ another version reads why it is refused.
 - A newer hello for a seat a peer holds takes the seat, and the older
   link is closed: a peer that came back before its old link was seen to
   close.
+- A send that finds a link's queue full closes that link, not the match:
+  the peer comes back on a new link, and its hello brings it what it
+  missed.
 - A turn from a peer whose hello hasn't passed is dropped, not a broken
   protocol: the catch-up after the handshake sends it again. (A cut pair
   linked again under the same ids sends such a turn, found by the
   property test.) A desync told by such a peer is dropped too: only a
   peer of the match stops it. A link whose hello passed and says hello
   again for another seat breaks the protocol.
-- An end plays its own turns only once caught up: a peer's hello has
-  passed since it began, and it has played every command a peer's hello
-  said that peer had. A session started afresh in a match under way waits
+- An end plays its own turns only once caught up: every other seat's
+  hello has passed since it began (any seat may hold turns the others
+  lack), and it has played every command a peer's hello said that peer
+  had. A session started afresh in a match under way waits
   for its catch-up, rather than playing a first turn that parts from the
   match; one caught up plays on while a peer is away.
 
@@ -170,10 +174,12 @@ session stops.
   secret from its commitment, or reveal a second secret that matches.
 - **Refusing a turn before a hello as a broken protocol:** stops a match
   on a peer that came back, as the property test showed.
-- **Resuming a catch-up the transport hasn't room for** (`SendError::Full`):
-  it stops the match instead. A turn game's whole history is a small part
-  of the WebSocket client's 1 MiB queue (a turn is about 50 bytes), so it
-  is left until a game's history is long enough to need it.
+- **Stopping the match on a transport's full queue** (`SendError::Full`),
+  as on any other failed send: a full queue is the link's, not the
+  match's. That link is closed instead, and the peer comes back on a new
+  one, whose hello brings it every turn it missed, the rest of a catch-up
+  included. A message longer than the transport carries still stops the
+  match: it would never go.
 - **Who plays a turn proven by signatures:** lockstep between peers is for
   friends (ADR-0006 §4); a peer that lies in its catch-up is caught by the
   hashes only when its lie changes the state, and a referee (1146) is the

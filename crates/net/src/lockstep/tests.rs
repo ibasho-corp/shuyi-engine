@@ -593,3 +593,101 @@ fn a_setup_and_the_errors_say_what_they_hold() {
         assert_eq!(parted.to_string(), text);
     }
 }
+
+#[test]
+fn a_first_turn_waits_for_every_seat_and_play_goes_on_while_one_is_away() {
+    let mut net = MemoryNetwork::new();
+    let mut ours = net.endpoint();
+    let mut exchange: Exchange<u8> = Exchange::new(setup(0).with_seats(3), StateHash(0));
+    let (mut one, mut two) = (net.endpoint(), net.endpoint());
+    net.connect(ours.id(), one.id());
+    net.connect(ours.id(), two.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    let hello = |seat| Message::Hello(Hello::new(&setup(seat).with_seats(3), 0, StateHash(0)));
+    send(&mut one, &ours, &hello(1));
+    net.step();
+    read(&mut ours, &mut exchange);
+    // Seat 2 may hold turns seat 1 lacks.
+    assert!(!exchange.caught_up(), "seat 2 hasn't greeted");
+    send(&mut two, &ours, &hello(2));
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert!(exchange.caught_up() && exchange.ready());
+    two.disconnect(ours.id());
+    net.step();
+    read(&mut ours, &mut exchange);
+    assert!(exchange.caught_up() && !exchange.ready(), "plays on");
+}
+
+/// A link that has no room to send to `full`.
+struct Cramped {
+    link: MemoryEndpoint,
+    full: PeerId,
+}
+
+impl Transport for Cramped {
+    fn send(
+        &mut self,
+        peer: PeerId,
+        channel: Channel,
+        bytes: &[u8],
+    ) -> Result<(), crate::SendError> {
+        if peer == self.full {
+            return Err(crate::SendError::Full {
+                len: bytes.len(),
+                room: 0,
+            });
+        }
+        self.link.send(peer, channel, bytes)
+    }
+
+    fn poll(&mut self) -> Vec<NetEvent> {
+        self.link.poll()
+    }
+
+    fn disconnect(&mut self, peer: PeerId) {
+        self.link.disconnect(peer);
+    }
+
+    fn stats(&self) -> crate::NetStats {
+        self.link.stats()
+    }
+}
+
+#[test]
+fn a_full_link_is_closed_for_its_peer_to_come_back_and_a_message_too_long_stops() {
+    let (mut net, ours, mut exchange, mut peers) = greeted(3);
+    let full = peers[0].id();
+    let mut cramped = Cramped { link: ours, full };
+    exchange.play(&mut cramped, turn_of(0, 1, 5));
+    assert_eq!(exchange.stop(), None);
+    assert_eq!(exchange.peers(), [(peers[1].id(), Seat(2))]);
+    net.step();
+    let closed = peers[0]
+        .poll()
+        .iter()
+        .any(|e| matches!(e, NetEvent::Disconnected { .. }));
+    assert!(closed, "the full link is closed");
+    assert_eq!(
+        sent_to(&mut peers[1]),
+        [Message::Turn {
+            turn: 1,
+            played: turn_of(0, 1, 5)
+        }]
+    );
+
+    net.set_max_message(4);
+    exchange.play(&mut cramped, turn_of(0, 2, 6));
+    let second = Message::Turn {
+        turn: 2,
+        played: turn_of(0, 2, 6),
+    };
+    let len = second.encode().map_or(0, |bytes| bytes.len());
+    let too_long = crate::SendError::TooLarge { len, max: 4 };
+    let stop = Stop::Broken {
+        peer: peers[1].id(),
+        why: Broken::Send(too_long),
+    };
+    assert_eq!(exchange.stop(), Some(&stop));
+}

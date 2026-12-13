@@ -419,7 +419,9 @@ pub enum Broken {
         /// The turn.
         turn: u32,
     },
-    /// A send to it failed, other than for a closed link.
+    /// A send to it failed, other than for a closed link or a full queue
+    /// (which closes the link, for the peer to come back): a message longer
+    /// than the transport carries.
     Send(SendError),
 }
 
