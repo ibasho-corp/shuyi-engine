@@ -335,3 +335,6 @@ Coordinated: 3785 and 3790 (each edits `crates/cli/src/mcp/{server,host}.rs`,
 skill and the book's chapter too), on different lines; the
 second to land merges `main`, regenerates the schemas and their last
 fingerprint line, and checks the tool list's budget).
+Coordinated: 3781 (it edits `crates/cli/src/mcp/host.rs`'s `step` and
+`docs/contract.md`'s Steps, this one the Import arm and the `patch`
+lines; the second to land merges `main` and keeps both).
