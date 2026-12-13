@@ -1600,7 +1600,8 @@ The four edits:
 | `Edit::move_to(from, path)` | A `remove` at `from`, then an `add` of its value at `path`, read after the removal. `path` may not go into the value at `from` (its container is neither that value nor in it), as the text names them (`/#/0` holds `/'#'/0/1`). | A `move_to` back; its two halves' undos when it landed on a value, or when a move back would go into itself (`/0/0` moved to `/0`). |
 
 Every value is checked, before anything changes, to be one RON value
-that the `ron` crate reads too (`@` and `1.2.3` aren't), and `apply`
+that the `ron` crate reads too (`@` and `1.2.3` aren't) under the text's
+`#![enable(…)]` lines, as the text reads it, and `apply`
 refuses a text the `ron` crate can't read (`EditError::Parse`), before
 and after each edit, as an undo puts the text's own values back and
 takes the text the edits gave (two values may nest too deep together); `set_field`, `append_to_list` and

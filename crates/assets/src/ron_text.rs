@@ -91,7 +91,7 @@
 //! `add` and `remove` too, so neither takes it: `/hp/Some` is no field.
 //!
 //! Every value is checked to be one RON value the `ron` crate reads too
-//! (`@` isn't), and `apply` refuses a text it can't read, before and
+//! (`@` isn't), under the text's `#![enable(…)]` lines, and `apply` refuses a text it can't read, before and
 //! after each edit (two values may nest too deep together): an undo puts
 //! the text's own values back, and takes the text the edits gave. New lines end as the text's first line does.
 //! `replace` edits undo to the same bytes; the others undo to a text that
@@ -851,7 +851,10 @@ pub fn indent_at(text: &str, at: usize) -> String {
 /// `piece` checked to be one RON value and nothing else, its spaces at
 /// either end trimmed: one value of this module's tree, which the `ron`
 /// crate reads too (so `@` or `1.2.3` is none).
-fn one_value(piece: &str) -> Result<&str, EditError> {
+///
+/// `header` is the text the piece goes in's [`header`]: the `ron` crate
+/// reads the piece under its `#![enable(…)]` lines, as the text reads it.
+fn one_value<'a>(piece: &'a str, header: &str) -> Result<&'a str, EditError> {
     let piece = piece.trim();
     let mut parser = Parser::new(piece);
     let node = parser.value().map_err(EditError::NotAValue)?;
@@ -860,8 +863,26 @@ fn one_value(piece: &str) -> Result<&str, EditError> {
         let message = "more than one value".to_owned();
         return Err(EditError::NotAValue(ParseError::new(piece, at, message)));
     }
-    read_by_ron(piece).map_err(EditError::NotAValue)?;
+    read_under(header, piece).map_err(EditError::NotAValue)?;
     Ok(piece)
+}
+
+/// What comes before a RON text's value: its `#![enable(…)]` lines and
+/// the comments around them; empty if the text isn't RON.
+fn header(text: &str) -> &str {
+    parse(text).map_or("", |node| &text[..node.start])
+}
+
+/// Whether the `ron` crate reads `piece` under `header` (a text's
+/// [`header`]): where it doesn't, in `piece`'s bytes.
+fn read_under(header: &str, piece: &str) -> Result<(), ParseError> {
+    if header.is_empty() {
+        return read_by_ron(piece);
+    }
+    read_by_ron(&format!("{header}{piece}")).map_err(|e| {
+        let at = e.offset().saturating_sub(header.len());
+        ParseError::new(piece, at, e.message().to_owned())
+    })
 }
 
 /// Whether the `ron` crate reads `text` as a value: a text this module's
@@ -1021,7 +1042,7 @@ fn splice(text: &str, edits: Vec<(usize, String)>) -> String {
 /// list.
 pub fn append_to_list(text: &str, path: &[&str], item: &str) -> Result<String, EditError> {
     let root = parse(text).map_err(EditError::Parse)?;
-    let item = one_value(item)?;
+    let item = one_value(item, header(text))?;
     let list = root
         .at(path)
         .and_then(Node::container)
@@ -1049,7 +1070,7 @@ pub fn append_to_list(text: &str, path: &[&str], item: &str) -> Result<String, E
 /// no struct (a tuple `(1, 2)` isn't one).
 pub fn set_field(text: &str, path: &[&str], name: &str, value: &str) -> Result<String, EditError> {
     let root = parse(text).map_err(EditError::Parse)?;
-    let value = one_value(value)?;
+    let value = one_value(value, header(text))?;
     let (node, container) = root
         .at(path)
         .filter(|n| n.is_struct())

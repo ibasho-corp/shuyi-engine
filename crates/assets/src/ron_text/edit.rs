@@ -125,9 +125,12 @@ pub fn apply(text: &str, edits: &[Edit]) -> Result<Applied, EditError> {
             error: Box::new(error),
         }
     };
+    // Each value is read under the text's `#![enable(…)]` lines, as the
+    // text reads it; an edit never changes them.
+    let header = super::header(text);
     for (index, edit) in edits.iter().enumerate() {
         if let Some(value) = edit.value() {
-            one_value(value).map_err(at(index))?;
+            one_value(value, header).map_err(at(index))?;
         }
     }
     let mut text = text.to_owned();
@@ -442,7 +445,7 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
         .bytes()
         .next()
         .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b));
-    if literal && one_value(segment) == Ok(segment) {
+    if literal && one_value(segment, super::header(text)) == Ok(segment) {
         return segment.to_owned();
     }
     let first = map
@@ -580,14 +583,16 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
     })
 }
 
-/// Whether another entry of a map's `items` has a key the `ron` crate
-/// reads as entry `index`'s (`"a"` and `r"a"`): then which of them wins
-/// rests on their order, which an `add` at the end would change. True too
-/// when the key can't be read.
+/// Whether another entry of a map's `items` may have a key the `ron`
+/// crate reads as entry `index`'s (`"a"` and `r"a"`): then which of them
+/// wins rests on their order, which an `add` at the end would change.
+/// Each key is read under the text's `#![enable(…)]` lines; one that
+/// still can't be read may be a twin.
 fn twin_key(text: &str, items: &[super::Item], index: usize) -> bool {
+    let header = super::header(text);
     let read = |item: &super::Item| {
         item.key()
-            .and_then(|k| ::ron::from_str::<::ron::Value>(&text[k]).ok())
+            .and_then(|k| ::ron::from_str::<::ron::Value>(&format!("{header}{}", &text[k])).ok())
     };
     let Some(mine) = read(&items[index]) else {
         return true;
@@ -595,7 +600,7 @@ fn twin_key(text: &str, items: &[super::Item], index: usize) -> bool {
     items
         .iter()
         .enumerate()
-        .any(|(i, item)| i != index && read(item).as_ref() == Some(&mine))
+        .any(|(i, item)| i != index && read(item).is_none_or(|key| key == mine))
 }
 
 /// Whether an `add` at `back` in `text` would write a new entry keyed as
@@ -727,8 +732,8 @@ fn map_at<'a>(
 /// names no map.
 pub fn set_entry(text: &str, path: &[&str], key: &str, value: &str) -> Result<String, EditError> {
     let root = parse(text).map_err(EditError::Parse)?;
-    let key = one_value(key)?;
-    let value = one_value(value)?;
+    let key = one_value(key, super::header(text))?;
+    let value = one_value(value, super::header(text))?;
     let (map, found) = map_at(&root, path, key)?;
     Ok(match found {
         Some(index) => splice_range(text, map.items()[index].value().span(), value),
@@ -746,7 +751,7 @@ pub fn set_entry(text: &str, path: &[&str], key: &str, value: &str) -> Result<St
 /// or the map has no entry keyed `key`.
 pub fn remove_entry(text: &str, path: &[&str], key: &str) -> Result<String, EditError> {
     let root = parse(text).map_err(EditError::Parse)?;
-    let key = one_value(key)?;
+    let key = one_value(key, super::header(text))?;
     let (map, found) = map_at(&root, path, key)?;
     let index = found.ok_or_else(|| EditError::NoEntry {
         path: path.join("."),

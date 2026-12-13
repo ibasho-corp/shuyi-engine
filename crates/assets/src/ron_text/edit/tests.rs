@@ -721,6 +721,29 @@ fn an_edit_whose_text_ron_cant_read_is_refused_and_a_twin_key_keeps_its_place() 
 }
 
 #[test]
+fn values_and_keys_are_read_under_the_texts_extensions() {
+    let text = "#![enable(unwrap_variant_newtypes)]\n(a: Some(1, 2))";
+    // `Some(1, 2)` is RON only under the text's extension.
+    assert!(matches!(
+        one("(a: 1)", Edit::replace(at("/a"), "Some(1, 2)")),
+        Err(EditError::AtEdit { .. })
+    ));
+    let applied = undoes(text, &[Edit::replace(at("/a/Some"), "0")]);
+    assert_eq!(applied.text, "#![enable(unwrap_variant_newtypes)]\n(a: 0)");
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+    assert!(crate::ron_text::set_field(text, &[], "b", "Some(3, 4)").is_ok());
+    // Two keys `ron` reads as one only under the extension.
+    let text = "#![enable(unwrap_variant_newtypes)]\n{(Some((1, 2)),): 1, (Some(1, 2),): 2}";
+    let applied = one(text, Edit::remove(at("/(Some((1,2)),)"))).unwrap();
+    assert!(
+        matches!(&applied.inverse[..], [Edit::Replace { .. }]),
+        "{:?}",
+        applied.inverse
+    );
+    assert_eq!(apply(&applied.text, &applied.inverse).unwrap().text, text);
+}
+
+#[test]
 fn restore_starts_at_the_deepest_value_that_holds_the_change() {
     let (old, new) = ("(a: [1])", "(a: [2])");
     let changed = 4..7;
