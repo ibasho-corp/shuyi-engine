@@ -96,7 +96,8 @@ why; only their copies and the automation's descriptions go.
     ADR-NNNN"; move the `blocked_by` spelling to `write-ticket`; the
     carve history becomes "Origins: `docs/carve.md`".
   - *Shared instructions and skills* to two sentences; the model-pair
-    lines go (`tickets/README.md` holds them).
+    lines become one line pointing to `tickets/README.md`'s *Model and
+    effort guidance*, which holds them.
   - Rule 6 keeps the boundary and its why, about 50 words, and points
     to `run-gates` and `sonar-triage` for the scanners.
   - Delete the `pr-size`/`pr-title` hook bullet (`work-ticket` §6
@@ -118,7 +119,8 @@ why; only their copies and the automation's descriptions go.
   not restated.
 
 - **Either order with 3949:** if 3949 is done, the model-pair lines
-  are already gone from `AGENTS.md`; if not, delete them here.
+  are already a pointer to `tickets/README.md`; keep it. If not, make
+  them that pointer here.
 - **Either order with 3947:** the `crew#`/`game#` spelling moves to
   `write-ticket`. If 3947 is done, add it beside 3947's edits there; if
   not, nothing more to do (3947 builds on it).

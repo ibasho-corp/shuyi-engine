@@ -46,24 +46,36 @@ None.
   whichever fits the code better): reads the body and the head, and
   fails, naming the line, when:
   - a contract version it names isn't the head's `contract::VERSION`
-    (and, for a break, `main`'s plus one, ADR-0151);
-  - an ADR or ticket number it names is neither in the diff nor on the
-    base;
-  - it says "all gates" (any case) without the `gates --fast` summary
-    block, or the block names a gate as passed that the block's own
-    lines show failed;
-  - a bare `@word` appears outside backticks or a code block (rule 11);
-    an allowed list (e.g. `@coderabbitai` in a comment's own text) lives
-    in the code with why.
-- CI's `tickets` job runs it on the PR's body (from the event payload);
-  the Claude Code hook that runs `pr-title --hook` on `gh pr create` and
-  `gh pr edit` runs it on a `--body` or `--body-file`.
+    (and, for a break, `main`'s plus one, ADR-0150);
+  - an ADR or ticket number it names as this PR's own (the ADR it adds
+    or amends, the ticket it completes or files) isn't one the diff adds
+    or changes. #283 named ADR-0083, which existed, instead of ADR-0086,
+    which the PR added: existence alone would pass it. A number named
+    as background (a link in prose to an existing ADR or ticket) is
+    allowed; the code says which phrases mark a PR's own;
+  - it says "all gates" (any case), or its `gates --fast` block lists
+    fewer gates than `gates --fast` runs, or names a gate as passed that
+    the block's own lines show failed: the block is compared with the
+    full list of fast gates, an omitted one included;
+  - it says there is no break ("No break", "no breaking change") while
+    a ticket the diff completes has a `Breaking:` line, or names a
+    `Breaking:` line the ticket's notes don't hold;
+  - a bare `@word` appears outside backticks or a code block (rule 11),
+    with no exception.
+- CI's `tickets` job runs it on the PR's body (from the event payload),
+  and so does a small job triggered by the PR's `edited` event, so an
+  edited body is checked too; it uses `concurrency` with
+  `cancel-in-progress` on the PR, so a stale run's result never stands
+  for the current body.
+- The Claude Code hook that runs `pr-title --hook` on `gh pr create`
+  and `gh pr edit` runs it on a `--body` or `--body-file`.
 - `work-ticket` §6: both re-read bullets become one line ("paste the
   `--fast` block; the tickets job checks the body"); rule 11's copies in
   the skills cite the rule and the check.
 
 **Out (do not do):**
-- Judging whether a "no break" claim is true (the `api` job does that).
+- Judging whether the code really breaks (the `api` job does that, on
+  the ticket's `Breaking:` lines).
 - Checking commit messages (a later ticket, if wanted).
 
 **Estimated size:** about 700 lines (code 350, tests 300, docs 50).
@@ -85,7 +97,9 @@ None.
       this repository's last 20 merged PR bodies pass (or each failure
       is a real error, listed in the notes).
 - [ ] A bare `@word` fails; one in backticks or a code block passes.
-- [ ] CI's `tickets` job and the Claude Code hook run it.
+- [ ] A body saying "No break" over a ticket with a `Breaking:` line
+      fails, and so does a gates block missing a fast gate.
+- [ ] CI's `tickets` job, a body edit and the Claude Code hook run it.
 - [ ] `work-ticket` §6 has no re-read ritual left.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

@@ -57,10 +57,21 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
 - `release-smoke-test` §3 sends it; §4's log gets *Reported by the
   agent* (its `PROBLEMS.md`, and its last message's claims of what was
   broken, with transcript lines), kept apart from the docs misses.
-- 2525's plan text: step 4 sends the line; step 7's `eval-run.json`
-  gains `agent_report` (the last `result` text, a few KB) and
-  `problems` (the `PROBLEMS.md`), both scrubbed by step 8's key search
-  like the rest; `eval-record` keeps them per run.
+- 2525's plan text: step 4 sends the line; step 7 also writes, beside
+  `eval-run.json` and not in it, a reports file holding `agent_report` (the last `result` text, or, when the agent was
+  stopped before one, its last assistant message that reports a
+  problem; a few KB) and `problems` (the `PROBLEMS.md`). They are free
+  text, not metrics: they never go into `eval-run.json` or the public
+  `eval-results` branch, whose public output 2525 limits to the
+  metrics Nick chose (or nothing), and 2525 publishes no transcript
+  without his word. They go in a separate file uploaded as a private
+  workflow artifact with a short retention, after step 8's key search,
+  and are published only if Nick says so.
+- 2525's upload takes only a finalized record: step 8 writes a marker
+  (or moves the files into the upload folder) once its key search has
+  finished, and the always-run upload skips a run folder without it, so
+  a run stopped between writing the record and the search can't publish
+  it.
 - `evals/README.md` says the run line exists and why.
 
 **Out (do not do):**
@@ -81,7 +92,8 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
 - [ ] The smoke test's first message carries the run line, and its log
       template has *Reported by the agent*.
 - [ ] 2525's plan sends the line and keeps `agent_report` and
-      `problems`, scrubbed.
+      `problems`, scrubbed, private, and out of the public record.
+- [ ] 2525's upload takes only a record whose key search finished.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

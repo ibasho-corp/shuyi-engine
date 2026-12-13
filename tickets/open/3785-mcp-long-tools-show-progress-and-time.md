@@ -45,8 +45,10 @@ None.
 
 **In:**
 - A working task's `statusMessage` says what it is doing and how far,
-  updated as it goes: a build from cargo's JSON messages ("building:
-  212/340 units, 3m10s"), `autobalance` ("evaluation 14/100, best
+  updated as it goes: a build from cargo's JSON messages, as units
+  finished and elapsed time ("building: 212 units done, 3m10s"; cargo's
+  JSON gives no planned total, so no denominator unless a supported
+  source for one is found), `autobalance` ("evaluation 14/100, best
   distance 3, 41s"), `playtest` ("bot greedy: 120/500 tries"),
   `verify` ("scenario 3/7"), `bake` and `export` by their stages.
 - A call that carries `_meta.progressToken` also gets

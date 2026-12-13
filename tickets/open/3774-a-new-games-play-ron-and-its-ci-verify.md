@@ -58,8 +58,9 @@ None.
   runs `verify` yet: say now that it does. If not, nothing to do (3791
   drops its interim sentence).
 - **Either order with 3792:** 3792 slims the base `AGENTS.md` and its
-  gate list. If 3792 is done, put the `verify` line in its slimmer
-  gate list and tool lines; if not, nothing to do (3792 keeps it).
+  gate list. The result is the same in either order: whichever of 3774 and 3792 lands second, a new game's gate list ends with `cargo shuyi verify` (a change is done when its scenarios pass), its tool lines name it, and its CI runs it after the tests.
+  If 3792 is done, add the `verify` line to its slimmer gate list and
+  tool lines; if not, add them to today's, and 3792 keeps them.
 
 **Out (do not do):**
 - `until` in a scenario: 3469's.

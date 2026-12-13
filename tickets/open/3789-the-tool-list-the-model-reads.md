@@ -47,8 +47,11 @@ None.
 - The budget splits into what the model reads (names, descriptions,
   input schemas) and the rest, each a ratchet that only goes down,
   set to its measured size.
-- The script's definition is described once (on `step`); the other
-  inputs say "as `step`'s `script`" in one line.
+- The script's definition is described in full once in each tool group
+  a client can select alone (`--tools`, e.g. `test` has `run` and `clip`
+  but not `step`); within a group, the other inputs say "as `<tool>`'s
+  `script`" in one line, naming a tool of the same group. A test fails
+  a reference to a tool outside its group.
 - `EXPORT` describes its common case and `plan`; the closed-build
   options keep their text on their own fields, the "never proof"
   caveat on `detect_recipient`.

@@ -35,8 +35,9 @@ before every `git commit`, `git push` and `gh pr create`
    commits often reads it a dozen times.
 3. **A failed measurement is silent.** `pr_size.rs`: "Any git error is
    silence: the hook never gets in the way", and the answer is empty
-   when `outcome.errors` isn't. A worktree with no `origin/main` looks
-   like a small PR until CI.
+   when `outcome.errors` isn't. A worktree where neither `origin/main`
+   nor a local `main` can be read (`base_of` falls back from one to the
+   other) looks like a small PR until CI.
 
 The limits themselves (1,000 warns, 1,500 needs the split or a `Size:`
 line, CI enforces) are backed by 2053, 3503 and 3537 and stay.

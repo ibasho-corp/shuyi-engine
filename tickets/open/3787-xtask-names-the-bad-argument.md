@@ -45,7 +45,9 @@ None.
 **In:**
 - On a bad argument: `<command>: <what was wrong> (<the argument>)`,
   then that command's usage paragraph, then "`cargo xtask help` lists
-  every command". Exit code unchanged.
+  every command", and a failing exit code. A command that today ignores
+  an extra argument and runs (e.g. `mend-merges --bad` repairs and
+  exits 0) rejects it instead: that change of exit code is intended.
 - `cargo xtask <command> --help` prints that command's paragraph;
   `cargo xtask` alone and `cargo xtask help` print the list.
 - `USAGE` keyed by command (one entry each), split into "You run

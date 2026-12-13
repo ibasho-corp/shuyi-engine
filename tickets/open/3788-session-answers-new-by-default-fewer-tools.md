@@ -56,8 +56,18 @@ part for the session.
   attached session; `"all"` is the opt-in. A session's first answer is
   whole, as today.
 - `events` leaves the session tools; `STEP`'s description says a `step`
-  with no script and `frames: 0` reads the session.
+  with no script and `frames: 0` reads the session. Today `events`
+  keeps its own events cursor apart from the log's
+  (`crates/cli/src/mcp/host.rs`, where a `frame_png` then
+  `events(new)` answers `since: F` and `step(new, frames: 0)` answers
+  `since: 0`): `step`'s answer takes over the events boundary, so a
+  `step` with `frames: 0` answers what `events(new)` did, tested on
+  that sequence.
 - `attach` leaves the MCP tool list; `shuyi attach` stays on the CLI.
+  `attach` can write a screenshot to a requested path
+  (`crates/cli/src/contract/attach.rs`); the attached session's
+  `frame_png` gains the same destination option, so no MCP operation is
+  lost.
   `perf` on an attached session takes `follow` if `perf_follow` is
   wanted over MCP. The `no-build` and `link-*` codes' help points at
   `start` with `link`.

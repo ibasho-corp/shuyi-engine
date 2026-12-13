@@ -100,9 +100,10 @@ agent only writes the note.
   decides whether to report it.
 
 - **Either order with 3774:** 3774 adds `cargo shuyi verify` to the
-  template's CI and a line to *The tools*. If 3774 is done, keep both in
-  the slimmer file (`verify` is how a change is known done); if not,
-  nothing to do (3774 puts them in the slimmer file).
+  template's CI and a line to *The tools*. The result is the same in
+  either order: whichever of 3774 and 3792 lands second, a new game's gate list ends with `cargo shuyi verify` (a change is done when its scenarios pass), its tool lines name it, and its CI runs it after the tests. If 3774 is done, keep its lines in the
+  slimmer file and give the gate list its `verify` line; if not, nothing
+  to do (3774 adds them to the slimmer file).
 
 **Out (do not do):**
 - The game's CI list itself, other than `check-keys`.

@@ -87,11 +87,18 @@ given.
   batch reviewer per 10 PRs, plus themes). The seven themes become
   "themes earlier retros found productive"; docs drift and recurrences
   stay required with their stories. Drop the harness-limit sentence and
-  "follows it exactly". The merge paragraph points to `work-ticket` §6.
-- `work-ticket` §1: the conflict check in four lines (run it; switch only
-  on an `apart` it marks `trusted`; mention an untrusted `apart`;
-  `already open as #N` means work that PR). The precision numbers move
-  to `tools/conflict-precision.ron`'s header.
+  "follows it exactly". The merge paragraph: a merge not yet pushed is
+  `work-ticket` §6's (the hooks split and check it); a bad merge already
+  on the remote keeps its recovery, the work on a new branch, because
+  `mend-merges` refuses it there (`crates/xtask/src/merges/mend.rs`,
+  `refuse_pushed`). Only the manual pre-push steps the hooks now do go.
+- `work-ticket` §1: the conflict check shortened to what it decides
+  (run it; switch only on an `apart` it marks `trusted`; mention an
+  untrusted `apart`). `already open as #N` keeps its text unchanged:
+  never a second branch, another ticket for a pick, and for a ticket the
+  user named, the user's choice to continue PR #N or leave it, with its
+  checkout steps. The precision numbers move to
+  `tools/conflict-precision.ron`'s header.
 - `work-ticket` §1: an open `dependabot-waiting` issue is named in the
   sentence about the pick; the worker takes its oldest PR instead when
   it has waited over a week, blocks CI, or the user asked for upkeep.

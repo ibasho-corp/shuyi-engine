@@ -56,8 +56,9 @@ OpenAI halves their current equivalents ("I think they're on 6.2 and
 - Delete the game ticket 1008 sentence and the renaming paragraph.
 - `tickets/README.md` is the one home of the pairing rule; `AGENTS.md`
   and `write-ticket` point to it. **Either order with 3945:** if 3945 is
-  done, `AGENTS.md` already points there; if not, delete its lines 19–21
-  here (3945 then finds them gone).
+  done, `AGENTS.md` already points there; if not, replace its lines
+  19–21 with one line pointing to `tickets/README.md`'s *Model and
+  effort guidance* (3945 then keeps that pointer).
 - One sentence: `effort` is the session's effort setting, chosen by
   whoever starts the session; skills and tickets add no "be careful"
   wording on top of it.

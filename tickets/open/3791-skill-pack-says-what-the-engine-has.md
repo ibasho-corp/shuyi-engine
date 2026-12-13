@@ -80,7 +80,7 @@ None.
   not, say no template's CI runs `verify` yet (3774 adds it and then
   says so).
 - The guards: `check-skills` fails a description over 350 characters
-  or one whose first sentence doesn't start with "Use"; a test that the
+  or one that doesn't start with "Use when"; a test that the
   file `new` writes names no repository-internal file of the engine
   (`AGENTS.md`, `tickets/`).
 

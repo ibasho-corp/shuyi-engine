@@ -59,8 +59,10 @@ None.
 - `shuyi mcp install` writes a Codex entry (the project's
   `.codex/config.toml`), with the same timeouts, beside the others.
 - The class: every harness `install` writes gets the start-up timeout
-  its cold build needs. The guard: a test over `install`'s harnesses
-  that each entry carries one.
+  its cold build needs, where that harness reads it (Claude Code's is
+  `MCP_TIMEOUT` in `.claude/settings.json`, not its `.mcp.json` entry;
+  Codex's is in the server's table). The guard: a test over `install`'s
+  harnesses that checks each one's effective setting in its own place.
 - The docs that say how to install the server for each harness.
 
 **Out (do not do):**
@@ -81,7 +83,8 @@ None.
       Codex reads them.
 - [ ] `shuyi mcp install` writes a working Codex entry and keeps the
       file's other tables.
-- [ ] A test fails if any harness's entry lacks a start-up timeout.
+- [ ] A test fails if any harness `install` writes lacks an effective
+      start-up timeout where that harness reads it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

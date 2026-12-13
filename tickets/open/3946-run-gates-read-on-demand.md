@@ -63,11 +63,12 @@ None.
   the game at the next pin for a `Breaking:` line and the full local run
   for a Rust bump.
 - The `skill loaders` gate runs in `--fast` when a path under
-  `.claude/skills/`, `.agents/skills/` or `skills/` changed; the
-  preamble goes.
+  `.claude/skills/`, `.agents/skills/` or `skills/`, or the generator
+  `scripts/sync-agent-skills.ps1`, changed; the preamble goes.
 - `tickets/TEMPLATE.md`'s gates box becomes "`gates --fast` and the
-  touched crates' clippy and tests pass locally; CI is green". The
-  ticket lint accepts the old wording in existing tickets.
+  touched crates' clippy and tests pass locally". CI's result isn't a
+  box (it can't be green before the push that ticks it); the PR reports
+  it. The ticket lint accepts the old wording in existing tickets.
 
 **Out (do not do):**
 - Changing what any gate checks, or which gates CI runs.
@@ -90,11 +91,11 @@ None.
 - [ ] Every gate hint that names `run-gates` leads to text that exists.
 - [ ] `cargo xtask gates --fast` runs the skill-loader check on a diff
       that touches a skill and skips it otherwise.
-- [ ] The template's gates box names the fast gates and CI.
+- [ ] The template's gates box names the local checks only.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally; CI is green.
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
