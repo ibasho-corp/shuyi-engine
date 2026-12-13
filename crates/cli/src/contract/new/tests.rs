@@ -986,9 +986,11 @@ fn every_setup_script_is_the_engines_and_installs_doctors_table() {
     }
 }
 
-/// Where `apt-get update` isn't followed directly, past its own flags,
-/// by `||` in `line`: quoted text and a comment don't count. A failed
-/// update must never stop the install after it (engine ticket 3952).
+// Where `apt-get update` isn't followed directly, past its own flags,
+// by `||` in `line`, or where Playwright runs its own `apt-get update &&
+// apt-get install` (`--with-deps`, or `install-deps` but its
+// `--dry-run`): quoted text and a comment don't count. A failed update
+// must never stop the install after it (engine ticket 3952).
 fn untolerated_update(line: &str) -> bool {
     if line.trim_start().starts_with('#') {
         return false;
@@ -1005,6 +1007,11 @@ fn untolerated_update(line: &str) -> bool {
             None => bare.push(c),
         }
     }
+    if bare.contains("--with-deps")
+        || (bare.contains("install-deps") && !bare.contains("--dry-run"))
+    {
+        return true;
+    }
     bare.split("apt-get update")
         .skip(1)
         .any(|after| after.split_whitespace().find(|word| !word.starts_with('-')) != Some("||"))
@@ -1018,6 +1025,8 @@ fn an_apt_update_is_followed_by_or_alone() {
         "          sudo apt-get update",
         "apt-get update -qq && apt-get install -y -qq openssh-client",
         "if as_root apt-get update &&",
+        "\"$py\" -m playwright install --with-deps chromium",
+        "npx playwright install-deps chromium",
     ];
     for line in fails {
         assert!(untolerated_update(line), "{line}");
@@ -1029,35 +1038,46 @@ fn an_apt_update_is_followed_by_or_alone() {
         "        echo \"setup-linux: apt-get update failed for some source\" >&2",
         "# apt-get update && apt-get install, the old form",
         "sudo apt-get install -y valgrind",
+        "\"$python\" -m playwright install-deps --dry-run \"$browser\"",
+        "\"$python\" -m playwright install \"$browser\"",
     ];
     for line in passes {
         assert!(!untolerated_update(line), "{line}");
     }
 }
 
-/// Every workflow, action and shell script of the engine (`.github/`,
-/// `scripts/`, `tools/`, `templates/`) and of every game `new` makes
-/// writes `apt-get update` with `||` after it: a third-party apt source
+/// Every workflow, action and shell script, a git hook included, of the
+/// engine (`.github/`, `scripts/`, `tools/`, `templates/`) and of every game `new` makes
+/// writes `apt-get update` with `||` after it, and runs no Playwright
+/// `--with-deps`: a third-party apt source
 /// that fails the update must not stop the install (engine ticket 3952).
 #[test]
 fn every_apt_update_lets_the_install_run_after_it_fails() {
-    let scanned = |path: &Path| {
+    // A workflow or action by its extension, a shell script by its
+    // extension or, with none (a git hook), by its `#!` line.
+    let scanned = |path: &Path, bytes: &[u8]| {
+        let shebang = bytes
+            .split(|&b| b == b'\n')
+            .next()
+            .and_then(|line| std::str::from_utf8(line).ok())
+            .is_some_and(|line| line.starts_with("#!") && line.contains("sh"));
         path.extension()
-            .is_some_and(|e| e == "sh" || e == "yml" || e == "yaml")
+            .map_or(shebang, |e| e == "sh" || e == "yml" || e == "yaml")
     };
     let mut files = Vec::new();
     for dir in [".github", "scripts", "tools", "templates"] {
         for path in files_under(&engine_checkout().join(dir)) {
-            if scanned(&path) {
+            let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            if scanned(&path, &bytes) {
                 let text =
-                    fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                    String::from_utf8(bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
                 files.push((path.display().to_string(), text));
             }
         }
     }
     for (short, plan) in every_short_names_game() {
         for (path, bytes) in &plan.files {
-            if scanned(path) {
+            if scanned(path, bytes) {
                 let text = String::from_utf8(bytes.clone()).unwrap();
                 files.push((format!("{short}: {}", path.display()), text));
             }
@@ -1068,6 +1088,7 @@ fn every_apt_update_lets_the_install_run_after_it_fails() {
         "private-files/action.yml",
         "setup-linux.sh",
         "identity.sh",
+        "git-hooks/pre-push",
     ] {
         assert!(
             files
@@ -1089,7 +1110,9 @@ fn every_apt_update_lets_the_install_run_after_it_fails() {
         "an `apt-get update` that fails here stops the install: write it \
          `sudo apt-get update || echo \"::warning::apt-get update failed for some source; \
          installing from the lists it could refresh\"` (in a script, `… || echo \"…\" >&2`), \
-         then the install on its own line (engine ticket 3952)\n{}",
+         then the install on its own line; for a Playwright browser, \
+         `bash tools/web-check/install-browser.sh <python> <browser>`, never `--with-deps` \
+         (engine ticket 3952)\n{}",
         wrong.join("\n")
     );
 }

@@ -58,7 +58,7 @@ jobs:
           sudo apt-get install -y --no-install-recommends pulseaudio pulseaudio-utils libasound2-plugins libpulse0 vorbis-tools
           python3 -m venv "$RUNNER_TEMP/capture"
           "$RUNNER_TEMP/capture/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
-          "$RUNNER_TEMP/capture/bin/python" -m playwright install --with-deps chromium
+          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/capture/bin/python"
       - name: The gates' own tests
         run: cargo test -p xtask --locked sound_parity
       - name: The web sound ring's indices

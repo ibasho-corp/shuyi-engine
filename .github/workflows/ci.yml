@@ -541,7 +541,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/web-check"
           "$RUNNER_TEMP/web-check/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
-          "$RUNNER_TEMP/web-check/bin/python" -m playwright install --with-deps chromium
+          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
       - name: The checker's fixtures fail
         run: |
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py fixtures --out target/web-check/fixtures

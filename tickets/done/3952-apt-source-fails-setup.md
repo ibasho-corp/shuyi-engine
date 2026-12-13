@@ -304,6 +304,19 @@ None.
   `playtest.yml`'s `system-packages` (split from `&&`), and the
   template's private-files action. `tools/export-check/identity.sh` and
   `recipient.sh` use the `>&2` form (`recipient.sh` was `&&`-joined).
+- Deviation (from CodeRabbit's review): Playwright's
+  `install --with-deps`, in `ci.yml`'s `web-render` and `sound-parity.yml`,
+  runs its own `apt-get update && apt-get install` (Playwright 1.65.2's
+  `transformCommandsForRoot`), a member of the class the ticket missed.
+  Both now run `tools/web-check/install-browser.sh <python> [browser]`:
+  the tolerant update, the packages Playwright's `install-deps --dry-run`
+  lists as missing, the browser, then a last dry run that fails the step
+  if any is still missing. 3507, which planned `--with-deps` for Firefox
+  and WebKit, now names the script.
+- Deviation: the scan also reads extensionless shell scripts by their
+  `#!` line (`scripts/git-hooks/*`), and fails `--with-deps` and an
+  `install-deps` without `--dry-run`. A line added to
+  `scripts/git-hooks/pre-push` made it fail; removed again.
 - `ci.yml`'s `templates` job runs `apt-get install` with no update of
   its own in `ubuntu:24.04`; left as it was, as *Scope* says.
 - `plans.golden` re-blessed: the three `scripts/setup-linux.sh` rows, the
@@ -342,8 +355,9 @@ None.
 - Guard: `every_apt_update_lets_the_install_run_after_it_fails` (with
   `an_apt_update_is_followed_by_or_alone`) scans every workflow, action
   and shell script under `.github/`, `scripts/`, `tools/` and
-  `templates/`, and every made game's files, for an `apt-get update` not
-  followed directly by `||`;
+  `templates/` (git hooks included), and every made game's files, for an
+  `apt-get update` not followed directly by `||` and for Playwright's
+  `--with-deps`;
   `the_apt_fallback_installs_after_a_failed_update` pins `install_all`'s
   apt command as root and through `sudo`; and
   `setup_linux_installs_after_a_failed_apt_update` with
