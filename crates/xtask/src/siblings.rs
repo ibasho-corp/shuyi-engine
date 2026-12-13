@@ -469,6 +469,9 @@ fn walk(
     }
     let entries = match fs::read_dir(path) {
         Ok(entries) => entries,
+        // Gone since its parent was listed (a build beside the walk): it
+        // ships nothing, as `shuyi-embed` reads it.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
         Err(e) => {
             found.unread.push((path.to_path_buf(), e.to_string()));
             return;
@@ -521,11 +524,19 @@ fn walk(
 }
 
 /// The text of `file`, `None` for one that isn't UTF-8 (a picture, a
-/// font), which names nothing; or why it couldn't be read.
+/// font), which names nothing, or that is gone since its folder was listed;
+/// or why it couldn't be read.
 fn read_text(file: &Path) -> Result<Option<String>, String> {
     match fs::read_to_string(file) {
         Ok(text) => Ok(Some(text)),
-        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Ok(None),
+        Err(e)
+            if matches!(
+                e.kind(),
+                std::io::ErrorKind::InvalidData | std::io::ErrorKind::NotFound
+            ) =>
+        {
+            Ok(None)
+        }
         Err(e) => Err(e.to_string()),
     }
 }
