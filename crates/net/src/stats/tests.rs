@@ -145,3 +145,17 @@ fn a_forgotten_peer_leaves_its_traffic_in_the_totals() {
     assert_eq!(stats.peer(A), None);
     assert_eq!(stats.bytes_out(), 5);
 }
+
+#[test]
+fn two_samples_at_the_same_time_keep_the_window() {
+    let mut stats = NetStats::new();
+    let mut rates = NetRates::new();
+    rates.sample(1_000, &stats);
+    stats.record_sent(A, Channel::Reliable, 50);
+    rates.sample(1_500, &stats);
+    stats.record_sent(A, Channel::Reliable, 50);
+    // The same frame's clock twice: no clock gone back.
+    rates.sample(1_500, &stats);
+    rates.sample(2_000, &stats);
+    assert_eq!(rates.rate(A, Channel::Reliable).bytes_out(), 100);
+}
