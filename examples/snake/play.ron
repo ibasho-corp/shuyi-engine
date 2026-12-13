@@ -1,0 +1,26 @@
+// Snake's play guide (`cargo shuyi verify`, ticket 3475): what the game is,
+// how it is won and lost, and the scenarios the engine plays, each in a
+// fresh game, and judges. CI's examples job runs them. Each expectation
+// reads a pointer into what `cargo shuyi run` answers: `/top_screen`, the
+// scene's data at `/scene/data/...`, `/frame`. `cargo shuyi verify --guide`
+// lists the controls from `files/keymap.ron`: they are never written here.
+(
+    about: "Steer the snake to the food: each bite makes it a cell longer. \
+            Hitting a wall or itself ends the run; filling the board wins it.",
+    win: [Is("/scene/data/outcome", "Filled")],
+    lose: [Is("/scene/data/over", "true")],
+    scenarios: [
+        (
+            name: "starts at three cells",
+            steps: [act("Confirm")],
+            expect: [Is("/scene/data/length", "3"), Is("/top_screen", "stage")],
+        ),
+        (
+            name: "a wall ends it",
+            // It heads right from the start, and nothing steers it: the
+            // wall is two and a half seconds away.
+            steps: [act("Confirm"), wait(5.0)],
+            expect: [Is("/scene/data/over", "true"), Exists("/scene/data/outcome/Died")],
+        ),
+    ],
+)

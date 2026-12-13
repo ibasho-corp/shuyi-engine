@@ -73,21 +73,17 @@ None.
 ## Scope
 
 **In:**
-- In `shuyi_assets::ron_text` (2244): `set_entry(text, path, key,
-  value)` and `remove_entry(text, path, key)` on the RON map at `path`.
-  A key matches when its text equals `key` with the white space outside
-  strings and character literals removed, so `(1, 8)` matches `(1,8)`.
-  `set_entry` replaces a value's span, or adds `key: value` after the
-  last entry as 2244's `set_field` adds a field (its private
-  `add_last`): on that entry's line in a one-line map, on a line of its
-  own in a map across lines, with the same comma rules. `remove_entry` takes out the entry and the comma after
-  it, and nothing else. A path with no map is an `EditError`.
-- **Either order with 3417:** if 3417 is done, `ron_text::set_entry`
-  and `remove_entry` are already there (3417 wrote them with this
-  ticket's names and key rule): call them and skip step 2; if not, add
-  them here, and 3417's `add` and `remove` at a map key call them.
-  3417's contract `patch` operation and its inverse ops (undo) stay
-  3417's.
+- **From 3417 (done):** `shuyi_assets::ron_text` has `set_entry(text,
+  path, key, value)` and `remove_entry(text, path, key)` on the RON map
+  at `path`, with this ticket's key rule: a key matches when its text
+  equals `key` with the white space outside strings and character
+  literals taken out of both, so `(1, 8)` matches `(1,8)`. `set_entry`
+  replaces a value's span, or adds `key: value` after the last entry.
+  `remove_entry` takes out the entry with its comma, and its lines when
+  it sat alone on them (the comment lines above it stay); a path with no
+  map, or no such entry, is an `EditError`. Call them; step 2 is done.
+  The contract's `patch` operation, and its path for `.map` and `.dlg`
+  files through this ticket's `write_back` and `write_scene`, are 3773's.
 - `MapText::write_back(&self, source, map) -> Result<String,
   WriteError>`, for `F: MapFeature + PartialEq + Clone`. It parses
   `source` with the format's own rules, compares it with `map`, and
@@ -184,8 +180,8 @@ none.
    tests, `dialogue.rs` (`print_scene`, `print_step`) and
    `dialogue/parse.rs` (`Parser::line`, the continuation rule, how
    `@delivery` is folded into `direction`).
-2. Add `set_entry` and `remove_entry` to `ron_text`, with unit tests in
-   `ron_text/tests.rs` and the same span property as 2244's edits.
+2. (Done by 3417: `ron_text::set_entry` and `remove_entry`, tested in
+   `ron_text/edit/tests.rs`.)
 3. Add `MapText::write_back` and the map's `WriteError` in
    `grid_map.rs` (or a `grid_map/write.rs` if the file passes about 700
    lines). Tests in `grid_map/tests.rs`.

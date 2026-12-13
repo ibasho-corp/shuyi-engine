@@ -238,10 +238,12 @@ pub const API_CRATES: &[ApiCrate] = &[
         features: Features::Only(&["fuzz"]),
     },
     // The transport, the in-memory network and the rooms (ADR-0155), with
-    // `testing`'s room game, which other crates' tests build on.
+    // `testing`'s room game and turn game, which other crates' tests build
+    // on, commit-reveal, lockstep's debug channel, and the fuzz driver of
+    // lockstep's messages (ticket 1140).
     ApiCrate {
         name: "shuyi-net",
-        features: Features::Only(&["testing"]),
+        features: Features::Only(&["testing", "commit-reveal", "debug", "fuzz"]),
     },
     // Maps made from a seed (ADR-0185): `std` its one feature.
     ApiCrate {

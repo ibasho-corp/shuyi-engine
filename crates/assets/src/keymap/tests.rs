@@ -82,7 +82,10 @@ fn chord_display() {
 }
 
 fn arb_chord() -> impl Strategy<Value = Chord> {
-    (prop::sample::select(Key::ALL), any::<bool>()).prop_map(|(key, shift)| Chord { key, shift })
+    (prop::sample::select(Key::ALL), any::<bool>()).prop_map(|(key, shift)| Chord {
+        key,
+        shift: shift && key.takes_shift(),
+    })
 }
 
 proptest! {
@@ -919,10 +922,60 @@ fn new_keys_have_readable_names() {
 #[test]
 fn every_key_round_trips_through_its_chord_name() {
     for &key in Key::ALL {
-        for chord in [Chord::plain(key), Chord::shifted(key)] {
-            assert_eq!(Chord::parse(&chord.to_string()), Ok(chord));
+        assert_eq!(Chord::parse(key.name()), Ok(Chord::plain(key)));
+        let shifted = Chord::shifted(key);
+        let parsed = Chord::parse(&shifted.to_string());
+        if key.takes_shift() {
+            assert_eq!(parsed, Ok(shifted));
+        } else {
+            assert!(parsed.is_err(), "{shifted} parsed");
         }
     }
+}
+
+#[test]
+fn the_mouse_buttons_and_modifiers_are_keys_and_never_shifted() {
+    for (name, key) in [
+        ("MouseRight", Key::MouseRight),
+        ("MouseMiddle", Key::MouseMiddle),
+        ("MouseBack", Key::MouseBack),
+        ("MouseForward", Key::MouseForward),
+        ("Shift", Key::Shift),
+        ("Ctrl", Key::Ctrl),
+        ("Alt", Key::Alt),
+    ] {
+        assert_eq!(Chord::parse(name), Ok(Chord::plain(key)), "{name}");
+        assert!(!key.takes_shift(), "{name}");
+        let err = Chord::parse(&format!("Shift+{name}")).unwrap_err();
+        assert!(err.contains("never shifted"), "{err}");
+    }
+    let mice: Vec<Key> = Key::ALL.iter().copied().filter(|k| k.is_mouse()).collect();
+    assert_eq!(
+        mice,
+        [
+            Key::MouseRight,
+            Key::MouseMiddle,
+            Key::MouseBack,
+            Key::MouseForward
+        ]
+    );
+    let mods: Vec<Key> = Key::ALL
+        .iter()
+        .copied()
+        .filter(|k| k.is_modifier())
+        .collect();
+    assert_eq!(mods, [Key::Shift, Key::Ctrl, Key::Alt]);
+    assert!(Key::A.takes_shift() && Key::Escape.takes_shift());
+}
+
+#[test]
+fn a_keymap_file_binds_a_mouse_button_and_a_modifier() {
+    let extra = "        \"Info\": [\"MouseRight\", \"Shift\"],\n";
+    let k = KeymapDef::from_source("k.ron", &source_with("Info", extra)).unwrap_or_default();
+    assert_eq!(
+        k.chords(LEFT_HANDED, Action::Info),
+        [Chord::plain(Key::MouseRight), Chord::plain(Key::Shift)]
+    );
 }
 
 #[test]

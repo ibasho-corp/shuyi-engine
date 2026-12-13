@@ -171,11 +171,6 @@ impl Screen<Hello> for Title {
     }
 
     fn update(&mut self, ctx: &mut HelloCtx, input: &FrameInput<Action>) -> Transition<Hello> {
-        if ctx.layout().is_none() {
-            // A profile just switched to or added has no layout of its
-            // own: the game's only one (until ticket 2401).
-            ctx.use_layout(crate::LAYOUT);
-        }
         let mut menu = self.menu(ctx);
         // The keys, then the pointer.
         let keys = input.actions.iter().map(|&action| Some(action));

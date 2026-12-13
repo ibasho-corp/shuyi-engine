@@ -84,14 +84,15 @@ so discipline here is the whole quality system.
   sat red two days, because nothing chose them.
 - Otherwise run `cargo xtask tickets ready` (ticket 3514). It prints the
   ready tickets in order, one a line: `status: todo`, not parked, every
-  `blocked_by` done (a `game#NNNN` in the game's `tickets/done/`, read
-  with `gh`, or from a checkout with `--game-repo <path>`). The order is
+  `blocked_by` done (a `game#NNNN` in the game's `tickets/done/`, a
+  `crew#NNNN` in Shuyi Crew's, read with `gh`, or from a checkout with
+  `--game-repo <path>` or `--crew-repo <path>`). The order is
   `rank:`, then the first `docs/ROADMAP.md` row naming the ticket, then
   the id. Take its first row, unless your one sentence about the pick
   says why not, and tell the user which one you picked and why, in that
-  sentence. Tickets under its heading *Waiting only on game tickets,
-  which couldn't be read* are not ready: say why the game couldn't be
-  read. `--all` adds the open tickets that wait, with what each waits
+  sentence. Tickets under its heading *Waiting only on tickets of the
+  game or Shuyi Crew, which couldn't be read* are not ready: say why
+  they couldn't be read. `--all` adds the open tickets that wait, with what each waits
   for. Neither `docs/ROADMAP.md` nor `tickets/README.md` needs reading
   whole for the pick.
 - **Check it may run beside the open PRs** before starting: `cargo xtask

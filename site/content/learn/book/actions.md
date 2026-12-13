@@ -144,7 +144,8 @@ The engine's Key bindings screen (`shuyi::ui::screens::key_bindings`) lets the p
 rebind three key slots and three button slots for each action, and saves them in the
 player's profile. It refuses to close while a required action has no key or no button. A
 keymap file with several layouts lets a player pick one on the layout picker the first
-time the game starts. Here it is in Hello, Grid, waiting for the key to put in Up's first
+time the game starts. A game with one layout and no picker names it in its `GameData`'s
+`default_layout`, and every profile that never picked one plays with it. Here it is in Hello, Grid, waiting for the key to put in Up's first
 slot:
 
 {{ shot(example="hello-grid", name="options", alt="The Key bindings screen: a table of the actions Up, Down, Left, Right, Confirm and Cancel, each with three key slots; Up's first slot is highlighted and says Press, and the line at the bottom says to press the key to put there or Escape to go back") }}
@@ -166,6 +167,26 @@ wheel scrolls a menu that shows fewer rows than it has, and a list of your own w
 `skin.tile_at(&scene, area, pixel)` gives the tile under it. A pointer moves the cursor and gives the click; only the command a key would send
 reaches the rules, so a game played with the mouse keeps the same record. It works in
 your desktop build and your web build, and on a touch screen a tap is a click.
+
+### The other buttons, and a shift-click
+
+The right, middle, back and forward buttons are keys: a keymap binds `MouseRight`,
+`MouseMiddle`, `MouseBack` and `MouseForward` to actions as it binds `Escape`, and help text
+and the key bindings screen name them so. To cancel on a right click on a grid map, give
+Cancel the button beside its key in each layout:
+
+```text
+"Cancel": ["k", "MouseRight"],
+```
+
+The screen reacts to Cancel as before, and reads where the click was from
+`input.pointer()`, as for the primary button. `Shift`, `Ctrl` and `Alt` are keys of their
+own too, never shifted. Bind one to an action of your game's (a `Split` that moves half a
+stack) and a click keeps the actions held as it went down: `pointer.held.contains(Split)`
+is a shift-click, read as data, and the player can move `Split` to another key. Your
+desktop and web builds read the right and middle buttons today; the back and forward
+buttons can be bound, and are read once the platform reports them. The web page keeps the
+browser's menu off a right click over the game.
 
 ## Actions of a game's own
 

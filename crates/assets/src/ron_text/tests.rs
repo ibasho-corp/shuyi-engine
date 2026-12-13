@@ -276,6 +276,43 @@ fn a_text_that_starts_with_a_new_line_keeps_its_endings() {
     );
 }
 
+#[test]
+fn a_keys_text_keeps_what_is_in_its_strings_and_characters() {
+    for (key, text) in [
+        ("( 1 , 8 )", "(1,8)"),
+        ("' '", "' '"),
+        ("\"a b\"", "\"a b\""),
+        ("r#\"a\" b\"#", "r#\"a\" b\"#"),
+        ("b\"a b\"", "b\"a b\""),
+        // After a word's letter, an `r` is the word's: no raw string.
+        ("xr#\"a\" b\"#", "xr#\"a\"b\"#"),
+        ("_r#\"a\" b\"#", "_r#\"a\"b\"#"),
+        ("(a /* c */, b)", "(a,b)"),
+        ("(a/* c */,b// d\n)", "(a,b)"),
+    ] {
+        assert_eq!(key_text(key), text, "{key:?}");
+    }
+}
+
+#[test]
+fn a_value_the_ron_crate_refuses_says_where() {
+    let text = "(\n  a: 1,\n  b: @,\n)";
+    let e = read_by_ron(text).unwrap_err();
+    // Where `ron` says: the space before the `@`, on the third line.
+    assert_eq!(e.offset(), text.find('@').unwrap() - 1);
+    assert_eq!(e.line_column(), (3, 5));
+    assert!(read_by_ron("(a: 1)").is_ok());
+}
+
+#[test]
+fn a_line_break_inside_a_comment_is_none() {
+    let text = "1, // a /* b\n// c\n2";
+    assert_eq!(line_break(text, 2, text.len()), Some(13));
+    let text = "1, /* a\n */ x\n2";
+    assert_eq!(line_break(text, 2, text.len()), Some(14));
+    assert_eq!(line_break(text, 2, 10), None);
+}
+
 /// A list's text across lines, with comments and blank lines at random.
 fn lists() -> impl Strategy<Value = String> {
     let item = (

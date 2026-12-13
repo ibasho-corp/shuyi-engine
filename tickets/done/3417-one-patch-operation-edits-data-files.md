@@ -1,17 +1,17 @@
 ---
 id: "3417"
-title: The editor, agents and the CLI edit a RON data file through one patch operation addressed by JSON Pointer, checked against the file's hash, with inverse ops for undo
+title: "A RON text is edited by JSON Pointer: ron_text's replace, add, remove and move, each answered with the edits that undo it"
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2244"]
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
-# 3417 — One patch operation edits a data file, with undo
+# 3417 — A RON text is edited by JSON Pointer, with undo
 
 ## Context
 
@@ -72,6 +72,13 @@ that undo them.
 None.
 
 ## Scope
+
+**Split (2026-12-12):** at the **Split** line below, the contract
+operation (`shuyi patch`, its `.map` and `.dlg` path, its problem code,
+schemas, MCP tool and docs: steps 5–7 and their part of step 8) moved to
+3773. This ticket shipped the pointers, the edits, their inverse and
+`set_entry` / `remove_entry` in `ron_text`. 2273 was open, so
+`set_entry` and `remove_entry` were written here.
 
 **In:**
 - **Pointers in `ron_text`.** `ron_text::Pointer::parse(&str) ->
@@ -261,45 +268,48 @@ pointers, the edits and the inverse in `ron_text`.
 
 ## Acceptance criteria
 
-- [ ] On a RON file with comments between fields, `replace` at
+- [x] On a RON file with comments between fields, `replace` at
       `/hero/x` changes only that number's bytes.
-- [ ] `add` at `/levels/1` on a three-item list puts the new item
+- [x] `add` at `/levels/1` on a three-item list puts the new item
       second, on its own line, at the others' indentation; `add` at
       `/levels/-` equals 2244's `append_to_list` on the same text.
-- [ ] `remove` at `/levels/2` takes that item's line and comma and
+- [x] `remove` at `/levels/2` takes that item's line and comma and
       keeps the comment line above it; `remove` of the last item of a
       one-line list `[a, b]` gives `[a]`.
-- [ ] A map entry keyed `(1, 8)` is reached by `/features/(1,8)`, and a
+- [x] A map entry keyed `(1, 8)` is reached by `/features/(1,8)`, and a
       character key `'#'` by `/legend/#`.
-- [ ] `/outcome/Won/turn` reaches `turn` in `outcome: Won(turn: 3)`;
+- [x] `/outcome/Won/turn` reaches `turn` in `outcome: Won(turn: 3)`;
       `/x` reaches `x` in `hero: Hero(x: 1)`; `/hp` reaches `5` in
       `hp: Some(5)`.
-- [ ] A pointer that names nothing is an `EditError` listing what the
+- [x] A pointer that names nothing is an `EditError` listing what the
       deepest node it reached holds; an index into a struct is an
       `EditError`; no edit is kept when the third of three fails.
-- [ ] `move` from `/a/0` to `/a/-` on `[x, y, z]` gives `[y, z, x]`;
+- [x] `move` from `/a/0` to `/a/-` on `[x, y, z]` gives `[y, z, x]`;
       `move` from `/a` to `/a/b` is refused.
-- [ ] A file with `\r\n` line endings keeps them on every line `add`
+- [x] A file with `\r\n` line endings keeps them on every line `add`
       writes.
-- [ ] `shuyi patch` with a stale `--base` answers the new code, and the
-      file's bytes don't change.
-- [ ] `shuyi patch` whose result a kind that read the file can't read
+- [ ] ~~`shuyi patch` with a stale `--base` answers the new code, and the
+      file's bytes don't change.~~ (not done: moved to 3773)
+- [ ] ~~`shuyi patch` whose result a kind that read the file can't read
       (a palette's color made `"blue"`) is refused with that kind's
-      `ContentError` and its line, and nothing is written.
-- [ ] If 2273 is done: a `shuyi patch` that renames a map (`/name`)
+      `ContentError` and its line, and nothing is written.~~ (not done:
+      moved to 3773)
+- [ ] ~~If 2273 is done: a `shuyi patch` that renames a map (`/name`)
       changes only the `name` line of a `.map` file with comments, and
       one that edits a scene's step keeps the `.dlg` file's comment
-      lines.
-- [ ] `shuyi patch --dry-run` and `--print` give the new text and write
-      nothing; an empty op list answers the file's hash.
-- [ ] The answer's `inverse`, sent back as a patch with `base` set to
+      lines.~~ (not done: moved to 3773)
+- [ ] ~~`shuyi patch --dry-run` and `--print` give the new text and write
+      nothing; an empty op list answers the file's hash.~~ (not done:
+      moved to 3773)
+- [ ] ~~The answer's `inverse`, sent back as a patch with `base` set to
       the answer's `hash`, gives a file that reads as the same value as
-      before; for a patch of `replace` ops only, the same bytes.
-- [ ] The MCP tool `patch` gives the same answer as the CLI's `--json`
-      on the same input.
-- [ ] `shuyi-assets` builds with `--no-default-features`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+      before; for a patch of `replace` ops only, the same bytes.~~ (not
+      done: moved to 3773; `ron_text::apply`'s `inverse` holds it, tested)
+- [ ] ~~The MCP tool `patch` gives the same answer as the CLI's `--json`
+      on the same input.~~ (not done: moved to 3773)
+- [x] `shuyi-assets` builds with `--no-default-features`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -317,5 +327,147 @@ pointers, the edits and the inverse in `ron_text`.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Done in `crates/assets/src/ron_text/pointer.rs` and
+`crates/assets/src/ron_text/edit.rs`:
+
+- `ron_text::Pointer` (RFC 6901: `parse`, `root`, `segments`,
+  `is_root`, shown escaped by `Display`) and `Node::at_pointer`, with
+  the segment rules of the Scope.
+- `ron_text::Edit` (`replace`, `add`, `remove`, `move_to`),
+  `ron_text::apply` and `ron_text::Applied { text, inverse }`; each
+  edit's inverse, listed in reverse order so `apply(&applied.text,
+  &applied.inverse)` undoes the list.
+- `ron_text::set_entry` and `remove_entry` (2273's first Scope bullet).
+- `EditError` gains `NoMap`, `NoEntry`, `BadPointer`, `NoValue` (the
+  deepest value reached and what it holds), `WrongKind` and `AtEdit`
+  (the failed edit's index).
+- Tests in `crates/assets/src/ron_text/edit/tests.rs`: every acceptance
+  case above, each edit on structs, lists, tuples, maps, named values
+  and `Some`, each new error, `\r\n`; properties: a `replace` keeps
+  every byte outside its value and undoes to the same bytes, an `add`
+  only adds and a `remove` only takes out, every edit list gives RON and
+  its inverse reads as the same value, and no edit panics on random
+  text or random pointers.
+- Docs: `ron_text`'s module doc (the pointer rules, the four edits and
+  their inverse, a doctest), `docs/formats.md`'s *Editing a RON file
+  keeping its comments* (the map edits, and *Edits by JSON Pointer, and
+  their undo*), and the book's *A tool that edits a file*
+  (`site/content/learn/book/assets-and-formats.md`).
+
+Deviations:
+
+- **Split** at the ticket's **Split** line, as the Scope's first line
+  says: the contract operation is 3773, which carries steps 5–7 and the
+  contract's half of step 8 (`docs/contract.md`, `tools-for-agents.md`,
+  the `shuyi-test` skill). The ticket's title and heading now say only
+  what shipped.
+- **Stale facts** (the ticket was 19 days old), fixed in 3773 rather
+  than here since its part moved: the contract's `VERSION` is 62 (not
+  54), `Op` has 29 operations (not 23), the next free `SH3` code is
+  `SH3021` (not `SH3018`), and `runs_the_game` and `with_game` are in
+  `crates/cli/src/contract/cli.rs`.
+- **2273 was open**, so `set_entry` and `remove_entry` are here (the
+  either-order bullet). `remove_entry` removes as `remove` does: an
+  entry alone on its lines takes them with it, where 2273 said "the
+  entry and the comma after it, and nothing else", which would leave a
+  line of spaces. 2273's text now says what holds.
+- **Map keys in a pointer** (settled by agent): a segment matches a key
+  with or without its quotes (`/legend/#` and `/legend/'#'`), a
+  superset of 2273's rule, so an undo can name a key as the file wrote
+  it. A new key is written as the segment when that is a number, a
+  string, a character or a value in brackets, else like the map's other
+  keys (`'.'`, a word, or a string `"x"` for an empty map).
+- **`Some` as a segment** (settled by agent): the named-value rule
+  applies to `Some` too, so `/hp/Some` names `Some(5)` itself. A
+  `replace` through a `Some` by `None` or a `Some(…)` replaces the
+  `Some`. Without this, the undo of a value made a `Some(…)` would land
+  inside the new `Some`.
+- **An undo that no pointer names** (settled by agent): when a
+  `replace`'s path wouldn't name the value it wrote (a named value
+  replaced by another, as `/outcome/Won` by `Lost(…)`; a `Some(…)` put
+  inside a `Some`), its inverse is a `replace` at the nearest value
+  above that names, in the new text, the span it held, with its old
+  text: still the same bytes.
+- A `move_to` onto a value that was there undoes as a `replace` and an
+  `add`, not one `move_to`: the value it replaced comes back too.
+- `add` at the root replaces it (RFC 6902); `-` is refused by `remove`.
+- The tests are in `ron_text/edit/tests.rs` (the edit module's), not
+  `ron_text/tests.rs`, which keeps 2244's.
+- **From the review of #904** (CodeRabbit), each a bug fixed with its
+  test: a value is checked by the `ron` crate too (`@` passed this
+  module's tree), so `apply` refuses a text `ron` can't read, as an undo
+  puts its values back; a map key is matched as the segment writes it
+  with or without spaces, an exact key before a quote-stripped one, and
+  in raw and escaped strings; a key that is there, spelled otherwise, is
+  set, not added twice; `+1` is a number; a move into itself is found
+  however its keys are spelled; `/o/Some` is refused by `add` and
+  `remove`, as it names the `Some`; a new item goes after a line break
+  outside a comment; a comment between an item and its comma stays; a
+  map's key that an `add` couldn't write back (`Wall` in a map left
+  empty, `1` beside `"1"`) is undone by a `replace` of the map; and an
+  undo is always checked to name what its edit left, or the edit is
+  refused. The parser records where each item's comma is, which took
+  out a second comment reader.
+- **From its second review**: a move goes into itself when the
+  destination's container is the source or in it (so
+  `/Board/a/0` to `/a/0/Hero`, through the source's `Some`, is
+  refused); a move whose move back would go into itself (`/0/0` to `/0`)
+  undoes as its two halves; a field removed beside another of its name,
+  and a root map after a space, undo by a `replace` around them.
+- **From its third review**: each edit's text is read by the `ron`
+  crate too, so one whose values nest too deep together is refused, not
+  answered with a text its undo can't take; a map entry whose key `ron`
+  reads as another's (`"a"` and `r"a"`) undoes by a `replace` of the
+  map, keeping which one wins.
+- **From its fourth review**: values and map keys are read by `ron`
+  under the text's `#![enable(…)]` lines, so a value the text holds
+  (`Some(1, 2)` under `unwrap_variant_newtypes`) passes its own undo,
+  and a sibling key that still can't be read counts as a twin.
+- **From its fifth review**: each undo names a map's key as the text
+  writes it, checked by running the undos once on the answered text, so
+  an undo of `/x` still names `'x'` after a later undo puts `'x'` back
+  behind a `"x"`; a raw or byte string segment is a new key as written.
+- **From its sixth review**: a move's undo pins its destination as the
+  text reads after its source went. And the guard over the class:
+  `apply` runs the whole undo on its answer and refuses an edit list
+  whose undo wouldn't give back a text `ron` reads as the first, so an
+  undo that runs but restores the wrong value can't be answered.
+
+Guard: `gives_back` in `ron_text/edit.rs` runs every `apply`'s whole
+undo and refuses the edits unless it reads as the text did (tested by
+`an_undo_that_wouldnt_give_the_text_back_is_refused`), and the property
+`edits_give_ron_and_their_inverse_reads_as_the_text_did`.
+
+Follow-ups: 3773
+
+Size: 2,632 counted lines, the ticket's own split taken: the contract
+operation moved to 3773, and what is left is the pointers, the edits
+and their inverse, finished and tested, which can't land apart (every
+edit reads its place through a pointer, and the inverse is each edit's
+answer).
+
+Skills: none, no file format changed: `ron_text` is a library a game's
+tools call, and no skill names it; the `shuyi-test` skill learns the
+`patch` operation agents use with 3773.
+
+Book: updated, *A tool that edits a file* in
+`site/content/learn/book/assets-and-formats.md`.
+
+Behaviour: shuyi-assets: `ron_text::set_field` and `append_to_list` refuse a value the `ron` crate can't read (`@`, `1.2.3`) as `EditError::NotAValue`, where they wrote it into the text; so does `shuyi clip compare`, which calls `set_field`.
+
+No break: only new items, and new variants of the `#[non_exhaustive]`
+`EditError`. `set_field`, `append_to_list` and `parse` are unchanged.
+The game reads `ron_text::parse` and `Node::at`, and maps `EditError` to
+its strings (`gh search code --repo ibasho-corp/visions-of-shuyi
+'ron_text'` and `'EditError'`: `crates/content/src/battle/tune.rs`), so
+nothing there changes.
+
+Coordinated: 1140 (PR #909 edits docs/formats.md's *Untrusted files* and *Fuzzing* parts; #904 lands first, 1140 merges main after it)
+Coordinated: 2334 (both add a paragraph to the book's assets-and-formats.md, in different sections; #904 lands first)
+Coordinated: 2141 (its ticket 2178 reads `ron_text::parse`, `Node::field`, `Node::items`, `Item::value` and `Container::name`, which #904 leaves unchanged)
+Coordinated: local_4d4548de-a9fa-4ebc-a664-97ceab45661e,
+local_3eac9368-1f47-4135-9114-868c8782368c and
+local_e62e142e-3251-4999-93bb-2c9e78dd10c2 told of the files (3369,
+2334, 2141); none overlaps, no answer.
+
+Nick input: none.

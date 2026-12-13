@@ -202,8 +202,11 @@ at that size, and the game checks it in: no font file is read while the game run
 
 A *proportional* font, each glyph its own width, is for text off the grid: a score or a
 title anywhere on the screen. The engine reads one as a `ProportionalFont`, from its RON
-form or a BMFont (`.fnt`) as it is; nothing draws one on the screen yet. `text-font`
-bakes one from a TTF or OTF:
+form or a BMFont (`.fnt`) as it is, and a `FontTable` holds the game's by id, each with
+its pages from the image table. `GlyphBuffer::add_text` draws a string in one at any
+pixel, wrapped to a width, with an outline and a shadow: a *text run*, ordinary sprites
+that every painter draws, and one line in the frame's snapshot. `text-font` bakes one from
+a TTF or OTF:
 
 ```text
 cargo shuyi text-font files-src/my-pixel-font.ttf crates/game/files/fonts --px 8
@@ -469,6 +472,13 @@ the designer's comments with `shuyi::assets::ron_text`. `append_to_list(text, &[
 gives the new text, and every byte outside what it changed is the file's own: its
 comments, its blank lines and its layout. The formats page says [what each edit
 does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#editing-a-ron-file-keeping-its-comments).
+
+A tool that edits several places at once, or wants an undo, names them by JSON Pointer,
+as the contract's `scene --path` does: `ron_text::apply(text, &[Edit::replace(Pointer::parse("/hero/x")?,
+"3"), Edit::add(Pointer::parse("/levels/-")?, "\"summit\"")])` applies both, and answers the new
+text with the edits that undo them (`applied.inverse`), which `apply` takes like any
+others. A pointer reads a field by name, a list's item by index (`/levels/2`), a map's
+entry by key (`/legend/#`), and looks through `Some`.
 
 ## Check yourself
 

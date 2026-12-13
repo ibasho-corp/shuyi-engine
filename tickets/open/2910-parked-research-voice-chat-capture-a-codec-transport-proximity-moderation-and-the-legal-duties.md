@@ -107,10 +107,12 @@ rules), and on which targets. Everything technical is decided here.
   WebRTC audio processing module, said to be BSD-3-Clause; the
   browser's own in `getUserMedia`'s constraints). What a game gets
   without them.
-- **Transport**: voice over 1140's `Unreliable` channel with a jitter
-  buffer and loss concealment; why voice over the relay's WebSocket
-  (TCP, 1141) is or isn't good enough; WebRTC or WebTransport for the
-  browser (1147). **Either order with 1140, 1141 and 1147:** if done,
+- **Transport**: voice over the `Unreliable` channel of 2613's
+  `Transport` with a jitter buffer and loss concealment; why voice over
+  the relay's WebSocket (TCP, 1141) is or isn't good enough; WebRTC or
+  WebTransport for the browser (1147). 1140 (done) built lockstep on the
+  `Reliable` channel and added nothing for voice: build on its
+  `Transport` as it is. **Either order with 1141 and 1147:** if done,
   build on what they made; if not, name what voice adds to each and add
   a line to each ticket's scope. Peer to peer against through the
   relay, and what each costs to run.

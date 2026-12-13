@@ -1,8 +1,8 @@
 //! `cargo xtask`: this repository's own tools, never shipped (ticket 2002).
 //!
-//! - `cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--wip]`
+//! - `cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--crew-repo <path>] [--wip]`
 //! - `cargo xtask roadmap [--check | --untouched <base-ref>]`
-//! - `cargo xtask tickets ready [--all] [--json] [--game-repo <path>]`
+//! - `cargo xtask tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo <path>]`
 //! - `cargo xtask tickets footprint <NNNN> [--json]`
 //! - `cargo xtask tickets conflicts <NNNN> <MMMM>... [--open] [--json]`
 //! - `cargo xtask tickets doubt [<NNNN>...] [--json]`
@@ -143,7 +143,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "\
 usage:
-  cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--wip]
+  cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--crew-repo <path>] [--wip]
       Check tickets/open and tickets/done (tickets/README.md). `game#NNNN` ids
       are checked against the game's checkout at <path>, or on GitHub with `gh`.
       With --pr-branch, check the PR's ticket, read from <title> first
@@ -175,7 +175,7 @@ usage:
       step). --untouched fails when the list's block, or the mark of a row
       <base-ref> has, differs from <base-ref>'s: a PR wrote them
       (`check-docs` runs it).
-  cargo xtask tickets ready [--all] [--json] [--game-repo <path>]
+  cargo xtask tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo <path>]
       Print the tickets that can start, one a line (id, milestone, title):
       open, `status: todo`, not parked, every blocked_by done (a game#NNNN
       in the game's tickets/done/, read from <path> or with gh). In order:
@@ -329,11 +329,12 @@ usage:
       them holds every [workspace.lints] entry at its level, apart from the
       entries the check's allowlist names (ticket 3261).
   cargo xtask check-siblings
-      Check that the engine never waits on Shuyi Crew or Shuyi Studio
-      (ADR-0210): no gate, workflow, git hook or tracked harness hook names
-      them, a skill names them only in a step that opens \"If Shuyi Crew is
-      installed,\", and no crates/work or shuyi-work package is in the
-      workspace.
+      Check that nothing the engine ships names or needs Shuyi Crew or
+      Shuyi Studio (ADR-0214): no crate but xtask and no template names
+      them, a pack skill names them only in a step that opens \"If Shuyi
+      Crew is installed,\", and no Cargo.toml names their packages while the
+      pin is a revision. The engine's own hooks, workflows, gates and
+      .claude/skills/ may run them, and are not read.
   cargo xtask check-targets
       Check that no two workspace packages build a binary, or an example, of
       the same name: their outputs are one file (ticket 2056).
@@ -981,6 +982,7 @@ fn ticket_lint(root: &Path, args: &[String]) -> ExitCode {
     let mut pr_title = None;
     let mut base = None;
     let mut game_repo = None;
+    let mut crew_repo = None;
     let mut wip = false;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
@@ -997,21 +999,19 @@ fn ticket_lint(root: &Path, args: &[String]) -> ExitCode {
             ("--pr-title", Some(value)) => pr_title = Some(value.as_str()),
             ("--base", Some(value)) => base = Some(value.as_str()),
             ("--game-repo", Some(value)) => game_repo = Some(PathBuf::from(value)),
+            ("--crew-repo", Some(value)) => crew_repo = Some(PathBuf::from(value)),
             _ => {
                 eprintln!("{USAGE}");
                 return ExitCode::FAILURE;
             }
         }
     }
-    let game = match &game_repo {
-        Some(path) => tickets::GameSource::Checkout(path),
-        None => tickets::GameSource::GitHub,
-    };
+    let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
     let pr = pr_branch.map(|branch| tickets::Pr {
         branch,
         title: pr_title,
     });
-    let mut found = tickets::run(root, pr, base, &game);
+    let mut found = tickets::run(root, pr, base, &sources);
     // A work-in-progress push (the pre-push hook's `SHUYI_WIP_PUSH=1`,
     // ticket 3741) skips only the check that the branch's still open
     // ticket is done; CI never passes `--wip`.
@@ -1106,27 +1106,26 @@ fn tickets_peers(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
-/// `tickets ready [--all] [--json] [--game-repo <path>]` (tickets 3514,
-/// 3770); `None` on
-/// arguments it doesn't take.
+/// `tickets ready [--all] [--json] [--game-repo <path>] [--crew-repo
+/// <path>]` (tickets 3514, 3770, 3771); `None` on arguments it doesn't
+/// take.
 fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
     let mut all = false;
     let mut json = false;
     let mut game_repo = None;
+    let mut crew_repo = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--all" => all = true,
             "--json" => json = true,
             "--game-repo" => game_repo = Some(PathBuf::from(rest.next()?)),
+            "--crew-repo" => crew_repo = Some(PathBuf::from(rest.next()?)),
             _ => return None,
         }
     }
-    let game = match &game_repo {
-        Some(path) => tickets::GameSource::Checkout(path),
-        None => tickets::GameSource::GitHub,
-    };
-    Some(match tickets::ready::run(root, all, json, &game) {
+    let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
+    Some(match tickets::ready::run(root, all, json, &sources) {
         Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => report("tickets ready", &[format!("stdout: {e}")], &[]),

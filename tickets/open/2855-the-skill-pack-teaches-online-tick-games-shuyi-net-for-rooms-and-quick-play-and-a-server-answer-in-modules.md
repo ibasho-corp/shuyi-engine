@@ -27,11 +27,13 @@ exist.
 
 What is there today:
 
-- **`skills/shuyi-net/SKILL.md`** (89 lines, version `1.0`) starts with
-  "**Not built yet.**". It teaches only how a turn game stays ready for
-  lockstep (`## How lockstep will work`, `## Steps, meanwhile`). Its
-  `metadata.waits_for` is `"1140 2529 1145"`. It has no `example.ron`:
-  its `## Worked example` section says it waits.
+- **`skills/shuyi-net/SKILL.md`**: **From 1140 (done):** it teaches
+  lockstep for turn games (`LockstepSession`, its handshake, a desync, a
+  peer that comes back, and commit-reveal), and its `metadata.waits_for`
+  is `"2529 1145"`. It has no `example.ron`: its `## Worked example`
+  section says it waits. This ticket adds rooms and quick play beside
+  lockstep, and `Transport` and `MemoryNetwork`, which it names but
+  doesn't teach.
 - **`cargo shuyi check-skills skills --tickets tickets/open`** fails a
   `waits_for` id that is no open ticket (`crates/cli/src/skills.rs`,
   check 5).
@@ -41,8 +43,8 @@ What is there today:
   `shuyi new`. A real-time game comes from `--template arcade`, the
   template part 2787 adds. So this ticket is blocked by 2787 too.
 - **`docs/modules.ron`**, concern `online` ("How do players play
-  online?"): `none` (ready), and `lockstep`, `rollback` and `referee`
-  (all parked, `by: "shuyi-net"`). It has no answer for a
+  online?"): `none` (ready), `lockstep` (ready since 1140), and
+  `rollback` and `referee` (parked, `by: "shuyi-net"`). It has no answer for a
   server-authoritative real-time game. Its header says "a ticket that
   adds an answer adds it here, and one that finishes an answer sets it
   `ready`". `docs/modules.md`, the catalog, has one `## Online play`
@@ -96,11 +98,11 @@ None.
   - the rules a game keeps: no floats in the rules, never a key named,
     no chat, names or accounts without Nick (moderation duties,
     ADR-0006), and the server logs no addresses;
-  - lockstep, rollback and the referee kept as short "parked" notes,
-    each with its ticket.
+  - lockstep's sections as 1140 left them, and rollback and the
+    referee kept as short "parked" notes, each with its ticket.
 - **`metadata.waits_for`** lists only the still-open ids the skill
-  names as parked (1140, 1145, 1146, 1147 and 2529, as many as are open
-  when this lands), so `check-skills` passes.
+  names as parked (1145, 1146, 1147 and 2529, as many as are open when
+  this lands), so `check-skills` passes.
 - **`skills/shuyi-net/example.ron`**, its worked example, on
   `template: "arcade"`: it turns on the `shuyi` front door's `net`
   feature, writes a small `RoomGame` and bot for the template's rules
@@ -159,9 +161,9 @@ None.
 - The book's chapter. 2854 writes it.
 - The hosting page. 2856 writes it.
 - An online template part. 2551 is parked.
-- The lockstep steps and the two-peer `hello-grid` worked example that
-  1140, 1145 and 2529 plan for this skill. They stay parked. When one
-  of them lands, it adds its example beside this one as
+- The two-peer `hello-grid` worked example that 1145 and 2529 plan for
+  this skill (1140 wrote lockstep's steps, not an example). They stay
+  parked. When one of them lands, it adds its example beside this one as
   `skills/shuyi-net/example-lockstep.ron` (the runner reads every
   `example-<what>.ron`, `crates/xtask/src/skills.rs`), not in place of
   `example.ron`.

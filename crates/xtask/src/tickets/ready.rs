@@ -1,15 +1,17 @@
-//! `cargo xtask tickets ready [--all] [--game-repo <path>]` (ticket 3514):
-//! the tickets that can start, one a line (id, milestone, title), in the
-//! order a session takes them.
+//! `cargo xtask tickets ready [--all] [--game-repo <path>] [--crew-repo
+//! <path>]` (ticket 3514): the tickets that can start, one a line (id,
+//! milestone, title), in the order a session takes them.
 //!
 //! Ready is as `tickets/README.md` says: an open ticket, `status: todo` and
-//! not parked, whose every `blocked_by` id is done, a `game#NNNN` in the
-//! game's `tickets/done/`. The waits are 2099's ([`release::waits_for`]).
-//! The game's ids are read, from `gh api` or a checkout as the lint reads
-//! them, only when a ticket waits on nothing else. When they can't be read,
-//! the tickets that wait only on `game#` ids are printed after the rest
-//! under a heading that says so and why: never dropped, never counted
-//! ready. `--all` adds the other open tickets, each with what it waits for.
+//! not parked, whose every `blocked_by` id is done, a sibling's in its own
+//! `tickets/done/`: a `game#NNNN` in the game's, a `crew#NNNN` in Shuyi
+//! Crew's (ticket 3771). The waits are 2099's ([`release::waits_for`]).
+//! The siblings' ids are read, from `gh api` or a checkout as the lint
+//! reads them, only when a ticket waits on nothing else. When one can't be
+//! read, the tickets that wait only on siblings' ids, one of them unread,
+//! are printed after the rest under a heading that says so and why: never
+//! dropped, never counted ready. `--all` adds the other open tickets, each
+//! with what it waits for.
 //!
 //! The order: a ticket with a `rank:` first, lower first; then by the first
 //! line of `docs/ROADMAP.md` whose ticket row names it; then by id.
@@ -28,7 +30,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{
-    Folder, GAME_PREFIX, GameSource, GameTickets, Ticket, game_ticket_ids, marks, release,
+    Folder, SiblingTickets, Sources, Ticket, is_sibling_id, marks, release, sibling_ticket_ids,
 };
 
 /// One line of the listing.
@@ -82,14 +84,14 @@ fn done_ids(tickets: &[Ticket]) -> HashSet<&str> {
 }
 
 /// The listing of `tickets`, ordered by their `rank`, then `roadmap`'s
-/// rows. `game` is called only when some candidate waits on nothing but
-/// game tickets, or, with `all`, when any open ticket names one, so the
-/// waiting rows leave out the game tickets that are done.
+/// rows. `siblings` is called only when some candidate waits on nothing but
+/// siblings' tickets (`game#`, `crew#`), or, with `all`, when any open
+/// ticket names one, so the waiting rows leave out those that are done.
 pub(super) fn ready<'a>(
     tickets: &'a [Ticket],
     roadmap: &str,
     all: bool,
-    game: impl FnOnce() -> GameTickets,
+    siblings: impl FnOnce() -> SiblingTickets,
 ) -> Listing<'a> {
     let open = release::open_by_id(tickets);
     let first = marks::first_rows(roadmap);
@@ -117,42 +119,32 @@ pub(super) fn ready<'a>(
                 .iter()
                 .map(String::as_str)
                 .filter(|dep| {
-                    !dep.starts_with(GAME_PREFIX) && !open.contains_key(dep) && !done.contains(dep)
+                    !is_sibling_id(dep) && !open.contains_key(dep) && !done.contains(dep)
                 }),
         );
         waits
     };
-    let engine_waits = |t: &'a Ticket| {
-        all_waits(t)
-            .into_iter()
-            .any(|dep| !dep.starts_with(GAME_PREFIX))
-    };
-    let game_waits = |t: &Ticket| {
-        release::blockers(t)
-            .iter()
-            .any(|dep| dep.starts_with(GAME_PREFIX))
-    };
-    let needs_game = ordered
+    let engine_waits = |t: &'a Ticket| all_waits(t).into_iter().any(|dep| !is_sibling_id(dep));
+    let sibling_waits = |t: &Ticket| release::blockers(t).iter().any(|dep| is_sibling_id(dep));
+    let needs_siblings = ordered
         .iter()
-        .any(|(_, t)| game_waits(t) && (all || (is_candidate(t) && !engine_waits(t))));
-    let game = needs_game.then(game);
-    let unread_why = match &game {
-        Some(GameTickets::Unavailable(why)) => Some(why.clone()),
-        _ => None,
-    };
+        .any(|(_, t)| sibling_waits(t) && (all || (is_candidate(t) && !engine_waits(t))));
+    let siblings = needs_siblings.then(siblings);
+    let unread_why = |dep: &str| siblings.as_ref().and_then(|s| s.unread(dep));
 
     let mut listing = Listing::default();
     let mut unread = Vec::new();
+    let mut whys: Vec<&str> = Vec::new();
     for (id, ticket) in ordered {
         let waits: Vec<&str> = all_waits(ticket)
             .into_iter()
-            .filter(|dep| match (dep.strip_prefix(GAME_PREFIX), &game) {
-                (Some(game_id), Some(GameTickets::Known { done, .. })) => !done.contains(game_id),
-                _ => true,
-            })
+            .filter(|dep| !siblings.as_ref().is_some_and(|s| s.is_done(dep)))
             .collect();
         let candidate = is_candidate(ticket);
-        let only_game = waits.iter().all(|dep| dep.starts_with(GAME_PREFIX));
+        // It waits only on siblings' tickets that couldn't be read: it may
+        // be ready, and nothing can tell. One open where it was read, or an
+        // engine ticket, keeps it plainly waiting.
+        let only_unread = !waits.is_empty() && waits.iter().all(|dep| unread_why(dep).is_some());
         // A ticket the lint fails (a malformed `blocked_by` reads as none)
         // is never counted ready.
         let why = if fails_lint(id, ticket) {
@@ -182,16 +174,19 @@ pub(super) fn ready<'a>(
         };
         if row.why.is_none() {
             listing.ready.push(row);
-        } else if candidate && only_game && !fails_lint(id, ticket) && unread_why.is_some() {
+        } else if candidate && only_unread && !fails_lint(id, ticket) {
+            for why in row.waits.iter().filter_map(|dep| unread_why(dep)) {
+                if !whys.contains(&why) {
+                    whys.push(why);
+                }
+            }
             unread.push(row);
         } else {
             listing.waiting.push(row);
         }
     }
-    if let Some(why) = unread_why
-        && !unread.is_empty()
-    {
-        listing.unread = Some((why, unread));
+    if !unread.is_empty() {
+        listing.unread = Some((whys.join("; "), unread));
     }
     listing
 }
@@ -217,7 +212,7 @@ pub(super) fn render(listing: &Listing, all: bool) -> String {
     if let Some((why, rows)) = &listing.unread {
         let _ = writeln!(
             text,
-            "\nWaiting only on game tickets, which couldn't be read ({why}); \
+            "\nWaiting only on tickets of the game or Shuyi Crew, which couldn't be read ({why}); \
              not counted ready:"
         );
         for row in rows {
@@ -238,7 +233,8 @@ pub(super) fn render(listing: &Listing, all: bool) -> String {
 pub struct Report {
     /// The ready tickets, in the order a session takes them.
     pub ready: Vec<Ready>,
-    /// The tickets that wait only on game tickets, which couldn't be read:
+    /// The tickets that wait only on siblings' tickets (`game#`, `crew#`), one
+    /// of which couldn't be read:
     /// not counted ready. Absent when there are none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unread: Option<Unread>,
@@ -266,7 +262,7 @@ pub struct Ready {
 pub struct Waiting {
     pub id: String,
     pub title: String,
-    /// The ids it still waits for (`2100`, `game#1300`), whatever `reason`
+    /// The ids it still waits for (`2100`, `game#1300`, `crew#0002`), whatever `reason`
     /// names first (a parked ticket may wait for one too); none when it
     /// waits for no ticket.
     pub waits_for: Vec<String>,
@@ -274,10 +270,12 @@ pub struct Waiting {
     pub reason: String,
 }
 
-/// The tickets that wait only on game tickets, which couldn't be read.
+/// The tickets that wait only on siblings' tickets, one of which couldn't be
+/// read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Unread {
-    /// Why the game's tickets couldn't be read.
+    /// Why the siblings' tickets couldn't be read, one reason a sibling, `; `
+    /// between them.
     pub why: String,
     pub tickets: Vec<Waiting>,
 }
@@ -316,11 +314,13 @@ pub(super) fn report(listing: &Listing, all: bool) -> Report {
 
 /// `cargo xtask tickets ready [--json]`: the listing of `repo_root`'s
 /// tickets, as text or JSON.
-pub fn run(repo_root: &Path, all: bool, json: bool, game: &GameSource) -> Result<String, String> {
+pub fn run(repo_root: &Path, all: bool, json: bool, sources: &Sources) -> Result<String, String> {
     let tickets = release::read_tickets(repo_root)?;
     let roadmap = fs::read_to_string(repo_root.join(release::ROADMAP))
         .map_err(|e| format!("{}: {e}", release::ROADMAP))?;
-    let listing = ready(&tickets, &roadmap, all, || game_ticket_ids(game));
+    let listing = ready(&tickets, &roadmap, all, || {
+        sibling_ticket_ids(sources, &tickets)
+    });
     if json {
         crate::ticket_commands::to_json(report(&listing, all))
     } else {
@@ -333,7 +333,7 @@ mod tests {
     use std::cell::Cell;
     use std::collections::HashSet;
 
-    use super::super::{Folder, parse_ticket};
+    use super::super::{Folder, RepoTickets, parse_ticket};
     use super::*;
 
     /// A ticket parsed from its file, as `tickets/size.rs`'s tests do.
@@ -380,11 +380,27 @@ mod tests {
         parse(id, Folder::Done, "")
     }
 
-    fn known(done: &[&str]) -> GameTickets {
+    fn done_in(done: &[&str]) -> RepoTickets {
         let done: HashSet<String> = done.iter().map(|s| (*s).to_owned()).collect();
-        GameTickets::Known {
+        RepoTickets::Known {
             all: done.clone(),
             done,
+        }
+    }
+
+    /// The game's tickets `done`, done; Shuyi Crew's none.
+    fn known(done: &[&str]) -> SiblingTickets {
+        SiblingTickets {
+            game: done_in(done),
+            ..SiblingTickets::none()
+        }
+    }
+
+    /// The game couldn't be read; Shuyi Crew's none.
+    fn game_unread(why: &str) -> SiblingTickets {
+        SiblingTickets {
+            game: RepoTickets::Unavailable(why.to_owned()),
+            ..SiblingTickets::none()
         }
     }
 
@@ -452,9 +468,7 @@ mod tests {
             open("2101", ""),
             open("2102", "blocked_by: [\"2101\", \"game#1300\"]\n"),
         ];
-        let listing = ready(&tickets, "", false, || {
-            GameTickets::Unavailable("gh: not logged in".to_owned())
-        });
+        let listing = ready(&tickets, "", false, || game_unread("gh: not logged in"));
         assert_eq!(ids(&listing.ready), ["2101"]);
         let (why, rows) = listing.unread.as_ref().unwrap();
         assert_eq!(why, "gh: not logged in");
@@ -486,6 +500,62 @@ mod tests {
         assert_eq!(calls.get(), 1);
         assert_eq!(ids(&listing.ready), ["2100"]);
         assert_eq!(listing.waiting[0].why.as_deref(), Some("after game#1301"));
+    }
+
+    /// A `crew#` blocker done in Shuyi Crew frees its waiter; an open one
+    /// keeps it waiting; a game ticket of the same number is another one
+    /// (ticket 3771).
+    #[test]
+    fn a_crew_blocker_waits_until_shuyi_crew_has_done_it() {
+        let tickets = [
+            open("2100", "blocked_by: [\"crew#0002\"]\n"),
+            open("2101", "blocked_by: [\"crew#0005\"]\n"),
+            open("2102", "blocked_by: [\"game#0002\"]\n"),
+        ];
+        let listing = ready(&tickets, "", false, || SiblingTickets {
+            crew: done_in(&["0002"]),
+            ..SiblingTickets::none()
+        });
+        assert_eq!(ids(&listing.ready), ["2100"]);
+        assert_eq!(listing.waiting[0].why.as_deref(), Some("after crew#0005"));
+        assert_eq!(listing.waiting[1].why.as_deref(), Some("after game#0002"));
+    }
+
+    /// Offline, a ticket waiting only on Shuyi Crew is set apart with why,
+    /// and one waiting on a game ticket the game has done, and on Shuyi
+    /// Crew, is too; one waiting on an open game ticket is plainly waiting.
+    #[test]
+    fn a_ticket_waiting_on_an_unreadable_shuyi_crew_is_set_apart_with_why() {
+        let tickets = [
+            open("2100", "blocked_by: [\"crew#0002\"]\n"),
+            open("2101", "blocked_by: [\"game#1300\", \"crew#0002\"]\n"),
+            open("2102", "blocked_by: [\"game#1301\", \"crew#0002\"]\n"),
+        ];
+        let listing = ready(&tickets, "", false, || SiblingTickets {
+            game: RepoTickets::Known {
+                all: ["1300", "1301"].map(str::to_owned).into(),
+                done: ["1300"].map(str::to_owned).into(),
+            },
+            crew: RepoTickets::Unavailable("gh: no network".to_owned()),
+        });
+        assert_eq!(ids(&listing.ready), Vec::<&str>::new());
+        let (why, rows) = listing.unread.as_ref().unwrap();
+        assert_eq!(why, "gh: no network");
+        assert_eq!(ids(rows), ["2100", "2101"]);
+        assert_eq!(ids(&listing.waiting), ["2102"]);
+        assert_eq!(
+            listing.waiting[0].why.as_deref(),
+            Some("after game#1301, crew#0002")
+        );
+        let text = render(&listing, false);
+        assert!(
+            text.contains("tickets of the game or Shuyi Crew, which couldn't be read"),
+            "{text}"
+        );
+        assert!(
+            text.contains("2101  MVP  Ticket 2101  (after crew#0002)"),
+            "{text}"
+        );
     }
 
     #[test]
@@ -569,7 +639,7 @@ mod tests {
             open("2104", "status: in-progress\n"),
         ];
         let roadmap = "# R\n| 2101 | x |\n";
-        let unread = || GameTickets::Unavailable("gh: not logged in".to_owned());
+        let unread = || game_unread("gh: not logged in");
         let listing = ready(&tickets, roadmap, true, unread);
         let answer = report(&listing, true);
         let row = |id: &str, position, rank, roadmap_row| Ready {

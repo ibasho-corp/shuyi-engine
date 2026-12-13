@@ -52,7 +52,8 @@ name: Changes
 #
 # `assets` is narrower (ticket 2020, the fuzz jobs): a pull request that
 # changes what the fuzz targets build or check: the crates they fuzz
-# (`crates/assets/**`, `crates/core/**`, `crates/script/**`), the fuzz crate
+# (`crates/assets/**`, `crates/core/**`, `crates/script/**`,
+# `crates/net/**`, ticket 1140), the fuzz crate
 # (`fuzz/**`), `Cargo.lock`, `deny.toml`, or the fuzz workflow, this one,
 # or `ci.yml`, which calls the fuzz workflow (ticket 3593). Always 'true' on
 # other events.
@@ -135,7 +136,7 @@ jobs:
               crates/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|site/data/engine-terms.toml|tools/exhaustive.ron|tools/constructors.ron) crates=true ;;
             esac
             case "$path" in
-              crates/assets/*|crates/core/*|crates/script/*|fuzz/*|Cargo.lock|deny.toml|.github/workflows/fuzz.yml|.github/workflows/changes.yml|.github/workflows/ci.yml) assets=true ;;
+              crates/assets/*|crates/core/*|crates/script/*|crates/net/*|fuzz/*|Cargo.lock|deny.toml|.github/workflows/fuzz.yml|.github/workflows/changes.yml|.github/workflows/ci.yml) assets=true ;;
             esac
             case "$path" in
               crates/core/*|crates/net/*|crates/server/*|crates/shuyi/*|crates/assets/*|crates/embed/*|crates/embed-macros/*|crates/platform/*|crates/ui/*|examples/trails/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|.github/workflows/ci.yml|.github/workflows/changes.yml) trails_server=true ;;

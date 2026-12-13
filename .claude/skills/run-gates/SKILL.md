@@ -681,10 +681,11 @@ requests*): `[NNNN] …` must be in `done/`; `Ticket NNNN: …` changes only
 tickets, read against where the branch left `origin/main` (or `--base
 <rev>`). A title naming no ticket on a branch naming none fails.
 
-The ticket lint checks `game#NNNN` ids in `blocked_by` against the game
-repository's tickets with `gh api`, or against a local checkout with
-`--game-repo <path>`. With neither it warns and skips them; CI has no
-access to the game repository, so check them locally when you add one.
+The ticket lint checks `game#NNNN` and `crew#NNNN` ids in `blocked_by`
+against the game's and Shuyi Crew's tickets with `gh api`, or against a
+local checkout with `--game-repo <path>` or `--crew-repo <path>`. With
+neither it warns and skips them; CI has no access to the game
+repository, so check a `game#` id locally when you add one.
 It also warns on a clause in an open ticket, or in a doc under `docs/`
 (not `docs/adr/` or `docs/ROADMAP.md`), that waits on a done one ("if
 NNNN is done", "once NNNN lands", "either order with NNNN", "waits for

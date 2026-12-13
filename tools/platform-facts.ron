@@ -44,6 +44,20 @@
                 ),
                 (
                     system: "windows",
+                    calls: "CPAL calls back on WASAPI's buffer event, which comes only once the endpoint runs. PortCls powers an audio device down after its INF's idle time (ConservationIdleTime, PerformanceIdleTime, to IdlePowerState, D3 by default) and up again at the next access, a stream's open and start. Neither page says how long the power-up takes: on a Realtek laptop's S/PDIF output, idle a minute, the stream took about 0.9 s to open and its first event came about 0.6 s after, against 75 ms warm (ticket 3369).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows-hardware/drivers/audio/audio-device-class-inactivity-timer-implementation",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-start",
+                    ],
+                    relied_on: "A stream that has made no callback since it started waits FIRST_CALL for its first before it counts as stalled, so a device waking isn't built a stream again; and the player's clocks wait for the output to take a play, so a track started before the first callback counts from it.",
+                    guards: [
+                        Test("a_stream_waits_longer_for_its_first_callback_on_windows"),
+                        Test("the_musics_clock_waits_for_an_output_that_calls_back_late"),
+                        SignOff("3369"),
+                    ],
+                ),
+                (
+                    system: "windows",
                     calls: "A stream opened on an endpoint itself isn't moved by Windows when the default changes, and CPAL watches no default for it: the system tells a client of a new default through IMMNotificationClient::OnDefaultDeviceChanged.",
                     documented: [
                         "https://learn.microsoft.com/en-us/windows/win32/coreaudio/device-events",

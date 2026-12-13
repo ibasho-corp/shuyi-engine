@@ -27,7 +27,7 @@ scenes inherit other scenes and patch them
 
 Here there is no macro language. Overrides are addressed by
 [ADR-0084](../../docs/adr/0084-one-description-of-a-games-types.md)'s JSON Pointers into the scene's data, with
-the same meaning as 3417's patch operation, and resolved
+the same meaning as 3417's `ron_text::apply` and 3773's patch operation, and resolved
 deterministically, so the baked pack is checked equal to the resolved
 text (ADR-0007).
 
@@ -51,9 +51,12 @@ None.
   the line and the entity.
 - **Reload:** an edited base re-resolves every scene and instance built
   on it (2220's reload).
-- **Either order with 3417:** if 3417 is done, apply overrides through
-  its patch operation's code; if not, write the pointer application
-  here, and 3417 reuses it.
+- **From 3417 (done):** `ron_text::Pointer` reads ADR-0084 §5's pointers
+  into a RON text, and `ron_text::apply` replaces, adds, removes and
+  moves values at them, keeping comments: apply a text's overrides
+  through them. **Either order with 3773** (the contract's `patch`
+  operation): if 3773 is done, apply overrides through its code; if not,
+  write the pointer application here, and 3773 reuses it.
 - New types follow ADR-0039; errors are `ContentError`s with a line.
 
 **Out (do not do):**
@@ -69,7 +72,8 @@ a new ticket.
 
 ## Implementation steps
 
-1. Read 2221's scene format and loader, ADR-0084, and 3417.
+1. Read 2221's scene format and loader, ADR-0084, 3417's
+   `ron_text::apply`, and 3773 if it is done.
 2. Add `base`, `set`, `add` and `remove` to the format and its schema.
 3. Write resolution with the cycle check.
 4. Add instances.

@@ -204,7 +204,7 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   `FocusNode` from `Widget::keeps` and `Handled::Unused`.
 - The `.ui.ron` node that names a registered kind, and `DocScreen`
   holding its widgets as `dyn Widget`: 2330, which comes after 2329.
-- `TextLabel`'s measure in pixels: 2334, through 2329's clause with it.
+- `TextLabel`'s measure in pixels: 3296, through 2329's clause with it.
 - New widgets (toggle, slider, choice, scroll panel, tab bar, tooltip,
   image node): 3234. Text editing: 3232, and drag and drop: 3233; both
   wait for this ticket and implement this contract (3232 puts
@@ -212,7 +212,7 @@ anything new from `widgets::contract`. Its `impl GameData for Shuyi`
   defaulted methods). Bindings and a theme file: 3235, through part 9.
 - Moving engine screens onto `dyn Widget`: the screens keep their
   widgets as they are; 2329 and 2330 move the first ones.
-- A second skin's painter (2334's text, 2371's one-bit) beyond the
+- A second skin's painter (3297's menu text look, 2371's one-bit) beyond the
   either-order parts above.
 
 **Estimated size:** about 1,200 lines (code 550, tests 450, docs 200).

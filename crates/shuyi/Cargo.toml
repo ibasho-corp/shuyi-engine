@@ -87,8 +87,9 @@ schema = ["shuyi-core/schema", "shuyi-ui/schema", "shuyi-platform/schema"]
 # so no `Module`. It needs `std`.
 script = ["std", "dep:shuyi-script"]
 # `shuyi-net` (ADR-0155): the transport a game's online play talks
-# through, and an in-memory network for its tests; a library, so no
-# `Module`. It needs `std`. With `app`, it also turns on the backend's
+# through, an in-memory network for its tests, and lockstep for turn games
+# with its `net` channel of the debug view (`shuyi-net`'s `debug`, ADR-0215);
+# a library, so no `Module`. It needs `std`. With `app`, it also turns on the backend's
 # WebSocket client, and `net::connect` links a game to a server over it
 # (ticket 2617). Off by default (rule 13): the client adds about 1.6 MB to
 # a stripped release game that connects (snake on 2026-11-30: +1,607,168
@@ -96,7 +97,7 @@ script = ["std", "dep:shuyi-script"]
 # 5,411,928 to 7,100,368), and about 18 KB to its web build's `.wasm`
 # (+18,215 bytes before wasm-opt, ticket 1142), where it is the browser's
 # own WebSocket.
-net = ["std", "dep:shuyi-net", "shuyi-app?/net"]
+net = ["std", "dep:shuyi-net", "shuyi-net/debug", "shuyi-app?/net"]
 # `shuyi-procgen` (ADR-0185): maps made from a seed, noise in integers; a
 # library the rules call, so no `Module`. It builds without `std`.
 procgen = ["dep:shuyi-procgen"]

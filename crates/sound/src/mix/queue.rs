@@ -97,6 +97,21 @@ impl Ring {
         true
     }
 
+    /// How many slots were ever written, as the writer sees it: a mark of what it
+    /// has sent so far.
+    fn written(&self) -> u32 {
+        self.written.load(Ordering::Relaxed)
+    }
+
+    /// Whether the reader has read every slot up to `mark`, a [`written`](Self::written)
+    /// of the writer's: the counters run on and wrap, and the reader is never ahead
+    /// of the writer, so what is left after the reader is no more than after `mark`.
+    fn read_up_to(&self, mark: u32) -> bool {
+        let written = self.written();
+        let left = written.wrapping_sub(self.tail.load(Ordering::Acquire));
+        left <= written.wrapping_sub(mark)
+    }
+
     /// Lets the reader read every slot written.
     fn publish(&self) {
         self.head
@@ -293,6 +308,7 @@ pub(super) fn ends(
             commands: Shared::clone(&commands),
             ended: Shared::clone(&ended),
             voices: alloc::vec![(0, false); voices],
+            plays: alloc::vec![0; voices],
             sounds,
             streams,
             held: false,
@@ -334,6 +350,9 @@ pub struct Remote {
     ended: Shared<Ring>,
     /// Each voice's generation, and whether it is busy.
     voices: Vec<(u32, bool)>,
+    /// Where in the queue each voice's latest play was sent: what the audio thread
+    /// has read up to once it has the play ([`reached`](Self::reached)).
+    plays: Vec<u32>,
     /// The same of the bank's places and the stream slots, which this end hands out.
     sounds: Vec<(u32, bool)>,
     streams: Vec<(u32, bool)>,
@@ -389,13 +408,16 @@ impl Remote {
         }))
     }
 
-    /// Marks `voice` busy.
+    /// Marks `voice` busy, its play just sent.
     fn taken(&mut self, voice: VoiceId) {
-        if let Some(entry) = usize::try_from(voice.0.index)
-            .ok()
-            .and_then(|index| self.voices.get_mut(index))
-        {
+        let Some(index) = usize::try_from(voice.0.index).ok() else {
+            return;
+        };
+        if let Some(entry) = self.voices.get_mut(index) {
             *entry = (voice.0.generation, true);
+        }
+        if let Some(sent) = self.plays.get_mut(index) {
+            *sent = self.commands.written();
         }
     }
 
@@ -466,6 +488,24 @@ impl Remote {
     /// [`Mixer::resume`], from here.
     pub fn resume(&self, voice: VoiceId) -> Result<(), Full> {
         self.send(Command::Resume(voice))
+    }
+
+    /// Whether the audio thread has taken the play that started `voice`, so that the
+    /// mixer has it from its next block: false while that play waits in the queue,
+    /// held back ([`hold`](Self::hold)) or for an audio thread that hasn't called
+    /// since, as when a device wakes late. A voice whose place has been played again
+    /// was taken: its place came free only once the audio thread said it ended.
+    pub fn reached(&self, voice: VoiceId) -> bool {
+        let Some(index) = usize::try_from(voice.0.index).ok() else {
+            return true;
+        };
+        let latest = self.voices.get(index).map(|entry| entry.0);
+        if latest != Some(voice.0.generation) {
+            return true;
+        }
+        self.plays
+            .get(index)
+            .is_none_or(|sent| self.commands.read_up_to(*sent))
     }
 
     /// Whether `voice` is playing, as far as the audio thread has said: it goes
@@ -559,6 +599,30 @@ mod tests {
             assert_eq!(slot[0], n + 100);
             assert_eq!(ring.room(), 4);
         }
+    }
+
+    /// A mark of what was sent is read up to once the reader has passed it, across
+    /// the counters' wrap too.
+    #[test]
+    fn a_mark_is_read_up_to_across_the_counters_wrap() {
+        let ring = Ring::new(4, 1);
+        for counter in [&ring.head, &ring.written, &ring.tail] {
+            counter.store(u32::MAX - 1, Ordering::Relaxed);
+        }
+        let mut slot = [0; 1];
+        assert!(ring.push(&[1], false));
+        let first = ring.written();
+        assert!(ring.push(&[2], true));
+        let second = ring.written();
+        assert_eq!(second, 0, "wrapped");
+        assert!(!ring.read_up_to(first) && !ring.read_up_to(second));
+        assert!(ring.pop(&mut slot));
+        assert!(ring.read_up_to(first));
+        assert!(!ring.pop(&mut slot), "held back");
+        assert!(!ring.read_up_to(second));
+        ring.publish();
+        assert!(ring.pop(&mut slot));
+        assert!(ring.read_up_to(first) && ring.read_up_to(second));
     }
 
     #[test]

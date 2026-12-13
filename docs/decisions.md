@@ -3768,6 +3768,26 @@ Asked later the same day whether the game pins Shuyi Crew too:
   it through commands it owns), keep their state apart from the
   engine's, and are written `crew#NNNN` here.
 
+## 2026-12-12: the engine pins Shuyi Crew by revision until it ships versions
+
+Source: Nick, in a Claude Code session on 2026-12-12, asking for ticket
+3771 with one adjustment:
+
+> "the pinned rev will turn to a classic version call out once shuyi crew
+> is shipping versions rather than commits. So pinned rev bandaid for now
+> and versions in cargo toml later"
+
+**Rules:**
+
+- **Now, a revision:** until Shuyi Crew publishes versions, the engine
+  pins one of its commits (`shuyi-crew.rev`, 3772) and runs the program
+  built from it, with no Cargo edge. It is a stopgap.
+- **Later, a version in `Cargo.toml`:** once Shuyi Crew ships versions
+  (its first release, crew#0005), the pin is a version requirement in
+  the engine's development tools' `Cargo.toml`, as any dependency, and
+  the revision pin goes (3775, ADR-0214 §3). What a game gets from the
+  engine still never depends on Shuyi Crew.
+
 ## 2026-12-13: shuyi-ecs's name is held
 
 Ticket 2107 makes the crate `shuyi-ecs` real (PR #907), and CI's

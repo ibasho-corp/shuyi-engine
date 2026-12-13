@@ -175,6 +175,11 @@
             why: "a room game's rules (`RoomGame`, `RoundEnd`) and what its tests drive (a `Room`, its frames, a `RoomClient`): only a game that plays online names them, behind its own `room` feature, so no prelude of every game holds them",
         ),
         (
+            path: "shuyi::net",
+            in: ["examples/hello-grid/tests/it/lockstep.rs"],
+            why: "lockstep for a turn game (`LockstepSession`, `Setup`, `Seat`, ADR-0215) and the in-memory network with its seeded faults (`MemoryNetwork`, `Faults`) a test of it plays over (ticket 1140): only a game that plays online names them, behind the front door's `net` feature, so no prelude of every game holds them",
+        ),
+        (
             path: "shuyi_server",
             in: ["examples/trails/src/bin/trails-server.rs", "examples/trails/tests/server.rs"],
             why: "the server backend's start (`run`, `ServerConfig`), named by a game's server binary as a program's `main` names `shuyi::app`, behind the game's `server` feature",

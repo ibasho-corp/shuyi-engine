@@ -1,11 +1,12 @@
 name: Fuzz
 
-# Coverage-guided fuzzing (tickets 2020 and 3552, ADR-0172): cargo-fuzz
-# runs each target of the fuzz crate (`fuzz/`, outside the workspace) in a
-# job of its own. `formats` runs every registered format on each input,
-# `pack` opens it as a pack and as a plan for one, `script` runs it as a
-# script in the sandbox; each twice, so two results from the same bytes
-# are a crash too.
+# Coverage-guided fuzzing (tickets 2020, 3552 and 1140, ADR-0172):
+# cargo-fuzz runs each target of the fuzz crate (`fuzz/`, outside the
+# workspace) in a job of its own. `formats` runs every registered format on
+# each input, `pack` opens it as a pack and as a plan for one, `script` runs
+# it as a script in the sandbox, `net_messages` reads it as a lockstep
+# message, decoded and through a session; each twice, so two results from
+# the same bytes are a crash too.
 #
 # A pull request that changes what the targets build or check
 # (changes.yml's `assets`) fuzzes each for 60 seconds; the weekly run for 15
@@ -57,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [formats, pack, script]
+        target: [formats, pack, script, net_messages]
     env:
       TARGET: ${{ matrix.target }}
       # 60 seconds on a pull request, 900 each on the weekly run.
@@ -132,6 +133,9 @@ jobs:
             script)
               kept crates/script/tests/fuzz-regressions
               git ls-files -z -- '*.rhai' | seed
+              ;;
+            net_messages)
+              kept crates/net/tests/fuzz-regressions
               ;;
           esac
           echo "$(find "$corpus" -type f | wc -l) inputs in $corpus"

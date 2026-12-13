@@ -258,8 +258,9 @@ fn quiet_hook() {
     HOOK.call_once(|| std::panic::set_hook(quiet(std::panic::take_hook())));
 }
 
-/// `f`'s value, or the panic it ended in, caught quietly.
-fn caught<T>(f: impl FnOnce() -> T) -> Result<T, PanicAt> {
+/// `f`'s value, or the panic it ended in, caught quietly (`verify`'s
+/// scenarios too).
+pub(crate) fn caught<T>(f: impl FnOnce() -> T) -> Result<T, PanicAt> {
     quiet_hook();
     LAST_PLACE.with(|last| last.borrow_mut().take());
     let was = QUIET.replace(true);

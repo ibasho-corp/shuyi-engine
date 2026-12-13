@@ -301,6 +301,38 @@ fn a_pointer_session_plays_back_the_same() {
     assert_eq!(played.screen_log(), h.screen_log());
 }
 
+/// A right click points first only when the pointer is elsewhere, then
+/// sends the right button's key down and up; a click with a key held
+/// wraps the click in that key (ADR-0213).
+#[test]
+fn a_right_click_and_a_click_holding_a_key_record_their_events() {
+    let mut h = recording(lobby());
+    h.right_click(30, 40).right_click(30, 40);
+    h.click_holding(30, 56, "Shift");
+    let input: Vec<RawInputEvent> = record_of(&h)
+        .frames
+        .iter()
+        .flat_map(|f| f.input.clone())
+        .collect();
+    let right = Chord::plain(Key::MouseRight);
+    let shift = Chord::plain(Key::Shift);
+    assert_eq!(
+        input,
+        [
+            RawInputEvent::PointerMoved { x: 30, y: 40 },
+            RawInputEvent::Down(right),
+            RawInputEvent::Up(Key::MouseRight),
+            RawInputEvent::Down(right),
+            RawInputEvent::Up(Key::MouseRight),
+            RawInputEvent::Down(shift),
+            RawInputEvent::PointerMoved { x: 30, y: 56 },
+            RawInputEvent::PointerDown,
+            RawInputEvent::PointerUp,
+            RawInputEvent::Up(Key::Shift),
+        ]
+    );
+}
+
 /// A lost focus forgets the pointer's place, in the game and in the
 /// Harness: a click where it was points there again first.
 #[test]

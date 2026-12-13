@@ -139,6 +139,12 @@ the player's keymap.
    grid screen turns a click on a tile (`GridSkin::tile_at`) into what
    Confirm does there. Nothing binds the pointer, and it never enters a
    command: the command sent is the one a key would send.
+10. **The other mouse buttons and the modifiers are keys.** A keymap
+    binds `MouseRight`, `MouseMiddle`, `MouseBack`, `MouseForward`,
+    `Shift`, `Ctrl` and `Alt` like any key, never shifted
+    (`Shift+MouseRight` is refused). A shift-click is a click whose
+    `PointerInput::held` has the game's own Shift-like action, never
+    a check of the Shift key.
 
 ## The short path's actions, and leaving them
 
@@ -180,7 +186,9 @@ three key slots per action in each layout, three button slots, saved for
 the player. It refuses to close while a required action has no key or
 no button. A keymap file with several `layouts` lets the player pick one
 on the layout picker; `layout_picker` names the keys that work before
-one is picked.
+one is picked. A game with no picker returns its layout from
+`GameData::default_layout`: every profile that never picked one plays
+with it (a game on the short path gets its keymap file's first).
 
 ## Targets without a keyboard
 

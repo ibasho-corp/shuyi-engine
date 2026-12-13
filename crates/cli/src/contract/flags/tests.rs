@@ -47,6 +47,7 @@ fn parser(op: Op) -> (&'static [&'static str], Parse) {
         }),
         Op::Clip => (&[], |a| clip::parse_args(a, &[]).map(drop)),
         Op::Compare => (&[], |a| clip::parse_compare_args(a, &[]).map(drop)),
+        Op::Verify => (&[], |a| verify::parse_args(a).map(drop)),
         Op::Playtest => (&[], |a| playtest::parse_args(a, &[]).map(drop)),
         Op::Autobalance => (&[], |a| autobalance::parse_args(a, &[]).map(drop)),
         Op::Import => (&["a.png"], |a| import::parse_args(a).map(drop)),

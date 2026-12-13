@@ -81,11 +81,10 @@ None.
   nearest-neighbour sampling, with the same pixels: a capture at the
   second size, on 2392's render card or in a hello-grid plan, compared
   by 2018's `render` CI job.
-- **Text runs (2334), if done:** a run keeps its position, and its
+- **Text runs (from 2334, done):** a run keeps its position, and its
   glyphs, advances, line height, and outline and shadow offsets grow by
   `glyph_scale`, so text placed in pixels grows with the cells. The
-  check covers runs too (`TextRun::cut`). If 2334 isn't done, nothing
-  here: 2334 does it when it lands (its clause says so).
+  check covers runs too (`TextRun::cut`).
 - **The check:** a harness helper, `harness::check_text_sizes(&mut
   Harness, screens)`, draws each named screen at every offered size and
   reports text cut off or drawn past the buffer, with 2209's
@@ -118,10 +117,10 @@ None.
 
 1. Read `ConsoleSpec`, `GlyphBuffer::new`, `GameData`, `Settings` and the
    options rows, 2209's check, 2392's render card and 2018's plans. Check
-   which of 2110, 2334, 2351, 2353 and 3001 are done.
+   which of 2110, 2351, 2353 and 3001 are done.
 2. Add `TextSize`, the default, the setting and its saved form.
 3. Rebuild the buffer on a change; scale glyphs in `shuyi-app` and the
-   raster, and text runs if 2334 is done. Add the capture at the second
+   raster, and text runs (2334). Add the capture at the second
    size.
 4. Write the harness check (on 2353's walk if it is done) and run it on
    the toy game.
@@ -146,7 +145,7 @@ None.
 ## Tests required
 
 - Unit: cols and rows for each scale; the setting's saved form; a text
-  run's advances and line height at each scale, if 2334 is done.
+  run's advances and line height at each scale (2334's runs).
 - Property: for any scale, every cell lies inside the logical frame.
 - Snapshot / integration: the toy game's screens at both sizes; the
   check failing on a bad screen; the capture at the second size in

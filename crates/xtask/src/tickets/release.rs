@@ -9,7 +9,8 @@
 //!   `docs/ROADMAP.md` between [`START`] and [`END`], is what [`left`]
 //!   writes from `tickets/` alone: `cargo xtask roadmap` writes it.
 //!
-//! A `game#NNNN` id is named as it is and never looked up or followed.
+//! A sibling's id (`game#NNNN`, `crew#NNNN`) is named as it is and never
+//! looked up or followed: a row waiting on one is never marked ready.
 //!
 //! `cargo xtask roadmap` writes the rows' `(done)` marks first (ticket 3514,
 //! `marks`), and `tickets ready` reads the waits from [`waits_for`].
@@ -28,7 +29,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
-use super::{Folder, GAME_PREFIX, Report, Ticket, marks, parse_ticket, read_ticket_files};
+use super::{Folder, Report, Ticket, is_sibling_id, marks, parse_ticket, read_ticket_files};
 
 /// The first release's ticket.
 pub const RELEASE: &str = "2005";
@@ -96,7 +97,7 @@ pub(super) fn check_blockers(tickets: &[Ticket]) -> Vec<String> {
     let mut queue: VecDeque<(&Ticket, Vec<&str>)> = VecDeque::from([(*release, vec![RELEASE])]);
     while let Some((ticket, chain)) = queue.pop_front() {
         for dep in blockers(ticket) {
-            if dep.starts_with(GAME_PREFIX) || !seen.insert(dep) {
+            if is_sibling_id(dep) || !seen.insert(dep) {
                 continue;
             }
             let Some(blocker) = open.get(dep.as_str()) else {
@@ -122,19 +123,19 @@ pub(super) fn check_blockers(tickets: &[Ticket]) -> Vec<String> {
     errors
 }
 
-/// What `ticket` waits for: the open engine tickets and every game ticket
-/// its `blocked_by` names, in its order. `tickets ready` (3514) reads the
-/// game's ids from here and drops those the game has done.
+/// What `ticket` waits for: the open engine tickets and every sibling's ticket
+/// (`game#`, `crew#`) its `blocked_by` names, in its order. `tickets ready`
+/// (3514) reads the siblings' ids from here and drops those they have done.
 pub(super) fn waits_for<'a>(ticket: &'a Ticket, open: &HashMap<&str, &Ticket>) -> Vec<&'a str> {
     blockers(ticket)
         .iter()
         .map(String::as_str)
-        .filter(|dep| dep.starts_with(GAME_PREFIX) || open.contains_key(dep))
+        .filter(|dep| is_sibling_id(dep) || open.contains_key(dep))
         .collect()
 }
 
 /// What one row of the list says a ticket is: ready, in progress, or after
-/// the open engine tickets and the game tickets it waits for.
+/// the open engine tickets and the siblings' tickets it waits for.
 fn readiness(ticket: &Ticket, open: &HashMap<&str, &Ticket>) -> Option<String> {
     if ticket.fields.status.as_deref() == Some("in-progress") {
         return Some("in progress".to_owned());
@@ -535,6 +536,24 @@ mod tests {
 | 2405 | Ticket 2405 | after 2100, game#1300 |
 ";
         assert_eq!(left(&tickets).as_deref(), Some(expected));
+    }
+
+    /// A `crew#` blocker is kept as a `game#` one is: named, never followed,
+    /// and the row is never ready while it waits on it (ticket 3771).
+    #[test]
+    fn a_crew_blocker_is_named_and_never_followed() {
+        let tickets = [
+            open("2005", "MVP", &["2100"]),
+            open("2100", "MVP", &["crew#0002"]),
+        ];
+        let open_ids = open_by_id(&tickets);
+        assert_eq!(waits_for(&tickets[1], &open_ids), ["crew#0002"]);
+        assert_eq!(check_blockers(&tickets), Vec::<String>::new());
+        let list = left(&tickets).unwrap();
+        assert!(
+            list.contains("| 2100 | Ticket 2100 | after crew#0002 |"),
+            "{list}"
+        );
     }
 
     #[test]

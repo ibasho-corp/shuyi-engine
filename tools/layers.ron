@@ -178,9 +178,18 @@
             // The transport trait and the in-memory network (ADR-0155), a
             // module: pure, with no I/O, no clock and no threads; the
             // sockets are the backends'. Its faults draw from the core's
-            // `SimRng` (2620).
-            engine: ["shuyi-core"],
-            outside: Only([]),
+            // `SimRng` (2620). Its lockstep's `net` channel of the debug
+            // view draws (its `debug` feature, 1140).
+            engine: ["shuyi-core", "shuyi-ui"],
+            outside: Only([
+                // Lockstep's messages carry the game's command, its own
+                // serde type, in RON (ADR-0215).
+                "serde",
+                "ron",
+                // Commit-reveal's commitments (its `commit-reveal`
+                // feature): SHA-256, which no one inverts (ADR-0215).
+                "sha2",
+            ]),
             devices: false,
             floats: false,
         ),

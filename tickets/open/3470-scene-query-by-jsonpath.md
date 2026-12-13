@@ -30,7 +30,7 @@ own filtering, or one call per value.
 
 JSONPath is a standard (RFC 9535, 2024) agents already know, and every
 match has a normalized path that maps to a JSON Pointer, so an answer
-leads straight back to `--path` and to 3417's `patch`.
+leads straight back to `--path` and to 3773's `patch`.
 
 No new dependency: no JSONPath crate is in `Cargo.lock`, and the subset
 below is small. Writing it here keeps `cargo deny` unchanged.
@@ -71,8 +71,8 @@ None.
 
 **Out (do not do):**
 - Queries over anything but the scene's data (frame items: 3468's
-  boxes; files: 3417).
-- Writing through a query (3417 patches by pointer).
+  boxes; files: 3773).
+- Writing through a query (3773 patches by pointer).
 - Regex functions.
 
 **Estimated size:** about 900 lines (code 400, tests 400, docs 100).

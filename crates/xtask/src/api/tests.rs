@@ -1976,7 +1976,7 @@ const CONFIGURATIONS: &[(&str, &[&str])] = &[
     ("shuyi-embed", &[]),
     ("shuyi-embed-macros", &[]),
     ("shuyi-script", &["fuzz"]),
-    ("shuyi-net", &["testing"]),
+    ("shuyi-net", &["testing", "commit-reveal", "debug", "fuzz"]),
     ("shuyi-procgen", &["std"]),
     ("shuyi-ecs", &["std"]),
     ("shuyi-server", &[]),

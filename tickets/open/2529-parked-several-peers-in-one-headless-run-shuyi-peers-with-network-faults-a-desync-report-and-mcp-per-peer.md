@@ -49,9 +49,12 @@ What is planned:
 - 2613 (unparked by Nick's decision of 2026-11-25, for the online
   example trails): `shuyi-net`, `Transport::stats()`, and
   `MemoryNetwork`; 2620 gives it seeded loss, delay, reordering and
-  duplicates (`Faults`, in per-mille, replaceable between steps). 1140 (parked):
-  `LockstepSession` with desync detection, on 2613's crate. Only Rust
-  tests reach them.
+  duplicates (`Faults`, in per-mille, replaceable between steps). 1140
+  (done): `shuyi_net::lockstep::LockstepSession` with its handshake,
+  desync detection and catch-up, on 2613's crate; its `hashes()` (the
+  hash before the first command and after each, `replay::turns`' form),
+  `played()` and `desync()` are what this ticket reads. Only Rust tests
+  reach them.
 - 2614 and 2615 (unparked with 2613): a server-authoritative tick
   `Room` with bots in empty seats, 2621's `RoomClient`, and a quick-play
   `Director`, all sans-IO over any `Transport`, with a state hash every
@@ -62,8 +65,9 @@ What is planned:
 - 1133: an MCP server over stdio whose session keeps "one headless
   game running".
 - 1134 (done): the `shuyi-net` skill, `skills/shuyi-net/SKILL.md`,
-  waits for 1140, this ticket and 1145 (its `waits_for`): before this
-  ticket, it has nothing an agent can run.
+  waits for this ticket and 1145 (its `waits_for`). 1140 (done) taught
+  it `LockstepSession` and commit-reveal, but before this ticket an
+  agent runs lockstep only from Rust tests.
 
 So once networking lands, an agent asked for an online turn game cannot
 play both sides, add loss, or see a desync without writing Rust.

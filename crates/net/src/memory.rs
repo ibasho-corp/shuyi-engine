@@ -344,7 +344,9 @@ impl MemoryNetwork {
 
     /// Sets the longest message a send takes, in bytes: a longer one is
     /// [`SendError::TooLarge`], so a test catches a message no real
-    /// backend would carry. 64 KiB unless set.
+    /// backend would carry. 64 KiB unless set. A real transport's limit
+    /// doesn't change while it lives ([`Transport::max_message`]): lower
+    /// it under a match only to test what a too long message does.
     pub fn set_max_message(&mut self, bytes: usize) {
         self.shared.borrow_mut().max_message = bytes;
     }
@@ -585,6 +587,10 @@ impl Transport for MemoryEndpoint {
 
     fn stats(&self) -> NetStats {
         self.shared.borrow().ends[index(self.id)].stats
+    }
+
+    fn max_message(&self) -> Option<usize> {
+        Some(self.shared.borrow().max_message)
     }
 }
 

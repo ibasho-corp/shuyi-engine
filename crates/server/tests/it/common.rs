@@ -309,6 +309,8 @@ impl RoomGame for Loud {
     const STEPS_PER_SECOND: u32 = 100;
     const MAX_ROUND_STEPS: u32 = 100;
     const PAUSE_STEPS: u32 = 1;
+    /// Every id its bots hold, so the room keeps them all.
+    const ACTIONS: u16 = 255;
 
     fn made(&self) -> Made {
         Made::new("loud", shuyi_core::ContentHash(1))

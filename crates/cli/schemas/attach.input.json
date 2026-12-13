@@ -85,7 +85,7 @@
       "description": "One step of a script, played in the order written.",
       "oneOf": [
         {
-          "description": "Each whitespace-separated key chord pressed in one frame and let go\nin the next, in turn (`\"Enter Up Shift+Space\"`).",
+          "description": "Key chords pressed in turn, a frame each (`\"Enter Up Shift+Space\"`).",
           "type": "object",
           "properties": {
             "keys": {
@@ -98,7 +98,7 @@
           ]
         },
         {
-          "description": "Each whitespace-separated controller button pressed in one frame\nand let go in the next, in turn (`\"South\"`; `\"East+DpadDown\"`:\nthose buttons together).",
+          "description": "Controller buttons pressed in turn, a frame each (`\"South\"`; `\"East+DpadDown\"`: together).",
           "type": "object",
           "properties": {
             "pad": {
@@ -138,7 +138,7 @@
           ]
         },
         {
-          "description": "The crank wound that many degrees in one frame (backwards is\nnegative), as a Playdate front end reports it.",
+          "description": "The crank wound that many degrees in one frame; backwards is negative.",
           "type": "object",
           "properties": {
             "crank": {
@@ -152,7 +152,7 @@
           ]
         },
         {
-          "description": "Debug tools and the debug view's channels of these comma-separated\nids turned on from here on (`\"grid,collision\"`; `\"all\"` turns on\nevery channel, offered or not), and the frame drawn again: no frame\npasses (ADR-0085). Played by the Harness only.",
+          "description": "Debug channels turned on from here on, comma-separated (`\"grid,collision\"`, `\"all\"`); no frame passes. Harness only.",
           "type": "object",
           "properties": {
             "debug": {
@@ -165,7 +165,7 @@
           ]
         },
         {
-          "description": "The file at this path, from the working folder (a game's project\nfolder, for the tool contract), dropped on the game's window in one\nframe: the game's system hook hears it by its name, never its path\n([`SystemEvent::FilesDropped`](crate::SystemEvent::FilesDropped)).\nPlayed by the Harness only, in a build with `std`.",
+          "description": "A file of the game's folder dropped on its window in one frame: the game hears its name. Harness only.",
           "type": "object",
           "properties": {
             "drop": {
