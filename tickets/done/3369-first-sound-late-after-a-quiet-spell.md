@@ -166,9 +166,10 @@ the device awake before the game runs isn't the engine's to do.
   on Windows, over three times the 0.6 s seen; half a second elsewhere, as a
   Linux stream that never calls back (3350, 3360) is still built again soon. A
   stream that called back and stopped (3365's case) stalls after half a second
-  as before. A stream counts as having played a second after its first
-  callback, not after its start, so that one late callback inside the allowance
-  doesn't keep a device whose streams never play from being given up; and the
+  as before. A stream counts as having played at a callback a second after
+  its start that isn't its first, so that one late callback inside the allowance
+  doesn't keep a device whose streams never play from being given up, while
+  streams that play a while and stop are the streams' own stalls, as before; and the
   callbacks are counted before a stream starts, so a callback that comes as it
   does is its first. `Output::firsts` gives when the first callback began and when
   the first that carried sound began, for the probe, of the system's output and of
@@ -207,8 +208,8 @@ the output opens: an earlier moment is written below 0.
 split: the measure (`Firsts`, `Output::firsts`, the probe's `firsts` line) apart
 from the fix (the stall watch's allowance, `Remote::reached` and the clocks).
 
-Follow-ups: 3370
-Guard: `the_musics_clock_waits_for_an_output_that_calls_back_late` (the in-house backend under the player, its callback first called two seconds after the play) and `the_clocks_of_a_play_wait_until_it_reaches_the_output` and `a_voice_ends_its_length_after_it_reached_the_output` (each clock the player keeps from a play) fail if a clock runs before the output took the play, and `the_later_of_two_tracks_waiting_for_the_output_is_the_one_playing` if a crossfade's order is lost to it; `one_late_callback_is_no_playing` fails if a late first callback keeps a dead device from being given up; `a_stream_waits_longer_for_its_first_callback_on_windows` fails if a stream with no callback yet is rebuilt at half a second on Windows; the platform-facts entry names them.
+Follow-ups: 3370, 3371
+Guard: `the_musics_clock_waits_for_an_output_that_calls_back_late` (the in-house backend under the player, its callback first called two seconds after the play) and `the_clocks_of_a_play_wait_until_it_reaches_the_output` and `a_voice_ends_its_length_after_it_reached_the_output` (each clock the player keeps from a play) fail if a clock runs before the output took the play, and `the_later_of_two_tracks_waiting_for_the_output_is_the_one_playing` if a crossfade's order is lost to it; `one_late_callback_is_no_playing` fails if a late first callback keeps a dead device from being given up, and `streams_that_play_a_while_and_stop_are_never_given_up` if streams that play are; `a_stream_waits_longer_for_its_first_callback_on_windows` fails if a stream with no callback yet is rebuilt at half a second on Windows; the platform-facts entry names them.
 Game: nothing to adopt, no API the game calls changed; its next pin move brings the clocks and the allowance.
 Behaviour: shuyi-platform, shuyi-app: on the in-house backend `music_playing`, `voice_playing` and a counted copy's end count from the frame that saw the output take the play, not from the play: after a quiet spell a game's `MusicClock` reads 0 until the music is heard, and warm it starts a frame after the play.
 Behaviour: shuyi-sound-out: on Windows a stream that hasn't called back yet is built again after 2 s without one, not half a second.

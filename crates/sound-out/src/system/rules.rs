@@ -109,10 +109,10 @@ pub(super) const FIRST_CALL: Duration = if cfg!(windows) {
     STALLED
 };
 
-/// How long after its first callback a stream must still be calling back for it to
-/// have played: a stall after that is the stream's, and the next may play. Counted
-/// from the first callback, not the stream's start, so that one late callback after
-/// [`FIRST_CALL`]'s wait is no playing. A stream that
+/// How long after it was built a stream must still be calling back, with a callback
+/// after its first, for it to have played: a stall after that is the stream's, and
+/// the next may play. Its first callback alone never is, so that one late callback
+/// inside [`FIRST_CALL`]'s wait is no playing. A stream that
 /// stalls before it has played is the device's way: under a `PULSE_LATENCY_MSEC`
 /// shorter than its blocks, ALSA's plugin for `PulseAudio` calls back once and never
 /// again, however often the stream is built.
@@ -145,9 +145,11 @@ pub(super) struct Stall {
     /// How long a stream that has made none waits for its first ([`FIRST_CALL`]).
     first: Duration,
     since: Instant,
-    /// When the watch first saw the stream call back, unheld.
-    called: Option<Instant>,
-    /// Whether the stream called back [`PLAYED`] after its first callback.
+    /// When the stream was built.
+    built: Instant,
+    /// Whether the watch has seen the stream call back, unheld.
+    called: bool,
+    /// Whether the stream called back [`PLAYED`] after it was built, past its first.
     played: bool,
     /// How many streams in a row stalled before they had played.
     streak: u32,
@@ -165,7 +167,8 @@ impl Stall {
             from: calls,
             first,
             since: now,
-            called: None,
+            built: now,
+            called: false,
             played: false,
             streak: 0,
         }
@@ -184,12 +187,13 @@ impl Stall {
     /// made none for [`STALLED`], or for its first-callback allowance
     /// ([`FIRST_CALL`]) while it has made none since it started. A held stream is
     /// meant to be quiet, so it never has.
-    /// A callback [`PLAYED`] after its first ends the streak, and the stream's own
-    /// stall later doesn't start another.
+    /// A callback [`PLAYED`] after the stream was built, and not its first, ends the
+    /// streak, and the stream's own stall later doesn't start another.
     pub(super) fn look(&mut self, calls: u32, held: bool, now: Instant) -> Verdict {
         if held || calls != self.calls {
-            let first = (!held).then(|| *self.called.get_or_insert(now));
-            if first.is_some_and(|first| now.duration_since(first) >= PLAYED) {
+            let again = !held && self.called;
+            self.called |= !held;
+            if again && now.duration_since(self.built) >= PLAYED {
                 self.played = true;
                 self.streak = 0;
             }
@@ -564,6 +568,25 @@ mod tests {
             ms = when;
         }
         assert_eq!(found, [Verdict::Stalled, Verdict::Stalled, Verdict::GiveUp]);
+    }
+
+    /// Streams that play, each from 200 ms after it was built to 1.1 s, then stop,
+    /// are each the stream's own stall, never the device's: none is given up.
+    #[test]
+    fn streams_that_play_a_while_and_stop_are_never_given_up() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut stall = Stall::with_first(0, start, Duration::from_secs(2));
+        let (mut ms, mut calls) = (0, 0);
+        for turn in 0..GIVE_UP * 2 {
+            for step in (200..=1_100).step_by(100) {
+                calls += 1;
+                assert_eq!(stall.look(calls, false, at(ms + step)), Verdict::Plays);
+            }
+            let (verdict, when) = until_stalled(&mut stall, start, calls, ms + 1_100);
+            assert_eq!(verdict, Verdict::Stalled, "{turn}");
+            ms = when;
+        }
     }
 
     /// Under too short a `PULSE_LATENCY_MSEC` each stream calls back once and never
