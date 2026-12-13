@@ -233,6 +233,17 @@ pub trait GameData: Debug + Sized + 'static {
         None
     }
 
+    /// The layout used whenever the profile in use has none of its own: at
+    /// start, and after a switch to a profile that never chose one (ticket
+    /// 2401). It is used, not chosen: it isn't saved into the profile's
+    /// settings. A layout its keymap file lacks is ignored. By default
+    /// `None`: a game with a layout picker opens it
+    /// ([`GameHooks::first_key`](crate::GameHooks::first_key)) until the
+    /// player picks one.
+    fn default_layout(&self) -> Option<Layout> {
+        None
+    }
+
     /// The look the engine's box of `kind` is drawn in, given the `look`
     /// its skin built (the engine's lines and colours): the same look
     /// with a [`PanelFrame`](crate::frame::draw::PanelFrame) for a picture
@@ -529,8 +540,9 @@ impl<G: GameData> Ctx<G> {
     /// The shared context over the game's part. Fails with the names of
     /// the colors the game's palette lacks. Starts with a
     /// [`MemoryStorage`](crate::storage::MemoryStorage), the default
-    /// settings and no layout chosen (so the layout picker's keys are
-    /// active).
+    /// settings and no layout chosen: the game's
+    /// [default layout](GameData::default_layout) in use if it has one,
+    /// else the layout picker's keys.
     pub fn new(game: G) -> Result<Self, Vec<&'static str>> {
         let palette = Palette::new::<G::Colors>(game.palette_def())?;
         let keymap = Keymap::layout_picker(game.keymap_def());
@@ -540,7 +552,7 @@ impl<G: GameData> Ctx<G> {
         let sound_groups = SoundGroups::new(&game.audio_config(), game.audio_manifest());
         let profiles = Profiles::first(&numbered_profile(game.lang(), ProfileId::FIRST.get()));
         let lang = game.lang().source_lang().code.clone();
-        Ok(Self {
+        let mut ctx = Self {
             console: game.console(),
             widths: CellWidths::NARROW,
             lang_widths: lang_widths(game.lang(), &CellWidths::NARROW),
@@ -581,7 +593,18 @@ impl<G: GameData> Ctx<G> {
             modules: module::States::default(),
             reload_errors: module::ReloadErrors::default(),
             restart: None,
-        })
+        };
+        if let Some(layout) = ctx.default_layout() {
+            ctx.use_layout(layout);
+        }
+        Ok(ctx)
+    }
+
+    /// The game's [default layout](GameData::default_layout), if its
+    /// keymap file holds it.
+    fn default_layout(&self) -> Option<Layout> {
+        let def = self.game.keymap_def();
+        self.game.default_layout().filter(|l| def.has_layout(*l))
     }
 
     /// Milliseconds the game has been running: [`clock_s`](Self::clock_s)
@@ -1791,7 +1814,9 @@ impl<G: GameData> Ctx<G> {
     }
 
     /// Makes `id` the profile in use: its settings, key bindings and layout
-    /// replace these (`None` if it has none yet: the layout picker's keys),
+    /// replace these (if it has no layout yet, the game's
+    /// [default](GameData::default_layout), else none: the layout picker's
+    /// keys),
     /// and whatever else it keeps is its own from the next read
     /// ([`storage`](Self::storage)). It is the one the next launch opens
     /// on. The switch happens even if the list can't be saved (the next
@@ -1809,7 +1834,7 @@ impl<G: GameData> Ctx<G> {
         self.storage.set_profile(self.profiles.current());
         self.load_player_keys();
         self.load_settings();
-        self.layout = self.settings.layout();
+        self.layout = self.settings.layout().or_else(|| self.default_layout());
         self.refresh_keymap();
     }
 

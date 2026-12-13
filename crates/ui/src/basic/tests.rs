@@ -495,3 +495,25 @@ fn a_new_own_part_starts_the_game_over_at_its_first_screen() {
     assert_eq!(game.screens(), ["first"]);
     assert_eq!(game.ctx().reload_errors(), ["disk/stage.map:1: broken"]);
 }
+
+/// A game on the short path has no layout picker: its keymap file's first
+/// layout is its default, in use at start and after a switch to a profile,
+/// just added, that has none of its own (ticket 2401).
+#[test]
+fn a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout() {
+    let data = Data::load(bundle(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    let arrows = Layout::named("Arrows");
+    assert_eq!(data.default_layout(), Some(arrows));
+    let mut ctx = Ctx::new(data)
+        .unwrap_or_else(|missing| panic!("{missing:?}"))
+        .with_storage(Box::new(crate::storage::MemoryStorage::new()));
+    assert_eq!(ctx.layout(), Some(arrows));
+    let mei = ctx.add_profile("Mei").unwrap();
+    ctx.switch_profile(mei).unwrap();
+    assert_eq!(ctx.layout(), Some(arrows));
+    assert_eq!(ctx.keymap, ctx.keymap_for(arrows));
+    for action in [UiAction::Confirm, UiAction::Cancel, UiAction::Up] {
+        let none: Vec<shuyi_assets::keymap::Chord> = Vec::new();
+        assert_ne!(ctx.keymap.chords_for(action), none, "{action:?}");
+    }
+}
