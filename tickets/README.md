@@ -58,9 +58,10 @@ example 0804 (Nick's Chapter 1 playtest), 1102–1118 (the carve) and 1131
 
 **Ticket ids of other repositories** are written with their prefix:
 `game#NNNN` for the game's, and `crew#NNNN` for Shuyi Crew's
-(`github.com/ibasho-corp/shuyi-crew`, ADR-0210). A `crew#` id is never a
-blocker: the engine never waits on Shuyi Crew, and the ticket lint fails
-one in `blocked_by`. The tickets that moved to Shuyi Crew kept their
+(`github.com/ibasho-corp/shuyi-crew`, ADR-0210). Either may be a
+blocker (ADR-0214): developing the engine requires Shuyi Crew, so an
+engine ticket may wait on a `crew#` one, done when Shuyi Crew's `main`
+has it in `tickets/done/`. The tickets that moved to Shuyi Crew kept their
 numbers and are listed in
 [`tools/moved-tickets.ron`](../tools/moved-tickets.ron); an open ticket
 writes them `crew#NNNN`, and the lint fails a bare one. Done tickets
@@ -105,7 +106,7 @@ tier: 1              # 0 | 1 | 2 | 3: the tiers below
 model: opus-5.5 / gpt-6.1-sol # choose one complete pair above
 effort: high         # low | medium | high | xhigh | max
 status: todo         # todo | in-progress | blocked | done
-blocked_by: ["2002", "game#1131"]  # this repo's ids, or game#NNNN for the game's; never crew#NNNN
+blocked_by: ["2002", "game#1131"]  # this repo's ids, game#NNNN for the game's, crew#NNNN for Shuyi Crew's
 nick_input: none     # none | decision | setup | sign-off
 completed:           # YYYY-MM-DD when done
 touches: ["registry:pack-version", "crates/ui/**"]  # optional
@@ -336,14 +337,16 @@ starts the work or in a small PR of its own.
 
 A ticket is **ready** when `status: todo` and every id in `blocked_by` is
 done: this repository's in `done/`, a `game#NNNN` in the game
-repository's `tickets/done/`. A parked ticket never is.
+repository's `tickets/done/`, a `crew#NNNN` in Shuyi Crew's. A parked
+ticket never is.
 `cargo xtask tickets ready` lists them, one a line (id, milestone,
 title), in the order to take them: a ticket with a `rank:` first, lower
 first; then by the first row of `docs/ROADMAP.md` whose first cell names
-it; then by id. `--game-repo <path>` reads the game's tickets from a
-checkout instead of with `gh`; when they can't be read, the tickets
-waiting only on game tickets are printed after the rest, under a heading
-that says why, and never counted ready. `--all` adds the open tickets
+it; then by id. `--game-repo <path>` and `--crew-repo <path>` read the
+game's and Shuyi Crew's tickets from a checkout instead of with `gh`;
+when one can't be read, the tickets waiting only on its tickets are
+printed after the rest, under a heading that says why, and never counted
+ready. `--all` adds the open tickets
 that wait, each with what it waits for (ticket 3514). The roadmap's
 `(done)` marks are written by `cargo xtask roadmap`, never by hand. What
 the first release still needs is its list *Left before the release*, at

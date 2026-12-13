@@ -349,10 +349,14 @@ an overlap the plan missed is found while both can still change course.
 The orchestrator is **Shuyi Crew** and the harness mod **Shuyi Studio**,
 both in `ibasho-corp/shuyi-crew`; ADR-0187's design is built there, and
 the engine plans no `crates/work` and no `shuyi work` subcommand.
-Since 2026-12-12 developing the engine requires Shuyi Crew, at a
-revision the engine pins, while nothing a game gets from the engine
-needs it ([decision](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine);
-3771 changes ADR-0210's rule and its guard, 3772 pins it). What stays engine work is the engine's own ticket tools
+Since 2026-12-12 developing the engine requires Shuyi Crew, while
+nothing a game gets from the engine names or needs it
+([decision](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine),
+[ADR-0214](adr/0214-crew-develops-the-engine.md)): the engine's gates, CI,
+hooks and `.claude/skills/` may run it, an engine ticket may wait on a
+`crew#` one, and `cargo xtask check-siblings` holds the shipped side. The
+engine pins a Shuyi Crew revision for now (3772), and a version in
+`crates/xtask/Cargo.toml` once Shuyi Crew ships versions (3775). What stays engine work is the engine's own ticket tools
 (below), the commands Shuyi Crew reads (`cargo xtask tickets
 footprint|conflicts|doubt`, `cargo xtask next-id`), and any change Shuyi
 Crew asks for with a ticket here.
@@ -381,7 +385,11 @@ also on disk, so losing it loses nothing.
    brief), 3733 (the `agents:` key), 3735, 3738, 3740, 3741, 3760 and 3769 (a
    session that waits on another), 3770 (versioned JSON for the ticket
    commands Shuyi Crew reads), 3771 (Shuyi Crew required to develop the
-   engine, never to use it) and 3772 (the engine pins Shuyi Crew).
+   engine, never to use it), 3772 (the engine pins Shuyi Crew), 3775
+   (the pin becomes a version once Shuyi Crew ships one) and 3776–3780
+   (the halves 3758 cut, restored: a pre-commit claim hook, hard rule 1
+   per worker, the `work-ticket` skill on the journal, tracked hooks that
+   deliver messages, and a `reference-transaction` hook).
 2. **Shuyi Studio, tier 3:** an app of our own (a working name), with
    the game as the main surface. Its research, crew#3718, is parked.
 

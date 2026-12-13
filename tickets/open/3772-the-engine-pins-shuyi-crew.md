@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["3771"]
+blocked_by: ["3771", "crew#0002"]
 nick_input: setup
 completed:
 ---
@@ -19,8 +19,9 @@ completed:
 Nick decided on 2026-12-12 (`docs/decisions.md`, *Shuyi Crew is
 required to develop the engine and the game, and optional to use the
 engine*) that developing the engine requires Shuyi Crew, at a pinned
-version, "the engine needs to pin crew". 3771 changes the rule and the
-guard so the engine's development may run it; this ticket pins it.
+version, "the engine needs to pin crew". **From 3771 (done):** ADR-0214
+records the rule, `check-siblings` holds only the shipped side, and an
+engine ticket may wait on a `crew#` one; this ticket pins it.
 
 The model is the game's pin of the engine:
 
@@ -47,7 +48,11 @@ token of the engine's (this ticket). A pin PR opened by a workflow with
 an issue and a session moves the pin.
 
 Before Shuyi Crew's first release (crew#0005) the pin is a commit of its
-`main`; after, a release's tagged commit.
+`main`; after, a release's tagged commit. A commit pin is a stopgap
+(Nick, 2026-12-12, `docs/decisions.md`, *the engine pins Shuyi Crew by
+revision until it ships versions*; ADR-0214 §3): once Shuyi Crew ships
+versions, 3775 moves the pin to a version in `crates/xtask/Cargo.toml`,
+and what this ticket builds around the revision follows it.
 
 ## Nick input
 
@@ -83,8 +88,9 @@ Until the secret exists, the status job prints a notice and passes, as
   https://github.com/ibasho-corp/shuyi-crew --rev <rev> --root …
   shuyi-crew`), once per revision, and prints the program's path;
   `--check` says whether the installed one is the pin's. No Cargo edge
-  (3771's ADR): Shuyi Crew's dependencies never enter the engine's
-  lock.
+  while the pin is a revision (ADR-0214 §3): Shuyi Crew's dependencies
+  never enter the engine's lock, and `check-siblings` fails a manifest
+  naming its packages.
 - **`shuyi-crew.ron`** at the root: the engine's profile, as Shuyi
   Crew's `docs/shuyi-crew-ron.md` gives it, with the commands that exist
   at the pinned revision.
@@ -138,8 +144,9 @@ Until the secret exists, the status job prints a notice and passes, as
 - The game's use of Shuyi Crew: it runs the one this file pins at the
   game's engine pin, by a game ticket.
 - Any use of Shuyi Crew in a skill step beyond the pin's procedure: the
-  restored halves are 3771's tickets.
-- Anything a game gets from the engine (3771's ADR).
+  restored halves are 3776–3780.
+- Anything a game gets from the engine (ADR-0214 §2).
+- The pin as a version in `Cargo.toml`: 3775.
 
 **Estimated size:** about 1,100 lines (code 400, tests 300, workflows
 200, docs 200).
