@@ -600,9 +600,7 @@ fn run(
         }) {
             Ok(Order::Close) | Err(RecvTimeoutError::Disconnected) => return,
             Ok(Order::Hold(on)) => {
-                opened_on = started
-                    .hold(on, &mut current, &mut stall, stats)
-                    .or(opened_on);
+                started.hold(on, current.as_ref(), &mut stall, stats);
             }
             Err(RecvTimeoutError::Timeout) => {}
         }
@@ -737,23 +735,26 @@ impl Starts {
         Ok((now, compared))
     }
 
-    /// The output held, or let go: a stream built while it was held starts as a
-    /// new one does. The device of a stream that wouldn't start.
-    fn hold(
-        &mut self,
-        on: bool,
-        current: &mut Option<Playing>,
-        stall: &mut Stall,
-        stats: &Stats,
-    ) -> Option<cpal::Device> {
+    /// The output held, or let go, `current`'s stream with it. A stream built while
+    /// the output was held that won't start when let go stays, as any stream let go
+    /// does: the stall watch builds it again, and counts it toward giving its device
+    /// up. While none of the output's streams has played, why is told its owner
+    /// once, as a first stream that didn't open.
+    fn hold(&mut self, on: bool, current: Option<&Playing>, stall: &mut Stall, stats: &Stats) {
         self.held = on;
-        if self.unplayed && !on {
-            self.unplayed = false;
-            stall.resumed(stats.callbacks.load(Ordering::Relaxed), Instant::now());
-            first_play(current, &mut self.ever, stats)
-        } else {
-            hold(current.as_ref(), on, stall, stats);
-            None
+        if !self.unplayed || on {
+            hold(current, on, stall, stats);
+            return;
+        }
+        self.unplayed = false;
+        let Some((stream, _)) = current else {
+            return;
+        };
+        stall.resumed(stats.callbacks.load(Ordering::Relaxed), Instant::now());
+        match stream.play() {
+            Ok(()) => self.ever = true,
+            Err(refused) if !self.ever => stats.refused.keep(device_error(&refused)),
+            Err(_) => {}
         }
     }
 }

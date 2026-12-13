@@ -198,9 +198,12 @@ built again, and what the owner asked while it built (a hold, a close) is done
 before it plays (`what_was_asked_while_the_first_stream_built_comes_first`): the
 open now answers before the first, so a suspend could come first, and a stream
 built again after a first that didn't open could have played through a suspend
-asked during its build. A stream that won't start, at once or at the end of a
-hold it was built in, is dropped as one that didn't open; while none of the
-output's streams has played, why is told once as a refused first stream. On
+asked during its build. A stream that won't start at once is dropped as one
+that didn't open, the device given up and the stall count left as they were; one
+that won't start at the end of a hold it was built in stays, as any stream let
+go does, for the stall watch to build again and count toward giving its device
+up. While none of the output's streams has played, why is told once as a
+refused first stream. On
 Windows such a stream's endpoint is tried at the next attempt, a tenth of a
 second later, not within the same one. The quiet output carries what is left
 of a block to its next turn (`a_quiet_output_carries_what_is_left_of_a_block`):
