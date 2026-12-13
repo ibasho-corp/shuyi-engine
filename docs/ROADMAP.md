@@ -643,6 +643,16 @@ the new measurements.
 | 3926 (done) | `bench` starts when the web and Linux packages it reads are made |
 | 3927 (done) | A retitle re-runs CI's ticket checks without holding a runner while CI runs |
 
+### A runner image's apt source (2026-12-13)
+
+GitHub's Ubuntu 26.04 runners carry `packages.microsoft.com`, which
+answers 403, and `scripts/setup-linux.sh` failed on it in every try
+(PR #912's `coverage` job).
+
+| Ticket | What |
+| ------ | ---- |
+| 3952 | A third-party apt source that fails no longer stops Linux setup or any CI step that installs packages |
+
 ### Where a release publishes (Nick, 2026-11-18)
 
 A tag's release publishes nowhere until the developer picks where (3406,
