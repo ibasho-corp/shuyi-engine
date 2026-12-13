@@ -202,8 +202,11 @@ at that size, and the game checks it in: no font file is read while the game run
 
 A *proportional* font, each glyph its own width, is for text off the grid: a score or a
 title anywhere on the screen. The engine reads one as a `ProportionalFont`, from its RON
-form or a BMFont (`.fnt`) as it is; nothing draws one on the screen yet. `text-font`
-bakes one from a TTF or OTF:
+form or a BMFont (`.fnt`) as it is, and a `FontTable` holds the game's by id, each with
+its pages from the image table. `GlyphBuffer::add_text` draws a string in one at any
+pixel, wrapped to a width, with an outline and a shadow: a *text run*, ordinary sprites
+that every painter draws, and one line in the frame's snapshot. `text-font` bakes one from
+a TTF or OTF:
 
 ```text
 cargo shuyi text-font files-src/my-pixel-font.ttf crates/game/files/fonts --px 8

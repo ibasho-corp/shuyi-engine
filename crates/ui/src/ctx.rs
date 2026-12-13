@@ -19,7 +19,7 @@ use core::fmt::Debug;
 
 use shuyi_assets::audio::AudioManifest;
 use shuyi_assets::dialogue::LineId;
-use shuyi_assets::font::CellWidths;
+use shuyi_assets::font::{CellWidths, FontTable};
 use shuyi_assets::hot::Reload;
 use shuyi_assets::keymap::{ActionSet, KeymapDef, Layout};
 use shuyi_assets::lang::{GridPage, Lang, LangCode, best_match};
@@ -113,6 +113,15 @@ pub trait GameData: Debug + Sized + 'static {
 
     /// The console the game starts on ([`Ctx::console`]).
     fn console(&self) -> ConsoleSpec;
+
+    /// The proportional fonts the game draws text runs in, by id
+    /// ([`GlyphBuffer::add_text`], ADR-0178). A game builds its table once,
+    /// from the image table it hands the platform as `Look::images`
+    /// ([`FontTable::load`]), and keeps it. By default an empty table: a
+    /// game that draws only cells sets nothing.
+    fn fonts(&self) -> &FontTable {
+        &NO_FONTS
+    }
 
     /// The palette of a color `theme`; `None` keeps the palette there is.
     /// By default the game has one palette: always `None`.
@@ -252,6 +261,9 @@ pub trait GameData: Debug + Sized + 'static {
     /// that sets nothing keeps the engine's bar.
     fn focus_row(_ctx: &Ctx<Self>, _buf: &mut GlyphBuffer, _row: &FocusRow) {}
 }
+
+/// The fonts of a game that has none ([`GameData::fonts`]).
+static NO_FONTS: FontTable = FontTable::new();
 
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

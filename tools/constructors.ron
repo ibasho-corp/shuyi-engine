@@ -31,6 +31,7 @@
         (path: "shuyi_platform::platform::DisplayInfo::new", why: "a width then a height"),
         (path: "shuyi_app::Window::new", why: "a width then a height"),
         (path: "shuyi_ui::input::pointer::PointerInput::at", why: "an x then a y"),
+        (path: "shuyi_ui::frame::text::Shadow::new", why: "how far right then how far down: an x then a y (2334)"),
         (path: "shuyi_ui::dialogue::text_box::glyph::BoxPlace::new", why: "the text's column then its row: an x then a y"),
         (path: "shuyi_ui::input::pad::PadKind::from_ids", why: "a USB vendor id then a product id, in the order every tool writes them (045e:028e)"),
         // A `private` type's, or one that returns a `Result` or an `Option`

@@ -140,6 +140,10 @@
                 "shuyi_assets::pack::Content", "shuyi_assets::voice::MadeBy",
             ],
             private: [
+                // Their one field is private, set only by a `FontTable`: no
+                // game builds one by literal, and a field can be added
+                // behind it (2334).
+                "shuyi_assets::font::FontId", "shuyi_assets::font::FontTable",
                 // Not argued yet (ADR-0209): 3935 gives each a reason, or moves it.
                 "shuyi_assets::AssetPath", "shuyi_assets::Bundle", "shuyi_assets::Formats",
                 "shuyi_assets::atlas::Atlas", "shuyi_assets::atlas::AtlasBuilder", "shuyi_assets::atlas::AtlasRon",
@@ -198,6 +202,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Its one field is private, set only by the frame that drew the
+                // run: no game builds one by literal (2334).
+                "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::BasicData", "shuyi_ui::Ctx", "shuyi_ui::FrameInput", "shuyi_ui::Game",
                 "shuyi_ui::HurryClock", "shuyi_ui::ScreenResult", "shuyi_ui::ScreenStack",
