@@ -360,7 +360,7 @@ mod tests {
         assert!(x.ready() && o.ready() && x.my_turn() && !o.my_turn());
         assert_eq!(x.command(a, 5), Err(CommandError::Refused("add one")));
         assert_eq!(x.command(a, 1), Ok(vec![1]));
-        assert_eq!(step(&mut net, &mut ends), [vec![], vec![1]]);
+        assert_eq!(step(&mut net, &mut ends), [Vec::<u8>::new(), vec![1]]);
 
         // O's command applies, then its state won't hash: not sent.
         let [(_, x), (b, o)] = &mut ends;
@@ -371,7 +371,7 @@ mod tests {
         assert_eq!(o.command(b, 1), Err(CommandError::Stopped));
         assert!(format!("{o:?}").starts_with("LockstepSession { rules: Fragile(2)"));
         assert_eq!(x.turn(), 1);
-        assert_eq!(step(&mut net, &mut ends), [vec![], vec![]]);
+        assert_eq!(step(&mut net, &mut ends), [Vec::<u8>::new(), Vec::new()]);
         assert_eq!(ends[0].1.turn(), 1, "nothing came");
     }
 

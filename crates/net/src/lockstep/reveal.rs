@@ -456,6 +456,9 @@ mod tests {
             assert!(error.contains(why), "{text}: {error}");
         }
         assert!(ron::from_str::<Roll>(&parts(&[&some], &[&some], "0")).is_ok());
+        // 255 seats, the most a `Seat` numbers, and no more.
+        let most = vec![none; 255];
+        assert!(ron::from_str::<Roll>(&parts(&most, &most, "")).is_ok());
         let many = vec![none; 256];
         assert!(ron::from_str::<Roll>(&parts(&many, &many, "")).is_err());
     }
