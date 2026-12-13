@@ -133,7 +133,14 @@ impl Output {
         None
     }
 
-    /// Opens the system's output, or says why it can't.
+    /// Opens the system's output, or says why it can't. On Windows, Linux and macOS
+    /// it answers at once, and its stream is built on the output's own thread after:
+    /// a device that sleeps holds that build until it wakes, about a second on some,
+    /// and the caller's frame doesn't wait for it. Until the stream calls back the
+    /// callback isn't called. A stream that doesn't open is said once by
+    /// [`take_problem`](Self::take_problem), and the output goes on as having no
+    /// device for now, its callback on a clock of its own, a stream tried again now
+    /// and then.
     pub fn open(
         config: OutputConfig,
         callback: impl FnMut(&mut [i16]) + Send + 'static,
@@ -195,7 +202,10 @@ impl Output {
     }
 
     /// The system's output, or, if it won't open, [`null`](Self::null) and why: no
-    /// sound rather than a crash, and the caller's to say once.
+    /// sound rather than a crash, and the caller's to say once. On Windows, Linux and
+    /// macOS the system's output opens before its stream is built
+    /// ([`open`](Self::open)), so a stream that won't open is said later, once, by
+    /// [`take_problem`](Self::take_problem), not here.
     pub fn open_or_null(
         config: OutputConfig,
         callback: impl FnMut(&mut [i16]) + Send + 'static,
@@ -354,11 +364,13 @@ impl Output {
 
     /// Why an output that opened went silent since, the first time it is asked after
     /// it did, and `None` before and after: the caller's to say once, as
-    /// [`open_or_null`](Self::open_or_null)'s reason is. The system's output gives
-    /// its device up when each stream it builds stops calling back before it has
-    /// played ([`OutputError::Stalled`]): it then goes on as having no device, the
-    /// callback running on its own clock, rather than hold a stream that plays
-    /// nothing.
+    /// [`open_or_null`](Self::open_or_null)'s reason is. The system's output says
+    /// why its first stream didn't open ([`OutputError::NoDevice`] or
+    /// [`OutputError::Device`]), as it opens before that stream is built; and it
+    /// gives its device up when each stream it builds stops calling back before it
+    /// has played ([`OutputError::Stalled`]). Either way it then goes on as having no
+    /// device, the callback running on its own clock, rather than hold a stream that
+    /// plays nothing.
     #[cfg_attr(
         not(any(windows, target_os = "linux", target_os = "macos")),
         allow(clippy::unused_self)
@@ -478,8 +490,9 @@ mod tests {
     }
 
     /// Whatever the machine has, a device or none (as CI's have none), the caller gets
-    /// an output whose callback runs: the system's, or one that discards and the reason
-    /// the system's wouldn't open, never a crash.
+    /// an output whose callback runs: the system's, which discards while it has no
+    /// stream, or one that discards and the reason the system's wouldn't open, never
+    /// a crash.
     #[test]
     fn the_system_or_a_quiet_output_and_why() {
         let (count, callback) = counting();
@@ -489,6 +502,16 @@ mod tests {
         }
         assert_eq!(output.rate(), 48_000, "{problem:?}");
         wait_for(&count, 0);
+    }
+
+    /// Where the system has an output, it opens with no reason given: a stream that
+    /// won't open is said later, by `take_problem`.
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn the_systems_output_opens_before_its_stream() {
+        let (_, callback) = counting();
+        let (_output, problem) = Output::open_or_null(CONFIG, callback);
+        assert_eq!(problem, None);
     }
 
     /// Off Windows and macOS a worker isn't raised yet, and says so; on those

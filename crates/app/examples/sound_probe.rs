@@ -323,7 +323,8 @@ async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
 /// in milliseconds from the output's open (`*_from_open_ms`), and on the
 /// scenario's clock, whose 0 is its first step (`*_at_ms`, below 0 before it). `null`
 /// for one that never came. A sound asked for at 0 is heard no sooner than
-/// `first_sound_at_ms`.
+/// `first_sound_at_ms`. Last, how long the game's thread waited as the output
+/// opened: on the device's rate (`rate_hold_ms`) and on the open (`open_hold_ms`).
 fn say_firsts(backend: &SoundProbeBackend, started: f64) {
     #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
     {
@@ -355,8 +356,18 @@ fn say_firsts(backend: &SoundProbeBackend, started: f64) {
         let opened_at = on_clock(opened);
         let (call_open, sound_open) = (ms(opened, call), ms(opened, sound));
         let (call_at, sound_at) = (on_clock(call), on_clock(sound));
+        // How long the game's thread waited on the device's rate and on the open.
+        let held = |hold: Option<std::time::Duration>| {
+            hold.map_or_else(
+                || "null".to_owned(),
+                |hold| format!("{:.1}", hold.as_secs_f64() * 1000.0),
+            )
+        };
+        let holds = backend.output_holds();
+        let rate_hold = held(holds.map(|(rate, _)| rate));
+        let open_hold = held(holds.map(|(_, open)| open));
         say(&format!(
-            r#"{{"event":"firsts","opened_at_ms":{opened_at},"first_callback_from_open_ms":{call_open},"first_sound_from_open_ms":{sound_open},"first_callback_at_ms":{call_at},"first_sound_at_ms":{sound_at}}}"#
+            r#"{{"event":"firsts","opened_at_ms":{opened_at},"first_callback_from_open_ms":{call_open},"first_sound_from_open_ms":{sound_open},"first_callback_at_ms":{call_at},"first_sound_at_ms":{sound_at},"rate_hold_ms":{rate_hold},"open_hold_ms":{open_hold}}}"#
         ));
     }
     #[cfg(not(all(feature = "in-house-sound", not(target_arch = "wasm32"))))]

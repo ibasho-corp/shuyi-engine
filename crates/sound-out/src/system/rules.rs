@@ -1,9 +1,11 @@
 //! The rules the system's output keeps a stream by, apart from CPAL so that they are
-//! tested alone: how much buffer a stream asks for, which errors end one,
-//! when one that went quiet counts as lost, and the audio thread's priority where it
-//! isn't raised.
+//! tested alone: how its first stream is built without the opener waiting, how much
+//! buffer a stream asks for, which errors end one, when one that went quiet counts
+//! as lost, and the audio thread's priority where it isn't raised.
 
 use std::ffi::OsStr;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use cpal::{BufferSize, ErrorKind, SupportedBufferSize};
@@ -230,6 +232,44 @@ impl Stall {
     }
 }
 
+/// A problem the output's owner is told once: the first time it asks after there is
+/// one, however often it asks, and however often the problem comes again.
+#[derive(Debug, Default)]
+pub(super) struct TellOnce {
+    problem: Mutex<Option<OutputError>>,
+    told: AtomicBool,
+}
+
+impl TellOnce {
+    /// There is `problem`: the latest is the one told.
+    pub(super) fn keep(&self, problem: OutputError) {
+        *self.problem.lock().unwrap_or_else(PoisonError::into_inner) = Some(problem);
+    }
+
+    /// The problem, the first time it is asked for after there is one.
+    pub(super) fn take(&self) -> Option<OutputError> {
+        let problem = self.problem.lock().unwrap_or_else(PoisonError::into_inner);
+        let problem = problem.as_ref()?;
+        (!self.told.swap(true, Ordering::AcqRel)).then(|| problem.clone())
+    }
+}
+
+/// The output's first stream, which `build` makes on the output's own thread after
+/// the open has answered: a device asleep holds the build until it wakes, about a
+/// second after a quiet minute on a Realtek laptop's S/PDIF output (3369), and the
+/// one who opened is the game's thread, whose frame would wait as long (3370). A
+/// build that fails is kept in `refused`, for the owner to be told once at a later
+/// frame, and the thread goes on as it does when a stream is lost: with none, the
+/// mix running on its own clock, a stream tried again now and then.
+pub(super) fn first_stream<S>(
+    build: impl FnOnce() -> Result<S, OutputError>,
+    refused: &TellOnce,
+) -> Option<S> {
+    build()
+        .inspect_err(|error| refused.keep(error.clone()))
+        .ok()
+}
+
 /// Whether the system's default device is a device of its own that follows the
 /// default, beside the endpoints themselves, so that a stream that won't open on it
 /// can be opened on the endpoint that is the default now: WASAPI's in CPAL 0.18.
@@ -337,6 +377,31 @@ mod tests {
         );
         assert_eq!(or_the_endpoint(refused(), true, || None), Err(said()));
         assert_eq!(or_the_endpoint(refused(), false, unasked), Err(said()));
+    }
+
+    /// A first stream that opens is the thread's, and nothing is said; one that
+    /// doesn't leaves the thread with none, and why is said once, however often the
+    /// owner asks.
+    #[test]
+    fn a_first_stream_that_does_not_open_is_kept_to_be_said_once() {
+        let refused = TellOnce::default();
+        assert_eq!(first_stream(|| Ok(7), &refused), Some(7));
+        assert_eq!(refused.take(), None, "it opened");
+        let none: Option<u8> = first_stream(|| Err(OutputError::NoDevice), &refused);
+        assert_eq!(none, None);
+        assert_eq!(refused.take(), Some(OutputError::NoDevice));
+        assert_eq!(refused.take(), None, "said once");
+        refused.keep(OutputError::Device("busy".to_owned()));
+        assert_eq!(refused.take(), None, "and never again");
+    }
+
+    /// The latest problem kept before the first ask is the one told.
+    #[test]
+    fn the_latest_problem_is_told() {
+        let told = TellOnce::default();
+        told.keep(OutputError::NoDevice);
+        told.keep(OutputError::Device("busy".to_owned()));
+        assert_eq!(told.take(), Some(OutputError::Device("busy".to_owned())));
     }
 
     /// A stream that didn't open is tried again a tenth of a second later, not at the
