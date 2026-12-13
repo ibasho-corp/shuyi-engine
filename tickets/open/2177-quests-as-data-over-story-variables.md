@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2141"]
 nick_input: none
 completed:
@@ -97,26 +97,10 @@ None.
     `QuestLog` are `#[non_exhaustive]` with constructors taking no two
     neighbouring numbers or `bool`s (ADR-0151); `QuestState` and
     `QuestEvent` are `#[non_exhaustive]` enums.
-- **The quest format**: asset kind `quest`, format `QuestRon` in
-  `crates/assets/src/quest.rs` (tests beside it), extension `ron`, a list
-  of quests per file (`(quests: [...])`), unknown fields refused, tests
-  written as text in 2140's language as a `.dlg` `@if` is, a `progress`
-  as `(var: "$wolves", target: 5)`, and its limit `TEXT_MAX_BYTES` as the
-  cinematic's. `check(files, english, sequences,
-  decls)` refuses, each with the file and line (`ron_text` gives the
-  lines, as 2178 does): duplicate quest ids (across files too), a quest
-  with no objectives, duplicate objective ids in a quest, text keys
-  missing from the English text the game passes (`lang::English`), a
-  sequence id not among the ids the game passes, and what 2140 refuses
-  in a test (unknown variable, a type mismatch), a character's id in a
-  test, and a `progress` variable that isn't a declared number. Its
-  rows beside the other formats': `crates/assets/src/format/builtin_tests.rs`
-  (id, extension, limit, the fuzzed decode), the golden row `quest:
-  quest` in `crates/assets/src/format/golden_tests.rs` and
-  `crates/assets/tests/golden/formats.ron`, and `crates/assets/src/fuzz.rs`'s
-  `register_games` (`docs/formats.md`, *Fuzzing*).
-- Docs: a row for the kind in `docs/formats.md`'s table of the formats a
-  game registers; the crate docs; a section in the book's
+- `QuestLog::update` takes the quests as a slice (`&[QuestDef]`) and
+  orders them by id itself, so a game builds them in a `vec!`; two of one
+  id share one entry (settled by agent, when written).
+- Docs: the crate docs; a section in the book's
   `site/content/learn/book/rules-as-commands.md` after *Scenes that
   wait*, with a snippet in `site/snippets/src/rules.rs` (a quest over the
   garden's story, its anchor `quest` after the `sequence` one); a section
@@ -131,6 +115,8 @@ None.
 **Out (do not do):**
 - story variables: 2140 (done); event sequences: 2141 (done); the
   `sequence` file: 2178;
+- the quest file format (`QuestRon`, its `check`, its rows and its
+  `docs/formats.md` row): 2180, split off at the size valve;
 - a quest log screen or widget: the game draws it from `QuestLog`;
 - quests written in a script (`shuyi-script`; 2146, parked) and visual
   scripting (1135);
@@ -165,11 +151,11 @@ its rows and its formats row) into a new ticket blocked by this one.
       `Failed`.
 - [ ] A `QuestLog` saved to RON and read back is equal, with the same
       `state_hash`.
-- [ ] The quest `check` refuses a duplicate quest id, a quest with no
+- [ ] ~~The quest `check` refuses a duplicate quest id, a quest with no
       objectives, an unknown text key and an unknown sequence id, each
-      with the file and line.
-- [ ] The golden row `quest: quest` passes on x64 and wasm32 (CI's
-      `determinism` job).
+      with the file and line.~~ (not done: moved to 2180)
+- [ ] ~~The golden row `quest: quest` passes on x64 and wasm32 (CI's
+      `determinism` job).~~ (not done: moved to 2180)
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] All gates in the `run-gates` skill pass.
@@ -179,8 +165,13 @@ its rows and its formats row) into a new ticket blocked by this one.
 - Unit: every quest state change, and that each event fires once.
 - Property: for random variable values, `QuestLog::update` called twice
   in a row reports nothing the second time.
-- Fuzz-style: `QuestRon` joins the fuzzed decodes in
-  `crates/assets/src/format/builtin_tests.rs` and never panics.
+- Fuzz-style: moved to 2180 with the format.
+
+## Progress
+
+- Step 2 done: `crates/core/src/quest.rs` and its tests (12 pass). The
+  format (step 3) moved to 2180 at the size valve (785 lines before
+  docs). Next: step 4, the docs.
 
 ## Completion notes
 
