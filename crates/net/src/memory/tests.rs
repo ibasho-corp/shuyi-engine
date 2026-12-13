@@ -1,4 +1,5 @@
 use super::*;
+use crate::stats::{Counts, PeerStats};
 
 /// A network with two endpoints linked and told so.
 fn linked() -> (MemoryNetwork, MemoryEndpoint, MemoryEndpoint) {
@@ -661,4 +662,101 @@ fn a_stall_on_a_pair_linked_again_holds_the_new_link_not_the_cuts_notice() {
             },
         ]
     );
+}
+
+#[test]
+fn stats_count_by_peer_and_channel_under_seeded_faults_and_add_up_to_the_totals() {
+    let faults = Faults::none()
+        .with_seed(11)
+        .with_loss(200)
+        .with_duplicate(100)
+        .with_reorder(100)
+        .with_delay_min(1)
+        .with_delay_max(3);
+    let (_net, hub, mut ones) = fanned(faults);
+    let stats = hub.stats();
+    let mut summed = Counts::new();
+    for (k, one) in ones.iter_mut().enumerate() {
+        let to = stats.peer(one.id()).copied().expect("counted");
+        let reliable = to.channel(Channel::Reliable);
+        let unreliable = to.channel(Channel::Unreliable);
+        // 20 reliable and 40 unreliable sends, of k + 1 bytes each.
+        assert_eq!(
+            (reliable.messages_out(), unreliable.messages_out()),
+            (20, 40)
+        );
+        assert_eq!(unreliable.bytes_out(), 40 * (k as u64 + 1));
+        // Faults hit only the unreliable channel.
+        assert_eq!((reliable.dropped(), reliable.duplicated()), (0, 0));
+        let back = one.stats();
+        let from = back.peer(hub.id()).copied().expect("counted");
+        assert_eq!(from.channel(Channel::Reliable).messages_in(), 20);
+        assert_eq!(
+            from.channel(Channel::Unreliable).messages_in() + unreliable.dropped(),
+            40 + unreliable.duplicated()
+        );
+        assert_eq!(back.total(), from.total());
+        summed = summed.plus(to.total());
+    }
+    assert_eq!(summed, stats.total());
+    assert!(stats.dropped() > 0 && stats.duplicated() > 0, "{stats:?}");
+    // The same seed counts the same.
+    assert_eq!(stats, fanned(faults).1.stats());
+}
+
+/// A hub that sent each of two ends 20 reliable and 40 unreliable
+/// messages of 1 and 2 bytes under `faults`, all delivered.
+fn fanned(faults: Faults) -> (MemoryNetwork, MemoryEndpoint, Vec<MemoryEndpoint>) {
+    let mut net = MemoryNetwork::with_faults(faults);
+    let mut hub = net.endpoint();
+    let ones: Vec<MemoryEndpoint> = (0..2).map(|_| net.endpoint()).collect();
+    for one in &ones {
+        net.connect(hub.id(), one.id());
+    }
+    for n in 0..60u8 {
+        for (k, one) in ones.iter().enumerate() {
+            let channel = if n % 3 == 0 {
+                Channel::Reliable
+            } else {
+                Channel::Unreliable
+            };
+            hub.send(one.id(), channel, &vec![n; k + 1]).unwrap();
+        }
+        net.step();
+    }
+    for _ in 0..4 {
+        net.step();
+    }
+    (net, hub, ones)
+}
+
+#[test]
+fn a_round_trip_is_the_last_delays_each_way_in_steps() {
+    let mut net = MemoryNetwork::with_faults(Faults::none().with_delay_min(2).with_delay_max(2));
+    let mut a = net.endpoint();
+    let mut b = net.endpoint();
+    net.connect(a.id(), b.id());
+    net.step();
+    a.send(b.id(), Channel::Reliable, b"ping").unwrap();
+    for _ in 0..2 {
+        net.step();
+    }
+    // One way only: no round trip yet.
+    assert_eq!(a.stats().peer(b.id()).and_then(PeerStats::round_trip), None);
+    b.send(a.id(), Channel::Unreliable, b"pong").unwrap();
+    for _ in 0..2 {
+        net.step();
+    }
+    let trip = Some(RoundTrip::Steps(4));
+    assert_eq!(a.stats().peer(b.id()).and_then(PeerStats::round_trip), trip);
+    assert_eq!(b.stats().peer(a.id()).and_then(PeerStats::round_trip), trip);
+    // A longer delay one way shows at its next delivery.
+    net.set_faults(Faults::none().with_delay_min(5).with_delay_max(5));
+    a.send(b.id(), Channel::Reliable, b"slow").unwrap();
+    for _ in 0..5 {
+        net.step();
+    }
+    let trip = Some(RoundTrip::Steps(7));
+    assert_eq!(a.stats().peer(b.id()).and_then(PeerStats::round_trip), trip);
+    assert_eq!(b.stats().peer(a.id()).and_then(PeerStats::round_trip), trip);
 }

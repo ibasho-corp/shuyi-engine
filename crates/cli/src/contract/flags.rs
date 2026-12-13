@@ -99,6 +99,7 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
     (Op::New, "--world-drawing", "set"),
     (Op::New, "--kind", "set"),
     (Op::New, "--scripting", "set"),
+    (Op::New, "--state", "set"),
     (Op::New, "--targets", "set"),
     (Op::New, "--examples", "set"),
     (Op::New, "--no-examples", "set"),

@@ -229,6 +229,7 @@ mod browser {
     use super::{Link, Socket, Status};
     use crate::net::{ConnectError, WsError, WsEvent, WsOptions, check_url};
     use crate::web_socket::{Message, State, WebSocket};
+    use std::time::Duration;
 
     impl Socket for WebSocket {
         fn status(&self) -> Status {
@@ -270,11 +271,13 @@ mod browser {
             check_url(url).map_err(ConnectError::InvalidUrl)?;
             let socket = WebSocket::open(url)
                 .ok_or_else(|| ConnectError::InvalidUrl(format!("the browser refused {url}")))?;
-            // A browser trusts its own roots: the test roots mean nothing.
+            // A browser trusts its own roots: the test roots mean nothing,
+            // and a page's WebSocket can't send a ping.
             let WsOptions {
                 connect_timeout,
                 outbound_cap,
                 test_roots: _ignored,
+                ping_every: _cannot,
             } = options;
             Ok(Self(Link::new(
                 socket,
@@ -294,6 +297,12 @@ mod browser {
 
         pub(in crate::net) fn close(&mut self) {
             self.0.close();
+        }
+
+        /// None: a page's WebSocket can't ping.
+        #[expect(clippy::unused_self, reason = "the same calls as the desktop's client")]
+        pub(in crate::net) fn round_trip(&self) -> Option<Duration> {
+            None
         }
     }
 }

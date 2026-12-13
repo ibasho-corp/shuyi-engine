@@ -1044,3 +1044,54 @@ fn a_help_lines_key_is_drawn_in_its_key_roles() {
     // The space between them is the panel's.
     assert_eq!(text(&frame, 8, 5, 8, 1), ["........"]);
 }
+
+/// The tests' proportional font's page as its one-bit picture: each
+/// glyph's rectangle white and drawn.
+struct FontPage(Vec<u8>);
+
+impl Images for FontPage {
+    fn image(&self, id: ImageId) -> Option<Image<'_>> {
+        let page = crate::frame::text::test_font::face().pages[0];
+        let (w, h) = crate::frame::text::test_font::PAGE_SIZE;
+        (id == page)
+            .then(|| Image::new(w, h, &self.0, Some(&self.0)))
+            .flatten()
+    }
+}
+
+/// A text run drawn by the one-bit renderer: `AV` (its `V` kerned a pixel
+/// closer, so the two boxes touch) white, from (2, 2), on a grey ground,
+/// with a black outline one pixel all round.
+#[test]
+fn an_outlined_run_draws_its_glyphs_and_its_outline() {
+    use crate::frame::text::{TextStyle, test_font};
+    let mut b = buf(2, 1);
+    b.fill_rect(
+        b.bounds(),
+        Cell::new(' ', c(Swatch::Black), c(Swatch::Grey)),
+    );
+    let face = test_font::face();
+    let (_, id) = test_font::fonts();
+    let mut style = TextStyle::new(id);
+    style.color = Some(c(Swatch::White));
+    style.outline = Some(c(Swatch::Black));
+    assert!(b.add_text(&face, "AV", (2, 2), &style).is_some());
+    let frame = draw_with(&b, &FontPage(test_font::page_bits()));
+    // Both 4 × 6 boxes: x 2 to 9, y 2 to 7.
+    let glyph = |x: i32, y: i32| (2..10).contains(&x) && (2..8).contains(&y);
+    let outline = |x: i32, y: i32| (1..11).contains(&x) && (1..9).contains(&y);
+    let expected: Vec<String> = (0..10)
+        .map(|y| {
+            (0..12)
+                .map(|x| match (glyph(x, y), outline(x, y)) {
+                    (true, _) => '.',
+                    (false, true) => '#',
+                    // The grey checker.
+                    _ if (x + y) % 2 == 0 => '#',
+                    _ => '.',
+                })
+                .collect()
+        })
+        .collect();
+    assert_eq!(text(&frame, 0, 0, 12, 10), expected);
+}

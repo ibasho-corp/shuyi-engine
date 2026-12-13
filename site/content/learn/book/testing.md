@@ -243,6 +243,44 @@ can't be won: a `grid` game's tools do, with a `ContentError` on the stage's map
 stops at its limit is a warning there instead (`ContentError::as_warning`): `check` lists it
 under `warnings` and still passes, since nothing in the files is shown wrong.
 
+## Proving a level has no dead end
+
+A level that can be won along one line can still trap a player beside it: a box pushed into a
+corner, a key spent on the wrong door. That is a **dead end**: a state the game hasn't ended,
+from which no line wins any more. A bot, a fuzzer or a playtester only finds one if it happens
+to play into it, and can never show there is none. `shuyi_core::check_no_dead_ends` can, by
+making every state the level can reach:
+
+{{ snippet(file="src/testing.rs", anchor="dead_ends") }}
+
+It takes what `solve` takes, and answers one of three:
+
+- `Liveness::Live`: every reachable state was made, and from each one the game hasn't ended,
+  the goal can still be reached.
+- `Liveness::DeadEnd { commands, dead, cut, .. }`: a proven dead end. `commands` is the
+  shortest line from the start into one, the same every run, so it replays straight into the
+  trap; `dead` counts the dead ends found. When `cut` is 0 no line into any dead end is
+  shorter. When a limit cut some states, a shorter line may lead to a state that reaches only
+  cut ones, which might still win: that state is never reported.
+- `Liveness::LimitReached`: no dead end proven, but a limit cut the search. Never a pass.
+
+A state with an outcome is an ending, never a dead end: the game told the player. So a goal
+of winning asks "can the level always still be won, unless the game has said it's lost?",
+and `|_| true` asks "can the game always still end?", a softlock check. The solver's rules
+hold: a game whose state counts its turns calls `check_no_dead_ends_keyed` with its
+`SearchKey`; every command is the searcher's, so with an opponent `Live` means some line of
+play still wins; luck is part of the state; and `Live` holds only among the commands
+`legal_commands` lists.
+
+A state is proven a dead end only once every state it can reach was made. The garden's
+player can always walk on, and its luck and turn change every step, so no state ever is:
+
+{{ snippet(file="src/testing.rs", anchor="test_dead_ends") }}
+
+A puzzle with no luck and a key, such as the book's box pusher, is the kind it proves: a
+box pushed against a wall it can't come back from answers `DeadEnd`, with the line that
+pushed it there.
+
 ## Records and replays
 
 A player reports a bug, and you can't make it happen. If your game is deterministic, you
@@ -392,10 +430,14 @@ pointer into what `cargo shuyi run` answers:
 `Holds` finds an item in a list or a word on the `/frame`. `cargo shuyi verify` plays each
 scenario in a fresh game and judges it; it passes only when every one does, and a failure
 names the scenario, the expectation, the value it found and the frame. So "it works" is the
-engine's verdict, not your word. Add `cargo shuyi verify` to your game's CI, after the tests,
-and it judges every pull request. `cargo shuyi verify --guide` prints the guide: the
-game's controls by screen come from its keymap file, never from `play.ron`, so they can't
-drift. Add a scenario for each thing the game must do.
+engine's verdict, not your word. A game made with `shuyi new` has a `play.ron` from the
+start, and its CI runs `cargo shuyi verify` after the tests, so it judges every pull request:
+a blank game's one scenario opens the title, and a grid game's adds three of its stage (it
+starts, one step, and the goal reached by the solver's shortest winning line, which a test
+of the stage keeps in step with its map). Its `about` is a placeholder sentence: write your
+own. `cargo shuyi verify --guide` prints the guide, and an agent reads it first: the game's
+controls by screen come from its keymap file, never from `play.ron`, so they can't drift. Add
+a scenario for each thing the game must do.
 
 ## Golden values
 

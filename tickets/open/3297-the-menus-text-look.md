@@ -23,6 +23,11 @@ view, and `crates/ui/src/widgets/menu/glyph.rs` says "Another look is
 another `paint` of the same view (game ADR-0054)". This ticket adds the
 menu's second look, in pixels. Engine screens keep the glyph look.
 
+**From 3296 (done):** `GlyphBuffer::add_text_in` draws a run clipped to
+a rectangle, and `widgets::TextLabel` draws a label in one (its outline
+and shadow inside it): a row whose label must not spill past the box
+can use either.
+
 ## Nick input
 
 None.

@@ -204,6 +204,19 @@
             devices: false,
             floats: false,
         ),
+        "shuyi-ecs": (
+            // The opt-in ECS (ADR-0189), a module: pure, with no I/O, no
+            // clock and no floats, and no `unsafe`. No engine crate yet; the
+            // world's dump and hash (2179) add theirs.
+            engine: [],
+            outside: Only([
+                // A component is any serde type, saved by the name given at
+                // registration (ADR-0189 §2, ADR-0084 §3).
+                "serde",
+            ]),
+            devices: false,
+            floats: false,
+        ),
         "shuyi-procgen": (
             // Maps made from a seed (ADR-0185), a module: noise in integers,
             // pure, over the core's `Pos`, `Grid` and `mix_at`.
@@ -289,7 +302,7 @@
         "shuyi": (
             // The front door (ADR-0009 §6): the default engine's crates,
             // the backend among them, and each module behind its feature.
-            engine: ["shuyi-core", "shuyi-assets", "shuyi-ui", "shuyi-platform", "shuyi-app", "shuyi-script", "shuyi-net", "shuyi-procgen"],
+            engine: ["shuyi-core", "shuyi-assets", "shuyi-ui", "shuyi-platform", "shuyi-app", "shuyi-script", "shuyi-net", "shuyi-procgen", "shuyi-ecs"],
             outside: Only([]),
             devices: true,
             floats: true,

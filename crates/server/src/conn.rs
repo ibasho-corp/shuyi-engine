@@ -179,6 +179,10 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Player<S> {
     async fn play(mut self) {
         let mut ping = interval_at(Instant::now() + PING_EVERY, PING_EVERY);
         let mut heard = Instant::now();
+        // The last ping's number and when it went, to time its pong; none
+        // once its pong came.
+        let mut pinged: Option<(u64, Instant)> = None;
+        let mut pings: u64 = 0;
         let reason = loop {
             tokio::select! {
                 _ = &mut self.kill => return,
@@ -191,7 +195,20 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Player<S> {
                             _ = &mut self.kill => return,
                         }
                     }
-                    Some(Ok(Message::Ping(_) | Message::Pong(_))) => heard = Instant::now(),
+                    Some(Ok(Message::Pong(payload))) => {
+                        heard = Instant::now();
+                        // Each ping is timed once: its pong takes it.
+                        if let Some((number, at)) = pinged
+                            && *payload == number.to_le_bytes()
+                        {
+                            pinged = None;
+                            let millis = u64::try_from(at.elapsed().as_millis()).unwrap_or(u64::MAX);
+                            // A sample the director's task has no room for
+                            // now is let go: the next ping times another.
+                            let _ = self.inbound.try_send(Inbound::RoundTrip { peer: self.peer, millis });
+                        }
+                    }
+                    Some(Ok(Message::Ping(_))) => heard = Instant::now(),
                     Some(Ok(Message::Text(_))) => {
                         self.bye(CloseCode::Unsupported).await;
                         break DisconnectReason::Error("a text message".to_owned());
@@ -222,7 +239,11 @@ impl<S: AsyncRead + AsyncWrite + Unpin> Player<S> {
                         self.bye(CloseCode::Away).await;
                         break DisconnectReason::TimedOut;
                     }
-                    if let Wrote::Failed(reason) = self.send(Message::Ping(Bytes::new())).await {
+                    pings += 1;
+                    let number = pings;
+                    pinged = Some((number, Instant::now()));
+                    let payload = Bytes::copy_from_slice(&number.to_le_bytes());
+                    if let Wrote::Failed(reason) = self.send(Message::Ping(payload)).await {
                         break reason;
                     }
                 }

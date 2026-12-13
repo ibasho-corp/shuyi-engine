@@ -4,7 +4,6 @@
 # takes its id off this list. Add no id: a new ticket has its estimate.
 2005
 2028
-2107
 2108
 2110
 2113

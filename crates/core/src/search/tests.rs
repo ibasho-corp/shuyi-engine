@@ -294,7 +294,7 @@ where
     R::Command: Clone,
     G: Fn(&R::Outcome) -> bool,
 {
-    solver.hash = |_| Ok(StateHash(0));
+    solver.store.hash = |_| Ok(StateHash(0));
     Ok(solver
         .step(u32::MAX)?
         .expect("a slice of u32::MAX units answers"))
@@ -594,10 +594,10 @@ fn two_states_with_equal_keys_and_different_turns_are_kept_once() {
     // A keyed solver hashes the key, so the two share a hash; a whole-state
     // solver hashes the state, turn and all.
     let key_hash = state_hash(&walker.search_key());
-    assert_eq!((solver.hash)(&walker), key_hash);
-    assert_eq!((solver.hash)(&child), key_hash);
+    assert_eq!((solver.store.hash)(&walker), key_hash);
+    assert_eq!((solver.store.hash)(&child), key_hash);
     let whole = Solver::new(walker.clone(), ANY, Limits::DEFAULT);
-    assert_eq!((whole.hash)(&child), state_hash(&child));
+    assert_eq!((whole.store.hash)(&child), state_hash(&child));
     assert_ne!(state_hash(&child), key_hash);
     assert_eq!(solver.step(1), Ok(Some(Solve::Exhausted { states: 1 })));
     assert_eq!(solver.states(), 1);
@@ -729,3 +729,5 @@ proptest! {
         }
     }
 }
+
+mod dead_ends;

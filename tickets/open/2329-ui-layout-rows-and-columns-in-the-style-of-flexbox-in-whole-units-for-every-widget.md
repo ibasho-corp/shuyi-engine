@@ -58,9 +58,12 @@ None.
   widget contract (the minimum size a widget needs: a menu's longest
   label and its rows, a text box's lines), used by `Fit`; `layout`
   takes 3230's `Size`.
-- **Either order with 3296:** if 3296 is done, its `TextLabel`
-  implements 3230's `Widget`, its `measure` in pixels, with
-  `shuyi_ui::frame::text::measure` (2334); if not, 3296 does it.
+- **From 3296 (done):** `widgets::TextLabel` (`TextLabel::new(label,
+  style)`, `paint(ctx, buf, rect: PxRect)`) implements 3230's `Widget`
+  here, its `measure` in pixels, with `shuyi_ui::frame::text::measure`
+  (2334) of its label in the player's language: its paint draws the
+  outline and the shadow inside the rect, so `measure`'s rect is what
+  it needs.
 - **Screens use it:** the options screen (`crates/ui/src/screens/`) and
   one other engine screen move to a layout, with their `frame-png`
   snapshots unchanged (or changed on purpose, said in the PR).
@@ -96,8 +99,8 @@ None.
 
 1. Write the layout types and the solver, rows first, then columns,
    then wrap.
-2. Lay out with `Widget::measure` (3230) for the widgets, and for
-   3296's `TextLabel` if it is done.
+2. Lay out with `Widget::measure` (3230) for the widgets, 3296's
+   `TextLabel` among them.
 3. Move the two screens over, keeping their snapshots (and 2353's walk,
    if it is done).
 4. Run the gates.

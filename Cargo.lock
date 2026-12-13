@@ -2412,6 +2412,7 @@ dependencies = [
  "shuyi-app",
  "shuyi-assets",
  "shuyi-core",
+ "shuyi-ecs",
  "shuyi-net",
  "shuyi-platform",
  "shuyi-procgen",
@@ -2541,6 +2542,14 @@ dependencies = [
  "serde_json",
  "shuyi-assets",
  "shuyi-core",
+]
+
+[[package]]
+name = "shuyi-ecs"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "serde",
 ]
 
 [[package]]

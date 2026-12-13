@@ -19,6 +19,7 @@ features = [
     "script",
     "net",
     "procgen",
+    "ecs",
     "system-languages",
     "grid",
     "dialogue",
@@ -46,7 +47,7 @@ workspace = true
 # So is `in-house-sound`, the sound the backend plays through.
 [features]
 default = ["std", "app", "system-languages", "grid", "dialogue", "cinematic", "bots", "in-house-sound"]
-std = ["shuyi-core/std", "shuyi-assets/std", "shuyi-ui/std", "shuyi-platform/std", "shuyi-procgen?/std"]
+std = ["shuyi-core/std", "shuyi-assets/std", "shuyi-ui/std", "shuyi-platform/std", "shuyi-procgen?/std", "shuyi-ecs?/std"]
 app = ["std", "dep:shuyi-app"]
 # `in-house-sound`: the backend plays sound through the engine's own mixer and
 # output (`shuyi-app`'s `in-house-sound`, ADR-0068, ADR-0203), in place of
@@ -100,6 +101,11 @@ net = ["std", "dep:shuyi-net", "shuyi-net/debug", "shuyi-app?/net"]
 # `shuyi-procgen` (ADR-0185): maps made from a seed, noise in integers; a
 # library the rules call, so no `Module`. It builds without `std`.
 procgen = ["dep:shuyi-procgen"]
+# `shuyi-ecs` (ADR-0189): an ECS a stage keeps its things in, beside the
+# default arena; a library the rules call, so no `Module`. It builds
+# without `std`. Off by default (rule 13): it adds about 18 KB to a web
+# build's `.wasm` (ticket 2904's harness), and no crate but itself.
+ecs = ["dep:shuyi-ecs"]
 
 [dependencies]
 shuyi-core = { workspace = true }
@@ -109,6 +115,7 @@ shuyi-platform = { workspace = true }
 shuyi-script = { workspace = true, optional = true }
 shuyi-net = { workspace = true, optional = true }
 shuyi-procgen = { workspace = true, optional = true }
+shuyi-ecs = { workspace = true, optional = true }
 
 # The macroquad backend, on every target with a window. WASI has none, and
 # macroquad's web callbacks there are imports nothing provides: a game's

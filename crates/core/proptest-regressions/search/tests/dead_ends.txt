@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc d15aabbb816093cfcc6526c712c85da2e7e353aa54c364a1a2bedb87fd4252da # shrinks to m = Pusher { walls: Grid { width: 4, height: 5, cells: [true, true, true, true, true, false, false, true, true, false, false, true, true, false, false, true, true, true, true, true] }, at: Pos { x: 1, y: 1 }, boxes: {Pos { x: 1, y: 2 }}, goals: {Pos { x: 2, y: 1 }}, turns: None }, depth = 1
+cc 7f3c7c2bbf14581ac033b1ef33ae525a9e8f979ad53878efd192730c38326858 # shrinks to m = Pusher { walls: Grid { width: 4, height: 3, cells: [true, true, true, true, true, false, false, true, true, true, true, true] }, at: Pos { x: 2, y: 1 }, boxes: {Pos { x: 1, y: 1 }}, goals: {Pos { x: 1, y: 1 }}, turns: None }, depth = 4294967295

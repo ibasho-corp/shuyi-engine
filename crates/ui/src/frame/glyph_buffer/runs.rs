@@ -36,7 +36,8 @@ pub struct TextRun {
     pub style: TextStyle,
     /// Whether some of it isn't shown: lines dropped past
     /// [`TextStyle::max_lines`], or a glyph's sprite clipped by the
-    /// buffer's edge or cut by a later [`fill_rect`](GlyphBuffer::fill_rect)
+    /// buffer's edge or the run's clip
+    /// ([`add_text_in`](GlyphBuffer::add_text_in)), or cut by a later [`fill_rect`](GlyphBuffer::fill_rect)
     /// or [`blit`](GlyphBuffer::blit).
     pub cut: bool,
 }
@@ -104,6 +105,44 @@ impl GlyphBuffer {
         at: (i32, i32),
         style: &TextStyle,
     ) -> Option<TextRunId> {
+        self.add_text_in(face, text, at, style, self.pixel_bounds())
+    }
+
+    /// [`add_text`](Self::add_text), each sprite clipped to `clip` (in
+    /// console pixels) as well as to the buffer: a glyph, an outline or a
+    /// shadow past it is cut at its edge, and the run is
+    /// [cut](TextRun::cut).
+    ///
+    /// ```
+    /// use shuyi_assets::font::{FontTable, Glyph, ProportionalFont};
+    /// use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable};
+    /// use shuyi_ui::frame::text::TextStyle;
+    /// use shuyi_ui::frame::{Cell, GlyphBuffer, Rect, Rgb};
+    ///
+    /// let mut font = ProportionalFont::new(8);
+    /// font.pages = vec!["ui_0.png".into()];
+    /// font.glyphs.insert('1', Glyph::new(0, ImageRect { x: 0, y: 0, w: 4, h: 7 }, 5));
+    /// let images = ImageTable::new([("fonts/ui_0.png", ImageInfo::new(16, 8))].into());
+    /// let mut fonts = FontTable::new();
+    /// let ui = fonts.insert("fonts/ui", font, &images).unwrap();
+    ///
+    /// let black = Rgb::new(0, 0, 0);
+    /// let mut buf = GlyphBuffer::new(10, 4, Cell::new(' ', black, black));
+    /// // The second `1` is cut 2 pixels into it.
+    /// let face = fonts.get(ui).unwrap();
+    /// let clip = Rect::new(0, 0, 7, 32);
+    /// let run = buf.add_text_in(face, "11", (0, 0), &TextStyle::new(ui), clip).unwrap();
+    /// assert!(buf.texts()[run.index()].cut);
+    /// assert_eq!(buf.sprites()[1].clip, Rect::new(5, 0, 2, 7));
+    /// ```
+    pub fn add_text_in(
+        &mut self,
+        face: &Face,
+        text: &str,
+        at: (i32, i32),
+        style: &TextStyle,
+        clip: PxRect,
+    ) -> Option<TextRunId> {
         let placed = layout(face, text, style);
         let id = TextRunId(u32::try_from(self.texts().len()).ok()?);
         let mut passes: Vec<(Paint, (i32, i32))> = Vec::with_capacity(AROUND.len() + 2);
@@ -130,6 +169,11 @@ impl GlyphBuffer {
                 let mut sprite = Sprite::new(page, Rect::from(glyph.rect), dest, style.layer);
                 sprite.paint = paint;
                 sprite.text = Some(id);
+                let Some(within) = dest.intersect(&clip) else {
+                    cut = true;
+                    continue;
+                };
+                sprite.clip = within;
                 match self.add_sprite_clipped(sprite) {
                     Some(clip) => {
                         shown = true;

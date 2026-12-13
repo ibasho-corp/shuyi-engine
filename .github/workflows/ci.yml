@@ -932,9 +932,13 @@ jobs:
           - template: grid
             private: --set private-files=yes --private-url https://github.com/o/demo-assets.git --no-examples
             answers: --no-input --perspective top-down-grid --online none --world-drawing flat --kind tactics --scripting none --targets desktop,web,playdate,steam-deck --id org.example.demo
+            # play.ron's scenarios (ticket 3774): the base's title, and the
+            # grid stage's three.
+            scenarios: 4
           - template: blank
             private: ""
             answers: ""
+            scenarios: 1
     runs-on: ubuntu-latest
     container: ubuntu:24.04
     defaults:
@@ -944,6 +948,7 @@ jobs:
       TEMPLATE: ${{ matrix.template }}
       PRIVATE: ${{ matrix.private }}
       ANSWERS: ${{ matrix.answers }}
+      SCENARIOS: ${{ matrix.scenarios }}
     steps:
       # The image has no git: checkout downloads the commit.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -976,6 +981,12 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets --locked -- -D warnings
           cargo test --workspace --locked
+          # Ticket 3774: every scenario of its play.ron passes, as many as
+          # its parts wrote.
+          cargo shuyi verify
+          cargo shuyi verify --json > verify.json
+          jq -e --argjson n "$SCENARIOS" '.ok and (.result.scenarios | length) == $n and all(.result.scenarios[]; .passed)' verify.json
+          rm verify.json
           cargo shuyi check
           cargo shuyi check --target all
           cargo shuyi check-keys
@@ -1431,7 +1442,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-      - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen --no-default-features --target thumbv7em-none-eabihf --locked
+      - run: cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen -p shuyi-ecs --no-default-features --target thumbv7em-none-eabihf --locked
       # The default engine's kits, each `no_std` too (ADR-0173): the build
       # above has none of them.
       - run: cargo build -p shuyi-core --no-default-features --features bots --target thumbv7em-none-eabihf --locked
@@ -1461,7 +1472,7 @@ jobs:
       - name: The tests without std
         env:
           CARGO_BUILD_WARNINGS: deny
-        run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen --no-default-features --locked --no-fail-fast
+        run: cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast
 
   # The same state on every platform (ADR-0002 §2, ticket 2116). x64 and
   # ARM64 are the `test` job's legs (`macos-latest` is Apple silicon); this
@@ -1496,7 +1507,7 @@ jobs:
         with:
           tool: wasmtime@49.0.3
       - name: The engine's crates' tests on wasm32
-        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -- --nocapture
+        run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture
       - name: Hello, Grid's golden table on wasm32
         run: cargo test --target wasm32-wasip1 --locked --no-fail-fast -p hello-grid --no-default-features --test golden -- --nocapture
       - name: Snake's golden table on wasm32

@@ -67,6 +67,12 @@
                 // 2117: the eight directions of a square grid, the four of `Dir`
                 // and the four diagonals between them; a square has no others.
                 "shuyi_core::Dir8", "shuyi_core::grid::Dir8", "shuyi_core::prelude::Dir8",
+
+                // A dead-end check's answer (ticket 2171): every reachable
+                // state was made and none is a dead end, one was proven, or
+                // a limit cut the search with none proven. A search answers
+                // one of the three; there is no fourth.
+                "shuyi_core::Liveness", "shuyi_core::prelude::Liveness", "shuyi_core::search::Liveness",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.
@@ -446,6 +452,24 @@
             ],
             open: [
                 "shuyi_net::room::testing::DotsSim", "shuyi_net::room::wire::Roster",
+            ],
+        ),
+        "shuyi-ecs": (
+            private: [
+                // An entity's fields are private: only the world's allocator
+                // hands one out, or `Entity::from_bits` reads one back.
+                "shuyi_ecs::Entity",
+                // Filters and fetches named only as types, never built: a
+                // private `PhantomData` field each.
+                "shuyi_ecs::Added", "shuyi_ecs::Changed", "shuyi_ecs::Has", "shuyi_ecs::With",
+                "shuyi_ecs::Without",
+                // Built by their constructors alone (`World::new`,
+                // `Schedule::builder`), over private fields.
+                "shuyi_ecs::World", "shuyi_ecs::Schedule", "shuyi_ecs::ScheduleBuilder",
+                // Lent to a system for one run, or by a query: the crate
+                // builds each over private fields, and no game does.
+                "shuyi_ecs::Query", "shuyi_ecs::Commands", "shuyi_ecs::Res", "shuyi_ecs::ResMut",
+                "shuyi_ecs::Local", "shuyi_ecs::Mut",
             ],
         ),
         "shuyi-procgen": (

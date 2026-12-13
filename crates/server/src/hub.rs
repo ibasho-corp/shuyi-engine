@@ -8,7 +8,9 @@ use std::time::{Duration, Instant};
 use shuyi_net::director::{Director, DirectorStats};
 use shuyi_net::room::wire::Frame;
 use shuyi_net::room::{Outbox, RoomGame};
-use shuyi_net::{Channel, DisconnectReason, NetEvent, NetStats, PeerId, SendError, Transport};
+use shuyi_net::{
+    Channel, DisconnectReason, NetEvent, NetStats, PeerId, RoundTrip, SendError, Transport,
+};
 use tokio::sync::mpsc::error::TrySendError;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::{MissedTickBehavior, interval};
@@ -52,6 +54,9 @@ pub(crate) enum Inbound {
     },
     /// A binary message from a player.
     Message { peer: PeerId, bytes: Vec<u8> },
+    /// A pong answered the player's last ping, this many milliseconds
+    /// after it.
+    RoundTrip { peer: PeerId, millis: u64 },
     /// A player's link ended on its own.
     Gone {
         peer: PeerId,
@@ -77,6 +82,8 @@ pub(crate) struct Links {
     closing: Vec<(Instant, oneshot::Sender<()>)>,
     /// Events made here: cuts and closes, told at the next poll.
     events: Vec<NetEvent>,
+    /// The totals since the start, and each linked player's own counts:
+    /// a player's are forgotten when its link ends.
     stats: NetStats,
     /// Players cut for a full queue.
     pub(crate) cuts: u64,
@@ -114,7 +121,7 @@ impl Links {
 }
 
 impl Transport for Links {
-    fn send(&mut self, peer: PeerId, _channel: Channel, bytes: &[u8]) -> Result<(), SendError> {
+    fn send(&mut self, peer: PeerId, channel: Channel, bytes: &[u8]) -> Result<(), SendError> {
         let Some(link) = self.open.get(&peer) else {
             return Err(SendError::Closed(peer));
         };
@@ -126,12 +133,13 @@ impl Transport for Links {
         };
         match sent {
             Ok(()) => {
-                self.stats.record_sent(bytes.len());
+                self.stats.record_sent(peer, channel, bytes.len());
                 Ok(())
             }
             Err(TrySendError::Full(_)) => {
                 // Dropping the link's kill sender ends its task at once.
                 self.open.remove(&peer);
+                self.stats.forget(peer);
                 self.cuts += 1;
                 self.events.push(NetEvent::Disconnected {
                     peer,
@@ -142,6 +150,7 @@ impl Transport for Links {
             Err(TrySendError::Closed(_)) => {
                 // Its task ended; its `Gone` is on the way, and finds no link.
                 self.open.remove(&peer);
+                self.stats.forget(peer);
                 self.events.push(NetEvent::Disconnected {
                     peer,
                     reason: DisconnectReason::Closed,
@@ -162,7 +171,8 @@ impl Transport for Links {
                 }
                 Inbound::Message { peer, bytes } => {
                     if self.open.contains_key(&peer) {
-                        self.stats.record_received(bytes.len());
+                        self.stats
+                            .record_received(peer, Channel::Reliable, bytes.len());
                         events.push(NetEvent::Message {
                             peer,
                             channel: Channel::Reliable,
@@ -170,8 +180,15 @@ impl Transport for Links {
                         });
                     }
                 }
+                Inbound::RoundTrip { peer, millis } => {
+                    if self.open.contains_key(&peer) {
+                        self.stats
+                            .record_round_trip(peer, RoundTrip::Millis(millis));
+                    }
+                }
                 Inbound::Gone { peer, reason } => {
                     if self.open.remove(&peer).is_some() {
+                        self.stats.forget(peer);
                         events.push(NetEvent::Disconnected { peer, reason });
                     }
                 }
@@ -182,6 +199,7 @@ impl Transport for Links {
 
     fn disconnect(&mut self, peer: PeerId) {
         if let Some(Link { out, kill }) = self.open.remove(&peer) {
+            self.stats.forget(peer);
             // After its frames, in the place kept for it; if it can't be
             // written within the grace, the link is cut.
             if out.try_send(Out::Close).is_ok() {
@@ -195,7 +213,7 @@ impl Transport for Links {
     }
 
     fn stats(&self) -> NetStats {
-        self.stats
+        self.stats.clone()
     }
 }
 
@@ -293,7 +311,7 @@ pub(crate) async fn direct<G: RoomGame + Clone>(
                     director: director.stats(),
                     skipped: clock.skipped,
                     cuts: links.cuts,
-                    bytes_sent: links.stats().bytes_out(),
+                    bytes_sent: links.stats.bytes_out(),
                 };
                 publish.send_replace(snapshot);
                 if clock.count_due(elapsed) {

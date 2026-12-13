@@ -99,8 +99,10 @@ pub mod fuzz;
 pub mod lockstep;
 mod memory;
 pub mod room;
+mod stats;
 mod transport;
 
 pub use faults::Faults;
 pub use memory::{MemoryEndpoint, MemoryNetwork};
-pub use transport::{Channel, DisconnectReason, NetEvent, NetStats, PeerId, SendError, Transport};
+pub use stats::{Counts, NetRates, NetStats, PeerStats, Rate, RoundTrip};
+pub use transport::{Channel, DisconnectReason, NetEvent, PeerId, SendError, Transport};
