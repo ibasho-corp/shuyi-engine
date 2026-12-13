@@ -108,14 +108,12 @@ None (technical).
   with `none` before a round trip. `crates/app/tests/net.rs` checks a
   ping's round trip against a real socket. `hub/tests.rs` covers the
   server's counts by peer and its round trip.
-- About 1,400 counted lines, past the 1,000 a ticket is planned at. A
-  clean split would put the backends' round trips (`shuyi-app`,
-  `shuyi-server`, `shuyi`) in a second PR after `NetStats`, `NetRates` and
-  the channel, but they all landed finished and tested together.
 - Searched the game for `NetStats`, `WsStats` and `net_gizmos`
   (`gh search code --repo ibasho-corp/visions-of-shuyi`): no hits.
 
 Follow-ups: none
+
+Size: 1,516 counted lines, finished and tested before the split was due: the clean split (the backends' round trips in `shuyi-app`, `shuyi-server` and `shuyi`, after `NetStats`, `NetRates` and the channel) was passed while the code was being written, and the last 100 lines are the review's fixes.
 
 Book: `site/content/learn/book/frame-and-skins.md`'s debug-view section names the `net` channel and how a screen samples `NetRates`.
 
