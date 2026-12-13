@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2904", "2003", "2015"]
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
 # 2107 — The shuyi-ecs module
@@ -59,8 +59,9 @@ None.
     `'static` serde type, with no trait and no derive**: there is no
     `#[derive(Component)]` and no macro crate (ADR-0189 §2). A game
     registers each with its name, `world.register::<Pos>("pos")`, and
-    the registration keeps the type's save, load, remap and clone
-    functions (`research/ecs/src/sketches/registry.rs`);
+    the registration asks `Serialize + DeserializeOwned + Clone`, which
+    2179's dump, load and clone use (a component's remap of the ids it
+    names is 2221's `MapIds`);
   - `Query<(&A, &mut B), (With<C>, Without<D>)>`, with `Option<&T>`,
     `Has<T>` and `Entity` in the tuple, iterated with `for_each` (an
     iterator lending `&mut` across two columns needs `unsafe`); `&mut T`
@@ -96,30 +97,8 @@ None.
     filter, or in entity index order when it requires none; a column's
     dense order is a function of the world's spawns, despawns, inserts
     and removes and of nothing else;
-  - a text dump (`World::dump()`, RON) and `World::load` from it, for
-    tests, agents and saves (scenes use it, 2221). The dump holds the
-    allocator (each slot's generation and live bit, and the free
-    stack), the resources by name, **the entities by id, each with its
-    parts by name** (`/entities/12/pos/x` as a JSON Pointer), and each
-    column's dense order as a list of ids, so a loaded world iterates,
-    spawns and hashes as the saved one would. It holds the change
-    ticks too: the world's tick, each component's `added` and
-    `changed`, and each system's last run, which the world keeps by the
-    system's name, so a write a reader hasn't seen yet is still new to
-    it after a load (ADR-0189 §3; no `mark_seen`). `World::load` checks
-    the allocator (each free index below the slots' count, listed once,
-    not live, and every dead slot free) and refuses a broken one with
-    an error, never a panic or two entities on one id. Components are written
-    and read through their serde derives by the name given at
-    registration (ADR-0084 §3, never `core::any::type_name`), with no
-    reflection;
-  - `World::hash()`: `shuyi_core::state_hash` of the dump. Every
-    registered component and resource is in it, with no opt-in per
-    component; a value that must stay out of the state lives outside
-    the world (ADR-0189 §3);
-  - `World: Clone`, through a clone function per registered type, for
-    the pilots' `S: TickSim + Clone` and `EcsRules`' `check` on a clone
-    (2108, ADR-0189 §8);
+  - the world's text dump and its load, its hash and `World: Clone`:
+    split off at the size valve into 2179, which holds their text;
   - no floats in the module's own code (`AGENTS.md` rule 5); a game's
     components may hold `Fx` (2139, done) or integers. The module itself
     needs no `Fx`. Hold it as 2015
@@ -191,33 +170,36 @@ the `tools/layers.ron` entry stay here.
 
 ## Acceptance criteria
 
-- [ ] A system written as `fn step(mut q: Query<(&mut Pos, &Vel)>)` runs
+- [x] A system written as `fn step(mut q: Query<(&mut Pos, &Vel)>)` runs
       from a `Schedule`.
-- [ ] `Added` and `Changed` see exactly the entities changed since the
+- [x] `Added` and `Changed` see exactly the entities changed since the
       system's last run (unit tests per case).
-- [ ] The same spawns, systems and despawns give the same hash in two
-      runs and in the web build (a test in CI's wasm job).
-- [ ] `World::dump` then `World::load` gives an equal world (property
-      test over random worlds).
-- [ ] A cycle in `.after`/`.before` is an error naming both systems.
-- [ ] Two clashing queries in one system are refused when the schedule
+- [ ] ~~The same spawns, systems and despawns give the same hash in two
+      runs and in the web build (a test in CI's wasm job).~~ (not done:
+      moved to 2179)
+- [ ] ~~`World::dump` then `World::load` gives an equal world (property
+      test over random worlds).~~ (not done: moved to 2179)
+- [x] A cycle in `.after`/`.before` is an error naming both systems.
+- [x] Two clashing queries in one system are refused when the schedule
       is built, and the error names both queries' types.
-- [ ] A world loaded from its dump iterates, spawns the next entity
+- [ ] ~~A world loaded from its dump iterates, spawns the next entity
       and hashes as the saved world does (the raw hash, not only the
-      entities).
-- [ ] A write by a system that runs after its reader, saved before the
+      entities).~~ (not done: moved to 2179)
+- [ ] ~~A write by a system that runs after its reader, saved before the
       reader's next run, is still `Changed` to that reader after a
-      load; a spawn between two runs is `Added` to every system,
-      the last one included; a system's own deferred spawn is `Added`
-      to it on its next run.
-- [ ] `World::load` refuses an allocator with a free index out of
-      range, listed twice or live, with an error and no panic.
-- [ ] The crate depends on nothing outside the workspace but `serde`.
-- [ ] The crate builds for `thumbv7em-none-eabihf`.
-- [ ] `cargo xtask check-layers` passes with the new crates' entries.
-- [ ] `cargo xtask check-modules` passes with `shuyi-ecs`'s metadata,
+      load.~~ (not done: moved to 2179)
+- [x] A spawn between two runs is `Added` to every system, the last one
+      included; a system's own deferred spawn is `Added` to it on its
+      next run.
+- [ ] ~~`World::load` refuses an allocator with a free index out of
+      range, listed twice or live, with an error and no panic.~~ (not
+      done: moved to 2179)
+- [x] The crate depends on nothing outside the workspace but `serde`.
+- [x] The crate builds for `thumbv7em-none-eabihf`.
+- [x] `cargo xtask check-layers` passes with the new crates' entries.
+- [x] `cargo xtask check-modules` passes with `shuyi-ecs`'s metadata,
       its concern and answer, its catalog row and the `ecs` feature.
-- [ ] All gates in the `run-gates` skill pass, mutation testing in CI
+- [x] All gates in the `run-gates` skill pass, mutation testing in CI
       included.
 
 ## Tests required
@@ -225,13 +207,126 @@ the `tools/layers.ron` entry stay here.
 - Unit: each query filter; each command; change ticks and their
   wrap-around; schedule order; the access check; the iteration order
   rule after despawns and respawns.
-- Property: dump and load round trip; despawn then spawn never reuses a
-  live id; hashes equal across two runs of random command lists.
-
-## Progress
-
-- Steps 2–3: `crates/ecs` written (store, queries, access check, resources, `Local`, ticks, commands, schedule), 37 unit tests and 2 property tests pass, clippy clean. Split at the valve: step 4's dump, load, hash and `Clone` go to 2179. Next: module metadata, `tools/layers.ron`, the `ecs` feature, the catalog.
+- Property: despawn then spawn never reuses a live id (the dump and
+  load round trip and the hashes of two runs moved to 2179).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done on 2026-12-12.
+
+**What was built.** `crates/ecs` (`shuyi-ecs`), `no_std` with `alloc`,
+no `unsafe`, `serde` its one dependency:
+
+- `Entity` (one `u64`: the generation high, the slot low) and one
+  allocator, the last freed slot reused first at its next generation;
+- one sparse set per registered type, in registration order, found by a
+  `BTreeMap<TypeId, usize>`; `World::register::<T>("name")` and
+  `register_resource`, a component being any `Serialize +
+  DeserializeOwned + Clone + 'static` type, with no trait and no derive;
+- `Query<Q, F>` over `&T`, `&mut T` (a `Mut<T>` stamping only on
+  `DerefMut`), `Option<&T>`, `Has<T>`, `Entity` and tuples, filtered by
+  `With`, `Without`, `Added`, `Changed` and tuples; `for_each`, `get`,
+  `get_many_mut` for pairs, `count`; the iteration order rule in
+  `Query`'s doc;
+- `Res`, `ResMut`, `Local<T>`, `Commands` (spawn, despawn, insert,
+  remove and a closure, applied in queue order after the system);
+- change ticks per system run, the commands' own tick after it, each
+  system's last run kept in the world by its name, and ticks compared by
+  age and clamped every 518,400,000 ticks, so the wrap is safe;
+- systems as plain functions (the `&mut F` trick) and closures, with
+  `Schedule::builder().add(..).after(..).before(..).build()`, which
+  refuses a loop (naming its systems), two parameters of one system that
+  clash on a column or a resource (naming both types, paths cut:
+  `Query<&mut A, With<B>>`), an unknown name and a duplicate.
+
+Tests: 37 unit tests (each fetch and filter, each command, the order
+rule after despawns and respawns, the ticks and their wrap and clamp,
+the schedule's order and errors, the access check) and 2 property tests
+(`tests/ids.rs`: no spawn reuses a live or a despawned id; a deferred
+spawn gets the id it reserved), plus the doc examples. The crate builds
+for `thumbv7em-none-eabihf` and its tests pass without `std`.
+
+The module joins the catalog: `docs/modules.ron`'s new concern `state`
+(*Game state*: `plain` by default, ready; `ecs` by `shuyi-ecs`,
+planned), its section and row in `docs/modules.md`, the crate's README
+in ADR-0009 §4's order, the `ecs` feature of `shuyi` (`shuyi::ecs`), its
+`tools/layers.ron` entry (no engine crate yet; `serde`; no devices, no
+floats), the float ban in `lib.rs`, and the crate in the API gate, the
+no-std check, the gates' and CI's `no_std` and wasm32 test lines, the
+tutorial's locks and the compile budget (230 crates).
+
+**Deviations.**
+
+- **Split at the valve:** the world's dump, its load, its hash and
+  `World: Clone` (step 4's first half, with four acceptance criteria and
+  two property tests) moved to 2179, written with what this ticket left
+  for them. 2108 and 2221, which need them, now wait for 2179 too.
+- **Registration keeps no function pointers yet:** the column and the
+  resource behind their traits are generic over the type, so 2179 adds
+  save, load and clone as trait methods; `register` already asks the
+  bounds they need. A component's remap is 2221's (`MapIds` doesn't
+  exist yet).
+- **A slot at its last generation is retired**, never reused, as
+  `shuyi_core::Arena` does, so a stale id is never live again even past
+  2<sup>32</sup> despawns of one slot (the ticket said only "its
+  generation bumped").
+- **A deferred spawn's id is the one a spawn would have had when its
+  system started:** a despawn queued earlier in the same run frees no
+  slot for it, and the next run's spawns reuse those slots. The harness
+  handed the id out when the command was applied.
+- **A system that never ran sees everything as new** (its last run is
+  none), rather than Bevy's "older than the oldest age".
+- **The schedule is built by a builder** (`Schedule::builder()` …
+  `.build()?`), `.after` and `.before` ordering the system added last.
+  Each system runs in the order added, once the systems it runs after
+  have; a loop is an error listing its systems in the order they would
+  run.
+- **The new concern is asked by `shuyi new`:** its answers `plain` and
+  `ecs` (planned) are two to pick between, so the wizard asks "Where
+  does the game keep its things?", `--state` answers it, and a new
+  game's `shuyi.ron` holds `state: "plain"` (the templates' plans golden
+  moved with it).
+- **No engine crate in `shuyi-ecs`'s layers entry:** nothing uses
+  `shuyi-core` until 2179's hash; 2179 adds `shuyi-core` and
+  `shuyi-assets` with why.
+- **The module's skill** (ADR-0009 §4) had no ticket: it joined 2108's
+  scope, with the example the skill points at.
+- The ticket was older than 7 days; its names were checked against
+  `main` (2170's `Id<T>` encoding, `state_hash`, 3005's gate, 2015's
+  layers, 2003's metadata) and still held.
+
+Follow-ups: 2179
+
+Size: 3,363 counted lines, not split further: the store, the queries,
+the access check, the change ticks, the commands and the schedule are
+one API whose parts test each other (a system needs queries and the
+schedule's ticks; the access check needs systems), and they were
+finished and tested past the split point; the part that could wait,
+the dump, moved to 2179.
+
+Behaviour: shuyi-cli: `shuyi new` asks one more question, "Where does
+the game keep its things?" (answered by `--state`, default `plain`), and
+writes `state` into a new game's `shuyi.ron`; `shuyi modules` lists the
+*Game state* concern and `shuyi-ecs`.
+
+Book: none, the book's chapter on the ECS is 2108's, with its example;
+until then the module is `planned` in the catalog.
+
+Skills: none, the module's skill `skills/shuyi-ecs` is 2108's, written
+with the example it points at; no other skill names an ECS.
+
+Templates: none, the template format and the composer are as they
+were: a test's list of the questions `shuyi new` asks gained `state`.
+
+No break: `shuyi-ecs` is a new crate, and `shuyi` gains a feature
+(`gh search code --repo ibasho-corp/visions-of-shuyi` for `shuyi-ecs`
+and `modules.ron` finds nothing: the game builds no ECS and runs no
+`shuyi new`).
+
+Coordinated: told the 10 sessions `tickets peers` listed before the first
+edit. 2171 (#901), 2415 and 2334: each adds to `tools/exhaustive.ron`, in other
+crates' blocks than any `shuyi-ecs` one, so whoever lands second merges
+`main` and keeps both. 3475: both write `crates/cli/src/contract/flags.rs`
+and `docs/contract.md` (2107 one `--state` line each), whoever lands
+second keeps both. 3369 (#897) writes `.cargo/mutants.toml`, which 2107
+doesn't touch.

@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["2107"]
+blocked_by: ["2107", "2179"]
 nick_input: none
 completed:
 ---
@@ -14,6 +14,16 @@ completed:
 # 2108 — An ECS stage in a game
 
 ## Context
+
+**From 2107 (done):** `crates/ecs` holds the store, the queries, the
+access check when a schedule is built, resources, `Local<T>`, the change
+ticks (each system's last run kept in the world by its name), `Commands`
+with ids reserved as they are queued, and a `Schedule` built by
+`Schedule::builder()` with `.after` and `.before`. A system's parameters
+say what they borrow (`access::Access`, a hidden part of `Param`), which
+the parallel schedule reads to find the systems that may run at once.
+2107 split off the world's dump, load, hash and `World: Clone` into
+2179, which this ticket now waits for too.
 
 2107 builds `shuyi-ecs`. This ticket puts it in a game: the state
 changes only through commands (turn games) or inputs per step (tick
@@ -43,10 +53,10 @@ None.
 - **Turn games:** an `EcsRules` adapter in `shuyi-ecs` (behind its
   `ui` feature, depending on `shuyi-core`'s turn types) that applies a
   command by inserting it as a resource and running a schedule, and
-  whose `check` runs it on a clone of the world (2107's `World:
+  whose `check` runs it on a clone of the world (2179's `World:
   Clone`). History
   and undo (`shuyi_core::history`) work on the world's dump or on a
-  diff, whichever 2107's dump makes cheaper (measure).
+  diff, whichever 2179's dump makes cheaper (measure).
 - **Tick games. From 2137 (done):** an `EcsTickSim`, implementing
   `shuyi_core::tick::TickSim`, holding a `World` and a `Schedule`. Each
   `step`, as ADR-0189 §8 lists it:
@@ -69,7 +79,7 @@ None.
      see only that step.
 
   `hash` is `World::hash()` without the `TickInput` (the record's, not
-  the state's). `World` is `Clone` (2107), so the pilots' search
+  the state's). `World` is `Clone` (2179), so the pilots' search
   (`S: TickSim + Clone`, `crates/core/src/bots/tick.rs`), `TickRecord`
   and `replay`, and `TickDriver`'s rewind work on an ECS game
   unchanged; a test runs a pilot on a small tick world.
@@ -136,9 +146,14 @@ None.
   **Either order with 2168:** if 2168 is done, the chapter says where
   its transform pass runs in a step, with a snippet; if not, nothing to
   do (2168 adds that paragraph).
+- **The module's skill**, `skills/shuyi-ecs/SKILL.md` (ADR-0009 §4,
+  ADR-0189 §1), which a game gets when it turns `ecs` on: registering
+  components and resources by name, systems as functions, the
+  iteration order rule, the access check's refusal and how to split a
+  system, and what differs from Bevy. 2107 found no ticket writing it.
 - **The catalog:** with the example passing CI, set `shuyi-ecs`'s
   answer in `docs/modules.ron` and its row in `docs/modules.md` to
-  `ready` (2107 adds both as `planned`).
+  `ready` (2107 added both as `planned`).
 
 **Out (do not do):**
 - messages from 2154 collected as a command's or a step's events.

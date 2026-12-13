@@ -59,9 +59,9 @@
 //! # Ok::<(), shuyi_ecs::ScheduleError>(())
 //! ```
 //!
-//! The world's text dump, its load and its hash, and `World: Clone`, come
-//! with ticket 2179; running a schedule in a stage and the parallel
-//! schedule with 2108.
+//! The world's text dump, its load and its hash, `World: Clone`, a
+//! schedule run in a stage and the parallel schedule are to come
+//! (`crates/ecs/README.md`).
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
