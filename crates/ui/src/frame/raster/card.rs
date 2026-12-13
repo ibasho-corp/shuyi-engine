@@ -27,6 +27,9 @@
 //! - two key caps: a box under each, the name's glyph moved
 //!   off the grid and bold, one drawn from the atlas's bold face
 //!   and one, which the face lacks, struck twice;
+//! - a text run (ADR-0178 §6) in the atlas's own font, placed in pixels
+//!   off the cell grid, with an outline and a shadow, and a glyph the
+//!   font lacks (its fallback);
 //! - a backdrop at zoom 2, its scene offset by half a scene pixel, with
 //!   a painted picture of its own;
 //! - the debug view's gizmos (ADR-0085) over everything: lines into all
@@ -47,7 +50,9 @@ use alloc::collections::BTreeMap;
 use alloc::format;
 use alloc::rc::Rc;
 
-use shuyi_assets::font::{CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, InkBox};
+use shuyi_assets::font::{
+    CellWidths, FALLBACK_GLYPH, FontAtlasDef, FontInk, FontTable, InkBox,
+};
 use shuyi_assets::image::{ImageId, ImageInfo, ImageTable};
 use shuyi_assets::lighting::Light;
 
@@ -59,6 +64,7 @@ use crate::frame::glyph_buffer::{
 };
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
 use crate::frame::painted::{Painted, PaintedId, PaintedSprite};
+use crate::frame::text::{Shadow, TextStyle};
 use crate::text::StyledText;
 
 /// The card's size in cells (8 × 16 pixels each): 256 × 192 pixels.
@@ -68,6 +74,14 @@ pub const ROWS: u16 = 12;
 
 /// The test card's path in [`RenderCard::table`].
 pub const TEST_CARD_PATH: &str = "card/test_card.png";
+/// The font atlas's path in [`RenderCard::table`]: its picture is in
+/// [`RenderCard::images`] too, for the text run drawn in it.
+pub const FONT_ATLAS_PATH: &str = "card/font_atlas.png";
+/// The text run's font, the atlas as a text font
+/// ([`FontTable::insert_cells`]).
+pub const CELLS_FONT: &str = "card/cells";
+/// The text run's text: the atlas's glyphs, a space and one it lacks.
+pub const RUN_TEXT: &str = "#o -|Z";
 /// The path of the picture that is missing: in [`RenderCard::table`], not
 /// in [`RenderCard::images`].
 pub const MISSING_PATH: &str = "card/missing.png";
@@ -125,9 +139,10 @@ pub struct RenderCard {
     pub atlas: FontAtlasDef,
     /// The atlas's picture.
     pub atlas_image: Image,
-    /// The pictures' table: the test card and the missing picture.
+    /// The pictures' table: the test card, the font atlas and the
+    /// missing picture.
     pub table: ImageTable,
-    /// The pictures there are: the test card alone.
+    /// The pictures there are: the test card and the font atlas.
     pub images: BTreeMap<ImageId, Image>,
     /// The console's background.
     pub clear: Rgb,
@@ -156,10 +171,11 @@ pub fn build() -> RenderCard {
             MISSING_PATH,
             ImageInfo::new(test_card::SIZE, test_card::SIZE),
         ),
+        (FONT_ATLAS_PATH, ImageInfo::new(ATLAS_SIZE.0, ATLAS_SIZE.1)),
     ]));
     let ids = table.id(TEST_CARD_PATH).zip(table.id(MISSING_PATH));
-    let Some((card, missing)) = ids else {
-        unreachable!("the table names both pictures");
+    let Some(((card, missing), cells)) = ids.zip(table.id(FONT_ATLAS_PATH)) else {
+        unreachable!("the table names the three pictures");
     };
     let (atlas, atlas_image) = atlas();
     let card_image = Image {
@@ -168,10 +184,10 @@ pub fn build() -> RenderCard {
         rgba: test_card::pixels(),
     };
     RenderCard {
-        buffer: frame(card, missing),
+        buffer: frame(card, missing, cells),
+        images: BTreeMap::from([(card, card_image), (cells, atlas_image.clone())]),
         atlas,
         atlas_image,
-        images: BTreeMap::from([(card, card_image)]),
         table,
         clear: CLEAR,
     }
@@ -212,6 +228,7 @@ pub fn build_half() -> RenderCard {
 /// twice, is a column wider.
 fn atlas() -> (FontAtlasDef, Image) {
     const CELL: (u32, u32) = (8, 16);
+    debug_assert_eq!(ATLAS_SIZE, (CELL.0 * 9, CELL.1));
     let order = [' ', '#', 'o', '-', '|', FALLBACK_GLYPH];
     let glyphs: BTreeMap<char, u32> = order.iter().copied().zip(0..).collect();
     let narrow = u32::try_from(order.len()).unwrap_or(0);
@@ -269,9 +286,12 @@ fn atlas() -> (FontAtlasDef, Image) {
     )
 }
 
+/// The atlas's picture's size: nine cells of 8 × 16 ([`atlas`]).
+const ATLAS_SIZE: (u32, u32) = (72, 16);
+
 /// The card's frame, its sprites showing `card`, but one showing
-/// `missing`.
-fn frame(card: ImageId, missing: ImageId) -> GlyphBuffer {
+/// `missing`, and its text run's the atlas's picture `font_page`.
+fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     let mut buf = GlyphBuffer::new(COLUMNS, ROWS, Cell::new(' ', FOREGROUNDS[0], CLEAR))
         .with_widths(CellWidths::of(&atlas().0));
     cells(&mut buf);
@@ -281,6 +301,7 @@ fn frame(card: ImageId, missing: ImageId) -> GlyphBuffer {
     sorted(&mut buf, card);
     painted(&mut buf);
     atlas_sprites(&mut buf);
+    text_run(&mut buf, font_page);
     backdrop(&mut buf, card);
     gizmos(&mut buf);
     buf
@@ -604,6 +625,24 @@ fn atlas_sprites(buf: &mut GlyphBuffer) {
             buf.add_painted(sprite);
         }
     }
+}
+
+/// The text run (ADR-0178 §6): [`RUN_TEXT`] in the atlas as a text font
+/// ([`FontTable::insert_cells`], its picture `cells`), from (66, 158)
+/// beside the atlas's sprites, off the cell grid, gold with a black
+/// outline and a red shadow 2 pixels right and 1 down. Its `Z`, which the
+/// atlas lacks, is the fallback glyph.
+fn text_run(buf: &mut GlyphBuffer, cells: ImageId) {
+    let mut fonts = FontTable::new();
+    let font = fonts.insert_cells(CELLS_FONT, &atlas().0, cells);
+    let mut style = TextStyle::new(font);
+    style.color = Some(FOREGROUNDS[1]);
+    style.outline = Some(FOREGROUNDS[4]);
+    style.shadow = Some(Shadow::new(BACKGROUNDS[1], 2, 1));
+    let Some(face) = fonts.get(font) else {
+        unreachable!("the table holds the font it gave");
+    };
+    buf.add_text(face, RUN_TEXT, (66, 158), &style);
 }
 
 /// The backdrop: a scene of 6 × 5 cells, zoom 2, behind cells 21 to 30

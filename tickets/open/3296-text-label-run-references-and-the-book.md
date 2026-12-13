@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2334"]
 nick_input: none
 completed:
@@ -47,10 +47,14 @@ None.
   `TextLabel::new(label, style)`), with `paint(&self, ctx, buf, rect:
   PxRect) -> Option<TextRunId>`: the label in the player's language
   (`Ctx::label`) at the rect's top-left, `max_width` the rect's width and
-  `max_lines` as many lines as fit its height, its sprites clipped to the
-  rect: a glyph wider than the rect, which `max_width` still places, is
-  cut at its edge (`add_text` clips only to the buffer today, so this
-  needs a clip rectangle for a run), and the run is `cut`. The face is
+  `max_lines` as many lines as fit its height (each the style's own if
+  smaller), its sprites clipped to the rect: a glyph wider than the rect,
+  which `max_width` still places, is cut at its edge
+  (`GlyphBuffer::add_text_in`, `add_text` with a clip rectangle; settled
+  by agent: `add_text` clips only to the buffer), and the run is `cut`.
+  An outline and a shadow are drawn inside the rect too: the glyphs' box
+  is the rect less what they reach past it, as `measure` counts it
+  (settled by agent: otherwise every outlined label would be cut). The face is
   `ctx.game.fonts().get(style.font)`; a font the table lacks draws
   nothing. **Either order with 2329:** if 2329 is done, `TextLabel`
   implements 3230's `Widget` contract, its `measure` in pixels, with
