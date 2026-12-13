@@ -155,8 +155,10 @@ the messages the faults lost (`dropped`) and sent twice (`duplicated`).
 
 To put a tick game in a room, implement `room::RoomGame` for it: its
 `TickSim`, its seats (at most 8), its steps a second, its longest round
-and its pause between rounds, and its bot, a pure function of the sim
-and the room's rng. A host steps the room at the game's rate and sends
+and its pause between rounds, its number of actions (`ACTIONS`, 16 if
+it doesn't say; the room drops any other id from a seat's input, and
+repeats, before it steps and sends it), and its bot, a pure function of
+the sim and the room's rng. A host steps the room at the game's rate and sends
 each frame it writes to its peer on the `Reliable` channel:
 
 ```rust
