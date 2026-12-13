@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3785 — Long MCP tools show progress and time
@@ -84,13 +84,13 @@ None.
 
 - [ ] A cold `start` as a task shows a changing `statusMessage` with
       units built and elapsed time.
-- [ ] A call with a `progressToken` gets progress notifications.
-- [ ] `StartOutput` has `build_seconds` and cold or warm.
-- [ ] `playtest` stops at `time` with its results so far.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A call with a `progressToken` gets progress notifications.
+- [x] `StartOutput` has `build_seconds` and cold or warm.
+- [x] `playtest` stops at `time` with its results so far.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -150,7 +150,7 @@ Deviations:
   leaves cancel out, but a call that no longer blocks the server would
   otherwise be one nothing could stop; task cancel is unchanged.
 
-Size: {SIZE} counted lines, not split: the parts read one shape, the
+Size: 1,707 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written
