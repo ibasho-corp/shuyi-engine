@@ -1579,10 +1579,14 @@ fn check_game_adopter(ticket: &Ticket) -> Option<String> {
 
 fn list_dir(dir: &Path) -> Result<Vec<String>, String> {
     let entries = fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    Ok(entries
-        .filter_map(Result::ok)
-        .filter_map(|e| e.file_name().into_string().ok())
-        .collect())
+    // An entry that can't be read leaves the listing incomplete: the folder
+    // is unread, never read as lacking that ticket.
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|e| format!("{}: {e}", dir.display()))?;
+        names.extend(entry.file_name().into_string().ok());
+    }
+    Ok(names)
 }
 
 /// One folder's file names through `gh api` (the contents API lists up to

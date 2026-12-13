@@ -120,14 +120,16 @@ pub fn run(root: &Path) -> Vec<String> {
             "{NO_FOLDER}: ADR-0187's crate is Shuyi Crew's, in its own repository (ADR-0210)"
         ));
     }
-    // The whole tree's manifests: a folder it couldn't read outside the
-    // shipped ones (which their walks report) is no manifest of the
-    // workspace's, and stops nothing.
+    // The whole tree's manifests. A folder it couldn't read outside the
+    // shipped ones (which their walks report), or a manifest it couldn't
+    // read outside the workspace's members and the templates, stops
+    // nothing: it is none of the workspace's.
     let mut manifests = files_under(root, Scope::Tree, &[]);
     manifests.unread.clear();
-    manifests
-        .files
-        .retain(|f| f.file_name().is_some_and(|n| n == "Cargo.toml"));
+    manifests.files.retain(|f| {
+        f.file_name().is_some_and(|n| n == "Cargo.toml")
+            && (fs::read(f).is_ok() || in_workspace(&shown(root, f)))
+    });
     for (file, text) in texts(manifests, &mut errors) {
         for (i, line) in text.lines().enumerate() {
             for name in NO_PACKAGE.iter().filter(|n| has_word(line, n)) {
@@ -395,6 +397,17 @@ fn has_word(line: &str, word: &str) -> bool {
     })
 }
 
+/// The folders whose manifests are the workspace's members' (the root's
+/// `members`) or ship (`templates/`): one of them that can't be read fails
+/// the guard; any other is no manifest of the engine's.
+const MEMBER_FOLDERS: &[&str] = &["crates/", "examples/", "site/snippets/", "templates/"];
+
+/// Whether manifest `path` (from the root, with `/`) is the root's or in
+/// [`MEMBER_FOLDERS`].
+fn in_workspace(path: &str) -> bool {
+    path == "Cargo.toml" || MEMBER_FOLDERS.iter().any(|folder| path.starts_with(folder))
+}
+
 /// Which folders a walk enters.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Scope {
@@ -474,11 +487,21 @@ fn walk(
             continue;
         }
         let name = entry.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        let linked = kind.is_symlink() && entry.is_dir();
-        if linked && scope == Scope::Tree {
+        // What is there, a link followed, as `shuyi-embed` reads it: a link
+        // to nothing ships nothing, and neither does a FIFO, a socket or a
+        // device, which a read could block on.
+        let meta = match fs::metadata(&entry) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                found.unread.push((entry, e.to_string()));
+                continue;
+            }
+        };
+        if kind.is_symlink() && meta.is_dir() && scope == Scope::Tree {
             continue;
         }
-        if kind.is_dir() || linked {
+        if meta.is_dir() {
             let skip = match scope {
                 Scope::Embedded => false,
                 Scope::Source => {
@@ -491,7 +514,7 @@ fn walk(
             if !skip {
                 walk(&entry, scope, pruned, seen, found);
             }
-        } else {
+        } else if meta.is_file() {
             found.files.push(entry);
         }
     }
@@ -796,10 +819,11 @@ mod tests {
         )
         .unwrap();
         let private = tree.0.join("templates/grid/private");
+        let before = fs::metadata(&private).unwrap().permissions();
         fs::set_permissions(&private, fs::Permissions::from_mode(0o000)).unwrap();
         let readable_anyway = fs::read_dir(&private).is_ok();
         let found = run(&tree.0);
-        fs::set_permissions(&private, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::set_permissions(&private, before).unwrap();
         if readable_anyway {
             // Running as root, which reads every folder: the mention fails.
             assert_eq!(found.len(), 1, "{found:?}");
@@ -843,6 +867,32 @@ mod tests {
             found[2].starts_with("skills/a/node_modules/x.md:1: "),
             "{found:?}"
         );
+    }
+
+    /// What `shuyi-embed` leaves out ships nothing: a link to nothing and
+    /// a FIFO in an embedded folder pass, and the FIFO is never opened.
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_link_or_a_fifo_ships_nothing_and_passes() {
+        let tree = Tree::new("special", &[("templates/shuyi-default/README.md", "x\n")]);
+        let folder = tree.0.join("templates/shuyi-default");
+        std::os::unix::fs::symlink("gone", folder.join("dangling")).unwrap();
+        let made = std::process::Command::new("mkfifo")
+            .arg(folder.join("notify"))
+            .status();
+        assert!(made.is_ok_and(|s| s.success()), "mkfifo");
+        assert_eq!(run(&tree.0), Vec::<String>::new());
+    }
+
+    /// A manifest the workspace's members don't hold is none of the
+    /// engine's: one that can't be read there stops nothing.
+    #[test]
+    fn only_a_members_manifest_must_be_readable() {
+        assert!(in_workspace("Cargo.toml"));
+        assert!(in_workspace("crates/xtask/Cargo.toml"));
+        assert!(in_workspace("templates/shuyi-default/Cargo.toml"));
+        assert!(!in_workspace("research/ecs/Cargo.toml"));
+        assert!(!in_workspace("scratch/Cargo.toml"));
     }
 
     #[test]
