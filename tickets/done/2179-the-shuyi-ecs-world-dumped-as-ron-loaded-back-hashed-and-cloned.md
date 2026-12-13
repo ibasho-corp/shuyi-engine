@@ -201,7 +201,7 @@ Deviations:
   `LoadError` into an unwind; a test in `tests/unwind.rs`).
 - **Not split at `World: Clone`:** see `Size:` below.
 
-Size: 1,785 counted lines, the split point's `World: Clone` is about 60 lines of the 1,215 of code, finished and tested; moving it to a ticket of its own wouldn't bring the PR under 1,500. The rest is the dump, the load and the hash, which need the value tree together.
+Size: 1,989 counted lines, the split point's `World: Clone` is about 60 lines of the 1,284 of code, finished and tested; moving it to a ticket of its own wouldn't bring the PR under 1,500. The rest is the dump, the load and the hash, which need the value tree together.
 
 Follow-ups: 3821
 
