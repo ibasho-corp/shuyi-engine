@@ -68,14 +68,12 @@ None.
   `map_version: u64`.
 - **Moves between cells:** 8 directions, straight cost 10 and diagonal
   14, times the terrain cost. A diagonal is allowed only when both
-  straight neighbours are open (no cutting corners). **Either order
-  with 2117:** if 2117 is done, run the portal-graph A* and the per-sector Dijkstra through its generic `shuyi_core::path::search`, take the eight directions, the step
+  straight neighbours are open (no cutting corners). **From 2117
+  (done):** run the portal-graph A* and the per-sector Dijkstra through its generic `shuyi_core::path::search`, take the eight directions, the step
   costs and the corner rule from `shuyi_core` (`Dir8`,
   `Topology::Square8(Diagonals::OCTILE)`, `Topology::steps` and
   `step_weight`), and use `Topology::distance` as `route`'s octile
-  heuristic, rather than writing them again in `shuyi_rts::paths`. If
-  not, write them here, and 2117 moves them onto `shuyi_core` when it
-  lands (its clause says so).
+  heuristic, rather than writing them again in `shuyi_rts::paths`.
 - **Sectors and portals:**
   - sectors of 16 × 16 cells by default (a setting);
   - along each border between two sectors, each longest run of cells

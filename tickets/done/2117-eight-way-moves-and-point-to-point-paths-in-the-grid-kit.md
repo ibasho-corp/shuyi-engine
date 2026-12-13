@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-12
 ---
 
 # 2117 — Eight-way moves and point-to-point paths in the grid kit
@@ -139,12 +139,18 @@ None.
     `straight × (hi − lo) + min(diagonal, 2 × straight) × lo`, where
     `lo` and `hi` are the smaller and larger of `|dx|` and `|dy|`: that
     is Chebyshev with `KING` and octile with `OCTILE`. It saturates.
+    Where `diagonal < straight`, two diagonals zig-zag past a straight
+    step, so `straight` there is `min(straight, diagonal)`: still the
+    formula above whenever `diagonal ≥ straight`, and never more than a
+    path's cost otherwise (settled by agent, found by the lower-bound
+    property test with weights 7 and 1);
 - **The searches take a topology** (`crates/core/src/path.rs`):
   - `reachable_on(topology, width, height, start, budget, cost) ->
     Reach` and `flow_field_on(topology, width, height, goals, cost) ->
     Grid<Option<u32>>`. `reachable` and `flow_field` call them with
     `Topology::Square4` and keep their signatures;
-  - the private `search` takes the topology and walks `Topology::steps`
+  - the private `search` (renamed `dijkstra`, as `search` is now the
+    generic A*) takes the topology and walks `Topology::steps`
     instead of `Dir::ALL`, with `open` as "in bounds and `enter` answers
     `Some`". A step costs its weight times what it costs today
     (`leave(a) + enter(b)`), checked: a cost past `u32::MAX` is no step,
@@ -172,7 +178,8 @@ None.
     game whose tiles cost less than its `least_cost` still gets a valid
     path, but maybe not the cheapest; the docs say so;
   - deterministic: the queue is ordered by `(f, h, y, x)`, smallest
-    first, where `f = g + h` and both `h` and `f` saturate; a tile's
+    first, where `f = g + h`, `h` saturates at `u32::MAX` and `f` is
+    counted in `u64`, so it never overflows; a tile's
     predecessor changes only for a strictly cheaper `g`; each tile is
     expanded once. With `least_cost` at most every tile's cost the
     heuristic is consistent, so an expanded tile's cost is final. These
@@ -298,37 +305,37 @@ their tests) moves to a follow-up ticket of the same milestone (the
 
 ## Acceptance criteria
 
-- [ ] Every existing test in `crates/core` passes unchanged, and
+- [x] Every existing test in `crates/core` passes unchanged, and
       `reachable` and `flow_field` are `reachable_on` and
       `flow_field_on` with `Topology::Square4`.
-- [ ] The costs of `reachable_on` and `flow_field_on` equal
+- [x] The costs of `reachable_on` and `flow_field_on` equal
       `brute_reach_on` and `brute_flow_on` for `Square4`, and for
       `Square8` with each `Corners` rule and both `OCTILE` and `KING`
       (property test).
-- [ ] With `Corners::BothOpen`, no path cuts a corner: both straight
+- [x] With `Corners::BothOpen`, no path cuts a corner: both straight
       tiles beside every diagonal step of a `path_to` or `find_path`
       result are open (property test).
-- [ ] `find_path`'s cost equals `reachable_on(…, u32::MAX, …).cost(to)`
+- [x] `find_path`'s cost equals `reachable_on(…, u32::MAX, …).cost(to)`
       whenever `least_cost` is at most every tile's cost, in both
       topologies, and its tiles are steps of the topology whose costs
       add up to its `cost` (property test).
-- [ ] With `partial` on and the goal out of reach, the path ends on a
+- [x] With `partial` on and the goal out of reach, the path ends on a
       reachable tile with `reached: false`, and no reachable tile is
       nearer the goal by `topology.distance`. With the goal in reach,
       `partial` changes nothing and `reached` is `true` (property test
       against `reachable_on`).
-- [ ] The ties of a hand-made open room come out in the documented
+- [x] The ties of a hand-made open room come out in the documented
       order, and the same call gives the same path twice.
-- [ ] On an open 100 × 100 map, in both topologies, `find_path` from
+- [x] On an open 100 × 100 map, in both topologies, `find_path` from
       corner to corner asks the cost function about fewer distinct
       tiles than `reachable_on` does (a cost function that records the
       tiles it is asked about).
-- [ ] `step_weight` agrees with `steps` for every pair of tiles within
+- [x] `step_weight` agrees with `steps` for every pair of tiles within
       two steps of each other, and `distance` is never more than the
       cheapest path's cost when every tile costs 1 (property tests).
-- [ ] `shuyi-core` still builds for `thumbv7em-none-eabihf`, and has no
+- [x] `shuyi-core` still builds for `thumbv7em-none-eabihf`, and has no
       float in the new code (2015's float ban passes).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -342,15 +349,78 @@ their tests) moves to a follow-up ticket of the same milestone (the
   `path/tests.rs`.
 - Doc test: the eight-way `find_path` in the module docs.
 
-## Progress
-
-- Steps 1–4: read; `Dir8`, `step8`, `chebyshev`, `neighbors8` with
-  tests; `topology.rs`; `dijkstra` takes a topology, `reachable_on` and
-  `flow_field_on`; `find.rs` (`search`, `find_path`) written. Existing
-  tests pass unchanged (one `use crate::grid::Dir;` added to
-  `path/tests.rs`, which got `Dir` from `path.rs`'s imports). Next: step
-  5's brute-force references and the property tests.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done as scoped, in one PR:
+
+- `shuyi_core::grid`: `Dir8` (closed, in `tools/exhaustive.ron` with
+  its reason), `Pos::step8`, `Pos::chebyshev`, `Grid::neighbors8`.
+- `path/topology.rs`: `Topology` (`Square4`, the default, and
+  `Square8(Diagonals)`), `Diagonals` (`OCTILE`, `KING`, `with_*`),
+  `Corners` (`BothOpen`, the default, `OneOpen`, `Always`), with
+  `steps`, `step_weight` and `distance`.
+- `path.rs`: the private Dijkstra (now `dijkstra`) walks the topology's
+  steps; `reachable_on` and `flow_field_on`, which `reachable` and
+  `flow_field` call with `Square4`.
+- `path/find.rs`: the generic A* `search` (with its `Found`), and
+  `find_path` with `PathOptions` and `TilePath`, partial paths
+  included.
+- Docs: `path.rs`'s module docs (the rules, with the eight-way doc
+  test round a wall), `lib.rs` (its doc comment, the re-exports and the
+  prelude), `README.md`'s row, `MapScene::path` and `path_overlays`
+  (four-way steps; 2374 draws diagonals), `docs/guides/top-down-grid.md`
+  (*Four-way or eight-way*, `2117` off its `Tickets:` line) and the
+  skill pack's grid table (`skills/shuyi-stage-grid/SKILL.md`).
+- Tests: the brute-force references `brute_reach_on` and
+  `brute_flow_on` in `path/tests.rs`, and the new tests in
+  `path/tests/eight.rs` and `path/tests/find.rs`: every criterion's
+  property test, the unit tests the ticket lists, the pinned path
+  (64, along the top row and down at the first diagonal that cuts no
+  corner), and a guard that the searches ask the cost function about a
+  tile once as they step onto it, never about one already expanded.
+
+Deviations (each written into the scope above):
+
+- `Diagonals` has no `new(straight, diagonal, corners)`: two
+  neighbouring `u32`s break ADR-0151. It starts from `OCTILE` or `KING`
+  with `with_straight`, `with_diagonal` and `with_corners`.
+- `distance` with a diagonal lighter than a straight step: the ticket's
+  formula then overestimates (two diagonals zig-zag past a straight
+  step), so the heuristic wasn't admissible. The lower-bound property
+  test found it at weights 7 and 1. `straight` there is
+  `min(straight, diagonal)`; whenever `diagonal ≥ straight`, the
+  ticket's formula is unchanged.
+- `search` needs `C: Default` for the start's cost of nothing, and
+  returns `Found`, which a partial path reads (its expanded nodes, their
+  costs and paths). It lives at `shuyi_core::path::search`, not at the
+  root, where `search` is the level solver's module.
+- `find_path` counts `g` and `f` in `u64`, so `f` never overflows (the
+  ticket asked `f` to saturate) and a path past `u32::MAX` is out of
+  reach as `reachable_on` counts it.
+- The new items joined `shuyi_core::prelude` beside `reachable` and
+  `flow_field` (ADR-0161: a game names nothing deeper than a prelude).
+  `PathOptions::DEFAULT` was added beside `Default`, for `const` items.
+- One line in `path/tests.rs`, `use crate::grid::{Dir, Dir8};`: its
+  tests reached `Dir` through `path.rs`'s imports, which no longer
+  name it. No test changed.
+- A crate-private `Topology::steps_by` hands the searches what the cost
+  function answered, so four-way `reachable` and `flow_field` ask it
+  about exactly the tiles they asked before, in the same order (the
+  guard test above), and `find_path` asks once a tile too.
+
+Either-order items: 2709, 2106 and 2744 are parked and not done, so
+nothing moved; their clauses now say they call `search` and the
+topology.
+
+The game: searched its checkout (`D:\tactical-rpg`, `origin/main` at
+`ebf98f30`) for each new name and for glob imports of the core's
+prelude: it defines none of them and globs no core prelude, so nothing
+in the game changes. `gh search code` was rate-limited at the time.
+
+Size: 1,751 counted lines, step 6 (`find_path` and its tests, about
+680 lines) was finished and tested past the split point, and the module
+docs' eight-way `find_path` example this ticket asks for needs it.
+
+Follow-ups: none
+No break.
+Book: none, the book names no path function (not `reachable` nor `flow_field` either); eight-way moves and `find_path` are in the guide (`docs/guides/top-down-grid.md`) and the skill pack's grid table, beside the grid kit's other searches.
