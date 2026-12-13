@@ -7,8 +7,8 @@ use std::time::{Duration, Instant};
 
 /// A moment not seen yet.
 const NOT_YET: u64 = u64::MAX;
-/// The latest moment kept.
-const LATEST: u64 = NOT_YET - 1;
+/// The latest moment kept: [`NOT_YET`] less one.
+const LATEST: u64 = 0xFFFF_FFFF_FFFF_FFFE;
 
 /// See the [module docs](self). Kept from the audio thread with no wait.
 #[derive(Debug)]
@@ -91,6 +91,12 @@ mod tests {
         assert_eq!(other.get().1, None);
         other.called(&[128_u8, 0], &128, other.opened + Duration::from_millis(9));
         assert_eq!(other.get().1, Some(Duration::from_millis(9)));
+    }
+
+    /// The latest moment kept is the one before "not yet".
+    #[test]
+    fn the_latest_moment_is_just_short_of_not_yet() {
+        assert_eq!(LATEST.checked_add(1), Some(NOT_YET));
     }
 
     /// A first sound hours after the open is kept to the microsecond, and a moment

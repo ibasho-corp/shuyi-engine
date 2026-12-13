@@ -69,6 +69,9 @@ exclude_re = [
     # The default `Source::arrived` is `true` (a source with every byte at
     # once): its only viable mutant of that kind is itself.
     "replace Source::arrived -> bool with true",
+    # The default `reached` is `None` (a backend that can't say): its `None` mutant is
+    # itself, and its `Some(true)` one a test catches.
+    'replace Backend::reached -> Option<bool> with None',
     # The default `frame` does nothing: its only viable mutant is itself.
     'replace Backend::frame with \(\)',
     # The default `hold_output` does nothing: its only viable mutant is itself.
