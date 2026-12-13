@@ -326,6 +326,29 @@ impl SequenceRunner {
         self.waiting.as_ref()
     }
 
+    /// The cue of the `Await` or `Dialogue` it waits on, again: what a game
+    /// starts anew after loading a save made while it waited, since the
+    /// save holds neither the cue nor the game's work on it. `None` while
+    /// it waits on nothing, on a `Wait`, or when its place is no longer
+    /// such a step in `sequences`.
+    #[must_use]
+    pub fn pending<A: Clone>(
+        &self,
+        sequences: &BTreeMap<String, EventSequence<A>>,
+    ) -> Option<Cue<A>> {
+        if !matches!(self.waiting, Some(Waiting::Await | Waiting::Dialogue(_))) {
+            return None;
+        }
+        let frame = self.stack.last()?;
+        let list = frame.list(&sequences.get(&frame.sequence)?.steps)?;
+        let at = usize::try_from(frame.next.checked_sub(1)?).ok()?;
+        match list.get(at)? {
+            EventStep::Await(act) => Some(Cue::Await(act.clone())),
+            EventStep::Dialogue(scene) => Some(Cue::Dialogue(scene.clone())),
+            _ => None,
+        }
+    }
+
     /// The ids of the sequences it is in, the one it started first.
     pub fn sequences(&self) -> impl Iterator<Item = &str> {
         self.stack.iter().map(|frame| frame.sequence.as_str())

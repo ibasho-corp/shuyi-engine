@@ -542,6 +542,33 @@ fn saved_mid_wait_and_mid_await_runs_on_the_same() {
 }
 
 #[test]
+fn pending_gives_the_cue_waited_on_again_after_a_load() {
+    let sequences = walk_and_wait();
+    let mut story = story();
+    let mut runner = SequenceRunner::start("s");
+    run(&mut runner, &sequences, &mut story);
+    // Waiting on a `Wait`: nothing for the game to start again.
+    assert_eq!(runner.pending(&sequences), None);
+    runner.advance(3);
+    let cues = run(&mut runner, &sequences, &mut story);
+    assert_eq!(cues, [Cue::Await(Act::Walk(4))]);
+    let text = ron::to_string(&runner).unwrap();
+    let loaded: SequenceRunner = ron::from_str(&text).unwrap();
+    assert_eq!(loaded.pending(&sequences), Some(Cue::Await(Act::Walk(4))));
+    let scene = book(vec![EventSequence::new(
+        "s",
+        vec![EventStep::Do(Act::A), EventStep::Dialogue("hi".into())],
+    )]);
+    let mut talk = SequenceRunner::start("s");
+    run(&mut talk, &scene, &mut story);
+    assert_eq!(talk.pending(&scene), Some(Cue::Dialogue("hi".into())));
+    // Finished, or its sequence changed: nothing.
+    talk.finish().unwrap();
+    assert_eq!(talk.pending(&scene), None);
+    assert_eq!(loaded.pending(&scene), None);
+}
+
+#[test]
 fn a_runner_saves_as_ron_and_reads_back_equal() {
     let sequences = walk_and_wait();
     let mut runner = SequenceRunner::start("s");

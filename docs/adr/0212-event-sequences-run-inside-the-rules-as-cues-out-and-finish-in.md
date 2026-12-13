@@ -108,6 +108,9 @@ is at the crate's root and in its prelude, beside `StoryState`.
 - The file format (2178) builds `EventSequence`s and checks them against
   the game's scenes and story declarations; until it lands a game builds
   them in code.
+- A save holds the runner, not the game's work on a cue: loaded while an
+  `Await` or a `Dialogue` waits, the game starts that work again from
+  `SequenceRunner::pending`, the cue waited on, before it calls `finish`.
 - A runner saved before a game changed a sequence it was inside may come
   back `Lost`: the game restarts it, or keeps a sequence's steps stable
   across a release (a reloaded file applies to runners started after it).

@@ -327,6 +327,9 @@ fn festival() -> Option<EventSequence<Act>> {
   `runner.advance(k)`, `k` the turns or steps that passed: call
   `advance(1)` once a turn or a step, never `advance(n)` once. In a turn
   game each of these is a command.
+- After loading a save, `runner.pending(&sequences)` is the cue it still
+  waits on, if any: start that scene or walk again, since the save holds
+  the runner but not the game's work on it.
 - A sequence's tests (`EventStep::If`) read story variables only, never
   who is there.
 
