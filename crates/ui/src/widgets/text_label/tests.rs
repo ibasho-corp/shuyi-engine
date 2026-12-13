@@ -157,10 +157,16 @@ fn a_font_of_no_line_height_keeps_the_styles_lines() {
     let mut font = test_font::font();
     font.line_height = 0;
     let mut fonts = shuyi_assets::font::FontTable::new();
-    let id = fonts.insert(test_font::ID, font, &test_font::images()).unwrap();
+    let id = fonts
+        .insert(test_font::ID, font, &test_font::images())
+        .unwrap();
     ctx.game.fonts = fonts;
     let mut buf = buf();
     let label = TextLabel::new(Label::Text("AB".into()), TextStyle::new(id));
-    assert!(label.paint(&ctx, &mut buf, Rect::new(0, 0, 80, 8)).is_some());
+    assert!(
+        label
+            .paint(&ctx, &mut buf, Rect::new(0, 0, 80, 8))
+            .is_some()
+    );
     assert_eq!(buf.sprites().len(), 2);
 }
