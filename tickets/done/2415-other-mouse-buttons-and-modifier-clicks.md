@@ -105,10 +105,12 @@ amending ADR-0134):
   happens, as `Up`, by the primary's rules (`PointerReader`'s
   `other_events`, after the primary's events, before the wheel). The key
   reader maps either side's Shift, Control and Alt, always as plain
-  chords.
+  chords, and lets a modifier go only with its last side.
 - `shuyi-ui`: `PointerInput::held`, an `ActionBits` (a bitset of the
   game's actions by their place in `ActionSet::ALL`), on every frame
-  that has the press, its release included;
+  that has the press, its release included, taken where the press comes
+  among the frame's key events (a release-then-press frame reports the
+  click's own);
   `Pointer::frame_holding`, which `Game` calls with its input's actions
   held. A mouse button or a bare modifier never opens the first-key
   screen, and the key bindings screen never takes a bare modifier into a

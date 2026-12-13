@@ -135,7 +135,7 @@ pub fn poll() -> Vec<RawInputEvent> {
             .filter_map(|code| Some((code, to_key(code)?)))
             .collect()
     };
-    let released = keys(get_keys_released().into_iter().collect());
+    let released = last_sides(keys(get_keys_released().into_iter().collect()), is_key_down);
     let pressed = keys(get_keys_pressed().into_iter().collect());
     let down = |key: Key| {
         pressed
@@ -146,6 +146,33 @@ pub fn poll() -> Vec<RawInputEvent> {
     let mut events = ordered(&just(&released), &just(&pressed), down, shift);
     events.extend(std::iter::from_fn(get_char_pressed).map(RawInputEvent::Text));
     events
+}
+
+/// The other side's code of a modifier's key code: either Shift, Control or
+/// Alt is the one key (ADR-0213).
+fn other_side(code: KeyCode) -> Option<KeyCode> {
+    Some(match code {
+        KeyCode::LeftShift => KeyCode::RightShift,
+        KeyCode::RightShift => KeyCode::LeftShift,
+        KeyCode::LeftControl => KeyCode::RightControl,
+        KeyCode::RightControl => KeyCode::LeftControl,
+        KeyCode::LeftAlt => KeyCode::RightAlt,
+        KeyCode::RightAlt => KeyCode::LeftAlt,
+        _ => return None,
+    })
+}
+
+/// The keys `released`, without a modifier's side whose other side is
+/// still `down`: a modifier is let go with its last side, so the action it
+/// holds stays held while either side is.
+fn last_sides(
+    released: Vec<(KeyCode, Key)>,
+    down: impl Fn(KeyCode) -> bool,
+) -> Vec<(KeyCode, Key)> {
+    released
+        .into_iter()
+        .filter(|&(code, _)| !other_side(code).is_some_and(&down))
+        .collect()
 }
 
 /// A frame's key events in the order they happened, from what the window
@@ -413,6 +440,37 @@ mod tests {
         ] {
             assert_eq!(to_key(code), Some(key));
         }
+    }
+
+    #[test]
+    fn a_modifier_is_let_go_with_its_last_side() {
+        let shift_left = (KeyCode::LeftShift, Key::Shift);
+        let ctrl_right = (KeyCode::RightControl, Key::Ctrl);
+        let e = (KeyCode::E, Key::E);
+        // The right Shift still down: the left's release is no release.
+        let right_down = |code| code == KeyCode::RightShift;
+        assert_eq!(
+            last_sides(vec![shift_left, ctrl_right, e], right_down),
+            [ctrl_right, e]
+        );
+        // Nothing else down: every release stays.
+        let none = |_| false;
+        assert_eq!(
+            last_sides(vec![shift_left, ctrl_right, e], none),
+            [shift_left, ctrl_right, e]
+        );
+        // Each modifier's two sides are each other's, and only theirs.
+        for (left, right) in [
+            (KeyCode::LeftShift, KeyCode::RightShift),
+            (KeyCode::LeftControl, KeyCode::RightControl),
+            (KeyCode::LeftAlt, KeyCode::RightAlt),
+        ] {
+            assert_eq!(
+                (other_side(left), other_side(right)),
+                (Some(right), Some(left))
+            );
+        }
+        assert_eq!(other_side(KeyCode::E), None);
     }
 
     #[test]

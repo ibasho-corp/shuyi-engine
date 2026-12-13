@@ -35,7 +35,8 @@ click without naming the key.
    targets' button tables never see them. The primary button stays the
    pointer of ADR-0134, bound to nothing.
 2. **The modifiers alone are keys too:** `Shift`, `Ctrl` and `Alt`,
-   either side's. An action bound to one is held while it is down.
+   either side's. An action bound to one is held while either side is
+   down: the key is let go with its last side.
 3. **They are never shifted.** A mouse button or a modifier always goes
    down as a plain chord (`Key::takes_shift`), and `Chord::parse` refuses
    `Shift+MouseRight`: a modifier held on a click is read as an action
@@ -51,7 +52,10 @@ click without naming the key.
 5. **A click keeps the actions held as it went down.**
    `PointerInput::held` is an `ActionBits`, a bitset of the game's
    actions by their place in `ActionSet::ALL`, on every frame that has
-   the press, its release included. A screen reads a shift-click as its
+   the press, its release included. It is taken where the press comes
+   among the frame's key events, so a modifier let go after the press in
+   the same frame still counts; a frame that lets go of one press and
+   starts another reports the one let go's, whose click it is. A screen reads a shift-click as its
    game's Shift-like action held, never as a key, and the player can
    move that action to another key.
 6. **No mouse button or bare modifier opens the first-key screen**, as

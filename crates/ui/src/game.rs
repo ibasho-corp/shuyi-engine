@@ -696,6 +696,7 @@ impl<G: GameData> Game<G> {
         let mut text = Vec::new();
         let mut buttons_down = Vec::new();
         let mut buttons_up = Vec::new();
+        let mut press_held = Vec::new();
         // Several pads as one: what the input hears of the pads.
         let events = self.pads.merge(events);
         let events = events.as_slice();
@@ -736,9 +737,10 @@ impl<G: GameData> Game<G> {
                 | RawInputEvent::PadRemoved(_)
                 | RawInputEvent::PointerMoved { .. }
                 | RawInputEvent::PointerLeft
-                | RawInputEvent::PointerDown
                 | RawInputEvent::PointerUp
                 | RawInputEvent::Wheel(_) => {}
+                // A press keeps the actions held as it goes down: a shift-click.
+                RawInputEvent::PointerDown => press_held.push(ActionBits::of(&self.held())),
                 RawInputEvent::PadDown(button, kind, _) => {
                     self.input.pad_down(button, kind);
                     if ends_wait {
@@ -756,10 +758,8 @@ impl<G: GameData> Game<G> {
         }
         // Looked up in the frame last shown, before it is drawn again: a
         // click lands on what the player saw.
-        // A press keeps the actions held as it goes down: a shift-click.
-        let held_now = ActionBits::of(&self.held());
         let hit_at = |x, y| self.buffer.hit_at(x, y);
-        let pointer = self.pointer.frame_holding(events, held_now, hit_at);
+        let pointer = self.pointer.frame_holding(events, &press_held, hit_at);
         self.ctx.clock_s += f64::from(played);
         // The pointer never changes the device the help text names.
         self.ctx.device = self.input.device();

@@ -82,9 +82,10 @@ pub struct PointerInput {
     /// The wheel's whole notches this frame, positive away from the
     /// player.
     pub wheel: i32,
-    /// The actions held as the press [`down_at`](Self::down_at) went down,
-    /// on each frame that has it: a game's Shift-like action held makes a
-    /// shift-click, read as data and never as a key (ADR-0213). Empty
+    /// The actions held as the press went down, on each frame that has it:
+    /// a game's Shift-like action held makes a shift-click, read as data
+    /// and never as a key (ADR-0213). On a frame that lets go of one press
+    /// and starts another, the press let go's, whose click it is. Empty
     /// with no press.
     pub held: ActionBits,
 }
@@ -134,20 +135,24 @@ impl Pointer {
         events: &[RawInputEvent],
         hit_at: impl Fn(i32, i32) -> Option<Hit>,
     ) -> Option<PointerInput> {
-        self.frame_holding(events, ActionBits::EMPTY, hit_at)
+        self.frame_holding(events, &[], hit_at)
     }
 
-    /// [`frame`](Self::frame), with `held` the actions held this frame: a
-    /// press that goes down keeps them ([`PointerInput::held`]) until its
-    /// release. [`Game`](crate::Game) gives its input's.
+    /// [`frame`](Self::frame), with `held` the actions held as each
+    /// [`RawInputEvent::PointerDown`] of `events` came, in order (none past
+    /// its end): a press keeps its own ([`PointerInput::held`]) until its
+    /// release. [`Game`](crate::Game) gives its input's, taken among the
+    /// keys' events, so a modifier let go after the press in the same frame
+    /// still counts.
     pub fn frame_holding(
         &mut self,
         events: &[RawInputEvent],
-        held: ActionBits,
+        held: &[ActionBits],
         hit_at: impl Fn(i32, i32) -> Option<Hit>,
     ) -> Option<PointerInput> {
         let mut input = PointerInput::default();
         let mut released = None;
+        let mut held = held.iter().copied();
         for &event in events {
             match event {
                 RawInputEvent::PointerMoved { x, y } => {
@@ -157,6 +162,7 @@ impl Pointer {
                 }
                 RawInputEvent::PointerLeft => self.at = None,
                 RawInputEvent::PointerDown => {
+                    let held = held.next().unwrap_or(ActionBits::EMPTY);
                     // A press with no place, or a second without a
                     // release, is dropped.
                     if let (Some((x, y)), None) = (self.at, self.press) {
@@ -189,9 +195,10 @@ impl Pointer {
         }
         input.at = self.at.unwrap_or(self.last);
         input.over = self.at.and_then(|(x, y)| hit_at(x, y));
-        let press = self.press.or(released);
-        input.down_at = press.map(|p| p.from);
-        input.held = press.map_or(ActionBits::EMPTY, |p| p.held);
+        input.down_at = self.press.or(released).map(|p| p.from);
+        input.held = released
+            .or(self.press)
+            .map_or(ActionBits::EMPTY, |p| p.held);
         Some(input)
     }
 
@@ -325,13 +332,13 @@ mod tests {
         let mut p = Pointer::default();
         let shift = ActionBits::of(&[UiAction::Left]);
         let got = p
-            .frame_holding(&[moved(5, 2), PointerDown], shift, rows)
+            .frame_holding(&[moved(5, 2), PointerDown], &[shift], rows)
             .unwrap();
         assert!(got.pressed);
         assert!(got.held.contains(UiAction::Left));
         assert!(!got.held.contains(UiAction::Confirm));
         // Let go of the action: the press still has it.
-        let held = p.frame_holding(&[], ActionBits::EMPTY, rows).unwrap();
+        let held = p.frame_holding(&[], &[], rows).unwrap();
         assert_eq!(held.held, shift);
         let click = p.frame(&[PointerUp], rows).unwrap();
         assert_eq!(
@@ -339,9 +346,40 @@ mod tests {
             (Some(0), shift)
         );
         // No press, nothing held; a plain click holds nothing.
-        assert!(p.frame_holding(&[], shift, rows).unwrap().held.is_empty());
+        assert!(
+            p.frame_holding(&[], &[shift], rows)
+                .unwrap()
+                .held
+                .is_empty()
+        );
         let plain = p.frame(&[PointerDown, PointerUp], rows).unwrap();
         assert!(plain.clicked.is_some() && plain.held.is_empty());
+    }
+
+    #[test]
+    fn a_frame_that_lets_go_of_a_press_and_starts_another_keeps_each_ones_held() {
+        let mut p = Pointer::default();
+        let shift = ActionBits::of(&[UiAction::Left]);
+        p.frame_holding(&[moved(5, 2), PointerDown], &[shift], rows);
+        // Let go, then a plain press: the click is the shifted one's.
+        let got = p
+            .frame_holding(&[PointerUp, PointerDown], &[ActionBits::EMPTY], rows)
+            .unwrap();
+        assert!(got.released && got.pressed && got.clicked.is_some());
+        assert_eq!(got.held, shift);
+        // The new press holds nothing of its own.
+        let next = p.frame(&[PointerUp], rows).unwrap();
+        assert!(next.held.is_empty(), "{next:?}");
+        // Two presses in one frame each take their own, in order.
+        let got = p
+            .frame_holding(
+                &[PointerDown, PointerUp, PointerDown],
+                &[ActionBits::EMPTY, shift],
+                rows,
+            )
+            .unwrap();
+        assert!(got.held.is_empty(), "the click's, the first press's");
+        assert_eq!(p.frame(&[PointerUp], rows).unwrap().held, shift);
     }
 
     #[test]
@@ -350,7 +388,8 @@ mod tests {
         assert!(UiAction::ALL.iter().all(|&a| all.contains(a)));
         assert!(ActionBits::EMPTY.is_empty() && !all.is_empty());
         assert_eq!(ActionBits::default(), ActionBits::EMPTY);
-        let one = ActionBits::of(&[UiAction::Cancel]);
+        let one = ActionBits::of(&[UiAction::Cancel, UiAction::Cancel]);
+        assert!(one.contains(UiAction::Cancel), "twice is still in");
         let others = UiAction::ALL.iter().filter(|&&a| a != UiAction::Cancel);
         assert!(others.copied().all(|a| !one.contains(a)));
     }

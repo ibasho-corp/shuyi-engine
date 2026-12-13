@@ -123,6 +123,55 @@ fn a_shift_click_holds_the_action_shift_is_bound_to_and_a_plain_click_doesnt() {
 }
 
 #[test]
+fn a_modifier_let_go_after_the_press_in_the_same_frame_still_counts() {
+    use shuyi_ui::RawInputEvent::{Down, PointerDown, PointerMoved, PointerUp, Up};
+    let (mut h, log) = recorder();
+    bind(&mut h, Action::Info, "Shift");
+    let shift = Chord::plain(Key::Shift);
+    h.frame(
+        &[
+            PointerMoved { x: 3, y: 3 },
+            Down(shift),
+            PointerDown,
+            Up(Key::Shift),
+        ],
+        0.016,
+    );
+    h.frame(&[PointerUp], 0.016);
+    let click = log
+        .borrow()
+        .iter()
+        .rev()
+        .find_map(|seen| seen.pointer.filter(|p| p.released))
+        .unwrap_or_else(|| panic!("no release"));
+    assert!(click.held.contains(Action::Info), "{click:?}");
+    // A modifier that goes down after the press in its frame doesn't.
+    h.frame(&[PointerDown, Down(shift)], 0.016);
+    h.frame(&[Up(Key::Shift), PointerUp], 0.016);
+    let late = log
+        .borrow()
+        .iter()
+        .rev()
+        .find_map(|seen| seen.pointer.filter(|p| p.released))
+        .unwrap_or_else(|| panic!("no release"));
+    assert!(late.held.is_empty(), "{late:?}");
+}
+
+#[test]
+fn a_right_click_moves_the_pointer_to_where_it_clicks() {
+    let (mut h, log) = recorder();
+    h.right_click(7, 8);
+    let at = log
+        .borrow()
+        .iter()
+        .rev()
+        .find_map(|seen| seen.pointer.map(|p| p.at));
+    assert_eq!(at, Some((7, 8)));
+    let chords: Vec<String> = log.borrow().iter().flat_map(|s| s.chords.clone()).collect();
+    assert_eq!(chords, ["MouseRight"]);
+}
+
+#[test]
 fn a_mouse_button_or_a_modifier_alone_never_opens_the_first_key_screen() {
     let mut h = first_launch();
     h.right_click(4, 4).keys("Shift Ctrl Alt MouseMiddle");
