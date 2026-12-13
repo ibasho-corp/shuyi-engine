@@ -75,6 +75,8 @@ so discipline here is the whole quality system.
 - If the user named a ticket, use it, and read neither file below.
 - A Dependabot PR or an `advisory` issue is worked with the
   `dependency-upkeep` skill instead (ADR-0037 §5).
+- An open issue labelled `crew-pin`, or a user asking to move the Shuyi
+  Crew pin, is worked as *A Crew pin PR* (below) says, with no ticket.
 - Otherwise, first check for waiting Dependabot PRs: `gh issue list
   --label dependabot-waiting --state open`. The daily run
   `.github/workflows/dependabot-waiting.yml` keeps that one issue, listing
@@ -688,6 +690,41 @@ the PR.
   wakes a session.
 - If a check fails, fix it on the branch. Never disable a gate, lower a
   threshold, or add a skip or an allow just to pass.
+
+## A Crew pin PR
+
+The engine pins Shuyi Crew (`shuyi-crew.rev`, ticket 3772,
+`docs/crew-pins.md`). `crew-watch.yml` keeps one issue labelled
+`crew-pin` open while the pin is behind Shuyi Crew's newest release (its
+`main`, before the first), listing the Shuyi Crew PRs between them. Its
+move is one PR, with no ticket:
+
+1. `git switch -c crew-pin-<to 8 hex> origin/main`; tell the other
+   sessions (§2), naming `shuyi-crew.rev`, `shuyi-crew.ron` and
+   `docs/crew-pins.md`.
+2. Write the issue's commit into `shuyi-crew.rev` (40 hex digits and a
+   newline), and run `cargo xtask crew`, then the program it prints with
+   `items`, and `plan --agents 4`, as CI's `crew` job does.
+3. Read each Shuyi Crew PR the issue lists: its changes to
+   `docs/shuyi-crew-ron.md` and to what it reads from the engine's
+   commands. Change `shuyi-crew.ron` as the new revision reads it, and
+   the engine where a PR needs it.
+4. Add the move's section to `docs/crew-pins.md`, headed `## YYYY-MM-DD:
+   <from 8 hex> → <to 8 hex> (N Shuyi Crew PRs), #<this PR>`, with a row
+   for each of the N PRs and its decision: `fixed: <what the engine
+   changed>`, `adopt → NNNN` (a ticket written now with `write-ticket`
+   for what the engine should take up), or `nothing for the engine:
+   <why>`. `cargo xtask crew-pin --check` passes.
+5. Run the gates (§4), then open the PR titled `Crew pin: <from 8 hex> →
+   <to 8 hex>`, its body the section's table and the gates' summary.
+   CI's `tickets` job holds the title to the ledger's last section, and
+   its `api` job fails a pin PR that adds to the public API: a fix that
+   would is a ticket's work, and its row says `adopt → NNNN`. Its merge closes the
+   issue at the watcher's next run.
+
+An engine PR that breaks a ticket command Shuyi Crew reads moves the pin
+in its own PR instead, to a Shuyi Crew commit that reads the new version
+(`docs/ticket-commands.md`), and adds the section there.
 
 ## Don'ts
 

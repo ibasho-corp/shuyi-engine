@@ -1217,7 +1217,8 @@ pub fn lost_lines(crates: &[CrateApi]) -> Vec<String> {
 /// The rule: a crate with a semver finding is a break, and a break needs a
 /// `Breaking:` line naming the crate in the done ticket of `pr` (its title's
 /// ticket, else its branch's). A game ticket's small change (`Game NNNN: …`)
-/// adds nothing to the public API either. `done_ticket` reads a ticket in
+/// and a move of the Shuyi Crew pin (`Crew pin: …`) add nothing to the
+/// public API either. `done_ticket` reads a ticket in
 /// `tickets/done/` by id.
 pub fn rule(crates: &[CrateApi], pr: &Pr, done_ticket: &dyn Fn(&str) -> Option<String>) -> Verdict {
     let kind = pr.kind();
@@ -1228,6 +1229,15 @@ pub fn rule(crates: &[CrateApi], pr: &Pr, done_ticket: &dyn Fn(&str) -> Option<S
             "the PR is game ticket {game}'s small change (`Game {game}: …`), which adds \
              nothing to the public API. Write a ticket here for the addition (the \
              `write-ticket` skill), and title the PR `[NNNN] …`."
+        ));
+    }
+    if let Ok(PrKind::CrewPin { from, to }) = &kind
+        && verdict(crates) == Label::Added
+    {
+        return Verdict::Fail(format!(
+            "the PR moves the Shuyi Crew pin ({from} → {to}), which adds nothing to the public \
+             API. Write a ticket for the addition (the `write-ticket` skill), and adopt it \
+             there (`adopt → NNNN` in docs/crew-pins.md)."
         ));
     }
     let breaking: Vec<&CrateApi> = crates.iter().filter(|c| !c.findings.is_empty()).collect();

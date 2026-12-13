@@ -395,9 +395,17 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
                     ));
                 }
                 let changed = match &kind {
-                    PrKind::TicketsOnly(_) | PrKind::Post => changed_files(repo_root, base),
+                    PrKind::TicketsOnly(_) | PrKind::Post | PrKind::CrewPin { .. } => {
+                        changed_files(repo_root, base)
+                    }
                     _ => Ok(Vec::new()),
                 };
+                // A Crew pin PR's title is its ledger's last move (ticket 3772).
+                if let PrKind::CrewPin { from, to } = &kind {
+                    report
+                        .errors
+                        .extend(crate::crew::check_pin_pr(repo_root, from, to));
+                }
                 match changed {
                     Ok(changed) => report
                         .errors

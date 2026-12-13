@@ -6,10 +6,10 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3771", "crew#0002"]
 nick_input: setup
-completed:
+completed: 2026-12-13
 ---
 
 # 3772 — The engine pins Shuyi Crew
@@ -170,22 +170,22 @@ setup into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask crew` installs the pinned program once, and a second
+- [x] `cargo xtask crew` installs the pinned program once, and a second
       run installs nothing; `--check` fails on a stale install.
-- [ ] CI's `crew` job runs the pinned program on the engine's profile on
+- [x] CI's `crew` job runs the pinned program on the engine's profile on
       a PR.
-- [ ] `crew-pin --check` fails a ledger whose last `to` isn't the pin,
+- [x] `crew-pin --check` fails a ledger whose last `to` isn't the pin,
       and a row with no decision.
-- [ ] A manual run of `crew-watch.yml` with a `crew_sha` keeps exactly
+- [x] A manual run of `crew-watch.yml` with a `crew_sha` keeps exactly
       one `crew-pin` issue, and a second run edits it.
-- [ ] `cargo xtask pr-title "Crew pin: 1234abcd → 5678ef90"` passes on a
+- [x] `cargo xtask pr-title "Crew pin: 1234abcd → 5678ef90"` passes on a
       branch that changes only the pin's files.
-- [ ] On `main`, with the secret set, the pinned Shuyi Crew commit
+- [x] On `main`, with the secret set, the pinned Shuyi Crew commit
       carries a `shuyi-engine` status (checked read-only after the
       merge); without it, the job passes with a notice.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -198,10 +198,81 @@ setup into a new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+What was done:
+
+- **The pin**: `shuyi-crew.rev` pins `92715055` (Shuyi Crew's `main`,
+  crew#0010's PR #14; it has no release yet). The engine's profile,
+  `shuyi-crew.ron`, is Shuyi Crew's `docs/profiles/shuyi-engine.ron` at
+  that commit, with a header comment.
+- **`cargo xtask crew [--check]`** (`crates/xtask/src/crew.rs`): reads the
+  pin, installs `shuyi-crew` with `cargo install --locked --force --git
+  … --rev <rev> --root target/shuyi-crew/<rev>`, unless the install is
+  there and `.crates.toml` records the pin's commit, and prints the
+  program's path alone on stdout. `--check` installs nothing and names
+  what is installed instead. On Nick's machine the first run builds in
+  1 min 25 s; the second returns in half a second.
+- **`cargo xtask crew-pin --check`** (`crew/ledger.rs`), in CI's
+  `tickets` job and in `gates --fast` when the pin, the ledger or its
+  reader change.
+- **CI's `crew` job**: installs the pin (cached by `shuyi-crew.rev`'s
+  hash, saved from `main` only), runs `items`, `footprint` on the first
+  three ready tickets, `conflicts` on them, and `plan --agents 4`. Its
+  ledger row expects 900 s: locally `plan` reads one footprint per ready
+  ticket (368 today, about 2.7 s each).
+- **The status job**, `crew-status`, after `ci-result` on a push to
+  `main`, in the `crew-status` environment.
+- **The watcher**, `crew-watch.yml`, running `scripts/crew-watch.sh`.
+- **`Crew pin:` PRs**: `PrKind::CrewPin` in `tickets/pr.rs`. The ticket
+  lint fails one that doesn't change `shuyi-crew.rev` and
+  `docs/crew-pins.md`, or whose title isn't the ledger's last move; the
+  `api` job fails one that adds to the public API, as it fails a
+  `Game NNNN:` PR; `pr-size` gives it no `Size:` waiver; `docs-rules`
+  exempts it.
+- Docs: `docs/crew-pins.md` (new, its row in `docs/README.md`), the
+  `Crew pin:` row in `tickets/README.md`'s PR table, `AGENTS.md`
+  (*Environment* and *Sibling repositories*), `docs/ticket-commands.md`,
+  and the `work-ticket` skill's *A Crew pin PR* (and its §1 pointer).
+
+Deviations:
+
+- **The pin is newer than the ticket expected.** Shuyi Crew's `main` moved
+  from `53803847` to `92715055` (crew#0010, `plan`) after the ticket was
+  written, so the profile's run includes `plan`.
+- **The watcher's work is a script**, `scripts/crew-watch.sh`, so it runs
+  by hand as the workflow runs it, and the workflow also runs it as a dry
+  run on a PR that changes either file.
+- **The watcher run was by hand, of the script the workflow runs.**
+  `workflow_dispatch` reaches a workflow only once it is on the default
+  branch, so before the merge the script ran from this branch with
+  `APPLY=true`, the pin set to `53803847` (one PR behind) and a
+  `crew_sha`. The first run opened #913. The second opened #914 instead
+  of editing #913: `gh issue list` reads GitHub's search index, which
+  hadn't caught up with #913. The script now reads the issues endpoint,
+  #914 is closed as a duplicate, and runs 3 and 4 edited #913 and opened
+  nothing. Run 5, at the real pin, closed #913 ("nothing to move").
+  ibasho-corp/shuyi-engine#913 is the issue.
+- **The ledger check holds more than the ticket asked**: a section's
+  `from` is the `to` before it, its rows are the N its heading counts,
+  and an `adopt → NNNN` names a ticket in `tickets/`.
+- **A gate of `gates.rs` for each new job** (`crew`, CI-only, and the
+  ledger's check); `crew-status` joins the jobs that are no gate.
+- **Not split** at the ticket's *Split:* point: the status job is about
+  40 lines of `ci.yml`, finished and tested here, and the PR is 1,483
+  counted lines with it, under the 1,500 limit.
+- **The status job's run on `main`** is checked after the merge, as the
+  ticket says: without the secret it prints a notice and passes, the form
+  `notify-dependents.yml` keeps. Nick's setup steps are in the PR body,
+  checked against GitHub's docs on 2026-12-13.
+
+Notes for Nick: three clicks of setup make the status back work (the PR
+body lists them). Until then CI passes with a notice. Nothing else waits
+on him.
+
+Book: none, no public item of a shipped crate changed (only `xtask`, which
+is never shipped).
+Skills: none, no schema, template, format or problem code changed; the
+pack in `skills/` never names Shuyi Crew (ADR-0214 §2).
+Game: game#1483 (the game runs the Shuyi Crew its engine pin pins).
+No break: `xtask` alone changed in `crates/`.
+
+Follow-ups: none

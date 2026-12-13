@@ -153,10 +153,11 @@ impl Gate {
     }
 }
 
-/// The jobs of `ci.yml` that are no gate: the classifier and the checks
-/// that read other jobs' results.
+/// The jobs of `ci.yml` that are no gate: the classifier, the checks
+/// that read other jobs' results, and `crew-status`, which reports them to
+/// Shuyi Crew on `main` (ticket 3772).
 #[cfg(test)]
-pub const NOT_GATES: &[&str] = &["changes", "api-label", "ci-result"];
+pub const NOT_GATES: &[&str] = &["changes", "api-label", "ci-result", "crew-status"];
 
 /// Whether a changed path can make a tutorial step's lock stale: a
 /// manifest or lock of the engine's crates, the root's, or the steps and
@@ -341,6 +342,17 @@ pub const GATES: &[Gate] = &[
              from what the engine ships",
         )
         .steps(&["cargo xtask check-siblings"]),
+    // The Shuyi Crew pin's ledger holds the pin (ticket 3772): locally, when
+    // the pin, its ledger or their reader changed.
+    gate("crew pin", "tickets", Filter::Always)
+        .fast(Fast::Yes)
+        .local(Local::Under(&[
+            "shuyi-crew.rev",
+            "docs/crew-pins.md",
+            "crates/xtask/src/crew",
+        ]))
+        .hint("add the pin's move to docs/crew-pins.md (the work-ticket skill, *A Crew pin PR*)")
+        .steps(&["cargo xtask crew-pin --check"]),
     gate("tickets' checks", "tickets", Filter::Always).steps(&[
         "cargo xtask check-links",
         "cargo xtask changelog >null",
@@ -562,6 +574,9 @@ pub const GATES: &[Gate] = &[
         "needs the MCP Python SDK in a venv: `python tools/mcp-check/check.py --shuyi target/debug/shuyi --project examples/hello-grid` runs it here",
     ),
     gate("bench", "bench", CODE).ci_only("counts instructions with Valgrind"),
+    gate("crew", "crew", Filter::Always).ci_only(
+        "plans every ready ticket with the pinned Shuyi Crew, a footprint each, for minutes: `cargo xtask crew` installs it here, and the program it prints runs `items` and `plan --agents 4`",
+    ),
     gate("coverage", "coverage", CODE)
         .ci_only("cargo llvm-cov and the SonarCloud scan"),
     gate("zizmor", "lint", CODE).ci_only("the zizmor action audits the workflows"),
@@ -1702,6 +1717,20 @@ mod tests {
             running(&["docs/x.md"], true),
             ["typos", "ticket-lint", "sound footprint", "siblings"]
         );
+    }
+
+    /// The fast set checks the Shuyi Crew pin's ledger when the pin, the
+    /// ledger or its reader changed (ticket 3772).
+    #[test]
+    fn the_fast_set_checks_the_crew_pin_when_it_moves() {
+        for path in [
+            "shuyi-crew.rev",
+            "docs/crew-pins.md",
+            "crates/xtask/src/crew/ledger.rs",
+        ] {
+            assert!(running(&[path], true).contains(&"crew pin"), "{path}");
+        }
+        assert!(!running(&["docs/x.md"], true).contains(&"crew pin"));
     }
 
     /// The fast set (the pre-push hook's) checks the imports of the code a

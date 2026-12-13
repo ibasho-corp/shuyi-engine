@@ -1,0 +1,256 @@
+//! The ledger of the Shuyi Crew pin, `docs/crew-pins.md` (ticket 3772): one
+//! section per pin move, newest last.
+//!
+//! A section's heading is `## YYYY-MM-DD: <from 8 hex> → <to 8 hex> (N Shuyi
+//! Crew PRs), #<engine PR>`, or, for the first, `## YYYY-MM-DD: baseline →
+//! <to 8 hex>`. Its table has a row per Shuyi Crew PR the move passed (`|
+//! Shuyi Crew PR | What | Decision |`), the decision its last cell:
+//! `fixed: …`, `adopt → NNNN` or `nothing for the engine: …`. A `## ` heading
+//! that doesn't start with a date is prose, not a section.
+
+/// A section of the ledger.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Section {
+    /// Its heading's line, from 1.
+    pub line: usize,
+    /// `None` for the baseline.
+    pub from: Option<String>,
+    pub to: String,
+    /// The PRs the heading counts; 0 for the baseline.
+    pub count: usize,
+    pub rows: Vec<Row>,
+}
+
+/// A row of a section's table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Row {
+    /// Its line, from 1.
+    pub line: usize,
+    /// Its first cell: the Shuyi Crew PR.
+    pub pr: String,
+    /// Its last cell.
+    pub decision: String,
+}
+
+/// The ways a decision opens.
+const FIXED: &str = "fixed: ";
+const NOTHING: &str = "nothing for the engine: ";
+const ADOPT: &str = "adopt → ";
+
+/// The sections of `text`, or the errors of headings that start like a
+/// section's and aren't one.
+pub fn parse(text: &str) -> (Vec<Section>, Vec<String>) {
+    let mut sections: Vec<Section> = Vec::new();
+    let mut errors = Vec::new();
+    // Whether the lines read belong to a section, and whether its table's
+    // header row was read.
+    let mut in_section = false;
+    let mut header_seen = false;
+    for (i, line) in text.lines().enumerate() {
+        let number = i + 1;
+        if let Some(heading) = line.strip_prefix("## ") {
+            in_section = false;
+            header_seen = false;
+            if !starts_with_date(heading) {
+                continue;
+            }
+            match heading_of(heading) {
+                Some((from, to, count)) => {
+                    in_section = true;
+                    sections.push(Section {
+                        line: number,
+                        from,
+                        to,
+                        count,
+                        rows: Vec::new(),
+                    });
+                }
+                None => errors.push(format!(
+                    "line {number}: `## {heading}` is not a section's heading: `## YYYY-MM-DD: \
+                     <from 8 hex> → <to 8 hex> (N Shuyi Crew PRs), #<engine PR>`, or the \
+                     baseline's `## YYYY-MM-DD: baseline → <to 8 hex>`"
+                )),
+            }
+            continue;
+        }
+        let Some(cells) = row_cells(line) else {
+            header_seen = false;
+            continue;
+        };
+        let Some(section) = sections.last_mut().filter(|_| in_section) else {
+            continue;
+        };
+        if !header_seen {
+            // The table's header row.
+            header_seen = true;
+            continue;
+        }
+        if cells
+            .iter()
+            .all(|cell| cell.chars().all(|c| c == '-' || c == ':'))
+        {
+            continue;
+        }
+        section.rows.push(Row {
+            line: number,
+            pr: cells.first().cloned().unwrap_or_default(),
+            decision: cells.last().cloned().unwrap_or_default(),
+        });
+    }
+    (sections, errors)
+}
+
+/// The cells of a table row, trimmed, or `None` for a line that isn't one.
+fn row_cells(line: &str) -> Option<Vec<String>> {
+    let inner = line.trim().strip_prefix('|')?;
+    let inner = inner.strip_suffix('|').unwrap_or(inner);
+    Some(
+        inner
+            .split('|')
+            .map(|cell| cell.trim().to_owned())
+            .collect(),
+    )
+}
+
+/// Whether `heading` starts `YYYY-MM-DD: `.
+fn starts_with_date(heading: &str) -> bool {
+    let bytes = heading.as_bytes();
+    bytes.len() >= 12
+        && bytes[..10].iter().enumerate().all(|(i, b)| match i {
+            4 | 7 => *b == b'-',
+            _ => b.is_ascii_digit(),
+        })
+        && &heading[10..12] == ": "
+}
+
+/// The `from`, `to` and count of a section's heading (after `## `).
+fn heading_of(heading: &str) -> Option<(Option<String>, String, usize)> {
+    let rest = &heading[12..];
+    let (from, rest) = rest.split_once(" → ")?;
+    if from == "baseline" {
+        return is_short(rest).then(|| (None, rest.to_owned(), 0));
+    }
+    if !is_short(from) {
+        return None;
+    }
+    let (to, rest) = rest.split_once(" (")?;
+    let (count, rest) = rest.split_once(' ')?;
+    let count: usize = count.parse().ok()?;
+    let plural = if count == 1 { "PR" } else { "PRs" };
+    let pr = rest.strip_prefix(&format!("Shuyi Crew {plural}), #"))?;
+    let real_pr = !pr.is_empty() && pr.bytes().all(|b| b.is_ascii_digit());
+    (is_short(to) && real_pr).then(|| (Some(from.to_owned()), to.to_owned(), count))
+}
+
+/// Whether `text` is a commit's first 8 hex digits, lowercase.
+pub fn is_short(text: &str) -> bool {
+    text.len() == 8 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Whether `text` is a ticket's four digits.
+fn is_id(text: &str) -> bool {
+    text.len() == 4 && text.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// What's wrong with `decision`, if anything; `ticket` says whether an id
+/// is one of the repository's tickets.
+fn decision_problem(decision: &str, ticket: &dyn Fn(&str) -> bool) -> Option<String> {
+    let opened = [FIXED, NOTHING].iter().any(|opening| {
+        decision
+            .strip_prefix(opening)
+            .is_some_and(|rest| !rest.trim().is_empty())
+    }) || decision.starts_with(ADOPT);
+    if !opened {
+        return Some(format!(
+            "`{decision}` is no decision: write `fixed: <what the engine changed>`, \
+             `adopt → NNNN` or `nothing for the engine: <why>`"
+        ));
+    }
+    for (at, _) in decision.match_indices(ADOPT) {
+        let id = decision[at + ADOPT.len()..].get(..4).unwrap_or_default();
+        if !is_id(id) {
+            return Some(format!("`{decision}`: `adopt →` names no ticket NNNN"));
+        }
+        if !ticket(id) {
+            return Some(format!(
+                "`{decision}`: `adopt → {id}` names no ticket of tickets/open or tickets/done"
+            ));
+        }
+    }
+    None
+}
+
+/// The errors of the ledger `text` against the pin `rev` (a full commit);
+/// `ticket` says whether an id is one of the repository's tickets.
+pub fn check(text: &str, rev: &str, ticket: &dyn Fn(&str) -> bool) -> Vec<String> {
+    let (sections, mut errors) = parse(text);
+    let Some(last) = sections.last() else {
+        errors.push(
+            "no section: the first is the baseline, `## YYYY-MM-DD: baseline → <to 8 hex>`"
+                .to_owned(),
+        );
+        return errors;
+    };
+    let mut before: Option<&Section> = None;
+    for section in &sections {
+        let at = section.line;
+        match (&section.from, before) {
+            (None, Some(_)) => {
+                errors.push(format!("line {at}: only the first section is the baseline"));
+            }
+            (Some(_), None) => errors.push(format!(
+                "line {at}: the first section must be the baseline, `## YYYY-MM-DD: baseline → \
+                 <to 8 hex>`"
+            )),
+            (Some(from), Some(before)) if *from != before.to => errors.push(format!(
+                "line {at}: the move is from {from}, but the section before moved to {}",
+                before.to
+            )),
+            _ => {}
+        }
+        if section.rows.len() != section.count {
+            errors.push(format!(
+                "line {at}: the heading counts {} Shuyi Crew PRs and the table has {} rows: one \
+                 row, and one decision, per PR",
+                section.count,
+                section.rows.len()
+            ));
+        }
+        for row in &section.rows {
+            if let Some(problem) = decision_problem(&row.decision, ticket) {
+                errors.push(format!(
+                    "line {}: {} has no decision: {problem}",
+                    row.line, row.pr
+                ));
+            }
+        }
+        before = Some(section);
+    }
+    if !rev.starts_with(&last.to) {
+        errors.push(format!(
+            "line {}: the last section moves the pin to {}, but shuyi-crew.rev pins {}: the \
+             last section is the pin's move",
+            last.line,
+            last.to,
+            &rev[..8.min(rev.len())]
+        ));
+    }
+    errors
+}
+
+/// The errors of a PR titled `Crew pin: <from> → <to>` against the ledger
+/// `text`: its last section must be that move.
+pub fn check_title(text: &str, from: &str, to: &str) -> Vec<String> {
+    let (sections, _) = parse(text);
+    match sections.last() {
+        Some(last) if last.from.as_deref() == Some(from) && last.to == to => Vec::new(),
+        Some(last) => vec![format!(
+            "the PR's title moves the pin {from} → {to}, but the last section (line {}) is {} → \
+             {}: a Crew pin PR adds its move's section",
+            last.line,
+            last.from.as_deref().unwrap_or("baseline"),
+            last.to
+        )],
+        None => vec!["no section: a Crew pin PR adds its move's section".to_owned()],
+    }
+}

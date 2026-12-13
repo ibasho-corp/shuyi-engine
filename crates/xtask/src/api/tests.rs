@@ -617,6 +617,26 @@ fn a_game_small_change_adds_no_public_item() {
 }
 
 #[test]
+fn a_crew_pin_move_adds_no_public_item() {
+    let pin = titled("Crew pin: 1234abcd → 5678ef90");
+    let Verdict::Fail(why) = rule(&added_ui(), &pin, &no_ticket) else {
+        panic!("passed");
+    };
+    assert!(
+        why.contains("Shuyi Crew pin (1234abcd → 5678ef90)"),
+        "{why}"
+    );
+    let listing = lines(&["pub fn a()"]);
+    let same = [CrateApi::new(
+        "shuyi-ui",
+        Some(&listing),
+        &listing,
+        Vec::new(),
+    )];
+    assert!(matches!(rule(&same, &pin, &no_ticket), Verdict::Pass(_)));
+}
+
+#[test]
 fn no_break_on_a_ticket_branch_passes() {
     let crates = vec![CrateApi::new(
         "shuyi-ui",

@@ -24,6 +24,8 @@
         "codeql": (seconds: 936),
         "compile-times": (seconds: 352),
         "coverage": (seconds: 671),
+        "crew": (seconds: 900),
+        "crew-status": (seconds: 10, alone: Some("another token: the crew-status environment's, on main only, after ci-result")),
         "determinism": (seconds: 303),
         "eval": (seconds: 1155),
         "exercises": (seconds: 280),
