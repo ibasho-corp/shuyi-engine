@@ -1202,8 +1202,17 @@ impl<G: GameData> Ctx<G> {
     /// Rebuilds [`keymap`](Self::keymap) from the layout in use (the
     /// layout picker's keys while there is none) and the player's
     /// bindings: also after the game changed its keymap file
-    /// ([`GameData::keymap_def`]), such as a console's own buttons.
+    /// ([`GameData::keymap_def`]), such as a console's own buttons. A layout
+    /// in use that the keymap file no longer has gives way to the profile's
+    /// saved one, else the game's [default](GameData::default_layout), else
+    /// none (the layout picker's keys).
     pub fn refresh_keymap(&mut self) {
+        let def = self.game.keymap_def();
+        if self.layout.is_some_and(|l| !def.has_layout(l)) {
+            let saved = self.settings.layout().filter(|l| def.has_layout(*l));
+            self.layout = saved.or_else(|| self.default_layout());
+            self.layout_from = LayoutFrom::Profile;
+        }
         self.keymap = match self.layout {
             Some(layout) => self.keymap_for(layout),
             None => self

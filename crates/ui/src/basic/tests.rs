@@ -517,3 +517,24 @@ fn a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout() {
         assert_ne!(ctx.keymap.chords_for(action), none, "{action:?}");
     }
 }
+
+/// A reloaded keymap without the layout in use gives the game its new
+/// first layout, not a keymap with no keys.
+#[test]
+fn a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first() {
+    let data = Data::load(disk(GOOD), CONSOLE, NO_OWN).unwrap_or_else(|e| panic!("{e:?}"));
+    let mut ctx = Ctx::new(data)
+        .unwrap_or_else(|missing| panic!("{missing:?}"))
+        .with_storage(Box::new(crate::storage::MemoryStorage::new()));
+    assert_eq!(ctx.layout(), Some(Layout::named("Arrows")));
+    let keymap = edited(KEYMAP, "id: \"Arrows\"", "id: \"Keys\"");
+    assert!(ctx.game.bundle.replace(KEYMAP_RON, keymap));
+    let reloads = ctx.game.reload(&changed(&[KEYMAP_RON]));
+    assert_eq!(outcomes(&reloads), [(KEYMAP_RON, "reloaded")]);
+    ctx.refresh_keymap();
+    let keys = Layout::named("Keys");
+    assert_eq!(ctx.layout(), Some(keys));
+    assert_eq!(ctx.keymap, ctx.keymap_for(keys));
+    let none: Vec<shuyi_assets::keymap::Chord> = Vec::new();
+    assert_ne!(ctx.keymap.chords_for(UiAction::Cancel), none);
+}

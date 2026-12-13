@@ -102,7 +102,10 @@ None.
   unless the game set one with `use_layout` (a player's choice or new keys
   are the profile's, not the game's), so a launch opens where a
   switch would (CodeRabbit on #899). A private `LayoutFrom` in `Ctx`
-  says which.
+  says which. `Ctx::refresh_keymap` replaces a layout in use that a
+  reloaded keymap file no longer has with the profile's saved one, else
+  the default, else none (CodeRabbit on #899: a short-path game's watched
+  keymap edit could leave it with no keys).
 - `BasicData` returns its keymap file's first layout, and
   `BasicGame::ctx` drops its own `use_layout` call.
 - Hello, Grid returns `LAYOUT`; the workaround in `Title::update` and the
@@ -120,7 +123,8 @@ Guard: `a_profile_with_no_layout_keeps_the_games_default`,
 `a_default_layout_the_keymap_lacks_is_ignored`,
 `a_new_storage_works_out_the_layout_again_unless_the_game_set_it`
 (crates/ui/src/ctx/tests.rs)
-and `a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout`
+and `a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout`,
+`a_reloaded_keymap_without_the_layout_in_use_falls_back_to_its_first`
 (crates/ui/src/basic/tests.rs) cover every place the layout in use is set
 from the settings (`Ctx::new`, `with_storage`, `load_profile`), for a game
 with a default, a bad one and the short path.
