@@ -24,7 +24,8 @@
 //! ([`template`]); the engine's skill pack, which `new` copies into a game
 //! and `check-skills` checks ([`skills`]); the notices a package carries
 //! ([`notices`]); and the pool of threads the slow
-//! ones play on ([`pool`]); the expectations `verify`'s scenarios and the
+//! ones play on ([`pool`]), and how far a long one has got ([`progress`]);
+//! the expectations `verify`'s scenarios and the
 //! engine's skill examples judge answers by ([`expect`]); and the seed and the trim of a repository's
 //! worktrees' build output ([`worktrees`]), as `seed-target` and
 //! `trim-targets` (not operations of the contract: they act on the

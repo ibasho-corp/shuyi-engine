@@ -43,7 +43,7 @@
 //! workspace's server answers is a task too, its call sent once that
 //! server is ready (ADR-0162).
 //!
-//! A task says how far it has got (ticket 3785): its host's last step and
+//! A task says how far it has got: its host's last step and
 //! the time it has run are its `statusMessage`, and a call with a
 //! `progressToken` hears each new step as `notifications/progress`. A long
 //! tool's call with a `progressToken` from a client that asked for no task

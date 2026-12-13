@@ -12,7 +12,7 @@
 //! While it works, a task says how far it has got: its work's last
 //! [`Step`] and the time it has run are its `statusMessage`, and a call
 //! that carried a `progressToken` hears each new step as
-//! `notifications/progress` ([`Tasks::progress`], ticket 3785). A long
+//! `notifications/progress` ([`Tasks::progress`]). A long
 //! tool's call with a `progressToken` from a client that asked for no task
 //! is a task too, kept apart: its response is the `tools/call` response,
 //! sent once it ends ([`Tasks::answers`]).

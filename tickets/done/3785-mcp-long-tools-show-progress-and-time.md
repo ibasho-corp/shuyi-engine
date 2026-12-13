@@ -173,8 +173,8 @@ Breaking: shuyi-cli: mcp::host::serve: its `output` must be `'static` (an owned 
 ```migration
 since: 0.1.0
 what: shuyi_cli::mcp::host::serve takes an output that lives for 'static, since a long tool's steps are written to it while it runs.
-old: serve(game, project, input, &mut output)
-new: serve(game, project, input, output) // output: impl Write + 'static
+old: "serve(game, project, input, output: impl Write)"
+new: "serve(game, project, input, output: impl Write + 'static)"
 before: |
   let mut output = Vec::new();
   serve(&game, project, input, &mut output);

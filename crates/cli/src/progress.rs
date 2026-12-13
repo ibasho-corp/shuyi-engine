@@ -1,4 +1,4 @@
-//! How far a long tool has got while it runs (ticket 3785): the tool says
+//! How far a long tool has got while it runs: the tool says
 //! what it is doing in a [`Step`], and whoever runs it hears it. A tool
 //! reports with [`report`]; the one running it listens with [`reporting`],
 //! on the same thread. Nobody listens on the command line, so there a
