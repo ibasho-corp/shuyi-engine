@@ -368,7 +368,10 @@ impl Schedule {
     /// When a system names a component or resource the world hasn't
     /// registered, or a resource it holds no value of. A world a system or
     /// a command panicked in is left part way through its step: a host
-    /// that catches the panic loads it again rather than step it on.
+    /// that catches the panic loads it again rather than step it on, and
+    /// builds its schedule again too, since a system's own values (its
+    /// `Local`s, what its closure holds) may keep ids that run never
+    /// handed out.
     pub fn run(&mut self, world: &mut World) {
         for entry in &mut self.systems {
             // The tick first: a check it reaches clamps the last run too.

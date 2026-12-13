@@ -67,7 +67,11 @@ impl Default for World {
 }
 
 /// Components spawned or inserted together: a tuple of registered
-/// component types, `(Pos, Vel)`, `(Pos,)` or `()`.
+/// component types, `(Pos, Vel)`, `(Pos,)` or `()`, each type once (a
+/// type named twice is inserted twice, the second value replacing the
+/// first). A spawn makes its entity live, then inserts the bundle: a
+/// component whose drop panics there leaves a live entity, which a
+/// despawn removes.
 pub trait Bundle: 'static {
     /// Inserts each into `world` on `entity`.
     #[doc(hidden)]
