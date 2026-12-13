@@ -384,9 +384,11 @@ impl QuestLog {
     ///
     /// A quest new in `defs` starts hidden; the log's entry for a quest no
     /// longer in `defs` is kept as it is. Of two quests of one id in
-    /// `defs`, only the first is read, and the others are left out. Tests read story variables only: a character's id
-    /// reads as nobody there. Called again over the same story, it reports
-    /// nothing.
+    /// `defs`, only the first is read, and of two objectives of one id in a
+    /// quest, only the first: the others are left out, so one id is never
+    /// done by another's test. Tests read story variables only: a
+    /// character's id reads as nobody there. Called again over the same
+    /// story, it reports nothing.
     pub fn update(&mut self, defs: &[QuestDef], story: &StoryState) -> Vec<QuestEvent> {
         let mut order: Vec<&QuestDef> = defs.iter().collect();
         // A stable sort: of two quests of one id, the first in `defs` stays
@@ -402,6 +404,15 @@ impl QuestLog {
     }
 }
 
+/// The objectives read: the first of each id, in order.
+fn firsts(objectives: &[ObjectiveDef]) -> impl Iterator<Item = &ObjectiveDef> {
+    objectives
+        .iter()
+        .enumerate()
+        .filter(|&(i, o)| objectives[..i].iter().all(|before| before.id != o.id))
+        .map(|(_, o)| o)
+}
+
 impl Entry {
     fn update(&mut self, def: &QuestDef, story: &StoryState, events: &mut Vec<QuestEvent>) {
         if self.state == QuestState::Hidden && def.starts_when.holds(story, &nobody) {
@@ -411,16 +422,13 @@ impl Entry {
         if self.state != QuestState::Active {
             return;
         }
-        for objective in &def.objectives {
+        for objective in firsts(&def.objectives) {
             if !self.done.contains(&objective.id) && objective.done_when.holds(story, &nobody) {
                 self.done.insert(objective.id.clone());
                 events.push(QuestEvent::objective_done(&def.id, &objective.id));
             }
         }
-        let done = def
-            .objectives
-            .iter()
-            .all(|o| o.optional || self.done.contains(&o.id));
+        let done = firsts(&def.objectives).all(|o| o.optional || self.done.contains(&o.id));
         if done {
             self.state = QuestState::Done;
             events.push(QuestEvent::done(&def.id, def.sequence.as_deref()));

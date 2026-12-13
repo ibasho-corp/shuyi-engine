@@ -261,6 +261,28 @@ fn of_two_quests_of_one_id_only_the_first_is_read() {
 }
 
 #[test]
+fn of_two_objectives_of_one_id_only_the_first_is_read() {
+    // A required "x" not done, and an optional "x" whose test holds.
+    let quest = QuestDef::new(
+        "q",
+        "t",
+        "s",
+        test("true"),
+        vec![
+            ObjectiveDef::new("x", "x", test("false")),
+            ObjectiveDef::new("x", "x", test("true")).optional(),
+        ],
+    );
+    let quests = [quest];
+    let mut log = QuestLog::new();
+    let story = decls().start();
+    assert_eq!(log.update(&quests, &story), [QuestEvent::started("q")]);
+    assert_eq!(log.update(&quests, &story), []);
+    assert_eq!(log.state("q"), QuestState::Active);
+    assert!(!log.objective_done("q", "x"));
+}
+
+#[test]
 fn a_characters_id_reads_as_nobody_there() {
     let scout = QuestDef::new(
         "scout",

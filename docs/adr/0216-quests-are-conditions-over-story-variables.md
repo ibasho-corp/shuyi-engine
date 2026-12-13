@@ -77,7 +77,9 @@ longer in the defs is kept as it is**, so a save made before a quest was
 cut loads, and the quest's state comes back if it returns. Of two defs
 of one id, only the first in the slice is read: two read in turn could
 finish the quest on a second call over the same story, from objectives
-each recorded on the first. The `quest` file refuses a duplicate id
+each recorded on the first. In the same way, of two objectives of one id
+in a quest only the first is read, so an optional one never marks a
+required one of its id done. The `quest` file refuses both duplicates
 (2180).
 
 ### 4. A view reads, and changes nothing
