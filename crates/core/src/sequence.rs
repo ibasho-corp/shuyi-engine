@@ -164,6 +164,7 @@ impl<A> EventStep<A> {
 /// What the runner hands the game to do: [`SequenceRunner::run`] pushes one
 /// for each `Do`, `Await` and `Dialogue` step it reaches.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Cue<A> {
     /// Do this; the sequence has gone on.
@@ -177,6 +178,7 @@ pub enum Cue<A> {
 
 /// What a runner waits on, if anything ([`SequenceRunner::waiting`]).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub enum Waiting {
     /// This many more steps or turns ([`SequenceRunner::advance`]).
@@ -231,6 +233,7 @@ impl core::error::Error for SequenceError {}
 ///
 /// [`Default`] is a runner with nothing to run: done.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[non_exhaustive]
 pub struct SequenceRunner {
     stack: Vec<Frame>,
@@ -239,6 +242,7 @@ pub struct SequenceRunner {
 
 /// One running sequence and its place in it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 struct Frame {
     /// The sequence's id.
     sequence: String,
@@ -251,6 +255,7 @@ struct Frame {
 
 /// An `If` the place is inside.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 struct Branch {
     /// The `If`'s index in its list.
     at: u32,

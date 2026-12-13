@@ -325,7 +325,7 @@ fn max_depth_sequences_run_and_one_more_is_refused() {
     // It stays at the step that failed.
     let again = runner.run(&too_deep, &mut story(), &mut out);
     assert_eq!(again, Err(SequenceError::TooDeep(last)));
-    assert!(out.is_empty());
+    assert_eq!(out, []);
 }
 
 #[test]
@@ -370,7 +370,7 @@ fn a_place_that_is_no_step_is_lost() {
         runner.run(&changed, &mut story(), &mut out),
         Err(SequenceError::Lost("s".into()))
     );
-    assert!(out.is_empty());
+    assert_eq!(out, []);
 }
 
 #[test]

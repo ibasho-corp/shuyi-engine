@@ -497,8 +497,13 @@
         ),
         (
             path: "shuyi::core::story",
-            in: ["skills/shuyi-dialogue"],
-            why: "a story's tests (`Test::parse`, `holds`), which a game's own code that tests a story names beside `StoryState`, in the prelude",
+            in: ["skills/shuyi-dialogue", "site/snippets/src/rules.rs"],
+            why: "a story's tests (`Test::parse`, `holds`), which a game's own code that tests a story names beside `StoryState`, in the prelude; and the variable and value a sequence's `Set` step writes (2141)",
+        ),
+        (
+            path: "shuyi::core::sequence",
+            in: ["skills/shuyi-dialogue", "site/snippets/src/rules.rs", "site/content/learn/book/rules-as-commands.md"],
+            why: "an event sequence's steps and cues (`EventSequence`, `EventStep`, `Cue`), which only a game that runs sequences names, beside the `SequenceRunner` in the prelude: `Cue` and `EventStep` are too plain a name for it (2141)",
         ),
         (
             path: "shuyi::procgen",

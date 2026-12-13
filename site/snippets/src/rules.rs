@@ -1,15 +1,20 @@
 //! Chapter 5, rules as commands: the garden's rules, a state that takes
 //! commands and answers with what happened ([`TurnRules`]), its luck
 //! from a seeded RNG kept in the state, its history, and the hash that
-//! says two runs played the same; and a bee over it in fixed steps
-//! ([`TickSim`]).
+//! says two runs played the same; a bee over it in fixed steps
+//! ([`TickSim`]); and the gardener's morning, an event sequence over the
+//! story's variables ([`SequenceRunner`]).
 
 use core::fmt;
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shuyi::core::prelude::{
-    ActionId, Countdown, Every, Sides, SimRng, TickInput, TickSim, TurnRules, state_hash,
+    ActionId, Countdown, Every, SequenceRunner, Sides, SimRng, StoryDecls, StoryState, TickInput,
+    TickSim, TurnRules, state_hash,
 };
+use shuyi::core::sequence::{Cue, EventSequence, EventStep, SequenceError};
+use shuyi::core::story::{Expr, Value, VarName};
 
 use crate::assets::Plan;
 
@@ -296,6 +301,86 @@ impl fmt::Display for Refusal {
     }
 }
 
+// ANCHOR: sequence
+/// The game's own steps of a sequence: what its cues ask the game to do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Chore {
+    /// Walk to the gate; the game says when the gardener is there.
+    WalkToGate,
+    /// Ring the bell.
+    RingBell,
+}
+
+/// The morning: the gardener walks to the gate, says good morning, waits
+/// two turns, rings the bell, and the gate is open from then on.
+pub fn morning() -> Option<EventSequence<Chore>> {
+    let gate_open = VarName::new("$gate_open")?;
+    Some(EventSequence::new(
+        "morning",
+        vec![
+            EventStep::Await(Chore::WalkToGate),
+            EventStep::Dialogue("good_morning".to_owned()),
+            EventStep::Wait(2),
+            EventStep::Do(Chore::RingBell),
+            EventStep::set(gate_open, Expr::Bool(true)),
+        ],
+    ))
+}
+
+/// The story so far and the morning's place in it, in the rules' state:
+/// both save, hash and replay with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Story {
+    vars: StoryState,
+    morning: SequenceRunner,
+}
+
+impl Story {
+    /// A story at its start, the morning about to begin.
+    pub fn new() -> Self {
+        Self {
+            vars: StoryDecls::new().bool("$gate_open", false).start(),
+            morning: SequenceRunner::start("morning"),
+        }
+    }
+
+    /// Where a turn ends: the morning's wait counts it.
+    pub fn end_turn(&mut self) {
+        self.morning.advance(1);
+    }
+
+    /// A command: the walk, or the scene, the morning waits on is over.
+    pub fn done(&mut self) -> Result<(), SequenceError> {
+        self.morning.finish()
+    }
+
+    /// Runs the morning on as far as it goes, and gives what the game does
+    /// now.
+    pub fn run(
+        &mut self,
+        sequences: &BTreeMap<String, EventSequence<Chore>>,
+    ) -> Result<Vec<Cue<Chore>>, SequenceError> {
+        let mut cues = Vec::new();
+        self.morning.run(sequences, &mut self.vars, &mut cues)?;
+        Ok(cues)
+    }
+
+    /// Whether the gate is open.
+    pub fn gate_open(&self) -> bool {
+        self.vars
+            .get("$gate_open")
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+}
+// ANCHOR_END: sequence
+
+impl Default for Story {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use shuyi::core::prelude::History;
@@ -423,6 +508,35 @@ mod tests {
         assert_eq!(again, bee);
     }
     // ANCHOR_END: tick-test
+
+    // ANCHOR: sequence-test
+    #[test]
+    fn the_morning_waits_for_the_walk_the_scene_and_two_turns() {
+        let morning = morning().unwrap();
+        let sequences = BTreeMap::from([(morning.id.clone(), morning)]);
+        let mut story = Story::new();
+        assert_eq!(
+            story.run(&sequences).unwrap(),
+            [Cue::Await(Chore::WalkToGate)]
+        );
+        // The gardener arrives: a command says so.
+        story.done().unwrap();
+        let scene = Cue::Dialogue("good_morning".to_owned());
+        assert_eq!(story.run(&sequences).unwrap(), [scene]);
+        story.done().unwrap();
+        assert_eq!(story.run(&sequences).unwrap(), []);
+        // Nothing waits on a command now: the wait counts turns.
+        assert!(story.done().is_err());
+        story.end_turn();
+        assert_eq!(story.run(&sequences).unwrap(), []);
+        story.end_turn();
+        assert_eq!(story.run(&sequences).unwrap(), [Cue::Do(Chore::RingBell)]);
+        assert!(story.gate_open());
+        // Saved as RON and read back, it is the same story.
+        let text = ron::to_string(&story).unwrap();
+        assert_eq!(ron::from_str::<Story>(&text).unwrap(), story);
+    }
+    // ANCHOR_END: sequence-test
 
     // ANCHOR: fixed-point
     #[test]

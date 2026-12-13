@@ -58,7 +58,8 @@ What exists today:
   - dialogue branches (`.dlg`);
   - scripts (2101, Rhai);
   - the `hello-grid` example and the box-pushing tutorial (2803);
-  - story variables (2140) and quests as data (2141), both `todo`.
+  - story variables (2140) and event sequences (2141), both done, and
+    quests as data (2177), `todo`.
 
   Godot removed VisualScript because it lacked high-level blocks (1135's
   Context). Quests, dialogue choices, switches and win conditions are
@@ -181,7 +182,8 @@ time, in the words below. None is technical.
 - **Question 2, "Yes" (either):**
   - 1135: drop 1125 and 1127 from `blocked_by`. Its first nodes come
     from `hello-grid`, the tutorial's box pusher (2803), `.dlg`
-    dialogue, story variables (2140), quests (2141) and scripts (2101).
+    dialogue, story variables (2140), event sequences (2141), quests
+    (2177) and scripts (2101).
     Add 2145 (scripts that reload) to `blocked_by`: the graph compiles
     to scripts, and editing it live needs them to reload. Free-movement
     nodes become later node-kind tickets, parked with 1125 and 1127.
