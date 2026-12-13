@@ -1557,6 +1557,61 @@ text isn't RON, the piece isn't one value, or the path names no list or
 no struct; nothing changes then. `shuyi new`'s composer (`ron_merge`)
 reads the same tree.
 
+Two edits on a map, keyed by an entry's key as RON text (ticket 3417):
+`set_entry(text, path, key, value)` replaces the entry's value or adds
+the entry after the last one, and `remove_entry(text, path, key)` takes
+it out (as `remove` below takes an item). A key matches when its text
+equals `key` with the white space outside strings and characters taken
+out of both: `(1, 8)` matches `(1,8)`. A path with no map, or a map with
+no such entry, is an `EditError`.
+
+### Edits by JSON Pointer, and their undo
+
+`ron_text::apply(text, &edits)` takes a list of `Edit`s at `Pointer`s
+(ticket 3417), RFC 6902's (JSON Patch) with RON values, and applies each
+to the text the one before gave. A `Pointer` is RFC 6901 (`""` the root,
+`~1` a `/`, `~0` a `~`), read as ADR-0084 §5 reads one into a value's
+serde tree; `Node::at_pointer` reads one. Each segment reads the value
+reached so far:
+
+- in a struct, named or not, the field of that name;
+- in a list or a tuple, the item at that index (digits, no leading zero);
+- in a map, the entry whose key's text, with its white space outside
+  strings taken out, equals the segment, with or without a string's or a
+  character's quotes: `'#'` is `/legend/#` (or `/legend/'#'`), and
+  `(1, 8)` is `/features/(1,8)`;
+- a named value with fields (`Won(turn: 3)`): a segment equal to its
+  name selects it, and the next reads its fields (`/outcome/Won/turn`);
+  any other segment reads its fields directly (`/x` in `Hero(x: 1)`), so
+  a field named like its own struct is `/Hero/Hero`;
+- `Some(v)` is looked through: `/hp` names the `5` in `hp: Some(5)`, as
+  serde's tree has no `Some`; the segment `Some` names the `Some(5)`
+  itself (`/hp/Some`).
+
+The four edits:
+
+| Edit | What it does | What undoes it |
+| ---- | ------------ | -------------- |
+| `Edit::replace(path, value)` | The value's span becomes `value`. One reached through a `Some` is replaced inside it, unless `value` is `None` or a `Some(…)`: then the `Some` is. The root may be replaced. | A `replace` with the old text. |
+| `Edit::add(path, value)` | A struct's field is set, or added after the last field as `set_field` adds one. A list's or a tuple's item goes before the index: on a line of its own at its neighbours' indentation when that item starts its line, else on its line; `-` (or the length) adds after the last, as `append_to_list`. A map's entry is set, or added: a new key is the segment when it is a number, a string, a character or a value in brackets, else written like the map's keys (`'.'`, a word, or a string). | A `remove` where it landed, or a `replace` when it set a value. |
+| `Edit::remove(path)` | The field, item or entry goes, with its comma. Alone on its lines, its lines go too, with a `//` comment after it; the comment lines above it stay. Removing `/1` from `[a, b]` gives `[a]`. The root can't be removed. | An `add` of the removed value, its map key as the file wrote it. |
+| `Edit::move_to(from, path)` | A `remove` at `from`, then an `add` of its value at `path`, read after the removal. `from` may not hold `path`. | A `move_to` back, or a `replace` and an `add` when it landed on a value. |
+
+Every value is checked to be one RON value before anything changes, and
+new lines end as the text's first line does. `apply` answers `Applied {
+text, inverse }`: `inverse` lists the edits that undo the whole list, in
+the order to apply them, so `apply(&applied.text, &applied.inverse)`
+gives a text that reads as the same value. A list of `replace` edits
+undoes to the same bytes; an `add` or a `remove` undoes to the same
+value, as a field put back goes last. When an edit fails, no edit is kept
+and the error is `EditError::AtEdit`, with its index and why: a pointer
+that isn't one (`BadPointer`), one that names nothing (`NoValue`, with
+the deepest value it reached and what that holds: its fields, its keys or
+its length), or an edit that doesn't fit the value (`WrongKind`: an
+index into a struct, a name into a list, the root removed). The contract
+operation that edits a game's file this way, checked against its formats
+and its hash, is ticket 3773.
+
 ## Optimized formats
 
 An optimized format is derived from a text source by a tool and tested

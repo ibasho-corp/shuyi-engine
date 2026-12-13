@@ -470,6 +470,13 @@ gives the new text, and every byte outside what it changed is the file's own: it
 comments, its blank lines and its layout. The formats page says [what each edit
 does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#editing-a-ron-file-keeping-its-comments).
 
+A tool that edits several places at once, or wants an undo, names them by JSON Pointer,
+as the contract's `scene --path` does: `ron_text::apply(text, &[Edit::replace(Pointer::parse("/hero/x")?,
+"3"), Edit::add(Pointer::parse("/levels/-")?, "\"summit\"")])` applies both, and answers the new
+text with the edits that undo them (`applied.inverse`), which `apply` takes like any
+others. A pointer reads a field by name, a list's item by index (`/levels/2`), a map's
+entry by key (`/legend/#`), and looks through `Some`.
+
 ## Check yourself
 
 {% check() %}

@@ -6,7 +6,7 @@ milestone: "Engine: editor"
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: blocked
-blocked_by: ["2506", "2220", "2515", "2907", "2521", "3232", "3416", "3417"]
+blocked_by: ["2506", "2220", "2515", "2907", "2521", "3232", "3416", "3417", "3773"]
 nick_input: sign-off
 completed:
 ---
@@ -65,7 +65,7 @@ comments on how it feels and looks.
     editor asks 3416's live-link `Pick` for the sources there and
     selects that file and pointer in the tree and the inspector.
     Dragging a handle gizmo (3416's `Handles`) writes the value through
-    3417's `patch`, as `shuyi attach --drag` does, and the game shows
+    3773's `patch`, as `shuyi attach --drag` does, and the game shows
     it after hot reload.
 
   Pause, step and going back are actions sent as `act` steps over the
@@ -100,9 +100,9 @@ comments on how it feels and looks.
     `shuyi_cli::hints::FieldHints` (3418), and the game's own panels
     come from the `panels` contract operation (3418): the editor draws
     their `Table` and `Properties` bodies and applies a panel's action
-    through 3417's patch operation;
+    through 3773's patch operation;
   - it writes the file back through the contract's `patch` operation
-    (3417), keeping comments and field order, with the hash it read as
+    (3773), keeping comments and field order, with the hash it read as
     `base`, so a file changed on disk since it was opened is refused
     and reloaded;
   - the game reloads it by 2220's hot reload (`Hot<T>`);
@@ -114,7 +114,7 @@ comments on how it feels and looks.
   variants for the drop-downs come from ADR-0084 (2907's: a JSON
   Pointer, and the type's schema in serialize mode). 2506 adds only what the inspector needs beyond them.
 - **Undo and redo** within a session, per **[2506]**: each step is a
-  patch's `inverse` ops (3417).
+  patch's `inverse` ops (3773).
 - A **README** section on `shuyi edit`.
 - **The skill pack. From 1134 (done):** its `shuyi-test` skill
   (`skills/shuyi-test/SKILL.md`) gets a section on `shuyi edit`, beside

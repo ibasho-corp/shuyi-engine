@@ -131,9 +131,9 @@ Nick comments on the scope and the look, not on the code.
      while the game runs is recorded, refused, or written to the file
      only.
   5. **Undo:** the editor's own undo stack, and git as the record. An
-     undo step is the `inverse` a `patch` answer gives (3417); the ADR
+     undo step is the `inverse` a `patch` answer gives (3773); the ADR
      decides only the stack, and what happens to it when a file
-     changes on disk (3417 refuses a stale `base`).
+     changes on disk (3773 refuses a stale `base`).
 - **A throwaway spike** (not committed). The chosen shell shows the
   toy's grid game running with the `grid` channel on, and edits one
   setting in a RON file that the game reloads.

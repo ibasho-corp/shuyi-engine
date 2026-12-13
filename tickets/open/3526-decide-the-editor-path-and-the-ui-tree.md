@@ -68,7 +68,8 @@ What exists today:
   (`docs/decisions.md`, 2026-11-14). These open, unparked tickets add
   public shapes the editor and agents both use:
   - 2244, a comment-keeping RON editor;
-  - 3417, one `patch` operation addressed by JSON Pointer;
+  - 3773, one `patch` operation addressed by JSON Pointer (its pointer
+    edits in `ron_text`, 3417, are done);
   - 2515, every kind with its schema;
   - 3418, inspector hints and a game's own panels as data;
   - 3416, frame items that record the file they came from;
@@ -163,7 +164,7 @@ time, in the words below. None is technical.
        depends on it;
     2. the game in its own process and window, reached over the live
        link (2521), so a crash or a desync in one never takes the other;
-    3. every edit through one patch operation (3417), shared with
+    3. every edit through one patch operation (3773), shared with
        agents and the CLI;
     4. ordinary desktop text editing and shortcuts, outside rule 8 and
        the console-grid look, as the CLI is;
@@ -189,7 +190,7 @@ time, in the words below. None is technical.
     a grid game.
   - For "Yes, and unpark": unpark 1135 too.
 - **Question 3:**
-  - "Yes": set 2244, 3417, 2515, 3418, 3416 and 2316 to `milestone:
+  - "Yes": set 2244, 3773, 2515, 3418, 3416 and 2316 to `milestone:
     MVP`, and add them to 2005's `blocked_by`.
   - "Only their shapes": write one ticket (`write-ticket`) that 2005
     needs. It settles each shape as ADR-0039 says: the path model
