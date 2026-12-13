@@ -219,6 +219,6 @@ Game: nothing to adopt, a game gains `verify` with the pin and needs no change.
 
 Size: 1,771 counted lines, the operation itself (`expect`, `verify`, its wiring into the CLI, MCP, `check` and the schemas, the controls' listing, and their tests: about 1,650) can't land in parts, as a `verify` with no op or no tests guards nothing; what could wait, the templates, went to 3774, and the examples' `play.ron` and CI step (about 80) were finished and tested and stay.
 
-Coordinated: 2107 (both edit `contract/flags.rs`'s `RENAMED` and `docs/contract.md` on different lines, and touch `crates/cli/schemas/`; 3475 lands first, and the second merges main, keeps both and writes its own fingerprint line)
+Coordinated: 2107 (both edit `contract/flags.rs`'s `RENAMED` and `docs/contract.md`'s flag lists, on different lines; 2107 changes no schema; the second to land merges main and keeps both)
 Coordinated: 2171 (both edit `skills/shuyi-test/SKILL.md`, different sections; the second to land takes the next skill version)
 Coordinated: told 2117, 3369, 3417, 2415, 2401, 2334, 2622 and 2141 (`tickets peers`); no overlap reported.
