@@ -52,9 +52,9 @@ pub struct MapScene<U> {
     /// The cursor, if it is shown and on a visible tile.
     pub cursor: Option<CursorView>,
     /// The selected unit's path, its own tile first; empty = none. Its
-    /// tiles may lie outside the view. Each step is a four-way one, to a
-    /// tile beside the last ([`Dir`](shuyi_core::Dir)): the path arrow
-    /// draws no diagonal step.
+    /// tiles may lie outside the view. Each step must be a four-way one, to
+    /// a tile beside the last ([`Dir`](shuyi_core::Dir)): the path arrow
+    /// takes four-way steps only, and draws a diagonal one wrong.
     pub path: Vec<Pos>,
     /// Those that could attack a tile, if the game shows them; `None` =
     /// nothing to show.

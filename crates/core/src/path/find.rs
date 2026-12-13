@@ -72,10 +72,13 @@ impl<N: Ord + Copy, C: Copy> Found<N, C> {
 }
 
 /// The one A\* (the module docs of [`path`](super) give its rules): from
-/// `start` towards `goal`, where `neighbours(n)` lists the nodes one step
-/// from `n` with each step's cost, and `heuristic(n)` guesses the cost
-/// left from `n` to `goal`. It stops when `goal` is expanded, or when no
-/// node is left.
+/// `start` towards `goal`, where `neighbours(n, g)` lists the nodes one
+/// step from `n`, which is being expanded at cost `g`, with each step's
+/// cost, and `heuristic(n)` guesses the cost left from `n` to `goal`. It
+/// stops when `goal` is expanded, or when no node is left. A caller with a
+/// limit on the cost leaves out the steps that would pass it, so no node
+/// past it is ever queued: [`find_path`] keeps every cost within
+/// `u32::MAX` that way.
 ///
 /// It is generic over the node `N` and the cost `C`, whose `Default` is a
 /// cost of nothing (0, or [`Fx::ZERO`](crate::Fx)). The queue is ordered
@@ -97,7 +100,7 @@ impl<N: Ord + Copy, C: Copy> Found<N, C> {
 /// let found = search(
 ///     0u8,
 ///     4,
-///     |n| [n.checked_sub(1), n.checked_add(1).filter(|&m| m <= 4)].into_iter().flatten().map(|m| (m, 3u32)),
+///     |n, _| [n.checked_sub(1), n.checked_add(1).filter(|&m| m <= 4)].into_iter().flatten().map(|m| (m, 3u32)),
 ///     |n| 3 * u32::from(4 - n),
 /// );
 /// assert!(found.reached());
@@ -107,7 +110,7 @@ impl<N: Ord + Copy, C: Copy> Found<N, C> {
 pub fn search<N, C, I>(
     start: N,
     goal: N,
-    mut neighbours: impl FnMut(N) -> I,
+    mut neighbours: impl FnMut(N, C) -> I,
     mut heuristic: impl FnMut(N) -> C,
 ) -> Found<N, C>
 where
@@ -144,7 +147,7 @@ where
             reached = true;
             break;
         }
-        for (next, step) in neighbours(n) {
+        for (next, step) in neighbours(n, g) {
             let cost = g + step;
             match nodes.entry(next) {
                 Entry::Vacant(slot) => {
@@ -197,7 +200,10 @@ pub struct PathOptions {
     /// The least any tile costs to enter: 1 for most games. The A\*'s
     /// heuristic is `least_cost × topology.distance(tile, to)`. With 0 the
     /// search is a Dijkstra that stops at the goal. A game whose tiles cost
-    /// less than this still gets a valid path, but maybe not the cheapest.
+    /// less than this still gets a valid path, but maybe not the cheapest:
+    /// each tile is expanded once, maybe by a dearer way. So when only a
+    /// path near `u32::MAX` reaches the goal, the dearer way may pass the
+    /// limit and find none.
     pub least_cost: u32,
     /// Whether a goal out of reach gives the path to the expanded tile
     /// nearest it (the module docs' *Partial paths*) instead of `None`.
@@ -317,13 +323,17 @@ pub fn find_path(
     let found = search(
         RowMajor::of(from),
         RowMajor::of(to),
-        move |tile: RowMajor| {
+        move |tile: RowMajor, g: u64| {
             expanded.borrow_mut().insert(tile.pos());
             topology
                 .steps_by(tile.pos(), corner, look)
-                .filter_map(|(next, weight, entry)| {
-                    let step = entry.checked_mul(weight)?;
-                    Some((RowMajor::of(next), u64::from(step)))
+                .filter_map(move |(next, weight, entry)| {
+                    let step = u64::from(entry.checked_mul(weight)?);
+                    // A cost past `u32::MAX` is no step, as in `reachable_on`:
+                    // no tile is queued past it, so none ends the search.
+                    u32::try_from(g + step)
+                        .is_ok()
+                        .then_some((RowMajor::of(next), step))
                 })
         },
         |tile: RowMajor| {
@@ -334,7 +344,7 @@ pub fn find_path(
             )
         },
     );
-    // A cost past `u32::MAX` is out of reach, as `reachable_on` counts it.
+    // Every cost the search keeps is within `u32::MAX` (no step past it).
     // Only an expanded tile has a cost, and the goal is expanded only when
     // the search reached it.
     let cost_at = |tile: RowMajor| u32::try_from(found.cost(tile)?).ok();

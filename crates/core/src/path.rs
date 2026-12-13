@@ -74,7 +74,10 @@
 //!   once. It stops when `to` is expanded. With `least_cost` at most every
 //!   tile's cost the heuristic is consistent, so an expanded tile's cost
 //!   is final and the path is a cheapest one; a tile that costs less than
-//!   `least_cost` still gets a valid path, but maybe not the cheapest.
+//!   `least_cost` still gets a valid path, but maybe not the cheapest (and
+//!   none when only a path near `u32::MAX` reaches the goal and the tile
+//!   was expanded by a dearer way). No step past `u32::MAX` is queued, so
+//!   a goal past it never ends the search.
 //!   With a `least_cost` of 0, `h` is 0 and the order is the Dijkstra's
 //!   `(cost, y, x)`: a Dijkstra that stops at the goal.
 //! - **Partial paths.** With [`PathOptions::partial`] on and `to` out of

@@ -38,7 +38,7 @@ fn check_steps(costs: &Costs, topology: Topology, from: Pos, path: &TilePath) {
 #[test]
 fn search_breaks_ties_by_the_nodes_order() {
     // Two equally cheap ways from 0 to 3: through 1 or through 2.
-    let neighbours = |n: u8| -> Vec<(u8, u32)> {
+    let neighbours = |n: u8, _: u32| -> Vec<(u8, u32)> {
         match n {
             0 => vec![(2, 1), (1, 1)],
             1 | 2 => vec![(3, 1)],
@@ -60,7 +60,7 @@ fn search_breaks_ties_by_the_nodes_order() {
 
 #[test]
 fn search_with_no_way_to_the_goal_expands_everything_it_can_reach() {
-    let found = search(0u8, 9, |n: u8| (n < 3).then_some((n + 1, 2u32)), |_| 0);
+    let found = search(0u8, 9, |n: u8, _| (n < 3).then_some((n + 1, 2u32)), |_| 0);
     assert!(!found.reached());
     assert_eq!(found.expanded(), [0, 1, 2, 3]);
     assert_eq!(found.cost(3), Some(6));
@@ -352,6 +352,109 @@ proptest! {
         }
         prop_assert!(!partial.reached);
         prop_assert_eq!(whole, None);
+        let end = *partial.tiles.last().unwrap_or(&from);
+        prop_assert_eq!(reach.cost(end), Some(partial.cost));
+        let nearest = reach.tiles().iter().map(|q| topology.distance(q, to)).min();
+        prop_assert_eq!(Some(topology.distance(end, to)), nearest);
+    }
+}
+
+/// Tiles so dear that two or three steps pass `u32::MAX`.
+fn arb_dear_costs() -> impl Strategy<Value = Costs> {
+    (1u16..=6, 1u16..=6).prop_flat_map(|(width, height)| {
+        let cell = prop_oneof![
+            4 => (u32::MAX / 4..=u32::MAX / 2).prop_map(Some),
+            1 => Just(Some(1)),
+            1 => Just(None),
+        ];
+        let n = usize::from(width) * usize::from(height);
+        prop::collection::vec(cell, n).prop_map(move |cells| Costs {
+            width,
+            height,
+            cells,
+        })
+    })
+}
+
+/// Four-way or a king's step: weights that leave the dear tiles' steps
+/// within `u32::MAX` one at a time.
+fn arb_light_topology() -> impl Strategy<Value = Topology> {
+    prop_oneof![
+        Just(Topology::Square4),
+        Just(king()),
+        Just(Topology::Square8(Diagonals::KING.with_diagonal(2))),
+    ]
+}
+
+/// A goal past `u32::MAX` is never queued, so it can't end the search on a
+/// tie before a tile at `u32::MAX` beside it is expanded.
+#[test]
+fn a_goal_past_u32_max_doesnt_end_the_search() {
+    // y0: # # T G
+    // y1: S A Q V
+    // Q costs `u32::MAX - 2`; its diagonal onto G, weighing 2, reaches G
+    // at `u32::MAX + 1`, on the same `f` as T and V and with a smaller `h`.
+    let costs = Costs {
+        width: 4,
+        height: 2,
+        cells: vec![
+            None,
+            None,
+            Some(1),
+            Some(1),
+            Some(1),
+            Some(1),
+            Some(u32::MAX - 2),
+            Some(1),
+        ],
+    };
+    let one_two = Topology::Square8(Diagonals::KING.with_diagonal(2));
+    let options = on(one_two).with_partial(true);
+    let path = costs.find(p(0, 1), p(3, 0), options).unwrap();
+    assert_eq!(path.tiles, [p(0, 1), p(1, 1), p(2, 1), p(2, 0)]);
+    assert_eq!((path.cost, path.reached), (u32::MAX, false));
+    let reach = costs.reach_on(one_two, p(0, 1), u32::MAX);
+    assert_eq!(reach.cost(p(2, 0)), Some(u32::MAX));
+    assert_eq!(reach.cost(p(3, 0)), None);
+}
+
+#[test]
+fn search_tells_neighbours_the_cost_it_expands_at() {
+    let seen = RefCell::new(Vec::new());
+    let found = search(
+        0u8,
+        3,
+        |n: u8, g: u32| {
+            seen.borrow_mut().push((n, g));
+            (n < 3).then_some((n + 1, 5))
+        },
+        |_| 0,
+    );
+    assert!(found.reached());
+    assert_eq!(seen.take(), [(0, 0), (1, 5), (2, 10)]);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+
+    /// Near `u32::MAX`, no step past it is taken: `find_path` costs what
+    /// `reachable_on` does, and a partial path still ends nearest the goal.
+    #[test]
+    fn no_step_passes_u32_max(
+        costs in arb_dear_costs(),
+        topology in arb_light_topology(),
+        from in arb_pos(),
+        to in arb_pos(),
+        least_cost in 0u32..=1,
+    ) {
+        let options = on(topology).with_least_cost(least_cost);
+        let reach = costs.reach_on(topology, from, u32::MAX);
+        let whole = costs.find(from, to, options);
+        prop_assert_eq!(whole.as_ref().map(|path| path.cost), reach.cost(to));
+        let Some(partial) = costs.find(from, to, options.with_partial(true)) else {
+            prop_assert!(!costs.in_bounds(from));
+            return Ok(());
+        };
         let end = *partial.tiles.last().unwrap_or(&from);
         prop_assert_eq!(reach.cost(end), Some(partial.cost));
         let nearest = reach.tiles().iter().map(|q| topology.distance(q, to)).min();
