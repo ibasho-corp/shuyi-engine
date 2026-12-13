@@ -349,4 +349,5 @@ None.
   `setup_linux_installs_after_a_failed_apt_update` with
   `setup_linux_still_gives_up_on_an_install_that_fails_three_times` run
   the script with a fake `apt-get` whose update exits 100.
+- Coordinated: 3773 (#919 also edits `docs/contract.md`, in other sections; whoever lands second merges `main` and keeps both)
 - Follow-ups: none
