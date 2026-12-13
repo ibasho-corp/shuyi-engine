@@ -126,7 +126,8 @@ impl Merge<'_> {
             return self.containers(b, o, at);
         }
         let (b, o) = (&self.base[base.span()], &self.other[other.span()]);
-        if normalized(b) == normalized(o) {
+        // As `ron` reads them: `r#Wall` is `Wall`, `r#true` no `true`.
+        if key_text(b) == key_text(o) {
             Ok(())
         } else {
             Err((

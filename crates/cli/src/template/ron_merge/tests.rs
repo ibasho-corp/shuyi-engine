@@ -252,4 +252,10 @@ fn a_field_written_raw_merges_with_the_same_field_written_plain() {
     // An `id` written raw is the same `id`.
     let (_, why) = merge("(l: [])", "(l: [(id: Wall), (id: r#Wall)])").unwrap_err();
     assert!(why.contains("a second struct with this `id`"), "{why}");
+    // A record matched by its `id` merges whichever way the `id` is written.
+    assert_eq!(
+        merge("[(id: Wall, a: [1])]", "[(id: r#Wall, a: [2])]").unwrap(),
+        "[(id: Wall, a: [1, 2])]"
+    );
+    assert!(merge("(a: true)", "(a: r#true)").is_err());
 }

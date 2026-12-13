@@ -1015,6 +1015,10 @@ fn a_raw_named_struct_key_is_its_own_key_beside_a_string() {
     let applied = undoes("{\"Wall(1)\": 9}", &[Edit::add(at("/r#Wall(1)"), "2")]);
     assert_eq!(applied.text, "{\"Wall(1)\": 9, r#Wall(1): 2}");
     assert_eq!(read("{r#Wall(1): 2}", "/r#Wall(1)"), Some("2"));
+    assert_eq!(
+        read("{Wall(1): 1, \"r#Wall(1)\": 2}", "/r#Wall(1)"),
+        Some("2")
+    );
     // A raw segment with spaces names the string key it named before.
     assert_eq!(read("{Wall: 1, \" r#Wall\": 2}", "/ r#Wall"), Some("2"));
     assert_eq!(read("{Wall: 1}", "/ r#Wall"), None);
