@@ -36,9 +36,12 @@ the trim once a day); new games still get the old one.
    template's `ci.yml` already fails without the lock and already passes
    `--locked`.
 3. **A checklist that repeats the gates.** `shuyi-input`'s *Before you
-   commit input work* has six boxes; four are checks `lint` (SH2101) or
-   `check --target all` make. Two are judgment no gate covers: try a
-   rebound key, and read key-naming text as a controller player would.
+   commit input work* has six boxes; the ones on keys in code and in
+   text are what `lint` (SH2101) fails. A screen that declares no
+   actions is only a warning in `check --target all`
+   (`crates/cli/src/contract/check.rs`), so that box stays a real
+   check, and two are judgment no gate covers: try a rebound key, and
+   read key-naming text as a controller player would.
 4. **Always-loaded material the skills hold.** The Linux setup, *Git's
    hooks and worktrees* (`shuyi-worktrees`), an 18-row tool table
    (`cargo shuyi --help`, `explain`, `docs`), *The short path* and *The
@@ -86,8 +89,10 @@ agent only writes the note.
   runs low, or now and then").
 - `shuyi-gates` step 4 becomes "Commit `Cargo.lock`: CI fails without
   it."
-- `shuyi-input`'s checklist becomes its two judgment items and a line
-  saying `lint` and `check --target all` catch the rest.
+- `shuyi-input`'s checklist keeps the screen-action box (`check
+  --target all` only warns on a screen with no actions, so the agent
+  reads its warnings), the two judgment items, and a line saying `lint`
+  fails a key named in code or text; the boxes `lint` already fails go.
 - The template `AGENTS.md` keeps the rules (layers, skin, actions,
   `ctx.platform`), the gates, a "which skill for what" list, `docs` and
   `explain` for lookups, and every approval line; the rest moves to the
