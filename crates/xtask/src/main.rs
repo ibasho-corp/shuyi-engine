@@ -157,7 +157,16 @@ const DONT_FIT: &str = "these arguments don't fit its usage";
 fn usage_error(what: &str) -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     eprintln!("{}", usage::refusal(&args, what));
-    ExitCode::FAILURE
+    refused(&args)
+}
+
+/// A refusal's exit code: 1, but the eval commands' "couldn't grade", 2,
+/// which their usage documents apart from a failed check.
+fn refused(args: &[String]) -> ExitCode {
+    match args.first().map(String::as_str) {
+        Some("eval-grade" | "eval-reference") => ExitCode::from(eval::grade::UNGRADED),
+        _ => ExitCode::FAILURE,
+    }
 }
 
 /// `help`, `--help`, and every argument a command's synopsis can't read,
@@ -172,7 +181,7 @@ fn answer_before_running(args: &[String]) -> Option<ExitCode> {
         }
         usage::Stop::Refused(text) => {
             eprintln!("{}", text.trim_end());
-            ExitCode::FAILURE
+            refused(args)
         }
     })
 }

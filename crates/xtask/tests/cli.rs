@@ -499,3 +499,22 @@ fn flaky_refuses_what_its_subcommand_cannot_read_with_its_usage_alone() {
         assert!(err.len() < 3 * 1024, "{args:?}");
     }
 }
+
+/// The eval commands keep their documented "couldn't grade" for arguments
+/// they can't read, whichever check refuses them.
+#[test]
+fn an_eval_command_refused_its_arguments_exits_ungraded() {
+    for args in [
+        &["eval-grade", "--no-such-flag"][..],
+        &["eval-grade", "only-a-task.ron"],
+        &["eval-reference", "--shard", "1/2"],
+    ] {
+        let status = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(args)
+            .current_dir(std::env::temp_dir())
+            .output()
+            .unwrap_or_else(|e| panic!("the xtask binary does not run: {e}"))
+            .status;
+        assert_eq!(status.code(), Some(2), "{args:?}");
+    }
+}

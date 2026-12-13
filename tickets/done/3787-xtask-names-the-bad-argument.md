@@ -111,9 +111,8 @@ None.
   - `sound-parity perf`, `decoders` and `mixer` and `flaky matrices`
     were dispatched and run by CI or the sound README but missing from
     `USAGE`; they have entries now, so the pre-check doesn't refuse them.
-  - `eval-grade`'s and `eval-reference`'s argument errors now exit 1, as
-    every refusal does, not 2 ("couldn't grade"): no workflow reads the
-    code of a call with wrong arguments.
+  - `eval-grade`'s and `eval-reference`'s refusals keep exit 2 ("couldn't
+    grade"), as their usage documents; every other refusal exits 1.
   - `flaky` and `sound-parity` check their arguments before they run
     (`flaky::unreadable`, `sound_parity::reads`), so a stray or missing
     argument goes through `usage_error` too; `flaky`'s own usage string
