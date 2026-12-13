@@ -68,8 +68,12 @@ struct Task<W> {
     /// Who hears its steps, if its call carried a `progressToken`.
     heard: Option<Heard>,
     /// The JSON-RPC id of the `tools/call` it answers when it ends, if it
-    /// is a call that asked for no task; and whether on 2026-07-28.
+    /// is a call that asked for no task; and whether on 2026-07-28. Taken
+    /// once answered.
     answers: Option<(Value, bool)>,
+    /// Whether it is a call that asked for no task: no task its client was
+    /// given, for as long as it is kept.
+    call: bool,
 }
 
 /// A `progressToken`'s notifications: what was last said.
@@ -114,6 +118,7 @@ impl<W> Tasks<W> {
             state,
             heard: None,
             answers: None,
+            call: false,
         };
         self.tasks.insert(id.clone(), task);
         id
@@ -137,15 +142,14 @@ impl<W> Tasks<W> {
     pub fn answering(&mut self, id: &str, call: Value, stateless: bool) {
         if let Some(task) = self.tasks.get_mut(id) {
             task.answers = Some((call, stateless));
+            task.call = true;
         }
     }
 
-    /// Whether task `id` answers a `tools/call` of its own when it ends:
-    /// its client never asked for a task.
+    /// Whether task `id` is a `tools/call` answered when it ends, before
+    /// or after it was: its client never asked for a task.
     pub fn answers_a_call(&self, id: &str) -> bool {
-        self.tasks
-            .get(id)
-            .is_some_and(|task| task.answers.is_some())
+        self.tasks.get(id).is_some_and(|task| task.call)
     }
 
     /// The task that answers the `tools/call` of JSON-RPC id `call`, if

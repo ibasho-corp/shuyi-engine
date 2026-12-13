@@ -171,8 +171,9 @@ fn a_call_that_asked_for_no_task_is_answered_once_when_it_ends() {
         json!({ "jsonrpc": "2.0", "id": 7, "result": { "isError": false } })
     );
     assert!(!stateless);
-    // Given once.
+    // Given once, and still a call, never a task.
     assert!(tasks.answer(&id).is_none());
+    assert!(tasks.answers_a_call(&id));
 
     let failed = tasks.make(Op::Bake, at(0), State::Working(()));
     tasks.answering(&failed, json!("b"), true);

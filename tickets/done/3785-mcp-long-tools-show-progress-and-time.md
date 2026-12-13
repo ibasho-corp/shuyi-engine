@@ -177,7 +177,7 @@ Deviations:
   Such a call is no task: `tasks/get` and `tasks/cancel` don't know its
   id.
 
-Size: 2,025 counted lines, not split: the parts read one shape, the
+Size: 2,037 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written
@@ -203,6 +203,7 @@ Behaviour: shuyi-cli: the MCP server runs the game's tool program with `cargo ru
 Behaviour: shuyi-cli: `playtest` plays its tries seed by seed, every entrant's together, instead of entrant by entrant: the report is the same (`seconds_per_try` changes with the order, as with the machine)
 Behaviour: shuyi-cli: a long tool's `tools/call` with `_meta.progressToken` from a client without tasks is answered when it ends, after its `notifications/progress`, while the server answers other requests
 Behaviour: shuyi-cli: `tools/list`'s output schemas no longer carry `default` (the schema files do)
+Behaviour: shuyi-cli: `AutobalanceOutput` gains `seconds_per_try` and `PlaytestOutput` gains `seconds`, both wall times that differ between runs: a test that compares two answers whole leaves them out as it leaves out `seconds` (Hello, Grid's `found` did)
 
 Book: the chapter *Tools for agents* (`site/content/learn/book/tools-for-agents.md`) says what a task's status says, `progressToken`, `build_seconds` and `time`.
 
@@ -212,4 +213,6 @@ Guides: none, nothing here is a direction, a module or a move of a game.
 
 Game: nothing to adopt: the game builds none of these types (`gh search code --repo ibasho-corp/visions-of-shuyi` for `PlaytestOutput`, `PlaytestInput`, `StartOutput`, `AutobalanceOutput`, `seconds_per_try` and `host::serve`: its playtest has its own `seconds_per_try`, and it calls no `serve`).
 
-Follow-ups: none
+Follow-ups: 3795 (a cancel stops cargo but not the game's tool program
+it runs, a gap of 3436's cancel that calls answered later reach too;
+CodeRabbit on #935)

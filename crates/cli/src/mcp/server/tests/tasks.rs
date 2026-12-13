@@ -826,6 +826,9 @@ fn an_old_protocol_call_with_a_progress_token_hears_steps_then_its_answer() {
     assert!(response.get("resultType").is_none(), "{response}");
     // Answered once.
     assert!(polled(&mut server).iter().all(|m| m["id"] != 41));
+    // A task client can't read it as a task, even now it has ended.
+    let hidden = asked_task(&mut server, "shuyi-1");
+    assert_eq!(hidden["error"]["code"], -32_602, "{hidden}");
     fs::remove_dir_all(&dir).unwrap();
 }
 
