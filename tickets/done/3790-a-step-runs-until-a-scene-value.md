@@ -116,5 +116,8 @@ None.
 - Behaviour: shuyi-cli: `step`'s answer gains `until` when asked; no
   other answer changes.
 - No break.
-- Coordinated: intent sent to the sessions of 3952, 2420, 2644, 3785, 3297, 3773, 2177, 3819, 2179, 3781, 3371 and 3787; no overlap answered before the push
+- Coordinated: intent sent to the sessions of 3952, 2420, 2644, 3785, 3297, 3773, 2177, 3819, 2179, 3781, 3371 and 3787
+- Coordinated: 3773 (#919 and this PR share mcp.rs, schemas, contract.md, the book, `shuyi-test` and the tool list's budget, on different lines; the second to land merges main, regenerates the schemas, replaces its own fingerprint line and reruns the budget test)
+- Coordinated: 3785 (shares mcp.rs, host.rs, schemas, contract.md and the budget; this PR lands first, 3785 merges after)
+- Coordinated: 3952 (both edit docs/contract.md, different sections)
 - Follow-ups: none
