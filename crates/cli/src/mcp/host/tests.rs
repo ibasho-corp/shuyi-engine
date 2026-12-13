@@ -899,6 +899,14 @@ fn an_until_whose_path_names_nothing_says_so() {
     );
     let why = unnamed.unwrap();
     assert!(why.contains("/hero/landed"), "{why}");
+    // No scene on any frame read: the path is still named.
+    let mut game = rising(0, 100);
+    let (_, unnamed) = run_until(&mut game, &until, 2);
+    let why = unnamed.unwrap();
+    assert!(
+        why.contains("/hero/landed") && why.contains("no stage"),
+        "{why}"
+    );
     // A scene that opens on the way, with the value: no problem.
     let mut game = rising(0, 3);
     let (answer, unnamed) = run_until(&mut game, &Until::new("/frame", json!(4)), 10);
@@ -940,6 +948,14 @@ fn step_answers_its_until_and_refuses_a_lone_max_frames() {
             json!({ "until": { "path": "turn", "equals": 1 }, "max_frames": 3 }),
             "JSON Pointer",
         ),
+        (
+            json!({ "until": { "path": "/hero/~2", "equals": 1 }, "max_frames": 3 }),
+            "JSON Pointer",
+        ),
+        (
+            json!({ "until": { "path": "/hero~", "equals": 1 }, "max_frames": 3 }),
+            "JSON Pointer",
+        ),
     ] {
         let refused = ask(&mut host, Op::Step, input);
         assert_eq!(refused["code"], codes::WRONG_ARGUMENTS.0, "{refused}");
@@ -947,6 +963,16 @@ fn step_answers_its_until_and_refuses_a_lone_max_frames() {
             refused["error"].as_str().unwrap().contains(says),
             "{refused}"
         );
+    }
+}
+
+#[test]
+fn a_pointer_escapes_tilde_only_as_0_or_1() {
+    for good in ["", "/", "/hero/x", "/a~0b/c~1d", "/~01"] {
+        assert!(is_pointer(good), "{good}");
+    }
+    for bad in ["hero", "/~", "/a~2", "/a~/b", "~0"] {
+        assert!(!is_pointer(bad), "{bad}");
     }
 }
 

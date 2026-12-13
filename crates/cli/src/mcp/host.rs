@@ -512,12 +512,23 @@ fn check_until(input: &StepInput) -> Result<(), String> {
             "max_frames: at most {}, not {n}",
             run::MAX_IDLE_FRAMES
         )),
-        (Some(until), _) if !until.path.is_empty() && !until.path.starts_with('/') => Err(format!(
-            "until: `{}` is no JSON Pointer: one is empty, or starts with `/` (`/hero/x`)",
+        (Some(until), _) if !is_pointer(&until.path) => Err(format!(
+            "until: `{}` is no JSON Pointer: one is empty, or starts with `/` (`/hero/x`), \
+             and writes `~` only as `~0` or `~1`",
             until.path
         )),
         (Some(_), _) => Ok(()),
     }
+}
+
+/// Whether `path` is a JSON Pointer (RFC 6901): empty, or starting with
+/// `/`, each `~` escaping as `~0` or `~1`.
+fn is_pointer(path: &str) -> bool {
+    let escapes_ok = path
+        .split('~')
+        .skip(1)
+        .all(|after| after.starts_with('0') || after.starts_with('1'));
+    (path.is_empty() || path.starts_with('/')) && escapes_ok
 }
 
 /// Runs `game` a frame at a time until its scene's data at `until.path`
@@ -529,6 +540,7 @@ fn run_until(game: &mut dyn Session, until: &Until, max: u32) -> (UntilAnswer, O
     loop {
         let read = game
             .scene()
+            .map_err(|e| format!("no value at `{}`: no scene: {e}", until.path))
             .and_then(|scene| at_pointer(&scene.data, &until.path).map(|v| *v == until.equals));
         match read {
             Ok(met) => {
