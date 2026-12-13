@@ -333,6 +333,34 @@ turn game or a step in a real-time one; `advance(1)` counts a turn or a step off
 read story variables only: a game that branches on who is there sets a variable for it.
 A game runs several sequences at once with a runner each. ADR-0212 has the details.
 
+## Quests over the story
+
+"Pick three plots once the gate is open" is a **quest**: objectives whose state comes from
+the story so far. A `QuestDef` (`shuyi::core::quest`) is an id, a title and a summary as
+text keys, a test that starts it, and its objectives, each a `done_when` test; it may also
+fail on a test (`with_fails_when`) and name a sequence to run when it is done
+(`with_sequence`). An objective may be optional, shown only when a test holds, and carry a
+number variable and its target for a view's "2 of 3":
+
+{{ snippet(file="src/rules.rs", anchor="quest") }}
+
+A quest counts nothing itself. The game counts what is picked in a story variable, as it
+would for a scene to read, and the objective reads it. The `QuestLog`, in the state beside
+the story's variables, is where each quest is: `update` works the states out from the
+variables and gives back what changed, each once, as `QuestEvent`s. A quest starts when its
+test holds; its objectives are read only while it is active, and once done stay done; it
+is done when every objective that isn't optional is, and failed when its `fails_when` holds
+before that. A done or failed quest stays so, and a quest both done and failing in one call
+is done:
+
+{{ snippet(file="src/rules.rs", anchor="quest-test") }}
+
+A turn game calls `update` where a command changed the story, a tick game once a step.
+`objective.progress(&story)` and `objective.shown(&story)` are for the game's quest
+screen and change nothing. `QuestEvent::Done` carries the sequence the quest names: the
+game starts its `SequenceRunner`. A quest's tests read story variables only, as a
+sequence's do. ADR-0216 has the details.
+
 ## A rules crate of their own
 
 A game made with `--template grid` keeps its rules in a crate of their own,
