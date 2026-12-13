@@ -35,9 +35,16 @@ if [ -n "$crew_sha" ] && ! [[ $crew_sha =~ ^[0-9a-f]{40}$ ]]; then
   crew_sha=
 fi
 
-# The newest release that is neither a draft nor a prerelease, else main.
-tag=$(gh api "repos/$crew/releases?per_page=30" \
-  --jq '[.[] | select((.draft or .prerelease) | not)][0].tag_name // ""')
+# The newest full release (neither a draft nor a prerelease), else main. Only
+# a 404 means there is none: any other failure stops the run.
+if latest=$(gh api "repos/$crew/releases/latest" --jq .tag_name 2>&1); then
+  tag=$latest
+elif grep -q "HTTP 404" <<<"$latest"; then
+  tag=
+else
+  echo "::error::reading Shuyi Crew's newest release failed: $latest"
+  exit 1
+fi
 if [ -n "$tag" ]; then
   target=$(gh api "repos/$crew/commits/$tag" --jq .sha)
   what="newest release, $tag"
@@ -47,11 +54,14 @@ else
 fi
 
 ahead=$(gh api "repos/$crew/compare/$pin...$target" --jq .ahead_by)
-# The issues endpoint, not `gh issue list`: that reads the search index,
-# which can miss an issue created a moment before, and a second run would
-# then open another.
-open=$(gh api "repos/$GH_REPO/issues?labels=$label&state=open&per_page=100" \
-  --jq '.[] | select(.pull_request | not) | .number' | sort -n)
+# The watcher's own issues: open, labelled, and carrying its marker, so an
+# issue someone else labelled is never edited or closed. The issues
+# endpoint, not `gh issue list`: that reads the search index, which can miss
+# an issue created a moment before, and a second run would open another.
+marker="<!-- crew-pin:v1 "
+issues=$(gh api --paginate "repos/$GH_REPO/issues?labels=$label&state=open&per_page=100" \
+  --jq ".[] | select(.pull_request | not) | select((.body // \"\") | contains(\"$marker\")) | .number")
+open=$(sort -n <<<"$issues")
 issue=$(head -n 1 <<<"$open")
 
 summary() {
@@ -89,9 +99,12 @@ fi
 # The Shuyi Crew PRs past the pin, oldest first: the merged PR of each commit.
 # A title goes in a code span, where GitHub makes no mention of a `@`, and
 # its `|` is escaped, which a table would read as a cell.
+# Every page of the comparison (one holds at most 250 commits), read before
+# the loop, so a failed read stops the run instead of listing nothing.
+shas=$(gh api --paginate "repos/$crew/compare/$pin...$target?per_page=100" --jq '.commits[].sha')
 rows=$(mktemp)
 loose=0
-for sha in $(gh api "repos/$crew/compare/$pin...$target" --jq '.commits[].sha'); do
+for sha in $shas; do
   prs=$(gh api "repos/$crew/commits/$sha/pulls" \
     --jq '.[] | select(.merged_at != null) | "\(.number)\t\(.title)"')
   if [ -z "$prs" ]; then
@@ -129,7 +142,7 @@ body=$(mktemp)
   fi
   echo "Last checked $(date -u +%Y-%m-%dT%H:%MZ)${run_url:+ by $run_url}."
   echo
-  echo "<!-- crew-pin:v1 pin=$pin target=$target -->"
+  echo "${marker}pin=$pin target=$target -->"
 } > "$body"
 
 summary "" "### $title" ""

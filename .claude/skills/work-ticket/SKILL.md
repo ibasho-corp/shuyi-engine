@@ -92,7 +92,7 @@ so discipline here is the whole quality system.
   `rank:`, then the first `docs/ROADMAP.md` row naming the ticket, then
   the id. Take its first row, unless your one sentence about the pick
   says why not, and tell the user which one you picked and why, in that
-  sentence. Tickets under its heading *Waiting only on tickets of the
+  sentence. Tickets under its heading (on stderr) *Waiting only on tickets of the
   game or Shuyi Crew, which couldn't be read* are not ready: say why
   they couldn't be read. `--all` adds the open tickets that wait, with what each waits
   for. Neither `docs/ROADMAP.md` nor `tickets/README.md` needs reading
@@ -714,13 +714,16 @@ move is one PR, with no ticket:
    for each of the N PRs and its decision: `fixed: <what the engine
    changed>`, `adopt → NNNN` (a ticket written now with `write-ticket`
    for what the engine should take up), or `nothing for the engine:
-   <why>`. `cargo xtask crew-pin --check` passes.
+   <why>`. The PR has no number yet: write `#0` in the heading for now.
 5. Run the gates (§4), then open the PR titled `Crew pin: <from 8 hex> →
    <to 8 hex>`, its body the section's table and the gates' summary.
-   CI's `tickets` job holds the title to the ledger's last section, and
-   its `api` job fails a pin PR that adds to the public API: a fix that
-   would is a ticket's work, and its row says `adopt → NNNN`. Its merge closes the
-   issue at the watcher's next run.
+6. Put the PR's number in the heading in place of `#0`, run `cargo xtask
+   crew-pin --check`, and push. CI's `tickets` job holds the title to the
+   ledger's last section, and its `api` job fails a pin PR that adds to
+   the public API, as `docs-rules` fails one that leaves a docs home
+   behind and `ticket-commands` one that breaks a command: such a fix is
+   a ticket's work, and its row says `adopt → NNNN`. Its merge closes
+   the issue at the watcher's next run.
 
 An engine PR that breaks a ticket command Shuyi Crew reads moves the pin
 in its own PR instead, to a Shuyi Crew commit that reads the new version

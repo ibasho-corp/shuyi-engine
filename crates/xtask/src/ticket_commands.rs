@@ -395,6 +395,15 @@ pub fn check(
              PR body need a line, as:\n\n    {MARK} {command} v{version}: <what a reader changes>",
             breaks.join("\n  ")
         );
+        // A pin move breaks no ticket command: a break is a ticket's work,
+        // which moves the pin in its own PR (docs/crew-pins.md, ticket 3772).
+        if let PrKind::CrewPin { .. } = kind {
+            outcome.errors.push(format!(
+                "a Crew pin PR breaks no ticket command; make the break a ticket's work: {what}"
+            ));
+            let _ = writeln!(outcome.report, "{command}: v{version}, in a Crew pin PR");
+            continue;
+        }
         let PrKind::Work(id) = kind else {
             outcome.warnings.push(format!(
                 "reported, not failed, as the PR is no ticket's work: {what}"

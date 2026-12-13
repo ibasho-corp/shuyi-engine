@@ -1142,7 +1142,11 @@ fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
     }
     let sources = tickets::Sources::new(game_repo.as_deref(), crew_repo.as_deref());
     Some(match tickets::ready::run(root, all, json, &sources) {
-        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+        Ok((out, unread)) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) if !unread.is_empty() => {
+                eprint!("\n{unread}");
+                ExitCode::SUCCESS
+            }
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => report("tickets ready", &[format!("stdout: {e}")], &[]),
         },

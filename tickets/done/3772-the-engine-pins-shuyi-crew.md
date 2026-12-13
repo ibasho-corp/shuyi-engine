@@ -259,6 +259,25 @@ Deviations:
 - **Not split** at the ticket's *Split:* point: the status job is about
   40 lines of `ci.yml`, finished and tested here, and the PR is 1,483
   counted lines with it, under the 1,500 limit.
+- **From CodeRabbit's review**:
+  - `cargo xtask tickets ready` prints the tickets that wait on siblings'
+    unread tickets on stderr, not stdout. With none ready, the pinned
+    Shuyi Crew read stdout's `No ticket is ready.`, a blank line and that
+    list as an item `No`. Stdout is now the ready list, or the none line
+    alone. The JSON answer is unchanged.
+  - A `Crew pin:` PR also fails `docs-rules` (it has no ticket to waive a
+    rule in) and `ticket-commands` on a break: either is a ticket's work.
+  - `adopt → NNNN` reads every digit that follows, so `adopt → 37750`
+    names no ticket 3775.
+  - The watcher reads the newest full release from `releases/latest`
+    (only a 404 means none), reads every page of the comparison before
+    listing PRs, and stops when a read fails. It edits and closes only
+    the issues carrying its marker. On a schedule or a dispatch it checks
+    out the default branch; a PR's dry run is its own job, with a token
+    that can't write issues.
+  - The `crew` job's `items` step sets `pipefail`.
+  - The `work-ticket` skill's pin steps write `#0` in the section's
+    heading until the PR has its number.
 - **The status job's run on `main`** is checked after the merge, as the
   ticket says: without the secret it prints a notice and passes, the form
   `notify-dependents.yml` keeps. Nick's setup steps are in the PR body,

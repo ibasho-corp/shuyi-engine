@@ -113,6 +113,7 @@ fn a_good_ledger_passes() {
         "fixed: the profile's `items_none`",
         "nothing for the engine: Shuyi Crew's own CI",
         "fixed: the profile; adopt → 3776",
+        "adopt → 3776 (the claim hook runs the pinned program)",
     ] {
         assert_eq!(
             ledger::check(&moved(decision), PIN_A, &tickets),
@@ -142,6 +143,7 @@ fn a_row_with_no_decision_fails() {
         "nothing for the engine:",
         "adopt → 9999",
         "adopt → x",
+        "adopt → 37760",
     ] {
         let errors = ledger::check(&moved(decision), PIN_A, &tickets);
         assert_eq!(errors.len(), 1, "{decision}: {errors:?}");

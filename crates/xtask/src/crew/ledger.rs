@@ -167,7 +167,12 @@ fn decision_problem(decision: &str, ticket: &dyn Fn(&str) -> bool) -> Option<Str
         ));
     }
     for (at, _) in decision.match_indices(ADOPT) {
-        let id = decision[at + ADOPT.len()..].get(..4).unwrap_or_default();
+        // The id is the digits that follow, all of them: `adopt → 37750`
+        // names no ticket 3775.
+        let rest = &decision[at + ADOPT.len()..];
+        let id = &rest[..rest
+            .find(|c: char| !c.is_ascii_digit())
+            .unwrap_or(rest.len())];
         if !is_id(id) {
             return Some(format!("`{decision}`: `adopt →` names no ticket NNNN"));
         }

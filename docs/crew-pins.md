@@ -33,9 +33,10 @@ Crew ships versions, the pin becomes a version in
 
 The watcher, [`crew-watch.yml`](../.github/workflows/crew-watch.yml),
 runs hourly and when Shuyi Crew's release workflow starts it (crew#0006).
-It keeps one open issue labelled `crew-pin` while the pin is behind Shuyi
-Crew's newest release (its `main`, before the first), listing the Shuyi
-Crew PRs between them, and closes it when the pin reaches it. A session
+It keeps one open issue labelled `crew-pin`, which it marks as its own,
+while the pin is behind Shuyi Crew's newest release (its `main`, before
+the first), listing the Shuyi Crew PRs between them, and closes it when
+the pin reaches it. A session
 works the issue with the `work-ticket` skill's *A Crew pin PR*:
 
 1. a branch `crew-pin-<to 8 hex>` off `main`;
@@ -45,7 +46,12 @@ works the issue with the `work-ticket` skill's *A Crew pin PR*:
    passes, and the code a `fixed:` row names;
 4. `cargo xtask crew`, then `cargo xtask crew-pin --check`;
 5. a PR titled `Crew pin: <from 8 hex> → <to 8 hex>`, which needs no
-   ticket (`tickets/README.md`, *Pull requests*).
+   ticket (`tickets/README.md`, *Pull requests*); the section's heading
+   says `#0` until the PR has its number.
+
+A pin PR adds nothing to the public API, breaks no ticket command, and
+leaves behind no docs home a rule of `tools/docs-rules.ron` names: CI
+fails each, and such a fix is a ticket's work, which its row adopts.
 
 An engine PR that breaks a ticket command the pinned Shuyi Crew reads
 moves the pin in the same PR, to a Shuyi Crew commit that reads the new

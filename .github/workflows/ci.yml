@@ -2211,6 +2211,7 @@ jobs:
       # No ready ticket (the profile's `items_none`) is a day like any other.
       - name: Items, then footprint and conflicts on the first ready ones
         run: |
+          set -o pipefail
           "$CREW" items | tee "$RUNNER_TEMP/items.txt"
           mapfile -t ids < <(awk '{ print $1 }' "$RUNNER_TEMP/items.txt" | head -n 3)
           if [ "${#ids[@]}" -eq 0 ]; then
