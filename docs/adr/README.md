@@ -238,7 +238,8 @@ newer ADR's forward line.
 | [0207](0207-ci-caches-saved-from-the-default-branch-only.md) | CI's caches are saved from the default branch only, and `check-workflows` keeps it so | Accepted |
 | [0208](0208-a-retitle-re-runs-ci-from-its-completion.md) | A retitle re-runs CI's ticket checks from CI's completion, by the title each job recorded | Accepted |
 | [0209](0209-argued-types-reason-checked.md) | An argued exhaustive type's reason is checked: a comment covers its group, and the types argued before ADR-0195 are marked in a group that only shrinks | Accepted |
-| [0210](0210-shuyi-crew-lives-outside-the-engine.md) | Shuyi Crew and Shuyi Studio live outside the engine, which never waits on them | Accepted |
+| [0210](0210-shuyi-crew-lives-outside-the-engine.md) | Shuyi Crew and Shuyi Studio live outside the engine, which never waits on them | Accepted; amended by ADR-0211 §3 (the commands' JSON is versioned, each with a schema, and a break is announced) |
+| [0211](0211-ticket-commands-versioned-json.md) | The ticket commands' JSON is versioned, and a break says so on a `Ticket commands:` line | Accepted |
 
 <!-- /adr-index -->
 
