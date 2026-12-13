@@ -116,6 +116,9 @@
   }
 </script>
 <script src="../net.js"></script>
+<!-- mouse.js listens to the shell's canvas, found by its id. -->
+<canvas id="glcanvas"></canvas>
+<script src="../mouse.js"></script>
 <script>
   "use strict";
 
@@ -362,6 +365,50 @@
     history.replaceState(null, "", page);
     same(net.shuyi_net_hash_len(), 0, "no hash");
     same(net.shuyi_net_query_len(), 0, "no query");
+  });
+
+  var mouse = imports_of("shuyi_mouse");
+  var glcanvas = document.getElementById("glcanvas");
+
+  // Presses `button` on the canvas, or lets it go over the window.
+  function mouse_event(target, type, button) {
+    target.dispatchEvent(new MouseEvent(type, { button: button, bubbles: true }));
+  }
+
+  test("mouse: the plugin is shuyi_mouse, version 1", function () {
+    same(plugins.shuyi_mouse.version, 1, "the version");
+  });
+
+  test("mouse: a back press and release are each reported once", function () {
+    same(mouse.shuyi_mouse_pressed(), 0, "nothing pressed yet");
+    mouse_event(glcanvas, "mousedown", 3);
+    same(mouse.shuyi_mouse_down(), 1, "back down");
+    same(mouse.shuyi_mouse_pressed(), 1, "back pressed");
+    same(mouse.shuyi_mouse_pressed(), 0, "pressed once");
+    same(mouse.shuyi_mouse_released(), 0, "not released yet");
+    mouse_event(document.body, "mouseup", 3);
+    same(mouse.shuyi_mouse_down(), 0, "back up");
+    same(mouse.shuyi_mouse_released(), 1, "back released, off the canvas too");
+    same(mouse.shuyi_mouse_released(), 0, "released once");
+  });
+
+  test("mouse: a tap between two reads is a press and a release", function () {
+    mouse_event(glcanvas, "mousedown", 4);
+    mouse_event(glcanvas, "mouseup", 4);
+    same(mouse.shuyi_mouse_pressed(), 2, "forward pressed");
+    same(mouse.shuyi_mouse_released(), 2, "forward released");
+    same(mouse.shuyi_mouse_down(), 0, "nothing down");
+  });
+
+  test("mouse: other buttons, and a press off the canvas, are not read", function () {
+    for (var button = 0; button < 3; button++) {
+      mouse_event(glcanvas, "mousedown", button);
+    }
+    mouse_event(document.body, "mousedown", 3);
+    same(mouse.shuyi_mouse_pressed(), 0, "nothing pressed");
+    same(mouse.shuyi_mouse_down(), 0, "nothing down");
+    mouse_event(document.body, "mouseup", 0);
+    same(mouse.shuyi_mouse_released(), 0, "nothing released");
   });
 
   console.log("js-test: done");

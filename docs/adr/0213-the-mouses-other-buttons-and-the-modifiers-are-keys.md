@@ -46,7 +46,9 @@ click without naming the key.
    and its release, wherever it happens, into `Up`, by the primary's
    rules (ADR-0134 §2), after the primary's events and before the wheel.
    macroquad 0.4 reports only the right and middle buttons; the back and
-   forward buttons are bindable and read nowhere yet (ticket 2419). The
+   forward buttons are read beside it on the web (the engine's
+   `mouse.js` plugin) and on Windows (`GetAsyncKeyState`, while the
+   window has the focus), and nowhere on Linux and macOS (ticket 2419). The
    web page cancels the browser's menu on a right click and its history
    step on the side buttons over the canvas.
 5. **A click keeps the actions held as it went down.**

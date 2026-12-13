@@ -184,9 +184,10 @@ The screen reacts to Cancel as before, and reads where the click was from
 own too, never shifted. Bind one to an action of your game's (a `Split` that moves half a
 stack) and a click keeps the actions held as it went down: `pointer.held.contains(Split)`
 is a shift-click, read as data, and the player can move `Split` to another key. Your
-desktop and web builds read the right and middle buttons today; the back and forward
-buttons can be bound, and are read once the platform reports them. The web page keeps the
-browser's menu off a right click over the game.
+desktop and web builds read the right and middle buttons. The back and forward buttons are
+read on the web and on Windows; on Linux and macOS they can be bound but never go down, so
+give an action bound to one another key too. The web page keeps the browser's menu off a
+right click over the game, and stays put when the back button goes up over it.
 
 ## Actions of a game's own
 

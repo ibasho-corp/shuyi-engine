@@ -41,6 +41,9 @@ itself, so a game needs no copy of its own.
   not vendored. See below.
 - `gamepad.js`: controllers, a miniquad JS plugin over the browser's
   Gamepad API. The engine's own code, not vendored. See below.
+- `mouse.js`: the mouse's back and forward buttons, a miniquad JS plugin
+  over the canvas's mouse events, which miniquad's bundle reads as one
+  button. The engine's own code, not vendored. See below.
 - `languages.js`: the system's languages, a miniquad JS plugin over the
   browser's `navigator.languages`, which a game picks its first language
   from. The engine's own code, not vendored. See below.
@@ -330,6 +333,20 @@ version of the crate and update this note. It comes in Dependabot's
   the plugin reports no pads; the keyboard still works.
 - `index.html` loads it after `mq_js_bundle.js` (it calls the bundle's
   `miniquad_add_plugin`) and before `load(...)`.
+
+## The engine's own `mouse.js`
+
+- Exposes the mouse's back and forward buttons (the events' buttons 3 and
+  4, which miniquad's bundle hands the game as one `Unknown` button) to
+  `crates/app/src/pointer/web.rs` as its `shuyi_mouse_*` functions, each a
+  mask with bit 0 back and bit 1 forward: pressed since the last call,
+  released since the last call, and down now. The two files must list the
+  same functions and the same plugin version: `shuyi-cli`'s tests fail
+  otherwise.
+- A press counts on the canvas (`mousedown` there); its release counts
+  wherever it happens (`mouseup` on the window). `index.html` cancels the
+  browser's history step on their release over the canvas.
+- `index.html` loads it after `mq_js_bundle.js` and before `load(...)`.
 
 ## The engine's own `net.js`
 
