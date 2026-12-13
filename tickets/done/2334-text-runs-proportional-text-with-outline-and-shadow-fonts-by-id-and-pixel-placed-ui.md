@@ -462,6 +462,11 @@ everything else moved to 3296 and 3297.
 
 Follow-ups: 3296, 3297
 
+Skills: none, the `shuyi-import-art` skill's row for proportional fonts
+(a `BMFont` or the RON form, named by id, loaded with `FontTable::load`)
+comes with 3296, which also adds `TextLabel` and the book's section on
+runs.
+
 No break: every addition is new, `Sprite` is `#[non_exhaustive]` and
 `GameData::fonts` has a default (`cargo xtask api`: 0 removed, 0 semver
 findings). Searched the game (`gh search code --repo
