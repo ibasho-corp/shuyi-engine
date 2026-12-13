@@ -502,3 +502,56 @@ fn a_play_guide_drops_only_the_games_own_files() {
         parse(r#"(about: "x", scenarios: [(name: "d", steps: [drop("levels/one.txt")])])"#).is_ok()
     );
 }
+
+#[test]
+fn a_game_that_quits_passes_only_a_scenario_about_quitting() {
+    let play = r#"(about: "x", scenarios: [
+        (name: "plays", expect: [Is("/top_screen", "stage")]),
+        (name: "quits", expect: [Has("/quit")]),
+    ])"#;
+    let dir = game_folder("quits", Some(play));
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    session.quit = Some(1);
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let output = verify(&game, &dir, &VerifyInput::default()).result.unwrap();
+    let plays = &output.scenarios[0];
+    assert!(!plays.passed);
+    let why = &plays.failure.as_ref().unwrap().why;
+    assert!(
+        why.starts_with("the game asked to quit on frame 1"),
+        "{why}"
+    );
+    assert!(output.scenarios[1].passed, "{output:?}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_out_of_the_games_folder_is_refused() {
+    let outside = game_folder("outside", None);
+    fs::write(outside.join("secret.txt"), "not the game's").unwrap();
+    let dir = game_folder(
+        "linked",
+        Some(r#"(about: "x", scenarios: [(name: "drops", steps: [drop("level.txt")])])"#),
+    );
+    std::os::unix::fs::symlink(outside.join("secret.txt"), dir.join("level.txt")).unwrap();
+    let output = verify(&Fake::default(), &dir, &VerifyInput::default())
+        .result
+        .unwrap();
+    let why = &output.scenarios[0].failure.as_ref().unwrap().why;
+    assert!(why.contains("leads outside the game's folder"), "{why}");
+    // A play.ron that is a link out of the folder doesn't read.
+    fs::write(outside.join(FILE), PLAY).unwrap();
+    fs::remove_file(dir.join(FILE)).unwrap();
+    std::os::unix::fs::symlink(outside.join(FILE), dir.join(FILE)).unwrap();
+    let error = read(&dir).unwrap_err();
+    assert!(
+        error.message.contains("outside the game's folder"),
+        "{error:?}"
+    );
+    let _ = fs::remove_dir_all(&dir);
+    let _ = fs::remove_dir_all(&outside);
+}

@@ -564,8 +564,11 @@ says them (the frames after the game asked to quit, the log's dropped
 lines, no scene). A scenario that couldn't play (an action the game
 hasn't, a start option it doesn't take, a step that can't play, `until`)
 fails with why and no expectation, and so does one in which the game
-panicked, with the panic. A `drop` step's file is the project's, whatever
-folder the tools run in. Over MCP, a client with tasks gets a task for
+panicked, with the panic. A game that asked to quit fails its scenario
+unless an expectation reads `/quit` (`Has("/quit")` for a scenario about
+quitting). A `drop` step's file is the project's, whatever folder the
+tools run in, and one that leads outside it through a link fails its
+scenario; a `play.ron` that is such a link doesn't read. Over MCP, a client with tasks gets a task for
 it, as for `playtest`. Ok only when every scenario
 passed. A game with no `play.ron` passes with a line in `limits`.
 

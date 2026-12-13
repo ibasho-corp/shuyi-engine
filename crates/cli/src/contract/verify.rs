@@ -219,6 +219,12 @@ pub fn read(root: &Path) -> Result<Option<PlayFile>, ContentError> {
         }
         Ok(_) => {}
     }
+    if !inside(root, &path) {
+        return Err(failed(
+            "play.ron is a link to a file outside the game's folder: keep the guide in it"
+                .to_owned(),
+        ));
+    }
     let text = fs::read_to_string(&path).map_err(|e| failed(e.to_string()))?;
     parse(&text).map(Some)
 }
@@ -394,6 +400,17 @@ fn play(
     if let Err(e) = frame_png::check(&script) {
         return Ok(stopped(e));
     }
+    for (n, step) in script.steps.iter().enumerate() {
+        if let Step::Drop(path) = step
+            && !inside(root, Path::new(path))
+        {
+            let step = n + 1;
+            return Ok(stopped(format!(
+                "step {step}: drop: {path} leads outside the game's folder through a link: a \
+                 play guide drops only the game's own files"
+            )));
+        }
+    }
     let mut session = match caught(|| game.session(&scenario.start)) {
         Ok(Ok(session)) => session,
         Ok(Err(e)) if is_unsupported(&e) => return Err(e),
@@ -431,6 +448,24 @@ fn play(
             frame: Some(frame.clone()),
         })
     });
+    // A game that quit before the steps ended passes only a scenario about
+    // quitting: one that reads `/quit`.
+    let about_quitting = scenario
+        .expect
+        .iter()
+        .any(|e| e.pointer().starts_with("/quit"));
+    let failure = failure.or_else(|| {
+        let frame_quit = output.quit.filter(|_| !about_quitting)?;
+        Some(Failure {
+            expectation: None,
+            why: format!(
+                "the game asked to quit on frame {frame_quit}, and no expectation reads /quit: \
+                 expect Has(\"/quit\") if it should"
+            ),
+            found: None,
+            frame: Some(frame.clone()),
+        })
+    });
     Ok(ScenarioVerdict {
         name: scenario.name.clone(),
         passed: failure.is_none(),
@@ -459,6 +494,16 @@ fn leaves_the_game(path: &str) -> bool {
             .next()
             .is_some_and(|first| first.contains(':'))
         || parts.any(|part| part == "..")
+}
+
+/// Whether `path`, where its links lead, is inside the project's folder
+/// `root`: a path that leads out through a link isn't, and neither is
+/// one that can't be resolved (not there, or not readable).
+fn inside(root: &Path, path: &Path) -> bool {
+    match (fs::canonicalize(root), fs::canonicalize(path)) {
+        (Ok(root), Ok(path)) => path.starts_with(root),
+        _ => false,
+    }
 }
 
 /// `steps` with each file a `drop` step names from the project's folder
