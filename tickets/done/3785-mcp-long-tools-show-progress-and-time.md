@@ -157,11 +157,14 @@ Deviations:
 - `playtest`'s message is `tries 120/500` over every entrant's tries, not
   per bot (`bot greedy: 120/500 tries`): the tries are played seed by
   seed, every entrant's together, so the time limit keeps whole seeds.
+- A `start` answered later that a later `start` replaces is answered
+  then, `SH0002` saying so (CodeRabbit on #935): with no task to read
+  `cancelled` from, its caller would otherwise wait for good.
 - A call answered later stops on `notifications/cancelled`. The ticket
   leaves cancel out, but a call that no longer blocks the server would
   otherwise be one nothing could stop; task cancel is unchanged.
 
-Size: 1,707 counted lines, not split: the parts read one shape, the
+Size: 1,887 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written

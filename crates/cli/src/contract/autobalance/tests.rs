@@ -22,6 +22,18 @@ fn input(more: impl FnOnce(&mut AutobalanceInput)) -> AutobalanceInput {
     input
 }
 
+#[test]
+fn a_try_takes_the_time_each_try_took_not_the_wall_time_over_the_threads() {
+    let mut searching = Searching::new(100);
+    let report = found(&Fake::default(), &input(|_| {})).before;
+    // Two evaluations of 4 tries each, 1 second each try (on threads, the
+    // wall time is shorter): a second a try.
+    searching.evaluated(&report, 2, 2, Duration::from_secs(4));
+    searching.evaluated(&report, 4, 1, Duration::from_secs(4));
+    assert_eq!(searching.per_try(), 1.0);
+    assert_eq!(Searching::new(1).per_try(), 0.0);
+}
+
 /// The fake with `balance`.
 fn fake(balance: FakeBalance) -> Fake {
     Fake {

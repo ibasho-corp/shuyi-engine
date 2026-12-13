@@ -1071,6 +1071,13 @@ fn a_time_limit_stops_with_the_seeds_every_entrant_finished() {
 }
 
 #[test]
+fn a_time_too_long_to_count_is_refused() {
+    let answer = playtest(&Fake::default(), &input(5, |i| i.time = Some(u64::MAX)));
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert_eq!(answer.error.as_deref(), Some("time: too long a limit"));
+}
+
+#[test]
 fn a_time_already_out_plays_nothing_and_a_long_one_changes_nothing() {
     let game = staged(&["cave", "lake"]);
     let none = playtest(

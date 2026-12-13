@@ -868,6 +868,44 @@ fn a_cancelled_call_answered_later_stops_its_host_and_owes_nothing() {
 }
 
 #[test]
+fn a_start_answered_later_that_a_later_start_replaces_is_answered_so() {
+    let dir = scratch("tasks-old-replaced", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let first = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "start", "arguments": {}, "_meta": { "progressToken": "s" } } });
+    assert_eq!(all_handled(&mut server, &first), Vec::<Value>::new());
+    // A second start replaces it: the first call is answered, an error
+    // result that says why, and its host is stopped.
+    let second = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": { "name": "start", "arguments": {}, "_meta": { "progressToken": "t" } } });
+    let mut out = all_handled(&mut server, &second);
+    out.extend(polled(&mut server));
+    let replaced = out.iter().find(|m| m["id"] == 1).unwrap();
+    let answer = &replaced["result"]["structuredContent"];
+    assert_eq!(replaced["result"]["isError"], true, "{replaced}");
+    assert_eq!(answer["code"], "SH0002");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("a later `start` replaced this one"),
+        "{answer}"
+    );
+    assert_eq!(gate.dropped.get(), 1);
+    // The second is answered when it ends, once.
+    gate.open.set(true);
+    let ended = polled(&mut server);
+    assert_eq!(
+        ended.iter().filter(|m| m["id"] == 2).count(),
+        1,
+        "{ended:?}"
+    );
+    assert!(ended.iter().all(|m| m["id"] != 1), "{ended:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_session_tool_while_a_start_is_answered_later_says_to_wait_for_it() {
     let dir = scratch("tasks-old-start", GAME);
     let gate = Gate::default();

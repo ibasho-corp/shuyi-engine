@@ -256,6 +256,8 @@ struct Away {
     op: Op,
     /// The `tools/call` parameters it is sent.
     params: Value,
+    /// The `progressToken` its steps come under.
+    token: String,
     /// The id it was sent under ([`Forward::send`]); none until the server
     /// is ready.
     id: Option<u64>,
@@ -267,17 +269,20 @@ struct Away {
 
 impl Away {
     /// The call of the tool of `op` with `arguments`, to the server of
-    /// `workspace`, which says how far it has got
+    /// `workspace`, which says how far it has got under a token of its own
     /// ([`Forward::progress`]).
     fn new(workspace: PathBuf, op: Op, arguments: &Value) -> Self {
+        let n = AWAY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let token = format!("shuyi-away-{n}");
         Self {
             workspace,
             op,
             params: json!({
                 "name": op.name(),
                 "arguments": arguments,
-                "_meta": { "progressToken": AWAY_PROGRESS },
+                "_meta": { "progressToken": token },
             }),
+            token,
             id: None,
             fallback: None,
         }
@@ -294,8 +299,10 @@ enum Replied {
 /// Why a call to a workspace's server has no answer: it isn't running.
 const NOT_RUNNING: &str = "the project's own server isn't running";
 
-/// The `progressToken` of a call to another workspace's server.
-const AWAY_PROGRESS: &str = "shuyi-away";
+/// How many calls this process has sent to other workspaces' servers:
+/// each its own `progressToken`, `shuyi-away-<n>`, so each hears only its
+/// own steps.
+static AWAY_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 /// How far `work` has got: its host's last step, or the server's that
 /// answers it, which says it builds itself until it is ready.
@@ -305,7 +312,7 @@ fn step_of(work: &Work<'_>, forwarded: &BTreeMap<PathBuf, Box<dyn Forward + '_>>
         Work::There(away) if away.id.is_none() => {
             Some(Step::new("starting the project's own server"))
         }
-        Work::There(away) => forwarded.get(&away.workspace)?.progress(),
+        Work::There(away) => forwarded.get(&away.workspace)?.progress(&away.token),
     }
 }
 
@@ -1138,6 +1145,24 @@ impl<'a> Server<'a> {
         }
     }
 
+    /// Stops `start`'s task `task`, which a later `start` replaces. A call
+    /// answered later is answered now, an error result that says so (the
+    /// client that cancels a call hears nothing, as it asked; a task's
+    /// client reads `cancelled`).
+    fn supersede(&mut self, task: &str) {
+        self.cancel(task);
+        if let Some((call, stateless)) = self.tasks.take_answering(task) {
+            let why = "a later `start` replaced this one before its game started";
+            let answer = failed(Op::Start, codes::NO_SESSION, why);
+            let answered = response(&call, &tool_result(&answer, None));
+            self.outbox.push(if stateless {
+                of_2026(answered, "complete")
+            } else {
+                answered
+            });
+        }
+    }
+
     /// Forgets the server of `workspace`, which stops it, and the session
     /// that ran there: the next call starts it again.
     fn lost(&mut self, workspace: &Path) {
@@ -1392,7 +1417,7 @@ impl<'a> Server<'a> {
             // A `start` still building, here or in another workspace's
             // server, would take the session back.
             for task in self.tasks.working(Some(Op::Start)) {
-                self.cancel(&task);
+                self.supersede(&task);
             }
         }
         if at.is_some()
@@ -1588,7 +1613,7 @@ impl<'a> Server<'a> {
         };
         let mut limits = Vec::new();
         for task in self.tasks.working(Some(Op::Start)) {
-            self.cancel(&task);
+            self.supersede(&task);
             limits.push(format!(
                 "the start that was building (task `{task}`) was cancelled"
             ));

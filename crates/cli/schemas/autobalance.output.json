@@ -102,7 +102,7 @@
           "format": "double"
         },
         "seconds_per_try": {
-          "description": "The time a try took, on average over every try the search played,\nin seconds to the microsecond: it changes with the machine and the\nthread count, as `seconds` does.",
+          "description": "The time a try took, on average over every try the search played,\neach timed as it ran, in seconds to the microsecond: it changes with\nthe machine, as `seconds` does.",
           "type": "number",
           "format": "double",
           "default": 0.0

@@ -97,6 +97,41 @@ fn it_initializes_then_sends_each_request_and_reads_until_its_answer() {
 }
 
 #[test]
+fn each_calls_steps_are_kept_apart_and_forgotten_with_its_response() {
+    let (mut process, _, server) = scripted("");
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"result":{}}"#.to_owned())
+        .unwrap();
+    let call = |token: &str| json!({ "name": "verify", "_meta": { "progressToken": token } });
+    let a = process.send("tools/call", &call("a")).unwrap().unwrap();
+    let b = process.send("tools/call", &call("b")).unwrap().unwrap();
+    for line in [
+        r#"{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"a","progress":2,"total":7,"message":"scenario 3/7: jumps"}}"#,
+        r#"{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":"b","progress":1,"message":"tries 1/8"}}"#,
+    ] {
+        server.send(line.to_owned()).unwrap();
+    }
+    assert_eq!(process.response(a), None);
+    assert_eq!(
+        process.progress("a"),
+        Some(Step::new("scenario 3/7: jumps").with_done(2).with_total(7))
+    );
+    assert_eq!(
+        process.progress("b"),
+        Some(Step::new("tries 1/8").with_done(1))
+    );
+    assert_eq!(process.progress("c"), None);
+    // `a` answers: its steps go, `b`'s stay.
+    server
+        .send(format!(r#"{{"jsonrpc":"2.0","id":{a},"result":{{}}}}"#))
+        .unwrap();
+    assert!(process.response(a).is_some());
+    assert_eq!(process.progress("a"), None);
+    assert!(process.progress("b").is_some());
+    assert_eq!(process.response(b), None);
+}
+
+#[test]
 fn a_request_sent_without_waiting_is_picked_up_later_even_past_another() {
     let (mut process, written, server) = scripted("");
     server

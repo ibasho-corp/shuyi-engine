@@ -255,9 +255,14 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     };
     let mut outputs = Vec::new();
     let mut limits = Vec::new();
-    let until = input
+    let until = match input
         .time
-        .map(|time| Instant::now() + Duration::from_secs(time));
+        .map(|time| Instant::now().checked_add(Duration::from_secs(time)))
+    {
+        Some(None) => return failed(codes::WRONG_ARGUMENTS, "time: too long a limit".to_owned()),
+        Some(Some(until)) => Some(until),
+        None => None,
+    };
     for (at, stage) in stages.iter().cloned().enumerate() {
         if at > 0 && until.is_some_and(|until| Instant::now() >= until) {
             let left: Vec<&str> = stages[at..].iter().flatten().map(String::as_str).collect();
@@ -282,13 +287,7 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
             Err((code, e)) => return failed(code, e),
         };
         let on = stage.as_ref().map_or_default(|s| format!("{s}: "));
-        let mut heard = |done: usize, total: usize| {
-            let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
-            let step = Step::new(format!("{on}tries {done}/{total}"))
-                .with_done(count(done))
-                .with_total(count(total));
-            progress::report(&step);
-        };
+        let mut heard = tries_heard(&on);
         let mut output = match play(&plan, &chosen, &tries, threads, until, &mut heard) {
             Ok(report) => report,
             Err(e) => return failed(codes::GAME_ERROR, e),
@@ -326,6 +325,18 @@ pub fn playtest(game: &dyn GameTools, input: &PlaytestInput) -> Answer<Vec<Playt
     }
     let ok = outputs.iter().all(|o| !o.report.blocked);
     Answer::new(Op::Playtest, ok, outputs, limits)
+}
+
+/// Says how many of a stage's tries have ended, of how many, to whoever
+/// listens ([`crate::progress`]): `<on>tries 120/500`.
+fn tries_heard(on: &str) -> impl FnMut(usize, usize) + '_ {
+    move |done, total| {
+        let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+        let step = Step::new(format!("{on}tries {done}/{total}"))
+            .with_done(count(done))
+            .with_total(count(total));
+        progress::report(&step);
+    }
 }
 
 /// Each entrant's summary items of `plan` over its tries.
@@ -557,6 +568,8 @@ pub(crate) struct StagePlayed {
     /// The tries each entrant played: all of them, unless the time ran
     /// out.
     pub(crate) played: u32,
+    /// The time its tries took, each measured, summed over them all.
+    pub(crate) took: Duration,
 }
 
 /// The `chosen` entrants of `plan` play `tries` on `threads` threads,
@@ -664,6 +677,7 @@ pub(crate) fn played(
         took[at] += elapsed;
     }
     let report = judge(parts, checks).map_err(|e| format!("the game's checks: {e}"))?;
+    let all_took = took.iter().sum();
     let entrants = chosen
         .iter()
         .zip(took)
@@ -689,6 +703,7 @@ pub(crate) fn played(
         report,
         entrants,
         played,
+        took: all_took,
     })
 }
 

@@ -93,10 +93,11 @@ pub trait Forward {
         None
     }
 
-    /// How far it has got with the call it answers: the last
-    /// `notifications/progress` it sent, read as [`Self::response`] reads.
-    /// None if it sent none (the default).
-    fn progress(&self) -> Option<Step> {
+    /// How far it has got with the call sent with the `progressToken`
+    /// `token`: the last `notifications/progress` it sent for it, read as
+    /// [`Self::response`] reads, and forgotten once that call's response
+    /// is read. None if it sent none (the default).
+    fn progress(&self, _token: &str) -> Option<Step> {
         None
     }
 }
@@ -267,8 +268,11 @@ pub struct Process {
     /// The responses read while waiting for another, by id: a task's,
     /// read while a call waited.
     kept: BTreeMap<u64, Value>,
-    /// The last `notifications/progress` it sent.
-    progress: Option<Step>,
+    /// The last `notifications/progress` it sent for each call, by its
+    /// `progressToken`.
+    progress: BTreeMap<String, Step>,
+    /// The `progressToken` of each request sent with one, by its id.
+    tokens: BTreeMap<u64, String>,
 }
 
 impl Process {
@@ -290,7 +294,8 @@ impl Process {
             state: None,
             next: INITIALIZE + 1,
             kept: BTreeMap::new(),
-            progress: None,
+            progress: BTreeMap::new(),
+            tokens: BTreeMap::new(),
         };
         process.write(&json!({
             "jsonrpc": "2.0",
@@ -410,6 +415,7 @@ impl Process {
     /// that one is asked for.
     fn read_to(&mut self, id: u64, wait: bool) -> Result<Option<Value>, String> {
         if let Some(message) = self.kept.remove(&id) {
+            self.settled(id);
             return Ok(Some(message));
         }
         loop {
@@ -431,15 +437,30 @@ impl Process {
                 continue;
             };
             match message.get("id").and_then(Value::as_u64) {
-                Some(of) if of == id => return Ok(Some(message)),
+                Some(of) if of == id => {
+                    self.settled(id);
+                    return Ok(Some(message));
+                }
                 Some(of) => {
                     self.kept.insert(of, message);
                 }
                 None if message["method"] == "notifications/progress" => {
-                    self.progress = step_of_note(&message["params"]);
+                    let params = &message["params"];
+                    if let (Some(token), Some(step)) =
+                        (params["progressToken"].as_str(), step_of_note(params))
+                    {
+                        self.progress.insert(token.to_owned(), step);
+                    }
                 }
                 None => {}
             }
+        }
+    }
+
+    /// Forgets the steps of the request `id`, whose response was read.
+    fn settled(&mut self, id: u64) {
+        if let Some(token) = self.tokens.remove(&id) {
+            self.progress.remove(&token);
         }
     }
 
@@ -454,6 +475,9 @@ impl Process {
         let request = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
         if !self.write(&request) {
             return Err(self.stopped());
+        }
+        if let Some(token) = params["_meta"]["progressToken"].as_str() {
+            self.tokens.insert(id, token.to_owned());
         }
         Ok(id)
     }
@@ -504,8 +528,8 @@ impl Forward for Process {
         self.read_to(id, false).transpose()
     }
 
-    fn progress(&self) -> Option<Step> {
-        self.progress.clone()
+    fn progress(&self, token: &str) -> Option<Step> {
+        self.progress.get(token).cloned()
     }
 }
 

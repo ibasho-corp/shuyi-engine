@@ -157,6 +157,13 @@ impl<W> Tasks<W> {
             .map(|(id, _)| id.clone())
     }
 
+    /// The `tools/call` task `id` answers when it ends, taken: its
+    /// JSON-RPC id, and whether on 2026-07-28. For the server to answer it
+    /// itself, as when a later `start` replaces it.
+    pub fn take_answering(&mut self, id: &str) -> Option<(Value, bool)> {
+        self.tasks.get_mut(id)?.answers.take()
+    }
+
     /// The response task `id` owes its `tools/call`, once it has ended, and
     /// whether on 2026-07-28: its result, or its JSON-RPC error. Given
     /// once; none while it works, if it was cancelled, or if it owes none.

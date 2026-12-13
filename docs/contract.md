@@ -1856,7 +1856,8 @@ from a client that asked for no task, on either protocol, is answered
 the same way: the server goes on answering other requests, sends the
 notifications, and sends the call's response when it ends;
 `notifications/cancelled` with its `requestId` stops it as
-`tasks/cancel` stops a task. A forwarded call says the steps of the
+`tasks/cancel` stops a task, and a `start` that a later `start` replaces
+is answered then, `SH0002` saying so. A forwarded call says the steps of the
 server that answers it, and `starting the project's own server` while
 that one builds. `start`'s answer has `build_seconds` (whole seconds,
 rounded up) and `cold_build` (it compiled crates that aren't the game's
