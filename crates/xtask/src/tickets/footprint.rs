@@ -26,6 +26,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::weights::{WEIGHTS, Weights};
@@ -94,7 +95,7 @@ pub struct Resource {
 }
 
 /// How two tickets touching a resource fare.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 pub enum Kind {
     /// They never run together.
     Exclusive,
@@ -251,6 +252,12 @@ impl Resources {
     }
 }
 
+/// The words of [`read_repo`]'s warning for a crate manifest git tracks
+/// and the working tree deleted: `conflict-report`, which writes what it
+/// learns, refuses such a checkout.
+pub const DELETED_CRATE: &str =
+    "is tracked, and the working tree deleted it: its crate is left out";
+
 /// What a prediction reads of the repository, apart so a test makes it up.
 #[derive(Debug, Default)]
 pub struct Repo {
@@ -276,7 +283,7 @@ impl Repo {
 }
 
 /// A ticket's predicted footprint.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Footprint {
     pub ticket: String,
     pub paths: Vec<PathEntry>,
@@ -286,7 +293,7 @@ pub struct Footprint {
 }
 
 /// A file (`a/b.rs`), a folder (`a/b/`) or a glob, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PathEntry {
     pub path: String,
     /// Not in the repository yet.
@@ -295,7 +302,7 @@ pub struct PathEntry {
 }
 
 /// A resource, its kind, and why.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ResourceEntry {
     pub id: String,
     pub kind: Kind,
@@ -788,10 +795,20 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
         Err(e) => return Err(format!("{WEIGHTS}: {e}")),
     }
     let tracked = tracked_files(root)?;
+    let mut warnings = Vec::new();
     let mut crates = BTreeMap::new();
     for manifest in tracked.iter().filter(|t| matches("crates/*/Cargo.toml", t)) {
-        let text =
-            fs::read_to_string(root.join(manifest)).map_err(|e| format!("{manifest}: {e}"))?;
+        // A crate deleted and not yet committed is no crate: the working
+        // tree is what is read (ticket 3770; CI's `sound-give-up` deletes
+        // crates and runs these commands).
+        let text = match fs::read_to_string(root.join(manifest)) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                warnings.push(format!("{manifest} {DELETED_CRATE}"));
+                continue;
+            }
+            Err(e) => return Err(format!("{manifest}: {e}")),
+        };
         let table: toml::Table = toml::from_str(&text).map_err(|e| format!("{manifest}: {e}"))?;
         if let Some(name) = table
             .get("package")
@@ -803,7 +820,6 @@ pub fn read_repo(root: &Path) -> Result<(Resources, Repo, Vec<String>), String> 
         }
     }
     let template = fs::read_to_string(root.join(TEMPLATE)).unwrap_or_default();
-    let mut warnings = Vec::new();
     let log = |rev: &str| {
         super::git(
             root,
@@ -856,7 +872,7 @@ pub fn run(root: &Path, id: &str, json: bool) -> Result<(String, Vec<String>), S
     let (touches, body) = read_ticket(root, id)?;
     let footprint = predict(id, &touches, &body, &resources, &repo);
     let out = if json {
-        serde_json::to_string_pretty(&footprint).map_err(|e| e.to_string())? + "\n"
+        crate::ticket_commands::to_json(footprint)?
     } else {
         render(&footprint)
     };

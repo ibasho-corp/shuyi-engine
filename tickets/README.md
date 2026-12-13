@@ -251,6 +251,18 @@ timing or order. No gate finds one, and none needs a `migration` block.
 after the breaking changes, and the game's pin review reads them from
 the PR body and the ticket's notes as it reads `Breaking:` lines.
 
+A change that breaks a reader of a ticket command's JSON answer (`tickets
+ready`, `footprint`, `conflicts` or `doubt`) raises that command's
+version and gets a `Ticket commands:` line, in the notes and the PR body
+([`docs/ticket-commands.md`](../docs/ticket-commands.md), ticket 3770):
+
+```text
+Ticket commands: <command> v<N>: <what a reader changes>
+```
+
+`cargo xtask ticket-commands --check` (CI's `tickets` job) fails a break
+without one. The changelog doesn't read it: it is for tools, not games.
+
 ## Pull requests
 
 CI reads the ticket a PR is for from its **title** first, then its branch

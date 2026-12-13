@@ -319,7 +319,7 @@ pub fn check(
     outcome
 }
 
-fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(repo_root)
@@ -363,7 +363,7 @@ fn changed_files(repo_root: &Path, base: &str, head: Option<&str>) -> Result<Vec
 }
 
 /// The base a run counts from: `--base`, else `origin/main`, else `main`.
-fn base_of(repo_root: &Path, base: Option<&str>) -> String {
+pub(crate) fn base_of(repo_root: &Path, base: Option<&str>) -> String {
     base.map_or_else(
         || {
             if git(repo_root, &["rev-parse", "--verify", "-q", "origin/main"]).is_ok() {
@@ -378,7 +378,7 @@ fn base_of(repo_root: &Path, base: Option<&str>) -> String {
 
 /// The text of ticket `id` in `tickets/done/`, or, when `open_too`, in
 /// `tickets/open/` (a session checking before it archives the ticket).
-fn ticket_text(repo_root: &Path, id: &str, open_too: bool) -> Option<String> {
+pub(crate) fn ticket_text(repo_root: &Path, id: &str, open_too: bool) -> Option<String> {
     let folders: &[&str] = if open_too {
         &["done", "open"]
     } else {

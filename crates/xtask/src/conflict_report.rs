@@ -901,7 +901,17 @@ pub fn report_on(
     }
     let log = clone.git(&["log", "--all", "--format=%cs%x09%s"])?;
     let renumbers = renumbers(&log, options.since.as_deref());
-    let (resources, repo_facts, _) = footprint::read_repo(root)?;
+    let (resources, repo_facts, warnings) = footprint::read_repo(root)?;
+    // What it learns is written for every later check: never from a
+    // checkout missing a crate.
+    if let Some(deleted) = warnings
+        .iter()
+        .find(|w| w.contains(footprint::DELETED_CRATE))
+    {
+        return Err(format!(
+            "{deleted}; conflict-report reads a whole checkout: restore it first"
+        ));
+    }
     let priors = resources.priors();
     let (bodies, texts) = before_the_work(&clone, prs, &history, &repo_facts.template);
     let weights = learn(&history, history.pairs.len() / 2, &texts, &priors);

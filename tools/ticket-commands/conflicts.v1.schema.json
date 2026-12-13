@@ -1,0 +1,94 @@
+{
+  "$defs": {
+    "Row": {
+      "description": "One pair's line of the report.",
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "description": "A ticket, or an open PR (`#812`).",
+          "type": "string"
+        },
+        "pr_ticket": {
+          "description": "The ticket PR `b` works, when its title names one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasons": {
+          "description": "Sorted. When a rule holds them apart, only the rules.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "score_permille": {
+          "description": "1000 when a rule holds them apart.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "together": {
+          "type": "boolean"
+        },
+        "trust": {
+          "description": "Why it is trusted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trusted": {
+          "description": "An `apart` whose reason measured precise enough to switch tickets\n([`Precision::trust`]).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "together",
+        "score_permille",
+        "reasons",
+        "trusted"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An answer: its schema's tag first, then the report's fields.",
+  "properties": {
+    "hold_at_permille": {
+      "format": "uint16",
+      "maximum": 65535,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "hold_lift_permille": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "pairs": {
+      "items": {
+        "$ref": "#/$defs/Row"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "shuyi-tickets/conflicts/v1",
+      "description": "`shuyi-tickets/<command>/v<N>`: the schema the answer keeps to.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "hold_at_permille",
+    "hold_lift_permille",
+    "pairs"
+  ],
+  "title": "shuyi-tickets/conflicts/v1",
+  "type": "object"
+}

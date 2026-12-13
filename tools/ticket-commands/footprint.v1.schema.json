@@ -1,0 +1,122 @@
+{
+  "$defs": {
+    "Kind": {
+      "description": "How two tickets touching a resource fare.",
+      "oneOf": [
+        {
+          "const": "Exclusive",
+          "description": "They never run together.",
+          "type": "string"
+        },
+        {
+          "const": "Append",
+          "description": "Each adds a line: they conflict only at the same place.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "They conflicted in this many pairs of 1,000.",
+          "properties": {
+            "Ordinary": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "Ordinary"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PathEntry": {
+      "description": "A file (`a/b.rs`), a folder (`a/b/`) or a glob, and why.",
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "planned": {
+          "description": "Not in the repository yet.",
+          "type": "boolean"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "path",
+        "planned",
+        "reasons"
+      ],
+      "type": "object"
+    },
+    "ResourceEntry": {
+      "description": "A resource, its kind, and why.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/Kind"
+        },
+        "reasons": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "reasons"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An answer: its schema's tag first, then the report's fields.",
+  "properties": {
+    "lift_words": {
+      "description": "The lift words the text says.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "paths": {
+      "items": {
+        "$ref": "#/$defs/PathEntry"
+      },
+      "type": "array"
+    },
+    "resources": {
+      "items": {
+        "$ref": "#/$defs/ResourceEntry"
+      },
+      "type": "array"
+    },
+    "schema": {
+      "const": "shuyi-tickets/footprint/v1",
+      "description": "`shuyi-tickets/<command>/v<N>`: the schema the answer keeps to.",
+      "type": "string"
+    },
+    "ticket": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "ticket",
+    "paths",
+    "resources",
+    "lift_words"
+  ],
+  "title": "shuyi-tickets/footprint/v1",
+  "type": "object"
+}

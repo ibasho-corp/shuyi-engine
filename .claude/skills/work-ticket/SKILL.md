@@ -540,6 +540,16 @@ the PR.
    their own section, and the game's pin review reads them as it reads
    `Breaking:` lines.
 
+   A change to a ticket command's JSON answer (`tickets ready`,
+   `footprint`, `conflicts`, `doubt`) that breaks a reader raises the
+   command's version, and gets one `Ticket commands:` line here and in
+   the PR body (`cargo xtask ticket-commands --check` says when, ticket
+   3770; [`docs/ticket-commands.md`](../../../docs/ticket-commands.md)):
+
+   ```text
+   Ticket commands: <command> v<N>: <what a reader changes>
+   ```
+
    **"Nothing in the game must change" is earned, not assumed.** Before
    writing it (or "no break", or no `Behaviour:` line for a change to a
    rule), search the game's code and ADRs for the rule the change
@@ -613,7 +623,7 @@ the PR.
 - Body: summary bullets, the acceptance criteria (checked), the
   ticket's `Follow-ups:` line (§5, `none` included), a bug's `Guard:`
   line, its `Breaking:` lines (or "No break"), its
-  `Behaviour:` lines, a `Nick input:` line, the files you planned and
+  `Behaviour:` lines, its `Ticket commands:` lines, a `Nick input:` line, the files you planned and
   the `Coordinated:` lines (§2, §3; `Coordinated: no peers reachable`
   when none could be told), and the summary block of
   `cargo xtask gates --fast` run on the commit you push (§4), with the

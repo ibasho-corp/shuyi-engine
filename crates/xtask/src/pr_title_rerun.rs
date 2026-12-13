@@ -97,9 +97,9 @@ fn every_title_read_of_ci_is_recorded() {
         missing.is_empty(),
         "{CI_YML}: steps that read the title without `--notice`: {missing:?}"
     );
-    // The api job's read and the tickets job's three (ticket 3927).
+    // The api job's read and the tickets job's four (tickets 3927, 3770).
     assert_eq!(
-        reads, 4,
+        reads, 5,
         "{CI_YML}: the title's reads moved; check each is recorded"
     );
 }

@@ -1,0 +1,124 @@
+# The ticket commands other tools read
+
+A tool outside the engine (Shuyi Crew, or any other) reaches the engine's
+tickets only through the commands below, which the engine owns
+([ADR-0210](adr/0210-shuyi-crew-lives-outside-the-engine.md) §3). Their
+answers are versioned: each JSON answer names its schema, each schema is
+a file checked in here, and a change that breaks a reader raises the
+version and says so on a line a tool can read
+([ADR-0211](adr/0211-ticket-commands-versioned-json.md), ticket 3770).
+
+Run them from the engine's checkout, at the revision the tool pins.
+
+## The commands
+
+| Command | Arguments | Answer | Schema |
+|---|---|---|---|
+| `cargo xtask tickets ready --json` | `[--all] [--game-repo <path>]` | the tickets that can start, in the order a session takes them | [`ready.v1`](../tools/ticket-commands/ready.v1.schema.json) |
+| `cargo xtask tickets footprint <NNNN> --json` | one ticket id, open or done | the files, folders and shared resources the ticket will likely touch, each with why | [`footprint.v1`](../tools/ticket-commands/footprint.v1.schema.json) |
+| `cargo xtask tickets conflicts <NNNN> <MMMM>… --json` | two ids or more, or one with `--open` (each open PR too) | each pair: together or apart, its score and why, and whether an `apart` is trusted | [`conflicts.v1`](../tools/ticket-commands/conflicts.v1.schema.json) |
+| `cargo xtask tickets doubt [<NNNN>…] --json` | none (every open ticket), or the ids a doubt must name | where the open tickets' graph is probably wrong | [`doubt.v1`](../tools/ticket-commands/doubt.v1.schema.json) |
+| `cargo xtask next-id ticket <block>` or `next-id adr` | `[--count <n>] [--dry-run]` | the next free ids, reserved for the checkout's branch unless `--dry-run` | none: text, below |
+
+Each command's text form, without `--json`, is for a person and promises
+nothing.
+
+### The JSON answers
+
+Every answer is one JSON object, pretty-printed, ending in a newline. Its
+first field is `schema`, `shuyi-tickets/<command>/v<N>`: the schema the
+rest keeps to, [`tools/ticket-commands/<command>.v<N>.schema.json`](../tools/ticket-commands/)
+(JSON Schema, draft 2020-12). A field the schema lists as `required` is
+always written; any other may be absent. Warnings go to stderr, as
+`warning: …`.
+
+- **`ready`**: `ready`, each ready ticket's `id`, `title`, `position`
+  (from 1, the order the text prints), `rank` (its `rank:`, or null) and
+  `roadmap_row` (the line of the first `docs/ROADMAP.md` row naming it,
+  or null). `unread`, when some tickets wait only on game tickets that
+  couldn't be read: `why`, and those `tickets`. With `--all`, `waiting`:
+  each other open ticket's `id`, `title`, `waits_for` (the ids it waits
+  for) and `reason` (as the text prints it: `after 2100, game#1300`,
+  `parked`, `in progress`). Without `--all`, no `waiting`.
+- **`footprint`**: `ticket`, `paths`, `resources` and `lift_words`.
+- **`conflicts`**: `hold_at_permille`, `hold_lift_permille`, and `pairs`.
+- **`doubt`**: `doubts`, each with its `kind`, `tickets` and `evidence`.
+
+Each schema's descriptions say what a field means.
+
+### `next-id`
+
+One id a line on stdout (`3703`, or `0211` for an ADR), and nothing else
+there; warnings on stderr, as `warning: …`. `--count 3` prints three
+lines. It exits non-zero on an error, which stderr says; an id printed is
+reserved even then, unless `--dry-run`.
+
+An id printed is **not reserved** when the reservation couldn't be made:
+a checkout with no branch (a detached `HEAD`), or a push of the
+reservation's ref that `origin` refused (no rights, offline). Then
+stderr says so (an error, or a warning that it is printed unreserved),
+and the tool reserves it before using it: `cargo xtask next-id reserve
+ticket <id>` (or `adr <id>`) from the branch that will use it. The ticket
+lint fails a PR whose new id isn't reserved for it.
+
+## What breaks one
+
+`cargo xtask ticket-commands --check` (CI's `tickets` job, on every PR)
+compares each command's highest schema with the highest at the merge
+base of the PR, as a reader that validates each answer against the
+schema it knows. A break is:
+
+- a field removed or renamed;
+- a field's type changed, wider or narrower;
+- a name added to or removed from `required` (a field no longer always
+  written fails a reader that requires it);
+- an `enum` value or a variant added or removed (a new `doubt` kind is a
+  break: a validating reader refuses it);
+- a bound or a format changed (`minimum`, `maximum`, `format`: a `u16`
+  that becomes a `u32` stays an `integer` but loses its `maximum`);
+
+compared through `properties`, `items`, `$defs`, `$ref` and `anyOf`. A
+new field that isn't always written, and new words in a `description`,
+break nothing.
+
+A break raises the command's version by one: a new file
+`<command>.v<N+1>.schema.json`, and the old one stays as it was, the
+record of what that version was. A version raised with no break fails.
+
+**Each engine commit answers one version.** The engine pins the Shuyi
+Crew that reads these commands, and CI runs the two together (ticket
+3772 builds the pin): a PR that
+breaks a command moves that pin in the same PR to a Shuyi Crew commit
+that reads the new version. A tool that pins the engine reads `schema`,
+and speaks the version its pinned engine answers.
+
+## How a tool finds a break
+
+A PR that breaks a command carries a line, in its done ticket's
+`## Completion notes` and in its body:
+
+```text
+Ticket commands: conflicts v2: verdict.reasons is a list of objects
+```
+
+`Ticket commands:`, the command and its new version, then what a reader
+changes. The squash commit's message is the PR's body, so a tool moving
+its pin reads the `Ticket commands:` lines of the PRs merged between its
+old pin and its new one (`gh pr list --state merged --search
+"Ticket commands:"`, or `git log <old>..<new>`), as a game reads the
+`Breaking:` lines ([`change-feed.md`](change-feed.md)). `--check` fails a
+break without its line. The changelog doesn't list these lines: they are
+for tools, not games.
+
+## Changing a command's answer
+
+1. Change the report type (`crates/xtask/src/tickets/`), then run
+   `cargo xtask ticket-commands --write`, which rewrites the current
+   version's file. The test
+   `the_checked_in_schemas_are_what_the_report_types_generate` fails
+   until you do.
+2. Run `cargo xtask ticket-commands --check`. When it says the change
+   breaks a reader, put the old file back as the base has it, raise the
+   command's `Report::VERSION` in `crates/xtask/src/ticket_commands.rs`,
+   run `--write` again, and write the `Ticket commands:` line in the
+   ticket's notes and the PR body.

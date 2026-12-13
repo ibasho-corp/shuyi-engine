@@ -2,7 +2,7 @@
 //!
 //! - `cargo xtask ticket-lint [--pr-branch <branch>] [--pr-head-repo <owner>/<repo>] [--pr-title <title>] [--base <rev>] [--game-repo <path>] [--wip]`
 //! - `cargo xtask roadmap [--check | --untouched <base-ref>]`
-//! - `cargo xtask tickets ready [--all] [--game-repo <path>]`
+//! - `cargo xtask tickets ready [--all] [--json] [--game-repo <path>]`
 //! - `cargo xtask tickets footprint <NNNN> [--json]`
 //! - `cargo xtask tickets conflicts <NNNN> <MMMM>... [--open] [--json]`
 //! - `cargo xtask tickets doubt [<NNNN>...] [--json]`
@@ -47,6 +47,7 @@
 //! - `cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
+//! - `cargo xtask ticket-commands (--write | --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>])`
 //! - `cargo xtask flaky rerun|report|calibration …`
 //! - `cargo xtask game-green <commit> [--repo <owner>/<name>]`
 //! - `cargo xtask ci-jobs (--check | --measure [--runs N] [--branch B])`
@@ -122,6 +123,7 @@ mod skills;
 mod sound_parity;
 mod targets;
 mod template_lines;
+mod ticket_commands;
 mod tickets;
 mod toolchain;
 mod tools_reuse;
@@ -173,14 +175,15 @@ usage:
       step). --untouched fails when the list's block, or the mark of a row
       <base-ref> has, differs from <base-ref>'s: a PR wrote them
       (`check-docs` runs it).
-  cargo xtask tickets ready [--all] [--game-repo <path>]
+  cargo xtask tickets ready [--all] [--json] [--game-repo <path>]
       Print the tickets that can start, one a line (id, milestone, title):
       open, `status: todo`, not parked, every blocked_by done (a game#NNNN
       in the game's tickets/done/, read from <path> or with gh). In order:
       by `rank:`, then the first docs/ROADMAP.md row naming the ticket, then
       by id. When the game can't be read, the tickets waiting only on game
       tickets come after, under a heading saying why. --all adds the other
-      open tickets with what each waits for (ticket 3514).
+      open tickets with what each waits for (ticket 3514). --json answers
+      the same as JSON, versioned (docs/ticket-commands.md, ticket 3770).
   cargo xtask tickets footprint <NNNN> [--json]
       Print the files, folders and shared resources (tools/resources.ron)
       ticket <NNNN> will likely touch, each with why: the paths, crates and
@@ -527,6 +530,20 @@ usage:
       a missing line fails; otherwise it warns, and the ticket may still be
       in tickets/open/. A ticket-only, bot, Sonar or game PR is reported,
       not failed. A glob of the rules that matches no tracked file fails.
+  cargo xtask ticket-commands --write
+      Write tools/ticket-commands/<command>.v<N>.schema.json, the JSON
+      Schema of each ticket command's --json answer (ready, footprint,
+      conflicts, doubt) at its current version, from its report type
+      (ticket 3770). An older version's file stays.
+  cargo xtask ticket-commands --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>]
+      Fail a schema file that isn't what its type generates, then compare
+      each command's highest schema with the highest at <rev>'s merge base
+      (by default origin/main's), as a reader that validates against it: a
+      break must raise the version by one in a new file, the old file
+      staying, and the PR's done ticket's notes need a line `Ticket
+      commands: <command> v<N>: <what a reader changes>`; a version raised
+      with no break fails. With --pr-branch (CI) a missing line fails;
+      otherwise it warns (docs/ticket-commands.md).
   cargo xtask game-green <commit> [--repo <owner>/<name>]
       Whether <commit> (a commit, a tag or a branch, resolved first) may be
       released (ticket 3551): pass only when both are green on it. The game's
@@ -684,9 +701,7 @@ fn main() -> ExitCode {
         }
         Some("lint-copy") if args.len() == 1 => report("lint-copy", &lint_copy::run(&root), &[]),
         Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
-        Some("check-targets") if args.len() == 1 => {
-            report("check-targets", &targets::run(&root), &[])
-        }
+        Some(c @ "check-targets") if args.len() == 1 => report(c, &targets::run(&root), &[]),
         Some("check-publish") => check_publish(&root, &args[1..]),
         Some("check-modules") if args.len() == 1 => {
             // The modules, then the guides against the same concerns
@@ -733,6 +748,7 @@ fn main() -> ExitCode {
         Some("conflict-report") => conflict_report(&root, &args[1..]),
         Some("pr-title") => pr_title(&args[1..]),
         Some("docs-rules") => docs_rules(&root, &args[1..]),
+        Some("ticket-commands") => ticket_commands_command(&root, &args[1..]),
         Some("trim-targets") => trim_targets(&root, &args[1..]),
         Some("game-green") => game_green(&args[1..]),
         Some("ci-jobs") => ci_jobs_command(&root, &args[1..]),
@@ -1090,15 +1106,18 @@ fn tickets_peers(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
-/// `tickets ready [--all] [--game-repo <path>]` (ticket 3514); `None` on
+/// `tickets ready [--all] [--json] [--game-repo <path>]` (tickets 3514,
+/// 3770); `None` on
 /// arguments it doesn't take.
 fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
     let mut all = false;
+    let mut json = false;
     let mut game_repo = None;
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
             "--all" => all = true,
+            "--json" => json = true,
             "--game-repo" => game_repo = Some(PathBuf::from(rest.next()?)),
             _ => return None,
         }
@@ -1107,7 +1126,7 @@ fn tickets_ready(root: &Path, args: &[String]) -> Option<ExitCode> {
         Some(path) => tickets::GameSource::Checkout(path),
         None => tickets::GameSource::GitHub,
     };
-    Some(match tickets::ready::run(root, all, &game) {
+    Some(match tickets::ready::run(root, all, json, &game) {
         Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => report("tickets ready", &[format!("stdout: {e}")], &[]),
@@ -1133,20 +1152,11 @@ fn next_id(root: &Path, args: &[String]) -> ExitCode {
             dry_run,
         } => {
             let out = ids::run(&repo, &kind, count, dry_run, ids::checkout_owner(root));
-            let mut stdout = std::io::stdout().lock();
-            let printed = out
-                .numbers
-                .iter()
-                .all(|number| writeln!(stdout, "{number}").is_ok());
-            for warning in &out.warnings {
-                eprintln!("warning: {warning}");
-            }
-            if !printed {
-                // Reserved, so said where it can still be read.
-                eprintln!(
-                    "error: the numbers could not be printed: {}",
-                    out.numbers.join(", ")
-                );
+            if !ids::print(
+                &out,
+                &mut std::io::stdout().lock(),
+                &mut std::io::stderr().lock(),
+            ) {
                 return ExitCode::FAILURE;
             }
             if out.errors.is_empty() {
@@ -1542,6 +1552,32 @@ fn docs_rules(root: &Path, args: &[String]) -> ExitCode {
     // A report that can't be printed leaves the verdict as it is.
     let _ = write!(std::io::stdout().lock(), "{}", outcome.report);
     report("docs-rules", &outcome.errors, &outcome.warnings)
+}
+
+/// `ticket-commands (--write | --check …)` (ticket 3770).
+fn ticket_commands_command(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = ticket_commands::Options::parse(args) else {
+        eprintln!("{USAGE}");
+        return ExitCode::FAILURE;
+    };
+    // The checkout it is run in, as `docs-rules` reads it.
+    let here = pr_size::repo_of(Path::new(".")).unwrap_or_else(|_| root.to_path_buf());
+    match options {
+        ticket_commands::Options::Write => match ticket_commands::write(&here) {
+            Ok(written) => {
+                for path in &written {
+                    eprintln!("ticket-commands: wrote {path}");
+                }
+                ExitCode::SUCCESS
+            }
+            Err(e) => report("ticket-commands", &[e], &[]),
+        },
+        ticket_commands::Options::Check(options) => {
+            let outcome = ticket_commands::run_check(&here, &options);
+            let _ = write!(std::io::stdout().lock(), "{}", outcome.report);
+            report("ticket-commands", &outcome.errors, &outcome.warnings)
+        }
+    }
 }
 
 fn changelog(root: &Path, args: &[String]) -> ExitCode {
