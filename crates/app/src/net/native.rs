@@ -519,10 +519,7 @@ fn serve(
             }
             Ok(Message::Pong(payload)) => {
                 idle = false;
-                if let Some(trip) = pings.pong(&payload) {
-                    let micros = u64::try_from(trip.as_micros()).unwrap_or(u64::MAX);
-                    shared.round_trip_us.store(micros.max(1), Ordering::Release);
-                }
+                pings.pong(&payload, shared);
             }
             // A ping is answered at the next flush.
             Ok(_) => idle = false,
@@ -544,23 +541,10 @@ fn serve(
             }
             continue;
         }
-        if let Some(payload) = pings.due() {
-            match socket.write(Message::Ping(payload.to_vec().into())) {
-                // Written, or into tungstenite's buffer for a later flush.
-                Ok(()) => {}
-                Err(error) if is_ws_would_block(&error) => {}
-                Err(error) => return ws_close(error),
-            }
+        if let Err(close) = pings.send_due(&mut socket) {
+            return close;
         }
-        let next = if idle {
-            commands.recv_timeout(IDLE)
-        } else {
-            commands.try_recv().map_err(|e| match e {
-                mpsc::TryRecvError::Empty => RecvTimeoutError::Timeout,
-                mpsc::TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
-            })
-        };
-        match next {
+        match next_command(commands, idle) {
             Ok(Command::Send(bytes)) => {
                 let len = bytes.len();
                 match socket.write(Message::Binary(bytes.into())) {
@@ -620,10 +604,42 @@ impl Pings {
         Some(number.to_le_bytes())
     }
 
-    /// The round trip of the last ping, if `payload` is its pong.
-    fn pong(&mut self, payload: &[u8]) -> Option<Duration> {
-        let (number, at) = self.last?;
-        (payload == number.to_le_bytes()).then(|| at.elapsed())
+    /// Sends the next ping on `socket`, when one is due.
+    fn send_due(&mut self, socket: &mut WebSocket<Stream>) -> Result<(), WsClose> {
+        let Some(payload) = self.due() else {
+            return Ok(());
+        };
+        match socket.write(Message::Ping(payload.to_vec().into())) {
+            // Written, or into tungstenite's buffer for a later flush.
+            Ok(()) => Ok(()),
+            Err(error) if is_ws_would_block(&error) => Ok(()),
+            Err(error) => Err(ws_close(error)),
+        }
+    }
+
+    /// Keeps the round trip of the last ping in `shared`, if `payload` is
+    /// its pong.
+    fn pong(&self, payload: &[u8], shared: &Shared) {
+        let Some((number, at)) = self.last else {
+            return;
+        };
+        if payload == number.to_le_bytes() {
+            let micros = u64::try_from(at.elapsed().as_micros()).unwrap_or(u64::MAX);
+            shared.round_trip_us.store(micros.max(1), Ordering::Release);
+        }
+    }
+}
+
+/// The game's next command: waited for up to [`IDLE`] when the link was
+/// `idle`, else taken only if it is there.
+fn next_command(commands: &Receiver<Command>, idle: bool) -> Result<Command, RecvTimeoutError> {
+    if idle {
+        commands.recv_timeout(IDLE)
+    } else {
+        commands.try_recv().map_err(|e| match e {
+            mpsc::TryRecvError::Empty => RecvTimeoutError::Timeout,
+            mpsc::TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+        })
     }
 }
 

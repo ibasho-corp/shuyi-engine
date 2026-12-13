@@ -8,8 +8,8 @@ use shuyi_net::lockstep::debug::{NET, net_gizmos, net_lines};
 use shuyi_net::lockstep::testing::TicTacToe;
 use shuyi_net::lockstep::{LockstepSession, Seat, Setup};
 use shuyi_net::{
-    Channel, Faults, MemoryEndpoint, MemoryNetwork, NetRates, NetStats, PeerId, RoundTrip,
-    Transport,
+    Channel, Counts, Faults, MemoryEndpoint, MemoryNetwork, NetRates, NetStats, PeerId, PeerStats,
+    RoundTrip, Transport,
 };
 use shuyi_ui::debug::gizmo::{Gizmo, Gizmos};
 use shuyi_ui::frame::Rect;
@@ -49,8 +49,7 @@ fn per_second(now: &NetStats, start: &NetStats, peer: PeerId) -> (u64, u64) {
     let reliable = |stats: &NetStats| {
         stats
             .peer(peer)
-            .map(|p| p.channel(Channel::Reliable))
-            .unwrap_or_default()
+            .map_or_else(Counts::new, |p| p.channel(Channel::Reliable))
     };
     let (now, start) = (reliable(now), reliable(start));
     let window_s = WINDOW_STEPS * STEP_MS / 1_000;
@@ -100,7 +99,7 @@ fn each_end_shows_its_peers_round_trip_loss_and_bytes_a_second() {
         let stats = end.link.stats();
         assert_eq!(end.session.peers().len(), 1, "seat {k} has its peer");
         assert_eq!(
-            stats.peer(peer).and_then(|p| p.round_trip()),
+            stats.peer(peer).and_then(PeerStats::round_trip),
             Some(RoundTrip::Steps(2 * u64::from(DELAY)))
         );
         let (out, inbound) = expected[k];
