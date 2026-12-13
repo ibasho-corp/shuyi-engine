@@ -215,4 +215,6 @@ Behaviour: shuyi-platform, shuyi-app: on the in-house backend `music_playing`, `
 Behaviour: shuyi-sound-out: on Windows a stream that hasn't called back yet is built again after 2 s without one, not half a second.
 Skills: none, no schema, template, format or problem code changed.
 Coordinated: 3770 (told the files; no overlap answered)
+Coordinated: 2107 (both add lines to `.cargo/mutants.toml`; told where this PR's sit, outside the block the sound footprint quotes)
+Coordinated: 3771 (#906 edits only `docs/ROADMAP.md`'s north star, not its ticket tables; either may land first)
 Nick input: none.
