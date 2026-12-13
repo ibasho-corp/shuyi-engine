@@ -1082,13 +1082,18 @@ fn takes_arguments(entry: &Entry) -> bool {
         .any(|line| line.split_whitespace().count() > 2 + words)
 }
 
-/// Whether `arg` is read as a flag: `--name`, or one letter after a dash
-/// (`-p`). Anything else starting with a dash (`-task.ron`) is a value, as
-/// the commands' own parsers read it.
-fn looks_like_a_flag(arg: &str) -> bool {
+/// Whether `arg` is read as a flag: `--name`, or a single dash's word for
+/// a command whose synopsis names a single-dash flag (`update-locks -p`).
+/// Anywhere else a word starting with one dash (`-g`, `-task.ron`) is a
+/// value, as the commands' own parsers read it.
+fn looks_like_a_flag(arg: &str, flags: &[(&str, bool)]) -> bool {
     match arg.strip_prefix("--") {
         Some(name) => !name.is_empty(),
-        None => arg.len() == 2 && arg.starts_with('-'),
+        None => {
+            arg.len() > 1
+                && arg.starts_with('-')
+                && flags.iter().any(|(name, _)| !name.starts_with("--"))
+        }
     }
 }
 
@@ -1102,7 +1107,7 @@ fn unreadable(entry: &Entry, rest: &[String]) -> Option<(&'static str, String)> 
     let flags = flags(entry);
     let mut args = rest.iter();
     while let Some(arg) = args.next() {
-        if !looks_like_a_flag(arg) {
+        if !looks_like_a_flag(arg, &flags) {
             continue;
         }
         match flags.iter().find(|(name, _)| name == arg) {

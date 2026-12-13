@@ -55,6 +55,15 @@ fn an_argument_to_a_command_that_takes_none_is_refused() {
 }
 
 #[test]
+fn a_single_dash_flag_is_read_only_where_a_synopsis_names_one() {
+    let text = refused(check(&args(&["update-locks", "-x", "serde"])));
+    assert!(
+        text.starts_with("update-locks: unknown flag (-x)"),
+        "{text}"
+    );
+}
+
+#[test]
 fn a_flag_with_no_value_is_named() {
     let text = refused(check(&args(&["check-merges", "--base"])));
     assert!(
@@ -76,6 +85,7 @@ fn the_arguments_a_synopsis_names_pass() {
         &["update-locks", "-p", "serde", "--allow-others"],
         &["update-locks", "--package", "serde"],
         &["eval-grade", "-task.ron", "-game", "--out", "r.json"],
+        &["eval-grade", "task.ron", "-g", "--out", "r.json"],
         &["ticket-lint", "--pr-branch", "b", "--pr-title", "--help"],
         &["api", "--pr-title", "--help", "--base", "main"],
         &[
