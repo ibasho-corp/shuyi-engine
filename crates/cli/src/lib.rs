@@ -352,6 +352,14 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
         if name == "check-skills" {
             return check_skills(&here, rest, command);
         }
+        // A project file that doesn't load isn't "no project": `patch`
+        // would write the working folder's file of the same name instead.
+        if name == "patch"
+            && let Err((code, e)) = &project
+            && *code != contract::codes::NO_PROJECT
+        {
+            return contract::cli::setup_failed(name, rest, *code, e);
+        }
         if (name == "import" || name == "patch") && project.is_err() {
             let (json, rest) = contract::cli::split_json(rest);
             let importers = game.map_or_else(contract::import::Importers::standard, |game| {

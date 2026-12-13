@@ -600,3 +600,17 @@ fn deep_nesting_is_refused_before_it_is_parsed_and_raw_names_are_ron() {
     assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_value_is_read_under_the_files_extensions_and_its_undo_applies() {
+    let dir = scratch("extensions");
+    let text = "#![enable(unwrap_variant_newtypes)]\n(a: Some(1, 2))\n";
+    fs::write(dir.join("tuning.ron"), text).unwrap();
+    let answer = run(&dir, "tuning.ron", vec![replace("/a/Some", "0")], None);
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    let undo = run(&dir, "tuning.ron", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("tuning.ron")).unwrap(), text);
+    fs::remove_dir_all(&dir).unwrap();
+}

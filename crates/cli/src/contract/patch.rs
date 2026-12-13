@@ -468,10 +468,13 @@ fn applied(input: &PatchInput, bytes: &[u8]) -> Result<ron_text::Applied, Refusa
     ::ron::from_str::<::ron::Value>(text)
         .map_err(|e| fail(codes::FILE, format!("{}: not RON: {e}", input.file)))?;
     let mut edits = Vec::with_capacity(input.ops.len());
+    // Its `#![enable(…)]` lines, which each value is read under, as the
+    // text reads it: `ron` read it, so `ron_text` parses it safely.
+    let header = ron_text::parse(text).map_or("", |node| &text[..node.span().start]);
     for (index, op) in input.ops.iter().enumerate() {
         // Each value too: one `ron` can't read never reaches `ron_text`.
         if let Some(value) = op.value.as_deref() {
-            ::ron::from_str::<::ron::Value>(value).map_err(|e| {
+            ::ron::from_str::<::ron::Value>(&format!("{header}{value}")).map_err(|e| {
                 fail(
                     codes::WRONG_ARGUMENTS,
                     format!("op {index}: its value is not RON: {e}"),

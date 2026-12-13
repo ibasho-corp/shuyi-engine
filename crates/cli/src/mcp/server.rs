@@ -1391,7 +1391,10 @@ impl<'a> Server<'a> {
         let named = folder
             .as_deref()
             .is_some_and(|folder| Path::new(folder) != self.folder());
-        if let (Op::Patch, true, Err((code, error))) = (op, named, &project) {
+        // Nor from a project file that is there and doesn't load.
+        if let (Op::Patch, Err((code, error))) = (op, &project)
+            && (named || *code != codes::NO_PROJECT)
+        {
             return answered(failed(op, *code, error.clone()));
         }
         let runs_in_game = crate::contract::cli::runs_the_game(op.name())

@@ -426,6 +426,24 @@ fn outside_a_project_patch_with_no_project_edits_the_sessions_folder() {
             .unwrap()
             .contains("#000000")
     );
+    // Below a project file that doesn't load, it is refused: that is no
+    // folder outside a project.
+    let below = dir.join("sub");
+    fs::create_dir_all(&below).unwrap();
+    fs::write(dir.join("shuyi.ron"), "not a project").unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    let mut server = Server::new(below.clone(), Box::new(InProcess::new(&game)));
+    let result = called(
+        &mut server,
+        "patch",
+        &json!({ "file": "colors.ron", "ops": ops }),
+    );
+    assert_eq!(result["structuredContent"]["code"], "SH1002", "{result}");
+    assert!(
+        !fs::read_to_string(below.join("colors.ron"))
+            .unwrap()
+            .contains("#000000")
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 

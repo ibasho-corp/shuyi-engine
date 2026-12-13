@@ -759,6 +759,8 @@ Refuses:
 - `SH0001`: a path outside the project, a link (give the file it
   names), a `shuyi.ron` (the project file, edited by hand), a `base` that isn't a hash, an op `copy` or `test`, an op that
   fails (`op 1: …`, its index first).
+- `SH1002`: a project file that is there and doesn't load: never read
+  as "no project", which would make the working folder the root.
 - `SH3004`: a file that can't be read, is read-only, or isn't RON.
 - `SH3021`: a file whose hash isn't `base`, before the edits or just
   before the write.

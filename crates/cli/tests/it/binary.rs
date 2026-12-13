@@ -671,6 +671,20 @@ fn patch_outside_a_project_edits_a_file_on_its_hash_with_the_engines_kinds() {
         fs::read_to_string(dir.join("colors.ron")).unwrap(),
         "{ \"text\": \"#ff0000\" }"
     );
+    // Below a project file that doesn't load, it is refused, not run on
+    // the working folder.
+    let below = dir.join("sub");
+    fs::create_dir_all(&below).unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    fs::write(dir.join("shuyi.ron"), "not a project").unwrap();
+    let output = shuyi(&below, &["patch", "colors.ron", "--ops", ops]);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert!(
+        stderr(&output).starts_with("patch: error[SH1002]: "),
+        "{}",
+        stderr(&output)
+    );
+    fs::remove_file(dir.join("shuyi.ron")).unwrap();
     // The old base is stale now.
     let output = shuyi(
         &dir,
