@@ -51,6 +51,9 @@ fn parser(op: Op) -> (&'static [&'static str], Parse) {
         Op::Playtest => (&[], |a| playtest::parse_args(a, &[]).map(drop)),
         Op::Autobalance => (&[], |a| autobalance::parse_args(a, &[]).map(drop)),
         Op::Import => (&["a.png"], |a| import::parse_args(a).map(drop)),
+        Op::Patch => (&["a.ron"], |a| {
+            patch::parse_args(a, std::path::Path::new(".")).map(drop)
+        }),
         Op::Bake => (&[], |a| bake::parse_args(a).map(drop)),
         Op::Export => (&["web"], |a| export::parse_args(a).map(drop)),
         Op::Explain => (&[], |a| explain::parse_args(a).map(drop)),

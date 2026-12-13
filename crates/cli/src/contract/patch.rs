@@ -1,0 +1,546 @@
+//! `patch <file> --ops <json | @file.json> [--base <hash>] [--dry-run]
+//! [--print]`: a data file edited by RFC 6902 ops whose values are RON
+//! text, through `shuyi_assets::ron_text` (3417), checked against the
+//! file's hash and the game's formats, and answered with the ops that undo
+//! it.
+//!
+//! The one write path of the tools that change a game's data files: an
+//! agent, the editor's inspector, `shuyi upgrade`. In order:
+//!
+//! 1. the file, from the project's root and inside it, is read, and its
+//!    hash ([`hash_of`]) compared with `base`, if one is given
+//!    ([`codes::STALE_BASE`] if they differ);
+//! 2. the ops are applied ([`ron_text::apply`]): a text that isn't RON is
+//!    refused as [`codes::FILE`], an op that fails as
+//!    [`codes::WRONG_ARGUMENTS`] with its index;
+//! 3. the new text is read as every kind that read the old one, through
+//!    the same [`Importers`] `import` uses: a kind that read it and doesn't
+//!    now refuses the patch with its errors. A file no kind reads is only
+//!    checked to parse as RON;
+//! 4. unless `dry_run`, it is written to a temporary file beside it, the
+//!    file's hash is checked once more, and the temporary file is renamed
+//!    over it.
+//!
+//! The answer's `inverse` is a patch of its own, to be sent with `base`
+//! set to the answer's `hash`. An empty op list writes nothing and answers
+//! the file's hash: a tool's way to get its `base`.
+
+use std::fmt::Write as _;
+use std::fs;
+use std::path::{Component, Path, PathBuf};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use shuyi_assets::fnv::Hasher;
+use shuyi_assets::ron_text::{self, Edit, EditError, Pointer};
+
+use super::import::{FileCx, Importers};
+use super::{Answer, Op, Problem, codes};
+
+/// What an op does: RFC 6902's names. `copy` and `test` are refused by
+/// name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+// `#[non_exhaustive]` (ADR-0039, kind 6): RFC 6902's `copy` and `test`
+// may come.
+#[non_exhaustive]
+pub enum PatchOpKind {
+    /// The value at `path` becomes `value`.
+    Replace,
+    /// `value` is put in at `path`: a struct's field set or added, a list's
+    /// item put before the index (`-`: after the last), a map's entry set
+    /// or added.
+    Add,
+    /// The field, item or entry at `path` goes.
+    Remove,
+    /// The value at `from` goes, and is added at `path`, read after it
+    /// went.
+    Move,
+}
+
+impl PatchOpKind {
+    /// Every kind, in the order RFC 6902 lists them.
+    pub const ALL: &'static [PatchOpKind] = &[Self::Add, Self::Remove, Self::Replace, Self::Move];
+
+    /// Its name in an op (`replace`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Replace => "replace",
+            Self::Add => "add",
+            Self::Remove => "remove",
+            Self::Move => "move",
+        }
+    }
+}
+
+// Its names as a plain `enum`: the list of tools an agent reads stays
+// short (`TOOLS_LIST_BUDGET`), and no name (`add`) reads as the `const`
+// of an answer's operation.
+impl JsonSchema for PatchOpKind {
+    fn schema_name() -> std::borrow::Cow<'static, str> {
+        "PatchOpKind".into()
+    }
+
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn json_schema(_: &mut schemars::SchemaGenerator) -> schemars::Schema {
+        let names: Vec<&str> = Self::ALL.iter().map(|kind| kind.name()).collect();
+        schemars::json_schema!({ "type": "string", "enum": names })
+    }
+}
+
+/// One op of a patch, an RFC 6902 object: `path` and `from` are JSON
+/// Pointers into the file's RON tree (`/hero/x`), `value` is RON text
+/// (`"3"`, `"\"Ana\""`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// Built with `PatchOp::replace` and its kin; RFC 6902's object may grow
+// (ADR-0039).
+#[non_exhaustive]
+pub struct PatchOp {
+    /// What it does.
+    pub op: PatchOpKind,
+    /// Where from, for `move`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// Where.
+    pub path: String,
+    /// The value, for `replace` and `add`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+}
+
+impl PatchOp {
+    /// The value at `path` replaced by `value`, RON text.
+    pub fn replace(path: impl Into<String>, value: impl Into<String>) -> Self {
+        Self::of_kind(PatchOpKind::Replace, path.into(), Some(value.into()), None)
+    }
+
+    /// `value`, RON text, added at `path`.
+    pub fn add(path: impl Into<String>, value: impl Into<String>) -> Self {
+        Self::of_kind(PatchOpKind::Add, path.into(), Some(value.into()), None)
+    }
+
+    /// The field, item or entry at `path` removed.
+    pub fn remove(path: impl Into<String>) -> Self {
+        Self::of_kind(PatchOpKind::Remove, path.into(), None, None)
+    }
+
+    /// The value at `from` moved to `path`.
+    pub fn move_to(from: impl Into<String>, path: impl Into<String>) -> Self {
+        Self::of_kind(PatchOpKind::Move, path.into(), None, Some(from.into()))
+    }
+
+    fn of_kind(op: PatchOpKind, path: String, value: Option<String>, from: Option<String>) -> Self {
+        Self {
+            op,
+            from,
+            path,
+            value,
+        }
+    }
+
+    /// This op as an edit of `ron_text`, or why it isn't one: a field its
+    /// kind lacks or doesn't take, a pointer that doesn't read.
+    fn edit(&self) -> Result<Edit, String> {
+        let pointer = |text: &str| Pointer::parse(text).map_err(|e| e.to_string());
+        let name = self.op.name();
+        let wants_value = matches!(self.op, PatchOpKind::Replace | PatchOpKind::Add);
+        match (&self.value, wants_value) {
+            (None, true) => return Err(format!("`{name}` needs a `value`")),
+            (Some(_), false) => return Err(format!("`{name}` takes no `value`")),
+            _ => {}
+        }
+        match (&self.from, self.op) {
+            (None, PatchOpKind::Move) => return Err("`move` needs a `from`".to_owned()),
+            (Some(_), op) if op != PatchOpKind::Move => {
+                return Err(format!("`{name}` takes no `from`"));
+            }
+            _ => {}
+        }
+        let path = pointer(&self.path)?;
+        let value = self.value.clone().unwrap_or_default();
+        Ok(match (self.op, &self.from) {
+            (PatchOpKind::Replace, _) => Edit::replace(path, value),
+            (PatchOpKind::Add, _) => Edit::add(path, value),
+            (PatchOpKind::Move, Some(from)) => Edit::move_to(pointer(from)?, path),
+            _ => Edit::remove(path),
+        })
+    }
+
+    /// `edit` as an op, if this contract has a form for it.
+    fn of(edit: &Edit) -> Option<PatchOp> {
+        match edit {
+            Edit::Replace { path, value, .. } => {
+                Some(Self::replace(path.to_string(), value.clone()))
+            }
+            Edit::Add { path, value, .. } => Some(Self::add(path.to_string(), value.clone())),
+            Edit::Remove { path, .. } => Some(Self::remove(path.to_string())),
+            Edit::Move { from, path, .. } => {
+                Some(Self::move_to(from.to_string(), path.to_string()))
+            }
+            // An edit `ron_text` adds later: the answer says it has no form.
+            _ => None,
+        }
+    }
+}
+
+/// What `patch` reads.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An input: built with `PatchInput::new` and its fields assigned, it may
+// grow (ADR-0039).
+#[non_exhaustive]
+pub struct PatchInput {
+    /// The file, from the project's root (or the working folder outside a
+    /// project), inside it.
+    pub file: String,
+    /// The ops, applied in order; none answers the file's hash and writes
+    /// nothing.
+    #[serde(default)]
+    pub ops: Vec<PatchOp>,
+    /// The hash of the bytes the tool read (16 lowercase hex digits, as an
+    /// answer's `hash` gives it): a file whose hash isn't this is refused
+    /// with nothing written. None applies the ops to the file as it is.
+    #[serde(default)]
+    pub base: Option<String>,
+    /// Whether to write nothing, and answer the new text.
+    #[serde(default)]
+    pub dry_run: bool,
+    /// Whether to answer the new text too.
+    #[serde(default)]
+    pub print: bool,
+}
+
+impl PatchInput {
+    /// `ops` on `file`, with no base, written, its text not given.
+    pub fn new(file: impl Into<String>, ops: Vec<PatchOp>) -> Self {
+        Self {
+            file: file.into(),
+            ops,
+            ..Self::default()
+        }
+    }
+}
+
+/// What `patch` did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[non_exhaustive]
+pub struct PatchOutput {
+    /// The file.
+    pub file: String,
+    /// The hash of its bytes before.
+    pub base: String,
+    /// The hash of its bytes after (as they would be, after a dry run or a
+    /// refusal).
+    pub hash: String,
+    /// Whether the ops changed its bytes.
+    pub changed: bool,
+    /// Whether it was written: changed, checked, and not a dry run.
+    pub written: bool,
+    /// Each kind that read it (`palette`); none for a file only checked to
+    /// be RON.
+    pub kinds: Vec<String>,
+    /// The ops that undo these, in the order to apply them: a patch of its
+    /// own, with `base` set to `hash`.
+    pub inverse: Vec<PatchOp>,
+    /// The new text, with `print` or `dry_run`.
+    pub text: Option<String>,
+    /// When a kind that read it doesn't read the new text: its errors, each
+    /// with its line. Nothing was written.
+    pub errors: Vec<Problem>,
+}
+
+/// The hash of a file's `bytes`, as `base` and `hash` write it: the
+/// 64-bit `fnv::Hasher::sized` of them, as 16 lowercase hex digits.
+pub fn hash_of(bytes: &[u8]) -> String {
+    let mut hasher = Hasher::new();
+    hasher.sized(bytes);
+    format!("{:016x}", hasher.finish())
+}
+
+/// `file` under `root`, or why it isn't a path from the root inside it.
+fn inside(root: &Path, file: &str) -> Result<PathBuf, String> {
+    let relative = Path::new(file);
+    let plain = relative
+        .components()
+        .all(|c| matches!(c, Component::Normal(_) | Component::CurDir));
+    let names = relative
+        .components()
+        .any(|c| matches!(c, Component::Normal(_)));
+    if !plain || !names {
+        return Err(format!(
+            "{file}: not a path from the project's root inside it (no `..`, no root, no drive)"
+        ));
+    }
+    let path = root.join(relative);
+    // A link may still lead out of it.
+    if let (Ok(real), Ok(real_root)) = (path.canonicalize(), root.canonicalize())
+        && !real.starts_with(&real_root)
+    {
+        return Err(format!("{file}: it leads out of the project's root"));
+    }
+    Ok(path)
+}
+
+/// Whether `base` is a hash as [`hash_of`] writes one.
+fn is_hash(base: &str) -> bool {
+    base.len() == 16
+        && base
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
+/// `patch`: `input`'s ops on its file, under `root`, checked by
+/// `importers`.
+pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<PatchOutput> {
+    let fail = |code, error: String| Answer::failed(Op::Patch, code, error);
+    let path = match inside(root, &input.file) {
+        Ok(path) => path,
+        Err(e) => return fail(codes::WRONG_ARGUMENTS, e),
+    };
+    if let Some(base) = &input.base
+        && !is_hash(base)
+    {
+        return fail(
+            codes::WRONG_ARGUMENTS,
+            format!("base `{base}`: not a hash, 16 lowercase hex digits as `patch` answers it"),
+        );
+    }
+    let bytes = match fs::read(&path) {
+        Ok(bytes) => bytes,
+        Err(e) => return fail(codes::FILE, format!("{}: {e}", input.file)),
+    };
+    let base = hash_of(&bytes);
+    if let Some(given) = &input.base
+        && *given != base
+    {
+        return stale(&input.file, given, &base);
+    }
+    let mut limits = Vec::new();
+    if input.base.is_none() && !input.ops.is_empty() {
+        limits.push(
+            "no base given: the ops were applied to the file as it was, not checked against what \
+             the tool read"
+                .to_owned(),
+        );
+    }
+    let file = FileCx::new(&path, &input.file, &mut limits);
+    let before = importers.read_each(&file, &bytes);
+    let kinds: Vec<&'static str> = before
+        .iter()
+        .filter(|(_, read)| read.is_ok())
+        .map(|(kind, _)| *kind)
+        .collect();
+    let mut output = PatchOutput {
+        file: input.file.clone(),
+        base: base.clone(),
+        hash: base.clone(),
+        changed: false,
+        written: false,
+        kinds: kinds.iter().map(|k| (*k).to_owned()).collect(),
+        inverse: Vec::new(),
+        text: None,
+        errors: Vec::new(),
+    };
+    if input.ops.is_empty() {
+        return Answer::new(Op::Patch, true, output, limits);
+    }
+    let Ok(text) = std::str::from_utf8(&bytes) else {
+        return fail(
+            codes::FILE,
+            format!("{}: not UTF-8 text, so not RON", input.file),
+        );
+    };
+    let mut edits = Vec::with_capacity(input.ops.len());
+    for (index, op) in input.ops.iter().enumerate() {
+        match op.edit() {
+            Ok(edit) => edits.push(edit),
+            Err(e) => return fail(codes::WRONG_ARGUMENTS, format!("op {index}: {e}")),
+        }
+    }
+    let applied = match ron_text::apply(text, &edits) {
+        Ok(applied) => applied,
+        Err(EditError::AtEdit { index, error }) => {
+            return fail(codes::WRONG_ARGUMENTS, format!("op {index}: {error}"));
+        }
+        Err(e) => return fail(codes::FILE, format!("{}: {e}", input.file)),
+    };
+    let new = applied.text.into_bytes();
+    output.hash = hash_of(&new);
+    output.changed = new != bytes;
+    for edit in &applied.inverse {
+        match PatchOp::of(edit) {
+            Some(op) => output.inverse.push(op),
+            None => limits.push(format!("an undo has no op of this contract: {edit:?}")),
+        }
+    }
+    if input.print || input.dry_run {
+        output.text = Some(String::from_utf8_lossy(&new).into_owned());
+    }
+    // Each kind that read the old text reads the new one.
+    let after = importers.read_each(&file, &new);
+    for (kind, read) in after {
+        if let Err(errors) = read
+            && kinds.contains(&kind)
+        {
+            output.errors.extend(errors.iter().map(Problem::from));
+        }
+    }
+    if kinds.is_empty() {
+        limits.push(
+            "no kind of the game's formats reads it: the new text was only checked to parse as \
+             RON"
+            .to_owned(),
+        );
+    }
+    if !output.errors.is_empty() {
+        limits.push(
+            "nothing was written: a kind that read the file doesn't read the new text".to_owned(),
+        );
+        return Answer::new(Op::Patch, false, output, limits);
+    }
+    if input.dry_run || !output.changed {
+        return Answer::new(Op::Patch, true, output, limits);
+    }
+    match write(&path, &new, &base) {
+        Ok(()) => {
+            output.written = true;
+            Answer::new(Op::Patch, true, output, limits)
+        }
+        Err(Written::Stale(now)) => stale(&input.file, &base, &now),
+        Err(Written::Failed(e)) => fail(codes::FILE, format!("{}: {e}", input.file)),
+    }
+}
+
+/// The answer for a file whose hash is `now`, not the `base` given.
+fn stale(file: &str, base: &str, now: &str) -> Answer<PatchOutput> {
+    Answer::failed(
+        Op::Patch,
+        codes::STALE_BASE,
+        format!("{file} changed since it was read: its hash is {now}, not {base}"),
+    )
+}
+
+/// Why the new bytes weren't written.
+enum Written {
+    /// The file's hash is this now, not the base.
+    Stale(String),
+    /// The file system refused.
+    Failed(std::io::Error),
+}
+
+/// `bytes` written over `path` whose hash is `base`: to a temporary file
+/// beside it, then, if `path`'s hash is still `base`, renamed over it.
+fn write(path: &Path, bytes: &[u8], base: &str) -> Result<(), Written> {
+    let name = path
+        .file_name()
+        .map_or_default(|n| n.to_string_lossy().into_owned());
+    let temp = path.with_file_name(format!(".{name}.patch-{}.tmp", std::process::id()));
+    fs::write(&temp, bytes).map_err(Written::Failed)?;
+    let now = fs::read(path).map(|now| hash_of(&now));
+    let done = match now {
+        Ok(now) if now == base => fs::rename(&temp, path).map_err(Written::Failed),
+        Ok(now) => Err(Written::Stale(now)),
+        Err(e) => Err(Written::Failed(e)),
+    };
+    if done.is_err() {
+        // Nothing to keep: the file is as it was.
+        let _ = fs::remove_file(&temp);
+    }
+    done
+}
+
+/// `patch`'s usage, with `command` as the tool's name.
+pub fn usage(command: &str) -> String {
+    format!(
+        "usage: {command} patch <file> [--ops <json | @file.json>] [--base <hash>] [--dry-run] \
+         [--print] [--json]"
+    )
+}
+
+/// Reads `patch`'s arguments (not `--json`); an `--ops @file.json` is read
+/// from `root`, as the file is.
+pub fn parse_args(args: &[String], root: &Path) -> Result<PatchInput, String> {
+    let mut input = PatchInput::default();
+    let mut file = None;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--dry-run" => input.dry_run = true,
+            "--print" => input.print = true,
+            "--base" => input.base = Some(iter.next().ok_or("--base needs a value")?.clone()),
+            "--ops" => {
+                let ops = iter.next().ok_or("--ops needs a value")?;
+                let json = match ops.strip_prefix('@') {
+                    Some(name) => fs::read_to_string(root.join(name))
+                        .map_err(|e| format!("--ops @{name}: {e}"))?,
+                    None => ops.clone(),
+                };
+                input.ops = read_ops(&json).map_err(|e| format!("--ops: {e}"))?;
+            }
+            flag if flag.starts_with("--") => return Err(format!("unknown option: {flag}")),
+            path if file.is_none() => file = Some(path.to_owned()),
+            extra => return Err(format!("one <file> only, not also {extra}")),
+        }
+    }
+    input.file = file.ok_or("missing <file>")?;
+    Ok(input)
+}
+
+/// The ops of `json`, a list of RFC 6902 objects.
+pub fn read_ops(json: &str) -> Result<Vec<PatchOp>, String> {
+    serde_json::from_str(json).map_err(|e| e.to_string())
+}
+
+/// The ops as JSON, one line: what `--ops` takes.
+fn ops_json(ops: &[PatchOp]) -> String {
+    // A list of strings in objects: serializing can't fail.
+    serde_json::to_string(ops).unwrap_or_default()
+}
+
+/// What `patch` did, for people.
+pub fn text(output: &PatchOutput) -> String {
+    let mut out = String::new();
+    let did = match (output.written, output.changed, output.errors.is_empty()) {
+        (true, _, _) => "written",
+        (false, true, true) => "not written (dry run)",
+        (false, true, false) => "refused",
+        (false, false, _) => "unchanged",
+    };
+    // Writing to a `String` can't fail.
+    let _ = writeln!(out, "patch: {} {did}", output.file);
+    let _ = writeln!(out, "  base: {}", output.base);
+    let _ = writeln!(out, "  hash: {}", output.hash);
+    if !output.kinds.is_empty() {
+        let _ = writeln!(out, "  read as: {}", output.kinds.join(", "));
+    }
+    if !output.inverse.is_empty() {
+        let _ = writeln!(
+            out,
+            "  undo: --base {} --ops '{}'",
+            output.hash,
+            ops_json(&output.inverse)
+        );
+    }
+    if let Some(text) = &output.text {
+        out.push_str(text);
+        if !text.ends_with('\n') {
+            out.push('\n');
+        }
+    }
+    if !output.errors.is_empty() {
+        let _ = writeln!(out, "patch: {} error(s)", output.errors.len());
+        for error in &output.errors {
+            let _ = writeln!(out, "  {error}");
+        }
+        out.push_str(&codes::help_lines(&output.errors));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests;

@@ -31,6 +31,7 @@ answers JSON ([The answer](#the-answer)).
 | `playtest` | The game's bots play, and its checks judge them ([more](#playtest)). | the game |
 | `autobalance` | Changes a stage's knobs until each bot meets its checks ([more](#autobalance)). | the game |
 | `import` | Reads a file as every kind that knows it ([more](#import)). | the game's kinds, or the engine's |
+| `patch` | Edits a data file by RFC 6902 ops, checked against its hash and the game's formats, and answers the ops that undo it ([more](#patch)). | the game's kinds, or the engine's |
 | `bake` | Bakes the game's sources into one pack, or checks one ([more](#bake)). | the game; with `--content`, the game's tool program and cargo |
 | `export` | Packages the game for a target, or plans or marks a release ([more](#export)). | the project file and cargo; the game for the check's controls ([more](#export)) |
 | `crash` | Reads a crash report and names its frames ([more](#crash)). | nothing |
@@ -692,6 +693,63 @@ Flags:
 Answers: what each kind read, or its errors.
 
 Refuses: nothing.
+
+### `patch`
+
+```text
+shuyi patch <file> [--ops <json | @file.json>] [--base <hash>] [--dry-run] [--print]
+```
+
+Edits a data file (3773): the one write path an agent, the editor and
+`shuyi upgrade` share. The ops are a JSON list of RFC 6902 objects whose
+`path` and `from` are JSON Pointers into the file's RON tree and whose
+`value` is RON text, one value (`docs/formats.md`, *Editing a RON file*):
+
+```json
+[{"op": "replace", "path": "/hero/x", "value": "3"},
+ {"op": "add", "path": "/items/-", "value": "\"key\""},
+ {"op": "remove", "path": "/foe"},
+ {"op": "move", "from": "/a", "path": "/b"}]
+```
+
+`copy` and `test` are refused by name. The file is from the project's
+root, inside it. The ops are applied in order through
+`shuyi_assets::ron_text::apply`; the new text is read as every kind that
+read the old one, through the importers `import` uses, and a kind that
+read it and doesn't now refuses the patch. A file no kind reads is only
+checked to parse as RON, and `limits` says so. The file is written to a
+temporary file beside it, its hash checked once more, and the temporary
+file renamed over it. A `.map` or `.dlg` file isn't RON, so it is
+refused (`SH3004`) until 3783 edits the value its format reads.
+
+Flags:
+
+- `--ops <json | @file.json>`: the ops, or a file of them from the
+  project's root; none answers the file's hash and writes nothing, a
+  tool's way to get its `base`.
+- `--base <hash>`: the hash of the bytes the tool read, the 64-bit
+  `fnv::Hasher::sized` of the file as 16 lowercase hex digits (an
+  answer's `hash`). A file whose hash isn't `base` is refused with
+  nothing written. With none, the ops apply to the file as it is, and
+  `limits` says no base was checked.
+- `--dry-run`: writes nothing, and answers the new text.
+- `--print`: answers the new text too.
+
+Answers: `file`; `base` (the hash before) and `hash` (after); `changed`;
+`written`; `kinds`, each kind that read it; `inverse`, the ops that undo
+it, in the input's shape: a patch of its own, sent with `base` set to
+`hash` (for `replace` ops alone, the same bytes back; otherwise a file
+that reads as the same value); `text` with `--print` or `--dry-run`; and
+`errors`, a refused kind's problems with their lines (`ok` is false, and
+nothing was written).
+
+Refuses:
+
+- `SH0001`: a path outside the project, a `base` that isn't a hash, an
+  op `copy` or `test`, an op that fails (`op 1: …`, its index first).
+- `SH3004`: a file that can't be read, or isn't RON.
+- `SH3021`: a file whose hash isn't `base`, before the edits or just
+  before the write.
 
 ### `bake`
 
@@ -1745,7 +1803,7 @@ model's context, so it is kept small.
   | Hint | Tools |
   | ---- | ----- |
   | `readOnlyHint: true` | `check`, `lint`, `modules`, `run`, `replay`, `crash`, `import`, `doctor`, `explain`, `docs`, `changes`, and the session's `scene`, `frame_png`, `events`, `perf` |
-  | writes, `destructiveHint: false` | `new`, `add`, `bake`, `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
+  | writes, `destructiveHint: false` | `new`, `add`, `patch` (it answers the ops that undo it), `bake`, `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
   | `destructiveHint: true` | `autobalance` (`apply` writes the stage's files), `export` (replaces its `out`), `start`, `reset`, `stop` (the running game is lost) |
   | `idempotentHint: true` | the read-only tools but `frame_png` (with `every`, each call plays on), `add` (`changed: false` the second time), `bake`, `sfx`, `clip`, `compare`, `stop` |
   | `openWorldHint: true` | `changes` alone (it fetches the change feed); `new` never makes a repository through MCP |
@@ -1758,7 +1816,9 @@ model's context, so it is kept small.
   `additionalProperties`) and leaves out every `description` and `title`
   below its top level; a property of either name stays. The words stay
   in the checked-in schemas, which `shuyi schema <name>` prints
-  (`session.step.output`). The input schemas are whole.
+  (`session.step.output`). The input schemas are whole. Neither keeps
+  its top's `$schema` (MCP reads a schema without one as 2020-12, the
+  dialect of ours) or `title` (the Rust type's name): the files do.
 - **A budget.** The old protocol's `tools/list` result, compact JSON, is
   at most `TOOLS_LIST_BUDGET` bytes (`crates/cli/src/mcp.rs`): 159,744,
   set at 158,864 measured, from 264,746 before the schemas were
@@ -1772,7 +1832,7 @@ model's context, so it is kept small.
   | ----- | ----- |
   | `play` | the session's tools, `attach` |
   | `look` | `docs`, `explain`, `modules`, `check`, `lint`, `changes` |
-  | `make` | `new`, `add`, `import`, `sfx`, `bake` |
+  | `make` | `new`, `add`, `import`, `patch`, `sfx`, `bake` |
   | `test` | `run`, `replay`, `clip`, `compare`, `crash`, `playtest`, `autobalance` |
   | `ship` | `export`, `doctor` |
 

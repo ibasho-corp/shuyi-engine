@@ -631,6 +631,63 @@ fn import_outside_a_project_reads_the_engines_standard_kinds() {
 }
 
 #[test]
+fn patch_outside_a_project_edits_a_file_on_its_hash_with_the_engines_kinds() {
+    let dir = scratch("patch");
+    fs::write(dir.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    // No ops: the file's hash, and nothing written.
+    let output = shuyi(&dir, &["patch", "colors.ron", "--json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    let answer = json(&output);
+    let base = answer["result"]["hash"].as_str().unwrap().to_owned();
+    assert_eq!(answer["result"]["written"], false);
+    assert!(answer["limits"].to_string().contains("no project here"));
+    let ops = r#"[{"op":"replace","path":"/text","value":"\"blue\""}]"#;
+    let output = shuyi(
+        &dir,
+        &["patch", "colors.ron", "--base", &base, "--ops", ops],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stdout(&output).starts_with("patch: colors.ron refused\n"),
+        "{}",
+        stdout(&output)
+    );
+    let ops = r##"[{"op":"replace","path":"/text","value":"\"#ff0000\""}]"##;
+    let output = shuyi(
+        &dir,
+        &[
+            "patch",
+            "colors.ron",
+            "--base",
+            &base,
+            "--ops",
+            ops,
+            "--json",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert_eq!(json(&output)["result"]["written"], true);
+    assert_eq!(
+        fs::read_to_string(dir.join("colors.ron")).unwrap(),
+        "{ \"text\": \"#ff0000\" }"
+    );
+    // The old base is stale now.
+    let output = shuyi(
+        &dir,
+        &["patch", "colors.ron", "--base", &base, "--ops", ops],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).starts_with("patch: error[SH3021]: "),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(shuyi(&dir, &["patch"]).status.code(), Some(2));
+    assert_eq!(shuyi(&dir, &["patch", "../x.ron"]).status.code(), Some(2));
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn the_ops_that_run_the_game_say_they_need_its_tool_program() {
     let dir = scratch("no-game-ops");
     fs::write(dir.join("shuyi.ron"), "()").unwrap();

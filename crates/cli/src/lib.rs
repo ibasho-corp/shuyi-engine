@@ -350,13 +350,21 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
         if name == "check-skills" {
             return check_skills(&here, rest, command);
         }
-        if name == "import" && project.is_err() {
+        if (name == "import" || name == "patch") && project.is_err() {
             let (json, rest) = contract::cli::split_json(rest);
             let importers = game.map_or_else(contract::import::Importers::standard, |game| {
                 game.importers()
             });
             let limit = "no project here: only the engine's standard kinds were tried";
-            return contract::cli::import(json, &rest, &importers, &here, Some(limit), "shuyi");
+            return contract::cli::with_kinds(
+                name,
+                json,
+                &rest,
+                &importers,
+                &here,
+                Some(limit),
+                "shuyi",
+            );
         }
     }
     match project {
@@ -465,13 +473,14 @@ pub fn run(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> 
     if contract::cli::runs_the_game(name) {
         return match game {
             Some(game) => contract::cli::with_game(project, name, args, game),
-            None if name == "import" && project.config.game.is_none() => {
+            None if (name == "import" || name == "patch") && project.config.game.is_none() => {
                 let (json, rest) = contract::cli::split_json(args);
                 let limit = format!(
                     "{} names no game tool program: only the engine's standard kinds were tried",
                     project::FILE
                 );
-                contract::cli::import(
+                contract::cli::with_kinds(
+                    name,
                     json,
                     &rest,
                     &contract::import::Importers::standard(),

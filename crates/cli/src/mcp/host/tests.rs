@@ -787,3 +787,55 @@ fn verify_answers_as_the_cli_does() {
     assert_eq!(picked["ok"], true, "{picked}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn patch_answers_as_the_clis_json_does_and_its_inverse_undoes_it() {
+    use crate::contract::patch;
+    let palette = "{\n    \"text\": \"#ffffff\",\n}\n";
+    let (cli, mcp) = (scratch("patch-cli"), scratch("patch-mcp"));
+    for dir in [&cli, &mcp] {
+        fs::write(dir.join("colors.ron"), palette).unwrap();
+    }
+    let base = patch::hash_of(palette.as_bytes());
+    let ops = r##"[{"op":"replace","path":"/text","value":"\"#ff0000\""}]"##;
+    let args: Vec<String> = ["colors.ron", "--base", &base, "--ops", ops]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
+    let input = patch::parse_args(&args, &cli).unwrap();
+    let said: Value =
+        serde_json::from_str(&patch::patch(&Importers::standard(), &cli, &input).to_json())
+            .unwrap();
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(mcp.clone()));
+    let input = json!({ "file": "colors.ron", "base": base, "ops": serde_json::from_str::<Value>(ops).unwrap() });
+    let answer = ask(&mut host, Op::Patch, input);
+    assert_eq!(answer, said);
+    assert_eq!(answer["ok"], true, "{answer}");
+    let changed = fs::read_to_string(mcp.join("colors.ron")).unwrap();
+    assert_eq!(changed, fs::read_to_string(cli.join("colors.ron")).unwrap());
+    assert!(changed.contains("#ff0000"), "{changed}");
+    // The answer's `inverse`, sent back on its `hash`, gives the bytes back.
+    let undo = json!({
+        "file": "colors.ron",
+        "base": answer["result"]["hash"],
+        "ops": answer["result"]["inverse"],
+    });
+    let undone = ask(&mut host, Op::Patch, undo);
+    assert_eq!(undone["result"]["hash"], json!(base), "{undone}");
+    assert_eq!(fs::read_to_string(mcp.join("colors.ron")).unwrap(), palette);
+    // The same base again is stale now; `copy` is refused by name.
+    let again = json!({ "file": "colors.ron", "base": answer["result"]["hash"], "ops": [] });
+    assert_eq!(ask(&mut host, Op::Patch, again)["code"], "SH3021");
+    let copy =
+        json!({ "file": "colors.ron", "ops": [{ "op": "copy", "from": "/a", "path": "/b" }] });
+    let refused = ask(&mut host, Op::Patch, copy);
+    assert_eq!(refused["code"], "SH0001");
+    assert!(
+        refused["error"].as_str().unwrap().contains("`copy`"),
+        "{refused}"
+    );
+    for dir in [cli, mcp] {
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

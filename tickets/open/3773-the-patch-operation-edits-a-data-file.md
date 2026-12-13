@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3417"]
 nick_input: none
 completed:
@@ -207,6 +207,15 @@ new ticket blocked by this one.
 - Snapshot / integration: `shuyi patch --json` on a fixture project,
   through the CLI and through the MCP host, with its schemas checked by
   the contract's schema test.
+
+## Progress
+
+- Steps 1–5: `contract/patch.rs` (flat RFC 6902 `PatchOp`), `Op::Patch`
+  wired in the CLI, MCP and host, `SH3021`, schemas and fingerprint;
+  the tool list kept under its budget by dropping each listed schema's
+  top `$schema` and `title`. Lib tests pass. Next: the binary test, the
+  book, the skill, the follow-up ticket 3783 (`.map`/`.dlg`, blocked by
+  2273), gates.
 
 ## Completion notes
 
