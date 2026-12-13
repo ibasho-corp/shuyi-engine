@@ -1166,3 +1166,29 @@ fn a_default_layout_the_keymap_lacks_is_ignored() {
     assert_eq!(c.layout(), None);
     assert_eq!(c.keymap, Keymap::layout_picker(&def));
 }
+
+/// A layout the game set stays over a new storage, even the default one;
+/// a layout worked out from a profile is worked out again from the next.
+#[test]
+fn a_new_storage_works_out_the_layout_again_unless_the_game_set_it() {
+    let left_default = || {
+        let mut toy = Toy::new();
+        toy.default_layout = Some(LEFT_HANDED);
+        Ctx::new(toy).unwrap()
+    };
+    // A storage whose profile saved the right-handed layout.
+    let saved_right = || {
+        let mut c = left_default().with_storage(Box::new(MemoryStorage::new()));
+        c.choose_layout(RIGHT_HANDED).unwrap();
+        core::mem::take(&mut c.storage).into_computer()
+    };
+    let set = left_default()
+        .with_layout(LEFT_HANDED)
+        .with_storage(saved_right());
+    assert_eq!(set.layout(), Some(LEFT_HANDED), "the game set it");
+    let c = left_default().with_storage(saved_right());
+    assert_eq!(c.layout(), Some(RIGHT_HANDED));
+    let c = c.with_storage(Box::new(MemoryStorage::new()));
+    assert_eq!(c.layout(), Some(LEFT_HANDED), "no choice: the default");
+    assert_eq!(c.keymap, c.keymap_for(LEFT_HANDED));
+}

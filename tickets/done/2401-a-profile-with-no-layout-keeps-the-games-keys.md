@@ -98,8 +98,10 @@ None.
   `Ctx::load_profile` (so `switch_profile`) falls back to it; a layout
   the keymap file lacks is ignored. It is never written into the
   profile's settings, so `saved_layout` stays `None`. `Ctx::with_storage`
-  switches from the default to the layout the profile saved, if any, so
-  a launch opens where a switch would (CodeRabbit on #899).
+  works the layout out again (the profile's saved one, else the default)
+  unless the game set one with `use_layout`, so a launch opens where a
+  switch would (CodeRabbit on #899). A private `LayoutFrom` in `Ctx`
+  says which.
 - `BasicData` returns its keymap file's first layout, and
   `BasicGame::ctx` drops its own `use_layout` call.
 - Hello, Grid returns `LAYOUT`; the workaround in `Title::update` and the
@@ -113,7 +115,9 @@ None.
 
 Follow-ups: none
 Guard: `a_profile_with_no_layout_keeps_the_games_default`,
-`a_default_layout_the_keymap_lacks_is_ignored` (crates/ui/src/ctx/tests.rs)
+`a_default_layout_the_keymap_lacks_is_ignored`,
+`a_new_storage_works_out_the_layout_again_unless_the_game_set_it`
+(crates/ui/src/ctx/tests.rs)
 and `a_short_path_game_keeps_its_keys_on_a_profile_with_no_layout`
 (crates/ui/src/basic/tests.rs) cover every place the layout in use is set
 from the settings (`Ctx::new`, `with_storage`, `load_profile`), for a game

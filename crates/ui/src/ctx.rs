@@ -385,6 +385,9 @@ pub struct Ctx<G: GameData> {
     pub device: Device,
     /// The layout in use; `None` until the player has picked one.
     layout: Option<Layout>,
+    /// Where [`layout`](Self::layout) came from: a new storage works out
+    /// again one that came from the profile and the game's default.
+    layout_from: LayoutFrom,
     /// The player's key bindings for every layout and their controller
     /// buttons, loaded from `storage`.
     player_keys: PlayerKeys<G::Action>,
@@ -533,6 +536,16 @@ pub struct Ctx<G: GameData> {
     restart: Option<FirstScreen<G>>,
 }
 
+/// Where the layout in use came from ([`Ctx::layout`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum LayoutFrom {
+    /// The game set it ([`Ctx::use_layout`]), or none is set yet.
+    Game,
+    /// Worked out from the profile's saved layout, else the game's
+    /// [default](GameData::default_layout).
+    Profile,
+}
+
 /// What makes the screen a game starts over at ([`Ctx::restart`]).
 type FirstScreen<G> = fn(&mut Ctx<G>) -> Box<dyn Screen<G>>;
 
@@ -561,6 +574,7 @@ impl<G: GameData> Ctx<G> {
             keymap,
             device: Device::default(),
             layout: None,
+            layout_from: LayoutFrom::Game,
             player_keys: PlayerKeys::default(),
             log_lines: LogRing::new(LOG_LINES),
             perf: PerfState::default(),
@@ -594,8 +608,8 @@ impl<G: GameData> Ctx<G> {
             reload_errors: module::ReloadErrors::default(),
             restart: None,
         };
-        if let Some(layout) = ctx.default_layout() {
-            ctx.use_layout(layout);
+        if ctx.default_layout().is_some() {
+            ctx.resolve_layout();
         }
         Ok(ctx)
     }
@@ -1181,6 +1195,7 @@ impl<G: GameData> Ctx<G> {
     /// else its defaults) for this session, without saving the choice.
     pub fn use_layout(&mut self, layout: Layout) {
         self.layout = Some(layout);
+        self.layout_from = LayoutFrom::Game;
         self.refresh_keymap();
     }
 
@@ -1758,8 +1773,9 @@ impl<G: GameData> Ctx<G> {
     /// the last one used, the first made on a first launch, a player's
     /// keys from before profiles moved into it) and that profile's key
     /// bindings and settings. A game with a
-    /// [default layout](GameData::default_layout) still in use switches to
-    /// the layout the profile saved, if it saved one.
+    /// [default layout](GameData::default_layout) that hasn't set one with
+    /// [`use_layout`](Self::use_layout) switches to the profile's saved
+    /// layout, else the default.
     #[must_use]
     pub fn with_storage(mut self, mut storage: Box<dyn Storage>) -> Self {
         let old_keys = self.game.keys_before_profiles();
@@ -1773,12 +1789,10 @@ impl<G: GameData> Ctx<G> {
         self.profiles = profiles;
         self.load_player_keys();
         self.load_settings();
-        // The profile's own layout, saved, replaces the game's default.
-        if let Some(saved) = self.settings.layout()
-            && self.default_layout().is_some()
-            && self.layout == self.default_layout()
-        {
-            self.use_layout(saved);
+        // A layout worked out from the last profile is worked out again; one
+        // the game set stays.
+        if self.layout_from == LayoutFrom::Profile {
+            self.resolve_layout();
         }
         if self.debug_tools {
             self.load_debug_view();
@@ -1843,7 +1857,15 @@ impl<G: GameData> Ctx<G> {
         self.storage.set_profile(self.profiles.current());
         self.load_player_keys();
         self.load_settings();
+        self.resolve_layout();
+    }
+
+    /// Makes the layout in use the profile's own, else the game's
+    /// [default](GameData::default_layout), else none (the layout picker's
+    /// keys).
+    fn resolve_layout(&mut self) {
         self.layout = self.settings.layout().or_else(|| self.default_layout());
+        self.layout_from = LayoutFrom::Profile;
         self.refresh_keymap();
     }
 
