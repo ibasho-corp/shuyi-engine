@@ -197,8 +197,11 @@ pub enum Waiting {
     Dialogue(String),
 }
 
-/// What went wrong running a sequence. The runner is left as it was before
-/// the call that went wrong.
+/// What went wrong running a sequence. [`SequenceRunner::finish`] leaves the
+/// runner as it was. [`SequenceRunner::run`] leaves it at the step that went
+/// wrong: the steps it took before that one in the same call stay taken
+/// (their variables set, their cues pushed), so a caller keeps the cues a
+/// failed `run` pushed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum SequenceError {
@@ -328,24 +331,32 @@ impl SequenceRunner {
 
     /// The cue of the `Await` or `Dialogue` it waits on, again: what a game
     /// starts anew after loading a save made while it waited, since the
-    /// save holds neither the cue nor the game's work on it. `None` while
-    /// it waits on nothing, on a `Wait`, or when its place is no longer
-    /// such a step in `sequences`.
+    /// save holds neither the cue nor the game's work on it.
+    ///
+    /// A `Dialogue`'s cue is the scene the runner saved it waits on, so
+    /// finishing it always matches [`Self::waiting`]. An `Await`'s is the
+    /// game's step at the runner's place, read from `sequences`. `None`
+    /// while it waits on nothing or on a `Wait`, and for an `Await` whose
+    /// place is no longer an `Await` step: the sequence changed since the
+    /// save, and the game decides whether to [`Self::finish`] the wait or
+    /// start the sequence again.
     #[must_use]
     pub fn pending<A: Clone>(
         &self,
         sequences: &BTreeMap<String, EventSequence<A>>,
     ) -> Option<Cue<A>> {
-        if !matches!(self.waiting, Some(Waiting::Await | Waiting::Dialogue(_))) {
-            return None;
-        }
-        let frame = self.stack.last()?;
-        let list = frame.list(&sequences.get(&frame.sequence)?.steps)?;
-        let at = usize::try_from(frame.next.checked_sub(1)?).ok()?;
-        match list.get(at)? {
-            EventStep::Await(act) => Some(Cue::Await(act.clone())),
-            EventStep::Dialogue(scene) => Some(Cue::Dialogue(scene.clone())),
-            _ => None,
+        match self.waiting.as_ref()? {
+            Waiting::Dialogue(scene) => Some(Cue::Dialogue(scene.clone())),
+            Waiting::Await => {
+                let frame = self.stack.last()?;
+                let list = frame.list(&sequences.get(&frame.sequence)?.steps)?;
+                let at = usize::try_from(frame.next.checked_sub(1)?).ok()?;
+                match list.get(at)? {
+                    EventStep::Await(act) => Some(Cue::Await(act.clone())),
+                    _ => None,
+                }
+            }
+            Waiting::Steps(_) => None,
         }
     }
 

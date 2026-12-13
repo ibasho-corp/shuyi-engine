@@ -569,6 +569,33 @@ fn pending_gives_the_cue_waited_on_again_after_a_load() {
 }
 
 #[test]
+fn pending_follows_the_saved_wait_when_the_step_changed() {
+    let old = book(vec![EventSequence::new(
+        "s",
+        vec![EventStep::Dialogue("old".into()), EventStep::Await(Act::A)],
+    )]);
+    let mut story = story();
+    let mut talk = SequenceRunner::start("s");
+    run(&mut talk, &old, &mut story);
+    // The step became another scene, then a walk: the cue is still the
+    // scene the runner waits on, which `finish` then ends.
+    for changed in [EventStep::Dialogue("new".into()), EventStep::Await(Act::B)] {
+        let new = book(vec![EventSequence::new("s", vec![changed])]);
+        assert_eq!(talk.pending(&new), Some(Cue::Dialogue("old".into())));
+    }
+    talk.finish().unwrap();
+    run(&mut talk, &old, &mut story);
+    assert_eq!(talk.waiting(), Some(&Waiting::Await));
+    // An `Await` whose step became a scene: no cue; the game decides.
+    let new = book(vec![EventSequence::new(
+        "s",
+        vec![EventStep::Do(Act::A), EventStep::Dialogue("x".into())],
+    )]);
+    assert_eq!(talk.pending(&new), None);
+    assert_eq!(talk.pending(&old), Some(Cue::Await(Act::A)));
+}
+
+#[test]
 fn a_runner_saves_as_ron_and_reads_back_equal() {
     let sequences = walk_and_wait();
     let mut runner = SequenceRunner::start("s");

@@ -320,7 +320,7 @@ Done: quests are 2177, and step 4 (the format) is 2178 too.
   not the game's work on a cue, so after a load mid-`Await` or
   mid-`Dialogue` the game asks for the cue waited on and starts it again.
 
-Size: 1,568 counted lines, the format and quests already split off (2178, 2177); the lines past 1,500 are the review's fixes to this PR's own runner (the `MAX_STEPS` bound, a place lost past a list's end, `pending` for a load mid-wait) and their tests, which can't land apart from the code they fix
+Size: 1,606 counted lines, the format and quests already split off (2178, 2177); the lines past 1,500 are the review's fixes to this PR's own runner (the `MAX_STEPS` bound, a place lost past a list's end, `pending` for a load mid-wait) and their tests, which can't land apart from the code they fix
 
 Follow-ups: 2177, 2178
 
