@@ -504,39 +504,13 @@ fn add(text: &str, path: &Pointer, value: &str) -> Result<(String, AddUndo), Edi
 /// `(<name>: 0)` back as a struct of that one field (`café` too). A
 /// name `ron` asks `r#` for (`a.b`, `foo-bar`) is none.
 fn is_name(name: &str) -> bool {
-    use serde::Deserializer as _;
-    use serde::de::{IgnoredAny, MapAccess, Visitor};
-
-    /// Takes a struct of exactly one field, named `name`.
-    struct OneField<'n>(&'n str);
-
-    impl<'de> Visitor<'de> for OneField<'_> {
-        type Value = ();
-
-        fn expecting(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
-            write!(f, "a struct of the one field `{}`", self.0)
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
-            let wrong = || serde::de::Error::custom("not the one field");
-            let key: String = map.next_key()?.ok_or_else(wrong)?;
-            map.next_value::<IgnoredAny>()?;
-            if key == self.0 && map.next_key::<IgnoredAny>()?.is_none() {
-                Ok(())
-            } else {
-                Err(wrong())
-            }
-        }
-    }
-
-    let text = format!("({name}: 0)");
-    let Ok(mut de) = ::ron::de::Deserializer::from_str(&text) else {
+    // `ron` reads a struct with no name as a map of its fields' names.
+    let read = ::ron::from_str::<::ron::Value>(&format!("({name}: 0)"));
+    let Ok(::ron::Value::Map(fields)) = read else {
         return false;
     };
-    (&mut de)
-        .deserialize_struct("", &[], OneField(name))
-        .is_ok()
-        && de.end().is_ok()
+    let mut keys = fields.keys();
+    keys.next() == Some(&::ron::Value::String(name.to_owned())) && keys.next().is_none()
 }
 
 /// The RON text of a new map key named by `segment`.
