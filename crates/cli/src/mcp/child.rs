@@ -14,8 +14,8 @@
 //! build ([`Link::built`]).
 
 use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, ChildStdin, Stdio};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -47,43 +47,52 @@ impl<'a> Launch<'a> for Cargo {
                 format!("{FILE} names no game tool program (`game`), and the tool runs the game"),
             ));
         };
-        let mut child = crate::cargo_command()
-            .args(run_args(program))
-            .current_dir(&project.root)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| (codes::TOOLCHAIN, format!("cannot run cargo: {e}")))?;
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            let _ = child.kill();
-            return Err((
-                codes::TOOLCHAIN,
-                "cargo started without its pipes".to_owned(),
-            ));
-        };
-        let (sent, replies) = channel();
-        let watched = Arc::new(Mutex::new(Watched::new(Instant::now())));
-        let watching = Arc::clone(&watched);
-        std::thread::spawn(move || read_replies(BufReader::new(stdout), &sent, &watching));
-        let tail = Arc::new(Mutex::new(Vec::new()));
-        let kept = Arc::clone(&tail);
-        let (ended, copied) = channel();
-        std::thread::spawn(move || {
-            keep_tail(stderr, &kept);
-            let _ = ended.send(());
-        });
-        Ok(Box::new(Program {
-            child,
-            stdin: Some(stdin),
-            replies,
-            tail,
-            copied,
-            watched,
-        }))
+        let mut command = crate::cargo_command();
+        command.args(run_args(program)).current_dir(&project.root);
+        Ok(Box::new(Program::start(&mut command)?))
     }
+}
+
+/// Starts `command` in a process group of its own, on Unix, so that
+/// [`end_group`] ends what it started too: cargo doesn't pass a kill on to
+/// the program it runs, nor a server to its hosts (ticket 3795). Elsewhere
+/// it is spawned as it is: on Windows, cargo's job object ends what
+/// `cargo run` started when cargo ends.
+pub(super) fn spawn_grouped(command: &mut Command) -> io::Result<Child> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        // The group's id is the child's own pid.
+        command.process_group(0);
+    }
+    command.spawn()
+}
+
+/// Ends `child`, started by [`spawn_grouped`], and every process of its
+/// group still running (on Unix), then waits for it. The group is killed
+/// by `kill`, the command, as only the platform crates hold `unsafe`
+/// (ADR-0021 §6): no new dependency.
+///
+/// Only while `child` runs, so its pid, the group's id, is still its own
+/// (once it ends, it keeps it until it is waited for). One that ended and
+/// was waited for may have left its number to another process, and its
+/// group is left alone: `cargo run` ends after its program, and a
+/// forwarded server that ends by itself ends its hosts first.
+pub(super) fn end_group(child: &mut Child) {
+    #[cfg(unix)]
+    {
+        if matches!(child.try_wait(), Ok(None)) {
+            let group = format!("-{}", child.id());
+            let _ = Command::new("kill")
+                .args(["-s", "KILL", "--", &group])
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .status();
+        }
+    }
+    let _ = child.kill();
+    let _ = child.wait();
 }
 
 /// Cargo's arguments that run `program` as `shuyi mcp-host`, its build's
@@ -223,6 +232,47 @@ struct Program {
 }
 
 impl Program {
+    /// `command` started as a host, in a group of its own
+    /// ([`spawn_grouped`]), with pipes to its stdin, stdout and stderr, and
+    /// a thread reading each of the two.
+    fn start(command: &mut Command) -> Result<Self, (Code, String)> {
+        let mut child = spawn_grouped(
+            command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        )
+        .map_err(|e| (codes::TOOLCHAIN, format!("cannot run cargo: {e}")))?;
+        let (Some(stdin), Some(stdout), Some(stderr)) =
+            (child.stdin.take(), child.stdout.take(), child.stderr.take())
+        else {
+            end_group(&mut child);
+            return Err((
+                codes::TOOLCHAIN,
+                "cargo started without its pipes".to_owned(),
+            ));
+        };
+        let (sent, replies) = channel();
+        let watched = Arc::new(Mutex::new(Watched::new(Instant::now())));
+        let watching = Arc::clone(&watched);
+        std::thread::spawn(move || read_replies(BufReader::new(stdout), &sent, &watching));
+        let tail = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&tail);
+        let (ended, copied) = channel();
+        std::thread::spawn(move || {
+            keep_tail(stderr, &kept);
+            let _ = ended.send(());
+        });
+        Ok(Self {
+            child,
+            stdin: Some(stdin),
+            replies,
+            tail,
+            copied,
+            watched,
+        })
+    }
+
     /// Why it answered nothing: it stopped, with its exit code and the
     /// last of its output.
     fn stopped(&mut self) -> String {
@@ -285,12 +335,12 @@ impl Link for Program {
 }
 
 impl Drop for Program {
-    /// Closes its stdin and ends it: nothing it would still say is
-    /// wanted.
+    /// Closes its stdin and ends it, with what it started (its group,
+    /// [`end_group`]): nothing it would still say is wanted, and a tool
+    /// cancelled writes nothing more.
     fn drop(&mut self) {
         self.stdin = None;
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        end_group(&mut self.child);
     }
 }
 

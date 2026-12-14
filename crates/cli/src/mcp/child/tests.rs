@@ -1,13 +1,16 @@
 //! The game's tool program as a host: one that doesn't build stops with
-//! its exit code and the last of its output.
+//! its exit code and the last of its output, and one dropped ends what it
+//! started.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
 use super::*;
 use crate::contract::Op;
+#[cfg(unix)]
+use crate::mcp::server::Server;
 use crate::project::Config;
 
 /// A project in a fresh folder with no `Cargo.toml`, whose `shuyi.ron`
@@ -209,4 +212,151 @@ fn the_program_is_run_with_cargos_messages_as_json() {
         args[..dashes].contains(&MESSAGE_FORMAT.to_owned()),
         "{args:?}"
     );
+}
+
+/// A fresh folder for `name`'s files under the system temp folder.
+#[cfg(unix)]
+fn folder(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("shuyi-mcp-child-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Whether `path` exists within `seconds`, looked for every 50
+/// milliseconds.
+fn appears(path: &Path, seconds: u64) -> bool {
+    let until = Instant::now() + Duration::from_secs(seconds);
+    while Instant::now() < until {
+        if path.exists() {
+            return true;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    path.exists()
+}
+
+/// `sh` running `script`, through [`spawn_grouped`], once its child has
+/// had a moment to start.
+#[cfg(unix)]
+fn grouped_sh(script: &str) -> Child {
+    let child = spawn_grouped(Command::new("sh").args(["-c", script])).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    child
+}
+
+#[cfg(unix)]
+#[test]
+fn ending_a_group_ends_what_its_process_started() {
+    let dir = folder("group");
+    let file = dir.join("written");
+    let script = format!("(sleep 1; touch '{}') & wait", file.display());
+    // A kill of the process alone leaves its child to write: what
+    // ticket 3795 fixed.
+    let mut alone = grouped_sh(&script);
+    let _ = alone.kill();
+    let _ = alone.wait();
+    assert!(appears(&file, 5), "the setup's child never wrote");
+    fs::remove_file(&file).unwrap();
+    // Its group ended, nothing is written.
+    let mut grouped = grouped_sh(&script);
+    end_group(&mut grouped);
+    assert!(
+        !appears(&file, 3),
+        "a process of the group wrote after its end"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_dropped_program_ends_what_cargo_run_started() {
+    let project = project("sleeper", r#"(game: (package: "sleeper"))"#);
+    fs::write(
+        project.root.join("Cargo.toml"),
+        "[package]\nname = \"sleeper\"\nversion = \"0.1.0\"\nedition = \"2024\"\n\n[workspace]\n",
+    )
+    .unwrap();
+    fs::create_dir_all(project.root.join("src")).unwrap();
+    // It ignores its arguments (`mcp-host`) and its stdin: it says it
+    // started, and writes later.
+    fs::write(
+        project.root.join("src/main.rs"),
+        "fn main() {\n    std::fs::write(\"started\", \"\").unwrap();\n    \
+         std::thread::sleep(std::time::Duration::from_secs(3));\n    \
+         std::fs::write(\"written\", \"\").unwrap();\n}\n",
+    )
+    .unwrap();
+    let host = Cargo
+        .launch(&project)
+        .unwrap_or_else(|(_, e)| panic!("{e}"));
+    assert!(
+        appears(&project.root.join("started"), 600),
+        "the program never started"
+    );
+    drop(host);
+    assert!(
+        !appears(&project.root.join("written"), 6),
+        "the program `cargo run` started ran on after its host was dropped"
+    );
+    fs::remove_dir_all(&project.root).unwrap();
+}
+
+/// Launches a host that `sh` runs, `script`, as [`Cargo`] launches
+/// `cargo run`: through [`Program::start`].
+#[cfg(unix)]
+struct Shell(String);
+
+#[cfg(unix)]
+impl<'a> Launch<'a> for Shell {
+    fn launch(&self, _: &Project) -> Result<Box<dyn Link + 'a>, (Code, String)> {
+        let program = Program::start(Command::new("sh").args(["-c", &self.0]))?;
+        Ok(Box::new(program))
+    }
+}
+
+/// The line a host writes to answer `op`, quoted for `sh`.
+#[cfg(unix)]
+fn answer_line(op: Op) -> String {
+    let answer = crate::contract::Answer::new(op, true, json!({}), Vec::new());
+    let reply = Reply {
+        answer: Some(serde_json::to_value(answer).unwrap()),
+        ..Reply::default()
+    };
+    format!("'{REPLY}{}'", serde_json::to_string(&reply).unwrap())
+}
+
+#[cfg(unix)]
+#[test]
+fn a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started() {
+    let dir = folder("stop");
+    fs::write(dir.join("shuyi.ron"), r#"(game: (package: "fake"))"#).unwrap();
+    let file = dir.join("written");
+    // It answers `start` and `stop`, then runs on whatever its stdin
+    // says; its child writes after a delay.
+    let script = format!(
+        "(sleep 2; touch '{}') &\nread -r line; printf '%s\\n' {}\nread -r line; printf '%s\\n' {}\n\
+         while :; do sleep 1; done\n",
+        file.display(),
+        answer_line(Op::Start),
+        answer_line(Op::Stop),
+    );
+    let mut server = Server::new(dir.clone(), Box::new(Shell(script)));
+    let call = |server: &mut Server<'_>, name: &str| {
+        let written = server.handle(
+            &json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
+                     "params": { "name": name, "arguments": {} } })
+            .to_string(),
+        );
+        assert_eq!(written.len(), 1, "{written:?}");
+        serde_json::from_str::<Value>(&written[0]).unwrap()["result"]["structuredContent"].clone()
+    };
+    for _ in 0..2 {
+        let started = call(&mut server, "start");
+        assert_eq!(started["ok"], true, "{started}");
+        let stopped = call(&mut server, "stop");
+        assert_eq!(stopped["ok"], true, "{stopped}");
+        assert!(!server.has_game());
+        assert!(!appears(&file, 3), "the stopped host's child wrote");
+    }
+    fs::remove_dir_all(&dir).unwrap();
 }

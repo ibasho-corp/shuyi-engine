@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::child::keep_tail;
+use super::child::{end_group, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
 use crate::progress::Step;
 use crate::project::Project;
@@ -326,16 +326,18 @@ impl Process {
         if let Some(groups) = GROUPS.get() {
             command.env(super::TOOLS_VAR, groups);
         }
-        let spawned = command
-            .args(without_tools(args))
-            .current_dir(root)
-            .env(FORWARDED, "1")
-            // So `cargo` picks the toolchain of the project's checkout.
-            .env_remove("RUSTUP_TOOLCHAIN")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
+        // In a group of its own: ending it ends its build too.
+        let spawned = spawn_grouped(
+            command
+                .args(without_tools(args))
+                .current_dir(root)
+                .env(FORWARDED, "1")
+                // So `cargo` picks the toolchain of the project's checkout.
+                .env_remove("RUSTUP_TOOLCHAIN")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        );
         let mut child = match spawned {
             Ok(child) => child,
             Err(e) => return Err(format!("{named} didn't start: {e}")),
@@ -343,7 +345,7 @@ impl Process {
         let (Some(stdin), Some(stdout), Some(stderr)) =
             (child.stdin.take(), child.stdout.take(), child.stderr.take())
         else {
-            let _ = child.kill();
+            end_group(&mut child);
             return Err(format!("{named} started without its pipes"));
         };
         let (sent, lines) = channel();
@@ -534,18 +536,18 @@ impl Forward for Process {
 }
 
 impl Drop for Process {
-    /// Closes its stdin, which ends it, and makes sure it has ended.
+    /// Closes its stdin, which ends it, and makes sure it has ended, with
+    /// what it started (its group, [`end_group`]).
     fn drop(&mut self) {
         self.stdin = None;
         if let Some(child) = self.child.as_mut() {
             // A moment to end by itself, as a server does when its stdin
-            // closes; then it is ended.
+            // closes, ending its own hosts; then it is ended.
             let _ = self
                 .copied
                 .as_ref()
                 .map(|copied| copied.recv_timeout(Duration::from_millis(500)));
-            let _ = child.kill();
-            let _ = child.wait();
+            end_group(child);
         }
     }
 }

@@ -1911,8 +1911,12 @@ hour) and `pollIntervalMs` (2,000 for `start`, 10,000 for the others).
 `completed` with `result`, the result the call answers without tasks (a
 failed tool's error result too, its `code` kept); `failed` with
 `error`, a JSON-RPC error; or `cancelled`. `tasks/cancel` stops a
-working task (the game's tool program and its build are killed) and
-answers an empty result, also for a task that ended. An unknown task,
+working task (the game's tool program and its build are killed, with
+every process they started: on Unix the host runs in a process group of
+its own, ended whole) and answers an empty result, also for a task that
+ended. A cancelled call's outcome is unknown: what it wrote before it
+stopped (a `bake`'s pack, an `autobalance`'s stage with `apply`) may be
+there, and `check` or the files say what is. An unknown task,
 or one an hour past its end, is `-32602`; `tasks/get` and
 `tasks/cancel` from a client without the extension `-32021`. A session
 tool called while `start`'s task works answers `SH0002`, its `error`

@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["3785"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3795 — A cancelled MCP call stops its whole process tree
@@ -101,23 +101,23 @@ so no `Breaking:` line is expected (CI's `api` job checks).
 
 ## Acceptance criteria
 
-- [ ] On Linux, ending the group of a process that started a child
+- [x] On Linux, ending the group of a process that started a child
       which sleeps then writes a file means the file is never written
       (the helper's test, with `sh -c "(sleep 1; touch <file>) & wait"`).
-- [ ] `Program` and `Process` spawn through the helper and end the
+- [x] `Program` and `Process` spawn through the helper and end the
       group on drop, in a forwarded server too.
-- [ ] On Linux, a `stop` on a forwarded server whose host ignores its
+- [x] On Linux, a `stop` on a forwarded server whose host ignores its
       stdin's end ends that host and its game, and the forwarded server
       answers the next call.
-- [ ] On Windows, dropping a `Program` whose `cargo run` started a
+- [x] On Windows, dropping a `Program` whose `cargo run` started a
       program ends that program, or the job object is added as the
       Scope says.
-- [ ] `docs/contract.md` and the book say a cancelled call's outcome is
+- [x] `docs/contract.md` and the book say a cancelled call's outcome is
       unknown.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -132,3 +132,58 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   small program that writes a file after a delay, dropped before it.
 
 ## Completion notes
+
+- `crates/cli/src/mcp/child.rs` has the helper: `spawn_grouped` starts
+  a command in a process group of its own on Unix
+  (`CommandExt::process_group(0)`), and `end_group` runs `kill -s KILL
+  -- -<pid>` before `Child::kill` and `Child::wait`. No `unsafe`, no new
+  dependency. `end_group` kills the group only while the child still
+  runs (`try_wait` is `None`): a child already waited for may have left
+  its pid, the group's id, to another process. On Windows both spawn and
+  kill as before.
+- `Program::start` (new, out of `Cargo::launch`, so a test launches a
+  `sh` host through the same path) and `Process::start` spawn through
+  it; both `Drop`s, and both "started without its pipes" paths, call
+  `end_group`. `Process`'s 500 ms wait for the server to end by itself
+  stays before it. A forwarded server's own `Program`s go through the
+  same code, so each of its hosts has a group of its own, and a
+  forwarded server that ends by itself (its stdin closed) drops its
+  server, whose `Program`s end their groups.
+- Found while testing: on Unix `cargo run` execs the program (cargo's
+  `exec_replace`), so killing cargo's pid did end the game's tool
+  program itself. What ran on was what that program started, and a
+  forwarded server's hosts (its `mcp-host`s are its children, not the
+  server's). The Linux test of a real `cargo run` passes with and
+  without the group kill; the two `sh` tests fail without it (checked by
+  turning the group kill off: both failed, all else passed).
+- Windows: `a_dropped_program_ends_what_cargo_run_started` (all
+  platforms) builds a small program that writes `started`, then
+  `written` 3 s later, launches it through `Cargo`, and drops the host
+  once it started: nothing is written. It passes on Windows, as ADR-0159
+  §5 says (cargo's job object), so no job object and no ADR were added.
+- Deviation: the integration test drives a `Server` over a `Shell`
+  launch, not a server forwarded to: a forwarded server is the same
+  `Server` code with the same `Program`, and what differs, `Process`,
+  only spawns and drops through the same helper.
+- Contract and book: `tasks/cancel` ends the host with every process it
+  started, and a cancelled call's outcome is unknown (`check` or the
+  files say what is there).
+- Not covered, as the ticket's **Out** says: the MCP server itself dying
+  with its children alive (a terminal's Ctrl-C reaches no process group
+  of a host now, and a crash leaves them); a grandchild that calls
+  `setsid`; a forwarded server killed while busy past `Process`'s 500 ms
+  wait, whose hosts' groups are its own to end (No ticket: it needs a
+  server that ignores its stdin's end for half a second while it
+  answers, and the next `start` there replaces the game); the processes
+  `export`, `bake` and the others start outside the MCP server.
+
+Tests: `mcp::child::tests` run on Windows (9) and on Linux in WSL (11,
+the two `#[cfg(unix)]` included).
+
+Guard: `ending_a_group_ends_what_its_process_started` and `a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started` (Unix) fail when a spawn of the server's leaves its children behind; both production spawns go through `spawn_grouped` and `end_group`
+Behaviour: shuyi-cli: a cancelled or stopped MCP call on Unix now ends every process its host started (the game's tool program's children, a forwarded server's hosts), not only the process the server spawned
+Book: `tools-for-agents.md` says a stopped call's outcome is unknown
+Skills: none, no schema, template, format or problem code changed
+Guides: none, no direction, module or move added
+Follow-ups: none
+Nick input: none
