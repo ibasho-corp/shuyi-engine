@@ -869,32 +869,91 @@ fn relation_reads_the_status_and_ahead_by_and_refuses_what_isnt_github() {
 }
 
 #[test]
-fn the_token_goes_to_api_github_com_alone_on_curls_input() {
+fn the_token_goes_with_a_compare_to_api_github_com_alone_on_curls_input() {
     let api = format!("https://api.github.com/repos/o/n/compare/{NEWEST}...{PAST}?per_page=1");
-    let (args, input) = curl_args(&api, Some("ghs_secret"));
+    let (args, input) = curl_args(&api, true, Some("ghs_secret"));
     assert!(args.iter().all(|a| !a.contains("ghs_secret")), "{args:?}");
     assert_eq!(input.as_deref(), Some("Authorization: Bearer ghs_secret\n"));
     assert!(args.windows(2).any(|w| w == ["-H", "@-"]), "{args:?}");
     assert_eq!(args.last(), Some(&api));
     // Unset or empty: no header, no input.
     for token in [None, Some(""), Some("  ")] {
-        let (args, input) = curl_args(&api, token);
+        let (args, input) = curl_args(&api, true, token);
         assert_eq!(input, None);
         assert!(!args.contains(&"@-".to_owned()));
     }
-    // The feed's URL and a host that only starts like GitHub's: never.
+    // A feed's request never has it, whatever its URL looks like: the
+    // purpose decides, not the shape.
     for url in [
         FEED_URL,
+        api.as_str(),
+        "https://api.github.com/repos/o/n/contents/changes.json?ref=topic/compare/data",
+    ] {
+        let (args, input) = curl_args(url, false, Some("ghs_secret"));
+        assert_eq!(input, None, "{url}");
+        assert_eq!(args.last().map(String::as_str), Some(url));
+        assert!(!args.contains(&"@-".to_owned()), "{url}");
+    }
+    // A compare to a host that only starts like GitHub's: never.
+    for url in [
         "https://api.github.com.example.org/x",
-        // A feed given at GitHub's API is no compare: it goes without one.
-        "https://api.github.com/repos/o/n/contents/changes.json",
-        "https://api.github.com/x/compare/y",
         "http://api.github.com/x",
     ] {
-        let (args, input) = curl_args(url, Some("ghs_secret"));
+        let (args, input) = curl_args(url, true, Some("ghs_secret"));
         assert_eq!(input, None, "{url}");
         assert_eq!(args, ["-fsSL", "--max-time", "30", url]);
     }
+}
+
+#[test]
+fn a_compare_goes_through_compare_and_a_feed_through_fetch() {
+    /// Answers `compare` alone; `fetch` fails.
+    struct CompareOnly;
+    impl Fetch for CompareOnly {
+        fn fetch(&self, _: &str) -> Result<String, String> {
+            Err("not a compare".to_owned())
+        }
+        fn compare(&self, _: &str) -> Result<String, String> {
+            Ok(behind())
+        }
+    }
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
+    assert_eq!(
+        relation(&feed, NEWEST, PAST, &CompareOnly),
+        Ok(Relation::Behind)
+    );
+    let dir = game("compare-only", Some(&git(sha("d1").as_str())));
+    let input = ChangesInput {
+        feed: Some("https://example.org/changes.json".to_owned()),
+        ..ChangesInput::default()
+    };
+    // The feed's URL is fetched, never compared.
+    assert_eq!(
+        changes_with(&input, &dir, &CompareOnly).code.as_deref(),
+        Some("SH3004")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_feed_commit_that_isnt_a_sha_is_never_put_in_a_url() {
+    let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+    feed.entries[0].commits[0].sha = "../../user".to_owned();
+    let github = past_the_feed();
+    let answer = super::answer(&feed, &Rev::Sha(PAST.to_owned()), true, None, &[], &github);
+    assert_eq!(answer.code.as_deref(), Some("SH3023"), "{answer:?}");
+    assert!(
+        answer
+            .error
+            .unwrap()
+            .contains("the feed's commit ../../user isn't a sha")
+    );
+    assert!(answer.help.unwrap().contains("the feed is broken"));
+    assert!(github.asked.borrow().is_empty());
+    assert_eq!(
+        relation(&feed, "main", "x/y", &github),
+        Err(NoAnswer::BadFeed("x/y".to_owned()))
+    );
 }
 
 #[test]

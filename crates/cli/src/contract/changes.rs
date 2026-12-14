@@ -283,6 +283,12 @@ pub(crate) fn read_feed(text: &str, from: &str) -> Result<Feed, String> {
 pub trait Fetch {
     /// The text at `url`, or why it couldn't be fetched.
     fn fetch(&self, url: &str) -> Result<String, String>;
+
+    /// The answer of GitHub's compare API at `url`: the one request
+    /// [`Curl`] sends with `GITHUB_TOKEN`. By default, [`Fetch::fetch`].
+    fn compare(&self, url: &str) -> Result<String, String> {
+        self.fetch(url)
+    }
 }
 
 /// The feed fetched with `curl -fsSL --max-time 30`, which Windows 10 and
@@ -295,26 +301,24 @@ pub struct Curl;
 /// GitHub's API, the one host a token is sent to.
 const GITHUB_API: &str = "https://api.github.com/";
 
-/// Whether `url` is a request of GitHub's compare API, the one request a
-/// token is sent with: never a feed, even one given at `api.github.com`.
-fn is_compare(url: &str) -> bool {
-    url.strip_prefix(GITHUB_API)
-        .is_some_and(|path| path.starts_with("repos/") && path.contains("/compare/"))
-}
-
 /// What `curl` is given for `url`: its arguments, and the text it reads on
-/// its standard input. For a request of GitHub's compare API alone, and
-/// only when `token` (`GITHUB_TOKEN`) is set, the input is the
-/// `Authorization` header (`-H @-`): a token is never in the arguments,
-/// which other programs on the machine can read, never on a feed's
-/// request, and never sent to another host.
-pub(crate) fn curl_args(url: &str, token: Option<&str>) -> (Vec<String>, Option<String>) {
+/// its standard input. For a `compare` request (by its purpose, never its
+/// URL's shape) to [`GITHUB_API`] alone, and only when `token`
+/// (`GITHUB_TOKEN`) is set, the input is the `Authorization` header
+/// (`-H @-`): a token is never in the arguments, which other programs on
+/// the machine can read, never on a feed's request, and never sent to
+/// another host.
+pub(crate) fn curl_args(
+    url: &str,
+    compare: bool,
+    token: Option<&str>,
+) -> (Vec<String>, Option<String>) {
     let mut args: Vec<String> = ["-fsSL", "--max-time", "30"]
         .iter()
         .map(|a| (*a).to_owned())
         .collect();
     let mut input = None;
-    if is_compare(url) {
+    if compare && url.starts_with(GITHUB_API) {
         args.push("-H".to_owned());
         args.push("Accept: application/vnd.github+json".to_owned());
         if let Some(token) = token.map(str::trim).filter(|t| !t.is_empty()) {
@@ -329,37 +333,52 @@ pub(crate) fn curl_args(url: &str, token: Option<&str>) -> (Vec<String>, Option<
 
 impl Fetch for Curl {
     fn fetch(&self, url: &str) -> Result<String, String> {
-        let token = std::env::var("GITHUB_TOKEN").ok();
-        let (args, input) = curl_args(url, token.as_deref());
-        let mut child = Command::new("curl")
-            .args(&args)
-            .stdin(if input.is_some() {
-                Stdio::piped()
-            } else {
-                Stdio::null()
-            })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("curl doesn't run: {e}"))?;
-        if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) {
-            pipe.write_all(text.as_bytes())
-                .map_err(|e| format!("curl doesn't read its header: {e}"))?;
-            // Dropped here, so curl sees the input end.
-        }
-        let output = child
-            .wait_with_output()
-            .map_err(|e| format!("curl doesn't run: {e}"))?;
-        if output.status.success() {
-            return String::from_utf8(output.stdout).map_err(|e| format!("not UTF-8: {e}"));
-        }
-        let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
-        Err(if said.is_empty() {
-            format!("curl failed ({})", output.status)
-        } else {
-            said
-        })
+        curl(url, false)
     }
+
+    fn compare(&self, url: &str) -> Result<String, String> {
+        curl(url, true)
+    }
+}
+
+/// `url` fetched with `curl`, as [`curl_args`] says for a `compare`
+/// request or not.
+fn curl(url: &str, compare: bool) -> Result<String, String> {
+    let token = std::env::var("GITHUB_TOKEN").ok();
+    let (args, input) = curl_args(url, compare, token.as_deref());
+    let mut child = Command::new("curl")
+        .args(&args)
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("curl doesn't run: {e}"))?;
+    if let (Some(text), Some(mut pipe)) = (input, child.stdin.take())
+        && let Err(e) = pipe.write_all(text.as_bytes())
+    {
+        // Reaped before the error goes back: the MCP server lives on.
+        drop(pipe);
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(format!("curl doesn't read its header: {e}"));
+    }
+    // The pipe is dropped by now, so curl has seen its input end.
+    let output = child
+        .wait_with_output()
+        .map_err(|e| format!("curl doesn't run: {e}"))?;
+    if output.status.success() {
+        return String::from_utf8(output.stdout).map_err(|e| format!("not UTF-8: {e}"));
+    }
+    let said = String::from_utf8_lossy(&output.stderr).trim().to_owned();
+    Err(if said.is_empty() {
+        format!("curl failed ({})", output.status)
+    } else {
+        said
+    })
 }
 
 // --- Revisions ----------------------------------------------------------
@@ -478,6 +497,8 @@ pub(crate) enum NoAnswer {
     /// No network, a rate limit (403 or 429), or an answer without
     /// `status`: asking again may.
     Unreachable(String),
+    /// The feed names a commit that isn't a sha, so it isn't asked.
+    BadFeed(String),
 }
 
 impl NoAnswer {
@@ -488,6 +509,7 @@ impl NoAnswer {
             NoAnswer::NoSuchCommit(e) | NoAnswer::Refused(e) | NoAnswer::Unreachable(e) => {
                 e.clone()
             }
+            NoAnswer::BadFeed(commit) => format!("the feed's commit {commit} isn't a sha"),
         }
     }
 }
@@ -527,8 +549,15 @@ pub(crate) fn relation(
     let Some((owner, name)) = github_repo(&feed.repo) else {
         return Err(NoAnswer::NotGitHub(feed.repo.clone()));
     };
+    // Each is one segment of hex digits (or `main`), so the URL is a
+    // compare, whatever the feed holds.
+    for commit in [base, sha] {
+        if commit != "main" && !is_sha(commit) {
+            return Err(NoAnswer::BadFeed(commit.to_owned()));
+        }
+    }
     let url = format!("{GITHUB_API}repos/{owner}/{name}/compare/{base}...{sha}?per_page=1");
-    let text = fetch.fetch(&url).map_err(|e| {
+    let text = fetch.compare(&url).map_err(|e| {
         // `curl -f` says "The requested URL returned error: 404".
         if e.contains("error: 404") {
             NoAnswer::NoSuchCommit(e)
@@ -709,6 +738,11 @@ fn refuse(feed: &Feed, arg: Arg, sha: &str, where_: Outside) -> Answer<ChangesOu
                 (NoAnswer::Unreachable(_), _) => {
                     "run it again with the network; after a rate limit (403 or 429), with \
                      `GITHUB_TOKEN` set"
+                        .to_owned()
+                }
+                (NoAnswer::BadFeed(_), _) => {
+                    "the feed is broken: give one the engine's site published (`--feed`), or \
+                     wait for the site to publish a good one"
                         .to_owned()
                 }
                 (NoAnswer::NotGitHub(repo), _) => format!(

@@ -75,13 +75,16 @@ addresses, so a workflow should send its own token.
    commits all predate the feed and PRs are squash-merged, so it doesn't
    arise today; once the feed passes such a commit, the `F...sha` rule
    names it.
-3. **The token, to GitHub's compare API alone, on stdin.** `Curl` sends
-   `Authorization: Bearer $GITHUB_TOKEN` only with a request of
-   `https://api.github.com/repos/<owner>/<name>/compare/…`, and only
-   when the variable is set, as a header read from its standard input
-   (`-H @-`), never in its arguments (`curl_args`, which a test reads).
-   The feed's own request carries none, even a feed given at
-   `api.github.com`.
+3. **The token, to GitHub's compare API alone, on stdin.** A compare
+   goes through `Fetch::compare`, a feed through `Fetch::fetch`: the
+   request's purpose decides, never its URL's shape. `Curl` sends
+   `Authorization: Bearer $GITHUB_TOKEN` only with a compare, only to
+   `https://api.github.com/`, and only when the variable is set, as a
+   header read from its standard input (`-H @-`), never in its
+   arguments (`curl_args`, which a test reads). The feed's own request
+   carries none, even a feed given at `api.github.com`. A commit the
+   feed names goes into a compare's URL only as a sha (7 to 40 hex
+   digits): any other is `SH3023`, saying the feed is broken.
 4. **The feed's end, always said.** An answer with no `--to` carries the
    limit `the feed ends at <N's 12 digits>, <its day>`.
 5. **The workflow on `SH3022`.** The template's `engine-changes.yml`
