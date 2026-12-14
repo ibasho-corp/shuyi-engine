@@ -363,6 +363,7 @@ fn a_bare_mention_fails() {
         "> Run `a\n> @someone` here.\n",
         "Run `a\n| @someone` here.\n",
         "| `a |\n| @someone ` |\n",
+        "> Run `a\n> #tag @someone` here.\n",
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
         "`--ops <json | @file.json>`\n",
         "An @ alone, and @-signs.\n",
@@ -375,6 +376,11 @@ fn a_bare_mention_fails() {
     assert_eq!(check("Run `a\n> @someone ` b\n", &clean()).len(), 1);
     assert_eq!(
         check("| h |\n| --- |\n| `a |\n| @someone ` |\n", &clean()).len(),
+        1
+    );
+    // A table after prose is a table: its rows are apart.
+    assert_eq!(
+        check("Intro\n| h |\n| --- |\n| `a |\n| @someone ` |\n", &clean()).len(),
         1
     );
     // Inside one quote, its list items are blocks of their own too.

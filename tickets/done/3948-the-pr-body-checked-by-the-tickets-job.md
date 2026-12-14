@@ -219,7 +219,10 @@ branch name (so `--pr-branch` went). Its second pass: a code span never
 joins two list items, a `--repo` command's body and a `--body-file` an
 earlier command in the call may write are left to CI, and `pr-body.yml`
 checks out the merge ref when it runs and fails when the head moved
-before the body was read. "Implements ADR-NNNN" stays
+before the body was read. Its later passes found Markdown layouts the
+hand-written reader of code spans and blocks got wrong (quotes, list
+items, tables, headings), so code is now found with `pulldown-cmark`, as
+GitHub's Markdown finds it. "Implements ADR-NNNN" stays
 background: a PR implements an ADR that usually exists already.
 
 Deviations:
@@ -232,7 +235,7 @@ Deviations:
 - `AGENTS.md` is unchanged: 3945 (#954) deletes its per-command hook
   bullet, so `pr-body` is named in `work-ticket` §6 beside `pr-title`.
 
-Size: 1,925 counted lines, not split: the ticket has no split point, and
+Size: 1,827 counted lines, not split: the ticket has no split point, and
 the hook's part (`pr_title.rs` and its tests, about 260 lines), the one
 piece that could land apart, is finished and tested; the checks grew
 past the estimate from reading 150 real bodies' phrasing.

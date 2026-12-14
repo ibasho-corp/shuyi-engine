@@ -26,6 +26,8 @@ use std::collections::BTreeSet;
 use std::path::Path;
 use std::process::Command;
 
+use pulldown_cmark::{Event, Options as Extensions, Parser, Tag};
+
 use crate::gates::{Fast, GATES};
 
 /// What the body is checked against: the diff's facts.
@@ -85,150 +87,44 @@ impl Line<'_> {
     }
 }
 
-/// The body's lines.
+/// The body's lines. Code is found as GitHub's Markdown finds it
+/// (`pulldown-cmark`, with tables): a code block's lines are `code`, and a
+/// code span's text is left out of `outside_code`, wherever its lines break.
 fn lines(body: &str) -> Vec<Line<'_>> {
-    let raws: Vec<&str> = body.lines().collect();
-    let code = fenced(&raws);
-    // A code span may cross a line break inside its paragraph.
-    let mut outside: Vec<String> = Vec::with_capacity(raws.len());
-    // Inside a table (a header row, then a delimiter row), up to its end.
-    let mut in_table = false;
-    let mut i = 0;
-    while i < raws.len() {
-        if code[i] || raws[i].trim().is_empty() {
-            outside.push(raws[i].to_owned());
-            in_table = false;
-            i += 1;
-            continue;
+    // Per byte: inside a code span or block, and inside a code block.
+    let mut span = vec![false; body.len()];
+    let mut block = vec![false; body.len()];
+    let parser = Parser::new_ext(body, Extensions::ENABLE_TABLES).into_offset_iter();
+    for (event, range) in parser {
+        match event {
+            Event::Code(_) => span[range].fill(true),
+            Event::Start(Tag::CodeBlock(_)) => {
+                span[range.clone()].fill(true);
+                block[range].fill(true);
+            }
+            _ => {}
         }
-        // A list item, heading, quote or table row starts a block of its
-        // own: a span never joins across it. A table's rows are each one.
-        in_table = is_row(raws[i])
-            && (in_table || raws.get(i + 1).is_some_and(|next| is_delimiter_row(next)));
-        let end = if in_table {
-            i + 1
-        } else {
-            (i + 1..raws.len())
-                .find(|&j| {
-                    code[j] || raws[j].trim().is_empty() || starts_a_block(raws[j], raws[j - 1])
-                })
-                .unwrap_or(raws.len())
-        };
-        let paragraph = without_code_spans(&raws[i..end].join("\n"));
-        outside.extend(paragraph.split('\n').map(str::to_owned));
-        i = end;
     }
-    raws.iter()
-        .zip(code)
-        .zip(outside)
+    let mut start = 0;
+    body.split_inclusive('\n')
         .enumerate()
-        .map(|(index, ((raw, code), outside_code))| Line {
-            number: index + 1,
-            raw,
-            code,
-            plain: plain(raw),
-            outside_code,
-        })
-        .collect()
-}
-
-/// Whether `raw`, after the line `prev` of a paragraph, starts a Markdown
-/// block of its own: a quote after a line outside it, or, inside the quote
-/// they share, a list item (`- `, `* `, `+ `, `1. `, `1) `) or a heading.
-/// A quote's next `>` line, and a `|` line in prose, go on its paragraph.
-fn starts_a_block(raw: &str, prev: &str) -> bool {
-    let (depth, text) = unquoted(raw);
-    let (prev_depth, _) = unquoted(prev);
-    let digits = text.chars().take_while(char::is_ascii_digit).count();
-    depth > prev_depth
-        || text.starts_with('#')
-        || ["- ", "* ", "+ "]
-            .iter()
-            .any(|marker| text.starts_with(marker))
-        || (digits > 0 && (text[digits..].starts_with(". ") || text[digits..].starts_with(") ")))
-}
-
-/// How many `>` quote `raw`, and its text inside them.
-fn unquoted(raw: &str) -> (usize, &str) {
-    let mut text = raw.trim_start();
-    let mut depth = 0;
-    while let Some(rest) = text.strip_prefix('>') {
-        depth += 1;
-        text = rest.trim_start();
-    }
-    (depth, text)
-}
-
-/// Whether `raw` is a table row: it starts with `|`.
-fn is_row(raw: &str) -> bool {
-    raw.trim_start().starts_with('|')
-}
-
-/// Whether `raw` is a table's delimiter row (`| --- | :-: |`).
-fn is_delimiter_row(raw: &str) -> bool {
-    let text = raw.trim();
-    is_row(raw) && text.contains('-') && text.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '))
-}
-
-/// Which lines are in a fenced code block, its fences included. A fence
-/// closes on a run of the opener's character at least as long, with
-/// nothing after it but spaces and tabs.
-fn fenced(raws: &[&str]) -> Vec<bool> {
-    let mut fence: Option<(char, usize)> = None;
-    raws.iter()
-        .map(|raw| {
-            let trimmed = raw.trim_start();
-            let marker = ['`', '~'].into_iter().find_map(|c| {
-                let run = trimmed.chars().take_while(|&x| x == c).count();
-                (run >= 3).then_some((c, run))
-            });
-            match (fence, marker) {
-                (Some((c, run)), Some((d, n)))
-                    if c == d && n >= run && trimmed[n..].trim_matches([' ', '\t']).is_empty() =>
-                {
-                    fence = None;
-                    true
-                }
-                (Some(_), _) => true,
-                (None, Some(open)) => {
-                    fence = Some(open);
-                    true
-                }
-                (None, None) => false,
+        .map(|(index, with_end)| {
+            let at = start;
+            start += with_end.len();
+            let raw = with_end.trim_end_matches(['\n', '\r']);
+            let outside_code = raw
+                .char_indices()
+                .map(|(i, c)| if span[at + i] { ' ' } else { c })
+                .collect();
+            Line {
+                number: index + 1,
+                raw,
+                code: block.get(at).copied().unwrap_or(false),
+                plain: plain(raw),
+                outside_code,
             }
         })
         .collect()
-}
-
-/// `text` with each code span (a run of backticks to the next run of the
-/// same length) made one space, and the line breaks inside it kept. An
-/// unclosed run stays as it is.
-fn without_code_spans(text: &str) -> String {
-    let chars: Vec<char> = text.chars().collect();
-    let mut out = String::new();
-    let mut i = 0;
-    while i < chars.len() {
-        if chars[i] != '`' {
-            out.push(chars[i]);
-            i += 1;
-            continue;
-        }
-        let run = chars[i..].iter().take_while(|&&c| c == '`').count();
-        let close = (i + run..chars.len()).find(|&j| {
-            chars[j] == '`'
-                && chars[j..].iter().take_while(|&&c| c == '`').count() == run
-                && (j == 0 || chars[j - 1] != '`')
-        });
-        if let Some(j) = close {
-            out.push(' ');
-            out.extend(chars[i..j].iter().filter(|&&c| c == '\n'));
-            i = j + run;
-        } else {
-            out.extend(&chars[i..i + run]);
-            i += run;
-        }
-    }
-    out
 }
 
 /// `text` without backticks and asterisks, and each link `[x](target)` as
