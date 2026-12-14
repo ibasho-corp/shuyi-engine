@@ -102,7 +102,10 @@ fn a_feature_is_addressed_by_its_tile_as_ron_prints_it_and_moved_back() {
         .value
         .unwrap();
     assert!(value.contains("features:{(x:1,y:8):Chest}"), "{value}");
-    let moved = vec![PatchOp::move_to("/features/(x:1,y:8)", "/features/(x:1,y:2)")];
+    let moved = vec![PatchOp::move_to(
+        "/features/(x:1,y:8)",
+        "/features/(x:1,y:2)",
+    )];
     let answer = run_on(&dir, "cellar.map", moved, None);
     assert!(answer.ok, "{answer:?}");
     let output = answer.result.unwrap();
@@ -113,7 +116,10 @@ fn a_feature_is_addressed_by_its_tile_as_ron_prints_it_and_moved_back() {
     assert!(now.contains("// what the map's title says\n"), "{now}");
     assert_eq!(
         output.inverse,
-        [PatchOp::move_to("/features/(x:1,y:2)", "/features/(x:1,y:8)")]
+        [PatchOp::move_to(
+            "/features/(x:1,y:2)",
+            "/features/(x:1,y:8)"
+        )]
     );
     let undo = run_on(&dir, "cellar.map", output.inverse, Some(&output.hash));
     assert!(undo.ok, "{undo:?}");
@@ -205,7 +211,12 @@ fn a_scene_removed_goes_with_its_comments_and_where_a_scene_is_isnt_written() {
          there?\n> The torch gutters.\n@end\n\n# After the gate.\n"
     );
     // A scene's line says where it is: the text decides it.
-    let answer = run_on(&dir, "night.dlg", vec![replace("/scenes/0/line", "9")], None);
+    let answer = run_on(
+        &dir,
+        "night.dlg",
+        vec![replace("/scenes/0/line", "9")],
+        None,
+    );
     let error = answer.error.unwrap();
     assert!(error.contains("say where it is"), "{error}");
     fs::remove_dir_all(&dir).unwrap();

@@ -393,26 +393,14 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
     if input.print || input.dry_run {
         output.text = Some(String::from_utf8_lossy(&new).into_owned());
     }
-    // Each kind that read the old text reads the new one.
-    let after = importers.read_each(&file, &new);
-    let mut gained = Vec::new();
-    for (kind, read) in after {
-        match read {
-            Err(errors) if kinds.contains(&kind) => {
-                output.errors.extend(errors.iter().map(Problem::from));
-            }
-            Ok(()) if !kinds.contains(&kind) => gained.push(kind),
-            _ => {}
-        }
-    }
-    if !gained.is_empty() {
-        // Its undo is checked against these too, which never read the old
-        // text: it may be refused.
-        limits.push(format!(
-            "the new text reads as {} too, which the old didn't: `inverse` may be refused by it",
-            gained.join(", ")
-        ));
-    }
+    read_again(
+        importers,
+        &file,
+        &new,
+        &kinds,
+        &mut output.errors,
+        &mut limits,
+    );
     if kinds.is_empty() {
         limits.push(
             "no kind of the game's formats reads it: the new text was only checked to parse as \
@@ -439,6 +427,38 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
             fail(code, error)
         }
         Err(Written::Failed(e)) => fail(codes::FILE, format!("{}: {e}", input.file)),
+    }
+}
+
+/// The `new` bytes of `file` read by each kind: the errors of each of
+/// `kinds` (those that read the old bytes) that doesn't read them go to
+/// `errors`, and a kind that reads them and didn't read the old is named
+/// in `limits`.
+fn read_again(
+    importers: &Importers,
+    file: &FileCx,
+    new: &[u8],
+    kinds: &[&'static str],
+    errors: &mut Vec<Problem>,
+    limits: &mut Vec<String>,
+) {
+    let mut gained = Vec::new();
+    for (kind, read) in importers.read_each(file, new) {
+        match read {
+            Err(problems) if kinds.contains(&kind) => {
+                errors.extend(problems.iter().map(Problem::from));
+            }
+            Ok(()) if !kinds.contains(&kind) => gained.push(kind),
+            _ => {}
+        }
+    }
+    if !gained.is_empty() {
+        // Its undo is checked against these too, which never read the old
+        // text: it may be refused.
+        limits.push(format!(
+            "the new text reads as {} too, which the old didn't: `inverse` may be refused by it",
+            gained.join(", ")
+        ));
     }
 }
 

@@ -25,9 +25,9 @@ use shuyi_assets::credits::CreditsFile;
 use shuyi_assets::dialogue::{
     self, DialogueFile, Directive, NoDirective, Scene, parse_dlg_file, remove_scene, write_scene,
 };
-use shuyi_assets::grid_map::{GridMap, MapFeature, MapFormat, MapText};
 use shuyi_assets::font::{FontAtlasDef, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Formats};
+use shuyi_assets::grid_map::{GridMap, MapFeature, MapFormat, MapText};
 use shuyi_assets::image::ImageInfo;
 use shuyi_assets::lighting::Lighting;
 use shuyi_assets::names::Names;
@@ -134,8 +134,7 @@ trait ImportKind: Send + Sync {
     /// `source`, the text of a file of the kind shown as `file`, rewritten
     /// to hold `value`, the kind's value as RON text: none for a kind not
     /// edited through its value.
-    fn write_value(&self, file: &str, source: &str, value: &str)
-    -> Option<Result<String, String>>;
+    fn write_value(&self, file: &str, source: &str, value: &str) -> Option<Result<String, String>>;
 }
 
 /// How `patch` writes a changed value back into its file's text:
@@ -199,12 +198,7 @@ impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
         })
     }
 
-    fn write_value(
-        &self,
-        file: &str,
-        source: &str,
-        value: &str,
-    ) -> Option<Result<String, String>> {
+    fn write_value(&self, file: &str, source: &str, value: &str) -> Option<Result<String, String>> {
         let by_value = self.by_value.as_ref()?;
         Some((by_value.read)(value).and_then(|asset| (by_value.write_back)(file, source, &asset)))
     }
