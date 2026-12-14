@@ -189,6 +189,7 @@ Templates: none, `compose.rs` changed only its doc comment of `{{engine.docs}}` 
 Book: none, the additions are `check-skills`' own types, which no book
 chapter teaches; the form of a description is in `skills/README.md`.
 
-Coordinated: no overlap reported by 3822, 3795, 3792, 3823, 3946, 3796, 3781 (told at the start; 3792 owns the template's `AGENTS.md`, which this ticket doesn't touch)
+Coordinated: 3792 (both edit the `shuyi-gates`, `shuyi-worktrees`, `shuyi-input`, `shuyi-new-game` and `shuyi-cinematic` skills; 3791 owns every description's form and changes only line 3, and 3792 rewrites the gates and worktrees descriptions' meaning within that form along with their bodies; whoever lands second merges the hunks and re-blesses `plans.golden`)
+Coordinated: no overlap with 3822, 3795, 3823, 3946, 3796, 3781
 
 Nick input: none
