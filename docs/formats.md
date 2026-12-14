@@ -1395,7 +1395,10 @@ An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
 and the `//` comment after an entry taken out stays, on a line of its
 own. Writing back the map `source` parses to gives `source` back, byte
 for byte, and the text written is read back before it is given: it
-reads as `map`, or `write_back` says why not. A tile whose terrain has no character in `map.legend` is a
+reads as `map`, or `write_back` says why not. Every comment of the
+header is checked to be still there: an edit that would take one out
+with what it changes (a comment inside a changed value, or between a
+moved entry's key and value) writes nothing (`WriteError::CommentLost`). A tile whose terrain has no character in `map.legend` is a
 `grid_map::WriteError`: `write_back` never makes one up. `grid_map::print`
 stays the writer of a fresh map. The `.dlg` writer, `write_scene`, is
 ticket 3822's.

@@ -248,7 +248,12 @@ Deviations:
   as the asked-for map, `Invalid` (it doesn't read: the map breaks the
   format's rules) and `Mismatch` (it reads as another map: the legend's
   `names` and `terrains` disagree). Every success is a text that reads as
-  `map`.
+  `map`. A seventh, `CommentLost`, closes the class CodeRabbit found
+  layout by layout (a tab, a comma on the next line, a comment before
+  that comma): every comment of the header is checked to be still there
+  after the edits, and an edit that would take one out (a comment inside
+  a changed value, or between a moved entry's key and value) writes
+  nothing.
 - Entry edits find a key by the value it reads as, not its text: a
   feature written `(+0,0)` is the one at `(0, 0)`, and a key written
   twice (the reader takes the last) is taken out every time. New entries

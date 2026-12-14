@@ -271,6 +271,21 @@ fn a_moved_features_comment_stays_where_it_was() {
         out.contains("  features: {\n    // The start.\n  },\n"),
         "{out:?}"
     );
+    // Two spaces before it.
+    let wide = source.replace("), // The start.", "),  // The start.");
+    let out = text_format().write_back(&wide, &signs(&wide, &[])).unwrap();
+    assert!(
+        out.contains("  features: {\n    // The start.\n  },\n"),
+        "{out:?}"
+    );
+    // A comment before a next-line comma, and one after it: both stay.
+    let both = source.replace("), // The start.", ") // First.\n    , // Second.");
+    let out = text_format().write_back(&both, &signs(&both, &[])).unwrap();
+    assert!(
+        out.contains("// First.") && out.contains("// Second."),
+        "{out:?}"
+    );
+    assert_eq!(super::parse_map(&out), Ok(signs(&both, &[])));
     // An entry that shares its line keeps the comment on the line.
     let shared = source.replace(
         "(0, 0): Sign(\"A\"), // The start.",
@@ -287,6 +302,45 @@ fn a_moved_features_comment_stays_where_it_was() {
         out.contains("{ (1, 0): Sign(\"A\") }, // The start.\n"),
         "{out}"
     );
+}
+
+#[test]
+fn an_edit_that_would_take_a_comment_out_writes_nothing() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (0, 0): /* kept */ Sign(\"A\") },\n)\n---\n..\n";
+    let moved = signs(source, &[((1, 0), "A")]);
+    let error = text_format().write_back(source, &moved).unwrap_err();
+    assert_eq!(error, WriteError::CommentLost("/* kept */".to_owned()));
+    assert_eq!(
+        error.to_string(),
+        "an edit would take out the comment `/* kept */`"
+    );
+    // A `//` in a string, a raw string or a character is no comment.
+    let strings = "(\n  name: \"a // b\",\n  legend: { '/': \"plain\" },\n  features: { (0, 0): Sign(r#\"/* c */\"#) },\n)\n---\n//\n";
+    let map = signs(strings, &[]);
+    let out = text_format().write_back(strings, &map).unwrap();
+    assert!(out.contains("features: {},"), "{out}");
+}
+
+#[test]
+fn comments_are_found_outside_strings_and_characters() {
+    use super::super::write::{comma_after_comments, comments};
+    assert_eq!(comments("(a: \"x \\\" // y\") // z"), ["// z"]);
+    assert_eq!(comments("('\\'', '/') // c\r\n"), ["// c"]);
+    assert_eq!(
+        comments("/* a /* b */ c */ d /* e */"),
+        ["/* a /* b */ c */", "/* e */"]
+    );
+    assert_eq!(comments("r##\"x \"# // y\"## // z"), ["// z"]);
+    assert_eq!(comments("r#x // a"), ["// a"]);
+    assert_eq!(comments("é // ü\n// v"), ["// ü", "// v"]);
+    assert_eq!(comments("/* open"), ["/* open"]);
+    assert_eq!(comments("\"open // x"), Vec::<&str>::new());
+    assert_eq!(comments("r#\"open // x"), Vec::<&str>::new());
+    assert!(comma_after_comments("// a\n  , b"));
+    assert!(comma_after_comments("/* a */ /* b */,"));
+    assert!(!comma_after_comments(", b"));
+    assert!(!comma_after_comments("// a\n }"));
+    assert!(!comma_after_comments("// a"));
 }
 
 #[test]

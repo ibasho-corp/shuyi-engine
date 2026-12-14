@@ -45,6 +45,10 @@ pub enum WriteError {
     /// The text written reads as another map: the map's legend says one
     /// thing in its `names` and another in its `terrains`.
     Mismatch,
+    /// An edit would take a comment of the header out with what it
+    /// changes (a comment inside a value that changes, or between a moved
+    /// entry's key and value): nothing is written. The comment.
+    CommentLost(String),
 }
 
 impl fmt::Display for WriteError {
@@ -64,6 +68,9 @@ impl fmt::Display for WriteError {
             WriteError::Edit(error) => write!(f, "the header can't be edited: {error}"),
             WriteError::Invalid(errors) => {
                 problems(f, "the map isn't one the format holds:", errors)
+            }
+            WriteError::CommentLost(comment) => {
+                write!(f, "an edit would take out the comment `{comment}`")
             }
             WriteError::Mismatch => f.write_str(
                 "the text written reads as another map: the legend's names and terrains disagree",
@@ -100,7 +107,10 @@ impl<T, F> MapText<T, F> {
     /// parses to gives `source` back. A legend character is never made up:
     /// to write a new terrain, add its character to `map.legend`'s `names`
     /// and `terrains`. The text written is read back before it is given:
-    /// it reads as `map`.
+    /// it reads as `map`, and every comment of the header is still in it.
+    /// An edit that would take a comment out with what it changes (inside
+    /// a changed value, or between a moved entry's key and value) writes
+    /// nothing.
     ///
     /// For a map not read from a file, [`print`](super::print()) writes one
     /// whole.
@@ -111,8 +121,10 @@ impl<T, F> MapText<T, F> {
     /// [`WriteError::NoCharacter`] for a tile whose terrain has no
     /// character in `map.legend`; [`WriteError::Value`] for a value that
     /// doesn't write as RON, and [`WriteError::Edit`] for an edit the
-    /// header refuses; [`WriteError::Invalid`] and [`WriteError::Mismatch`]
-    /// when the text written wouldn't read as `map`.
+    /// header refuses; [`WriteError::CommentLost`] for an edit that would
+    /// take a comment out; [`WriteError::Invalid`] and
+    /// [`WriteError::Mismatch`] when the text written wouldn't read as
+    /// `map`.
     pub fn write_back(&self, source: &str, map: &GridMap<T, F>) -> Result<String, WriteError>
     where
         T: Copy + Default + PartialEq,
@@ -237,6 +249,10 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     let to_comma = after_value.len() - after_value.trim_start().len();
     let tail = if after_value[to_comma..].starts_with(',') {
         span.end + to_comma + 1
+    } else if comma_after_comments(&after_value[to_comma..]) {
+        // A comment between the entry and its comma: `remove_entry` takes
+        // the entry and the comma apart, and every comment stays.
+        return text.to_owned();
     } else {
         span.end
     };
@@ -261,6 +277,20 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     out.push_str(text[line_start..comment_at].trim_end());
     out.push_str(&text[comment_at + rest.len()..]);
     out
+}
+
+/// Whether `text` holds comments, then a comma, white space between.
+pub(super) fn comma_after_comments(text: &str) -> bool {
+    let mut rest = text;
+    while rest.starts_with("//") || rest.starts_with("/*") {
+        let len = if rest.starts_with("//") {
+            rest.find('\n').unwrap_or(rest.len())
+        } else {
+            block_comment(rest)
+        };
+        rest = rest[len..].trim_start();
+    }
+    rest.len() < text.len() && rest.starts_with(',')
 }
 
 /// The `header` (the text before the separator) of the map `old`, edited
@@ -293,7 +323,93 @@ where
         text = ron_text::set_field(&text, &[], "look", &ron_of(&new.look)?)
             .map_err(WriteError::Edit)?;
     }
+    // Every comment of the header is still there, as many times.
+    let mut left = comments(&text);
+    for comment in comments(header) {
+        match left.iter().position(|c| *c == comment) {
+            Some(i) => {
+                left.swap_remove(i);
+            }
+            None => return Err(WriteError::CommentLost(comment.to_owned())),
+        }
+    }
     Ok(text)
+}
+
+/// The comments of the RON `text`, in order: each `//` comment to its
+/// line's end, and each `/* */` comment, nested ones in it, whole. Strings,
+/// raw strings and characters are skipped.
+pub(super) fn comments(text: &str) -> Vec<&str> {
+    let bytes = text.as_bytes();
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let rest = &text[i..];
+        i += if rest.starts_with("//") {
+            let len = rest.find('\n').unwrap_or(rest.len());
+            found.push(rest[..len].trim_end_matches('\r'));
+            len
+        } else if rest.starts_with("/*") {
+            let len = block_comment(rest);
+            found.push(&rest[..len]);
+            len
+        } else {
+            literal(rest).unwrap_or_else(|| rest.chars().next().map_or(1, char::len_utf8))
+        };
+    }
+    found
+}
+
+/// The length of the `/* */` comment `text` starts with, nested ones in
+/// it; all of `text` if it isn't closed.
+fn block_comment(text: &str) -> usize {
+    let mut depth = 0usize;
+    let mut i = 0;
+    while i < text.len() {
+        if text[i..].starts_with("/*") {
+            depth += 1;
+            i += 2;
+        } else if text[i..].starts_with("*/") {
+            depth -= 1;
+            i += 2;
+            if depth == 0 {
+                return i;
+            }
+        } else {
+            i += text[i..].chars().next().map_or(1, char::len_utf8);
+        }
+    }
+    text.len()
+}
+
+/// The length of the string, raw string or character `text` starts with
+/// (`"a"`, `r#"a"#`, `'a'`), if it starts with one; all of `text` if it
+/// isn't closed.
+fn literal(text: &str) -> Option<usize> {
+    if let Some(raw) = text.strip_prefix('r') {
+        let hashes = raw.len() - raw.trim_start_matches('#').len();
+        if raw[hashes..].starts_with('"') {
+            let close = format!("\"{}", "#".repeat(hashes));
+            let body = 1 + hashes + 1;
+            return Some(
+                text[body..]
+                    .find(&close)
+                    .map_or(text.len(), |at| body + at + close.len()),
+            );
+        }
+        return None;
+    }
+    let quote = text.chars().next().filter(|&c| c == '"' || c == '\'')?;
+    let mut escaped = false;
+    for (at, c) in text.char_indices().skip(1) {
+        match c {
+            _ if escaped => escaped = false,
+            '\\' => escaped = true,
+            _ if c == quote => return Some(at + 1),
+            _ => {}
+        }
+    }
+    Some(text.len())
 }
 
 /// The header `text` with `old`'s features made `new`'s.
