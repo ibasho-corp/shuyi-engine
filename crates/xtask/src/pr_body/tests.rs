@@ -362,6 +362,7 @@ fn a_bare_mention_fails() {
         "- one `a\n  @x` b\n",
         "> Run `a\n> @someone` here.\n",
         "Run `a\n| @someone` here.\n",
+        "| `a |\n| @someone ` |\n",
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
         "`--ops <json | @file.json>`\n",
         "An @ alone, and @-signs.\n",
@@ -372,7 +373,12 @@ fn a_bare_mention_fails() {
     assert_eq!(check("- first `\n- @someone `\n", &clean()).len(), 1);
     // A quote after prose, and a table's next row, start blocks too.
     assert_eq!(check("Run `a\n> @someone ` b\n", &clean()).len(), 1);
-    assert_eq!(check("| `a |\n| @someone ` |\n", &clean()).len(), 1);
+    assert_eq!(
+        check("| h |\n| --- |\n| `a |\n| @someone ` |\n", &clean()).len(),
+        1
+    );
+    // Inside one quote, its list items are blocks of their own too.
+    assert_eq!(check("> - first `\n> - @someone `\n", &clean()).len(), 1);
     for body in ["(@types/node)", "see @x.", "`code` @user `code`"] {
         assert_eq!(check(body, &clean()).len(), 1, "{body}");
     }
