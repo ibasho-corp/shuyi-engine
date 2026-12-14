@@ -14,7 +14,7 @@
 use rules::{Feature, Outcome, Player, Stage};
 use serde::Serialize;
 use shuyi::core::prelude::{Bot, Limits, Made, Pos, RandomBot, Solve, TerrainId, play, solve};
-use shuyi::prelude::grid::{GridMap, MapText};
+use shuyi::prelude::grid::GridMap;
 use shuyi::prelude::test::{Harness, Measures, PlayedTry, SessionRecord, Stamps, Tried, bot_seed};
 use shuyi::prelude::text::FontAtlasDef;
 use shuyi::prelude::*;
@@ -283,13 +283,10 @@ impl GameTools for Tools {
     }
 
     fn importers(&self) -> Importers {
-        let mut importers = Importers::standard();
-        // The standard registry has no map format, so this is never
-        // refused.
-        let map =
-            MapText::<TerrainId, Feature>::new(rules::FORMAT, |n| rules::TERRAIN_NAMES.named(n));
-        let _ = importers.formats.register(map);
-        importers.kind::<GridMap<TerrainId, Feature>>(|map| {
+        // The `.map` format and kind: `patch` edits a map through its
+        // value, keeping its comments.
+        let terrain = |n: &str| rules::TERRAIN_NAMES.named(n);
+        Importers::standard().map_kind::<TerrainId, Feature>(rules::FORMAT, terrain, |map| {
             format!(
                 "{} tiles by {}, {} piece(s)",
                 map.tiles.width(),

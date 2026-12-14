@@ -745,9 +745,31 @@ takes from its folder), its hash is
 checked once more, and the temporary file is renamed over it. The second
 check narrows the race with another writer to the moment between it and
 the rename, which no file system closes for a rename: two patches of one
-file at the same instant can both pass it. A `.map` or `.dlg` file isn't
-RON, so it is refused (`SH3004`) until 3783 edits the value its format
-reads. Through MCP, a `project` given that isn't found is refused, never
+file at the same instant can both pass it.
+
+A `.map` or `.dlg` file isn't RON: its kind reads it as a value
+(`GridMap`, `DialogueFile`), and `patch` edits that value (3783, ADR-0084
+§5). The value is printed as RON on one line (`ron::to_string`), the ops
+apply to that text, and the kind reads the result back as its value and
+writes it into the file's text, rewriting only what changed and keeping
+its comments (`MapText::write_back`; `dialogue::write_scene` and
+`remove_scene`, by each scene's id); the text written is then read as
+above. So the pointers address the value, as `ron` prints it: a map's
+`/name`, `/tiles/cells/12`, `/legend/names/'.'`, and a feature by its
+tile as a struct, `/features/(x:1,y:8)`, not `(1, 8)` as the file writes
+it; a dialogue's `/scenes/0/scene/steps/2/text`. With `--print` or
+`--dry-run`, `value` answers the value after the ops, so a tool can read
+the pointers' shape (with no ops, the value as it is). A dialogue's
+`file`, `story`, `var_lines` and each scene's `file`, `line` and `lines`
+follow from its text, and an edit of them is refused, as is a value its
+kind doesn't read or write (`SH0001`: a name that isn't a string, a
+feature off the map, a legend whose names and terrains disagree). The
+engine's dialogue kind is edited so; a game's map kind is when it is
+added with `Importers::map_kind`, and any kind of a game's whose text
+isn't RON with `Importers::kind_written_back` and its own writer. The
+engine's importers alone know no map kind (a map's terrains are the
+game's), so outside a game a `.map` is refused as not RON (`SH3004`).
+Through MCP, a `project` given that isn't found is refused, never
 read as the session's folder (a `project` written as the session folder's
 own path, as an omitted one is filled in, counts as none given; one that
 reaches it another way, `sub/..`, counts as named), and a patch that wrote its file is never
@@ -774,7 +796,9 @@ that reads as the same value; it names the file by its path and its
 bytes, not by its checkout, so a restored copy holding the same bytes
 passes its `base` check too, though that copy's kinds may still refuse
 its values); `text` with `--print` or `--dry-run` (with
-no ops, only for a file a kind reads, or a `.ron` file that is RON); and
+no ops, only for a file a kind reads, or a `.ron` file that is RON);
+`value`, for a file edited through its value, that value printed as RON,
+with `--print` or `--dry-run`; and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
 nothing was written). When the new text reads as a kind the old didn't,
 `limits` says that `inverse` may be refused by that kind.

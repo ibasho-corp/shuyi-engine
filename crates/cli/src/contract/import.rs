@@ -15,13 +15,17 @@ use std::fs;
 use std::path::Path;
 
 use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::anim::{AnimationSet, AnimationSetRon};
 use shuyi_assets::audio::{AudioManifest, MusicTrack, Sound};
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::credits::CreditsFile;
-use shuyi_assets::dialogue::{DialogueFile, NoDirective};
+use shuyi_assets::dialogue::{
+    self, DialogueFile, Directive, NoDirective, Scene, parse_dlg_file, remove_scene, write_scene,
+};
+use shuyi_assets::grid_map::{GridMap, MapFeature, MapFormat, MapText};
 use shuyi_assets::font::{FontAtlasDef, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Formats};
 use shuyi_assets::image::ImageInfo;
@@ -114,13 +118,45 @@ trait ImportKind: Send + Sync {
         cx: &DecodeCx<'_>,
         print: bool,
     ) -> Result<Read, Vec<ContentError>>;
+
+    /// `bytes` read as the kind's value and printed as RON, when `patch`
+    /// edits the kind's files through their value (their text isn't RON),
+    /// or why it can't be; none for a kind whose files are edited as RON
+    /// text.
+    fn value(
+        &self,
+        formats: &Formats,
+        file: &AssetPath,
+        bytes: &[u8],
+        cx: &DecodeCx<'_>,
+    ) -> Option<Result<String, String>>;
+
+    /// `source`, the text of a file of the kind shown as `file`, rewritten
+    /// to hold `value`, the kind's value as RON text: none for a kind not
+    /// edited through its value.
+    fn write_value(&self, file: &str, source: &str, value: &str)
+    -> Option<Result<String, String>>;
 }
 
-/// Kind `K`, its summary, and its writer in our text format if it has
-/// one.
+/// How `patch` writes a changed value back into its file's text:
+/// `(file, source, value)`, the file's name as shown, its text and the new
+/// value, to the new text or why it isn't written.
+type WriteBack<K> = Box<dyn Fn(&str, &str, &K) -> Result<String, String> + Send + Sync>;
+
+/// How `patch` edits a file of kind `K` through its value: printed as
+/// RON, read back from RON, and written into the file's text.
+struct ByValue<K> {
+    print: fn(&K) -> Result<String, String>,
+    read: fn(&str) -> Result<K, String>,
+    write_back: WriteBack<K>,
+}
+
+/// Kind `K`, its summary, its writer in our text format if it has one,
+/// and how `patch` edits its files through their value if it does.
 struct KindOf<K> {
     summary: fn(&K) -> String,
     text: Option<fn(&K) -> String>,
+    by_value: Option<ByValue<K>>,
 }
 
 impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
@@ -148,6 +184,124 @@ impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
         };
         Ok(((self.summary)(&asset), text, ours))
     }
+
+    fn value(
+        &self,
+        formats: &Formats,
+        file: &AssetPath,
+        bytes: &[u8],
+        cx: &DecodeCx<'_>,
+    ) -> Option<Result<String, String>> {
+        let by_value = self.by_value.as_ref()?;
+        Some(match formats.decode::<K>(file, bytes, cx) {
+            Ok(asset) => (by_value.print)(&asset),
+            Err(errors) => Err(problems(&errors)),
+        })
+    }
+
+    fn write_value(
+        &self,
+        file: &str,
+        source: &str,
+        value: &str,
+    ) -> Option<Result<String, String>> {
+        let by_value = self.by_value.as_ref()?;
+        Some((by_value.read)(value).and_then(|asset| (by_value.write_back)(file, source, &asset)))
+    }
+}
+
+/// `errors`, each on a line of its own.
+fn problems(errors: &[ContentError]) -> String {
+    let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    lines.join("\n")
+}
+
+/// `value`, printed as RON on one line, as `patch` addresses it.
+fn print_ron<K: Serialize>(value: &K) -> Result<String, String> {
+    ::ron::to_string(value).map_err(|e| format!("its value doesn't print as RON: {e}"))
+}
+
+/// `text`, RON, read as a `K`.
+fn read_ron<K: DeserializeOwned>(text: &str) -> Result<K, String> {
+    ::ron::from_str(text).map_err(|e| format!("the edited value doesn't read as one: {e}"))
+}
+
+/// The dialogue `source`, shown as `file`, rewritten to hold `new`: each
+/// scene taken out ([`remove_scene`]) or changed or added
+/// ([`write_scene`]), by its id. Only the scenes' contents are written:
+/// the file's variables and where each scene is follow from the text, and
+/// an edit of them is refused. The text written is read back, and holds
+/// the scenes asked for.
+fn write_dialogue<D: Directive>(
+    file: &str,
+    source: &str,
+    new: &DialogueFile<D>,
+) -> Result<String, String> {
+    let (old, errors) = parse_dlg_file::<D>(file, source);
+    if !errors.is_empty() {
+        return Err(format!("the source doesn't parse:\n{}", problems(&errors)));
+    }
+    if new.file != old.file || new.story != old.story || new.var_lines != old.var_lines {
+        return Err(
+            "only its scenes are written: its `file`, `story` and `var_lines` follow from its \
+             text (its `@var` lines)"
+                .to_owned(),
+        );
+    }
+    for scene in &new.scenes {
+        if let Some(was) = old.scenes.iter().find(|s| s.scene.id == scene.scene.id)
+            && (scene.file != was.file || scene.line != was.line || scene.lines != was.lines)
+        {
+            return Err(format!(
+                "scene \"{}\": its `file`, `line` and `lines` say where it is, which its text \
+                 decides: edit its `scene`",
+                scene.scene.id
+            ));
+        }
+    }
+    let mut text = source.to_owned();
+    let failed = |e: dialogue::WriteError| e.to_string();
+    for was in &old.scenes {
+        if !new.scenes.iter().any(|s| s.scene.id == was.scene.id) {
+            text = remove_scene::<D>(file, &text, &was.scene.id).map_err(failed)?;
+        }
+    }
+    for scene in &new.scenes {
+        let wanted = with_line_ids(&scene.scene);
+        if !old.scenes.iter().any(|s| s.scene == wanted) {
+            text = write_scene(file, &text, &wanted).map_err(failed)?;
+        }
+    }
+    let (read, errors) = parse_dlg_file::<D>(file, &text);
+    if !errors.is_empty() {
+        return Err(format!(
+            "the text written doesn't read as dialogue:\n{}",
+            problems(&errors)
+        ));
+    }
+    let scenes = |scenes: Vec<Scene<D>>| {
+        let mut scenes = scenes;
+        scenes.sort_by(|a, b| a.id.cmp(&b.id));
+        scenes
+    };
+    let written = scenes(read.scenes.into_iter().map(|s| s.scene).collect());
+    let wanted = scenes(new.scenes.iter().map(|s| with_line_ids(&s.scene)).collect());
+    if written != wanted {
+        return Err(
+            "the text written reads as other scenes: two scenes have one id, or a step's text \
+             doesn't write as it reads"
+                .to_owned(),
+        );
+    }
+    Ok(text)
+}
+
+/// `scene` with the line ids the parser gives its lines: an edited line
+/// keeps the id of its old text until then.
+fn with_line_ids<D: Clone>(scene: &Scene<D>) -> Scene<D> {
+    let mut scene = scene.clone();
+    scene.assign_line_ids();
+    scene
 }
 
 /// The kinds `import` tries and the formats it reads them with.
@@ -237,14 +391,17 @@ impl Importers {
             .kind::<PaletteDef>(|p| count(p.colors.len(), "color", "colors"))
             .kind::<Lighting>(|l| count(l.lights.len(), "light", "lights"))
             .kind::<Names>(|n| count(n.names.len(), "name", "names"))
-            .kind::<DialogueFile<NoDirective>>(|d| {
-                let ids: Vec<&str> = d.scenes.iter().map(|s| s.scene.id.as_str()).collect();
-                format!(
-                    "{}: {}",
-                    count(ids.len(), "scene", "scenes"),
-                    ids.join(", ")
-                )
-            })
+            .kind_written_back::<DialogueFile<NoDirective>>(
+                |d| {
+                    let ids: Vec<&str> = d.scenes.iter().map(|s| s.scene.id.as_str()).collect();
+                    format!(
+                        "{}: {}",
+                        count(ids.len(), "scene", "scenes"),
+                        ids.join(", ")
+                    )
+                },
+                write_dialogue::<NoDirective>,
+            )
             .kind_with_text::<AnimationSet>(
                 |s| {
                     let names: Vec<&str> = s.clips.keys().map(String::as_str).collect();
@@ -275,8 +432,65 @@ impl Importers {
         self.kinds.push(Box::new(KindOf::<K> {
             summary,
             text: None,
+            by_value: None,
         }));
         self
+    }
+
+    /// [`kind`](Self::kind), for a kind whose files aren't RON (a `.map`,
+    /// a `.dlg`): `patch` edits a file of it through its value. The value
+    /// is printed as RON (`ron::to_string`), the ops apply to that text, the
+    /// edited text is read back as `K`, and `write_back(file, source,
+    /// value)` (the file's name as shown, its text, the new value) writes it
+    /// into the file's text, changing only what changed, or says why it
+    /// can't. The text written is then read by the kind's format, as every
+    /// patched file is.
+    #[must_use]
+    pub fn kind_written_back<K>(
+        mut self,
+        summary: fn(&K) -> String,
+        write_back: impl Fn(&str, &str, &K) -> Result<String, String> + Send + Sync + 'static,
+    ) -> Self
+    where
+        K: AssetKind + Debug + Serialize + DeserializeOwned,
+    {
+        self.kinds.push(Box::new(KindOf::<K> {
+            summary,
+            text: None,
+            by_value: Some(ByValue {
+                print: print_ron::<K>,
+                read: read_ron::<K>,
+                write_back: Box::new(write_back),
+            }),
+        }));
+        self
+    }
+
+    /// The `map` kind of a game's maps, of terrains `T` and features `F`:
+    /// their `.map` format ([`MapText`] of `format`, a legend's terrain ids
+    /// resolved by `terrain`) registered, and the kind, summed up by
+    /// `summary`, edited by `patch` through its value and written back by
+    /// [`MapText::write_back`], which keeps the file's comments. A
+    /// registry that has a `map` format already keeps its own for reading.
+    #[must_use]
+    pub fn map_kind<T, F>(
+        mut self,
+        format: MapFormat<'static>,
+        terrain: impl Fn(&str) -> Option<T> + Clone + Send + Sync + 'static,
+        summary: fn(&GridMap<T, F>) -> String,
+    ) -> Self
+    where
+        T: Copy + Default + PartialEq + Debug + Serialize + DeserializeOwned + 'static,
+        F: MapFeature + PartialEq + Clone + Debug + 'static,
+    {
+        // Refused only when the registry has a `map` format already.
+        let _ = self
+            .formats
+            .register(MapText::<T, F>::new(format, terrain.clone()));
+        let writer = MapText::<T, F>::new(format, terrain);
+        self.kind_written_back::<GridMap<T, F>>(summary, move |_, source, map| {
+            writer.write_back(source, map).map_err(|e| e.to_string())
+        })
     }
 
     /// [`kind`](Self::kind), with `text` writing the asset in our text
@@ -290,6 +504,7 @@ impl Importers {
         self.kinds.push(Box::new(KindOf::<K> {
             summary,
             text: Some(text),
+            by_value: None,
         }));
         self
     }
@@ -391,6 +606,41 @@ impl Importers {
                 (kind.name(), read.map(drop))
             })
             .collect()
+    }
+
+    /// The first of `kinds` (kinds that read `bytes` as `file`) that
+    /// `patch` edits through its value: its name, and `bytes` as its value
+    /// printed as RON, or why they don't print.
+    pub(crate) fn value_of(
+        &self,
+        file: &FileCx,
+        bytes: &[u8],
+        kinds: &[&str],
+    ) -> Option<(&'static str, Result<String, String>)> {
+        let cx = file.cx();
+        self.kinds
+            .iter()
+            .filter(|kind| kinds.contains(&kind.name()))
+            .find_map(|kind| {
+                let value = kind.value(&self.formats, &file.file, bytes, &cx)?;
+                Some((kind.name(), value))
+            })
+    }
+
+    /// `source`, the text of `file`, rewritten by kind `kind` to hold
+    /// `value`, its value as RON text, or why it isn't.
+    pub(crate) fn write_value(
+        &self,
+        kind: &str,
+        file: &FileCx,
+        source: &str,
+        value: &str,
+    ) -> Result<String, String> {
+        self.kinds
+            .iter()
+            .filter(|k| k.name() == kind)
+            .find_map(|k| k.write_value(file.file.shown(), source, value))
+            .unwrap_or_else(|| Err(format!("the {kind} kind isn't edited through its value")))
     }
 }
 

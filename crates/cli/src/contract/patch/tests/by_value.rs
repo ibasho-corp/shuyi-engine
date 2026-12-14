@@ -1,0 +1,212 @@
+//! `patch` on files whose text isn't RON: a `.map` and a `.dlg`, edited
+//! through the value their kind reads (3783).
+
+use serde::{Deserialize, Serialize};
+use shuyi_assets::grid_map::{MapFeature, MapFormat};
+use shuyi_core::TerrainId;
+
+use super::*;
+
+/// A thing on a tile of the test's maps.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+enum Thing {
+    Chest,
+    Sign(String),
+}
+
+impl MapFeature for Thing {}
+
+const FORMAT: MapFormat<'static> = MapFormat::new(&["outdoor"], 64);
+
+fn terrain(name: &str) -> Option<TerrainId> {
+    match name {
+        "floor" => Some(TerrainId(0)),
+        "wall" => Some(TerrainId(1)),
+        _ => None,
+    }
+}
+
+/// The engine's kinds, and the maps of [`Thing`]s.
+fn importers() -> Importers {
+    Importers::standard().map_kind::<TerrainId, Thing>(FORMAT, terrain, |map| {
+        format!("{} feature(s)", map.features.len())
+    })
+}
+
+/// A map three tiles wide and ten tall, a chest at `(1, 8)`, with
+/// comments in its header.
+const MAP: &str = "\
+// The cellar, under the inn.
+(
+    name: \"Cellar\", // what the map's title says
+    legend: { '.': \"floor\", '#': \"wall\" },
+    // The chest the key opens.
+    features: { (1, 8): Chest },
+)
+---
+###
+#.#
+#.#
+#.#
+#.#
+#.#
+#.#
+#.#
+#.#
+###
+";
+
+/// `ops` on `file` in `dir`, as the maps' importers read it.
+fn run_on(dir: &Path, file: &str, ops: Vec<PatchOp>, base: Option<&str>) -> Answer<PatchOutput> {
+    let mut input = PatchInput::new(file, ops);
+    input.base = base.map(str::to_owned);
+    input.print = true;
+    patch(&importers(), dir, &input)
+}
+
+#[test]
+fn a_map_renamed_changes_only_its_name_line() {
+    let dir = scratch("map-name");
+    fs::write(dir.join("cellar.map"), MAP).unwrap();
+    let answer = run_on(
+        &dir,
+        "cellar.map",
+        vec![replace("/name", "\"Wine cellar\"")],
+        None,
+    );
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    assert!(output.written, "{output:?}");
+    assert_eq!(output.kinds, ["map"]);
+    let now = fs::read_to_string(dir.join("cellar.map")).unwrap();
+    assert_eq!(now, MAP.replace("\"Cellar\"", "\"Wine cellar\""));
+    assert_eq!(output.text.as_deref(), Some(now.as_str()));
+    // The value the ops addressed, printed as RON, after them.
+    let value = output.value.unwrap();
+    assert!(value.starts_with("(name:\"Wine cellar\","), "{value}");
+    assert_eq!(output.inverse, [replace("/name", "\"Cellar\"")]);
+    let undo = run_on(&dir, "cellar.map", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_feature_is_addressed_by_its_tile_as_ron_prints_it_and_moved_back() {
+    let dir = scratch("map-feature");
+    fs::write(dir.join("cellar.map"), MAP).unwrap();
+    // No ops: the value, with the feature's key as `ron` prints a `Pos`.
+    let value = run_on(&dir, "cellar.map", Vec::new(), None)
+        .result
+        .unwrap()
+        .value
+        .unwrap();
+    assert!(value.contains("features:{(x:1,y:8):Chest}"), "{value}");
+    let moved = vec![PatchOp::move_to("/features/(x:1,y:8)", "/features/(x:1,y:2)")];
+    let answer = run_on(&dir, "cellar.map", moved, None);
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    let now = fs::read_to_string(dir.join("cellar.map")).unwrap();
+    assert!(now.contains("features: { (1, 2): Chest }"), "{now}");
+    // Its comments stay.
+    assert!(now.contains("// The chest the key opens.\n"), "{now}");
+    assert!(now.contains("// what the map's title says\n"), "{now}");
+    assert_eq!(
+        output.inverse,
+        [PatchOp::move_to("/features/(x:1,y:2)", "/features/(x:1,y:8)")]
+    );
+    let undo = run_on(&dir, "cellar.map", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_value_the_format_refuses_writes_nothing() {
+    let dir = scratch("map-refused");
+    fs::write(dir.join("cellar.map"), MAP).unwrap();
+    for (ops, said) in [
+        // Not a map: a name that isn't a string.
+        (vec![replace("/name", "3")], "doesn't read as one"),
+        // A feature off the map.
+        (
+            vec![PatchOp::add("/features/(x:9,y:9)", "Chest")],
+            "isn't one the format holds",
+        ),
+        // A legend whose names and terrains disagree.
+        (
+            vec![replace("/legend/names/'.'", "\"wall\"")],
+            "names and terrains disagree",
+        ),
+    ] {
+        let answer = run_on(&dir, "cellar.map", ops, None);
+        assert!(!answer.ok, "{answer:?}");
+        assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+        let error = answer.error.unwrap();
+        assert!(
+            error.starts_with("cellar.map: the edited value isn't written as a map"),
+            "{error}"
+        );
+        assert!(error.contains(said), "{said}: {error}");
+        assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// A dialogue file with comments, a blank line and two scenes.
+const DLG: &str = "\
+# The gate, at night.
+@scene gate
+# The guard is tired.
+guard: Halt. Who goes there?
+> The torch gutters.
+@end
+
+# After the gate.
+@scene yard
+guard: Move along.
+@end
+";
+
+#[test]
+fn a_scenes_step_edited_keeps_the_dialogues_comments() {
+    let dir = scratch("dlg-step");
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let ops = vec![replace("/scenes/0/scene/steps/0/text", "\"Halt!\"")];
+    let answer = run_on(&dir, "night.dlg", ops, None);
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    assert_eq!(output.kinds, ["dialogue"]);
+    let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
+    assert_eq!(now, DLG.replace("Halt. Who goes there?", "Halt!"));
+    assert_eq!(
+        output.inverse,
+        [replace(
+            "/scenes/0/scene/steps/0/text",
+            "\"Halt. Who goes there?\""
+        )]
+    );
+    let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_scene_removed_goes_with_its_comments_and_where_a_scene_is_isnt_written() {
+    let dir = scratch("dlg-scene");
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let answer = run_on(&dir, "night.dlg", vec![PatchOp::remove("/scenes/1")], None);
+    assert!(answer.ok, "{answer:?}");
+    let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
+    assert_eq!(
+        now,
+        "# The gate, at night.\n@scene gate\n# The guard is tired.\nguard: Halt. Who goes \
+         there?\n> The torch gutters.\n@end\n\n# After the gate.\n"
+    );
+    // A scene's line says where it is: the text decides it.
+    let answer = run_on(&dir, "night.dlg", vec![replace("/scenes/0/line", "9")], None);
+    let error = answer.error.unwrap();
+    assert!(error.contains("say where it is"), "{error}");
+    fs::remove_dir_all(&dir).unwrap();
+}

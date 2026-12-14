@@ -496,6 +496,7 @@ fn the_undo_line_quotes_a_value_with_an_apostrophe_for_a_shell() {
         kinds: Vec::new(),
         inverse: vec![replace("/name", "\"O'Brien\"")],
         text: None,
+        value: None,
         errors: Vec::new(),
     };
     let said = text(&output);
@@ -638,3 +639,5 @@ fn a_file_that_says_what_to_run_is_no_data_file() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+mod by_value;

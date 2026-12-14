@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2273", "3773", "3822"]
 nick_input: none
 completed:
@@ -93,6 +93,10 @@ None.
 - Unit: a `.map` rename, a feature at `/features/(x:1,y:8)` and its inverse,
   a `.dlg` step edit with comments kept, a value the format refuses.
 - Snapshot / integration: `shuyi patch --json` on a fixture map.
+
+## Progress
+
+- Steps 1–4: the hook (`ImportKind::value`, `write_value`; `Importers::kind_written_back`, `map_kind`), `patch`'s by-value path and its `value` answer, the tests, hello-grid and the template on `map_kind`, the docs. Next: build and run the tests (the machine's paging file was full from other sessions' builds), regenerate the schemas.
 
 ## Completion notes
 

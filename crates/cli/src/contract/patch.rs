@@ -21,6 +21,14 @@
 //!    file's hash is checked once more, and the temporary file is renamed
 //!    over it.
 //!
+//! A file a kind reads whose text isn't RON (a `.map`, a `.dlg`: a kind
+//! added with [`Importers::kind_written_back`]) is edited through the
+//! value the kind reads (ADR-0084 §5): the value is printed as RON, the
+//! ops apply to that text, and the kind reads the result back as its value
+//! and writes it into the file's text, keeping its comments. Step 3 then
+//! reads the text written. The ops' pointers address the value
+//! (`/features/(x:1,y:8)`), and so does `inverse`.
+//!
 //! The answer's `inverse` is a patch of its own, to be sent with `base`
 //! set to the answer's `hash`. An empty op list writes nothing and answers
 //! the file's hash: a tool's way to get its `base`.
@@ -249,6 +257,11 @@ pub struct PatchOutput {
     pub inverse: Vec<PatchOp>,
     /// The new text, with `print` or `dry_run`.
     pub text: Option<String>,
+    /// For a file whose text isn't RON (a `.map`, a `.dlg`), the value its
+    /// kind reads, which the ops' pointers address, printed as RON on one
+    /// line (`(name:"Crossing",…)`), after the ops: with `print` or
+    /// `dry_run`.
+    pub value: Option<String>,
     /// When a kind that read it doesn't read the new text: its errors, each
     /// with its line. Nothing was written.
     pub errors: Vec<Problem>,
@@ -343,18 +356,31 @@ pub fn patch(importers: &Importers, root: &Path, input: &PatchInput) -> Answer<P
         kinds: kinds.iter().map(|k| (*k).to_owned()).collect(),
         inverse: Vec::new(),
         text: None,
+        value: None,
         errors: Vec::new(),
     };
     if input.ops.is_empty() {
         if input.print || input.dry_run {
             output.text = data_text(&input.file, &bytes, !kinds.is_empty(), &mut limits);
+            output.value = importers
+                .value_of(&file, &bytes, &kinds)
+                .and_then(|(_, value)| value.ok());
         }
         return Answer::new(Op::Patch, true, output, limits);
     }
-    let applied = match applied(input, &bytes, !kinds.is_empty()) {
+    // A file a kind reads through its value (a `.map`, a `.dlg`) is edited
+    // there; any other as its RON text.
+    let applied = match importers.value_of(&file, &bytes, &kinds) {
+        Some((kind, value)) => by_value(importers, &file, kind, value, input, &bytes),
+        None => applied(input, &bytes, !kinds.is_empty()),
+    };
+    let applied = match applied {
         Ok(applied) => applied,
         Err((code, error)) => return fail(code, error),
     };
+    if input.print || input.dry_run {
+        output.value.clone_from(&applied.value);
+    }
     let new = applied.text.into_bytes();
     output.hash = hash_of(&new);
     output.changed = new != bytes;
@@ -453,8 +479,6 @@ fn read(root: &Path, input: &PatchInput) -> Result<(PathBuf, Vec<u8>, String), R
     }
 }
 
-/// `input`'s ops applied to the file's `bytes`, or the answer that
-/// refuses them: a file not RON, an op that fails, with its index.
 /// Whether `file` is named as RON (`.ron`): with the files a kind of the
 /// game's formats reads, what `patch` takes as data. JSON's maps, strings
 /// and lists read as RON too, so `.mcp.json` or an agent's settings, which
@@ -465,7 +489,17 @@ fn ron_named(file: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("ron"))
 }
 
-fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<ron_text::Applied, Refusal> {
+/// The ops applied: the file's new text, the edits that undo them, and,
+/// for a file edited through its value, that value after them, as RON.
+struct Patched {
+    text: String,
+    inverse: Vec<Edit>,
+    value: Option<String>,
+}
+
+/// `input`'s ops applied to the file's `bytes`, RON text, or the answer
+/// that refuses them: a file not RON, an op that fails, with its index.
+fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<Patched, Refusal> {
     let fail = |code, error: String| (code, error);
     let text = std::str::from_utf8(bytes).map_err(|_| {
         fail(
@@ -487,6 +521,54 @@ fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<ron_text::App
             ),
         ));
     }
+    let applied = applied_to(input, text)?;
+    Ok(Patched {
+        text: applied.text,
+        inverse: applied.inverse,
+        value: None,
+    })
+}
+
+/// `input`'s ops applied to the value kind `kind` reads from the file's
+/// `bytes`, printed as RON (`value`), and the value they give written back
+/// into the file's text by the kind; or the answer that refuses them: a
+/// value that doesn't print, an op that fails, with its index, an edited
+/// value the kind doesn't read or write.
+fn by_value(
+    importers: &Importers,
+    file: &FileCx,
+    kind: &str,
+    value: Result<String, String>,
+    input: &PatchInput,
+    bytes: &[u8],
+) -> Result<Patched, Refusal> {
+    let fail = |code, error: String| (code, error);
+    let value = value.map_err(|e| fail(codes::FILE, format!("{}: {e}", input.file)))?;
+    // The kind read it, so it is text.
+    let source = String::from_utf8_lossy(bytes);
+    let applied = applied_to(input, &value)?;
+    let text = importers
+        .write_value(kind, file, &source, &applied.text)
+        .map_err(|e| {
+            fail(
+                codes::WRONG_ARGUMENTS,
+                format!(
+                    "{}: the edited value isn't written as a {kind} file: {e}",
+                    input.file
+                ),
+            )
+        })?;
+    Ok(Patched {
+        text,
+        inverse: applied.inverse,
+        value: Some(applied.text),
+    })
+}
+
+/// `input`'s ops applied to `text`, which `ron` reads, or the answer that
+/// refuses them: an op or a value that fails, with its index.
+fn applied_to(input: &PatchInput, text: &str) -> Result<ron_text::Applied, Refusal> {
+    let fail = |code, error: String| (code, error);
     let mut edits = Vec::with_capacity(input.ops.len());
     // Its `#![enable(…)]` lines, which each value is read under, as the
     // text reads it: `ron` read it, so `ron_text` parses it safely.
