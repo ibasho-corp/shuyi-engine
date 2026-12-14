@@ -126,11 +126,13 @@ none. No earlier ticket touched this (`tickets/done` searched for
     body without `status`, a `repo` not on GitHub; and `identical`,
     which can't happen for a sha in no entry): **unknown**, a second
     new code (`SH3023` today: "The engine's commit can't be placed
-    against the change feed"), never `SH3022`. The error names F and N with their dates and says the pin is
-    in neither, so it may be newer than the feed or older than its
-    start. The help says to rerun with network, or to give `--from` a
-    commit of the feed. Never list entries when the direction isn't
-    known.
+    against the change feed"), never `SH3022`. The error names the
+    argument that couldn't be placed (the lock's pin, `--from` or
+    `--to`), and F and N with their dates. It says that commit is in
+    neither, so it may be newer than the feed or older than its start.
+    The help says to rerun with network, or to give that same argument
+    a commit the feed lists: `--from` for the pin or `--from`, `--to`
+    for `--to`. Never list entries when the direction isn't known.
 - **Authentication, optional.** `Curl` sends `Authorization: Bearer
   $GITHUB_TOKEN` to `https://api.github.com/` only, and only when the
   variable is set. Pass the header on stdin (`-H @-`), never in the
