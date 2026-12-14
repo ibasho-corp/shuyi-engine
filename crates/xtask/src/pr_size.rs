@@ -525,34 +525,65 @@ fn base_of(repo_root: &Path, base: Option<&str>) -> String {
 }
 
 /// The ticket file of `id` in `tickets/done/`, or, when `open_too`, in
-/// `tickets/open/` (a session measuring before it archives the ticket).
-fn ticket_file(repo_root: &Path, id: &str, open_too: bool) -> TicketSource {
+/// `tickets/open/` (a session measuring before it archives the ticket). For
+/// [`Tree::Head`] the ticket is read as `HEAD` holds it; otherwise from the
+/// working tree, where a commit's edits to its notes already are.
+fn ticket_file(repo_root: &Path, id: &str, open_too: bool, tree: Tree) -> TicketSource {
     let folders: &[&str] = if open_too {
         &["done", "open"]
     } else {
         &["done"]
     };
+    let prefix = format!("{id}-");
     for folder in folders {
-        let dir = repo_root.join("tickets").join(folder);
-        let Ok(files) = tickets::read_ticket_files(&dir) else {
-            continue;
+        let found = if tree == Tree::Head {
+            ticket_at_head(repo_root, folder, &prefix)
+        } else {
+            tickets::read_ticket_files(&repo_root.join("tickets").join(folder))
+                .ok()
+                .and_then(|files| {
+                    files
+                        .into_iter()
+                        .find(|(name, _)| name.starts_with(&prefix))
+                })
         };
-        if let Some((name, body)) = files
-            .into_iter()
-            .find(|(name, _)| name.starts_with(&format!("{id}-")))
-        {
+        if let Some((name, body)) = found {
             return TicketSource::File(format!("tickets/{folder}/{name}"), body);
         }
     }
     TicketSource::Missing(format!("ticket {id} is not in tickets/done/"))
 }
 
+/// The file in `HEAD`'s `tickets/<folder>/` whose name starts with
+/// `prefix`, and its text.
+fn ticket_at_head(repo_root: &Path, folder: &str, prefix: &str) -> Option<(String, String)> {
+    let names = git(
+        repo_root,
+        &[
+            "ls-tree",
+            "--name-only",
+            "HEAD",
+            &format!("tickets/{folder}/"),
+        ],
+    )
+    .ok()?;
+    let path = names.lines().find(|path| {
+        path.rsplit('/')
+            .next()
+            .is_some_and(|name| name.starts_with(prefix))
+    })?;
+    let body = git(repo_root, &["show", &format!("HEAD:{path}")]).ok()?;
+    Some((path.rsplit('/').next()?.to_owned(), body))
+}
+
 /// The PR's kind and ticket, from `--ticket`, else `--pr-branch` and
 /// `--pr-title` (CI), else the current branch (a local run). Returns
-/// whether a missing `Size:` line fails.
+/// whether a missing `Size:` line fails. The branch's ticket is read as
+/// `tree` holds it ([`ticket_file`]).
 fn pr_ticket(
     repo_root: &Path,
     options: &Options,
+    tree: Tree,
 ) -> Result<(Option<PrKind>, TicketSource, bool), String> {
     if let Some(file) = &options.ticket {
         let body = std::fs::read_to_string(repo_root.join(file))
@@ -579,7 +610,7 @@ fn pr_ticket(
     }
     .kind()?;
     let ticket = match &kind {
-        PrKind::Work(id) => ticket_file(repo_root, id, !strict),
+        PrKind::Work(id) => ticket_file(repo_root, id, !strict, tree),
         PrKind::Bot | PrKind::Sonar | PrKind::TicketsOnly(_) | PrKind::Post => TicketSource::Exempt,
         // A pin move with more to fix than a pin PR holds is a ticket's work.
         PrKind::CrewPin { .. } => TicketSource::Missing(
@@ -617,7 +648,7 @@ pub fn run_on(repo_root: &Path, options: &Options, tree: Tree) -> Outcome {
         counted: size.counted(),
         ..Outcome::default()
     };
-    match pr_ticket(repo_root, options) {
+    match pr_ticket(repo_root, options, tree) {
         Ok((kind, ticket, strict)) => {
             let (errors, warnings) = judge(&size, kind.as_ref(), &ticket, strict);
             outcome.errors = errors;

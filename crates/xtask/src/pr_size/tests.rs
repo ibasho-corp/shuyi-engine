@@ -602,7 +602,15 @@ fn a_real_diff_is_measured_and_judged() {
         ""
     );
     // Past the limit with no threshold to cross, a commit that makes the
-    // `Size:` line stale is still told: `HEAD` had no warning.
+    // `Size:` line stale is still told: `HEAD`, with its own ticket, had no
+    // warning, even though the ticket on disk now says another number.
+    run_git(&["add", "tickets/done/2999-x.md"]);
+    run_git(&["commit", "-q", "-m", "size"]);
+    write(
+        "tickets/done/2999-x.md",
+        "# 2999\n\n## Completion notes\n\nSize: 2,500 counted lines, one parser and \
+         its cases.\n",
+    );
     write("more.rs", &"line\n".repeat(300));
     run_git(&["add", "more.rs"]);
     let stale = hook_answer(
@@ -610,6 +618,6 @@ fn a_real_diff_is_measured_and_judged() {
         Path::new("."),
         Some("trunk"),
     );
-    assert!(stale.contains("`Size:` line says 1,560"), "{stale}");
+    assert!(stale.contains("`Size:` line says 2,500"), "{stale}");
     std::fs::remove_dir_all(&root).unwrap();
 }

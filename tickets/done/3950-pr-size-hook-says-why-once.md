@@ -100,8 +100,9 @@ None.
 - **Once per threshold.** `pr_step` tells a commit from a push or `gh pr
   create`. A command with both counts as a push. On a commit the hook
   also judges `HEAD` (`Tree::Head`: the merge base to `HEAD`, without
-  the working tree) and answers only when the warning is new: `HEAD` had
-  none (which also covers a `Size:` line the commit makes stale), or
+  the working tree, with the ticket as `HEAD` holds it) and answers only
+  when the warning is new: `HEAD` had none (which also covers a `Size:`
+  line the commit makes stale), or
   `crosses_a_threshold` from its count to the count of the tree the
   commit records: the
   index, or the working tree when the command stages first (`git add`,
