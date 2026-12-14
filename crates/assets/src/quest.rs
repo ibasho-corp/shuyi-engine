@@ -482,7 +482,10 @@ impl Checker<'_> {
             self.push(
                 place.file,
                 quest_line("sequence"),
-                format!("{name}: sequence \"{sequence}\": no event sequence \"{sequence}\""),
+                format!(
+                    "{name}: sequence \"{0}\": no event sequence \"{0}\"",
+                    excerpt(sequence)
+                ),
             );
         }
         if quest.objectives.is_empty() {
@@ -623,7 +626,7 @@ impl Checker<'_> {
                 format!(
                     "{what}: \"{}\" is a character's id; a quest reads story variables \
                      only, so set one for who is there",
-                    c.0
+                    excerpt(&c.0)
                 ),
             );
         }

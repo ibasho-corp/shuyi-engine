@@ -529,7 +529,7 @@ impl Walk<'_, '_> {
                 format!(
                     "{field} \"{text}\": \"{}\" is a character's id; a sequence reads story \
                      variables only, so set one for who is there",
-                    c.0
+                    excerpt(&c.0)
                 ),
             );
         }
