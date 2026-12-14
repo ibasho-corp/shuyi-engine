@@ -221,8 +221,18 @@ apart: the check fails every rule without an id, and ids no check reads
 drift.
 
 Coordinated: told the sessions of 3513, 3949, 3792, 3948, 3950, 3783,
-3796, 3945, 3818, 3951 and 3947 (`tickets peers`); none answered before
-the PR. 3513's session was told its ticket's clause now holds.
+3796, 3945, 3818, 3951 and 3947 (`tickets peers`).
+3513's session was told its ticket's clause now holds.
+Coordinated: 3513 (#960; if it lands first, this PR adds
+`docs/standing-rules.md` as a report row of `tools/context-budget.ron`
+and keeps 3513's clause text; if this lands first, 3513 adds the row; #960
+moves 3513 to done, so the second to land drops the other's edit of
+`tickets/open/3513-…`).
+Coordinated: 3945 (#954 rewrites `work-ticket` §0 steps 1–2 and trims the
+docs map; the second to land merges, this PR's §0 sentence going after
+its step 2).
+Coordinated: 3947, 3948, 3949 (#955), 3951 (`main.rs`, `tickets.rs` and
+`work-ticket` touched in separate hunks; the second to land keeps both).
 
 No break: `xtask` isn't published, and no game reads these checks.
 
