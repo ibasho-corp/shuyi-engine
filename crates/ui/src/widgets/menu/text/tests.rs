@@ -1,0 +1,192 @@
+use super::*;
+use crate::frame::color::tests::engine_palette;
+use crate::frame::glyph_buffer::Cell;
+use crate::frame::text::test_font;
+use crate::text::Label;
+use crate::toy::ToyCtx;
+use crate::widgets::menu::SuffixKind;
+use shuyi_assets::font::{FontId, FontTable};
+
+/// The toy's context in the engine's test palette, with the tests' font
+/// (`A`, `V` and `B` 4 × 6 pixels, 5 apart, `A` then `V` kerned 1
+/// closer, the space 2, lines 8 apart), and the font's id.
+fn ctx() -> (ToyCtx, FontId) {
+    let mut ctx = crate::toy::ctx();
+    ctx.palette = engine_palette();
+    let (fonts, id) = test_font::fonts();
+    ctx.game.fonts = fonts;
+    (ctx, id)
+}
+
+fn item(label: &str, enabled: bool, focused: bool) -> MenuItemView {
+    let mut item = MenuItemView::new(Label::Text(label.into()));
+    item.enabled = enabled;
+    item.focused = focused;
+    item
+}
+
+fn size_of(view: &MenuView) -> (i32, i32) {
+    let (ctx, id) = ctx();
+    size(&ctx, view, &TextStyle::new(id))
+}
+
+/// `view` painted at (4, 4) on a blank buffer of 8 × 4 cells: 64 × 64
+/// pixels.
+fn painted(view: &MenuView) -> (GlyphBuffer, ToyCtx) {
+    let (ctx, id) = ctx();
+    let background = ctx.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(8, 4, Cell::new(' ', background, background));
+    paint(&ctx, view, &mut buf, (4, 4), &TextStyle::new(id));
+    (buf, ctx)
+}
+
+#[test]
+fn the_box_is_the_widest_label_and_suffix_with_4_pixels_round() {
+    // "AVB" is 14 pixels (`A` then `V` kerned), "AB" 10.
+    let view = MenuView::new(vec![item("AB", true, true), item("AVB", false, false)]);
+    assert_eq!(size_of(&view), (14 + 8, 2 * 8 + 8));
+    // A suffix counts, 4 pixels after its label: 10 + 4 + 5.
+    let mut with = item("AB", true, true);
+    with.suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    assert_eq!(size_of(&MenuView::new(vec![with])), (19 + 8, 8 + 8));
+    assert_eq!(size_of(&MenuView::new(vec![])), (8, 8));
+}
+
+#[test]
+fn a_note_adds_a_line_and_counts_for_the_width_wherever_the_focus_is() {
+    // "AVB AVB" is 30 pixels: 14, a space of 2, 14.
+    let mut a = item("AB", true, false);
+    a.note = Some("AVB AVB".to_owned());
+    let view = MenuView::new(vec![a, item("B", true, true)]);
+    assert_eq!(size_of(&view), (30 + 8, 3 * 8 + 8));
+}
+
+#[test]
+fn a_scrolled_menu_is_as_tall_as_the_items_it_shows() {
+    let items: Vec<_> = (0..5).map(|i| item("AB", true, i == 2)).collect();
+    let mut view = MenuView::new(items);
+    let whole = size_of(&view);
+    (view.first_shown, view.shown) = (1, 3);
+    assert_eq!(size_of(&view), (whole.0, 3 * 8 + 8));
+    // It keeps its size as it scrolls on.
+    view.first_shown = 2;
+    assert_eq!(size_of(&view), (whole.0, 3 * 8 + 8));
+}
+
+#[test]
+fn a_font_the_table_lacks_has_no_size_and_draws_nothing() {
+    let (mut ctx, id) = ctx();
+    ctx.game.fonts = FontTable::new();
+    let view = MenuView::new(vec![item("AB", true, true)]);
+    let style = TextStyle::new(id);
+    assert_eq!(size(&ctx, &view, &style), (0, 0));
+    let black = Rgb::new(0, 0, 0);
+    let mut buf = GlyphBuffer::new(8, 4, Cell::new(' ', black, black));
+    let before = buf.clone();
+    paint(&ctx, &view, &mut buf, (0, 0), &style);
+    assert_eq!(buf, before);
+}
+
+#[test]
+fn the_look_focused_disabled_with_a_suffix_and_a_note() {
+    let mut warned = item("AVB", false, false);
+    warned.suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    let mut focused = item("AB", true, true);
+    focused.note = Some("jA".to_owned());
+    focused.suffix = Some(("V".to_owned(), SuffixKind::Aside));
+    let view = MenuView::new(vec![item("BAB", true, false), warned, focused]);
+    let (buf, ctx) = painted(&view);
+    insta::assert_snapshot!(buf.to_snapshot(&ctx.palette));
+}
+
+#[test]
+fn the_look_of_a_focused_disabled_item_and_a_scrolled_menu() {
+    let mut items: Vec<_> = (0..5).map(|i| item("AB", i != 2, i == 2)).collect();
+    items[3] = item("VA", true, false);
+    let mut view = MenuView::new(items);
+    (view.first_shown, view.shown) = (1, 3);
+    let (buf, ctx) = painted(&view);
+    let bars: Vec<_> = buf.overlays().iter().map(|o| o.rect).collect();
+    // The box, the muted bar on the second row shown, and a mark at the
+    // top and the bottom.
+    assert_eq!(
+        bars,
+        [
+            Rect::new(4, 4, 18, 32),
+            Rect::new(4, 16, 18, 8),
+            Rect::new(4, 4, 18, 2),
+            Rect::new(4, 34, 18, 2),
+        ]
+    );
+    assert_eq!(
+        buf.overlays()[1].color,
+        ctx.palette.engine(EngineColor::Border)
+    );
+    insta::assert_snapshot!(buf.to_snapshot(&ctx.palette));
+}
+
+#[test]
+fn a_rows_pixel_hits_its_item_and_the_box_the_area() {
+    let mut view = MenuView::new((0..4).map(|i| item("AB", true, i == 1)).collect());
+    (view.first_shown, view.shown) = (1, 2);
+    view.widget = crate::frame::hit::WidgetKey(7);
+    let (buf, _) = painted(&view);
+    // Rows from y = 8, 8 pixels each: item 1, then item 2.
+    let at = |x, y| buf.hit_at(x, y).map(|h| (h.widget, h.item));
+    assert_eq!(at(6, 9), Some((view.widget, 1)));
+    assert_eq!(at(20, 23), Some((view.widget, 2)));
+    // The padding is the box's, and past it nothing.
+    assert_eq!(at(5, 5), Some((view.widget, Hit::AREA)));
+    assert_eq!(at(3, 3), None);
+}
+
+#[test]
+fn a_suffix_keeps_its_colour_except_on_the_focus_bar() {
+    let mut broken = item("A", false, false);
+    broken.suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    let mut worn = item("A", true, true);
+    worn.suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    let (buf, ctx) = painted(&MenuView::new(vec![broken, worn]));
+    let colors: Vec<_> = buf.texts().iter().map(|r| r.style.color).collect();
+    let c = |e| Some(ctx.palette.engine(e));
+    assert_eq!(
+        colors,
+        [
+            c(EngineColor::TextDim),
+            c(EngineColor::Warning),
+            c(EngineColor::Panel),
+            c(EngineColor::Panel),
+        ]
+    );
+    // The suffix is 4 pixels after its label: `A` is 5 wide, at x = 8.
+    assert_eq!(buf.texts()[1].rect.x, 8 + 5 + 4);
+}
+
+#[test]
+fn every_bar_is_drawn_before_every_run_so_none_covers_a_shadow() {
+    use crate::frame::glyph_buffer::Item;
+    use crate::frame::text::Shadow;
+    // A shadow 3 pixels down reaches past its row, into the next row's
+    // focus bar and the bottom bar.
+    let (ctx, id) = ctx();
+    let mut style = TextStyle::new(id);
+    style.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 1, 3));
+    let mut view = MenuView::new(vec![
+        item("j", true, false),
+        item("A", true, true),
+        item("B", true, false),
+    ]);
+    (view.first_shown, view.shown) = (0, 2);
+    let background = ctx.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(8, 4, Cell::new(' ', background, background));
+    paint(&ctx, &view, &mut buf, (0, 0), &style);
+    let kinds: Vec<bool> = buf
+        .items()
+        .iter()
+        .map(|i| matches!(i, Item::Rect(_)))
+        .collect();
+    let first_run = kinds.iter().position(|is_rect| !is_rect).unwrap();
+    // The panel, the focus bar and the bottom bar, then only glyphs.
+    assert_eq!(first_run, 3);
+    assert!(kinds[first_run..].iter().all(|is_rect| !is_rect));
+}
