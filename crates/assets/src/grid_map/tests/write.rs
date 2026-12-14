@@ -356,6 +356,24 @@ fn a_last_row_ending_in_a_bare_carriage_return_can_grow() {
 }
 
 #[test]
+fn a_row_ending_in_a_carriage_return_tile_ends_with_crlf() {
+    let legend = "(\n  name: \"T\",\n  legend: { '.': \"plain\", '\\r': \"forest\" },\n)\n---\n";
+    let source = format!("{legend}..\n..");
+    let map: Map = super::parse_map(&source).unwrap();
+    // A forest put last on each row, the last one with no line end.
+    let mut changed = map;
+    changed.tiles = Grid::from_cells(2, 2, vec![0, 1, 0, 1]).unwrap();
+    let out = text_format().write_back(&source, &changed).unwrap();
+    assert_eq!(out, format!("{legend}.\r\r\n.\r\r\n"));
+    // Shrunk to a row ending in one, as the old one did not.
+    let crlf = format!("{legend}.\r\r\n..");
+    let mut shrunk: Map = super::parse_map(&crlf).unwrap();
+    shrunk.tiles = Grid::from_cells(2, 1, vec![0, 1]).unwrap();
+    let out = text_format().write_back(&crlf, &shrunk).unwrap();
+    assert_eq!(out, format!("{legend}.\r\r\n"));
+}
+
+#[test]
 fn a_carriage_return_tile_stays_a_tile() {
     let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\", '\\r': \"forest\" },\n)\n---\n.\r\r\n.\r\r\n";
     let map: Map = super::parse_map(source).unwrap();
@@ -437,7 +455,8 @@ fn authored(map: &Map) -> String {
         crate::ron::to_string_pretty(&header, crate::ron::pretty_config()).unwrap_or_default();
     let pretty = pretty.replacen("(\n", "(\n    // In the header.\n", 1);
     let printed = print(map).unwrap_or_default();
-    let tiles = &printed[printed.find(SEPARATOR).unwrap_or(0)..];
+    // The separator line, not a `---` in the map's name.
+    let tiles = &printed[printed.find("\n---\n").map_or(0, |at| at + 1)..];
     format!("// Above the header.\n{pretty}\n// Under it.\n{tiles}\n")
 }
 

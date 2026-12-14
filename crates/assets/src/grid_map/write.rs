@@ -527,13 +527,20 @@ where
             out.push(c);
         }
         // The last row ends as the old last row did when that had no
-        // `\n` (the file's end); any other row ends with one.
-        out.push_str(if ends_bare && y + 1 == new_height {
+        // `\n` (the file's end); any other row ends with one. The parser
+        // takes one `\r` off a row's end, before its `\n` or at the file's
+        // end: a row whose last tile is `\r` ends `\r\n`, so the tile stays.
+        let row_end = if ends_bare && y + 1 == new_height {
             last_end
         } else if end.ends_with('\n') {
             end
         } else {
             ending
+        };
+        out.push_str(if out.ends_with('\r') && row_end != "\r\n" {
+            "\r\n"
+        } else {
+            row_end
         });
     }
     out.push_str(&after.concat());
