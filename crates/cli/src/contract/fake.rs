@@ -694,13 +694,16 @@ impl GameTools for Fake {
 }
 
 /// The file at a path held unreadable while it lives: opened shared with
-/// no other reader on Windows, its permissions none on Unix (put back as
-/// it ends).
+/// no other reader on Windows, its permissions none on Unix (its own put
+/// back as it ends).
 pub struct Unreadable {
     #[cfg(windows)]
     _held: std::fs::File,
     #[cfg(unix)]
     path: std::path::PathBuf,
+    /// The file's own permissions, put back as it ends.
+    #[cfg(unix)]
+    before: std::fs::Permissions,
 }
 
 /// The file at `path` held [`Unreadable`]; `None` where it can't be (a
@@ -719,9 +722,11 @@ pub fn unreadable(path: &std::path::Path) -> Option<Unreadable> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
+        let before = std::fs::metadata(path).ok()?.permissions();
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).ok()?;
         let held = Unreadable {
             path: path.to_owned(),
+            before,
         };
         std::fs::read(path).is_err().then_some(held)
     }
@@ -735,7 +740,6 @@ pub fn unreadable(path: &std::path::Path) -> Option<Unreadable> {
 #[cfg(unix)]
 impl Drop for Unreadable {
     fn drop(&mut self) {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&self.path, std::fs::Permissions::from_mode(0o644));
+        let _ = std::fs::set_permissions(&self.path, self.before.clone());
     }
 }
