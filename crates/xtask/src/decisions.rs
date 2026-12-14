@@ -16,7 +16,7 @@
 //! A rule a later one replaces whole ends with `**Revised by:** D-….` and
 //! leaves the page; one a later rule changes in part ends with
 //! `**Narrowed by:** D-….` and stays on it, with that link. The adr-index
-//! bot writes [`STANDING`] from the file on `main` ([`write`]), and no PR
+//! bot writes [`STANDING`] from the file on `main` ([`write()`]), and no PR
 //! edits it ([`untouched`]).
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -638,7 +638,7 @@ pub fn write(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The error when [`STANDING`] isn't what [`write`] makes.
+/// The error when [`STANDING`] isn't what [`write()`] makes.
 pub fn stale(root: &Path) -> Vec<String> {
     let decisions = match read(root) {
         Ok(Some(decisions)) => decisions,

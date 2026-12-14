@@ -77,8 +77,8 @@ not by section.
 - The page is long (each rule under each of its topics, about 660 lines
   in 2026-12), and nobody edits it by hand. A branch may hold a page
   older than its decisions, between a merge and the bot's run or while a
-  PR adds a decision; the skills read the newer parts in the file when
-  `adrs --check` says the page lags.
+  PR adds a decision; the skills also read what `git diff` shows the
+  file gained since the commit that last wrote the page.
 - Whether a later rule replaces an older one whole or in part is the
   recording session's reading; the lint checks only that the id exists
   and is later.

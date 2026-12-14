@@ -216,8 +216,8 @@ Deviations:
   rules. Ids were renumbered in file order (none had reached `main`).
   `D-2026-11-03.6` is narrowed, not revised, by the popup rule: the bar
   on every page stays. The bot refuses to write the page from decisions
-  that fail the lint, and the skills read the newer parts of the file
-  when `adrs --check` says the page lags.
+  that fail the lint, and the skills also read what the file gained
+  since the commit that last wrote the page (`git diff`).
 - The clauses that waited on this ticket in 2844 and 3513 now say what
   holds. 3513 isn't done (no `tools/context-budget.ron` on `main`) and
   2844 isn't, so the **Out** section's either-order items were nothing to
