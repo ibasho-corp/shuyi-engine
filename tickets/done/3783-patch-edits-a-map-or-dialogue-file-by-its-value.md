@@ -160,6 +160,12 @@ Deviations:
   gives in Rust's debug form. The schemas gained it with no break
   (`cargo xtask contract`: no break, version 62 kept).
 
+Size: about 1,050 counted lines after two rounds of review fixes, past
+the planned 1,000; it would split cleanly at the dialogue's writer
+(`write_dialogue`, `renames`, `insert_scene` and their tests) apart from
+the hook and the map, but both halves are finished and tested, so it
+stays one PR.
+
 Behaviour: shuyi-cli: `patch` of a `.dlg` file the engine's dialogue kind reads edits its value and writes it back, instead of refusing it as not RON (`SH3004`)
 Behaviour: shuyi-cli: `patch` answers `value`, the value of a file edited through its value, with `--print` or `--dry-run` (null otherwise)
 
