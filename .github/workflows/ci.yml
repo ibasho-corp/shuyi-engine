@@ -2060,6 +2060,10 @@ jobs:
       # adr-index bot writes it on main (ticket 3565, ADR-0182).
       - name: Check the docs map
         run: cargo xtask check-docs
+      # What an agent reads whole before code, against its byte budget, and
+      # the run-gates skill's table of gates (ticket 3513, ADR-0220).
+      - name: Check the agents' reading budget
+        run: cargo xtask check-context
       # A game's Windows checkout of this repository by Cargo adds about 80
       # characters to every path, and libgit2 stops at 260 (ticket 2071).
       - name: Check no tracked path is too long

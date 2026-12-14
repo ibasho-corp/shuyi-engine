@@ -82,8 +82,10 @@ None.
     between two marker comments in the game's `AGENTS.md`; if not, nothing to do (2578 adds
     it).
 - **The budget row:**
-  - **Either order with 3513:** if 3513 is done, the section's bytes are a row of
-    `tools/context-budget.ron`; if not, nothing to do (3513's amendment A7 adds it).
+  - **From 3513 (done):** `tools/context-budget.ron`'s `game.agents` cap counts a new
+    `grid` game's `AGENTS.md` and `crates/rules/AGENTS.md`, so the rendered section
+    counts in it: trim, or raise that cap with a comment saying why, to the number
+    `cargo xtask check-context` prints.
 - The docs map (`docs/README.md`) gets a row: the home of an agent's common mistake.
 
 **Out (do not do):**

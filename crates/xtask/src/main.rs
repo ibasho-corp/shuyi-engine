@@ -86,6 +86,7 @@ mod compile_messages;
 mod compile_times;
 mod compress;
 mod conflict_report;
+mod context;
 mod contract;
 mod crew;
 mod devcontainers;
@@ -198,6 +199,7 @@ fn main() -> ExitCode {
         Some("tickets") => tickets_command(&root, &args[1..]),
         Some("check-links") if args.len() == 1 => report("check-links", &links::run(&root), &[]),
         Some("check-docs") if args.len() == 1 => check_docs(&root),
+        Some("check-context") => check_context(&root, &args[1..]),
         Some("adrs" | "adr-index") => adrs_command(&root, &args[1..]),
         Some("adrs-for") => adrs_for(&root, &args[1..]),
         Some("check-paths") if args.len() == 1 => report("check-paths", &paths::run(&root), &[]),
@@ -337,6 +339,24 @@ fn check_docs(root: &Path) -> ExitCode {
     });
     errors.extend(guard_errors);
     report("check-docs", &errors, &warnings)
+}
+
+/// `check-context [--write]`: the text an agent reads whole, held to
+/// `tools/context-budget.ron`, and the `run-gates` skill's table of gates
+/// to `gates.rs` (ticket 3513); `--write` writes the table first.
+fn check_context(root: &Path, args: &[String]) -> ExitCode {
+    match args {
+        [] => {}
+        [flag] if flag == "--write" => match context::write(root) {
+            Ok(true) => eprintln!("wrote the table of gates in {}", context::SKILL),
+            Ok(false) => {}
+            Err(e) => return report("check-context", &[e], &[]),
+        },
+        _ => return usage_error(DONT_FIT),
+    }
+    let outcome = context::run(root);
+    let _ = write!(std::io::stdout().lock(), "{}", outcome.table);
+    report("check-context", &outcome.errors, &outcome.warnings)
 }
 
 /// `roadmap [--check | --untouched <base-ref>]`: the list *Left before the

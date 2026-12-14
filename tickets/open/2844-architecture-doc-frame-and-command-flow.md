@@ -123,7 +123,7 @@ None.
   **Either order with 3917:** if 3917 is done, part 5 links
   `docs/standing-rules.md` too; if not, nothing to do (3917 adds the
   link to part 5).
-- A byte budget on the agents' required reading is 3513's.
+- A byte budget on the agents' required reading is 3513's (done).
 - The README as a front door is 2843's. It may link this page; this
   ticket doesn't edit `README.md`.
 - No guides (2004), and no cleanup of the ticket citations in rustdoc
@@ -136,15 +136,18 @@ doubled from the steps.
 (steps 2 and 3) into a new ticket, and land the page with a hand-drawn
 graph marked "until NNNN".
 
-**From 2099 (done):** the read, compare and rewrite of a block between
-two marker comments (CRLF read as LF, the file's line endings kept) are
-in `crates/xtask/src/tickets/release.rs` (`block_span`, `check_roadmap`,
-`rewrite`), and 3513 moves them to `crates/xtask/src/generated.rs`.
-**From 3516 (done):** `crates/xtask/src/generated.rs` holds `block`,
-`replace_block`, `same` and `block_lines` (CRLF read as LF, the file's
-line endings kept; a marker counts only at the start of a line): use
-them, with 3513's `check_block` if it is done. 2099's functions stay in `release.rs`
-until 3513 moves them onto it.
+**From 3516 and 3513 (done):** `crates/xtask/src/generated.rs` holds
+`block`, `replace_block`, `same`, `block_lines`, `whole_span` and
+`check_block` (CRLF read as LF, the file's line endings kept; a marker
+counts only at the start of a line), and 2099's roadmap block in
+`tickets/release.rs` is read through it: use them for this page's block.
+
+**From 3513 (done):** `tools/context-budget.ron` caps what an agent reads
+whole (`cargo xtask check-context`). `docs/architecture.md` is read
+whole by most blocks' *Read first* cell, so add it there as a capped
+row (`read_by`: "the *Read first* cell of most blocks"), its cap its
+size times 1.05 rounded up to the next 100, and raise the `total` by
+that cap; `check-context` prints both numbers.
 
 ## Implementation steps
 
