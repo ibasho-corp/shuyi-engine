@@ -853,6 +853,10 @@ fn relation_reads_the_status_and_ahead_by_and_refuses_what_isnt_github() {
         ("https://gitlab.com/o/n", None),
         ("https://github.com/o", None),
         ("https://github.com/o/n/tree/main", None),
+        ("https://github.com/../n", None),
+        ("https://github.com/o/..", None),
+        ("https://github.com/o/.", None),
+        ("https://github.com/o/.github", Some(("o", ".github"))),
         ("https://github.com/o/n?x=1", None),
         ("r", None),
     ] {
@@ -937,19 +941,29 @@ fn a_compare_goes_through_compare_and_a_feed_through_fetch() {
 
 #[test]
 fn a_feed_commit_that_isnt_a_sha_is_never_put_in_a_url() {
-    let mut feed = read_feed(FIXTURE, "fixture").unwrap();
-    feed.entries[0].commits[0].sha = "../../user".to_owned();
+    // The newest or the first commit (entry 3, the fixture's oldest): a
+    // path, or a branch's name.
+    for (entry, bad) in [
+        (0, "../../user"),
+        (0, "main"),
+        (3, "main"),
+        (3, "a1a1a1a1/x"),
+    ] {
+        let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+        feed.entries[entry].commits[0].sha = bad.to_owned();
+        let github = past_the_feed();
+        let answer = super::answer(&feed, &Rev::Sha(PAST.to_owned()), true, None, &[], &github);
+        assert_eq!(answer.code.as_deref(), Some("SH3023"), "{bad}: {answer:?}");
+        let error = answer.error.unwrap();
+        assert!(
+            error.contains(&format!("the feed's commit {bad} isn't a sha")),
+            "{error}"
+        );
+        assert!(answer.help.unwrap().contains("the feed is broken"));
+        assert!(github.asked.borrow().is_empty(), "{bad}");
+    }
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
     let github = past_the_feed();
-    let answer = super::answer(&feed, &Rev::Sha(PAST.to_owned()), true, None, &[], &github);
-    assert_eq!(answer.code.as_deref(), Some("SH3023"), "{answer:?}");
-    assert!(
-        answer
-            .error
-            .unwrap()
-            .contains("the feed's commit ../../user isn't a sha")
-    );
-    assert!(answer.help.unwrap().contains("the feed is broken"));
-    assert!(github.asked.borrow().is_empty());
     assert_eq!(
         relation(&feed, "main", "x/y", &github),
         Err(NoAnswer::BadFeed("x/y".to_owned()))

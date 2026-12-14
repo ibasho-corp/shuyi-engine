@@ -529,8 +529,10 @@ pub(crate) fn github_repo(repo: &str) -> Option<(&str, &str)> {
         .trim_end_matches('/');
     let path = path.strip_suffix(".git").unwrap_or(path);
     let (owner, name) = path.split_once('/')?;
+    // A part all of dots (`.`, `..`) is a path step, not a name: curl would
+    // walk it out of `repos/<owner>/<name>`.
     let fits = |part: &str| {
-        !part.is_empty()
+        !part.bytes().all(|b| b == b'.')
             && part
                 .bytes()
                 .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
@@ -615,6 +617,13 @@ fn outside(feed: &Feed, sha: &str, fetch: &dyn Fetch) -> Outside {
     let Some((newest, first)) = ends(feed) else {
         return Outside::Unknown(NoAnswer::Unreachable("the feed holds no commit".to_owned()));
     };
+    // The feed's own commits are shas, never a branch: `main` is only ever
+    // this function's own base.
+    for commit in [&newest.sha, &first.sha] {
+        if !is_sha(commit) {
+            return Outside::Unknown(NoAnswer::BadFeed(commit.clone()));
+        }
+    }
     match relation(feed, &newest.sha, sha, fetch) {
         // It descends from the newest; so does a branch's commit.
         Ok(Relation::Ahead { by }) => match relation(feed, "main", sha, fetch) {

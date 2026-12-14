@@ -84,7 +84,10 @@ addresses, so a workflow should send its own token.
    arguments (`curl_args`, which a test reads). The feed's own request
    carries none, even a feed given at `api.github.com`. A commit the
    feed names goes into a compare's URL only as a sha (7 to 40 hex
-   digits): any other is `SH3023`, saying the feed is broken.
+   digits; `main` is only ever the op's own base): any other is
+   `SH3023`, saying the feed is broken. The `repo`'s owner and name are
+   letters, digits, `-`, `_` and `.`, never a part of dots alone (`.`,
+   `..`), so the URL stays `repos/<owner>/<name>/compare/…`.
 4. **The feed's end, always said.** An answer with no `--to` carries the
    limit `the feed ends at <N's 12 digits>, <its day>`.
 5. **The workflow on `SH3022`.** The template's `engine-changes.yml`
