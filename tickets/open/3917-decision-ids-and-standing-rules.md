@@ -157,6 +157,7 @@ removed and added).
 ## Progress
 
 - Step 2 (migration) done first: 346 rules got ids and topics, 11 `Revised by:` and 29 `Narrowed by:`; the diff adds nothing else (checked by a script). Next: step 1, `decisions.rs`.
+- Steps 1, 3 (code) and 4 (lint): `decisions.rs` parses and lints, `adrs --write/--check/--untouched` cover `docs/standing-rules.md`, check-docs lints, the ticket lint fails an unknown id; tests pass. Bold leads that wrap now carry the id after them. Next: the workflow, the ADR, the skills and the map.
 
 ## Completion notes
 

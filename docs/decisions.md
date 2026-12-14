@@ -627,8 +627,8 @@ On graphics:
   So the graphics go through `wgpu` (MIT OR Apache-2.0), which covers all
   of those APIs, and our own 2D renderer sits on top of it. 3034 plans
   it.
-- `D-2026-10-19.16` (platform) **The window through winit; controllers and sound decided after
-  research.** Told that Bevy (the engine Nick names as the one to rival
+- **The window through winit; controllers and sound decided after
+  research.** `D-2026-10-19.16` (platform) Told that Bevy (the engine Nick names as the one to rival
   someday) uses winit for its window, wgpu for its graphics, gilrs for
   controllers and rodio for sound (checked on crates.io, Bevy 0.20,
   2026-10-19):
@@ -999,8 +999,8 @@ He then chose to have parked tickets written for the gaps.
 - **Voice chat is researched first, and shipping it is Nick's call.** `D-2026-10-22.4` (networking)
   2910 ends with a question to him on the duties it brings
   (moderation, minors, the stores' rules).
-- `D-2026-10-22.5` (features) **Ray and path tracing are an opt-in module for PCs and current
-  consoles.** It is behind a new `ray_tracing` capability (ADR-0012 §1,
+- **Ray and path tracing are an opt-in module for PCs and current
+  consoles.** `D-2026-10-22.5` (features) It is behind a new `ray_tracing` capability (ADR-0012 §1,
   3017) that the Playdate, the GBA and the DS never have, and is
   optional by default, so a game that turns it on still runs elsewhere
   with its usual look. 2911 researches light (3D and 2D) and sound.
@@ -2198,8 +2198,8 @@ support a toggle because SDL3 adds about 1.8 MB to a game:
 
 **Rules:**
 
-- `D-2026-11-24.11` (features) **A new dependency that a game doesn't strictly need, and that makes
-  a shipped game bigger, comes behind a toggle**: a cargo feature a game
+- **A new dependency that a game doesn't strictly need, and that makes
+  a shipped game bigger, comes behind a toggle** `D-2026-11-24.11` (features): a cargo feature a game
   can turn off.
 - **On or off by default is decided per case** `D-2026-11-24.12` (features) and said in the ticket
   or ADR that adds it; controllers are on by default (the entry above).
@@ -2510,8 +2510,8 @@ first. Nick:
 
 **Rules:**
 
-- `D-2026-11-28.7` (security) **A hole in our own crates gets a GitHub security advisory on this
-  repository, and nothing on RustSec.** `AGENTS.md` rule 12 stays as it
+- **A hole in our own crates gets a GitHub security advisory on this
+  repository, and nothing on RustSec.** `D-2026-11-28.7` (security) `AGENTS.md` rule 12 stays as it
   is, with no exception. Projects that check with `cargo audit` or
   `cargo deny` don't hear of it unless someone else files it.
 - **Until the engine has users and stars.** `D-2026-11-28.8` (security) Then this is asked again.
@@ -2606,8 +2606,8 @@ Asked how big the world is and where it runs, he answered:
 
 **Rules:**
 
-- `D-2026-11-28.13` (examples, licenses) **The example after trails is "delve", an original first-person
-  online dungeon world.**
+- **The example after trails is "delve", an original first-person
+  online dungeon world.** `D-2026-11-28.13` (examples, licenses)
   - It starts when trails is built fully: its first ticket waits for
     2791 (trails measured) and 2790 (trails online).
   - It is first person on a grid, drawn as pictures per slot (2743's
@@ -2633,8 +2633,8 @@ Asked how big the world is and where it runs, he answered:
   - Nick registers the two OAuth apps himself (free); agents never do.
   - This is not 1148's accounts (ratings, matchmaking): 2633 and 2634
     build the sign-in alone, and 1148 builds on them later.
-- `D-2026-11-28.15` (examples, networking) **Chat is free text, unfiltered, with mute and block, and no
-  reports.**
+- **Chat is free text, unfiltered, with mute and block, and no
+  reports.** `D-2026-11-28.15` (examples, networking)
   - Channels: the players near you, your party, the whole world, and a
     whisper to one character.
   - Messages are relayed, never stored on the server.
@@ -2833,8 +2833,8 @@ On vision-model or LLM playtesters that cost money per run:
   off until the developer picks a place.
 - **No telemetry of any kind, not even opt-in.** `D-2026-11-28.32` (scope) Nothing in the engine,
   its tools or its templates sends data anywhere on its own.
-- `D-2026-11-28.33` (tools) **`shuyi feedback` (3497) writes a local file, and only a person runs
-  it:** it refuses without a terminal, under an agent's environment, and
+- **`shuyi feedback` (3497) writes a local file, and only a person runs
+  it:** `D-2026-11-28.33` (tools) it refuses without a terminal, under an agent's environment, and
   without a typed word; the skills tell agents never to run it.
 
 ### The benchmark publishes every row
@@ -3160,8 +3160,8 @@ answer, and he was told so.
 - **Animation clips and animated tiles are in 1.0,** `D-2026-12-01.5` (releases, features, game) because the game
   will need them: 2231 and 2359, tier 0. The sheet importers (1123),
   Tiled and LDtk (2274, 1124) and particles (2103) stay tier 2.
-- `D-2026-12-01.6` (releases, scope) **1.0 is for turn-based and grid games drawn as pixel art, and says
-  so.** 2843's README and the book say that real time (free movement,
+- **1.0 is for turn-based and grid games drawn as pixel art, and says
+  so.** `D-2026-12-01.6` (releases, scope) 2843's README and the book say that real time (free movement,
   collision, cameras) and smooth 2D come in later releases. Online
   real-time play (2604, 2605) is not in 1.0.
 - **Tier 2, after 1.0, unchanged:** `D-2026-12-01.7` (releases, features) 3237 (effects on today's renderer),
@@ -3246,8 +3246,8 @@ license carries a rider. So Shuyi's channel is a part of the journal
 
 **Rules:**
 
-- `D-2026-12-02.1` (crew) **The studio's layers serve the engine's own tickets too, where they
-  fit.** Games stay first: Visions of Shuyi is the first test, and where
+- **The studio's layers serve the engine's own tickets too, where they
+  fit.** `D-2026-12-02.1` (crew) Games stay first: Visions of Shuyi is the first test, and where
   a game's need and the engine's pull apart, the game's wins. Which
   layer fits the engine is technical, the agent's to say:
   - already for both: the planner, the live state, landing, `status`
@@ -3565,8 +3565,8 @@ Later in the same session, Nick:
 
 **Rules:**
 
-- `D-2026-12-03.7` (crew, process) **A ticket that needs the user is asked as soon as it is ready and
-  gets a session of its own.** Its question goes to the user as
+- **A ticket that needs the user is asked as soon as it is ready and
+  gets a session of its own.** `D-2026-12-03.7` (crew, process) Its question goes to the user as
   written, as 3732 asks it, in the first cohort for a ticket with no
   blocker, within 3732's limit of three questions at a time. The
   session, as soon as the cap gives it a slot, prepares what the user
@@ -3732,8 +3732,8 @@ touches, Nick answered: "go ahead".
   orchestrator and the studio's mod leave the engine*) already makes
   them MIT OR Apache-2.0, public and free. Anything else that touches
   money stays Nick's to decide (the `ask-nick` skill).
-- `D-2026-12-08.2` (crew, parking) **The mod is the starting point; a native app is the aim, if billing
-  allows.** Shuyi Studio stays a mod of the harness at tier 2 (3721),
+- **The mod is the starting point; a native app is the aim, if billing
+  allows.** `D-2026-12-08.2` (crew, parking) Shuyi Studio stays a mod of the harness at tier 2 (3721),
   and the app stays parked at tier 3 (3718). When 3718 is unparked, its
   research first settles whether an app can run on the user's own
   subscription under the vendors' terms on the day; if it can't, the

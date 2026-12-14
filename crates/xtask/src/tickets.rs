@@ -49,7 +49,7 @@
 //! adr-index bot writes them on `main` after each merge, and a PR leaves
 //! them as its base has them (ticket 3906, `roadmap_guard`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -433,6 +433,10 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
     }
 
     report.errors.extend(check_mirrors(&tickets));
+    match crate::decisions::known_ids(repo_root) {
+        Ok(known) => report.errors.extend(check_decision_ids(&tickets, &known)),
+        Err(e) => report.errors.push(e),
+    }
     report.errors.extend(footprint::lint(repo_root, &tickets));
     let unestimated = fs::read_to_string(repo_root.join(size::UNESTIMATED))
         .map_or_default(|text| size::unestimated_ids(&text));
@@ -1018,6 +1022,25 @@ fn check_mirrors(tickets: &[Ticket]) -> Vec<String> {
                         ticket.display_path, clause.line, clause.text
                     ));
                 }
+            }
+        }
+    }
+    errors
+}
+
+/// Each `D-YYYY-MM-DD.N` a ticket names that `docs/decisions.md` doesn't
+/// hold (ticket 3917): a decision is cited by an id it has.
+fn check_decision_ids(tickets: &[Ticket], known: &BTreeSet<String>) -> Vec<String> {
+    let mut errors = Vec::new();
+    for ticket in tickets {
+        for (line, id) in crate::decisions::id_refs(&ticket.fields.body) {
+            if !known.contains(&id) {
+                errors.push(format!(
+                    "{}:{}: names {id}, which {} doesn't hold; cite a rule by its id there",
+                    ticket.display_path,
+                    ticket.fields.body_line + line - 1,
+                    crate::decisions::DECISIONS
+                ));
             }
         }
     }
@@ -2523,6 +2546,28 @@ README.md
             let errors = check_blocked_with_done_blockers(&tickets, &open_or_unknown);
             assert!(errors.is_empty(), "{errors:?}");
         }
+    }
+
+    // -- decision ids (ticket 3917) --
+
+    #[test]
+    fn a_decision_id_the_decisions_hold_passes_and_an_unknown_one_fails() {
+        let mut t = ticket("2106", Folder::Open, "todo", &[]);
+        t.fields.body = "# 2106 — X\n\nPer `D-2026-10-14.2` and D-2026-10-14.9.\n\nNot an id: \
+                         CD-2026-10-14.2, D-2026-10-14, D-YYYY-MM-DD.N.\n"
+            .to_owned();
+        t.fields.body_line = 7;
+        let known: BTreeSet<String> = ["D-2026-10-14.2".to_owned()].into();
+        let errors = check_decision_ids(std::slice::from_ref(&t), &known);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with("tickets/open/2106-x.md:9: names D-2026-10-14.9"),
+            "{errors:?}"
+        );
+        let both: BTreeSet<String> = ["D-2026-10-14.2", "D-2026-10-14.9"]
+            .map(str::to_owned)
+            .into();
+        assert!(check_decision_ids(&[t], &both).is_empty());
     }
 
     // -- follow-ups promised in prose --
