@@ -253,14 +253,17 @@ continues to use the capability in tickets/README.md.
        run's folder is deleted except `eval-run.json`, which then says
        only that the run was withheld and in which file the key was
        found: its path, never the value. Last, once the search has
-       finished, it builds the upload folder `$RUNNER_TEMP/upload/<run>`
-       and copies into it what step 6 of the job uploads. That folder
-       is outside the run's folder, made only now, when the agent's
-       process group is gone (step 5), with a create that fails if it
-       exists: one there already (an agent that made it, or a run before
-       it) withholds the run, as a found key does. So the agent can't
-       write or forge what is uploaded, and a run stopped before its
-       search finished has no upload folder;
+       finished, it copies what step 6 of the job uploads into a staging
+       folder, `$RUNNER_TEMP/staging/<run>`, then renames it, whole, to
+       `$RUNNER_TEMP/upload/<run>` (one rename on one filesystem, so the
+       upload sees the run complete or not at all; a copy that fails
+       leaves only the staging folder, which nothing uploads). Both are
+       outside the run's folder and made only now, when the agent's
+       process group is gone (step 5), with a create that fails if
+       either exists: one there already (an agent that made it, or a
+       run before it) withholds the run, as a found key does. So the
+       agent can't write or forge what is uploaded, and a run stopped
+       before its search finished has nothing in `upload/`;
   - each agent is one small adapter type: its command line and how its
     stream reads. This ticket writes the first adapter Nick chooses; the Claude Code details above are an example.
 - **`cargo xtask eval-record <results.json> --planned <matrix>
@@ -446,8 +449,10 @@ so in the PR.
   writes `PROBLEMS.md`, `NOTES.md` and a nested `docs/NOTES.txt` (all
   moved out and deleted before the upload, its kinds kept); one whose
   stream has no `result` event (`stopped_before_result`); a run stopped
-  before its key search leaves no upload folder; an agent that makes
-  `$RUNNER_TEMP/upload/<run>` itself gets its run withheld.
+  before its key search leaves no upload folder; a copy that fails part
+  way leaves nothing in `upload/`; an agent that makes
+  `$RUNNER_TEMP/upload/<run>` or `staging/<run>` itself gets its run
+  withheld.
 - Integration (`crates/xtask/tests/cli.rs`): `eval-run` with
   `GITHUB_ACTIONS` removed from the child's environment exits 2; the
   workflow read as YAML.

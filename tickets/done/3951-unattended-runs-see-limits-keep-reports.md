@@ -167,8 +167,9 @@ Deviations:
 - 2525's `finalized` marker became an upload folder outside the run's,
   made only after the agent's process group is gone and the key search
   finished, with a create that fails if it exists: a marker in the run's
-  folder was one the agent could write too. (CodeRabbit on #959, three
-  comments.)
+  folder was one the agent could write too. It is filled in a staging
+  folder and renamed into place whole, so a copy that fails part way
+  uploads nothing. (CodeRabbit on #959, four comments.)
 
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.
