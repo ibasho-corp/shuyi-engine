@@ -235,6 +235,7 @@ Behaviour: shuyi-cli: `shuyi new` writes a shorter `AGENTS.md` (the checks befor
 
 Coordinated: 3791 (3791 owns the form of every skill description and keeps what 3792 changes in `shuyi-gates`' and `shuyi-worktrees`'; whoever lands second merges the hunks)
 Coordinated: 3795 (both edit `tools-for-agents.md`, in different paragraphs; whoever lands second keeps both)
+Coordinated: 3794 (both edit `tools-for-agents.md`, in different paragraphs; whoever lands second keeps both)
 Coordinated: 3781 (both change `plans.golden`; whoever lands second re-blesses it)
 Coordinated: 3796 (`shuyi-new-game`'s pin bullet keeps 3792's closing clause and gains 3796's `SH3022` sentences; whoever lands second merges them, drops the template `AGENTS.md` sentence and re-blesses `plans.golden`)
 
