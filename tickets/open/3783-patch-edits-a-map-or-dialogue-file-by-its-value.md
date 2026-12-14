@@ -15,12 +15,12 @@ completed:
 
 ## Context
 
-Split off 3773 at its *Either order with 2273* line: 3773 shipped
-`shuyi patch` (`crates/cli/src/contract/patch.rs`) for RON files, and
-2273 wasn't done, so a `.map` or `.dlg` file is refused there as not RON
-(`SH3004`). This ticket is that part, once 2273 has written
-`MapText::write_back` and 3822 `dialogue::write_scene` (and
-`remove_scene`): 2273 split its `.dlg` half off as 3822.
+Split off 3773, which shipped `shuyi patch`
+(`crates/cli/src/contract/patch.rs`) for RON files before the map and
+dialogue writers existed, so a `.map` or `.dlg` file is refused there as
+not RON (`SH3004`). This ticket is that part. 2273 (done) wrote
+`MapText::write_back`; its `.dlg` half was split off as 3822, which
+writes `dialogue::write_scene` and `remove_scene`.
 
 A `.map` file is a RON header, a `---` line and a grid; a `.dlg` file is
 scenes, `#` comments and continued lines. Neither is one RON text, so the
