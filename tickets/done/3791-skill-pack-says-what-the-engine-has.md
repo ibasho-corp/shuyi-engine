@@ -192,6 +192,7 @@ Book: none, the additions are `check-skills`' own types, which no book
 chapter teaches; the form of a description is in `skills/README.md`.
 
 Coordinated: 3792 (both edit the `shuyi-gates`, `shuyi-worktrees`, `shuyi-input`, `shuyi-new-game` and `shuyi-cinematic` skills; 3791 owns every description's form and changes only line 3, and 3792 rewrites the gates and worktrees descriptions' meaning within that form along with their bodies; whoever lands second merges the hunks and re-blesses `plans.golden`)
+Coordinated: 3794 (both edit `shuyi-test` and `shuyi-debug-replay`; 3791 changes their description line and one paragraph of `shuyi-test`'s step 1, lands first, and 3794 keeps the description form; whoever lands second merges the hunks)
 Coordinated: no overlap with 3822, 3795, 3823, 3946, 3796, 3781
 
 Nick input: none
