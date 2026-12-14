@@ -36,8 +36,9 @@ reference file gives (the table below), only:
 - for a Rust bump (the `bump-rust` skill): the full run, on the GNU
   host, as CI's Windows leg builds with MSVC.
 
-The wasm32 golden run and the API check are CI's `determinism` and `api`
-jobs, on every code PR: they are read after the push, not run before it
+The wasm32 golden run is CI's `determinism` job, on every code PR, and
+the API check its `api` job, on every PR that changes a crate (the
+`crates` filter): each is read after the push, not run before it
 (ticket 3946).
 
 Never weaken a gate to pass it, here or in CI.
