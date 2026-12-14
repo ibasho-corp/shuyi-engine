@@ -121,7 +121,10 @@ None.
   with 4 digits; the kind `ticket-NN` from its first two digits, or
   `adr`). A refusal, a number in no block, or a commit with no `Owner:`
   line is a warning on stderr. An old ref is deleted only once its
-  number is on `origin/main`'s tree.
+  number is on `origin/main`'s tree. `--dry-run` changes nothing in
+  either namespace (no carry-over, no `id reserve`, no ref made or
+  deleted): it runs `id new … --dry-run` and skips each candidate an
+  old ref holds, one absent from Crew's namespace included.
 - **One lock while old branches allocate.** Branches cut before this
   lands run the old `next-id`, which reads only `refs/shuyi/ids/` (and
   `main` and the open PRs), until they merge `main`. So every number is
@@ -163,7 +166,13 @@ None.
   and delete `tickets/reserved.rs` and `refs`. Its Context says how to
   tell that old branches stopped (every open PR's head contains this
   ticket's merge commit: `gh pr list --json headRefOid` and `git
-  merge-base --is-ancestor`), and carries the two clauses below:
+  merge-base --is-ancestor`; so does every branch on `origin`, with a
+  PR or not). A branch no check can see (never pushed) may still
+  reserve with the old allocator after that, so the follow-up's guard
+  must fail a new ticket or ADR whose number is reserved only under
+  `refs/shuyi/ids/`, saying to merge `main` and run `cargo xtask
+  next-id reserve` (a test): such a branch migrates before it lands. It
+  carries the two clauses below:
   - **Either order with 3963:** if 3963 is done, `refs` is
     `crates/xtask/src/refs.rs`: delete it and its tests. If not, delete
     `crates/cli/src/refs.rs` and `crates/cli/src/refs/`, with a
@@ -243,7 +252,9 @@ so.
 
 - [ ] `cargo xtask next-id ticket 39 --dry-run` and `next-id adr
       --dry-run` print one id a line on stdout, as
-      `docs/ticket-commands.md` says, from Shuyi Crew's `id new`.
+      `docs/ticket-commands.md` says, from Shuyi Crew's `id new`. They
+      leave every ref on `origin`, old and new, as it was, and skip a
+      number an old ref holds that Crew's namespace lacks (a test).
 - [ ] `next-id ticket 39` reserves `refs/shuyi-crew/ids/ticket-39/<n>`
       and `refs/shuyi/ids/ticket/<n>` on `origin`, and `next-id reserve
       ticket <n>` reserves one chosen by hand the same way.

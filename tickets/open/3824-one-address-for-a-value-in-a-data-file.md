@@ -105,6 +105,14 @@ None.
   the edit is `Edit::replace` at `path` + `name` (`key`), with a last
   segment `Some` when its value is a `Some(…)`: that segment names the
   `Some` itself (the module doc, *Pointers*).
+  `set_entry` and `remove_entry` keep choosing the entry by `map_at`'s
+  match (its key text equal to `key`'s), where a pointer segment
+  chooses otherwise: a segment `r#k` names a string key `"r#k"` first
+  (`pointer.rs`, `map_slot`, 403–439), so in `{r#true: Some(5),
+  "r#true": Some(9)}` the edit for key `r#true` must change the raw
+  key's entry, and with only `"r#true"` there `set_entry` adds an
+  `r#true` entry and `remove_entry` gives `NoEntry`, as today; a test
+  of each.
   Their own parsing and splicing go. Where `apply` writes a different
   text than the function did, the function's existing tests decide: the
   pointer is built so they pass unchanged, or the difference is a

@@ -147,7 +147,10 @@ None.
     a quarter past 3369's cold median after its fix (1,621 ms, so 2,030
     ms); the music's clock not ahead of what was heard, 3369's *Clock
     ahead of heard* (the most a `step` line's `secs`, `music_playing`'s,
-    exceeds the time since the recording's first onset), within a limit
+    exceeds the time since its own track was first heard: the first
+    onset in the recording at or after that track's `Music` step, not
+    the recording's first, which is the loop's; `secs` restarts with
+    each track, `player.rs` 784–806), within a limit
     set a quarter past the worst 3369 measured after its fix (11 ms, so
     14 ms). That one catches 3369's bug, whose clock ran 701 to 780 ms
     ahead cold (`tickets/done/3369-first-sound-late-after-a-quiet-spell.md`,

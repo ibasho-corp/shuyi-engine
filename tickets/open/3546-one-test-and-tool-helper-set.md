@@ -176,7 +176,10 @@ None.
     its `crates/xtask/src/git.rs` takes them.
   - One `gh` runner in xtask, `crates/xtask/src/gh.rs`: `gh(runner,
     dir, args)` over `api::Runner`, for `game_green::gh_api`,
-    `ci_jobs::gh`, `ids::gh_open_prs` and `tickets::gh_listing`.
+    `ci_jobs::gh`, `ids::gh_open_prs`, `tickets::gh_listing`,
+    `pr_title::pr_head`, `conflict_report::gh` and
+    `conflict_report::replay::gh_force_pushes` (each keeps its own
+    error text, and `pr_head` its `None` when `gh` can't say).
   - **One reader of the open PRs:** `ids::gh_open_prs` takes a
     `Runner` and a repository. `tickets peers` reads, for each
     repository it lists (this one and each `shuyi.peers.repository`),
@@ -247,7 +250,8 @@ Keep the scratch folders and argv here.
    delete the two `toml_string`s. Add `ticket_ids` and `ticket_file` to
    `tickets.rs` and point the three readers at them.
 7. The window's copies: xtask's `gh.rs`, then `game_green`, `ci_jobs`,
-   `ids` and `gh_listing` on it. `gh_open_prs` takes a `Runner`. Then
+   `ids`, `gh_listing`, `pr_title`, `conflict_report` and its `replay`
+   on it. `gh_open_prs` takes a `Runner`. Then
    `peers.rs` reads the open PRs through it and each other PR its
    sessions name one by one, and `repo_of` is renamed in `pr_size.rs`.
 
@@ -273,8 +277,10 @@ Keep the scratch folders and argv here.
       `guides.rs` (tests).
 - [ ] `grep -rn "fn ticket_ids\|fn done_ticket" crates/xtask/src` finds
       only `tickets.rs`'s.
-- [ ] `rg -n 'Command::new\("gh"\)' crates/xtask/src` finds only
-      `crates/xtask/src/gh.rs`'s: the one `gh` call of xtask's runs.
+- [ ] `rg -n 'Command::new\("gh"\)' crates/xtask/src` finds nothing,
+      and `rg -n '\.run\w*\([^)]*"gh"' crates/xtask/src` finds only
+      `crates/xtask/src/gh.rs`'s `runner.run(dir, "gh", …)`: the one
+      `gh` call of xtask's runs.
       `rg -n "state=all|--paginate" crates/xtask/src/tickets/peers.rs`
       finds nothing, and the peers tests give the same answers.
 - [ ] `rg -n "fn repo_of" crates/xtask/src` finds one definition.

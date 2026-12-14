@@ -74,7 +74,7 @@ follow-ups) and 3952. Nick: "only follow ups of the cohort already
 there can automatically join as blockers otherwise its my (Nick's)
 decision". So the second reason is wider than a split: **a follow-up**
 of a listed ticket, which that ticket names on its `Follow-ups:` line
-or in a paragraph that says `split` or `moved to` (or, found after that
+or as its own split or `moved to` it (or, found after that
 ticket was done, which names it in its own Context). 3289 and 3591, which
 the readings below found to be follow-ups and not splits, pass with it.
 
@@ -154,8 +154,9 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
     The lines of that sentence were written by Nick's decision (step 5);
   - `release: follow-up of NNNN`: NNNN was already in 2005's
     `blocked_by` (open or done) on the PR's base, and NNNN's ticket
-    names this id on its `Follow-ups:` line, or in a paragraph or list
-    item that also says `split` or `moved to` (Nick, 2026-12-14). A
+    names this id on its `Follow-ups:` line, right after `moved to`, or
+    in a paragraph or list item on NNNN's own split (Nick,
+    2026-12-14; step 4 says which). A
     follow-up found after NNNN was done, which NNNN's notes can't name
     (3960 of 2010), passes instead when its own Context says `follow-up
     of NNNN`. The base rule keeps two new tickets from vouching for
@@ -234,9 +235,13 @@ Context's #817 case stays open until the new ticket lands.
    (`tickets.rs:954`), not a new one.
 4. **The follow-up check.** `names_follow_up(text, id) -> bool`: true
    when `id` is a whole word on the file's `Follow-ups:` line (the
-   completion notes' line the ticket lint already reads), or in one of
-   the paragraphs and list items of the file (split at blank lines and at
-   `- ` items) where either `split` or `moved to` appears. Read NNNN's
+   completion notes' line the ticket lint already reads), right after
+   `moved to` (`(not done: moved to 3723`), or in one of the paragraphs
+   and list items of the file (split at blank lines and at `- ` items)
+   that says `split` and names no other ticket as a split's parent
+   (`split from NNNN`, `split off NNNN`). The word must describe the id
+   itself: 2099's notes put 3583 and 3563 in the item that says "3723
+   (split from 3467", so neither passes as a follow-up of 2099. Read NNNN's
    file from `open/` or `done/`. Before reading it, refuse a follow-up
    whose NNNN is the ticket's own id: a ticket's own heading ("# 3999 —
    split work") would otherwise pass as its own parent. When NNNN is
@@ -301,6 +306,8 @@ Context's #817 case stays open until the new ticket lands.
 - [ ] `release: follow-up of 3556` passes on 3901 (3556's notes name it
       in the paragraph that says "split"), `follow-up of 3282` passes on
       3289 (`Follow-ups: 3289`), and `follow-up of 3933` passes on 3934.
+      `follow-up of 2099` fails on 3583 and 3563, which share a list
+      item with "3723 (split from 3467" but weren't split by 2099.
 - [ ] `release: follow-up of 2010` passes on 3960, whose Context says
       `follow-up of 2010` though 2010 (done) doesn't name it; the same
       Context line fails when the parent is open and doesn't name it.
@@ -340,7 +347,8 @@ Context's #817 case stays open until the new ticket lands.
   over two lines, "waits for it", and an id mentioned outside the
   sentence; `names_follow_up` on a split paragraph, a `moved to`
   criterion, a `Follow-ups:` line, an id named only in prose that says
-  neither (fails), and an id that is only part of a word (fails).
+  neither (fails), an id in an item that says `split from` another
+  ticket (fails), and an id that is only part of a word (fails).
 - Unit (`check_reasons`): each of the five errors from a small set of
   fake tickets, with a fake blame (its line, its commit and its
   summary) and no real git; a passing set gives no error. A wrapped

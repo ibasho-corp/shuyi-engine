@@ -138,10 +138,14 @@ into a new ticket, keeping the removed lines as breaks matched by crate.
 1. **An item's path.**
    - From a removed listing line: for an `impl … for <Type>` line, the
      `<Type>` path. Otherwise, the first path that starts with the
-     crate's lib name (`-` turned to `_`), up to `(`, `<`, a space or
-     a lone `:` (a field line's `name: Type`), never a `::`: the path of
+     crate's lib name (`-` turned to `_`), up to `(`, `<`, a space, a
+     `!` (a macro's) or a lone `:` (a field line's `name: Type`), never
+     a `::`: the path of
      `pub fn shuyi_assets::audio::MusicSwitch::new(…)` is
-     `audio::MusicSwitch::new`.
+     `audio::MusicSwitch::new`, and of `pub macro shuyi::files!` is
+     `files`, so `Breaking: shuyi: files: …` names it (a test with that
+     line, as `listed_path`'s cases in `crates/xtask/src/api_text/tests.rs`
+     have it).
    - From a semver item such as `method shuyi_core::Foo::bar`: the first
      token that starts with the crate's lib name and `::`, with
      `without_file` already applied (the shapes are in `failures`' tests

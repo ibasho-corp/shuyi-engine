@@ -130,7 +130,11 @@ None.
   - a file embedded only by `crates/xtask` (`DEVELOPMENT`).
 
   The pass reads with `read_text`, which reads past a binary file as
-  it does today. Each line `lines_naming` finds is an error:
+  it does today. Of a text-only table's `.rs` file it reads what is
+  embedded, not the file: each source line's `example_text` (which
+  reads line by line, `src/contract/docs/example_text.rs`), so a
+  private function's `// shuyi crew` comment passes and a match keeps
+  its source line. Each line `lines_naming` finds is an error:
   `<file>:<line>: names Shuyi Crew or Shuyi Studio, and <how> puts it
   in what the engine ships: using the engine never requires them
   (ADR-0214)`. `<how>` is `` `shuyi` embeds it (table `learn`,

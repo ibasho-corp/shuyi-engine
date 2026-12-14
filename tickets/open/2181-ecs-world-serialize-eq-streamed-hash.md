@@ -119,8 +119,13 @@ None.
   the two serde forms are equal byte for byte, with at most one buffer
   of one form's bytes. The form is the one `state_hash` reads plus the
   names it skips (each struct field's and each variant's,
-  `hash.rs` 240–311 and 399–408), so a type that writes field `a` or
-  field `b` with one value, which dump apart, is never equal. `World`'s
+  `hash.rs` 240–311 and 399–408) and the kinds it writes alike that the
+  dump keeps apart: a sequence (`[…]`) from a tuple (`(…)`), both
+  `tag::SEQ` (`hash.rs` 269–275), and a newtype struct from its value.
+  So a type that writes field `a` or field `b` with one value, or a
+  custom `Serialize` that writes one state as a sequence and another as
+  a tuple, which dump apart, is never equal; `state_hash` and its
+  pinned output stay as they are. `World`'s
   `eq` is it, with a failure as part of the form: two worlds whose forms
   agree up to a value that refuses to serialize, and refuse there with
   the same message, are equal; one that refuses where the other doesn't
