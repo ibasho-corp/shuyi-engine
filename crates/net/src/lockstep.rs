@@ -56,7 +56,7 @@ pub use wire::WireError;
 
 /// The version of lockstep's messages: peers of other versions refuse
 /// each other.
-pub const PROTOCOL: u16 = 1;
+pub const PROTOCOL: u16 = 2;
 
 /// A player's place in a match, from 0: each peer holds one, and the game
 /// says which one may play the next command.
@@ -306,7 +306,8 @@ impl<C> Played<C> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Unplayable {
-    /// The command doesn't encode (its `Serialize` refused).
+    /// The command doesn't encode (its `Serialize` refused, or it holds
+    /// what lockstep's form doesn't), or its bytes don't decode again.
     Unencodable(WireError),
     /// Its message would be longer than the transport carries, or than
     /// [`MAX_TURN`].

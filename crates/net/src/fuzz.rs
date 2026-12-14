@@ -13,13 +13,15 @@ use crate::lockstep::{Hello, LockstepSession, Seat, Setup};
 use crate::{Channel, MemoryNetwork, Transport};
 
 /// A command with more shapes than tic-tac-toe's square: a struct
-/// variant, a tuple, a list, text, an option and a unit.
+/// variant, a tuple, a list, text, an option, a unit, and itself inside
+/// itself, as deep as the bytes say (to the form's limit of 128 levels).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 enum Sample {
     Move { to: (i32, i32), path: Vec<u8> },
     Say(String),
     Pick(Option<u16>),
     Pass,
+    Nest(Box<Sample>),
 }
 
 /// What one go at an input gave.
@@ -168,7 +170,19 @@ mod tests {
             (false, true)
         );
         assert!(!messages(b"\x00\xff garbage"));
-        let deep = format!("{}{}", "Hello(".repeat(200), ")".repeat(200));
-        assert!(!messages(deep.as_bytes()));
+        // A sample nested 125 times: 126 variants, a level each, with the
+        // message's and the played's, 128, the most; one more is too deep.
+        let nest = |levels| {
+            let command = (0..levels).fold(Sample::Pass, |inner, _| Sample::Nest(Box::new(inner)));
+            Message::Turn {
+                turn: 1,
+                played: Played::new(Seat(0), command, StateHash(0)),
+            }
+        };
+        let deepest = nest(125).encode().unwrap_or_default();
+        assert_eq!(once(&deepest).decoded, (false, true));
+        assert!(nest(126).encode().is_err());
+        let deep = [&deepest[..9], &[4, 0, 0, 0], &deepest[9..]].concat();
+        assert!(!messages(&deep));
     }
 }
