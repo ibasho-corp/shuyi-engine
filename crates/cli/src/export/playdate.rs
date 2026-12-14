@@ -851,13 +851,6 @@ impl Exporter for PlaydateExporter {
             .collect()
     }
 
-    /// None: its builds hand Cargo their own flags (the Simulator's link of
-    /// the SDK), and keep none of the configuration's, so its check of
-    /// features resolves without them too.
-    fn lld_flags(&self, _cx: &ExportCx, _triple: &str) -> Vec<String> {
-        Vec::new()
-    }
-
     fn rustflags(&self, triple: &str) -> &'static [&'static str] {
         rustflags(triple)
     }

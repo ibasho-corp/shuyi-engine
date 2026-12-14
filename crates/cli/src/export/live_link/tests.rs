@@ -823,16 +823,25 @@ fn a_release_resolution_keeps_the_lld_flags_before_the_exporters() {
     // Playdate's builds keep none of the configuration's flags, so its
     // check resolves without them, as its builds do.
     // A release of Hello, Grid, whose configuration (the engine's)
-    // selects lld: the Windows build keeps the flags; Playdate's keep none.
+    // selects lld: the Windows build, through `ExportCx::build`, keeps the
+    // flags (unless this process's environment names the linker); Playdate's
+    // and the web's, which hand Cargo their own, keep none.
     let mut cx = crate::export::tests::cx("lld-flags", "windows");
     cx.release = true;
     let windows = desktop::WINDOWS.lld_flags(&cx, playdate::SIMULATOR);
-    assert!(
-        windows.iter().any(|f| f.contains(paths::LLD)),
-        "{windows:?}"
-    );
+    assert_eq!(windows, cx.lld_flags(playdate::SIMULATOR));
+    if !paths::linker_overridden(playdate::SIMULATOR) {
+        assert!(
+            windows.iter().any(|f| f.contains(paths::LLD)),
+            "{windows:?}"
+        );
+    }
     assert_eq!(
         playdate::PLAYDATE.lld_flags(&cx, playdate::SIMULATOR),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        web::WEB.lld_flags(&cx, "wasm32-unknown-unknown"),
         Vec::<String>::new()
     );
     // A debug build hands Cargo nothing: it reads the configuration itself.

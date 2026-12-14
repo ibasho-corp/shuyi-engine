@@ -175,7 +175,7 @@ fn steps<'a>(code: &[&'a str]) -> (Vec<&'a str>, Vec<Vec<&'a str>>) {
         }
         let depth = line.len() - trimmed.len();
         if !in_steps {
-            if trimmed == "steps:" {
+            if trimmed.trim_end() == "steps:" {
                 in_steps = true;
                 keys = Some(depth);
             } else {
@@ -183,7 +183,7 @@ fn steps<'a>(code: &[&'a str]) -> (Vec<&'a str>, Vec<Vec<&'a str>>) {
             }
             continue;
         }
-        let is_item = trimmed.starts_with("- ");
+        let is_item = trimmed.starts_with("- ") || trimmed.trim_end() == "-";
         if !is_item && keys.is_some_and(|k| depth <= k) {
             // A key of the job after its steps.
             in_steps = false;
@@ -341,6 +341,11 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
              RUSTFLAGS: -C link-arg=-fuse-ld=lld\n",
         );
         assert_eq!(check(CONFIG, &workflow(&own_step)), Vec::<String>::new());
+        // `steps:` with spaces after it, and a step opened by a bare `-`.
+        let spaced = job.replace("    steps:\n", "    steps:   \n");
+        assert_eq!(check(CONFIG, &workflow(&spaced)).len(), 1);
+        let bare = job.replace("    steps:\n", "    steps:\n    -\n      run: echo prep\n");
+        assert_eq!(check(CONFIG, &workflow(&bare)).len(), 1, "{bare}");
         // A job's `env` written after its steps is still the job's.
         let after = fixed.replace("    runs-on: windows-latest\n", "")
             + "    env:\n      RUSTFLAGS: -D warnings\n    runs-on: windows-latest\n";

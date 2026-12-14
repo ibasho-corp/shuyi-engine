@@ -172,8 +172,12 @@ What was done:
   notices resolve the build with the same flags (`ExportCx::lld_flags`,
   through `live_link::encoded_flags` and the new `Exporter::lld_flags`), so
   the three see one dependency graph: a `--cfg` in the configuration's list
-  chooses the same dependencies for each. The Playdate exporter's builds
-  keep none of them, and its check resolves without them, as before. Tests beside
+  chooses the same dependencies for each. `Exporter::lld_flags` keeps none
+  by default; the desktop exporter, whose builds run `ExportCx::build`,
+  answers the configuration's, and the Playdate and web exporters, which
+  hand Cargo their own flags, keep none, as before. When the environment
+  names the target's linker (`CARGO_TARGET_<TRIPLE>_LINKER`), the
+  configuration's gcc flags are kept by nothing. Tests beside
   `the_flags_go_after_the_ones_already_set_and_never_replace_them`: one
   that selects lld, one without it (the template's config among them).
 - `shuyi doctor`: a check `lld`, after `msys2-gcc`, on a windows-gnu host

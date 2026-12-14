@@ -157,6 +157,22 @@ pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Cargo's variable naming the linker for `triple`:
+/// `CARGO_TARGET_<TRIPLE>_LINKER`, the triple in capitals with `_` for `-`.
+pub fn linker_var(triple: &str) -> String {
+    format!(
+        "CARGO_TARGET_{}_LINKER",
+        triple.to_ascii_uppercase().replace(['-', '.'], "_")
+    )
+}
+
+/// Whether this process's environment names the linker for `triple`
+/// ([`linker_var`]), which wins over a configuration's `linker`: the
+/// configuration's gcc flags are then not that linker's.
+pub fn linker_overridden(triple: &str) -> bool {
+    std::env::var_os(linker_var(triple)).is_some_and(|value| !value.is_empty())
+}
+
 /// The value of [`ENCODED`] for a build with `remaps`: the flags already
 /// in `encoded` (that variable), else those in `plain` (`RUSTFLAGS`, split
 /// on white space), then `lld` (a configuration's `rustflags` that select
@@ -413,6 +429,10 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         assert_eq!(
             remapped_flags(Some("-Clinker=ld.lld.exe".into()), None, &lld, &[]),
             "-Clinker=ld.lld.exe"
+        );
+        assert_eq!(
+            linker_var("x86_64-pc-windows-gnu"),
+            "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
         );
         // `link-arg=` names no linker.
         assert!(!chooses_linker("link-arg=-s") && chooses_linker("linker=x"));

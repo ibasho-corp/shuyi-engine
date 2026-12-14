@@ -142,10 +142,12 @@ pub trait Exporter: Sync {
 
     /// The flags of the project's configuration that its build for `triple`
     /// keeps, which its check of features resolves with too: by default
-    /// those that select lld ([`ExportCx::lld_flags`]), as
-    /// [`ExportCx::build`] keeps them.
+    /// none, as a build that hands Cargo its own flags keeps none. An
+    /// exporter that builds with [`ExportCx::build`], which keeps those that
+    /// select lld, answers [`ExportCx::lld_flags`].
     fn lld_flags(&self, cx: &ExportCx, triple: &str) -> Vec<String> {
-        cx.lld_flags(triple)
+        let _ = (cx, triple);
+        Vec::new()
     }
 
     /// Whether `shuyi.ron`'s `export` part applies to it.
@@ -705,8 +707,11 @@ impl ExportCx {
     /// of debug and edition features and its notices all keep them, so the
     /// three see one dependency graph. None in a debug build, where Cargo
     /// reads the configuration itself.
+    /// None either when the environment names the target's linker
+    /// ([`paths::linker_overridden`]): the flags are gcc's, and the linker
+    /// named may be lld itself, which refuses them.
     pub fn lld_flags(&self, triple: &str) -> Vec<String> {
-        if self.release {
+        if self.release && !paths::linker_overridden(triple) {
             paths::lld_flags(&self.root, triple)
         } else {
             Vec::new()
