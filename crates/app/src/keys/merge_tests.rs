@@ -1,5 +1,5 @@
 //! The merge of a frame's replayed events, on native and as the web's
-//! bundle orders them (ticket 2421).
+//! bundle orders them.
 
 use std::cell::RefCell;
 use std::rc::Rc;

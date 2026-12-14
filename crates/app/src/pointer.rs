@@ -226,7 +226,7 @@ impl PointerReader {
     /// (the button is up and no release came).
     ///
     /// The frame's sets alone, which the tests read: the backend takes the
-    /// buttons in the order they happened (`crate::keys::merge`, 2421), through
+    /// buttons in the order they happened (`crate::keys::merge`), through
     /// the same [`begin`](Self::begin) and [`PointerFrame`].
     #[cfg(test)]
     pub(crate) fn events(

@@ -104,7 +104,7 @@ pub(crate) struct Macroquad {
     /// The mouse and touches, and the console of the last game frame
     /// drawn, whose pixels they come in (none before the first).
     pointer: (PointerReader, Option<(ConsoleSpec, ScaleMode)>),
-    /// The keys and the mouse buttons in the order they happened (2421).
+    /// The keys and the mouse buttons in the order they happened.
     stream: InputStream,
     /// Whether the cursor shows over the window.
     cursor: IdleCursor,

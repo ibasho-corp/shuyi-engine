@@ -275,7 +275,7 @@ pub(crate) enum Replayed {
 }
 
 /// What macroquad's input queue replays into for the frame's keys and
-/// mouse buttons in the order they happened ([`merge`], ticket 2421).
+/// mouse buttons in the order they happened ([`merge`]).
 #[derive(Debug, Default)]
 pub(crate) struct Replay(pub(crate) Vec<Replayed>);
 
