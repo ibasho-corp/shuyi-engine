@@ -103,11 +103,15 @@ None.
   without the working tree) and answers only when `crosses_a_threshold`
   from that count to the count of the tree the commit records: the
   index, or the working tree when the command stages first (`git add`,
-  `git commit -a`) or names paths (`--`, `--only`, `--include`, or a bare
-  argument that names a path in the checkout, `commit_names_a_path`; a
-  message word that names a file only errs toward warning). An untracked
-  file left out of commits then can't repeat the warning at each one
-  (both from CodeRabbit's reviews on the PR). A push
+  `git commit -a`) or names paths (`--`, `--only`, `--include`, a
+  pathspec). `pr_size/command.rs` splits the command as a shell does
+  (quotes, separators, redirections, a here-document's body) and lets
+  `git commit`'s options consume their operands, so a message (`-mfix`,
+  `-m 'update Cargo.toml'`, `-F msg.txt`) is never read as a flag or a
+  path. Judging the wrong tree can hide a crossing as well as repeat
+  one, so neither way is a safe default. An untracked file left out of
+  commits can't repeat the warning at each one any more (all from
+  CodeRabbit's reviews on the PR). A push
   and `gh pr create` are judged on the working tree, as before. The hook still runs on every commit (the six entries of
   `.claude/settings.json` are unchanged); only its answer is held back.
 - **A failed measurement** now answers in one line, `pr-size: couldn't

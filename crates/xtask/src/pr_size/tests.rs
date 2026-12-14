@@ -329,19 +329,73 @@ fn only_a_commit_a_push_or_a_new_pr_is_a_pr_step() {
 }
 
 #[test]
-fn a_commit_names_a_path_by_a_bare_argument_that_exists() {
-    // The tests run in the crate's folder, which holds `Cargo.toml`.
-    let here = Path::new(".");
-    assert!(commit_names_a_path("git commit -m x Cargo.toml", here));
-    assert!(commit_names_a_path("git commit -m \"x\" src", here));
+fn a_commit_message_is_never_read_as_a_path_or_a_flag() {
+    let index = Some(PrStep::Commit {
+        beyond_the_index: false,
+    });
+    let beyond = Some(PrStep::Commit {
+        beyond_the_index: true,
+    });
     for command in [
-        "git commit -m \"fix the hook\"",
-        "git commit -F no-such-message-3950.txt",
-        "git commit --file=Cargo.toml",
-        "git push origin Cargo.toml",
+        "git commit -mfix",
+        "git commit -ma",
+        "git commit -m 'update Cargo.toml'",
+        "git commit -m \"add -- big.rs\"",
+        "git commit -F message.txt",
+        "git commit --file message.txt",
+        "git commit --message=big.rs",
+        "git commit -C HEAD",
+        "git commit -q --trailer 'Fixes: big.rs' -m x",
+        "git commit -m x 2>&1 > commit.log",
+        "git commit -m x && echo big.rs",
+        "git commit -F - <<'EOF'\n[3950] Add big.rs\n\nCo-Authored-By: x -- big.rs\nEOF\necho done",
+        "git commit -m 'line\none'",
     ] {
-        assert!(!commit_names_a_path(command, here), "{command}");
+        assert_eq!(pr_step(command), index, "{command}");
     }
+    for command in [
+        "git commit -m x big.rs",
+        "git commit -m 'fix it' crates/xtask",
+        "git commit -vam x",
+        "git commit -F - big.rs <<'EOF'\nmessage\nEOF",
+        "git commit --only=x -m y",
+    ] {
+        assert_eq!(pr_step(command), beyond, "{command}");
+    }
+}
+
+#[test]
+fn a_command_splits_as_a_shell_splits_it() {
+    let words = |command: &str| {
+        command::tokens(command)
+            .into_iter()
+            .map(|token| match token {
+                command::Token::Word(word) => word,
+                command::Token::Break => ";".to_owned(),
+                command::Token::Redirect { takes_word } => {
+                    if takes_word { ">" } else { ">&" }.to_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        words(r#"git commit -m "a \"b\" c" 'd e'\ f && git push 2>&1"#),
+        [
+            "git",
+            "commit",
+            "-m",
+            "a \"b\" c",
+            "d e f",
+            ";",
+            "git",
+            "push",
+            ">&"
+        ]
+    );
+    assert_eq!(
+        words("cat <<EOF > out\nbody -- here\nEOF\nls"),
+        ["cat", ">", "EOF", ">", "out", ";", "ls"]
+    );
 }
 
 #[test]

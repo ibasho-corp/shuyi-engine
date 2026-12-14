@@ -657,69 +657,6 @@ pub fn hook_input(json: &str) -> HookInput {
     }
 }
 
-/// The PR step a shell command runs, for the hook.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PrStep {
-    /// `git commit` alone: answered only when it crosses a threshold. It
-    /// records the index, unless the command stages first (`git add`, `git
-    /// commit -a`) or names paths (`--`, `--only`, `--include`), when it
-    /// may record the working tree.
-    Commit { beyond_the_index: bool },
-    /// `git push` or `gh pr create`, with a commit or not: always answered.
-    PushOrPr,
-}
-
-/// The PR step a shell command runs: `git commit`, `git push` or `gh pr
-/// create`. The hooks' `if` rules also fire on commands Claude Code can't
-/// analyze (a `$VAR`, a `$(...)`), so the hook checks for itself.
-pub fn pr_step(command: &str) -> Option<PrStep> {
-    let words: Vec<&str> = command
-        .split(|c: char| c.is_whitespace() || ";&|(){}".contains(c))
-        .filter(|word| !word.is_empty())
-        .collect();
-    if words.windows(2).any(|pair| pair == ["git", "push"])
-        || words
-            .windows(3)
-            .any(|three| three == ["gh", "pr", "create"])
-    {
-        Some(PrStep::PushOrPr)
-    } else if let Some(at) = words.windows(2).position(|pair| pair == ["git", "commit"]) {
-        // `-a`, `-o`, `-i`, alone or in a cluster (`-am`), and their long
-        // forms; `--` before paths.
-        let beyond = |word: &&str| {
-            matches!(
-                *word,
-                "--" | "--all" | "--only" | "--include" | "--pathspec-from-file"
-            ) || word.starts_with("--pathspec-from-file=")
-                || (word.starts_with('-')
-                    && !word.starts_with("--")
-                    && word.contains(['a', 'o', 'i']))
-        };
-        let beyond_the_index = words.windows(2).any(|pair| pair == ["git", "add"])
-            || words[at + 2..].iter().any(beyond);
-        Some(PrStep::Commit { beyond_the_index })
-    } else {
-        None
-    }
-}
-
-/// Whether a `git commit` in `command` has a bare argument that names a path
-/// in `dir`: `git commit -m x big.rs` commits `big.rs` as the working tree
-/// holds it. A message word that happens to name a file errs toward the
-/// working tree, which only warns more.
-pub fn commit_names_a_path(command: &str, dir: &Path) -> bool {
-    let words: Vec<&str> = command
-        .split(|c: char| c.is_whitespace() || ";&|(){}\"'".contains(c))
-        .filter(|word| !word.is_empty())
-        .collect();
-    let Some(at) = words.windows(2).position(|pair| pair == ["git", "commit"]) else {
-        return false;
-    };
-    words[at + 2..]
-        .iter()
-        .any(|word| !word.starts_with('-') && dir.join(word).exists())
-}
-
 /// A Claude Code `PreToolUse` hook's answer that gives the session
 /// `message` and lets the command run.
 fn hook_json(message: &str) -> String {
@@ -772,11 +709,10 @@ pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
         base: Some(base.clone()),
         ..Options::default()
     };
-    let cwd = input.cwd.as_deref().unwrap_or(&root);
     let tree = match step {
         PrStep::Commit {
             beyond_the_index: false,
-        } if !commit_names_a_path(&input.command, cwd) => Tree::Index,
+        } => Tree::Index,
         _ => Tree::Working,
     };
     let outcome = run_on(&root, &options, tree);
@@ -795,6 +731,9 @@ pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
     }
     hook_json(&outcome.warnings.join("\n")) + "\n"
 }
+
+mod command;
+pub use command::{PrStep, pr_step};
 
 #[cfg(test)]
 mod tests;
