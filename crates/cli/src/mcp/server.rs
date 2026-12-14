@@ -491,6 +491,16 @@ fn project_root(folder: &Path) -> PathBuf {
     Project::find(folder).map_or_else(|_| folder.to_path_buf(), |project| project.root)
 }
 
+impl Drop for Server<'_> {
+    /// Ends its hosts (as its fields drop), and every host in this process
+    /// still ending aside, with what it started, waiting until they have:
+    /// a caller that drops its server and exits leaves none running.
+    fn drop(&mut self) {
+        self.game = None;
+        super::child::finish_aside();
+    }
+}
+
 impl<'a> Server<'a> {
     /// A server in the working folder `cwd`, starting hosts with
     /// `launch`. It answers every call itself until given

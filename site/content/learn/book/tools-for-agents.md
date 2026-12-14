@@ -213,7 +213,9 @@ The server speaks both generations of MCP: protocol 2026-07-28 to a client that 
 Code v2), and the older one, started by `initialize`, to the others (Codex, older Claude Code).
 On 2026-07-28, to a client with MCP tasks, the long tools (`start`, `playtest`, `autobalance`,
 `bake`, `export`) answer a task the agent polls and can stop, so a cold build doesn't run past the
-client's timeout; a client without tasks waits on the call as before. While a task works, its status
+client's timeout; a client without tasks waits on the call as before. Stopping a task ends the game's
+tool program and everything it started, but what it wrote before it stopped may be there: a stopped
+call's outcome is unknown, and `check` or the files say what is. While a task works, its status
 says what it is doing and for how long (`building: 212 units done, 3m10s`, `tries 120/500`), and a
 call with a `progressToken` hears each step as it comes, with or without tasks. A fresh worktree's
 first `start` builds from cold, for minutes; later ones rebuild what changed, in seconds, and the
