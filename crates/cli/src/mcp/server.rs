@@ -1229,14 +1229,18 @@ impl<'a> Server<'a> {
                 answered
             }
             Err(why) => {
-                // A server since replaced is the replacement's to lose.
+                // A server since replaced is the replacement's to lose, and
+                // the restart that started the replacement stands.
                 let now = self.instances.get(&away.workspace).copied();
-                if away.id.is_none() || away.instance == now {
+                let its_own = away.id.is_none() || away.instance == now;
+                if its_own {
                     self.lost(&away.workspace);
                 }
                 let (answer, png) = match away.fallback {
                     Some((answer, png)) => {
-                        self.restarted = false;
+                        if its_own {
+                            self.restarted = false;
+                        }
                         (not_restarted(answer, &why), png)
                     }
                     None => (failed(away.op, codes::GAME_PROGRAM, why), None),

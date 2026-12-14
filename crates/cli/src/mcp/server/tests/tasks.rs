@@ -708,6 +708,45 @@ fn a_stale_tasks_restart_sends_its_call_to_the_fresh_server_without_waiting() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+#[test]
+fn a_restarts_call_to_a_fresh_server_since_replaced_leaves_the_restart_standing() {
+    let dir = scratch("tasks-restart-replaced", THEIRS);
+    let workspaces = Workspaces::new(&[(&dir, "own")]);
+    workspaces.answers.set(false);
+    let answers = Rc::clone(&workspaces.answers);
+    let asked = Rc::clone(&workspaces.asked);
+    let speaks = Speaks {
+        contract: VERSION + 1,
+    };
+    let mut server = Server::new(dir.clone(), Box::new(speaks)).forwarding(Box::new(workspaces));
+    // The host speaks another contract: the call goes to a fresh server.
+    tasked_call(&mut server, "playtest", &json!({}));
+    assert_eq!(got(&mut server, "shuyi-1")["status"], "working");
+    assert!(server.restarted);
+    // A second call goes there too; cancelling it stops that server, and a
+    // third starts a new one.
+    tasked_call(&mut server, "verify", &json!({}));
+    cancel(&mut server, "shuyi-2");
+    tasked_call(&mut server, "bake", &json!({}));
+    assert_eq!(asked.spawned.borrow().len(), 2);
+    answers.set(true);
+    // The first call's fresh server was replaced: the server's own answer,
+    // with why, and the restart stands for the calls after it.
+    let first = got(&mut server, "shuyi-1");
+    let limits = first["result"]["structuredContent"]["limits"].to_string();
+    assert!(
+        limits.contains("a fresh server of this checkout didn't start: "),
+        "{first}"
+    );
+    assert!(server.restarted);
+    let third = got(&mut server, "shuyi-3");
+    assert_eq!(
+        third["result"]["structuredContent"]["by"], "forwarded",
+        "{third}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
 /// The messages the server writes for `message`, as JSON.
 fn all_handled(server: &mut Server<'_>, message: &Value) -> Vec<Value> {
     let written = server.handle(&message.to_string());

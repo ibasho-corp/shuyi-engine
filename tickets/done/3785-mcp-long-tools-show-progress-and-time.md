@@ -163,7 +163,8 @@ Deviations:
 - A forwarded call is bound to the instance of the project's own server
   it was sent to: one sent to a server since replaced fails, and never
   reads the new server's reply (whose ids count from the same number),
-  and its failure or cancel leaves the new server running (CodeRabbit on
+  and its failure or cancel leaves the new server running, and the
+  restart that started it standing (CodeRabbit on
   #935; forwarded tasks had this before, calls answered later would have
   got it).
 - A call answered later stops on `notifications/cancelled`, as a task
@@ -177,7 +178,7 @@ Deviations:
   Such a call is no task: `tasks/get` and `tasks/cancel` don't know its
   id.
 
-Size: 2,037 counted lines, not split: the parts read one shape, the
+Size: 2,082 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written

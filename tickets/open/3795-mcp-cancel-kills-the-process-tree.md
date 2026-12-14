@@ -54,6 +54,11 @@ None.
   (`forward.rs`, `Process::start`), go through it; their `Drop`s end
   the group. `Process`'s 500 ms wait for the server to end by itself
   stays before the kill.
+- **Only the outermost server makes groups.** A forwarded server runs
+  with `SHUYI_MCP_FORWARDED` set (`forward::FORWARDED`); its own
+  `Program`s spawn in its group, not one of their own, so ending the
+  forwarded server's group ends its hosts and their games too, even
+  when it is busy past the 500 ms wait and never runs its own `Drop`.
 - Windows: a test shows that dropping a `Program` whose real `cargo run`
   started a program ends that program (ADR-0159 §5's claim). If it
   doesn't, the job object goes in a `sys` module of a platform crate as
@@ -94,7 +99,11 @@ so no `Breaking:` line is expected (CI's `api` job checks).
       which sleeps then writes a file means the file is never written
       (the helper's test, with `sh -c "(sleep 1; touch <file>) & wait"`).
 - [ ] `Program` and `Process` spawn through the helper and end the
-      group on drop.
+      group on drop; under `SHUYI_MCP_FORWARDED` the helper makes no
+      group of its own.
+- [ ] On Linux, ending the group of a forwarded server that is busy
+      (it never reads its stdin's end) ends the host it started and that
+      host's child too.
 - [ ] On Windows, dropping a `Program` whose `cargo run` started a
       program ends that program, or the job object is added as the
       Scope says.
@@ -109,7 +118,12 @@ so no `Breaking:` line is expected (CI's `api` job checks).
 
 - Unit: the helper's group end on Unix (the guard: it fails for a
   process the server starts that leaves its children behind, since both
-  spawns go through it).
+  spawns go through it), and that it makes no group under
+  `SHUYI_MCP_FORWARDED`.
+- Integration, on Linux: a fake forwarded server (`sh -c`) that starts
+  a fake host through the helper's rules, which starts a child writing a
+  file after a delay, then busies itself; ending the server's group
+  before the delay leaves no file.
 - Integration: on Windows, a `Program` over a real `cargo run` of a
   small program that writes a file after a delay, dropped before it.
 
