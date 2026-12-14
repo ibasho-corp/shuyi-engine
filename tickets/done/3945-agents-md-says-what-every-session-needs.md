@@ -205,7 +205,10 @@ What moved where, each piece grepped first in its new home:
 - The model pairs: `tickets/README.md`'s *Model and effort guidance*,
   which already held them (3949 not done: made the pointer here).
 - The `crew#`/`game#`/`engine#` spelling, `moved-tickets.ron`, and a
-  request from Shuyi Crew: `write-ticket` (3947 not done: nothing more).
+  request from Shuyi Crew: `write-ticket`. 3947 landed first with
+  *Another repository's ids*; this PR keeps that bullet, adds that a
+  `crew#` id may be a blocker (ADR-0214 §4), and drops the stale "never a
+  blocker" one.
 - The carve's study links and the game's `cargo xtask engine`:
   `docs/carve.md`. The web build's `wasm-bindgen` fact:
   `crates/cli/web/README.md`.
@@ -242,7 +245,7 @@ Guides: none needed, no direction, module or move added.
 
 Coordinated: told 3513, 3783, 3792, 3796, 3818, 3947, 3949, 3950 and 3951 (`cargo xtask tickets peers`).
 Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950 rewords it, 3945 deletes it; whichever lands second keeps it deleted; the reason lives in `work-ticket` §3. 3950 settles its own clause naming 3945)
-Coordinated: 3947 (both write `write-ticket`'s sibling-id spelling; whichever lands second keeps one bullet; 3947 settles its own clause naming 3945)
+Coordinated: 3947 (both wrote `write-ticket`'s sibling-id spelling; 3947 landed first, and this PR keeps its bullet, completed)
 Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-ticket` §6: this PR already cites it by number)
 Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)
 Coordinated: 3513 (it caps `AGENTS.md`, `docs/README.md` and four skills' `SKILL.md`, `run-gates`' at 8,000 bytes, and lands first; this PR keeps the moved hook, setup and scanner text in `run-gates`' reference files, and at its merge of `main` points 3513's hooks line there and lowers the caps of the files it shrank)

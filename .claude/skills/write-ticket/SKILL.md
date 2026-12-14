@@ -312,14 +312,6 @@ missing id means a session starts work it can't finish.
   "Waits for NNNN", "until NNNN" and "once NNNN lands" are one of the
   first two: write a clause with both branches, or a blocker. Never
   leave them as prose.
-- **A sibling's ticket is written with its repository's prefix**, in the
-  text and in `blocked_by`: `"game#NNNN"` for the game's, `"crew#NNNN"`
-  for Shuyi Crew's ([ADR-0214](../../../docs/adr/0214-crew-develops-the-engine.md)
-  §4). Each is done when that repository's `main` has it in
-  `tickets/done/`, read with `gh`. The game writes this repository's
-  tickets `"engine#NNNN"`. The tickets that moved to Shuyi Crew kept their
-  numbers and are listed in `tools/moved-tickets.ron`: an open ticket
-  writes them `crew#NNNN`, and the ticket lint fails a bare one.
 - **Write every handoff on both sides, in the same PR.** When this
   ticket leaves a piece of work to another open ticket, that ticket must
   name this one and say what it does if this one lands first. A piece is
@@ -357,9 +349,12 @@ missing id means a session starts work it can't finish.
   unblocks or makes wrong, and update them in the same PR.
 - **Another repository's ids.** A game ticket is `game#NNNN`, in the
   text and in `blocked_by` (`"game#NNNN"`); the game writes ours
-  `engine#NNNN`. A Shuyi Crew ticket is `crew#NNNN`: the tickets that
-  moved there kept their numbers (`tools/moved-tickets.ron`), and the
-  lint fails one written bare in an open ticket. If the engine change
+  `engine#NNNN`. A Shuyi Crew ticket is `crew#NNNN`, in `blocked_by` too
+  ([ADR-0214](../../../docs/adr/0214-crew-develops-the-engine.md) §4);
+  each is done when its repository's `main` has it in `tickets/done/`,
+  read with `gh`. The tickets that moved to Shuyi Crew kept their numbers
+  (`tools/moved-tickets.ron`), and the lint fails one written bare in an
+  open ticket. If the engine change
   needs a game change, write that ticket in the game repository too,
   and link both ways.
 - **A follow-up you can name now, write now**, instead of promising one
