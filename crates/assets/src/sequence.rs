@@ -461,6 +461,7 @@ impl Walk<'_, '_> {
             }
         };
         let shown = excerpt(value);
+        let var = excerpt(var);
         let expr = match Expr::parse(value) {
             Ok(expr) => expr,
             Err(e) => {

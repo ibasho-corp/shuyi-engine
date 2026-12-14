@@ -441,7 +441,7 @@ impl Checker<'_> {
 
     /// Checks and builds `quest`.
     fn quest(&mut self, quest: &QuestEntry, place: &Place<'_>) -> Option<QuestDef> {
-        let name = format!("quest \"{}\"", quest.id);
+        let name = format!("quest \"{}\"", excerpt(&quest.id));
         let quest_line = |field: &str| place.lines.map(|l| l.quest.of(field));
         self.text(
             place.file,
@@ -535,7 +535,7 @@ impl Checker<'_> {
         quest: &str,
         line: &dyn Fn(&str) -> Option<u32>,
     ) -> Option<ObjectiveDef> {
-        let name = format!("{quest}, objective \"{}\"", objective.id);
+        let name = format!("{quest}, objective \"{}\"", excerpt(&objective.id));
         self.text(file, line("text"), &name, "text", &objective.text);
         let done_when = self.test(
             file,
