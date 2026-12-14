@@ -4,10 +4,12 @@
 //! `.mcp.json` starts the server with `cargo run`, which builds it from
 //! its checkout's files as they are when it starts. So at start the server
 //! records its [`Origin`]: the commit its checkout's [`INPUTS`] were at,
-//! or nothing when they differed from it then (built dirty) or git can't
-//! say. A worktree whose inputs are that commit's, none untracked, would
-//! build the same server: its own starts at the first call that needs it,
-//! not at the roots' answer ([`super::Forwarding::differs`]).
+//! or nothing when they differed from it then (built dirty), when `cargo
+//! run` didn't start it (a program started directly may be older than its
+//! checkout), or when git can't say. A worktree whose inputs are that
+//! commit's, none untracked, would build the same server: its own starts at
+//! the first call that needs it, not at the roots' answer
+//! ([`super::Forwarding::differs`]).
 
 use std::fs;
 use std::path::Path;
@@ -16,7 +18,7 @@ use std::process::{Command, Output, Stdio};
 /// What a `shuyi` server's build reads, and what starting it runs, from
 /// the top of its checkout: a worktree that differs from the server's
 /// build on none of them lists the same tools and serves the same docs.
-pub const INPUTS: [&str; 17] = [
+pub const INPUTS: [&str; 18] = [
     "Cargo.toml",
     "Cargo.lock",
     "crates",
@@ -34,25 +36,48 @@ pub const INPUTS: [&str; 17] = [
     "site/data",
     "LICENSE-MIT",
     "LICENSE-APACHE",
-    // What starting it reads: its words, cargo's settings, its compiler.
+    // What starting it reads: its words, cargo's settings, its compiler,
+    // and every project's file, whose `command` starts a project's server
+    // in place of `.mcp.json`'s (`super::words`).
     ".mcp.json",
     ".cargo/config.toml",
     "rust-toolchain.toml",
+    ":(glob)**/shuyi.ron",
 ];
+
+/// The folders of what builds and a game's tools write, which `build.rs`
+/// skips (`**/target/**`, `**/dist/**`, `**/.sentry-native/**`): an
+/// untracked path in one is none of the inputs.
+const BUILD_OUTPUT: [&str; 3] = ["target", "dist", ".sentry-native"];
 
 /// What a server was built from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Origin {
     /// The commit its checkout's inputs were at when it started: none if
-    /// they differed from it (built dirty), or git couldn't say.
+    /// they differed from it (built dirty), `cargo run` didn't start it,
+    /// or git couldn't say.
     commit: Option<String>,
 }
 
 impl Origin {
-    /// This program's: the checkout cargo built it in, which `cargo run`
-    /// built it from just before it started.
+    /// This program's: the checkout cargo built it in, when `cargo run`
+    /// started it, which built it from that checkout just before. Cargo
+    /// tells the program it runs the package's folder; one started
+    /// otherwise (installed, or a build run directly) may be older than its
+    /// checkout, and has no origin.
     pub fn of_this_program() -> Self {
-        Self::of(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+        let run_in = std::env::var_os("CARGO_MANIFEST_DIR");
+        Self::of_program(Path::new(env!("CARGO_MANIFEST_DIR")), run_in.as_deref())
+    }
+
+    /// The origin of a program built from the package at `built_in`, whose
+    /// `CARGO_MANIFEST_DIR` at run time is `run_in`: its checkout's if
+    /// `cargo run` of that package started it, else none.
+    fn of_program(built_in: &Path, run_in: Option<&std::ffi::OsStr>) -> Self {
+        if !run_in.is_some_and(|run_in| same_folder(Path::new(run_in), built_in)) {
+            return Self::default();
+        }
+        Self::of(&built_in.join("../.."))
     }
 
     /// The origin of a server built now in `checkout`: its `HEAD`, if the
@@ -87,20 +112,19 @@ impl Origin {
 }
 
 /// Whether the inputs in the working tree at `dir` are `commit`'s, with
-/// none untracked (an ignored file isn't one): false if git can't say.
+/// none untracked: false if git can't say. An ignored file is one too, as
+/// the embedder reads what git ignores, but a build's output isn't
+/// ([`BUILD_OUTPUT`]).
 fn unchanged(dir: &Path, commit: &str) -> bool {
     let diff = [
         &["diff", "--quiet", "--no-ext-diff", commit, "--"][..],
         &INPUTS,
     ]
     .concat();
-    let untracked = [
-        &["ls-files", "--others", "--exclude-standard", "--"][..],
-        &INPUTS,
-    ]
-    .concat();
+    let untracked = [&["ls-files", "--others", "--directory", "--"][..], &INPUTS].concat();
+    let built = |path: &str| path.split('/').any(|folder| BUILD_OUTPUT.contains(&folder));
     git(dir, &diff).is_some_and(|output| output.status.success())
-        && said(dir, &untracked).is_some_and(|listed| listed.is_empty())
+        && said(dir, &untracked).is_some_and(|listed| listed.lines().all(built))
 }
 
 /// What `git <args>` in `dir` printed, trimmed, if it succeeded.

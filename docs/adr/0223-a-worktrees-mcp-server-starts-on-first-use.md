@@ -44,11 +44,14 @@ forward starts.
    in (`env!("CARGO_MANIFEST_DIR")`'s workspace, which `cargo run`
    rebuilt just before), its `git rev-parse HEAD` as the **built
    commit**, unless the inputs there then differed from `HEAD` (`git
-   diff --quiet HEAD -- <inputs>` failing, or `git ls-files --others
-   --exclude-standard -- <inputs>` printing a file): **built dirty**.
-   A folder that isn't a git checkout's top (an installed program's
-   sources) records nothing. Later moves of the checkout change nothing:
-   the check is against the record, not the checkout's `HEAD`.
+   diff --quiet HEAD -- <inputs>` failing, or an untracked input, as the
+   check below reads them): **built dirty**. It records nothing when
+   `cargo run` of its package didn't start it (the run-time
+   `CARGO_MANIFEST_DIR` cargo hands the program isn't that folder): a
+   program started directly may be older than its checkout. Nor for a
+   folder that isn't a git checkout's top (an installed program's
+   sources). Later moves of the checkout change nothing: the check is
+   against the record, not the checkout's `HEAD`.
 2. **The inputs** (`origin::INPUTS`) are what `shuyi-cli`'s build
    reads, and what starting it reads: `Cargo.toml`, `Cargo.lock`,
    `crates`; every folder `crates/cli/build.rs` embeds or walks
@@ -56,16 +59,20 @@ forward starts.
    `site/content/learn`, `site/snippets`, `site/tutorial`, `examples`);
    every file outside `crates/` an engine crate's `include_str!` or
    `include_bytes!` reads (`docs/modules.ron`, `site/data`,
-   `LICENSE-MIT`, `LICENSE-APACHE`); and `.mcp.json`,
-   `.cargo/config.toml` and `rust-toolchain.toml`. A test reads
+   `LICENSE-MIT`, `LICENSE-APACHE`); `.mcp.json`, `.cargo/config.toml`
+   and `rust-toolchain.toml`; and every `shuyi.ron`
+   (`:(glob)**/shuyi.ron`), whose `command` starts a project's server in
+   place of `.mcp.json`'s. A test reads
    `build.rs` and the crates' includes (not `xtask`'s, a test's or a doc
    test's) and fails on one the list misses.
 3. **The check.** `Forwarding::differs(workspace)` (true by default) is
    `Origin::differs` for `Processes`: true when there is no built
    commit, when `git diff --quiet <built commit> -- <inputs>` fails in
    the workspace (its branch's changes and the main checkout's after the
-   fork alike), or when `git ls-files --others --exclude-standard --
-   <inputs>` there prints a file, or when git can't answer.
+   fork alike), or when `git ls-files --others --directory --
+   <inputs>` there prints a path outside build output (`target`,
+   `dist`, `.sentry-native`, the folders `build.rs` skips), or when git
+   can't answer. A file git ignores counts: the embedder reads it.
 4. **The roots' answer** (`Server::rooted`, `starts_now`) starts the
    session folder's server only when it runs already, or when it is
    another workspace's and `differs` holds. The server's own workspace
@@ -78,13 +85,16 @@ forward starts.
    tool list replaces the server's once it answers, with
    `notifications/tools/list_changed` if it differs, and the skills and
    resources go to it once it is ready. A call into another workspace
-   starts that one's server and changes neither.
+   starts that one's server and changes neither, and the engine-moved
+   restart's fresh server of the server's own workspace (ADR-0035 §5)
+   takes the tool list only when the session's folder is in that
+   workspace, or in none.
 
 ## Consequences
 
 - A session whose worktree builds the running server's code builds no
   `shuyi` at its start. With 3963 and 3984, a session that changes no
-  Rust code never builds `shuyi-cli`.
+  Rust code and calls no `shuyi` tool never builds `shuyi-cli`.
 - A branch that changes the engine's code, a skill, an example, a Learn
   page, the lock file or the server's start, or a running server built
   dirty or from another commit, starts the worktree's server at once,
@@ -99,9 +109,13 @@ forward starts.
   still answered by the worktree's server, so it pays that build too.
 - The roots' answer runs two `git` commands in the worktree, and the
   server's start three or four in its checkout.
-- Ignored files (`--exclude-standard`) are no inputs: a generated file
-  the build embeds and git ignores is not seen. `build.rs` already
-  skips the ignored generated pages (`book/guides/**`, `errors/**`).
+- A file git ignores under an input that isn't build output (a
+  generated page, an editor's file) makes the worktree differ, and a
+  checkout holding one makes its server built dirty: both start eagerly,
+  as before. On 2026-12-14 neither checkout held one.
+- A `shuyi` started otherwise than by `cargo run` (installed, or a build
+  run directly) starts every worktree's server at the roots' answer, as
+  before.
 
 ## Alternatives considered
 

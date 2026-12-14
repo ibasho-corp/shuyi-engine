@@ -46,7 +46,9 @@ step to `--bin shuyi`.
 
 3983 (done) builds no `shuyi` at a worktree session's start when the
 worktree's build inputs are the running server's, so with this ticket a
-session that changes no Rust code builds no `shuyi-cli` at all.
+session that changes no Rust code and calls no `shuyi` tool builds no
+`shuyi-cli` at all (a tool call starts the worktree's server, which
+builds it).
 
 ## Nick input
 

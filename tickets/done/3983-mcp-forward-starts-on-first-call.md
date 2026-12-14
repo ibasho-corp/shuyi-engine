@@ -244,12 +244,15 @@ None.
 What was done:
 
 - `crates/cli/src/mcp/forward/origin.rs`: `INPUTS` (what the server's
-  build reads and its start runs), `Origin` (the built commit, none if
-  built dirty or git can't say: recorded by `Origin::of_this_program`
-  from `CARGO_MANIFEST_DIR`'s checkout, when that is a git checkout's
-  top) and `Origin::differs` (`git diff --quiet <built commit> --
-  <inputs>` and `git ls-files --others --exclude-standard -- <inputs>`
-  in the workspace).
+  build reads and its start runs, every `shuyi.ron` among them), `Origin`
+  (the built commit, none if built dirty, not started by `cargo run`, or
+  git can't say: recorded by `Origin::of_this_program` from
+  `CARGO_MANIFEST_DIR`'s checkout, when that is a git checkout's top and
+  the run-time `CARGO_MANIFEST_DIR` cargo hands the program is the same
+  folder) and `Origin::differs` (`git diff --quiet <built commit> --
+  <inputs>`, and `git ls-files --others --directory -- <inputs>` in the
+  workspace listing nothing but build output: `target`, `dist`,
+  `.sentry-native`, the folders `build.rs` skips).
 - `Forwarding::differs` (true by default); `Processes` carries the
   origin, recorded in `mcp::main` before the server serves.
 - `Server::rooted` starts the folder's server only when
@@ -257,36 +260,47 @@ What was done:
   `differs`); the server's own workspace is never checked.
   `Server::forward_to`, when it starts the session folder's workspace's
   server (not the server's own: the engine-moved restart is unchanged),
-  sets `follow` and `docs_at` as the roots' answer does.
+  sets `follow` and `docs_at` as the roots' answer does. The
+  engine-moved restart's fresh server is followed only when the
+  session's folder is in its workspace (or in none): not when it waits
+  in another whose server hasn't started.
 - ADR-0223, and `docs/contract.md`'s *Each project gets its own server*.
 
 Tests: `server/tests/first_use.rs` (roots in a worktree built as the
 server start nothing and the docs stay the server's; the first call
 starts it once, then the list follows with one `tools/list_changed` and
 `resources/read` goes to it; a call into a third workspace leaves both;
-a worktree that differs starts at once) through the `Workspaces` fake's
-new `differs`. `forward/origin/tests.rs` runs the git check over real
-repositories and worktrees: a ticket change, an ignored build output
-and a fresh worktree are no difference; a change under `crates/`, to
-`skills/shuyi-input/SKILL.md`, to an example, to `Cargo.lock`, an
-untracked `skills/<name>/SKILL.md`, and a branch commit to `crates/`
+a worktree that differs starts at once; an engine-moved restart lists
+its tools only for a folder in its workspace) through the `Workspaces`
+fake's new `differs`. `forward/origin/tests.rs` runs the git check over real
+repositories and worktrees: a ticket change, a build's output
+(`target`, `dist`, `.sentry-native`) and a fresh worktree are no
+difference; a change under `crates/`, to `skills/shuyi-input/SKILL.md`,
+to an example, to `Cargo.lock`, to a project's `shuyi.ron` outside the
+other inputs, a new `shuyi.ron`, an untracked `skills/<name>/SKILL.md`,
+a git-ignored file under `skills/`, and a branch commit to `crates/`
 each differ; a server built from a later commit differs, one whose
 checkout moved after it started doesn't (the built commit, not
 `HEAD`), and one built dirty (tracked or untracked) has no commit and
-differs from every worktree. `the_inputs_cover_what_the_build_reads`
+differs from every worktree; a program `cargo run` of its package
+didn't start has no origin. `the_inputs_cover_what_the_build_reads`
 reads `build.rs`'s `.dir(` and `Path::new(` sources and the engine
 crates' `include_str!`/`include_bytes!` (not `xtask`'s, a test's or a
-doc test's); checked to fail with `site/data` left out of the list.
+doc test's), and checks each build-output folder is one `build.rs`
+skips; checked to fail with `site/data` left out of the list.
 
 Existing tests changed: none. Every test that expects a spawn at
 `roots/list` keeps it through the fake's default `differs: true`, a
 branch that changes `crates/`; `forward/tests.rs` builds
 `Processes::default()` where it named the unit struct.
 
-Step 4, on `d66ba84e2` (this branch on `main`'s tip `5307ffc5a`): this
-branch's `shuyi.exe mcp`, run in this worktree as the outer server, a
-fresh worktree of its `HEAD` with only `tickets/README.md` changed as
-the client's root.
+Step 4, first on `d66ba84e2` (this branch on `main`'s tip
+`5307ffc5a`): this branch's `shuyi.exe mcp`, run in this worktree as
+the outer server, a fresh worktree of its `HEAD` with only
+`tickets/README.md` changed as the client's root. (After review, a
+program `cargo run` didn't start records no origin, so it was run again
+with the outer server started by `cargo run`, as `.mcp.json` does:
+STEP4AGAIN)
 
 - 15 s after the roots' answer, no process under the outer
   `shuyi.exe` (`Get-CimInstance Win32_Process`, its descendants).
@@ -318,18 +332,42 @@ Deviations:
   after the merge (ADR-0205).
 - The branch check is faked through `Forwarding::differs`; the git
   check is tested over real repositories (Q5).
+- From CodeRabbit's review of #969: every `shuyi.ron` is an input (a
+  project's `command` starts its server in place of `.mcp.json`'s); a
+  git-ignored file is an input unless it is build output, since the
+  embedder reads what git ignores; the origin is recorded only for a
+  program `cargo run` started, since one started directly may be older
+  than its checkout; and the engine-moved restart no longer takes the
+  tool list of a session whose folder waits in another workspace.
 
 For Nick: a worktree session that changes no engine code, skill,
 example or Learn page now builds no `shuyi` when it starts; its first
-`shuyi` tool call waits for that build instead (93–254 s cold,
+`shuyi` tool call builds it and waits for that build (93–254 s cold,
 measured by 3978).
 
-Book: none, no public API or book topic changed: the MCP server's
-behaviour is the contract's prose, `docs/contract.md`, updated.
+Book: none, the API change is the MCP server's forwarding seam
+(`mcp::forward`), which no book page covers: the server's behaviour is
+the contract's prose, `docs/contract.md`, updated.
 Skills: none, no schema, template, format or problem code changed.
 Behaviour: none for a game: a game's server records no origin its
 repository knows, so a game's worktree starts its server as before.
-No break.
+Breaking: shuyi-cli: mcp::forward::Processes: a unit struct no more, it
+carries what the server was built from; build it with
+`Processes::new(Origin::of_this_program())`, or `Processes::default()`
+for one that starts every workspace's server at the roots' answer, as
+before.
+
+```migration
+since: 0.1.0
+what: forward::Processes carries what the server was built from, and is built by a function.
+old: shuyi_cli::mcp::forward::Processes
+new: shuyi_cli::mcp::forward::Processes::new(Origin) or Processes::default()
+before: |
+  server.forwarding(Box::new(forward::Processes))
+after: |
+  server.forwarding(Box::new(forward::Processes::default()))
+find: ["Box::new(forward::Processes)"]
+```
 
 Coordinated: 3783 (both edit `crates/cli/src/mcp.rs`: #961 the `PATCH`
 description, this ticket `mcp::main`'s origin record; separate hunks,

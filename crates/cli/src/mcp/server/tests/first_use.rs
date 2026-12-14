@@ -143,3 +143,39 @@ fn roots_in_a_worktree_whose_build_differs_start_its_server_at_once() {
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
 }
+
+#[test]
+fn an_engine_moved_restart_lists_its_tools_only_for_a_folder_in_its_workspace() {
+    let own = scratch("first-moved-own", GAME);
+    let theirs = scratch("first-moved-theirs", GAME);
+    let own_project = json!({ "project": own.display().to_string() });
+    let changed = json!({ "jsonrpc": "2.0", "method": "notifications/tools/list_changed" });
+    let restarted = |folder: &Path| {
+        let contract = Rc::new(Cell::new(VERSION));
+        let mut workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+        workspaces
+            .tools
+            .push(json!({ "name": "fly", "inputSchema": { "type": "object" } }));
+        workspaces.differs.set(false);
+        let launch = Moving {
+            contract: Rc::clone(&contract),
+        };
+        let mut server =
+            Server::new(own.clone(), Box::new(launch)).forwarding(Box::new(workspaces));
+        initialized(&mut server, true);
+        rooted(&mut server, folder);
+        // The engine moves under a call in this server's workspace: a fresh
+        // server of it answers.
+        contract.set(VERSION + 1);
+        let moved = called(&mut server, "playtest", &own_project);
+        assert_eq!(moved["structuredContent"]["by"], "forwarded", "{moved}");
+        messages(&server.poll())
+    };
+    // The folder waits in another workspace, whose server hasn't started:
+    // the session's list stays this server's.
+    assert_eq!(restarted(&theirs), Vec::<Value>::new());
+    // The folder is in this server's workspace: the fresh server's list.
+    assert_eq!(restarted(&own), [changed]);
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}

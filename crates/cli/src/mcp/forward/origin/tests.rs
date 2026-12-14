@@ -110,9 +110,16 @@ fn the_inputs_cover_what_the_build_reads() {
         missing.is_empty(),
         "read by the build, and in none of origin::INPUTS: {missing:?}"
     );
-    // And every input is there to read.
-    for input in INPUTS {
+    // And every input is there to read; a pathspec of git's names a
+    // pattern, not a path.
+    for input in INPUTS.iter().filter(|input| !input.starts_with(':')) {
         assert!(top.join(input).exists(), "{input}");
+    }
+    // Every folder of a build's output is one `build.rs` skips: one it
+    // reads is an input.
+    for output in BUILD_OUTPUT {
+        let skipped = format!("\"**/{output}/**\"");
+        assert!(build.contains(&skipped), "build.rs skips no {skipped}");
     }
 }
 
@@ -169,8 +176,9 @@ impl Scratch {
             let (key, value) = setting.split_once('=').unwrap();
             g(&main, &["config", key, value]);
         }
-        write(&main, ".gitignore", "target/\n");
+        write(&main, ".gitignore", "target/\nnotes.md\n");
         write(&main, "Cargo.toml", "[workspace]\n");
+        write(&main, "evals/game/shuyi.ron", "()\n");
         write(&main, "crates/cli/src/lib.rs", "// one\n");
         write(&main, "skills/shuyi-input/SKILL.md", "keys\n");
         write(&main, "examples/hello/README.md", "hello\n");
@@ -219,6 +227,12 @@ fn a_worktree_differs_only_when_an_input_does() {
     write(&tree, "tickets/open/1-a.md", "edited\n");
     write(&tree, "target/debug/shuyi.exe", "built\n");
     write(&tree, "crates/cli/target/x.rs", "built\n");
+    write(&tree, "examples/hello/dist/report.md", "exported\n");
+    write(
+        &tree,
+        "examples/hello/.sentry-native/run.txt",
+        "a crash's\n",
+    );
     assert!(!origin.differs(&tree), "a ticket edited, a build's output");
     // A change to the engine's code, a skill or an example, tracked, is
     // one; and so is an untracked file of an input.
@@ -228,6 +242,11 @@ fn a_worktree_differs_only_when_an_input_does() {
         ("examples/hello/README.md", "hi\n"),
         ("skills/shuyi-new/SKILL.md", "a new skill\n"),
         ("Cargo.lock", "# a lock\n"),
+        // A project's file anywhere, whose `command` starts its server.
+        ("evals/game/shuyi.ron", "(command: \"cargo other\")\n"),
+        ("tools/new/shuyi.ron", "()\n"),
+        // A file git ignores that the embedder still reads.
+        ("skills/shuyi-input/notes.md", "an ignored note\n"),
     ] {
         let before = fs::read_to_string(tree.join(file)).ok();
         write(&tree, file, text);
@@ -292,4 +311,18 @@ fn a_program_built_outside_a_checkouts_top_has_no_origin() {
     assert!(Origin::default().differs(&tree), "no origin: every one");
     // A worktree's own top is a checkout's.
     assert!(Origin::of(&tree).commit().is_some());
+}
+
+#[test]
+fn a_program_cargo_run_didnt_start_has_no_origin() {
+    let scratch = Scratch::new("run");
+    let package = scratch.main().join("crates/cli");
+    let started_by_cargo = Origin::of_program(&package, Some(package.as_os_str()));
+    assert!(started_by_cargo.commit().is_some(), "cargo run of it");
+    // Started directly: it may be older than its checkout.
+    assert_eq!(Origin::of_program(&package, None), Origin::default());
+    // Run by cargo for another package.
+    let other = scratch.main().join("crates");
+    let elsewhere = Origin::of_program(&package, Some(other.as_os_str()));
+    assert_eq!(elsewhere, Origin::default());
 }

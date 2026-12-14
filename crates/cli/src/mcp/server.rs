@@ -1261,7 +1261,19 @@ impl<'a> Server<'a> {
         match reply {
             Ok(mut answered) => {
                 answered["id"] = Value::Null;
-                if away.fallback.is_some() && self.follow.is_none() && self.listing.is_none() {
+                // The fresh server of this one's workspace lists the
+                // session's tools when the session's folder is in that
+                // workspace (or in none), not when it is in another whose
+                // server hasn't started yet (ADR-0223).
+                let folders = project_root(self.folder());
+                let the_folders = self
+                    .workspace_of(&folders)
+                    .is_none_or(|folders| folders == away.workspace);
+                if away.fallback.is_some()
+                    && self.follow.is_none()
+                    && self.listing.is_none()
+                    && the_folders
+                {
                     self.follow = Some(away.workspace.clone());
                 }
                 if away.op == Op::Start && kept_a_game(&answered) {
