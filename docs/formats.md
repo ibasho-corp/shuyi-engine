@@ -1397,8 +1397,9 @@ compares it with `map`, and rewrites only what differs:
   `\r` ends with one more `\r`, as the reader takes one off.
 
 An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
-and the `//` comment after an entry taken out stays, on a line of its
-own. Writing back the map `source` parses to gives `source` back, byte
+and the `//` comment after an entry taken out stays: on a line of its
+own where the entry had its line to itself, else where it was (after the
+entry before it on a shared line). Writing back the map `source` parses to gives `source` back, byte
 for byte, and the text written is read back before it is given: it
 reads as `map`, or `write_back` says why not. Every comment of the
 header is checked to be still there: an edit that would take one out

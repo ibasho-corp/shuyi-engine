@@ -93,8 +93,9 @@ impl<T, F> MapText<T, F> {
     ///   [`ron_text::remove_entry`]), its key found by the value it reads as
     ///   (`(+1,8)` is `(1, 8)`, every time it is written): a feature that
     ///   moved is taken out at its old place and added at its new one. The
-    ///   comment after an entry taken out stays on a line of its own, where
-    ///   the entry was. A header with no `features` gets the field;
+    ///   comment after an entry taken out stays: on a line of its own where
+    ///   the entry had its line to itself, else where it was. A header with
+    ///   no `features` gets the field;
     /// - the tiles: a tile keeps its character while `map.legend` gives
     ///   that character the tile's terrain (even one that changed, and
     ///   when two characters stand for one terrain); any other is written
