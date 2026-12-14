@@ -579,6 +579,26 @@ impl<'a> Parser<'a> {
         self.fail("a string never closed")
     }
 
+    /// Whether a raw identifier starts here: `r#` and one of its
+    /// characters (`r#steps`, `r#Some`, `r#foo-bar`). Any other `r#` or
+    /// `r"` starts a raw string.
+    fn at_raw_identifier(&self) -> bool {
+        self.peek() == Some(b'r')
+            && self.peek_at(1) == Some(b'#')
+            && self.peek_at(2).is_some_and(is_raw_identifier_byte)
+    }
+
+    /// Past a raw identifier, at its `r`.
+    fn raw_identifier(&mut self) {
+        self.advance(2);
+        for _ in self.steps() {
+            if !self.peek().is_some_and(is_raw_identifier_byte) {
+                break;
+            }
+            self.advance(1);
+        }
+    }
+
     /// Past a raw string, `r#"…"#`, at its `r`.
     fn raw_string(&mut self) -> Result<(), ParseError> {
         self.advance(1);
@@ -654,7 +674,7 @@ impl<'a> Parser<'a> {
                 self.char_literal()?;
                 Ok(self.scalar(start))
             }
-            (Some(b'r'), Some(b'"' | b'#')) => {
+            (Some(b'r'), Some(b'"' | b'#')) if !self.at_raw_identifier() => {
                 self.raw_string()?;
                 Ok(self.scalar(start))
             }
@@ -688,23 +708,27 @@ impl<'a> Parser<'a> {
         }
     }
 
-    /// A field's name and its `:`, if one is next: the name's end.
+    /// A field's name and its `:`, if one is next: the name's end. A raw
+    /// identifier (`r#steps`) is one.
     fn field_name(&mut self) -> Result<Option<usize>, ParseError> {
         let start = self.at;
-        if !self
+        if self.at_raw_identifier() {
+            self.raw_identifier();
+        } else if self
             .peek()
             .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
         {
-            return Ok(None);
-        }
-        for _ in self.steps() {
-            if !self
-                .peek()
-                .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_')
-            {
-                break;
+            for _ in self.steps() {
+                if !self
+                    .peek()
+                    .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_')
+                {
+                    break;
+                }
+                self.advance(1);
             }
-            self.advance(1);
+        } else {
+            return Ok(None);
         }
         let end = self.at;
         self.trivia()?;
@@ -756,7 +780,7 @@ impl<'a> Parser<'a> {
                 Delim::Bracket => None,
             };
             let field = match (delim, key) {
-                (Delim::Paren, Some((s, e))) => Some(self.text[s..e].to_owned()),
+                (Delim::Paren, Some((s, e))) => Some(field_text(&self.text[s..e]).to_owned()),
                 _ => None,
             };
             let map_key = match (delim, key) {
@@ -803,13 +827,51 @@ impl<'a> Parser<'a> {
             container: Some(Container {
                 delim,
                 name,
-                name_text: name.map(|(s, e)| self.text[s..e].to_owned()),
+                name_text: name.map(|(s, e)| name_text(&self.text[s..e]).to_owned()),
                 open,
                 close,
                 items,
                 trailing_comma,
             }),
         })
+    }
+}
+
+/// Whether `b` may be in a raw identifier: `ron` takes `.`, `+` and `-`
+/// there too (`r#foo-bar`).
+fn is_raw_identifier_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b"_.+-".contains(&b)
+}
+
+/// A field's name as `ron` reads it: a raw identifier's (`r#steps`,
+/// `r#foo-bar`) without its `r#`. A field's place holds only a name, so
+/// `r#true` there is the field `true`.
+fn field_text(name: &str) -> &str {
+    name.strip_prefix("r#").unwrap_or(name)
+}
+
+/// The words `ron` reads as a value, not a name, where a value goes.
+const VALUE_WORDS: [&str; 10] = [
+    "true", "false", "Some", "None", "inf", "inff32", "inff64", "NaN", "NaNf32", "NaNf64",
+];
+
+/// A name where a value goes (a struct's or variant's, a bare value, a
+/// map key) as `ron` reads it: `r#k` is `k`. A raw identifier that is no
+/// plain name keeps its `r#`: `r#Some(…)` is a variant, not an option,
+/// `r#true` no bool, and `r#foo-bar` or `r#1` no plain word or number.
+fn name_text(name: &str) -> &str {
+    match name.strip_prefix("r#") {
+        Some(rest)
+            if !VALUE_WORDS.contains(&rest)
+                && rest
+                    .bytes()
+                    .next()
+                    .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
+                && rest.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') =>
+        {
+            rest
+        }
+        _ => name,
     }
 }
 
@@ -909,12 +971,23 @@ fn read_by_ron(text: &str) -> Result<(), ParseError> {
     Err(ParseError::new(text, offset, e.code.to_string()))
 }
 
-/// A map key's text with the spaces and comments outside its strings and
-/// characters taken out: `(1, 8)` is `(1,8)`; `"a b"` and `r#"a" b"#`
-/// stay as they are.
-fn key_text(key: &str) -> String {
+/// A map key's text, to compare two keys as `ron` reads them: its spaces
+/// and comments outside strings and characters taken out, `(1, 8)` being
+/// `(1,8)`, and `"a b"` and `r#"a" b"#` staying as they are.
+///
+/// A raw identifier where a value goes loses its `r#` when the rest is a
+/// plain name: `r#k` is `k`. One that is a word `ron` reads as a value
+/// (`r#true`, `r#Some`) or no plain name (`r#foo-bar`) keeps it, as
+/// `ron` reads `r#true` as no bool. A field's name in a struct key
+/// always loses it: `(r#true: 1)` is `(true:1)`, but a map's key in a
+/// map key doesn't: `{r#true: 1}` stays apart from `{true: 1}`.
+#[must_use]
+pub fn key_text(key: &str) -> String {
     let mut out = String::with_capacity(key.len());
     let mut parser = Parser::new(key);
+    // The brackets open around this point: a name before a `:` is a
+    // field's only in `( )`.
+    let mut open: Vec<u8> = Vec::new();
     for _ in parser.steps() {
         let start = parser.at;
         let word_before = out
@@ -928,8 +1001,30 @@ fn key_text(key: &str) -> String {
             (Some(b'"'), _) => (parser.string(), true),
             (Some(b'\''), _) => (parser.char_literal(), true),
             // A byte string is a `b` and a string, which the arm above keeps.
+            (Some(b'r'), _) if !word_before && parser.at_raw_identifier() => {
+                parser.raw_identifier();
+                let name = &key[start..parser.at];
+                let end = parser.at;
+                let field = open.last() == Some(&b'(')
+                    && parser.trivia().is_ok()
+                    && parser.peek() == Some(b':');
+                parser.at = end;
+                out.push_str(if field {
+                    field_text(name)
+                } else {
+                    name_text(name)
+                });
+                (Ok(()), false)
+            }
             (Some(b'r'), Some(b'"' | b'#')) if !word_before => (parser.raw_string(), true),
-            _ => {
+            (Some(b), _) => {
+                match b {
+                    b'(' | b'[' | b'{' => open.push(b),
+                    b')' | b']' | b'}' => {
+                        open.pop();
+                    }
+                    _ => {}
+                }
                 let width = key[start..].chars().next().map_or(1, char::len_utf8);
                 parser.advance(width);
                 (Ok(()), true)

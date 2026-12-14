@@ -28,26 +28,43 @@
       "default": 0,
       "minimum": 0
     },
+    "max_frames": {
+      "type": "integer",
+      "format": "uint32",
+      "default": 0,
+      "minimum": 0
+    },
     "script": {
       "description": "The steps to play, as `run`'s script.",
       "$ref": "#/$defs/Script",
       "default": {
         "steps": []
       }
+    },
+    "until": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Until"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     }
   },
   "additionalProperties": false,
   "$defs": {
     "Answering": {
-      "description": "What a session answer holds: everything since the start, or only what\nis new since the last answer that carried it.",
+      "description": "Everything since the start, or only what is new.",
       "oneOf": [
         {
-          "description": "Everything since the start, as the answers always held.",
+          "description": "Everything since the start.",
           "type": "string",
           "const": "all"
         },
         {
-          "description": "Only what is new: the events, sounds and log lines since the last\nanswer that carried them; the scene and the frame marked unchanged\nwhen they are the last ones carried; no modules.",
+          "description": "Only what is new since the last answer; no modules.",
           "type": "string",
           "const": "new"
         }
@@ -193,6 +210,21 @@
             "drop"
           ]
         }
+      ]
+    },
+    "Until": {
+      "type": "object",
+      "properties": {
+        "equals": true,
+        "path": {
+          "description": "JSON Pointer into the scene's data.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "equals"
       ]
     }
   }

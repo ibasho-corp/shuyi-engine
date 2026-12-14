@@ -747,8 +747,37 @@ pub fn run(repo_root: &Path, args: &[String]) -> (Vec<String>, Vec<String>) {
     }
 }
 
+/// What in `args` (after `flaky`) its subcommand can't read, before it runs
+/// (ticket 3787): an unknown subcommand, a stray argument, a required flag
+/// missing.
+pub(crate) fn unreadable(args: &[String]) -> Option<String> {
+    let Some((sub, rest)) = args.split_first() else {
+        return Some("needs a subcommand".into());
+    };
+    let required: &[&str] = match sub.as_str() {
+        "matrices" => &[],
+        "rerun" => &["failures", "attempt", "decision"],
+        "report" => &["failures", "attempt"],
+        "calibration" => &["job", "jobs", "dir", "revision", "summary"],
+        _ => return Some(format!("unknown subcommand `{sub}`")),
+    };
+    let options = match options(rest) {
+        Ok(options) => options,
+        Err(errors) => return Some(errors.join("; ")),
+    };
+    if let Some(key) = required.iter().find(|key| !options.contains_key(**key)) {
+        return Some(format!("needs --{key}"));
+    }
+    options
+        .get("attempt")
+        .filter(|n| n.parse::<u32>().is_err())
+        .map(|n| format!("--attempt takes a number, not `{n}`"))
+}
+
 fn command(repo_root: &Path, args: &[String]) -> Result<Vec<String>, Vec<String>> {
-    let (sub, rest) = args.split_first().ok_or_else(|| vec![USAGE.to_string()])?;
+    let (sub, rest) = args
+        .split_first()
+        .ok_or_else(|| vec!["flaky: needs a subcommand".to_string()])?;
     let options = options(rest)?;
     let get = |key: &str| {
         options
@@ -790,13 +819,9 @@ fn command(repo_root: &Path, args: &[String]) -> Result<Vec<String>, Vec<String>
             std::fs::write(get("summary")?, table).map_err(|e| vec![format!("--summary: {e}")])?;
             Ok(Vec::new())
         }
-        _ => Err(vec![USAGE.to_string()]),
+        _ => Err(vec![format!("flaky: unknown subcommand `{sub}`")]),
     }
 }
-
-const USAGE: &str = "usage: cargo xtask flaky matrices | flaky rerun --failures <file> --attempt <n> --decision <file> | \
-flaky report --failures <file> --attempt <n> | \
-flaky calibration --job <name> --jobs <file> --dir <dir> --revision <sha> --summary <file>";
 
 fn options(args: &[String]) -> Result<BTreeMap<String, String>, Vec<String>> {
     let mut options = BTreeMap::new();
@@ -804,7 +829,7 @@ fn options(args: &[String]) -> Result<BTreeMap<String, String>, Vec<String>> {
     while let Some(arg) = args.next() {
         let key = arg
             .strip_prefix("--")
-            .ok_or_else(|| vec![format!("unexpected `{arg}`; {USAGE}")])?;
+            .ok_or_else(|| vec![format!("unexpected `{arg}`")])?;
         let value = args
             .next()
             .ok_or_else(|| vec![format!("--{key} needs a value")])?;

@@ -54,10 +54,10 @@ fuzz = ["testing"]
 # workspace names it), and lockstep hashes a state with its `state_hash`.
 # The crate stays pure (ADR-0155): no I/O, no clock, no threads.
 shuyi-core = { workspace = true }
-# Lockstep's messages: the game's command and the stamps in RON (ADR-0215),
-# the crates every game already has through `shuyi-assets`.
+# Lockstep's messages: the game's command and the stamps in a binary form
+# of the crate's own, written over serde (ADR-0218), which every game
+# already has through `shuyi-assets`.
 serde.workspace = true
-ron.workspace = true
 # Commit-reveal's commitments, SHA-256 (the `commit-reveal` feature).
 sha2 = { version = "0.11", default-features = false, optional = true }
 # The `net` channel of the debug view (the `debug` feature).
@@ -65,6 +65,9 @@ shuyi-ui = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true
+# A `Roll` read back from a saved game's RON, in the tests and the docs'
+# examples of commit-reveal.
+ron.workspace = true
 # `room::testing::Dots` and `lockstep::testing::TicTacToe` for the
 # integration tests in tests/ and the docs' examples, commit-reveal, the
 # debug channel and the fuzz driver, whatever features the test build

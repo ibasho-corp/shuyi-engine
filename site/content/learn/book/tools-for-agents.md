@@ -238,7 +238,11 @@ the frame only when they changed (`scene_unchanged` and `frame_unchanged` say wh
 A scene changed on its screen comes as `scene_patch` (RFC 6902), applied in order to the data held.
 Every answer says `run`, which goes up at each `start` and `reset`, and `frames`; a `step` with
 `expect: { "run": 2, "frame": 14 }` from the answer the agent planned on plays nothing if the game
-has moved since, and answers `SH0009`. And every answer counts `new_problems`, the warnings and
+has moved since, and answers `SH0009`. To wait for the game, not guess a `wait`, a `step` runs
+`until` a value of the scene: `"until": { "path": "/hero/landed", "equals": true }, "max_frames":
+600` runs whole frames after the script until the scene's data there equals the value, and its
+answer's `until` says whether it was `met` and on which `frame`; still headless, so the same call
+stops on the same frame each time. And every answer counts `new_problems`, the warnings and
 errors the log gained since the last answer that read it, naming the first in its limits, so a
 problem is heard of without reading the log.
 

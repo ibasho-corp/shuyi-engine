@@ -1,5 +1,6 @@
 //! The ECS's own cases: ids, the iteration order, each fetch and filter,
-//! change ticks and their wrap, commands, systems and the schedule.
+//! change ticks and their wrap, commands, systems and the schedule; the
+//! dump, the load, the hash and the clone in `tests/dump.rs`.
 
 use alloc::string::ToString;
 use alloc::vec;
@@ -23,6 +24,8 @@ struct C(u32);
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 struct Seen(Vec<u32>);
 
+#[cfg(feature = "std")]
+mod dump;
 #[cfg(feature = "std")]
 mod unwind;
 

@@ -145,7 +145,9 @@ rebind three key slots and three button slots for each action, and saves them in
 player's profile. It refuses to close while a required action has no key or no button. A
 keymap file with several layouts lets a player pick one on the layout picker the first
 time the game starts. A game with one layout and no picker names it in its `GameData`'s
-`default_layout`, and every profile that never picked one plays with it. Here it is in Hello, Grid, waiting for the key to put in Up's first
+`default_layout`, and every profile that never picked one plays with it. A bare Shift,
+Ctrl or Alt goes in a slot when it is let go with no key pressed after it; Shift held
+for the next key binds the shifted key, `Shift+z`. Here it is in Hello, Grid, waiting for the key to put in Up's first
 slot:
 
 {{ shot(example="hello-grid", name="options", alt="The Key bindings screen: a table of the actions Up, Down, Left, Right, Confirm and Cancel, each with three key slots; Up's first slot is highlighted and says Press, and the line at the bottom says to press the key to put there or Escape to go back") }}

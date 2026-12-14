@@ -223,9 +223,14 @@ impl Node {
             ));
         };
         let numeric = segment == "-" || index(segment).is_some();
+        // A raw identifier names a field `1` or `-` too (`r#1`).
+        let field = self
+            .items()
+            .iter()
+            .any(|i| i.field.as_deref() == Some(segment));
         match kind {
             Kind::Struct if self.items().is_empty() && numeric => Ok(Kind::Seq),
-            Kind::Struct if numeric => Err(Miss::WrongKind(
+            Kind::Struct if numeric && !field => Err(Miss::WrongKind(
                 "an index into a struct, whose fields are named".to_owned(),
             )),
             kind => Ok(kind),
@@ -398,17 +403,39 @@ pub(super) fn seq_index(segment: &str, len: usize) -> Option<usize> {
 /// The entry of `items`, a map's, whose key (its [`key_text`]) matches
 /// `segment`: first the key itself, as the segment writes it with or
 /// without spaces (`'#'`, `(1, 8)`); then, if none is, the key with a
-/// string's or a character's quotes taken off (`#`).
+/// string's or a character's quotes taken off (`#`). A segment that is a
+/// raw identifier names a string key (`"r#k"`), as it did before raw
+/// identifiers were read: a key written `r#k` is named `/k`, as `ron`
+/// reads it, so an `add` at `/r#k` beside `k` adds `"r#k"`. With no such
+/// string key it names a key that keeps its `r#` ([`key_text`]: `r#true`),
+/// never a plain one.
 pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
     let exact = key_text(segment);
-    items
-        .iter()
-        .position(|i| i.map_key.as_deref() == Some(exact.as_str()))
-        .or_else(|| {
-            items
-                .iter()
-                .position(|i| i.map_key.as_deref().and_then(unquoted) == Some(segment))
-        })
+    let by_key = || {
+        items
+            .iter()
+            .position(|i| i.map_key.as_deref() == Some(exact.as_str()))
+    };
+    let by_quotes = || {
+        items
+            .iter()
+            .position(|i| i.map_key.as_deref().and_then(unquoted) == Some(segment))
+    };
+    // A whole bare raw identifier, spaces around it too (`/ r#k`); a
+    // raw-named struct key (`r#Wall(1)`) is matched as a key.
+    let raw_name = segment
+        .trim()
+        .strip_prefix("r#")
+        .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(super::is_raw_identifier_byte));
+    if raw_name {
+        by_quotes().or_else(|| exact.starts_with("r#").then(by_key).flatten())
+    } else if segment.trim().starts_with("r#") {
+        // A raw-named key (`r#Wall(1)`): the string key it named before
+        // first.
+        by_quotes().or_else(by_key)
+    } else {
+        by_key().or_else(by_quotes)
+    }
 }
 
 /// A string's or a character's text inside its quotes.

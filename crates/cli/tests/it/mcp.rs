@@ -237,6 +237,7 @@ fn an_agent_starts_hello_grid_steps_into_the_stage_and_looks_at_it() {
     assert_eq!(after["structuredContent"]["code"], "SH0002");
 
     answer_only_whats_new(&mut client);
+    step_until_a_scene_value(&mut client);
     attach_to_a_running_build(&mut client);
 
     client.stdin = None;
@@ -381,6 +382,67 @@ fn answer_only_whats_new(client: &mut Client) {
     assert_eq!(stale["structuredContent"]["code"], "SH0009", "{stale}");
     let after = client.call("scene", &json!({}));
     assert_eq!(after["structuredContent"]["result"]["frames"], 0, "{after}");
+    client.call("stop", &json!({}));
+}
+
+/// Hello, Grid's stage, stepped `until` a value of its scene: a move
+/// right that stops on the frame the hero's `x` is 2, the same frame
+/// again after a reset; one that never matches, stopped at `max_frames`;
+/// and a path that names nothing, its problem code.
+fn step_until_a_scene_value(client: &mut Client) {
+    let start = json!([{ "flag": "--stage" }, { "flag": "--seed", "value": "0" }]);
+    let started = client.call(
+        "start",
+        &json!({ "project": "examples/hello-grid", "start": start }),
+    );
+    assert_eq!(started["isError"], false, "{started}");
+    let script =
+        json!({ "steps": [{ "act": "Confirm" }, { "act": "Right" }, { "act": "Confirm" }] });
+    let until = json!({ "script": script, "until": { "path": "/hero/x", "equals": 2 },
+                        "max_frames": 120 });
+    let walk = |client: &mut Client| {
+        let stepped = client.call("step", &until);
+        assert_eq!(stepped["isError"], false, "{stepped}");
+        stepped["structuredContent"]["result"].clone()
+    };
+    let first = walk(client);
+    let met = &first["until"];
+    assert_eq!(met["met"], true, "{first}");
+    assert_eq!(met["frame"], first["frames"], "it stops at the match");
+    assert_eq!(first["scene"]["data"]["hero"]["x"], 2, "{first}");
+    let reset = client.call("reset", &json!({}));
+    assert_eq!(reset["isError"], false, "{reset}");
+    assert_eq!(
+        walk(client)["until"],
+        first["until"],
+        "the same script, the same answer"
+    );
+
+    let never = client.call(
+        "step",
+        &json!({ "until": { "path": "/hero/x", "equals": 99 }, "max_frames": 10 }),
+    );
+    let result = &never["structuredContent"]["result"];
+    let frame = first["frames"].as_u64().unwrap_or_default() + 10;
+    assert_eq!(
+        result["until"],
+        json!({ "met": false, "frame": frame }),
+        "{never}"
+    );
+
+    let unknown = client.call(
+        "step",
+        &json!({ "until": { "path": "/hero/z", "equals": 1 }, "max_frames": 3 }),
+    );
+    assert_eq!(unknown["isError"], true, "{unknown}");
+    let answer = &unknown["structuredContent"];
+    assert_eq!(answer["code"], "SH0005", "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .is_some_and(|e| e.contains("/hero/z")),
+        "{answer}"
+    );
     client.call("stop", &json!({}));
 }
 

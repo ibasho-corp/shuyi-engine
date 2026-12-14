@@ -751,3 +751,63 @@ fn text_runs_match_their_reference() {
     let png = encode_png(image.width, image.height, &image.rgba).unwrap();
     insta::assert_binary_snapshot!("text_runs.png", png);
 }
+
+/// The menu's text look (`menu::text`) as `frame-png` paints it, at scale
+/// 3, in a palette of its own (dark panel, white text, grey dim text, an
+/// orange warning, a blue focus bar) and [`box_font`] with a black shadow a pixel
+/// right and down: three items scrolled to show the middle three of
+/// five, the first shown dim with a warning after it, the second focused
+/// with an aside, and its note under them; bars at the top and the
+/// bottom for the items scrolled out. Review a change with `cargo insta
+/// review`.
+#[test]
+fn the_menus_text_look_matches_its_reference() {
+    use shuyi_ui::GameData as _;
+    use shuyi_ui::frame::color::{EngineColor, Palette};
+    use shuyi_ui::frame::text::{Shadow, TextStyle};
+    use shuyi_ui::widgets::menu::{Label, MenuItemView, MenuView, SuffixKind, text};
+    let (atlas, atlas_png) = tiny_atlas();
+    let (font, page_png) = box_font();
+    let table = ImageTable::new(BTreeMap::from([
+        (RUN_PAGE, ImageInfo::new(24, 8)),
+        (RUN_CELLS, ImageInfo::new(24, 16)),
+    ]));
+    let mut ctx = shuyi_ui::toy::ctx();
+    let colors = [
+        (EngineColor::Panel, [30, 34, 48]),
+        (EngineColor::Text, [240, 240, 240]),
+        (EngineColor::TextDim, [120, 124, 136]),
+        (EngineColor::Warning, [250, 150, 40]),
+        (EngineColor::Focus, [70, 130, 230]),
+        (EngineColor::Border, [90, 94, 110]),
+    ];
+    let mut def = ctx.game.palette_def().clone();
+    for (color, rgb) in colors {
+        def.colors.insert(color.name().to_owned(), rgb);
+    }
+    ctx.palette = Palette::new::<EngineColor>(&def).unwrap();
+    let boxes = ctx.game.fonts.insert("fonts/boxes", font, &table).unwrap();
+    let file = |path: &str| (path == RUN_PAGE).then(|| page_png.clone());
+    let painter = Painter::new(atlas, &atlas_png, &table, file, CLEAR).unwrap();
+    let item = |label: &str| MenuItemView::new(Label::Text(label.into()));
+    let mut items: Vec<_> = ["AB", "VAB", "BjA", "AVB", "B"].map(item).into();
+    items[1].enabled = false;
+    items[1].suffix = Some(("B".to_owned(), SuffixKind::Warning));
+    items[2].focused = true;
+    items[2].suffix = Some(("AV".to_owned(), SuffixKind::Aside));
+    items[2].note = Some("jAB AB".to_owned());
+    let mut view = MenuView::new(items);
+    (view.first_shown, view.shown) = (1, 3);
+    let mut style = TextStyle::new(boxes);
+    style.shadow = Some(Shadow::new(Rgb::new(0, 0, 0), 1, 1));
+    let mut buf = GlyphBuffer::new(6, 3, Cell::new(' ', CLEAR, CLEAR));
+    let (w, h) = text::size(&ctx, &view, &style);
+    // "BjA" and "AV" are 14 and 9 pixels, each a pixel more with the shadow.
+    assert_eq!((w, h), (15 + 4 + 10 + 8, 3 * 8 + 8 + 8));
+    text::paint(&ctx, &view, &mut buf, (4, 4), &style);
+    assert_eq!(buf.texts().len(), 6);
+    assert!(buf.texts().iter().all(|run| !run.cut));
+    let image = painter.render(&buf, 3);
+    let png = encode_png(image.width, image.height, &image.rgba).unwrap();
+    insta::assert_binary_snapshot!("menu_text_look.png", png);
+}

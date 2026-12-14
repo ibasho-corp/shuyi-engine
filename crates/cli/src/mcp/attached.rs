@@ -222,6 +222,12 @@ impl Attached {
     /// `step`: `input` played over the link, answered as `run` answers;
     /// with `answer: "new"`, only the log's new lines.
     fn step(&mut self, input: &StepInput) -> Result<(Value, Option<String>), Failed> {
+        if input.until.is_some() || input.max_frames > 0 {
+            return Err(wrong(
+                "until: not over the live link, which carries no scene; step a headless session"
+                    .to_owned(),
+            ));
+        }
         let asked = self.input(input.script.steps.clone(), input.frames);
         asked.check().map_err(wrong)?;
         let seen = attach::played(&mut self.link, &asked)?;

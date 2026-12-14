@@ -891,6 +891,17 @@
         "top_screen": {
           "description": "The top screen's name; empty once every screen has closed.",
           "type": "string"
+        },
+        "until": {
+          "description": "With `until`, whether it matched and at which frame; left out\notherwise.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UntilAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -1006,6 +1017,27 @@
         "live_blocks",
         "allocated_bytes",
         "peak_bytes"
+      ]
+    },
+    "UntilAnswer": {
+      "description": "How a `step`'s `until` ended.",
+      "type": "object",
+      "properties": {
+        "frame": {
+          "description": "The frames run in all when it stopped.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "met": {
+          "description": "True if the value matched; false if `max_frames` ran first.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "met",
+        "frame"
       ]
     }
   }

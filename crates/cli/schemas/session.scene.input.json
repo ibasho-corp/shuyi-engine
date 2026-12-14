@@ -26,15 +26,15 @@
   "additionalProperties": false,
   "$defs": {
     "Answering": {
-      "description": "What a session answer holds: everything since the start, or only what\nis new since the last answer that carried it.",
+      "description": "Everything since the start, or only what is new.",
       "oneOf": [
         {
-          "description": "Everything since the start, as the answers always held.",
+          "description": "Everything since the start.",
           "type": "string",
           "const": "all"
         },
         {
-          "description": "Only what is new: the events, sounds and log lines since the last\nanswer that carried them; the scene and the frame marked unchanged\nwhen they are the last ones carried; no modules.",
+          "description": "Only what is new since the last answer; no modules.",
           "type": "string",
           "const": "new"
         }

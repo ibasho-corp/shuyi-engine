@@ -5,10 +5,10 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3372 — The in-house sound keeps a job that empties a place, refused while every box is away, and hands it over later
@@ -98,12 +98,12 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A stream whose start is refused while every box is away gives its slot back once a box returns, by test.
-- [ ] A sound removed while every box is away leaves the bank once a box returns, by test.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] A stream whose start is refused while every box is away gives its slot back once a box returns, by test.
+- [x] A sound removed while every box is away leaves the bank once a box returns, by test.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -113,10 +113,46 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+`Engine` in `crates/app/src/audio/in_house.rs` keeps a queue, `emptying`, for the
+jobs that empty a place (`Job::Take`, `Job::Unsound`). `Engine::empty` puts a job
+at the back of that queue and gives what waits, oldest first, stopping at the
+first refusal (`give_emptying`). `tidy` gives what waits (before `sweep`), and so
+does the close of a frame (`frame(false)`). `give` now hands a refused job back
+(`Result<(), Job>`) instead of a `bool`. `start_stream`'s take when no voice is
+free and `remove_sound`'s removal go through `empty`. A kept removal logs nothing
+now: the line "a sound removed stays in memory" is gone.
+
+Deviations:
+- `Engine::sweep`'s take of an ended stream also goes through `empty`, and its
+  `Live` is dropped once its feeding is stopped, where before it pushed the `Live`
+  back to try again at the next sweep. Every member of the class now takes the
+  same path, and the guard reads one name for all of them.
+- The tests count free places by reserving every one and freeing them again
+  (`free_sounds`, `free_streams`): `SoundId`'s index is private, so a new
+  `reserve_sound` can't be compared with the place removed.
+
+Tests: `a_tracks_slot_refused_its_take_while_every_box_is_away_comes_back_later`
+and `a_sound_removed_while_every_box_is_away_leaves_the_bank_later` (integration),
+`the_jobs_that_empty_a_place_are_given_oldest_first_and_stop_at_a_refusal` (unit,
+the order), and the guard below.
+
+Guard: `every_job_that_empties_a_place_goes_through_what_keeps_it` reads `in_house.rs`, and fails on any `Job::Take(` or `Job::Unsound(` made anywhere but in a call to `Engine::empty`, so a `give` whose refusal is dropped or only said can't come back.
+
+Behaviour: shuyi-app (`in-house-sound`): a sound removed while every hand-over box is away leaves the bank once a box comes back, where before it stayed in memory for the rest of the run.
+Behaviour: shuyi-app (`in-house-sound`): the warning "the sound queue is full: a sound removed stays in memory" is no longer logged.
+Behaviour: shuyi-app (`in-house-sound`): a track whose start finds no voice, with every hand-over box away, gives its stream slot back once a box comes back, where before the slot stayed taken for the rest of the run.
+
+The game's code has no match for the warning or for `remove_sound` (`gh search code`): its pin notes say it makes no sounds at run time.
+
+No break.
+
+Book: none, no public item changed; the book says nothing of the backend's
+hand-over of jobs.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Guides: none, no direction, module or move added.
+
+Nick input: none.
+
+Follow-ups: none

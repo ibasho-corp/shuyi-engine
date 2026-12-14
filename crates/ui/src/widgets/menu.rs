@@ -34,6 +34,7 @@
 //! ```
 
 pub mod glyph;
+pub mod text;
 pub mod view;
 
 use crate::prelude::*;

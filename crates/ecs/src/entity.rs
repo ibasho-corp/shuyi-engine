@@ -1,5 +1,6 @@
 //! Entities: generational ids from one allocator (ADR-0189 §2, §3).
 
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
@@ -202,6 +203,67 @@ impl Entities {
             .iter()
             .filter(|slot| slot.state == State::Live)
             .count()
+    }
+
+    /// Each slot's generation and whether it is live, in index order.
+    pub(crate) fn slots(&self) -> impl Iterator<Item = (u32, bool)> + '_ {
+        self.slots
+            .iter()
+            .map(|slot| (slot.generation, slot.state == State::Live))
+    }
+
+    /// The first slot held for a deferred spawn that hasn't run, if one
+    /// is: only while a schedule applies its commands.
+    pub(crate) fn held(&self) -> Option<usize> {
+        self.slots.iter().position(|slot| slot.state == State::Held)
+    }
+
+    /// The free stack, the next to reuse last.
+    pub(crate) fn free_stack(&self) -> &[u32] {
+        &self.free
+    }
+
+    /// The allocator of these slots (each one's generation and whether it
+    /// is live) and this free stack, checked: each free index is below the
+    /// slots' count, listed once and not live, and every dead slot is free
+    /// or retired at the last generation. Else where it is wrong, as a
+    /// JSON Pointer into a dump, and what.
+    pub(crate) fn from_parts(
+        slots: impl Iterator<Item = (u32, bool)>,
+        free: Vec<u32>,
+    ) -> Result<Self, (String, String)> {
+        let slots: Vec<Slot> = slots
+            .map(|(generation, live)| Slot {
+                generation,
+                state: if live { State::Live } else { State::Dead },
+            })
+            .collect();
+        let mut on_stack = alloc::vec![false; slots.len()];
+        for (n, &index) in free.iter().enumerate() {
+            let at = || alloc::format!("/free/{n}");
+            let Some(slot) = slots.get(index as usize) else {
+                let count = slots.len();
+                return Err((
+                    at(),
+                    alloc::format!("slot {index} is past the last of {count}"),
+                ));
+            };
+            if slot.state == State::Live {
+                return Err((at(), alloc::format!("slot {index} is live")));
+            }
+            if core::mem::replace(&mut on_stack[index as usize], true) {
+                return Err((at(), alloc::format!("slot {index} is listed twice")));
+            }
+        }
+        for (index, slot) in slots.iter().enumerate() {
+            let free_or_retired = on_stack[index] || slot.generation == u32::MAX;
+            if slot.state == State::Dead && !free_or_retired {
+                let message =
+                    "the slot is dead, but neither free nor retired at the last generation";
+                return Err((alloc::format!("/slots/{index}"), message.into()));
+            }
+        }
+        Ok(Self { slots, free })
     }
 
     /// Sets the generation of `index`'s slot, for a test of the last one.
