@@ -251,6 +251,24 @@ fn a_block_puts_back_the_delivery_it_opened_under() {
 }
 
 #[test]
+fn a_direction_its_line_cant_hold_puts_back_the_delivery_in_force() {
+    let source = "@scene a\n@delivery low\nm: One.\nm: Two.\n@end\n";
+    let mut scene = scene_of(source);
+    let step = Step::Narrate {
+        text: "Between.".into(),
+        direction: Some("a):b".into()),
+        line: LineId::default(),
+    };
+    scene.steps.insert(1, step);
+    let written = write(source, &scene);
+    assert_eq!(
+        written,
+        "@scene a\n@delivery low\nm: One.\n@delivery a):b\n> Between.\n@delivery low\nm: Two.\n@end\n"
+    );
+    reads_as(&written, &scene);
+}
+
+#[test]
 fn a_narration_names_a_direction_with_a_colon_in_its_own_brackets() {
     let source = "@scene a\n> Before.\n@end\n";
     let mut scene = scene_of(source);

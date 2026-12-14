@@ -253,12 +253,13 @@ writes scenes whose lines, at every depth, carry directions with `( )`,
 `:` and `):`, and reads each back; the edit property's `@delivery` lines
 and edited directions hold them too.
 
-Tests: `dialogue/tests/write.rs` (30): each acceptance case on Hello,
+Tests: `dialogue/tests/write.rs` (31): each acceptance case on Hello,
 Grid's `intro.dlg` and on small sources, the tie rule, a continued
 reaction line, an `@if <test>` block's `@delivery` kept inside and put
 back after it, a comment at no indent in a `@choice`, a removed block's
 deliveries, a block of another shape written whole, a scene built with
-no line ids and a choice and an `@if` block of one moved, an empty `@else` kept, directions its lines' ( ) can't hold, `\r\n`, adding and
+no line ids and a choice and an `@if` block of one moved, an empty `@else` kept, directions its lines' ( ) can't hold (with and without a delivery
+in force), `\r\n`, adding and
 removing scenes, and both `WriteError`s; four properties (write-back of
 what was read is the identity; random edits of random scenes, in sources
 with comment and `@delivery` lines between their steps and a second
@@ -284,7 +285,7 @@ Deviations:
   comment lines it held, which is "where it started, after them" once its
   own lines are gone.
 
-Size: 1,835 counted lines (code 915, tests 892, docs 28),
+Size: 1,853 counted lines (code 915, tests 910, docs 28),
 against the estimate of 1,000; not split. The ticket's split point
 (`remove_scene` and the `@delivery` rule, past 900) was passed with that
 code finished and tested, and what came after it is the review of this
