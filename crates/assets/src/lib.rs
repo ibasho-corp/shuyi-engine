@@ -16,6 +16,7 @@
 //! cinematics, timed shots of a game's own kinds ([`cinematic`]); and
 //! event sequences, the steps a game's rules run, as files
 //! ([`sequence`]); and
+//! quests over the story's variables, as files ([`quest`]); and
 //! export targets' profiles ([`target`]); and sprite atlases, images
 //! packed into pages ([`atlas`]); and named pictures per id
 //! ([`picture_set`]); and animation clips, frames shown by the time
@@ -99,6 +100,7 @@ pub mod palette;
 #[cfg(feature = "parts")]
 pub mod parts;
 pub mod picture_set;
+pub mod quest;
 // The engine's own: semver doesn't cover it (its doc, ADR-0119).
 #[doc(hidden)]
 pub mod recipient;
