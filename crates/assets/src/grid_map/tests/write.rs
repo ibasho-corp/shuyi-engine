@@ -246,6 +246,24 @@ fn a_moved_features_comment_stays_where_it_was() {
         out,
         "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    // The start.\n    (1, 0): Sign(\"A\"),\n  },\n)\n---\n..\n"
     );
+    // After a tab too, the entry taken out with nothing in its place.
+    let tabbed = source.replace("), // The start.", "),\t// The start.");
+    let out = text_format()
+        .write_back(&tabbed, &signs(&tabbed, &[]))
+        .unwrap();
+    assert!(
+        out.contains("  features: {\n    // The start.\n  },\n"),
+        "{out:?}"
+    );
+    // An entry that shares its line keeps the comment on the line.
+    let shared = source.replace(
+        "(0, 0): Sign(\"A\"), // The start.",
+        "(0, 0): Sign(\"A\"), (1, 0): Sign(\"B\"), // The start.",
+    );
+    let out = text_format()
+        .write_back(&shared, &signs(&shared, &[((0, 0), "A")]))
+        .unwrap();
+    assert_eq!(out, source);
     // A comment on a one-line map's line is the field's: it stays as it is.
     let one_line = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (0, 0): Sign(\"A\") }, // The start.\n)\n---\n..\n";
     let out = text_format().write_back(one_line, &moved).unwrap();

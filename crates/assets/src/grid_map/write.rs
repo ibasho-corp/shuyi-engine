@@ -212,16 +212,15 @@ impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
 
     /// `text` with the entry keyed `key` set to `value`: where it is
     /// written once, its value replaced; else added after the last entry.
-    fn set(&self, mut text: String, key: &K, value: &str) -> Result<String, WriteError> {
-        let written = match &self.matching(&text, key)?[..] {
-            [(_, written)] => written.clone(),
-            [] => ron_of(key)?,
-            _ => {
-                text = self.remove(text, key)?;
-                ron_of(key)?
-            }
-        };
-        ron_text::set_entry(&text, &[self.field], &written, value).map_err(WriteError::Edit)
+    fn set(&self, text: String, key: &K, value: &str) -> Result<String, WriteError> {
+        if let [(_, written)] = &self.matching(&text, key)?[..] {
+            return ron_text::set_entry(&text, &[self.field], written, value)
+                .map_err(WriteError::Edit);
+        }
+        // Not there, or written more than once: every one goes, and one is
+        // added.
+        let text = self.remove(text, key)?;
+        ron_text::set_entry(&text, &[self.field], &ron_of(key)?, value).map_err(WriteError::Edit)
     }
 }
 
@@ -236,12 +235,13 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
         .map_or(text.len(), |i| span.end + i);
     let after = &text[span.end..line_end];
     let after = after.strip_suffix('\r').unwrap_or(after);
-    let rest = after.trim_start_matches(' ');
+    let blank = [' ', '\t'];
+    let rest = after.trim_start_matches(blank);
     let rest = rest
         .strip_prefix(',')
         .unwrap_or(rest)
-        .trim_start_matches(' ');
-    if !indent.bytes().all(|b| b == b' ' || b == b'\t') || !rest.starts_with("//") {
+        .trim_start_matches(blank);
+    if !indent.trim_start_matches(blank).is_empty() || !rest.starts_with("//") {
         return text.to_owned();
     }
     let comment_at = span.end + (after.len() - rest.len());
@@ -255,7 +255,7 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     out.push_str(indent);
     out.push_str(rest);
     out.push_str(eol);
-    out.push_str(text[line_start..comment_at].trim_end_matches(' '));
+    out.push_str(text[line_start..comment_at].trim_end_matches(blank));
     out.push_str(&text[comment_at + rest.len()..]);
     out
 }
