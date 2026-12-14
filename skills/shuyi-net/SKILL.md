@@ -23,7 +23,7 @@ Today a game tests its online play on the in-memory network
 (`MemoryNetwork`), whose seeded faults delay, stall and cut the link.
 
 A game that steps in time (a `TickSim`) goes online another way, with a
-server: `shuyi-net`'s rooms (`shuyi_net::room`'s `Room` and `RoomClient`,
+server: `shuyi-net`'s rooms (`Room` and `RoomClient`, in its `room` module,
 and the `Director` of many rooms, in the engine's `crates/net/src/room.rs`
 and `director.rs`) and the `shuyi-server` crate
 (`crates/server`), which serves them over WebSocket. The engine's Trails
