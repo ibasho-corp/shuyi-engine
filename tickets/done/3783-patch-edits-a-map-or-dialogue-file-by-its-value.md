@@ -130,9 +130,13 @@ What was done:
   text written is read again by every kind as before (`read_again`,
   split out of `patch` for clippy's length). `inverse` is the ops
   `ron_text::apply` gave on the value. A value the kind doesn't read or
-  write is refused as `SH0001`, nothing written. The answer has a new
-  `value` field: the value after the ops (with no ops, as it is), with
-  `--print` or `--dry-run`, so a tool sees the pointers' shape.
+  write is refused as `SH0001`, nothing written, and so is an edit whose
+  undo wouldn't give the content back, checked by applying it to the
+  value written (what the text decides aside: a dialogue's line ids and
+  places). The answer has a new `value` field: the value read from the
+  text written (a dialogue's line ids as its text gives them after a
+  rename; with no ops, the file's), with `--print` or `--dry-run`, so a
+  tool sees the pointers' shape.
 - Hello, Grid and the top-down-grid template add their map kind with
   `map_kind`, so their `.map` files are patched.
 - Tests: `patch/tests/by_value.rs` (a map renamed changes only its

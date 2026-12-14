@@ -408,5 +408,23 @@ fn an_edit_whose_undo_wouldnt_apply_to_what_is_written_is_refused() {
         "{answer:?}"
     );
     assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    // A line's text moved into what the text decides (its scene's file),
+    // which the text then sets back: the undo would put the file's name in
+    // the line, not its text.
+    let ops = vec![
+        PatchOp::remove("/scenes/0/file"),
+        PatchOp::move_to("/scenes/0/scene/steps/0/text", "/scenes/0/file"),
+        PatchOp::add("/scenes/0/scene/steps/0/text", "\"Changed\""),
+    ];
+    let answer = run_on(&dir, "night.dlg", ops, None);
+    assert!(
+        answer
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("it gives another value back"),
+        "{answer:?}"
+    );
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
     fs::remove_dir_all(&dir).unwrap();
 }

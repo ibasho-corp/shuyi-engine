@@ -136,6 +136,11 @@ trait ImportKind: Send + Sync {
     /// to hold `value`, the kind's value as RON text: none for a kind not
     /// edited through its value.
     fn write_value(&self, file: &str, source: &str, value: &str) -> Option<Result<String, String>>;
+
+    /// Whether `a` and `b`, the kind's values as RON text, hold the same
+    /// content: what the text decides aside. None for a kind not edited
+    /// through its value.
+    fn same_value(&self, a: &str, b: &str) -> Option<bool>;
 }
 
 /// How `patch` writes a changed value back into its file's text:
@@ -149,6 +154,10 @@ struct ByValue<K> {
     print: fn(&K) -> Result<String, String>,
     read: fn(&str) -> Result<K, String>,
     write_back: WriteBack<K>,
+    /// Sets what the text decides (where a scene is, a line's id) as a
+    /// value of the same content has it, to compare two values by what an
+    /// edit sets.
+    derived: fn(&mut K),
 }
 
 /// Kind `K`, its summary, its writer in our text format if it has one,
@@ -216,6 +225,19 @@ impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
             (by_value.write_back)(file, source, &asset)
         }))
     }
+
+    fn same_value(&self, a: &str, b: &str) -> Option<bool> {
+        let by_value = self.by_value.as_ref()?;
+        Some(content(by_value, a).is_some_and(|a| Some(a) == content(by_value, b)))
+    }
+}
+
+/// `K` read from RON `text` with what the text decides set as its content
+/// gives it, printed again.
+fn content<K>(by_value: &ByValue<K>, text: &str) -> Option<String> {
+    let mut value = (by_value.read)(text).ok()?;
+    (by_value.derived)(&mut value);
+    (by_value.print)(&value).ok()
 }
 
 /// Whether the RON texts `a` and `b` read as the same value.
@@ -423,6 +445,20 @@ fn insert_scene<D: Directive>(
     Some(out)
 }
 
+/// `file` with what its text decides as a file of its content would have
+/// it: no file's name, no place for a scene or a variable, and each line's
+/// id as the parser gives it.
+fn dialogue_derived<D: Clone>(file: &mut DialogueFile<D>) {
+    file.file.clear();
+    file.var_lines.clear();
+    for scene in &mut file.scenes {
+        scene.file.clear();
+        scene.line = 0;
+        scene.lines = dialogue::Lines::default();
+        scene.scene.assign_line_ids();
+    }
+}
+
 /// `scene` with the line ids the parser gives its lines: an edited line
 /// keeps the id of its old text until then.
 fn with_line_ids<D: Clone>(scene: &Scene<D>) -> Scene<D> {
@@ -518,7 +554,7 @@ impl Importers {
             .kind::<PaletteDef>(|p| count(p.colors.len(), "color", "colors"))
             .kind::<Lighting>(|l| count(l.lights.len(), "light", "lights"))
             .kind::<Names>(|n| count(n.names.len(), "name", "names"))
-            .kind_written_back::<DialogueFile<NoDirective>>(
+            .written_back_with::<DialogueFile<NoDirective>>(
                 |d| {
                     let ids: Vec<&str> = d.scenes.iter().map(|s| s.scene.id.as_str()).collect();
                     format!(
@@ -528,6 +564,7 @@ impl Importers {
                     )
                 },
                 write_dialogue::<NoDirective>,
+                dialogue_derived::<NoDirective>,
             )
             .kind_with_text::<AnimationSet>(
                 |s| {
@@ -574,9 +611,25 @@ impl Importers {
     /// patched file is.
     #[must_use]
     pub fn kind_written_back<K>(
+        self,
+        summary: fn(&K) -> String,
+        write_back: impl Fn(&str, &str, &K) -> Result<String, String> + Send + Sync + 'static,
+    ) -> Self
+    where
+        K: AssetKind + Debug + Serialize + DeserializeOwned,
+    {
+        self.written_back_with(summary, write_back, |_| {})
+    }
+
+    /// [`kind_written_back`](Self::kind_written_back), whose values' parts
+    /// that the text decides `derived` sets as a value of the same content
+    /// has them: `patch` checks an undo gives the content back, those
+    /// aside.
+    fn written_back_with<K>(
         mut self,
         summary: fn(&K) -> String,
         write_back: impl Fn(&str, &str, &K) -> Result<String, String> + Send + Sync + 'static,
+        derived: fn(&mut K),
     ) -> Self
     where
         K: AssetKind + Debug + Serialize + DeserializeOwned,
@@ -588,6 +641,7 @@ impl Importers {
                 print: print_ron::<K>,
                 read: read_ron::<K>,
                 write_back: Box::new(write_back),
+                derived,
             }),
         }));
         self
@@ -759,6 +813,16 @@ impl Importers {
                 let value = kind.value(&self.formats, &file.file, bytes, &cx)?;
                 Some((kind.name(), value))
             })
+    }
+
+    /// Whether `a` and `b`, values of kind `kind` as RON text, hold the same
+    /// content (what the text decides aside).
+    pub(crate) fn same_value(&self, kind: &str, a: &str, b: &str) -> bool {
+        self.kinds
+            .iter()
+            .filter(|k| k.name() == kind)
+            .find_map(|k| k.same_value(a, b))
+            .unwrap_or(false)
     }
 
     /// `source`, the text of `file`, rewritten by kind `kind` to hold

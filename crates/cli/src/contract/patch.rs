@@ -593,13 +593,25 @@ fn by_value(
     // holds.
     let undone = ron_text::apply(&read, &applied.inverse)
         .map_err(|e| e.to_string())
-        .and_then(|undone| importers.write_value(kind, file, &text, &undone.text));
+        .and_then(|undone| importers.write_value(kind, file, &text, &undone.text))
+        .and_then(|undone| {
+            // And it gives the content back: what the text decides aside.
+            let back = importers
+                .value_of(file, undone.as_bytes(), &[kind])
+                .and_then(|(_, value)| value.ok())
+                .unwrap_or_default();
+            if importers.same_value(kind, &back, &value) {
+                Ok(())
+            } else {
+                Err("it gives another value back".to_owned())
+            }
+        });
     if let Err(e) = undone {
         return Err(fail(
             codes::WRONG_ARGUMENTS,
             format!(
                 "{}: its undo wouldn't apply to the value written ({e}): edit what the text \
-                 decides (a dialogue's `line` and `lines`) apart from the content, or not at all",
+                 decides (a dialogue's `file`, `line` and `lines`) apart from the content, or not at all",
                 input.file
             ),
         ));
