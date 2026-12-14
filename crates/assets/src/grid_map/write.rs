@@ -356,9 +356,10 @@ pub(super) fn comments(text: &str) -> Vec<&str> {
             found.push(&rest[..len]);
             len
         } else {
-            literal(rest).unwrap_or(c.len_utf8())
+            literal(rest).unwrap_or(0)
         };
-        rest = &rest[len..];
+        // At least one character a step, whatever a piece measured.
+        rest = &rest[len.max(c.len_utf8())..];
     }
     found
 }
