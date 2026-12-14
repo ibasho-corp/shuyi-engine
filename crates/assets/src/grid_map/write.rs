@@ -132,7 +132,7 @@ fn place(at: Pos) -> String {
 }
 
 /// What an edit of the header failed with, as a [`WriteError`].
-fn edit_error(error: ron_text::EditError) -> WriteError {
+fn edit_error(error: &ron_text::EditError) -> WriteError {
     WriteError::Header(error.to_string())
 }
 
@@ -148,19 +148,22 @@ where
 {
     let mut text = header.to_owned();
     if old.name != new.name {
-        text = ron_text::set_field(&text, &[], "name", &ron_of(&new.name)?).map_err(edit_error)?;
+        text = ron_text::set_field(&text, &[], "name", &ron_of(&new.name)?)
+            .map_err(|e| edit_error(&e))?;
     }
     let (was, is) = (&old.legend.names, &new.legend.names);
     for c in was.keys().filter(|c| !is.contains_key(c)) {
-        text = ron_text::remove_entry(&text, &["legend"], &ron_of(c)?).map_err(edit_error)?;
+        text =
+            ron_text::remove_entry(&text, &["legend"], &ron_of(c)?).map_err(|e| edit_error(&e))?;
     }
     for (c, id) in is.iter().filter(|&(c, id)| was.get(c) != Some(id)) {
         text = ron_text::set_entry(&text, &["legend"], &ron_of(c)?, &ron_of(id)?)
-            .map_err(edit_error)?;
+            .map_err(|e| edit_error(&e))?;
     }
     text = write_features(text, old, new)?;
     if old.look != new.look {
-        text = ron_text::set_field(&text, &[], "look", &ron_of(&new.look)?).map_err(edit_error)?;
+        text = ron_text::set_field(&text, &[], "look", &ron_of(&new.look)?)
+            .map_err(|e| edit_error(&e))?;
     }
     Ok(text)
 }
@@ -185,19 +188,24 @@ where
             .map(|(&at, f)| Ok(format!("{}: {}", place(at), ron_of(f)?)))
             .collect::<Result<Vec<_>, WriteError>>()?;
         let value = format!("{{ {} }}", entries.join(", "));
-        return ron_text::set_field(&text, &[], "features", &value).map_err(edit_error);
+        return ron_text::set_field(&text, &[], "features", &value).map_err(|e| edit_error(&e));
     }
-    for &at in old.features.keys().filter(|at| !new.features.contains_key(at)) {
-        text = ron_text::remove_entry(&text, &["features"], &place(at)).map_err(edit_error)?;
+    for &at in old
+        .features
+        .keys()
+        .filter(|at| !new.features.contains_key(at))
+    {
+        text =
+            ron_text::remove_entry(&text, &["features"], &place(at)).map_err(|e| edit_error(&e))?;
     }
     for (&at, feature) in &new.features {
         if old.features.get(&at) != Some(feature) {
             text = ron_text::set_entry(&text, &["features"], &place(at), &ron_of(feature)?)
-                .map_err(edit_error)?;
+                .map_err(|e| edit_error(&e))?;
         }
     }
     if new.features.is_empty() && only_spaces_in(&text, "features") {
-        text = ron_text::set_field(&text, &[], "features", "{}").map_err(edit_error)?;
+        text = ron_text::set_field(&text, &[], "features", "{}").map_err(|e| edit_error(&e))?;
     }
     Ok(text)
 }
@@ -255,9 +263,12 @@ where
             };
             let c = match was.get(x).filter(stands) {
                 Some(&c) => c,
-                None => new.legend.char_for(terrain).ok_or(WriteError::NoCharacter {
-                    at: Pos::new(coordinate(x), coordinate(y)),
-                })?,
+                None => new
+                    .legend
+                    .char_for(terrain)
+                    .ok_or(WriteError::NoCharacter {
+                        at: Pos::new(coordinate(x), coordinate(y)),
+                    })?,
             };
             out.push(c);
         }

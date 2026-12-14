@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["2244"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2273 — Grid maps are written back without losing comments or layout
@@ -164,17 +164,17 @@ to 3822 at this ticket's split point (past 900 lines).
 
 ## Acceptance criteria
 
-- [ ] On Hello, Grid's `stage.map`, moving `Hero` from `(1, 8)` to
+- [x] On Hello, Grid's `stage.map`, moving `Hero` from `(1, 8)` to
       `(2, 8)` through `write_back` changes only the `features` line:
       the three comment lines and all ten rows are byte for byte the
       same, and the output parses to the moved map.
-- [ ] On the same file, setting tile `(2, 1)` to `wall` changes only
+- [x] On the same file, setting tile `(2, 1)` to `wall` changes only
       the row `#.........>#`, to `#.#.......>#`.
-- [ ] A map whose legend has `'.'` and `','` both for `floor` keeps
+- [x] A map whose legend has `'.'` and `','` both for `floor` keeps
       every `,` that wasn't changed.
-- [ ] A tile whose terrain has no character in the legend gives
+- [x] A tile whose terrain has no character in the legend gives
       `WriteError`, with the tile's `(x, y)`.
-- [ ] `set_entry` matches `(1,8)` to a key written `(1, 8)`, never a key
+- [x] `set_entry` matches `(1,8)` to a key written `(1, 8)`, never a key
       inside a string or a comment, and adds a missing key;
       `remove_entry` takes out the last entry of a map without leaving
       a stray comma.
@@ -191,16 +191,16 @@ to 3822 at this ticket's split point (past 900 lines).
 - [ ] ~~`write_scene` with a new id adds the scene at the end, after one
       blank line; `remove_scene` takes a scene out and keeps the scenes
       around it byte for byte.~~ (not done: moved to 3822)
-- [ ] Property: `write_back(source, parse(source))` returns `source`
+- [x] Property: `write_back(source, parse(source))` returns `source`
       unchanged.
 - [ ] ~~Property: `write_scene(source, scene)` for a scene of the file
       returns `source` unchanged.~~ (not done: moved to 3822)
-- [ ] Property: whatever the edit, the output parses to the asked-for
+- [x] Property: whatever the edit, the output parses to the asked-for
       map, and nothing panics on random text.
 - [ ] ~~The same for a scene.~~ (not done: moved to 3822)
-- [ ] `shuyi-assets` builds with `--no-default-features`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-assets` builds with `--no-default-features`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -213,13 +213,63 @@ to 3822 at this ticket's split point (past 900 lines).
 - Integration: the skill pack's autobalance example compiles and
   writes a map that keeps its comments.
 
-## Progress
-
-- Step 3 (map): `MapText::write_back` and `grid_map::WriteError` in
-  `grid_map/write.rs`, tests in `grid_map/tests/write.rs`; all pass.
-  Next: step 4, `dialogue/write.rs`.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+- `MapText::write_back` and `grid_map::WriteError`, in
+  `crates/assets/src/grid_map/write.rs` (`grid_map.rs` would have passed
+  700 lines). Tests in `grid_map/tests/write.rs` (a module of
+  `grid_map/tests.rs`, to share its `arb_map`): the four `stage.map`
+  and hand-written cases, the CRLF identity, every `WriteError`, and
+  three properties: write-back of what was read is the identity on a
+  header written across lines with comments; any random map written into
+  any other's text parses to it and keeps every comment line; random
+  text never panics.
+- The skill pack's `autobalance.md` writes the stage with
+  `MapText::write_back` from the file's own text; its note about lost
+  comments is gone.
+- `docs/formats.md`: *Writing a hand-written file back*, under *3.
+  Writing back (optional)*; the `grid_map` module docs name both
+  writers.
+
+Deviations:
+- **Split at the ticket's Split line.** The map half came to 560 counted
+  lines before the `.dlg` half was started, and the ticket estimated the
+  whole at 1,600; past its 900-line valve the `.dlg` half (steps 4 and 5,
+  its acceptance cases) went to 3822, with this ticket's `.dlg` Scope
+  and the facts its parser reading found (the delivery's scoping, the
+  continuation rule across comment lines, line ids compared cleared).
+  The title and the criteria say only what shipped; 3783 now waits for
+  3822 too, and 2218's Out names it.
+- `WriteError` has a third variant, `Header(String)`: a name, look or
+  feature that doesn't write as RON, or an edit `ron_text` refuses.
+  Neither happens on a source the format read, but `write_back` returns
+  it rather than panic.
+- `NoCharacter` holds the tile as a `Pos` (`at`), not two numbers.
+- A tile keeps its character only while the map's legend still maps
+  that character to the tile's terrain (not only when the terrain is
+  unchanged): a legend entry changed or taken out by the caller then
+  still writes a map that parses to `map`.
+- Removing the last feature with `ron_text::remove_entry` leaves
+  `{  }`; `write_back` then sets the field to `{}`, as the Scope asks,
+  unless the braces hold a line break or a comment.
+- The ticket said `Lines` isn't `#[non_exhaustive]`; it is. Moot here:
+  that part is 3822's, whose Context says so.
+- The autobalance snippet is documentation: no gate compiles it (it is
+  not one of `example.ron`'s steps), as before this ticket. The writer
+  it calls is the one the tests above cover; `rules::FORMAT` and
+  `rules::TERRAIN_NAMES` are the template's names
+  (`templates/shuyi-default/stages/top-down-grid/crates/rules/src/lib.rs`).
+
+Follow-ups: 3822
+
+No break: only new items (`MapText::write_back`, `grid_map::WriteError`).
+No `Behaviour:` line: nothing existing changed. The game
+(`gh search code --repo ibasho-corp/visions-of-shuyi 'grid_map::print'`,
+pin `670e4f93`) wraps `grid_map::print` in `crates/content/src/map.rs`,
+which stays as it is, and holds a copy of the skill pack's
+`autobalance.md`, which the pack's updater moves.
+
+Book: none, the book teaches reading a `.map` file (box-pusher's
+`02-board.md`), not writing one back; `docs/formats.md` and the
+balance-bots skill hold the writer.

@@ -1373,6 +1373,30 @@ impl Encode for TxtImg {
 Decoding what `encode` writes gives an asset equal to the one encoded. A
 property test checks it on random assets the format can hold.
 
+#### Writing a hand-written file back
+
+`Encode` writes an asset whole, as a fresh file. A tool that changes a
+file an author wrote by hand (an autobalance's `--apply`, an agent that
+moves a sign) writes into the file's own text instead, so the author's
+comments and layout stay. For a `.map` file, `MapText::write_back(source,
+&map)` (ticket 2273) parses `source` with the format's own rules,
+compares it with `map`, and rewrites only what differs:
+
+- the header's `name` and `look`, each written whole when it changed,
+  and each `legend` and `features` entry added, changed or taken out, one
+  at a time, through `ron_text`'s `set_field`, `set_entry` and
+  `remove_entry` (below);
+- each tile whose terrain changed, written as the legend's first
+  character for it. Every other tile keeps its character, even when two
+  characters stand for one terrain; a row keeps its line ending, and the
+  lines after the last row stay.
+
+Writing back the map `source` parses to gives `source` back, byte for
+byte. A tile whose terrain has no character in `map.legend` is a
+`grid_map::WriteError`: `write_back` never makes one up. `grid_map::print`
+stays the writer of a fresh map. The `.dlg` writer, `write_scene`, is
+ticket 3822's.
+
 ### 4. Registering it
 
 ```rust

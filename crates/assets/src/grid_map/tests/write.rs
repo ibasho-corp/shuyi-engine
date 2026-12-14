@@ -34,8 +34,13 @@ fn stage_format() -> MapText<u8, Piece> {
 }
 
 fn read_stage(text: &str) -> GridMap<u8, Piece> {
-    parse("stage.map", text, &MapFormat::new(&[DEFAULT_TILES], 64), stage_terrain)
-        .unwrap_or_else(|e| panic!("{e:?}"))
+    parse(
+        "stage.map",
+        text,
+        &MapFormat::new(&[DEFAULT_TILES], 64),
+        stage_terrain,
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"))
 }
 
 /// The lines of `a` and `b` that differ, as `(line, a's, b's)`.
@@ -121,12 +126,7 @@ fn a_terrain_with_no_character_is_an_error_at_its_tile() {
     cells[3 + 2] = 2;
     map.tiles = Grid::from_cells(3, 2, cells).unwrap();
     let error = text_format().write_back(source, &map).unwrap_err();
-    assert_eq!(
-        error,
-        WriteError::NoCharacter {
-            at: Pos::new(2, 1)
-        }
-    );
+    assert_eq!(error, WriteError::NoCharacter { at: Pos::new(2, 1) });
     assert_eq!(
         error.to_string(),
         "tile (2, 1): its terrain has no character in the legend"
@@ -145,7 +145,10 @@ fn a_terrain_with_no_character_is_an_error_at_its_tile() {
 fn a_source_that_doesnt_parse_is_an_error() {
     let map: Map = super::parse_map(&format!("{}..\n", super::HEADER)).unwrap();
     let error = text_format().write_back("(name: 1)", &map).unwrap_err();
-    assert!(matches!(&error, WriteError::Parse(e) if !e.is_empty()), "{error:?}");
+    assert!(
+        matches!(&error, WriteError::Parse(e) if !e.is_empty()),
+        "{error:?}"
+    );
     assert!(error.to_string().starts_with("the source doesn't parse:"));
 }
 
@@ -179,7 +182,8 @@ fn name_look_features_and_size_change_where_they_are() {
 
 #[test]
 fn a_last_row_with_no_line_end_keeps_none() {
-    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\", 'T': \"forest\" },\n)\n---\n..\n..";
+    let source =
+        "(\n  name: \"T\",\n  legend: { '.': \"plain\", 'T': \"forest\" },\n)\n---\n..\n..";
     let map: Map = super::parse_map(source).unwrap();
     let mut taller = map.clone();
     taller.tiles = Grid::from_cells(2, 3, vec![0, 0, 0, 0, 1, 1]).unwrap();
@@ -222,8 +226,8 @@ fn authored(map: &Map) -> String {
             .collect(),
         look: map.look.clone(),
     };
-    let pretty = ::ron::ser::to_string_pretty(&header, ::ron::ser::PrettyConfig::default().new_line("\n"))
-        .unwrap_or_default();
+    let pretty =
+        crate::ron::to_string_pretty(&header, crate::ron::pretty_config()).unwrap_or_default();
     let pretty = pretty.replacen("(\n", "(\n    // In the header.\n", 1);
     let printed = print(map).unwrap_or_default();
     let tiles = &printed[printed.find(SEPARATOR).unwrap_or(0)..];
