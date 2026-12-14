@@ -71,6 +71,14 @@ None.
     line `seed-target: N error(s)`, which says nothing of why); with no
     such line, `exited <code>`; with no donor program, `no donor
     program`.
+- **An empty seed is no seed.** When the donor keeps its `xtask.exe`
+  but its third-party units are gone (a trimmed or cleaned `target/`),
+  `seed-target` links and copies nothing and still exits 0 today
+  (`seed::Report`, `crates/cli/src/worktrees/seed.rs`, its `linked`
+  and copied counts both 0). It now fails then, with the error `nothing
+  to seed: the donor's target/ has no third-party units`, so the record
+  says `not seeded: …` and the session's fallback runs. A test of the
+  seed over an empty donor `target/`.
 - **The donor's `Cargo.lock` is never written.** `seed-target` asks
   `cargo metadata` in the donor (`path_packages_of`,
   `crates/cli/src/worktrees/seed.rs`), which may rewrite the donor's
@@ -105,7 +113,8 @@ None.
   `xtask.exe`, and checks that the hook ran the seed with `--into` the
   new worktree and wrote `seeded`; that a missing donor program or a
   failing seed still leaves a checkout and exit code 0, and writes
-  `not seeded: …`; and that a branch switch runs nothing.
+  `not seeded: …`; that a donor with an empty `target/` writes `not
+  seeded: nothing to seed: …`; and that a branch switch runs nothing.
 
 **Out (do not do):**
 - Seeding on Linux or macOS.

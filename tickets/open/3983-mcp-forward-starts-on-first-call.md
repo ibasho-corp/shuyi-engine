@@ -75,8 +75,13 @@ None.
   2026-12-14 its `shuyi_embed::Table` `.dir(…)` calls name
   `templates/shuyi-default`, `skills`, `targets`, `site/content/learn`,
   `site/snippets` and `site/tutorial`, and a `text` folder at
-  `build.rs:136`: read them from the file). A test reads `build.rs`'s
-  `.dir(` calls and fails when one is missing from the list.
+  `build.rs:136`, which is generated under `OUT_DIR`, so it is no
+  input itself: read them from the file), plus every source folder the
+  build walks to make a generated table: on 2026-12-14 `examples`
+  (`examples_text`, `build.rs:96-97`, walks `../../examples` into
+  `$OUT_DIR/examples-text`). A test reads `build.rs`'s `.dir(` calls and
+  its `Path::new("../../…")` sources, leaving out the `OUT_DIR` ones,
+  and fails when one is missing from the list.
 - **What the running server was built from.** `.mcp.json` starts it
   with `cargo run`, which rebuilds it from its checkout's files as they
   are when it starts. So at start, the server records its checkout's
@@ -122,7 +127,8 @@ None.
     follows the forward (`tools/list_changed` once it answers) and a
     `resources/read` goes to it;
   - a branch that changes a file under `crates/` spawns at `roots/list`,
-    and so does one that changes only `skills/shuyi-input/SKILL.md`;
+    and so does one that changes only `skills/shuyi-input/SKILL.md`,
+    and one that changes only a file under `examples/`;
   - a server whose built commit differs from the worktree on an input
     spawns at `roots/list`, and so does one whose checkout moved after
     it started (it compares against its built commit, not the new
