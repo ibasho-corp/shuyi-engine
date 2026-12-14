@@ -270,10 +270,13 @@ continues to use the capability in tickets/README.md.
        grade started, can write any more; then moves the grade's
        `eval-result.json` to `<run>/eval-result.json`, if it is a regular
        file (read without following a link: a link or anything else
-       leaves the run ungraded), and step 7 writes the record. Then
-       deletes a root `PROBLEMS.md` or `NOTES.md` the grade's processes
-       wrote (the game's code runs in it), the reports step 6 took
-       staying as they were. Nothing more is taken out of `game`: every
+       leaves the run ungraded), and step 7 writes the record. If the
+       grade's processes wrote a root `PROBLEMS.md` or `NOTES.md` (the
+       game's code runs in it), the run is withheld as a found key
+       withholds it, its reason `a report path written during the
+       grade`: the project graded had that file, so it is neither
+       uploaded without it nor with it, and the reports step 6 took stay
+       as they were. Nothing more is taken out of `game`: every
        file left is the game, whatever its kind or name, so the project uploaded is the one graded and
        counted. Then deletes `agent.jsonl`
        (the transcript) and `<run>/reports/`. The repository is public,
@@ -289,7 +292,8 @@ continues to use the capability in tickets/README.md.
        that copy, never in `game`. If a file holds it, the copy and the
        run's folder are deleted, and the runner writes a new
        `eval-run.json` of its own in their place: `withheld: true`, the
-       reason (`key found`) and the path of the file that held the key,
+       reason (`key found`, or `a report path written during the grade`)
+       and the path of the file that held the key,
        with every occurrence of the key's value in the path replaced by
        `[key]`, never the value nor any other field read from the
        agent's files. That record is searched for the value too, and if
@@ -503,7 +507,8 @@ so in the PR.
   grade and deleted, its kinds kept) and a `levels/NOTES.md`, a
   `levels/1.txt` and a `levels/1.md` (all three graded and uploaded);
   a fake game whose check writes a root `NOTES.md` during the grade
-  (deleted, not uploaded, the agent's report unchanged); one whose
+  (the run withheld with that reason, no project uploaded, the agent's
+  report unchanged); one whose
   stream has no `result` event (`stopped_before_result`); a run stopped
   before its key search leaves no upload folder; a copy that fails part
   way leaves nothing in `upload/`; a fake agent that starts a child in a
