@@ -160,7 +160,7 @@ Deviations:
   gives in Rust's debug form. The schemas gained it with no break
   (`cargo xtask contract`: no break, version 62 kept).
 
-Size: about 1,050 counted lines after two rounds of review fixes, past
+Size: 1,162 counted lines after the rounds of review fixes, past
 the planned 1,000; it would split cleanly at the dialogue's writer
 (`write_dialogue`, `renames`, `insert_scene` and their tests) apart from
 the hook and the map, but both halves are finished and tested, so it
