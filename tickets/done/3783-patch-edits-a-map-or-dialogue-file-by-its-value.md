@@ -184,4 +184,5 @@ Skills: none, the pack's `patch` example (`shuyi-test`) edits a RON tuning file,
 Coordinated: 3792 (both change `crates/cli/src/template/plans.golden`; whichever of #961 and #949 lands second merges `main` and re-blesses it with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never hand-resolved)
 Coordinated: 3796 (`docs/contract.md`: separate sections, either lands first; `plans.golden`: whichever of #961 and #951 lands second merges `main` and re-blesses it)
 Coordinated: 3818 (both change `contract/patch.rs`'s `applied`; whichever of #961 and #962 merges second merges `main` and fits the other's shape: #961's `applied` / `applied_to` split, #962's order with "not RON" before the data-file check)
+Coordinated: 3983 (both change `crates/cli/src/mcp.rs`: #961 the `patch` tool's description, 3983 four lines in `main`; separate hunks, either lands first, and 3983 touches no tool description, so the list's budget holds)
 Follow-ups: none
