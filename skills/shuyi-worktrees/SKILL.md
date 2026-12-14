@@ -111,10 +111,12 @@ git repository, so a game not in git yet is refused (`SH1010`).
 Set git's hooks once per clone, from the game's root (`cargo shuyi
 repos` does it when it makes the repository). First read what the clone
 has. It is safe to set when `git config core.hooksPath` prints nothing,
-or `scripts/git-hooks`, and `.git/hooks` holds no hook of the
-developer's (a file there not ending in `.sample`). A clone that names
-another folder (`.githooks`), or has hooks of its own in `.git/hooks`,
-keeps them: leave it, and tell the developer that the game's hooks don't
+or `scripts/git-hooks`, and the folder `git rev-parse --git-path hooks`
+names holds no hook of the developer's (a file there not ending in
+`.sample`). Ask git for that folder rather than reading `.git/hooks`: in
+a linked worktree `.git` is a file, and the hooks are the main
+checkout's. A clone that names another folder (`.githooks`), or has
+hooks of its own there, keeps them: leave it, and tell the developer that the game's hooks don't
 run there until they bring their hooks into `scripts/git-hooks`.
 
 ```bash

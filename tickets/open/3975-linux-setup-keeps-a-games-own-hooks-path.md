@@ -36,11 +36,14 @@ None.
 ## Scope
 
 **In:**
-- `setup-linux.sh` sets `core.hooksPath` only when it is unset and
-  `.git/hooks` holds no hook of the developer's (a file not ending in
-  `.sample`), as the `shuyi-worktrees` skill says. When it names another
-  folder, or `.git/hooks` has hooks of its own, the script says so in
-  its summary (the game's hooks don't run there) and leaves it. Every game's copy is the engine's
+- `setup-linux.sh` sets `core.hooksPath` only when it is unset and the
+  folder `git rev-parse --git-path hooks` names holds no hook of the
+  developer's (a file not ending in `.sample`), as the `shuyi-worktrees`
+  skill says: in a linked worktree `.git` is a file and the hooks are
+  the main checkout's, so the script never reads `.git/hooks` itself.
+  When it names another folder, or that folder has hooks of its own, the
+  script says so in its summary (the game's hooks don't run there) and
+  leaves it. Every game's copy is the engine's
   `scripts/setup-linux.sh` byte for byte
   (`every_setup_script_is_the_engines_and_installs_doctors_table`,
   `crates/cli/src/contract/new/tests.rs`), so the change is made in the
@@ -59,13 +62,14 @@ None.
    of the template's copy, the same.
 2. A test that runs it in a scratch git repository with
    `core.hooksPath` unset, set to `scripts/git-hooks`, set to
-   `.githooks`, and unset with a `.git/hooks/pre-commit` of the
-   developer's, and reads the setting after each.
+   `.githooks`, unset with a `.git/hooks/pre-commit` of the developer's,
+   and that last case again run in a linked worktree of the repository
+   (`git worktree add`), and reads the setting after each.
 
 ## Acceptance criteria
 
 - [ ] A clone with another `core.hooksPath` keeps it after the script,
-      and the script says so; a test holds the four cases.
+      and the script says so; a test holds the five cases.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
