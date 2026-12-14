@@ -216,8 +216,9 @@ What moved where, each piece grepped first in its new home:
   commands' versioning: `docs/ticket-commands.md` (the map's row). The
   pin-plan sentence went (3772 and 3775 hold it). The shared settings:
   the map's MCP row already held them.
-- The `pr-size`/`pr-title` hook bullet: deleted (3950 not done); the
-  hook is described in `work-ticket` §3 and §6.
+- The `pr-size`/`pr-title` hook bullet: deleted. 3950, done first,
+  reworded it; this PR's merge of `main` kept it deleted, as agreed, and
+  3950's reason lives in `work-ticket` §3 (§6 has `pr-title`).
 
 Deviations:
 
@@ -231,9 +232,9 @@ Deviations:
   2844 name it so. Open tickets whose steps edit or cite moved text
   (2782, 3058, 3330, 3332, 3333, 3725 on `wasm-bindgen`; 3776, 3779,
   3780, 3962 on the hooks; 3956 on the guard's list; 3775 on the pin;
-  3972's clause) now name the new homes. 3947, 3949 and 3950 settle
-  their clauses naming this ticket on their own branches, which move
-  them to `done/` (agreed with each).
+  3972's clause) now name the new homes. 3947 and 3950 (both done
+  before this one) and 3949 settle their clauses naming this ticket on
+  their own branches (agreed with each).
 - The map's site row links the shortcodes folder, as `check-docs` asked
   once the book's rows stopped linking each shortcode.
 
@@ -248,7 +249,7 @@ this repository's `.claude/skills/`).
 Guides: none needed, no direction, module or move added.
 
 Coordinated: told 3513, 3783, 3792, 3796, 3818, 3947, 3949, 3950 and 3951 (`cargo xtask tickets peers`).
-Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950 rewords it, 3945 deletes it; whichever lands second keeps it deleted; the reason lives in `work-ticket` §3. 3950 settles its own clause naming 3945)
+Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950, done first, reworded it, and this PR keeps it deleted; the reason lives in `work-ticket` §3)
 Coordinated: 3947 (both wrote `write-ticket`'s sibling-id spelling; 3947 landed first, and this PR keeps its bullet, completed)
 Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-ticket` §6: this PR already cites it by number)
 Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)

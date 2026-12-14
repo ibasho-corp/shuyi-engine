@@ -129,10 +129,10 @@ a gate or a hook.
   API changes, write a `Breaking:` line in the ticket's completion notes
   (CI's `api` job finds the change, [ADR-0038](docs/adr/0038-the-public-api-gate-a-listing-diff-and-semver-checks-on-every-pr-and-a-breaking-line-for-each-break.md)),
   and the game's PR that moves the pin follows it.
-- Ticket ids: `1119`–`1150` moved here from the game and kept their
-  numbers; engine tickets are `2001` and up; any other four-digit id in
-  the text is a game ticket. "ADR-NNNN" is this repository's; "game
-  ADR-NNNN" is the game's.
+- Ticket ids: `1119`–`1150` came from the game with their numbers;
+  engine tickets are `2001` and up; any other bare four-digit id is a
+  game ticket, a prefixed one (`game#`, `crew#`) its prefix's
+  repository's. "ADR-NNNN" is ours; "game ADR-NNNN" the game's.
 - A request from the game: the `write-ticket` skill. Origins:
   [`docs/carve.md`](docs/carve.md).
 
