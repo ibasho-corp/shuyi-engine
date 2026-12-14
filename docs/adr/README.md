@@ -200,7 +200,7 @@ newer ADR's forward line.
 | [0168](0168-the-book-projects-steps-made-from-the-first-and-a-patch-each.md) | The book's project's steps: the first written by hand, each later one made from a patch, the folders checked in and checked | Accepted |
 | [0169](0169-the-change-feed-a-pull-on-the-site.md) | The change feed: a pull on the site, an entry per build of first-parent commits, the live site its store | Accepted; extended by ADR-0171 (who reads the feed: every game, by itself) |
 | [0170](0170-identifiers-spelled-the-us-way.md) | Identifiers spelled the US way, the UK names kept one release as deprecated aliases, and a spelling check in `api-text` | Accepted; amended by ADR-0195 §2 (a rename before the first release keeps no alias) |
-| [0171](0171-a-game-reads-the-change-feed-with-curl-from-its-pin.md) | A game reads the change feed itself: `changes`, the first op on the network, through `curl`, from the game's pin | Accepted |
+| [0171](0171-a-game-reads-the-change-feed-with-curl-from-its-pin.md) | A game reads the change feed itself: `changes`, the first op on the network, through `curl`, from the game's pin | Accepted; amended by ADR-0219 §2 (the op asks GitHub's API too, with `GITHUB_TOKEN` when set); §4 (a sha in no entry is placed by ancestry, and refused when GitHub doesn't say); §6 (the workflow closes its issue and fails on `SH3022`) |
 | [0172](0172-fuzzing-in-ci-every-registered-format-the-pack-and-the-script-sandbox.md) | Fuzzing in CI: every registered format, the pack and the script sandbox, kept inputs replayed on stable | Accepted |
 | [0173](0173-the-default-engines-kits-behind-default-on-features.md) | The default engine's kits: parts of a default crate that some games don't use sit behind a default-on feature, forwarded by `shuyi` | Accepted |
 | [0174](0174-coderabbit-reviews-every-pr-as-advice.md) | CodeRabbit reviews every PR, quietly, and its comments are advice | Accepted |
@@ -247,6 +247,7 @@ newer ADR's forward line.
 | [0216](0216-quests-are-conditions-over-story-variables.md) | Quests are conditions over story variables, and a log in the rules reports each change once | Accepted |
 | [0217](0217-the-key-bindings-screen-takes-a-bare-modifier-on-its-release.md) | The key bindings screen takes a bare modifier on its release | Accepted |
 | [0218](0218-lockstep-messages-in-a-binary-form.md) | Lockstep's messages in a binary form of the engine's own | Accepted |
+| [0219](0219-a-sha-outside-the-feed-is-placed-by-ancestry.md) | A sha in no entry of the change feed is placed by GitHub's ancestry, never guessed older | Accepted |
 
 <!-- /adr-index -->
 

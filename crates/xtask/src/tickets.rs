@@ -467,11 +467,11 @@ pub fn run(repo_root: &Path, pr: Option<Pr>, base: Option<&str>, sources: &Sourc
     report
 }
 
-/// Each ticket's `## Open questions` (ticket 3735), its errors and
-/// warnings prefixed with its path.
+/// Each ticket's `## Open questions` (tickets 3735 and 3947), its errors
+/// prefixed with its path.
 fn check_open_questions(tickets: &[Ticket], report: &mut Report) {
     for ticket in tickets {
-        let (errors, warnings) = questions::check(
+        let errors = questions::check(
             ticket.folder,
             ticket.fields.nick_input.as_deref(),
             &ticket.fields.body,
@@ -481,9 +481,6 @@ fn check_open_questions(tickets: &[Ticket], report: &mut Report) {
         report
             .errors
             .extend(errors.into_iter().map(|e| format!("{path}: {e}")));
-        report
-            .warnings
-            .extend(warnings.into_iter().map(|w| format!("{path}: {w}")));
     }
 }
 

@@ -1020,6 +1020,10 @@ jobs:
       # new. A text report (exit 1, on stdout) becomes the issue's body; a
       # text run that fails (exit 1 too, `SH3004` on stderr) fails the step,
       # so the step that writes the issue never runs and it stays as it was.
+      # Ticket 3796: a JSON answer `SH3022` (the pin is past the feed's end)
+      # exits 0 with `past_feed=true` and no body, and the steps after it
+      # close the issue and fail the run; `SH3023` (GitHub couldn't place
+      # the pin) fails the step like any error.
       # yq (MIT) reads the step out; the image has none, so its release is
       # pinned by the binary's SHA-256, which the release's checksums list.
       - name: engine-changes publishes a report and stops on an error
@@ -1039,7 +1043,13 @@ jobs:
           cat > "$guard/bin/cargo" <<'EOF'
           #!/bin/bash
           case " $* " in
-            *" --json "*) echo '{"ok":false,"error":null}'; exit 1 ;;
+            *" --json "*)
+              case "$TEXT" in
+                past) echo '{"ok":false,"error":"the Cargo.lock pins 670e4f93ee87, 51 commits past the change feed","code":"SH3022"}' ;;
+                unplaced) echo '{"ok":false,"error":"the Cargo.lock pins 670e4f93ee87, in no entry of the change feed","code":"SH3023"}' ;;
+                *) echo '{"ok":false,"error":null}' ;;
+              esac
+              exit 1 ;;
           esac
           if [ "$TEXT" = report ]; then
             echo "the engine: a1a1a1a1a1a1 to d1d1d1d1d1d1, 1 entry"
@@ -1050,7 +1060,7 @@ jobs:
           EOF
           chmod +x "$guard/bin/cargo"
           feed="file://$GITHUB_WORKSPACE/crates/cli/src/contract/changes/fixture.json"
-          for text in report error; do
+          for text in report error past unplaced; do
             mkdir -p "$guard/$text"
             status=0
             TEXT=$text PATH="$guard/bin:$PATH" RUNNER_TEMP="$guard/$text" \
@@ -1067,6 +1077,34 @@ jobs:
             echo "::error::a failed text run still made the issue's body"
             exit 1
           fi
+          grep -qx 0 "$guard/past/status"
+          grep -qx 'past_feed=true' "$guard/past/output"
+          grep -qF '51 commits past the change feed' "$guard/past/past.txt"
+          if [ -e "$guard/past/body.md" ]; then
+            echo "::error::an SH3022 answer made an issue's body"
+            exit 1
+          fi
+          if grep -qx 0 "$guard/unplaced/status" || [ -e "$guard/unplaced/body.md" ] \
+            || grep -q past_feed "$guard/unplaced/output" 2>/dev/null; then
+            echo "::error::an SH3023 answer didn't fail the step, or made a body"
+            exit 1
+          fi
+          # The steps after it: the keep step closes the issue when the pin
+          # is past the feed, and a last step fails the run then; the
+          # changes step asks GitHub with the game's token.
+          workflow=.github/workflows/engine-changes.yml
+          keep=$("$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "Keep the engine-changes issue")' "$workflow")
+          # (No dollar-brace pair here: Actions would read it as its own.)
+          grep -qF 'PAST_FEED:' <<< "$keep"
+          grep -qF 'steps.changes.outputs.past_feed }}' <<< "$keep"
+          grep -qF 'if [ "$PAST_FEED" = true ]; then' <<< "$keep"
+          grep -qF '[ "$REF" = "$DEFAULT_REF" ]' <<< "$keep"
+          grep -qF 'gh issue close "$issue" --comment' <<< "$keep"
+          last=$("$guard/tools/yq" '.jobs.changes.steps[-1]' "$workflow")
+          grep -qF "if: steps.changes.outputs.past_feed == 'true'" <<< "$last"
+          grep -qF 'exit 1' <<< "$last"
+          "$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "What changed since the pin") | .env.GITHUB_TOKEN' "$workflow" \
+            | grep -qxE '.{3} github\.token \}\}'
       # Ticket 3050: the game's workflows (ci.yml, export.yml, release.yml)
       # pass actionlint (MIT; its release, pinned by the tarball's SHA-256,
       # which the release's checksums file lists), and its release plan

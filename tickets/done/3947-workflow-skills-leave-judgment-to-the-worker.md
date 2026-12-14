@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3947 — Workflow skills leave judgment to the worker
@@ -161,23 +161,23 @@ given.
 
 ## Acceptance criteria
 
-- [ ] `write-ticket` says when the cold read runs and why, and `retro`'s
+- [x] `write-ticket` says when the cold read runs and why, and `retro`'s
       filing doesn't start one per ticket.
-- [ ] `retro` sets no fixed reviewer count or split, and keeps the
+- [x] `retro` sets no fixed reviewer count or split, and keeps the
       user's number as a cap.
-- [ ] `retro` no longer tells anyone to replace a PR for a merge.
-- [ ] Each story and rule named in Context 7 appears once, with
+- [x] `retro` no longer tells anyone to replace a PR for a merge.
+- [x] Each story and rule named in Context 7 appears once, with
       pointers elsewhere.
-- [ ] A done ticket whose `## Open questions` lines are all settled
+- [x] A done ticket whose `## Open questions` lines are all settled
       passes the ticket lint, and one with an `open` line fails; a
       `product` line settled by agent still fails, and one settled by
       doc still passes; `questions.rs` before
       its tests is under half its size at the start (counts in the
       notes).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -187,3 +187,78 @@ given.
 - Otherwise the docs and skill-loader gates.
 
 ## Completion notes
+
+Done:
+- `write-ticket`: the cold read runs when another session or harness works
+  the ticket later and it is effort `high` or above, a request from the
+  game, or has `nick_input`; skipped for a follow-up this session works
+  next, a small mechanical ticket and a retro's tickets, with why (3735's
+  trial). A settled `## Open questions` line stays. The `crew#`/`game#`
+  spelling joined *Check the dependency chain* (3945 hasn't landed; its
+  clause now reads "From 3947 (done)").
+- `retro`: no fixed count or split; the user's number is a hard cap on
+  every agent; otherwise about one batch reviewer per 10 PRs plus themes.
+  Docs drift and recurrences are required, the other five are themes
+  earlier retros found productive. The harness-limit sentence and
+  "follows it exactly" are gone; the filing agents skip the cold read.
+  The merge paragraph: an unpushed merge is `work-ticket` §6's; a bad
+  merge already pushed keeps its recovery on a new branch, the case
+  `mend-merges` refuses (`refuse_pushed`). The manual `check-merges` step
+  before a push went (the hooks do it).
+- `work-ticket` §1: the conflict check is what it decides (switch only on
+  a `trusted` `apart`, report an untrusted one); `already open as #N`
+  unchanged. Dependabot: the open `dependabot-waiting` issue is named in
+  the pick's sentence, and its oldest PR taken instead when it waited
+  over a week, blocks CI, or the user asked for upkeep.
+- `work-ticket` §3: the steps are the writer's plan, ordered and merged as
+  the code needs; a deviation is a change in what ships or how. Hard
+  rules 4, 5, 8 and 12 cited by number, keeping only what `AGENTS.md`
+  lacks (`shuyi-assets` does no I/O, `shuyi-platform` is the boundary,
+  what to do when a ticket asks for an upstream PR).
+- `questions.rs`: before its tests 519 lines at the start, 254 now (795 →
+  483 with tests). Dropped: the loop search over `needs` (Tarjan), the
+  shape checks of a `settled by doc` reference (`names_a_ref` and its
+  helpers), the all-settled warning, the `Kind` enum, and its own fence
+  reader (it reads `marks::lines`, the one the roadmap marks use). Kept:
+  the line's shape, kind and state words, unique ids, a `needs` that
+  exists and isn't the line's own, a second section, `product` never
+  `settled by agent`, `settled by nick` naming a decision, and an open or
+  held `product` line needing `nick_input: decision`. A done ticket keeps
+  its section; only an `open` or `held` line fails there. `check` now
+  returns errors only.
+
+Copies found (step 1), and where each now lives:
+- "A fix closes the class": `AGENTS.md` rule 14 (the rule), `work-ticket`
+  §3 (how, with the survey of 2026-11-28), and `write-ticket`'s *A bug:
+  look for the last time it was fixed* (a second telling of the survey,
+  2276/2026/3550): now a pointer to rule 14 and §3.
+- 3210: `work-ticket` §3 ("three PRs for about 10 lines") and
+  `write-ticket` *A ticket comes before its code* ("about 212 lines for
+  about 10"): kept in `write-ticket`; §3 points there.
+- 2350: `work-ticket` §0.3 (stale names), §5 (*"Nothing in the game must
+  change" is earned*) and `write-ticket` (the validator bullet): kept in
+  §5; §0.3 drops it (3042 and 2252 still make its point), `write-ticket`
+  points to §5.
+- Hard rules 4, 5, 8 and 12 restated in `work-ticket` §3: now one bullet
+  citing them.
+
+Deviations:
+- The precision numbers didn't move to `tools/conflict-precision.ron`'s
+  header: the file already holds each kind's precision and support as
+  its data, and its header is written by `conflict-report
+  --write-precision` ("do not edit"). The skill now points at the file.
+- The acceptance box "`retro` no longer tells anyone to replace a PR for
+  a merge" holds for every merge not yet pushed; a bad merge already on
+  the remote keeps its new-branch recovery, as the Scope says.
+- The 66-question trial is told in `write-ticket` twice (the brief's why
+  and *When it runs*): both are the same section, one reason each.
+
+Tests: `cargo test -p xtask --bin xtask tickets::` (330 passed), including
+the new `a_done_ticket_keeps_a_settled_section_and_fails_one_left_open`
+and `a_product_line_settled_by_agent_fails_and_one_settled_by_doc_passes`.
+
+Book: none, no public API changes (xtask and skills only).
+Skills: none, the skill pack (`skills/`) has no schema, template, format
+or problem code this changes; the changed skills are `.claude/skills/`.
+Guides: none, no new direction, module or move.
+Follow-ups: none
