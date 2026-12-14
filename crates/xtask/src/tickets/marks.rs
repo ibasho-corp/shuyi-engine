@@ -52,7 +52,7 @@ fn row(line: &str) -> Option<Row<'_>> {
 /// outside fenced blocks. As in `CommonMark`, a fence opens with three or
 /// more backticks or tildes, and closes on a line of at least as many of
 /// the same character and nothing else.
-fn lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
+pub(super) fn lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
     let mut fence: Option<(char, usize)> = None;
     text.split('\n').map(move |raw| {
         let line = raw.strip_suffix('\r').unwrap_or(raw).trim_start();

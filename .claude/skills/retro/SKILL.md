@@ -1,6 +1,6 @@
 ---
 name: retro
-description: Run a retrospective over the last batch of merged PRs with about 20 read-only reviewers, report what went wrong and what went well, propose tickets, and file the ones the user picks. Use for /retro, "do a retro", "look back over the last N PRs", or "what went well and what went wrong".
+description: Run a retrospective over the last batch of merged PRs with independent read-only reviewers, report what went wrong and what went well, propose tickets, and file the ones the user picks. Use for /retro, "do a retro", "look back over the last N PRs", or "what went well and what went wrong".
 ---
 
 # Retro
@@ -22,8 +22,8 @@ His words, 2026-11-17:
 So a retro:
 - is **open-ended**: design, redundancy, priority, performance, process,
   security, tests;
-- is **broad**: about 20 reviewers, so that no one reviewer's view
-  anchors it;
+- is **broad**: enough independent reviewers that no one reviewer's
+  view anchors the result, and the whole window covered;
 - ends in **tickets**, not prose: each finding is fixed by a proposed
   ticket, or by an edit to an open one.
 
@@ -43,9 +43,12 @@ Earlier retros:
 - **N:** without one, the PRs merged since the last retro. Find that
   with `git log --oneline -i --grep=retro origin/main`. If there was
   none, take 100.
-- **Reviewers:** about 20. Claude Code runs at most 20 subagents at
-  once, and a 21st fails to start. Start the extra ones as reports
-  come back.
+- **Reviewers:** a number the user gives is a hard cap on every agent
+  the retro starts, the filing's included. Without one, size the team
+  to the window: about one batch reviewer per 10 PRs, plus the themes
+  of §2. Nick's ~20 of 2026-11-17 was for a window of 100 PRs; 15 PRs
+  need far fewer. If the harness can't start them all at once, start
+  the rest as reports come back.
 
 ## 1. List the window
 
@@ -66,13 +69,13 @@ Read every title, then count three things:
 
 ## 2. Plan the reviewers
 
-Split them about half and half.
-
 **Batches.** Each batch reviewer reads 10 PRs closely, in merge order:
 the body, the diff, and the ticket the PR closed.
 
 **Themes.** Each theme reviewer follows one subject across the whole
-window. Always include these seven:
+window. Two are required, for the reasons each gives: docs drift and
+recurrences. The others are themes earlier retros found productive;
+take those the window's titles call for:
 - prioritization against `docs/ROADMAP.md` and `docs/decisions.md`:
   sort the PRs into buckets with line totals, and trace the critical
   path to 2005;
@@ -87,7 +90,7 @@ window. Always include these seven:
   and the templates;
 - tests and runtime performance: allocation or parsing every frame,
   scans in hot paths, tests that can't fail or that flake;
-- docs drift: each PR of the window that changed something public (a
+- **docs drift** (required): each PR of the window that changed something public (a
   contract op, a field, a format, the template, a public item) read
   against the homes the docs map (`docs/README.md`) names for it: the
   book and its project (`site/tutorial/`), the glossary,
@@ -99,8 +102,7 @@ window. Always include these seven:
   to miss* lists where earlier sessions slipped. Why: the docs audit of
   2026-11-25 had to be asked for, and found second homes missed after
   tickets 2203, 2225, 2234, 3424 and 3425.
-
-- recurrences: each bug the window fixed, searched in `tickets/done`
+- **recurrences** (required): each bug the window fixed, searched in `tickets/done`
   and `git log` for an earlier fix of the same problem or its class.
   It reports each that came back, why the first fix didn't hold, and
   whether the new fix's `Guard:` line names a check over the whole
@@ -109,7 +111,7 @@ window. Always include these seven:
   2026-11-28 (ticket 3574) found about twenty problems fixed more than
   once, and no retro had looked for them.
 
-Add 4–6 themes from the clusters you saw in the titles. Past ones:
+Add themes from the clusters you saw in the titles. Past ones:
 text and i18n, assets and packs, the book and its playground, new-game
 repositories and releases, sound and the platform backend, and the
 worktree tooling.
@@ -216,7 +218,8 @@ ones too").
 
 **Write them in parallel.** Give one agent 1–3 related tickets. Its
 brief holds:
-- the `write-ticket` skill, which it follows exactly;
+- the `write-ticket` skill (its cold read is skipped here: the worker's
+  question pass covers a retro's tickets, `write-ticket` says why);
 - the report's path;
 - the evidence for each ticket;
 - the exact ids, the milestone, and whether 2005 waits for the ticket;
@@ -269,11 +272,13 @@ git -C <game clone> worktree add -b <branch> --no-track <path> origin/main
    `check-merges` fails any line changed outside a conflict.
 2. Commit the follow-up edits after the merge. For example, move what
    the closed ticket left into the tickets beside it.
-3. Run `cargo xtask check-merges` before you push.
 
-If a bad merge is already pushed, never force-push. Rebuild the change
-as one commit on a fresh branch from `main`, open it as a new PR, and
-close the old one with a link to the new one.
+A merge not yet pushed is the `work-ticket` skill's §6: the hooks split
+and check it, and the PR stays. A bad merge already on the remote is the
+one case `cargo xtask mend-merges` refuses (its history can't change
+without a force-push), so never force-push: rebuild the change as one
+commit on a fresh branch from `main`, open it as a new PR, and close the
+old one with a link to the new one.
 
 ## 7. Close
 
