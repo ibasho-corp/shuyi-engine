@@ -293,17 +293,103 @@ fn the_hook_input_names_the_directory_and_the_command() {
 
 #[test]
 fn only_a_commit_a_push_or_a_new_pr_is_a_pr_step() {
+    for command in ["git commit -m x", "cd /d/w && git commit -F msg.txt"] {
+        assert_eq!(pr_step(command), Some(PrStep::Commit), "{command}");
+    }
     for command in [
-        "git commit -m x",
-        "cd /d/w && git commit -F msg.txt",
         "git add . ; git push",
         "gh pr create --title t",
+        "git commit -am x && git push",
     ] {
-        assert!(runs_a_pr_step(command), "{command}");
+        assert_eq!(pr_step(command), Some(PrStep::PushOrPr), "{command}");
     }
     for command in ["", "git status", "git commit-tree abc", "gh pr view 274"] {
-        assert!(!runs_a_pr_step(command), "{command}");
+        assert_eq!(pr_step(command), None, "{command}");
     }
+}
+
+#[test]
+fn a_commit_crosses_a_threshold_only_upward_past_it() {
+    for (before, after) in [(0, 1_001), (1_000, 1_001), (1_200, 1_501), (900, 1_600)] {
+        assert!(crosses_a_threshold(before, after), "{before} to {after}");
+    }
+    for (before, after) in [
+        (0, 1_000),
+        (1_001, 1_400),
+        (1_501, 2_000),
+        (1_600, 900),
+        (1_200, 1_500),
+    ] {
+        assert!(!crosses_a_threshold(before, after), "{before} to {after}");
+    }
+}
+
+#[test]
+fn the_warnings_say_why_and_keep_finished_work() {
+    let warned = warning(1_200);
+    let over = size_problem(1_600, &ticket_with("")).unwrap();
+    for text in [&warned, &over] {
+        assert!(text.contains("reviews and mutation testing"), "{text}");
+        assert!(text.contains("ticket 2053"), "{text}");
+        assert!(text.contains("`Size:`"), "{text}");
+        assert!(text.contains("work-ticket §3"), "{text}");
+        assert!(text.contains("Finished, tested work stays"), "{text}");
+        assert!(!text.contains("session"), "{text}");
+    }
+    assert!(
+        warned.contains("1,200 counted lines, past 1,000"),
+        "{warned}"
+    );
+}
+
+#[test]
+fn an_unmeasured_answer_is_one_line_and_says_ci_will() {
+    let answer = unmeasured("git merge-base x HEAD: fatal: Not a valid object name x\n  more");
+    let json: serde_json::Value = serde_json::from_str(&answer).unwrap();
+    assert_eq!(
+        json["hookSpecificOutput"]["additionalContext"],
+        "pr-size: couldn't measure (git merge-base x HEAD: fatal: Not a valid object name x \
+         more); CI will"
+    );
+    assert!(
+        json["hookSpecificOutput"]
+            .get("permissionDecision")
+            .is_none()
+    );
+}
+
+/// The hook in [`a_real_diff_is_measured_and_judged`]'s repository at
+/// `root`, whose working tree holds an uncommitted `big.rs` past the limit:
+/// a commit that takes the count across a threshold is told once, the next
+/// commit, already past it, is not, and a push still is; a measurement that
+/// fails says so in one line and blocks nothing.
+fn commits_are_told_once_and_failures_in_a_line(root: &Path) {
+    let run_git = |args: &[&str]| git(root, args).unwrap();
+    let hook = |cwd: &Path, command: &str, base: &str| {
+        let input =
+            serde_json::json!({ "cwd": cwd, "tool_input": { "command": command } }).to_string();
+        hook_answer(&input, Path::new("."), Some(base))
+    };
+    let commit = hook(root, "git commit -m big", "trunk");
+    assert!(commit.contains("over the limit of 1,500"), "{commit}");
+    run_git(&["add", "big.rs"]);
+    run_git(&["commit", "-q", "-m", "big"]);
+    std::fs::write(root.join("edit.rs"), "a\nc\nd\ne\n").unwrap();
+    assert_eq!(hook(root, "git commit -am more", "trunk"), "");
+    let push = hook(root, "git commit -am more && git push", "trunk");
+    assert!(push.contains("over the limit of 1,500"), "{push}");
+
+    let lost = hook(root, "git push", "no-such-ref-3950");
+    assert!(lost.contains("couldn't measure (git merge-base"), "{lost}");
+    assert!(lost.contains("CI will"), "{lost}");
+    assert_eq!(lost.lines().count(), 1, "{lost}");
+    assert!(!lost.contains("permissionDecision"), "{lost}");
+    let nowhere = hook(
+        &root.join("no-such-folder-3950"),
+        "git commit -m x",
+        "trunk",
+    );
+    assert!(nowhere.contains("couldn't measure ("), "{nowhere}");
 }
 
 /// A throwaway repository on a `t2999-x` branch: an edit, a rename, a
@@ -364,6 +450,7 @@ fn a_real_diff_is_measured_and_judged() {
         hook_answer(&hook_in("git status"), Path::new("."), Some("trunk")),
         ""
     );
+    commits_are_told_once_and_failures_in_a_line(&root);
     let ci = |title: &str| {
         run(
             &root,

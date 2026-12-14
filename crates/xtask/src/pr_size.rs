@@ -1,5 +1,7 @@
-//! `cargo xtask pr-size`: a PR's changed lines, by kind, against the size a
-//! session finishes well (ticket 2053, ported from the game's ADR-0101 tool).
+//! `cargo xtask pr-size`: a PR's changed lines, by kind, against the size
+//! reviews and mutation testing handle well (ticket 2053, ported from the
+//! game's ADR-0101 tool). In the retro of 2026-11-08, 13 of the 15 PRs over
+//! 1,500 lines missed mutants in CI, against 8 of the 45 smaller ones.
 //!
 //! It counts code, tests, docs and hand-written data, the lines added plus
 //! removed, and leaves out what no one writes by hand: snapshots, golden
@@ -7,6 +9,11 @@
 //! totals apart, as it does the tickets. Past [`WARN`] it warns. Past
 //! [`LIMIT`], a PR passes only when its done ticket's completion notes have a
 //! `Size:` line with the measured number and why it wasn't split.
+//!
+//! Claude Code runs it as a hook before `git commit`, `git push` and `gh pr
+//! create` ([`hook_answer`]). On a commit it answers only when the commit
+//! takes the count across a threshold, so a session reads the warning once
+//! per threshold, not at every commit (ticket 3950).
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -343,9 +350,11 @@ pub fn size_problem(counted: usize, ticket: &TicketSource) -> Option<String> {
         return None;
     }
     let lines = thousands(counted);
-    let split = "Split what can wait into a new ticket (write-ticket), or write \
-                 `Size: <number> counted lines, <why it wasn't split>` in the ticket's \
-                 completion notes (work-ticket §3)";
+    let split = "Past this size reviews and mutation testing miss more (ticket 2053). Split \
+                 what can wait into a new ticket (write-ticket), or write `Size: <number> \
+                 counted lines, <why it wasn't split>` in the ticket's completion notes \
+                 (work-ticket §3). Finished, tested work stays: it lands here with that line, \
+                 or moves unchanged to a stacked PR";
     let (path, body) = match ticket {
         TicketSource::Exempt => return None,
         TicketSource::Missing(why) => {
@@ -375,10 +384,14 @@ pub fn size_problem(counted: usize, ticket: &TicketSource) -> Option<String> {
 /// The warning for a PR of `counted` lines between [`WARN`] and [`LIMIT`].
 fn warning(counted: usize) -> String {
     format!(
-        "this PR is at {} counted lines, past the {} a ticket is planned at: note where \
-         it would split cleanly before it grows further (work-ticket §3)",
+        "this PR is at {} counted lines, past {}: past this size reviews and mutation \
+         testing miss more (ticket 2053). Split at the ticket's `**Split:**` point, or note \
+         where it would split cleanly; past {} CI needs the split or a `Size:` line in the \
+         ticket's completion notes (work-ticket §3). Finished, tested work stays: never \
+         revert it to get under",
         thousands(counted),
-        thousands(WARN)
+        thousands(WARN),
+        thousands(LIMIT)
     )
 }
 
@@ -387,6 +400,8 @@ fn warning(counted: usize) -> String {
 #[derive(Debug, Default)]
 pub struct Outcome {
     pub report: String,
+    /// The counted lines, base to the working tree (0 when unmeasured).
+    pub counted: usize,
     pub errors: Vec<String>,
     pub warnings: Vec<String>,
 }
@@ -460,6 +475,33 @@ pub fn changed_files(
         }
     }
     Ok((files, from.chars().take(10).collect()))
+}
+
+/// The counted lines `HEAD` already holds: `base`'s merge base with `HEAD`
+/// to `HEAD`, without the working tree. A commit's count before it.
+pub fn counted_at_head(repo_root: &Path, base: &str) -> Result<usize, String> {
+    let from = git(repo_root, &["merge-base", base, "HEAD"])?;
+    let diff = git(
+        repo_root,
+        &[
+            "diff",
+            "--numstat",
+            "-z",
+            "-M",
+            "--no-ext-diff",
+            from.trim(),
+            "HEAD",
+        ],
+    )?;
+    Ok(Size::of(numstat(&diff)).counted())
+}
+
+/// Whether going from `before` counted lines to `after` crosses [`WARN`] or
+/// [`LIMIT`], upward.
+pub fn crosses_a_threshold(before: usize, after: usize) -> bool {
+    [WARN, LIMIT]
+        .into_iter()
+        .any(|threshold| before <= threshold && after > threshold)
 }
 
 /// The top of the git working tree that holds `dir`.
@@ -568,6 +610,7 @@ pub fn run(repo_root: &Path, options: &Options) -> Outcome {
     let size = Size::of(files);
     let mut outcome = Outcome {
         report: size.report(&from),
+        counted: size.counted(),
         ..Outcome::default()
     };
     match pr_ticket(repo_root, options) {
@@ -605,20 +648,34 @@ pub fn hook_input(json: &str) -> HookInput {
     }
 }
 
-/// Whether a shell command runs `git commit`, `git push` or `gh pr
+/// The PR step a shell command runs, for the hook.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PrStep {
+    /// `git commit` alone: answered only when it crosses a threshold.
+    Commit,
+    /// `git push` or `gh pr create`, with a commit or not: always answered.
+    PushOrPr,
+}
+
+/// The PR step a shell command runs: `git commit`, `git push` or `gh pr
 /// create`. The hooks' `if` rules also fire on commands Claude Code can't
 /// analyze (a `$VAR`, a `$(...)`), so the hook checks for itself.
-pub fn runs_a_pr_step(command: &str) -> bool {
+pub fn pr_step(command: &str) -> Option<PrStep> {
     let words: Vec<&str> = command
         .split(|c: char| c.is_whitespace() || ";&|(){}".contains(c))
         .filter(|word| !word.is_empty())
         .collect();
-    words
-        .windows(2)
-        .any(|pair| matches!(pair, ["git", "commit" | "push"]))
+    if words.windows(2).any(|pair| pair == ["git", "push"])
         || words
             .windows(3)
             .any(|three| three == ["gh", "pr", "create"])
+    {
+        Some(PrStep::PushOrPr)
+    } else if words.windows(2).any(|pair| pair == ["git", "commit"]) {
+        Some(PrStep::Commit)
+    } else {
+        None
+    }
 }
 
 /// A Claude Code `PreToolUse` hook's answer that gives the session
@@ -633,30 +690,56 @@ fn hook_json(message: &str) -> String {
     .to_string()
 }
 
+/// The hook's answer when the PR couldn't be measured: one line, and the
+/// command runs.
+fn unmeasured(error: &str) -> String {
+    let error = error.split_whitespace().collect::<Vec<_>>().join(" ");
+    hook_json(&format!("couldn't measure ({error}); CI will")) + "\n"
+}
+
 /// The hook's answer for its input `stdin`: nothing unless the command is a
 /// PR step, else the warning for the repository of the session's `cwd` (the
 /// hook process itself runs in the main checkout, not the worktree).
-/// `fallback` is measured when the input names no directory. Any git error
-/// is silence: the hook never gets in the way.
+/// `fallback` is measured when the input names no directory. A commit is
+/// answered only when it takes the count across [`WARN`] or [`LIMIT`] from
+/// the count at `HEAD`; a push or a new PR whenever there is a warning. A
+/// failed measurement answers so in one line. The command always runs.
 pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
     let input = hook_input(stdin);
-    if !input.command.is_empty() && !runs_a_pr_step(&input.command) {
-        return String::new();
-    }
+    // No command (a person running `--hook` by hand) answers as a push.
+    let step = if input.command.is_empty() {
+        PrStep::PushOrPr
+    } else {
+        match pr_step(&input.command) {
+            Some(step) => step,
+            None => return String::new(),
+        }
+    };
     let root = match &input.cwd {
         Some(cwd) => match repo_of(cwd) {
             Ok(top) => top,
-            Err(_) => return String::new(),
+            Err(e) => return unmeasured(&e),
         },
         None => fallback.to_path_buf(),
     };
+    let base = base_of(&root, base);
     let options = Options {
-        base: base.map(str::to_owned),
+        base: Some(base.clone()),
         ..Options::default()
     };
     let outcome = run(&root, &options);
-    if !outcome.errors.is_empty() || outcome.warnings.is_empty() {
+    if !outcome.errors.is_empty() {
+        return unmeasured(&outcome.errors.join("; "));
+    }
+    if outcome.warnings.is_empty() {
         return String::new();
+    }
+    if step == PrStep::Commit {
+        match counted_at_head(&root, &base) {
+            Ok(before) if !crosses_a_threshold(before, outcome.counted) => return String::new(),
+            Ok(_) => {}
+            Err(e) => return unmeasured(&e),
+        }
     }
     hook_json(&outcome.warnings.join("\n")) + "\n"
 }

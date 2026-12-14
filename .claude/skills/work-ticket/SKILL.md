@@ -299,7 +299,9 @@ overlap shows while both can still change course, not at the merge
   bug here, and say in the Completion notes that it was left out and
   why.
 - **Watch the size.** `cargo xtask pr-size` counts the PR's lines as
-  CI does (the hook says so before a commit, a push or `gh pr create`).
+  CI does. The hook says so before a push or `gh pr create`, and
+  before the commit that takes the count past 1,000 or 1,500; when it
+  can't measure, it says so and CI measures (ticket 3950).
   - A ticket with no `**Estimated size:**` that needs one (listed in
     `tools/unestimated-tickets.txt`): estimate it before the code, as the
     `write-ticket` skill's step 5 says, write it in the ticket, and take
