@@ -4,7 +4,7 @@ title: "The command guard reads every quoting form as bash and PowerShell do, `$
 type: bug
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "2267"
 title: "A file read from a pack file by file is copied once, a source that holds the whole pack can lend it, and a folder's files are found by search"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

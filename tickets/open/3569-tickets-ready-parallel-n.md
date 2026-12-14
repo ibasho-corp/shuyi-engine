@@ -4,7 +4,7 @@ title: "cargo xtask tickets ready --parallel N picks N ready tickets that may ru
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3514", "3568", "3571", "3914"]

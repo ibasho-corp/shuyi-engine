@@ -4,7 +4,7 @@ title: "Command records in shuyi replay: replay::commands re-runs a CommandRecor
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2706", "2111"]

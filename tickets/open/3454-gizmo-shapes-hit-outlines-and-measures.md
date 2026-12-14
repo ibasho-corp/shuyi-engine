@@ -3,7 +3,7 @@ id: "3454"
 title: "The debug view gains arrows, polylines, arcs and grids as gizmos, outlines the frame's hit areas, and shows a game's own named measurements beside its spans"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2336"]

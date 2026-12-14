@@ -43,7 +43,8 @@ them without asking questions.
    and `cargo xtask check-paths` fail a longer one.
 4. **Fill in every section:**
    - **Model/effort:** copy one complete Claude/OpenAI pair and choose effort
-     from `tickets/README.md`; never use a category or swap the pairs.
+     as `tickets/README.md`'s *Model and effort guidance* says; never use a
+     category or swap the pairs.
    - **Context:** why the ticket exists. Link the ADRs, the decisions,
      and the tickets it builds on (`game#NNNN` for the game's).
    - **Nick input:** `None.` / *Decision* / *Setup* (exact clicks) /

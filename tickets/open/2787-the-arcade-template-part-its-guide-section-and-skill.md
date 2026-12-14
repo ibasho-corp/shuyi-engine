@@ -3,7 +3,7 @@ id: "2787"
 title: "The arcade template part: a `time` question, `stage-arcade-grid` on TickSim, the guide's In real time and the shuyi-stage-arcade skill"
 type: feature
 milestone: "Engine: real time"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2739", "3245"]

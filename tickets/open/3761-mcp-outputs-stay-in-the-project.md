@@ -4,7 +4,7 @@ title: "A file an MCP tool writes stays inside the project, and a tool that repl
 type: bug
 milestone: MVP
 tier: 1
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

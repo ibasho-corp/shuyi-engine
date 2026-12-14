@@ -3,7 +3,7 @@ id: "3818"
 title: "`ron_text` and the bundle's RON layout read every RON `ron` writes, raw names and deep nesting included, under one property"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

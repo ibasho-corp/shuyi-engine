@@ -4,7 +4,7 @@ title: "Adding an item to the frame doesn't scan the other layer's items: draw o
 type: bug
 milestone: MVP
 tier: 1
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

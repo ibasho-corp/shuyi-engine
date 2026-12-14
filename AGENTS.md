@@ -16,9 +16,7 @@ Where each kind of fact is written, and what each task reads first, is in
 
 `AGENTS.md` is the shared instruction source. `CLAUDE.md` imports it for
 Claude Code; Codex reads it directly. Use the same rules with any model.
-Each ticket names its Claude/OpenAI model pair on the `model` line
-(`tickets/README.md`). Choose the member for the current harness; effort
-is separate. Opus pairs with Sol; Fable pairs with Astra.
+A ticket's model pair and effort: `tickets/README.md`, *Model and effort guidance*.
 
 The portable workflows and their resources live in `.claude/skills/` for
 compatibility with existing links and the pinned engine skill-pack updater.

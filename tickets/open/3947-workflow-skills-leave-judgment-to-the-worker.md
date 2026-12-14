@@ -4,7 +4,7 @@ title: The workflow skills give the goal and the reasons and leave the judgment 
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []
@@ -65,8 +65,8 @@ advance, and rules written three or four times:
    795 lines (about 520 before its tests, #840) linting a ticket's
    `## Open questions`: each line's shape, unique ids, `needs` and their
    loops, the form of each `settled by` reference, and who may settle a
-   `product` line. Three open tickets have the section (3786, 3789,
-   3949) and no done one. No done one can: the lint fails the section in
+   `product` line. Two open tickets have the section (3786 and 3789;
+   3949 had it, and folded it in before its move) and no done one. No done one can: the lint fails the section in
    a ticket in `done/` (`check`, "a done ticket has no `## Open
    questions`"), and `tickets/README.md`'s *Open questions* says to fold
    each answer into the text and delete the section. So the record of

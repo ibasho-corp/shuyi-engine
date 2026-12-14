@@ -4,7 +4,7 @@ title: "Research: model-made sprites, tiles, music and voices for an agent's gam
 type: research
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: []

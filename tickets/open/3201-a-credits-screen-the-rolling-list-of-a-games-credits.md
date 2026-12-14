@@ -3,7 +3,7 @@ id: "3201"
 title: "A credits screen: the rolling list of a game's credits, grouped, with title, author, license and link"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "The sound gates hold the in-house backend to limits of its own, so the g
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

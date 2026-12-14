@@ -3,7 +3,7 @@ id: "2830"
 title: "The book's follow-up project: a second, bigger game after the whole book, its plan of steps, and room in the site for a second project"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2824", "2825"]

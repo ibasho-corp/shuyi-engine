@@ -4,7 +4,7 @@ title: "A new game's agent runs the fast checks before a push and CI runs the re
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

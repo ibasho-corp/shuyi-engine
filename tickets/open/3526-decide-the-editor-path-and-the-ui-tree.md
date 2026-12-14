@@ -3,7 +3,7 @@ id: "3526"
 title: "Nick decides the editor's path: what it is built with now, visual scripting on grid-game blocks, its groundwork before the first release, and the accessibility tree and text size"
 type: decision
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

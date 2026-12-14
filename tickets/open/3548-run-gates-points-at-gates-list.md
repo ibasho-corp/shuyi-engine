@@ -3,7 +3,7 @@ id: "3548"
 title: "The run-gates skill points at cargo xtask gates --list instead of restating each CI job's commands"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

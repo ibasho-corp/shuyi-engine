@@ -4,7 +4,7 @@ title: "Poses and parents in fixed point: Pose2 composed and inverted, and a par
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2139", "2335"]

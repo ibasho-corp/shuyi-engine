@@ -3,7 +3,7 @@ id: "3464"
 title: "cargo xtask eval-lines: each eval reference's code lines over its template, capped in tools/eval-lines.ron and checked in CI, lowered and never raised"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

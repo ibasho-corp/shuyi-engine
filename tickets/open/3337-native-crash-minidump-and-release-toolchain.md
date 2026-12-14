@@ -3,7 +3,7 @@ id: "3337"
 title: A native crash leaves a crash report, with a minidump on Windows, and an ADR decides the release builds' Windows toolchain
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

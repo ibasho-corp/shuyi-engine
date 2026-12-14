@@ -4,7 +4,7 @@ title: "The in-house sound on Windows costs at most twice quad-snd's CPU, and a 
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

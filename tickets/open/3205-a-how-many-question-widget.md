@@ -3,7 +3,7 @@ id: "3205"
 title: "A how-many question widget beside Ask: a number from 1 to a most, set by up and down, then Confirm or Cancel"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

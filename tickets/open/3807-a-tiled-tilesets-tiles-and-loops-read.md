@@ -3,7 +3,7 @@ id: "3807"
 title: "A Tiled tileset's tiles, corners and loops read in public, and a corner recipe built in code"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "3783"
 title: "`shuyi patch` edits a `.map` or `.dlg` file by the value its format reads, keeping its comments"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2273", "3773", "3822"]

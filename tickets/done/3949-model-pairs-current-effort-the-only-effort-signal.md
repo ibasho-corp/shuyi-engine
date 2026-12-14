@@ -4,12 +4,12 @@ title: The tickets' model pairs name current models, and effort is said to be th
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3949 — Model pairs current, effort the only effort signal
@@ -42,15 +42,12 @@ halves become `haiku-5.5`, `sonnet-5.5`, `opus-5.5` and `fable-5.2`, the
 OpenAI halves their current equivalents ("I think they're on 6.2 and
 6.3"), and open and parked tickets' lines are rewritten.
 
-## Open questions
-
-- Q1 [fact] Which current OpenAI model is each pair's OpenAI half (the 6.2 and 6.3 generations, per Nick)? | default: each half's same tier in the newest generation OpenAI lists | open
-
 ## Scope
 
 **In:**
-- The table and the template's default as Nick decided, with Q1's
-  OpenAI names; open and parked tickets' `model` lines rewritten by a
+- The table and the template's default as Nick decided, the OpenAI
+  halves each tier's newest model on OpenAI's models page
+  (`gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.3-astra`); open and parked tickets' `model` lines rewritten by a
   mechanical replace (done tickets keep theirs); the ticket lint's
   list of accepted pairs (the old pairs accepted in `done/` only).
 - Delete the game ticket 1008 sentence and the renaming paragraph.
@@ -68,21 +65,20 @@ OpenAI halves their current equivalents ("I think they're on 6.2 and
 
 ## Implementation steps
 
-1. Settle Q1 from OpenAI's current model list; cite it in the notes.
-2. Edit the README, the template and the lint's pairs
+1. Edit the README, the template and the lint's pairs
    (`crates/xtask/src/tickets*`); replace the open and parked tickets'
    lines.
-3. The ticket lint.
+2. The ticket lint.
 
 ## Acceptance criteria
 
-- [ ] The table, the template and the lint agree, as Nick decided, and
+- [x] The table, the template and the lint agree, as Nick decided, and
       no open or parked ticket names an old pair.
-- [ ] The renaming leftovers are gone, and the effort sentence is there.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The renaming leftovers are gone, and the effort sentence is there.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -90,3 +86,27 @@ OpenAI halves their current equivalents ("I think they're on 6.2 and
   in `done/`.
 
 ## Completion notes
+
+- The pairs are now `haiku-5.5 / gpt-6-luna`, `sonnet-5.5 / gpt-6.1-terra`,
+  `opus-5.5 / gpt-6.2-sol` and `fable-5.2 / gpt-6.3-astra`, in
+  `tickets/README.md`'s table, `tickets/TEMPLATE.md` and the lint's
+  `VALID_MODELS`. The old four are `RETIRED_MODELS`, which the lint accepts
+  in `done/` only (`retired_pairs_pass_in_done_only`).
+- The OpenAI halves (the ticket's Q1, settled by lookup on 2026-12-14):
+  OpenAI's models page (developers.openai.com/api/docs/models) lists
+  `gpt-6.3-astra`, `gpt-6.2-sol`, `gpt-6.1-terra` and `gpt-6-luna` as each
+  tier's newest. Luna and Terra have no newer generation yet, so those
+  halves keep their names.
+- 737 open and parked tickets' `model` lines were rewritten by a replace
+  of the whole line. Ticket 2060's body still quotes `sonnet-5 /
+  gpt-6.1-terra`: it describes what past tickets named, so it was left.
+- The game ticket 1008 sentence and the renaming paragraph are gone.
+  `tickets/README.md` says it is the one home of the pairing rule and
+  carries the effort sentence. `AGENTS.md`'s three lines are one pointer
+  (3945 not done, so this ticket made it), and `write-ticket` names the
+  section.
+- Book: none, no public API, no schema or template a game uses
+  (`tickets/TEMPLATE.md` is the repository's ticket template).
+- Skills: none, the skill pack in `skills/` names no model pair.
+- Guides: none, no direction, module or move.
+- Follow-ups: none

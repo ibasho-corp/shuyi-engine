@@ -3,7 +3,7 @@ id: "3257"
 title: "Two ready-made screens: a full-screen question that pops with the answer, and a first-launch language list that marks a machine-made pack"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

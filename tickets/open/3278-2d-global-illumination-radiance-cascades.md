@@ -4,7 +4,7 @@ title: "2D global illumination by radiance cascades on the wgpu renderer: emissi
 type: research
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2328", "3325"]

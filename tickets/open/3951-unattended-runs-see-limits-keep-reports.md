@@ -4,7 +4,7 @@ title: The smoke test's and the eval's agent is told its time box and that no on
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

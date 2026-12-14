@@ -4,7 +4,7 @@ title: "Animation state machines over clips: states, conditions on parameters, e
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["1119", "2231", "2335"]

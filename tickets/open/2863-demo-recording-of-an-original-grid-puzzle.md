@@ -3,7 +3,7 @@ id: "2863"
 title: "The demo: an uncut recording of an agent making, testing and screenshotting an original small grid puzzle, and the puzzle on the website"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2861", "2005"]

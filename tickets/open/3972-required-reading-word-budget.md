@@ -3,7 +3,7 @@ id: "3972"
 title: A worker's required reading has a word budget a gate holds
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3945", "3946", "3947"]

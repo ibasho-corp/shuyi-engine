@@ -4,7 +4,7 @@ title: AGENTS.md keeps what every session needs, and each task reads its docs wh
 type: infra
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -118,9 +118,8 @@ why; only their copies and the automation's descriptions go.
 - `work-ticket`, `write-ticket`, `sonar-fix`: rule 11 cited by number,
   not restated.
 
-- **Either order with 3949:** if 3949 is done, the model-pair lines
-  are already a pointer to `tickets/README.md`; keep it. If not, make
-  them that pointer here.
+- **From 3949 (done):** the model-pair lines are already one pointer to
+  `tickets/README.md`'s *Model and effort guidance*; keep it.
 - **Either order with 3947:** the `crew#`/`game#` spelling moves to
   `write-ticket`. If 3947 is done, add it beside 3947's edits there; if
   not, nothing more to do (3947 builds on it).

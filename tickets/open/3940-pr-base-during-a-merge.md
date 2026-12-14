@@ -3,7 +3,7 @@ id: "3940"
 title: "A PR's changes, counted while a merge of `main` waits for its commit, leave out what the merge brings"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

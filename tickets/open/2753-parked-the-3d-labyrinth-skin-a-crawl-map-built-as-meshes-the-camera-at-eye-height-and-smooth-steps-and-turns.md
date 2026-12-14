@@ -4,7 +4,7 @@ title: "The 3D labyrinth skin: a crawl map built as meshes, the camera at eye he
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2742", "3102", "3103", "3104", "2109"]

@@ -3,7 +3,7 @@ id: "3332"
 title: "Parked: winit becomes shuyi-app's default backend, with macroquad still selectable by one line, the template and the book on wasm-bindgen, and AGENTS.md's web rule changed"
 type: infra
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3327", "3328", "3329", "3331"]

@@ -3,7 +3,7 @@ id: "2565"
 title: "frame-png reads grey PNG files: one PNG decoder for the tools, and one grey formula"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

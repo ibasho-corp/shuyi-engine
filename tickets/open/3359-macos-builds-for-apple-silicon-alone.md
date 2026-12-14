@@ -3,7 +3,7 @@ id: "3359"
 title: "macOS builds for Apple silicon alone: no Intel slice in a package, a release or CI, and the floor written down"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

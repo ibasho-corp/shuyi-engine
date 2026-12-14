@@ -4,7 +4,7 @@ title: CI's tickets job checks the PR body's gates block, numbers and mentions, 
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

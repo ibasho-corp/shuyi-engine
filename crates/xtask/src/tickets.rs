@@ -89,7 +89,17 @@ const REQUIRED_KEYS: &[&str] = &[
 ];
 
 const VALID_TYPES: &[&str] = &["feature", "infra", "decision", "bug", "research"];
+/// The model pairs a ticket may name (`tickets/README.md`, *Model and
+/// effort guidance*; decision of 2026-12-13, ticket 3949).
 const VALID_MODELS: &[&str] = &[
+    "haiku-5.5 / gpt-6-luna",
+    "sonnet-5.5 / gpt-6.1-terra",
+    "opus-5.5 / gpt-6.2-sol",
+    "fable-5.2 / gpt-6.3-astra",
+];
+/// The pairs before ticket 3949, which a done ticket keeps: its `model`
+/// line records what it was worked on, so it is never rewritten.
+const RETIRED_MODELS: &[&str] = &[
     "haiku-4.5 / gpt-6-luna",
     "sonnet-5 / gpt-6.1-terra",
     "opus-5.5 / gpt-6.1-sol",
@@ -578,7 +588,7 @@ fn parse_ticket(display_path: String, folder: Folder, filename: &str, content: &
                 }
 
                 check_enum(map, "type", VALID_TYPES, &mut errors);
-                check_enum(map, "model", VALID_MODELS, &mut errors);
+                check_model(map, folder, &mut errors);
                 check_enum(map, "effort", VALID_EFFORTS, &mut errors);
                 check_enum(map, "status", VALID_STATUSES, &mut errors);
                 check_enum(map, "nick_input", VALID_NICK_INPUTS, &mut errors);
@@ -1054,6 +1064,15 @@ fn check_enum(map: &serde_norway::Mapping, key: &str, valid: &[&str], errors: &m
             "`{key}: {value}` is not one of {valid:?} (see tickets/README.md)"
         ));
     }
+}
+
+/// The `model:` line: one of the current pairs, or in `done/` a retired one.
+fn check_model(map: &serde_norway::Mapping, folder: Folder, errors: &mut Vec<String>) {
+    let retired = scalar_string(map, "model").is_some_and(|m| RETIRED_MODELS.contains(&m.as_str()));
+    if retired && matches!(folder, Folder::Done) {
+        return;
+    }
+    check_enum(map, "model", VALID_MODELS, errors);
 }
 
 /// The `blocked_by:` list; an error when it is not a list of strings.
@@ -1927,7 +1946,7 @@ id: \"2106\"
 title: \"Test ticket\"
 type: infra
 milestone: MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: [\"2102\", \"game#1131\"]
@@ -1940,14 +1959,9 @@ completed:
 
     #[test]
     fn routes_by_exact_provider_pairs_and_rejects_ambiguous_or_mismatched_models() {
-        for model in [
-            "haiku-4.5 / gpt-6-luna",
-            "sonnet-5 / gpt-6.1-terra",
-            "opus-5.5 / gpt-6.1-sol",
-            "fable-5.1 / gpt-6-astra",
-        ] {
+        for model in VALID_MODELS {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5 / gpt-6.1-terra",
+                "model: sonnet-5.5 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let ticket = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
@@ -1960,14 +1974,14 @@ completed:
             "creative",
             "opus-5.5",
             "gpt-6.1-sol",
-            "opus-5.5 / gpt-6-astra",
-            "sonnet-5 / gpt-6.1-sol",
-            "fable-5.1 / gpt-6.1-sol",
-            "haiku-4.5 / gpt-6.1-terra",
+            "opus-5.5 / gpt-6.3-astra",
+            "sonnet-5.5 / gpt-6.2-sol",
+            "fable-5.2 / gpt-6.2-sol",
+            "haiku-5.5 / gpt-6.1-terra",
             "unknown",
         ] {
             let fm = VALID_FRONTMATTER.replace(
-                "model: sonnet-5 / gpt-6.1-terra",
+                "model: sonnet-5.5 / gpt-6.1-terra",
                 &format!("model: {model}"),
             );
             let ticket = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
@@ -1977,6 +1991,40 @@ completed:
                 ticket.errors
             );
         }
+    }
+
+    #[test]
+    fn retired_pairs_pass_in_done_only() {
+        for model in RETIRED_MODELS {
+            let fm = VALID_FRONTMATTER.replace(
+                "model: sonnet-5.5 / gpt-6.1-terra",
+                &format!("model: {model}"),
+            );
+            let open = parse_ticket("p".to_string(), Folder::Open, "2106-x.md", &fm);
+            assert!(
+                open.errors.iter().any(|e| e.contains("`model:")),
+                "{model} in open/: {:?}",
+                open.errors
+            );
+            let done = parse_ticket("p".to_string(), Folder::Done, "2106-x.md", &fm);
+            assert!(
+                !done.errors.iter().any(|e| e.contains("`model:")),
+                "{model} in done/: {:?}",
+                done.errors
+            );
+        }
+        // A current pair passes in done/ too.
+        let done = parse_ticket(
+            "p".to_string(),
+            Folder::Done,
+            "2106-x.md",
+            VALID_FRONTMATTER,
+        );
+        assert!(
+            !done.errors.iter().any(|e| e.contains("`model:")),
+            "{:?}",
+            done.errors
+        );
     }
 
     #[test]

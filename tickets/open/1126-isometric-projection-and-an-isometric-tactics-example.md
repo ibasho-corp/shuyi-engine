@@ -4,7 +4,7 @@ title: "Isometric: a projection for grid and free placement, depth sorting, pick
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1125"]

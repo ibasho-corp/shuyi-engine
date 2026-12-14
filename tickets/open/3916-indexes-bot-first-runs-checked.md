@@ -4,7 +4,7 @@ title: "The indexes bot's first runs after 3906 are checked on `main`: a merge, 
 type: infra
 milestone: MVP
 tier: 1
-model: haiku-4.5 / gpt-6-luna
+model: haiku-5.5 / gpt-6-luna
 effort: low
 status: todo
 blocked_by: ["3906"]

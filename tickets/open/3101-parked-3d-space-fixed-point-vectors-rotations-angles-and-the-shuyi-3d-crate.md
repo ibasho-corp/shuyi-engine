@@ -4,7 +4,7 @@ title: "3D space: Fx12, vectors, rotations and Angle16, the shuyi-3d crate, and 
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2139", "1120", "2003"]

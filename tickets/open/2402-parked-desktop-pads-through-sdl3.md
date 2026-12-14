@@ -3,7 +3,7 @@ id: "2402"
 title: "Parked: Desktop pads through SDL3: its input parts built from source, CMake as a prerequisite, and gilrs removed"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2903", "2414"]
