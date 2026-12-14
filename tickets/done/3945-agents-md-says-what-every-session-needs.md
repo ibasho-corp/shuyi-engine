@@ -226,9 +226,9 @@ Deviations:
   2844 name it so. Open tickets whose steps edit or cite moved text
   (2782, 3058, 3330, 3332, 3333, 3725 on `wasm-bindgen`; 3776, 3779,
   3780, 3962 on the hooks; 3956 on the guard's list; 3775 on the pin;
-  3972's clause) now name the new homes. 3949's clause naming this
-  ticket is rewritten as what holds; 3947 and 3950 settle theirs on
-  their own branches, which move them to `done/` (agreed with both).
+  3972's clause) now name the new homes. 3947, 3949 and 3950 settle
+  their clauses naming this ticket on their own branches, which move
+  them to `done/` (agreed with each).
 - The map's site row links the shortcodes folder, as `check-docs` asked
   once the book's rows stopped linking each shortcode.
 
@@ -242,6 +242,7 @@ Coordinated: told 3513, 3783, 3792, 3796, 3818, 3947, 3949, 3950 and 3951 (`carg
 Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950 rewords it, 3945 deletes it; whichever lands second keeps it deleted; the reason lives in `work-ticket` §3. 3950 settles its own clause naming 3945)
 Coordinated: 3947 (both write `write-ticket`'s sibling-id spelling; whichever lands second keeps one bullet; 3947 settles its own clause naming 3945)
 Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-ticket` §6: this PR already cites it by number)
+Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)
 Coordinated: 3513 (`run-gates`' new *Hooks* and *Scanners* and `AGENTS.md` fall under its byte caps; caps are measured after whichever lands first)
 
 Follow-ups: none
