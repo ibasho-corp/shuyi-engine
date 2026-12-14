@@ -52,7 +52,9 @@ cargo test -p <crate>
 cargo shuyi verify
 ```
 
-`lint` covers the keys in code and in text and the rules crate's fence.
+`lint` covers the keys in code and in text, and the rules crate's fence
+where `shuyi.ron` names it (`rules`, as a grid game's does; else it says
+so in its `limits`).
 CI (`.github/workflows/ci.yml`) runs the full list on every pull
 request: the workspace's clippy and tests, `verify`, `check`, `check
 --target all` (read its warnings too), `check-keys` and `lint`. Run one
@@ -64,13 +66,14 @@ fix the code (`shuyi-gates`).
 - `cargo shuyi docs <query>` searches the engine's book, skills,
   examples and problem codes at this game's pin (`docs play a sound`,
   `docs Sprite`): run it before guessing a type's or a function's name.
-- A failed command names a problem code (`error[SH1002]`): `cargo shuyi
+- A command that fails with a problem code (`error[SH1002]`): `cargo shuyi
   explain <code>` says what it means and how to fix it. The exit code
   says what to do: 2, change the command; 3, fix the setup (`shuyi.ron`,
   or the toolchain: `cargo shuyi doctor`), then run it again; 1, it ran
   and found something wrong.
-- `cargo shuyi` alone lists the tools. Each takes `--json`, whose
-  `limits` say what it couldn't determine. `cargo shuyi mcp install`
+- `cargo shuyi` alone lists the tools. The contract's commands (`check`,
+  `run`, `verify`, `lint`…) take `--json`, whose `limits` say what it
+  couldn't determine; a few others (`check-keys`) don't. `cargo shuyi mcp install`
   gives coding agents the same tools over MCP, with `start`, `step`,
   `scene` and `frame_png` to play the game and look at it.
 
@@ -96,11 +99,11 @@ check-skills .claude/skills` checks a skill the game writes for itself.
 
 When the engine, a skill or a tool is wrong or missing something (a
 skill names a command that doesn't exist, `docs` contradicts the code, a
-tool fails with no problem code or says nothing), try one fix, then
+tool crashes, or fails and says nothing of why), try one fix, then
 stop. Add a note to `engine-notes.md` at the game's root: the command,
 its answer, what you expected, and the engine's revision (the commit
-after the `#` of `shuyi`'s `source` in `Cargo.lock`, or `git rev-parse
-HEAD` in the engine's checkout). Tell the developer: they decide whether
+after the `#` of `shuyi`'s `source` in `Cargo.lock`; for a game built
+from an engine folder, `git rev-parse HEAD` in that folder). Tell the developer: they decide whether
 to report it. Never work around it silently, and never file a report
 yourself.
 
