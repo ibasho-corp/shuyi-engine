@@ -515,3 +515,110 @@ fn options_take_one_form() {
         assert_eq!(Options::parse(&args(bad)), None, "{bad:?}");
     }
 }
+
+#[test]
+fn steps_read_the_body_and_its_file() {
+    let text = |t: &str| (Body::Text(t.to_owned()), None);
+    let file = |f: &str| (Body::File(f.to_owned()), None);
+    assert_eq!(bodies("gh pr create -t 'x' --body 'a b'"), vec![text("a b")]);
+    assert_eq!(bodies("gh pr create -t 'x' -b 'a'"), vec![text("a")]);
+    assert_eq!(bodies("gh pr create -t 'x' --body='a'"), vec![text("a")]);
+    assert_eq!(bodies("gh pr create --body-file b.md -t 'x'"), vec![file("b.md")]);
+    assert_eq!(bodies("gh pr edit -F b.md"), vec![file("b.md")]);
+    assert_eq!(bodies("gh pr edit --body-file=b.md"), vec![file("b.md")]);
+    // The head a body is read against.
+    assert_eq!(
+        bodies("gh pr create -H me:t3948-x -F b.md"),
+        vec![(Body::File("b.md".to_owned()), Some("t3948-x".to_owned()))]
+    );
+    // A body edited without a title is still a step; its title isn't.
+    assert_eq!(steps("gh pr edit -F b.md"), vec![]);
+    // What it can't read: the title is still read.
+    for command in [
+        "gh pr create -t 'x' --body \"$(cat b.md)\"",
+        "gh pr create -t 'x' --body-file - <<'EOF'\nbody\nEOF",
+        "gh pr create -t 'x' --body \"$B\"",
+    ] {
+        assert_eq!(bodies(command), vec![], "{command}");
+        assert_eq!(steps(command), vec![create("x", None)], "{command}");
+    }
+    // Another PR's edit, or `--fill`: silent.
+    for command in ["gh pr edit 860 -F b.md", "gh pr create --fill -F b.md"] {
+        assert_eq!(bodies(command), vec![], "{command}");
+    }
+}
+
+/// The hook refuses a body its check fails, before the title, and passes
+/// one it doesn't; a body-only edit is checked too.
+#[test]
+fn the_hook_refuses_a_body_the_check_fails() {
+    let input = |command: &str| {
+        serde_json::json!({
+            "cwd": "D:/w",
+            "tool_name": "Bash",
+            "tool_input": { "command": command },
+        })
+        .to_string()
+    };
+    let fails_on_at = |_: &Path, _: Option<&str>, body: &Body| match body {
+        Body::Text(text) if text.contains('@') => Err("line 1: a mention".to_owned()),
+        _ => Ok(()),
+    };
+    let current = |_: &Path| Some("t3948-x".to_owned());
+    let why = refusal(&answer_with(
+        &input("gh pr create -t '[3948] x' --body 'hi @x'"),
+        current,
+        |_| None,
+        fails_on_at,
+    ))
+    .expect("refused");
+    assert_eq!(why, "pr-body: line 1: a mention");
+    for command in [
+        "gh pr create -t '[3948] x' --body 'hi'",
+        "gh pr edit --body 'hi'",
+    ] {
+        assert_eq!(answer_with(&input(command), current, |_| None, fails_on_at), "");
+    }
+    assert!(refusal(&answer_with(&input("gh pr edit --body '@x'"), current, |_| None, fails_on_at)).is_some());
+}
+
+/// The hook's answer on a real `gh pr create --body-file`: a repository
+/// whose branch completes nothing, and a body file with a bare mention.
+#[test]
+fn the_hook_checks_a_body_file_in_its_repository() {
+    let dir = std::env::temp_dir().join(format!("pr-title-body-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let git = |args: &[&str]| {
+        let out = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args(args)
+            .current_dir(&dir)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{args:?}: {out:?}");
+    };
+    git(&["init", "-q", "-b", "main"]);
+    std::fs::write(dir.join("a.txt"), "a\n").unwrap();
+    git(&["add", "-A"]);
+    git(&["commit", "-q", "-m", "base"]);
+    git(&["switch", "-q", "-c", "t3948-x"]);
+    std::fs::write(dir.join("bad.md"), "Thanks @someone.\n").unwrap();
+    std::fs::write(dir.join("good.md"), "Thanks `@someone`.\n").unwrap();
+    let input = |file: &str| {
+        serde_json::json!({
+            "cwd": dir.to_string_lossy(),
+            "tool_name": "Bash",
+            "tool_input": { "command": format!("gh pr create -t '[3948] x' --body-file {file}") },
+        })
+        .to_string()
+    };
+    let current = |_: &Path| Some("t3948-x".to_owned());
+    let bad = answer_with(&input("bad.md"), current, |_| None, check_body);
+    let good = answer_with(&input("good.md"), current, |_| None, check_body);
+    let _ = std::fs::remove_dir_all(&dir);
+    let why = refusal(&bad).expect("refused");
+    assert!(why.starts_with("pr-body: line 1"), "{why}");
+    assert!(why.contains("`@someone`"), "{why}");
+    assert_eq!(good, "");
+}

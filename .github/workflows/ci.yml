@@ -1945,8 +1945,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: rustup show
+      # pr-body.yml's job builds the same xtask, from this cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          shared-key: tickets
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Check shared agent skill loaders
         shell: pwsh
@@ -1981,6 +1983,20 @@ jobs:
           title=$(bash scripts/pr-title.sh)
           bash scripts/pr-title.sh --notice "$title"
           cargo xtask pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+      # The PR's body, its squash message (ticket 3948): its contract version,
+      # its own ADRs and tickets, its gates block and its break claims
+      # against the diff, and no bare `@word`. Read as it is now, so a re-run
+      # after an edit reads the new one; pr-body.yml checks each edit.
+      - name: Check the PR's body
+        if: github.event_name == 'pull_request'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          body="$RUNNER_TEMP/pr-body.md"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$body"; then
+            printf '%s' "$PR_BODY" > "$body"
+          fi
+          cargo xtask pr-body "$body" --base HEAD^1 --pr-branch "$HEAD_REF"
       # The docs map's rows as rules (ticket 3534, ADR-0149): a change to a
       # schema, the template, a format or a problem code changes its homes
       # (the skill pack, the book, …), or its done ticket's notes say why

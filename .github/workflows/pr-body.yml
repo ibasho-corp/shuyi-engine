@@ -1,0 +1,53 @@
+name: PR body
+
+# A PR's body is its squash message, which the game's watcher reads (ticket
+# 2052), and ci.yml's `tickets` job checks it with `cargo xtask pr-body`
+# (ticket 3948). An edit of the body starts no ci.yml run (an `edited`
+# trigger there would re-run every job), so this checks the edited body.
+# The `tickets` job reads the body as it is now when it runs: re-run it once
+# this passes, if it failed on the old body.
+#
+# One group per PR, `cancel-in-progress`: a newer edit cancels the check of
+# an older one, so no stale result stands for the body the PR has now. An
+# edit of the title alone, whose job skips, has a group of its own, so it
+# cancels no check.
+
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.event.changes.body == null && format('pr-body-skip-{0}', github.run_id) || format('pr-body-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: true
+
+jobs:
+  body:
+    name: body
+    if: github.event.changes.body != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      # The PR's merge ref, whole: HEAD^1 is the base tip the diff is read
+      # against, as in the `tickets` job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup show
+      # The `tickets` job's cache: the same xtask.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: tickets
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Check the PR's body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          body="$RUNNER_TEMP/pr-body.md"
+          printf '%s' "$PR_BODY" > "$body"
+          cargo xtask pr-body "$body" --base HEAD^1 --pr-branch "$HEAD_REF"

@@ -51,6 +51,7 @@
 //! - `cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes]`
 //! - `cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)`
+//! - `cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>] [--pr-branch <branch>]`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask ticket-commands (--write | --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>])`
 //! - `cargo xtask flaky rerun|report|calibration …`
@@ -118,6 +119,7 @@ mod no_std;
 mod paths;
 mod pins;
 mod platform_facts;
+mod pr_body;
 mod pr_size;
 mod pr_title;
 mod publish;
@@ -259,6 +261,7 @@ fn main() -> ExitCode {
         Some("pr-size") => pr_size(&root, &args[1..]),
         Some("conflict-report") => conflict_report(&root, &args[1..]),
         Some("pr-title") => pr_title(&args[1..]),
+        Some("pr-body") => pr_body(&root, &args[1..]),
         Some("docs-rules") => docs_rules(&root, &args[1..]),
         Some("ticket-commands") => ticket_commands_command(&root, &args[1..]),
         Some("trim-targets") => trim_targets(&root, &args[1..]),
@@ -1058,6 +1061,32 @@ fn pr_title(args: &[String]) -> ExitCode {
     };
     let errors: Vec<String> = pr_title::check(&title, &branch).err().into_iter().collect();
     report("pr-title", &errors, &[])
+}
+
+fn pr_body(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = pr_body::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    if !pr_body::is_checked(options.pr_branch.as_deref()) {
+        eprintln!("pr-body: a Dependabot PR's body is Dependabot's text: not checked");
+        return ExitCode::SUCCESS;
+    }
+    let body = if options.file == "-" {
+        let mut stdin = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin).map(|_| stdin)
+    } else {
+        std::fs::read_to_string(&options.file)
+    };
+    let errors = match body {
+        Ok(body) => pr_body::run(
+            root,
+            &body,
+            options.base.as_deref(),
+            options.head.as_deref(),
+        ),
+        Err(e) => vec![format!("{}: {e}", options.file)],
+    };
+    report("pr-body", &errors, &[])
 }
 
 fn docs_rules(root: &Path, args: &[String]) -> ExitCode {

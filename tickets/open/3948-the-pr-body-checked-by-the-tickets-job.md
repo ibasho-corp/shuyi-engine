@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -73,10 +73,47 @@ None.
   `--fast` block; the tickets job checks the body"); rule 11's copies in
   the skills cite the rule and the check.
 
-**Either order with 3971:** if 3971 is done, read `--body` and
-`--body-file` from the guard's `located` commands, as `pr_title` reads
-`--title`; if not, add them to `pr_title.rs`'s reader, and 3971 moves
-them onto `located` with the title's.
+**With 3971 still open,** `--body` and `--body-file` are added to
+`pr_title.rs`'s reader, and 3971 moves them onto `located` with the
+title's.
+
+**How the checks read a body** (settled by agent, from 150 merged
+bodies, #804–#953):
+- A command of its own, `cargo xtask pr-body (<file> | -) [--base <rev>]
+  [--head <rev>] [--pr-branch <branch>]`, in `crates/xtask/src/pr_body.rs`:
+  the hook and CI call the same pure `check(body, facts)`. The facts are
+  read from git: the files the diff adds or changes (`<base>...<head>`),
+  `contract::VERSION` at the head and at the base, the `Breaking:` lines
+  of each ticket the diff adds to `tickets/done/`, and the gates of
+  `gates.rs`. A `dependabot/` branch's body is Dependabot's text, not
+  ours, and isn't checked.
+- *A PR's own number* is one a phrase marks: `adds`, `new`, `writes` or
+  `wrote` before `ADR-NNNN`, or `ADR-NNNN` followed by `(new)`,
+  `amends`, `records`, `extends`, `supersedes` or `replaces` (the ADR
+  amended is background: it exists, and the diff doesn't change it); a
+  body whose first line starts `Ticket NNNN`, and `new ticket`, `writes
+  ticket`, `wrote`, `files`, `closes ticket` or `completes` before a
+  ticket number.
+- *A contract version* is the number after `contract version`,
+  `contract stays`, `contract::VERSION`, or `VERSION` on a line naming
+  the contract, with filler words (`at`, `to`, `from`, `stays`, …)
+  between; in `38 → 39` or `from 38 to 39` the last one is the claim.
+- *"All gates"* fails anywhere but in the ticket template's criterion,
+  "All gates in the `run-gates` skill pass", ticked in a body that also
+  carries a complete `gates` block with no failed row: the skill defines
+  that pass as the fast gates locally and the rest in CI, and the block
+  says which ran. 28 of the 150 bodies tick that criterion.
+- *The gates block* is the paragraph that starts `**Local gates**`, with
+  the table, the `CI only` line and the lines after it up to the next
+  other paragraph. A `--fast` block names every gate `gates --fast`
+  lists (in a row, the `CI only` line or the paragraph's prose), a full
+  one every gate. A row `**failed**` or `not run` fails any other line
+  that names that gate with "pass".
+- *The edited body:* `pr-body.yml` runs on `pull_request: edited` when
+  the body changed, in a concurrency group per PR with
+  `cancel-in-progress`. The `tickets` job reads the body as it is now
+  (`gh api`, the payload's when GitHub can't be asked), so a re-run of
+  it after an edit reads the new one.
 
 **Out (do not do):**
 - Judging whether the code really breaks (the `api` job does that, on
@@ -115,5 +152,9 @@ them onto `located` with the title's.
 
 - Unit: each check, on bodies from the three incidents and a clean one.
 - Integration: the hook's answer on a `gh pr create --body-file`.
+
+## Progress
+
+- Steps 1–4 written: `pr_body.rs` and its tests, the hook's `--body`/`--body-file` in `pr_title.rs`, the `tickets` step and `pr-body.yml`, `work-ticket` §6 and the rule 11 copies. Not yet built (the machine's commit memory was full). Next: build, test, run over the last 20 merged bodies.
 
 ## Completion notes
