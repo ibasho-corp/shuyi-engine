@@ -221,3 +221,112 @@ fn a_scene_removed_goes_with_its_comments_and_where_a_scene_is_isnt_written() {
     assert!(error.contains("say where it is"), "{error}");
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_first_scene_removed_comes_back_first_and_a_scene_keeps_its_place() {
+    let dir = scratch("dlg-order");
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let value = |dir: &Path| {
+        run_on(dir, "night.dlg", Vec::new(), None)
+            .result
+            .unwrap()
+            .value
+            .unwrap()
+    };
+    let before = value(&dir);
+    // Its undo adds it back at index 0: it is written before `yard`.
+    let removed = run_on(&dir, "night.dlg", vec![PatchOp::remove("/scenes/0")], None);
+    let output = removed.result.unwrap();
+    let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
+    assert!(
+        now.find("@scene gate").unwrap() < now.find("@scene yard").unwrap(),
+        "{now}"
+    );
+    // The comment inside it went with it, as a comment inside a RON value
+    // removed does.
+    assert!(!now.contains("# The guard is tired."), "{now}");
+    // A scene renamed stays where it was.
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let renamed = vec![replace("/scenes/0/scene/id", "\"door\"")];
+    assert!(run_on(&dir, "night.dlg", renamed, None).ok);
+    let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
+    assert!(
+        now.find("@scene door").unwrap() < now.find("@scene yard").unwrap(),
+        "{now}"
+    );
+    // A scene moved is refused: the scenes keep their order in the file.
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let moved = vec![PatchOp::move_to("/scenes/0", "/scenes/1")];
+    let answer = run_on(&dir, "night.dlg", moved, None);
+    assert!(
+        answer
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("in the order gate, yard, not yard, gate"),
+        "{answer:?}"
+    );
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    assert_eq!(value(&dir), before);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_scene_replaced_whole_is_undone_though_its_lines_moved() {
+    let dir = scratch("dlg-whole");
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let value = run_on(&dir, "night.dlg", Vec::new(), None)
+        .result
+        .unwrap()
+        .value
+        .unwrap();
+    // The scene as printed, its last step taken out, where it is kept.
+    let ops = vec![PatchOp::remove("/scenes/0/scene/steps/1")];
+    let edited = run_on(&dir, "night.dlg", ops, None).result.unwrap();
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    let scene = |value: &str| {
+        let node = ron_text::parse(value).unwrap();
+        let scenes = node.field("scenes").unwrap().container().unwrap();
+        value[scenes.items()[0].span()].to_owned()
+    };
+    let whole = vec![replace("/scenes/0", &scene(&edited.value.unwrap()))];
+    let answer = run_on(&dir, "night.dlg", whole, None);
+    assert!(answer.ok, "{answer:?}");
+    let output = answer.result.unwrap();
+    assert!(
+        !fs::read_to_string(dir.join("night.dlg"))
+            .unwrap()
+            .contains("torch")
+    );
+    // Its undo puts back the old scene, with the lines it had then.
+    assert_eq!(output.inverse, [replace("/scenes/0", &scene(&value))]);
+    let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_field_the_kind_doesnt_have_is_refused_not_dropped() {
+    let dir = scratch("map-field");
+    fs::write(dir.join("cellar.map"), MAP).unwrap();
+    let answer = run_on(
+        &dir,
+        "cellar.map",
+        vec![PatchOp::add("/owner", "\"Ana\"")],
+        None,
+    );
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert!(
+        answer
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("reads as another value than the one edited"),
+        "{answer:?}"
+    );
+    assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
+    fs::remove_dir_all(&dir).unwrap();
+}

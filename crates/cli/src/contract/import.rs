@@ -23,7 +23,8 @@ use shuyi_assets::audio::{AudioManifest, MusicTrack, Sound};
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::credits::CreditsFile;
 use shuyi_assets::dialogue::{
-    self, DialogueFile, Directive, NoDirective, Scene, parse_dlg_file, remove_scene, write_scene,
+    self, DialogueFile, Directive, NoDirective, ParsedScene, Scene, parse_dlg_file, print_scene,
+    remove_scene, write_scene,
 };
 use shuyi_assets::font::{FontAtlasDef, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Formats};
@@ -200,7 +201,31 @@ impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
 
     fn write_value(&self, file: &str, source: &str, value: &str) -> Option<Result<String, String>> {
         let by_value = self.by_value.as_ref()?;
-        Some((by_value.read)(value).and_then(|asset| (by_value.write_back)(file, source, &asset)))
+        Some((by_value.read)(value).and_then(|asset| {
+            // What the value reads as must be the value edited: a field the
+            // kind doesn't have would be dropped, and the answer's value
+            // and undo would name what the file never holds.
+            let read_back = (by_value.print)(&asset)?;
+            if !same_ron(value, &read_back) {
+                return Err(format!(
+                    "it reads as another value than the one edited (a field a {} doesn't \
+                     have, or a value it reads otherwise): {read_back}",
+                    K::NAME
+                ));
+            }
+            (by_value.write_back)(file, source, &asset)
+        }))
+    }
+}
+
+/// Whether the RON texts `a` and `b` read as the same value.
+fn same_ron(a: &str, b: &str) -> bool {
+    match (
+        ::ron::from_str::<::ron::Value>(a),
+        ::ron::from_str::<::ron::Value>(b),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
     }
 }
 
@@ -220,12 +245,16 @@ fn read_ron<K: DeserializeOwned>(text: &str) -> Result<K, String> {
     ::ron::from_str(text).map_err(|e| format!("the edited value doesn't read as one: {e}"))
 }
 
-/// The dialogue `source`, shown as `file`, rewritten to hold `new`: each
-/// scene taken out ([`remove_scene`]) or changed or added
-/// ([`write_scene`]), by its id. Only the scenes' contents are written:
-/// the file's variables and where each scene is follow from the text, and
-/// an edit of them is refused. The text written is read back, and holds
-/// the scenes asked for.
+/// The dialogue `source`, shown as `file`, rewritten to hold `new`, its
+/// scenes in `new`'s order: each scene gone taken out ([`remove_scene`]),
+/// each scene changed rewritten where it is ([`write_scene`]), and each
+/// new one (added, or renamed) written where it stands in `new`, after the
+/// scene before it ([`insert_scene`]). Scenes are not reordered: a move of
+/// one is refused. Only the scenes' contents are written: the file's
+/// variables and where each scene is follow from the text, so an edit of
+/// those alone is refused, and with a scene's content they are taken from
+/// the text written. The text written is read back, and holds the scenes
+/// asked for, in their order.
 fn write_dialogue<D: Directive>(
     file: &str,
     source: &str,
@@ -244,6 +273,7 @@ fn write_dialogue<D: Directive>(
     }
     for scene in &new.scenes {
         if let Some(was) = old.scenes.iter().find(|s| s.scene.id == scene.scene.id)
+            && was.scene == with_line_ids(&scene.scene)
             && (scene.file != was.file || scene.line != was.line || scene.lines != was.lines)
         {
             return Err(format!(
@@ -260,11 +290,22 @@ fn write_dialogue<D: Directive>(
             text = remove_scene::<D>(file, &text, &was.scene.id).map_err(failed)?;
         }
     }
-    for scene in &new.scenes {
+    for (at, scene) in new.scenes.iter().enumerate() {
         let wanted = with_line_ids(&scene.scene);
-        if !old.scenes.iter().any(|s| s.scene == wanted) {
-            text = write_scene(file, &text, &wanted).map_err(failed)?;
+        if old.scenes.iter().any(|s| s.scene == wanted) {
+            continue;
         }
+        let (held, _) = parse_dlg_file::<D>(file, &text);
+        text = if held.scenes.iter().any(|s| s.scene.id == wanted.id) {
+            write_scene(file, &text, &wanted).map_err(failed)?
+        } else {
+            let before = new.scenes[..at]
+                .iter()
+                .rev()
+                .find_map(|s| held.scenes.iter().find(|h| h.scene.id == s.scene.id));
+            insert_scene(&text, &wanted, before, held.scenes.first())
+                .map_or_else(|| write_scene(file, &text, &wanted).map_err(failed), Ok)?
+        };
     }
     let (read, errors) = parse_dlg_file::<D>(file, &text);
     if !errors.is_empty() {
@@ -273,21 +314,54 @@ fn write_dialogue<D: Directive>(
             problems(&errors)
         ));
     }
-    let scenes = |scenes: Vec<Scene<D>>| {
-        let mut scenes = scenes;
-        scenes.sort_by(|a, b| a.id.cmp(&b.id));
-        scenes
-    };
-    let written = scenes(read.scenes.into_iter().map(|s| s.scene).collect());
-    let wanted = scenes(new.scenes.iter().map(|s| with_line_ids(&s.scene)).collect());
+    let written: Vec<Scene<D>> = read.scenes.into_iter().map(|s| s.scene).collect();
+    let wanted: Vec<Scene<D>> = new.scenes.iter().map(|s| with_line_ids(&s.scene)).collect();
     if written != wanted {
-        return Err(
-            "the text written reads as other scenes: two scenes have one id, or a step's text \
-             doesn't write as it reads"
-                .to_owned(),
-        );
+        let ids = |scenes: &[Scene<D>]| {
+            let ids: Vec<&str> = scenes.iter().map(|s| s.id.as_str()).collect();
+            ids.join(", ")
+        };
+        return Err(format!(
+            "the text written reads as other scenes, in the order {}, not {}: a scene moved \
+             (the scenes keep their order in the file), two scenes with one id, or a step's \
+             text that doesn't write as it reads",
+            ids(&written),
+            ids(&wanted)
+        ));
     }
     Ok(text)
+}
+
+/// `text` with `scene` printed ([`print_scene`]) after the scene `after`
+/// holds (after its `@end`, past a blank line), or, with none, before the
+/// `@scene` line of `first`, the text's first scene; none when the text
+/// holds no scene. Its lines end as the text's first line does.
+fn insert_scene<D: Directive>(
+    text: &str,
+    scene: &Scene<D>,
+    after: Option<&ParsedScene<D>>,
+    first: Option<&ParsedScene<D>>,
+) -> Option<String> {
+    let eol = if text.split('\n').next()?.ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let printed = print_scene(scene).replace('\n', eol);
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let start = |parsed: &ParsedScene<D>| usize::try_from(parsed.line).ok()?.checked_sub(1);
+    let (at, piece) = if let Some(after) = after {
+        let from = start(after)?;
+        let end = (from..lines.len()).find(|&i| lines[i].trim() == "@end")?;
+        let ended = if lines[end].ends_with('\n') { "" } else { eol };
+        (end + 1, format!("{ended}{eol}{printed}"))
+    } else {
+        (start(first?)?, format!("{printed}{eol}"))
+    };
+    let mut out: String = lines[..at].concat();
+    out.push_str(&piece);
+    out.push_str(&lines[at..].concat());
+    Some(out)
 }
 
 /// `scene` with the line ids the parser gives its lines: an edited line

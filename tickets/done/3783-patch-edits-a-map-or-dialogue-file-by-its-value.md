@@ -111,8 +111,16 @@ What was done:
   (`remove_scene`) and writes each scene changed or added
   (`write_scene`), by id; it refuses an edit of what follows from the
   text (the file's `file`, `story`, `var_lines`, a scene's `file`,
-  `line`, `lines`), and reads the text it wrote back (scenes compared
-  by id, with the line ids the parser gives).
+  `line`, `lines`) alone, takes them from the text when a scene's
+  content changes too (so a whole scene replaced is undone), writes a new
+  or renamed scene after the scene before it (`insert_scene`), and reads
+  the text it wrote back: the scenes in their order, with the line ids
+  the parser gives, so a scene moved is refused. Every kind written back
+  first checks that the edited value reads back as itself, so a field the
+  kind doesn't have is refused, not dropped (CodeRabbit's review).
+- `mcp.rs`: `patch`'s tool description says a `.map` or `.dlg` is edited
+  as its value, with the struct key `/features/(x:1,y:8)`; it was
+  tightened to stay under the tool list's budget.
 - `contract/patch.rs`: a file one of its reading kinds edits by value
   goes through `by_value`: the ops apply to the printed value
   (`applied_to`, the old op checks), the kind writes the result, and the
