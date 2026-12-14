@@ -1,6 +1,6 @@
 ---
 name: shuyi-perf
-description: Find what makes a game on Shuyi Engine slow or heavy, from the times of its frames and of the spans it marks around its own code, and from the heap, its counts and its snapshots by memory tag (what holds it and what grew), read as JSON lines from a headless run, an MCP session or a running debug build. Use when a frame takes too long, a stage stutters, a bot's turn takes too long, the heap grows as the game plays, or a stage or a target runs out of memory. Not for a wrong result (shuyi-debug-replay), for writing a test (shuyi-test), or for how often bots win (shuyi-balance-bots).
+description: Use when a frame takes too long, a stage stutters, a bot's turn is slow, the heap grows as the game plays, or a target runs out of memory. Covers frame times, a game's own spans, the heap by memory tag, as JSON lines from a headless run, an MCP session or a debug build. Not for a wrong result (shuyi-debug-replay) or win rates (shuyi-balance-bots).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.4"

@@ -34,6 +34,12 @@ What is there today:
   section says it waits. This ticket adds rooms and quick play beside
   lockstep, and `Transport` and `MemoryNetwork`, which it names but
   doesn't teach.
+  **From 3791 (done):** its description opens with `Use when`, within
+  350 characters, which `check-skills` holds for the engine's pack; and a
+  stopgap paragraph after the lockstep intro names `Room`, `RoomClient`,
+  the `Director`, `crates/server` and the Trails example
+  (`examples/trails`). This ticket's rewrite replaces that paragraph with
+  the guidance, and keeps the description's form.
 - **`cargo shuyi check-skills skills --tickets tickets/open`** fails a
   `waits_for` id that is no open ticket (`crates/cli/src/skills.rs`,
   check 5).

@@ -699,10 +699,14 @@ fn check_skills(cwd: &Path, args: &[String], command: &str) -> u8 {
     if !folder.is_dir() {
         return wrong(&format!("no folder {dir} here"));
     }
-    let against = match skills::Against::this_shuyi(tickets.as_deref()) {
+    let mut against = match skills::Against::this_shuyi(tickets.as_deref()) {
         Ok(against) => against,
         Err(e) => return wrong(&e),
     };
+    // The engine's own pack, checked from the engine's root: a
+    // description's form fails there, and only warns in a game's pack.
+    against.engine_pack = Path::new(&dir) == Path::new(skills::PACK)
+        && cwd.join("crates/cli/src/skills.rs").is_file();
     let pack = match skills::Pack::read(&folder) {
         Ok(pack) => pack,
         Err(e) => {
@@ -722,11 +726,16 @@ fn check_skills(cwd: &Path, args: &[String], command: &str) -> u8 {
              tickets"
         );
     }
-    if problems.is_empty() {
+    let failures = problems.iter().filter(|p| !p.warning).count();
+    let warnings = problems.len() - failures;
+    if warnings > 0 {
+        eprintln!("check-skills: {warnings} warning(s) in {dir}");
+    }
+    if failures == 0 {
         println!("check-skills: {} skill(s) in {dir}: OK", pack.skills.len());
         0
     } else {
-        eprintln!("check-skills: {} problem(s) in {dir}", problems.len());
+        eprintln!("check-skills: {failures} problem(s) in {dir}");
         1
     }
 }

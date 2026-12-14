@@ -1,6 +1,6 @@
 ---
 name: shuyi-import-art
-description: Bring art and maps made in other tools into a game on Shuyi Engine and check what they read as. Tiled and LDtk maps and Aseprite sheets aren't read by the engine yet. This skill says what is read today (PNG pictures, palettes, font atlases, the `.map` grid format) and how `cargo shuyi import` checks a file. Use when adding a picture, a tileset, a map or a font to a game, or when a file's errors need reading. Not for drawing a screen (shuyi-screen) or animating sprites (shuyi-animate).
+description: Use when adding a picture, a tileset, a map or a font to a game, or when a file's errors need reading. Covers what the engine reads today (PNG pictures, palettes, font atlases, `.map` grids) and how `cargo shuyi import` checks a file. Not for drawing a screen (shuyi-screen) or animating sprites (shuyi-animate).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

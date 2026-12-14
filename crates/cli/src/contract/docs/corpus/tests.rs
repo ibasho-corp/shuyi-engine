@@ -194,7 +194,7 @@ fn the_corpus_holds_every_kind_in_path_order() {
         .unwrap();
     assert_eq!(skill.title, "shuyi-input: Input: actions, never keys");
     assert!(
-        skill.text.starts_with("Input on Shuyi Engine"),
+        skill.text.starts_with("Use when reading input in a screen"),
         "{}",
         skill.text
     );
