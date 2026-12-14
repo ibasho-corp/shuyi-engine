@@ -25,7 +25,7 @@ Ship only what `check --target` passes.
 
 ## When not to
 
-- The checks before every commit: `shuyi-gates`.
+- The checks before a push: `shuyi-gates`.
 - Controls and key names: `shuyi-input` (this skill only adds a
   target's buttons).
 - Starting a game: `shuyi-new-game`.

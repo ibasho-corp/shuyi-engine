@@ -1,7 +1,7 @@
 // The worked example of shuyi-gates, a script of contract commands run on
 // a game made with `shuyi new <dir> --template grid`: `lint` passes, a
 // hash map in the rules fails it with SH2103, a BTreeMap fixes it, then
-// every gate of the game's AGENTS.md passes.
+// every gate of the game's CI passes.
 Example(
     template: "grid",
     steps: [
@@ -27,7 +27,8 @@ Example(
             replace: "std::collections::BTreeMap<u8, u8>",
         ),
         Shuyi(args: ["lint"], expect: [Is("/result/findings", "[]")]),
-        // Every gate, in the order the game's AGENTS.md lists them.
+        // The fast checks before a push, on a new game whose every crate
+        // is touched, then CI's rest.
         Cargo(args: ["fmt", "--all", "--check"]),
         Cargo(args: ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"]),
         Cargo(args: ["test", "--workspace"]),

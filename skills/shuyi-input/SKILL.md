@@ -1,6 +1,6 @@
 ---
 name: shuyi-input
-description: Input on Shuyi Engine — a game's code reacts to actions, never keys, and every key and button is the player's to rebind. Covers the keymap file, actions of the game's own, help text that names the player's keys, controllers, targets without a keyboard, and the checks that catch a hard-coded key. Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Not for building a screen itself (shuyi-screen) or for the rest of the checks before a commit (shuyi-gates).
+description: Input on Shuyi Engine — a game's code reacts to actions, never keys, and every key and button is the player's to rebind. Covers the keymap file, actions of the game's own, help text that names the player's keys, controllers, targets without a keyboard, and the checks that catch a hard-coded key. Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Not for building a screen itself (shuyi-screen) or for the rest of the checks before a push (shuyi-gates).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -212,15 +212,17 @@ folds actions onto fewer buttons to make a game fit.
   words; `h.point(x, y)` and `h.click(x, y)` take console pixels.
 - A test of rebinding rebinds in the test, then presses the new key.
 
-## Before you commit input work
+## Before you push input work
 
-- [ ] No key or button is named in the game's code outside its tests.
-- [ ] No key name in player text; `{Action}` placeholders name them.
+`cargo shuyi lint`, among the checks before a push (`shuyi-gates`),
+fails a key or button named in the game's code outside its tests, or in
+player text (`SH2101`). What no gate fails:
+
+- [ ] Every new or changed screen declares its actions: `cargo shuyi
+      check --target all` only warns on a screen that declares none, so
+      read its warnings.
 - [ ] It works with a rebound key, and with no key for an optional action.
-- [ ] Every new or changed screen declares its actions, and `cargo shuyi
-      check --target all` passes.
 - [ ] Text that names a key reads right on a controller.
-- [ ] `cargo shuyi lint` passes.
 
 ## When it fails
 

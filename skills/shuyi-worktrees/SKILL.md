@@ -1,6 +1,6 @@
 ---
 name: shuyi-worktrees
-description: Keep the disk and the first build of a game's many git worktrees in check, as coding agents make them (Codex's and Claude Code's worktree folders included). Seed a new worktree's build from the warm main checkout before its first build (`cargo shuyi seed-target --into`), and trim the incremental caches of idle worktrees after the gates pass or when the disk runs low (`cargo shuyi trim-targets`). Use when starting work in a new worktree, after the gates pass, or when the disk is low. Not for removing, pruning or archiving a worktree, which it never does.
+description: Keep the disk and the first build of a game's many git worktrees in check, as coding agents make them (Codex's and Claude Code's worktree folders included). Seed a new worktree's build from the warm main checkout before its first build (`cargo shuyi seed-target --into`), and trim the incremental caches of idle worktrees when the disk runs low, or now and then (`cargo shuyi trim-targets`); set git's hooks once per clone. Use when starting work in a new worktree, setting up a clone, or when the disk is low. Not for removing, pruning or archiving a worktree, which it never does.
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -32,8 +32,9 @@ git repository, so a game not in git yet is refused (`SH1010`).
 ## When to use it
 
 - **Seed:** in a new worktree, before its first build.
-- **Trim:** after the gates pass (the game's `AGENTS.md` ends its gate
-  list with it), and whenever the disk runs low.
+- **Trim:** when the disk runs low, or now and then; never as a step
+  of every check.
+- **Hooks:** once per clone (below).
 
 ## When not to
 
@@ -79,7 +80,8 @@ git repository, so a game not in git yet is refused (`SH1010`).
    game's path dependencies when it builds from a checkout of the
    engine), and few or no third-party crates.
 
-3. **Trim after the gates pass,** from any worktree of the game:
+3. **Trim when the disk runs low, or now and then,** from any worktree
+   of the game:
 
    ```bash
    cargo shuyi trim-targets --dry-run
@@ -103,6 +105,20 @@ git repository, so a game not in git yet is refused (`SH1010`).
      is merged, when `gh` is installed). A branch made from `origin/main`
      with no commit yet is never merged, so a session's fresh worktree
      keeps its build. The worktree itself stays.
+
+## Git's hooks
+
+Set git's hooks once per clone, from the game's root (`cargo shuyi
+repos` does it when it makes the repository):
+
+```bash
+git config core.hooksPath scripts/git-hooks
+```
+
+Its `post-checkout` hook, on Windows, compresses a new worktree's
+`target/` with NTFS: about half the disk, no slower. `cargo shuyi
+doctor` reports, as optional checks, hooks that aren't set and a
+`target/` without the compression, each with the line that fixes it.
 
 ## Where it looks
 

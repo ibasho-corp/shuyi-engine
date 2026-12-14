@@ -8,9 +8,10 @@ replays, bots and tests rest on.
 
 Clippy (`crates/rules/clippy.toml`) and the layers test
 (`crates/rules/tests/layers.rs`) turn these rules into errors, each
-saying what to use instead, and `cargo shuyi lint` reports them with
-their file and line. Fix a failure in the code, never by loosening
-`clippy.toml` or the test (a test that must use a float writes
+saying what to use instead (the `shuyi-gates` skill has the table), and
+`cargo shuyi lint` reports them with their file and line. Fix a
+failure in the code, never by loosening `clippy.toml` or the test (a
+test that must use a float writes
 `#[expect(clippy::disallowed_types, reason = "...")]`).
 
 `Stage` is the scene's data in the tools, as serde writes it, and its

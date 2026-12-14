@@ -31,7 +31,10 @@ game one part at a time.
   hold the words, best first, each with its file and section.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
-  the game's code holds what a migration renames: that is the plan.
+  the game's code holds what a migration renames: that is the plan. Each
+  Monday the game's `.github/workflows/engine-changes.yml` runs it and
+  keeps one open issue labelled `engine-changes` with its answer, closed
+  once the pin is current.
 
 ## Steps
 
@@ -73,6 +76,17 @@ game one part at a time.
    `rustup default stable-x86_64-pc-windows-gnu`), MSYS2's GCC (`winget install -e --id MSYS2.MSYS2`, then
    `C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc`, with
    `C:\msys64\mingw64\bin` on `PATH`).
+
+   **On Linux, in a dev container or in a cloud agent's container,** a
+   game made already has its own script: run `bash
+   scripts/setup-linux.sh` once before the first build (it is safe to run
+   again). It installs the C linker, `pkg-config`, the system libraries
+   the engine links and opens, and the pinned Rust: everything `cargo
+   shuyi doctor` checks, which can't report a missing library itself, as
+   it builds the game first. A cloud agent's container starts bare: run
+   the script first, or name it in the agent's setup step. The game's
+   `.devcontainer/devcontainer.json` runs it in a dev container or a
+   GitHub Codespace.
 
 2. **Make the game.** First read the engine's direction guide for the
    kind of game it is, in the engine's docs: on its site
@@ -135,8 +149,10 @@ game one part at a time.
    examples=no`, and makes no repository.
 
 3. **Read the game's `AGENTS.md`.** It holds the rules a game on the
-   engine keeps (the layers, skins, actions), the tools, the short path
-   and the gates. It names the engine's own rules and docs. Every later
+   engine keeps (the layers, skins, actions), the checks before a push,
+   which skill holds each task, and what to do when the engine is wrong
+   (a note in `engine-notes.md` for the developer). It names the
+   engine's own rules and docs. Every later
    step assumes them. Its first tool is `cargo shuyi verify --guide`:
    the play guide, `play.ron` at the game's root (what the game is, its
    controls from the keymap, how it is won and lost, its scenarios).
@@ -209,7 +225,15 @@ A new game names only what the engine can't read from its files:
   perspectives has a flow (`stages/flow.rs`) that holds the stage on
   screen and moves from each to the next and back to the first, by a move
   a part declares or by a door the action `Travel` takes; its README's
-  "Stages and moves" lists them, and `tests/moves.rs` crosses each.
+  "Stages and moves" lists them, and `tests/moves.rs` crosses each. What
+  crosses between stages is the flow's (`Carry`); grow it there. Each
+  stage is a module of `stages/` that gives `Own` and `own` (its part of
+  the data and the function that reads it from the files, or `()` and
+  `Ok(())`), `first` (the screen the title's Confirm starts) and
+  `screens`, `crash_record` (its record of play for a crash report, or
+  `None` while it isn't open) and `Tools`, made with
+  `Tools::new(game())`. Change `stages.rs` by hand to add or take out a
+  stage.
 - `src/main.rs`: `run_game(game::game())`.
 - `examples/tools.rs`: the game's tools, `game::stages::tools()`, the
   engine's `BasicTools` or a stage's own on top of them.
