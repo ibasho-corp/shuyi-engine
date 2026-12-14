@@ -37,7 +37,10 @@ Budget(
     ],
     total: 162800,
     report: [
-        (path: "docs/decisions.md", read_by: "searched before asking Nick (work-ticket §0.4); its ids and a short standing-rules page are 3917's"),
+        (path: "docs/decisions.md", read_by: "searched before asking Nick (work-ticket §0.4)"),
+        // Read first by work-ticket §0, but written only by the adr-index bot
+        // on main (ticket 3917), so no PR could keep it under a cap.
+        (path: "docs/standing-rules.md", read_by: "work-ticket §0, read first; written by the bot on main"),
         (path: ".claude/skills/run-gates/reference", read_by: "a file, when its gate or CI job fails"),
     ],
     // A new `grid` game's AGENTS.md and crates/rules/AGENTS.md together

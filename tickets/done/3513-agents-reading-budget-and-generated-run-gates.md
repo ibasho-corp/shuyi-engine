@@ -467,6 +467,7 @@ Nick input: none.
 Coordinated: 3783, 3818 told (intent sent; no overlap answered)
 Coordinated: 3945 (#954 moves its new *Hooks* and *Scanners* into `run-gates/reference/` files with a pointer, so the skill stays under 8,000 bytes; the second to land keeps this PR's generated table block; it writes the caps `check-context` prints for `AGENTS.md` and `docs/README.md`)
 Coordinated: 3792, 3947, 3949, 3950, 3948 (each changes a capped file within or under its cap; whichever lands second measures after the first, writing the caps `check-context` prints)
-Coordinated: 3917 (adds `docs/standing-rules.md` as a report row if this lands first; else this PR adds it at its merge of `main`)
+Coordinated: 3917 (#963 landed first, so this PR's merge of `main` added `docs/standing-rules.md` as a report row)
+Coordinated: 3980 (its new `lld` gate takes `.reference("code.md")` and its table row from `check-context --write`, by whichever PR lands second); 3982 (its `work-ticket` and `AGENTS.md` edits write the caps `check-context` prints)
 Coordinated: 3796, 3951, 3948 (separate hunks of `ci.yml`, `main.rs` and `usage.txt`; the second keeps both)
 Follow-ups: none
