@@ -6,10 +6,10 @@ milestone: MVP
 tier: 0
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3955 — The site publishes again: llms.txt links the API text of the crates api-text writes, from one list of the site's crates, and a PR's CI fails when the two disagree
@@ -183,18 +183,18 @@ is this class's second half. No ticket kept the crate lists together.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask llms` lists exactly `site/data/api.toml`'s crates in `llms.txt`'s *API* section. `shuyi_guard` is not listed.
-- [ ] A scratch workspace with a published `shuyi-*` crate and no row fails `cargo xtask llms` with the "has no row" message. One whose crate says `publish = false` passes.
-- [ ] A row naming no package fails with an error naming the row.
-- [ ] With the API folder absent, an `llms.txt` API link to a crate of no row is an error (a unit test of the link check).
-- [ ] `site/check-build.sh` no longer checks the rows, and nothing else does it twice.
-- [ ] A `pages.yml` run dispatched on the branch passes its `build` job. Its id is in the completion notes.
-- [ ] That run's artifact has `changes/changes.json` whose newest entry starts at `d67df23f5df39e4056d76260946cafc43f952853` and ends at the dispatched commit, the `GITHUB_SHA` the run wrote into `to`. That sha is in the completion notes with the run id.
-- [ ] A crate whose `[lib] name` differs from its package's name is one row under its rustdoc name, accepted by `api-text`, `llms` and the membership check alike.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `cargo xtask llms` lists exactly `site/data/api.toml`'s crates in `llms.txt`'s *API* section. `shuyi_guard` is not listed.
+- [x] A scratch workspace with a published `shuyi-*` crate and no row fails `cargo xtask llms` with the "has no row" message. One whose crate says `publish = false` passes.
+- [x] A row naming no package fails with an error naming the row.
+- [x] With the API folder absent, an `llms.txt` API link to a crate of no row is an error (a unit test of the link check).
+- [x] `site/check-build.sh` no longer checks the rows, and nothing else does it twice.
+- [x] A `pages.yml` run dispatched on the branch passes its `build` job. Its id is in the completion notes.
+- [x] That run's artifact has `changes/changes.json` whose newest entry starts at `d67df23f5df39e4056d76260946cafc43f952853` and ends at the dispatched commit, the `GITHUB_SHA` the run wrote into `to`. That sha is in the completion notes with the run id.
+- [x] A crate whose `[lib] name` differs from its package's name is one row under its rustdoc name, accepted by `api-text`, `llms` and the membership check alike.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -211,7 +211,60 @@ is this class's second half. No ticket kept the crate lists together.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+What was done:
+
+- `crates/xtask/src/api_text.rs` now reads the list once for everyone:
+  `site_rows` (the rows of `site/data/api.toml`), `engine_packages`
+  (every `shuyi`/`shuyi-*` package under `crates/`, with its rustdoc
+  name, description and `publish`), `rustdoc_name` (the `[lib] name`,
+  else the package's name with `_` for `-`), `row_package` and
+  `check_rows`, the membership check ported from `site/check-build.sh`
+  in the shell's words. `site_crates` matches a row to its package by
+  rustdoc name, then to `api::API_CRATES` by package name.
+- `rustdoc_index::build` takes the library's rustdoc name and reads
+  `target/doc/<lib>.json`; `api_text::run` passes the row's name.
+- `crates/xtask/src/llms.rs`: `api_crates` builds the *API* section from
+  `api.toml`'s rows, each with its package's `description`; `run` calls
+  the membership check first, with and without `--full-only`; with no
+  `api/` folder the link check holds each `api/<lib>/index.html` and
+  `api/<lib>.txt` link to a crate of the list instead of skipping it, and
+  any other link into `api/` is an error there.
+- The loop is gone from `site/check-build.sh`; `api.toml`'s header, the
+  `site` job's comment in `ci.yml` and `site/README.md` say where the
+  check lives now.
+- 3580 is still open, so nothing was added to a `main-red.yml`: its
+  clause on this ticket now says it watches `Pages` itself.
+
+The Pages run on the branch: run 49227487061, dispatched on
+`t3955-pages-one-crate-list` at `cb4ea4ecb12b25ec46dc60f1ab31021017a69301`.
+Its `build` job passed. Its `deploy` job was refused by the environment
+as expected (`Branch "t3955-pages-one-crate-list" is not allowed to
+deploy to github-pages due to environment protection rules.`). Its
+`github-pages` artifact (id 16723879547) holds `changes/changes.json`
+whose newest entry runs from `d67df23f5df39e4056d76260946cafc43f952853`
+to `cb4ea4ecb12b25ec46dc60f1ab31021017a69301`: 115 commits, #841 first,
+then every PR to #944 and this branch's commit. Its `llms.txt` links 18
+crates' text and no `shuyi_guard`. After the merge, the first push to
+`main` deploys, and its entry starts at the same commit.
+
+Deviations:
+
+- The test of the membership check in a scratch workspace is a unit
+  test of `llms::run` over the llms fixture (a `publish = false`
+  `shuyi-guard` with no row passes; without `publish = false` it fails
+  with the shell's message, with and without `--full-only`; a stray row
+  fails), plus `check_rows` over scratch workspaces in `api_text`'s
+  tests. Not a run of the binary.
+- The snapshot `xtask__llms__tests__llms-txt.snap` did not change: the
+  fixture's `api.toml` lists the same three crates the walk found.
+- Locally, the machine's commit memory was near its limit while other
+  sessions built (Windows error 1455, rustc and clippy crashing on
+  untouched crates); the xtask tests and clippy ran with `-j 2` and
+  `-j 4`.
+
+Book: none, the public API is unchanged (xtask only, which ships no API).
+Skills: none, no schema, template, format or problem code changed (`cargo xtask docs-rules`: ok).
+No break.
+Guard: `a_published_crate_with_no_row_fails_and_an_unpublished_one_passes` and `an_api_link_to_a_crate_of_no_row_fails_without_the_api_folder` (llms tests), `every_published_package_has_a_row_by_its_rustdoc_name` (api_text tests): `cargo xtask llms`, which CI's `site` job runs on every PR, now fails a crate list that drifts from `api.toml` and an API link to a crate of no row, before the merge rather than in `pages.yml` on `main`.
+Coordinated: 3796 (both edit `.github/workflows/ci.yml`, different jobs; either lands first); 3946 (both edit `site/README.md`, different rows; its `run-gates/reference/site.md` should name `cargo xtask llms` for the row check); 3822, 3795, 3792, 2181, 3823, 3794, 3791 told, no overlap.
+Follow-ups: none

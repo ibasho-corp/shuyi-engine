@@ -278,7 +278,9 @@ pub fn json_path(target_dir: &Path, lib: &str) -> PathBuf {
 
 /// Builds the rustdoc JSON of `package` in the workspace at `root`, on
 /// [`NIGHTLY`] with `features` (`--no-default-features`, `--features x` …),
-/// in `target_dir`, and reads its index.
+/// in `target_dir`, and reads its index from the JSON rustdoc names after
+/// `lib`, the library's rustdoc name (`api_text::rustdoc_name`: its
+/// `[lib] name` when it sets one, ticket 3955).
 ///
 /// # Errors
 ///
@@ -286,6 +288,7 @@ pub fn json_path(target_dir: &Path, lib: &str) -> PathBuf {
 pub fn build(
     root: &Path,
     package: &str,
+    lib: &str,
     features: &[&str],
     target_dir: &Path,
     runner: &dyn Runner,
@@ -311,7 +314,7 @@ pub fn build(
             ran.stderr.trim_end()
         ));
     }
-    let path = json_path(target_dir, &package.replace('-', "_"));
+    let path = json_path(target_dir, lib);
     let json = fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
     Index::read(&json).map_err(|e| format!("{}: {e}", path.display()))
 }
