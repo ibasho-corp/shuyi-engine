@@ -209,6 +209,15 @@ fixed before this PR: notes saying `Breaking: none` counted as a break
 notes' (#918, #858, #853, #808, #933), now compared by crates and first
 five words.
 
+From CodeRabbit's review: a fence closes only on a bare marker; code
+spans are read per paragraph; a `--list` block is no evidence of a pass;
+a gates block's own prose is checked against its failed rows; "contract
+is version N", "no breaking API changes" and `Breaking: none` are claims;
+an edit's body is read against the PR's head on GitHub; `pr-body.yml`
+reads the current body; Dependabot's PRs are skipped by author, not by
+branch name (so `--pr-branch` went). "Implements ADR-NNNN" stays
+background: a PR implements an ADR that usually exists already.
+
 Deviations:
 - The pack version is checked beside the contract's: §6's re-read named
   both, and with only the contract checked the pack's re-read would have
@@ -219,7 +228,7 @@ Deviations:
 - `AGENTS.md` is unchanged: 3945 (#954) deletes its per-command hook
   bullet, so `pr-body` is named in `work-ticket` §6 beside `pr-title`.
 
-Size: 1,699 counted lines, not split: the ticket has no split point, and
+Size: 1,806 counted lines, not split: the ticket has no split point, and
 the hook's part (`pr_title.rs` and its tests, about 260 lines), the one
 piece that could land apart, is finished and tested; the checks grew
 past the estimate from reading 150 real bodies' phrasing.
