@@ -270,9 +270,11 @@ continues to use the capability in tickets/README.md.
        grade started, can write any more; then moves the grade's
        `eval-result.json` to `<run>/eval-result.json`, if it is a regular
        file (read without following a link: a link or anything else
-       leaves the run ungraded), and step 7 writes the record. Nothing
-       more is taken out of `game`: every file left is the game, whatever
-       its kind or name, so the project uploaded is the one graded and
+       leaves the run ungraded), and step 7 writes the record. Then
+       deletes a root `PROBLEMS.md` or `NOTES.md` the grade's processes
+       wrote (the game's code runs in it), the reports step 6 took
+       staying as they were. Nothing more is taken out of `game`: every
+       file left is the game, whatever its kind or name, so the project uploaded is the one graded and
        counted. Then deletes `agent.jsonl`
        (the transcript) and `<run>/reports/`. The repository is public,
        so anyone signed in can download its artifacts (ADR-0111): the
@@ -499,7 +501,9 @@ so in the PR.
   run that finishes and one past a one-second box; a fake agent that
   writes a root `PROBLEMS.md` and `NOTES.md` (moved out before the
   grade and deleted, its kinds kept) and a `levels/NOTES.md`, a
-  `levels/1.txt` and a `levels/1.md` (all three graded and uploaded); one whose
+  `levels/1.txt` and a `levels/1.md` (all three graded and uploaded);
+  a fake game whose check writes a root `NOTES.md` during the grade
+  (deleted, not uploaded, the agent's report unchanged); one whose
   stream has no `result` event (`stopped_before_result`); a run stopped
   before its key search leaves no upload folder; a copy that fails part
   way leaves nothing in `upload/`; a fake agent that starts a child in a
