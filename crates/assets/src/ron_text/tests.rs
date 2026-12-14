@@ -546,6 +546,18 @@ fn a_name_is_read_whole_in_every_place_ascii_or_unicode() {
         let root = parse(&map).unwrap();
         assert_eq!(&map[root.items()[0].key().unwrap()], name);
     }
+    // White space `ron` reads past ASCII ends a name: it is never in one.
+    for space in ['\u{85}', '\u{200E}', '\u{200F}', '\u{2028}', '\u{2029}'] {
+        let text = format!("(a{space}: 1)");
+        ron_reads(&text);
+        if let Ok(root) = parse(&text) {
+            assert!(
+                root.items()
+                    .iter()
+                    .all(|i| i.field.as_deref() != Some(&*format!("a{space}")))
+            );
+        }
+    }
     // A name stops at its last character, never inside one.
     let text = "(é: 1, ab日: (日: 2))";
     assert!(parse(text).unwrap().at(&["ab日", "日"]).is_some());

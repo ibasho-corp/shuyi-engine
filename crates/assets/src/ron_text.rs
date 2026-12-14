@@ -841,13 +841,17 @@ impl<'a> Parser<'a> {
 }
 
 /// Whether `c` may start a plain name: `_`, an ASCII letter or any other
-/// `char` past ASCII. `ron` takes `_` or an XID start there, then XID
-/// continues; this reader finds spans and leaves checking to `ron`, so it
-/// takes a superset of that, with no Unicode tables (ticket 3821). After
-/// the first, an ASCII digit goes too.
+/// `char` past ASCII but those `ron` reads as white space. `ron` takes `_`
+/// or an XID start there, then XID continues; this reader finds spans and
+/// leaves checking to `ron`, so it takes a superset of that, with no
+/// Unicode tables. After the first, an ASCII digit goes too.
 fn is_name_start(c: char) -> bool {
-    c == '_' || c.is_ascii_alphabetic() || !c.is_ascii()
+    c == '_' || c.is_ascii_alphabetic() || (!c.is_ascii() && !RON_SPACE_PAST_ASCII.contains(&c))
 }
+
+/// The characters past ASCII that `ron` reads as white space
+/// (`ron::parse::is_whitespace_char`): never part of a name.
+const RON_SPACE_PAST_ASCII: [char; 5] = ['\u{85}', '\u{200E}', '\u{200F}', '\u{2028}', '\u{2029}'];
 
 /// Whether `b` may be in a raw identifier: `ron` takes `.`, `+` and `-`
 /// there too (`r#foo-bar`).

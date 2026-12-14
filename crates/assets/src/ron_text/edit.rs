@@ -501,8 +501,8 @@ fn add(text: &str, path: &Pointer, value: &str) -> Result<(String, AddUndo), Edi
 }
 
 /// Whether `name` may be written plainly as a field's name: `ron` reads
-/// `(<name>: 0)` back as a struct of that one field (`café` too, ticket
-/// 3821). A name `ron` asks `r#` for (`a.b`, `foo-bar`) is none.
+/// `(<name>: 0)` back as a struct of that one field (`café` too). A
+/// name `ron` asks `r#` for (`a.b`, `foo-bar`) is none.
 fn is_name(name: &str) -> bool {
     use serde::Deserializer as _;
     use serde::de::{IgnoredAny, MapAccess, Visitor};
