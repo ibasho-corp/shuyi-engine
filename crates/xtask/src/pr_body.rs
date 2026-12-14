@@ -661,7 +661,11 @@ fn is_checklist(raw: &str) -> bool {
         .strip_prefix("- ")
         .or_else(|| text.strip_prefix("* "))
         .unwrap_or("");
-    text.starts_with("[x]") || text.starts_with("[X]") || text.starts_with("[ ]")
+    // The box, read by its characters: `[`, a mark or a space, `]`.
+    let mut chars = text.chars();
+    chars.next() == Some('[')
+        && matches!(chars.next(), Some('x' | 'X' | ' '))
+        && chars.next() == Some(']')
 }
 
 /// Whether a `Breaking:` line says there is none (`Breaking: none, …`).
