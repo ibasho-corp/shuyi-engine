@@ -155,7 +155,7 @@
           ]
         },
         "value": {
-          "description": "For a file whose text isn't RON (a `.map`, a `.dlg`), the value its\nkind reads, which the ops' pointers address, printed as RON on one\nline (`(name:\"Crossing\",…)`), after the ops: with `print` or\n`dry_run`.",
+          "description": "For a file whose text isn't RON (a `.map`, a `.dlg`), the value its\nkind reads, which the ops' pointers address, printed as RON on one\nline (`(name:\"Crossing\",…)`), as the new text reads it: with `print`\nor `dry_run`.",
           "type": [
             "string",
             "null"
