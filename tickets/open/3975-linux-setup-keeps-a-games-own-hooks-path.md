@@ -36,9 +36,11 @@ None.
 ## Scope
 
 **In:**
-- `setup-linux.sh` sets `core.hooksPath` only when it is unset, and
-  when it names another folder says so in its summary (the game's hooks
-  don't run there) and leaves it. Every game's copy is the engine's
+- `setup-linux.sh` sets `core.hooksPath` only when it is unset and
+  `.git/hooks` holds no hook of the developer's (a file not ending in
+  `.sample`), as the `shuyi-worktrees` skill says. When it names another
+  folder, or `.git/hooks` has hooks of its own, the script says so in
+  its summary (the game's hooks don't run there) and leaves it. Every game's copy is the engine's
   `scripts/setup-linux.sh` byte for byte
   (`every_setup_script_is_the_engines_and_installs_doctors_table`,
   `crates/cli/src/contract/new/tests.rs`), so the change is made in the
@@ -56,13 +58,14 @@ None.
 1. Change the hooks block of the engine's `scripts/setup-linux.sh` and
    of the template's copy, the same.
 2. A test that runs it in a scratch git repository with
-   `core.hooksPath` unset, set to `scripts/git-hooks`, and set to
-   `.githooks`, and reads the setting after each.
+   `core.hooksPath` unset, set to `scripts/git-hooks`, set to
+   `.githooks`, and unset with a `.git/hooks/pre-commit` of the
+   developer's, and reads the setting after each.
 
 ## Acceptance criteria
 
 - [ ] A clone with another `core.hooksPath` keeps it after the script,
-      and the script says so; a test holds the three cases.
+      and the script says so; a test holds the four cases.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

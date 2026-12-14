@@ -58,6 +58,13 @@ weakened to pass it: fix the code.
    value found and the frame (`shuyi-test`). A change is done when its
    scenarios pass.
 
+   **A game with private files** (`shuyi.ron`'s `private_assets`) also
+   runs `cargo shuyi check-leaks` before every commit, not only before a
+   push: no tracked file quotes them, and no workflow caches or uploads
+   a build of them (`shuyi-private-files`, §6). A push sends every
+   commit, and both CI and a run before the push read only the last one,
+   so a quote a later commit removes is public all the same.
+
 3. **CI runs the full list** on every pull request, and you run one of
    them here only to reproduce its failure:
 
@@ -71,9 +78,7 @@ weakened to pass it: fix the code.
    cargo shuyi lint
    ```
 
-   A game with private files (`shuyi.ron`'s `private_assets`) runs
-   `cargo shuyi check-leaks` too: no public file quotes them, and no
-   job with them keeps a build of them (`shuyi-private-files`, §6).
+   A game with private files runs `cargo shuyi check-leaks` there too.
 
    `check` loads every file of the game through every validator: each
    error with its file, line and code. `check --target all` checks that
