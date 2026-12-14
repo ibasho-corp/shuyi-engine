@@ -235,7 +235,7 @@ Deviations:
 - `AGENTS.md` is unchanged: 3945 (#954) deletes its per-command hook
   bullet, so `pr-body` is named in `work-ticket` §6 beside `pr-title`.
 
-Size: 1,827 counted lines, not split: the ticket has no split point, and
+Size: 1,833 counted lines, not split: the ticket has no split point, and
 the hook's part (`pr_title.rs` and its tests, about 260 lines), the one
 piece that could land apart, is finished and tested; the checks grew
 past the estimate from reading 150 real bodies' phrasing.
