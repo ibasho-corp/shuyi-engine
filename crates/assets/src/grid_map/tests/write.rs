@@ -214,6 +214,14 @@ fn a_key_is_found_by_the_value_it_reads_as() {
     let map = signs(source, &[((0, 0), "C"), ((1, 0), "B")]);
     let out = text_format().write_back(source, &map).unwrap();
     assert!(out.contains("{ (+0,0): Sign(\"C\"), (1, 0)"), "{out}");
+    // Moved, though its old place is written in hexadecimal.
+    let hex = format!("{}..\n", source.replace("(1, 0)", "(0x1, 0)"));
+    let moved = signs(&hex, &[((0, 0), "A"), ((0, 1), "B")]);
+    let out = text_format().write_back(&hex, &moved).unwrap();
+    assert!(
+        out.contains("{ (+0,0): Sign(\"A\"), (0, 1): Sign(\"B\") }"),
+        "{out}"
+    );
 }
 
 #[test]
