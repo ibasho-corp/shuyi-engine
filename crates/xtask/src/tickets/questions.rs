@@ -210,7 +210,7 @@ pub(super) fn check(
     for (line, text) in &lines {
         match parse_line(*line, text) {
             Ok(q) if !seen.insert(q.id) => {
-                errors.push(format!("line {line}: Q{} is in the section twice", q.id))
+                errors.push(format!("line {line}: Q{} is in the section twice", q.id));
             }
             Ok(q) => questions.push(q),
             Err(e) => errors.push(e),
@@ -290,14 +290,21 @@ mod tests {
     #[test]
     fn a_body_without_the_section_or_with_it_quoted_has_nothing_to_say() {
         let open = Some("none");
-        assert!(check(Folder::Open, open, "# x\n\n## Scope\n", 1).is_empty());
+        assert_eq!(
+            check(Folder::Open, open, "# x\n\n## Scope\n", 1),
+            Vec::<String>::new()
+        );
         for quoted in [
             "# x\n\n```text\n## Open questions\n- nonsense\n```\n",
             "# x\n\n~~~\n## Open questions\n- nonsense\n~~~\n",
             // A shorter or other run inside a fence doesn't close it.
             "# x\n\n````\n```\n## Open questions\n- nonsense\n~~~\n````\n",
         ] {
-            assert!(check(Folder::Open, open, quoted, 1).is_empty(), "{quoted}");
+            assert_eq!(
+                check(Folder::Open, open, quoted, 1),
+                Vec::<String>::new(),
+                "{quoted}"
+            );
         }
         // After the fence closes, the heading is read again.
         let after = "# x\n\n~~~\n~~~\n## Open questions\n- nonsense\n";
