@@ -310,5 +310,6 @@ Coordinated: 3792 (#949 moves the template AGENTS.md's sentence on engine-change
 Coordinated: 3955 (both edit `.github/workflows/ci.yml`, different jobs; either lands first)
 Coordinated: 3794 (both edit `docs/contract.md` and the book's *Tools for agents*, different paragraphs; either lands first)
 Coordinated: 3783 (both edit `docs/contract.md`, its `patch` and `changes` sections, and both move `plans.golden`; whoever lands second merges `main` and re-blesses it)
+Coordinated: 3949 (it renames the tickets' `model:` pairs; 3796 and the new 3799 keep `sonnet-5 / gpt-6.1-terra` until its list lands, and whoever lands second sets them to the new pair)
 
 Follow-ups: 3799
