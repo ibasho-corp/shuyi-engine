@@ -184,6 +184,8 @@ Behaviour: shuyi-cli: `shuyi new` writes no "its rules" line in a new
 game's `AGENTS.md`; the list under "For the engine this game builds
 with, read:" starts with the book (or `llms.txt` on `main`).
 
+Templates: none, `compose.rs` changed only its doc comment of `{{engine.docs}}` (no longer "rules"); the placeholder and the format are as they were.
+
 Book: none, the additions are `check-skills`' own types, which no book
 chapter teaches; the form of a description is in `skills/README.md`.
 
