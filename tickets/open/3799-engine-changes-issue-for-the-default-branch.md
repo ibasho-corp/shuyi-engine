@@ -46,8 +46,10 @@ of #951 found the same gap in the step's other writes.
   another branch prints its answer in the log and leaves the issue as it
   was.
 - The workflow's opening comment says so.
-- CI's `templates` job reads the keep step (`yq`, as 3796's checks do):
-  every `gh issue` write sits behind the ref check.
+- CI's `templates` job runs the keep step over a stand-in `gh` on a
+  branch that isn't the default, once per path (the pin current, past the
+  feed, something new with an open issue and with none), and fails if
+  any `gh issue` write (`edit`, `create`, `close`) is called.
 
 **Out (do not do):**
 - An issue per branch.
@@ -55,18 +57,22 @@ of #951 found the same gap in the step's other writes.
 
 ## Implementation steps
 
-1. `engine-changes.yml`: in the keep step, exit before any `gh issue`
-   write when `REF` isn't `DEFAULT_REF`, after printing the answer.
+1. `engine-changes.yml`: at the top of the keep step, before every path
+   (current, past the feed, edit, create), exit when `REF` isn't
+   `DEFAULT_REF`, after printing the answer. 3796's check inside the
+   past-the-feed path then goes.
 2. `.github/workflows/ci.yml`, the step *engine-changes publishes a
-   report and stops on an error*: check that the keep step's first
-   `gh issue` write comes after the ref check.
+   report and stops on an error*: run the keep step (read out with `yq`)
+   over a stand-in `gh` that logs its calls, with `REF` not the default,
+   for each path above; the log holds no `issue edit`, `issue create`
+   or `issue close`.
 3. Re-bless `crates/cli/src/template/plans.golden`.
 
 ## Acceptance criteria
 
-- [ ] A manual run from a branch other than the default changes no issue: its answer is in the run's log.
+- [ ] A manual run from a branch other than the default changes no issue on any path (the pin current, past the feed, something new with an open issue or none): its answer is in the run's log.
 - [ ] A run on the default branch edits, creates and closes the issue as today.
-- [ ] CI's `templates` job fails a keep step that writes the issue before the ref check.
+- [ ] CI's `templates` job fails a keep step that reaches any `gh issue` write on a branch other than the default, on each path.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -74,7 +80,7 @@ of #951 found the same gap in the step's other writes.
 
 ## Tests required
 
-- Integration: CI's `templates` job reads the keep step with `yq`.
+- Integration: CI's `templates` job runs the keep step over a stand-in `gh`, one case per path, on a branch other than the default.
 
 ## Completion notes
 
