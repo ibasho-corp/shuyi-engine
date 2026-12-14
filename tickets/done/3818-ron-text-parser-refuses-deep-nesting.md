@@ -210,4 +210,5 @@ Behaviour: shuyi-cli: `patch`'s `not RON` and `its value is not RON` errors say 
 No break.
 Skills: none, the skill pack names no `ron_text` edit; the limit is `ron`'s, which a game's files already keep to load.
 Book: updated, `site/content/learn/book/assets-and-formats.md` (*A tool that edits a file*).
+Coordinated: 3783 (#961 splits `patch`'s `applied` into `applied` and `applied_to` and lands first; this PR then merges `main` and drops the `ron` reads in that shape)
 Follow-ups: none
