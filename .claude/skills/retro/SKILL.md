@@ -44,7 +44,11 @@ Earlier retros:
   with `git log --oneline -i --grep=retro origin/main`. If there was
   none, take 100.
 - **Reviewers:** a number the user gives is a hard cap on every agent
-  the retro starts, the filing's included. Without one, size the team
+  the retro starts, the filing's included. A cap too small for the
+  batches and the two required themes (§2) gives each reviewer a larger
+  slice, and what no reviewer can take (the required themes first, then
+  the filing) the orchestrator does itself, saying so in the report.
+  Without one, size the team
   to the window: about one batch reviewer per 10 PRs, plus the themes
   of §2. Nick's ~20 of 2026-11-17 was for a window of 100 PRs; 15 PRs
   need far fewer. If the harness can't start them all at once, start

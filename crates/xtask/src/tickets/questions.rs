@@ -309,6 +309,19 @@ mod tests {
         // After the fence closes, the heading is read again.
         let after = "# x\n\n~~~\n~~~\n## Open questions\n- nonsense\n";
         assert_eq!(check(Folder::Open, open, after, 1).len(), 1);
+        // A run indented four spaces is text in the fence, not its end.
+        let indented = "# x\n\n~~~\n    ~~~\n## Open questions\n- nonsense\n~~~\n";
+        assert_eq!(check(Folder::Open, open, indented, 1), Vec::<String>::new());
+        // Nor does one indented four spaces open a fence.
+        let code = "# x\n\n    ```\n## Open questions\n- nonsense\n";
+        assert_eq!(check(Folder::Open, open, code, 1).len(), 1);
+        // A line of inline code opens no fence, so the heading is read and
+        // an open product line still makes the ticket wait on Nick.
+        let inline = "# x\n\n```example```\n\n## Open questions\n\
+                      - Q1 [product] Name? | default: x | open\n";
+        let errors = check(Folder::Open, open, inline, 1);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].contains("nick_input: decision"), "{errors:?}");
     }
 
     #[test]
