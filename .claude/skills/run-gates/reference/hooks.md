@@ -32,12 +32,16 @@ Git runs them, whatever the harness:
 On a `tNNNN-…` branch the hook's ticket lint reads the ticket from the
 branch, as CI does: until the ticket is in `tickets/done/`, a push is
 refused. Archive the ticket first (the `work-ticket` skill, §5), or push
-a work-in-progress with `SHUYI_WIP_PUSH=1 git push` (in PowerShell,
-`$env:SHUYI_WIP_PUSH = '1'; try { git push } finally { Remove-Item
-Env:SHUYI_WIP_PUSH }`, so a later push doesn't inherit it): every gate
-still runs, and the ticket
-lint skips only its check that the ticket is done (`gates --fast --wip`,
-ticket 3741), which CI keeps. Never `--no-verify`: the command guard
+a work-in-progress with `SHUYI_WIP_PUSH=1 git push`. In PowerShell the
+flag is cleared after the push, so a later one doesn't inherit it, and a
+failed push still fails:
+
+```powershell
+$env:SHUYI_WIP_PUSH = '1'; try { git push } finally { Remove-Item Env:SHUYI_WIP_PUSH }; if ($LASTEXITCODE) { throw "git push failed ($LASTEXITCODE)" }
+```
+
+Every gate still runs, and the ticket lint skips only its check that the
+ticket is done (`gates --fast --wip`, ticket 3741), which CI keeps. Never `--no-verify`: the command guard
 refuses it, and it would skip the pre-push hook's refusal of a forced
 update too.
 
