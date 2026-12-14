@@ -414,7 +414,10 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             );
         }
         // Another target's table is not this one's.
-        assert!(lld_flags_of(LLD_CONFIG, "x86_64-unknown-linux-gnu").is_empty());
+        assert_eq!(
+            lld_flags_of(LLD_CONFIG, "x86_64-unknown-linux-gnu"),
+            Vec::<String>::new()
+        );
         // One string, split on white space.
         let string = "[target.x86_64-pc-windows-gnu]\nrustflags = \"-C link-arg=-fuse-ld=lld\"\n";
         assert_eq!(
@@ -428,12 +431,10 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         );
         // A template's game, whose configuration doesn't select it.
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/shuyi-default/base");
-        assert!(
-            lld_flags_of(
-                &std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap(),
-                "x86_64-pc-windows-gnu"
-            )
-            .is_empty()
+        let template = std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap();
+        assert_eq!(
+            lld_flags_of(&template, "x86_64-pc-windows-gnu"),
+            Vec::<String>::new()
         );
     }
 

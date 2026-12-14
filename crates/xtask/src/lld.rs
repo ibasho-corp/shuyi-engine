@@ -243,7 +243,7 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
 
     #[test]
     fn a_config_without_the_link_arg_or_the_env_fails() {
-        assert!(check(CONFIG, &[]).is_empty());
+        assert_eq!(check(CONFIG, &[]), Vec::<String>::new());
         let no_lld = CONFIG.replace("link-arg=-fuse-ld=lld", "link-arg=-s");
         let errors = check(&no_lld, &[]);
         assert_eq!(errors.len(), 1, "{errors:#?}");
@@ -268,18 +268,18 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
         );
         // With the link-arg, in the workflow's RUSTFLAGS or the job's own.
         let fixed = job.replace("-D warnings", "-D warnings -C link-arg=-fuse-ld=lld");
-        assert!(check(CONFIG, &workflow(&fixed)).is_empty());
+        assert_eq!(check(CONFIG, &workflow(&fixed)), Vec::<String>::new());
         let own = job.replace(
             "    runs-on:",
             "    env:\n      RUSTFLAGS: \"-C link-arg=-fuse-ld=lld\"\n    runs-on:",
         );
-        assert!(check(CONFIG, &workflow(&own)).is_empty());
+        assert_eq!(check(CONFIG, &workflow(&own)), Vec::<String>::new());
         // With no RUSTFLAGS at all, the configuration's flags count.
         let none = job.replace("env:\n  RUSTFLAGS: -D warnings\n", "");
-        assert!(check(CONFIG, &workflow(&none)).is_empty());
+        assert_eq!(check(CONFIG, &workflow(&none)), Vec::<String>::new());
         // A job that builds for another target is none of this.
         let msvc = job.replace("x86_64-pc-windows-gnu", "x86_64-pc-windows-msvc");
-        assert!(check(CONFIG, &workflow(&msvc)).is_empty());
+        assert_eq!(check(CONFIG, &workflow(&msvc)), Vec::<String>::new());
     }
 
     #[test]
@@ -288,7 +288,7 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
                    - run: |\n          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed \
                    mingw-w64-x86_64-gcc mingw-w64-x86_64-lld\n      \
                    - run: cargo shuyi export \"$TARGET\" --release\n";
-        assert!(check(CONFIG, &workflow(job)).is_empty());
+        assert_eq!(check(CONFIG, &workflow(job)), Vec::<String>::new());
         let no_lld = job.replace(" mingw-w64-x86_64-lld", "");
         let errors = check(CONFIG, &workflow(&no_lld));
         assert_eq!(errors.len(), 1, "{errors:#?}");
