@@ -185,6 +185,11 @@ Deviations:
   That the game's own code runs in its grade, and could change its
   result, is older than this ticket and is 3977's.
 
+- `eval-grade` refuses to grade when `git rev-parse HEAD` fails (it
+  recorded an empty engine commit). CI's `eval` job, in a container whose
+  user doesn't own the checkout, had been recording one all along; it now
+  marks the checkout `safe.directory` first.
+
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.
 Skills: none, no schema, template, format or problem code changed;
