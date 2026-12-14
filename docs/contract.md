@@ -763,15 +763,18 @@ the pointers' shape (with no ops, the value as it is). A dialogue's
 `file`, `story`, `var_lines` and each scene's `file`, `line` and `lines`
 follow from its text: an edit of them alone is refused, and with a
 scene's content they are read from the text written. A dialogue's scenes
-keep their order: a new or renamed scene is written after the scene
-before it, and a scene moved is refused. A scene removed goes with the
+keep their order: a scene renamed keeps its lines and comments, its
+`@scene` line naming the new id; a new scene is written after the scene
+before it; a scene moved is refused. A scene removed goes with the
 comments inside it, as a RON value removed does; its undo puts the scene
 back without them. A value its kind doesn't read or write is refused
 (`SH0001`: a name that isn't a string, a field the kind doesn't have,
 which would be dropped, a feature off the map, a legend whose names and
 terrains disagree). The
 engine's dialogue kind is edited so; a game's map kind is when it is
-added with `Importers::map_kind`, and any kind of a game's whose text
+added with `Importers::map_kind` (unless the registry has a `map` format
+already: that one reads its maps, and they aren't edited through their
+value), and any kind of a game's whose text
 isn't RON with `Importers::kind_written_back` and its own writer. The
 engine's importers alone know no map kind (a map's terrains are the
 game's), so outside a game a `.map` is refused as not RON (`SH3004`).

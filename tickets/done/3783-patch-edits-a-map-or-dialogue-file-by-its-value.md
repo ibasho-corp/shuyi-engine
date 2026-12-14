@@ -106,14 +106,17 @@ What was done:
   write_back)`, for any kind of a game's whose text isn't RON, and
   `Importers::map_kind::<T, F>(format, terrain, summary)`, which
   registers the `.map` format and the `map` kind written back through
-  `MapText::write_back`. The engine's dialogue kind is now added with
+  `MapText::write_back` (when a `map` format was registered before, the
+  kind is only read: that reader and this writer may disagree). The engine's dialogue kind is now added with
   `kind_written_back` and a writer that takes out each scene gone
   (`remove_scene`) and writes each scene changed or added
   (`write_scene`), by id; it refuses an edit of what follows from the
   text (the file's `file`, `story`, `var_lines`, a scene's `file`,
   `line`, `lines`) alone, takes them from the text when a scene's
-  content changes too (so a whole scene replaced is undone), writes a new
-  or renamed scene after the scene before it (`insert_scene`), and reads
+  content changes too (so a whole scene replaced is undone), renames a
+  scene in place (its `@scene` line, `renames` and `rename_scene`), its
+  comments kept, writes a new scene after the scene before it
+  (`insert_scene`), and reads
   the text it wrote back: the scenes in their order, with the line ids
   the parser gives, so a scene moved is refused. Every kind written back
   first checks that the edited value reads back as itself, so a field the

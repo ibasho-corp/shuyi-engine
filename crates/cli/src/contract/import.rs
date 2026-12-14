@@ -247,9 +247,11 @@ fn read_ron<K: DeserializeOwned>(text: &str) -> Result<K, String> {
 
 /// The dialogue `source`, shown as `file`, rewritten to hold `new`, its
 /// scenes in `new`'s order: each scene gone taken out ([`remove_scene`]),
-/// each scene changed rewritten where it is ([`write_scene`]), and each
-/// new one (added, or renamed) written where it stands in `new`, after the
-/// scene before it ([`insert_scene`]). Scenes are not reordered: a move of
+/// each scene changed rewritten where it is ([`write_scene`]), each scene
+/// renamed (a new id in the place of one gone, [`renames`]) kept where it
+/// is with its comments, its `@scene` line naming the new id, and each new
+/// one written where it stands in `new`, after the scene before it
+/// ([`insert_scene`]). Scenes are not reordered: a move of
 /// one is refused. Only the scenes' contents are written: the file's
 /// variables and where each scene is follow from the text, so an edit of
 /// those alone is refused, and with a scene's content they are taken from
@@ -285,8 +287,16 @@ fn write_dialogue<D: Directive>(
     }
     let mut text = source.to_owned();
     let failed = |e: dialogue::WriteError| e.to_string();
+    // A scene renamed keeps its lines: its `@scene` line names the new id,
+    // and its steps are written below as any changed scene's are.
+    let renamed = renames(&old.scenes, &new.scenes);
+    for (was, id) in &renamed {
+        text = rename_scene(&text, was, id)
+            .ok_or_else(|| format!("scene \"{}\": its `@scene` line wasn't found", was.scene.id))?;
+    }
     for was in &old.scenes {
-        if !new.scenes.iter().any(|s| s.scene.id == was.scene.id) {
+        let gone = !new.scenes.iter().any(|s| s.scene.id == was.scene.id);
+        if gone && !renamed.iter().any(|(r, _)| r.scene.id == was.scene.id) {
             text = remove_scene::<D>(file, &text, &was.scene.id).map_err(failed)?;
         }
     }
@@ -330,6 +340,47 @@ fn write_dialogue<D: Directive>(
         ));
     }
     Ok(text)
+}
+
+/// The scenes of `new` that rename one of `old`, each with the scene it
+/// renames: a scene `old` doesn't hold whose place in `new` (after the
+/// last scene before it that both hold, or first) is that of a scene of
+/// `old` that `new` doesn't hold.
+fn renames<'a, D>(
+    old: &'a [ParsedScene<D>],
+    new: &[ParsedScene<D>],
+) -> Vec<(&'a ParsedScene<D>, String)> {
+    let holds = |scenes: &[ParsedScene<D>], id: &str| scenes.iter().any(|s| s.scene.id == id);
+    let mut renamed: Vec<(&ParsedScene<D>, String)> = Vec::new();
+    for (at, scene) in new.iter().enumerate() {
+        if holds(old, &scene.scene.id) {
+            continue;
+        }
+        let kept = new[..at].iter().rev().find(|s| holds(old, &s.scene.id));
+        let slot = kept.map_or(Some(0), |kept| {
+            old.iter()
+                .position(|s| s.scene.id == kept.scene.id)
+                .map(|i| i + 1)
+        });
+        if let Some(was) = slot.and_then(|i| old.get(i))
+            && !holds(new, &was.scene.id)
+            && !renamed.iter().any(|(r, _)| r.scene.id == was.scene.id)
+        {
+            renamed.push((was, scene.scene.id.clone()));
+        }
+    }
+    renamed
+}
+
+/// `text` with the `@scene` line of `was` naming `id`, or none if that
+/// line isn't where `was` says.
+fn rename_scene<D>(text: &str, was: &ParsedScene<D>, id: &str) -> Option<String> {
+    let mut lines: Vec<String> = text.split_inclusive('\n').map(str::to_owned).collect();
+    let line = lines.get_mut(usize::try_from(was.line).ok()?.checked_sub(1)?)?;
+    let after = line.find("@scene")? + "@scene".len();
+    let at = after + line[after..].find(was.scene.id.as_str())?;
+    line.replace_range(at..at + was.scene.id.len(), id);
+    Some(lines.concat())
 }
 
 /// `text` with `scene` printed ([`print_scene`]) after the scene `after`
@@ -539,7 +590,9 @@ impl Importers {
     /// resolved by `terrain`) registered, and the kind, summed up by
     /// `summary`, edited by `patch` through its value and written back by
     /// [`MapText::write_back`], which keeps the file's comments. A
-    /// registry that has a `map` format already keeps its own for reading.
+    /// registry that has a `map` format already keeps its own, and its maps
+    /// are read by it but not edited through their value: this writer
+    /// might not agree with it.
     #[must_use]
     pub fn map_kind<T, F>(
         mut self,
@@ -551,10 +604,15 @@ impl Importers {
         T: Copy + Default + PartialEq + Debug + Serialize + DeserializeOwned + 'static,
         F: MapFeature + PartialEq + Clone + Debug + 'static,
     {
-        // Refused only when the registry has a `map` format already.
-        let _ = self
+        // Refused only when the registry has a `map` format already: that
+        // one reads the maps, and this writer may not agree with it (other
+        // terrains), so they aren't edited through their value.
+        let registered = self
             .formats
             .register(MapText::<T, F>::new(format, terrain.clone()));
+        if registered.is_err() {
+            return self.kind::<GridMap<T, F>>(summary);
+        }
         let writer = MapText::<T, F>::new(format, terrain);
         self.kind_written_back::<GridMap<T, F>>(summary, move |_, source, map| {
             writer.write_back(source, map).map_err(|e| e.to_string())

@@ -2,7 +2,7 @@
 //! through the value their kind reads (3783).
 
 use serde::{Deserialize, Serialize};
-use shuyi_assets::grid_map::{MapFeature, MapFormat};
+use shuyi_assets::grid_map::{MapFeature, MapFormat, MapText};
 use shuyi_core::TerrainId;
 
 use super::*;
@@ -247,15 +247,16 @@ fn a_first_scene_removed_comes_back_first_and_a_scene_keeps_its_place() {
     // The comment inside it went with it, as a comment inside a RON value
     // removed does.
     assert!(!now.contains("# The guard is tired."), "{now}");
-    // A scene renamed stays where it was.
+    // A scene renamed keeps its lines and comments, and its undo gives the
+    // same bytes back.
     fs::write(dir.join("night.dlg"), DLG).unwrap();
     let renamed = vec![replace("/scenes/0/scene/id", "\"door\"")];
-    assert!(run_on(&dir, "night.dlg", renamed, None).ok);
+    let output = run_on(&dir, "night.dlg", renamed, None).result.unwrap();
     let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
-    assert!(
-        now.find("@scene door").unwrap() < now.find("@scene yard").unwrap(),
-        "{now}"
-    );
+    assert_eq!(now, DLG.replace("@scene gate", "@scene door"));
+    let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
     // A scene moved is refused: the scenes keep their order in the file.
     fs::write(dir.join("night.dlg"), DLG).unwrap();
     let moved = vec![PatchOp::move_to("/scenes/0", "/scenes/1")];
@@ -327,6 +328,24 @@ fn a_field_the_kind_doesnt_have_is_refused_not_dropped() {
             .contains("reads as another value than the one edited"),
         "{answer:?}"
     );
+    assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_map_a_format_already_read_is_not_edited_through_a_writer_of_its_own() {
+    let dir = scratch("map-registered");
+    fs::write(dir.join("cellar.map"), MAP).unwrap();
+    // A `map` format registered first reads the maps; `map_kind`'s writer,
+    // with other terrains, would write them otherwise.
+    let mut importers = Importers::standard();
+    let reader = MapText::<TerrainId, Thing>::new(FORMAT, terrain);
+    assert!(importers.formats.register(reader).is_ok());
+    let swapped = |name: &str| terrain(name).map(|t| TerrainId(1 - t.0));
+    let importers = importers.map_kind::<TerrainId, Thing>(FORMAT, swapped, |_| String::new());
+    let input = PatchInput::new("cellar.map", vec![replace("/name", "\"Vault\"")]);
+    let answer = patch(&importers, &dir, &input);
+    assert_eq!(answer.code.as_deref(), Some("SH3004"), "{answer:?}");
     assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
     fs::remove_dir_all(&dir).unwrap();
 }
