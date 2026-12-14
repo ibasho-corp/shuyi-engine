@@ -159,6 +159,9 @@ pub enum Error {
         /// The new worktree's `target/`.
         into: PathBuf,
     },
+    /// The donor has no file a seed would visit: its `target/` was cleaned
+    /// or trimmed, and an empty seed is no seed (ticket 3982).
+    NothingToSeed,
     /// Reading or writing a file failed.
     Io {
         /// The file or folder.
@@ -191,6 +194,9 @@ impl fmt::Display for Error {
                 donor.display(),
                 into.display()
             ),
+            Self::NothingToSeed => {
+                f.write_str("nothing to seed: the donor's target/ has no third-party units")
+            }
             Self::Io { path, error } => write!(f, "{}: {error}", path.display()),
         }
     }
@@ -212,7 +218,8 @@ impl std::error::Error for Error {
 /// # Errors
 ///
 /// A refusal (a build running in either worktree, another volume, no
-/// donor build), or a file that couldn't be read or written.
+/// donor build, or a donor with nothing to seed), or a file that couldn't
+/// be read or written.
 pub fn seed(donor: &Path, into: &Path, path_packages: &[String]) -> Result<Report, Error> {
     let donor = std::path::absolute(donor).map_err(at(donor))?;
     let into = std::path::absolute(into).map_err(at(into))?;
@@ -241,6 +248,12 @@ pub fn seed(donor: &Path, into: &Path, path_packages: &[String]) -> Result<Repor
     };
     walk.profile(&from, &to, had)?;
     walk.report.rebuilt.sort();
+    // Each eligible donor file is linked, copied or kept: none of the three
+    // means the donor had none (a trimmed or cleaned `target/`).
+    let report = &walk.report;
+    if report.linked == 0 && report.copied == 0 && report.kept == 0 {
+        return Err(Error::NothingToSeed);
+    }
     Ok(walk.report)
 }
 
@@ -264,15 +277,17 @@ pub fn path_packages(metadata: &Value) -> Vec<String> {
 
 /// [`path_packages`] of the workspace at `root`, asking `cargo metadata`
 /// (the `cargo` that runs this program, from `CARGO`, or the one on `PATH`).
+/// It passes `--locked`: the donor's `Cargo.lock` is tracked, and a seed
+/// never rewrites it (ticket 3982).
 ///
 /// # Errors
 ///
-/// `cargo metadata` couldn't run, failed, or answered something that isn't
-/// JSON.
+/// `cargo metadata` couldn't run, failed (a `Cargo.lock` that would have to
+/// change among the reasons), or answered something that isn't JSON.
 pub fn path_packages_of(root: &Path) -> Result<Vec<String>, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
-        .args(["metadata", "--format-version", "1"])
+        .args(["metadata", "--format-version", "1", "--locked"])
         .current_dir(root)
         .output()
         .map_err(|e| format!("cargo metadata: {e}"))?;

@@ -283,3 +283,19 @@ fn every_header_of_the_file_is_an_entry() {
         assert!(entry.text.starts_with("cargo xtask "), "{}", entry.command);
     }
 }
+
+#[test]
+fn the_seed_takes_keep_lock_before_it_runs() {
+    // Ticket 3982: the post-checkout hook passes `--keep-lock`, so a donor
+    // program that predates it refuses here, before `cargo metadata` runs.
+    let into = ["seed-target", "--keep-lock", "--into", "D:/wt"];
+    assert_eq!(check(&args(&into)), None);
+    assert_eq!(check(&args(&["seed-target", "--into", "D:/wt"])), None);
+    let text = refused(check(&args(&[
+        "seed-target",
+        "--keep-locks",
+        "--into",
+        "D:/wt",
+    ])));
+    assert!(text.contains("(--keep-locks)"), "{text}");
+}

@@ -133,8 +133,9 @@ Branch on the answer's `code`, never its message:
   repository: make it with `git worktree add`, and pass its folder.
 - `SH0008`: `--into` names the worktree the command runs in: run it in
   the main checkout instead.
-- `SH1011`: the checkout it runs in has never built: build there first,
-  or run it in one that has.
+- `SH1011`: the checkout it runs in has never built, or its `target/`
+  holds no third-party units (cleaned): build there first, or run it
+  in one that has.
 - `SH3016`: a cargo build is running in one of the two worktrees: wait,
   then run it again.
 - `SH3017`: the two worktrees are on different volumes: skip the seed.

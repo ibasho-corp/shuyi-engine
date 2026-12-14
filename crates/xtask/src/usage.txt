@@ -674,14 +674,16 @@ cargo xtask golden --bless
     or removed row needs a `Breaking:` line in the ticket.
 
 == seed-target | you
-cargo xtask seed-target --into <worktree>
+cargo xtask seed-target [--keep-lock] --into <worktree>
     Run in a warm worktree (usually the main one): start <worktree>'s
     target/ from this one's target/debug. Third-party output
     is hard-linked, what cargo rewrites is copied, what <worktree> already
     built is kept, and the workspace's crates are left to build fresh with
     their own paths. Only the cargo layout this one was last built in is
-    seeded. Refuses while a build runs in either, and across
-    volumes.
+    seeded. Refuses while a build runs in either, across volumes, and
+    when this one's target/ has no third-party units. Never writes this
+    one's Cargo.lock. --keep-lock changes nothing: the post-checkout hook
+    passes it, so a program older than it refuses before running.
 
 == tools-reuse | ci
 cargo xtask tools-reuse <game>

@@ -117,8 +117,10 @@ worktrees of the game's git repository, each with `--json` (an answer
   names the `donor` and `into`, and counts what was `linked`, `copied`,
   `rewritten` and `kept`, with the units left to rebuild (`rebuilt`).
   It refuses a folder that is no worktree of the repository (`SH0007`),
-  the worktree it runs in (`SH0008`), a donor with no build (`SH1011`), a
-  build running in either (`SH3016`) and another volume (`SH3017`).
+  the worktree it runs in (`SH0008`), a donor with no build or no
+  third-party units in it (`SH1011`), a build running in either
+  (`SH3016`) and another volume (`SH3017`). It never rewrites the
+  donor's `Cargo.lock`: `cargo metadata` runs with `--locked`.
 
 Both refuse a game in no git repository of its own (`SH1010`).
 

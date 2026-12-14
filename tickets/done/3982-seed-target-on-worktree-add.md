@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3982 — Seed a new worktree's `target/` when it is made
@@ -138,20 +138,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `git worktree add` on Windows leaves a seeded `target/` when the
+- [x] `git worktree add` on Windows leaves a seeded `target/` when the
       main checkout has a built `xtask.exe`, and adds about 4 s or less
       (the time is in the notes).
-- [ ] The hook exits 0 and the checkout completes when the donor
+- [x] The hook exits 0 and the checkout completes when the donor
       program is missing or the seed fails, and `target/.shuyi-seed`
       says why (tested).
-- [ ] A branch switch runs no seed (tested).
-- [ ] A seed never changes the donor's `Cargo.lock` (tested).
-- [ ] `work-ticket` §2 says the hook seeds on Windows, and keeps the
+- [x] A branch switch runs no seed (tested).
+- [x] A seed never changes the donor's `Cargo.lock` (tested).
+- [x] `work-ticket` §2 says the hook seeds on Windows, and keeps the
       manual step, with its wait-and-retry advice, off Windows, without
       hooks, and after `not seeded`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -159,10 +159,81 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+What was done:
+- `scripts/git-hooks/post-checkout`: on a worktree add on Windows, after
+  `compact`, runs the main checkout's built `target/debug/xtask.exe
+  seed-target --keep-lock --into <the new worktree>` from the main
+  checkout, with git's `GIT_DIR`-style variables unset, and writes
+  `target/.shuyi-seed`: `seeded`, or `not seeded: <why>` (the first
+  `error: ` line, `exited <code>`, or `no donor program`). A clone (the
+  main checkout is this one) does nothing. Its comment names this ticket,
+  the measured numbers, and why it stays Windows-only.
+- `seed::Error::NothingToSeed` (`nothing to seed: the donor's target/ has
+  no third-party units`) when `linked`, `copied` and `kept` are all 0;
+  `cargo shuyi seed-target` reports it as `SH1011`, whose page and the
+  skill pack's `SH1011` line now say so.
+- `seed::path_packages_of` runs `cargo metadata --locked`.
+- `cargo xtask seed-target` takes `--keep-lock` (a no-op), in
+  `usage.txt`'s synopsis and `seed_target`'s argument match.
+- Tests: `crates/xtask/tests/post_checkout.rs` (a scratch repository whose
+  hooks are `scripts/git-hooks`, a fake donor program: seeded with the
+  right `--into`; no program; a failing seed whose first `error:` line is
+  `NothingToSeed`'s text; an older program's refusal recorded as `exited
+  2`; branch switches in both checkouts run nothing; off Windows nothing
+  runs); `a_donor_with_nothing_to_seed_fails_and_a_repeat_seed_does_not`
+  and `asking_for_the_path_packages_never_rewrites_the_donors_lock` in
+  `seed/tests.rs`; `the_seed_takes_keep_lock_before_it_runs` in
+  `usage/tests.rs`; `NothingToSeed` in `each_refusal_of_the_seed_has_its_code`.
+- `work-ticket` §2 says the hook seeds on Windows and when to seed by
+  hand; synced. `run-gates`' `reference/build-folders.md` has the hook's
+  seed in detail, `docs/contract.md` the new refusal and `--locked`, and
+  `AGENTS.md`'s post-checkout sentence one clause (3945, open as #954,
+  moves the hooks' description out of `AGENTS.md`; it keeps the clause
+  in `hooks.md` at its merge).
+
+The trial (step 4), 2026-12-14, on this branch at its last commit:
+- The main checkout's `xtask.exe` predates this change, so a `git
+  worktree add` today records `not seeded: exited 1` (it refuses
+  `--keep-lock` in `usage::check`, before `cargo metadata`), and the hook
+  took 0.6 s, run on a scratch worktree with git's worktree-add arguments.
+  The guard refuses pointing `core.hooksPath` at this branch's hooks, so
+  the hook was run by hand rather than by git.
+- This branch's `xtask.exe` seeding that scratch worktree: 3.3 s, 357 files
+  linked (488 MiB), 1,257 copied; `fsutil hardlink list` on a linked
+  `.rlib` names both worktrees. A second seed right after linked and
+  copied nothing, kept 208, and passed. Once the main checkout's
+  `xtask.exe` is rebuilt from a `main` with this change, `git worktree
+  add` seeds.
+
+Deviations: none in scope. The integration test sits in
+`crates/xtask/tests/` as the ticket says (the pre-push hook's tests are
+in `crates/guard/tests/`).
+
+Coordinated: 3792 (both edit `skills/shuyi-worktrees/SKILL.md`, different
+hunks; the second to land keeps both; 3982 doesn't change a game's own
+post-checkout hook). Coordinated: 3945 (its #954 moves the hooks'
+description out of `AGENTS.md`; the seed's detail went in
+`build-folders.md`, and 3945 moves this ticket's `AGENTS.md` clause to
+`hooks.md` if this lands first). Coordinated: 3513, 3917, 3951, 3948
+(separate hunks of `main.rs`, `usage.txt`, `work-ticket` and `AGENTS.md`;
+3513's caps on `work-ticket` and `AGENTS.md` hold). Told, no overlap:
+3978, 3983, 3949, 3783, 3980.
+
+Behaviour: shuyi-cli: `seed-target` refuses a donor whose `target/debug/`
+holds no third-party unit (`SH1011`, `nothing to seed: …`), where it passed
+having seeded nothing. Searched the game: `gh search code --repo
+ibasho-corp/visions-of-shuyi 'seed-target'` finds only its copies of the
+`shuyi-worktrees` skill, a pins page and ticket 1274's text; nothing tests
+the empty case.
+Behaviour: shuyi-cli: `seed-target` runs `cargo metadata --locked`: a donor
+whose `Cargo.lock` no longer matches its manifests fails the seed (`SH1003`
+toolchain refusal, cargo's words) instead of having its lock rewritten.
+
+No break: `seed::Error` is `#[non_exhaustive]`; `NothingToSeed` is an
+added variant.
+Book: none, the quick start names `cargo shuyi seed-target` only as a
+command; the refusals are listed in `docs/contract.md` and on `SH1011`'s
+page, both updated.
+Skills: `skills/shuyi-worktrees/SKILL.md`'s `SH1011` line says it.
+
+Follow-ups: none

@@ -858,3 +858,48 @@ fn a_donor_last_built_by_an_older_cargo_seeds_the_old_layout_only() {
     assert_eq!(report.linked, 9, "as without it: {report}");
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_donor_with_nothing_to_seed_fails_and_a_repeat_seed_does_not() {
+    // Ticket 3982: a cleaned or trimmed `target/` keeps its `debug/` (and
+    // the programs uplifted there) but no unit.
+    let dir = temp("nothing");
+    let profile = dir.join("donor/target/debug");
+    write(&profile.join("xtask.exe"), "uplifted");
+    fs::create_dir_all(profile.join("deps")).unwrap();
+    let error = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap_err();
+    assert!(matches!(error, Error::NothingToSeed), "{error}");
+    assert_eq!(
+        error.to_string(),
+        "nothing to seed: the donor's target/ has no third-party units"
+    );
+
+    // A second seed right after one that worked links and copies nothing,
+    // and keeps everything: it is no empty seed.
+    let _ = fs::remove_dir_all(&dir);
+    let dir = temp("repeat");
+    donor(&dir.join("donor"));
+    seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    let again = seed(&dir.join("donor"), &dir.join("into"), &packages()).unwrap();
+    assert_eq!((again.linked, again.copied), (0, 0), "{again}");
+    assert!(again.kept > 0, "{again}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn asking_for_the_path_packages_never_rewrites_the_donors_lock() {
+    // Ticket 3982: a manifest that no longer matches its `Cargo.lock`.
+    let dir = temp("locked-metadata");
+    let root = dir.join("donor");
+    write(
+        &root.join("Cargo.toml"),
+        "[package]\nname = \"fresh\"\nversion = \"0.1.0\"\nedition = \"2021\"\n",
+    );
+    write(&root.join("src/lib.rs"), "");
+    let lock = "version = 4\n\n[[package]]\nname = \"stale\"\nversion = \"0.1.0\"\n";
+    write(&root.join("Cargo.lock"), lock);
+    let error = path_packages_of(&root).unwrap_err();
+    assert!(error.contains("cargo metadata failed"), "{error}");
+    assert_eq!(fs::read_to_string(root.join("Cargo.lock")).unwrap(), lock);
+    let _ = fs::remove_dir_all(&dir);
+}
