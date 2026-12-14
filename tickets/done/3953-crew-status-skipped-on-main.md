@@ -68,7 +68,7 @@ and *skipped*; `git log --grep=skipped`).
   shows `crew-status` succeeded, and Shuyi Crew's pinned commit lists a
   `shuyi-engine` status with state `success`; reported on the PR.
 - The module doc's numbered list, the command's usage text
-  (`crates/xtask/src/main.rs`) and the `run-gates` skill's
+  (`crates/xtask/src/usage.txt`, since 3787) and the `run-gates` skill's
   `check-workflows` line name the rule.
 
 **Out (do not do):**
@@ -158,9 +158,9 @@ and *skipped*; `git log --grep=skipped`).
 - The check after the merge (a run on `main` with `crew-status`
   succeeded, and a `shuyi-engine` status on Shuyi Crew's pinned commit)
   is read-only and reported on the PR.
-- Coordinated: 3787 (#928 moves main.rs's usage text to `crates/xtask/src/usage.txt`; this
-  ticket's sentence, with no ticket tail, goes in whichever file holds
-  it when the second of the two lands).
+- Coordinated: 3787 (#928 moved the usage texts from `main.rs` to
+  `crates/xtask/src/usage.txt` and landed first; this ticket's sentence
+  went into its `check-workflows` block after the merge of `main`).
 - Coordinated: 3952 (#930 changes other lines of `ci.yml`; the second
   to land merges `main` and keeps both).
 
