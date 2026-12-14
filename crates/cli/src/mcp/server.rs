@@ -34,7 +34,9 @@
 //! `input_required` with a `roots/list` to fill in, once. A call whose project
 //! is in another cargo workspace than the server's goes to that
 //! workspace's own server ([`super::forward`]), and the tools the server
-//! lists follow the session folder's.
+//! lists follow the session folder's. That server starts at the roots'
+//! answer when its build could differ from this one's, else at the first
+//! call that needs it (ADR-0223).
 //!
 //! On 2026-07-28, a long tool's call from a client that declared MCP's
 //! tasks extension answers a task at once (`mcp::tasks`): the host's
@@ -834,8 +836,10 @@ impl<'a> Server<'a> {
 
     /// The client's roots, `listed` (a `roots/list` result): the first is
     /// the session's folder. If it is in another workspace than the
-    /// server's, that workspace's server starts now, so its build runs
-    /// while the agent works, and the server will list its tools.
+    /// server's, whose server could answer otherwise than this one
+    /// ([`Self::starts_now`]), that server starts now, so its build runs
+    /// while the agent works, and the server will list its tools. Else
+    /// this server answers until a call starts it ([`Self::forward_to`]).
     fn rooted(&mut self, listed: &Value) -> Vec<Value> {
         self.client.asked_roots = true;
         let Some(folder) = listed["roots"][0]["uri"].as_str().and_then(path_of_uri) else {
@@ -847,7 +851,9 @@ impl<'a> Server<'a> {
         // ready, even if it fails to start now and a later call starts it
         // again; until then, this server's own.
         self.docs_at = None;
-        if let Some(workspace) = self.forward_to(&root) {
+        if self.starts_now(&root)
+            && let Some(workspace) = self.forward_to(&root)
+        {
             self.docs_at = Some(workspace.clone());
             self.follow = Some(workspace);
             return self.polled();
@@ -862,6 +868,28 @@ impl<'a> Server<'a> {
         }
         self.tools = own;
         self.changed()
+    }
+
+    /// Whether the server of the project root `root`'s workspace starts at
+    /// the roots' answer: when it runs already, or it is another
+    /// workspace's whose build could differ from this server's
+    /// ([`Forwarding::differs`]), so the session's tools and docs are its
+    /// own at once. One whose build is this server's starts at the first
+    /// call that needs it, which spares a session that calls none its
+    /// build (ADR-0223).
+    fn starts_now(&mut self, root: &Path) -> bool {
+        let Some(workspace) = self.workspace_of(root) else {
+            return false;
+        };
+        if self.forwarded.contains_key(&workspace) {
+            return true;
+        }
+        let own = self.workspace_of(&self.cwd.clone());
+        own.as_ref() != Some(&workspace)
+            && self
+                .forwarding
+                .as_ref()
+                .is_some_and(|forwarding| forwarding.differs(&workspace))
     }
 
     /// The notifications the client gets when the tools it should list
@@ -1278,6 +1306,11 @@ impl<'a> Server<'a> {
     /// another server answers for it (one of another workspace, or a fresh
     /// one of its own once restarted), started now if it isn't running.
     /// None when this server answers.
+    ///
+    /// Started for the session folder's workspace (not this server's
+    /// own), it is the one the server follows, as the roots' answer
+    /// follows one it starts: its tools once it is ready, and its skills
+    /// and resources. A call that started it is its first use (ADR-0223).
     fn forward_to(&mut self, root: &Path) -> Option<PathBuf> {
         let workspace = self.workspace_of(root)?;
         let own = self.workspace_of(&self.cwd.clone());
@@ -1290,6 +1323,13 @@ impl<'a> Server<'a> {
             self.forwarded.insert(workspace.clone(), server);
             self.started += 1;
             self.instances.insert(workspace.clone(), self.started);
+            let folders = project_root(self.folder());
+            if own.as_ref() != Some(&workspace)
+                && self.workspace_of(&folders).as_ref() == Some(&workspace)
+            {
+                self.docs_at = Some(workspace.clone());
+                self.follow = Some(workspace.clone());
+            }
         }
         Some(workspace)
     }

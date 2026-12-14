@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -64,6 +64,39 @@ whenever the worktree's inputs differ from the outer server's.
 
 None.
 
+## Open questions
+
+- Q1 [fact] Is *the inputs* list complete: does `shuyi-cli`'s build read
+  anything outside `crates/` but `build.rs`'s folders? | default: no |
+  settled by doc: `include_str!` reads `docs/modules.ron`
+  (`crates/cli/src/catalog.rs:156`), `site/data/*.toml`
+  (`crates/cli/src/contract/docs.rs:163`,
+  `crates/cli/src/contract/docs/corpus.rs:171`) and `LICENSE-MIT`,
+  `LICENSE-APACHE` (`crates/cli/src/notices.rs:30-31`): added to the
+  inputs, and the test reads the crates' `include_str!` and
+  `include_bytes!` too (Scope)
+- Q2 [technical] Are files the forwarded server's start reads, not its
+  build, inputs too? | default: yes: `.mcp.json` (its words),
+  `.cargo/config.toml` (cargo's aliases and linker) and
+  `rust-toolchain.toml` (its compiler) | settled by agent: Scope, *the
+  inputs*
+- Q3 [technical] Which checkout is *its checkout*: the working folder,
+  or the one the program was built from? | default: the one it was built
+  from, `CARGO_MANIFEST_DIR`'s workspace, and only when that is a git
+  checkout's top folder (an installed or registry build records nothing,
+  so it starts eagerly as today) | settled by agent: Scope, *What the
+  running server was built from*
+- Q4 [fact] Does ADR-0162 §1 say the forward starts at the roots'
+  answer? | default: no | settled by doc: ADR-0162 §1 is `Forward::send`;
+  the eager start is ADR-0035 §2 alone. The new ADR amends ADR-0035 §2
+  and extends ADR-0162 §2 (a first call's task waits on the build), so
+  both name it (Scope)
+- Q5 [technical] How is the branch check faked? | default: `Forwarding`
+  gains `differs(workspace)`, true by default (today's eager start), and
+  the tests' `Workspaces` sets it; the git check itself is tested over
+  real repositories and worktrees, as `private_assets`' tests run git |
+  settled by agent: Scope, *Tests*
+
 ## Scope
 
 **In:**
@@ -79,12 +112,21 @@ None.
   input itself: read them from the file), plus every source folder the
   build walks to make a generated table: on 2026-12-14 `examples`
   (`examples_text`, `build.rs:96-97`, walks `../../examples` into
-  `$OUT_DIR/examples-text`). A test reads `build.rs`'s `.dir(` calls and
-  its `Path::new("../../…")` sources, leaving out the `OUT_DIR` ones,
-  and fails when one is missing from the list.
+  `$OUT_DIR/examples-text`); plus every file outside `crates/` an
+  engine crate's `include_str!` or `include_bytes!` reads (Q1:
+  `docs/modules.ron`, `site/data`, `LICENSE-MIT`, `LICENSE-APACHE`);
+  plus what starting the forward reads (Q2: `.mcp.json`,
+  `.cargo/config.toml`, `rust-toolchain.toml`). A test reads
+  `build.rs`'s `.dir(` calls and its `Path::new("../../…")` sources,
+  leaving out the `OUT_DIR` ones, and the engine crates' includes
+  (not `xtask`'s, a test's or a doc test's), and fails when one is
+  missing from the list.
 - **What the running server was built from.** `.mcp.json` starts it
   with `cargo run`, which rebuilds it from its checkout's files as they
   are when it starts. So at start, the server records its checkout's
+  (Q3: the one it was built from, `env!("CARGO_MANIFEST_DIR")`'s
+  workspace, when that is a git checkout's top folder; else nothing,
+  and every worktree starts eagerly)
   `git rev-parse HEAD` as its **built commit**, and whether its inputs
   then differed from it (`git diff --quiet HEAD -- <inputs>` failing, or
   `git ls-files --others --exclude-standard -- <inputs>` printing
@@ -115,10 +157,12 @@ None.
   in another workspace (`absolute` allows one, `server.rs:1508-1514`)
   starts that workspace's forward as today and changes neither field:
   the session's tools and resources stay its folder's.
-- An ADR (the `write-adr` skill) amending ADR-0035 §2 and ADR-0162 §1:
-  the forward starts on first use, or at once for a branch that changes
-  the engine's code, with this ticket's measurements.
-- Tests through the existing `Forwarding` fake
+- An ADR (the `write-adr` skill) amending ADR-0035 §2 and extending
+  ADR-0162 §2 (Q4): the forward starts on first use, or at once for a
+  branch that changes the engine's code, with this ticket's
+  measurements.
+- Tests through the existing `Forwarding` fake (Q5: its `differs`; the
+  git check itself over real repositories, in `forward`'s tests)
   (`crates/cli/src/mcp/server/tests.rs`, `roots_answer`, `initialized`):
   - `roots/list` in a worktree whose inputs equal the outer commit's
     spawns nothing;
@@ -194,6 +238,14 @@ None.
 
 - Unit: the server tests of *Scope*, through the `Forwarding` fake and a
   faked branch check.
+
+## Progress
+
+- Steps 1–3: `forward::origin` (the built commit, the inputs, the
+  check), `Forwarding::differs`, `rooted`'s `starts_now` and
+  `forward_to`'s follow; tests in `forward/origin/tests.rs` and
+  `server/tests/first_use.rs`; ADR-0223; `docs/contract.md`. Next: run
+  the tests, then step 4.
 
 ## Completion notes
 
