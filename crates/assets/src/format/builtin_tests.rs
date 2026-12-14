@@ -39,6 +39,7 @@ use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
 use crate::picture_set::{PictureRules, PictureSetRon};
 use crate::ron::{Ron, parse_ron};
+use crate::quest::{self, QuestRon};
 use crate::sequence::{self, SequenceRon, SequenceSource, StepFile};
 use crate::tileset::{TerrainTilesRon, TileRules};
 use shuyi_core::TerrainId;
@@ -270,6 +271,24 @@ pub(crate) const SEQUENCE: &str = r#"(steps: [
     If(when: "$open", then: [Do(Bell)]),
     Run("gate"),
 ])"#;
+
+/// A quest of every field, as `quests/gate.ron`.
+pub(crate) const QUEST: &str = r#"(quests: [(
+    id: "gate",
+    title: "quest.gate",
+    summary: "quest.gate.summary",
+    starts_when: "$open",
+    fails_when: "$rings > 9",
+    sequence: "gate",
+    objectives: [(
+        id: "ring",
+        text: "quest.gate.ring",
+        done_when: "$rings >= 3",
+        optional: true,
+        shown_when: "$open",
+        progress: (var: "$rings", target: 3),
+    )],
+)])"#;
 
 /// Every shot is fine, and kept as the letter of its card.
 struct AnyShot;
@@ -503,6 +522,7 @@ fn every_built_in_has_its_id_extensions_and_limit() {
         &["ron"],
         TEXT_MAX_BYTES,
     );
+    named(&QuestRon, "quest", &["ron"], TEXT_MAX_BYTES);
     named(&lang_pack(), "lang-pack", &["ron"], TEXT_MAX_BYTES);
     named(&AnimationSetRon, "animation-set", &["ron"], TEXT_MAX_BYTES);
     named(&Ron::<Table>::default(), "ron", &["ron"], TEXT_MAX_BYTES);
@@ -1153,6 +1173,31 @@ fn sequence_reads_a_file_as_written_and_check_takes_its_stem() {
     assert_eq!(read.err(), parsed.err().map(|e| vec![e]));
 }
 
+#[test]
+fn quest_reads_a_file_as_written_and_check_builds_its_quests() {
+    let read = alone(&QuestRon, "quests/gate.ron", QUEST.as_bytes());
+    let parsed = quest::parse("quests/gate.ron", QUEST).map_err(|e| vec![e]);
+    assert_eq!(read, parsed);
+    let raw = read.unwrap_or_else(|e| panic!("{e:?}"));
+    let decls = shuyi_core::story::StoryDecls::new()
+        .bool("$open", false)
+        .int("$rings", 0);
+    let english = |keys: &[&str]| {
+        crate::lang::English(keys.iter().map(|k| ((*k).to_owned(), String::new())).collect())
+    };
+    let all = english(&["quest.gate", "quest.gate.summary", "quest.gate.ring"]);
+    let checked = quest::check(&[("quests/gate.ron", &raw)], &all, &["gate"], &decls);
+    assert_eq!(checked.map(|q| q.len()), Ok(1));
+    // The objective's text is missing: refused at its line.
+    let some = english(&["quest.gate", "quest.gate.summary"]);
+    let checked = quest::check(&[("quests/gate.ron", &raw)], &some, &["gate"], &decls);
+    assert_eq!(
+        shown(checked),
+        ["quests/gate.ron:10: quest \"gate\", objective \"ring\": text: no English text \
+          \"quest.gate.ring\""]
+    );
+}
+
 /// The languages of the files under `lang/` of `bundle`, as
 /// [`lang::from_files`] reads them.
 fn languages(
@@ -1522,6 +1567,7 @@ fn every_text_format_refuses_bytes_that_arent_utf8() {
     refuses(&KeymapRon::<sample::Action>::new());
     refuses(&CinematicRon::<Shot>::new());
     refuses(&SequenceRon::<Act>::new());
+    refuses(&QuestRon);
     refuses(&lang_pack());
     refuses(&AnimationSetRon);
     refuses(&Ron::<Table>::new());
@@ -1823,6 +1869,7 @@ proptest! {
         lines in "((@(scene|end|left|right|caption|music|choice|endchoice|if|else|endif|weather|shake)( [a-z_]{0,6}){0,2}|[a-z]{1,5}(\\[[a-z]{1,4}\\])?: [ -~]{0,20}|> [ -~]{0,20}|\\* [a-z]{1,5}: [ -~]{0,10}|  [a-z]{1,5}: [a-z ]{0,10}|)\n){0,30}",
         film in edited(FILM),
         steps in edited(SEQUENCE),
+        quests in edited(QUEST),
         keymap in edited(sample::SOURCE),
     ) {
         let random_text = [random.as_slice(), text.as_bytes()];
@@ -1835,6 +1882,9 @@ proptest! {
         }
         for bytes in random_text.iter().copied().chain([steps.as_bytes()]) {
             decodes(&SequenceRon::<Act>::new(), "sequences/gate.ron", bytes);
+        }
+        for bytes in random_text.iter().copied().chain([quests.as_bytes()]) {
+            decodes(&QuestRon, "quests/gate.ron", bytes);
         }
         for bytes in random_text.iter().copied().chain([keymap.as_bytes()]) {
             decodes(&KeymapRon::<sample::Action>::new(), "keymap.ron", bytes);

@@ -43,6 +43,7 @@ use crate::pack::{self, Content, Index, Pack, PackInfo, Packed, Raw};
 use crate::palette::PaletteDef;
 use crate::picture_set::{PictureRules, PictureSetRon};
 use crate::ron::Ron;
+use crate::quest::QuestRon;
 use crate::sequence::SequenceRon;
 use crate::target::TargetProfile;
 use crate::tileset::{TerrainTilesRon, TileRules};
@@ -220,6 +221,7 @@ fn register_games(formats: &mut Formats) -> Result<(), RegisterError> {
     formats.register(MapText::<u8, NoFeature>::new(MAP_FORMAT, terrain))?;
     formats.register(CinematicRon::<Shot>::new())?;
     formats.register(SequenceRon::<Act>::new())?;
+    formats.register(QuestRon)?;
     formats.register(LangPackRon::new(LIMITS, &NoTokens))?;
     formats.register(Ron::<Table>::new())?;
     formats.register(Json::<Table>::new())?;

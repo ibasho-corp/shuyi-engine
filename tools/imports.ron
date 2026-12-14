@@ -221,6 +221,11 @@
             why: "the event sequence files, named by their module where a game loads its sequences, as the shuyi-dialogue skill and the rules chapter show",
         ),
         (
+            path: "shuyi::assets::quest",
+            in: ["skills/shuyi-dialogue", "site/content/learn/book/rules-as-commands.md"],
+            why: "the quest files, named by their module where a game loads its quests, as the shuyi-dialogue skill and the rules chapter show",
+        ),
+        (
             path: "shuyi::assets::cinematic",
             in: ["skills/shuyi-cinematic"],
             why: "the cinematic files, named by their module where a game plays one, as the shuyi-cinematic skill shows",
