@@ -1705,7 +1705,9 @@ const POLL: Duration = Duration::from_millis(200);
 /// Serves MCP messages from `input`, one per line, writing each message
 /// the server has for one on a line of its own, and the notification that
 /// its tools changed when they do ([`server::Server::poll`]), until `input`
-/// ends.
+/// ends. Then a host that stopped answering and is still being ended has
+/// ended, with what it started: the hosts the server still holds end as it
+/// is dropped.
 pub fn serve(
     server: &mut server::Server<'_>,
     input: impl BufRead + Send + 'static,
@@ -1730,7 +1732,10 @@ pub fn serve(
                 messages
             }
             Err(RecvTimeoutError::Timeout) => server.poll(),
-            Err(RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(RecvTimeoutError::Disconnected) => {
+                child::finish_aside();
+                return Ok(());
+            }
         };
         for message in &messages {
             writeln!(output, "{message}")?;

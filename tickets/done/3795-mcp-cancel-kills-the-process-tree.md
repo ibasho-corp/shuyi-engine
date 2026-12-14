@@ -163,7 +163,8 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   for the exit code and the last output, as it did before
   (`a_host_that_stops_is_said_at_once_and_its_child_ended_aside`). A
   server that exits within those 10 s first ends what is still in its
-  grace and waits for it (`finish_aside`, after `serve` returns;
+  grace and waits for it (`finish_aside`, as `serve`'s input ends, so a
+  caller of the public `serve` gets it too;
   `a_server_that_exits_first_ends_what_is_ending_aside`): a host that stopped answering is
   ended with what it started.
 - `Program::start` (new, out of `Cargo::launch`, so a test launches a

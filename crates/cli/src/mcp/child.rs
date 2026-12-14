@@ -199,6 +199,8 @@ pub(crate) fn finish_aside() {
     for thread in threads.unwrap_or_default() {
         let _ = thread.join();
     }
+    // A server served again in this process gives its grace again.
+    HURRY.store(false, Ordering::SeqCst);
 }
 
 /// Sends `SIGKILL` to the process group `group` with `kill`, the command,
