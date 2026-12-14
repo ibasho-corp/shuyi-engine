@@ -276,4 +276,8 @@ Skills: none, the `shuyi-dialogue` skill teaches writing and playing
 scenes; a tool reaches the writer through `shuyi patch` on a `.dlg` file,
 3783's, which documents it where agents read it.
 
+Coordinated: 3823 (#946 adds a paragraph to `docs/formats.md`'s *Editing a
+RON file keeping its comments*, apart from this ticket's; the second to
+land keeps both. The `.dlg` writer doesn't use `ron_text`)
+
 Follow-ups: none
