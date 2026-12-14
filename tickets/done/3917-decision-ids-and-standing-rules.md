@@ -215,7 +215,7 @@ each rule's topics, are the agent's reading of your decisions, not your
 words. `docs/standing-rules.md` is where to look when one reads wrong;
 fixing it is a line in `docs/decisions.md`.
 
-Size: 1,997 counted lines, the migration (802 lines: 346 rules, where
+Size: 1,993 counted lines, the migration (802 lines: 346 rules, where
 the ticket estimated about 300) and the check that reads it can't land
 apart: the check fails every rule without an id, and ids no check reads
 drift.
