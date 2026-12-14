@@ -125,7 +125,14 @@ None.
   the next call sees a source newer than the stamp, so it builds (cargo
   finds nothing to do) and tries the install again. A stamp touched
   over a failed install would let later calls run the old guard's rules
-  with no rebuild. The newest two copies are found with
+  with no rebuild. Two installs at once must not pair an older copy
+  with a newer stamp: hook A (an old build) and hook B (a new one)
+  could move `current` B then A, and their stamps A then B, leaving A's
+  copy under B's later time, so a source edited between their builds
+  is never seen. So a copy and its stamp are published in one step (a
+  stamp per copy, `shuyi-guard-<pid>.stamp`, read through the name in
+  `current`, which is then what `good/stamp` means above) or the two
+  `mv`s are serialized; the worker chooses. The newest two copies are found with
   `ls -t` (the slow path only), and `rm -f` errors are ignored.
 - **The fast path runs no cargo:** a fresh install answers with only
   `sh`'s own tests, `read` of `good/current`, and the binary.
@@ -203,6 +210,10 @@ None.
       is refused (exit 2), as today.
 - [ ] Two hooks run at once while a copy is running both answer, on
       Windows too.
+- [ ] Two installs interleaved as in *Installing* (hook A's build
+      older than a source edit, hook B's newer, `current` written B
+      then A): the next call sees the source newer than the stamp
+      paired with `current`'s copy and builds again.
 - [ ] Every workspace file in cargo's dep-info for the guard
       (`target/…/shuyi-guard.d`) is matched by a line of `guard-hook.sh
       --sources`: a new folder of sources fails the test until the list
@@ -219,7 +230,9 @@ None.
   cargo; a rebuild after a touch; a failed install that leaves the
   stamp alone; a source edited during the build; the fallback to the
   last good build;
-  the refusal with none; two hooks at once; the source list against the
+  the refusal with none; two hooks at once; two installs interleaved
+  (B's `current` then A's); the
+  source list against the
   dep-info. The existing tests (`a_missing_guard_blocks_the_call`,
   `a_guard_that_fails_to_build_blocks_the_call`, the watchdog's) keep
   passing in the game's mode.

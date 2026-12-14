@@ -138,9 +138,11 @@ into a new ticket, keeping the removed lines as breaks matched by crate.
 1. **An item's path.**
    - From a removed listing line: for an `impl … for <Type>` line, the
      `<Type>` path. Otherwise, the first path that starts with the
-     crate's lib name (`-` turned to `_`), up to `(`, `<`, a space, a
+     crate's lib name (`-` turned to `_`), up to `(`, a space, a
      `!` (a macro's) or a lone `:` (a field line's `name: Type`), never
-     a `::`: the path of
+     a `::`, skipping a type's generic arguments as `listed_path` does
+     (`api_text.rs:449`), so `…::FrameInput<A>::held(&self)` gives
+     `…::FrameInput::held` (a test of it): the path of
      `pub fn shuyi_assets::audio::MusicSwitch::new(…)` is
      `audio::MusicSwitch::new`, and of `pub macro shuyi::files!` is
      `files`, so `Breaking: shuyi: files: …` names it (a test with that

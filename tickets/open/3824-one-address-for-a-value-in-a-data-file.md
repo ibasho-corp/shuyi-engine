@@ -112,7 +112,12 @@ None.
   "r#true": Some(9)}` the edit for key `r#true` must change the raw
   key's entry, and with only `"r#true"` there `set_entry` adds an
   `r#true` entry and `remove_entry` gives `NoEntry`, as today; a test
-  of each.
+  of each. A pointer segment can't say that: `Edit::add` at `r#true`
+  in `{"r#true": 9}` takes the string key (`map_slot`), and `new_key`
+  writes a bare `r#k` as a string key (`edit.rs`, 523–562). So `apply`
+  gains a way to edit a map's entry by its exact key, beside the
+  pointer's (how is the worker's choice; the pointer's own reading
+  and `apply`'s undo are unchanged, and the tests above use it).
   Their own parsing and splicing go. Where `apply` writes a different
   text than the function did, the function's existing tests decide: the
   pointer is built so they pass unchanged, or the difference is a

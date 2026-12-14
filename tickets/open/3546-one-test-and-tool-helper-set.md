@@ -180,6 +180,11 @@ None.
     `pr_title::pr_head`, `conflict_report::gh` and
     `conflict_report::replay::gh_force_pushes` (each keeps its own
     error text, and `pr_head` its `None` when `gh` can't say).
+    `api::System` reads stdout lossily (`Ran.stdout` is a `String`), but
+    `game_green::gh_api` refuses one that isn't UTF-8 today
+    (`String::from_utf8`), and keeps refusing it through `gh.rs`: the
+    runner says when stdout wasn't UTF-8 (how is the worker's choice),
+    and a test where it wasn't gets `game_green`'s error.
   - **One reader of the open PRs:** `ids::gh_open_prs` takes a
     `Runner` and a repository. `tickets peers` reads, for each
     repository it lists (this one and each `shuyi.peers.repository`),
