@@ -477,3 +477,47 @@ fn a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started() {
     }
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_host_that_stops_is_said_at_once_and_its_child_ended_aside() {
+    let dir = folder("aside");
+    let pid = dir.join("pid");
+    // It exits at once; its child keeps its stderr open (not its stdout,
+    // which would hold the reply), so its end is seen only by the grace
+    // running out.
+    let script =
+        "sleep 60 > /dev/null & echo $! > \"$1.new\"; mv \"$1.new\" \"$1\"; exit 4".to_owned();
+    let launch = Shell {
+        script,
+        args: vec![pid.clone()],
+    };
+    let project = project("aside-host", r#"(game: (package: "fake"))"#);
+    let mut host = launch
+        .launch(&project)
+        .unwrap_or_else(|(_, e)| panic!("{e}"));
+    assert!(appears(&pid, 10), "the host's child never started");
+    let asked = Instant::now();
+    let request = Request {
+        op: Op::Start,
+        input: json!({}),
+    };
+    let error = host.call(&request).unwrap_err();
+    assert!(
+        asked.elapsed() < SAID + Duration::from_secs(2),
+        "the server waited {:?} for a host that stopped",
+        asked.elapsed()
+    );
+    assert!(
+        error.starts_with("the game's tool program stopped"),
+        "{error}"
+    );
+    // Its child is ended once the grace is out, though nobody waits.
+    assert!(
+        !survives(&pid, STOPPING.as_secs() + 5),
+        "the host's child runs on"
+    );
+    drop(host);
+    fs::remove_dir_all(&dir).unwrap();
+    fs::remove_dir_all(&project.root).unwrap();
+}

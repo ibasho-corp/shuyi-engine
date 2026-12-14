@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::child::{Grouped, STOPPING, keep_tail, spawn_grouped};
+use super::child::{Grouped, SAID, STOPPING, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
 use crate::progress::Step;
 use crate::project::Project;
@@ -385,17 +385,13 @@ impl Process {
         }
         self.stdin = None;
         // A moment to end by itself and say why, then it is ended, with
-        // what it started.
-        let copied = self.copied.as_ref();
-        let status = self
-            .child
-            .as_mut()
-            .and_then(|child| child.end_after(copied, STOPPING))
-            .and_then(|status| status.code());
-        // Its stderr closes as it ends: let the copy catch up, briefly.
-        if let Some(copied) = &self.copied {
-            let _ = copied.recv_timeout(Duration::from_secs(1));
-        }
+        // what it started: aside, so the server goes on. The copy of its
+        // stderr has caught up once it has ended.
+        let status = self.child.take().and_then(|child| {
+            let ended = child.end_aside(self.copied.take(), STOPPING);
+            ended.recv_timeout(SAID).ok().flatten()
+        });
+        let status = status.and_then(|status| status.code());
         let tail = self
             .tail
             .lock()

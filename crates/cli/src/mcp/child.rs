@@ -38,8 +38,14 @@ const TAIL: usize = 6000;
 /// How long a program that stopped answering has to end by itself before
 /// it is ended: long enough for its last writes at exit (a coverage
 /// build's profile, merged under a lock other processes hold), which a
-/// kill would cut in half.
+/// kill would cut in half. The grace runs aside ([`Grouped::end_aside`]):
+/// the server waits [`SAID`] at most for its exit code and last words.
 pub(super) const STOPPING: Duration = Duration::from_secs(10);
+
+/// How long the server waits for a program that stopped answering to end,
+/// for its exit code and the last of its output, before it says so
+/// without them.
+pub(super) const SAID: Duration = Duration::from_secs(1);
 
 /// Launches the game's tool program with cargo (`$CARGO`, or `cargo`).
 #[derive(Debug, Clone, Copy, Default)]
@@ -123,6 +129,21 @@ impl Grouped {
             let _ = closed.recv_timeout(grace);
         }
         self.end()
+    }
+
+    /// Ends it as [`Self::end_after`] does, on a thread of its own, so the
+    /// grace holds up no caller: its exit status comes on the channel
+    /// returned once it has ended.
+    pub(super) fn end_aside(
+        mut self,
+        closed: Option<Receiver<()>>,
+        grace: Duration,
+    ) -> Receiver<Option<ExitStatus>> {
+        let (ended, status) = channel();
+        std::thread::spawn(move || {
+            let _ = ended.send(self.end_after(closed.as_ref(), grace));
+        });
+        status
     }
 
     /// Ends it, and every process of its group (on Unix) if it wasn't
@@ -292,13 +313,17 @@ fn reply_of(reply: &str) -> Result<Reply, String> {
 
 /// A running game tool program.
 struct Program {
-    child: Grouped,
+    /// None once it stopped and is being ended aside.
+    child: Option<Grouped>,
+    /// Its exit code, once it stopped and said it.
+    code: Option<i32>,
     stdin: Option<ChildStdin>,
     /// The replies on its stdout, as [`read_replies`] reads them.
     replies: Receiver<String>,
     tail: Arc<Mutex<Vec<u8>>>,
-    /// Hears when its stderr has been copied to the end.
-    copied: Receiver<()>,
+    /// Hears when its stderr has been copied to the end; taken when it
+    /// stopped.
+    copied: Option<Receiver<()>>,
     /// How far it has got, as [`read_replies`] reads it.
     watched: Arc<Mutex<Watched>>,
 }
@@ -334,11 +359,12 @@ impl Program {
             let _ = ended.send(());
         });
         Ok(Self {
-            child,
+            child: Some(child),
+            code: None,
             stdin: Some(stdin),
             replies,
             tail,
-            copied,
+            copied: Some(copied),
             watched,
         })
     }
@@ -348,13 +374,16 @@ impl Program {
     fn stopped(&mut self) -> String {
         self.stdin = None;
         // A moment to end by itself and say why, then it is ended, with
-        // what it started.
-        let status = self
-            .child
-            .end_after(Some(&self.copied), STOPPING)
-            .and_then(|status| status.code());
-        // Its stderr closes as it ends: let the copy catch up, briefly.
-        let _ = self.copied.recv_timeout(Duration::from_secs(1));
+        // what it started: aside, so the server goes on.
+        if let Some(child) = self.child.take() {
+            let ended = child.end_aside(self.copied.take(), STOPPING);
+            self.code = ended
+                .recv_timeout(SAID)
+                .ok()
+                .flatten()
+                .and_then(|s| s.code());
+        }
+        let status = self.code;
         let tail = self
             .tail
             .lock()
@@ -415,7 +444,9 @@ impl Drop for Program {
     /// cancelled writes nothing more.
     fn drop(&mut self) {
         self.stdin = None;
-        self.child.end();
+        if let Some(child) = self.child.as_mut() {
+            child.end();
+        }
     }
 }
 
