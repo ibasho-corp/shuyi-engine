@@ -228,13 +228,14 @@ fn scene_end(lines: &[&str], start: usize) -> usize {
 /// `start`, by line index, as the parser keeps it: `@delivery` sets it, a
 /// block's parts each start from the one in force where it opened, and the
 /// block puts that one back when it closes. Every `@` line of a source that
-/// parses is a directive: one can't be indented as a continuation.
-fn deliveries(lines: &[&str], start: usize) -> Vec<Option<String>> {
+/// parses is a directive: one can't be indented as a continuation. Each
+/// delivery is a part of its `@delivery` line, never a copy.
+fn deliveries<'a>(lines: &[&'a str], start: usize) -> Vec<Option<&'a str>> {
     let mut after = vec![None; lines.len()];
-    let mut current: Option<String> = None;
+    let mut current: Option<&str> = None;
     // The blocks open, innermost last: whether each is a `@choice`, and the
     // delivery in force where it opened.
-    let mut blocks: Vec<(bool, Option<String>)> = Vec::new();
+    let mut blocks: Vec<(bool, Option<&str>)> = Vec::new();
     for (i, raw) in lines.iter().enumerate().skip(start) {
         let (indent, body) = split_indent(raw);
         let note = body.is_empty() || body.starts_with('#');
@@ -242,19 +243,19 @@ fn deliveries(lines: &[&str], start: usize) -> Vec<Option<String>> {
             // In a `@choice`, an option or `@endchoice`: the reply before it
             // is over.
             if let Some((_, outer)) = blocks.iter().rev().find(|(choice, _)| *choice) {
-                current.clone_from(outer);
+                current = *outer;
             }
         }
         match first_word(body) {
             "@delivery" => {
                 let args = body["@delivery".len()..].trim();
-                current = (args != "clear").then(|| args.to_owned());
+                current = (args != "clear").then_some(args);
             }
-            "@choice" => blocks.push((true, current.clone())),
-            "@if" => blocks.push((false, current.clone())),
+            "@choice" => blocks.push((true, current)),
+            "@if" => blocks.push((false, current)),
             "@else" => {
                 if let Some((_, outer)) = blocks.last() {
-                    current.clone_from(outer);
+                    current = *outer;
                 }
             }
             "@endchoice" | "@endif" => {
@@ -264,7 +265,7 @@ fn deliveries(lines: &[&str], start: usize) -> Vec<Option<String>> {
             }
             _ => {}
         }
-        after[i].clone_from(&current);
+        after[i] = current;
     }
     after
 }
@@ -325,8 +326,8 @@ enum Op {
 }
 
 /// Most cells of the table [`common_pairs`] fills: lists that would need
-/// more (two of about 2,000 steps that differ at the start) are lined up by
-/// their common start and end alone ([`common_end`]), in bounded memory.
+/// more (two of about 2,000 steps that differ at the start) are lined up
+/// item by item ([`same_places`]), in bounded memory.
 const MOST_CELLS: usize = 1 << 22;
 
 /// The ops that make `new` of `old`: their longest common subsequence
@@ -340,7 +341,7 @@ fn align<T: PartialEq>(old: &[T], new: &[T]) -> Vec<Op> {
     let rest = if cells <= MOST_CELLS {
         common_pairs(old_rest, new_rest)
     } else {
-        common_end(old_rest, new_rest)
+        same_places(old_rest, new_rest)
     };
     let kept = (0..start)
         .map(|k| (k, k))
@@ -395,8 +396,9 @@ fn common_pairs<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
     kept
 }
 
-/// The pairs of indices of `old` and `new` that end both alike.
-fn common_end<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
+/// The pairs of indices of `old` and `new` that are alike at the same
+/// place: from their common end, and from their start up to it.
+fn same_places<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
     let end = old
         .iter()
         .rev()
@@ -404,7 +406,11 @@ fn common_end<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
         .take_while(|(a, b)| a == b)
         .count();
     let (skip_old, skip_new) = (old.len() - end, new.len() - end);
-    (0..end).map(|k| (skip_old + k, skip_new + k)).collect()
+    let alike = (0..skip_old.min(skip_new)).filter(|&k| old[k] == new[k]);
+    alike
+        .map(|k| (k, k))
+        .chain((0..end).map(|k| (skip_old + k, skip_new + k)))
+        .collect()
 }
 
 /// `step` with its line ids cleared, to compare.
@@ -545,7 +551,7 @@ struct Writer<'a> {
     /// The source's lines, each without its `\n` (a `\r` before it stays).
     lines: Vec<&'a str>,
     /// The `@delivery` in force after each line of the scene.
-    after: Vec<Option<String>>,
+    after: Vec<Option<&'a str>>,
     /// The lines taken out.
     dropped: Vec<bool>,
     /// The lines written in place of a line.
@@ -591,9 +597,8 @@ impl<'a> Writer<'a> {
     }
 
     /// The `@delivery` in force where the line `i` starts.
-    fn delivery_at(&self, i: usize) -> Option<String> {
-        i.checked_sub(1)
-            .and_then(|before| self.after[before].clone())
+    fn delivery_at(&self, i: usize) -> Option<&'a str> {
+        i.checked_sub(1).and_then(|before| self.after[before])
     }
 
     /// Whether the line `i` is blank or a comment.
@@ -699,8 +704,7 @@ impl<'a> Writer<'a> {
                     self.drop_own(span.start, span.last);
                 }
                 Op::Add(j) => {
-                    let delivery = self.after[anchor].clone();
-                    let lines = written(&new[j], place.indent, delivery.as_deref());
+                    let lines = written(&new[j], place.indent, self.after[anchor]);
                     self.inserted.entry(anchor).or_default().extend(lines);
                 }
             }
@@ -816,10 +820,10 @@ impl<'a> Writer<'a> {
             }
             (false, false) => {
                 // The `@else` starts from the delivery in force at the `@if`.
-                let delivery = self.after[if_line].clone();
+                let delivery = self.after[if_line];
                 let mut lines = vec![format!("{}@else", place.indent)];
                 for step in now_else {
-                    lines.extend(written(step, place.indent, delivery.as_deref()));
+                    lines.extend(written(step, place.indent, delivery));
                 }
                 self.before.entry(span.last).or_default().extend(lines);
             }
@@ -831,7 +835,7 @@ impl<'a> Writer<'a> {
     /// first line, or of a block's last, after the comment lines it held.
     fn fresh<D: Directive>(&mut self, span: &Span, new: &Step<D>, place: Place) {
         let delivery = self.delivery_at(span.start);
-        let lines = written(new, place.indent, delivery.as_deref());
+        let lines = written(new, place.indent, delivery);
         self.drop_own(span.start, span.last);
         let at = if span.block { span.last } else { span.start };
         self.replaced.insert(at, lines);

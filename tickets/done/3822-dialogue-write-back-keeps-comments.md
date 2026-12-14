@@ -230,8 +230,10 @@ under a delivery is written between `@delivery clear` and the delivery
 put back. The old and new steps are lined up by a table of their
 longest common subsequence after their common start (so a scene written
 back unchanged fills none), and lists whose table would pass 4,194,304
-cells (two of about 2,000 steps that differ at the start) by their
-common start and end alone, in bounded memory. The `@if <test>` text
+cells (two of about 2,000 steps that differ at the start) place by
+place, keeping the steps alike at one place, in bounded memory. The
+delivery in force after each line is a part of its `@delivery` line,
+never a copy. The `@if <test>` text
 that `print_step` wrote inline is now a private `if_test`, shared with
 the writer. `REACTION_INDENT` (`parse.rs`) is `pub(super)` for the
 writer.
@@ -251,12 +253,12 @@ writes scenes whose lines, at every depth, carry directions with `( )`,
 `:` and `):`, and reads each back; the edit property's `@delivery` lines
 and edited directions hold them too.
 
-Tests: `dialogue/tests/write.rs` (27): each acceptance case on Hello,
+Tests: `dialogue/tests/write.rs` (29): each acceptance case on Hello,
 Grid's `intro.dlg` and on small sources, the tie rule, a continued
 reaction line, an `@if <test>` block's `@delivery` kept inside and put
 back after it, a comment at no indent in a `@choice`, a removed block's
 deliveries, a block of another shape written whole, a scene built with
-no line ids, directions its lines' ( ) can't hold, `\r\n`, adding and
+no line ids and a choice of one moved, an empty `@else` kept, directions its lines' ( ) can't hold, `\r\n`, adding and
 removing scenes, and both `WriteError`s; four properties (write-back of
 what was read is the identity; random edits of random scenes, in sources
 with comment and `@delivery` lines between their steps and a second
@@ -265,7 +267,8 @@ scene; random `.dlg`-like text is written into when it parses and
 refused with its problems when it doesn't; every direction reads back),
 run at 4,000 to 5,000 cases locally once. `dialogue/write/tests.rs` (4):
 the alignment keeps a longest common subsequence (against brute force),
-its tie rule, and the table's bound on both sides of it. The tests'
+its tie rule, and the table's bound on both sides of it and past its
+last row and column. The tests'
 `arb_step` no longer makes a `@left clear …` portrait or a `@music stop`
 cue, which read back as other steps.
 
@@ -281,7 +284,7 @@ Deviations:
   comment lines it held, which is "where it started, after them" once its
   own lines are gone.
 
-Size: 1,774 counted lines (code 911, tests 828, docs 28, data 7),
+Size: 1,821 counted lines (code 915, tests 878, docs 28),
 against the estimate of 1,000; not split. The ticket's split point
 (`remove_scene` and the `@delivery` rule, past 900) was passed with that
 code finished and tested, and what came after it is the review of this

@@ -73,8 +73,8 @@ fn lists_as_long_as_the_table_holds_are_lined_up_by_it() {
 }
 
 #[test]
-fn lists_too_long_for_the_table_keep_their_common_start_and_end() {
-    // One cell past the table: only the common start and end are kept, so
+fn lists_too_long_for_the_table_keep_the_items_alike_at_one_place() {
+    // One cell past the table: the items are lined up place by place, so
     // an item moved from the start to the end changes every item.
     let (old, moved) = first_moved_last(2_048);
     let ops = align(&old, &moved);
@@ -98,15 +98,38 @@ fn lists_too_long_for_the_table_keep_their_common_start_and_end() {
             .enumerate()
             .all(|(k, op)| *op == Op::Keep(k + 3))
     );
+    // The first and the last changed: the items between them are kept.
+    let old: Vec<u32> = (0..2_048).collect();
+    let mut new = old.clone();
+    new[0] = 9_998;
+    new[2_047] = 9_999;
+    let ops = align(&old, &new);
+    assert_eq!(ops[0], Op::Change(0, 0));
+    assert_eq!(ops[2_047], Op::Change(2_047, 2_047));
+    assert!(
+        ops[1..2_047]
+            .iter()
+            .enumerate()
+            .all(|(k, op)| *op == Op::Keep(k + 1))
+    );
+    // 2,047 old items and 2,048 new: past the table by its last row and
+    // its last column both.
+    let (old, mut new) = first_moved_last(2_047);
+    new.push(9_999);
+    let ops = align(&old, &new);
+    let kept = ops.iter().filter(|op| matches!(op, Op::Keep(_))).count();
+    assert_eq!(kept, 0);
 }
 
 proptest! {
+    #![proptest_config(ProptestConfig::with_cases(1_024))]
+
     /// The ops keep a longest common subsequence, make `new`, and touch
     /// each old item once, in order.
     #[test]
     fn the_ops_keep_a_longest_common_subsequence(
-        old in proptest::collection::vec(0_u8..3, 0..8),
-        new in proptest::collection::vec(0_u8..3, 0..8),
+        old in proptest::collection::vec(0_u8..3, 0..10),
+        new in proptest::collection::vec(0_u8..3, 0..10),
     ) {
         let ops = align(&old, &new);
         let kept = ops.iter().filter(|op| matches!(op, Op::Keep(_))).count();

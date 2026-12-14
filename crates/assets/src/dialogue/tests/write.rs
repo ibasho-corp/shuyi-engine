@@ -285,9 +285,36 @@ fn a_comment_in_a_choice_leaves_its_reply_s_delivery() {
 }
 
 #[test]
+fn an_empty_else_stays_when_the_other_part_changes() {
+    let source = "@scene a\n@if m\nm: Hi.\n@else\n@endif\n@end\n";
+    let mut scene = scene_of(source);
+    let Step::If { then, .. } = &mut scene.steps[0] else {
+        panic!("not an @if");
+    };
+    retext(then, 0, "Hello.");
+    let written = write(source, &scene);
+    assert_eq!(written, "@scene a\n@if m\nm: Hello.\n@else\n@endif\n@end\n");
+    reads_as(&written, &scene);
+}
+
+#[test]
+fn a_choice_built_with_no_line_ids_is_found_where_it_moved() {
+    let source = "@scene a\n@choice\n*  a:  One.\n* b: Two.\n@endchoice\n> After.\n@end\n";
+    let mut scene = scene_of(source);
+    scene.steps = bare(&scene.steps);
+    scene.steps.swap(0, 1);
+    let written = write(source, &scene);
+    assert_eq!(
+        written,
+        "@scene a\n> After.\n@choice\n*  a:  One.\n* b: Two.\n@endchoice\n@end\n"
+    );
+    reads_as(&written, &scene);
+}
+
+#[test]
 fn a_choice_is_lined_up_inside() {
     let source = "@scene a\n@choice\n* earnest: Then we wait.\n  # agreed\n  m: Agreed.\n\
-                  * wry: Then we pay.\n  @delivery low\n  m: Fine.\n@endchoice\nm: Off we go.\n@end\n";
+                  *  wry:  Then we pay.\n  @delivery low\n  m: Fine.\n@endchoice\nm: Off we go.\n@end\n";
     let mut scene = scene_of(source);
     let Step::Choice { options } = &mut scene.steps[0] else {
         panic!("not a @choice");
@@ -299,7 +326,7 @@ fn a_choice_is_lined_up_inside() {
     assert_eq!(
         written,
         "@scene a\n@choice\n* earnest: We wait.\n  # agreed\n  m: Agreed.\n  m: Long.\n\
-         * wry: Then we pay.\n  @delivery low\n  m: Very well.\n@endchoice\nm: Off we go.\n@end\n"
+         *  wry:  Then we pay.\n  @delivery low\n  m: Very well.\n@endchoice\nm: Off we go.\n@end\n"
     );
     reads_as(&written, &scene);
 }
