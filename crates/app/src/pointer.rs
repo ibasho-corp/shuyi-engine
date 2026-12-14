@@ -224,15 +224,35 @@ impl PointerReader {
     /// A press outside the frame is dropped; every press sent gets its
     /// release, wherever it happens, even one macroquad never reported
     /// (the button is up and no release came).
+    ///
+    /// The frame's sets alone, which the tests read: the backend takes the
+    /// buttons in the order they happened (`crate::keys::merge`), through
+    /// the same [`begin`](Self::begin) and [`PointerFrame`].
+    #[cfg(test)]
     pub(crate) fn events(
         &mut self,
         drawn: Option<(ConsoleSpec, ScaleMode)>,
         reading: &Reading,
     ) -> Vec<RawInputEvent> {
         let mut out = Vec::new();
-        let Some((spec, mode)) = drawn else {
-            return out;
-        };
+        if let Some(mut frame) = self.begin(drawn, reading, &mut out) {
+            frame.buttons(reading, &mut out);
+            frame.end(reading, &mut out);
+        }
+        out
+    }
+
+    /// The start of a frame `reading` gives, over the last frame drawn
+    /// (`drawn`; none before the first game frame, which reads nothing):
+    /// the place, if it changed, into `out`, and the frame the buttons'
+    /// events go through.
+    pub(crate) fn begin(
+        &mut self,
+        drawn: Option<(ConsoleSpec, ScaleMode)>,
+        reading: &Reading,
+        out: &mut Vec<RawInputEvent>,
+    ) -> Option<PointerFrame<'_>> {
+        let (spec, mode) = drawn?;
         let place = console_px(spec, mode, reading);
         if place != self.place {
             out.push(match place {
@@ -241,61 +261,215 @@ impl PointerReader {
             });
             self.place = place;
         }
-        let mut lifted = false;
-        let mut up = |reader: &mut Self, out: &mut Vec<RawInputEvent>| {
-            out.push(RawInputEvent::PointerUp);
-            reader.held = false;
-            lifted |= reader.touch;
-        };
-        // A press held from before, let go before this frame's press.
-        if self.held && reading.pressed && reading.released {
-            up(self, &mut out);
-        }
-        if reading.pressed && place.is_some() && !self.held {
-            out.push(RawInputEvent::PointerDown);
-            self.held = true;
-            self.touch = reading.touches > 0;
-        }
-        if self.held && !reading.down {
-            up(self, &mut out);
-        }
-        self.other_events(place.is_some(), reading, &mut out);
-        let notches = self.notches.turn(reading.wheel);
-        if notches != 0 {
-            out.push(RawInputEvent::Wheel(notches));
-        }
-        // A finger has no hover: once lifted, it is nowhere.
-        if lifted && !self.held && self.place.is_some() {
-            out.push(RawInputEvent::PointerLeft);
-            self.place = None;
-        }
-        out
+        Some(PointerFrame {
+            reader: self,
+            inside: place.is_some(),
+            touch: reading.touches > 0,
+            lifted: false,
+            sent: Vec::new(),
+            taken_back: Vec::new(),
+        })
     }
 }
 
-impl PointerReader {
-    /// The [`OTHER`] buttons' events, by the primary's rules: a press only
-    /// inside the frame (`inside`), and every press sent gets its release.
-    fn other_events(&mut self, inside: bool, reading: &Reading, out: &mut Vec<RawInputEvent>) {
-        for (i, key) in OTHER.into_iter().enumerate() {
-            let bit = 1 << i;
-            let pressed = reading.other_pressed & bit != 0;
-            let released = reading.other_released & bit != 0;
-            // A press held from before, let go before this frame's press.
-            if self.other_held & bit != 0 && pressed && released {
-                out.push(RawInputEvent::Up(key));
-                self.other_held &= !bit;
+/// A button of the mouse: the primary, or one of the [`OTHER`] by its bit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Button {
+    /// The left button, or a finger.
+    Primary,
+    /// The [`OTHER`] button of this bit.
+    Other(u8),
+}
+
+impl Button {
+    /// The button macroquad's `button` is; `None` for one it doesn't know.
+    pub(crate) fn of(button: MouseButton) -> Option<Self> {
+        match button {
+            MouseButton::Left => Some(Self::Primary),
+            MouseButton::Right => Some(Self::Other(1)),
+            MouseButton::Middle => Some(Self::Other(2)),
+            MouseButton::Unknown => None,
+        }
+    }
+}
+
+/// One frame of the pointer, between [`PointerReader::begin`] and
+/// [`end`](Self::end): its buttons go down and up through it, each by the
+/// rules of [`PointerReader::events`].
+#[derive(Debug)]
+pub(crate) struct PointerFrame<'a> {
+    reader: &'a mut PointerReader,
+    /// Whether the pointer is inside the frame drawn.
+    inside: bool,
+    /// Whether a finger is on the screen, or lifted this frame.
+    touch: bool,
+    /// Whether a finger's press was let go this frame.
+    lifted: bool,
+    /// The buttons whose press was sent in this frame and is held, with
+    /// where in the frame's events it went.
+    sent: Vec<(Button, usize)>,
+    /// Where the presses a focus loss cut short went: taken back.
+    taken_back: Vec<usize>,
+}
+
+impl PointerFrame<'_> {
+    /// `button` went down: its press, if the pointer is inside the frame,
+    /// after the release of a press of it still held (its release was
+    /// never reported).
+    pub(crate) fn press(&mut self, button: Button, out: &mut Vec<RawInputEvent>) {
+        if self.holds(button) {
+            self.release(button, out);
+        }
+        if !self.inside {
+            return;
+        }
+        self.sent.push((button, out.len()));
+        match button {
+            Button::Primary => {
+                out.push(RawInputEvent::PointerDown);
+                self.reader.held = true;
+                self.reader.touch = self.touch;
             }
-            if pressed && inside && self.other_held & bit == 0 {
-                out.push(RawInputEvent::Down(Chord::plain(key)));
-                self.other_held |= bit;
-            }
-            if self.other_held & bit != 0 && reading.other_down & bit == 0 {
-                out.push(RawInputEvent::Up(key));
-                self.other_held &= !bit;
+            Button::Other(bit) => {
+                out.push(RawInputEvent::Down(Chord::plain(other_key(bit))));
+                self.reader.other_held |= bit;
             }
         }
     }
+
+    /// `button` went up: the release of its press, if one was sent.
+    pub(crate) fn release(&mut self, button: Button, out: &mut Vec<RawInputEvent>) {
+        self.sent.retain(|&(b, _)| b != button);
+        if !self.holds(button) {
+            return;
+        }
+        match button {
+            Button::Primary => {
+                out.push(RawInputEvent::PointerUp);
+                self.reader.held = false;
+                self.lifted |= self.reader.touch;
+            }
+            Button::Other(bit) => {
+                out.push(RawInputEvent::Up(other_key(bit)));
+                self.reader.other_held &= !bit;
+            }
+        }
+    }
+
+    /// Every button's press held let go, as the window lost focus. A
+    /// primary press sent in this frame is taken back instead
+    /// ([`taken_back`](Self::taken_back)): the player never finished it,
+    /// so it is no click, and a new press after the focus came back holds
+    /// what is held then; a finger's leaves, as a lifted one does. The
+    /// other buttons are keys, let go as keys are, so a click finished
+    /// before the focus loss keeps them held.
+    pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
+        let primary = self.sent.iter().position(|&(b, _)| b == Button::Primary);
+        if let Some(i) = primary {
+            let (_, at) = self.sent.remove(i);
+            self.taken_back.push(at);
+            self.reader.held = false;
+            self.lifted |= self.reader.touch;
+        }
+        let buttons = (0..OTHER.len()).map(|i| Button::Other(1 << i));
+        for button in std::iter::once(Button::Primary).chain(buttons) {
+            self.release(button, out);
+        }
+    }
+
+    /// Where in the frame's events the presses a focus loss cut short
+    /// went, for the frame to take them out.
+    pub(crate) fn taken_back(&self) -> &[usize] {
+        &self.taken_back
+    }
+
+    /// `button`'s press, let go in this frame, held again with nothing
+    /// sent: its release was taken back.
+    pub(crate) fn hold_again(&mut self, button: Button) {
+        match button {
+            Button::Primary => self.reader.held = true,
+            Button::Other(bit) => self.reader.other_held |= bit,
+        }
+    }
+
+    /// Whether a press of `button` was sent and its release not yet.
+    fn holds(&self, button: Button) -> bool {
+        match button {
+            Button::Primary => self.reader.held,
+            Button::Other(bit) => self.reader.other_held & bit != 0,
+        }
+    }
+
+    /// The buttons' events of the frame `reading` gives, from its sets, the
+    /// primary's first: for each button, the release of a press held from
+    /// before if it went down and up (let go before this frame's press),
+    /// the press, and the
+    /// release of a press held whose button is up now, reported or not.
+    pub(crate) fn buttons(&mut self, reading: &Reading, out: &mut Vec<RawInputEvent>) {
+        let primary = (
+            Button::Primary,
+            reading.pressed,
+            reading.released,
+            reading.down,
+        );
+        let others = (0..OTHER.len()).map(|i| {
+            let bit = 1 << i;
+            let has = |mask: u8| mask & bit != 0;
+            (
+                Button::Other(bit),
+                has(reading.other_pressed),
+                has(reading.other_released),
+                has(reading.other_down),
+            )
+        });
+        for (button, pressed, released, down) in std::iter::once(primary).chain(others) {
+            // A press of a button held, with no release, is the same press.
+            if pressed && (released || !self.holds(button)) {
+                self.press(button, out);
+            }
+            if self.holds(button) && !down {
+                self.release(button, out);
+            }
+        }
+    }
+
+    /// The end of the frame `reading` gives: the wheel, and after a
+    /// finger's release, `PointerLeft` (a finger has no hover: once
+    /// lifted, it is nowhere).
+    pub(crate) fn end(self, reading: &Reading, out: &mut Vec<RawInputEvent>) {
+        let reader = self.reader;
+        let notches = reader.notches.turn(reading.wheel);
+        if notches != 0 {
+            out.push(RawInputEvent::Wheel(notches));
+        }
+        if self.lifted && !reader.held && reader.place.is_some() {
+            out.push(RawInputEvent::PointerLeft);
+            reader.place = None;
+        }
+    }
+}
+
+impl Reading {
+    /// Whether `button` is down at the frame's end.
+    pub(crate) fn has_down(&self, button: Button) -> bool {
+        match button {
+            Button::Primary => self.down,
+            Button::Other(bit) => self.other_down & bit != 0,
+        }
+    }
+
+    /// Whether `button` went down in the frame.
+    pub(crate) fn has_pressed(&self, button: Button) -> bool {
+        match button {
+            Button::Primary => self.pressed,
+            Button::Other(bit) => self.other_pressed & bit != 0,
+        }
+    }
+}
+
+/// The key of the [`OTHER`] button of `bit`.
+fn other_key(bit: u8) -> Key {
+    OTHER[bit.trailing_zeros() as usize % OTHER.len()]
 }
 
 /// The [`OTHER`] buttons macroquad reports for which `ask` says yes, a
