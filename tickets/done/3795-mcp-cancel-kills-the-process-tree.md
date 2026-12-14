@@ -215,5 +215,6 @@ Book: `tools-for-agents.md` says a stopped call's outcome is unknown
 Skills: none, no schema, template, format or problem code changed
 Guides: none, no direction, module or move added
 Coordinated: 3781 (both edit docs/contract.md, other paragraphs: its Steps and `verify`, this one Tasks; whoever lands second merges main and keeps both)
+Coordinated: 3792 (both edit site/content/learn/book/tools-for-agents.md, other paragraphs: its game `AGENTS.md` one, this one the tasks one; whoever lands second merges main and keeps both)
 Follow-ups: none
 Nick input: none
