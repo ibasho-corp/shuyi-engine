@@ -95,12 +95,11 @@ impl<T, F> MapText<T, F> {
     ///   moved is taken out at its old place and added at its new one. The
     ///   comment after an entry taken out stays on a line of its own, where
     ///   the entry was. A header with no `features` gets the field;
-    /// - each tile whose terrain changed, or whose character `map.legend`
-    ///   no longer gives that terrain (an entry taken out or changed),
-    ///   written as the legend's first character for it
-    ///   ([`Legend::char_for`](super::Legend::char_for)). Every other tile
-    ///   keeps its character, even when two characters stand for one
-    ///   terrain. A taller or wider map writes its new tiles,
+    /// - the tiles: a tile keeps its character while `map.legend` gives
+    ///   that character the tile's terrain (even one that changed, and
+    ///   when two characters stand for one terrain); any other is written
+    ///   as the legend's first character for its terrain
+    ///   ([`Legend::char_for`](super::Legend::char_for)). A taller or wider map writes its new tiles,
     ///   a smaller one drops them. A row keeps its line ending (`\r\n`
     ///   too), and the lines after the last row stay, with two exceptions:
     ///   when the height changes, the new last row ends as the old last row

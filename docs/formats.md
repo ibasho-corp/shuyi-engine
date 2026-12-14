@@ -1386,11 +1386,14 @@ compares it with `map`, and rewrites only what differs:
   and each `legend` and `features` entry added, changed or taken out, one
   at a time, through `ron_text`'s `set_field`, `set_entry` and
   `remove_entry` (below);
-- each tile whose terrain changed, or whose character the new legend no
-  longer gives that terrain, written as the legend's first character for
-  it. Every other tile keeps its character, even when two characters
-  stand for one terrain; a row keeps its line ending, and the
-  lines after the last row stay.
+- the tiles: a tile keeps its character while the new legend gives that
+  character the tile's terrain (even one that changed, and when two
+  characters stand for one terrain); any other is written as the
+  legend's first character for its terrain. A row keeps its line ending,
+  and the lines after the last row stay, but for two cases: when the
+  height changes, the new last row ends as the old last row did and every
+  other row with a line end; and a row whose last tile is `\r` ends with
+  one more `\r`, as the reader takes one off.
 
 An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
 and the `//` comment after an entry taken out stays, on a line of its
