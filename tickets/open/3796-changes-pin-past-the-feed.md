@@ -95,11 +95,21 @@ none. No earlier ticket touched this (`tickets/done` searched for
       the site publishes newer entries, so there is no list to give
       yet. It lists nothing and suggests no other command. The same
       holds for the pin from the lock, `--from` and `--to`.
+      **Its limit, said in the error:** ancestry on `main` doesn't
+      prove first-parent membership, and the feed lists `main`'s first
+      parents only (`crates/xtask/src/changes.rs`, `log_args`). A
+      branch's commit brought in by a merge commit is an ancestor of
+      `main` that no feed will ever list. The compare API can't tell
+      first parents, so the error says the commit is past the feed's
+      end *if it is `main`'s own commit*. If it came in by a merge, the
+      merge commit is the one to give once the feed holds it. Today
+      `main`'s only merge commits (6, PRs #13–#32, `git log
+      --first-parent --merges origin/main`) predate the feed, and PRs
+      are squash-merged, so the case doesn't arise now. Once the feed
+      passes such a commit, the `F...sha` rule below names it.
     - `ahead` or `diverged`: **off `main`** (a branch's commit):
       `SH0001`, saying the commit isn't on `main`.
-    - No answer to the second compare: the new code, with the error
-      saying the commit is past the feed's end, *on `main` or on a
-      branch*, and the same help.
+    - No answer to the second compare: **unknown**, as below.
   - `behind`: compare `F...sha`. `behind` there means **older than the
     feed**. For `from` (the lock's pin or `--from`) that is today's
     answer: every entry, and the limit. For `--to` it is `SH0001`:
@@ -114,8 +124,9 @@ none. No earlier ticket touched this (`tickets/done` searched for
   - **No answer** (any `Fetch` error: no network, a rate limit's 403
     or 429, a 404 or 422 for a sha or prefix GitHub doesn't take, a
     body without `status`, a `repo` not on GitHub; and `identical`,
-    which can't happen for a sha in no entry): fail with the new
-    code. The error names F and N with their dates and says the pin is
+    which can't happen for a sha in no entry): **unknown**, a second
+    new code (`SH3023` today: "The engine's commit can't be placed
+    against the change feed"), never `SH3022`. The error names F and N with their dates and says the pin is
     in neither, so it may be newer than the feed or older than its
     start. The help says to rerun with network, or to give `--from` a
     commit of the feed. Never list entries when the direction isn't
@@ -132,15 +143,18 @@ none. No earlier ticket touched this (`tickets/done` searched for
 - **Docs, in the same PR.** Record the new rule as an ADR amending
   ADR-0171 §4 and its *Consequences* line on a commit off `main` (the
   `write-adr` skill). Update `docs/change-feed.md` ("A sha in no entry
-  …"), `docs/contract.md` (`changes`, about line 1230), the new code's
-  page `crates/cli/errors/SH3022.md` (as `SH3021.md` is written), its
-  `codes.rs` entry, and the template workflow's comment. The `--json`
+  …"), `docs/contract.md` (`changes`, about line 1230), the new codes'
+  pages `crates/cli/errors/SH3022.md` and `SH3023.md` (as `SH3021.md` is written), their
+  `codes.rs` entries, and the template workflow's comment. The `--json`
   shape doesn't change.
 - **The template's workflow on `SH3022`.** Today any error fails
   `engine-changes.yml`'s step and leaves the issue as it was. That
   would keep an issue written from the old answer, listing changes the
-  game already has. When the `--json` answer's `code` is `SH3022`, the
-  step writes `past_feed=true` to its output instead of exiting. The
+  game already has. When the `--json` answer's `code` is `SH3022` (the
+  pin is known to be past the feed), the step writes `past_feed=true`
+  to its output instead of exiting. `SH3023` (unknown: a rate limit,
+  no network) is an error like any other: the step fails and the issue
+  stays as it was, since it may hold changes the game hasn't got. The
   *Keep the engine-changes issue* step then closes an open
   `engine-changes` issue with a comment quoting the error (the feed
   ends at N, before the pin) and opens none. A last step fails the
@@ -159,7 +173,8 @@ none. No earlier ticket touched this (`tickets/done` searched for
 ## Implementation steps
 
 1. `crates/cli/src/contract/codes.rs` and `crates/cli/errors/`: add the
-   new code. `cargo xtask` lists it where the other codes are listed
+   two new codes, `SH3022` (past the feed) and `SH3023` (can't be
+   placed). `cargo xtask` lists it where the other codes are listed
    (the problem codes' pages, the skill pack's list if one names
    codes).
 2. `crates/cli/src/contract/changes.rs`: add a function
@@ -191,15 +206,16 @@ none. No earlier ticket touched this (`tickets/done` searched for
 
 ## Acceptance criteria
 
-- [ ] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`), and whose `main...sha` compare answers `behind`, fails with the new code. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
+- [ ] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`), and whose `main...sha` compare answers `behind`, fails with `SH3022`. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
 - [ ] `--to` a sha past the feed answers the same code, naming the feed's newest commit.
 - [ ] A sha `ahead` of the newest commit whose `main...sha` compare answers `ahead` or `diverged` (a branch's commit) answers `SH0001`, saying it isn't on `main`.
 - [ ] `--to` a sha older than the feed (`behind` the first commit) answers `SH0001`, naming the feed's first commit and its date, and lists nothing.
+- [ ] A failed compare, a rate limit's 403 included, answers `SH3023`, never `SH3022`. The template's workflow then fails its step and leaves the `engine-changes` issue as it was (a fourth case in CI's `templates` job).
 - [ ] The template's workflow, on an `SH3022` answer, closes the open `engine-changes` issue with a comment naming the feed's end, opens none, and fails its run. CI's `templates` job checks the step's `past_feed=true`.
 - [ ] A pin `behind` the newest and `behind` the first commit is listed as today, with the "older than the feed" limit.
 - [ ] A pin `behind` the newest and `ahead` of the first commit answers `SH0001`, saying it isn't on `main`'s first-parent line.
 - [ ] A `diverged` pin answers `SH0001`, saying it is off `main`.
-- [ ] A failed compare (an error from `Fetch`) fails with the new code, naming the feed's first and newest commits with their dates, and lists nothing.
+- [ ] A failed compare (an error from `Fetch`) fails with `SH3023`, naming the feed's first and newest commits with their dates, and lists nothing.
 - [ ] `GITHUB_TOKEN` reaches only `api.github.com` requests, through stdin. A test reads the arguments `Curl` builds and finds no token in them.
 - [ ] An answer without `--to` carries the limit naming the feed's newest commit and its date.
 - [ ] The ADR, `docs/change-feed.md`, `docs/contract.md`, the code's page and the template's workflow say the new rule.

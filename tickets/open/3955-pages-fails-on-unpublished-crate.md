@@ -148,7 +148,13 @@ is this class's second half. No ticket kept the crate lists together.
    `Cargo.toml` `description` of the package under `crates/*/` whose
    rustdoc name (Scope: `[lib] name`, else the package's name with `_`
    for `-`) is the row's name. `site_crates`' match against
-   `api::API_CRATES` goes through the same function.
+   `api::API_CRATES` goes through the same function. So does the
+   rustdoc JSON lookup: `rustdoc_index::build` reads
+   `json_path(target_dir, &package.replace('-', "_"))`
+   (`crates/xtask/src/rustdoc_index.rs`, about line 314). Rustdoc
+   names that file after the library, so a crate with a `[lib] name`
+   of its own (`shuyi_window.json` for `shuyi-app`) would not be found.
+   Pass the rustdoc name in from `api_text::run`.
    Keep the sort by `lib`.
 3. In `api_text.rs`, beside the reader, add the membership check
    ported from `site/check-build.sh`. It is called from `llms`'s `run`
@@ -197,7 +203,9 @@ is this class's second half. No ticket kept the crate lists together.
   three cases (a missing row, a `publish = false` crate, a row naming no
   package); a crate with a `[lib] name` of its own (the fixture's
   `shuyi-app` with `[lib] name = "shuyi_window"`, in `llms/tests.rs`)
-  read, listed and found by its rustdoc name in all three; the link check failing on an API link to a crate of no row.
+  read, listed and found by its rustdoc name in all three, and
+  `rustdoc_index::build`, run over a fake `Runner` with
+  `target/doc/shuyi_window.json` in place, reading that file; the link check failing on an API link to a crate of no row.
 - Snapshot: `xtask__llms__tests__llms-txt.snap` changes only where the
   list does.
 
