@@ -65,6 +65,7 @@ mod line_id;
 mod parse;
 mod present;
 mod walk;
+mod write;
 
 use alloc::collections::BTreeMap;
 use core::fmt;
@@ -87,6 +88,7 @@ pub use parse::{
 };
 pub use present::{Present, TextBoxAt};
 pub use walk::StepAt;
+pub use write::{WriteError, remove_scene, write_scene};
 
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
@@ -1015,20 +1017,22 @@ fn print_step<D: Directive>(out: &mut String, step: &Step<D>, indent: &str) {
             test,
             then,
             otherwise,
-        } => {
-            // `false` or `3` alone would read back as a character's id.
-            let test = test.to_string();
-            let test = if parse::reads_as_id(&test) {
-                format!("({test})")
-            } else {
-                test
-            };
-            print_if(out, &test, then, otherwise, indent)
-        }
+        } => print_if(out, &if_test(test), then, otherwise, indent),
     };
     out.push_str(indent);
     out.push_str(&line);
     out.push('\n');
+}
+
+/// What follows `@if` for `test`: the test, in parentheses when it would
+/// read back as a character's id (`false` or `3` alone).
+fn if_test(test: &Test) -> String {
+    let test = test.to_string();
+    if parse::reads_as_id(&test) {
+        format!("({test})")
+    } else {
+        test
+    }
 }
 
 /// Appends an `@if <test>` block's lines but its `@endif` to `out`, each
