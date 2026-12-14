@@ -52,7 +52,7 @@ stops.
 {% end %}
 
 The operations are `new`, `check`, `lint`, `modules`, `add`, `run`,
-`scene`, `replay`, `clip`, `compare`, `verify`, `playtest`, `autobalance`, `import`, `bake`, `doctor`, `sfx`, `explain`, `docs`,
+`scene`, `replay`, `clip`, `compare`, `verify`, `playtest`, `autobalance`, `import`, `patch`, `bake`, `doctor`, `sfx`, `explain`, `docs`,
 `changes` and `attach`. Each is also a function of `shuyi_cli::contract`, which a game's own tests call:
 
 {{ snippet(file="src/tools.rs", anchor="contract") }}
@@ -171,6 +171,30 @@ so you can see the change in numbers as well as in pictures. The same value on b
 identical halves. A game on the short path has it through `BasicTools`; a game with its own
 `GameTools` writes `session_edited` for it.
 
+## Changing a data file
+
+Once a value is chosen, `cargo shuyi patch` writes it, the way every tool changes a game's data
+files: an agent, the editor, an upgrade. Its edits are **JSON Patch** ops (RFC 6902): `replace`, `add`,
+`remove` and `move`, each at a JSON Pointer into the RON file, its value RON text. First ask for the
+file's hash, its `base`, with no ops; nothing is written:
+
+```bash
+cargo shuyi patch tuning.ron --json
+cargo shuyi patch tuning.ron --base 9b2e3c4d5f6a7b8c --ops '[{"op": "replace", "path": "/first_period", "value": "6"}]'
+```
+
+The file keeps its comments and layout. The patch is refused, with nothing written, if the file
+changed since its hash was read (`SH3021`: read it again and redo the edit), and if the new text no
+longer reads as a kind that read the old one: a palette whose color became `"blue"` answers the
+palette's error and its line. The answer's `inverse` is the undo, a patch of its own: send it with
+`base` set to the answer's `hash`, and the file is back.
+
+```bash
+cargo shuyi patch tuning.ron --base <the answer's hash> --ops '[{"op": "replace", "path": "/first_period", "value": "8"}]'
+```
+
+`--dry-run` writes nothing and prints the new text.
+
 ## The MCP server
 
 **MCP**, the Model Context Protocol, is a common way for an agent to call tools. `shuyi mcp` serves the
@@ -247,7 +271,7 @@ cargo shuyi mcp install --tools play,look
 ```
 
 The groups are `play` (the session's tools and `attach`), `look` (`docs`, `explain`, `modules`,
-`check`, `lint`, `changes`), `make` (`new`, `add`, `import`, `sfx`, `bake`), `test` (`run`, `replay`,
+`check`, `lint`, `changes`), `make` (`new`, `add`, `import`, `patch`, `sfx`, `bake`), `test` (`run`, `replay`,
 `clip`, `compare`, `crash`, `verify`, `playtest`, `autobalance`) and `ship` (`export`, `doctor`); all of them
 without the flag, or what `SHUYI_MCP_TOOLS` names. A call of a tool left out is refused, naming its
 group.

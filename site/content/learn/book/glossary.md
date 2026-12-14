@@ -30,6 +30,7 @@ as the notes in the pages say.
 | Stream | Making games | One named run of the seed's luck, one per purpose, so a draw for one never changes another | [Chapter 5](@/learn/book/rules-as-commands.md#luck) |
 | Story variable | Making games | A value a dialogue scene declares, sets and tests (`@var`, `@set`, `@if`), kept in the game's save so later scenes remember | [Chapter 6](@/learn/book/games-and-screens.md#a-preview-for-your-writer) |
 | Event sequence | Making games | Steps the rules run one at a time, where a step may wait (for an actor to arrive, a scene to end, some turns), kept in the state so it saves and replays | [Chapter 5](@/learn/book/rules-as-commands.md#scenes-that-wait) |
+| Quest | Making games | Objectives whose state comes from the story's variables: it starts, is done or fails as tests over them say, and the quest log reports each change once | [Chapter 5](@/learn/book/rules-as-commands.md#quests-over-the-story) |
 | Outcome | Making games | How a game ends: a question asked of the state | [Step 4](@/learn/book/box-pusher/04-push.md#winning), [chapter 5](@/learn/book/rules-as-commands.md#turnrules) |
 | Tween, ease curve | Making games | A value moving from one place to another over time; how fast it goes on the way | [Chapter 2](@/learn/book/frame-and-skins.md#things-that-move) |
 | Pixel | Making games | One dot of a picture | [Chapter 2](@/learn/book/frame-and-skins.md#a-picture-the-skin-paints) |
@@ -121,6 +122,7 @@ as the notes in the pages say.
 | Resource | Programming | A document an MCP server lets an agent list and read by its address, such as a page of this book | [Chapter 10](@/learn/book/tools-for-agents.md#the-mcp-server) |
 | Exit code | Programming | The number a program ends with, saying how it went | [Chapter 10](@/learn/book/tools-for-agents.md#the-tool-contract) |
 | JSON Schema, JSON Pointer | Programming | A description of every key a JSON document may have; a path of keys to one value in it | [Chapter 10](@/learn/book/tools-for-agents.md#the-tool-contract) |
+| JSON Patch | Programming | A list of edits to a document, each at a JSON Pointer: replace, add, remove or move a value | [Chapter 10](@/learn/book/tools-for-agents.md#changing-a-data-file) |
 | MCP | Shuyi | The way an agent calls the tools of the contract | [Chapter 10](@/learn/book/tools-for-agents.md#the-mcp-server) |
 | Skill pack | Shuyi | The engine's instructions for a coding agent, shipped with each game | [Chapter 10](@/learn/book/tools-for-agents.md#the-skills) |
 | Problem code | Shuyi | A stable code on every error the tools give, such as `SH0001`, with a page saying how to fix it | [Chapter 3](@/learn/book/assets-and-formats.md#when-a-file-is-wrong), [chapter 10](@/learn/book/tools-for-agents.md#problem-codes) |

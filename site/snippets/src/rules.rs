@@ -2,19 +2,21 @@
 //! commands and answers with what happened ([`TurnRules`]), its luck
 //! from a seeded RNG kept in the state, its history, and the hash that
 //! says two runs played the same; a bee over it in fixed steps
-//! ([`TickSim`]); and the gardener's morning, an event sequence over the
-//! story's variables ([`SequenceRunner`]).
+//! ([`TickSim`]); the gardener's morning, an event sequence over the
+//! story's variables ([`SequenceRunner`]); and the harvest, a quest whose
+//! objectives read them ([`QuestLog`]).
 
 use core::fmt;
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 use shuyi::core::prelude::{
-    ActionId, Countdown, Every, SequenceRunner, Sides, SimRng, StoryDecls, StoryState, TickInput,
-    TickSim, TurnRules, state_hash,
+    ActionId, Countdown, Every, QuestLog, SequenceRunner, Sides, SimRng, StoryDecls, StoryState,
+    TickInput, TickSim, TurnRules, state_hash,
 };
+use shuyi::core::quest::{ObjectiveDef, QuestDef};
 use shuyi::core::sequence::{Cue, EventSequence, EventStep, SequenceError};
-use shuyi::core::story::{Expr, Value, VarName};
+use shuyi::core::story::{Expr, Test, Value, VarName};
 
 use crate::assets::Plan;
 
@@ -381,6 +383,34 @@ impl Default for Story {
     }
 }
 
+// ANCHOR: quest
+/// The harvest: it starts once the gate is open, and is done when three
+/// plots are picked. Sharing with the neighbour is optional. The game
+/// counts what is picked in `$picked`; the quest only reads it.
+pub fn harvest() -> Option<QuestDef> {
+    let test = |text: &str| Test::parse(text).ok();
+    Some(QuestDef::new(
+        "harvest",
+        "quest.harvest.title",
+        "quest.harvest.summary",
+        test("$gate_open")?,
+        vec![
+            ObjectiveDef::new("pick", "quest.harvest.pick", test("$picked >= 3")?)
+                .with_progress(VarName::new("$picked")?, 3),
+            ObjectiveDef::new("share", "quest.harvest.share", test("$shared")?).optional(),
+        ],
+    ))
+}
+
+/// Where each quest is, in the rules' state beside the story's variables:
+/// it saves, hashes and replays with them.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Quests {
+    /// Where each quest is.
+    pub log: QuestLog,
+}
+// ANCHOR_END: quest
+
 #[cfg(test)]
 mod tests {
     use shuyi::core::prelude::History;
@@ -541,6 +571,43 @@ mod tests {
         assert_eq!(ron::from_str::<Story>(&text).unwrap(), story);
     }
     // ANCHOR_END: sequence-test
+
+    // ANCHOR: quest-test
+    #[test]
+    fn the_harvest_starts_with_the_gate_and_ends_at_three_plots() {
+        use shuyi::core::quest::{QuestEvent, QuestState};
+
+        let quests = [harvest().unwrap()];
+        let decls = StoryDecls::new()
+            .bool("$gate_open", false)
+            .int("$picked", 0)
+            .bool("$shared", false);
+        let mut story = decls.start();
+        let mut state = Quests::default();
+        let set = |story: &mut StoryState, var: &str, value: Value| {
+            story.set(VarName::new(var).unwrap(), value);
+        };
+        assert_eq!(state.log.update(&quests, &story), []);
+        set(&mut story, "$gate_open", Value::Bool(true));
+        let started = QuestEvent::started("harvest");
+        assert_eq!(state.log.update(&quests, &story), [started]);
+        // Two plots picked: a view shows "2 of 3", and nothing is done yet.
+        set(&mut story, "$picked", Value::Int(2));
+        assert_eq!(quests[0].objectives[0].progress(&story), Some((2, 3)));
+        assert_eq!(state.log.update(&quests, &story), []);
+        set(&mut story, "$picked", Value::Int(3));
+        assert_eq!(
+            state.log.update(&quests, &story),
+            [
+                QuestEvent::objective_done("harvest", "pick"),
+                QuestEvent::done("harvest", None),
+            ]
+        );
+        assert_eq!(state.log.state("harvest"), QuestState::Done);
+        // Each change is reported once.
+        assert_eq!(state.log.update(&quests, &story), []);
+    }
+    // ANCHOR_END: quest-test
 
     // ANCHOR: fixed-point
     #[test]

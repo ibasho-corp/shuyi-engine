@@ -21,6 +21,7 @@
 //! | `playtest` | the game's named bots each play K tries on every core, timed and judged against its bands (none: a plain bot run); each try's commands and record for `replay`, each bot's outcomes counted and the spread of its numbers | [`playtest`] |
 //! | `autobalance` | the game's knobs change a stage until its named bots land in their bands: the changes, the reports before and after; with `--apply`, the stage written | [`autobalance`] |
 //! | `import <file>` | a file read through the format registry, or its errors | [`import`] |
+//! | `patch <file>` | a data file edited by RFC 6902 ops with RON values, checked against its hash and the game's formats, answered with the ops that undo it | [`patch`] |
 //! | `bake [--target <id>]` | the game's sources baked into one pack: sizes and times | [`bake`] |
 //! | `export <target>` | the target's check, then the game built and packaged for it: a zip, a `tar.gz`, an `.app` or a web folder, with `NOTICES.txt`, `export-report.json` and `exposure-report.json`; with `--plan`, what each target's exporters build and where, in CI | [`export`] |
 //! | `doctor` | the toolchain: what is missing and how to install it | [`doctor`] |
@@ -69,6 +70,7 @@ pub mod import;
 pub mod lint;
 pub mod modules;
 pub mod new;
+pub mod patch;
 pub mod perf;
 pub mod playtest;
 pub mod replay;
@@ -162,6 +164,9 @@ pub enum Op {
     Compare,
     /// The scenarios of the game's play guide played and judged.
     Verify,
+    /// A data file edited, checked against its hash and the game's
+    /// formats.
+    Patch,
 }
 
 impl Op {
@@ -183,6 +188,7 @@ impl Op {
         Op::Playtest,
         Op::Autobalance,
         Op::Import,
+        Op::Patch,
         Op::Bake,
         Op::Export,
         Op::Doctor,
@@ -225,6 +231,7 @@ impl Op {
             Op::Playtest => "playtest",
             Op::Autobalance => "autobalance",
             Op::Import => "import",
+            Op::Patch => "patch",
             Op::Bake => "bake",
             Op::Doctor => "doctor",
             Op::Sfx => "sfx",
@@ -518,6 +525,7 @@ pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
             pair::<autobalance::AutobalanceInput, autobalance::AutobalanceOutput>(op, name)
         }
         (Op::Import, _) => pair::<import::ImportInput, import::ImportOutput>(op, name),
+        (Op::Patch, _) => pair::<patch::PatchInput, patch::PatchOutput>(op, name),
         (Op::Bake, _) => pair::<bake::BakeInput, bake::BakeOutput>(op, name),
         (Op::Doctor, _) => pair::<doctor::DoctorInput, doctor::DoctorOutput>(op, name),
         (Op::Sfx, _) => pair::<sfx::SfxInput, sfx::SfxOutput>(op, name),
