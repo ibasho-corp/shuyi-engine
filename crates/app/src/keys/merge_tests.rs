@@ -560,7 +560,7 @@ fn the_controllers_go_before_the_first_press_and_after_the_keys_otherwise() {
 }
 
 #[test]
-fn a_press_the_focus_loss_cut_short_and_a_new_one_are_one_press() {
+fn a_press_the_focus_loss_cut_short_is_taken_back() {
     let mut pointer = PointerReader::new(120.0);
     // A press, the window lost focus and got it back, and a new press,
     // still down at the end.
@@ -593,7 +593,7 @@ fn a_press_the_focus_loss_cut_short_and_a_new_one_are_one_press() {
         ),
         [PointerUp]
     );
-    // With no new press, it is let go at the end, as the sets read it.
+    // With no new press, nothing: no click of the press cut short.
     let cut = Reading {
         pressed: true,
         released: true,
@@ -607,7 +607,23 @@ fn a_press_the_focus_loss_cut_short_and_a_new_one_are_one_press() {
             DRAWN,
             &cut
         ),
-        [PointerDown, PointerUp]
+        []
+    );
+    // Shift held for the press cut short is let go before the new press,
+    // which holds only what is held after the focus came back.
+    let keys = sets(&[KeyCode::LeftShift], &[KeyCode::LeftShift], &[]);
+    let shifted = [
+        Replayed::KeyDown {
+            code: KeyCode::LeftShift,
+            shift: true,
+        },
+        Replayed::ButtonDown(MouseButton::Left),
+        Replayed::FocusLost,
+        Replayed::ButtonDown(MouseButton::Left),
+    ];
+    assert_eq!(
+        merge(&shifted, &keys, &mut pointer, DRAWN, &again),
+        [down(Key::Shift), Up(Key::Shift), PointerDown]
     );
 }
 

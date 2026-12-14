@@ -448,23 +448,29 @@ pub(crate) fn merge(
     // macroquad restores it so as the mouse comes back into the window with
     // it held (X11), after queuing a release. The release sent is taken
     // back and its press stays held; one not sent is pressed from the sets.
-    let mut restored: Vec<(Button, Option<usize>)> = (seen.last_ups.iter().copied())
+    let restored: Vec<(Button, Option<usize>)> = (seen.last_ups.iter().copied())
         .filter(|&(button, _)| reading.has_down(button) && reading.has_pressed(button))
         .collect();
-    restored.sort_by_key(|&(_, at)| core::cmp::Reverse(at));
     let mut repress = Vec::new();
+    let mut taken_out = Vec::new();
     for (button, at) in restored {
         match (at, &mut frame) {
             (Some(at), Some(frame)) => {
-                out.remove(at);
+                taken_out.push(at);
                 frame.hold_again(button);
             }
             _ => repress.push(button),
         }
     }
     if let Some(mut frame) = frame {
+        taken_out.extend_from_slice(frame.taken_back());
         frame.buttons(&seen.left_out_of(reading, &repress), &mut out);
         frame.end(reading, &mut out);
+    }
+    taken_out.sort_unstable_by(|a, b| b.cmp(a));
+    taken_out.dedup();
+    for at in taken_out {
+        out.remove(at);
     }
     out
 }

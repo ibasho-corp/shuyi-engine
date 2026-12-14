@@ -266,8 +266,8 @@ impl PointerReader {
             inside: place.is_some(),
             touch: reading.touches > 0,
             lifted: false,
-            sent: 0,
-            lost: 0,
+            sent: Vec::new(),
+            taken_back: Vec::new(),
         })
     }
 }
@@ -282,15 +282,6 @@ pub(crate) enum Button {
 }
 
 impl Button {
-    /// This button's bit in a mask of all five: the [`OTHER`] buttons' own,
-    /// and the primary's past them.
-    pub(crate) fn bit(self) -> u8 {
-        match self {
-            Self::Primary => 1 << OTHER.len(),
-            Self::Other(bit) => bit,
-        }
-    }
-
     /// The button macroquad's `button` is; `None` for one it doesn't know.
     pub(crate) fn of(button: MouseButton) -> Option<Self> {
         match button {
@@ -314,13 +305,11 @@ pub(crate) struct PointerFrame<'a> {
     touch: bool,
     /// Whether a finger's press was let go this frame.
     lifted: bool,
-    /// The buttons whose press was sent in this frame, a bit each
-    /// ([`Button::bit`]).
-    sent: u8,
-    /// Those of them the window lost focus on: their release waits for the
-    /// button to be up at the frame's end, and a press of one again is the
-    /// same press, as the frame's sets alone read it.
-    lost: u8,
+    /// The buttons whose press was sent in this frame and is held, with
+    /// where in the frame's events it went.
+    sent: Vec<(Button, usize)>,
+    /// Where the presses a focus loss cut short went: taken back.
+    taken_back: Vec<usize>,
 }
 
 impl PointerFrame<'_> {
@@ -328,17 +317,13 @@ impl PointerFrame<'_> {
     /// after the release of a press of it still held (its release was
     /// never reported).
     pub(crate) fn press(&mut self, button: Button, out: &mut Vec<RawInputEvent>) {
-        if self.lost & button.bit() != 0 {
-            self.lost &= !button.bit();
-            return;
-        }
         if self.holds(button) {
             self.release(button, out);
         }
         if !self.inside {
             return;
         }
-        self.sent |= button.bit();
+        self.sent.push((button, out.len()));
         match button {
             Button::Primary => {
                 out.push(RawInputEvent::PointerDown);
@@ -354,7 +339,7 @@ impl PointerFrame<'_> {
 
     /// `button` went up: the release of its press, if one was sent.
     pub(crate) fn release(&mut self, button: Button, out: &mut Vec<RawInputEvent>) {
-        self.lost &= !button.bit();
+        self.sent.retain(|&(b, _)| b != button);
         if !self.holds(button) {
             return;
         }
@@ -371,18 +356,32 @@ impl PointerFrame<'_> {
         }
     }
 
-    /// Every button's press held let go, as the window lost focus; but a
-    /// press sent in this frame keeps it until the frame's end, so a press
-    /// of it again after the focus came back is the same press (no click
-    /// of the press the focus loss cut short).
+    /// Every button's press held let go, as the window lost focus. A press
+    /// sent in this frame is taken back instead ([`taken_back`](Self::taken_back)):
+    /// the player never finished it, so it is no click, and a new press
+    /// after the focus came back holds what is held then.
     pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
+        for (button, at) in std::mem::take(&mut self.sent) {
+            self.taken_back.push(at);
+            self.hold_no_more(button);
+        }
         let buttons = (0..OTHER.len()).map(|i| Button::Other(1 << i));
         for button in std::iter::once(Button::Primary).chain(buttons) {
-            if self.sent & button.bit() != 0 && self.holds(button) {
-                self.lost |= button.bit();
-            } else {
-                self.release(button, out);
-            }
+            self.release(button, out);
+        }
+    }
+
+    /// Where in the frame's events the presses a focus loss cut short
+    /// went, for the frame to take them out.
+    pub(crate) fn taken_back(&self) -> &[usize] {
+        &self.taken_back
+    }
+
+    /// `button`'s press held no more, with nothing sent.
+    fn hold_no_more(&mut self, button: Button) {
+        match button {
+            Button::Primary => self.reader.held = false,
+            Button::Other(bit) => self.reader.other_held &= !bit,
         }
     }
 

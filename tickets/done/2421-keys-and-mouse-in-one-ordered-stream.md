@@ -138,9 +138,9 @@ None.
   events go just before the frame's first mouse button press, so a
   click keeps what a controller holds, and after the keys otherwise, as
   before the stream (the last press of a key and a button held together
-  owns the repeat). A press sent in a frame that the focus loss cuts
-  short keeps it to the frame's end, so a new press after the focus came
-  back is the same press, not a click; and a button macroquad restores
+  owns the repeat). A press sent in a frame that a focus loss cuts
+  short is taken back, so it is no click, and a new press after the
+  focus came back holds only what is held then; and a button macroquad restores
   as the mouse comes back into the window with it held (X11, which
   queues a release as it does) takes back the release sent and stays
   held.
