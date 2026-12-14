@@ -287,6 +287,7 @@ Behaviour: shuyi-cli: `shuyi doctor` on a windows-gnu host checks `lld` when the
 Behaviour: shuyi-cli: a release `shuyi export` for `x86_64-pc-windows-gnu` keeps the `rustflags` of a `.cargo/config.toml` whose table for that target selects lld
 
 Book: none, the new items are `shuyi-cli`'s export internals, and the book's quick start is for games, which don't select lld yet (3985 changes its pacman line)
+Playdate: none, its exporter only passes the new empty lld argument; it builds as before
 Skills: none, no schema, template file a game edits, format or problem code changed; `shuyi-new-game`'s pacman line changes with 3985
 
 Follow-ups: 3985
