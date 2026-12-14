@@ -767,7 +767,11 @@ keep their order: a scene renamed keeps its lines and comments, its
 `@scene` line naming the new id; a new scene is written after the scene
 before it; a scene moved is refused. A scene removed goes with the
 comments inside it, as a RON value removed does; its undo puts the scene
-back without them. A value its kind doesn't read or write is refused
+back without them. The undo of a value edited gives a file that reads
+as the same value, and its bytes where the writer kept the lines: a
+dialogue line continued over several lines that changed is written on
+one, and its undo writes it back on one; keep a copy of the file where
+its layout matters. A value its kind doesn't read or write is refused
 (`SH0001`: a name that isn't a string, a field the kind doesn't have,
 which would be dropped, a feature off the map, a legend whose names and
 terrains disagree). The
@@ -800,7 +804,7 @@ Flags:
 Answers: `file`; `base` (the hash before) and `hash` (after); `changed`;
 `written`; `kinds`, each kind that read it; `inverse`, the ops that undo
 it, in the input's shape: a patch of its own, sent with `base` set to
-`hash` (for `replace` ops alone, the same bytes back; otherwise a file
+`hash` (for `replace` ops alone on a RON file, the same bytes back; otherwise a file
 that reads as the same value; it names the file by its path and its
 bytes, not by its checkout, so a restored copy holding the same bytes
 passes its `base` check too, though that copy's kinds may still refuse

@@ -257,6 +257,22 @@ fn a_first_scene_removed_comes_back_first_and_a_scene_keeps_its_place() {
     let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
     assert!(undo.ok, "{undo:?}");
     assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    // Two scenes renamed side by side each keep their lines and comments.
+    let both = vec![
+        replace("/scenes/0/scene/id", "\"door\""),
+        replace("/scenes/1/scene/id", "\"garden\""),
+    ];
+    let output = run_on(&dir, "night.dlg", both, Some(&hash_of(DLG.as_bytes())))
+        .result
+        .unwrap();
+    let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
+    let expected = DLG
+        .replace("@scene gate", "@scene door")
+        .replace("@scene yard", "@scene garden");
+    assert_eq!(now, expected);
+    let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
+    assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
     // A scene moved is refused: the scenes keep their order in the file.
     fs::write(dir.join("night.dlg"), DLG).unwrap();
     let moved = vec![PatchOp::move_to("/scenes/0", "/scenes/1")];

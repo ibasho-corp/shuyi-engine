@@ -343,30 +343,27 @@ fn write_dialogue<D: Directive>(
 }
 
 /// The scenes of `new` that rename one of `old`, each with the scene it
-/// renames: a scene `old` doesn't hold whose place in `new` (after the
-/// last scene before it that both hold, or first) is that of a scene of
-/// `old` that `new` doesn't hold.
+/// renames: walking both in order, a scene `old` doesn't hold renames the
+/// scene of `old` next after the last one kept or renamed, when `new`
+/// doesn't hold that one. Scenes renamed side by side pair in order.
 fn renames<'a, D>(
     old: &'a [ParsedScene<D>],
     new: &[ParsedScene<D>],
 ) -> Vec<(&'a ParsedScene<D>, String)> {
     let holds = |scenes: &[ParsedScene<D>], id: &str| scenes.iter().any(|s| s.scene.id == id);
     let mut renamed: Vec<(&ParsedScene<D>, String)> = Vec::new();
-    for (at, scene) in new.iter().enumerate() {
-        if holds(old, &scene.scene.id) {
+    // The index in `old` after the last scene kept or renamed.
+    let mut next = 0;
+    for scene in new {
+        if let Some(kept) = old.iter().position(|s| s.scene.id == scene.scene.id) {
+            next = kept + 1;
             continue;
         }
-        let kept = new[..at].iter().rev().find(|s| holds(old, &s.scene.id));
-        let slot = kept.map_or(Some(0), |kept| {
-            old.iter()
-                .position(|s| s.scene.id == kept.scene.id)
-                .map(|i| i + 1)
-        });
-        if let Some(was) = slot.and_then(|i| old.get(i))
+        if let Some(was) = old.get(next)
             && !holds(new, &was.scene.id)
-            && !renamed.iter().any(|(r, _)| r.scene.id == was.scene.id)
         {
             renamed.push((was, scene.scene.id.clone()));
+            next += 1;
         }
     }
     renamed
