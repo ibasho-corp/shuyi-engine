@@ -114,8 +114,8 @@ impl Step {
     /// which turns channels on and draws the frame again (ADR-0085). Every
     /// other step plays its input in frames, or plays nothing (an empty
     /// `keys`, a wait of 0 seconds). A tool that tells where a game is by
-    /// its frames counts these steps too (MCP's `expect`, ticket 3794): a
-    /// new step that passes no frame says so here.
+    /// its frames counts these steps too (MCP's `expect`): a new step that
+    /// passes no frame says so here.
     #[must_use]
     pub fn changes_with_no_frame(&self) -> bool {
         match self {
