@@ -185,5 +185,6 @@ Behaviour: shuyi-cli: a cancelled or stopped MCP call on Unix now ends every pro
 Book: `tools-for-agents.md` says a stopped call's outcome is unknown
 Skills: none, no schema, template, format or problem code changed
 Guides: none, no direction, module or move added
+Coordinated: 3781 (both edit docs/contract.md, other paragraphs: its Steps and `verify`, this one Tasks; whoever lands second merges main and keeps both)
 Follow-ups: none
 Nick input: none
