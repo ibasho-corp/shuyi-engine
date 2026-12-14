@@ -21,14 +21,14 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::child::{end_group, keep_tail, spawn_grouped};
+use super::child::{Grouped, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
 use crate::progress::Step;
 use crate::project::Project;
@@ -255,7 +255,7 @@ impl Forward for Failed {
 pub struct Process {
     /// What it is, for errors: `the project's own server ("…" in …)`.
     named: String,
-    child: Option<Child>,
+    child: Option<Grouped>,
     stdin: Option<Box<dyn Write + Send>>,
     lines: Receiver<String>,
     tail: Arc<Mutex<Vec<u8>>>,
@@ -342,10 +342,8 @@ impl Process {
             Ok(child) => child,
             Err(e) => return Err(format!("{named} didn't start: {e}")),
         };
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            end_group(&mut child);
+        let (Some(stdin), Some(stdout), Some(stderr)) = child.pipes() else {
+            child.end();
             return Err(format!("{named} started without its pipes"));
         };
         let (sent, lines) = channel();
@@ -389,7 +387,7 @@ impl Process {
         let status = self
             .child
             .as_mut()
-            .and_then(|child| child.wait().ok())
+            .and_then(Grouped::end)
             .and_then(|status| status.code());
         // Its stderr closes as it ends: let the copy catch up, briefly.
         if let Some(copied) = &self.copied {
@@ -537,17 +535,17 @@ impl Forward for Process {
 
 impl Drop for Process {
     /// Closes its stdin, which ends it, and makes sure it has ended, with
-    /// what it started (its group, [`end_group`]).
+    /// what it started (its process group, on Unix).
     fn drop(&mut self) {
         self.stdin = None;
         if let Some(child) = self.child.as_mut() {
             // A moment to end by itself, as a server does when its stdin
-            // closes, ending its own hosts; then it is ended.
-            let _ = self
-                .copied
-                .as_ref()
-                .map(|copied| copied.recv_timeout(Duration::from_millis(500)));
-            end_group(child);
+            // closes, ending its own hosts (each in a group of its own):
+            // waited for by its exit, not by its stderr's end. Then it is
+            // ended, with its group.
+            if !child.ended_within(Duration::from_millis(500)) {
+                child.end();
+            }
         }
     }
 }

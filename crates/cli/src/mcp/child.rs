@@ -15,7 +15,7 @@
 
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -53,46 +53,114 @@ impl<'a> Launch<'a> for Cargo {
     }
 }
 
-/// Starts `command` in a process group of its own, on Unix, so that
-/// [`end_group`] ends what it started too: a kill of the process alone
+/// A child started in a process group of its own, on Unix, so that
+/// [`Grouped::end`] ends what it started too: a kill of the process alone
 /// leaves its children running (what the game's tool program starts, a
 /// forwarded server's hosts). Elsewhere it is spawned as it is: on Windows,
 /// cargo's job object ends what `cargo run` started when cargo ends.
-pub(super) fn spawn_grouped(command: &mut Command) -> io::Result<Child> {
+///
+/// The group's id is the child's pid, which stays its own until it is
+/// waited for, even once it has ended. So the group is signalled only
+/// before then, and every wait goes through here: one waited for may have
+/// left its number to another process.
+pub(super) struct Grouped {
+    child: Child,
+    /// Whether it was waited for: its group is never signalled again.
+    waited: bool,
+    /// Its exit status, once waited for, if it could be read.
+    status: Option<ExitStatus>,
+}
+
+/// `command` started in a [`Grouped`].
+pub(super) fn spawn_grouped(command: &mut Command) -> io::Result<Grouped> {
     #[cfg(unix)]
     {
         use std::os::unix::process::CommandExt as _;
         // The group's id is the child's own pid.
         command.process_group(0);
     }
-    command.spawn()
+    Ok(Grouped {
+        child: command.spawn()?,
+        waited: false,
+        status: None,
+    })
 }
 
-/// Ends `child`, started by [`spawn_grouped`], and every process of its
-/// group still running (on Unix), then waits for it. The group is killed
-/// by `kill`, the command, as only the platform crates hold `unsafe`
-/// (ADR-0021 §6): no new dependency.
-///
-/// Only while `child` runs, so its pid, the group's id, is still its own
-/// (once it ends, it keeps it until it is waited for). One that ended and
-/// was waited for may have left its number to another process, and its
-/// group is left alone: `cargo run` ends after its program, and a
-/// forwarded server that ends by itself ends its hosts first.
-pub(super) fn end_group(child: &mut Child) {
-    #[cfg(unix)]
-    {
-        if matches!(child.try_wait(), Ok(None)) {
-            let group = format!("-{}", child.id());
-            let _ = Command::new("kill")
-                .args(["-s", "KILL", "--", &group])
-                .stdin(Stdio::null())
-                .stdout(Stdio::null())
-                .stderr(Stdio::null())
-                .status();
+impl Grouped {
+    /// Its process id, the group's.
+    #[cfg(test)]
+    pub(super) fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Its stdin, stdout and stderr, each once.
+    pub(super) fn pipes(
+        &mut self,
+    ) -> (Option<ChildStdin>, Option<ChildStdout>, Option<ChildStderr>) {
+        let child = &mut self.child;
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    }
+
+    /// Whether it ended by itself within `wait`, looked at every 20
+    /// milliseconds. Its group is then left alone: what it started is its
+    /// own to end.
+    pub(super) fn ended_within(&mut self, wait: Duration) -> bool {
+        let until = Instant::now() + wait;
+        loop {
+            if self.waited {
+                return true;
+            }
+            if let Ok(Some(status)) = self.child.try_wait() {
+                (self.waited, self.status) = (true, Some(status));
+                return true;
+            }
+            if Instant::now() >= until {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(20));
         }
     }
-    let _ = child.kill();
-    let _ = child.wait();
+
+    /// Ends it, and every process of its group (on Unix) if it wasn't
+    /// waited for yet, then waits for it: its exit status, none if it was
+    /// killed or couldn't be read.
+    pub(super) fn end(&mut self) -> Option<ExitStatus> {
+        if self.waited {
+            return self.status;
+        }
+        #[cfg(unix)]
+        kill_group(self.child.id());
+        let _ = self.child.kill();
+        (self.waited, self.status) = (true, self.child.wait().ok());
+        self.status
+    }
+}
+
+/// Sends `SIGKILL` to the process group `group` with `kill`, the command,
+/// as only the platform crates hold `unsafe` (ADR-0021 §6): with no new
+/// dependency, and `sh`'s own `kill` where there is no `kill` program. A
+/// group with no process left is no error; a `kill` that can't run says so
+/// on stderr.
+#[cfg(unix)]
+fn kill_group(group: u32) {
+    let target = format!("-{group}");
+    let quiet = |command: &mut Command| {
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+    };
+    let ran = quiet(Command::new("kill").args(["-s", "KILL", "--", &target]));
+    let ran = match ran {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            quiet(Command::new("sh").args(["-c", "kill -s KILL -- \"$0\"", &target]))
+        }
+        ran => ran,
+    };
+    if let Err(e) = ran {
+        eprintln!("mcp: could not end process group {group}, so what it started may run on: {e}");
+    }
 }
 
 /// Cargo's arguments that run `program` as `shuyi mcp-host`, its build's
@@ -220,7 +288,7 @@ fn reply_of(reply: &str) -> Result<Reply, String> {
 
 /// A running game tool program.
 struct Program {
-    child: Child,
+    child: Grouped,
     stdin: Option<ChildStdin>,
     /// The replies on its stdout, as [`read_replies`] reads them.
     replies: Receiver<String>,
@@ -233,7 +301,7 @@ struct Program {
 
 impl Program {
     /// `command` started as a host, in a group of its own
-    /// ([`spawn_grouped`]), with pipes to its stdin, stdout and stderr, and
+    /// ([`Grouped`]), with pipes to its stdin, stdout and stderr, and
     /// a thread reading each of the two.
     fn start(command: &mut Command) -> Result<Self, (Code, String)> {
         let mut child = spawn_grouped(
@@ -243,10 +311,8 @@ impl Program {
                 .stderr(Stdio::piped()),
         )
         .map_err(|e| (codes::TOOLCHAIN, format!("cannot run cargo: {e}")))?;
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            end_group(&mut child);
+        let (Some(stdin), Some(stdout), Some(stderr)) = child.pipes() else {
+            child.end();
             return Err((
                 codes::TOOLCHAIN,
                 "cargo started without its pipes".to_owned(),
@@ -274,10 +340,10 @@ impl Program {
     }
 
     /// Why it answered nothing: it stopped, with its exit code and the
-    /// last of its output.
+    /// last of its output. It is ended, with what it started that runs on.
     fn stopped(&mut self) -> String {
         self.stdin = None;
-        let status = self.child.wait().ok().and_then(|status| status.code());
+        let status = self.child.end().and_then(|status| status.code());
         // Its stderr closes as it ends: let the copy catch up, briefly.
         let _ = self.copied.recv_timeout(Duration::from_secs(1));
         let tail = self
@@ -336,11 +402,11 @@ impl Link for Program {
 
 impl Drop for Program {
     /// Closes its stdin and ends it, with what it started (its group,
-    /// [`end_group`]): nothing it would still say is wanted, and a tool
+    /// [`Grouped::end`]): nothing it would still say is wanted, and a tool
     /// cancelled writes nothing more.
     fn drop(&mut self) {
         self.stdin = None;
-        end_group(&mut self.child);
+        self.child.end();
     }
 }
 

@@ -239,33 +239,90 @@ fn appears(path: &Path, seconds: u64) -> bool {
 /// `sh` running `script`, through [`spawn_grouped`], once its child has
 /// had a moment to start.
 #[cfg(unix)]
-fn grouped_sh(script: &str) -> Child {
+fn grouped_sh(script: &str) -> Grouped {
     let child = spawn_grouped(Command::new("sh").args(["-c", script])).unwrap();
     std::thread::sleep(Duration::from_millis(300));
     child
+}
+
+/// Whether the process `pid` (written in the file `pid`) still runs after
+/// `seconds`, looked at every 50 milliseconds; ended with `kill` if so.
+#[cfg(unix)]
+fn survives(pid: &Path, seconds: u64) -> bool {
+    let pid = fs::read_to_string(pid).unwrap().trim().to_owned();
+    let runs = || {
+        Command::new("kill")
+            .args(["-0", &pid])
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    let until = Instant::now() + Duration::from_secs(seconds);
+    while Instant::now() < until {
+        if !runs() {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let _ = Command::new("kill").args(["-s", "KILL", &pid]).status();
+    true
+}
+
+/// A script whose child writes `file` after a second, its pid in `pid`;
+/// then `then`.
+#[cfg(unix)]
+fn writes_later(file: &Path, pid: &Path, then: &str) -> String {
+    format!(
+        "(sleep 1; touch '{}') & echo $! > '{}'; {then}",
+        file.display(),
+        pid.display()
+    )
 }
 
 #[cfg(unix)]
 #[test]
 fn ending_a_group_ends_what_its_process_started() {
     let dir = folder("group");
-    let file = dir.join("written");
-    let script = format!("(sleep 1; touch '{}') & wait", file.display());
-    // A kill of the process alone leaves its child to write: what
-    // ticket 3795 fixed.
+    let (file, pid) = (dir.join("written"), dir.join("pid"));
+    let script = writes_later(&file, &pid, "wait");
+    // A kill of the process alone leaves its child to write.
     let mut alone = grouped_sh(&script);
-    let _ = alone.kill();
-    let _ = alone.wait();
+    let _ = alone.child.kill();
+    let _ = alone.child.wait();
     assert!(appears(&file, 5), "the setup's child never wrote");
     fs::remove_file(&file).unwrap();
-    // Its group ended, nothing is written.
+    // Its group ended, its child has ended and wrote nothing.
     let mut grouped = grouped_sh(&script);
-    end_group(&mut grouped);
+    grouped.end();
+    assert!(!survives(&pid, 2), "a process of the group runs on");
     assert!(
-        !appears(&file, 3),
+        !appears(&file, 2),
         "a process of the group wrote after its end"
     );
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_group_whose_first_process_ended_is_ended_too() {
+    let dir = folder("leader");
+    let (file, pid) = (dir.join("written"), dir.join("pid"));
+    // It exits at once, its child still running.
+    let mut grouped = grouped_sh(&writes_later(&file, &pid, "exit 0"));
+    assert_eq!(grouped.end().and_then(|status| status.code()), Some(0));
+    assert!(!survives(&pid, 2), "its child runs on");
+    assert!(!appears(&file, 2), "its child wrote after the end");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_group_waited_for_is_never_signalled_again() {
+    let mut grouped = grouped_sh("exit 3");
+    assert!(grouped.ended_within(Duration::from_secs(5)));
+    // Its number may be another's now: only the status kept is said.
+    assert_eq!(grouped.end().and_then(|status| status.code()), Some(3));
+    assert_eq!(grouped.end().and_then(|status| status.code()), Some(3));
 }
 
 #[test]
@@ -330,13 +387,14 @@ fn answer_line(op: Op) -> String {
 fn a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started() {
     let dir = folder("stop");
     fs::write(dir.join("shuyi.ron"), r#"(game: (package: "fake"))"#).unwrap();
-    let file = dir.join("written");
+    let (file, pid) = (dir.join("written"), dir.join("pid"));
     // It answers `start` and `stop`, then runs on whatever its stdin
     // says; its child writes after a delay.
     let script = format!(
-        "(sleep 2; touch '{}') &\nread -r line; printf '%s\\n' {}\nread -r line; printf '%s\\n' {}\n\
-         while :; do sleep 1; done\n",
+        "(sleep 2; touch '{}') & echo $! > '{}'\nread -r line; printf '%s\\n' {}\n\
+         read -r line; printf '%s\\n' {}\nwhile :; do sleep 1; done\n",
         file.display(),
+        pid.display(),
         answer_line(Op::Start),
         answer_line(Op::Stop),
     );
@@ -356,7 +414,8 @@ fn a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started() {
         let stopped = call(&mut server, "stop");
         assert_eq!(stopped["ok"], true, "{stopped}");
         assert!(!server.has_game());
-        assert!(!appears(&file, 3), "the stopped host's child wrote");
+        assert!(!survives(&pid, 1), "the stopped host's child runs on");
+        assert!(!appears(&file, 2), "the stopped host's child wrote");
     }
     fs::remove_dir_all(&dir).unwrap();
 }
