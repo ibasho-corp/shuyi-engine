@@ -1023,3 +1023,28 @@ fn a_raw_named_struct_key_is_its_own_key_beside_a_string() {
     assert_eq!(read("{Wall: 1, \" r#Wall\": 2}", "/ r#Wall"), Some("2"));
     assert_eq!(read("{Wall: 1}", "/ r#Wall"), None);
 }
+
+#[test]
+fn a_unicode_field_is_added_plainly_and_a_name_ron_refuses_is_none() {
+    let applied = undoes("(a: 1)", &[Edit::add(at("/café"), "2")]);
+    assert_eq!(applied.text, "(a: 1, café: 2)");
+    assert_eq!(read(&applied.text, "/café"), Some("2"));
+    let applied = undoes("(café: 1, a: 2)", &[Edit::remove(at("/café"))]);
+    assert_eq!(applied.text, "(a: 2)");
+    // A word map key with Unicode letters is added as a word beside words.
+    let applied = undoes("{Wall: 1}", &[Edit::add(at("/Mur_é"), "2")]);
+    assert_eq!(applied.text, "{Wall: 1, Mur_é: 2}");
+    for name in ["café", "日本", "_ß1", "a", "true", "Some"] {
+        assert!(super::is_name(name), "{name}");
+    }
+    for name in [
+        "a.b", "foo-bar", "1a", "", " a", "a b", "r#a", "a: 0, b", "a: 0)//",
+    ] {
+        assert!(!super::is_name(name), "{name:?}");
+    }
+    let refused = one("(a: 1)", Edit::add(at("/foo-bar"), "2"));
+    assert!(
+        matches!(&refused, Err(EditError::AtEdit { error, .. }) if matches!(**error, EditError::WrongKind { .. })),
+        "{refused:?}"
+    );
+}

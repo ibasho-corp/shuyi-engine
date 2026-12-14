@@ -524,3 +524,243 @@ fn an_edit_finds_a_field_written_raw() {
         "(r#steps: [])"
     );
 }
+
+#[test]
+fn a_name_is_read_whole_in_every_place_ascii_or_unicode() {
+    for name in ["cafe", "café", "日本", "Жук_2", "_ß"] {
+        let field = format!("({name}: 1)");
+        ron_reads(&field);
+        let root = parse(&field).unwrap();
+        assert_eq!(&field[root.field(name).unwrap().span()], "1", "{field}");
+        assert_eq!(&field[root.items()[0].key().unwrap()], name);
+        let named = format!("{name}(a: [{name}, {name}(1)])");
+        ron_reads(&named);
+        let root = parse(&named).unwrap();
+        assert_eq!(&named[root.container().unwrap().name().unwrap()], name);
+        let list = root.field("a").unwrap();
+        assert_eq!(&named[list.items()[0].span()], name);
+        let variant = list.items()[1].value().container().unwrap();
+        assert_eq!(&named[variant.name().unwrap()], name);
+        let map = format!("{{{name}: 1}}");
+        ron_reads(&map);
+        let root = parse(&map).unwrap();
+        assert_eq!(&map[root.items()[0].key().unwrap()], name);
+    }
+    // A name stops at its last character, never inside one.
+    let text = "(é: 1, ab日: (日: 2))";
+    assert!(parse(text).unwrap().at(&["ab日", "日"]).is_some());
+}
+
+/// A value of each shape `serde` hands a serializer, with names of its
+/// own: `ron::Value` drops struct and variant names.
+#[derive(Debug, Clone)]
+enum Shape {
+    Int(i64),
+    Float(f64),
+    Bool(bool),
+    Str(String),
+    Char(char),
+    Bytes(Vec<u8>),
+    Opt(Option<Box<Shape>>),
+    Unit,
+    Seq(Vec<Shape>),
+    Tuple(Vec<Shape>),
+    Map(Vec<(Shape, Shape)>),
+    UnitStruct(&'static str),
+    Newtype(&'static str, Box<Shape>),
+    TupleStruct(&'static str, Vec<Shape>),
+    Struct(&'static str, Vec<(&'static str, Shape)>),
+    UnitVariant(&'static str),
+    NewtypeVariant(&'static str, Box<Shape>),
+    TupleVariant(&'static str, Vec<Shape>),
+    StructVariant(&'static str, Vec<(&'static str, Shape)>),
+}
+
+impl serde::Serialize for Shape {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::{
+            SerializeStruct, SerializeStructVariant, SerializeTuple, SerializeTupleStruct,
+            SerializeTupleVariant,
+        };
+        match self {
+            Self::Int(n) => s.serialize_i64(*n),
+            Self::Float(x) => s.serialize_f64(*x),
+            Self::Bool(b) => s.serialize_bool(*b),
+            Self::Str(t) => s.serialize_str(t),
+            Self::Char(c) => s.serialize_char(*c),
+            Self::Bytes(b) => s.serialize_bytes(b),
+            Self::Opt(None) => s.serialize_none(),
+            Self::Opt(Some(v)) => s.serialize_some(v),
+            Self::Unit => s.serialize_unit(),
+            Self::Seq(vs) => s.collect_seq(vs),
+            Self::Tuple(vs) => {
+                let mut t = s.serialize_tuple(vs.len())?;
+                for v in vs {
+                    t.serialize_element(v)?;
+                }
+                t.end()
+            }
+            Self::Map(es) => s.collect_map(es.iter().map(|(k, v)| (k, v))),
+            Self::UnitStruct(n) => s.serialize_unit_struct(n),
+            Self::Newtype(n, v) => s.serialize_newtype_struct(n, v),
+            Self::TupleStruct(n, vs) => {
+                let mut t = s.serialize_tuple_struct(n, vs.len())?;
+                for v in vs {
+                    t.serialize_field(v)?;
+                }
+                t.end()
+            }
+            Self::Struct(n, fs) => {
+                let mut t = s.serialize_struct(n, fs.len())?;
+                for (k, v) in fs {
+                    t.serialize_field(k, v)?;
+                }
+                t.end()
+            }
+            Self::UnitVariant(n) => s.serialize_unit_variant("E", 0, n),
+            Self::NewtypeVariant(n, v) => s.serialize_newtype_variant("E", 0, n, v),
+            Self::TupleVariant(n, vs) => {
+                let mut t = s.serialize_tuple_variant("E", 0, n, vs.len())?;
+                for v in vs {
+                    t.serialize_field(v)?;
+                }
+                t.end()
+            }
+            Self::StructVariant(n, fs) => {
+                let mut t = s.serialize_struct_variant("E", 0, n, fs.len())?;
+                for (k, v) in fs {
+                    t.serialize_field(k, v)?;
+                }
+                t.end()
+            }
+        }
+    }
+}
+
+/// A name as Rust allows one, ASCII or not, made `'static` for `serde`.
+fn names() -> impl Strategy<Value = &'static str> {
+    "[A-Za-z_éñ日Жß][A-Za-z0-9_éñ日Жß]{0,5}".prop_map(|n| &*Box::leak(n.into_boxed_str()))
+}
+
+/// Fields with names apart, so each is found by its own.
+fn fields(
+    inner: impl Strategy<Value = Shape>,
+) -> impl Strategy<Value = Vec<(&'static str, Shape)>> {
+    prop::collection::vec((names(), inner), 0..4).prop_map(|mut fs| {
+        let mut seen = Vec::new();
+        fs.retain(|(n, _)| {
+            let new = !seen.contains(n);
+            seen.push(*n);
+            new
+        });
+        fs
+    })
+}
+
+fn shapes() -> impl Strategy<Value = Shape> {
+    let leaf = prop_oneof![
+        any::<i64>().prop_map(Shape::Int),
+        (-1000i32..1000).prop_map(|n| Shape::Float(f64::from(n) / 8.0)),
+        any::<bool>().prop_map(Shape::Bool),
+        any::<String>().prop_map(Shape::Str),
+        any::<char>().prop_map(Shape::Char),
+        prop::collection::vec(any::<u8>(), 0..4).prop_map(Shape::Bytes),
+        Just(Shape::Opt(None)),
+        Just(Shape::Unit),
+        names().prop_map(Shape::UnitStruct),
+        names().prop_map(Shape::UnitVariant),
+    ];
+    leaf.prop_recursive(4, 32, 4, |inner| {
+        let list = || prop::collection::vec(inner.clone(), 0..4);
+        prop_oneof![
+            inner.clone().prop_map(|v| Shape::Opt(Some(Box::new(v)))),
+            list().prop_map(Shape::Seq),
+            list().prop_map(Shape::Tuple),
+            prop::collection::vec((inner.clone(), inner.clone()), 0..3).prop_map(Shape::Map),
+            (names(), inner.clone()).prop_map(|(n, v)| Shape::Newtype(n, Box::new(v))),
+            (names(), list()).prop_map(|(n, vs)| Shape::TupleStruct(n, vs)),
+            (names(), fields(inner.clone())).prop_map(|(n, fs)| Shape::Struct(n, fs)),
+            (names(), inner.clone()).prop_map(|(n, v)| Shape::NewtypeVariant(n, Box::new(v))),
+            (names(), list()).prop_map(|(n, vs)| Shape::TupleVariant(n, vs)),
+            (names(), fields(inner.clone())).prop_map(|(n, fs)| Shape::StructVariant(n, fs)),
+        ]
+    })
+}
+
+/// Whether `node`, read from `text`, holds `shape`'s items: each struct's
+/// fields found by their names, each list's items in their order, each
+/// map's keys read again from their own text.
+fn holds(text: &str, node: &Node, shape: &Shape) -> Result<(), String> {
+    let at = || format!("{shape:?} at {:?}", &text[node.span()]);
+    let items = |vs: &[Shape]| {
+        let found = node.items();
+        if found.len() != vs.len() {
+            return Err(format!("{} items, not {}: {}", found.len(), vs.len(), at()));
+        }
+        found
+            .iter()
+            .zip(vs)
+            .try_for_each(|(i, v)| holds(text, i.value(), v))
+    };
+    match shape {
+        Shape::Opt(Some(v)) | Shape::Newtype(_, v) | Shape::NewtypeVariant(_, v) => {
+            items(core::slice::from_ref(&**v))
+        }
+        Shape::Seq(vs)
+        | Shape::Tuple(vs)
+        | Shape::TupleStruct(_, vs)
+        | Shape::TupleVariant(_, vs) => items(vs),
+        Shape::Struct(_, fs) | Shape::StructVariant(_, fs) => {
+            if node.items().len() != fs.len() {
+                return Err(format!(
+                    "{} fields, not {}: {}",
+                    node.items().len(),
+                    fs.len(),
+                    at()
+                ));
+            }
+            fs.iter().try_for_each(|(name, v)| {
+                let field = node
+                    .field(name)
+                    .ok_or_else(|| format!("no field `{name}`: {}", at()))?;
+                holds(text, field, v)
+            })
+        }
+        Shape::Map(es) => {
+            if node.items().len() != es.len() {
+                return Err(format!(
+                    "{} entries, not {}: {}",
+                    node.items().len(),
+                    es.len(),
+                    at()
+                ));
+            }
+            node.items().iter().zip(es).try_for_each(|(item, (k, v))| {
+                let key = &text[item.key().ok_or_else(at)?];
+                let key_node = parse(key).map_err(|e| format!("key {key:?}: {e:?}"))?;
+                holds(key, &key_node, k)?;
+                holds(text, item.value(), v)
+            })
+        }
+        _ => Ok(()),
+    }
+}
+
+proptest! {
+    // The guard of ticket 3821: whatever `ron` writes and reads back, this
+    // reader reads, every struct's fields found by name.
+    #[test]
+    fn every_text_ron_writes_is_read_with_its_names(shape in shapes(), struct_names in any::<bool>()) {
+        let config = crate::ron::pretty_config().struct_names(struct_names);
+        let Ok(text) = crate::ron::to_string_pretty(&shape, config) else {
+            return Ok(());
+        };
+        // Only valid RON is checked: a text `ron` itself doesn't read back
+        // isn't one it writes for a game.
+        if ::ron::from_str::<serde::de::IgnoredAny>(&text).is_err() {
+            return Ok(());
+        }
+        let root = parse(&text).map_err(|e| TestCaseError::fail(format!("{text}\n{e:?}")))?;
+        holds(&text, &root, &shape).map_err(|e| TestCaseError::fail(format!("{text}\n{e}")))?;
+    }
+}
