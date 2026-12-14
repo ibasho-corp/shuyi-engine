@@ -158,7 +158,7 @@ and *skipped*; `git log --grep=skipped`).
 - The check after the merge (a run on `main` with `crew-status`
   succeeded, and a `shuyi-engine` status on Shuyi Crew's pinned commit)
   is read-only and reported on the PR.
-- Coordinated: 3787 (#928 moves main.rs's usage text to usage.rs; this
+- Coordinated: 3787 (#928 moves main.rs's usage text to `crates/xtask/src/usage.txt`; this
   ticket's sentence, with no ticket tail, goes in whichever file holds
   it when the second of the two lands).
 - Coordinated: 3952 (#930 changes other lines of `ci.yml`; the second
