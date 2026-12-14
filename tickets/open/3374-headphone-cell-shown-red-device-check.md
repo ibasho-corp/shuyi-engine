@@ -130,7 +130,7 @@ None.
     effect `Start(1, "loop", 1.0)` and `Stop(1)` 50 ms later, then
     `Music` alternating `music_a` and `music_b` eight times 200 ms apart
     (seven changes), a `Tick` each 100 ms to 8 s. It writes `device-check.jsonl`
-    with the probe's `firsts`, `output` and `state` lines and the
+    with the probe's `firsts`, `output`, `state` and `step` lines and the
     recording's onsets. It refuses a virtual output, naming it: the
     default endpoint's friendly name holding `Scream`, `Shuyi Loopback`
     or `null` (any case).
@@ -145,7 +145,14 @@ None.
     no more than a frame (`rate_hold_ms` plus `open_hold_ms` at most 17,
     3370's criterion); the first sound from the open within a limit set
     a quarter past 3369's cold median after its fix (1,621 ms, so 2,030
-    ms); the stopped loop not heard after the first callback; the last
+    ms); the music's clock not ahead of what was heard, 3369's *Clock
+    ahead of heard* (the most a `step` line's `secs`, `music_playing`'s,
+    exceeds the time since the recording's first onset), within a limit
+    set a quarter past the worst 3369 measured after its fix (11 ms, so
+    14 ms). That one catches 3369's bug, whose clock ran 701 to 780 ms
+    ahead cold (`tickets/done/3369-first-sound-late-after-a-quiet-spell.md`,
+    the table), where the first sound alone (1,681 ms before the fix)
+    passes its limit. The stopped loop not heard after the first callback; the last
     track heard and the six before it not; `kept_most` reported. It
     prints one line to paste in a PR, with the machine's device name,
     and exits 1 on a failure.
@@ -217,7 +224,8 @@ into a new ticket.
 - [ ] The gate fails a device cell with no `shown_red`, by test.
 - [ ] `device_move_ms`'s comment names measured times.
 - [ ] `cargo xtask sound-parity device-check` passes and fails each check
-  from canned recordings, by test, and refuses a virtual device.
+  from canned recordings, by test (the clock check failing on a clock
+  701 ms ahead, as 3369's before its fix), and refuses a virtual device.
 - [ ] The check was run on a real Windows output after a quiet minute,
   and its line is in the completion notes.
 - [ ] The README says when to run it and how, with a PowerShell block.

@@ -29,10 +29,14 @@ each command. Nothing feeds the calls that run unattended. On
 2026-12-14, `grep -rn "cargo xtask"` found about 95 calls outside
 comments:
 
-- 77 lines in `.github/workflows/*.yml`, one of them in a `shell: pwsh`
-  step (`sound-parity.yml:261`–`264`, `cargo xtask sound-parity corpus`),
-  and several workflows set `defaults: run: shell: bash`
-  (`binaries.yml:125`, `ci.yml:946`, `ci.yml:1372`, …);
+- 77 lines in `.github/workflows/*.yml`. Several jobs set `defaults:
+  run: shell: bash` (`binaries.yml:125`, `ci.yml:946`, `ci.yml:1372`,
+  `sound-parity.yml:242`, …), and none of the calls runs in PowerShell:
+  in `sound-parity.yml` the `shell: pwsh` step (`:260`–`:262`) runs
+  `install-endpoint.ps1`, and the next step's `cargo xtask sound-parity
+  corpus` (`:263`–`:264`) runs in the job's default, bash. Two calls are
+  wrapped, `env -u KEY cargo xtask adrs --write` and `… roadmap`
+  (`adr-index.yml:140`–`141`);
 - the git hooks: `scripts/git-hooks/pre-push:57`, `:62`, `:70`, and
   `post-commit:19`;
 - `scripts/flaky-failures.sh:19` and `.devcontainer/book/pad.sh:26`;
@@ -96,9 +100,10 @@ None.
     (`hooks.<event>[].hooks[].command`), `.codex/config.toml`
     (`[[hooks.<event>]]` then `[[hooks.<event>.hooks]]`, its `command`)
     and `.cursor/hooks.json` (`hooks.<event>[].command`), read as bash.
-    On 2026-12-14 no `.ps1` under `scripts/` calls xtask, so the
-    PowerShell path is held by the `sound-parity.yml` step and the
-    finder's fixtures;
+    On 2026-12-14 no `.ps1` under `scripts/` and no PowerShell step of
+    a workflow calls xtask, so the PowerShell path is held by the
+    finder's fixtures alone: a `shell: pwsh` step, and a step with no
+    `shell:` in a Windows job with no default;
   - **how:** each text is split with the guard's reader
     (`shuyi_guard::bash::split` or `powershell::split`), so a call in a
     comment, an `echo` string or a here-doc body is not a call, and one
@@ -106,7 +111,14 @@ None.
     lines too, is first replaced by the word `GHA_EXPR` (a scan from
     each `${{` to the next `}}`, no regex), as GitHub substitutes it
     before the shell runs. A simple command whose words start `cargo
-    xtask` is a call, and the words after them its arguments;
+    xtask` is a call, and the words after them its arguments. A command
+    run through `env` is read past it first: `env`'s options (`-u NAME`,
+    `-i`, `--`) and its `NAME=value` words are dropped, so `env -u KEY
+    cargo xtask roadmap` is a call. Any other simple command but `echo`
+    that holds the words `cargo xtask` after its first word (`time cargo
+    xtask …`, `xargs cargo xtask …`) fails the test, naming the file and
+    the command, so a new wrapper is taught to the finder rather than
+    missed;
   - **a word only known when it runs** (`"$TARGET"`, `$wip`): right
     after a flag that takes a value, as `usage`'s own `flags(entry)`
     says (made `pub(crate)` for the test), it is checked as the
@@ -203,8 +215,9 @@ check from its title.
    `GHA_EXPR` substitution, the guard's split, the `cargo xtask` match
    and the placeholder rule, and the test over the repository's root.
    Unit tests of the finder over small fixtures: a call in a comment,
-   in an `echo` string, in a here-doc, in `$(…)`, in a `pwsh` step, and
-   with a variable after a value flag.
+   in an `echo` string, in a here-doc, in `$(…)`, in a `pwsh` step, in a
+   Windows job's step with no `shell:`, after `env -u KEY`, after
+   another wrapper (fails), and with a variable after a value flag.
 2. Run it; fix each refused call; list them in the notes.
 3. `crates/guard`: the place tracker out of `Walk`; `located`,
    `Located`; their tests in `crates/guard/tests/rules.rs` (`cd x &&`,
@@ -224,7 +237,9 @@ check from its title.
       them is changed to an unknown flag (checked once by hand, said in
       the notes).
 - [ ] A call in a comment, an `echo` string or a here-doc body is not
-      checked; one inside `$(…)` and one in a `pwsh` step are.
+      checked; one inside `$(…)`, one in a `pwsh` step and one after
+      `env -u KEY` are, and the two `env -u KEY cargo xtask` calls of
+      `adr-index.yml` are among the repository's calls checked.
 - [ ] Every call the test refused on the day is fixed, and each is
       named in the notes.
 - [ ] `crates/xtask/src/pr_title.rs` has no tokenizer and no directory

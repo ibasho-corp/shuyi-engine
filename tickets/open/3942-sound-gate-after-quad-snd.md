@@ -122,7 +122,12 @@ None.
   workload), written in the probe, using no engine crate, so no sound
   ticket changes what it measures. It says `"playing"` and `"played"`
   around the work as `perf` does, so `capture.py` measures its `cpu_ms`
-  with the same `usage` and `chrome_cpu_ms`. A test pins the workload's
+  on Windows, macOS and the browser with the same `usage` and
+  `chrome_cpu_ms`. On Linux `Native.play_once` reads no CPU around those
+  events: the probe measures it itself (`perf`'s `cpu_ns()` before and
+  after, and `measure("cpu_ms", …)`, `sound_probe.rs` about lines
+  595–606), so `reference` does the same around its work, and its Linux
+  rows have a `cpu_ms`. A test pins the workload's
   result (a hash of its last buffer), so a change to it fails, and its
   doc comment says that changing it means calibrating `own` again.
   `write_perf` (`capture.py`, about line 942) runs one reference run in
@@ -319,6 +324,9 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 - [ ] `own:cpu_ms` is a ratio to the same job's `reference` runs, and each
       `cpu_ms` row's comment compares the spread across jobs of the ratio
       and of the absolute median.
+- [ ] The probe's `reference` mode says a `cpu_ms` metric of its own
+      where `cpu_ns()` reads one (Linux), and `capture_test.py` shows a
+      native `reference` row of `perf.jsonl` holding it.
 - [ ] A test pins the reference workload's result; a test: `own:cpu_ms`
       fails on a `perf.jsonl` with no `reference` side, and on one whose
       in-house runs doubled against an unchanged reference, and passes when

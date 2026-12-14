@@ -100,8 +100,8 @@ None.
   input stays on the copy the script already keeps, fd 3, for the
   binary alone) and its output in `target/guard/build.$$.log`, never a
   fixed name under `$TEMP`, which parallel sessions share. On success
-  the install above and a `touch` of `good/stamp`, then the new binary
-  answers. The build and the run share the watchdog's one limit (240 s
+  the install above, then the new binary answers. `good/stamp` is
+  touched only once `current` names the new copy (*Installing*). The build and the run share the watchdog's one limit (240 s
   in all), so the harness's 300 s is never reached; a first build that
   runs out gets today's 124 message.
 - **A build that fails:** the script prints the log's last 20 lines,
@@ -113,9 +113,14 @@ None.
   not touched, so each call tries the build again until it passes.
 - **Installing:** the suffix is `.exe` when the build left
   `target/guard/debug/shuyi-guard.exe`, none otherwise. `current` is
-  written as `current.$$`, then `mv`; a failed `mv` (another hook
-  holding `current` open on Windows) is ignored, as the old `current`
-  still names a good binary. The newest two copies are found with
+  written as `current.$$`, then `mv`. Only when the `mv` succeeds is
+  `good/stamp` touched. A failed `mv` (another hook holding `current`
+  open on Windows) leaves the stamp alone: this call answers with the
+  new copy it built, the old `current` still names a good binary, and
+  the next call sees a source newer than the stamp, so it builds (cargo
+  finds nothing to do) and tries the install again. A stamp touched
+  over a failed install would let later calls run the old guard's rules
+  with no rebuild. The newest two copies are found with
   `ls -t` (the slow path only), and `rm -f` errors are ignored.
 - **The fast path runs no cargo:** a fresh install answers with only
   `sh`'s own tests, `read` of `good/current`, and the binary.
@@ -180,6 +185,8 @@ None.
       `echo hi`, and cargo is never called.
 - [ ] After a source file is touched, the next call rebuilds and
       installs a new copy, and `good/current` names it.
+- [ ] When the install can't replace `good/current`, `good/stamp` is not
+      touched, and the next call builds and installs again.
 - [ ] With a source that doesn't compile and a good binary installed,
       the call is answered by the good binary (2 for `git stash drop`),
       and stderr says it is the last good build.
@@ -200,7 +207,8 @@ None.
 ## Tests required
 
 - Integration (`crates/guard/tests/hook.rs`): the fast path without
-  cargo; a rebuild after a touch; the fallback to the last good build;
+  cargo; a rebuild after a touch; a failed install that leaves the
+  stamp alone; the fallback to the last good build;
   the refusal with none; two hooks at once; the source list against the
   dep-info. The existing tests (`a_missing_guard_blocks_the_call`,
   `a_guard_that_fails_to_build_blocks_the_call`, the watchdog's) keep

@@ -142,10 +142,12 @@ the engine's own, and the game keeps porting.
   one place. The engine's `next-id` stays in xtask, and 3973 moves it
   and the reservation guard onto Shuyi Crew's `id`. The game's half
   (taking Shuyi Crew's `id` instead of a port) is game#1423's to
-  settle. **Either order with 3973:** if 3973 is done, the engine's
-  reservation hook is its call of `shuyi-crew id check`, and
+  settle. **Either order with 3973's follow-up** (3973 keeps
+  `tickets/reserved.rs` as the guard while old branches still reserve,
+  and files the follow-up that removes it): if that follow-up is done,
+  the engine's reservation hook is its call of `shuyi-crew id check`, and
   `tickets/reserved.rs` is gone; if not, the hook is
-  `tickets/reserved.rs`, and 3973 replaces the hook's body.
+  `tickets/reserved.rs`, and the follow-up replaces the hook's body.
 - xtask's light build and its one git runner: 3963's. **Either order
   with 3963:** if 3963 is done, its one git runner and `changed` sit in
   `crates/xtask/src/git.rs` and `refs` in `crates/xtask/src/refs.rs`:

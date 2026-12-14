@@ -74,7 +74,8 @@ outside code spans:
   repository.
 
 3532 is the one false positive. The rule accepts it: a reworded or
-backticked phrase passes, and so does a criterion that names a ticket.
+backticked phrase passes, and so does a criterion that names an open
+ticket.
 
 ## Nick input
 
@@ -98,16 +99,27 @@ checked them read-only.
 - **If it didn't work**, find the cause in that run's log and fix it in
   this PR. The job stays: 3772 decided it, Shuyi Crew's crew#0006 relies
   on it as a record, and 3775 moves it to a version. Neither this ticket
-  nor its PR removes it. There is one exception: a token that `gh api`
+  nor its PR removes it. A fix in `ci.yml` can't be seen working before
+  this PR merges (only a run on `main` sets the status), so the
+  criterion then stays unticked as `(not done: moved to NNNN)`, where
+  NNNN is a ticket you write that checks the status on the first `main`
+  run after the fix: the rule this ticket adds, kept by its own PR.
+  There is one exception to fixing it here: a token that `gh api`
   refuses (401, 403 or 404) is Nick's setup. In that case the completion
   notes and the PR body give him #917's setup steps again. The
-  criterion stays unticked as `(not done: moved to NNNN)`, where NNNN is
-  a ticket you write that checks the status once he has done them.
+  criterion stays unticked the same way, NNNN checking the status once
+  he has done them.
 - **The guard** goes in the ticket lint. For the ticket a PR moves to
   `done/`, it fails a **ticked** criterion that meets both of these:
   - its words outside code spans (`Criterion::plain`) hold one of
     `POST_MERGE_PHRASES`;
-  - it names no ticket (`names_a_ticket`).
+  - it names no ticket that can still make the check: an open engine
+    ticket other than the one moved to `done/`, or a `game#NNNN` or
+    `crew#NNNN` one. A done ticket can't check after this merge, so
+    `by 3905` passes only while 3905 is open. That the named ticket
+    really owns the check is the writer's word, as it is for
+    `moved to NNNN`: its criteria should say it, which `write-ticket`'s
+    sentence below asks.
 
   A PR can't verify such a criterion. The error says how to fix it:
   - word it as what the PR itself checks;
@@ -153,9 +165,11 @@ checked them read-only.
    3953's rule 4.
 3. `crates/xtask/src/tickets/criteria.rs`: add
    `pub(super) const POST_MERGE_PHRASES: &[&str]` and
-   `pub(super) fn check_post_merge_ticks(done: &Ticket, known:
-   &HashSet<&str>) -> Vec<String>`. Model it on
-   `check_not_done_targets`, over `criteria(…)`, keeping the ticked ones.
+   `pub(super) fn check_post_merge_ticks(done: &Ticket, open:
+   &HashSet<&str>) -> Vec<String>`, where `open` holds the ids of
+   `tickets/open/` but `done`'s own. Model it on
+   `check_not_done_targets`, over `criteria(…)`, keeping the ticked ones;
+   `names_a_ticket` over `open` (it already accepts `game#` and `crew#`).
    The error starts `<path>:<line>:` and ends `(work-ticket §5)`.
 4. `crates/xtask/src/tickets.rs`: call it from `check_prs_done_ticket`
    (line 1486) into `report.errors`. In `check_prose_follow_ups`, warn
@@ -169,15 +183,18 @@ checked them read-only.
 
 - [ ] The completion notes name a run of `ci.yml` on `main` where
       `crew-status` succeeded, and the `shuyi-engine` status on the
-      pinned Shuyi Crew commit with its `target_url`. Or, on a refused
-      token, this criterion is moved as *Scope* says.
+      pinned Shuyi Crew commit with its `target_url`. Or, after a fix of
+      the job or on a refused token, this criterion is moved as *Scope*
+      says.
 - [ ] `cargo xtask ticket-lint` fails a PR that moves to `done/` a ticket
       whose ticked criterion is 3772's wording, `… carries a
       shuyi-engine status (checked read-only after the merge)`. The
       error names the file and line.
-- [ ] The same criterion passes when it names a ticket (`… after the
-      merge, by 3905`), when it is unticked as `(not done: moved to
-      NNNN)`, and when the phrase is only inside backticks.
+- [ ] The same criterion passes when it names an open ticket that makes
+      the check (`… after the merge, by 3957`), when it is unticked as
+      `(not done: moved to NNNN)`, and when the phrase is only inside
+      backticks. It fails when the ticket it names is done, or is the
+      one the PR moves to `done/`.
 - [ ] A ticked `` `cargo xtask api` passes on `main` `` passes: "on
       `main`" is not a phrase of the rule.
 - [ ] A notes line `the check after the merge is reported on the PR`
@@ -192,8 +209,9 @@ checked them read-only.
 ## Tests required
 
 - Unit (`criteria.rs`): `check_post_merge_ticks` on each case of the
-  criteria: each phrase ticked, one naming a ticket, `game#NNNN` and
-  `crew#NNNN` too, one unticked and moved, the phrase in backticks,
+  criteria: each phrase ticked, one naming an open ticket, `game#NNNN`
+  and `crew#NNNN` too, one naming a done ticket or the ticket itself
+  (fails), one unticked and moved, the phrase in backticks,
   "on `main`" alone, and a criterion over two lines.
 - Unit (`tickets.rs`): the notes warning, and no warning on a line that
   names a ticket.

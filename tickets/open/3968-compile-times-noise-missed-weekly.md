@@ -187,9 +187,10 @@ docs 200).
    new one is taught. A workflow with several crons takes the shortest
    period. `schedules.yml` lists itself like any other. Through one small function over `gh api` (tests
    take fixtures), it reads the newest run of the workflow on the
-   default branch whose event is `schedule` or `workflow_dispatch`. A
-   workflow is listed when that run was created more than its period
-   plus a grace ago (hourly 6 hours, daily 2 days, weekly 8 days), or
+   default branch whose event is `schedule` or `workflow_dispatch`, and
+   that ran as the schedule does (below). A workflow is listed when that
+   run was created more than its limit ago (in all, the period and its
+   grace: hourly 6 hours, daily 2 days, weekly 8 days), or
    there is none, or its conclusion is `failure`, `cancelled` or
    `timed_out`. Each line names the workflow, its newest run's date,
    link and conclusion. With `--dispatch`, it runs `gh workflow run
@@ -198,6 +199,22 @@ docs 200).
    dispatched run's date first), and says so on the line; a late one
    without it (`codeql.yml`, `scorecard.yml` today) is listed only. It
    writes the list to `--summary` and exits 1 when it isn't empty.
+
+   **A dispatch runs as the schedule does.** A dispatched run takes each
+   input's `default`, and a scheduled run takes none: they differ for
+   `sonar-triage.yml`, whose `dry_run` defaults to `true` while its
+   schedule applies (`DRY_RUN` is empty, so `-Apply`). So `schedules.rs`
+   holds a table of the inputs each dispatch passes (`-f dry_run=false`
+   for `sonar-triage.yml`), and fails, naming the workflow and input, on
+   a scheduled workflow's `workflow_dispatch` input the table doesn't
+   list, so a new input is taught; an input whose default is what the
+   schedule gets (`adr-index.yml`'s `redispatched` and `tries`,
+   `crew-watch.yml`'s `crew_sha`) is listed as such. A dispatched run
+   that didn't run as the schedule does (Nick's dry run of
+   `sonar-triage.yml` from the Actions tab) must not count as the
+   newest run: `sonar-triage.yml` gains a `run-name` that ends in
+   ` (dry run)` on a dry run, and `schedules` skips a run whose
+   `display_title` ends so.
 7. **The workflow** `.github/workflows/schedules.yml`: daily (`cron: "23
    9 * * *"`, after the Monday ones' usual start) and
    `workflow_dispatch`, `permissions: {}` at the top, one job with
@@ -239,6 +256,10 @@ docs 200).
       is 8 days and 1 minute old, and not one 7 days and 23 hours old;
       lists one whose newest run was cancelled; fails a cron it can't
       read; dispatches a late one once a day at most.
+- [ ] Guard: a late `sonar-triage.yml` is dispatched with
+      `dry_run=false`, a dry run of it is not counted as its newest run,
+      and a scheduled workflow with a dispatch input the table doesn't
+      list fails `schedules`.
 - [ ] Guard: a measure whose three ratios are all over the budget fails,
       however noisy.
 - [ ] `schedules.yml`'s dry run ran on the PR, dispatching nothing and
@@ -255,7 +276,9 @@ docs 200).
   edge; the warning's edge; the re-measure loop with a runner that gives
   noisy pairs twice then tight ones, and one that stays noisy.
 - Unit (`schedules.rs`): each cron form and a refused one; the grace at
-  each period's edge; the conclusions listed; the once-a-day dispatch.
+  each period's edge; the conclusions listed; the once-a-day dispatch;
+  the inputs a dispatch passes, an input the table lacks, and a dry
+  run's `display_title` skipped.
 - Integration: the two calibration runs; the PR's dry run of
   `schedules.yml`.
 

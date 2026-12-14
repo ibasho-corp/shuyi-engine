@@ -125,14 +125,18 @@ given.
 - **The open-questions lint, cut to what guards something**
   (Context 8). `questions.rs` keeps: a line's shape and its kind and
   state words, unique ids, a `needs` id that exists, and the two rules
-  that guard Nick's say (a `product` line is settled only `by nick`,
-  naming a heading of `docs/decisions.md`; an open or held `product`
-  line needs `nick_input: decision`). It drops the loop search over
+  that guard Nick's say (a `product` line is never `settled by agent`:
+  `by nick`, naming a heading of `docs/decisions.md`, or `by doc`,
+  citing a standing decision, as `work-ticket` §0 asks; an open or held
+  `product` line needs `nick_input: decision`). It drops the loop search over
   `needs`, the shape checks of each `settled by doc` and `settled by
   agent` reference beyond "not empty", and the warning on a section
   whose lines are all settled. **Done tickets keep their answers:** the
   section stays in a done ticket, and the lint fails only an `open` or
-  `held` line there. `tickets/README.md`'s *Open questions*, and the
+  `held` line there. A loop in `needs` stops no answer from being
+  wrong: no question of it can be asked, which the worker sees.
+  `tickets/README.md`'s *Open questions* (its list of what the lint
+  fails too), and the
   `write-ticket` and `work-ticket` §0 text that says to delete the
   section, say so. The module, tests apart, ends under half its size
   today; the completion notes give the before and after line counts.
@@ -166,7 +170,8 @@ given.
       pointers elsewhere.
 - [ ] A done ticket whose `## Open questions` lines are all settled
       passes the ticket lint, and one with an `open` line fails; a
-      `product` line settled by agent still fails; `questions.rs` before
+      `product` line settled by agent still fails, and one settled by
+      doc still passes; `questions.rs` before
       its tests is under half its size at the start (counts in the
       notes).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

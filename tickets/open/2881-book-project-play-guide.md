@@ -57,7 +57,8 @@ teaching the play guide on its own game, and CI playing it, so the
 scenarios stay true as each step changes the game (`verify` passes a
 game with no `play.ron`, with a limit saying so:
 `crates/cli/src/contract/verify.rs`, module doc, line 33; so the CI
-step guards the scenarios, and 2850's check guards the file).
+step guards the scenarios and each step's file, and 2850's check guards
+step 1's file).
 
 ## Nick input
 
@@ -110,7 +111,12 @@ None.
   with the `newcomer` shortcode (`site/README.md`, *Marking a passage*).
 - **CI's `tutorial` job** runs `cargo shuyi verify` in each step's
   chain, after `cargo test --workspace --locked` and before the
-  `git diff --exit-code`, as a new game's CI does.
+  `git diff --exit-code`, as a new game's CI does. A step whose
+  `play.ron` is missing, or plays no scenario, fails the job: `verify`
+  alone passes both with a limit (`verify.rs`, line 33 and lines
+  369–370), and 2850's check holds step 1's file only, so a later
+  step's patch that drops it would pass `tutorial-steps --check` and
+  `verify`.
 - Steps 1–8 keep the template's `play.ron` as 2850 put it there (its one
   scenario, "the title opens", holds on each: every step's title screen
   is `title`); step 10 gets step 9's by `cargo xtask tutorial-steps
@@ -160,9 +166,13 @@ None.
 - [ ] Step 9's page teaches the play guide, `verify` and `verify
       --guide`, links chapter 8, and *See them catch something* shows
       them catching a level that can't be won.
-- [ ] CI's `tutorial` job runs `cargo shuyi verify` on each step.
+- [ ] CI's `tutorial` job runs `cargo shuyi verify` on each step, and
+      fails on a step with no `play.ron` or no scenario (shown once by
+      hand on a step with its `play.ron` taken out, in the completion
+      notes).
 - [ ] The completion notes have a `Guard:` line: the `tutorial` job's
-      `verify` (the scenarios) and 2850's check (the file).
+      `verify` and its check of each step's `play.ron` (the scenarios,
+      on every step) and 2850's check (step 1's file).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

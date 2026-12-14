@@ -103,8 +103,13 @@ None.
   `build.rs` reads the file with `#[path = "embedded.rs"] mod
   embedded;`, as it already reads `example_text.rs`. It then makes each
   table from the list (joining `../../` to `dir`) and prints
-  `cargo::rerun-if-changed=embedded.rs`. The tables `shuyi` embeds stay
-  exactly what they are today.
+  `cargo::rerun-if-changed=embedded.rs`. A text-only table is still
+  staged: `examples_text` walks its `dir`, writes each `.rs` file's
+  `example_text` and each `.md` file under `$OUT_DIR/examples-text`,
+  and embeds that folder, as `build.rs:96-139` does today; only where
+  it reads the folder and its skips from changes. The tables `shuyi`
+  embeds stay exactly what they are today, in content as well as in
+  count.
 - **3560's `embeds.rs` reads the list** instead of parsing `.dir("…")`
   calls. It uses `#[path = "../../cli/embedded.rs"]`, as
   `crates/xtask/src/main.rs:143` already reads
@@ -161,11 +166,12 @@ None.
    tutorial's skips keep their rule: `NOT_TEXT` without `*.txt` and
    `*.map`, plus the three folders. Write that rule as the table's own
    skip list in `TABLES`, so `build.rs` computes nothing about it.
-2. Check that nothing `shuyi` embeds changed. Build `shuyi` on the base
-   and on the branch, then list each table's files:
-   `shuyi_embed::walk` on each folder, or `target/debug/shuyi docs`
-   over a query of each kind. Write the two counts per table in the
-   notes.
+2. Check that nothing `shuyi` embeds changed. Build `shuyi-cli` on the
+   base and on the branch in the same worktree, and copy its build
+   script's `$OUT_DIR` after each: every `shuyi_embed_<table>.rs`
+   (each table's paths) and `examples-text/` (the staged text). The
+   two copies must be byte-identical (`diff -r`). Write each table's
+   file count on both sides in the notes.
 3. `crates/xtask/src/embeds.rs` (3560's): read `TABLES` through
    `#[path]`, and drop the parse of `.dir("…")` in `build.rs`. Each
    `Embedded` keeps the file and line (or table) that embeds it.
@@ -178,8 +184,9 @@ None.
 ## Acceptance criteria
 
 - [ ] `crates/cli/build.rs` reads its tables from
-      `crates/cli/embedded.rs`, and no table's file count changed (the
-      notes give both counts).
+      `crates/cli/embedded.rs`, and no table changed: the build
+      script's tables and `examples-text/` are byte-identical on the
+      base and the branch, and the notes give each table's counts.
 - [ ] `embeds::embedded` lists the `examples` table's `.rs` and `.md`
       files, and no `.ron` of `examples/`.
 - [ ] In a fixture tree, `check-siblings` fails each of these, naming

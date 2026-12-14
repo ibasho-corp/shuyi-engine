@@ -19,7 +19,9 @@ completed:
 CI's `api` job (`cargo xtask api`, `crates/xtask/src/api.rs`,
 [ADR-0038](../../docs/adr/0038-the-public-api-gate-a-listing-diff-and-semver-checks-on-every-pr-and-a-breaking-line-for-each-break.md),
 tickets 2010 and 2041) makes sure each break of the public API is named
-before the game moves its pin. Two gaps let a break through:
+before the game moves its pin. This ticket is a follow-up of 2010, which
+2005 waits for: it joins 2005's `blocked_by` as one (Nick, 2026-12-14).
+Two gaps let a break through:
 
 1. **A removed listing line that `cargo-semver-checks` doesn't flag is
    only a warning.** ADR-0038 §5 says so ("never a failure"), and
@@ -93,7 +95,13 @@ None.
   field is a contiguous run of the item's path segments, relative to
   the crate. So `serve`, `host::serve` and `mcp::host::serve` all name
   `shuyi_cli::mcp::host::serve`, and `Foo` names `Foo::new` (a type or
-  module names everything under it). A `contract_schema_break` finding's
+  module names everything under it). A name must say which item it
+  means: when it equals one break item's whole relative path, it names
+  that item (and what is under it) only, so `Pos` names
+  `shuyi_core::Pos` and not `shuyi_core::grid::Pos`. Otherwise, a name
+  whose runs end at two different paths among the crate's break items
+  (`Config` in `audio::Config` and `ui::Config`) names neither, and the
+  failure asks for a qualified name. A `contract_schema_break` finding's
   items are schema names, not paths: it is named, as today, by a line
   that names `shuyi-cli`.
 - **The failure** lists each unnamed item under its crate, with an
@@ -130,8 +138,10 @@ into a new ticket, keeping the removed lines as breaks matched by crate.
 1. **An item's path.**
    - From a removed listing line: for an `impl … for <Type>` line, the
      `<Type>` path. Otherwise, the first path that starts with the
-     crate's lib name (`-` turned to `_`), up to `(`, `<`, `:` or a
-     space.
+     crate's lib name (`-` turned to `_`), up to `(`, `<`, a space or
+     a lone `:` (a field line's `name: Type`), never a `::`: the path of
+     `pub fn shuyi_assets::audio::MusicSwitch::new(…)` is
+     `audio::MusicSwitch::new`.
    - From a semver item such as `method shuyi_core::Foo::bar`: the first
      token that starts with the crate's lib name and `::`, with
      `without_file` already applied (the shapes are in `failures`' tests
@@ -165,7 +175,9 @@ into a new ticket, keeping the removed lines as breaks matched by crate.
    per distinct path in each crate (several removed lines with one path
    are one item to name). Mark it named when a `Breaking:` line names
    its crate and one of that line's names is a contiguous run of its
-   segments, compared whole (`Foo` doesn't name `FooBar`). A line
+   segments, compared whole (`Foo` doesn't name `FooBar`), and the name
+   is not ambiguous (the Scope's rule: a whole-path match wins, and
+   runs ending at two different paths name nothing). A line
    naming several crates offers its names to each of them. Fail with
    the unnamed items, as the Scope says. The pass message counts the
    items named.
@@ -182,6 +194,7 @@ there. `rule` and `compare_crates` call them.
 - [ ] A removed line covered by a semver finding is not a second break: a finding on `struct shuyi_core::Foo` plus removed lines for `Foo` and `Foo::new` asks for one name, `Foo`.
 - [ ] Two breaks in one crate, with a `Breaking:` line naming only one of them, fail, naming the other item and an example line.
 - [ ] A line naming `` `audio::{AudioConfig, MenuSound}` `` names both items, and a line naming a module names the items under it.
+- [ ] A name never covers two unrelated breaks: with `Pos` and `grid::Pos` both removed, a line naming `Pos` leaves `grid::Pos` unnamed, and with `audio::Config` and `ui::Config` both removed, a line naming `Config` names neither and the failure asks for a qualified name.
 - [ ] A `contract_schema_break` is still named by a line naming `shuyi-cli`.
 - [ ] A PR with only added lines is `api: added`, as before.
 - [ ] The new ADR amends ADR-0038 §5, §6 and *The verdict as a label*, and `cargo xtask check-docs` passes.
@@ -194,9 +207,11 @@ there. `rule` and `compare_crates` call them.
 
 - Unit (`api/names.rs`): an item's path from a `pub fn` line, an
   `impl … for` line, a blanket impl, a field line and a line with no
-  crate path; names from a `<item>` field with and without backticks,
+  crate path, and a path whose `::` the reader keeps
+  (`audio::MusicSwitch::new`); names from a `<item>` field with and without backticks,
   with generics holding a comma, `#[non_exhaustive]` and a braced
-  group; whole-segment runs (`Foo` names `Foo::new`, not `FooBar`).
+  group; whole-segment runs (`Foo` names `Foo::new`, not `FooBar`);
+  an ambiguous name (`Pos`, `Config` above).
 - Unit (`crates/xtask/src/api/tests.rs`, with the fake `Runner` the
   tests already use): coverage of a removed line by a finding (equal,
   under, unrelated); `verdict` on removed lines with no finding

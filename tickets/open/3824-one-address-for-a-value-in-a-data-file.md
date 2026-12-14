@@ -97,6 +97,14 @@ None.
   - `append_to_list`: `Edit::add` at `path` + `-`;
   - `set_entry`: `Edit::add` at `path` + `key`;
   - `remove_entry`: `Edit::remove` at `path` + `key`.
+  A field or entry that is there keeps being replaced whole. `add` there
+  is a `replace` (`edit.rs`, `add`), which writes inside a `Some(…)`
+  unless the new value is an option, so `set_field` of `7` at `a` in
+  `(a: Some(5))` would give `(a: Some(7))` where today it gives `(a: 7)`.
+  So for `set_field` and `set_entry` on a field or entry that is there,
+  the edit is `Edit::replace` at `path` + `name` (`key`), with a last
+  segment `Some` when its value is a `Some(…)`: that segment names the
+  `Some` itself (the module doc, *Pointers*).
   Their own parsing and splicing go. Where `apply` writes a different
   text than the function did, the function's existing tests decide: the
   pointer is built so they pass unchanged, or the difference is a
@@ -182,7 +190,10 @@ None.
 - [ ] `contract::VERSION` is `main`'s plus one, and CI's `api` job passes
       with the `Breaking:` line.
 - [ ] Every test of `set_field`, `append_to_list`, `set_entry` and
-      `remove_entry`, and of `MapText::write_back`, passes unchanged.
+      `remove_entry`, and of `MapText::write_back`, passes unchanged;
+      `set_field` of `7` at `a` in `(a: Some(5))` gives `(a: 7)`, and
+      `set_entry` of `7` at key `1` in `{1: Some(5)}` gives `{1: 7}`,
+      each a unit test.
 - [ ] None of the four parses or splices text of its own: each is a check
       of the value at `path` and one call of `apply`.
 - [ ] The completion notes have `Breaking: shuyi-cli: contract: compare:
@@ -199,7 +210,8 @@ None.
   `a_setting_that_isnt_there_or_isnt_ron_is_refused` takes `path`).
 - Property: for a struct text and a field name drawn as
   `ron_text/tests.rs`' `names()` draws them, `set_field` gives the text
-  `apply` gives for `Edit::add` at the same pointer; the same for
+  `apply` gives for the edit the Scope builds (`Edit::add`, or the
+  `replace` of a field that holds a `Some`) at that pointer; the same for
   `append_to_list` and `-`. This keeps the shorthands shorthands.
 - Snapshot / integration: the regenerated `compare.input.json`.
 

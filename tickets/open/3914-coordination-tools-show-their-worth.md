@@ -162,7 +162,8 @@ other verdicts are technical, the agent's to make.
   weekly job (the table's last row), gets a verdict by `tickets
   conflicts`' line of the rule: it exists to tune that line. If
   `tickets conflicts` doesn't pay, they become advisory with it, or are
-  cut with it. Either way, the weekly job then stops, or its report
+  cut with it, but only when their own citations (step 6) are zero too:
+  with any, they stay advisory. Either way, the weekly job then stops, or its report
   reaches a reader: an issue, or a file in the repository. The replay
   the report runs, and this report's step 4, stay while this report
   uses them.
@@ -175,7 +176,10 @@ other verdicts are technical, the agent's to make.
     (`docs/ticket-commands.md`);
   - **kept** as it is, with the reason.
 
-  The PR edits each ticket to match.
+  The PR edits each ticket to match. 3572 blocks on 3569 and uses its
+  `--parallel`: if 3569 is retired, 3572 is retired or rescoped too,
+  with 3569 out of its `blocked_by` and nothing left that needs
+  `--parallel`.
 
 **Out (do not do):**
 - Changing what a tool computes, its weights or its thresholds.
@@ -339,7 +343,8 @@ estimate (a `research` ticket).
    `Coordinated:` line naming an overlap). Count the citations with
    `rg` over the bodies of step 1 and the done tickets of the 50,
    searching for each tool's command name (`next-id`, `tickets
-   footprint`, `tickets conflicts`, `tickets doubt`, `tickets peers`),
+   footprint`, `tickets conflicts`, `conflict-report`, `tickets doubt`,
+   `tickets peers`),
    and write the counts in the report. Messages that don't pay go to Nick (*Nick input*) with the
    recommendation.
 7. **Apply.** Edit the `work-ticket` skill for each advisory verdict.

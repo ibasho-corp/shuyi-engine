@@ -97,7 +97,7 @@ None.
 ## Scope
 
 **In:**
-- **Two new cells** in `tools/flaky.ron`: `Log(job, text)`, a failure of
+- **Two new cells** (only `Step` if 3910 is done: the clause) in `tools/flaky.ron`: `Log(job, text)`, a failure of
   that job whose log holds a line containing `text` and reports no failed
   test; `Step(job, step)`, a failure of that job in that step: its first
   step whose conclusion is `failure`, or, with none, its first step with
@@ -246,7 +246,7 @@ check and its workflow) into a new ticket.
    `"tools/flaky.ron"`; its tests in `pr.rs` (`in_paths`, and the local
    `t<NNNN>-` branch case) cover it. `tickets/README.md`'s *Pull
    requests* row and `write-ticket`'s *A ticket-only PR* name it.
-9. **The docs.** `tools/flaky.ron`'s header: the two cells, and that
+9. **The docs.** `tools/flaky.ron`'s header: the new cells, and that
    the weekly sightings check finds a second sighting. `run-gates`' *When
    CI fails but local passes*: the `flaky` issue and how it is worked;
    a re-run by hand still goes in the PR's body. `docs/README.md`'s row
@@ -257,7 +257,8 @@ check and its workflow) into a new ticket.
 
 - [ ] `explain` matches a `Log` entry on a failed job whose log holds the
       text and no failed test, and not on one whose log also names a
-      failed test; a `Step` entry on a job failed in that step, and on
+      failed test (only if 3910 isn't done: with it, no `Log` cell is
+      written, as the clause says); a `Step` entry on a job failed in that step, and on
       one whose step never finished; neither on another job or step
       (unit tests over fixtures).
 - [ ] `flaky rerun` on the `jobs.json` of run 49143118047's attempt 1
@@ -284,13 +285,15 @@ check and its workflow) into a new ticket.
 
 ## Tests required
 
-- Unit (`flaky/tests.rs`): the two cells' `parse` and `explain`; a
+- Unit (`flaky/tests.rs`): the new cells' `parse` and `explain` (`Step`
+  alone if 3910 is done); a
   `Step` from a record whose step concluded `failure`, and from one
   whose step has no conclusion; `sightings` over fixture folders; the
   nextest pin over the repository's workflows and a failing fixture; the
   `ci` profile's names over the repository and a failing fixture.
 - Unit (`tickets/pr.rs`): `tools/flaky.ron` is a ticket-only path.
-- Integration: the `workflow_dispatch` run of `flaky-sightings.yml`.
+- Integration: the PR's `pull_request` dry run of `flaky-sightings.yml`
+  (step 6); GitHub can't dispatch it before it is on `main`.
 
 ## Completion notes
 

@@ -74,7 +74,8 @@ follow-ups) and 3952. Nick: "only follow ups of the cohort already
 there can automatically join as blockers otherwise its my (Nick's)
 decision". So the second reason is wider than a split: **a follow-up**
 of a listed ticket, which that ticket names on its `Follow-ups:` line
-or in a paragraph that says `split` or `moved to`. 3289 and 3591, which
+or in a paragraph that says `split` or `moved to` (or, found after that
+ticket was done, which names it in its own Context). 3289 and 3591, which
 the readings below found to be follow-ups and not splits, pass with it.
 
 **A mention is not a selection.** Decisions name tickets for many
@@ -151,10 +152,14 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
     `2005 waits for` and lists the id before the sentence ends. A
     mention elsewhere in the section, however worded, doesn't count.
     The lines of that sentence were written by Nick's decision (step 5);
-  - `release: follow-up of NNNN`: NNNN is in 2005's `blocked_by` (open
-    or done), and NNNN's ticket names this id on its `Follow-ups:` line,
-    or in a paragraph or list item that also says `split` or `moved to`
-    (Nick, 2026-12-14).
+  - `release: follow-up of NNNN`: NNNN was already in 2005's
+    `blocked_by` (open or done) on the PR's base, and NNNN's ticket
+    names this id on its `Follow-ups:` line, or in a paragraph or list
+    item that also says `split` or `moved to` (Nick, 2026-12-14). A
+    follow-up found after NNNN was done, which NNNN's notes can't name
+    (3960 of 2010), passes instead when its own Context says `follow-up
+    of NNNN`. The base rule keeps two new tickets from vouching for
+    each other.
 - New ticket-lint errors (`crates/xtask/src/tickets/release.rs`), each
   naming the file and the fix:
   - an open ticket 2005 waits for with no `release:`;
@@ -162,8 +167,9 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
   - a decision date with no section whose `2005 waits for` sentence
     lists the id; when the section names the id elsewhere, the error
     says it is named there but not selected;
-  - a follow-up whose NNNN is the ticket's own id, is off the list, or
-    doesn't name the id that way;
+  - a follow-up whose NNNN is the ticket's own id, wasn't on the base's
+    list, or (open) doesn't name the id that way, or (done) is named
+    neither by NNNN nor in the ticket's own Context;
   - a `release:` on an open ticket 2005 doesn't name (stale).
 - 2099's first error, reworded so that changing the milestone comes
   first: "{path}: an open `MVP` ticket that 2005's `blocked_by` doesn't
@@ -233,7 +239,13 @@ Context's #817 case stays open until the new ticket lands.
    `- ` items) where either `split` or `moved to` appears. Read NNNN's
    file from `open/` or `done/`. Before reading it, refuse a follow-up
    whose NNNN is the ticket's own id: a ticket's own heading ("# 3999 —
-   split work") would otherwise pass as its own parent.
+   split work") would otherwise pass as its own parent. When NNNN is
+   done and doesn't name the id, `names_parent(text, nnnn)` reads the
+   ticket's own `## Context` for `follow-up of NNNN` (whole word).
+   Either way NNNN must be in 2005's `blocked_by` at the base, read once
+   per run with `git show <base>:tickets/open/2005-…`, where `<base>` is
+   `git merge-base HEAD origin/main` (on `main` itself, HEAD). Without
+   git or the base, warn and skip this part, as step 5 does.
 5. **The selecting sentence is Nick's, every line of it.** For a
    decision reason, run `git blame --porcelain docs/decisions.md` once
    per lint run, through the lint's `git` helper
@@ -254,7 +266,7 @@ Context's #817 case stays open until the new ticket lands.
    Nick's decision; ask Nick (the `ask-nick` skill) or name a follow-up". Without git (a tarball), warn
    and skip this step: the CI `tickets` job has full history
    (`fetch-depth: 0`).
-6. **The errors**: `check_reasons(tickets, decisions, blame) ->
+6. **The errors**: `check_reasons(tickets, decisions, blame, base_list) ->
    Vec<String>`, called from `check` beside `check_blockers`. The five
    errors are listed under *Scope*. Reword 2099's two messages as the
    Scope says, and update the tests that match their text.
@@ -289,9 +301,14 @@ Context's #817 case stays open until the new ticket lands.
 - [ ] `release: follow-up of 3556` passes on 3901 (3556's notes name it
       in the paragraph that says "split"), `follow-up of 3282` passes on
       3289 (`Follow-ups: 3289`), and `follow-up of 3933` passes on 3934.
+- [ ] `release: follow-up of 2010` passes on 3960, whose Context says
+      `follow-up of 2010` though 2010 (done) doesn't name it; the same
+      Context line fails when the parent is open and doesn't name it.
 - [ ] A follow-up of a ticket that isn't in 2005's `blocked_by` fails,
       and so does `release: follow-up of NNNN` on ticket NNNN itself,
-      even when its heading says "split".
+      even when its heading says "split". Two tickets that one PR adds
+      to the list and that name each other as follow-ups both fail:
+      neither was on the base's list.
 - [ ] A `2005 waits for` line added by a decision ticket's PR fails for
       an id that ticket's file doesn't name, and passes for one it does.
 - [ ] A decision line written by a commit that isn't the section's own
@@ -330,7 +347,9 @@ Context's #817 case stays open until the new ticket lands.
   selection whose phrase line, and then whose id line, is blamed to a
   commit that isn't a decision. A decision ticket's commit adding an id
   its file doesn't name. A follow-up naming the ticket's own id, with a
-  heading that says "split".
+  heading that says "split". A done parent named only by the child's
+  Context (passes), an open one (fails), and two new tickets naming each
+  other with a fake base list that has neither (both fail).
 - Integration: the lint passes on the repository after step 7.
 
 ## Completion notes

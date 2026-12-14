@@ -109,7 +109,8 @@ None.
   `docs-rules`.
 - **The first budgets:** each file's count when this lands, rounded up
   to a multiple of 100 words (1,400 stays 1,400); the total is the sum
-  of the files' budgets. `CLAUDE.md` is its own entry (it imports
+  of the files' counts, rounded up the same way, not the sum of their
+  budgets (which could be more than 100 above the counts). `CLAUDE.md` is its own entry (it imports
   `AGENTS.md`, which is counted once, as its own entry).
 - A row of `docs/README.md` for the budget file, if the `document`
   skill's map asks for one.

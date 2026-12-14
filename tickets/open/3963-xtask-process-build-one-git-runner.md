@@ -201,16 +201,15 @@ None.
   which the light build depends on: put the one git runner and `changed`
   there beside them, and xtask calls them; if not, they go in
   `crates/xtask/src/git.rs`, and 3448 moves them with the lint.
-- **Either order with 3973:** if 3973 is done, nothing calls `refs` any
-  more and it is gone, so there is nothing to move: drop this step and
-  its `Breaking:` line; if not, move `refs` to `crates/xtask/src/refs.rs`
-  as above, and 3973 deletes it there.
-- **Either order with 3546:** if 3546 is done, xtask's callers of
-  `shuyi_cli::tools::{git, gh}` and of `shuyi_cli::tools::{Ran, Runner}`
-  move back onto xtask's own `git.rs` and `api::Runner` (the light build
-  can't reach `shuyi-cli`), and `shuyi_cli::tools` keeps `crates/cli`'s
-  callers; if not, make xtask's `git.rs` here, and 3546 routes only
-  `crates/cli`'s copies through `shuyi_cli::tools`.
+- **Either order with 3973:** 3973 keeps `refs` for its mirror, and its
+  follow-up deletes it. If that follow-up is done, nothing calls `refs`
+  any more and it is gone, so there is nothing to move: drop this step
+  and its `Breaking:` line; if not, move `refs` to
+  `crates/xtask/src/refs.rs` as above, and the follow-up deletes it
+  there.
+- **Either order with 3546:** 3546 routes only `crates/cli`'s copies
+  through `shuyi_cli::tools`, in either order, and gives xtask its own
+  `gh.rs` over `api::Runner`; make xtask's `git.rs` here either way.
 - **Either order with 3971:** if 3971 is done, xtask depends on
   `shuyi-guard` for `pr-title` (a light command): keep that edge outside
   the `engine` feature, and let the light build's `cargo tree` check

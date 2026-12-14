@@ -77,12 +77,19 @@ can't.
     the quote stands for words left out: each piece must appear, in
     order. Whitespace and line breaks don't count, nor the `>` marks;
     otherwise the match is exact (case and punctuation), and Nick's own
-    `[...]` is plain text. The quote runs from the item's first `"` to
-    its last. Items split on `;` outside double quotes. A heading that
-    two parts share matches either part.
+    `[...]` is plain text. A heading that two parts share matches either
+    part.
   - `inferred, asked <YYYY-MM-DD>: <the rule, as the ADR states it>`: a
     rule that goes past his words, asked with `ask-nick` and not yet
     answered.
+
+  The line is read in order, never split, since a heading and a quote
+  may both hold `;` and `"` (`docs/decisions.md:733` and `:2913`). An
+  item starts at the line's start, or after `; `, with `*` or
+  `inferred, asked `. Its heading runs to the first `*: "`. Its quote
+  runs from that `"` to the first `"` followed by the line's end, or by
+  `; *` or `; inferred, asked `. An `inferred` rule runs to the same
+  ends.
 - **`cargo xtask check-docs`** (in `adrs::lint`):
   - fails an ADR numbered from `PRODUCT_RULE_FROM` on (a constant: the
     number of this ticket's own ADR, so older ADRs are left alone) that
@@ -174,7 +181,8 @@ ADR 250).
 - Unit (`adrs`): the line's two forms parsed; a bad form; the heading
   with and without its date; a quote found, a quote taken from a
   **Rules:** bullet, a quote with `…` in and out of order; the
-  inferred item; the trigger before and after `PRODUCT_RULE_FROM`.
+  inferred item; two items whose heading holds `;` (line 733's) and
+  whose quote holds `"` and `;`; the trigger before and after `PRODUCT_RULE_FROM`.
 - Integration: `check-docs` over the repository.
 
 ## Completion notes

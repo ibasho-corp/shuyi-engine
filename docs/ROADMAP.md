@@ -691,7 +691,7 @@ and the amendments to open tickets its PR lists:
 | 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |
 | 3969 | A ticket its own session works next is filed in the PR that works it, and a failure the notes leave unexplained becomes a ticket |
 | 3972 | A worker's required reading has a word budget a gate holds |
-| 3973 | Ids are reserved in one place: `cargo xtask next-id` and the ticket lint's guard run Shuyi Crew's `id` |
+| 3973 | Ids are reserved in one place: `cargo xtask next-id` runs Shuyi Crew's `id`, taking the old ref too while old branches still reserve, and the engine's own allocator goes |
 | 3797 | A module answer's status agrees with its tickets: the adr-index bot writes it from `tickets/`, and a PR never sets it by hand |
 | 3798 | A game that names the engine's default features by hand learns when they change |
 | 2181 | An ECS world works with lockstep, the dead-end solver and history, and its hash streams |

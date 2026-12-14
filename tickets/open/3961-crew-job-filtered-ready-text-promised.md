@@ -51,8 +51,8 @@ number,files`, 2026-12-04 to 2026-12-14), 98 change a file under
 The filter this ticket adds instead covers what the job runs or reads
 the shape of. That is the ticket commands' code and data, the profile,
 the pin, what builds them, and the job itself (the list is in *Scope*).
-In those 100 PRs, about a third change one of these: 33 by the same
-`gh` query. Most of them change `ci.yml`.
+In those 100 PRs, more than a third change one of these: 38 by the same
+`gh` query (33 without `main.rs`). Most of them change `ci.yml`.
 
 On `main`, and on every event that is not a pull request, the job runs
 as it does today. Before 3905, those runs are cancelled by the next
@@ -109,7 +109,9 @@ None.
   `'true'` when the PR changes one of these paths:
   - `crates/xtask/src/tickets.rs`, `crates/xtask/src/tickets/*`,
     `crates/xtask/src/ticket_commands*`, `crates/xtask/src/crew.rs`,
-    `crates/xtask/src/crew/*`, `crates/xtask/Cargo.toml`;
+    `crates/xtask/src/crew/*`, `crates/xtask/Cargo.toml`, and
+    `crates/xtask/src/main.rs`, which reads the commands' arguments and
+    dispatches them (`tickets_command`, `tickets_ready`);
   - `tools/ticket-commands/*`, `tools/resources.ron`,
     `tools/vocabulary.ron`, `tools/moved-tickets.ron`,
     `tools/conflict-weights.ron`, `tools/conflict-precision.ron` (the
@@ -148,7 +150,9 @@ None.
   `crates/xtask/src/ticket_commands/tests.rs`. It reads `shuyi-crew.ron`
   with `ron` (already a dependency of xtask) into a struct of the two
   fields it needs, and asserts four things:
-  - `items` is `cargo xtask tickets ready`;
+  - `items` is `cargo xtask tickets ready`, or `cargo xtask-process
+    tickets ready`, the light build 3963 moves the profile to (so the
+    test passes whichever of the two tickets lands first);
   - `items_none` is `render` of an empty listing, trimmed;
   - each line `render` prints for a listing of two tickets starts with
     the ticket's id, then two spaces;

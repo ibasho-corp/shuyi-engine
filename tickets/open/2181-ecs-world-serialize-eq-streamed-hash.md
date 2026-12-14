@@ -116,11 +116,19 @@ None.
 - **`World: PartialEq + Eq`**: two worlds are equal when they dump
   alike, the change ticks included. `shuyi-core` gains `state_eq<T:
   Serialize + ?Sized>(a: &T, b: &T) -> Result<bool, HashError>`: whether
-  the two serde forms `state_hash` reads are equal byte for byte, with
-  at most one buffer of one form's bytes. `World`'s `eq` is it, and a
-  world whose value refuses to serialize is equal to none (the doc says
-  so; the solver fails on its hash first). No component needs
-  `PartialEq`, and a NaN in a component doesn't break `Eq`.
+  the two serde forms are equal byte for byte, with at most one buffer
+  of one form's bytes. The form is the one `state_hash` reads plus the
+  names it skips (each struct field's and each variant's,
+  `hash.rs` 240–311 and 399–408), so a type that writes field `a` or
+  field `b` with one value, which dump apart, is never equal. `World`'s
+  `eq` is it, with a failure as part of the form: two worlds whose forms
+  agree up to a value that refuses to serialize, and refuse there with
+  the same message, are equal; one that refuses where the other doesn't
+  is not. So a world holding a refusing value (`Refuses`,
+  `src/tests/dump.rs:392`) equals itself and its clone, and `Eq` stays
+  reflexive (the doc says so; the solver fails on its hash first). No
+  component needs `PartialEq`, and a NaN in a component doesn't break
+  `Eq`.
 - **The solver's docs.** The change ticks move on every system's run,
   so the whole-state search rarely meets one world twice, and an ECS
   game's dead-end check runs keyed (`solve_keyed`,
@@ -205,7 +213,9 @@ its tests and its `Behaviour:` line) into a new ticket.
       proptests make them).
 - [ ] `world == world.clone()`; two worlds that dump alike are equal;
       a world one write apart is not; a world holding a NaN equals its
-      clone.
+      clone; a world holding `Refuses` equals its clone and not the
+      world without it; two worlds whose one component writes field `a`
+      in one and field `b` in the other, with one value, are not equal.
 - [ ] Two `LockstepSession`s over the test rules play ten commands and
       agree on every hash; a peer whose world was changed outside a
       command is caught as a desync.

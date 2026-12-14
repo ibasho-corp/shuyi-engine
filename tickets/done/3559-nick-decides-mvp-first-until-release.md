@@ -120,9 +120,11 @@ words as below. Neither is technical.
       rule each sets.
 - [ ] ~~For 1A or 1B: `tickets/README.md`, the `work-ticket` skill and
       `docs/ROADMAP.md` say the rule, and the follow-up ticket for its
-      check exists.~~ (not done: the answer is C, so no rule changes)
+      check exists.~~ (not done: dropped, the answer is C, so no rule
+      changes)
 - [ ] ~~For question 2: each chosen ticket has `milestone: MVP` and is in
-      2005's `blocked_by`.~~ (not done: the answer is C, so none joins)
+      2005's `blocked_by`.~~ (not done: dropped, the answer is C, so none
+      joins)
 - [x] `cargo xtask ticket-lint` passes.
 
 ## Tests required

@@ -68,7 +68,14 @@ None.
 - `ci.yml`'s `lint` job: its *Tutorial steps' advisories* step becomes
   *Every kept lock's advisories* and runs the script. The glob goes.
   The `cargo-deny-action` step stays: it checks the root's licenses,
-  bans and sources too.
+  bans and sources too. `lint` keeps its `if:` on `changes.yml`'s
+  `code` output, which every PR that can change a kept lock sets: a
+  `Cargo.lock`, a `Cargo.toml`, `deny.toml` or anything under `fuzz/`,
+  `research/`, `tools/` or `site/tutorial/` falls to its `code` arms
+  (`changes.yml:148-151`). A ticket-only PR changes no lock, so "every
+  PR" in the title means every PR that can change one. Auditing a
+  ticket-only PR would only turn it red on an advisory it didn't bring;
+  the daily run finds that one and files it.
 - `security.yml` runs the script instead of `cargo-deny-action`'s
   root-only check. It installs `cargo-deny` with the same pinned
   `taiki-e/install-action` step `lint` uses (`ci.yml:71-74`, one SHA

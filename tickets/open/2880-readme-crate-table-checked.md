@@ -111,8 +111,9 @@ and this check then holds it to a row a crate).
    on today's README with the four missing crates named.
 3. Add `pub fn readme_crates(repo_root: &Path) -> Vec<String>` to
    `docs.rs`: read `README.md`, find the table under the heading
-   `## The crates` (the rows from its header row to the first line that
-   isn't a table row), take each row's first and second cells, and
+   `## The crates` (its data rows: after its header row, `| Crate |
+   Folder | Owns |`, and the `| ----- |` line under it, to the first
+   line that isn't a table row), take each row's first and second cells, and
    compare with the crates read from the manifests (`[package] name` of
    each `crates/<dir>/Cargo.toml`, with the `toml` crate `docs.rs`
    already uses). A README with no such heading is one failure, naming

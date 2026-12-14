@@ -78,10 +78,14 @@ None.
 
 **In:**
 - **A depth limit** in `ron_text`'s parser equal to `ron`'s default
-  (128), past which `parse` answers a `ParseError` ("nested deeper than
-  RON reads") at the line and column where it went too deep. Every public
-  function that parses (`parse`, `apply`, `set_field`, `append_to_list`,
-  `set_entry`, `remove_entry`) gets it through `parse`.
+  (128), past which the parser answers a `ParseError` ("nested deeper
+  than RON reads") at the line and column where it went too deep. The
+  counter is in `Parser::value` itself, so both entry points that
+  recurse have it: `parse`, and `one_value` (`ron_text.rs:940-949`), which
+  reads each of `apply`'s edit values with `Parser::value` directly.
+  Every public function that parses (`parse`, `apply`, `set_field`,
+  `append_to_list`, `set_entry`, `remove_entry`) gets it, an edit's
+  value included.
 - **The class's property draws the class.** `names()` also draws names
   with `-`, `.` and `+` inside and a digit first, so `ron` writes some
   as `r#…`; the property `every_text_ron_writes_is_read_with_its_names`
@@ -104,7 +108,7 @@ None.
 - White space: 3823's, which has its own property over `ron`'s white
   space set.
 - `ron_text`'s edits going through `apply` (3824): the limit is in
-  `parse`, under every one of them, whichever lands first.
+  `Parser::value`, under every one of them, whichever lands first.
 
 **Estimated size:** about 500 lines (code 150, tests 300, docs 50).
 
@@ -126,7 +130,9 @@ None.
 
 - [ ] `ron_text::parse` of `[` × 100,000 then `]` × 100,000 answers an
       error and doesn't abort, and so do `apply`, `set_field`,
-      `append_to_list`, `set_entry` and `remove_entry`.
+      `append_to_list`, `set_entry` and `remove_entry`; `apply` on a
+      small text with one edit whose value is nested 100,000 deep
+      answers `EditError::AtEdit` over `NotAValue` and doesn't abort.
 - [ ] A text nested 128 deep, as `ron` reads it, still parses; the depth
       property passes.
 - [ ] `names()` draws `-`, `.`, `+` and a digit first, and
