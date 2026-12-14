@@ -69,6 +69,20 @@ None.
   `src/lib.rs`, which gives the preludes' names (`imports.rs:94`). The
   predicate is built from those constants, not a second list, so a new
   input can't be missed.
+- **Book pages reach the imports gate.** The gate's filter is `CODE`
+  (CI's `code` output), and `plan()` applies a gate's filter before its
+  `Fast` condition (`crates/xtask/src/gates.rs:822-825`).
+  `.github/workflows/changes.yml` classifies a `*.md` outside the code
+  folders as `docs`, so a change to `site/content/learn/book/` alone
+  skips `check-imports` today, locally and in CI (`ci.yml:215`, in a job
+  that runs on `code`). Close that gap without making every book edit
+  run the code jobs: give the imports gate a filter that is also true
+  for a change under the `PAGES` folders (a new `Filter` variant, or
+  `Filter::Always` with the `IfTouches` predicate deciding locally), and
+  run `cargo xtask check-imports` in CI for such a change too (a step in
+  a job that already runs on docs changes, with the `changes.yml` output
+  it needs). Say which in the notes. A test of `plan()`: a change to a
+  book page alone plans the imports gate to run.
 - Every other fast step that runs `cargo xtask <command>` names a light
   command, or runs through `cargo xtask-process`. A test lists the fast
   set's steps and fails on one that would build the engine without an
@@ -83,12 +97,13 @@ None.
 - The full `gates` (CI's): it builds everything anyway.
 - Changing what any gate checks.
 
-**Estimated size:** about 500 lines (code 200, tests 250, docs 50).
+**Estimated size:** about 650 lines (code 280, tests 320, docs 50).
 
 ## Implementation steps
 
 1. After 3963: move `gates` out of the engine list; the `imports` gate's
-   condition; the trim's condition.
+   condition and filter, and CI's check for book-page changes; the
+   trim's condition.
 2. The pre-push hook's command.
 3. The test of *Scope* over `GATES`.
 4. Measure once, in a fresh worktree seeded as 3982 does, on a branch

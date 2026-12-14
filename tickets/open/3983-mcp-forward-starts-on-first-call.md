@@ -76,27 +76,40 @@ None.
   `templates/shuyi-default`, `skills`, `targets`, `site/content/learn`,
   `site/snippets` and `site/tutorial`, and a `text` folder at
   `build.rs:136`: read them from the file). A test reads `build.rs`'s
-  `.dir(` calls and fails when one is missing from the list. **The
-  check**, both ways, spawns eagerly when either fails or git can't
-  answer:
-  - in the worktree, `git diff --quiet <the outer server's checkout's
-    HEAD> -- <inputs>`: the worktree's files against the outer server's
-    commit, so it catches the branch's changes and the changes the
-    outer checkout got after the fork (a tool the outer server dropped
-    that the worktree's build still has would otherwise be listed by
-    nobody, and `tool_call` answers `Unknown tool` before any forward
-    starts, `server.rs:1329-1342`);
-  - in the outer server's checkout, `git diff --quiet HEAD --
-    <inputs>`: its own uncommitted changes, which its running build may
-    hold.
+  `.dir(` calls and fails when one is missing from the list.
+- **What the running server was built from.** `.mcp.json` starts it
+  with `cargo run`, which rebuilds it from its checkout's files as they
+  are when it starts. So at start, the server records its checkout's
+  `git rev-parse HEAD` as its **built commit**, and whether its inputs
+  then differed from it (`git diff --quiet HEAD -- <inputs>` failing, or
+  `git ls-files --others --exclude-standard -- <inputs>` printing
+  anything) as **built dirty**. Later moves of its checkout don't
+  change what it serves, so the check compares against the record, not
+  the checkout's current HEAD.
+- **The check** spawns eagerly when any of these holds, or git can't
+  answer, or the server was built dirty:
+  - in the worktree, `git diff --quiet <built commit> -- <inputs>`
+    fails: the worktree's tracked files differ from what the server was
+    built from, the branch's changes and the outer checkout's changes
+    after the fork alike (a tool only one side has would otherwise be
+    listed by nobody, and `tool_call` answers `Unknown tool` before any
+    forward starts, `server.rs:1329-1342`);
+  - in the worktree, `git ls-files --others --exclude-standard --
+    <inputs>` prints a file: an untracked input, such as a new
+    `skills/<name>/SKILL.md`, which `git diff` doesn't see and the
+    worktree's build would embed.
 - With no forward yet, `docs_at` and `follow` stay `None`, and the
   outer server lists its own tools. **When a tool call starts the
-  forward** (`tool_call` → `forward_to` → `forwarded_tool`,
-  `server.rs:1380`, and the task paths), it sets `follow` and `docs_at`
-  to the new workspace, as `rooted` does today (`server.rs:849-852`): so
-  `followed` sends `notifications/tools/list_changed` once the forward
-  answers (`server.rs:903-908`), and resources route to it
-  (`forwarded_resources`, `server.rs:802-803`).
+  forward of the session folder's own workspace** (`tool_call` →
+  `forward_to` → `forwarded_tool`, `server.rs:1380`, and the task
+  paths), it sets `follow` and `docs_at` to it, as `rooted` does today
+  (`server.rs:849-852`): so `followed` sends
+  `notifications/tools/list_changed` once the forward answers
+  (`server.rs:903-908`), and resources route to it
+  (`forwarded_resources`, `server.rs:802-803`). A call whose project is
+  in another workspace (`absolute` allows one, `server.rs:1508-1514`)
+  starts that workspace's forward as today and changes neither field:
+  the session's tools and resources stay its folder's.
 - An ADR (the `write-adr` skill) amending ADR-0035 §2 and ADR-0162 §1:
   the forward starts on first use, or at once for a branch that changes
   the engine's code, with this ticket's measurements.
@@ -110,8 +123,15 @@ None.
     `resources/read` goes to it;
   - a branch that changes a file under `crates/` spawns at `roots/list`,
     and so does one that changes only `skills/shuyi-input/SKILL.md`;
-  - an outer checkout whose HEAD changed an input after the worktree
-    forked spawns at `roots/list`;
+  - a server whose built commit differs from the worktree on an input
+    spawns at `roots/list`, and so does one whose checkout moved after
+    it started (it compares against its built commit, not the new
+    HEAD), and one built dirty;
+  - an untracked `skills/<name>/SKILL.md` in the worktree spawns at
+    `roots/list`;
+  - a session in workspace A whose tool call names a project in
+    workspace B starts B's forward, and `resources/read` still goes to
+    A's (the outer server's, while A has no forward);
   - every existing test that expects a spawn at `roots/list` is kept,
     with a branch that changes `crates/`, or changed to expect the
     spawn on first use. Each changed test is listed in the notes.
@@ -147,14 +167,16 @@ None.
 
 ## Acceptance criteria
 
-- [ ] In a worktree whose inputs equal the outer server's commit,
-      `roots/list` starts no forwarded server (tested and seen once,
-      step 4).
-- [ ] The first forwarded `tools/call` starts it, `tools/list_changed`
-      follows once it answers, and resources go to it (tested).
+- [ ] In a worktree whose inputs equal the outer server's built
+      commit, with no untracked input, `roots/list` starts no forwarded
+      server (tested and seen once, step 4).
+- [ ] The first forwarded `tools/call` in the session's workspace starts
+      it, `tools/list_changed` follows once it answers, and resources go
+      to it; a call into another workspace leaves both on the session's
+      (tested).
 - [ ] A branch that changes `crates/` or an embedded folder (`skills/`),
-      or an outer checkout that moved on an input, starts it at
-      `roots/list` (tested).
+      an untracked input, a server built from another commit or built
+      dirty, each starts it at `roots/list` (tested).
 - [ ] The inputs list matches `crates/cli/build.rs`'s embedded folders
       (tested).
 - [ ] The ADR is written and ADR-0035 and ADR-0162 name it.

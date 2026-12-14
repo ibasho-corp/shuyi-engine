@@ -56,16 +56,21 @@ None.
   - the main checkout is the first `worktree` line of `git worktree
     list --porcelain`; when it is this checkout, do nothing;
   - run the main checkout's **already built** `target/debug/xtask.exe
-    seed-target --into "$PWD"` from the main checkout's folder. Never
+    seed-target --keep-lock --into "$PWD"` from the main checkout's
+    folder (the flag: below). Never
     `cargo xtask`, which could start a build. When that program is
     missing, do nothing;
   - its output goes nowhere the checkout shows, and the hook still
     exits 0 whatever it does, as today. `seed-target` already refuses
     while a cargo build holds either `target/`;
   - **the outcome is recorded**: the hook writes `target/.shuyi-seed`,
-    one line, `seeded` or `not seeded: <the seed's last line of stderr,
-    or "no donor program">`, so a session can tell a refused seed from
-    a done one.
+    one line, `seeded` or `not seeded: <why>`, so a session can tell a
+    refused seed from a done one. `<why>` is the seed's first stderr
+    line that starts `error: `, without that prefix (`report` in
+    `crates/xtask/src/main.rs` prints each error so, then the count
+    line `seed-target: N error(s)`, which says nothing of why); with no
+    such line, `exited <code>`; with no donor program, `no donor
+    program`.
 - **The donor's `Cargo.lock` is never written.** `seed-target` asks
   `cargo metadata` in the donor (`path_packages_of`,
   `crates/cli/src/worktrees/seed.rs`), which may rewrite the donor's
@@ -74,6 +79,17 @@ None.
   above) instead. A test of `path_packages_of` over a scratch workspace
   whose manifest no longer matches its lock: the seed fails and the
   lock's bytes are unchanged.
+- **An older donor program is refused, not run.** The donor's
+  `xtask.exe` may predate the `--locked` change. `seed-target` gains a
+  flag, `--keep-lock` (in `usage.txt`'s synopsis, `cargo xtask
+  seed-target [--keep-lock] --into <worktree>`, and accepted by
+  `seed_target`'s argument match in `main.rs`, which today takes
+  exactly `--into <worktree>`; otherwise a no-op, since `--locked` is
+  now always passed), and the hook always passes it. An older program refuses the unknown flag in
+  `usage::check` before any command runs (`answer_before_running`,
+  `main.rs`, ticket 3787), so it never calls `cargo metadata`: the
+  record says `not seeded: …` and the checkout goes on. A test runs
+  the seed command's usage check with `--keep-lock` and without it.
 - Off Windows the hook does nothing, as today. (The seed works there;
   keeping the hook's Windows-only shape is the smallest change. Say so
   in its comment.)
