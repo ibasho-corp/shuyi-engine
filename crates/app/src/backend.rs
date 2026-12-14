@@ -46,6 +46,7 @@ use crate::audio;
 use crate::drops;
 use crate::focus::WindowFocus;
 use crate::ime::{Ime, ImeCall, caret_px};
+use crate::keys::InputStream;
 use crate::languages;
 use crate::pacing::Held;
 use crate::pads::PadInput;
@@ -103,6 +104,8 @@ pub(crate) struct Macroquad {
     /// The mouse and touches, and the console of the last game frame
     /// drawn, whose pixels they come in (none before the first).
     pointer: (PointerReader, Option<(ConsoleSpec, ScaleMode)>),
+    /// The keys and the mouse buttons in the order they happened (2421).
+    stream: InputStream,
     /// Whether the cursor shows over the window.
     cursor: IdleCursor,
     sound: Sound,
@@ -168,6 +171,7 @@ impl Macroquad {
             pads: None,
             focus: WindowFocus::default(),
             pointer: (PointerReader::default(), None),
+            stream: InputStream::default(),
             cursor: IdleCursor::default(),
             sound: Sound::new(audio::Chosen::default()),
             text_input: config.text_input.take(),
@@ -646,13 +650,12 @@ impl Platform for Macroquad {
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
         self.held.take_input(out);
-        out.extend(keys::poll());
+        let (reader, drawn) = &mut self.pointer;
+        let reading = reader.read(self.focus.is_focused());
+        out.extend(self.stream.poll(reader, *drawn, &reading));
         if let Some(pads) = &mut self.pads {
             out.extend(pads.poll(self.focus.is_focused()));
         }
-        let (reader, drawn) = &mut self.pointer;
-        let reading = reader.read(self.focus.is_focused());
-        out.extend(reader.events(*drawn, &reading));
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
