@@ -135,6 +135,7 @@ None.
 Behaviour: shuyi-assets: `ron_text` reads U+000B, U+0085, U+200E, U+200F, U+2028 and U+2029 as white space, as `ron` does: a text with one between entries is read and edited, not refused; an edit's value is trimmed of `ron`'s white space only, so one wrapped in U+00A0 or U+3000 is now refused as `ron` refuses it.
 Guard: `ron_space_is_rons` fails when `is_ron_space` and the pinned `ron` disagree on any `char`, and `every_white_space_of_ron_is_read_and_kept_by_the_edits` runs every edit over every one of them.
 Follow-ups: none
+Skills: none, the skill pack names no white-space rule of `ron_text`: a game sees `ron` and `ron_text` agree, nothing to do differently.
 Book: `assets-and-formats.md` says the tool reads white space as `ron` does; `docs/formats.md` has the rule.
 No break.
 Nick input: none.
