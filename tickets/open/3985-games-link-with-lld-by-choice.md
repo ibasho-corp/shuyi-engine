@@ -66,6 +66,9 @@ None.
 - The book's quick start (`site/content/learn/book/quick-start.md`) and
   the `shuyi-new-game` skill (`skills/shuyi-new-game/SKILL.md`): the
   pacman line names `mingw-w64-x86_64-lld`.
+- `docs/targets/desktop.md`: a Windows export links with lld when the
+  game's configuration selects it, and keeps those flags in a release
+  (**From 3980 (done):** its notes leave this page to this ticket).
 - A test that a new game from the template selects lld
   (`paths::lld_flags_of` over the template's config), beside 3980's
   `a_config_without_lld_adds_nothing`, which then changes to read
