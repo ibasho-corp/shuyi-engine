@@ -88,6 +88,7 @@ mod compress;
 mod conflict_report;
 mod contract;
 mod crew;
+mod decisions;
 mod devcontainers;
 mod doc_examples;
 mod docs;
@@ -330,6 +331,7 @@ fn check_docs(root: &Path) -> ExitCode {
     errors.extend(docs::crate_docs(root));
     errors.extend(ids::duplicate_adrs(root));
     errors.extend(adrs::lint_repo(root));
+    errors.extend(decisions::lint_repo(root));
     let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
         let mut errors = adr_index::run(root, &adr_index::Mode::Untouched(base.into()));
         errors.extend(tickets::roadmap_guard::untouched(root, base));
@@ -360,6 +362,7 @@ fn roadmap(root: &Path, args: &[String]) -> ExitCode {
 fn adrs_command(root: &Path, args: &[String]) -> ExitCode {
     if args.is_empty() {
         let mut errors = adrs::lint_repo(root);
+        errors.extend(decisions::lint_repo(root));
         let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
             adr_index::run(root, &adr_index::Mode::Untouched(base.into()))
         });
@@ -372,6 +375,7 @@ fn adrs_command(root: &Path, args: &[String]) -> ExitCode {
     let mut errors = adr_index::run(root, &mode);
     if mode != adr_index::Mode::Write {
         errors.extend(adrs::lint_repo(root));
+        errors.extend(decisions::lint_repo(root));
     }
     report("adrs", &errors, &[])
 }
