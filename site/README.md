@@ -206,8 +206,10 @@ no author, and the `release` tag).
   shots side by side are two in a row inside `<div
   class="figure-pair">`, a blank line around each, and stand one above
   the other on a narrow screen.
-- A new engine crate gets its row in `data/api.toml`, or the build
-  checks fail.
+- A new engine crate gets its row in `data/api.toml`, under its
+  rustdoc name, or `cargo xtask llms` fails (ticket 3955). A crate
+  whose own `Cargo.toml` says `publish = false` is a tool of this
+  repository and gets none.
 
 ## Marking a passage
 
@@ -806,13 +808,16 @@ bash check-build.sh
 then builds the site once more and runs `cargo xtask llms` over it, so a
 shortcode left unexpanded, a broken `llms.txt` link or a full file over
 its budget fails before the merge. The API docs aren't built there, so
-their links are checked by `pages.yml`.
+their files are checked by `pages.yml`; the CI build holds each API link
+to a crate of `data/api.toml`, the one list `llms.txt` and `api-text`
+both read, and fails a published `shuyi*` crate with no row there, or a
+row naming no crate (ticket 3955).
 
 `cargo xtask check-book` checks the newcomers' marks ([Marking a
 passage](#marking-a-passage)), and that each term the book bolds has its
 row in the glossary ([The rules](#the-rules)). `zola check` checks the
 `@/` links and their anchors. `check-build.sh` fails on a fenced Rust block in the book, on a code block of a project's
-that isn't `bash`, and on an engine crate with no row in `data/api.toml`;
+that isn't `bash`;
 then it builds the site with two base URLs, fails if either output names
 the other's or lacks a page, if a step's page doesn't link its `play/` or
 follows no chapter, if an old address (`aliases`) doesn't send the reader

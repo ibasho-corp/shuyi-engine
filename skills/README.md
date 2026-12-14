@@ -76,4 +76,10 @@ runs on a new game, and every other check still holds for it.
 - A module's: [`shuyi-net`](shuyi-net/SKILL.md), online play;
   [`shuyi-procgen`](shuyi-procgen/SKILL.md), maps made from a seed.
 
-Each skill's description, in its frontmatter, says what it is for.
+Each skill's description, in its frontmatter, opens with when to use it
+(`Use when …`), then one clause of what it covers, then when not
+(`Not for …`), in at most 350 characters: a harness may cut a longer one
+in its list of skills, and an agent picks a skill from that list. What
+the skill covers in full is in its body. `shuyi check-skills` fails a
+description of this pack that keeps neither rule, and warns about one of
+a game's own skills.

@@ -247,7 +247,7 @@ impl GameTools for ToyTools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = Harness::new(game_on(toy::ctx(), options));
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         let painter = painter(&h)?;
         Ok(Shot::new(
             painter.render(h.game().buffer(), scale.unwrap_or(2)),
@@ -265,7 +265,7 @@ impl GameTools for ToyTools {
         capture: Capture,
     ) -> Result<Vec<Shot>, String> {
         let mut h = Harness::new(game_on(toy::ctx(), options));
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         let painter = painter(&h)?;
         let mut shots = Vec::new();
         for i in 0..capture.count {
@@ -295,7 +295,7 @@ impl GameTools for ToyTools {
         let mut ctx = toy::ctx();
         ctx.console = ConsoleSpec::text(50, 15);
         let mut h = Harness::new(game_on(ctx, options));
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         let (atlas, _) = box_atlas()?;
         let bits = one_bit_boxes(&atlas);
         let font = Font::new(&atlas, &bits)?;

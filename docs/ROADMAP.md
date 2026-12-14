@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*26 tickets are left before the first release (2005).*
+*27 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -70,6 +70,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow | ready |
 | 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow | ready |
 | 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow | ready |
+| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list of the site's crates, and a PR's CI fails when the two disagree | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 | 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone | after 3934, 3935, 3936, 3937 |
 <!-- End of the list. -->
@@ -652,6 +653,19 @@ answers 403, and `scripts/setup-linux.sh` failed on it in every try
 | Ticket | What |
 | ------ | ---- |
 | 3952 (done) | A third-party apt source that fails no longer stops Linux setup or any CI step that installs packages |
+
+### The change feed stopped (2026-12-14)
+
+The game found the change feed nine days old. `pages.yml` had failed on
+every push to `main` since #841: `llms.txt` linked an API text file for
+`shuyi-guard` that `api-text` never writes. `cargo shuyi changes` then
+listed changes the game already had, because it read a pin past the
+feed's end as older than the feed.
+
+| Ticket | What |
+| ------ | ---- |
+| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
+| 3796 | `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new |
 
 ### Where a release publishes (Nick, 2026-11-18)
 

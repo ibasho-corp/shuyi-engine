@@ -1,6 +1,6 @@
 ---
 name: shuyi-dialogue
-description: Write a game's talk on Shuyi Engine in `.dlg` files (scenes, speakers placed left and right, narration, reply choices, `@if` blocks, story variables set and tested, music changes), read them through the format registry, check them against the game's rules, and play them one text box at a time in the engine's text box. Use when adding or changing a scene of dialogue, a choice the player answers, the screen that plays a talk, or the checks a game's scenes keep to. Not for a timed sequence of shots with no reading (shuyi-cinematic), or for a screen with no talk in it (shuyi-screen).
+description: Use when adding or changing a scene of dialogue, a choice the player answers, the screen that plays a talk, or the checks a game's scenes keep to. Covers `.dlg` files (speakers, narration, replies, `@if`, story variables, music) and the text box. Not for timed shots with no reading (shuyi-cinematic) or a screen with no talk (shuyi-screen).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.1"

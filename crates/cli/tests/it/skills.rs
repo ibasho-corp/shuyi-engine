@@ -23,7 +23,9 @@ fn root() -> PathBuf {
 fn the_skill_pack_passes_check_skills() {
     let pack = Pack::read(&root().join(skills::PACK)).unwrap();
     assert!(!pack.skills.is_empty(), "no skill in skills/");
-    let against = Against::this_shuyi(Some(&root().join("tickets/open"))).unwrap();
+    let mut against = Against::this_shuyi(Some(&root().join("tickets/open"))).unwrap();
+    // As the engine's own pack: a description's form fails, not warns.
+    against.engine_pack = true;
     let problems: Vec<String> = skills::check(&pack, &against)
         .iter()
         .map(|p| format!("skills/{p}"))
@@ -141,4 +143,80 @@ fn check_skills_names_each_problem_and_needs_no_project() {
         (Some(2), Some("check-skills: one folder, not two"))
     );
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn check_skills_fails_a_descriptions_form_in_the_engines_pack_and_warns_in_a_games() {
+    let dir = scratch("check-skills-form");
+    let skill = dir.join("skills/shuyi-x");
+    fs::create_dir_all(&skill).unwrap();
+    fs::write(
+        skill.join("SKILL.md"),
+        "---\nname: shuyi-x\ndescription: Tests things. Use when testing. Not for games.\n\
+         metadata:\n  version: \"1.0\"\n  waits_for: \"1140\"\n---\n\nRun `shuyi run`.\n",
+    )
+    .unwrap();
+    // A game's pack: a warning, and the gate passes.
+    let (code, out, err) = check_skills(&dir, &["skills"]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(
+        err.starts_with("skills/shuyi-x/SKILL.md:1: warning: description: open with `Use when"),
+        "{err}"
+    );
+    assert!(
+        err.ends_with("check-skills: 1 warning(s) in skills\n"),
+        "{err}"
+    );
+    // The engine's own pack, from its root: the same fails.
+    fs::create_dir_all(dir.join("crates/cli/src")).unwrap();
+    fs::write(dir.join("crates/cli/src/skills.rs"), "").unwrap();
+    // However the folder is written.
+    let absolute = dir.join("skills").to_string_lossy().into_owned();
+    for folder in ["skills", "./skills", "skills/", absolute.as_str()] {
+        let (code, out, err) = check_skills(&dir, &[folder]);
+        assert_eq!(code, Some(1), "{folder}: {out}{err}");
+        assert!(
+            err.contains("/shuyi-x/SKILL.md:1: description: open with `Use when"),
+            "{folder}: {err}"
+        );
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// Every example of the engine (`examples/<name>/`) is named by a skill
+/// of its pack, as `examples/<name>` (3791): an example shows what the
+/// engine can do, and a pack that names none of it tells an agent the
+/// engine can't. Snake shipped (2739) while `shuyi-stage-field` still
+/// said the engine built no real-time stage, after 2877 had fixed the
+/// same skill's last such claim.
+#[test]
+fn every_example_of_the_engine_is_named_by_a_skill() {
+    let pack = Pack::read(&root().join(skills::PACK)).unwrap();
+    let text: String = pack
+        .skills
+        .iter()
+        .flat_map(|s| s.files.values())
+        .map(|bytes| String::from_utf8_lossy(bytes).into_owned())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let mut unnamed = Vec::new();
+    for entry in fs::read_dir(root().join("examples")).unwrap() {
+        let entry = entry.unwrap();
+        if !entry.path().join("Cargo.toml").is_file() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let named = format!("examples/{name}");
+        let found = text.match_indices(&named).any(|(at, _)| {
+            !text[at + named.len()..]
+                .starts_with(|c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        });
+        if !found {
+            unnamed.push(named);
+        }
+    }
+    assert!(
+        unnamed.is_empty(),
+        "name each in the skill that teaches what it shows (`skills/`): {unnamed:?}"
+    );
 }

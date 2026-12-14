@@ -6,6 +6,11 @@ use super::*;
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 const BASE: &str = "https://docs.invalid/engine/";
 
+/// The fixture's `site/data/api.toml`.
+const API_TOML_ROWS: &str = "[[crate]]\nname = \"shuyi_window\"\ntext = \"a\"\n\n\
+                             [[crate]]\nname = \"shuyi\"\ntext = \"b\"\n\n\
+                             [[crate]]\nname = \"shuyi_core\"\ntext = \"c\"\n";
+
 /// Every URL Zola builds for the fixture site's Learn.
 const BUILT: [&str; 7] = [
     "learn/",
@@ -86,6 +91,14 @@ impl Fixture {
             "crates/helper/Cargo.toml",
             "[package]\nname = \"helper\"\n",
         );
+        // A tool of the repository, with no API docs: no row (ticket 3955).
+        put(
+            &root,
+            "crates/guard/Cargo.toml",
+            "[package]\nname = \"shuyi-guard\"\ndescription = \"The guard.\"\npublish = false\n",
+        );
+        // The one list of the crates the site documents, by rustdoc name.
+        put(&root, "site/data/api.toml", API_TOML_ROWS);
         let public = root.join("public");
         for url in BUILT {
             put(&public, &format!("{url}index.html"), "<!doctype html>\n");
@@ -688,6 +701,8 @@ fn the_api_links_name_each_shuyi_crate_by_rustdoc_s_folder() {
         );
     }
     assert!(!llms.contains("helper"), "{llms}");
+    // Not a crate of api.toml, though `shuyi-*` (ticket 3955).
+    assert!(!llms.contains("shuyi_guard"), "{llms}");
 
     // With the API docs built, a missing crate is a broken link, and so is
     // a missing text file.
@@ -893,7 +908,11 @@ fn a_broken_llms_txt_link_fails_on_its_line() {
          - [not here](https://github.com/{REPO}/blob/{COMMIT}/docs/gone.md)\n\
          - [elsewhere](https://example.com/gone)\n"
     );
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &["api/"]);
+    let unbuilt = Unbuilt {
+        dirs: &["api/"],
+        api_libs: &["shuyi"],
+    };
+    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &unbuilt);
     assert_eq!(errors.len(), 2, "{errors:?}");
     assert!(
         errors[0].starts_with(&format!(
@@ -906,8 +925,81 @@ fn a_broken_llms_txt_link_fails_on_its_line() {
             && errors[1].contains("names docs/gone.md, which isn't in the checkout"),
         "{errors:?}"
     );
-    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &[]);
+    let built = Unbuilt {
+        dirs: &[],
+        api_libs: &["shuyi"],
+    };
+    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &built);
     assert!(has(&errors, "llms.txt:5: "), "{errors:?}");
+}
+
+/// With `api/` unbuilt (CI's `site` job), an API link is still held to the
+/// crates of `api.toml`: one to a crate of no row fails, as pages.yml would
+/// fail it after the merge (ticket 3955).
+#[test]
+fn an_api_link_to_a_crate_of_no_row_fails_without_the_api_folder() {
+    let fixture = Fixture::new("api-shape");
+    let facts = Facts {
+        version: "0.3.0".to_owned(),
+        commit: COMMIT.to_owned(),
+        date: "2026-10-28".to_owned(),
+        base: BASE.to_owned(),
+    };
+    let llms = format!(
+        "# A\n\n- [html]({BASE}api/shuyi_core/index.html)\n- [text]({BASE}api/shuyi_core.txt)\n\
+         - [guard]({BASE}api/shuyi_guard.txt)\n- [guard]({BASE}api/shuyi_guard/index.html)\n\
+         - [deep]({BASE}api/shuyi_core/struct.Rng.html)\n"
+    );
+    let unbuilt = Unbuilt {
+        dirs: &["api/", "changes/"],
+        api_libs: &["shuyi", "shuyi_core"],
+    };
+    let errors = check_links(&llms, &facts, &fixture.root, &fixture.public, &unbuilt);
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    assert!(
+        errors[0].starts_with(&format!(
+            "llms.txt:5: {BASE}api/shuyi_guard.txt names no crate of site/data/api.toml"
+        )),
+        "{errors:?}"
+    );
+    assert!(errors[1].starts_with("llms.txt:6: "), "{errors:?}");
+    // Only the two links pages.yml writes per crate have a shape.
+    assert!(errors[2].starts_with("llms.txt:7: "), "{errors:?}");
+}
+
+/// `cargo xtask llms` holds `api.toml` to the packages under `crates/`,
+/// with and without `--full-only` (ticket 3955, from site/check-build.sh).
+#[test]
+fn a_published_crate_with_no_row_fails_and_an_unpublished_one_passes() {
+    let fixture = Fixture::new("rows");
+    // The fixture's shuyi-guard says `publish = false`, and has no row.
+    fixture.passes();
+    put(
+        &fixture.root,
+        "crates/guard/Cargo.toml",
+        "[package]\nname = \"shuyi-guard\"\n",
+    );
+    let missing = "site/data/api.toml has no row for shuyi-guard (its API docs, /api/shuyi_guard/)";
+    let outcome = fixture.run();
+    assert_eq!(outcome.errors, [missing]);
+    let options = Options {
+        dir: fixture.root.join("out"),
+        full_only: true,
+        ..fixture.options()
+    };
+    let outcome = fixture.run_with(&options, FULL_BUDGET_BYTES);
+    assert_eq!(outcome.errors, [missing]);
+
+    // A row naming no package is named, by `llms` and its list alike.
+    fs::remove_file(fixture.root.join("crates/guard/Cargo.toml")).unwrap();
+    put(
+        &fixture.root,
+        "site/data/api.toml",
+        &format!("{API_TOML_ROWS}\n[[crate]]\nname = \"shuyi_gone\"\ntext = \"d\"\n"),
+    );
+    let stray = "site/data/api.toml: the row shuyi_gone names no shuyi package under crates/";
+    let outcome = fixture.run();
+    assert_eq!(outcome.errors, [stray, stray]);
 }
 
 #[test]

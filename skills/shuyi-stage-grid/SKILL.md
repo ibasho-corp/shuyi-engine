@@ -1,6 +1,6 @@
 ---
 name: shuyi-stage-grid
-description: Build a turn-based grid stage on Shuyi Engine, with its rules in a pure crate over TurnRules, its map in the engine's `.map` format, and its screen painted by the grid kit's glyph skin from a MapScene. Use when writing or changing a grid game's rules, commands, terrain, map or stage screen, or the scene data its tools show. Not for a real-time stage (shuyi-stage-field), for bots and balance (shuyi-balance-bots), or for a bug a record reproduces (shuyi-debug-replay).
+description: Use when writing or changing a turn-based grid game's rules, commands, terrain, map or stage screen, or the scene data its tools show. Covers rules in a pure crate over TurnRules, the `.map` format, and the glyph skin painting a MapScene. Not for real time (shuyi-stage-field), bots (shuyi-balance-bots) or a bug a record shows (shuyi-debug-replay).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -262,3 +262,8 @@ line and column; a second goal makes `check` fail; then a new rule, no
 step straight back, goes into the rules with its unit test, `scene`
 shows the step refused, the bots still play, and `lint`, `fmt`, clippy
 and the tests pass.
+
+A whole turn-based grid game is the engine's Hello, Grid example
+(`examples/hello-grid` in the engine's repository; `cargo shuyi docs
+hello grid --kind example` finds its files): its rules over `TurnRules`
+in `src/rules.rs`, its stage screen in `src/screens/stage.rs`.

@@ -37,7 +37,7 @@ use crate::contract::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
     export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
 };
-use crate::frame_png::{Capture, Image, MAX_SCALE, Shot, every_frames, sheet};
+use crate::frame_png::{self, Capture, Image, MAX_SCALE, Shot, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};
 use crate::progress;
 use crate::project::{FILE, Project};
@@ -331,9 +331,12 @@ impl<'a> Host<'a> {
                 }
                 (Ok(_), None) => Reply::of(no_session(op)),
             },
-            Op::Step => self.with_live(op, |live| {
-                answered(op, input, |i: StepInput| step(live, &i))
-            }),
+            Op::Step => {
+                let root = self.project.root.clone();
+                self.with_live(op, |live| {
+                    answered(op, input, |i: StepInput| step(live, &root, &i))
+                })
+            }
             Op::Scene => self.with_live(op, |live| {
                 answered(op, input, |i: SceneInput| scene(live, &i))
             }),
@@ -465,25 +468,36 @@ pub fn no_session(op: Op) -> Value {
     )
 }
 
-/// `step`: `input` played on the session's game, answered as `run`
-/// answers, or with `answer: "new"` only what is new; refused, with
-/// nothing played, if the session moved from what it `expect`s.
-fn step(live: &mut Live, input: &StepInput) -> Answer<StepOutput> {
+/// `step`: `input` played on the session's game, each file it drops from
+/// the project's folder `root`, answered as `run` answers, or with
+/// `answer: "new"` only what is new; refused, with nothing played, if the
+/// session moved from what it `expect`s. A step that can't play as it
+/// comes is answered as `run` answers it: the steps before it played.
+fn step(live: &mut Live, root: &Path, input: &StepInput) -> Answer<StepOutput> {
     let game = &mut *live.game;
-    let checked = RunInput {
-        script: input.script.clone(),
-        frames: input.frames,
-        ..RunInput::default()
-    }
-    .check();
-    let checked = checked.and_then(|()| check_until(input));
-    if let Err(e) = checked.and_then(|()| run::check_actions(game, &input.script)) {
-        return Answer::failed(Op::Step, codes::WRONG_ARGUMENTS, e);
-    }
+    let checked = frame_png::check_at(&input.script, root).and_then(|script| {
+        let run_input = RunInput {
+            script,
+            frames: input.frames,
+            ..RunInput::default()
+        };
+        run_input.check()?;
+        check_until(input)?;
+        run::check_actions(game, &run_input.script)?;
+        Ok(run_input.script)
+    });
+    let script = match checked {
+        Ok(script) => script,
+        Err(e) => return Answer::failed(Op::Step, codes::WRONG_ARGUMENTS, e),
+    };
     if let Err((code, e)) = news::moved(input.expect.as_ref(), game.frame_count()) {
         return Answer::failed(Op::Step, code, e);
     }
-    game.play(&input.script);
+    // A step that can't play answers before `until` runs.
+    if let Err(e) = game.play(&script) {
+        let stopped = run::stopped_on(game.frame_count());
+        return Answer::failed(Op::Step, codes::WRONG_ARGUMENTS, e).limited(stopped);
+    }
     let until = input
         .until
         .as_ref()

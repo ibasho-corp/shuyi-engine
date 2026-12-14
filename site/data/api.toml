@@ -1,7 +1,11 @@
 # The crates Learn links in the API docs (/api/), one `[[crate]]` each, by
-# rustdoc's folder name (the package's name with `_` for `-`). pages.yml
-# builds them with `cargo doc` and fails when one of these has no page;
-# check-build.sh fails when an engine crate (`crates/shuyi*`) has no row.
+# rustdoc's name: the crate's `[lib] name` when its Cargo.toml sets one,
+# else the package's name with `_` for `-`. The one list of them (ticket
+# 3955): `cargo xtask api-text` writes /api/<name>.txt for each, and
+# llms.txt links each. pages.yml builds them with `cargo doc` and fails
+# when one of these has no page; `cargo xtask llms` (CI's `site` job)
+# fails when a published engine crate (`crates/shuyi*`, without
+# `publish = false`) has no row, or a row names no crate.
 
 [[crate]]
 name = "shuyi"

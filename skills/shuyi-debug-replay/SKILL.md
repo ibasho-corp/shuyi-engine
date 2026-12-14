@@ -1,6 +1,6 @@
 ---
 name: shuyi-debug-replay
-description: Reproduce a bug of a game on Shuyi Engine from a record of its rules (its seed and commands), find where two runs part by the state's hash, and keep the record as a test. Use when a play went wrong and its record (from the bots, a test or a player) can show it, when two runs of one record disagree, or when a game's replays stop matching. Not for the checks before a commit (shuyi-gates), for writing tests from scratch (shuyi-test), or for changing the rules themselves (shuyi-stage-grid).
+description: Use when a play went wrong and its record (from the bots, a test or a player) can show it, when two runs of one record disagree, or when a game's replays stop matching. Covers replaying a record, finding where two runs part by the state's hash, keeping it as a test. Not for pre-commit checks (shuyi-gates) or new tests (shuyi-test).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

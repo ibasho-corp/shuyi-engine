@@ -65,7 +65,7 @@ pub struct Fill {
     /// `{{engine_ref}}`: the engine's commit the game builds with, as a
     /// workflow's `uses: …@` names it (40 hex digits), or `main`.
     pub engine_ref: String,
-    /// `{{engine.docs}}`: the engine's rules and docs for the game's agent,
+    /// `{{engine.docs}}`: the engine's docs for the game's agent,
     /// a Markdown list.
     pub engine_docs: String,
     /// `{{private_url}}`: the game's private repository (ADR-0111), if it

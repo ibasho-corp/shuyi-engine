@@ -1,6 +1,6 @@
 ---
 name: shuyi-private-files
-description: Change a game's private files, the writing, art and sounds kept in a second, private repository beside its public one (`shuyi new --set private-files=yes`). The checkout in `private/` (`cargo shuyi private-assets`), a branch there made with `--no-track`, a pull request in the private repository, then the game's pull request moving the pin `private.rev` (`private-assets --pin`), two pull requests that both move it, what never goes in public, and setting the repositories up (`cargo shuyi repos`, only once the developer says yes). Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files that aren't on the private repository's main yet, or when `private.rev` conflicts. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
+description: Use when a change edits, adds or removes a file of `private/files/` or `private/docs/`, when the game's CI needs private files not on the private main yet, or when `private.rev` conflicts. Covers the private checkout, its pull request, then the game's moving the pin. Not for the game's public files (`crates/game/files/`) or a release (shuyi-ship).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

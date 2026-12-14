@@ -54,6 +54,12 @@ If not, runs on `main` cancel each other, and the issue names the
 commits since the last green run, as the Scope says. 3905 adds the
 first-red-commit naming and the commit-order rule when it lands.
 
+**From 3955 (done):** the workflow watches `Pages` beside `CI` from
+the start, as the Scope says, with a failed Pages run in its fixtures:
+3955 landed first and left `Pages` to this ticket. `pages.yml` failed
+on every push to `main` from 2026-12-05 to 2026-12-14, and nothing
+reported it (3955's Context).
+
 ## Nick input
 
 None.
@@ -61,11 +67,15 @@ None.
 ## Scope
 
 **In:**
-- `.github/workflows/main-red.yml`, on `workflow_run` of CI completed
-  on `main`: on a failure, it opens (or comments on) one issue labelled
+- `.github/workflows/main-red.yml`, on `workflow_run` of CI and of
+  Pages (`pages.yml`) completed on `main`: on a failure, it opens (or comments on) one issue labelled
   `main-red`, naming the run, its failed jobs and the commits since the
-  last green run; on a success, it closes the issue with a comment
-  naming the run. A bot's commit (`shuyi-bot`: the ADR index, and the
+  last green run. On a success, it reads the latest completed run on
+  `main` of the other watched workflow (`gh run list --workflow
+  <file> --branch main --status completed --limit 1`). It closes the
+  issue, with a comment naming both runs, only when that run is green
+  too. Otherwise it comments that this workflow is green again and
+  leaves the issue open. A bot's commit (`shuyi-bot`: the ADR index, and the
   roadmap's marks after 3906) is named as the cause only when the merge
   under it has a green run. When the merge's run failed too, or the
   merge has no run, the issue names the merge. Least permissions (`issues: write` only), pinned
@@ -85,7 +95,8 @@ None.
 ## Implementation steps
 
 1. Write the workflow; test its script's choice of open, comment or
-   close on fixtures of the `workflow_run` payload, if the logic lives
+   close on fixtures of the `workflow_run` payload and the other
+   workflow's latest run (red or green), if the logic lives
    in a script (`scripts/` or `cargo xtask`).
 2. Edit `work-ticket` §1 and `run-gates`, then `pwsh -File
    scripts/sync-agent-skills.ps1`.
@@ -93,6 +104,8 @@ None.
 ## Acceptance criteria
 
 - [ ] A failed CI run on `main` opens one `main-red` issue, a second adds a comment, and a green run closes it.
+- [ ] A failed Pages run on `main` does the same, its issue naming the Pages run and its failed step (3955).
+- [ ] A green run of one workflow doesn't close the issue while the other's latest run on `main` failed: with CI red and Pages green (or the reverse), the issue stays open.
 - [ ] `work-ticket` §1 checks the issue before choosing a ticket.
 - [ ] zizmor passes on the new workflow.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
