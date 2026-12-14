@@ -331,6 +331,7 @@ fn comments_are_found_outside_strings_and_characters() {
         ["/* a /* b */ c */", "/* e */"]
     );
     assert_eq!(comments("r##\"x \"# // y\"## // z"), ["// z"]);
+    assert_eq!(comments("r\"a\" // b"), ["// b"]);
     assert_eq!(comments("r#x // a"), ["// a"]);
     assert_eq!(comments("é // ü\n// v"), ["// ü", "// v"]);
     assert_eq!(comments("/* open"), ["/* open"]);
@@ -341,6 +342,17 @@ fn comments_are_found_outside_strings_and_characters() {
     assert!(!comma_after_comments(", b"));
     assert!(!comma_after_comments("// a\n }"));
     assert!(!comma_after_comments("// a"));
+}
+
+#[test]
+fn a_last_row_ending_in_a_bare_carriage_return_can_grow() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n)\n---\n..\n..\r";
+    let map: Map = super::parse_map(source).unwrap();
+    assert_eq!(text_format().write_back(source, &map).unwrap(), source);
+    let mut taller = map;
+    taller.tiles = Grid::from_cells(2, 3, vec![0; 6]).unwrap();
+    let out = text_format().write_back(source, &taller).unwrap();
+    assert!(out.ends_with("---\n..\n..\n..\r"), "{out:?}");
 }
 
 #[test]

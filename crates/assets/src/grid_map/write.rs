@@ -340,12 +340,10 @@ where
 /// line's end, and each `/* */` comment, nested ones in it, whole. Strings,
 /// raw strings and characters are skipped.
 pub(super) fn comments(text: &str) -> Vec<&str> {
-    let bytes = text.as_bytes();
     let mut found = Vec::new();
-    let mut i = 0;
-    while i < bytes.len() {
-        let rest = &text[i..];
-        i += if rest.starts_with("//") {
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let len = if rest.starts_with("//") {
             let len = rest.find('\n').unwrap_or(rest.len());
             found.push(rest[..len].trim_end_matches('\r'));
             len
@@ -354,8 +352,9 @@ pub(super) fn comments(text: &str) -> Vec<&str> {
             found.push(&rest[..len]);
             len
         } else {
-            literal(rest).unwrap_or_else(|| rest.chars().next().map_or(1, char::len_utf8))
+            literal(rest).unwrap_or(c.len_utf8())
         };
+        rest = &rest[len..];
     }
     found
 }
@@ -364,19 +363,19 @@ pub(super) fn comments(text: &str) -> Vec<&str> {
 /// it; all of `text` if it isn't closed.
 fn block_comment(text: &str) -> usize {
     let mut depth = 0usize;
-    let mut i = 0;
-    while i < text.len() {
-        if text[i..].starts_with("/*") {
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        if rest.starts_with("/*") {
             depth += 1;
-            i += 2;
-        } else if text[i..].starts_with("*/") {
+            rest = &rest[2..];
+        } else if rest.starts_with("*/") {
             depth -= 1;
-            i += 2;
+            rest = &rest[2..];
             if depth == 0 {
-                return i;
+                return text.len() - rest.len();
             }
         } else {
-            i += text[i..].chars().next().map_or(1, char::len_utf8);
+            rest = &rest[c.len_utf8()..];
         }
     }
     text.len()
@@ -503,6 +502,10 @@ where
         })
         .collect();
 
+    let last_end = rows
+        .last()
+        .filter(|_| ends_bare)
+        .map_or("", |(_, end)| *end);
     let mut out = String::from(separator);
     let width = usize::from(new.tiles.width()).max(1);
     let new_height = new.tiles.cells().len() / width;
@@ -523,10 +526,12 @@ where
             };
             out.push(c);
         }
-        out.push_str(if !end.is_empty() {
+        // The last row ends as the old last row did when that had no
+        // `\n` (the file's end); any other row ends with one.
+        out.push_str(if ends_bare && y + 1 == new_height {
+            last_end
+        } else if end.ends_with('\n') {
             end
-        } else if ends_bare && y + 1 == new_height {
-            ""
         } else {
             ending
         });
