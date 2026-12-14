@@ -7,8 +7,10 @@
 //! [`InProcess`] is the same host without a process between, for games'
 //! and the engine's tests of the server.
 
+use std::cell::RefCell;
 use std::io::{BufRead, Write};
 use std::path::Path;
+use std::rc::Rc;
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -37,11 +39,16 @@ use crate::contract::{
 };
 use crate::frame_png::{Capture, Image, MAX_SCALE, Shot, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};
+use crate::progress;
 use crate::project::{FILE, Project};
 
 /// What starts each reply line, so the server tells replies from what
 /// the game prints itself.
 pub const REPLY: &str = "shuyi-mcp-reply ";
+
+/// What starts each line that says how far the tool answering a request
+/// has got ([`crate::progress::Step`] as JSON), before its reply.
+pub const PROGRESS: &str = "shuyi-mcp-progress ";
 
 /// What the server asks the host: the tool of `op`, with its input.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -431,6 +438,8 @@ impl<'a> Host<'a> {
                 .map(|(input, played)| SessionPlayed::of(&input.file, played)),
             run: None,
             new_problems,
+            build_seconds: None,
+            cold_build: None,
         };
         self.live = Some(Live {
             start,
@@ -844,14 +853,16 @@ fn wrong(error: String) -> Failed {
 }
 
 /// `shuyi mcp-host`: answers each request line of `input` on `output`
-/// with `game`'s tools on `project`, until `input` ends. Returns the exit
-/// code: 0, or 1 if a line couldn't be read or written.
+/// with `game`'s tools on `project`, until `input` ends; while a tool
+/// works, each step it reports is a line after the mark [`PROGRESS`].
+/// Returns the exit code: 0, or 1 if a line couldn't be read or written.
 pub fn serve(
     game: &dyn GameTools,
     project: Project,
     input: impl BufRead,
-    mut output: impl Write,
+    output: impl Write + 'static,
 ) -> u8 {
+    let output = Rc::new(RefCell::new(output));
     let mut host = Host::new(game, project);
     for line in input.lines() {
         let Ok(line) = line else { return 1 };
@@ -859,7 +870,16 @@ pub fn serve(
             continue;
         }
         let reply = match serde_json::from_str::<Request>(&line) {
-            Ok(request) => host.call(&request),
+            Ok(request) => {
+                let progress_to = Rc::clone(&output);
+                let hear = move |step: &progress::Step| {
+                    // A step of strings and numbers: serializing can't fail.
+                    let line = serde_json::to_string(step).unwrap_or_default();
+                    let mut out = progress_to.borrow_mut();
+                    let _ = writeln!(out, "{PROGRESS}{line}").and_then(|()| out.flush());
+                };
+                progress::reporting(hear, || host.call(&request))
+            }
             Err(e) => Reply {
                 error: Some(format!(
                     "the game's tool program doesn't read the request ({e}): is its engine older \
@@ -870,6 +890,7 @@ pub fn serve(
         };
         // A reply of strings, numbers and lists: serializing can't fail.
         let line = serde_json::to_string(&reply).unwrap_or_default();
+        let mut output = output.borrow_mut();
         if writeln!(output, "{REPLY}{line}")
             .and_then(|()| output.flush())
             .is_err()

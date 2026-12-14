@@ -329,7 +329,7 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
 }
 
 #[test]
-fn compacting_a_schema_keeps_what_validates_and_drops_the_words_below_the_top() {
+fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_below_the_top() {
     let mut schema = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Top", "description": "Kept at the top.", "type": "object",
@@ -338,7 +338,8 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_below_the_top() 
             "description": { "type": "string", "description": "A field named description." },
             "title": { "$ref": "#/$defs/Title", "description": "Gone." },
             "kind": { "anyOf": [{ "$ref": "#/$defs/Kind" }, { "type": "null", "title": "Gone" }] },
-            "list": { "type": "array", "items": { "type": "integer", "description": "Gone." } },
+            "list": { "type": "array", "items": { "type": "integer", "description": "Gone." }, "default": [] },
+            "default": { "type": "integer", "default": 0 },
         },
         "additionalProperties": false,
         "$defs": {
@@ -364,6 +365,7 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_below_the_top() 
                 "title": { "$ref": "#/$defs/Title" },
                 "kind": { "anyOf": [{ "$ref": "#/$defs/Kind" }, { "type": "null" }] },
                 "list": { "type": "array", "items": { "type": "integer" } },
+                "default": { "type": "integer" },
             },
             "additionalProperties": false,
             "$defs": {

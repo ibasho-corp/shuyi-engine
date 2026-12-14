@@ -5,6 +5,7 @@
 //! tools'; the core never reads one.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::channel;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -30,17 +31,43 @@ where
     E: Send,
     F: Fn(&T) -> Result<A, E> + Sync,
 {
+    let done = run_until(work, threads, run, None, &mut |_| {})?;
+    // With no time limit, every item ran.
+    Ok(done.into_iter().flatten().collect())
+}
+
+/// [`run`], but no thread starts an item once `until` has passed, and
+/// `done` hears on the calling thread, each time an item ends, how many
+/// have ended: for a tool to say how far it has got
+/// ([`crate::progress`]). Each item's answer in `work`'s order, none for
+/// an item never started; or the first error in that order.
+pub fn run_until<T, A, E, F>(
+    work: &[T],
+    threads: usize,
+    run: &F,
+    until: Option<Instant>,
+    done: &mut dyn FnMut(usize),
+) -> Result<Vec<Option<(A, Duration)>>, E>
+where
+    T: Sync,
+    A: Send,
+    E: Send,
+    F: Fn(&T) -> Result<A, E> + Sync,
+{
     let threads = threads.clamp(1, work.len().max(1));
     // The earliest item that failed yet.
     let failed = AtomicUsize::new(usize::MAX);
     let failed = &failed;
-    let mut done: Vec<Done<A, E>> = thread::scope(|scope| {
+    let late = move || until.is_some_and(|until| Instant::now() >= until);
+    let (ended, ends) = channel::<()>();
+    let finished: Vec<Done<A, E>> = thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|worker| {
+                let ended = ended.clone();
                 scope.spawn(move || {
                     let mut done = Vec::new();
                     for (i, item) in work.iter().enumerate().skip(worker).step_by(threads) {
-                        if i > failed.load(Ordering::Relaxed) {
+                        if i > failed.load(Ordering::Relaxed) || late() {
                             break;
                         }
                         let started = Instant::now();
@@ -49,11 +76,17 @@ where
                             failed.fetch_min(i, Ordering::Relaxed);
                         }
                         done.push((i, answer));
+                        let _ = ended.send(());
                     }
                     done
                 })
             })
             .collect();
+        // Each worker holds a sender: the count ends when they all have.
+        drop(ended);
+        for (count, ()) in ends.iter().enumerate() {
+            done(count + 1);
+        }
         workers
             .into_iter()
             .flat_map(|worker| {
@@ -63,8 +96,11 @@ where
             })
             .collect()
     });
-    done.sort_by_key(|(i, _)| *i);
-    done.into_iter().map(|(_, answer)| answer).collect()
+    let mut answers: Vec<Option<Result<(A, Duration), E>>> = work.iter().map(|_| None).collect();
+    for (i, answer) in finished {
+        answers[i] = Some(answer);
+    }
+    answers.into_iter().map(Option::transpose).collect()
 }
 
 #[cfg(test)]
@@ -122,6 +158,37 @@ mod tests {
         for threads in [2, 4, 8] {
             assert_eq!(run(&work, threads, &fails).unwrap_err(), "item 3");
         }
+    }
+
+    #[test]
+    fn the_count_is_heard_on_the_calling_thread_as_items_end() {
+        let work: Vec<u64> = (0..9).collect();
+        let mut heard = Vec::new();
+        let done = run_until(&work, 3, &slow(9), None, &mut |n| heard.push(n)).unwrap();
+        assert_eq!(heard, (1..=9).collect::<Vec<_>>());
+        assert!(done.iter().all(Option::is_some));
+    }
+
+    #[test]
+    fn no_item_starts_once_the_time_is_up() {
+        let work: Vec<u64> = (0..6).collect();
+        // Already past: nothing starts.
+        let none = run_until(&work, 2, &slow(6), Some(Instant::now()), &mut |_| {}).unwrap();
+        assert!(none.iter().all(Option::is_none), "{none:?}");
+        // On one thread, an item outlasts the limit: it ends, and no later
+        // one starts (a busy machine may start none at all).
+        let long = |&i: &u64| -> Result<u64, String> {
+            thread::sleep(Duration::from_millis(60));
+            Ok(i)
+        };
+        let until = Instant::now() + Duration::from_millis(30);
+        let one = run_until(&work, 1, &long, Some(until), &mut |_| {}).unwrap();
+        assert!(one.iter().filter(|a| a.is_some()).count() <= 1, "{one:?}");
+        assert!(one[1..].iter().all(Option::is_none), "{one:?}");
+        // A limit far off stops nothing.
+        let later = Instant::now() + Duration::from_secs(3600);
+        let all = run_until(&work, 2, &slow(6), Some(later), &mut |_| {}).unwrap();
+        assert!(all.iter().all(Option::is_some), "{all:?}");
     }
 
     #[test]

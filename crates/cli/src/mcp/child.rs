@@ -5,18 +5,32 @@
 //! error when it stops before it answers. Its replies are read on a thread
 //! of their own, so a task's reply is awaited without blocking the server
 //! ([`Link::send`]).
+//!
+//! The same thread reads how far it has got ([`Link::progress`]): cargo's
+//! JSON messages while it builds (`--message-format`, the units built
+//! counted, as cargo plans no total), then the steps the host reports
+//! ([`PROGRESS`]). Cargo's own `build-finished` says how long the build
+//! took, and whether it compiled more than the game's own crates: a cold
+//! build ([`Link::built`]).
 
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
-use super::host::{REPLY, Reply, Request};
+use serde_json::Value;
+
+use super::host::{PROGRESS, REPLY, Reply, Request};
 use super::server::{Launch, Link};
 use crate::contract::codes::{self, Code};
-use crate::project::{FILE, Project};
+use crate::progress::{Built, Step};
+use crate::project::{FILE, GameProgram, Project};
+
+/// Cargo's messages as JSON on stdout, its compiler's errors still written
+/// for people on stderr.
+const MESSAGE_FORMAT: &str = "--message-format=json-render-diagnostics";
 
 /// How much of the program's last output an error keeps, in bytes.
 const TAIL: usize = 6000;
@@ -34,7 +48,7 @@ impl<'a> Launch<'a> for Cargo {
             ));
         };
         let mut child = crate::cargo_command()
-            .args(program.cargo_args("mcp-host", &[]))
+            .args(run_args(program))
             .current_dir(&project.root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -51,7 +65,9 @@ impl<'a> Launch<'a> for Cargo {
             ));
         };
         let (sent, replies) = channel();
-        std::thread::spawn(move || read_replies(BufReader::new(stdout), &sent));
+        let watched = Arc::new(Mutex::new(Watched::new(Instant::now())));
+        let watching = Arc::clone(&watched);
+        std::thread::spawn(move || read_replies(BufReader::new(stdout), &sent, &watching));
         let tail = Arc::new(Mutex::new(Vec::new()));
         let kept = Arc::clone(&tail);
         let (ended, copied) = channel();
@@ -65,8 +81,18 @@ impl<'a> Launch<'a> for Cargo {
             replies,
             tail,
             copied,
+            watched,
         }))
     }
+}
+
+/// Cargo's arguments that run `program` as `shuyi mcp-host`, its build's
+/// messages as JSON ([`MESSAGE_FORMAT`]).
+fn run_args(program: &GameProgram) -> Vec<String> {
+    let mut args = program.cargo_args("mcp-host", &[]);
+    // After `run`, before `--`: the option is cargo's, not the program's.
+    args.insert(1, MESSAGE_FORMAT.to_owned());
+    args
 }
 
 /// Copies `from` to this process's stderr, keeping its last [`TAIL`]
@@ -87,17 +113,94 @@ pub(super) fn keep_tail(mut from: impl Read, tail: &Mutex<Vec<u8>>) {
 }
 
 /// Sends each reply of `from`, the text after the mark [`REPLY`] on a
-/// line, on `to`, until `from` ends or nobody hears. A line without the
-/// mark is the game's own printing.
-fn read_replies(from: impl BufRead, to: &Sender<String>) {
+/// line, on `to`, until `from` ends or nobody hears; and keeps in
+/// `watched` how far it has got, from cargo's messages while it builds
+/// and each step after the mark [`PROGRESS`]. Any other line is the
+/// game's own printing.
+fn read_replies(from: impl BufRead, to: &Sender<String>, watched: &Mutex<Watched>) {
     for line in from.lines() {
         let Ok(line) = line else { break };
-        if let Some(reply) = line.trim_end().strip_prefix(REPLY)
-            && to.send(reply.to_owned()).is_err()
-        {
-            break;
+        let line = line.trim_end();
+        if let Some(reply) = line.strip_prefix(REPLY) {
+            if to.send(reply.to_owned()).is_err() {
+                break;
+            }
+        } else if let Ok(mut watched) = watched.lock() {
+            watched.read(line, Instant::now());
         }
     }
+}
+
+/// How far the program has got: its build, then the tool's steps.
+#[derive(Debug)]
+pub(super) struct Watched {
+    /// When cargo started.
+    launched: Instant,
+    /// The units cargo has finished, fresh or built.
+    units: u64,
+    /// Whether a unit not of the game's own crates was compiled.
+    cold: bool,
+    /// The build, once cargo said it finished.
+    built: Option<Built>,
+    /// The last step to say.
+    step: Step,
+}
+
+impl Watched {
+    /// A program whose cargo started at `launched`, nothing built yet.
+    pub(super) fn new(launched: Instant) -> Self {
+        Self {
+            launched,
+            units: 0,
+            cold: false,
+            built: None,
+            step: Step::new("building: starting cargo"),
+        }
+    }
+
+    /// What the output `line` says, read at `now`: a message of cargo's
+    /// until its build finished, then a step the host reports.
+    pub(super) fn read(&mut self, line: &str, now: Instant) {
+        if let Some(step) = line.strip_prefix(PROGRESS) {
+            if let Ok(step) = serde_json::from_str::<Step>(step) {
+                self.step = step;
+            }
+            return;
+        }
+        if self.built.is_some() || !line.starts_with('{') {
+            return;
+        }
+        let Ok(message) = serde_json::from_str::<Value>(line) else {
+            return;
+        };
+        match message["reason"].as_str() {
+            Some("compiler-artifact") => {
+                self.units += 1;
+                let package = message["package_id"].as_str().unwrap_or_default();
+                if message["fresh"] == false && !of_a_path(package) {
+                    self.cold = true;
+                }
+                let step = Step::new(format!("building: {} units done", self.units));
+                self.step = step.with_done(self.units);
+            }
+            Some("build-finished") => {
+                let took = now.saturating_duration_since(self.launched);
+                self.built = Some(Built::new(took, self.cold));
+                let built = crate::progress::elapsed(took);
+                self.step = Step::new(format!("built in {built}; starting the game's tools"))
+                    .with_done(self.units);
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether cargo's `package` id is of a crate in a folder (the game's
+/// own, or an engine checked out beside it), not one downloaded: in
+/// cargo's newer form `path+file:///…#name@1.0.0`, or its older one
+/// `name 1.0.0 (path+file:///…)`.
+fn of_a_path(package: &str) -> bool {
+    package.starts_with("path+") || package.contains("(path+")
 }
 
 /// `reply`, a reply's text, read.
@@ -115,6 +218,8 @@ struct Program {
     tail: Arc<Mutex<Vec<u8>>>,
     /// Hears when its stderr has been copied to the end.
     copied: Receiver<()>,
+    /// How far it has got, as [`read_replies`] reads it.
+    watched: Arc<Mutex<Watched>>,
 }
 
 impl Program {
@@ -168,6 +273,14 @@ impl Link for Program {
             Err(TryRecvError::Empty) => None,
             Err(TryRecvError::Disconnected) => Some(Err(self.stopped())),
         }
+    }
+
+    fn progress(&self) -> Option<Step> {
+        self.watched.lock().ok().map(|watched| watched.step.clone())
+    }
+
+    fn built(&self) -> Option<Built> {
+        self.watched.lock().ok().and_then(|watched| watched.built)
     }
 }
 

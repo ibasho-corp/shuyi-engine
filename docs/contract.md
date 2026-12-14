@@ -590,7 +590,7 @@ Refuses:
 ### `playtest`
 
 ```text
-shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
+shuyi playtest [--stage <id> | --every-stage] [--entrant <name>]... [--tries N] [--seed N] [--turns N] [--threads N] [--time <seconds>] [--report <file>] [--history <dir> | --no-history] [--brief] [options]
 ```
 
 Each of the game's named bots (its entrants) plays N tries from the same
@@ -621,13 +621,20 @@ to turn 200, unless it says):
 - `--tries N`, `--seed N` and `--turns N`: the tries, the first seed and
   the turn each stops at (a tick game's: the steps).
 - `--threads N`: the cores the tries run on.
+- `--time <seconds>`: stops after that many seconds with the seeds
+  every entrant finished, in order, so the report is the one that many
+  `--tries` give; `tries_played` says how many, and a limit says the
+  time ran out (how many depends on the machine). With `--every-stage`,
+  the stages it doesn't reach aren't played, and a limit names them.
 - `--report <file>`: also writes the JSON answer to a file.
 - `--history <dir>`: the history's folder.
 - `--no-history`: keeps none.
 - `--brief`: leaves out the line per try.
 
-Answers: every entrant's seconds per try, to the microsecond, the one
-number that changes with the machine. Each entrant's line carries the
+Answers: every entrant's seconds per try, to the microsecond, and each
+stage's wall time (`seconds`, to the millisecond) and `tries_played`:
+the times change with the machine, and are never part of the report.
+Each entrant's line carries the
 plan's summary items (`won 83/100 · turns median 12`, its `summary`).
 Every run is kept as a JSON line in a history file per stage, entrants
 and game options (`<stage>-<entrants joined by +>[-<options>].jsonl` in
@@ -673,7 +680,8 @@ Flags:
 Answers: the smallest change the search finds, each in the knob's own
 words, why it stopped, and the reports before and after; with `--apply`,
 the files written. The answer's `seconds` is the search's wall time, to
-the millisecond.
+the millisecond, and `seconds_per_try` the time a try took on average
+over every try the search played, to the microsecond.
 
 Refuses: nothing.
 
@@ -1917,6 +1925,35 @@ there makes the session that server's once it completes, and
 `tasks/cancel` stops that server and its build (the next call starts it
 again). A client without tasks, every other tool and a call on the old
 protocol answer as before: the client waits on the call.
+
+**Progress** (ticket 3785): a working task's `statusMessage` says what
+it is doing and how long it has run: a build by cargo's messages, as the
+units done and the time (`building: 212 units done, 3m10s`, since cargo
+plans no total), then `playtest` by its tries (`tries 120/500`),
+`autobalance` by its evaluations (`evaluation 14/100, best distance 3`),
+`verify` by its scenarios (`scenario 3/7: <name>`), and `bake` and
+`export` by their stages (`bake: writing the pack (3/5)`). A call with
+`_meta.progressToken` hears each new step as `notifications/progress`:
+`progress` (always more than the last, a stage that counts from 0 again
+going on from there), `total` where it is known, and the step's
+`message`, without the time. A long tool's call with a `progressToken`
+from a client that asked for no task, on either protocol, is answered
+the same way: the server goes on answering other requests, sends the
+notifications, and sends the call's response when it ends;
+`notifications/cancelled` with its `requestId` stops it as `tasks/cancel`
+stops a task (a forwarded one with its server, whose other calls answer
+`SH3005`), and a `start` that a later `start` replaces is answered then,
+`SH0002` saying so. Such a call is no task: `tasks/get` and
+`tasks/cancel` don't know its id. A call forwarded to a server that was
+since replaced is answered `SH3005`, never with the new server's reply;
+the call the server makes to a fresh server of its own after the engine
+moved answers, then, the server's own answer, with the limit saying why
+the fresh one didn't answer. A forwarded call says the steps of the
+server that answers it, and `starting the project's own server` while
+that one builds. `start`'s answer has `build_seconds` (whole seconds,
+rounded up) and `cold_build` (it compiled crates that aren't the game's
+own, as a fresh worktree's first build does, for minutes; later builds
+redo what changed, in seconds), left out when nothing was built.
 
 The session (`start` … `stop`) is the process's on both: one client has
 a server on stdio, so no tool takes a session handle.

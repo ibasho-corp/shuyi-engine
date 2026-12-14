@@ -671,7 +671,7 @@ fn a_result_is_an_error_unless_its_answer_is_ok() {
 }
 
 /// What the fake forwarded servers were asked: each server started (its
-/// words and folder), each tool called (its name and arguments), and the
+/// words and folder), each tool called (its name and arguments), the
 /// folder of each server asked for its tools.
 #[derive(Default)]
 struct Asked {

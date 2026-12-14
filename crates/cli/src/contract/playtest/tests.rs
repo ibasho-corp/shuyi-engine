@@ -60,6 +60,8 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
             "50",
             "--threads",
             "3",
+            "--time",
+            "60",
             "--report",
             "out.json",
             "--history",
@@ -78,6 +80,7 @@ fn the_arguments_name_the_stage_the_entrants_the_tries_and_the_threads() {
         seed: Some(9),
         turns: Some(50),
         threads: Some(3),
+        time: Some(60),
         start: vec![GameArg {
             flag: "--hard".to_owned(),
             value: None,
@@ -1030,4 +1033,98 @@ fn no_history_writes_nothing_and_a_history_that_cant_be_written_fails() {
     let failed = kept(&game, &root, &input(0, |_| {}));
     assert!(failed.result.is_none());
     std::fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
+fn a_time_limit_stops_with_the_seeds_every_entrant_finished() {
+    // Two entrants' 40 tries of 20 ms each, on one thread: 1.6 seconds in
+    // all, cut at 1.
+    let game = fake(FakePlaytest {
+        sleep: Duration::from_millis(20),
+        ..FakePlaytest::default()
+    });
+    let timed = playtest(
+        &game,
+        &input(40, |i| {
+            i.threads = Some(1);
+            i.time = Some(1);
+        }),
+    );
+    let output = &timed.result.as_ref().unwrap()[0];
+    let played = output.tries_played;
+    assert!(played < 40, "{played} tries in a second");
+    assert!(output.seconds >= 1.0, "{}", output.seconds);
+    for entrant in &output.report.entrants {
+        assert_eq!(entrant.tries.len(), played as usize, "{}", entrant.name);
+    }
+    assert!(
+        timed.limits[0].starts_with("the time limit of 1 seconds ran out: each entrant played"),
+        "{:?}",
+        timed.limits
+    );
+    // Its report is the one that many tries give.
+    if played > 0 {
+        let fast = fake(FakePlaytest::default());
+        let untimed = playtest(&fast, &input(played, |i| i.threads = Some(1)));
+        assert_eq!(untimed.result.unwrap()[0].report, output.report);
+    }
+}
+
+#[test]
+fn a_time_too_long_to_count_is_refused() {
+    let answer = playtest(&Fake::default(), &input(5, |i| i.time = Some(u64::MAX)));
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert_eq!(answer.error.as_deref(), Some("time: too long a limit"));
+}
+
+#[test]
+fn a_time_already_out_plays_nothing_and_a_long_one_changes_nothing() {
+    let game = staged(&["cave", "lake"]);
+    let none = playtest(
+        &game,
+        &input(5, |i| {
+            i.every_stage = true;
+            i.time = Some(0);
+        }),
+    );
+    let outputs = none.result.as_ref().unwrap();
+    // The first stage is started, with no try; the next isn't reached.
+    assert_eq!(outputs.len(), 1);
+    assert_eq!(outputs[0].tries_played, 0);
+    assert!(
+        none.limits.iter().any(|l| l.contains("the stages lake")),
+        "{:?}",
+        none.limits
+    );
+    let long = playtest(
+        &game,
+        &input(5, |i| {
+            i.every_stage = true;
+            i.time = Some(3600);
+        }),
+    );
+    let free = playtest(&game, &input(5, |i| i.every_stage = true));
+    let reports = |answer: &Answer<Vec<PlaytestOutput>>| -> Vec<PlaytestReport> {
+        let outputs = answer.result.as_ref().unwrap();
+        outputs.iter().map(|o| o.report.clone()).collect()
+    };
+    assert_eq!(reports(&long), reports(&free));
+    assert_eq!(long.limits, free.limits);
+    assert!(long.result.unwrap().iter().all(|o| o.tries_played == 5));
+}
+
+#[test]
+fn a_playtest_says_how_many_tries_have_ended_as_they_do() {
+    let heard = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let into = std::rc::Rc::clone(&heard);
+    crate::progress::reporting(
+        move |step| into.borrow_mut().push(step.clone()),
+        || playtest(&Fake::default(), &input(3, |i| i.threads = Some(2))),
+    );
+    let heard = heard.borrow();
+    // Two entrants of three tries: from none of the six to all.
+    let counts: Vec<(u64, Option<u64>)> = heard.iter().map(|s| (s.done, s.total)).collect();
+    assert_eq!(counts.first(), Some(&(0, Some(6))));
+    assert_eq!(counts.last(), Some(&(6, Some(6))));
+    assert_eq!(heard.last().unwrap().message, "tries 6/6");
 }

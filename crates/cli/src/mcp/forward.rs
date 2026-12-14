@@ -30,6 +30,7 @@ use serde_json::{Value, json};
 
 use super::child::keep_tail;
 use super::server::PROTOCOL_VERSIONS;
+use crate::progress::Step;
 use crate::project::Project;
 
 /// The environment variable a forwarded server is started with: it hands
@@ -89,6 +90,14 @@ pub trait Forward {
     /// The response to the request [`Self::send`] sent under `id`, once it
     /// has come, or why there is none: it stopped. None while it works.
     fn response(&mut self, _: u64) -> Option<Result<Value, String>> {
+        None
+    }
+
+    /// How far it has got with the call sent with the `progressToken`
+    /// `token`: the last `notifications/progress` it sent for it, read as
+    /// [`Self::response`] reads, and forgotten once that call's response
+    /// is read. None if it sent none (the default).
+    fn progress(&self, _token: &str) -> Option<Step> {
         None
     }
 }
@@ -259,6 +268,11 @@ pub struct Process {
     /// The responses read while waiting for another, by id: a task's,
     /// read while a call waited.
     kept: BTreeMap<u64, Value>,
+    /// The last `notifications/progress` it sent for each call, by its
+    /// `progressToken`.
+    progress: BTreeMap<String, Step>,
+    /// The `progressToken` of each request sent with one, by its id.
+    tokens: BTreeMap<u64, String>,
 }
 
 impl Process {
@@ -280,6 +294,8 @@ impl Process {
             state: None,
             next: INITIALIZE + 1,
             kept: BTreeMap::new(),
+            progress: BTreeMap::new(),
+            tokens: BTreeMap::new(),
         };
         process.write(&json!({
             "jsonrpc": "2.0",
@@ -399,6 +415,7 @@ impl Process {
     /// that one is asked for.
     fn read_to(&mut self, id: u64, wait: bool) -> Result<Option<Value>, String> {
         if let Some(message) = self.kept.remove(&id) {
+            self.settled(id);
             return Ok(Some(message));
         }
         loop {
@@ -420,12 +437,30 @@ impl Process {
                 continue;
             };
             match message.get("id").and_then(Value::as_u64) {
-                Some(of) if of == id => return Ok(Some(message)),
+                Some(of) if of == id => {
+                    self.settled(id);
+                    return Ok(Some(message));
+                }
                 Some(of) => {
                     self.kept.insert(of, message);
                 }
+                None if message["method"] == "notifications/progress" => {
+                    let params = &message["params"];
+                    if let (Some(token), Some(step)) =
+                        (params["progressToken"].as_str(), step_of_note(params))
+                    {
+                        self.progress.insert(token.to_owned(), step);
+                    }
+                }
                 None => {}
             }
+        }
+    }
+
+    /// Forgets the steps of the request `id`, whose response was read.
+    fn settled(&mut self, id: u64) {
+        if let Some(token) = self.tokens.remove(&id) {
+            self.progress.remove(&token);
         }
     }
 
@@ -441,8 +476,22 @@ impl Process {
         if !self.write(&request) {
             return Err(self.stopped());
         }
+        if let Some(token) = params["_meta"]["progressToken"].as_str() {
+            self.tokens.insert(id, token.to_owned());
+        }
         Ok(id)
     }
+}
+
+/// The step a `notifications/progress`'s `params` say: its message, its
+/// progress and its total.
+fn step_of_note(params: &Value) -> Option<Step> {
+    let message = params["message"].as_str()?;
+    let mut step = Step::new(message).with_done(params["progress"].as_u64().unwrap_or(0));
+    if let Some(total) = params["total"].as_u64() {
+        step = step.with_total(total);
+    }
+    Some(step)
 }
 
 impl Forward for Process {
@@ -477,6 +526,10 @@ impl Forward for Process {
 
     fn response(&mut self, id: u64) -> Option<Result<Value, String>> {
         self.read_to(id, false).transpose()
+    }
+
+    fn progress(&self, token: &str) -> Option<Step> {
+        self.progress.get(token).cloned()
     }
 }
 

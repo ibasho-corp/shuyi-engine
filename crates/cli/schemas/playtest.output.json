@@ -598,6 +598,12 @@
           "description": "The tries and the checks' verdicts.",
           "$ref": "#/$defs/PlaytestReport"
         },
+        "seconds": {
+          "description": "The stage's wall time, in seconds to the millisecond: like each\nentrant's `seconds_per_try`, it changes with the machine and the\nthread count, and is never part of the report.",
+          "type": "number",
+          "format": "double",
+          "default": 0.0
+        },
         "stage": {
           "description": "The stage, if the game names its stages.",
           "type": [
@@ -608,6 +614,13 @@
         "title": {
           "description": "The plan's title.",
           "type": "string"
+        },
+        "tries_played": {
+          "description": "The tries each entrant played: fewer than asked when `time` ran\nout.",
+          "type": "integer",
+          "format": "uint32",
+          "default": 0,
+          "minimum": 0
         }
       },
       "additionalProperties": false,

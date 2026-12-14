@@ -49,6 +49,7 @@ use super::{Answer, Op, Problem, codes, target};
 use crate::export::CONTENT;
 use crate::export::playdate;
 use crate::game::{GameBake, GameTools, code_of, is_unsupported};
+use crate::progress;
 use crate::project::{self, GameProgram, Project};
 
 pub mod sheet;
@@ -486,6 +487,9 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
     if input.check {
         return check_file(game, project, input);
     }
+    // The stages a task's status counts (`crate::progress`).
+    let stage = |at, words: &str| progress::stage(at, 5, &format!("bake: {words}"));
+    stage(1, "reading the sources");
     let GameBake {
         bake,
         bundle,
@@ -494,6 +498,7 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         Ok(prepared) => prepared,
         Err(e) => return Answer::failed(Op::Bake, code_of(&e), e),
     };
+    stage(2, "baking the pack");
     let start = Instant::now();
     let baked = match bake.bake(&formats, &bundle, target) {
         Ok(baked) => baked,
@@ -508,6 +513,7 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
         }
     };
     let bake_us = micros(start.elapsed());
+    stage(3, "writing the pack");
     let file = out_file(input);
     let path = project.root.join(&file);
     let written = path
@@ -532,6 +538,7 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
             return Answer::failed(Op::Bake, codes::FILE, format!("{sheet}: {e}"));
         }
     }
+    stage(4, "baking the audio");
     let audio_files = match (&input.audio, target) {
         (Some(folder), Some(target)) => match bake_audio(game, project, target, folder) {
             Ok(files) => files,
@@ -541,6 +548,7 @@ pub fn bake(game: &dyn GameTools, project: &Project, input: &BakeInput) -> Answe
     };
     let shown = |paths: Vec<String>| paths.iter().map(|p| bundle.display_path(p)).collect();
     let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+    stage(5, "timing the loads");
     let pack = PackMade {
         file,
         target: input.target.clone(),

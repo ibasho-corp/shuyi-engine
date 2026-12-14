@@ -1,9 +1,11 @@
 //! Long tools as tasks on 2026-07-28: a host whose reply waits until the
 //! test lets it through, so `working` is seen, then `completed`; and one
-//! that a cancel must stop.
+//! that a cancel must stop. While it works, it says how far it has got.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::time::{Duration, UNIX_EPOCH};
+
+use crate::progress::{Built, Step};
 
 use super::*;
 
@@ -15,6 +17,10 @@ struct Gate {
     open: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     broken: bool,
+    /// What its host says it is doing, as the test sets it.
+    step: Rc<RefCell<Option<Step>>>,
+    /// Its host's build, as the test sets it.
+    built: Option<Built>,
 }
 
 impl Gate {
@@ -69,6 +75,14 @@ impl Link for Building {
         }
         let request = self.asked.take()?;
         Some(self.answer(&request))
+    }
+
+    fn progress(&self) -> Option<Step> {
+        self.gate.step.borrow().clone()
+    }
+
+    fn built(&self) -> Option<Built> {
+        self.gate.built
     }
 }
 
@@ -692,4 +706,350 @@ fn a_stale_tasks_restart_sends_its_call_to_the_fresh_server_without_waiting() {
     );
     assert!(!server.restarted);
     fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_restarts_call_to_a_fresh_server_since_replaced_leaves_the_restart_standing() {
+    let dir = scratch("tasks-restart-replaced", THEIRS);
+    let workspaces = Workspaces::new(&[(&dir, "own")]);
+    workspaces.answers.set(false);
+    let answers = Rc::clone(&workspaces.answers);
+    let asked = Rc::clone(&workspaces.asked);
+    let speaks = Speaks {
+        contract: VERSION + 1,
+    };
+    let mut server = Server::new(dir.clone(), Box::new(speaks)).forwarding(Box::new(workspaces));
+    // The host speaks another contract: the call goes to a fresh server.
+    tasked_call(&mut server, "playtest", &json!({}));
+    assert_eq!(got(&mut server, "shuyi-1")["status"], "working");
+    assert!(server.restarted);
+    // A second call goes there too; cancelling it stops that server, and a
+    // third starts a new one.
+    tasked_call(&mut server, "verify", &json!({}));
+    cancel(&mut server, "shuyi-2");
+    tasked_call(&mut server, "bake", &json!({}));
+    assert_eq!(asked.spawned.borrow().len(), 2);
+    answers.set(true);
+    // The first call's fresh server was replaced: the server's own answer,
+    // with why, and the restart stands for the calls after it.
+    let first = got(&mut server, "shuyi-1");
+    let limits = first["result"]["structuredContent"]["limits"].to_string();
+    assert!(
+        limits.contains("a fresh server of this checkout didn't start: "),
+        "{first}"
+    );
+    assert!(server.restarted);
+    let third = got(&mut server, "shuyi-3");
+    assert_eq!(
+        third["result"]["structuredContent"]["by"], "forwarded",
+        "{third}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+/// The messages the server writes for `message`, as JSON.
+fn all_handled(server: &mut Server<'_>, message: &Value) -> Vec<Value> {
+    let written = server.handle(&message.to_string());
+    written
+        .iter()
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect()
+}
+
+/// The messages the server writes when it polls, as JSON.
+fn polled(server: &mut Server<'_>) -> Vec<Value> {
+    let written = server.poll();
+    written
+        .iter()
+        .map(|m| serde_json::from_str(m).unwrap())
+        .collect()
+}
+
+/// The `notifications/progress` among `messages`, by their params.
+fn progress_of(messages: &[Value]) -> Vec<Value> {
+    messages
+        .iter()
+        .filter(|m| m["method"] == "notifications/progress")
+        .map(|m| m["params"].clone())
+        .collect()
+}
+
+#[test]
+fn a_working_tasks_status_says_what_it_is_doing_and_changes_between_polls() {
+    let dir = scratch("tasks-status", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    server.now = clock;
+    CLOCK.set(1_000);
+    tasked_call(&mut server, "start", &json!({}));
+    // Its host says nothing yet: it works, for as long as it has.
+    CLOCK.set(1_002);
+    assert_eq!(got(&mut server, "shuyi-1")["statusMessage"], "working, 2s");
+    *gate.step.borrow_mut() = Some(Step::new("building: 212 units done").with_done(212));
+    CLOCK.set(1_190);
+    let first = got(&mut server, "shuyi-1");
+    assert_eq!(first["statusMessage"], "building: 212 units done, 3m10s");
+    *gate.step.borrow_mut() = Some(Step::new("building: 640 units done").with_done(640));
+    CLOCK.set(1_250);
+    let second = got(&mut server, "shuyi-1");
+    assert_eq!(second["statusMessage"], "building: 640 units done, 4m10s");
+    assert_eq!(second["status"], "working");
+    // Once it has ended, the status is the end's.
+    gate.open.set(true);
+    let ended = got(&mut server, "shuyi-1");
+    assert_eq!(ended["status"], "completed");
+    assert!(ended["statusMessage"].is_null(), "{ended}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_tasks_call_with_a_progress_token_hears_each_new_step() {
+    let dir = scratch("tasks-progress", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let params = json!({ "name": "playtest", "arguments": {}, "_meta": { "progressToken": "p1" } });
+    let mut call = of_2026("t", "tools/call", params, &with_tasks());
+    call["params"]["_meta"]["progressToken"] = json!("p1");
+    let task = handled(&mut server, &call);
+    assert_eq!(task["result"]["resultType"], "task", "{task}");
+    // Nothing said yet: nothing sent.
+    assert_eq!(progress_of(&polled(&mut server)), Vec::<Value>::new());
+    *gate.step.borrow_mut() = Some(Step::new("tries 3/8").with_done(3).with_total(8));
+    let heard = progress_of(&polled(&mut server));
+    assert_eq!(
+        heard,
+        [json!({ "progressToken": "p1", "progress": 3, "total": 8, "message": "tries 3/8" })]
+    );
+    // The same step isn't said twice.
+    assert_eq!(progress_of(&polled(&mut server)), Vec::<Value>::new());
+    *gate.step.borrow_mut() = Some(Step::new("tries 8/8").with_done(8).with_total(8));
+    assert_eq!(progress_of(&polled(&mut server))[0]["progress"], 8);
+    // Once it has ended, no more.
+    gate.open.set(true);
+    assert_eq!(progress_of(&polled(&mut server)), Vec::<Value>::new());
+    assert_eq!(got(&mut server, "shuyi-1")["status"], "completed");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_old_protocol_call_with_a_progress_token_hears_steps_then_its_answer() {
+    let dir = scratch("tasks-old-progress", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let call = json!({ "jsonrpc": "2.0", "id": 41, "method": "tools/call",
+        "params": { "name": "verify", "arguments": {}, "_meta": { "progressToken": 5 } } });
+    // Not answered yet: the server goes on with other requests.
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
+    let pong = all_handled(
+        &mut server,
+        &json!({ "jsonrpc": "2.0", "id": 42, "method": "ping" }),
+    );
+    assert_eq!(pong[0]["id"], 42);
+    *gate.step.borrow_mut() = Some(Step::new("scenario 2/7: jumps").with_done(1).with_total(7));
+    let heard = polled(&mut server);
+    assert_eq!(
+        progress_of(&heard),
+        [
+            json!({ "progressToken": 5, "progress": 1, "total": 7, "message": "scenario 2/7: jumps" })
+        ]
+    );
+    gate.open.set(true);
+    let answered = polled(&mut server);
+    let response = answered.iter().find(|m| m["id"] == 41).unwrap();
+    // The answer a call without a token gets.
+    let mut direct = Server::new(dir.clone(), Box::new(Gate::open()));
+    assert_eq!(
+        response["result"],
+        called(&mut direct, "verify", &json!({}))
+    );
+    assert!(response.get("resultType").is_none(), "{response}");
+    // Answered once.
+    assert!(polled(&mut server).iter().all(|m| m["id"] != 41));
+    // A task client can't read it as a task, even now it has ended.
+    let hidden = asked_task(&mut server, "shuyi-1");
+    assert_eq!(hidden["error"]["code"], -32_602, "{hidden}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_2026_call_with_a_progress_token_and_no_task_is_answered_complete_when_it_ends() {
+    let dir = scratch("tasks-2026-progress", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let mut call = of_2026(
+        "c",
+        "tools/call",
+        json!({ "name": "bake", "arguments": {} }),
+        &json!({}),
+    );
+    call["params"]["_meta"]["progressToken"] = json!("b");
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
+    gate.open.set(true);
+    let answered = polled(&mut server);
+    let response = answered.iter().find(|m| m["id"] == "c").unwrap();
+    assert_eq!(response["result"]["resultType"], "complete", "{response}");
+    assert_eq!(server_info_of(&response["result"])["name"], "shuyi");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_cancelled_call_answered_later_stops_its_host_and_owes_nothing() {
+    let dir = scratch("tasks-old-cancel", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let call = json!({ "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+        "params": { "name": "playtest", "arguments": {}, "_meta": { "progressToken": "x" } } });
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
+    let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
+        "params": { "requestId": 9 } });
+    assert_eq!(all_handled(&mut server, &cancel), Vec::<Value>::new());
+    assert_eq!(gate.dropped.get(), 1, "its host was stopped");
+    gate.open.set(true);
+    assert_eq!(polled(&mut server), Vec::<Value>::new());
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_start_answered_later_that_a_later_start_replaces_is_answered_so() {
+    let dir = scratch("tasks-old-replaced", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let first = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "start", "arguments": {}, "_meta": { "progressToken": "s" } } });
+    assert_eq!(all_handled(&mut server, &first), Vec::<Value>::new());
+    // A second start replaces it: the first call is answered, an error
+    // result that says why, and its host is stopped.
+    let second = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": { "name": "start", "arguments": {}, "_meta": { "progressToken": "t" } } });
+    let mut out = all_handled(&mut server, &second);
+    out.extend(polled(&mut server));
+    let replaced = out.iter().find(|m| m["id"] == 1).unwrap();
+    let answer = &replaced["result"]["structuredContent"];
+    assert_eq!(replaced["result"]["isError"], true, "{replaced}");
+    assert_eq!(answer["code"], "SH0002");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap()
+            .contains("a later `start` replaced this one"),
+        "{answer}"
+    );
+    assert_eq!(gate.dropped.get(), 1);
+    // The second is answered when it ends, once.
+    gate.open.set(true);
+    let ended = polled(&mut server);
+    assert_eq!(
+        ended.iter().filter(|m| m["id"] == 2).count(),
+        1,
+        "{ended:?}"
+    );
+    assert!(ended.iter().all(|m| m["id"] != 1), "{ended:?}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_session_tool_while_a_start_is_answered_later_says_to_wait_for_it() {
+    let dir = scratch("tasks-old-start", GAME);
+    let gate = Gate::default();
+    let mut server = Server::new(dir.clone(), Box::new(gate.clone()));
+    let call = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": { "name": "start", "arguments": {}, "_meta": { "progressToken": "s" } } });
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
+    let step = called(&mut server, "step", &json!({}));
+    let error = step["structuredContent"]["error"].as_str().unwrap();
+    assert!(error.contains("once `start` has answered"), "{error}");
+    assert!(!error.contains("tasks/get"), "{error}");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn starts_answer_says_how_long_its_build_took_and_whether_it_was_cold() {
+    let dir = scratch("tasks-built", GAME);
+    let gate = Gate {
+        built: Some(Built::new(Duration::from_millis(190_200), true)),
+        ..Gate::open()
+    };
+    let mut server = Server::new(dir.clone(), Box::new(gate));
+    let started = called(&mut server, "start", &json!({}));
+    let result = &started["structuredContent"]["result"];
+    assert_eq!(result["build_seconds"], 191, "{started}");
+    assert_eq!(result["cold_build"], true, "{started}");
+    // A host that wasn't built says nothing of a build.
+    let mut unbuilt = Server::new(dir.clone(), Box::new(Gate::open()));
+    let started = called(&mut unbuilt, "start", &json!({}));
+    assert!(
+        started["structuredContent"]["result"]
+            .get("build_seconds")
+            .is_none()
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_call_sent_to_a_projects_server_since_replaced_reads_no_reply_of_the_new_one() {
+    let own = scratch("tasks-away-replaced-own", GAME);
+    let theirs = scratch("tasks-away-replaced-theirs", THEIRS);
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.answers.set(false);
+    let answers = Rc::clone(&workspaces.answers);
+    let asked = Rc::clone(&workspaces.asked);
+    let (mut server, project) = forwards(&own, &theirs, &Gate::open(), workspaces);
+    tasked_call(&mut server, "playtest", &project);
+    tasked_call(&mut server, "verify", &project);
+    // Cancelling the second stops that server, and a third call starts a
+    // new one, which numbers its requests from the same id.
+    cancel(&mut server, "shuyi-2");
+    tasked_call(&mut server, "bake", &project);
+    assert_eq!(asked.spawned.borrow().len(), 2);
+    answers.set(true);
+    // The first was sent to the server that stopped: no reply of the new
+    // one is its.
+    let first = got(&mut server, "shuyi-1");
+    assert_eq!(first["status"], "completed", "{first}");
+    assert_eq!(first["result"]["isError"], true, "{first}");
+    assert_eq!(first["result"]["structuredContent"]["op"], "playtest");
+    let third = got(&mut server, "shuyi-3");
+    assert_eq!(
+        third["result"]["structuredContent"]["op"], "bake",
+        "{third}"
+    );
+    assert_eq!(third["result"]["structuredContent"]["by"], "forwarded");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
+fn a_client_cancelling_a_forwarded_call_answered_later_stops_its_server() {
+    let own = scratch("tasks-away-call-cancel-own", GAME);
+    let theirs = scratch("tasks-away-call-cancel-theirs", THEIRS);
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.answers.set(false);
+    let dropped = Rc::clone(&workspaces.dropped);
+    let asked = Rc::clone(&workspaces.asked);
+    let (mut server, project) = forwards(&own, &theirs, &Gate::open(), workspaces);
+    let call = json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call",
+        "params": { "name": "autobalance", "arguments": project, "_meta": { "progressToken": "a" } } });
+    assert_eq!(all_handled(&mut server, &call), Vec::<Value>::new());
+    assert_eq!(names(&asked), ["autobalance"]);
+    // It is no task its client can see: `tasks/get` doesn't know it.
+    let hidden = asked_task(&mut server, "shuyi-1");
+    assert_eq!(hidden["error"]["code"], -32_602, "{hidden}");
+    let cancel = json!({ "jsonrpc": "2.0", "method": "notifications/cancelled",
+        "params": { "requestId": 5 } });
+    assert_eq!(all_handled(&mut server, &cancel), Vec::<Value>::new());
+    // Its server is stopped, whatever its engine knows of cancelling one
+    // request, as `tasks/cancel` stops a forwarded task's; the next call
+    // starts it again.
+    assert_eq!(dropped.get(), 1);
+    assert_eq!(polled(&mut server), Vec::<Value>::new());
+    let again = called(&mut server, "check", &project);
+    assert_eq!(again["structuredContent"]["by"], "forwarded", "{again}");
+    assert_eq!(asked.spawned.borrow().len(), 2, "started again");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+/// The response to `tasks/get` of `task`, from a client with tasks.
+fn asked_task(server: &mut Server<'_>, task: &str) -> Value {
+    asked(server, "tasks/get", json!({ "taskId": task }))
 }
