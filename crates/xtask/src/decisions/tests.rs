@@ -103,6 +103,60 @@ fn every_form_of_rule_is_read_with_its_id_topics_and_summary() {
     assert_eq!(lint(&d), Vec::<String>::new());
 }
 
+/// The forms the first reading missed (PR #963's review): prose between a
+/// bare lead and its bullets, a lead with a label in brackets, and bullets
+/// after Nick's words further down the part. A list before any lead (what
+/// Claude answered) is no rule.
+#[test]
+fn bullets_after_a_lead_are_rules_up_to_the_next_heading() {
+    let text = "**Topics:**
+
+- `process`: how the engine is developed
+
+## 2026-11-10: no pull requests elsewhere
+
+Claude answered:
+
+- not a rule, as no lead came before it.
+
+**Rules:**
+
+Asked whether issues count too, he answered yes.
+
+- **No pull request elsewhere.** `D-2026-11-10.1` (process) Ever.
+
+> \"and later words\"
+
+- **The workaround stays** `D-2026-11-10.2` (process) until a release.
+
+**Rules (the loop):**
+
+- **One thread runs.** `D-2026-11-10.3` (process) Until done.
+
+## 2026-11-11: next
+
+- not a rule either.
+";
+    let d = parse(text);
+    assert_eq!(d.problems, Vec::<String>::new());
+    let ids: Vec<&str> = d.rules.iter().map(|r| r.id.as_str()).collect();
+    assert_eq!(ids, ["D-2026-11-10.1", "D-2026-11-10.2", "D-2026-11-10.3"]);
+    let unmarked = parse(&text.replace("`D-2026-11-10.2` (process) ", ""));
+    assert_eq!(unmarked.problems.len(), 1, "{:?}", unmarked.problems);
+    assert!(
+        unmarked.problems[0].contains(":19: no id"),
+        "{:?}",
+        unmarked.problems
+    );
+    assert_eq!(
+        lead("**Rules (the loop):** x"),
+        Some("**Rules (the loop):**")
+    );
+    assert_eq!(lead("**Rule:**"), Some("**Rule:**"));
+    assert_eq!(lead("**Rules ():**"), None);
+    assert_eq!(lead("**Ruler:**"), None);
+}
+
 #[test]
 fn a_rule_without_an_id_or_topics_is_found() {
     let d = parse(&FILE.replace("`D-2026-10-14.2` (scope, parking) ", ""));
@@ -282,6 +336,21 @@ fn write_check_and_the_guard_hold_the_page() {
     let crlf = page.replace("\r\n", "\n").replace('\n', "\r\n");
     fs::write(root.join(STANDING), crlf).unwrap();
     assert_eq!(untouched(&root, "main"), Vec::<String>::new());
+    let _ = fs::remove_dir_all(&root);
+}
+
+#[test]
+fn decisions_that_fail_the_lint_leave_the_page_as_it_was() {
+    let root = temp("refused");
+    fs::write(root.join(DECISIONS), FILE).unwrap();
+    write(&root).unwrap();
+    let page = fs::read_to_string(root.join(STANDING)).unwrap();
+    let duplicate = with_marks().replace("`D-2026-10-14.3`", "`D-2026-10-14.2`");
+    fs::write(root.join(DECISIONS), duplicate).unwrap();
+    let error = write(&root).unwrap_err();
+    assert!(error.contains("not written"), "{error}");
+    assert!(error.contains("is the id of the rule on line"), "{error}");
+    assert_eq!(fs::read_to_string(root.join(STANDING)).unwrap(), page);
     let _ = fs::remove_dir_all(&root);
 }
 

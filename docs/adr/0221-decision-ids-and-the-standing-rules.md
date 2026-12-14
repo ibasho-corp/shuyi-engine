@@ -12,7 +12,7 @@
 ## Context
 
 `docs/decisions.md` keeps Nick's product decisions in dated parts: his
-words verbatim, then the rules the agent wrote from them, about 350 of
+words verbatim, then the rules the agent wrote from them, about 380 of
 them over 3,700 lines by 2026-12-14. No rule had an id, and only one line
 said that a later part replaced an earlier rule. A session that must stop
 when the decisions don't answer its question (the `work-ticket` skill)
@@ -27,9 +27,11 @@ not by section.
 ## Decision
 
 1. **Every rule has an id and topics, after its bold lead.** A rule is a
-   `**Rule:**` or `**Rules:**` line with its text (one rule, with any list
-   under it), or each top bullet under a bare `**Rule:**` or `**Rules:**`
-   line. Its id is `D-` with its part's date and its number in that day,
+   `**Rule:**` or `**Rules:**` line (a label in brackets allowed, as
+   `**Rules (the loop):**`) with its text (one rule, with any list under
+   it), and each top bullet after such a line up to the next heading or
+   lead, prose and Nick's words between the bullets included. Rules
+   written after a bare "So:" got a `**Rules:**` lead. Its id is `D-` with its part's date and its number in that day,
    counted in file order across the day's parts: `` **Rule:** `D-2026-10-14.1`
    (scope, game) …`` or ``- **The MVP is parity.** `D-2026-10-14.2`
    (scope) …``. A bold lead that wraps takes the id after its closing
@@ -51,7 +53,9 @@ not by section.
    or `crates/xtask/src/decisions.rs`, and commits the page with the
    indexes. It sees a page written for the first time with `git status
    --porcelain` and adds it before the commit, since `git diff --quiet`
-   doesn't see an untracked file. `adrs --check`, the bot's last step,
+   doesn't see an untracked file. It refuses to write from decisions that
+   fail the lint (point 5): the run then fails before it pushes, and no
+   page maps one id to two rules. `adrs --check`, the bot's last step,
    fails a stale page.
 4. **A PR leaves the page alone.** `adrs --untouched <base>`, which
    `check-docs` runs through `adr_index::guard_with` (ADR-0182 §5), fails
@@ -70,14 +74,17 @@ not by section.
   its id, which the lint holds.
 - Recording a decision (the `ask-nick` skill) numbers its rules, gives
   them topics and marks what they replace; a new topic joins the list.
-- The page is long (each rule under each of its topics, about 600 lines
-  in 2026-12), and nobody edits it by hand.
+- The page is long (each rule under each of its topics, about 660 lines
+  in 2026-12), and nobody edits it by hand. A branch may hold a page
+  older than its decisions, between a merge and the bot's run or while a
+  PR adds a decision; the skills read the newer parts in the file when
+  `adrs --check` says the page lags.
 - Whether a later rule replaces an older one whole or in part is the
   recording session's reading; the lint checks only that the id exists
   and is later.
 - Two PRs that record decisions on the same day may take the same id.
-  Each passes alone; `check-docs` on `main` fails the second merge, and
-  its rules take the next numbers. Decisions are rare enough that no
+  Each passes alone; on `main` the lint fails and the bot writes no page
+  until the second PR's rules take the next numbers. Decisions are rare enough that no
   reservation (as `next-id` gives tickets) is built.
 
 ## Alternatives considered

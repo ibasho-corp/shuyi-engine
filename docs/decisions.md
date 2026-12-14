@@ -81,7 +81,7 @@ The study offered three plans:
   tickets. They start after the MVP, or earlier only when the game needs
   them:
   - 1119–1125 if the game's ticket 0060 says the army walks around freely;
-  - 1140–1150 if the game's ticket 0053 picks an online mode. **Narrowed by:** D-2026-10-20.2.
+  - 1140–1150 if the game's ticket 0053 picks an online mode. **Narrowed by:** D-2026-10-20.19.
 - **The repository.** `D-2026-10-14.4` (process) The engine has its own repository from 2026-10-14
   (`github.com/Zafnok/shuyi-engine`). It holds plans, tickets and skills.
   The code arrives with the game's ticket 1131, after the carve. **Narrowed by:** D-2026-11-30.1.
@@ -173,7 +173,7 @@ Nick then chose **"Shuyi Engine"** over "Shuyi".
   - 2203: more image and audio formats;
   - 2204: an optimized pack format for shipping;
   - 2901: research on better images with machine learning, to be shipped
-    as a separate repository with a loader plugin. **Narrowed by:** D-2026-12-02.4.
+    as a separate repository with a loader plugin. **Narrowed by:** D-2026-12-02.12.
 
 ### Still open
 
@@ -662,17 +662,19 @@ were left as questions for him:
 
 So, taking the recommendation he was offered (he may veto it):
 
-- **The engine gets an achievements service with no store in it** (3036):
+**Rules:**
+
+- **The engine gets an achievements service with no store in it** `D-2026-10-20.1` (features) (3036):
   achievements and stats as data, a local backend for builds with no
   store, a test backend, an unlock notice and an achievements screen.
-- **Steam goes under it, behind the `steam` feature** (3037): Steamworks
+- **Steam goes under it, behind the `steam` feature** `D-2026-10-20.2` (features, targets) (3037): Steamworks
   achievements and stats, and saves in Steam Cloud (Auto-Cloud by
   default, the Cloud API when a game needs it). 1144 already puts
   Steamworks in the engine behind that feature for networking.
-- **What stays the game's** (2026-10-15, game ticket 0903): the Steam
+- **What stays the game's** `D-2026-10-20.3` (game, targets) (2026-10-15, game ticket 0903): the Steam
   partner account, the app id, the store page, and setting up the
   achievements and the cloud quota on the Steamworks site.
-- Both tickets are parked like the rest, until after the MVP.
+- `D-2026-10-20.4` (parking) Both tickets are parked like the rest, until after the MVP.
 
 Reading Spine's files is still open: Nick asked for more checking first.
 
@@ -700,26 +702,28 @@ Then:
 
 So:
 
-- **The engine may read Spine's JSON and atlas files** with a reader we
+**Rules:**
+
+- **The engine may read Spine's JSON and atlas files** `D-2026-10-20.5` (features, licenses) with a reader we
   write ourselves (2217, parked like 2216; the next entry makes this one
-  of two paths).
-- **It is written from Esoteric's public format documentation only.** No
+  of two paths). **Narrowed by:** D-2026-10-20.10.
+- **It is written from Esoteric's public format documentation only.** `D-2026-10-20.6` (licenses) No
   code from the Spine Runtimes is copied, translated or read while
   writing it, so the engine is neither the Spine Runtimes nor a work
   derived from them. This is ADR-0021 §2's rule (written from
   specifications, never copied) applied to a file format.
-- **The user brings their own Spine license.** Making the files is
+- **The user brings their own Spine license.** `D-2026-10-20.7` (licenses) Making the files is
   between the user and Esoteric. The engine's docs say so, and say
   that Spine is Esoteric Software's trademark and the engine isn't
   affiliated with it.
-- **The official runtimes stay out, for now.** Wrapping them (as
+- **The official runtimes stay out, for now.** `D-2026-10-20.8` (licenses) Wrapping them (as
   `rusty_spine` and `bevy_spine` do) is allowed by Esoteric. Each
   developer who builds a game with them needs their own Spine license
   (Section 2.4), and with it may ship the game to players who have none
   (Section 2.2). But the runtimes' license isn't one of the permissive
   licenses ADR-0002 §8 allows, so using them is a separate decision for
-  Nick.
-- This is a reading of the license, not legal advice. If Esoteric ever
+  Nick. **Narrowed by:** D-2026-10-20.10.
+- `D-2026-10-20.9` (licenses) This is a reading of the license, not legal advice. If Esoteric ever
   objects, or changes its terms to cover the file format, the reader
   stops shipping until Nick decides again.
 
@@ -741,14 +745,16 @@ number of one's own products.
 
 So:
 
-- **Spine import stays parked** (2217), and its first step is Nick's
+**Rules:**
+
+- **Spine import stays parked** `D-2026-10-20.10` (features, parking) (2217), and its first step is Nick's
   pick between two paths:
   - **A. The official runtime under an Essential license** ($69,
     checked 2026-10-20), in an opt-in `shuyi-spine` module. Nick leans
     this way: our own reader would likely cost more than $69 in tokens.
   - **B. Our own reader**, written from the public format docs with no
     Spine code, as the entry above sets out.
-- **If he picks A**, it carries duties to record then:
+- **If he picks A** `D-2026-10-20.11` (licenses, money), it carries duties to record then:
   - an exception to ADR-0002 §8 for that one crate: its license is the
     Spine Runtimes License, not a permissive one. It is never on by
     default, and the engine's repository holds no Spine code;
@@ -816,26 +822,28 @@ Ko-fi"**. Asked how he posts a devlog:
 
 So:
 
-- **Every feature on Bevy's homepage (read 2026-10-20) has a ticket.**
+**Rules:**
+
+- **Every feature on Bevy's homepage (read 2026-10-20) has a ticket.** `D-2026-10-20.12` (features, benchmarks)
   The list and where each one lives is in `docs/ROADMAP.md`, *Bevy's
   homepage*. Features no ticket covered get new tickets.
-- **The new engine tickets come after the MVP, not parked.** They are
+- **The new engine tickets come after the MVP, not parked.** `D-2026-10-20.13` (features, parking) They are
   ordinary tickets, picked up once the MVP's are done. The ECS is
   **optional**: an opt-in module beside the arena of plain structs
   (ADR-0003 §4 stays the default).
-- **Bevy features already parked stay parked** until Nick unparks them:
+- **Bevy features already parked stay parked** `D-2026-10-20.14` (parking) until Nick unparks them:
   3D (3101–3109), the wgpu renderer (3034, and 2326–2328 on it),
   skeletal animation (2105), and mobile (3015). New tickets that need
-  them are parked with them.
-- **The website is part of the MVP.** It replaces the docs site in
+  them are parked with them. **Narrowed by:** D-2026-11-28.28.
+- **The website is part of the MVP.** `D-2026-10-20.15` (docs, scope) It replaces the docs site in
   1132, which keeps the community files. It is on GitHub Pages, with
   room for a custom domain later (parked until Nick asks; buying a
   domain costs money). It has extensive docs, a tutorial, a news page
-  with a changelog made automatically, a blog, and a sponsor page.
-- **The blog is an ordinary blog on the website, like Bevy's news.** A
+  with a changelog made automatically, a blog, and a sponsor page. **Narrowed by:** D-2026-11-30.3.
+- **The blog is an ordinary blog on the website, like Bevy's news.** `D-2026-10-20.16` (docs) A
   post is a Markdown file. Nick writes it himself or asks Claude for a
   draft; either way it is his choice, and merging it publishes it.
-- **Sponsors through GitHub Sponsors and Ko-fi.** Nick enrolls in both
+- **Sponsors through GitHub Sponsors and Ko-fi.** `D-2026-10-20.17` (money) Nick enrolls in both
   himself (money, bank and tax details are his). The ticket lists his
   steps and checks both platforms' fees on the day.
 
@@ -880,11 +888,11 @@ Asked which new kinds of game get parked tickets, he picked
 
 **Rules:**
 
-- **Built for one game first.** `D-2026-10-20.1` (scope, game) As Jai is built for Jonathan Blow's
+- **Built for one game first.** `D-2026-10-20.18` (scope, game) As Jai is built for Jonathan Blow's
   games, the engine is built for Visions of Shuyi first, and happens to
   handle many other games. Work the game doesn't need never goes ahead
   of work it does.
-- **Real time waits for the game's launch.** `D-2026-10-20.2` (parking, game) The real-time tickets
+- **Real time waits for the game's launch.** `D-2026-10-20.19` (parking, game) The real-time tickets
   (1119–1125 and 1127), and the tickets built on them (1126, 1128,
   2106, 2317, 2318, and this comparison's real-time tickets), are
   parked until Visions of Shuyi launches, not only until the MVP. This
@@ -894,24 +902,24 @@ Asked which new kinds of game get parked tickets, he picked
     unparks 1119–1125;
   - a piece the game asks for through its `engine-change` skill is
     split out and unparked on its own. **Narrowed by:** D-2026-10-30.1, D-2026-11-28.28.
-- **The end goal waits with it.** `D-2026-10-20.3` (scope, parking) Snake and a platformer need that
+- **The end goal waits with it.** `D-2026-10-20.20` (scope, parking) Snake and a platformer need that
   real-time work, so they come after the launch too. Until then the
   agent check of the end goal measures turn-based games.
   [`ROADMAP.md`](ROADMAP.md), *The end goal*, shows the chain. **Revised by:** D-2026-10-30.5.
-- **The protections are in the MVP,** `D-2026-10-20.4` (scope, releases) and the first release (2005) waits
+- **The protections are in the MVP,** `D-2026-10-20.21` (scope, releases) and the first release (2005) waits
   for the ones a release needs. [`ROADMAP.md`](ROADMAP.md), phase 2,
   lists them. **Narrowed by:** D-2026-11-01.9.
-- **The features most games expect come after the MVP, not parked.** `D-2026-10-20.5` (scope, features)
+- **The features most games expect come after the MVP, not parked.** `D-2026-10-20.22` (scope, features)
   [`ROADMAP.md`](ROADMAP.md), phase 3, lists them in order. Some take
   the turn-game half of a parked ticket (the mouse in menus and on grid
   maps from 1121, rotated sprites and drawn shapes from 2703); the
   real-time half stays parked.
-- **Three more kinds of game, parked until after the launch.** `D-2026-10-20.6` (features, parking)
+- **Three more kinds of game, parked until after the launch.** `D-2026-10-20.23` (features, parking)
   Roguelikes, a gallery of small games and hex grids join the kinds of
   game the engine serves (ADR-0009). Under the rule above they wait for
   the launch, as real-time strategy, visual novels and detective games
   do (2026-10-18), not only for the MVP. Nick may veto that reading. **Revised by:** D-2026-11-28.28.
-- **Decisions left for later** `D-2026-10-20.7` (scope) are in the tickets that need them
+- **Decisions left for later** `D-2026-10-20.24` (scope) are in the tickets that need them
   (`nick_input`): how much the scheduled agent check may spend, paid
   code signing, a backup owner and the repository's settings, sending
   crash reports, the community directory and the names of other
@@ -957,10 +965,10 @@ Told that the placeholders would be published, Nick added:
 > until we're more stable unless we have to in order to keep the name
 > reservation"
 
-- **No real version before the engine is stable.** The placeholders
+- **No real version before the engine is stable.** `D-2026-10-21.5` (releases, names) The placeholders
   hold the names; 2005 still waits for the MVP and the protections it
-  is blocked by. The names do not hurry it.
-- **Unless the names are at risk.** If crates.io questions a
+  is blocked by. The names do not hurry it. **Narrowed by:** D-2026-11-05.5.
+- **Unless the names are at risk.** `D-2026-10-21.6` (names, releases) If crates.io questions a
   placeholder (its policy lets the team ask an owner to justify a
   crate before removing it), the answer points at this repository's
   activity. A real version goes out early only if that is what keeping
@@ -1572,7 +1580,7 @@ public. Asked what a first-time visitor sees, he wrote his own:
 - **A reader filters the book to what they know.** `D-2026-11-03.6` (docs) A short welcome page
   asks the three questions, with a skip to the whole book, and a bar at
   the top of every page changes the answers later. A reader can skip
-  ahead to where their knowledge ends (2826). **Revised by:** D-2026-11-08.3.
+  ahead to where their knowledge ends (2826). **Narrowed by:** D-2026-11-08.3.
 - **A reader who knew an earlier Shuyi sees what changed since.** `D-2026-11-03.7` (docs) It has
   nothing to show until there are two releases, so it comes after the MVP
   (2829).
@@ -1769,15 +1777,15 @@ answered:
 Asked whether the same holds for filing issues upstream (tickets 2061
 and 2028 planned one), he answered **"Yes, issues too"**.
 
-- **No PR and no issue on another project, ever** (`AGENTS.md`, rule
+- **No PR and no issue on another project, ever** `D-2026-11-10.1` (process, contributions) (`AGENTS.md`, rule
   12), from any session, on any account, whatever a ticket says.
-- **A bug in a dependency is fixed here:** a workaround in our own code,
+- **A bug in a dependency is fixed here:** `D-2026-11-10.2` (process) a workaround in our own code,
   a vendored file with a local patch, or a backend that does the work
   itself. A ticket names that fix, never a PR upstream.
-- **The workaround stays** until a release of the dependency fixes the
+- **The workaround stays** `D-2026-11-10.3` (process) until a release of the dependency fixes the
   bug on its own. The bump that brings that release checks it (the
   `dependency-upkeep` skill), and takes the workaround out then.
-- **A tool's wrong finding** is argued with here, where the gate says
+- **A tool's wrong finding** `D-2026-11-10.4` (process) is argued with here, where the gate says
   (a `Breaking:` line saying why, for the `api` job: ADR-0105), with no
   issue upstream.
 
@@ -2180,11 +2188,11 @@ game:
 > and ppl using the engine can decide to toggle off to save space for
 > whatever weird desire they want"
 
-- **Controller support on desktop is a toggle, on by default.** A game
+- **Controller support on desktop is a toggle, on by default.** `D-2026-11-24.11` (platform, features) A game
   for Windows, macOS or Linux includes SDL3's pads unless its developer
   turns them off; turned off, the game reads no controllers there and
   is about 1.8 MB smaller. 2402 builds the toggle (ADR-0147 §5).
-- The web (whose pad reading costs nothing to speak of) and the consoles
+- `D-2026-11-24.12` (platform, targets) The web (whose pad reading costs nothing to speak of) and the consoles
   (their own backends) are not part of the toggle.
 
 ## 2026-11-24: an optional dependency that makes games bigger is a toggle
@@ -2199,14 +2207,14 @@ support a toggle because SDL3 adds about 1.8 MB to a game:
 **Rules:**
 
 - **A new dependency that a game doesn't strictly need, and that makes
-  a shipped game bigger, comes behind a toggle** `D-2026-11-24.11` (features): a cargo feature a game
+  a shipped game bigger, comes behind a toggle** `D-2026-11-24.13` (features): a cargo feature a game
   can turn off.
-- **On or off by default is decided per case** `D-2026-11-24.12` (features) and said in the ticket
+- **On or off by default is decided per case** `D-2026-11-24.14` (features) and said in the ticket
   or ADR that adds it; controllers are on by default (the entry above).
-- `D-2026-11-24.13` (features) "Strictly required" means the engine can't build or run a game
+- `D-2026-11-24.15` (features) "Strictly required" means the engine can't build or run a game
   without it (the window, drawing, the run loop). A dependency only
   build tools or tests use doesn't count: it never reaches a game.
-- `D-2026-11-24.14` (features, process) The ticket that adds such a dependency says how much bigger a game
+- `D-2026-11-24.16` (features, process) The ticket that adds such a dependency says how much bigger a game
   gets, measured on a stripped release build, and what turning it off
   costs the game.
 
@@ -3315,28 +3323,28 @@ word is in brackets, as Nick meant it):
 
 **Rules (the loop):**
 
-- **One thread runs until nothing is ready** (3732). It loops through
+- **One thread runs until nothing is ready** `D-2026-12-02.4` (crew, process) (3732). It loops through
   every ready ticket or item, each in its own worker session, and stops
   for the human only at a design decision, a setup step or a sign-off
   (an engine ticket's `nick_input: decision`, `setup` or `sign-off`; a
   game's blocking question or the floor). While one waits, the loop goes
   on with the rest; it stops only when nothing else is ready.
-- **The user sets the course** (3732): "priority 0 is 3D" unfolds the
+- **The user sets the course** `D-2026-12-02.5` (crew, process) (3732): "priority 0 is 3D" unfolds the
   goal's tickets and everything they wait on into one graph, top-level
   blockers first, and the loop works that graph before anything else.
   A parked ticket in it is a question to the user, never started on its
   own (`AGENTS.md`, rule 3).
-- **Hands-off mode** (Nick's "braindead mode"; `hands-off` is the
+- **Hands-off mode** `D-2026-12-02.6` (crew, process) (Nick's "braindead mode"; `hands-off` is the
   working name in commands, which he may rename): the loop skips what
   needs a human and does everything else, then lists what waits. It
   never answers a design decision for the user and never crosses the
   floor; it holds them.
-- **Real design decisions stay the user's.** Fewer touchpoints come
+- **Real design decisions stay the user's.** `D-2026-12-02.7` (crew, process) Fewer touchpoints come
   from better plans and fewer conflicts, never from deciding for the
   user: what is asked is the user's control level (ADR-0187 §5), and an
   `engineer` level is asked whenever it wants. The engine keeps its
   fixed profile.
-- **The default is to check in on heavy design work only.** Nick, last
+- **The default is to check in on heavy design work only.** `D-2026-12-02.8` (crew, process) Nick, last
   in the session:
 
   > "but usually the person prob wanna be like me and only check in
@@ -3347,13 +3355,13 @@ word is in brackets, as Nick meant it):
   or look-and-sound decision whose answers lead to large, different work
   is asked, batched, instead of assumed (3712). Technical choices are
   never asked below `engineer`.
-- **Each ticket gets its own session**, with one agent and the ticket's
+- **Each ticket gets its own session** `D-2026-12-02.9` (crew, process), with one agent and the ticket's
   recommended model and effort by default; a ticket that says so (a
   research ticket, a retro) gets a handful (3733).
-- **The cap is the machine's**, and the user's agent count is a hard
+- **The cap is the machine's** `D-2026-12-02.10` (crew, process), and the user's agent count is a hard
   cap over it (3733): about 10 sessions on Nick's machine, measured from
   its cores, memory and disk, not assumed.
-- **Inspiration from others' skills, in our own words** (2925): Matt
+- **Inspiration from others' skills, in our own words** `D-2026-12-02.11` (crew, licenses) (2925): Matt
   Pocock's and Lauren Tan's published skills are studied for what the
   studio should do automatically, behind the scenes; nothing is copied.
 
@@ -3375,14 +3383,14 @@ and, for the name: "No name needed now".
 
 **Rules:**
 
-- **No separate "better images" repository, and no plugin.** `D-2026-12-02.4` (features, process) ADR-0007
+- **No separate "better images" repository, and no plugin.** `D-2026-12-02.12` (features, process) ADR-0007
   §6's plan waits for a learned codec worth shipping; the result says
   what would make one.
-- **The materials go to the research repository** `D-2026-12-02.5` (process) that ticket 2093 made
+- **The materials go to the research repository** `D-2026-12-02.13` (process) that ticket 2093 made
   (the decision of 2026-11-25), in a folder `2901/`: the measuring tool,
   the test set, the full report and tables, the figures and the notes.
   As that decision says, only tickets and the research reports link it.
-- **The engine keeps the result and the versions tried** `D-2026-12-02.6` (process), in
+- **The engine keeps the result and the versions tried** `D-2026-12-02.14` (process), in
   [`research/2901-better-images.md`](research/2901-better-images.md), and
   no measuring code: 2901's scripts are not kept in `xtask`.
 
@@ -3404,7 +3412,7 @@ it now recommended, Nick chose:
 
 **Rules:**
 
-- **`shuyi-server` is held** `D-2026-12-02.7` (names) as an empty 0.0.0 placeholder like
+- **`shuyi-server` is held** `D-2026-12-02.15` (names) as an empty 0.0.0 placeholder like
   `shuyi-net` and `shuyi-procgen` (a library with no code, both license
   files, a README that points here), owned by `Zafnok`, published by
   Nick with a short-lived `publish-new` token for `shuyi-*`. 2616's PR
@@ -3789,11 +3797,11 @@ Asked later the same day whether the game pins Shuyi Crew too:
 > engine distributes..? so why is game even needed to have a separate
 > pinning ticket"
 
-- **The game runs the Shuyi Crew its pinned engine pins**, read from the
+- **The game runs the Shuyi Crew its pinned engine pins** `D-2026-12-12.4` (crew, game), read from the
   engine's `shuyi-crew.rev` at the game's engine pin, and keeps no pin,
   watcher or ledger of its own. A Shuyi Crew change reaches the game
   when the game moves its engine pin.
-- **What still holds** of the decision of 2026-12-03: Shuyi Crew and
+- **What still holds** `D-2026-12-12.5` (crew) of the decision of 2026-12-03: Shuyi Crew and
   Shuyi Studio live in their own repository, know no engine (they reach
   it through commands it owns), keep their state apart from the
   engine's, and are written `crew#NNNN` here.
@@ -3809,10 +3817,10 @@ Source: Nick, in a Claude Code session on 2026-12-12, asking for ticket
 
 **Rules:**
 
-- **Now, a revision:** `D-2026-12-12.4` (crew, process) until Shuyi Crew publishes versions, the engine
+- **Now, a revision:** `D-2026-12-12.6` (crew, process) until Shuyi Crew publishes versions, the engine
   pins one of its commits (`shuyi-crew.rev`, 3772) and runs the program
   built from it, with no Cargo edge. It is a stopgap.
-- **Later, a version in `Cargo.toml`:** `D-2026-12-12.5` (crew, process) once Shuyi Crew ships versions
+- **Later, a version in `Cargo.toml`:** `D-2026-12-12.7` (crew, process) once Shuyi Crew ships versions
   (its first release, crew#0005), the pin is a version requirement in
   the engine's development tools' `Cargo.toml`, as any dependency, and
   the revision pin goes (3775, ADR-0214 §3). What a game gets from the

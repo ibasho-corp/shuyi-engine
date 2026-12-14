@@ -158,10 +158,11 @@ removed and added).
 
 What was done:
 
-- **The migration.** All 346 rules of `docs/decisions.md` (every form
-  step 1 names) have an id and topics after their bold lead; 11 rules a
-  later one replaces whole end with `**Revised by:**` and 29 changed in
-  part end with `**Narrowed by:**`, read through oldest first. A script
+- **The migration.** All 381 rules of `docs/decisions.md` (every form
+  step 1 names, and the ones below) have an id and topics after their
+  bold lead; 10 rules a later one replaces whole end with `**Revised
+  by:**` and 35 changed in part end with `**Narrowed by:**`, read through
+  oldest first. A script
   checked the diff against `main`: with the ids, topics, marks and the
   topic list taken out, the file is byte for byte `main`'s.
 - **`crates/xtask/src/decisions.rs`** reads the rules, the topic list and
@@ -190,7 +191,7 @@ Deviations:
 - **20 topics, not about 15**: `security`, `money`, `crew`, `game` and
   `benchmarks` each gathered enough rules that folding them into another
   hid them.
-- **The page is about 600 lines, not a page or two**: 335 rules stand,
+- **The page is about 660 lines, not a page or two**: 371 rules stand,
   each under each of its topics. A rule shows its bold lead, or its first
   sentence cut at 160 characters.
 - **A bold lead that wraps** takes the id after its closing `**` (on its
@@ -203,6 +204,20 @@ Deviations:
   stays. No ticket: a spare reservation, which later numbers skip.
 - **`pr-size` counts `docs/standing-rules.md` as generated**, as it
   counts the conflict report's files.
+- **From CodeRabbit's review of #963:** the first reading missed 35
+  rules. Prose or Nick's words between a lead and its bullets ended the
+  list (2026-10-21, 2026-11-10, 2026-11-24, 2026-12-12), and a lead with a
+  label (`**Rules (the loop):**`, 2026-12-02) wasn't one. Now every top
+  bullet after a lead, up to the next heading or lead, is a rule, and four
+  parts whose rules followed a bare "So:" (2026-10-20's achievements, the
+  two Spine parts and Bevy's homepage) got a `**Rules:**` lead, the only
+  line added to the file besides ids, topics and marks. The 2026-10-20
+  list "What the terms say about it" stays a reading of the terms, not
+  rules. Ids were renumbered in file order (none had reached `main`).
+  `D-2026-11-03.6` is narrowed, not revised, by the popup rule: the bar
+  on every page stays. The bot refuses to write the page from decisions
+  that fail the lint, and the skills read the newer parts of the file
+  when `adrs --check` says the page lags.
 - The clauses that waited on this ticket in 2844 and 3513 now say what
   holds. 3513 isn't done (no `tools/context-budget.ron` on `main`) and
   2844 isn't, so the **Out** section's either-order items were nothing to
@@ -215,7 +230,7 @@ each rule's topics, are the agent's reading of your decisions, not your
 words. `docs/standing-rules.md` is where to look when one reads wrong;
 fixing it is a line in `docs/decisions.md`.
 
-Size: 1,993 counted lines, the migration (802 lines: 346 rules, where
+Size: 2,180 counted lines, the migration (about 900 lines: 381 rules, where
 the ticket estimated about 300) and the check that reads it can't land
 apart: the check fails every rule without an id, and ids no check reads
 drift.

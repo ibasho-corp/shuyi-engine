@@ -96,8 +96,10 @@ Rules:
      `**Revised by:** D-….` (replaced whole: it leaves
      `docs/standing-rules.md`) or `**Narrowed by:** D-….` (changed in
      part: it stays there, with the link). Find them in
-     `docs/standing-rules.md` under the rule's topics. Nothing else of an
-     older part changes: not his words, not a heading.
+     `docs/standing-rules.md` under the rule's topics, and in the parts of
+     `docs/decisions.md` newer than the page (the bot writes it after each
+     merge; `cargo xtask adrs --check` says when it lags). Nothing else of
+     an older part changes: not his words, not a heading.
    - Leave `docs/standing-rules.md` alone: the adr-index bot writes it on
      `main` after the merge, and `check-docs` fails a PR that edits it.
 2. In the ticket's `## Open questions`, each answered line becomes

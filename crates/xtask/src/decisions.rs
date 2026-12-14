@@ -3,9 +3,11 @@
 //!
 //! `docs/decisions.md` keeps Nick's words verbatim in dated parts (`##
 //! YYYY-MM-DD: …`), each with the rules the agent wrote from them. A rule
-//! is a `**Rule:**` or `**Rules:**` line with its text (one rule, with any
-//! list under it), or each top bullet under a bare `**Rule:**` or
-//! `**Rules:**` line. After its bold lead each carries its id and topics:
+//! is a `**Rule:**` or `**Rules:**` line (a label in brackets allowed,
+//! `**Rules (the loop):**`) with its text (one rule, with any list under
+//! it), or each top bullet after such a line up to the next heading or
+//! lead, prose and quotes between them included. After its bold lead each
+//! carries its id and topics:
 //! ``**Rule:** `D-2026-10-14.1` (scope, game) …`` or ``- **The MVP is
 //! parity.** `D-2026-10-14.2` (scope) …``; the id is the part's date and
 //! the rule's number in that day. The topics come from the `**Topics:**`
@@ -147,11 +149,17 @@ pub fn id_refs(text: &str) -> Vec<(usize, String)> {
     out
 }
 
-/// The lead of a rule line: `**Rule:**` or `**Rules:**`.
+/// The lead of a rule line: `**Rule:**` or `**Rules:**`, with or without
+/// a label in brackets (`**Rules (the loop):**`).
 fn lead(line: &str) -> Option<&str> {
-    ["**Rule:**", "**Rules:**"]
-        .into_iter()
-        .find(|lead| line.starts_with(lead))
+    let rest = line.strip_prefix("**Rule")?;
+    let close = rest.find("**")?;
+    let label = rest[..close].strip_prefix('s').unwrap_or(&rest[..close]);
+    let bracketed = label
+        .strip_prefix(" (")
+        .and_then(|l| l.strip_suffix("):"))
+        .is_some_and(|inner| !inner.is_empty() && !inner.contains(['(', ')']));
+    (label == ":" || bracketed).then(|| &line[.."**Rule".len() + close + 2])
 }
 
 fn is_heading(line: &str) -> bool {
@@ -348,25 +356,26 @@ pub fn parse(text: &str) -> Decisions {
         };
         let rest = &line[lead.len()..];
         if rest.trim().is_empty() {
-            // A bare lead: each top bullet under it is a rule.
             at += 1;
-            while at < lines.len() {
-                let bullet = lines[at];
-                if bullet.trim().is_empty() || bullet.starts_with(' ') {
-                    at += 1;
-                    continue;
-                }
-                let Some(body) = bullet.strip_prefix("- ") else {
-                    break;
-                };
-                let end = rule_end(&lines, at + 1, true);
-                push_rule(&mut out, &lines, (at, end), body, true, (&date, &anchor));
-                at = end;
-            }
         } else {
             let end = rule_end(&lines, at + 1, false);
             push_rule(&mut out, &lines, (at, end), rest, false, (&date, &anchor));
             at = end;
+        }
+        // Up to the next heading or lead, each top bullet is a rule: prose
+        // or Nick's words between them don't end the rules.
+        while at < lines.len() {
+            let line = lines[at];
+            if is_heading(line) || self::lead(line).is_some() || line.starts_with("```") {
+                break;
+            }
+            if let Some(body) = line.strip_prefix("- ") {
+                let end = rule_end(&lines, at + 1, true);
+                push_rule(&mut out, &lines, (at, end), body, true, (&date, &anchor));
+                at = end;
+            } else {
+                at += 1;
+            }
         }
     }
     out
@@ -606,11 +615,20 @@ pub fn known_ids(root: &Path) -> Result<BTreeSet<String>, String> {
     }))
 }
 
-/// Writes [`STANDING`] from the decisions; nothing without them.
+/// Writes [`STANDING`] from the decisions; nothing without them. Decisions
+/// that fail the lint (two rules with one id, say) are refused, and the page
+/// is left as it was: the bot's run fails before it pushes.
 pub fn write(root: &Path) -> Result<(), String> {
     let Some(decisions) = read(root)? else {
         return Ok(());
     };
+    let errors = lint(&decisions);
+    if !errors.is_empty() {
+        return Err(format!(
+            "{STANDING}: not written, as {DECISIONS} fails its lint: {}",
+            errors.join("; ")
+        ));
+    }
     let page = render(&decisions);
     let path = root.join(STANDING);
     let now = fs::read_to_string(&path).unwrap_or_default();

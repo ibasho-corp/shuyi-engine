@@ -15,10 +15,11 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-10-15.5`](decisions.md#2026-10-15-export-targets-the-playdate-rule-benchmarks): What this doesn't change.
 - [`D-2026-10-17.1`](decisions.md#2026-10-17-true-3d-hd-2d-and-the-gba-and-ds): The engine is no longer 2D only.
 - [`D-2026-10-19.10`](decisions.md#2026-10-19-the-platform-layer-goes-in-house-and-the-end-goal): The end goal.
-- [`D-2026-10-20.1`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Built for one game first.
-- [`D-2026-10-20.4`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The protections are in the MVP (narrowed by [`D-2026-11-01.9`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked))
-- [`D-2026-10-20.5`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The features most games expect come after the MVP, not parked.
-- [`D-2026-10-20.7`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Decisions left for later
+- [`D-2026-10-20.15`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): The website is part of the MVP. (narrowed by [`D-2026-11-30.3`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks))
+- [`D-2026-10-20.18`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Built for one game first.
+- [`D-2026-10-20.21`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The protections are in the MVP (narrowed by [`D-2026-11-01.9`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked))
+- [`D-2026-10-20.22`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The features most games expect come after the MVP, not parked.
+- [`D-2026-10-20.24`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Decisions left for later
 - [`D-2026-10-22.16`](decisions.md#2026-10-22-dungeon-crawlers-diablo-likes-and-more-roguelike-pieces-engine-shaped-with-a-demo-per-genre): The bar for engine work
 - [`D-2026-10-24.1`](decisions.md#2026-10-24-perf-traces-agents-can-read-in-the-mvp-with-the-live-link): Perf traces are in the MVP
 - [`D-2026-10-24.2`](decisions.md#2026-10-24-perf-traces-agents-can-read-in-the-mvp-with-the-live-link): The live link (2521) is in the MVP.
@@ -37,8 +38,9 @@ The engine and Visions of Shuyi.
 - [`D-2026-10-14.1`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): The engine serves the game first, and other people's 2D games second. (narrowed by [`D-2026-10-17.1`](decisions.md#2026-10-17-true-3d-hd-2d-and-the-gba-and-ds))
 - [`D-2026-10-14.8`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): The game's own `LICENSE` is unchanged.
 - [`D-2026-10-15.5`](decisions.md#2026-10-15-export-targets-the-playdate-rule-benchmarks): What this doesn't change.
-- [`D-2026-10-20.1`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Built for one game first.
-- [`D-2026-10-20.2`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Real time waits for the game's launch. (narrowed by [`D-2026-10-30.1`](decisions.md#2026-10-30-real-demos-snake-the-maze-chase-and-the-ab-unparked), [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
+- [`D-2026-10-20.3`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): What stays the game's
+- [`D-2026-10-20.18`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Built for one game first.
+- [`D-2026-10-20.19`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Real time waits for the game's launch. (narrowed by [`D-2026-10-30.1`](decisions.md#2026-10-30-real-demos-snake-the-maze-chase-and-the-ab-unparked), [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
 - [`D-2026-10-22.13`](decisions.md#2026-10-22-dungeon-crawlers-diablo-likes-and-more-roguelike-pieces-engine-shaped-with-a-demo-per-genre): Daphne's opening needs nothing new.
 - [`D-2026-10-26.6`](decisions.md#2026-10-26-no-build-of-visions-of-shuyi-here-the-games-pin-moves-find-its-breaks): 2014 is dropped
 - [`D-2026-10-26.7`](decisions.md#2026-10-26-no-build-of-visions-of-shuyi-here-the-games-pin-moves-find-its-breaks): The game finds its own breaks
@@ -52,13 +54,14 @@ The engine and Visions of Shuyi.
 - [`D-2026-11-28.19`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This does not answer the game's 0053: nothing networked reaches Visions of Shuyi through this decision (ADR-0006 §10).
 - [`D-2026-11-28.45`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Visions of Shuyi shows the card
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
+- [`D-2026-12-12.4`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The game runs the Shuyi Crew its pinned engine pins
 - [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 
 ## parking
 
 What is parked, and what is unparked.
 
-- [`D-2026-10-14.3`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): What is parked. (narrowed by [`D-2026-10-20.2`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first))
+- [`D-2026-10-14.3`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): What is parked. (narrowed by [`D-2026-10-20.19`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first))
 - [`D-2026-10-14.5`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): ADR-0006. (narrowed by [`D-2026-11-28.15`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat))
 - [`D-2026-10-16.6`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): Visual programming, eventually.
 - [`D-2026-10-16.7`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): Procedural animation is a module, and it is parked. (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
@@ -68,7 +71,11 @@ What is parked, and what is unparked.
 - [`D-2026-10-19.3`](decisions.md#2026-10-19-a-visual-editor-and-a-debug-view-in-real-time): Each channel is parked with what it draws.
 - [`D-2026-10-19.4`](decisions.md#2026-10-19-a-visual-editor-and-a-debug-view-in-real-time): The editor is parked, with 1135.
 - [`D-2026-10-19.12`](decisions.md#2026-10-19-the-platform-layer-goes-in-house-and-the-end-goal): All of it is parked until the MVP. (narrowed by [`D-2026-10-31.5`](decisions.md#2026-10-31-the-sound-build-chain-starts-now-ahead-of-the-mvp), [`D-2026-11-12.1`](decisions.md#2026-11-12-in-house-web-saves-unparked), [`D-2026-11-22.1`](decisions.md#2026-11-22-in-house-file-embedding-unparked), [`D-2026-11-22.3`](decisions.md#2026-11-22-the-research-of-replacing-macroquad-unparked-not-the-build), [`D-2026-11-22.6`](decisions.md#2026-11-22-the-controller-research-unparked))
-- [`D-2026-10-20.2`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Real time waits for the game's launch. (narrowed by [`D-2026-10-30.1`](decisions.md#2026-10-30-real-demos-snake-the-maze-chase-and-the-ab-unparked), [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
+- [`D-2026-10-20.4`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): Both tickets are parked like the rest, until after the MVP.
+- [`D-2026-10-20.10`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked): Spine import stays parked
+- [`D-2026-10-20.13`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): The new engine tickets come after the MVP, not parked.
+- [`D-2026-10-20.14`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): Bevy features already parked stay parked (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
+- [`D-2026-10-20.19`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): Real time waits for the game's launch. (narrowed by [`D-2026-10-30.1`](decisions.md#2026-10-30-real-demos-snake-the-maze-chase-and-the-ab-unparked), [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
 - [`D-2026-10-22.1`](decisions.md#2026-10-22-weather-day-and-night-voice-chat-and-ray-tracing-get-tickets): Proximity audio already had a ticket
 - [`D-2026-10-22.6`](decisions.md#2026-10-22-weather-day-and-night-voice-chat-and-ray-tracing-get-tickets): All four tickets are parked like the rest, until Nick unparks them or the game asks for one.
 - [`D-2026-10-24.4`](decisions.md#2026-10-24-perf-traces-agents-can-read-in-the-mvp-with-the-live-link): The on-screen views stay parked.
@@ -108,7 +115,7 @@ What is parked, and what is unparked.
 What the engine offers a game: modules, kinds of game, 3D.
 
 - [`D-2026-10-14.12`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): ADR-0007 makes formats plugins.
-- [`D-2026-10-14.13`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): Tickets (narrowed by [`D-2026-12-02.4`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository))
+- [`D-2026-10-14.13`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): Tickets (narrowed by [`D-2026-12-02.12`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository))
 - [`D-2026-10-16.1`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): The engine grows in modules.
 - [`D-2026-10-16.2`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): A developer sets a direction, then adds modules that fit it.
 - [`D-2026-10-16.3`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): It is obvious what each piece is for.
@@ -127,7 +134,13 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-10-19.7`](decisions.md#2026-10-19-a-frame-cap-of-60-by-default): The player can change it
 - [`D-2026-10-19.8`](decisions.md#2026-10-19-a-frame-cap-of-60-by-default): It never fights the display
 - [`D-2026-10-19.9`](decisions.md#2026-10-19-a-frame-cap-of-60-by-default): A game asks for a new cap and can check it took effect.
-- [`D-2026-10-20.5`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The features most games expect come after the MVP, not parked.
+- [`D-2026-10-20.1`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): The engine gets an achievements service with no store in it
+- [`D-2026-10-20.2`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): Steam goes under it, behind the `steam` feature
+- [`D-2026-10-20.5`](decisions.md#2026-10-20-the-engine-may-read-spines-files-with-a-reader-of-our-own): The engine may read Spine's JSON and atlas files (narrowed by [`D-2026-10-20.10`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked))
+- [`D-2026-10-20.10`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked): Spine import stays parked
+- [`D-2026-10-20.12`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): Every feature on Bevy's homepage (read 2026-10-20) has a ticket.
+- [`D-2026-10-20.13`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): The new engine tickets come after the MVP, not parked.
+- [`D-2026-10-20.22`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The features most games expect come after the MVP, not parked.
 - [`D-2026-10-22.2`](decisions.md#2026-10-22-weather-day-and-night-voice-chat-and-ray-tracing-get-tickets): A day and night is engine look, the day's meaning is the game's.
 - [`D-2026-10-22.3`](decisions.md#2026-10-22-weather-day-and-night-voice-chat-and-ray-tracing-get-tickets): Weather's rules are the game's.
 - [`D-2026-10-22.5`](decisions.md#2026-10-22-weather-day-and-night-voice-chat-and-ray-tracing-get-tickets): Ray and path tracing are an opt-in module for PCs and current consoles.
@@ -140,17 +153,18 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-10-24.6`](decisions.md#2026-10-24-local-split-screen-for-two-to-four-players-parked): Up to four players
 - [`D-2026-10-24.7`](decisions.md#2026-10-24-local-split-screen-for-two-to-four-players-parked): Both directions for two players
 - [`D-2026-11-08.9`](decisions.md#2026-11-08-rhai-for-mods-scripts-with-one-license-exception): `shuyi-script` is Rhai
-- [`D-2026-11-24.11`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): A new dependency that a game doesn't strictly need, and that makes a shipped game bigger, comes behind a toggle
-- [`D-2026-11-24.12`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): On or off by default is decided per case
-- [`D-2026-11-24.13`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): "Strictly required" means the engine can't build or run a game without it (the window, drawing, the run loop).
-- [`D-2026-11-24.14`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): The ticket that adds such a dependency says how much bigger a game gets, measured on a stripped release build, and what turning it off costs the game.
+- [`D-2026-11-24.11`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): Controller support on desktop is a toggle, on by default.
+- [`D-2026-11-24.13`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): A new dependency that a game doesn't strictly need, and that makes a shipped game bigger, comes behind a toggle
+- [`D-2026-11-24.14`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): On or off by default is decided per case
+- [`D-2026-11-24.15`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): "Strictly required" means the engine can't build or run a game without it (the window, drawing, the run loop).
+- [`D-2026-11-24.16`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): The ticket that adds such a dependency says how much bigger a game gets, measured on a stripped release build, and what turning it off costs the game.
 - [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off.
 - [`D-2026-12-01.2`](decisions.md#2026-12-01-what-10-is-for): Draw order is in 1.0
 - [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait
 - [`D-2026-12-01.4`](decisions.md#2026-12-01-what-10-is-for): One number type is in 1.0
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
 - [`D-2026-12-01.7`](decisions.md#2026-12-01-what-10-is-for): Tier 2, after 1.0, unchanged
-- [`D-2026-12-02.4`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): No separate "better images" repository, and no plugin.
+- [`D-2026-12-02.12`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): No separate "better images" repository, and no plugin.
 
 ## examples
 
@@ -193,11 +207,14 @@ The systems a game is exported to.
 - [`D-2026-10-17.3`](decisions.md#2026-10-17-true-3d-hd-2d-and-the-gba-and-ds): The GBA and the DS are export targets.
 - [`D-2026-10-17.4`](decisions.md#2026-10-17-true-3d-hd-2d-and-the-gba-and-ds): Not every target runs every feature.
 - [`D-2026-10-17.7`](decisions.md#2026-10-17-true-3d-hd-2d-and-the-gba-and-ds): To ask Nick when unparked
+- [`D-2026-10-20.2`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): Steam goes under it, behind the `steam` feature
+- [`D-2026-10-20.3`](decisions.md#2026-10-20-steam-achievements-and-cloud-saves-get-tickets): What stays the game's
 - [`D-2026-11-08.5`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 1
 - [`D-2026-11-08.6`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 2
 - [`D-2026-11-08.7`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): Tier 3
 - [`D-2026-11-08.8`](decisions.md#2026-11-08-the-export-targets-in-tiers-and-pico-8-as-tier-3): A tier orders the targets; it doesn't unpark any.
 - [`D-2026-11-24.9`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The Steam Deck is a follow-up
+- [`D-2026-11-24.12`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The web (whose pad reading costs nothing to speak of) and the consoles (their own backends) are not part of the toggle.
 - [`D-2026-11-29.4`](decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs): Shuyi supports Macs with Apple silicon, the M1 and later.
 - [`D-2026-11-29.5`](decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs): macOS 14.2 may be the floor.
 - [`D-2026-11-29.6`](decisions.md#2026-11-29-macs-from-the-m1-on-no-older-macs): 3348 records Apple silicon alone.
@@ -232,6 +249,8 @@ The in-house platform layer and what it replaces.
 - [`D-2026-11-24.8`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): "Write our own" (2402 and 2403 as first planned) is not taken
 - [`D-2026-11-24.9`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The Steam Deck is a follow-up
 - [`D-2026-11-24.10`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The build stays parked
+- [`D-2026-11-24.11`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): Controller support on desktop is a toggle, on by default.
+- [`D-2026-11-24.12`](decisions.md#2026-11-24-controllers-through-sdl3-with-our-own-start-up-for-switch-2-pads): The web (whose pad reading costs nothing to speak of) and the consoles (their own backends) are not part of the toggle.
 
 ## sound
 
@@ -318,6 +337,8 @@ The tools for developers and agents: `shuyi`, its MCP server, the editor.
 The book, the tutorial and the website.
 
 - [`D-2026-10-16.4`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): Moving between directions is documented.
+- [`D-2026-10-20.15`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): The website is part of the MVP. (narrowed by [`D-2026-11-30.3`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks))
+- [`D-2026-10-20.16`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): The blog is an ordinary blog on the website, like Bevy's news.
 - [`D-2026-10-26.4`](decisions.md#2026-10-26-an-ab-against-bevy-on-a-maze-chase-parked-with-real-time): Its games and its numbers go on the engine's GitHub Pages
 - [`D-2026-10-28.1`](decisions.md#2026-10-28-pictures-in-the-book-a-playground-and-a-site-that-keeps-up-with-the-tickets): The book shows the engine at work
 - [`D-2026-10-28.2`](decisions.md#2026-10-28-pictures-in-the-book-a-playground-and-a-site-that-keeps-up-with-the-tickets): The site has a playground (narrowed by [`D-2026-11-17.3`](decisions.md#2026-11-17-the-books-codespace-hosts-the-book))
@@ -326,6 +347,7 @@ The book, the tutorial and the website.
 - [`D-2026-11-01.6`](decisions.md#2026-11-01-the-tutorial-and-the-book-teach-from-nothing): The tutorial is written for people.
 - [`D-2026-11-01.7`](decisions.md#2026-11-01-the-tutorial-and-the-book-teach-from-nothing): The tutorial shows before and after.
 - [`D-2026-11-01.8`](decisions.md#2026-11-01-the-tutorial-and-the-book-teach-from-nothing): The playground reaches the tutorial (narrowed by [`D-2026-11-03.9`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now))
+- [`D-2026-11-03.6`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now): A reader filters the book to what they know. (narrowed by [`D-2026-11-08.3`](decisions.md#2026-11-08-the-books-project-folds-into-its-chapters-and-a-fourth-kind-of-reader))
 - [`D-2026-11-03.7`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now): A reader who knew an earlier Shuyi sees what changed since.
 - [`D-2026-11-03.8`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now): The book is interactive
 - [`D-2026-11-03.9`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now): The code pad's research is unparked (narrowed by [`D-2026-11-17.1`](decisions.md#2026-11-17-the-code-pad-is-a-codespace-with-one-free-prebuild))
@@ -351,6 +373,7 @@ The book, the tutorial and the website.
 
 Comparisons with other engines.
 
+- [`D-2026-10-20.12`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): Every feature on Bevy's homepage (read 2026-10-20) has a ticket.
 - [`D-2026-10-26.2`](decisions.md#2026-10-26-an-ab-against-bevy-on-a-maze-chase-parked-with-real-time): What it measures, in this order
 - [`D-2026-10-26.3`](decisions.md#2026-10-26-an-ab-against-bevy-on-a-maze-chase-parked-with-real-time): The same task on both sides
 - [`D-2026-10-26.4`](decisions.md#2026-10-26-an-ab-against-bevy-on-a-maze-chase-parked-with-real-time): Its games and its numbers go on the engine's GitHub Pages
@@ -374,6 +397,8 @@ The names, the crate names held, the logo.
 - [`D-2026-10-21.2`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): The token.
 - [`D-2026-10-21.3`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): Only these six. (narrowed by [`D-2026-10-22.7`](decisions.md#2026-10-22-the-bare-name-shuyi-is-held-too))
 - [`D-2026-10-21.4`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): 2005 publishes the next version of each
+- [`D-2026-10-21.5`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): No real version before the engine is stable. (narrowed by [`D-2026-11-05.5`](decisions.md#2026-11-05-the-first-release-waits-for-everything-before-going-public))
+- [`D-2026-10-21.6`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): Unless the names are at risk.
 - [`D-2026-10-22.7`](decisions.md#2026-10-22-the-bare-name-shuyi-is-held-too): `shuyi` is held
 - [`D-2026-10-22.8`](decisions.md#2026-10-22-the-bare-name-shuyi-is-held-too): The token.
 - [`D-2026-10-22.9`](decisions.md#2026-10-22-the-bare-name-shuyi-is-held-too): Still no defensive names.
@@ -393,7 +418,7 @@ The names, the crate names held, the logo.
 - [`D-2026-11-28.44`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): The engine gets a logo of its own.
 - [`D-2026-11-30.3`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The website moves to `shuyi.dev`
 - [`D-2026-12-01.9`](decisions.md#2026-12-01-shuyi-procgens-name-is-held-once-its-scope-is-checked): `shuyi-procgen` is held
-- [`D-2026-12-02.7`](decisions.md#2026-12-02-shuyi-servers-name-is-held): `shuyi-server` is held
+- [`D-2026-12-02.15`](decisions.md#2026-12-02-shuyi-servers-name-is-held): `shuyi-server` is held
 - [`D-2026-12-03.14`](decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio): Their names carry Shuyi, not Ibasho
 - [`D-2026-12-13.1`](decisions.md#2026-12-13-shuyi-ecss-name-is-held): `shuyi-ecs` is held
 
@@ -408,6 +433,12 @@ The licenses, and what is never copied.
 - [`D-2026-10-18.5`](decisions.md#2026-10-18-real-time-strategy-at-scale-visual-novels-detective-games): Inspired by, nothing copied.
 - [`D-2026-10-19.13`](decisions.md#2026-10-19-the-platform-layer-goes-in-house-and-the-end-goal): Written by us, never copied.
 - [`D-2026-10-19.14`](decisions.md#2026-10-19-the-platform-layer-goes-in-house-and-the-end-goal): Same license as the engine.
+- [`D-2026-10-20.5`](decisions.md#2026-10-20-the-engine-may-read-spines-files-with-a-reader-of-our-own): The engine may read Spine's JSON and atlas files (narrowed by [`D-2026-10-20.10`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked))
+- [`D-2026-10-20.6`](decisions.md#2026-10-20-the-engine-may-read-spines-files-with-a-reader-of-our-own): It is written from Esoteric's public format documentation only.
+- [`D-2026-10-20.7`](decisions.md#2026-10-20-the-engine-may-read-spines-files-with-a-reader-of-our-own): The user brings their own Spine license.
+- [`D-2026-10-20.8`](decisions.md#2026-10-20-the-engine-may-read-spines-files-with-a-reader-of-our-own): The official runtimes stay out, for now. (narrowed by [`D-2026-10-20.10`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked))
+- [`D-2026-10-20.9`](decisions.md#2026-10-20-the-engine-may-read-spines-files-with-a-reader-of-our-own): This is a reading of the license, not legal advice.
+- [`D-2026-10-20.11`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked): If he picks A
 - [`D-2026-10-22.17`](decisions.md#2026-10-22-dungeon-crawlers-diablo-likes-and-more-roguelike-pieces-engine-shaped-with-a-demo-per-genre): One demo per genre.
 - [`D-2026-10-26.5`](decisions.md#2026-10-26-an-ab-against-bevy-on-a-maze-chase-parked-with-real-time): It is a maze chase, not Pac-Man.
 - [`D-2026-10-30.4`](decisions.md#2026-10-30-real-demos-snake-the-maze-chase-and-the-ab-unparked): Not Pac-Man
@@ -424,6 +455,7 @@ The licenses, and what is never copied.
 - [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off.
 - [`D-2026-11-30.1`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The engine is Nick's.
 - [`D-2026-11-30.2`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The licenses' copyright line stays in Nick's name.
+- [`D-2026-12-02.11`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Inspiration from others' skills, in our own words
 - [`D-2026-12-03.3`](decisions.md#2026-12-03-which-of-others-agent-habits-the-studios-loop-takes): The studio's words avoid the sources' own.
 - [`D-2026-12-03.15`](decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio): Ownership and license are the engine's.
 
@@ -431,8 +463,10 @@ The licenses, and what is never copied.
 
 What a release waits for, and how it publishes.
 
-- [`D-2026-10-20.4`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The protections are in the MVP (narrowed by [`D-2026-11-01.9`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked))
+- [`D-2026-10-20.21`](decisions.md#2026-10-20-a-second-comparison-with-unity-and-unreal-the-engine-is-built-for-one-game-first): The protections are in the MVP (narrowed by [`D-2026-11-01.9`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked))
 - [`D-2026-10-21.4`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): 2005 publishes the next version of each
+- [`D-2026-10-21.5`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): No real version before the engine is stable. (narrowed by [`D-2026-11-05.5`](decisions.md#2026-11-05-the-first-release-waits-for-everything-before-going-public))
+- [`D-2026-10-21.6`](decisions.md#2026-10-21-the-crate-names-are-held-on-cratesio): Unless the names are at risk.
 - [`D-2026-10-22.10`](decisions.md#2026-10-22-the-bare-name-shuyi-is-held-too): 2003, not 2005, publishes its first real version
 - [`D-2026-10-26.8`](decisions.md#2026-10-26-no-build-of-visions-of-shuyi-here-the-games-pin-moves-find-its-breaks): The first release (2005) no longer waits for 2014.
 - [`D-2026-11-01.3`](decisions.md#2026-11-01-shuyi-alloc-count-and-shuyi-playdate-are-held-too): 2005 publishes the next version of both
@@ -497,6 +531,7 @@ Who may contribute, and governance.
 - [`D-2026-11-01.9`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked): 2016 and 1132 are parked
 - [`D-2026-11-01.12`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked): Outside pull requests stay closed
 - [`D-2026-11-01.13`](decisions.md#2026-11-01-governance-and-the-community-files-are-parked): 2525 and 2807 no longer wait for 2016.
+- [`D-2026-11-10.1`](decisions.md#2026-11-10-no-prs-or-issues-on-other-projects): No PR and no issue on another project, ever
 
 ## process
 
@@ -508,8 +543,12 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-10-26.7`](decisions.md#2026-10-26-no-build-of-visions-of-shuyi-here-the-games-pin-moves-find-its-breaks): The game finds its own breaks
 - [`D-2026-10-29.1`](decisions.md#2026-10-29-a-ticket-is-one-pr-of-about-1500-changed-lines-or-fewer): A ticket is one PR of about 1,500 changed lines or fewer, without fixtures and snapshots (the `write-ticket` skill).
 - [`D-2026-11-05.1`](decisions.md#2026-11-05-the-first-release-waits-for-everything-before-going-public): A ticket's `blocked_by` names everything it waits for
+- [`D-2026-11-10.1`](decisions.md#2026-11-10-no-prs-or-issues-on-other-projects): No PR and no issue on another project, ever
+- [`D-2026-11-10.2`](decisions.md#2026-11-10-no-prs-or-issues-on-other-projects): A bug in a dependency is fixed here
+- [`D-2026-11-10.3`](decisions.md#2026-11-10-no-prs-or-issues-on-other-projects): The workaround stays
+- [`D-2026-11-10.4`](decisions.md#2026-11-10-no-prs-or-issues-on-other-projects): A tool's wrong finding
 - [`D-2026-11-18.6`](decisions.md#2026-11-18-a-release-publishes-nowhere-until-the-developer-picks-where): The scratch run: made and run by the session that works 3406; Nick deleted the two repositories himself, keeping `delete_repo` from the session.
-- [`D-2026-11-24.14`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): The ticket that adds such a dependency says how much bigger a game gets, measured on a stripped release build, and what turning it off costs the game.
+- [`D-2026-11-24.16`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): The ticket that adds such a dependency says how much bigger a game gets, measured on a stripped release build, and what turning it off costs the game.
 - [`D-2026-11-25.7`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): 2093 is unparked and no longer waits for 3083.
 - [`D-2026-11-25.8`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): Only tickets and the research reports link that repository.
 - [`D-2026-11-25.9`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): 2611 and 3083 stay as they were; 3083 takes what it needs from the new repository when it starts.
@@ -528,9 +567,16 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-11-30.1`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The engine is Nick's.
 - [`D-2026-12-02.2`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Sessions say what they are about to change, while they work.
 - [`D-2026-12-02.3`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): A message between sessions on one machine doesn't leave it
-- [`D-2026-12-02.4`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): No separate "better images" repository, and no plugin.
-- [`D-2026-12-02.5`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): The materials go to the research repository
-- [`D-2026-12-02.6`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): The engine keeps the result and the versions tried
+- [`D-2026-12-02.4`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): One thread runs until nothing is ready
+- [`D-2026-12-02.5`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The user sets the course
+- [`D-2026-12-02.6`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Hands-off mode
+- [`D-2026-12-02.7`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Real design decisions stay the user's.
+- [`D-2026-12-02.8`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The default is to check in on heavy design work only.
+- [`D-2026-12-02.9`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Each ticket gets its own session
+- [`D-2026-12-02.10`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The cap is the machine's
+- [`D-2026-12-02.12`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): No separate "better images" repository, and no plugin.
+- [`D-2026-12-02.13`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): The materials go to the research repository
+- [`D-2026-12-02.14`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): The engine keeps the result and the versions tried
 - [`D-2026-12-03.7`](decisions.md#2026-12-03-a-ticket-that-waits-on-the-user-blocks-only-what-needs-its-answer): A ticket that needs the user is asked as soon as it is ready and gets a session of its own.
 - [`D-2026-12-03.8`](decisions.md#2026-12-03-a-ticket-that-waits-on-the-user-blocks-only-what-needs-its-answer): Waiting blocks only what needs the answer.
 - [`D-2026-12-03.9`](decisions.md#2026-12-03-a-ticket-that-waits-on-the-user-blocks-only-what-needs-its-answer): A waiting ticket hears the course.
@@ -538,8 +584,8 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-03.16`](decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio): The engine never waits on them. (narrowed by [`D-2026-12-12.1`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine))
 - [`D-2026-12-12.1`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Developing the engine requires Shuyi Crew
 - [`D-2026-12-12.3`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The engine pins a Shuyi Crew release
-- [`D-2026-12-12.4`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Now, a revision
-- [`D-2026-12-12.5`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Later, a version in `Cargo.toml`
+- [`D-2026-12-12.6`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Now, a revision
+- [`D-2026-12-12.7`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Later, a version in `Cargo.toml`
 - [`D-2026-12-13.2`](decisions.md#2026-12-13-the-tickets-model-pairs-move-to-the-current-models): The pairs name current models on both sides
 - [`D-2026-12-13.3`](decisions.md#2026-12-13-the-tickets-model-pairs-move-to-the-current-models): Open and parked tickets' `model` lines are rewritten
 - [`D-2026-12-14.2`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3559 is answered by the decision of 2026-11-28
@@ -558,6 +604,14 @@ Shuyi Crew and Shuyi Studio.
 - [`D-2026-12-02.1`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The studio's layers serve the engine's own tickets too, where they fit.
 - [`D-2026-12-02.2`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Sessions say what they are about to change, while they work.
 - [`D-2026-12-02.3`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): A message between sessions on one machine doesn't leave it
+- [`D-2026-12-02.4`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): One thread runs until nothing is ready
+- [`D-2026-12-02.5`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The user sets the course
+- [`D-2026-12-02.6`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Hands-off mode
+- [`D-2026-12-02.7`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Real design decisions stay the user's.
+- [`D-2026-12-02.8`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The default is to check in on heavy design work only.
+- [`D-2026-12-02.9`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Each ticket gets its own session
+- [`D-2026-12-02.10`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): The cap is the machine's
+- [`D-2026-12-02.11`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Inspiration from others' skills, in our own words
 - [`D-2026-12-03.1`](decisions.md#2026-12-03-which-of-others-agent-habits-the-studios-loop-takes): Built
 - [`D-2026-12-03.2`](decisions.md#2026-12-03-which-of-others-agent-habits-the-studios-loop-takes): Not built
 - [`D-2026-12-03.3`](decisions.md#2026-12-03-which-of-others-agent-habits-the-studios-loop-takes): The studio's words avoid the sources' own.
@@ -581,13 +635,17 @@ Shuyi Crew and Shuyi Studio.
 - [`D-2026-12-12.1`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Developing the engine requires Shuyi Crew
 - [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it.
 - [`D-2026-12-12.3`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The engine pins a Shuyi Crew release
-- [`D-2026-12-12.4`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Now, a revision
-- [`D-2026-12-12.5`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Later, a version in `Cargo.toml`
+- [`D-2026-12-12.4`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): The game runs the Shuyi Crew its pinned engine pins
+- [`D-2026-12-12.5`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): What still holds
+- [`D-2026-12-12.6`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Now, a revision
+- [`D-2026-12-12.7`](decisions.md#2026-12-12-the-engine-pins-shuyi-crew-by-revision-until-it-ships-versions): Later, a version in `Cargo.toml`
 
 ## money
 
 What costs money, and who pays.
 
+- [`D-2026-10-20.11`](decisions.md#2026-10-20-spine-import-an-essential-license-or-our-own-reader-picked-when-unparked): If he picks A
+- [`D-2026-10-20.17`](decisions.md#2026-10-20-everything-on-bevys-homepage-and-a-website-like-bevys): Sponsors through GitHub Sponsors and Ko-fi.
 - [`D-2026-10-28.2`](decisions.md#2026-10-28-pictures-in-the-book-a-playground-and-a-site-that-keeps-up-with-the-tickets): The site has a playground (narrowed by [`D-2026-11-17.3`](decisions.md#2026-11-17-the-books-codespace-hosts-the-book))
 - [`D-2026-11-01.8`](decisions.md#2026-11-01-the-tutorial-and-the-book-teach-from-nothing): The playground reaches the tutorial (narrowed by [`D-2026-11-03.9`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now))
 - [`D-2026-11-03.9`](decisions.md#2026-11-03-one-book-read-at-the-readers-level-and-the-code-pad-researched-now): The code pad's research is unparked (narrowed by [`D-2026-11-17.1`](decisions.md#2026-11-17-the-code-pad-is-a-codespace-with-one-free-prebuild))

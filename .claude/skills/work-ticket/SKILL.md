@@ -18,7 +18,10 @@ so discipline here is the whole quality system.
    [`docs/standing-rules.md`](../../../docs/standing-rules.md), under
    the topics the ticket touches, and the parts of `docs/decisions.md`
    they link (ticket 3917); a ticket cites a rule by its id
-   (`D-2026-10-14.2`), which the ticket lint checks. Then run `cargo xtask
+   (`D-2026-10-14.2`), which the ticket lint checks. The bot writes the
+   page after each merge, so when `cargo xtask adrs --check` says it
+   differs from `docs/decisions.md`, read the parts newer than the page
+   in the file too: a rule there may revise one the page still lists. Then run `cargo xtask
    adrs-for <path>...` on the files and folders the ticket's steps edit,
    and read each ADR it lists with the ADRs that change it (ticket 3516):
    an ADR's `Governs:` line says where its rule applies.
