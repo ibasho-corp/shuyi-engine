@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3945 — AGENTS.md keeps what every session needs
@@ -148,18 +148,18 @@ why; only their copies and the automation's descriptions go.
 
 ## Acceptance criteria
 
-- [ ] `AGENTS.md` is at most 1,400 words and still states every hard
+- [x] `AGENTS.md` is at most 1,400 words and still states every hard
       rule, each with its why or its decision link.
-- [ ] No always-loaded text tells a session to read `docs/ROADMAP.md`
+- [x] No always-loaded text tells a session to read `docs/ROADMAP.md`
       or the whole docs map.
-- [ ] Every fact moved out of `AGENTS.md` is in exactly one home, which
+- [x] Every fact moved out of `AGENTS.md` is in exactly one home, which
       `AGENTS.md` or the docs map points to.
-- [ ] `AGENTS.md` says what to do when the task or the setup is broken.
-- [ ] The docs map has no row over about 80 words.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `AGENTS.md` says what to do when the task or the setup is broken.
+- [x] The docs map has no row over about 80 words.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -167,3 +167,76 @@ why; only their copies and the automation's descriptions go.
   the skill-loader check. No code changes.
 
 ## Completion notes
+
+Measured with `wc -w`, and per section by words between headings:
+
+| | Before | After |
+| --- | --- | --- |
+| `AGENTS.md` | 2,513 | 1,395 |
+| intro | 81 | 97 |
+| *Shared instructions and skills* | 263 | 55 |
+| *Who decides what* | 70 | 70 |
+| *Hard rules* | 803 | 715 |
+| *When the task or the setup is broken* | (none) | 56 |
+| *Working with the game repository* | 260 | 130 |
+| *Sibling repositories* | 365 | 73 |
+| *Environment* | 646 | 165 |
+| `docs/README.md` | 5,383 | 4,733 |
+| its longest row (words, pipes left out) | 284 (the box pusher) | 83 |
+| its rows over 80 words | 10 | 2 (82 and 83) |
+
+What moved where, each piece grepped first in its new home:
+
+- The hook mechanics (pre-push, post-commit, post-checkout), the WIP
+  push and the guard's harness wiring and gaps: `run-gates`, a new
+  *Hooks* section, built from the paragraph that was already there. The
+  compression and the trim were already in its `build-folders.md`.
+- The `winget`/`pacman` lines, `cargo-binstall` and `setup-linux.sh`:
+  `run-gates`' *Environment facts*.
+- Zizmor, CodeQL, SonarCloud and the `// NOSONAR` rule: `run-gates`, a
+  new *Scanners* section (zizmor's `.github/zizmor.yml` rule had no
+  home but `AGENTS.md`).
+- The guard's full refusal list: its crate doc (`crates/guard/src/lib.rs`)
+  already held it; `README.md`'s guard row now points there.
+- The skill-loader sync and its no-symlink aside: the `document` skill,
+  step 6.
+- The model pairs: `tickets/README.md`'s *Model and effort guidance*,
+  which already held them (3949 not done: made the pointer here).
+- The `crew#`/`game#`/`engine#` spelling, `moved-tickets.ron`, and a
+  request from Shuyi Crew: `write-ticket` (3947 not done: nothing more).
+- The carve's study links and the game's `cargo xtask engine`:
+  `docs/carve.md`. The web build's `wasm-bindgen` fact:
+  `crates/cli/web/README.md`.
+- The Shuyi Crew install: `docs/crew-pins.md` already held it. Ticket
+  commands' versioning: `docs/ticket-commands.md` (the map's row). The
+  pin-plan sentence went (3772 and 3775 hold it). The shared settings:
+  the map's MCP row already held them.
+- The `pr-size`/`pr-title` hook bullet: deleted (3950 not done); the
+  hook is described in `work-ticket` §3 and §6.
+
+Deviations:
+
+- `write-ticket`'s bullet "A `crew#NNNN` id is never a blocker
+  (ADR-0210)" was stale since ADR-0214 §4; the moved spelling replaces
+  it with what holds.
+- Rule 6 and rule 14 dropped their copies of process (the local gate
+  commands, the scanner inventory, the `Guard:` line's lint) for
+  pointers; each rule keeps its boundary and its why.
+- The map's *What each task reads* is now *Where to start*; `retro` and
+  2844 name it so. Open tickets whose steps edit or cite moved text
+  (2782, 3058, 3330, 3332, 3333, 3725 on `wasm-bindgen`; 3776, 3779,
+  3780, 3962 on the hooks; 3956 on the guard's list; 3775 on the pin;
+  3972's clause) now name the new homes. 3947, 3949 and 3950's clauses
+  naming this ticket are rewritten as what holds.
+- The map's site row links the shortcodes folder, as `check-docs` asked
+  once the book's rows stopped linking each shortcode.
+
+Book: none, no public item, operation or format changed; this is the
+repository's own process.
+Skills: none, no schema, template, format or problem code changed (only
+this repository's `.claude/skills/`).
+Guides: none needed, no direction, module or move added.
+
+Coordinated: told 3513, 3783, 3792, 3796, 3818, 3947, 3949, 3950 and 3951 (`cargo xtask tickets peers`); none answered before the push.
+
+Follow-ups: none

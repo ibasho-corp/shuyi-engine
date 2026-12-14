@@ -11,13 +11,15 @@ so discipline here is the whole quality system.
 
 ## 0. Orient
 
-1. Read `AGENTS.md` and `docs/README.md` (the docs map).
-2. Read the ticket fully, then the docs that the map's *What each task
-   reads* names for its block, then every ADR, decision and
-   game-repository page the ticket links. Then run `cargo xtask
-   adrs-for <path>...` on the files and folders the ticket's steps edit,
-   and read each ADR it lists with the ADRs that change it (ticket 3516):
-   an ADR's `Governs:` line says where its rule applies.
+1. Read the ticket fully, then every ADR, decision and game-repository
+   page it links.
+2. Look up the docs map's rows (`docs/README.md`) for what you will
+   change, and read their homes. Then run `cargo xtask adrs-for
+   <path>...` on the files and folders the ticket's steps edit, and read
+   each ADR it lists with the ADRs that change it (ticket 3516): an ADR's
+   `Governs:` line says where its rule applies. This is the ADR step, and
+   it is required. In an area new to you, the map's *Where to start* names
+   a block's chapters and ADRs to begin with.
 3. **Check a ticket older than 7 days against the code.** Its age is the
    date of the commit that added it (`git log --diff-filter=A --format=%ad
    --date=short -- tickets/open/<file>.md`). Re-check every type,
@@ -614,8 +616,8 @@ the PR.
 - Commit messages: `[NNNN] imperative summary`.
 - Title: `[NNNN] <ticket title>`: CI reads the ticket from it. A PR
   that only writes or edits tickets is `Ticket NNNN: …` instead (the
-  `write-ticket` skill). **No bare `@word`** in a title, body, commit
-  message or comment. Use backticks.
+  `write-ticket` skill). `AGENTS.md` rule 11 holds in the title, the
+  body, commit messages and comments.
   The title is checked against the head branch before the PR exists
   (ticket 3918): in Claude Code a hook runs `cargo xtask pr-title
   --hook` on `gh pr create` and `gh pr edit` and refuses a `--title`

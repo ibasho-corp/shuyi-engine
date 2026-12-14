@@ -34,7 +34,7 @@ them without asking questions.
    taking the number. It warns too of a PR with more files than `gh`
    lists (100): check that PR's tickets and ADRs by hand.
 3. Copy `tickets/TEMPLATE.md` to `tickets/open/NNNN-short-kebab-title.md`.
-   Keep a bare `@word` out of the title. **The file name is a few words,
+   Keep the title to `AGENTS.md` rule 11. **The file name is a few words,
    not the title:** the path from the repository's root stays at 150
    characters or fewer, so the name at about 60. A game's Cargo checks
    this repository out on Windows under about 80 characters of its own,
@@ -229,6 +229,9 @@ wrong about the code.
 
 ## A request from the game
 
+A request from Shuyi Crew is written the same way, its ticket there
+named `crew#NNNN`.
+
 Most engine work starts in the game: a game session found that it needs
 the engine changed (the game's `engine-change` skill), often after an
 engine-friction review (game ADR-0092). Such a ticket is written by a
@@ -302,10 +305,14 @@ missing id means a session starts work it can't finish.
   "Waits for NNNN", "until NNNN" and "once NNNN lands" are one of the
   first two: write a clause with both branches, or a blocker. Never
   leave them as prose.
-- **A `crew#NNNN` id is never a blocker** (ADR-0210): the engine never
-  waits on a sibling repository, so what the engine needs from one is
-  its own ticket here, and a moved ticket is named `crew#NNNN`, never
-  bare.
+- **A sibling's ticket is written with its repository's prefix**, in the
+  text and in `blocked_by`: `"game#NNNN"` for the game's, `"crew#NNNN"`
+  for Shuyi Crew's ([ADR-0214](../../../docs/adr/0214-crew-develops-the-engine.md)
+  §4). Each is done when that repository's `main` has it in
+  `tickets/done/`, read with `gh`. The game writes this repository's
+  tickets `"engine#NNNN"`. The tickets that moved to Shuyi Crew kept their
+  numbers and are listed in `tools/moved-tickets.ron`: an open ticket
+  writes them `crew#NNNN`, and the ticket lint fails a bare one.
 - **Write every handoff on both sides, in the same PR.** When this
   ticket leaves a piece of work to another open ticket, that ticket must
   name this one and say what it does if this one lands first. A piece is

@@ -43,7 +43,14 @@ it; read the map.
 5. **A new home gets a row.** A new file under `docs/`, a new folder of
    pages, or any new Markdown file the map doesn't cover: add its row to
    the map, in the table of its reader.
-6. **Run the check:**
+6. **A skill of this repository** is edited in `.claude/skills/`, the
+   shared source; Codex finds it through its loader in `.agents/skills/`.
+   After a change to one, or to the engine's skill pack, run `pwsh -File
+   scripts/sync-agent-skills.ps1` (`-Check` verifies every loader is
+   current). They are regular tracked files: no symlinks or Windows
+   administrator rights are needed. A new chat may be needed to discover a
+   newly added skill.
+7. **Run the check:**
    ```bash
    cargo xtask check-docs   # every *.md has a row in docs/README.md
    cargo xtask check-links  # and every link resolves

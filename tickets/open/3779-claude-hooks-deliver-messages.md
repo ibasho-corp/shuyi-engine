@@ -45,7 +45,7 @@ None.
 - Codex's `.codex/config.toml` gains the same hooks where Codex has the
   events (checked against its docs on the day); Cursor's
   `.cursor/hooks.json` likewise.
-- `AGENTS.md`'s *Environment*: what the hooks do.
+- The `run-gates` skill's *Hooks*: what the hooks do.
 
 **Out (do not do):**
 - The skill's own steps: 3778.

@@ -49,8 +49,9 @@ None.
 ## Scope
 
 **In:**
-- The reason, in `AGENTS.md` (or wherever 3945 leaves the hook's
-  description), the module doc and the warning: past the size reviews
+- The reason, in the `work-ticket` skill's §3 *Watch the size* (where
+  3945 left the hook's description; `AGENTS.md` no longer describes the
+  hook), the module doc and the warning: past the size reviews
   and mutation testing handle well (2053). The warning states the
   count, the threshold, what to do (the ticket's split, or a `Size:`
   line, `work-ticket` §3), and that finished, tested work stays.

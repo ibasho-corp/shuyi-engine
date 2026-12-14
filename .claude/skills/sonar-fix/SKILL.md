@@ -86,8 +86,8 @@ then stop.
    parent again as a new issue and moves the open parts under it. Why:
    #656 had no
    `Closes #648`, so #648 stayed open though fixed, and the parent #124
-   was closed while two parts were open (ticket 3554). No
-   bare `@word` anywhere (`AGENTS.md` rule 11). A Sonar PR never breaks
+   was closed while two parts were open (ticket 3554). `AGENTS.md`
+   rule 11 holds in the PR and its comments. A Sonar PR never breaks
    the public API: CI's `api` job fails one that does (ADR-0038 §5).
    Revert that part and write a ticket for it (`write-ticket`). Then
    stop: don't pick up the next batch, or a sibling part, in the same
