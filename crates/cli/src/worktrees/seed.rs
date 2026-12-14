@@ -160,7 +160,7 @@ pub enum Error {
         into: PathBuf,
     },
     /// The donor has no file a seed would visit: its `target/` was cleaned
-    /// or trimmed, and an empty seed is no seed (ticket 3982).
+    /// or trimmed, and an empty seed is no seed.
     NothingToSeed,
     /// Reading or writing a file failed.
     Io {
@@ -278,7 +278,7 @@ pub fn path_packages(metadata: &Value) -> Vec<String> {
 /// [`path_packages`] of the workspace at `root`, asking `cargo metadata`
 /// (the `cargo` that runs this program, from `CARGO`, or the one on `PATH`).
 /// It passes `--locked`: the donor's `Cargo.lock` is tracked, and a seed
-/// never rewrites it (ticket 3982).
+/// never rewrites it.
 ///
 /// # Errors
 ///
