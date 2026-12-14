@@ -101,11 +101,12 @@ impl<T, F> MapText<T, F> {
     ///   as the legend's first character for its terrain
     ///   ([`Legend::char_for`](super::Legend::char_for)). A taller or wider map writes its new tiles,
     ///   a smaller one drops them. A row keeps its line ending (`\r\n`
-    ///   too), and the lines after the last row stay, with two exceptions:
-    ///   when the height changes, the new last row ends as the old last row
-    ///   did and every other row with a line end; and a row whose last tile
-    ///   is `\r` ends with one more `\r` (`\r\n`, or `\r` at the file's
-    ///   end), as the parser takes one off.
+    ///   too), and the lines after the last row stay; a new row ends as
+    ///   the separator line does. Two cases differ: when the old last row
+    ///   had no line end (the file's end) and the height changes, the new
+    ///   last row has none either, and the old one gets the separator's;
+    ///   and a row whose last tile is `\r` ends with one more `\r`
+    ///   (`\r\n`, or `\r` at the file's end), as the parser takes one off.
     ///
     /// Everything else (comments, blank lines, the header's layout) is kept
     /// byte for byte, so `write_back(source, &parsed)` of the map `source`

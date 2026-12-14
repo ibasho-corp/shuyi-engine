@@ -1390,10 +1390,11 @@ compares it with `map`, and rewrites only what differs:
   character the tile's terrain (even one that changed, and when two
   characters stand for one terrain); any other is written as the
   legend's first character for its terrain. A row keeps its line ending,
-  and the lines after the last row stay, but for two cases: when the
-  height changes, the new last row ends as the old last row did and every
-  other row with a line end; and a row whose last tile is `\r` ends with
-  one more `\r`, as the reader takes one off.
+  and the lines after the last row stay; a new row ends as the separator
+  line does. Two cases differ: when the old last row had no line end (the
+  file's end) and the height changes, the new last row has none either,
+  and the old one gets the separator's; and a row whose last tile is
+  `\r` ends with one more `\r`, as the reader takes one off.
 
 An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
 and the `//` comment after an entry taken out stays, on a line of its
