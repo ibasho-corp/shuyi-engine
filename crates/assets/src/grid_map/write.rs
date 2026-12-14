@@ -224,25 +224,30 @@ impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
     }
 }
 
-/// `text` with the `//` comment after the entry at `span`, when the entry
-/// has its line to itself, moved to a line of its own above it at its
+/// `text` with the `//` comment after the entry at `span` (after its
+/// comma, on the comma's line, which may be the next), when the entry
+/// starts its line, moved to a line of its own above it at its
 /// indentation: taking the entry out then leaves the comment where it was.
 fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     let line_start = text[..span.start].rfind('\n').map_or(0, |i| i + 1);
     let indent = &text[line_start..span.start];
-    let line_end = text[span.end..]
-        .find('\n')
-        .map_or(text.len(), |i| span.end + i);
-    let after = &text[span.end..line_end];
-    let after = after.strip_suffix('\r').unwrap_or(after);
     // White space as `ron_text::remove_entry` reads it (`trim_start`), so
     // every line it would take with its comment has the comment kept.
+    let after_value = &text[span.end..];
+    let to_comma = after_value.len() - after_value.trim_start().len();
+    let tail = if after_value[to_comma..].starts_with(',') {
+        span.end + to_comma + 1
+    } else {
+        span.end
+    };
+    let line_end = text[tail..].find('\n').map_or(text.len(), |i| tail + i);
+    let after = &text[tail..line_end];
+    let after = after.strip_suffix('\r').unwrap_or(after);
     let rest = after.trim_start();
-    let rest = rest.strip_prefix(',').unwrap_or(rest).trim_start();
     if !indent.trim_start().is_empty() || !rest.starts_with("//") {
         return text.to_owned();
     }
-    let comment_at = span.end + (after.len() - rest.len());
+    let comment_at = tail + (after.len() - rest.len());
     let eol = if text[..line_end].ends_with('\r') {
         "\r\n"
     } else {

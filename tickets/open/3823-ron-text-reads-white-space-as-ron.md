@@ -52,8 +52,11 @@ None.
   `is_whitespace_char`; read the pinned version's source,
   `~/.cargo/registry/src/*/ron-0.12.*`, as its set may change), as a
   `pub(crate)` function used by the parser's trivia, `Parser::atom`'s
-  end, `key_text`, the edits' line rules, and `keep_trailing_comment`
-  in `grid_map/write.rs` in place of its `trim_start`.
+  end, `key_text`, `one_value` (which trims an edit's value with
+  `trim`: a value wrapped in U+200E must be accepted, as one wrapped in
+  spaces is), the edits' line rules, and `keep_trailing_comment` in
+  `grid_map/write.rs` in place of its `trim_start` (both where it looks
+  for the comma and after it).
 - A test over the whole class: for each character `ron` reads as white
   space, a text with it between two entries parses in `ron_text`, and
   each edit (`set_entry`, `remove_entry`, `set_field`,
@@ -84,6 +87,8 @@ None.
       `MapText::write_back`.
 - [ ] `set_field` on `(foo: true\u{200E}, bar: 1)` replaces `true` and
       keeps the U+200E.
+- [ ] `set_field("(foo: 1)", &[], "foo", "\u{200E}2\u{200E}")` sets
+      `foo` to `2`, as a value wrapped in spaces does.
 - [ ] U+00A0 stays refused, as `ron` refuses it.
 - [ ] One function decides white space for the parser and the edits.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

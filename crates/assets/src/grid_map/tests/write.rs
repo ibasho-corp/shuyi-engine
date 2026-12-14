@@ -264,6 +264,13 @@ fn a_moved_features_comment_stays_where_it_was() {
             "{blank:?}: {out:?}"
         );
     }
+    // A comma on the next line, the comment after it.
+    let next = source.replace("), // The start.", ")\n    , // The start.");
+    let out = text_format().write_back(&next, &signs(&next, &[])).unwrap();
+    assert!(
+        out.contains("  features: {\n    // The start.\n  },\n"),
+        "{out:?}"
+    );
     // An entry that shares its line keeps the comment on the line.
     let shared = source.replace(
         "(0, 0): Sign(\"A\"), // The start.",
