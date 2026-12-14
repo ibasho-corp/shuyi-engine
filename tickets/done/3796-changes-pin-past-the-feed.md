@@ -305,4 +305,6 @@ Book: the chapter *Tools for agents* (`site/content/learn/book/tools-for-agents.
 
 Skills: `skills/shuyi-new-game/SKILL.md` says what `SH3022` means when moving the pin.
 
+Coordinated: 3795 (#943 edits another paragraph of `docs/contract.md`, *The MCP server*'s Tasks; whoever lands second merges `main` and keeps both)
+
 Follow-ups: none
