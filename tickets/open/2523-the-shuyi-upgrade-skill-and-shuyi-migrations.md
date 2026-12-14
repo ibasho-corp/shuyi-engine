@@ -135,8 +135,8 @@ asked in 2005's sign-off.
 **In:**
 - **The migration check:**
   - `cargo xtask check-migrations` (`crates/xtask/src/migrations.rs`,
-    wired in `crates/xtask/src/main.rs`: the module doc list, `USAGE`
-    and the match arm, as `check-no-std` has them) reads every
+    wired in `crates/xtask/src/main.rs`: the module doc list and the
+    match arm, with its entry in `usage.txt`, as `check-no-std` has them) reads every
     `migration` block in `tickets/done/*.md` and writes nothing.
   - It refuses (exit 1, each error with the ticket's file and the
     block's or line's line number):

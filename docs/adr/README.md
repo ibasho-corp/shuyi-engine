@@ -184,7 +184,7 @@ newer ADR's forward line.
 | [0152](0152-publishing-the-engine-crates-the-workspaces-list-exact-pins.md) | Publishing the engine crates: the workspace is the list, the pins are exact, and the version moves only at release time | Accepted |
 | [0153](0153-the-debug-pause-a-step-slow-motion-and-the-top-screens-readout.md) | The debug pause: a step, slow motion, and the top screen's readout | Accepted |
 | [0154](0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md) | The docs search is BM25 over a corpus `shuyi` embeds, at the pinned revision | Accepted |
-| [0155](0155-real-time-rooms-a-server-broadcasts-each-steps-inputs.md) | Real-time rooms: an authoritative server broadcasts each step's inputs, with bots in empty seats and quick play without accounts | Accepted; amended by ADR-0215 §4 (`shuyi-net` depends on `serde`, `ron`, and behind features `sha2` and `shuyi-ui`, besides `shuyi-core`) |
+| [0155](0155-real-time-rooms-a-server-broadcasts-each-steps-inputs.md) | Real-time rooms: an authoritative server broadcasts each step's inputs, with bots in empty seats and quick play without accounts | Accepted; amended by ADR-0215 §4 (`shuyi-net` depends on `serde`, `ron`, and behind features `sha2` and `shuyi-ui`, besides `shuyi-core`); amended by ADR-0218 §4 (`shuyi-net` depends on `serde`, and on `ron` only in its tests) |
 | [0156](0156-the-mcp-server-speaks-2026-07-28-beside-the-old-protocol.md) | The MCP server speaks 2026-07-28 beside the old protocol: a version per request, the folder by `input_required`, and list changes by subscription | Accepted; extended by ADR-0159 (2026-07-28) |
 | [0157](0157-sprite-atlas-pages-as-painted-pictures-a-skyline-packer.md) | Sprite atlases: a skyline packer in `shuyi-assets`, its pages shown as the frame's painted pictures | Accepted |
 | [0158](0158-a-game-picks-its-volume-curve-decibels-or-a-straight-line.md) | A game picks its volume curve: decibels by default, or a straight line | Accepted |
@@ -241,9 +241,12 @@ newer ADR's forward line.
 | [0210](0210-shuyi-crew-lives-outside-the-engine.md) | Shuyi Crew and Shuyi Studio live outside the engine, which never waits on them | Accepted; amended by ADR-0211 §3 (the commands' JSON is versioned, each with a schema, and a break is announced); amended by ADR-0214 §2 (the engine's development may run Shuyi Crew, and only what the engine ships never names or needs it); §6 (a `crew#` id may be a blocker, read from Shuyi Crew's tickets as a `game#` id is from the game's); §7 (the guard holds what the engine ships) |
 | [0211](0211-ticket-commands-versioned-json.md) | The ticket commands' JSON is versioned, and a break says so on a `Ticket commands:` line | Accepted |
 | [0212](0212-event-sequences-run-inside-the-rules-as-cues-out-and-finish-in.md) | Event sequences run inside the rules: cues out, `finish` and `advance` back in | Accepted |
-| [0213](0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md) | The mouse's other buttons and the modifiers are keys, and a click keeps the actions held as it went down | Accepted |
+| [0213](0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md) | The mouse's other buttons and the modifiers are keys, and a click keeps the actions held as it went down | Accepted; amended by ADR-0217 §6 (the key bindings screen takes a bare modifier into a slot when it is let go with nothing down after it; no mouse button or bare modifier opens the first-key screen, as before) |
 | [0214](0214-crew-develops-the-engine.md) | Shuyi Crew is part of developing the engine and never of what it ships, pinned by revision until it ships versions | Accepted |
-| [0215](0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md) | Lockstep: commands in RON, a hash after each, the history to a peer that comes back, and commit-reveal over SHA-256 | Accepted |
+| [0215](0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md) | Lockstep: commands in RON, a hash after each, the history to a peer that comes back, and commit-reveal over SHA-256 | Accepted; amended by ADR-0218 §1 (lockstep's messages in a binary form of `shuyi-net`'s own, not RON) |
+| [0216](0216-quests-are-conditions-over-story-variables.md) | Quests are conditions over story variables, and a log in the rules reports each change once | Accepted |
+| [0217](0217-the-key-bindings-screen-takes-a-bare-modifier-on-its-release.md) | The key bindings screen takes a bare modifier on its release | Accepted |
+| [0218](0218-lockstep-messages-in-a-binary-form.md) | Lockstep's messages in a binary form of the engine's own | Accepted |
 
 <!-- /adr-index -->
 

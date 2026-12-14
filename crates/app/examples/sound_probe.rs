@@ -391,8 +391,10 @@ fn say_output(backend: &SoundProbeBackend) {
         let (calls, frames) = backend.output_calls();
         let (xruns, stalls, errors) = backend.output_glitches();
         let rebuilt = clean(&backend.output_rebuilt_because());
+        // The commands the full queue refused, kept and sent later (ticket 3371).
+        let (kept, kept_most) = backend.output_kept();
         say(&format!(
-            r#"{{"event":"output","rebuilds":{rebuilds},"silent_callbacks":{silent},"dry_callbacks":{dry},"raised":{raised},"silent_because":{problem},"device":"{device}","ahead_ms":{ahead:.1},"callbacks":{calls},"frames":{frames},"xruns":{xruns},"stalls":{stalls},"errors":{errors},"rebuilt_because":"{rebuilt}"}}"#
+            r#"{{"event":"output","rebuilds":{rebuilds},"silent_callbacks":{silent},"dry_callbacks":{dry},"raised":{raised},"silent_because":{problem},"device":"{device}","ahead_ms":{ahead:.1},"callbacks":{calls},"frames":{frames},"xruns":{xruns},"stalls":{stalls},"errors":{errors},"rebuilt_because":"{rebuilt}","kept":{kept},"kept_most":{kept_most}}}"#
         ));
         say(&streams_line(
             backend.feeder_raised(),

@@ -24,7 +24,7 @@ fn a_hello_of_the_same_match_passes_and_each_difference_is_named() {
     let cases = [
         (
             other_protocol,
-            "lockstep's protocol is 1 here, theirs 2".to_owned(),
+            "lockstep's protocol is 2 here, theirs 3".to_owned(),
         ),
         (
             theirs(&other_build),
@@ -69,6 +69,8 @@ fn every_message_survives_its_bytes() {
         b"Parted(turn:-1)",
         b"\xff\xfe",
         b"Hello(())",
+        // A hello of protocol 1, in RON: no message of this one.
+        b"Hello((protocol:1,made:(engine:\"0.1.0\",game:\"demo\",content:\"0000000000000007\"),seed:9,seats:2,seat:1,have:0,hash:0))",
     ] {
         assert!(Message::<String>::decode(garbage).is_err(), "{garbage:?}");
     }
@@ -913,26 +915,6 @@ fn a_turn_is_held_to_the_bound_as_it_would_be_sent_again() {
         assert_eq!(exchange.stop().cloned(), want);
     }
 
-    // Quotes in a raw string are short as they came and twice as long as
-    // they would be sent again: held to the bound as sent again.
-    let (mut net, mut ours, mut exchange, mut theirs) = greeted_text();
-    let quotes = "\"".repeat(9_000);
-    let raw = format!("Turn(turn:1,played:(seat:1,command:r#\"{quotes}\"#,hash:0))");
-    assert!(raw.len() < MAX_TURN);
-    take_bytes(
-        &mut net,
-        &mut ours,
-        &mut exchange,
-        &mut theirs,
-        raw.as_bytes(),
-    );
-    let len = exchange.turn_len(&quotes).unwrap_or(0);
-    assert!(len > MAX_TURN, "{len}");
-    let stop = Stop::Broken {
-        peer: theirs.id(),
-        why: Broken::TooLong { len },
-    };
-    assert_eq!(exchange.stop(), Some(&stop));
     assert_eq!(
         Broken::TooLong { len: 20_000 }.to_string(),
         "a turn of 20000 bytes, over 16384"

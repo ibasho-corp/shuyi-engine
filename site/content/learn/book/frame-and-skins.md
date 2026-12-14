@@ -360,6 +360,13 @@ A label in a box is `widgets::TextLabel`: its `paint` draws a label in
 the player's language inside a rectangle of pixels, wrapped to its
 width, cut to the lines that fit, and clipped to its edges.
 
+A menu has a text look too, beside its glyph look: `menu::text::paint`
+draws the same `MenuView` off the cell grid, a panel rectangle with
+each item a run in the font a `TextStyle` names, the focused one on a
+bar, and the focused item's note under them. `menu::text::size` says
+how big it is, in pixels. The pointer finds its rows as it finds the
+glyph look's.
+
 ## Why tests read the view
 
 A test of what happened reads the view, or the state behind it:

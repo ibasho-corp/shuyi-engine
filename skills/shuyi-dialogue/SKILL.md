@@ -373,6 +373,18 @@ or whose type is wrong, a variable never declared, and a character's id
 in a test or a value. A `Set`'s value and an `If`'s test are text in the
 story language; `otherwise` may be left out.
 
+## Quests a scene starts
+
+A quest ("bring the mayor's letter to the smith") is objectives over the
+story's variables: a scene sets one with `@set`, and a quest that tests
+it starts, or an objective is done. The quest counts nothing itself.
+The rules keep a `QuestLog` (`shuyi::core::prelude`) beside the
+`StoryState`, and call `log.update(&quests, &story)` when a game
+starts or loads (after `story.reconcile(&decls)`), and after anything
+that changes the story (a scene's changes applied, a sequence's `run`):
+it gives back each `QuestEvent` once. A worked quest, and what to do
+with its events, is in [references/quests.md](references/quests.md).
+
 ## A preview for your writer
 
 A writer with no source checks their scenes in a **dialogue preview**: a

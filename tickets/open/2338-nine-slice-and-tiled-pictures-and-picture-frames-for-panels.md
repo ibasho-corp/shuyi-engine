@@ -247,12 +247,11 @@ None.
     `WidgetLook::ONE_BIT` has none. The text box keeps its argument. If
     not, add the argument as written, and 2371 moves it into
     `WidgetLook` (its clause says so).
-  - **Either order with 3297:** if 3297 is done, its menu's text look
-    (`widgets::menu::text::paint`) draws the game's panel frame
-    (`ctx.panel_frame(BoxStyle::Single)`), when it has one, over its
-    `Panel` rectangle with `GlyphBuffer::nine_slice`, in its
-    `style.layer`, before the items, with a look test; if not, 3297
-    does it.
+  - **From 3297 (done):** the menu's text look
+    (`widgets::menu::text::paint`) draws a plain `Panel` rectangle. Make
+    it draw the game's panel frame (`ctx.panel_frame(BoxStyle::Single)`),
+    when it has one, over that rectangle with `GlyphBuffer::nine_slice`,
+    in its `style.layer`, before the items, with a look test.
   - **Either order with 3235:** if 3235 is done, add an optional
     `frame: "name"` to each look in `UiLook` (`*.look.ron`), resolved
     by `GameData::nine_slice` and passed to `WidgetLook::framed`; if
