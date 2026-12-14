@@ -875,10 +875,11 @@ pub(crate) const fn is_ron_space(c: char) -> bool {
 }
 
 /// White space as [`is_ron_space`] reads it that keeps to a line: all
-/// but `\n`, where this module's lines end.
+/// but `\n` and `\r`, the line ending (`\r\n` or `\n`), which a trim of
+/// a line's spaces never splits.
 #[must_use]
 pub(crate) const fn is_line_space(c: char) -> bool {
-    c != '\n' && is_ron_space(c)
+    !matches!(c, '\n' | '\r') && is_ron_space(c)
 }
 
 /// `text` without the white space `ron` reads at either end.

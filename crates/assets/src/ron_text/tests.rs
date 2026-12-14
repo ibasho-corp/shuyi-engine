@@ -804,7 +804,21 @@ fn ron_space_is_rons() {
         }
     }
     assert_eq!(found, RON_SPACES);
-    assert!(is_line_space('\u{2028}') && !is_line_space('\n'));
+    assert!(is_line_space('\u{2028}') && !is_line_space('\n') && !is_line_space('\r'));
+}
+
+// A removal's trim of the spaces after a comma stops at a line's end, and
+// keeps a `\r\n` whole.
+#[test]
+fn a_removal_keeps_a_crlf_whole() {
+    assert_eq!(
+        remove_entry("{1: 1,\r\n 2: 2}", &[], "1").unwrap(),
+        "{\r\n 2: 2}"
+    );
+    assert_eq!(
+        remove_entry("{1: 1,\u{200E}\r\n 2: 2}", &[], "1").unwrap(),
+        "{\r\n 2: 2}"
+    );
 }
 
 // 3823: each character `ron` reads as white space is white space to the
