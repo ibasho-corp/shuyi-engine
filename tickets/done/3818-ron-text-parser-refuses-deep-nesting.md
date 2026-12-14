@@ -187,9 +187,10 @@ None.
 - **`patch` parses once.** `applied` has no `ron::from_str`: `apply`
   refuses what `ron` refuses. `EditError::Parse` of the file maps to
   `SH3004` `<file>: not RON: …`, `AtEdit` over `NotAValue` to `SH0001`
-  `op N: its value is not RON: …`. A text that isn't RON is still
-  refused as the file's before a file no kind reads and not named
-  `.ron` is refused as no data file (`apply` writes nothing).
+  `op N: its value is not RON: …`. A file no kind reads and not named
+  `.ron` is refused before any op is read or run: as not RON when it
+  isn't (`apply` with no edits reads it), else as no data file
+  (CodeRabbit's review of #962).
 - **The bundle's layout** draws its atoms, struct names and field names
   from the same alphabet (plain, Unicode, `r#foo-bar`), nested to 8; it
   passes with no change to `layout.rs`, whose words already run to the
@@ -206,7 +207,7 @@ None.
 
 Guard: `a_text_nested_near_rons_limit_parses_exactly_when_ron_reads_it` and `a_text_of_any_brackets_parses_exactly_when_ron_reads_it` (shuyi-assets) hold the parser's depth to `ron`'s over every kind of bracket; `every_text_ron_writes_is_read_with_its_names` now draws raw names (`r#foo-bar`, `r#1a`), which 3821's guard drew none of; `laying_out_is_undone_by_compacting_and_changes_nothing_twice` (shuyi-ui) draws raw and Unicode names nested to 8.
 Behaviour: shuyi-assets: `ron_text`'s `parse`, `apply`, `set_field`, `append_to_list`, `set_entry` and `remove_entry` answer `nested deeper than RON reads` (an `EditError::Parse`, or `NotAValue` for an edit's value) for a text nested past `ron`'s limit, where they ran out of stack and aborted the process.
-Behaviour: shuyi-cli: `patch`'s `not RON` and `its value is not RON` errors say what follows their prefix in `ron_text`'s words (`… at 1:66`), not `ron`'s; an op with a bad pointer on a file that isn't RON is refused as that op (`SH0001`) before the file is read.
+Behaviour: shuyi-cli: `patch`'s `not RON` and `its value is not RON` errors say what follows their prefix in `ron_text`'s words (`… at 1:66`), not `ron`'s.
 No break.
 Skills: none, the skill pack names no `ron_text` edit; the limit is `ron`'s, which a game's files already keep to load.
 Book: updated, `site/content/learn/book/assets-and-formats.md` (*A tool that edits a file*).

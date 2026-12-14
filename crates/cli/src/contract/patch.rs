@@ -473,6 +473,22 @@ fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<ron_text::App
             format!("{}: not UTF-8 text, so not RON", input.file),
         )
     })?;
+    // A file no kind reads and not named `.ron` is refused before any op
+    // runs: as not RON when it isn't (`apply` with no edits reads it as the
+    // `ron` crate does, and writes nothing), else as no data file.
+    if !read && !ron_named(&input.file) {
+        if let Err(e) = ron_text::apply(text, &[]) {
+            return Err(fail(codes::FILE, format!("{}: {e}", input.file)));
+        }
+        return Err(fail(
+            codes::WRONG_ARGUMENTS,
+            format!(
+                "{}: not a data file: `patch` edits `.ron` files and the files the game's \
+                 formats read",
+                input.file
+            ),
+        ));
+    }
     let edits = input
         .ops
         .iter()
@@ -483,24 +499,8 @@ fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<ron_text::App
         })
         .collect::<Result<Vec<_>, _>>()?;
     // `apply` reads the text and each value as the `ron` crate does, to
-    // its nesting limit, and refuses what `ron` refuses (3818). It writes
-    // nothing: a text that isn't RON is refused as the file's before a
-    // file that is no data file is.
-    let applied = ron_text::apply(text, &edits);
-    if let Err(e @ EditError::Parse(_)) = &applied {
-        return Err(fail(codes::FILE, format!("{}: {e}", input.file)));
-    }
-    if !read && !ron_named(&input.file) {
-        return Err(fail(
-            codes::WRONG_ARGUMENTS,
-            format!(
-                "{}: not a data file: `patch` edits `.ron` files and the files the game's \
-                 formats read",
-                input.file
-            ),
-        ));
-    }
-    applied.map_err(|e| match e {
+    // its nesting limit, and refuses what `ron` refuses (3818).
+    ron_text::apply(text, &edits).map_err(|e| match e {
         EditError::AtEdit { index, error } => match *error {
             EditError::NotAValue(e) => fail(
                 codes::WRONG_ARGUMENTS,

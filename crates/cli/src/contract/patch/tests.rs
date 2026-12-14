@@ -626,6 +626,14 @@ fn a_file_that_says_what_to_run_is_no_data_file() {
     assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
     assert!(answer.error.unwrap().contains("not a data file"));
     assert_eq!(fs::read_to_string(dir.join(".mcp.json")).unwrap(), config);
+    // Refused before any op is read or run: an op that isn't one changes
+    // nothing of that, and a text that isn't RON is refused as the file's.
+    let answer = run(&dir, ".mcp.json", vec![replace("no-slash", "1")], None);
+    assert!(answer.error.unwrap().contains("not a data file"));
+    fs::write(dir.join("notes.txt"), "not RON").unwrap();
+    let answer = run(&dir, "notes.txt", vec![replace("no-slash", "1")], None);
+    assert_eq!(answer.code.as_deref(), Some("SH3004"), "{answer:?}");
+    assert!(answer.error.unwrap().starts_with("notes.txt: not RON"));
     // Nor is its text given.
     let mut input = PatchInput::new(".mcp.json", Vec::new());
     input.print = true;
