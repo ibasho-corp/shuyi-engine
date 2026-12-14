@@ -24,7 +24,7 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use schemars::JsonSchema;
@@ -131,6 +131,12 @@ pub trait Probe {
     fn os(&self) -> &str {
         std::env::consts::OS
     }
+
+    /// The folder `doctor` runs in, whose ancestors' Cargo configurations
+    /// it reads. By default, unknown.
+    fn working_dir(&self) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// The machine `doctor` runs on.
@@ -143,6 +149,10 @@ impl Probe for ThisMachine {
         out.status
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        std::env::current_dir().ok()
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -438,16 +448,21 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
 }
 
 /// Whether the project `doctor` runs in links the Windows GNU target with
-/// lld: the `.cargo/config.toml` of the working folder, or of the root of
-/// its git checkout, has `[target.x86_64-pc-windows-gnu]` `rustflags` that
-/// name `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
+/// lld: a `.cargo/config.toml` that Cargo reads there (the working folder's,
+/// or one of a folder above it, as Cargo looks up) or at the root of its git
+/// checkout has `[target.x86_64-pc-windows-gnu]` `rustflags` that name
+/// `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
 /// configuration from the template doesn't, and is told nothing of lld.
 fn selects_lld(probe: &dyn Probe) -> bool {
     let config = Path::new(".cargo").join("config.toml");
+    let above: Vec<PathBuf> = probe
+        .working_dir()
+        .map_or_default(|dir| dir.ancestors().map(|d| d.join(&config)).collect());
     let top = probe
         .output("git", &["rev-parse", "--show-toplevel"])
         .map(|top| Path::new(top.trim()).join(&config));
     std::iter::once(config.clone())
+        .chain(above)
         .chain(top)
         .filter_map(|path| probe.read(&path))
         .any(|text| !crate::export::paths::lld_flags_of(&text, WINDOWS_GNU).is_empty())
@@ -574,6 +589,8 @@ mod tests {
         folders: BTreeMap<PathBuf, Option<bool>>,
         /// Its operating system (empty: `linux`).
         pub(super) os: &'static str,
+        /// The folder it runs in, if known.
+        cwd: Option<PathBuf>,
     }
 
     impl Fake {
@@ -622,6 +639,10 @@ mod tests {
 
         fn os(&self) -> &str {
             if self.os.is_empty() { "linux" } else { self.os }
+        }
+
+        fn working_dir(&self) -> Option<PathBuf> {
+            self.cwd.clone()
         }
     }
 
@@ -1005,6 +1026,11 @@ wasm32-unknown-unknown
         installed.files.push(PathBuf::from(MSYS2_LLD));
         let check = lld(&checks(&installed)).unwrap();
         assert_eq!((check.ok, check.found.as_deref()), (true, Some(MSYS2_LLD)));
+        // From a folder below the project's root, outside git: the root's
+        // configuration counts, as Cargo reads it there.
+        let mut nested = rust("x86_64-pc-windows-gnu").reading("/game/.cargo/config.toml", selects);
+        nested.cwd = Some(PathBuf::from("/game/crates/rules"));
+        assert!(!lld(&checks(&nested)).unwrap().ok);
         // A game whose configuration doesn't select it, or that has none.
         let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
         assert_eq!(lld(&checks(&game)), None);

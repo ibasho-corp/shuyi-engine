@@ -350,15 +350,16 @@ fn refusal(args: &[String], nodes: &[Node], found: &[Violation]) -> ExportError 
 }
 
 /// The Rust flags a resolution of a build hands Cargo in [`paths::ENCODED`]:
-/// the machine's, then `rustflags`, when it is a release build (`release`)
-/// or its exporter adds flags; else none, and Cargo finds them as it does.
-/// A `cfg` in them can choose a target's dependencies, so they are handed
-/// over as the build hands them.
-pub fn encoded_flags(release: bool, rustflags: &[&str]) -> Option<String> {
+/// the machine's, then `lld` (a configuration's flags that select lld, which
+/// a release build keeps, [`ExportCx::lld_flags`]), then `rustflags`, when it
+/// is a release build (`release`) or its exporter adds flags; else none, and
+/// Cargo finds them as it does. A `cfg` in them can choose a target's
+/// dependencies, so they are handed over as the build hands them.
+pub fn encoded_flags(release: bool, lld: &[String], rustflags: &[&str]) -> Option<String> {
     if !release && rustflags.is_empty() {
         return None;
     }
-    let mut flags: Vec<String> = paths::remapped_flags_here(&[], &[])
+    let mut flags: Vec<String> = paths::remapped_flags_here(lld, &[])
         .split('\x1f')
         .filter(|flag| !flag.is_empty())
         .map(str::to_owned)
@@ -374,7 +375,8 @@ fn resolve(cx: &ExportCx, build: &[String], rustflags: &[&str]) -> Result<Vec<No
     let args = tree_args(build)?;
     let mut cargo = crate::cargo_command();
     cargo.args(&args).current_dir(&cx.root);
-    if let Some(flags) = encoded_flags(cx.release, rustflags) {
+    let lld = target(build).map_or_else(Vec::new, |triple| cx.lld_flags(triple));
+    if let Some(flags) = encoded_flags(cx.release, &lld, rustflags) {
         cargo.env(paths::ENCODED, flags);
     }
     let output = cargo.output().map_err(|e| {

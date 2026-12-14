@@ -182,13 +182,21 @@ pub fn remapped_flags(
             .collect(),
         _ => Vec::new(),
     };
-    if !flags.iter().any(|flag| flag.contains("-fuse-ld=")) {
+    if !flags.iter().any(|flag| chooses_linker(flag)) {
         flags.extend(lld.iter().cloned());
     }
     for (from, to) in remaps {
         flags.push(format!("--remap-path-prefix={}={to}", from.display()));
     }
     flags.join("\x1f")
+}
+
+/// Whether the Rust flag `flag` chooses the linker already: gcc's
+/// `-fuse-ld=` in a link-arg, or rustc's `linker=` (after `-C`, or written
+/// `-Clinker=`). A linker named outright may be lld itself, which refuses
+/// gcc's `-fuse-ld=lld`.
+fn chooses_linker(flag: &str) -> bool {
+    flag.contains("-fuse-ld=") || flag.starts_with("linker=") || flag.starts_with("-Clinker=")
 }
 
 /// [`remapped_flags`] with this process's variables.
@@ -392,11 +400,22 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             "-D\x1fwarnings\x1f-C\x1flink-arg=-fuse-ld=lld\x1f-C\x1f\
              link-arg=-BC:/msys64/mingw64/bin/\x1f--remap-path-prefix=/work/game=game"
         );
-        // A linker the environment already chose wins, once.
+        // A linker the environment already chose wins, once: by gcc's
+        // `-fuse-ld=`, or by rustc's `linker=` in either spelling.
         assert_eq!(
             remapped_flags(None, Some("-C link-arg=-fuse-ld=bfd".into()), &lld, &[]),
             "-C\x1flink-arg=-fuse-ld=bfd"
         );
+        assert_eq!(
+            remapped_flags(None, Some("-C linker=ld.lld.exe".into()), &lld, &[]),
+            "-C\x1flinker=ld.lld.exe"
+        );
+        assert_eq!(
+            remapped_flags(Some("-Clinker=ld.lld.exe".into()), None, &lld, &[]),
+            "-Clinker=ld.lld.exe"
+        );
+        // `link-arg=` names no linker.
+        assert!(!chooses_linker("link-arg=-s") && chooses_linker("linker=x"));
         // The engine's own configuration selects it.
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let engine = lld_flags(&root.join("examples/hello-grid"), "x86_64-pc-windows-gnu");

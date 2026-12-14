@@ -158,7 +158,36 @@ fn rustflags_of(line: &str) -> Option<String> {
     Some(value.trim_matches(['"', '\'']).to_owned())
 }
 
-/// The checks of one workflow.
+/// A job's lines before its `steps:` (its own `env`), and each step's lines:
+/// a step starts at a `- ` as indented as the first one under `steps:`.
+fn steps<'a>(code: &[&'a str]) -> (Vec<&'a str>, Vec<Vec<&'a str>>) {
+    let mut head = Vec::new();
+    let mut steps: Vec<Vec<&'a str>> = Vec::new();
+    let mut in_steps = false;
+    let mut indent = None;
+    for &line in code {
+        if !in_steps {
+            if line.trim() == "steps:" {
+                in_steps = true;
+            } else {
+                head.push(line);
+            }
+            continue;
+        }
+        let trimmed = line.trim_start();
+        let depth = line.len() - trimmed.len();
+        if trimmed.starts_with("- ") && indent.is_none_or(|i| i == depth) {
+            indent = Some(depth);
+            steps.push(vec![line]);
+        } else if let Some(step) = steps.last_mut() {
+            step.push(line);
+        }
+    }
+    (head, steps)
+}
+
+/// The checks of one workflow. Each step's `RUSTFLAGS` is its own, else its
+/// job's, else the workflow's, as Actions sets it.
 fn check_workflow(name: &str, text: &str) -> Vec<String> {
     let (top, jobs) = split(text);
     let mut errors = Vec::new();
@@ -169,13 +198,6 @@ fn check_workflow(name: &str, text: &str) -> Vec<String> {
             .copied()
             .filter(|l| !l.trim_start().starts_with('#'))
             .collect();
-        let own: Vec<String> = code.iter().filter_map(|l| rustflags_of(l)).collect();
-        let flags: Vec<String> = if own.is_empty() {
-            top.iter().cloned().collect()
-        } else {
-            own
-        };
-        let without = flags.iter().find(|f| !f.is_empty() && !f.contains(LLD));
         let installs_gcc = code
             .iter()
             .any(|l| l.contains("pacman") && l.contains(GCC_PACKAGE));
@@ -190,28 +212,41 @@ fn check_workflow(name: &str, text: &str) -> Vec<String> {
                 job.name
             ));
         }
-        let Some(without) = without else { continue };
-        let builds = code
+        let (head, steps) = steps(&code);
+        let job_flags = head
             .iter()
-            .any(|l| l.contains("cargo") && l.contains(TRIPLE));
-        if builds {
-            errors.push(format!(
-                "{name}: job `{}` builds for {TRIPLE} with RUSTFLAGS `{without}`, which replaces \
-                 .cargo/config.toml's lld flags: add `-C link-arg={LLD} -C \
-                 link-arg=-BC:/msys64/mingw64/bin/` (ticket 3980)",
-                job.name
-            ));
-        }
-        let debug_export = code
-            .iter()
-            .any(|l| l.contains("shuyi export") && !l.contains("--release"));
-        if installs_gcc && debug_export {
-            errors.push(format!(
-                "{name}: job `{}` runs `shuyi export` without --release under RUSTFLAGS \
-                 `{without}`, which hides .cargo/config.toml's lld flags: a release export keeps \
-                 them (ticket 3980)",
-                job.name
-            ));
+            .find_map(|l| rustflags_of(l))
+            .or_else(|| top.clone());
+        for step in &steps {
+            let flags = step
+                .iter()
+                .find_map(|l| rustflags_of(l))
+                .or_else(|| job_flags.clone());
+            let Some(without) = flags.filter(|f| !f.is_empty() && !f.contains(LLD)) else {
+                continue;
+            };
+            if step
+                .iter()
+                .any(|l| l.contains("cargo") && l.contains(TRIPLE))
+            {
+                errors.push(format!(
+                    "{name}: job `{}` builds for {TRIPLE} with RUSTFLAGS `{without}`, which \
+                     replaces .cargo/config.toml's lld flags: add `-C link-arg={LLD} -C \
+                     link-arg=-BC:/msys64/mingw64/bin/` (ticket 3980)",
+                    job.name
+                ));
+            }
+            let debug_export = step
+                .iter()
+                .any(|l| l.contains("shuyi export") && !l.contains("--release"));
+            if installs_gcc && debug_export {
+                errors.push(format!(
+                    "{name}: job `{}` runs `shuyi export` without --release under RUSTFLAGS \
+                     `{without}`, which hides .cargo/config.toml's lld flags: a release export \
+                     keeps them (ticket 3980)",
+                    job.name
+                ));
+            }
         }
     }
     errors
@@ -274,6 +309,24 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
             "    env:\n      RUSTFLAGS: \"-C link-arg=-fuse-ld=lld\"\n    runs-on:",
         );
         assert_eq!(check(CONFIG, &workflow(&own)), Vec::<String>::new());
+        // Each step has its own: another step's lld flags don't cover this
+        // one, and another step's plain flags don't fail it.
+        let other = job.replace(
+            "    steps:\n",
+            "    steps:\n      - run: echo\n        env:\n          RUSTFLAGS: -C link-arg=-fuse-ld=lld\n",
+        );
+        assert_eq!(check(CONFIG, &workflow(&other)).len(), 1);
+        let step = fixed.replace(
+            "    steps:\n",
+            "    steps:\n      - run: echo\n        env:\n          RUSTFLAGS: -D warnings\n",
+        );
+        assert_eq!(check(CONFIG, &workflow(&step)), Vec::<String>::new());
+        let own_step = job.replace(
+            "      - run: cargo build --target x86_64-pc-windows-gnu\n",
+            "      - run: cargo build --target x86_64-pc-windows-gnu\n        env:\n          \
+             RUSTFLAGS: -C link-arg=-fuse-ld=lld\n",
+        );
+        assert_eq!(check(CONFIG, &workflow(&own_step)), Vec::<String>::new());
         // With no RUSTFLAGS at all, the configuration's flags count.
         let none = job.replace("env:\n  RUSTFLAGS: -D warnings\n", "");
         assert_eq!(check(CONFIG, &workflow(&none)), Vec::<String>::new());

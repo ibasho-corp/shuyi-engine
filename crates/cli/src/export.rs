@@ -691,6 +691,20 @@ impl ExportCx {
         args
     }
 
+    /// The flags of the project's configuration that select lld for
+    /// `triple` ([`paths::lld_flags`]), in a release build, whose
+    /// [`paths::ENCODED`] hides them from Cargo: the build, its resolution
+    /// of debug and edition features and its notices all keep them, so the
+    /// three see one dependency graph. None in a debug build, where Cargo
+    /// reads the configuration itself.
+    pub fn lld_flags(&self, triple: &str) -> Vec<String> {
+        if self.release {
+            paths::lld_flags(&self.root, triple)
+        } else {
+            Vec::new()
+        }
+    }
+
     /// The folder under Cargo's target folder where an export writes what
     /// its build reads and never ships: `shuyi-export/<package's name>`.
     pub fn work(&self) -> PathBuf {
@@ -719,9 +733,7 @@ impl ExportCx {
         if self.release {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
-            // The variable hides the configuration's `rustflags` from
-            // Cargo: those that select lld are kept (ticket 3980).
-            let lld = paths::lld_flags(&self.root, triple);
+            let lld = self.lld_flags(triple);
             cargo.env(paths::ENCODED, paths::remapped_flags_here(&lld, &remaps));
             if keep_debug {
                 cargo.env("CARGO_PROFILE_RELEASE_STRIP", "false");
@@ -847,7 +859,7 @@ impl ExportCx {
     /// [`notices::built_crates`]), the engine's files they compile in, and
     /// the game's own works.
     pub fn native_notices(&self, triple: &str, dir: &Path) -> Result<(), ExportError> {
-        let encoded = live_link::encoded_flags(self.release, &[]);
+        let encoded = live_link::encoded_flags(self.release, &self.lld_flags(triple), &[]);
         let mut works = notices::built_crates(
             &self.root,
             &self.package,

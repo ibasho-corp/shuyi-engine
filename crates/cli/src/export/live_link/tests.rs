@@ -802,3 +802,18 @@ fn without_passes_only_when_no_other_way_turns_the_link_on() {
         fs::remove_dir_all(&root).unwrap();
     }
 }
+
+/// A release build's resolution keeps the configuration's lld flags, as its
+/// build does, before the exporter's: a `cfg` among them chooses the same
+/// dependencies for the check and the notices as for the program.
+#[test]
+fn a_release_resolution_keeps_the_lld_flags_before_the_exporters() {
+    let lld = args(&["-C", "link-arg=-fuse-ld=lld", "--cfg", "with_lld"]);
+    let flags = encoded_flags(true, &lld, &["--cfg", "exporter"]).unwrap();
+    assert!(
+        flags.ends_with("-C\x1flink-arg=-fuse-ld=lld\x1f--cfg\x1fwith_lld\x1f--cfg\x1fexporter"),
+        "{flags:?}"
+    );
+    // A debug build hands Cargo nothing: it reads the configuration itself.
+    assert_eq!(encoded_flags(false, &[], &[]), None);
+}

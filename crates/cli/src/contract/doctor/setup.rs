@@ -283,6 +283,10 @@ impl Probe for Here {
     fn compressed(&self, path: &Path) -> Option<bool> {
         ThisMachine.compressed(path)
     }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        ThisMachine.working_dir()
+    }
 }
 
 impl Machine for Here {

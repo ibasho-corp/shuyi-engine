@@ -167,12 +167,18 @@ What was done:
   `.cargo/config.toml` in the project's folder or above whose table for
   the target selects lld, and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
-  names a `-fuse-ld=`). Tests beside
+  chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
+  check of debug and edition features (`live_link::refuse`) and its native
+  notices resolve the build with the same flags (`ExportCx::lld_flags`,
+  through `live_link::encoded_flags`), so the three see one dependency
+  graph: a `--cfg` in the configuration's list chooses the same
+  dependencies for each. Tests beside
   `the_flags_go_after_the_ones_already_set_and_never_replace_them`: one
   that selects lld, one without it (the template's config among them).
 - `shuyi doctor`: a check `lld`, after `msys2-gcc`, on a windows-gnu host
   when the working folder's or its git root's `.cargo/config.toml` selects
-  lld; it fails, with `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm
+  lld (the working folder's, a folder's above it, or the git root's); it
+  fails, with `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm
   --needed mingw-w64-x86_64-lld` as its install, when
   `C:/msys64/mingw64/bin/ld.lld.exe` is missing. A game from the template
   is told nothing new. The `msys2-gcc` install line installs
@@ -231,9 +237,9 @@ Deviations:
   doesn't use yet. `crates/cli/src/template/plans.golden` re-blessed.
 - **`check-lld` runs locally only when its files change**, as the crew
   pin's gate does; CI's tickets job runs it on every PR.
-- **The doctor reads two configs**, the working folder's and the git
-  root's, not every folder above, through its `Probe` (enough for a game
-  and for the engine's examples).
+- **The doctor reads the configs Cargo would**: the working folder's and
+  each folder's above it, through a new `Probe::working_dir` (by default
+  unknown), and the git root's.
 - **Nick's setup was done by this session**: `pacman -S --needed
   mingw-w64-x86_64-lld` (after removing a stale `db.lck` of 2026-12-02,
   with no pacman running).
@@ -280,11 +286,26 @@ after: |
 find: ["remapped_flags_here(&remaps)"]
 ```
 
+Breaking: shuyi-cli: `export::live_link::encoded_flags`: takes a configuration's lld flags (`&[String]`) between the machine's flags and the exporter's; pass `&[]` for the old flags
+
+```migration
+since: 0.1.0
+what: The flags a release build's resolution hands Cargo take a configuration's lld flags before the exporter's.
+old: encoded_flags(bool, &[&str])
+new: encoded_flags(bool, &[String], &[&str])
+before: |
+  let flags = live_link::encoded_flags(release, &[]);
+after: |
+  let flags = live_link::encoded_flags(release, &[], &[]);
+find: ["encoded_flags(release, &[])"]
+```
+
 Searched the game for the items (`gh search code --repo
-ibasho-corp/visions-of-shuyi remapped_flags`, and `fuse-ld`): no hits.
+ibasho-corp/visions-of-shuyi remapped_flags`, `encoded_flags` and
+`fuse-ld`): no hits.
 
 Behaviour: shuyi-cli: `shuyi doctor` on a windows-gnu host checks `lld` when the project's `.cargo/config.toml` selects `-fuse-ld=lld`, and its `msys2-gcc` install line installs `mingw-w64-x86_64-lld` too
-Behaviour: shuyi-cli: a release `shuyi export` for `x86_64-pc-windows-gnu` keeps the `rustflags` of a `.cargo/config.toml` whose table for that target selects lld
+Behaviour: shuyi-cli: a release `shuyi export` for `x86_64-pc-windows-gnu` keeps the `rustflags` of a `.cargo/config.toml` whose table for that target selects lld, in its build, its check of debug and edition features and its notices
 
 Book: none, the new items are `shuyi-cli`'s export internals, and the book's quick start is for games, which don't select lld yet (3985 changes its pacman line)
 Playdate: none, its exporter only passes the new empty lld argument; it builds as before

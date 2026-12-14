@@ -297,7 +297,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
         let needles = paths::needles(&[root, &workspace]);
         paths::check_file(&wasm_artifact_path(rules, &target, options), &needles)?;
     }
-    let encoded = crate::export::live_link::encoded_flags(options.release, &[]);
+    let encoded = crate::export::live_link::encoded_flags(options.release, &[], &[]);
     let mut works = notices::built_crates(
         root,
         &rules.package,

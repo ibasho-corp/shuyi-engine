@@ -929,7 +929,7 @@ impl Exporter for PlaydateExporter {
         fs::rename(&baked, dirs.source.join(playdate_pack()))
             .map_err(|e| ExportError::Build(format!("move the pack {}: {e}", baked.display())))?;
         let has_audio = place_audio(cx, &dirs)?;
-        let encoded = super::live_link::encoded_flags(cx.release, rustflags(DEVICE));
+        let encoded = super::live_link::encoded_flags(cx.release, &[], rustflags(DEVICE));
         let mut works = notices::built_crates(
             &cx.root,
             &cx.package,
