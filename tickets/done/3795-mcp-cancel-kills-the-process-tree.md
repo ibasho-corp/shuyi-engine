@@ -158,7 +158,7 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   turning the group kill off: both failed, all else passed).
 - Windows: `a_dropped_program_ends_what_cargo_run_started` (all
   platforms) builds a small program that writes `started`, then
-  `written` 3 s later, launches it through `Cargo`, and drops the host
+  `written` after 3 s, launches it through `Cargo`, and drops the host
   once it started: nothing is written. It passes on Windows, as ADR-0159
   §5 says (cargo's job object), so no job object and no ADR were added.
 - Deviation: the integration test drives a `Server` over a `Shell`

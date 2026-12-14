@@ -54,10 +54,10 @@ impl<'a> Launch<'a> for Cargo {
 }
 
 /// Starts `command` in a process group of its own, on Unix, so that
-/// [`end_group`] ends what it started too: cargo doesn't pass a kill on to
-/// the program it runs, nor a server to its hosts (ticket 3795). Elsewhere
-/// it is spawned as it is: on Windows, cargo's job object ends what
-/// `cargo run` started when cargo ends.
+/// [`end_group`] ends what it started too: a kill of the process alone
+/// leaves its children running (what the game's tool program starts, a
+/// forwarded server's hosts). Elsewhere it is spawned as it is: on Windows,
+/// cargo's job object ends what `cargo run` started when cargo ends.
 pub(super) fn spawn_grouped(command: &mut Command) -> io::Result<Child> {
     #[cfg(unix)]
     {
