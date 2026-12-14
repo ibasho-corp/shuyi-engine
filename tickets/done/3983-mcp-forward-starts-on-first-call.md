@@ -299,8 +299,13 @@ Step 4, first on `d66ba84e2` (this branch on `main`'s tip
 the outer server, a fresh worktree of its `HEAD` with only
 `tickets/README.md` changed as the client's root. (After review, a
 program `cargo run` didn't start records no origin, so it was run again
-with the outer server started by `cargo run`, as `.mcp.json` does:
-STEP4AGAIN)
+with the outer server started by `cargo run`, as `.mcp.json` does, on
+`dca05cc97`, in a fresh worktree on another drive (no seeded build):
+nothing under the outer `shuyi.exe` 15 s after the roots' answer or
+after the `resources/read`; the first `docs` call started the
+worktree's `cargo run … mcp`, a cold build, and its server answered
+`ok` after 64 s; with the skill changed, its server ran 15 s after the
+roots' answer.)
 
 - 15 s after the roots' answer, no process under the outer
   `shuyi.exe` (`Get-CimInstance Win32_Process`, its descendants).
