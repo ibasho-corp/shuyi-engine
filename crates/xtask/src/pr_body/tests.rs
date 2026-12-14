@@ -202,6 +202,9 @@ fn contract_versions_read_every_form() {
         problems[0].contains("`pack::VERSION` is 30"),
         "{problems:?}"
     );
+    // An indented fence's info string is code, not a claim.
+    let fenced = "  ```contract version 1\nexample\n  ```\n";
+    assert_eq!(check(fenced, &facts(62, 62, &[])), Vec::<String>::new());
     // At the head's version, but two past `main`'s.
     let problems = check("Contract version 63.\n", &facts(63, 61, &[]));
     assert!(problems[0].contains("takes 62"), "{problems:?}");
@@ -358,6 +361,7 @@ fn a_bare_mention_fails() {
         "```text\n@coderabbitai resume\n```\n",
         "~~~\n@x\n~~~\n",
         "~~~ text\n~~~ example\n@x\n~~~\n",
+        "  ```@x\n  example\n  ```\n",
         "Run `a\n@x b` here.\n",
         "- one `a\n  @x` b\n",
         "> Run `a\n> @someone` here.\n",

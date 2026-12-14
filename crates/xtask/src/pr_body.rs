@@ -119,7 +119,9 @@ fn lines(body: &str) -> Vec<Line<'_>> {
             Line {
                 number: index + 1,
                 raw,
-                code: block.get(at).copied().unwrap_or(false),
+                // Any byte in a block: an indented fence's opener starts
+                // after its spaces.
+                code: block[at..at + with_end.len()].contains(&true),
                 plain: plain(raw),
                 outside_code,
             }
