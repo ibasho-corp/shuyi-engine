@@ -752,6 +752,45 @@ fn a_stale_tasks_restart_sends_its_call_to_the_fresh_server_without_waiting() {
 }
 
 #[test]
+fn a_stale_start_tasks_fresh_server_is_timed_as_the_list_shown_at_its_start_allows() {
+    let dir = scratch("tasks-restart-timed", THEIRS);
+    for older in [false, true] {
+        let workspaces = Workspaces::new(&[(&dir, "own")]);
+        workspaces.ready.set(false);
+        workspaces.took.set(Some(Duration::from_secs(90)));
+        let ready = Rc::clone(&workspaces.ready);
+        let speaks = Speaks {
+            contract: VERSION + 1,
+        };
+        let mut server =
+            Server::new(dir.clone(), Box::new(speaks)).forwarding(Box::new(workspaces));
+        let listed = server.tools.clone();
+        if older {
+            for tool in &mut server.tools {
+                if tool["name"] == "start" {
+                    tool["outputSchema"] =
+                        json!({ "type": "object", "additionalProperties": false });
+                }
+            }
+        }
+        tasked_call(&mut server, "start", &json!({}));
+        // The list changes before the restart: the one at its start decides.
+        server.tools = listed;
+        assert_eq!(got(&mut server, "shuyi-1")["status"], "working");
+        ready.set(true);
+        let done = got(&mut server, "shuyi-1");
+        assert_eq!(done["status"], "completed", "{done}");
+        let expected = (!older).then_some(90);
+        assert_eq!(
+            server_seconds(&done["result"]),
+            expected,
+            "older {older}: {done}"
+        );
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn a_restarts_call_to_a_fresh_server_since_replaced_leaves_the_restart_standing() {
     let dir = scratch("tasks-restart-replaced", THEIRS);
     let workspaces = Workspaces::new(&[(&dir, "own")]);

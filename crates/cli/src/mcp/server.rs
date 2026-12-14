@@ -247,6 +247,9 @@ struct Pending<'a> {
     /// root: a fresh server takes the call if the engine moved.
     arguments: Value,
     root: PathBuf,
+    /// Whether the list shown as the call began allows `start`'s
+    /// `server_seconds`, should a fresh server take it.
+    timed: bool,
 }
 
 /// A task's work: a call that waits on its host here, or on another
@@ -1200,12 +1203,14 @@ impl<'a> Server<'a> {
     /// until that one answers.
     fn completed(&mut self, pending: Pending<'a>, reply: Result<Reply, String>) -> State<Work<'a>> {
         let (op, root, arguments) = (pending.op, pending.root.clone(), pending.arguments.clone());
+        let timed = pending.timed;
         let (answer, png) = self.finish(pending, reply);
         let Some(workspace) = self.restart_to(op, &root, &answer) else {
             return ended_as(response(&Value::Null, &tool_result(&answer, png)));
         };
         let mut away = Away::new(workspace, op, &arguments);
-        away.waits = self.times_server(&away.workspace);
+        // The list shown as the task began decides, not the one shown now.
+        away.waits = timed && self.starting(&away.workspace);
         away.fallback = Some((answer, png));
         match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1735,6 +1740,7 @@ impl<'a> Server<'a> {
             limits: Vec::new(),
             arguments: Value::Null,
             root: project.root,
+            timed: self.lists_server_seconds(),
         })
     }
 
@@ -1837,6 +1843,7 @@ impl<'a> Server<'a> {
             limits,
             arguments: Value::Null,
             root: project.root,
+            timed: self.lists_server_seconds(),
         })
     }
 
