@@ -178,7 +178,7 @@ Deviations:
   Such a call is no task: `tasks/get` and `tasks/cancel` don't know its
   id.
 
-Size: 2,082 counted lines, not split: the parts read one shape, the
+Size: 2,084 counted lines, not split: the parts read one shape, the
 `Step` a tool reports, the host writes, cargo's messages become and the
 server shows and sends, so a handle without the server's status and
 notifications lands nothing an agent sees; and every part was written
