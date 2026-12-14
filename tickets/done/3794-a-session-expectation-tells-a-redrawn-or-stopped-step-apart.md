@@ -119,3 +119,7 @@ No break: `cargo xtask contract` finds none against `origin/main`'s schemas; the
 Behaviour: shuyi-cli: MCP's session `step` that stops at a step that can't play answers its `result` (what played, `ok: false`, `SH0001`) where it answered none, and its limits keep the stop first, then the answer's own
 Behaviour: shuyi-cli: every MCP session answer says `unframed`, and `expect` refuses (`SH0009`) a plan whose `unframed` is not the session's
 Game: nothing to adopt, the game reads no session answer; its copy of the skill pack (`shuyi-test`, `shuyi-debug-replay`) takes the new words at its next pin move (`gh search code --repo ibasho-corp/visions-of-shuyi 'SH0009'`, `'"expect"'`, `'StepOutput'`).
+Coordinated: 3791 (#950 lands first; both edit `skills/shuyi-test` and `skills/shuyi-debug-replay`, other lines; this changes no `description:`; the second merges main and keeps both)
+Coordinated: 3792 (#949 and this edit other paragraphs of the book's *Tools for agents*; the second merges main and keeps both)
+Coordinated: 3795 (#943 and this edit other lines of `crates/cli/src/mcp.rs`, `docs/contract.md` and *Tools for agents*; the second merges main and keeps both)
+Coordinated: 3796 (#951 and this edit other paragraphs of `docs/contract.md` and *Tools for agents*; the second merges main and keeps both)
