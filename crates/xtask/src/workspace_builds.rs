@@ -315,19 +315,52 @@ fn test_regions(masked: &[u8]) -> (Vec<(usize, usize)>, Vec<String>) {
     (regions, modules)
 }
 
-/// The modules a whole file declares in their own files (`mod name;`).
+/// The modules `masked` declares in their own files (`mod name;`), each
+/// with the path of the inline modules around it: `nested/child` for
+/// `mod nested { mod child; }`.
 fn declared_modules(masked: &[u8]) -> Vec<String> {
     let text = String::from_utf8_lossy(masked);
     let mut found = Vec::new();
-    for statement in text.split(';') {
-        let words: Vec<&str> = statement.split_whitespace().collect();
-        if let [.., "mod", name] = words.as_slice()
-            && name.bytes().all(is_ident)
-        {
-            found.push((*name).to_owned());
+    let mut from = 0;
+    while let Some(at) = text[from..].find("mod").map(|n| from + n) {
+        from = at + 3;
+        let before = at == 0 || !is_ident(masked[at - 1]);
+        let after = masked.get(at + 3).is_some_and(u8::is_ascii_whitespace);
+        if !(before && after) {
+            continue;
+        }
+        let Some(stop) = item_end(masked, at + 3) else {
+            break;
+        };
+        let name = text[at + 3..stop].trim();
+        if name.is_empty() || !name.bytes().all(is_ident) {
+            continue;
+        }
+        if masked[stop] == b';' {
+            found.push(name.to_owned());
+        } else {
+            let close = closing(masked, stop);
+            for child in declared_modules(&masked[stop + 1..close]) {
+                found.push(format!("{name}/{child}"));
+            }
+            from = close;
         }
     }
     found
+}
+
+/// The block (`{` to `}`) around `at`, or the whole text.
+fn enclosing_block(masked: &[u8], at: usize) -> (usize, usize) {
+    let mut depth = 0usize;
+    for j in (0..at).rev() {
+        match masked[j] {
+            b'}' => depth += 1,
+            b'{' if depth == 0 => return (j, closing(masked, j)),
+            b'{' => depth -= 1,
+            _ => {}
+        }
+    }
+    (0, masked.len())
 }
 
 /// Whether `text` has `word` with no identifier character on either side.
@@ -483,7 +516,8 @@ fn is_root(expression: &str, roots: &BTreeSet<String>) -> bool {
         || roots.contains(bare.trim_end_matches(".as_path()"))
 }
 
-/// The names `let` binds to the workspace's root in `start..end`.
+/// The names `let` binds to the workspace's root in `start..end` and
+/// that are still in sight at `end`.
 fn root_names(source: &Source, start: usize, end: usize) -> BTreeSet<String> {
     let mut roots = BTreeSet::new();
     let masked = String::from_utf8_lossy(&source.masked[..end]);
@@ -503,6 +537,11 @@ fn root_names(source: &Source, start: usize, end: usize) -> BTreeSet<String> {
             .trim_start_matches("mut ")
             .trim();
         if !name.bytes().all(is_ident) || name.is_empty() {
+            continue;
+        }
+        // A binding in a block that ended before `end` is out of sight.
+        let (_, block_end) = enclosing_block(&source.masked, at);
+        if block_end < end {
             continue;
         }
         let (_, stop) = statement(&source.masked, eq + 1);
