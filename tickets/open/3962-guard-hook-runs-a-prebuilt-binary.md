@@ -83,7 +83,7 @@ None.
   several hooks at once, so a running copy is never overwritten: cargo
   builds into `target/guard/debug/`, which no hook runs. An install
   writes `current` through a temporary file and `mv`. It then deletes
-  the copies but the newest two, ignoring a copy it can't delete.
+  old copies as *Cleaning up* says, ignoring a copy it can't delete.
 - **When it rebuilds:** when `good/current` or `good/stamp` is missing
   or names no file (tested with `[ -e ]`, not left to `-nt`), or when
   any of the guard's sources is newer than `good/stamp`. The sources
@@ -129,11 +129,22 @@ None.
   with a newer stamp: hook A (an old build) and hook B (a new one)
   could move `current` B then A, and their stamps A then B, leaving A's
   copy under B's later time, so a source edited between their builds
-  is never seen. So a copy and its stamp are published in one step (a
-  stamp per copy, `shuyi-guard-<pid>.stamp`, read through the name in
-  `current`, which is then what `good/stamp` means above) or the two
-  `mv`s are serialized; the worker chooses. The newest two copies are found with
-  `ls -t` (the slow path only), and `rm -f` errors are ignored.
+  is never seen. So a copy and its stamp are published in one step:
+  each copy has its own stamp, `shuyi-guard-<pid>.stamp` (the build's
+  `good/stamp.$$`, moved beside its copy), and a reader takes the stamp
+  through the name in `current`, so the one `mv` of `current` publishes
+  both and no reader sees an old copy with a newer stamp. That per-copy
+  stamp is what `good/stamp` means everywhere above. Serializing only
+  the writers is not enough: a reader between their two `mv`s would see
+  a mismatched pair.
+- **Cleaning up:** an install deletes a copy and its stamp only when
+  `current` doesn't name it and it is older than 10 minutes, past the
+  watchdog's 240 s, by which time the hook that made it has published
+  it or ended. So a copy another hook has made but not yet published,
+  or is running, is never deleted under it. `rm -f` errors are ignored
+  (Windows refuses to delete a running program), and the old copies are
+  found with `find good -name 'shuyi-guard-*' -mmin +10` on the slow
+  path only.
 - **The fast path runs no cargo:** a fresh install answers with only
   `sh`'s own tests, `read` of `good/current`, and the binary.
 - **Worktrees:** `<root>` is the script's own checkout, so each
@@ -214,6 +225,10 @@ None.
       older than a source edit, hook B's newer, `current` written B
       then A): the next call sees the source newer than the stamp
       paired with `current`'s copy and builds again.
+- [ ] A copy younger than 10 minutes that `current` doesn't name (one
+      another hook made and hasn't published) survives an install's
+      cleanup, and so does the copy `current` names; an older,
+      unnamed copy and its stamp are deleted.
 - [ ] Every workspace file in cargo's dep-info for the guard
       (`target/…/shuyi-guard.d`) is matched by a line of `guard-hook.sh
       --sources`: a new folder of sources fails the test until the list
