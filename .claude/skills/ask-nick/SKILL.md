@@ -98,9 +98,12 @@ Rules:
      part: it stays there, with the link). Find them in
      `docs/standing-rules.md` under the rule's topics, and in what the
      file gained since the page was last written (the bot writes it after
-     each merge): `git diff $(git log -1 --format=%H --
-     docs/standing-rules.md) -- docs/decisions.md`. Nothing else of an
-     older part changes: not his words, not a heading.
+     each merge). Nothing else of an older part changes: not his words,
+     not a heading.
+
+     ```bash
+     git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
+     ```
    - Leave `docs/standing-rules.md` alone: the adr-index bot writes it on
      `main` after the merge, and `check-docs` fails a PR that edits it.
 2. In the ticket's `## Open questions`, each answered line becomes
