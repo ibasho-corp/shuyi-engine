@@ -364,6 +364,23 @@ fn a_task_that_waits_or_a_missing_game_is_not_graded_and_the_result_has_every_fi
         grade::to_file(&task(), &game, Checks::All, None, &root(), &out, &fake).unwrap_err();
     assert!(error.ends_with("no game (no shuyi.ron)"), "{error}");
     fs::write(game.join("shuyi.ron"), "()").unwrap();
+    // No engine commit, no grade: never an empty one recorded.
+    let refused = Fake(|command: &str| Ran {
+        code: Some(128),
+        stdout: String::new(),
+        stderr: if command.starts_with("git rev-parse") {
+            "fatal: detected dubious ownership".to_owned()
+        } else {
+            String::new()
+        },
+    });
+    let error =
+        grade::to_file(&task(), &game, Checks::All, None, &root(), &out, &refused).unwrap_err();
+    assert!(
+        error.contains("git rev-parse HEAD failed: fatal: detected dubious"),
+        "{error}"
+    );
+    assert!(!out.exists());
     let only_check = Task {
         checks: vec![Kind::Check],
         ..task()

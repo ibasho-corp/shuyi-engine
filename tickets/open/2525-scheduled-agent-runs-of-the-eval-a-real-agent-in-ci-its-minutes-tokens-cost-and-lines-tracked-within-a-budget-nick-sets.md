@@ -337,8 +337,12 @@ continues to use the capability in tickets/README.md.
     `$GITHUB_WORKSPACE` and `$RUNNER_TEMP` variables, not the contexts,
     as 2513 says. Its steps:
     1. `apt-get update && apt-get install -y --no-install-recommends
-       git ca-certificates`, so the checkout is a repository and the
-       grader's `git` works;
+       git ca-certificates procps`, so the checkout is a repository, the
+       grader's `git` works and `pkill` and `pgrep` exist for steps 6
+       and 8 of `eval-run`; then `git config --system --add
+       safe.directory "$GITHUB_WORKSPACE"`, as the grade runs as
+       `eval-agent` in a checkout root owns (`eval-grade` refuses to
+       grade when `git rev-parse HEAD` fails, 3951);
     2. checkout with `persist-credentials: false`;
     3. `bash scripts/setup-linux.sh` (2513);
     4. Node from `actions/setup-node`, pinned by commit SHA, then

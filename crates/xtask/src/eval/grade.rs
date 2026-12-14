@@ -204,6 +204,14 @@ pub fn to_file(
     }
     let head = runner.run(root, "git", &["rev-parse".to_owned(), "HEAD".to_owned()])?;
     let engine = head.stdout.trim().to_owned();
+    // A failed rev-parse (git refusing a checkout another user owns, say)
+    // would record an empty engine commit.
+    if head.code != Some(0) || engine.is_empty() {
+        return Err(format!(
+            "the engine's commit: git rev-parse HEAD failed: {}",
+            head.stderr.trim()
+        ));
+    }
     let scratch =
         std::env::temp_dir().join(format!("shuyi-eval-{}-{}", task.id, std::process::id()));
     let _ = fs::remove_dir_all(&scratch);

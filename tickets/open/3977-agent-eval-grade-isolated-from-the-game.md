@@ -47,15 +47,18 @@ None.
   one that swaps it for a link: the recorded grade is the grader's.
 
 **Out (do not do):**
-- 2525's runner itself (2525 builds it); the eval's tasks and checks.
+- 2525's runner itself (2525 builds it), except the launch of
+  `eval-grade` as its own user and its result folder, which `eval-agent`
+  can't write (step 1); the eval's tasks and checks.
 
 **Estimated size:** about 250 lines (the privilege drop in `grade.rs`, 2525's
 text or runner, and the two tests).
 
 ## Implementation steps
 
-1. Write the privilege drop per check into 2525's plan if 2525 isn't
-   done, or into its runner if it is.
+1. In 2525's plan if 2525 isn't done, or its runner if it is, change
+   only the launch: `eval-grade` as its own user, its result folder
+   owned by that user and closed to `eval-agent`.
 2. Change `eval-grade` as the choice needs (`crates/xtask/src/eval/grade.rs`).
 3. The tests above, Linux only where they need a second user.
 
