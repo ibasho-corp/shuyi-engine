@@ -83,19 +83,33 @@ none. No earlier ticket touched this (`tickets/done` searched for
   `curl` (ADR-0171: no HTTP client crate). Call the feed's newest
   commit N (`entries[0]`'s last commit) and its first commit F (the
   oldest entry's first commit):
-  - compare `N...sha` is `ahead`: **the feed ends before the pin.** A
-    failed answer with a new problem code (the next free `SH30xx`,
-    `SH3022` today: "The engine's commit is past the change feed"). Its
-    error names N's short sha and date, and how far the pin is past it
-    (`ahead_by` commits: all of them, not first-parent only). Its help says the site hasn't published the
-    newer entries yet, and that `--to <a commit of the feed>` is
-    still the answer up to N. It lists nothing. For `--to`, the same
-    code and words.
+  - compare `N...sha` is `ahead`: the sha descends from N, but a
+    branch's commit does too, so ask a second compare, `main...sha`
+    (the repository's `main` by name):
+    - `behind` or `identical` there: **on `main`, past the feed's end.**
+      A failed answer with a new problem code (the next free `SH30xx`,
+      `SH3022` today: "The engine's commit is past the change feed").
+      Its error names N's short sha and date, and how far the sha is
+      past it (`ahead_by` of the first compare: all commits, not
+      first-parent only). Its help says nothing past N is known until
+      the site publishes newer entries, so there is no list to give
+      yet. It lists nothing and suggests no other command. The same
+      holds for the pin from the lock, `--from` and `--to`.
+    - `ahead` or `diverged`: **off `main`** (a branch's commit):
+      `SH0001`, saying the commit isn't on `main`.
+    - No answer to the second compare: the new code, with the error
+      saying the commit is past the feed's end, *on `main` or on a
+      branch*, and the same help.
   - `behind`: compare `F...sha`. `behind` there means **older than the
-    feed**: today's answer (every entry, and the limit). Anything else
-    means a commit inside the feed's span that isn't on `main`'s first
-    parents (a commit of a PR's branch): `SH0001`, saying to give the
-    merge commit that brought it as `--from`. Don't look the merge up.
+    feed**. For `from` (the lock's pin or `--from`) that is today's
+    answer: every entry, and the limit. For `--to` it is `SH0001`:
+    "`--to <sha>` is older than the feed, which starts at F (its
+    date)". Today an unlocated `--to` fails, and an older one still
+    does; it never lists entries past the end that was asked for.
+    Anything else from `F...sha` means a commit inside the feed's span
+    that isn't on `main`'s first parents (a commit of a PR's branch):
+    `SH0001`, saying to give the merge commit that brought it. Don't
+    look the merge up.
   - `diverged`: **off `main`**: `SH0001`, saying so.
   - **No answer** (any `Fetch` error: no network, a rate limit's 403
     or 429, a 404 or 422 for a sha or prefix GitHub doesn't take, a
@@ -122,6 +136,16 @@ none. No earlier ticket touched this (`tickets/done` searched for
   page `crates/cli/errors/SH3022.md` (as `SH3021.md` is written), its
   `codes.rs` entry, and the template workflow's comment. The `--json`
   shape doesn't change.
+- **The template's workflow on `SH3022`.** Today any error fails
+  `engine-changes.yml`'s step and leaves the issue as it was. That
+  would keep an issue written from the old answer, listing changes the
+  game already has. When the `--json` answer's `code` is `SH3022`, the
+  step writes `past_feed=true` to its output instead of exiting. The
+  *Keep the engine-changes issue* step then closes an open
+  `engine-changes` issue with a comment quoting the error (the feed
+  ends at N, before the pin) and opens none. A last step fails the
+  job, so the run is red until the site publishes. Every other error
+  works as today.
 
 **Out (do not do):**
 - The stale feed itself, `pages.yml`: 3955.
@@ -154,13 +178,24 @@ none. No earlier ticket touched this (`tickets/done` searched for
    says.
 5. The limit naming the feed's end.
 6. Docs and the ADR (Scope), and
-   `templates/shuyi-default/base/.github/workflows/engine-changes.yml`'s
-   `env`.
+   `templates/shuyi-default/base/.github/workflows/engine-changes.yml`:
+   its `env` and the `SH3022` path (Scope).
+7. `.github/workflows/ci.yml`, the step *engine-changes publishes a
+   report and stops on an error* (about line 1025): add a third case
+   whose stand-in `cargo` answers `--json` with `{"ok":false,"error":
+   "…","code":"SH3022"}`. Check that the step's output has
+   `past_feed=true`, that it writes no body, and that the step exits 0.
+   The close itself is a `gh` call; check it by reading the workflow
+   the same way (`yq`): the keep step closes when `past_feed` is true,
+   and a failing step follows it.
 
 ## Acceptance criteria
 
-- [ ] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`) fails with the new code. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
+- [ ] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`), and whose `main...sha` compare answers `behind`, fails with the new code. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
 - [ ] `--to` a sha past the feed answers the same code, naming the feed's newest commit.
+- [ ] A sha `ahead` of the newest commit whose `main...sha` compare answers `ahead` or `diverged` (a branch's commit) answers `SH0001`, saying it isn't on `main`.
+- [ ] `--to` a sha older than the feed (`behind` the first commit) answers `SH0001`, naming the feed's first commit and its date, and lists nothing.
+- [ ] The template's workflow, on an `SH3022` answer, closes the open `engine-changes` issue with a comment naming the feed's end, opens none, and fails its run. CI's `templates` job checks the step's `past_feed=true`.
 - [ ] A pin `behind` the newest and `behind` the first commit is listed as today, with the "older than the feed" limit.
 - [ ] A pin `behind` the newest and `ahead` of the first commit answers `SH0001`, saying it isn't on `main`'s first-parent line.
 - [ ] A `diverged` pin answers `SH0001`, saying it is off `main`.

@@ -90,8 +90,14 @@ is this class's second half. No ticket kept the crate lists together.
 ## Scope
 
 **In:**
-- **One list.** `site/data/api.toml` becomes the only list of the
-  crates whose API the site documents. `llms.rs`'s `api_crates` reads
+- **One list, one name.** `site/data/api.toml` becomes the only list of the
+  crates whose API the site documents. A row's `name` is the crate's
+  rustdoc name: its `[lib] name` when its `Cargo.toml` sets one, else
+  its package name with `_` for `-` (as `api.toml`'s header says, and
+  as `llms.rs`'s `api_crates` reads it today). One function maps a
+  package to that name, and the reader (`site_crates`, which today
+  matches `api::API_CRATES` by the package name alone), `llms`'s list
+  and the membership check all use it. `llms.rs`'s `api_crates` reads
   it, as `api_text::site_crates` does, instead of walking `crates/`.
   The description `llms.txt` shows stays each package's `description`
   from its `Cargo.toml`, looked up by the row's name. A row naming no
@@ -140,7 +146,9 @@ is this class's second half. No ticket kept the crate lists together.
 2. `crates/xtask/src/llms.rs`, `api_crates`: build the list from those
    rows. Each row's `lib` is its `name`. Its description is the
    `Cargo.toml` `description` of the package under `crates/*/` whose
-   name, with `_` for `-`, is the row's name, or whose `[lib] name` is.
+   rustdoc name (Scope: `[lib] name`, else the package's name with `_`
+   for `-`) is the row's name. `site_crates`' match against
+   `api::API_CRATES` goes through the same function.
    Keep the sort by `lib`.
 3. In `api_text.rs`, beside the reader, add the membership check
    ported from `site/check-build.sh`. It is called from `llms`'s `run`
@@ -175,7 +183,8 @@ is this class's second half. No ticket kept the crate lists together.
 - [ ] With the API folder absent, an `llms.txt` API link to a crate of no row is an error (a unit test of the link check).
 - [ ] `site/check-build.sh` no longer checks the rows, and nothing else does it twice.
 - [ ] A `pages.yml` run dispatched on the branch passes its `build` job. Its id is in the completion notes.
-- [ ] That run's artifact has `changes/changes.json` whose newest entry starts at `d67df23f5df39e4056d76260946cafc43f952853` and ends at the branch's head.
+- [ ] That run's artifact has `changes/changes.json` whose newest entry starts at `d67df23f5df39e4056d76260946cafc43f952853` and ends at the dispatched commit, the `GITHUB_SHA` the run wrote into `to`. That sha is in the completion notes with the run id.
+- [ ] A crate whose `[lib] name` differs from its package's name is one row under its rustdoc name, accepted by `api-text`, `llms` and the membership check alike.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -186,7 +195,9 @@ is this class's second half. No ticket kept the crate lists together.
 - Unit (`crates/xtask/src/llms/tests.rs` or `api_text`'s): the list read
   from a fixture `api.toml` plus `Cargo.toml`s; the membership check's
   three cases (a missing row, a `publish = false` crate, a row naming no
-  package); the link check failing on an API link to a crate of no row.
+  package); a crate with a `[lib] name` of its own (the fixture's
+  `shuyi-app` with `[lib] name = "shuyi_window"`, in `llms/tests.rs`)
+  read, listed and found by its rustdoc name in all three; the link check failing on an API link to a crate of no row.
 - Snapshot: `xtask__llms__tests__llms-txt.snap` changes only where the
   list does.
 
