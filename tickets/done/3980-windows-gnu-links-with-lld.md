@@ -163,9 +163,11 @@ What was done:
   ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/bin/"]`,
   and `[env] WINAPI_NO_BUNDLED_LIBRARIES = "1"`, each with why and the
   measured numbers.
-- A release `shuyi export`: `paths::lld_flags` finds the first
-  `.cargo/config.toml` in the project's folder or above whose table for
-  the target selects lld, and `remapped_flags` keeps those flags after
+- A release `shuyi export`: `paths::lld_flags` merges the target's
+  `rustflags` of every `.cargo/config.toml` in the project's folder and
+  above, as Cargo does (the farthest first, so a project's own `-fuse-ld=`
+  wins), and keeps them when the last `-fuse-ld=` is lld and the nearest
+  `linker` isn't a linker itself (`ld.lld`, `lld-link`), and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
   chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
   check of debug and edition features (`live_link::refuse`) and its native

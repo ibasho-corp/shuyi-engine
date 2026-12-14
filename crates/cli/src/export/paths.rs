@@ -114,47 +114,82 @@ fn rustup_home() -> Option<PathBuf> {
 /// configuration's `rustflags` (`-C link-arg=-fuse-ld=lld`).
 pub const LLD: &str = "-fuse-ld=lld";
 
-/// The `rustflags` of `[target.<triple>]` in the Cargo configuration
-/// `text`, if they select lld ([`LLD`]): as an array or as one string
-/// split on white space. Empty otherwise, and when `text` isn't TOML.
-pub fn lld_flags_of(text: &str, triple: &str) -> Vec<String> {
+/// The `rustflags` and the `linker` of `[target.<triple>]` in the Cargo
+/// configuration `text`: the flags as an array or as one string split on
+/// white space. Nothing when `text` isn't TOML.
+fn target_of(text: &str, triple: &str) -> (Vec<String>, Option<String>) {
     let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
-        return Vec::new();
+        return (Vec::new(), None);
     };
-    let Some(item) = doc
-        .get("target")
-        .and_then(|t| t.get(triple))
-        .and_then(|t| t.get("rustflags"))
-    else {
-        return Vec::new();
+    let Some(table) = doc.get("target").and_then(|t| t.get(triple)) else {
+        return (Vec::new(), None);
     };
-    let flags: Vec<String> = if let Some(array) = item.as_array() {
-        array
-            .iter()
+    let flags = match table.get("rustflags") {
+        Some(item) if item.is_array() => item
+            .as_array()
+            .into_iter()
+            .flatten()
             .filter_map(|v| v.as_str().map(str::to_owned))
-            .collect()
-    } else if let Some(text) = item.as_str() {
-        text.split_whitespace().map(str::to_owned).collect()
-    } else {
-        Vec::new()
+            .collect(),
+        Some(item) => item
+            .as_str()
+            .map_or_default(|text| text.split_whitespace().map(str::to_owned).collect()),
+        None => Vec::new(),
     };
-    if flags.iter().any(|flag| flag.contains(LLD)) {
+    let linker = table
+        .get("linker")
+        .and_then(|l| l.as_str())
+        .map(str::to_owned);
+    (flags, linker)
+}
+
+/// `flags` if they select lld for gcc: their last `-fuse-ld=` is
+/// [`LLD`], and `linker` (the one Cargo runs) isn't a linker itself (`ld`,
+/// `ld.lld`, `lld-link`, `rust-lld`), which refuses gcc's flags. Empty
+/// otherwise.
+fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
+    let last = flags.iter().rev().find(|flag| flag.contains("-fuse-ld="));
+    let direct = linker.is_some_and(|linker| {
+        let name = Path::new(linker)
+            .file_stem()
+            .map_or_default(|n| n.to_string_lossy().to_ascii_lowercase());
+        name.starts_with("ld") || name.starts_with("lld") || name == "rust-lld"
+    });
+    if last.is_some_and(|flag| flag.contains(LLD)) && !direct {
         flags
     } else {
         Vec::new()
     }
 }
 
-/// [`lld_flags_of`] for the project at `root`: the first
-/// `.cargo/config.toml` in `root` or a folder above it whose
-/// `[target.<triple>]` `rustflags` select lld, as Cargo would read them
-/// there. Empty when none does.
+/// The `rustflags` of `[target.<triple>]` in the Cargo configuration
+/// `text`, if they select lld ([`lld_selection`]). Empty otherwise, and
+/// when `text` isn't TOML.
+pub fn lld_flags_of(text: &str, triple: &str) -> Vec<String> {
+    let (flags, linker) = target_of(text, triple);
+    lld_selection(flags, linker.as_deref())
+}
+
+/// [`lld_flags_of`] for the project at `root`, over every
+/// `.cargo/config.toml` in `root` and the folders above it, as Cargo merges
+/// them: the target's `rustflags` joined, the farthest file's first, and
+/// the nearest file's `linker`. Empty when the merged flags don't select
+/// lld.
 pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
-    root.ancestors()
+    let texts: Vec<String> = root
+        .ancestors()
         .filter_map(|dir| std::fs::read_to_string(dir.join(".cargo").join("config.toml")).ok())
-        .map(|text| lld_flags_of(&text, triple))
-        .find(|flags| !flags.is_empty())
-        .unwrap_or_default()
+        .collect();
+    let mut flags = Vec::new();
+    let mut linker = None;
+    for text in texts.iter().rev() {
+        let (more, named) = target_of(text, triple);
+        flags.extend(more);
+        if named.is_some() {
+            linker = named;
+        }
+    }
+    lld_selection(flags, linker.as_deref())
 }
 
 /// Cargo's variable naming the linker for `triple`:
@@ -440,6 +475,39 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let engine = lld_flags(&root.join("examples/hello-grid"), "x86_64-pc-windows-gnu");
         assert!(engine.iter().any(|f| f.contains(LLD)), "{engine:?}");
+    }
+
+    #[test]
+    fn the_configurations_merge_as_cargo_merges_them() {
+        let dir = std::env::temp_dir().join(format!("shuyi-lld-merge-{}", std::process::id()));
+        let game = dir.join("game");
+        let write = |at: &Path, text: &str| {
+            std::fs::create_dir_all(at.join(".cargo")).unwrap();
+            std::fs::write(at.join(".cargo/config.toml"), text).unwrap();
+        };
+        let triple = "x86_64-pc-windows-gnu";
+        write(&dir, LLD_CONFIG);
+        // A project's own `-fuse-ld=bfd` comes after its parent's lld, and wins.
+        write(
+            &game,
+            "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\"]\n",
+        );
+        assert_eq!(lld_flags(&game, triple), Vec::<String>::new());
+        // Its other flags join the parent's, which select lld.
+        write(
+            &game,
+            "[target.x86_64-pc-windows-gnu]\nrustflags = [\"--cfg\", \"game\"]\n",
+        );
+        let merged = lld_flags(&game, triple);
+        assert_eq!(merged.first().map(String::as_str), Some("-C"));
+        assert_eq!(merged.last().map(String::as_str), Some("game"));
+        // A linker the project names that is lld itself takes no gcc flags.
+        write(
+            &game,
+            "[target.x86_64-pc-windows-gnu]\nlinker = \"C:/llvm/bin/ld.lld.exe\"\n",
+        );
+        assert_eq!(lld_flags(&game, triple), Vec::<String>::new());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
