@@ -165,7 +165,8 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   server that exits within those 10 s first ends what is still in its
   grace and waits for it (`finish_aside`, as `serve` returns, its input
   ended or its reading or writing failed, so a caller of the public
-  `serve` gets it too; the threads are the process's, as one server
+  `serve` gets it too, and as a `Server` is dropped, for a caller that
+  calls it without `serve`; the threads are the process's, as one server
   serves a process;
   `a_server_that_exits_first_ends_what_is_ending_aside`): a host that stopped answering is
   ended with what it started.
