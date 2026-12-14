@@ -1,6 +1,6 @@
 ---
 id: "3508"
-title: CI has a timeout on every job, its superseded caches pruned, and a weekly budget check
+title: CI has a timeout on every job, and a weekly budget check of its runs
 type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3508 — CI has a timeout on every job, its superseded caches pruned, and a weekly budget check
+# 3508 — CI has a timeout on every job, and a weekly budget check of its runs
 
 ## Context
 
@@ -68,6 +68,13 @@ again on PR #860: no cache of `main`'s was left at all, and every job of
 the run built cold. This ticket keeps the timeouts, the composite setup
 step, and the budget with its prune.
 
+**Split, 2026-12-14.** The cache's ceiling (`cache_bytes`), the prune of
+superseded generations, and merging caches under shared keys moved to
+3965. The retro of PRs #838–#941 measured the cache at 10.9 GB, all of it
+`main`'s, with the weekly jobs' caches evicted; 3965 has the numbers.
+This ticket keeps the timeouts, the composite setup step, and the
+weekly budget of `main`'s runs (wall time, runner minutes, jobs).
+
 The patterns to follow: `cargo xtask check-pins`
 (`crates/xtask/src/pins.rs`, ADR-0037) walks every `.github/workflows`
 folder and checks the `uses:` lines; `tools/flaky.ron` with `cargo xtask
@@ -90,11 +97,9 @@ None.
 - A `timeout-minutes` on every job of the root's workflows and of the
   template's (`templates/shuyi-default/**/.github/workflows/`), set from
   measured times.
-- `cargo xtask ci-budget`: measures a week of `main`'s CI runs and the
-  cache, and holds them to `tools/ci-budget.ron`; `cargo xtask ci-budget
-  prune` deletes `main`'s superseded cache entries.
-- `.github/workflows/ci-budget.yml`: the prune every day, the budget
-  every week.
+- `cargo xtask ci-budget`: measures a week of `main`'s CI runs and
+  holds them to `tools/ci-budget.ron`.
+- `.github/workflows/ci-budget.yml`: the budget every week.
 - An ADR for the policy; the docs map's row for the ledger; the
   `run-gates` skill's line for the new gate.
 - What changes for a game: a new game's `ci.yml` and `export.yml` get
@@ -105,8 +110,8 @@ None.
 - Skipping a job when the pull request's crates are outside its
   dependency closure. The budget shows first whether it is needed; when
   the budget fails, write that ticket then.
-- Merging two jobs' caches under one shared key. Measure first; the
-  ledger's numbers say whether it is worth it.
+- The cache's ceiling, the prune of superseded cache generations, and
+  merging two jobs' caches under one shared key: 3965.
 - Moving the tutorial's web builds out of `web-render`: 3502 does it.
 - Saving caches from the default branch only, and `check-workflows`'
   cache rules: 3923 (done). **From 3923 (done):** `check-workflows`
@@ -120,7 +125,18 @@ None.
 - Changing what any job checks, or its runner.
 - Opening a GitHub issue from the budget run: a failing budget is a red
   scheduled run, and the session that sees it writes a ticket
-  (`write-ticket`).
+  (`write-ticket`). 3968's daily check lists a scheduled workflow whose
+  last run failed.
+
+**Either order with 3965:** if 3965 is done, `crates/xtask/src/ci_budget.rs`,
+`tools/ci-budget.ron` (with `cache_bytes` and `generation_bytes`) and
+`ci-budget.yml` (its `prune` and `cache` jobs) exist: add the runs'
+ceilings to that ledger, the runs' measure to that command, and the
+weekly `budget` job to that workflow; and when the composite of *One
+Rust setup step first* replaces the rust-cache steps, carry each
+`shared-key` 3965 set into its input. If not, create the three files
+with the runs' parts only (their header comments say 3965 adds the
+cache's), and nothing else to do.
 
 **Either order with 3502:** if 3502 is done, its `web-tutorial` job gets
 its timeout in step 3 like every other job; if not, nothing to do here
@@ -142,10 +158,10 @@ have timeouts of 1 to 120 minutes: keep them (step 3's "`mutants.yml`'s
 stay"). If not, give each a `timeout-minutes: 120` so `check-workflows`
 passes, and leave their sharding to 3553, which keeps or lowers them.
 
-**Estimated size:** about 1,100 lines (code 520, tests 380, docs 200),
-since the cache rules went to 3923.
+**Estimated size:** about 950 lines (code 440, tests 330, docs 180),
+since the cache rules went to 3923 and the cache's budget to 3965.
 
-**Split:** past 1,100 lines, split off steps 6–8 (the `ci-budget`
+**Split:** past 1,000 lines, split off steps 6–8 (the `ci-budget`
 command, its ledger and the scheduled workflow) into a new ticket.
 
 **One Rust setup step first** (the redundancy sweep of 2026-11-28): `rustup show`,
@@ -199,9 +215,7 @@ the template's and runs in games, which have no such local action.
    `crates/xtask/src/ci_budget.rs` with `serde` and `ron` (as
    `flaky.rs` reads `flaky.ron`), with a header comment saying what reads
    it and how to change a ceiling (a ticket that raises one says why).
-   Its ceilings:
-   - `cache_bytes: 8_000_000_000`: 80% of GitHub's 10 GB, so eviction
-     never starts;
+   Its ceilings (the cache's are 3965's, see the clause):
    - `main_wall_minutes: 60`, the slowest successful push run of
      `ci.yml` on `main` in the week, `run_started_at` to `updated_at`;
    - `main_runner_minutes: 300`, the median of those runs' summed job
@@ -209,38 +223,26 @@ the template's and runs in games, which have no such local action.
    - `main_jobs: 60`, the most jobs that weren't skipped in one of them.
 7. **The command.** `cargo xtask ci-budget [--repo <owner/name>]`
    lists the week's successful push runs of `ci.yml` on the default
-   branch and their jobs, and the cache usage, through `gh api` (as
-   `tickets.rs` lists the game's tickets). It writes a Markdown table to
-   standard output and to `$GITHUB_STEP_SUMMARY` when that is set: each
-   measure, its ceiling, the five longest jobs, and the cache's five
-   biggest key groups. It fails past any ceiling, naming it. With no run
-   in the week it passes and says so. `cargo xtask ci-budget prune` lists
-   the default branch's caches, groups them by key less its last
-   `-<hex>` part, and deletes every entry of a group but the most
-   recently created (`gh api -X DELETE
-   repos/<repo>/actions/caches/<id>`); `--dry-run` only prints them. The
-   API calls sit behind one small function, so the logic takes JSON
-   fixtures.
+   branch and their jobs through `gh api` (as `tickets.rs` lists the
+   game's tickets). It writes a Markdown table to standard output and to
+   `$GITHUB_STEP_SUMMARY` when that is set: each measure, its ceiling,
+   and the five longest jobs. It fails past any ceiling, naming it. With
+   no run in the week it passes and says so. The API calls sit behind one
+   small function, so the logic takes JSON fixtures.
 8. **The workflow.** `.github/workflows/ci-budget.yml`, `permissions:
-   {}` at the top:
-   - job `prune`, daily (`cron: "17 4 * * *"`) and on
-     `workflow_dispatch`: `actions: write`, runs `cargo xtask ci-budget
-     prune`;
-   - job `budget`, weekly (`cron: "41 4 * * 1"`, the `if:` reading
-     `github.event.schedule`) and on `workflow_dispatch`: `actions:
-     read`, runs `cargo xtask ci-budget`;
-   - both with `GH_TOKEN: ${{ github.token }}`, a timeout, pinned actions
-     and `persist-credentials: false`, so `check-pins`,
-     `check-workflows` and zizmor pass. Run it once by
-     `workflow_dispatch` on the PR's branch with `--dry-run`, and put
-     what it printed in the completion notes.
+   {}` at the top: job `budget`, weekly (`cron: "41 4 * * 1"`, the `if:`
+   reading `github.event.schedule`) and on `workflow_dispatch`:
+   `actions: read`, runs `cargo xtask ci-budget`, with `GH_TOKEN: ${{
+   github.token }}`, a timeout, pinned actions and
+   `persist-credentials: false`, so `check-pins`, `check-workflows` and
+   zizmor pass. Run it once by `workflow_dispatch` on the PR's branch,
+   and put what it printed in the completion notes.
 9. **The ADR** (`write-adr`): CI's own budget. A timeout on every job,
-   twice its longest; the superseded caches pruned daily; the ceilings
-   and why (the 10 GB limit, concurrent jobs, the wall time
-   agents wait for, minutes free on a public repository). It names
-   ADR-0130 as a rule it sits beside, and amends nothing. It names
+   twice its longest; the runs' ceilings and why (concurrent jobs, the
+   wall time agents wait for, minutes free on a public repository). It
+   names ADR-0130 as a rule it sits beside, and amends nothing. It names
    ADR-0207 (3923's: caches saved from the default branch only) beside
-   ADR-0130.
+   ADR-0130, and 3965's ADR for the cache's budget if it exists.
 10. **The docs** (`document`): a row in `docs/README.md` for
     `tools/ci-budget.ron`, beside `tools/flaky.ron`'s; a line for
     `cargo xtask check-workflows` in the `run-gates` skill's list beside
@@ -260,12 +262,8 @@ the template's and runs in games, which have no such local action.
 - [ ] ADR-0130's test passes unchanged.
 - [ ] `cargo xtask ci-budget` fails a fixture of a week whose slowest run
       took 61 minutes and passes one whose slowest took 60; the same at
-      the edge of each other ceiling (cache 8,000,000,001 bytes against
-      8,000,000,000; median 301 runner-minutes against 300; 61 jobs
-      against 60); and passes a week with no run, saying so.
-- [ ] `ci-budget prune` on a fixture keeps the newest entry of each
-      group, deletes the older generations, and never deletes an entry of
-      another ref; two tutorial legs keyed by step are two groups.
+      the edge of each other ceiling (median 301 runner-minutes against
+      300; 61 jobs against 60); and passes a week with no run, saying so.
 - [ ] `ci-budget.yml` ran once by `workflow_dispatch`, its output in the
       notes; zizmor and `check-pins` pass it.
 - [ ] The ADR, the docs map's row and the `run-gates` line are written.
@@ -280,7 +278,7 @@ the template's and runs in games, which have no such local action.
   the repository's own workflows.
 - Unit: `ci_budget.rs`, the ledger parses; the measures from a jobs-API
   JSON fixture (skipped jobs not counted, the median of an even count);
-  each ceiling's edge; the prune's grouping, from a caches-API fixture.
+  each ceiling's edge.
 - Integration: one `workflow_dispatch` run of `ci-budget.yml`
   (step 8).
 

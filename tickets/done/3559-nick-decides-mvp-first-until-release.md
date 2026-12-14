@@ -5,10 +5,10 @@ type: decision
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: decision
-completed:
+completed: 2026-12-14
 ---
 
 # 3559 — Nick decides what sessions work on until the first release
@@ -116,14 +116,16 @@ words as below. Neither is technical.
 
 ## Acceptance criteria
 
-- [ ] `docs/decisions.md` has both answers, dated, verbatim, with the
+- [x] `docs/decisions.md` has both answers, dated, verbatim, with the
       rule each sets.
-- [ ] For 1A or 1B: `tickets/README.md`, the `work-ticket` skill and
+- [ ] ~~For 1A or 1B: `tickets/README.md`, the `work-ticket` skill and
       `docs/ROADMAP.md` say the rule, and the follow-up ticket for its
-      check exists.
-- [ ] For question 2: each chosen ticket has `milestone: MVP` and is in
-      2005's `blocked_by`.
-- [ ] `cargo xtask ticket-lint` passes.
+      check exists.~~ (not done: dropped, the answer is C, so no rule
+      changes)
+- [ ] ~~For question 2: each chosen ticket has `milestone: MVP` and is in
+      2005's `blocked_by`.~~ (not done: dropped, the answer is C, so none
+      joins)
+- [x] `cargo xtask ticket-lint` passes.
 
 ## Tests required
 
@@ -131,6 +133,22 @@ words as below. Neither is technical.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Closed from the retro of PRs #838–#941 (2026-12-14), in its ticket-only
+PR. Nick's answers, verbatim, are in `docs/decisions.md`, *2026-12-14:
+the default sound waits for the game, sessions pick as before, and
+follow-ups join the release on their own*.
+
+- **Question 1, C (as now):** the decision of 2026-11-28 (*Nick picks
+  the tickets*: "I will work on whatever I like") already answered it,
+  and Nick agreed it closes this ticket. No skill, README or roadmap
+  rule changes, and no check is written.
+- **Question 2, C (none):** 2873 and 2921 were done before the question
+  was asked. 3558 and 3464 stay `After MVP`: "they arent very mvp
+  feeling to me".
+- **Not asked in the ticket's words.** The retro put both questions to
+  Nick in chat as part of its findings, not through `ask-nick`'s
+  question form. The numbers in *Context* (11-28) were not recounted:
+  the retro of #838–#941 counted the window instead (11 of 93 PRs were
+  MVP tickets).
+
+Follow-ups: none

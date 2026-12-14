@@ -109,6 +109,12 @@ None.
   - each tool's description names every required property of its input
     schema (the optional ones are left to judgment).
 
+**Either order with 2882:** if 2882 is done, `INSTRUCTIONS` names
+`verify`'s `guide` and `patch`, and a test in
+`crates/cli/src/mcp/server/tests.rs` pins the tools it names: keep them
+while rewriting its `project` sentence; if not, nothing to do (2882 adds
+them).
+
 **Out (do not do):**
 
 - the `new` tool's description and its `questions` (3426);

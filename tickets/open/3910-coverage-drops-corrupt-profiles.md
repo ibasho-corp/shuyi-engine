@@ -36,6 +36,21 @@ Every test passed in those runs. Sightings:
 - PR runs re-run by hand for a `coverage` failure: 47249330131 (third
   attempt) and 46744289261 (second).
 
+**Seen again, 2026-12-05 to 12-14** (the retro of PRs #838–#941): 8
+failures, each log holding the warning above (read from `gh api
+repos/ibasho-corp/shuyi-engine/actions/runs/<id>/attempts/<n>/logs`):
+
+- `main`: CI runs 48989152658 (2026-12-12) and 49138905302 (2026-12-13).
+  In each, `coverage` and `ci-result` were the only failed jobs, so they
+  were 2 of the 5 red `main` runs of the window.
+- PR runs, attempt 1, each passing on a plain re-run by hand:
+  49154914838, 48854251082, 48738083687, 47457909805, 47507048999; and
+  49174868937's attempt 2.
+
+Other `coverage` failures of the window were not this: 49145139646
+failed in `Set up Linux` (the apt source 3952 fixed), and 48738866202 on
+a failed test (`export::launcher::tests::run::with_a_desktop_the_same_words_show_in_zenity`).
+
 Along with it, `coverage`'s `SonarCloud scan` step failed on an outage
 of SonarCloud's API in CI run 46180238562 (2026-11-28: `sonar-scanner …
 failed with exit code 3`), and `ci-result` failed with it.
@@ -56,6 +71,15 @@ so the guard outlives the PR.
 change `tickets/`. Also, a `Job("coverage")` cell (`crates/xtask/src/flaky.rs:93`)
 would re-run any `coverage` failure, a real one too, and the ledger has
 no cell for a line in a log. This ticket removes the cause instead.
+(3958 adds a `Log` cell and a `coverage` entry until this lands: the
+3958 clause.)
+
+**Either order with 3958:** if 3958 is done, `tools/flaky.ron` has a
+`Log(job: "coverage", text: "invalid instrumentation profile data")`
+entry naming this ticket: remove it in this PR (the ticket lint fails it
+once this ticket is done), and keep the `Log` cell kind, which other
+entries may use. If not, nothing to do (3958 then adds no `coverage`
+entry).
 
 **Either order with 3909:** if 3909 is done, the scan is in the `sonar`
 job. Put its `continue-on-error` and its warning step there. If not, put
@@ -93,7 +117,7 @@ None.
 - The job graph (`coverage` and `web-render`): 3909.
 - The weekly mutation run, `eval`'s filter, the summary file and
   `crash --symbols`: 3553.
-- A `tools/flaky.ron` cell for log lines.
+- A `tools/flaky.ron` cell for log lines: 3958.
 
 ## Implementation steps
 
