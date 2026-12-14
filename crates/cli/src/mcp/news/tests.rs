@@ -285,8 +285,10 @@ fn a_moved_session_is_named_with_what_was_expected() {
 
 #[test]
 fn a_change_no_frame_counts_moves_the_session_on_either_side() {
-    let mut expect = Expect::default();
-    expect.frame = Some(3);
+    let mut expect = Expect {
+        frame: Some(3),
+        ..Expect::default()
+    };
     // Not expected: only the frame is checked, and a risen count is named.
     assert_eq!(moved(Some(&expect), 3, 2), Ok(()));
     let (_, error) = moved(Some(&expect), 4, 2).unwrap_err();
