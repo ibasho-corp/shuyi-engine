@@ -181,6 +181,19 @@ fn name_look_features_and_size_change_where_they_are() {
 }
 
 #[test]
+fn an_emptied_features_map_keeps_its_comment() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    // The sign.\n    (0, 0): Sign(\"Hi\"),\n  },\n)\n---\n.\n";
+    let mut map: Map = super::parse_map(source).unwrap();
+    map.features.clear();
+    let out = text_format().write_back(source, &map).unwrap();
+    assert_eq!(
+        out,
+        "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    // The sign.\n  },\n)\n---\n.\n"
+    );
+    assert_eq!(super::parse_map(&out), Ok(map));
+}
+
+#[test]
 fn a_last_row_with_no_line_end_keeps_none() {
     let source =
         "(\n  name: \"T\",\n  legend: { '.': \"plain\", 'T': \"forest\" },\n)\n---\n..\n..";

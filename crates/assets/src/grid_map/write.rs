@@ -220,7 +220,7 @@ fn only_spaces_in(text: &str, name: &str) -> bool {
     root.field(name)
         .and_then(ron_text::Node::container)
         .and_then(|c| text.get(c.open() + 1..c.close()))
-        .is_some_and(|inside| !inside.is_empty() && inside.bytes().all(|b| b == b' '))
+        .is_some_and(|inside| inside.bytes().all(|b| b == b' '))
 }
 
 /// The tile rows `tiles` (the separator line, the rows and the lines after
