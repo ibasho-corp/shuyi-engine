@@ -218,6 +218,8 @@ the tool contract (each also with --json; a wrong argument prints its usage):
                                      change the stage until each named bot is in its band:
                                      the changes, before and after; --apply writes it
   import <file> [--print]            read a file through the format registry
+  patch <file> [--ops JSON] [--base <hash>] [--dry-run]
+                                     edit a data file by RFC 6902 ops, on its hash, with its undo
   bake [--target <id>] [--out <file>]
                                      bake the game's sources into one pack: sizes and times
   export <windows | linux | macos | web | playdate> [--out <dir>] [--release] [--run]
@@ -352,13 +354,29 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
         if name == "check-skills" {
             return check_skills(&here, rest, command);
         }
-        if name == "import" && project.is_err() {
+        // A project file that doesn't load isn't "no project": `patch`
+        // would write the working folder's file of the same name, or a
+        // project's above it, instead.
+        if name == "patch"
+            && let Some((code, e)) = patch_refusal(&here, &project)
+        {
+            return contract::cli::setup_failed(name, rest, code, &e);
+        }
+        if (name == "import" || name == "patch") && project.is_err() {
             let (json, rest) = contract::cli::split_json(rest);
             let importers = game.map_or_else(contract::import::Importers::standard, |game| {
                 game.importers()
             });
             let limit = "no project here: only the engine's standard kinds were tried";
-            return contract::cli::import(json, &rest, &importers, &here, Some(limit), "shuyi");
+            return contract::cli::with_kinds(
+                name,
+                json,
+                &rest,
+                &importers,
+                &here,
+                Some(limit),
+                "shuyi",
+            );
         }
     }
     match project {
@@ -374,6 +392,20 @@ pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools
             }
             exit
         }
+    }
+}
+
+/// Why `patch` from `start`, whose project lookup gave `project`, is
+/// refused: a project file there that doesn't load, or a `shuyi.ron` the
+/// lookup passed over ([`Project::passed_over`]). Either would make
+/// another folder the root it writes in.
+pub(crate) fn patch_refusal(
+    start: &Path,
+    project: &Result<Project, (contract::codes::Code, String)>,
+) -> Option<(contract::codes::Code, String)> {
+    match project {
+        Err((code, e)) if *code != contract::codes::NO_PROJECT => Some((*code, e.clone())),
+        _ => Project::passed_over(start, project.as_ref().ok().map(|p| p.root.as_path())),
     }
 }
 
@@ -416,6 +448,26 @@ fn preview_worker(project: &Project, args: &[String], game: Option<&dyn GameTool
 /// reads the project file alone.
 fn in_tools(project: &Project, name: &str, args: &[String]) -> bool {
     project.config.game.is_some() && !(name == "export" && args.iter().any(|arg| arg == "--plan"))
+}
+
+/// `import` or `patch` (`name`) with `args` on `project`, which names no
+/// game tool program: with the engine's standard kinds, and a limit that
+/// says so.
+fn with_standard_kinds(project: &Project, name: &str, args: &[String]) -> u8 {
+    let (json, rest) = contract::cli::split_json(args);
+    let limit = format!(
+        "{} names no game tool program: only the engine's standard kinds were tried",
+        project::FILE
+    );
+    contract::cli::with_kinds(
+        name,
+        json,
+        &rest,
+        &contract::import::Importers::standard(),
+        &project.root,
+        Some(&limit),
+        project.config.command(),
+    )
 }
 
 /// Runs the command `args` on `project`, with the game's tools if they are
@@ -467,20 +519,8 @@ pub fn run(project: &Project, args: &[String], game: Option<&dyn GameTools>) -> 
     if contract::cli::runs_the_game(name) {
         return match game {
             Some(game) => contract::cli::with_game(project, name, args, game),
-            None if name == "import" && project.config.game.is_none() => {
-                let (json, rest) = contract::cli::split_json(args);
-                let limit = format!(
-                    "{} names no game tool program: only the engine's standard kinds were tried",
-                    project::FILE
-                );
-                contract::cli::import(
-                    json,
-                    &rest,
-                    &contract::import::Importers::standard(),
-                    &project.root,
-                    Some(&limit),
-                    command,
-                )
+            None if (name == "import" || name == "patch") && project.config.game.is_none() => {
+                with_standard_kinds(project, name, args)
             }
             None if project.config.game.is_none() => contract::cli::no_game(name, args),
             None => game::run_in_game_program(project, name, args),

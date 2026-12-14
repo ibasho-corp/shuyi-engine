@@ -1385,6 +1385,11 @@ impl<'a> Server<'a> {
         answer: Value,
         png: Option<String>,
     ) -> Value {
+        // A patch that wrote its file is answered as it is: sent again, it
+        // would edit the file twice, or find it stale and lose its undo.
+        if op == Op::Patch && answer["result"]["written"] == true {
+            return response(id, &tool_result(&answer, png));
+        }
         let Some(workspace) = self.restart_to(op, root, &answer) else {
             return response(id, &tool_result(&answer, png));
         };
@@ -1595,6 +1600,30 @@ impl<'a> Server<'a> {
             return answered(failed(op, codes::WRONG_ARGUMENTS, error));
         }
         let project = self.project(folder.as_deref());
+        // A write never falls back to the session's folder from a project
+        // named and not found: it could write a file of the same name there.
+        // `absolute` names the session's folder when the call names none:
+        // that one still patches from the folder outside a project.
+        let named = folder
+            .as_deref()
+            .is_some_and(|folder| Path::new(folder) != self.folder());
+        // Nor from a project file that is there and doesn't load, or that
+        // the lookup passed over.
+        if op == Op::Patch {
+            // From the session's folder, as `project` reads it.
+            let start = folder
+                .as_deref()
+                .map_or_else(|| self.folder().to_path_buf(), |f| self.folder().join(f));
+            // A `shuyi.ron` the lookup passed over first: a project named
+            // there is one that doesn't read, not one that isn't there.
+            let refused = crate::patch_refusal(&start, &project).or_else(|| match &project {
+                Err((code, error)) if named => Some((*code, error.clone())),
+                _ => None,
+            });
+            if let Some((code, error)) = refused {
+                return answered(failed(op, code, error));
+            }
+        }
         let runs_in_game = crate::contract::cli::runs_the_game(op.name())
             && project
                 .as_ref()

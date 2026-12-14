@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "What an operation answers.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "The problem code of its error (`SH1002`), or of its failure when\nit ran and failed on the setup (`doctor`); `shuyi explain <code>`\nprints its page.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "description": "The contract's version ([`VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "error": {
+      "description": "Why it could not run, if it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "help": {
+      "description": "How to fix it, with the code.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "What it could not determine, in plain words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ok": {
+      "description": "Whether it passed: nothing found by a check, runs that agree, a\ngame made, a toolchain complete. False too when it could not run.",
+      "type": "boolean"
+    },
+    "op": {
+      "description": "The operation.",
+      "type": "string",
+      "const": "patch"
+    },
+    "result": {
+      "description": "What it found or made; absent when it could not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/PatchOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "op",
+    "ok",
+    "limits"
+  ],
+  "$defs": {
+    "PatchOp": {
+      "description": "One op of a patch, an RFC 6902 object: `path` and `from` are JSON\nPointers into the file's RON tree (`/hero/x`), `value` is RON text\n(`\"3\"`, `\"\\\"Ana\\\"\"`).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Where from, for `move`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "op": {
+          "description": "What it does.",
+          "type": "string",
+          "enum": [
+            "add",
+            "remove",
+            "replace",
+            "move"
+          ]
+        },
+        "path": {
+          "description": "Where.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value, for `replace` and `add`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "path"
+      ]
+    },
+    "PatchOutput": {
+      "description": "What `patch` did.",
+      "type": "object",
+      "properties": {
+        "base": {
+          "description": "The hash of its bytes before.",
+          "type": "string"
+        },
+        "changed": {
+          "description": "Whether the ops changed its bytes.",
+          "type": "boolean"
+        },
+        "errors": {
+          "description": "When a kind that read it doesn't read the new text: its errors, each\nwith its line. Nothing was written.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Problem"
+          }
+        },
+        "file": {
+          "description": "The file.",
+          "type": "string"
+        },
+        "hash": {
+          "description": "The hash of its bytes after (as they would be, after a dry run or a\nrefusal).",
+          "type": "string"
+        },
+        "inverse": {
+          "description": "The ops that undo these, in the order to apply them: a patch of its\nown, with `base` set to `hash`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PatchOp"
+          }
+        },
+        "kinds": {
+          "description": "Each kind that read it (`palette`); none for a file only checked to\nbe RON.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "text": {
+          "description": "The new text, with `print` or `dry_run`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "written": {
+          "description": "Whether it was written: changed, checked, and not a dry run.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "base",
+        "hash",
+        "changed",
+        "written",
+        "kinds",
+        "inverse",
+        "errors"
+      ]
+    },
+    "Problem": {
+      "description": "A problem in a file: what a validator found, with where.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Its problem code (`SH2001`), if its class has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "column": {
+          "description": "Its 1-based column, if known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "file": {
+          "description": "The file, as the game shows it (`files/stage.map`).",
+          "type": "string"
+        },
+        "help": {
+          "description": "How to fix it, with the code.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "Its 1-based line, if known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "description": "What is wrong.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "message"
+      ]
+    }
+  }
+}

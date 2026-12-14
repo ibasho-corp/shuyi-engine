@@ -33,7 +33,7 @@ use crate::contract::run::{self, RunInput};
 use crate::contract::session::{Session, SessionInput, SessionPlayed, from_record, measured_start};
 use crate::contract::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, playtest, replay, sfx, verify,
+    export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
 };
 use crate::frame_png::{Capture, Image, MAX_SCALE, Shot, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};
@@ -108,6 +108,14 @@ pub fn answered<I: DeserializeOwned, T: Serialize>(
     match read(input) {
         Ok(input) => to_json(&f(input)),
         Err(e) => failed(op, codes::WRONG_ARGUMENTS, e),
+    }
+}
+
+/// `answer` with `limit` added to its limits, if there is one.
+fn limited<T>(answer: Answer<T>, limit: Option<&str>) -> Answer<T> {
+    match limit {
+        Some(limit) => answer.limited(limit),
+        None => answer,
     }
 }
 
@@ -187,30 +195,7 @@ pub fn one_off(
                 (Some(_), Err((code, error))) => failed(op, *code, error.clone()),
             }
         }
-        Op::Import => {
-            let (importers, limit) = match (game, project) {
-                (Some(game), _) => (game.importers(), None),
-                (None, Ok(_)) => (
-                    Importers::standard(),
-                    Some(format!(
-                        "{FILE} names no game tool program: only the engine's standard kinds \
-                         were tried"
-                    )),
-                ),
-                (None, Err(_)) => (
-                    Importers::standard(),
-                    Some("no project here: only the engine's standard kinds were tried".to_owned()),
-                ),
-            };
-            let root = project.as_ref().map_or(cwd, |p| p.root.as_path());
-            answered(op, input, |i| {
-                let answer = import::import(&importers, root, &i);
-                match &limit {
-                    Some(limit) => answer.limited(limit),
-                    None => answer,
-                }
-            })
-        }
+        Op::Import | Op::Patch => with_kinds(op, input, cwd, project, game),
         Op::Export => match project {
             Ok(p) if input.get("plan") == Some(&Value::Bool(true)) => {
                 answered(op, input, |i| export::plan(p, &i))
@@ -252,6 +237,41 @@ pub fn one_off(
                 format!("{} is a session tool, not an operation", op.name()),
             )
         }
+    }
+}
+
+/// `import`'s or `patch`'s (`op`) answer to `input`: with the game's
+/// kinds where its tools are at hand, else the engine's standard ones, and
+/// a limit that says so; from the project's root, or `cwd` outside one.
+fn with_kinds(
+    op: Op,
+    input: Value,
+    cwd: &Path,
+    project: &Result<Project, (Code, String)>,
+    game: Option<&dyn GameTools>,
+) -> Value {
+    let (importers, limit) = match (game, project) {
+        (Some(game), _) => (game.importers(), None),
+        (None, Ok(_)) => (
+            Importers::standard(),
+            Some(format!(
+                "{FILE} names no game tool program: only the engine's standard kinds were tried"
+            )),
+        ),
+        (None, Err(_)) => (
+            Importers::standard(),
+            Some("no project here: only the engine's standard kinds were tried".to_owned()),
+        ),
+    };
+    let root = project.as_ref().map_or(cwd, |p| p.root.as_path());
+    if op == Op::Patch {
+        answered(op, input, |i| {
+            limited(patch::patch(&importers, root, &i), limit.as_deref())
+        })
+    } else {
+        answered(op, input, |i| {
+            limited(import::import(&importers, root, &i), limit.as_deref())
+        })
     }
 }
 

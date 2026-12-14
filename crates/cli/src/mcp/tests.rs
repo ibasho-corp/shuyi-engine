@@ -72,6 +72,7 @@ fn the_tools_that_run_the_game_or_read_its_files_take_a_project() {
             "playtest",
             "autobalance",
             "import",
+            "patch",
             "bake",
             "export"
         ]
@@ -295,7 +296,7 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
     ] {
         assert!(hint(reads, "readOnlyHint"), "{reads}");
     }
-    for loses in ["reset", "export", "start", "autobalance", "stop"] {
+    for loses in ["reset", "export", "start", "autobalance", "stop", "patch"] {
         assert!(hint(loses, "destructiveHint"), "{loses}");
     }
     for writes in ["new", "add", "bake", "attach", "step"] {
@@ -315,6 +316,14 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
     assert_eq!(open, [(Op::Changes, false)]);
     let step = tools().into_iter().find(|t| t["name"] == "step").unwrap();
     assert_eq!(step["annotations"]["title"], "Play the session's game on");
+    // A listed schema's top keeps no dialect and no Rust type's name.
+    for schema in [&step["inputSchema"], &step["outputSchema"]] {
+        assert!(
+            schema["$schema"].is_null() && schema["title"].is_null(),
+            "{schema}"
+        );
+        assert_eq!(schema["type"], "object");
+    }
     // `frame_png` reads, and says when it plays the game on.
     assert!(description(Op::FramePng, true).contains("with `every` it plays the game on"));
 }
@@ -322,6 +331,7 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
 #[test]
 fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_below_the_top() {
     let mut schema = json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "Top", "description": "Kept at the top.", "type": "object",
         "required": ["description", "title", "kind"],
         "properties": {
@@ -348,7 +358,7 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_bel
     assert_eq!(
         schema,
         json!({
-            "title": "Top", "description": "Kept at the top.", "type": "object",
+            "description": "Kept at the top.", "type": "object",
             "required": ["description", "title", "kind"],
             "properties": {
                 "description": { "type": "string" },

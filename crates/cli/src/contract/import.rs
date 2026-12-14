@@ -337,6 +337,63 @@ fn folder_bundle(dir: &Path, max_files: usize, max_bytes: usize) -> Result<Bundl
     Ok(Bundle::new(vec![layer]))
 }
 
+/// A file as the kinds read it: its name, as the game shows it, and the
+/// files of its folder, for the files it names.
+pub(crate) struct FileCx {
+    /// The file's own name, which a format's extension is matched on.
+    name: String,
+    file: AssetPath,
+    bundle: Option<Bundle>,
+}
+
+impl FileCx {
+    /// The file at `path`, shown as `shown`; why the files of its folder
+    /// weren't read goes to `limits`.
+    pub(crate) fn new(path: &Path, shown: &str, limits: &mut Vec<String>) -> Self {
+        let name = path
+            .file_name()
+            .map_or_default(|n| n.to_string_lossy().into_owned());
+        let folder = path
+            .parent()
+            .map(|dir| folder_bundle(dir, MAX_FOLDER_FILES, MAX_FOLDER_BYTES));
+        let bundle = match folder {
+            Some(Ok(bundle)) => Some(bundle),
+            Some(Err(why)) => {
+                limits.push(format!("the files it names were not read: {why}"));
+                None
+            }
+            None => None,
+        };
+        let file = AssetPath::new(name.clone()).shown_as(shown.to_owned());
+        Self { name, file, bundle }
+    }
+
+    fn cx(&self) -> DecodeCx<'_> {
+        self.bundle
+            .as_ref()
+            .map_or_else(DecodeCx::new, DecodeCx::in_bundle)
+    }
+}
+
+impl Importers {
+    /// Each kind's read of `bytes` as `file`: its name, and why it doesn't
+    /// read them if it doesn't.
+    pub(crate) fn read_each(
+        &self,
+        file: &FileCx,
+        bytes: &[u8],
+    ) -> Vec<(&'static str, Result<(), Vec<ContentError>>)> {
+        let cx = file.cx();
+        self.kinds
+            .iter()
+            .map(|kind| {
+                let read = kind.read(&self.formats, &file.file, bytes, &cx, false);
+                (kind.name(), read.map(drop))
+            })
+            .collect()
+    }
+}
+
 /// `import`: `input`'s file, under `root`, read by `importers`.
 pub fn import(importers: &Importers, root: &Path, input: &ImportInput) -> Answer<ImportOutput> {
     let path = root.join(&input.file);
@@ -362,31 +419,15 @@ pub fn import(importers: &Importers, root: &Path, input: &ImportInput) -> Answer
         );
     }
     let mut limits = Vec::new();
-    let name = path
-        .file_name()
-        .map_or_default(|n| n.to_string_lossy().into_owned());
-    let folder = path
-        .parent()
-        .map(|dir| folder_bundle(dir, MAX_FOLDER_FILES, MAX_FOLDER_BYTES));
-    let bundle = match folder {
-        Some(Ok(bundle)) => Some(bundle),
-        Some(Err(why)) => {
-            limits.push(format!("the files it names were not read: {why}"));
-            None
-        }
-        None => None,
-    };
-    let cx = bundle
-        .as_ref()
-        .map_or_else(DecodeCx::new, DecodeCx::in_bundle);
-    let file = AssetPath::new(name.clone()).shown_as(input.file.clone());
+    let file = FileCx::new(&path, &input.file, &mut limits);
+    let cx = file.cx();
     let mut read_as = Vec::new();
     let mut errors = Vec::new();
     let mut claimed = false;
     for kind in kinds {
-        let claims = kind.claims(&importers.formats, &name);
+        let claims = kind.claims(&importers.formats, &file.name);
         claimed |= claims;
-        match kind.read(&importers.formats, &file, &bytes, &cx, input.print) {
+        match kind.read(&importers.formats, &file.file, &bytes, &cx, input.print) {
             Ok((summary, text, ours)) => {
                 if !ours {
                     limits.push(format!(

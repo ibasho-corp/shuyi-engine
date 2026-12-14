@@ -19,7 +19,7 @@ use serde::Serialize;
 use super::codes::{self, Code};
 use super::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, playtest, replay, run, schemas, sfx, verify,
+    export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx, verify,
 };
 use crate::game::GameTools;
 use crate::project::Project;
@@ -351,6 +351,7 @@ pub fn runs_the_game(name: &str) -> bool {
             | "playtest"
             | "autobalance"
             | "import"
+            | "patch"
             | "bake"
             | "export"
     )
@@ -451,6 +452,7 @@ pub fn with_game(project: &Project, name: &str, args: &[String], game: &dyn Game
                 &autobalance::usage(command, options),
             ),
         },
+        "patch" => patch(json, &args, &game.importers(), &project.root, None, command),
         _ => import(json, &args, &game.importers(), &project.root, None, command),
     }
 }
@@ -499,6 +501,48 @@ pub fn import(
             print(json, &answer, import::text)
         }
         Err(e) => wrong(json, Op::Import, &e, &import::usage(command)),
+    }
+}
+
+/// `patch` with `args` (no `--json`) checked by `importers`, from `root`,
+/// with `limit` added to its answer if it is given.
+pub fn patch(
+    json: bool,
+    args: &[String],
+    importers: &import::Importers,
+    root: &Path,
+    limit: Option<&str>,
+    command: &str,
+) -> u8 {
+    match patch::parse_args(args, root) {
+        Ok(input) => {
+            let mut answer = patch::patch(importers, root, &input);
+            if let Some(limit) = limit {
+                answer = answer.limited(limit);
+            }
+            print(json, &answer, patch::text)
+        }
+        Err(e) => wrong(json, Op::Patch, &e, &patch::usage(command)),
+    }
+}
+
+/// `import` or `patch` (`name`) with `args` (no `--json`) by `importers`,
+/// from `root`, with `limit` added to its answer if it is given: the two
+/// ops that read files with the engine's standard kinds when there is no
+/// game tool program.
+pub fn with_kinds(
+    name: &str,
+    json: bool,
+    args: &[String],
+    importers: &import::Importers,
+    root: &Path,
+    limit: Option<&str>,
+    command: &str,
+) -> u8 {
+    if name == "patch" {
+        patch(json, args, importers, root, limit, command)
+    } else {
+        import(json, args, importers, root, limit, command)
     }
 }
 
@@ -601,6 +645,7 @@ mod tests {
             "playtest",
             "autobalance",
             "import",
+            "patch",
             "bake",
             "export",
         ] {
@@ -683,6 +728,20 @@ mod tests {
         assert_eq!(code(&["autobalance", "--quick", "0", "--json"]), 2);
         assert_eq!(code(&["import", "a.ron"]), 1);
         assert_eq!(code(&["import"]), 2);
+        // No ops answer the hash; no file there; a file not RON; a path
+        // outside the project.
+        assert_eq!(code(&["patch", "a.ron"]), 0);
+        assert_eq!(code(&["patch", "none.ron"]), 1);
+        assert_eq!(
+            code(&[
+                "patch",
+                "a.ron",
+                "--ops",
+                r#"[{"op":"remove","path":"/x"}]"#
+            ]),
+            1
+        );
+        assert_eq!(code(&["patch", "../a.ron", "--json"]), 2);
         // A scene that isn't there fails the op, not its arguments.
         let mut none = FakeSession::on("title", "");
         none.scene = Err("no stage".into());
@@ -851,7 +910,7 @@ mod tests {
             without_project("schema", &args(&["--out", "s"]), &dir, "shuyi"),
             Some(0)
         );
-        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 64);
+        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 66);
         // A file where the folder should be.
         fs::write(dir.join("f"), "").unwrap();
         assert_eq!(
