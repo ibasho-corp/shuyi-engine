@@ -59,11 +59,18 @@ pub fn tokens(command: &str) -> Vec<Token> {
                     }
                 }
             }
-            '\\' => {
-                in_word = true;
-                match chars.next() {
-                    Some('\n') | None => {}
-                    Some(next) => word.push(next),
+            // A backslash before a newline joins the lines and adds nothing.
+            '\\' => match chars.next() {
+                Some('\n') | None => {}
+                Some(next) => {
+                    in_word = true;
+                    word.push(next);
+                }
+            },
+            // A `#` that starts a word opens a comment, to the line's end.
+            '#' if !in_word => {
+                while chars.peek().is_some_and(|q| *q != '\n') {
+                    chars.next();
                 }
             }
             '<' | '>' => {
@@ -73,10 +80,13 @@ pub fn tokens(command: &str) -> Vec<Token> {
                     in_word = false;
                 }
                 end_word(&mut out, &mut word, &mut in_word);
-                let heredoc = c == '<' && chars.peek() == Some(&'<');
-                while matches!(chars.peek(), Some('<' | '>' | '-')) {
+                let mut operator = c.to_string();
+                while let Some(&next) = chars.peek().filter(|q| matches!(q, '<' | '>' | '-')) {
+                    operator.push(next);
                     chars.next();
                 }
+                // `<<` and `<<-` open a here-document; `<<<` takes one word.
+                let heredoc = matches!(operator.as_str(), "<<" | "<<-");
                 let dup = chars.peek() == Some(&'&');
                 if dup {
                     chars.next();

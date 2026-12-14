@@ -99,9 +99,11 @@ None.
   limit a session's size any more (`grep -rn "finishes well"`).
 - **Once per threshold.** `pr_step` tells a commit from a push or `gh pr
   create`. A command with both counts as a push. On a commit the hook
-  also counts `HEAD` (`counted_at_head`: the merge base to `HEAD`,
-  without the working tree) and answers only when `crosses_a_threshold`
-  from that count to the count of the tree the commit records: the
+  also judges `HEAD` (`Tree::Head`: the merge base to `HEAD`, without
+  the working tree) and answers only when the warning is new: `HEAD` had
+  none (which also covers a `Size:` line the commit makes stale), or
+  `crosses_a_threshold` from its count to the count of the tree the
+  commit records: the
   index, or the working tree when the command stages first (`git add`,
   `git commit -a`) or names paths (`--`, `--only`, `--include`, a
   pathspec). `pr_size/command.rs` splits the command as a shell does

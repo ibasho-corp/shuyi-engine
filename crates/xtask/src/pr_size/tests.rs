@@ -396,6 +396,29 @@ fn a_command_splits_as_a_shell_splits_it() {
         words("cat <<EOF > out\nbody -- here\nEOF\nls"),
         ["cat", ">", "EOF", ">", "out", ";", "ls"]
     );
+    assert_eq!(words("git commit \\\n  -m x"), ["git", "commit", "-m", "x"]);
+    assert_eq!(
+        words("git commit -m x # big.rs\ngit push a#b '#c' \\#d"),
+        [
+            "git", "commit", "-m", "x", ";", "git", "push", "a#b", "#c", "#d"
+        ]
+    );
+    assert_eq!(
+        words("git commit -F - <<< 'message'\ngit push"),
+        [
+            "git", "commit", "-F", "-", ">", "message", ";", "git", "push"
+        ]
+    );
+    assert_eq!(
+        pr_step("git commit -F - <<< 'message'\ngit push"),
+        Some(PrStep::PushOrPr)
+    );
+    for command in ["git commit \\\n  -m x", "git commit -m x # big.rs"] {
+        let step = Some(PrStep::Commit {
+            beyond_the_index: false,
+        });
+        assert_eq!(pr_step(command), step, "{command}");
+    }
 }
 
 #[test]
@@ -578,5 +601,15 @@ fn a_real_diff_is_measured_and_judged() {
         hook_answer(&hook_in("git push"), Path::new("."), Some("trunk")),
         ""
     );
+    // Past the limit with no threshold to cross, a commit that makes the
+    // `Size:` line stale is still told: `HEAD` had no warning.
+    write("more.rs", &"line\n".repeat(300));
+    run_git(&["add", "more.rs"]);
+    let stale = hook_answer(
+        &hook_in("git commit -m more"),
+        Path::new("."),
+        Some("trunk"),
+    );
+    assert!(stale.contains("`Size:` line says 1,560"), "{stale}");
     std::fs::remove_dir_all(&root).unwrap();
 }

@@ -495,11 +495,6 @@ pub fn files_of(
     Ok((files, from.chars().take(10).collect()))
 }
 
-/// The counted lines `HEAD` already holds: a commit's count before it.
-pub fn counted_at_head(repo_root: &Path, base: &str) -> Result<usize, String> {
-    Ok(Size::of(files_of(repo_root, base, Tree::Head)?.0).counted())
-}
-
 /// Whether going from `before` counted lines to `after` crosses [`WARN`] or
 /// [`LIMIT`], upward.
 pub fn crosses_a_threshold(before: usize, after: usize) -> bool {
@@ -681,11 +676,12 @@ fn unmeasured(error: &str) -> String {
 /// hook process itself runs in the main checkout, not the worktree).
 /// `fallback` is measured when the input names no directory. A commit is
 /// judged on the tree it will record (the index, or the working tree when
-/// it stages first or names paths), and answered only when that takes the
-/// count across
-/// [`WARN`] or [`LIMIT`] from the count at `HEAD`; a push or a new PR is
-/// judged on the working tree whenever there is a warning. A failed
-/// measurement answers so in one line. The command always runs.
+/// it stages first or names paths), and answered only when its warning is
+/// new: the commit takes the count across [`WARN`] or [`LIMIT`] from the
+/// count at `HEAD`, or `HEAD` had no warning (a `Size:` line the commit
+/// makes stale). A push or a new PR is judged on the working tree whenever
+/// there is a warning. A failed measurement answers so in one line. The
+/// command always runs.
 pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
     let input = hook_input(stdin);
     // No command (a person running `--hook` by hand) answers as a push.
@@ -723,10 +719,12 @@ pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
         return String::new();
     }
     if matches!(step, PrStep::Commit { .. }) {
-        match counted_at_head(&root, &base) {
-            Ok(before) if !crosses_a_threshold(before, outcome.counted) => return String::new(),
-            Ok(_) => {}
-            Err(e) => return unmeasured(&e),
+        let head = run_on(&root, &options, Tree::Head);
+        if !head.errors.is_empty() {
+            return unmeasured(&head.errors.join("; "));
+        }
+        if !head.warnings.is_empty() && !crosses_a_threshold(head.counted, outcome.counted) {
+            return String::new();
         }
     }
     hook_json(&outcome.warnings.join("\n")) + "\n"
