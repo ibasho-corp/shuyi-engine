@@ -398,6 +398,7 @@ pub(crate) fn merge(
             Replayed::ButtonDown(button) => {
                 if let Some(button) = Button::of(button) {
                     seen.presses.push(button);
+                    seen.last_ups.retain(|&(b, _)| b != button);
                     if let Some(frame) = &mut frame {
                         frame.press(button, &mut out);
                     }
@@ -406,9 +407,12 @@ pub(crate) fn merge(
             Replayed::ButtonUp(button) => {
                 if let Some(button) = Button::of(button) {
                     seen.releases.push(button);
+                    let at = out.len();
                     if let Some(frame) = &mut frame {
                         frame.release(button, &mut out);
                     }
+                    seen.last_ups.retain(|&(b, _)| b != button);
+                    seen.last_ups.push((button, (out.len() > at).then_some(at)));
                 }
             }
             Replayed::FocusLost => {
@@ -439,8 +443,27 @@ pub(crate) fn merge(
         .collect();
     released.extend(silent);
     out.extend(from_sets(released, unreplayed(&keys.pressed), down));
+    // A button the replay let go last, but that the sets say went down and
+    // is down at the end, came back down with no event of its own:
+    // macroquad restores it so as the mouse comes back into the window with
+    // it held (X11), after queuing a release. The release sent is taken
+    // back and its press stays held; one not sent is pressed from the sets.
+    let mut restored: Vec<(Button, Option<usize>)> = (seen.last_ups.iter().copied())
+        .filter(|&(button, _)| reading.has_down(button) && reading.has_pressed(button))
+        .collect();
+    restored.sort_by_key(|&(_, at)| core::cmp::Reverse(at));
+    let mut repress = Vec::new();
+    for (button, at) in restored {
+        match (at, &mut frame) {
+            (Some(at), Some(frame)) => {
+                out.remove(at);
+                frame.hold_again(button);
+            }
+            _ => repress.push(button),
+        }
+    }
     if let Some(mut frame) = frame {
-        frame.buttons(&seen.left_out_of(reading), &mut out);
+        frame.buttons(&seen.left_out_of(reading, &repress), &mut out);
         frame.end(reading, &mut out);
     }
     out
@@ -453,13 +476,18 @@ struct Seen {
     key_ups: Vec<KeyCode>,
     presses: Vec<Button>,
     releases: Vec<Button>,
+    /// The buttons whose last replayed event was a release, with where in
+    /// the frame's events its release went, if one was sent.
+    last_ups: Vec<(Button, Option<usize>)>,
 }
 
 impl Seen {
     /// `reading` without the presses and releases replayed: what is left
     /// for [`PointerFrame::buttons`](crate::pointer::PointerFrame::buttons) is what only the sets know, and
     /// whether each button is down at the end.
-    fn left_out_of(&self, reading: &Reading) -> Reading {
+    /// A button in `repress` came back down with no event, and is pressed
+    /// from the sets.
+    fn left_out_of(&self, reading: &Reading, repress: &[Button]) -> Reading {
         let mask = |buttons: &[Button]| {
             buttons.iter().fold(0, |mask, &button| match button {
                 Button::Other(bit) => mask | bit,
@@ -467,9 +495,10 @@ impl Seen {
             })
         };
         Reading {
-            pressed: reading.pressed && !self.presses.contains(&Button::Primary),
+            pressed: reading.pressed
+                && (!self.presses.contains(&Button::Primary) || repress.contains(&Button::Primary)),
             released: reading.released && !self.releases.contains(&Button::Primary),
-            other_pressed: reading.other_pressed & !mask(&self.presses),
+            other_pressed: reading.other_pressed & (!mask(&self.presses) | mask(repress)),
             other_released: reading.other_released & !mask(&self.releases),
             ..*reading
         }

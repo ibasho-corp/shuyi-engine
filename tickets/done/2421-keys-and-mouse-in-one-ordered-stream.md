@@ -138,8 +138,13 @@ None.
   events go just before the frame's first mouse button press, so a
   click keeps what a controller holds, and after the keys otherwise, as
   before the stream (the last press of a key and a button held together
-  owns the repeat).
-- Tests: 17 of the merge in `keys/merge_tests.rs` (the shift-click's order
+  owns the repeat). A press sent in a frame that the focus loss cuts
+  short keeps it to the frame's end, so a new press after the focus came
+  back is the same press, not a click; and a button macroquad restores
+  as the mouse comes back into the window with it held (X11, which
+  queues a release as it does) takes back the release sent and stays
+  held.
+- Tests: 19 of the merge in `keys/merge_tests.rs` (the shift-click's order
   and, through `Game::frame` with the toy game, its `held` holding the
   action Shift is bound to; a key pressed then another let go; a tap; a
   modifier let go with its last side; nothing replayed; what the replay

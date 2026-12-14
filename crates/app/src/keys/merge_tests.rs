@@ -558,3 +558,89 @@ fn the_controllers_go_before_the_first_press_and_after_the_keys_otherwise() {
     assert_eq!(before_the_first_press(&right), 1);
     assert_eq!(before_the_first_press(&[]), 0);
 }
+
+#[test]
+fn a_press_the_focus_loss_cut_short_and_a_new_one_are_one_press() {
+    let mut pointer = PointerReader::new(120.0);
+    // A press, the window lost focus and got it back, and a new press,
+    // still down at the end.
+    let again = Reading {
+        pressed: true,
+        released: true,
+        down: true,
+        ..inside()
+    };
+    let replayed = [
+        Replayed::ButtonDown(MouseButton::Left),
+        Replayed::FocusLost,
+        Replayed::ButtonDown(MouseButton::Left),
+    ];
+    assert_eq!(
+        merge(&replayed, &KeySets::default(), &mut pointer, DRAWN, &again),
+        [moved(), PointerDown]
+    );
+    let up = Reading {
+        released: true,
+        ..inside()
+    };
+    assert_eq!(
+        merge(
+            &[Replayed::ButtonUp(MouseButton::Left)],
+            &KeySets::default(),
+            &mut pointer,
+            DRAWN,
+            &up
+        ),
+        [PointerUp]
+    );
+    // With no new press, it is let go at the end, as the sets read it.
+    let cut = Reading {
+        pressed: true,
+        released: true,
+        ..inside()
+    };
+    assert_eq!(
+        merge(
+            &replayed[..2],
+            &KeySets::default(),
+            &mut pointer,
+            DRAWN,
+            &cut
+        ),
+        [PointerDown, PointerUp]
+    );
+}
+
+/// X11: the mouse leaves the window with the button held and comes back,
+/// and macroquad queues a release as it restores the button down.
+#[test]
+fn a_button_held_back_into_the_window_stays_held() {
+    let mut pointer = PointerReader::new(120.0);
+    let back = Reading {
+        pressed: true,
+        released: true,
+        down: true,
+        ..inside()
+    };
+    assert_eq!(
+        merge(
+            &[
+                Replayed::ButtonDown(MouseButton::Left),
+                Replayed::ButtonUp(MouseButton::Left)
+            ],
+            &KeySets::default(),
+            &mut pointer,
+            DRAWN,
+            &back
+        ),
+        [moved(), PointerDown]
+    );
+    let held = Reading {
+        down: true,
+        ..inside()
+    };
+    assert_eq!(
+        merge(&[], &KeySets::default(), &mut pointer, DRAWN, &held),
+        []
+    );
+}

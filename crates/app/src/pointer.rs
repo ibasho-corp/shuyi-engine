@@ -266,6 +266,8 @@ impl PointerReader {
             inside: place.is_some(),
             touch: reading.touches > 0,
             lifted: false,
+            sent: 0,
+            lost: 0,
         })
     }
 }
@@ -280,6 +282,15 @@ pub(crate) enum Button {
 }
 
 impl Button {
+    /// This button's bit in a mask of all five: the [`OTHER`] buttons' own,
+    /// and the primary's past them.
+    pub(crate) fn bit(self) -> u8 {
+        match self {
+            Self::Primary => 1 << OTHER.len(),
+            Self::Other(bit) => bit,
+        }
+    }
+
     /// The button macroquad's `button` is; `None` for one it doesn't know.
     pub(crate) fn of(button: MouseButton) -> Option<Self> {
         match button {
@@ -303,6 +314,13 @@ pub(crate) struct PointerFrame<'a> {
     touch: bool,
     /// Whether a finger's press was let go this frame.
     lifted: bool,
+    /// The buttons whose press was sent in this frame, a bit each
+    /// ([`Button::bit`]).
+    sent: u8,
+    /// Those of them the window lost focus on: their release waits for the
+    /// button to be up at the frame's end, and a press of one again is the
+    /// same press, as the frame's sets alone read it.
+    lost: u8,
 }
 
 impl PointerFrame<'_> {
@@ -310,12 +328,17 @@ impl PointerFrame<'_> {
     /// after the release of a press of it still held (its release was
     /// never reported).
     pub(crate) fn press(&mut self, button: Button, out: &mut Vec<RawInputEvent>) {
+        if self.lost & button.bit() != 0 {
+            self.lost &= !button.bit();
+            return;
+        }
         if self.holds(button) {
             self.release(button, out);
         }
         if !self.inside {
             return;
         }
+        self.sent |= button.bit();
         match button {
             Button::Primary => {
                 out.push(RawInputEvent::PointerDown);
@@ -331,6 +354,7 @@ impl PointerFrame<'_> {
 
     /// `button` went up: the release of its press, if one was sent.
     pub(crate) fn release(&mut self, button: Button, out: &mut Vec<RawInputEvent>) {
+        self.lost &= !button.bit();
         if !self.holds(button) {
             return;
         }
@@ -347,11 +371,27 @@ impl PointerFrame<'_> {
         }
     }
 
-    /// Every button's press held let go, as the window lost focus.
+    /// Every button's press held let go, as the window lost focus; but a
+    /// press sent in this frame keeps it until the frame's end, so a press
+    /// of it again after the focus came back is the same press (no click
+    /// of the press the focus loss cut short).
     pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
-        self.release(Button::Primary, out);
-        for i in 0..OTHER.len() {
-            self.release(Button::Other(1 << i), out);
+        let buttons = (0..OTHER.len()).map(|i| Button::Other(1 << i));
+        for button in std::iter::once(Button::Primary).chain(buttons) {
+            if self.sent & button.bit() != 0 && self.holds(button) {
+                self.lost |= button.bit();
+            } else {
+                self.release(button, out);
+            }
+        }
+    }
+
+    /// `button`'s press, let go in this frame, held again with nothing
+    /// sent: its release was taken back.
+    pub(crate) fn hold_again(&mut self, button: Button) {
+        match button {
+            Button::Primary => self.reader.held = true,
+            Button::Other(bit) => self.reader.other_held |= bit,
         }
     }
 
@@ -408,6 +448,24 @@ impl PointerFrame<'_> {
         if self.lifted && !reader.held && reader.place.is_some() {
             out.push(RawInputEvent::PointerLeft);
             reader.place = None;
+        }
+    }
+}
+
+impl Reading {
+    /// Whether `button` is down at the frame's end.
+    pub(crate) fn has_down(&self, button: Button) -> bool {
+        match button {
+            Button::Primary => self.down,
+            Button::Other(bit) => self.other_down & bit != 0,
+        }
+    }
+
+    /// Whether `button` went down in the frame.
+    pub(crate) fn has_pressed(&self, button: Button) -> bool {
+        match button {
+            Button::Primary => self.pressed,
+            Button::Other(bit) => self.other_pressed & bit != 0,
         }
     }
 }
