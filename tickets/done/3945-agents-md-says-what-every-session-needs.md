@@ -253,6 +253,7 @@ Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950, done first, reworded it, an
 Coordinated: 3947 (both wrote `write-ticket`'s sibling-id spelling; 3947 landed first, and this PR keeps its bullet, completed)
 Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-ticket` §6: this PR already cites it by number)
 Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)
+Coordinated: 3982 (its seeding detail goes in `run-gates`' `reference/build-folders.md`; if it lands first, this PR's merge of `main` drops its clause from AGENTS.md's post-checkout sentence and adds "and seeds it from the main checkout's (ticket 3982)" to `reference/hooks.md`'s post-checkout bullet)
 Coordinated: 3513 (it caps `AGENTS.md`, `docs/README.md` and four skills' `SKILL.md`, `run-gates`' at 8,000 bytes, and lands first; this PR keeps the moved hook, setup and scanner text in `run-gates`' reference files, and at its merge of `main` points 3513's hooks line there and lowers the caps of the files it shrank)
 
 Follow-ups: none
