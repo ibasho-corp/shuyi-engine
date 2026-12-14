@@ -32,6 +32,8 @@ game one part at a time.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
   the game's code holds what a migration renames: that is the plan.
+  `SH3022` says the feed ends before the pin: nothing newer is known
+  until the engine's site publishes, so there is nothing to move yet.
 
 ## Steps
 

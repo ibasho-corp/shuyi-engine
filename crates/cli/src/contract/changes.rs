@@ -19,8 +19,9 @@ mod walk;
 
 use std::fmt::Write as _;
 use std::fs;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -286,15 +287,60 @@ pub trait Fetch {
 
 /// The feed fetched with `curl -fsSL --max-time 30`, which Windows 10 and
 /// later, macOS and the Linux runners have: no HTTP client weighs on the
-/// game's tools (ADR-0171).
+/// game's tools (ADR-0171). GitHub's compare API is asked the same way,
+/// with `GITHUB_TOKEN` if it is set ([`curl_args`], ADR-0219).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Curl;
 
+/// GitHub's API, the one host a token is sent to.
+const GITHUB_API: &str = "https://api.github.com/";
+
+/// What `curl` is given for `url`: its arguments, and the text it reads on
+/// its standard input. For [`GITHUB_API`] alone, and only when `token`
+/// (`GITHUB_TOKEN`) is set, the input is the `Authorization` header
+/// (`-H @-`): a token is never in the arguments, which other programs on
+/// the machine can read, and never reaches another host.
+pub(crate) fn curl_args(url: &str, token: Option<&str>) -> (Vec<String>, Option<String>) {
+    let mut args: Vec<String> = ["-fsSL", "--max-time", "30"]
+        .iter()
+        .map(|a| (*a).to_owned())
+        .collect();
+    let mut input = None;
+    if url.starts_with(GITHUB_API) {
+        args.push("-H".to_owned());
+        args.push("Accept: application/vnd.github+json".to_owned());
+        if let Some(token) = token.map(str::trim).filter(|t| !t.is_empty()) {
+            args.push("-H".to_owned());
+            args.push("@-".to_owned());
+            input = Some(format!("Authorization: Bearer {token}\n"));
+        }
+    }
+    args.push(url.to_owned());
+    (args, input)
+}
+
 impl Fetch for Curl {
     fn fetch(&self, url: &str) -> Result<String, String> {
-        let output = Command::new("curl")
-            .args(["-fsSL", "--max-time", "30", url])
-            .output()
+        let token = std::env::var("GITHUB_TOKEN").ok();
+        let (args, input) = curl_args(url, token.as_deref());
+        let mut child = Command::new("curl")
+            .args(&args)
+            .stdin(if input.is_some() {
+                Stdio::piped()
+            } else {
+                Stdio::null()
+            })
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("curl doesn't run: {e}"))?;
+        if let (Some(text), Some(mut pipe)) = (input, child.stdin.take()) {
+            pipe.write_all(text.as_bytes())
+                .map_err(|e| format!("curl doesn't read its header: {e}"))?;
+            // Dropped here, so curl sees the input end.
+        }
+        let output = child
+            .wait_with_output()
             .map_err(|e| format!("curl doesn't run: {e}"))?;
         if output.status.success() {
             return String::from_utf8(output.stdout).map_err(|e| format!("not UTF-8: {e}"));
@@ -396,6 +442,270 @@ pub(crate) fn locate(entries: &[FeedEntry], rev: &Rev) -> Result<Option<Place>, 
     }
 }
 
+// --- A commit in no entry: where it lies, by GitHub ----------------------
+
+/// How a commit relates to a base, as GitHub's compare API says it
+/// (`status`): the commit is `Ahead` of the base by `by` commits (it
+/// descends from it), `Behind` it (an ancestor), `Diverged` from it, or
+/// the same.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Relation {
+    Ahead { by: u64 },
+    Behind,
+    Diverged,
+    Identical,
+}
+
+/// Why GitHub gave no relation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum NoAnswer {
+    /// The feed's `repo` isn't a `https://github.com/<owner>/<name>` URL.
+    NotGitHub(String),
+    /// A 404 or a 422: GitHub has no such commit, or won't take the
+    /// prefix. Asking again won't help.
+    NoSuchCommit(String),
+    /// No network, a rate limit (403 or 429), or an answer without
+    /// `status`: asking again may.
+    Unreachable(String),
+}
+
+impl NoAnswer {
+    /// What went wrong, in a few words.
+    fn said(&self) -> String {
+        match self {
+            NoAnswer::NotGitHub(repo) => format!("the feed's repository, {repo}, isn't on GitHub"),
+            NoAnswer::NoSuchCommit(e) | NoAnswer::Unreachable(e) => e.clone(),
+        }
+    }
+}
+
+/// GitHub's compare answer, of which only these two fields are read.
+#[derive(Deserialize)]
+struct Compare {
+    status: Option<String>,
+    #[serde(default)]
+    ahead_by: u64,
+}
+
+/// The `<owner>` and `<name>` of a `https://github.com/<owner>/<name>` URL.
+pub(crate) fn github_repo(repo: &str) -> Option<(&str, &str)> {
+    let path = repo
+        .strip_prefix("https://github.com/")?
+        .trim_end_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let (owner, name) = path.split_once('/')?;
+    let fits = |part: &str| {
+        !part.is_empty()
+            && part
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+    };
+    (fits(owner) && fits(name)).then_some((owner, name))
+}
+
+/// How `sha` relates to `base` in the feed's repository, asked of
+/// GitHub's compare API (`compare/<base>...<sha>`) through `fetch`.
+pub(crate) fn relation(
+    feed: &Feed,
+    base: &str,
+    sha: &str,
+    fetch: &dyn Fetch,
+) -> Result<Relation, NoAnswer> {
+    let Some((owner, name)) = github_repo(&feed.repo) else {
+        return Err(NoAnswer::NotGitHub(feed.repo.clone()));
+    };
+    let url = format!("{GITHUB_API}repos/{owner}/{name}/compare/{base}...{sha}?per_page=1");
+    let text = fetch.fetch(&url).map_err(|e| {
+        // `curl -f` says "The requested URL returned error: 404".
+        if e.contains("error: 404") || e.contains("error: 422") {
+            NoAnswer::NoSuchCommit(e)
+        } else {
+            NoAnswer::Unreachable(e)
+        }
+    })?;
+    let compare: Compare = serde_json::from_str(&text)
+        .map_err(|e| NoAnswer::Unreachable(format!("GitHub's compare answer doesn't read: {e}")))?;
+    match compare.status.as_deref() {
+        Some("ahead") => Ok(Relation::Ahead {
+            by: compare.ahead_by,
+        }),
+        Some("behind") => Ok(Relation::Behind),
+        Some("diverged") => Ok(Relation::Diverged),
+        Some("identical") => Ok(Relation::Identical),
+        Some(other) => Err(NoAnswer::Unreachable(format!(
+            "GitHub's compare answered the status {other}"
+        ))),
+        None => Err(NoAnswer::Unreachable(
+            "GitHub's compare answered no status".to_owned(),
+        )),
+    }
+}
+
+/// Where a commit in no entry of the feed lies.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Outside {
+    /// On `main`, `by` commits past the feed's newest.
+    PastEnd { by: u64 },
+    /// Older than the feed's first commit.
+    Older,
+    /// Not on `main`: a branch's commit.
+    OffMain,
+    /// Inside the feed's span, not on `main`'s first parents: a commit of
+    /// a branch a merge commit brought in.
+    OffFirstParent,
+    /// GitHub didn't say.
+    Unknown(NoAnswer),
+}
+
+/// The feed's newest commit (`entries[0]`'s last) and its first (the
+/// oldest entry's first), if it holds any.
+fn ends(feed: &Feed) -> Option<(&FeedCommit, &FeedCommit)> {
+    let newest = feed.entries.first()?.commits.last()?;
+    let first = feed.entries.iter().rev().find_map(|e| e.commits.first())?;
+    Some((newest, first))
+}
+
+/// Where `sha`, in no entry of `feed`, lies: asked of GitHub as
+/// ADR-0219 says, never guessed.
+fn outside(feed: &Feed, sha: &str, fetch: &dyn Fetch) -> Outside {
+    let Some((newest, first)) = ends(feed) else {
+        return Outside::Unknown(NoAnswer::Unreachable("the feed holds no commit".to_owned()));
+    };
+    match relation(feed, &newest.sha, sha, fetch) {
+        // It descends from the newest; so does a branch's commit.
+        Ok(Relation::Ahead { by }) => match relation(feed, "main", sha, fetch) {
+            Ok(Relation::Behind | Relation::Identical) => Outside::PastEnd { by },
+            Ok(Relation::Ahead { .. } | Relation::Diverged) => Outside::OffMain,
+            Err(e) => Outside::Unknown(e),
+        },
+        Ok(Relation::Behind) => match relation(feed, &first.sha, sha, fetch) {
+            Ok(Relation::Behind) => Outside::Older,
+            Ok(_) => Outside::OffFirstParent,
+            Err(e) => Outside::Unknown(e),
+        },
+        Ok(Relation::Diverged) => Outside::OffMain,
+        // The feed's newest commit is in the feed: GitHub and the feed
+        // disagree, so neither is taken.
+        Ok(Relation::Identical) => Outside::Unknown(NoAnswer::Unreachable(format!(
+            "GitHub's compare found it the same as the feed's newest commit, {}, though no \
+             entry holds it",
+            short(&newest.sha)
+        ))),
+        Err(e) => Outside::Unknown(e),
+    }
+}
+
+/// The day of a feed commit's `date` (`2026-12-05`).
+fn day(date: &str) -> &str {
+    date.get(..10).unwrap_or(date)
+}
+
+/// A commit and its day, as the errors and limits write it.
+fn dated(commit: &FeedCommit) -> String {
+    format!("{} ({})", short(&commit.sha), day(&commit.date))
+}
+
+/// Which argument gave a commit, for an error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Arg {
+    /// The game's `Cargo.lock`'s pin.
+    Lock,
+    From,
+    To,
+}
+
+impl Arg {
+    /// How an error names it, before the sha.
+    fn said(self) -> &'static str {
+        match self {
+            Arg::Lock => "the game's Cargo.lock pins",
+            Arg::From => "--from",
+            Arg::To => "--to",
+        }
+    }
+}
+
+/// The failed answer for `sha`, given by `arg`, that lies `where_` outside
+/// `feed`: no list, since none would be right.
+fn refuse(feed: &Feed, arg: Arg, sha: &str, where_: Outside) -> Answer<ChangesOutput> {
+    let Some((newest, first)) = ends(feed) else {
+        return failed(codes::FILE, "the feed holds no commit");
+    };
+    let who = format!("{} {}", arg.said(), short(sha));
+    let usage = |error: String| {
+        let answer = failed(codes::WRONG_ARGUMENTS, error);
+        if arg == Arg::To {
+            answer
+        } else {
+            answer.with_help(FROM_HELP)
+        }
+    };
+    match where_ {
+        Outside::PastEnd { by } => failed(
+            codes::PAST_THE_FEED,
+            format!(
+                "{who}, {by} {} past the change feed's newest commit, {}, if it is main's own \
+                 commit; one a merge commit brought in is never listed: give that merge commit \
+                 once the feed holds it",
+                if by == 1 { "commit" } else { "commits" },
+                dated(newest)
+            ),
+        )
+        .with_help(format!(
+            "nothing past {} is known until the engine's site publishes newer entries: there is \
+             no list to give yet",
+            short(&newest.sha)
+        )),
+        Outside::Older => usage(format!(
+            "{who} is older than the feed, which starts at {}",
+            dated(first)
+        )),
+        Outside::OffMain => usage(format!(
+            "{who} isn't on the engine's main: GitHub's compare finds it off main (a branch's \
+             commit); give a commit of main"
+        )),
+        Outside::OffFirstParent => usage(format!(
+            "{who} is inside the feed's span but not on main's first-parent line (a commit of a \
+             pull request's branch): give the merge commit that brought it into main"
+        )),
+        Outside::Unknown(why) => {
+            let help = match (&why, arg) {
+                (NoAnswer::NoSuchCommit(_), Arg::Lock) => {
+                    "GitHub has no such commit, or won't take it: check the engine's `source` \
+                     line in the game's Cargo.lock; running it again won't help"
+                        .to_owned()
+                }
+                (NoAnswer::NoSuchCommit(_), _) => {
+                    "GitHub has no such commit, or won't take the prefix: check the sha, or give \
+                     all 40 digits of it; running it again won't help"
+                        .to_owned()
+                }
+                (NoAnswer::Unreachable(_), _) => {
+                    "run it again with the network; after a rate limit (403 or 429), with \
+                     `GITHUB_TOKEN` set"
+                        .to_owned()
+                }
+                (NoAnswer::NotGitHub(repo), _) => format!(
+                    "the feed's repository, {repo}, isn't on GitHub, so it can't be asked where \
+                     the commit lies"
+                ),
+            };
+            failed(
+                codes::UNPLACED,
+                format!(
+                    "{who}, in no entry of the change feed, which runs from {} to {}: it may be \
+                     newer than the feed or older than its start, and GitHub didn't say which \
+                     ({})",
+                    dated(first),
+                    dated(newest),
+                    why.said()
+                ),
+            )
+            .with_help(help)
+        }
+    }
+}
+
 // --- The op -------------------------------------------------------------
 
 /// The first folder from `cwd` up that holds a `Cargo.lock`.
@@ -472,7 +782,7 @@ pub fn changes_with(input: &ChangesInput, cwd: &Path, fetch: &dyn Fetch) -> Answ
         Err(e) => return failed(codes::FILE, e),
     };
     let sources = walk::sources(root.as_deref().unwrap_or(cwd));
-    answer(&feed, &from, given, to.as_ref(), &sources)
+    answer(&feed, &from, given, to.as_ref(), &sources, fetch)
 }
 
 /// The engine's pin in the `Cargo.lock` of `root`, as a revision, or the
@@ -502,12 +812,14 @@ fn pin_from_lock(root: Option<&Path>) -> Result<Rev, Box<Answer<ChangesOutput>>>
 
 /// The range `from` (given by the caller if `given`) to `to` (or the
 /// newest) of `feed`, with the call sites of its migrations in `sources`.
+/// A sha in no entry is placed by asking GitHub through `fetch`.
 fn answer(
     feed: &Feed,
     from: &Rev,
     given: bool,
     to: Option<&Rev>,
     sources: &[walk::Source],
+    fetch: &dyn Fetch,
 ) -> Answer<ChangesOutput> {
     let entries = &feed.entries;
     let Some((newest, last)) = entries
@@ -524,6 +836,9 @@ fn answer(
         Some(rev) => match locate(entries, rev) {
             Ok(Some(place)) => place,
             Ok(None) => {
+                if let Rev::Sha(sha) = rev {
+                    return refuse(feed, Arg::To, sha, outside(feed, sha, fetch));
+                }
                 return failed(
                     codes::WRONG_ARGUMENTS,
                     format!("--to {}: no commit of the feed", rev.said()),
@@ -534,6 +849,14 @@ fn answer(
     };
     let to_sha = entries[to_place.entry].commits[to_place.commit].sha.clone();
     let mut limits = Vec::new();
+    if to.is_none() {
+        let end = &newest.commits[last];
+        limits.push(format!(
+            "the feed ends at {}, {}",
+            short(&end.sha),
+            day(&end.date)
+        ));
+    }
     let from_place = match locate(entries, from) {
         Ok(place) => place,
         Err(e) => return failed(codes::WRONG_ARGUMENTS, e),
@@ -541,17 +864,24 @@ fn answer(
     let oldest = entries.last().unwrap_or(newest);
     let from_sha = match (from_place, from) {
         (Some(place), _) => entries[place.entry].commits[place.commit].sha.clone(),
-        (None, Rev::Sha(sha)) if oldest.from.is_none() => {
-            limits.push(format!(
-                "your engine ({}) is older than the feed, which starts at {} ({}); the \
-                 changelog says what came before. A commit off main's first-parent line reads \
-                 the same way",
-                short(sha),
-                short(&oldest.to),
-                oldest.version
-            ));
-            sha.clone()
-        }
+        (None, Rev::Sha(sha)) => match outside(feed, sha, fetch) {
+            // GitHub says it is older than the feed's first commit, and
+            // the feed starts there (`from: null`): every entry is new.
+            Outside::Older if oldest.from.is_none() => {
+                limits.push(format!(
+                    "your engine ({}) is older than the feed, which starts at {} ({}); the \
+                     changelog says what came before",
+                    short(sha),
+                    short(&oldest.to),
+                    oldest.version
+                ));
+                sha.clone()
+            }
+            where_ => {
+                let arg = if given { Arg::From } else { Arg::Lock };
+                return refuse(feed, arg, sha, where_);
+            }
+        },
         (None, rev) => {
             let whose = if given {
                 "--from"
