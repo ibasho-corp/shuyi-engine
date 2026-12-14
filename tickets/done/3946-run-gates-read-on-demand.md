@@ -158,4 +158,5 @@ Skills: none, the skill pack is untouched; only this repository's
 Game: nothing to adopt, the game keeps its own `run-gates` and template
 (`gh search code --repo ibasho-corp/visions-of-shuyi run-gates`).
 Coordinated: 3822, 3795, 3792, 3823, 3791, 3796, 3781 told (intent sent; no overlap answered)
+Coordinated: 3955 (both edit site/README.md, different rows; its change to site/check-build.sh may change reference/site.md's line about it, which it fixes there)
 Follow-ups: none
