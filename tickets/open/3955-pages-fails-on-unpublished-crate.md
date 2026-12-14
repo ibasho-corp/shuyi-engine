@@ -6,7 +6,7 @@ milestone: MVP
 tier: 0
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -208,6 +208,10 @@ is this class's second half. No ticket kept the crate lists together.
   `target/doc/shuyi_window.json` in place, reading that file; the link check failing on an API link to a crate of no row.
 - Snapshot: `xtask__llms__tests__llms-txt.snap` changes only where the
   list does.
+
+## Progress
+
+- Steps 1–5 done: `api_text` reads `api.toml` and the packages (`rustdoc_name`, `check_rows`), `llms` lists and checks from them, API links held to the list without `api/`, the shell loop gone. xtask tests pass. Next: step 6, the Pages run on the branch.
 
 ## Completion notes
 

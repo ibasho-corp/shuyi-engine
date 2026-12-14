@@ -385,18 +385,158 @@ fn site_crates_pairs_each_crate_of_api_toml_with_its_check() {
     let crates = site_crates(&root).unwrap();
     // Not a count: the `sound-give-up` job runs the tests with the sound
     // crates removed from api.toml.
-    for (krate, entry) in &crates {
-        assert_eq!(entry.name.replace('-', "_"), krate.name);
+    for Documented { row, entry } in &crates {
+        assert_eq!(entry.name.replace('-', "_"), row.name);
     }
     for lib in ["shuyi", "shuyi_core", "shuyi_ui", "shuyi_platform"] {
-        assert!(crates.iter().any(|(krate, _)| krate.name == lib), "{lib}");
+        assert!(crates.iter().any(|krate| krate.row.name == lib), "{lib}");
     }
-    let (ui, entry) = crates
+    let ui = crates
         .iter()
-        .find(|(krate, _)| krate.name == "shuyi_ui")
+        .find(|krate| krate.row.name == "shuyi_ui")
         .unwrap();
-    assert_eq!(entry.name, "shuyi-ui");
-    assert!(ui.text.contains("frame"));
+    assert_eq!(ui.entry.name, "shuyi-ui");
+    assert!(ui.row.text.contains("frame"));
+    // The repository's own lists agree, as `cargo xtask llms` checks.
+    let rows = site_rows(&root).unwrap();
+    let packages = engine_packages(&root).unwrap();
+    assert_eq!(check_rows(&rows, &packages), Vec::<String>::new());
+}
+
+/// A scratch workspace at a folder of its own: each `(folder, manifest)`
+/// under `crates/`, and `api.toml` with a row for each of `rows`.
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new(name: &str, crates: &[(&str, &str)], rows: &[&str]) -> Self {
+        let root =
+            std::env::temp_dir().join(format!("xtask-api-rows-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (folder, manifest) in crates {
+            let dir = root.join("crates").join(folder);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join("Cargo.toml"), manifest).unwrap();
+        }
+        let mut toml = String::new();
+        for row in rows {
+            let _ = write!(toml, "[[crate]]\nname = \"{row}\"\ntext = \"words\"\n\n");
+        }
+        fs::create_dir_all(root.join("site/data")).unwrap();
+        fs::write(root.join(API_TOML), toml).unwrap();
+        Self(root)
+    }
+
+    fn check(&self) -> Vec<String> {
+        check_rows(
+            &site_rows(&self.0).unwrap(),
+            &engine_packages(&self.0).unwrap(),
+        )
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+const CORE: (&str, &str) = (
+    "core",
+    "[package]\nname = \"shuyi-core\"\ndescription = \"The core.\"\n",
+);
+const APP: (&str, &str) = (
+    "app",
+    "[package]\nname = \"shuyi-app\"\n\n[lib]\nname = \"shuyi_window\"\n",
+);
+const GUARD: (&str, &str) = (
+    "guard",
+    "[package]\nname = \"shuyi-guard\"\npublish = false\n",
+);
+const HELPER: (&str, &str) = ("helper", "[package]\nname = \"helper\"\n");
+
+#[test]
+fn a_rustdoc_name_is_the_lib_name_or_the_package_s_with_underscores() {
+    assert_eq!(rustdoc_name("shuyi-alloc-count", None), "shuyi_alloc_count");
+    assert_eq!(
+        rustdoc_name("shuyi-app", Some("shuyi_window")),
+        "shuyi_window"
+    );
+}
+
+#[test]
+fn the_packages_are_the_shuyi_ones_by_rustdoc_name_with_publish_read() {
+    let scratch = Scratch::new("packages", &[CORE, APP, GUARD, HELPER], &[]);
+    let packages = engine_packages(&scratch.0).unwrap();
+    let names: Vec<(&str, &str, bool)> = packages
+        .iter()
+        .map(|p| (p.name.as_str(), p.lib.as_str(), p.published))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("shuyi-core", "shuyi_core", true),
+            ("shuyi-guard", "shuyi_guard", false),
+            ("shuyi-app", "shuyi_window", true),
+        ]
+    );
+    assert_eq!(packages[0].description, "The core.");
+}
+
+#[test]
+fn every_published_package_has_a_row_by_its_rustdoc_name() {
+    // Each published package with its row, the unpublished one without:
+    // the lists agree.
+    let scratch = Scratch::new(
+        "agree",
+        &[CORE, APP, GUARD, HELPER],
+        &["shuyi_core", "shuyi_window"],
+    );
+    assert_eq!(scratch.check(), Vec::<String>::new());
+
+    // A published package with no row.
+    let scratch = Scratch::new("missing", &[CORE, APP], &["shuyi_window"]);
+    assert_eq!(
+        scratch.check(),
+        ["site/data/api.toml has no row for shuyi-core (its API docs, /api/shuyi_core/)"]
+    );
+
+    // A row under the package's name, not its library's, names no package,
+    // and leaves the package without its row.
+    let scratch = Scratch::new("lib-name", &[CORE, APP], &["shuyi_core", "shuyi_app"]);
+    assert_eq!(
+        scratch.check(),
+        [
+            "site/data/api.toml has no row for shuyi-app (its API docs, /api/shuyi_window/)",
+            "site/data/api.toml: the row shuyi_app names no shuyi package under crates/",
+        ]
+    );
+
+    // A row naming no package at all.
+    let scratch = Scratch::new("stray", &[CORE], &["shuyi_core", "shuyi_gone"]);
+    assert_eq!(
+        scratch.check(),
+        ["site/data/api.toml: the row shuyi_gone names no shuyi package under crates/"]
+    );
+}
+
+#[test]
+fn site_crates_finds_a_crate_by_its_lib_name() {
+    let scratch = Scratch::new("site-crates", &[CORE, APP], &["shuyi_window", "shuyi_core"]);
+    let crates = site_crates(&scratch.0).unwrap();
+    let pairs: Vec<(&str, &str)> = crates
+        .iter()
+        .map(|krate| (krate.row.name.as_str(), krate.entry.name))
+        .collect();
+    assert_eq!(
+        pairs,
+        [("shuyi_window", "shuyi-app"), ("shuyi_core", "shuyi-core")]
+    );
+    let scratch = Scratch::new("site-crates-stray", &[CORE], &["shuyi_gone"]);
+    let error = site_crates(&scratch.0).unwrap_err();
+    assert!(
+        error.contains("the row shuyi_gone names no shuyi package"),
+        "{error}"
+    );
 }
 
 /// An index of a crate `spelled` with a module `screens` that holds the
