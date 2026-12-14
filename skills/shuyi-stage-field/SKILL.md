@@ -1,6 +1,6 @@
 ---
 name: shuyi-stage-field
-description: A real-time stage on Shuyi Engine, where things move every fixed step, hit tiles and boxes, and a camera follows. The engine doesn't build one yet. This skill says what exists, what is coming, and how a game that can't wait keeps its world ready for it. Use when a game needs real time (snake, a platformer, a top-down action game) or asks how the engine will run one. Not for a turn-based grid stage (shuyi-stage-grid), or for showing a turn game's moves (shuyi-animate).
+description: Use when a game moves in real time, as snake does on a grid (ready, with fixed steps, TickSim, TickDriver, fixed point, records, the engine's Snake example), or asks for free movement, tile collision or a camera (parked). Not for a turn-based grid stage (shuyi-stage-grid) or for showing a turn game's moves (shuyi-animate).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -9,17 +9,27 @@ metadata:
 
 # A real-time stage
 
-**Not built yet.** Shuyi Engine runs rules in fixed steps (`cargo shuyi
-modules` lists `fixed ticks`, under Time, as `ready`), but its free
-movement is planned: it lists `top-down free` and `side view`
-(Perspective) and `movers` (Bodies and motion) as `parked`. When they are `ready`, this skill gets its steps and a worked
-example. Until then, don't build a game that needs them without telling
-the person who asked for it.
+**Real time on a grid is ready.** Shuyi Engine runs rules in fixed steps
+(`cargo shuyi modules` lists `fixed ticks`, under Time, as `ready`), and
+a grid stage may step in them (ADR-0148): a snake, a falling-block
+puzzle, a light-cycle game, a maze chase. The engine's Snake example
+(`examples/snake` in the engine's repository) is one, on the short path:
+its rules a `TickSim`, stepped by a `TickDriver`, its record replayed by
+`BasicTools::with_replay`. Build such a game as *Steps* says.
+
+**Parked:** free movement off the grid (`modules` lists `top-down free`
+and `side view`, under Perspective, and `movers`, under Bodies and
+motion, as `parked`), tile collision and a camera that follows. A game
+that needs one of those is not built without telling the person who
+asked for it what is parked: *What is parked* says what, and *Steps*
+keeps its world ready for them.
 
 ## When to use it
 
-- Someone asks for a game that moves in real time: snake, a
-  platformer, a top-down action game.
+- Someone asks for a game that moves in real time on a grid: snake, a
+  falling-block puzzle, a maze chase.
+- Someone asks for a platformer or a top-down action game: say what is
+  parked, and keep its world ready for it.
 - A turn-based game needs a part that runs on its own clock.
 
 ## When not to
@@ -65,16 +75,17 @@ the person who asked for it.
   `TickRecord` from the first state the game builds of its part and the
   record's seed.
 
-## What is coming
+## What is parked
 
-Tile collision and boxes, movers that step a pixel at a time and say
+Free movement off the grid, tile collision and boxes, movers that step a pixel at a time and say
 what they hit, triggers, a top-down controller as data, and a camera
 that follows with a dead zone and parallax.
 
-## Steps, meanwhile
+## Steps
 
-A game that must move in real time before then keeps its world in the
-shape the engine's simulation will take:
+A game on a grid in real time is built this way, as the Snake example is;
+one that moves freely keeps its world in the same shape until the parked
+parts come:
 
 1. **Keep the world's rules in `crates/rules`**, pure, behind the same
    fence as a turn game's (`shuyi-gates`): no I/O, no clock, no floats,
@@ -85,11 +96,14 @@ shape the engine's simulation will take:
    read `dt`: `input.dt()` is how long a frame took, which differs from
    machine to machine. Only a skin reads it, to show motion between
    steps.
-3. **Count in fixed point.** A position is an `FxVec2` and a speed an
-   `FxVec2` per step (`FxVec2::from_px(2, 0)` is two pixels a step), added
+3. **Count in whole tiles, or in fixed point.** On a grid, a thing
+   stands on a tile: its position is a `Pos` and it moves by a `Dir`, a
+   tile at a time when its timer fires, as Snake's body and food do.
+   Off the grid, a position is an `FxVec2` and a speed an `FxVec2` per
+   step (`FxVec2::from_px(2, 0)` is two pixels a step), added
    each step; slow one with `scale_toward_zero`, never `*`, so a speed
    going left stops as one going right does. A box is an `FxRect`, and a
-   skin draws a thing at `pos.floor_px()`. Time a rule with
+   skin draws a thing at `pos.floor_px()`. Either way, time a rule with
    `shuyi_core::timer`'s `Countdown` and `Every` in the state, advanced by
    one in each step of `FrameInput::ticks()`: a cooldown of 30 steps is
    half a second.
@@ -135,4 +149,13 @@ with `cargo shuyi explain <code>`:
 
 ## Worked example
 
-None yet: it comes with the engine's real-time stage.
+The engine's Snake example (`examples/snake`; `cargo shuyi docs snake --kind example` finds
+its files at the game's engine revision): its rules
+(`src/rules.rs`) are a `TickSim` timed with `Every`, its board screen
+(`src/screens.rs`) steps them through a `TickDriver` that records a
+`TickRecord`, its tools (`src/tools.rs`) give `BasicTools::with_replay`
+and two pilots for `playtest`, and its tests (`tests/it/`) play it at 30
+and 60 frames a second and replay its record to the same hashes. Its
+`README.md` walks through each file. The engine's Trails example
+(`examples/trails`) is another, of eight riders, online in a room
+(`shuyi-net`). A free-moving stage's example comes with the parked parts.

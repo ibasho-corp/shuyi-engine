@@ -1,6 +1,6 @@
 ---
 name: shuyi-balance-bots
-description: Bots that play a Shuyi Engine game and report on it (turn bots, or pilots for a game that steps in time), from a plain bot run (`shuyi playtest` with no checks) to named bots judged by bands in a data file (`shuyi playtest`) and the autobalance search whose knobs change a stage until each bot lands in its band (`shuyi autobalance`). Use when a game needs to know how hard a stage is, whether it can be won, whether a change made it easier, or which setting of a stage puts the bots where the designer wants. Not for writing a game's rules (shuyi-stage-grid), for tests of exact outcomes (shuyi-test), or for a record that replays differently (shuyi-debug-replay).
+description: Use when a game needs to know how hard a stage is, whether it can be won, whether a change made it easier, or which setting puts the bots in a designer's band. Covers bots, pilots, `shuyi playtest` and `shuyi autobalance`. Not for writing rules (shuyi-stage-grid), exact outcomes (shuyi-test) or a record that replays wrong (shuyi-debug-replay).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

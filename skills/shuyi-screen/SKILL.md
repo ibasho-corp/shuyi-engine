@@ -1,6 +1,6 @@
 ---
 name: shuyi-screen
-description: Add or change a screen of a game on Shuyi Engine — a screen is logic (update to a Transition), a view (plain data the tests read) and a skin (draw paints the view), with its text by key and its actions declared. Covers the Screen trait, the screen stack, overlays, a screen that answers the one below (PopWith), sprites or a picture the skin paints at run time, the engine's ready-made screens and widgets, and putting a screen on the game's list so `check --target` sees it. Use when adding a menu, a title, a question, a results screen or any other screen, or when a screen's text, look or controls change. Not for the keys a screen reacts to (shuyi-input), a turn-based grid stage (shuyi-stage-grid) or a screen's tests in depth (shuyi-test).
+description: Use when adding a menu, a title, a question, a results screen or any other screen, or when a screen's text, look or controls change. Covers the Screen trait (logic, view, skin), the stack, overlays, PopWith, sprites, ready-made screens and widgets. Not for its keys (shuyi-input), a turn-based grid stage (shuyi-stage-grid) or its tests (shuyi-test).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

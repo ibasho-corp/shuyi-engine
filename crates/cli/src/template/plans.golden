@@ -11,7 +11,7 @@ ff569add73c2ffe1 .github/workflows/ci.yml
 00d2473abc6e6b9e .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-c77f148cfc74680e AGENTS.md
+6e2f3195450bf861 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
 c73cd6e53b0e6812 README.md
@@ -53,7 +53,7 @@ ff569add73c2ffe1 .github/workflows/ci.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-c77f148cfc74680e AGENTS.md
+6e2f3195450bf861 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 05ebe663f8e29b66 Cargo.toml
 c73cd6e53b0e6812 README.md
@@ -105,7 +105,7 @@ ff569add73c2ffe1 .github/workflows/ci.yml
 00d2473abc6e6b9e .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-69f06994bca17a64 AGENTS.md
+809feb7fe1fb362b AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
 ef12aa049b5398f1 README.md
