@@ -110,7 +110,7 @@ Related open tickets:
   differs. This ticket needs the same helper for the `run-gates` table.
 - 3514 replaces "read `docs/ROADMAP.md`" in `work-ticket` §1 with a
   command that lists the ready tickets.
-- 3917 gives the decisions ids and a standing-rules page.
+- 3917 (done) gave the decisions ids and a standing-rules page.
 - 3517 ratchets the size of Rust files and crates.
 - 2844 adds `docs/architecture.md` (300 lines or fewer) to the *Read
   first* cells of the `20xx`, `21xx`, `23xx`, `30xx`, `32xx`, `33xx` and
@@ -254,9 +254,9 @@ file. **Either order with
    rounded up to the next 100 bytes. The total is the sum of those sizes
    times 1.05, rounded the same way. Report rows: `docs/decisions.md`,
    `.claude/skills/run-gates/reference.md` ("read a section, when that
-   gate fails"), and, if 3917 is done, `docs/standing-rules.md`
-   (`work-ticket` reads it first, but only the bot on `main` writes it,
-   so no PR could keep it under a cap). With the sizes of 2026-12-04, the caps would be:
+   gate fails"), and `docs/standing-rules.md` (3917, done: `work-ticket`
+   reads it first, but only the bot on `main` writes it, so no PR could
+   keep it under a cap). With the sizes of 2026-12-04, the caps would be:
    - `work-ticket` 33,600 (31,989 bytes);
    - `write-ticket` 17,000 (16,100);
    - `AGENTS.md` 13,800 (13,056);
