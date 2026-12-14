@@ -579,3 +579,5 @@ fn a_new_format_is_the_literal() {
         }
     );
 }
+
+mod write;

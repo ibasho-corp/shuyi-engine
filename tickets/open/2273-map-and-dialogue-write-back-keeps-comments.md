@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["2244"]
 nick_input: none
 completed:
@@ -246,6 +246,12 @@ none.
   already use) keep every comment line of the source.
 - Integration: the skill pack's autobalance example compiles and
   writes a map that keeps its comments.
+
+## Progress
+
+- Step 3 (map): `MapText::write_back` and `grid_map::WriteError` in
+  `grid_map/write.rs`, tests in `grid_map/tests/write.rs`; all pass.
+  Next: step 4, `dialogue/write.rs`.
 
 ## Completion notes
 
