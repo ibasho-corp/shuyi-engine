@@ -2,6 +2,8 @@
 //! reply choices and music changes. [`parse_dlg`] turns a file into scenes,
 //! [`check_scene`] and [`check_duplicates`] validate them against the
 //! game's [`SceneRules`], and [`print_scene`] writes a scene back out.
+//! [`write_scene`] writes a changed scene into the file it was read from,
+//! keeping its comments and layout, and [`remove_scene`] takes one out.
 //! Every line that shows text has a [`LineId`]. Lines in an `@if` block
 //! play only while a character is there ([`Present`]), or while a test of
 //! the story's variables holds.

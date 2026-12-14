@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3822 — Dialogue files are written back without losing comments or layout
@@ -182,29 +182,29 @@ instead) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] On Hello, Grid's `intro.dlg`, changing the text of the second
+- [x] On Hello, Grid's `intro.dlg`, changing the text of the second
       `guide:` line changes only that line, and the six comment lines
       stay.
-- [ ] Adding a narration step after `@left guide calm` adds exactly one
+- [x] Adding a narration step after `@left guide calm` adds exactly one
       line, right after it.
-- [ ] Emptying the `@if` block's `otherwise` removes the `@else` line
+- [x] Emptying the `@if` block's `otherwise` removes the `@else` line
       and the narration under it, and keeps `@if guide`, its line and
       `@endif`.
-- [ ] A changed line under `@delivery low` whose direction is `low` is
+- [x] A changed line under `@delivery low` whose direction is `low` is
       written with no `(low)`.
-- [ ] A line continued over two lines, with a comment between them, is
+- [x] A line continued over two lines, with a comment between them, is
       written on one line when its text changes, and the comment stays.
-- [ ] `write_scene` with a new id adds the scene at the end, after one
+- [x] `write_scene` with a new id adds the scene at the end, after one
       blank line; `remove_scene` takes a scene out and keeps the scenes
       around it byte for byte; a missing id is `WriteError`.
-- [ ] Property: `write_scene(source, scene)` for a scene of the file
+- [x] Property: `write_scene(source, scene)` for a scene of the file
       returns `source` unchanged.
-- [ ] Property: whatever the edit, the output parses to the asked-for
+- [x] Property: whatever the edit, the output parses to the asked-for
       scene (line ids aside), every comment line of the source stays,
       and nothing panics on random text.
-- [ ] `shuyi-assets` builds with `--no-default-features`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `shuyi-assets` builds with `--no-default-features`.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -218,5 +218,62 @@ instead) into a new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+Added `crates/assets/src/dialogue/write.rs`: `write_scene`,
+`remove_scene` and `WriteError` (`Parse`, `NoScene`), re-exported from
+`dialogue`, as the Scope says. The step spans come from a crate-private
+scan from the start lines `Lines` gives (a block's end is its
+`@endchoice`, or the `@endif` counting the `@if`s between); `Lines` and
+`PartLines` are unchanged. The `@delivery` in force after each line is
+replayed from the source with the parser's rules, so a new or changed
+line names its direction only where it differs, and a line with none
+under a delivery is written between `@delivery clear` and the delivery
+put back. The `@if <test>` text that `print_step` wrote inline is now a
+private `if_test`, shared with the writer; `print_step` writes what it
+did. `REACTION_INDENT` (`parse.rs`) is `pub(super)` for the writer.
+
+Tests: `dialogue/tests/write.rs` (21): each acceptance case on Hello,
+Grid's `intro.dlg` and on small sources, the tie rule, a continued
+reaction line, an `@if <test>` block's `@delivery` kept inside, a
+removed block's deliveries, a block of another shape written whole,
+`\r\n`, adding and removing scenes, and both `WriteError`s; three
+properties (write-back of what was read is the identity; random edits
+of random scenes, in sources with comment and `@delivery` lines between
+their steps and a second scene after, read back as asked and keep every
+comment and the other scene; random `.dlg`-like text never panics, and
+a scene written into it reads back), run at 5,000 cases locally once.
+
+Deviations:
+- The tests are in `dialogue/tests/write.rs`, a child of the dialogue
+  tests as 2273's `grid_map/tests/write.rs` is, not
+  `dialogue/write/tests.rs`: `arb_step`, `arb_id` and `bare` are reached
+  there as they are, so none was made `pub(super)` (step 3).
+- A block written whole goes in place of its old closing line, after the
+  comment lines it held, which is "where it started, after them" once its
+  own lines are gone.
+
+Size: 1,404 counted lines (code 834, of which `write.rs` is 806 with
+its doc comments; tests 544; docs 26), against the estimate of 1,000.
+It is under 1,500; the ticket's split (`remove_scene` and the
+`@delivery` rule) was past its 900, but that code was finished and
+tested with the rest, so it stays (work-ticket §3, *A split keeps
+finished work*).
+
+Updated 3783: its context says 3822 is done, and its `status` is `todo`,
+its last blocker done (it names the two functions
+it uses).
+
+No break: only new items (`dialogue::write_scene`, `remove_scene`,
+`WriteError`). No `Behaviour:` line: `print_scene` writes what it did.
+The game (`gh search code --repo ibasho-corp/visions-of-shuyi
+'print_scene'`) calls `print_scene` in `crates/content/src/dialogue.rs`,
+which is unchanged.
+
+Book: none, the book teaches reading a `.dlg` file, not writing one back;
+`docs/formats.md` (*Writing a hand-written file back*) and the `dialogue`
+module docs hold the writer.
+
+Skills: none, the `shuyi-dialogue` skill teaches writing and playing
+scenes; a tool reaches the writer through `shuyi patch` on a `.dlg` file,
+3783's, which documents it where agents read it.
+
+Follow-ups: none

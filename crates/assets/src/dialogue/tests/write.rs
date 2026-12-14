@@ -106,7 +106,10 @@ fn a_changed_line_under_a_delivery_names_no_direction_it_has() {
     let mut scene = scene_of(source);
     retext(&mut scene.steps, 1, "Three.");
     let written = write(source, &scene);
-    assert_eq!(written, "@scene a\n@delivery low\nm: One.\nm: Three.\n@end\n");
+    assert_eq!(
+        written,
+        "@scene a\n@delivery low\nm: One.\nm: Three.\n@end\n"
+    );
     reads_as(&written, &scene);
 }
 
@@ -134,7 +137,10 @@ fn a_changed_continued_line_is_written_on_one_line_and_its_comment_stays() {
     assert_eq!(scene.steps[0].text(), Some("One and two."));
     retext(&mut scene.steps, 0, "Only one.");
     let written = write(source, &scene);
-    assert_eq!(written, "@scene a\nm: Only one.\n# between\nm: Three.\n@end\n");
+    assert_eq!(
+        written,
+        "@scene a\nm: Only one.\n# between\nm: Three.\n@end\n"
+    );
     reads_as(&written, &scene);
 }
 
@@ -152,12 +158,16 @@ fn of_two_same_lines_the_earlier_is_kept() {
     let source = "@scene a\n# one\nm: A.\n# two\nm: A.\n@end\n";
     let mut scene = scene_of(source);
     scene.steps.pop();
-    assert_eq!(write(source, &scene), "@scene a\n# one\nm: A.\n# two\n@end\n");
+    assert_eq!(
+        write(source, &scene),
+        "@scene a\n# one\nm: A.\n# two\n@end\n"
+    );
 }
 
 #[test]
 fn a_changed_continued_reaction_line_is_written_on_one_line() {
-    let source = "@scene a\n@choice\n* a: One.\n  m: Yes\n    and yes.\n* b: Two.\n@endchoice\n@end\n";
+    let source =
+        "@scene a\n@choice\n* a: One.\n  m: Yes\n    and yes.\n* b: Two.\n@endchoice\n@end\n";
     let mut scene = scene_of(source);
     let Step::Choice { options } = &mut scene.steps[0] else {
         panic!("not a @choice");
@@ -177,7 +187,10 @@ fn a_test_block_keeps_its_delivery_inside() {
     let source = "@scene a\n@if $met and m\n@delivery low\nm: Again.\n@else\nm: Hello.\n@endif\nm: Bye.\n@end\n";
     let mut scene = scene_of(source);
     assert!(matches!(scene.steps[0], Step::IfTest { .. }));
-    let Step::IfTest { then, otherwise, .. } = &mut scene.steps[0] else {
+    let Step::IfTest {
+        then, otherwise, ..
+    } = &mut scene.steps[0]
+    else {
         panic!("not an @if test");
     };
     retext(then, 0, "Once more.");
@@ -220,7 +233,10 @@ fn a_removed_block_takes_its_deliveries_and_leaves_its_comments() {
     let mut scene = scene_of(source);
     scene.steps.remove(0);
     let written = write(source, &scene);
-    assert_eq!(written, "@scene a\n@delivery soft\n  # why\nm: After.\n@end\n");
+    assert_eq!(
+        written,
+        "@scene a\n@delivery soft\n  # why\nm: After.\n@end\n"
+    );
     reads_as(&written, &scene);
 }
 
@@ -234,7 +250,10 @@ fn a_block_of_another_shape_is_written_whole_after_its_comments() {
         otherwise: Vec::new(),
     };
     let written = write(source, &scene);
-    assert_eq!(written, "@scene a\n# inside\n@if n\nn: Hey.\n@endif\n@end\n");
+    assert_eq!(
+        written,
+        "@scene a\n# inside\n@if n\nn: Hey.\n@endif\n@end\n"
+    );
     reads_as(&written, &scene);
 }
 
@@ -244,7 +263,10 @@ fn new_lines_end_as_the_first_line_does() {
     let mut scene = scene_of(source);
     scene.steps.push(say("m", None, "Two."));
     let written = write(source, &scene);
-    assert_eq!(written, "# crlf\r\n@scene a\r\nm: One.\r\nm: Two.\r\n@end\r\n");
+    assert_eq!(
+        written,
+        "# crlf\r\n@scene a\r\nm: One.\r\nm: Two.\r\n@end\r\n"
+    );
     let other = Scene::new("b", vec![narrate("B.")]);
     assert_eq!(
         write(source, &other),
@@ -258,8 +280,14 @@ fn a_new_scene_is_added_at_the_end_after_one_blank_line() {
     let printed = "@scene b\n> B.\n@end\n";
     let source = "@scene a\n@end\n";
     assert_eq!(write(source, &scene), format!("{source}\n{printed}"));
-    assert_eq!(write("@scene a\n@end", &scene), format!("{source}\n{printed}"));
-    assert_eq!(write("@scene a\n@end\n\n", &scene), format!("{source}\n{printed}"));
+    assert_eq!(
+        write("@scene a\n@end", &scene),
+        format!("{source}\n{printed}")
+    );
+    assert_eq!(
+        write("@scene a\n@end\n\n", &scene),
+        format!("{source}\n{printed}")
+    );
     assert_eq!(write("", &scene), printed);
 }
 
@@ -297,7 +325,11 @@ fn every_write_error() {
             panic!("{error:?}");
         };
         assert_eq!(errors.len(), 1);
-        assert!(error.to_string().starts_with("the source doesn't parse:\n  t.dlg:1"));
+        assert!(
+            error
+                .to_string()
+                .starts_with("the source doesn't parse:\n  t.dlg:1")
+        );
     }
 }
 
@@ -311,17 +343,18 @@ fn with_notes(printed: &str, notes: &[u8]) -> String {
     let mut previous = "";
     for (k, line) in printed.split_terminator('\n').enumerate() {
         let indent = if in_choice { "  " } else { "" };
-        let after_choice = previous == "@choice";
-        match notes.get(k).copied().unwrap_or(0) % 5 {
-            1 => out.push_str(&format!("{indent}# note {k}\n")),
-            2 if in_scene && !after_choice => {
-                out.push_str(&format!("{indent}@delivery low\n"));
+        let directive = in_scene && previous != "@choice";
+        let note = match notes.get(k).copied().unwrap_or(0) % 5 {
+            1 => Some(format!("# note {k}")),
+            2 if directive => Some("@delivery low".to_owned()),
+            3 if directive => Some("@delivery clear".to_owned()),
+            4 if directive => Some("@delivery soft".to_owned()),
+            _ => None,
+        };
+        if let Some(note) = note {
+            for part in [indent, &note, "\n"] {
+                out.push_str(part);
             }
-            3 if in_scene && !after_choice => {
-                out.push_str(&format!("{indent}@delivery clear\n"));
-            }
-            4 if in_scene && !after_choice => out.push_str(&format!("{indent}@delivery soft\n")),
-            _ => {}
         }
         out.push_str(line);
         out.push('\n');

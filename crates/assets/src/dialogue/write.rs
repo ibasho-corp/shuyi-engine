@@ -118,7 +118,11 @@ pub fn write_scene<D: Directive>(
 ///
 /// [`WriteError::Parse`] if `source` doesn't parse ([`parse_dlg_file`]);
 /// [`WriteError::NoScene`] if it has no scene `id`.
-pub fn remove_scene<D: Directive>(file: &str, source: &str, id: &str) -> Result<String, WriteError> {
+pub fn remove_scene<D: Directive>(
+    file: &str,
+    source: &str,
+    id: &str,
+) -> Result<String, WriteError> {
     let parsed = parse::<D>(file, source)?;
     let scene = parsed
         .scenes
@@ -415,13 +419,19 @@ fn written<D: Directive>(step: &Step<D>, indent: &str, delivery: Option<&str>) -
 /// force is `delivery`: a line names its direction only when it differs
 /// from it, and a line with none under it is written between
 /// `@delivery clear` and a line putting it back.
-fn write_step<D: Directive>(out: &mut String, step: &Step<D>, indent: &str, delivery: Option<&str>) {
+fn write_step<D: Directive>(
+    out: &mut String,
+    step: &Step<D>,
+    indent: &str,
+    delivery: Option<&str>,
+) {
     match step {
         Step::Say { direction, .. } | Step::Narrate { direction, .. } => {
             match (direction.as_deref(), delivery) {
                 (Some(own), Some(delivery)) if own == delivery => {
                     let mut step = step.clone();
-                    if let Step::Say { direction, .. } | Step::Narrate { direction, .. } = &mut step {
+                    if let Step::Say { direction, .. } | Step::Narrate { direction, .. } = &mut step
+                    {
                         *direction = None;
                     }
                     print_step(out, &step, indent);
@@ -550,7 +560,8 @@ impl<'a> Writer<'a> {
 
     /// The `@delivery` in force where the line `i` starts.
     fn delivery_at(&self, i: usize) -> Option<String> {
-        i.checked_sub(1).and_then(|before| self.after[before].clone())
+        i.checked_sub(1)
+            .and_then(|before| self.after[before].clone())
     }
 
     /// Whether the line `i` is blank or a comment.
@@ -704,7 +715,13 @@ impl<'a> Writer<'a> {
                 Some([then, otherwise]),
             ) if a == b => {
                 let parts = [then, otherwise];
-                self.if_block(span, parts, [was_then, was_else], [now_then, now_else], place);
+                self.if_block(
+                    span,
+                    parts,
+                    [was_then, was_else],
+                    [now_then, now_else],
+                    place,
+                );
             }
             (
                 Step::IfTest {
@@ -720,7 +737,13 @@ impl<'a> Writer<'a> {
                 Some([then, otherwise]),
             ) if a == b => {
                 let parts = [then, otherwise];
-                self.if_block(span, parts, [was_then, was_else], [now_then, now_else], place);
+                self.if_block(
+                    span,
+                    parts,
+                    [was_then, was_else],
+                    [now_then, now_else],
+                    place,
+                );
             }
             _ => self.fresh(span, new, place),
         }
