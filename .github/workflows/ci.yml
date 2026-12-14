@@ -1098,6 +1098,7 @@ jobs:
           grep -qF 'PAST_FEED:' <<< "$keep"
           grep -qF 'steps.changes.outputs.past_feed }}' <<< "$keep"
           grep -qF 'if [ "$PAST_FEED" = true ]; then' <<< "$keep"
+          grep -qF '[ "$REF" = "$DEFAULT_REF" ]' <<< "$keep"
           grep -qF 'gh issue close "$issue" --comment' <<< "$keep"
           last=$("$guard/tools/yq" '.jobs.changes.steps[-1]' "$workflow")
           grep -qF "if: steps.changes.outputs.past_feed == 'true'" <<< "$last"

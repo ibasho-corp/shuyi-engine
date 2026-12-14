@@ -59,10 +59,12 @@ addresses, so a workflow should send its own token.
    - No answer (any fetch error, a body without `status`, a `repo` not on
      GitHub, or `identical` against N, which can't be for a sha in no
      entry): **`SH3023`**, naming the argument, F and N with their dates.
-     Its help follows why: a 404 or 422 says to check the sha (the
-     lock's `source` line for the pin), no network, a 403 or a 429 says
-     to run it again with `GITHUB_TOKEN` set, a `repo` elsewhere says it
-     can't be asked. It never suggests a commit of the feed in the
+     Its help follows why: a 404 says to check the sha (the lock's
+     `source` line for the pin) and that running it again won't help; a
+     422 (a prefix GitHub won't take, or GitHub limiting requests) says
+     to check it and, if it is right, to run it again later; no network,
+     a 403 or a 429 says to run it again with `GITHUB_TOKEN` set; a
+     `repo` elsewhere says it can't be asked. It never suggests a commit of the feed in the
      argument's place, and nothing is listed.
    A release (`X.Y.Z`) in no entry stays `SH0001`: a tag names no place.
 2. **The limit of ancestry, said.** The compare API can't tell `main`'s
@@ -73,19 +75,22 @@ addresses, so a workflow should send its own token.
    commits all predate the feed and PRs are squash-merged, so it doesn't
    arise today; once the feed passes such a commit, the `F...sha` rule
    names it.
-3. **The token, to GitHub's API alone, on stdin.** `Curl` sends
-   `Authorization: Bearer $GITHUB_TOKEN` only to `https://api.github.com/`
-   and only when the variable is set, as a header read from its
-   standard input (`-H @-`), never in its arguments
-   (`curl_args`, which a test reads). The feed's own request carries
-   none.
+3. **The token, to GitHub's compare API alone, on stdin.** `Curl` sends
+   `Authorization: Bearer $GITHUB_TOKEN` only with a request of
+   `https://api.github.com/repos/<owner>/<name>/compare/…`, and only
+   when the variable is set, as a header read from its standard input
+   (`-H @-`), never in its arguments (`curl_args`, which a test reads).
+   The feed's own request carries none, even a feed given at
+   `api.github.com`.
 4. **The feed's end, always said.** An answer with no `--to` carries the
    limit `the feed ends at <N's 12 digits>, <its day>`.
 5. **The workflow on `SH3022`.** The template's `engine-changes.yml`
    gives its changes step `GITHUB_TOKEN`. On an `SH3022` answer the step
    writes `past_feed=true` and no body, the keep step closes an open
    `engine-changes` issue with a comment quoting the error and opens
-   none, and a last step fails the run, red until the site publishes.
+   none (only in a run on the default branch, whose pin the issue was
+   written for), and a last step fails the run, red until the site
+   publishes.
    `SH3023`, and any other error, fails the step and leaves the issue as
    it was: it may hold changes the game hasn't got.
 

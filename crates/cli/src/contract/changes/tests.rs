@@ -789,9 +789,17 @@ fn a_compare_that_fails_is_sh3023_never_sh3022_and_its_help_follows_why() {
             "{help}"
         );
         assert!(!help.contains("GITHUB_TOKEN"), "{help}");
+        // A 404 won't pass again; a 422 may be GitHub limiting requests.
+        let (again, later) = (
+            help.contains("won't help"),
+            help.contains("run it again later"),
+        );
+        assert_eq!((again, later), (status == 404, status == 422), "{help}");
         let given = run_with(&dir, Some("0123456"), None, &github);
         assert!(given.error.unwrap().starts_with("--from 0123456,"));
-        assert!(given.help.unwrap().contains("all 40 digits"));
+        let help = given.help.unwrap();
+        assert!(help.contains("all 40 digits"), "{help}");
+        assert_eq!(help.contains("won't help"), status == 404, "{help}");
         let to = run_with(&dir, Some(&sha("b2")), Some("0123456"), &github);
         assert!(to.error.unwrap().starts_with("--to 0123456,"));
     }
@@ -834,6 +842,7 @@ fn relation_reads_the_status_and_ahead_by_and_refuses_what_isnt_github() {
         Err(NoAnswer::Unreachable(_))
     ));
     assert!(matches!(ask(http(404)), Err(NoAnswer::NoSuchCommit(_))));
+    assert!(matches!(ask(http(422)), Err(NoAnswer::Refused(_))));
     assert!(matches!(ask(http(403)), Err(NoAnswer::Unreachable(_))));
     for (repo, place) in [
         (
@@ -877,6 +886,9 @@ fn the_token_goes_to_api_github_com_alone_on_curls_input() {
     for url in [
         FEED_URL,
         "https://api.github.com.example.org/x",
+        // A feed given at GitHub's API is no compare: it goes without one.
+        "https://api.github.com/repos/o/n/contents/changes.json",
+        "https://api.github.com/x/compare/y",
         "http://api.github.com/x",
     ] {
         let (args, input) = curl_args(url, Some("ghs_secret"));

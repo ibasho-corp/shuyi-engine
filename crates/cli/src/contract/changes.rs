@@ -288,25 +288,33 @@ pub trait Fetch {
 /// The feed fetched with `curl -fsSL --max-time 30`, which Windows 10 and
 /// later, macOS and the Linux runners have: no HTTP client weighs on the
 /// game's tools (ADR-0171). GitHub's compare API is asked the same way,
-/// with `GITHUB_TOKEN` if it is set ([`curl_args`], ADR-0219).
+/// with `GITHUB_TOKEN` if it is set (ADR-0219).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Curl;
 
 /// GitHub's API, the one host a token is sent to.
 const GITHUB_API: &str = "https://api.github.com/";
 
+/// Whether `url` is a request of GitHub's compare API, the one request a
+/// token is sent with: never a feed, even one given at `api.github.com`.
+fn is_compare(url: &str) -> bool {
+    url.strip_prefix(GITHUB_API)
+        .is_some_and(|path| path.starts_with("repos/") && path.contains("/compare/"))
+}
+
 /// What `curl` is given for `url`: its arguments, and the text it reads on
-/// its standard input. For [`GITHUB_API`] alone, and only when `token`
-/// (`GITHUB_TOKEN`) is set, the input is the `Authorization` header
-/// (`-H @-`): a token is never in the arguments, which other programs on
-/// the machine can read, and never reaches another host.
+/// its standard input. For a request of GitHub's compare API alone, and
+/// only when `token` (`GITHUB_TOKEN`) is set, the input is the
+/// `Authorization` header (`-H @-`): a token is never in the arguments,
+/// which other programs on the machine can read, never on a feed's
+/// request, and never sent to another host.
 pub(crate) fn curl_args(url: &str, token: Option<&str>) -> (Vec<String>, Option<String>) {
     let mut args: Vec<String> = ["-fsSL", "--max-time", "30"]
         .iter()
         .map(|a| (*a).to_owned())
         .collect();
     let mut input = None;
-    if url.starts_with(GITHUB_API) {
+    if is_compare(url) {
         args.push("-H".to_owned());
         args.push("Accept: application/vnd.github+json".to_owned());
         if let Some(token) = token.map(str::trim).filter(|t| !t.is_empty()) {
@@ -461,9 +469,12 @@ pub(crate) enum Relation {
 pub(crate) enum NoAnswer {
     /// The feed's `repo` isn't a `https://github.com/<owner>/<name>` URL.
     NotGitHub(String),
-    /// A 404 or a 422: GitHub has no such commit, or won't take the
-    /// prefix. Asking again won't help.
+    /// A 404: GitHub has no such commit. Asking again won't help.
     NoSuchCommit(String),
+    /// A 422: GitHub refused the request, for a prefix it won't take or
+    /// because it is limiting requests. A wrong sha won't pass again; a
+    /// right one may, later.
+    Refused(String),
     /// No network, a rate limit (403 or 429), or an answer without
     /// `status`: asking again may.
     Unreachable(String),
@@ -474,7 +485,9 @@ impl NoAnswer {
     fn said(&self) -> String {
         match self {
             NoAnswer::NotGitHub(repo) => format!("the feed's repository, {repo}, isn't on GitHub"),
-            NoAnswer::NoSuchCommit(e) | NoAnswer::Unreachable(e) => e.clone(),
+            NoAnswer::NoSuchCommit(e) | NoAnswer::Refused(e) | NoAnswer::Unreachable(e) => {
+                e.clone()
+            }
         }
     }
 }
@@ -517,8 +530,10 @@ pub(crate) fn relation(
     let url = format!("{GITHUB_API}repos/{owner}/{name}/compare/{base}...{sha}?per_page=1");
     let text = fetch.fetch(&url).map_err(|e| {
         // `curl -f` says "The requested URL returned error: 404".
-        if e.contains("error: 404") || e.contains("error: 422") {
+        if e.contains("error: 404") {
             NoAnswer::NoSuchCommit(e)
+        } else if e.contains("error: 422") {
+            NoAnswer::Refused(e)
         } else {
             NoAnswer::Unreachable(e)
         }
@@ -671,13 +686,24 @@ fn refuse(feed: &Feed, arg: Arg, sha: &str, where_: Outside) -> Answer<ChangesOu
         Outside::Unknown(why) => {
             let help = match (&why, arg) {
                 (NoAnswer::NoSuchCommit(_), Arg::Lock) => {
-                    "GitHub has no such commit, or won't take it: check the engine's `source` \
-                     line in the game's Cargo.lock; running it again won't help"
+                    "GitHub has no such commit: check the engine's `source` line in the game's \
+                     Cargo.lock; running it again won't help"
                         .to_owned()
                 }
                 (NoAnswer::NoSuchCommit(_), _) => {
-                    "GitHub has no such commit, or won't take the prefix: check the sha, or give \
-                     all 40 digits of it; running it again won't help"
+                    "GitHub has no such commit: check the sha, or give all 40 digits of it; \
+                     running it again won't help"
+                        .to_owned()
+                }
+                (NoAnswer::Refused(_), Arg::Lock) => {
+                    "GitHub refused the request: check the engine's `source` line in the game's \
+                     Cargo.lock; if it is right, GitHub may be limiting requests, so run it again \
+                     later"
+                        .to_owned()
+                }
+                (NoAnswer::Refused(_), _) => {
+                    "GitHub refused the request: check the sha, or give all 40 digits of it; if \
+                     it is right, GitHub may be limiting requests, so run it again later"
                         .to_owned()
                 }
                 (NoAnswer::Unreachable(_), _) => {

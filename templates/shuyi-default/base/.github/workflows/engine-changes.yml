@@ -109,12 +109,16 @@ jobs:
           GH_REPO: ${{ github.repository }}
           CURRENT: ${{ steps.changes.outputs.current }}
           PAST_FEED: ${{ steps.changes.outputs.past_feed }}
+          REF: ${{ github.ref }}
+          DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
         run: |
           issue=$(gh issue list --label engine-changes --state open --json number --jq '.[0].number // empty')
           if [ "$PAST_FEED" = true ]; then
             # The feed ends before the pin: an open issue lists changes the
-            # game already has.
-            if [ -n "$issue" ]; then
+            # game already has. Only a run on the default branch, whose pin
+            # the issue was written for, closes it: a run on another
+            # branch says nothing of the default branch's pin.
+            if [ -n "$issue" ] && [ "$REF" = "$DEFAULT_REF" ]; then
               {
                 echo "The engine's change feed ends before this game's pin, so it holds nothing new:"
                 echo
