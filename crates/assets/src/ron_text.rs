@@ -506,7 +506,9 @@ impl<'a> Parser<'a> {
 
     /// The whole `char` here, never a piece of one.
     fn peek_char(&self) -> Option<char> {
-        self.text.get(self.at..).and_then(|rest| rest.chars().next())
+        self.text
+            .get(self.at..)
+            .and_then(|rest| rest.chars().next())
     }
 
     fn peek_at(&self, ahead: usize) -> Option<u8> {
