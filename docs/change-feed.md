@@ -44,9 +44,18 @@ commits after the pin are new, the ones up to it are not, and the
 entry's lists don't say which commit made which change. Read its
 `Breaking:` lines' tickets against the commits' `ticket` to tell.
 
-A sha in no entry is older than the feed (the first entry has `from:
-null` and the note "The feed starts here: earlier changes are in the
-changelog"): read the changelog up to the feed's first entry.
+A sha in no entry may be older than the feed, newer than its end (the
+site hasn't published since), or off `main`'s first-parent line, and
+the feed alone can't say which (ADR-0219). Ask GitHub: `git merge-base
+--is-ancestor <newest> <sha>` in a clone of the engine, or its compare
+API, `https://api.github.com/repos/ibasho-corp/shuyi-engine/compare/<newest>...<sha>`
+(its `status`), where `<newest>` is the newest entry's last commit.
+`ahead`, and an ancestor of `main`: nothing past the feed is known yet;
+wait for the site to publish. `behind` the feed's first commit too: it
+is older than the feed (the first entry has `from: null` and the note
+"The feed starts here: earlier changes are in the changelog"), so read
+the changelog up to the feed's first entry, then every entry. `shuyi
+changes` asks this itself.
 
 ## `changes.json`
 

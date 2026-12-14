@@ -107,7 +107,9 @@ same command again; 1, it ran and found something wrong.
 
 Each Monday, `.github/workflows/engine-changes.yml` runs `cargo shuyi
 changes` and keeps one open issue labelled `engine-changes` with its
-answer, closed once the pin is current.
+answer, closed once the pin is current. When the engine's change feed
+ends before the pin (`SH3022`), it closes the issue and its run fails
+until the engine's site publishes past the pin.
 
 `scene` and `replay` need a stage and rules: `BasicTools`' builder
 gives them, with the stage's scene (`with_scene`), its events

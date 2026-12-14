@@ -71,8 +71,8 @@ None.
 - **`tools/reading-budget.ron`**: each file a worker reads whole, with
   why (which step of which skill or harness loads it) and its budget in
   words, and a budget for their total. The files are those the skills
-  name as read whole once 3947 has landed (3945 and 3946 are done; since
-  3945, `work-ticket` §0 reads only the docs map's rows): at least
+  name as read whole (3945, 3946 and 3947 are done; since 3945,
+  `work-ticket` §0 reads only the docs map's rows): at least
   `AGENTS.md`, `CLAUDE.md`, `work-ticket`'s and `run-gates`'
   `SKILL.md`; `docs/README.md` only if `work-ticket` still reads it
   whole. Re-read `work-ticket` §0–§6 and the harness files

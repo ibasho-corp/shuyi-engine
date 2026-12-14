@@ -121,9 +121,9 @@ why; only their copies and the automation's descriptions go.
 - **Either order with 3949:** if 3949 is done, the model-pair lines
   are already a pointer to `tickets/README.md`; keep it. If not, make
   them that pointer here.
-- **Either order with 3947:** the `crew#`/`game#` spelling moves to
-  `write-ticket`. If 3947 is done, add it beside 3947's edits there; if
-  not, nothing more to do (3947 builds on it).
+- **From 3947 (done):** `write-ticket`'s *Check the dependency chain*
+  holds the `crew#`/`game#` spelling (*Another repository's ids*):
+  delete it from `AGENTS.md` and point there.
 - **Either order with 3950:** if 3950 is done, keep its wording of the
   `pr-size` hook's reason wherever this moves it; if not, nothing to do.
 

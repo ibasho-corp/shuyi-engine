@@ -720,7 +720,7 @@ feed's end as older than the feed.
 | Ticket | What |
 | ------ | ---- |
 | 3955 (done) | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
-| 3796 | `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new |
+| 3796 (done) | `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new |
 
 ### Where a release publishes (Nick, 2026-11-18)
 
