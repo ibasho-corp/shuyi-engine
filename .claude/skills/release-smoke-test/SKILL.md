@@ -138,7 +138,9 @@ Claude Code (PowerShell; `$prompt` holds the message; `$shuyi` is the
 program §2 installed and checked):
 
 ```powershell
-$prompt = ((cargo xtask eval-prompt evals/tasks/box-pushing.ron) -join "`n") +
+$taskPrompt = cargo xtask eval-prompt evals/tasks/box-pushing.ron
+if ($LASTEXITCODE -ne 0 -or -not $taskPrompt) { throw "eval-prompt failed: no run" }
+$prompt = ($taskPrompt -join "`n") +
     "`nShuyi Engine's docs for agents: https://shuyi.dev/llms.txt"
 & $shuyi --version   # the candidate's version
 # The session finds the same program first, as a person who ran the

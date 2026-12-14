@@ -213,10 +213,8 @@ continues to use the capability in tickets/README.md.
        started outlives it; the run is marked `timed_out`. Signals go
        through `sh -c` and the shell's own `kill`: the bare image may
        have no `/bin/kill`, and `libc::kill` needs `unsafe`;
-    6. moves the agent's reports out of `game`, into `<run>/reports/`
-       beside `agent.jsonl`: `PROBLEMS.md`, and any other Markdown file at
-       the project's root that the base doesn't have (its notes, what it
-       assumed). Then grades the project with the plain `PATH`: `cargo
+    6. moves the agent's report `PROBLEMS.md` out of `game`, into
+       `<run>/reports/` beside `agent.jsonl`. Then grades the project with the plain `PATH`: `cargo
        xtask eval-grade evals/tasks/<id>.ron <run>/game --base <base>
        --out <run>/eval-result.json` (2524; it leaves a `PROBLEMS.md` out
        of the lines too, 3951);
@@ -238,7 +236,12 @@ continues to use the capability in tickets/README.md.
        MCP server didn't connect or a docs URL 404'd then shows it, and
        the trend doesn't blame the engine. Data, never the report's
        text;
-    8. deletes `agent.jsonl` (the transcript) and `<run>/reports/`
+    8. moves the agent's other reports out of `game` into
+       `<run>/reports/`: every Markdown file, at any depth (`target/`
+       aside), that the base doesn't have (its notes, what it assumed,
+       a `docs/NOTES.md`), after the grade, so their lines still count
+       as the game's. Then deletes `agent.jsonl` (the transcript) and
+       `<run>/reports/`
        (the repository is public, so anyone signed in can download its
        artifacts, ADR-0111: no free text the agent wrote leaves the
        runner, and keeping it anywhere waits on Nick's word, as the
@@ -298,7 +301,7 @@ continues to use the capability in tickets/README.md.
        search finished publishes nothing): `eval-run-<task>` (the
        `eval-run.json` files only) and `eval-project-<task>` (each run's
        project without `target/`, and its `cargo.log`; the agent's
-       reports were taken out at step 6 and deleted at step 8);
+       reports were taken out at steps 6 and 8 and deleted at step 8);
   - a `record` job: `needs: [plan, run]`, `if: always() &&
     needs.plan.result == 'success'`, `permissions: contents: write`, no
     environment and no secrets, and no code from a run. It checks out
@@ -429,8 +432,8 @@ so in the PR.
   search.
 - Unit, Linux only: `run.rs` with the fakes in a temporary folder, one
   run that finishes and one past a one-second box; a fake agent that
-  writes `PROBLEMS.md` and a `NOTES.md` (both moved out and deleted, its
-  kinds kept) and one whose stream has no `result` event
+  writes `PROBLEMS.md`, a `NOTES.md` and a nested `docs/NOTES.md` (all
+  moved out and deleted before the upload, its kinds kept) and one whose stream has no `result` event
   (`stopped_before_result`); a run stopped before its key search leaves
   no `finalized`.
 - Integration (`crates/xtask/tests/cli.rs`): `eval-run` with

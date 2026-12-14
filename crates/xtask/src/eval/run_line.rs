@@ -1,6 +1,6 @@
 //! What an unattended agent is told after a task's words, and what it
 //! reports back (ticket 3951). The release smoke test and the scheduled
-//! eval (2525) send the task's `prompt` verbatim, then [`line`]: the time
+//! eval (2525) send the task's `prompt` verbatim, then [`line()`]: the time
 //! it has, that no one answers, and where to say what in the environment
 //! blocked it. The report, [`PROBLEMS`], is not the game: the grader leaves
 //! it out of the lines, and its first line's [`Kind`]s are what a run
@@ -29,7 +29,7 @@ pub fn line(task: &Task) -> String {
 }
 
 /// What an agent is sent first: the task's `prompt`, verbatim, a newline,
-/// and [`line`].
+/// and [`line()`].
 pub fn first_message(task: &Task) -> String {
     format!("{}\n{}", task.prompt.trim_end(), line(task))
 }

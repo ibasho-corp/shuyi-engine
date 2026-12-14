@@ -136,9 +136,9 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   says what the run line is and why, and moves `PROBLEMS.md` out of the
   game before grading; §4 has *Reported by the agent*, kept apart from
   the docs misses, and commits only reviewed excerpts.
-- 2525's plan: step 4 sends the line and its spend cap; step 6 moves the
-  agent's reports out before grading; step 7 records `problems` and
-  `stopped_before_result`; step 8 deletes the reports with the
+- 2525's plan: step 4 sends the line and its spend cap; step 6 moves
+  `PROBLEMS.md` out before grading; step 7 records `problems` and
+  `stopped_before_result`; step 8 moves the other reports out and deletes them with the
   transcript and writes a `finalized` marker after the key search; the
   upload takes only finalized run folders. Its criteria and tests match.
 - `evals/README.md`: *The run line*, what it says and why.
@@ -151,8 +151,11 @@ Deviations:
   the task's minutes and leaves no `{minutes}`.
 - `eval-problems` is new: `kinds` needed a caller outside the tests, and
   the smoke log needs the kinds the same way 2525 reads them.
-- "Any other report the agent wrote" (2525) is settled as any Markdown
-  file at the project's root that the base lacks, besides `PROBLEMS.md`.
+- "Any other report the agent wrote" (2525) is settled as every Markdown
+  file, at any depth but `target/`, that the base lacks, besides
+  `PROBLEMS.md`. They are moved out after the grade, so their lines
+  still count. (CodeRabbit on #959: root-only let a `docs/NOTES.md`
+  reach the public artifact.)
 
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.
