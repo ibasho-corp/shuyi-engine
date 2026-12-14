@@ -144,16 +144,19 @@ impl Grouped {
     ) -> Receiver<Option<ExitStatus>> {
         let (ended, status) = channel();
         let thread = std::thread::spawn(move || {
-            let until = Instant::now() + grace;
-            while !self.waited && !HURRY.load(Ordering::SeqCst) {
-                let left = until.saturating_duration_since(Instant::now());
-                if left.is_zero() {
-                    break;
-                }
-                let Some(closed) = &closed else { break };
-                match closed.recv_timeout(left.min(Duration::from_millis(50))) {
-                    Err(RecvTimeoutError::Timeout) => {}
-                    Ok(()) | Err(RecvTimeoutError::Disconnected) => break,
+            // The grace in short waits, so the server's exit is heard
+            // between them ([`HURRY`]).
+            let tick = Duration::from_millis(50);
+            let ticks = grace.as_millis().div_ceil(tick.as_millis());
+            if let Some(closed) = &closed {
+                for _ in 0..ticks {
+                    if self.waited || HURRY.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    match closed.recv_timeout(tick) {
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Ok(()) | Err(RecvTimeoutError::Disconnected) => break,
+                    }
                 }
             }
             let _ = ended.send(self.end());
