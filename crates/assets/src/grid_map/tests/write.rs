@@ -246,15 +246,24 @@ fn a_moved_features_comment_stays_where_it_was() {
         out,
         "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    // The start.\n    (1, 0): Sign(\"A\"),\n  },\n)\n---\n..\n"
     );
-    // After a tab too, the entry taken out with nothing in its place.
-    let tabbed = source.replace("), // The start.", "),\t// The start.");
-    let out = text_format()
-        .write_back(&tabbed, &signs(&tabbed, &[]))
-        .unwrap();
-    assert!(
-        out.contains("  features: {\n    // The start.\n  },\n"),
-        "{out:?}"
-    );
+    // After other white space too (a tab, a form feed), the entry taken
+    // out with nothing in its place. U+0085, which `ron` reads as white
+    // space and `ron_text` doesn't, is refused, never written wrong (3823).
+    let next_line = source.replace("), // The start.", "),\u{85}// The start.");
+    assert!(matches!(
+        text_format().write_back(&next_line, &signs(&next_line, &[])),
+        Err(WriteError::Edit(_))
+    ));
+    for blank in ["\t", "\u{c}"] {
+        let spaced = source.replace("), // The start.", &format!("),{blank}// The start."));
+        let out = text_format()
+            .write_back(&spaced, &signs(&spaced, &[]))
+            .unwrap();
+        assert!(
+            out.contains("  features: {\n    // The start.\n  },\n"),
+            "{blank:?}: {out:?}"
+        );
+    }
     // An entry that shares its line keeps the comment on the line.
     let shared = source.replace(
         "(0, 0): Sign(\"A\"), // The start.",

@@ -235,13 +235,11 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
         .map_or(text.len(), |i| span.end + i);
     let after = &text[span.end..line_end];
     let after = after.strip_suffix('\r').unwrap_or(after);
-    let blank = [' ', '\t'];
-    let rest = after.trim_start_matches(blank);
-    let rest = rest
-        .strip_prefix(',')
-        .unwrap_or(rest)
-        .trim_start_matches(blank);
-    if !indent.trim_start_matches(blank).is_empty() || !rest.starts_with("//") {
+    // White space as `ron_text::remove_entry` reads it (`trim_start`), so
+    // every line it would take with its comment has the comment kept.
+    let rest = after.trim_start();
+    let rest = rest.strip_prefix(',').unwrap_or(rest).trim_start();
+    if !indent.trim_start().is_empty() || !rest.starts_with("//") {
         return text.to_owned();
     }
     let comment_at = span.end + (after.len() - rest.len());
@@ -255,7 +253,7 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     out.push_str(indent);
     out.push_str(rest);
     out.push_str(eol);
-    out.push_str(text[line_start..comment_at].trim_end_matches(blank));
+    out.push_str(text[line_start..comment_at].trim_end());
     out.push_str(&text[comment_at + rest.len()..]);
     out
 }

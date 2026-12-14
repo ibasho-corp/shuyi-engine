@@ -1,0 +1,88 @@
+---
+id: "3823"
+title: ron_text reads white space as ron does
+type: bug
+milestone: After MVP
+model: sonnet-5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3823 — ron_text reads white space as ron does
+
+## Context
+
+Found by CodeRabbit's review of #939 (ticket 2273). `shuyi_assets::ron_text`
+(2244, 3417) skips white space with `u8::is_ascii_whitespace`
+(`crates/assets/src/ron_text.rs`: `Parser::trivia`, the token end in
+`key_text`, and the one at about line 633). The `ron` crate, which reads
+the same files, takes more as white space: U+0085 (next line) and the
+other characters `char::is_whitespace` holds, vertical tab (`\x0b`)
+included. A file `ron` reads, with such a character between two
+entries, is refused by `ron_text::parse` (`a map entry with no ':'`). So
+a tool that edits it in place refuses it: `MapText::write_back` (2273)
+returns `WriteError::Edit`, and `ron_text::apply`, `set_field` and
+`append_to_list` refuse it too. Nothing is written wrong; the file is
+refused.
+
+Checked 2026-12-14: no done ticket fixed white space in `ron_text`
+before (`grep -rln "white space" tickets/done` names 2244 and 3417,
+which chose ASCII). The class is every place `ron_text` decides what is
+white space: the parser's trivia, the key text's normalisation, and the
+line rules of the edits (`starts_its_line`, the removal's `trim_start`),
+which must agree with each other and with `ron`.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- One white-space rule for `ron_text`, the one `ron` reads with (its
+  `is_whitespace_char` or what replaces it in the pinned `ron`; read
+  the pinned version's source, `~/.cargo/registry/src/*/ron-0.12.*`),
+  used by the parser's trivia, `key_text` and the edits' line rules.
+- A test over the whole class: for each character `ron` reads as white
+  space, a text with it between two entries parses in `ron_text`, and
+  each edit (`set_entry`, `remove_entry`, `set_field`,
+  `append_to_list`, `apply`) gives what `ron` then reads.
+- 2273's test `a_moved_features_comment_stays_where_it_was` pins
+  U+0085 as a refusal (`WriteError::Edit`): it becomes a kept comment.
+
+**Out (do not do):**
+- Anything of `ron_text` but its white space: raw identifiers in keys
+  are 3819's.
+
+## Implementation steps
+
+1. Read `ron_text.rs` (`Parser::trivia`, `key_text`), `ron_text/edit.rs`
+   (`starts_its_line`, the removal) and the pinned `ron`'s white-space
+   test.
+2. Put the rule in one function and use it in each place.
+3. The class test in `ron_text/tests.rs`; turn 2273's U+0085 case into
+   a kept comment.
+
+## Acceptance criteria
+
+- [ ] Every character the pinned `ron` reads as white space parses as
+      white space in `ron_text`, between entries and inside a key.
+- [ ] A map entry removed after such a character keeps its `//` comment
+      through `MapText::write_back`.
+- [ ] One function decides white space for the parser and the edits.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Unit: the class test above; 2273's U+0085 case.
+- Property: random texts with random white space between entries parse
+  in `ron_text` where `ron` reads them.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, follow-up tickets created, notes for Nick.)*

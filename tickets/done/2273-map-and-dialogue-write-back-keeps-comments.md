@@ -256,6 +256,9 @@ Deviations:
   neighbours' indentation. The `//` comment after an entry taken out
   (which `ron_text::remove_entry` takes with it) is first moved to a line
   of its own above the entry, so it stays where the entry was.
+- The comment after an entry taken out is found past any white space
+  `ron_text::remove_entry` skips (a tab, a form feed), so the two agree
+  on which lines keep it.
 - A row's line end is one `\n` and one `\r` before it, as the parser
   takes off: a legend's `'\r'` tile before them stays a tile.
 - `NoCharacter` holds the tile as a `Pos` (`at`), not two numbers.
@@ -274,7 +277,12 @@ Deviations:
   `rules::TERRAIN_NAMES` are the template's names
   (`templates/shuyi-default/stages/top-down-grid/crates/rules/src/lib.rs`).
 
-Follow-ups: 3822
+Follow-ups: 3822, 3823
+
+- 3823 (from CodeRabbit's review): `ron_text` reads only ASCII white
+  space, `ron` more (U+0085), so a header `ron` reads with such a
+  character is refused by `write_back` (`WriteError::Edit`), never
+  written wrong; a test pins it.
 
 Coordinated: 2180 (both write `docs/formats.md`, at
 different places: whichever lands second merges `main` and keeps both)
