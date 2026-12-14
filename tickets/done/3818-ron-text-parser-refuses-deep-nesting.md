@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3818 — `ron_text` and the bundle's RON layout read every RON `ron` writes
@@ -78,10 +78,13 @@ None.
 
 **In:**
 - **A depth limit** in `ron_text`'s parser equal to `ron`'s default
-  (128), past which the parser answers a `ParseError` ("nested deeper
-  than RON reads") at the line and column where it went too deep. The
-  counter is in `Parser::value` itself, so both entry points that
-  recurse have it: `parse`, and `one_value` (`ron_text.rs:940-949`), which
+  (128 guards, counted as `ron` counts them: one for a container, one
+  more for each item, key or field in it, one for `Some`, none for `()`;
+  so 64 lists inside each other, and 128 `Some`s), past which the parser
+  answers a `ParseError` ("nested deeper than RON reads") at the line
+  and column where it went too deep. The counter is in the recursion of
+  `Parser::value` (its container reader, which only `value` calls), so
+  both entry points that recurse have it: `parse`, and `one_value` (`ron_text.rs:940-949`), which
   reads each of `apply`'s edit values with `Parser::value` directly.
   Every public function that parses (`parse`, `apply`, `set_field`,
   `append_to_list`, `set_entry`, `remove_entry`) gets it, an edit's
@@ -90,8 +93,10 @@ None.
   with `-`, `.` and `+` inside and a digit first, so `ron` writes some
   as `r#…`; the property `every_text_ron_writes_is_read_with_its_names`
   then reads them by name as it reads the others. A second property: a
-  text nested `n` deep, `n` in `120..=136`, parses in `ron_text` exactly
-  when `ron` reads it.
+  text nested `n` deep, `n` in `120..=136` (mostly `Some`, the one level
+  that spends a single guard, with every other kind of bracket mixed
+  in), parses in `ron_text` exactly when `ron` reads it; a third does the
+  same at 50 to 80 levels of any bracket, around where lists stop.
 - **`patch` parses once.** `applied`'s own `ron` reads of the file and of
   each value (`patch.rs:476-479,494-503`) go: `apply` refuses what `ron`
   refuses. Its errors keep their codes (`SH3004`, `codes::FILE`, for the
@@ -128,23 +133,24 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `ron_text::parse` of `[` × 100,000 then `]` × 100,000 answers an
+- [x] `ron_text::parse` of `[` × 100,000 then `]` × 100,000 answers an
       error and doesn't abort, and so do `apply`, `set_field`,
       `append_to_list`, `set_entry` and `remove_entry`; `apply` on a
       small text with one edit whose value is nested 100,000 deep
       answers `EditError::AtEdit` over `NotAValue` and doesn't abort.
-- [ ] A text nested 128 deep, as `ron` reads it, still parses; the depth
+- [x] A text nested 128 deep, as `ron` reads it (128 `Some`s, 64 lists),
+      still parses; the depth
       property passes.
-- [ ] `names()` draws `-`, `.`, `+` and a digit first, and
+- [x] `names()` draws `-`, `.`, `+` and a digit first, and
       `every_text_ron_writes_is_read_with_its_names` passes with them.
-- [ ] `patch.rs`' `applied` has no `ron::from_str` of its own, and
+- [x] `patch.rs`' `applied` has no `ron::from_str` of its own, and
       `patch`'s tests pass with their codes and prefixes.
-- [ ] The bundle layout's property draws raw and Unicode names, nests to
+- [x] The bundle layout's property draws raw and Unicode names, nests to
       8, and passes.
-- [ ] The completion notes' `Guard:` line names the two properties and
+- [x] The completion notes' `Guard:` line names the two properties and
       the layout's, and says 3821's guard drew none of the raw names.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -154,5 +160,56 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket. A `bug` adds a
-`Guard:` line.)*
+- **The limit is `ron`'s, counted as `ron` counts it.** `ron`'s
+  `recursion_limit` (128) is a count of guards, not of brackets: a
+  container takes one, and each item, key or field name in it one more;
+  `Some(v)` takes one; `()` none (measured on the pinned 0.12.3: 64
+  lists inside each other read, 65 don't; 128 `Some`s read). The
+  parser's container reader (`Parser::container`, which only
+  `Parser::value` calls) keeps that count and answers `nested deeper
+  than RON reads` at the bracket or item where it passes 128. So no text
+  recurses more than 128 levels in it, an edit's value (`one_value`)
+  included.
+- **Deviation:** the ticket assumed 128 levels of any bracket. The
+  scope and the criterion now say what `ron` reads (128 guards: 64
+  lists, 128 `Some`s), and the depth property draws chains of 120 to
+  136 levels, mostly `Some` with every other kind of bracket mixed in,
+  around the one boundary that range holds; a second property draws 50
+  to 80 levels of any bracket, around where lists stop. Both compare
+  with `ron::from_str::<ron::Value>` directly. With `unwrap_variant_newtypes`,
+  `ron` spends more guards on `Some(1, 2)` than the count: the parser is
+  then the more lenient, never the stricter, and `apply` still refuses
+  what `ron` refuses.
+- **`names()`** draws, beside the plain and Unicode names, names of
+  `[A-Za-z0-9_][A-Za-z0-9_.+-]{0,5}`, which `ron` writes as `r#…`; the
+  class's property passes with them, with no change to the parser
+  (3819's fix holds).
+- **`patch` parses once.** `applied` has no `ron::from_str`: `apply`
+  refuses what `ron` refuses. `EditError::Parse` of the file maps to
+  `SH3004` `<file>: not RON: …`, `AtEdit` over `NotAValue` to `SH0001`
+  `op N: its value is not RON: …`. A file no kind reads and not named
+  `.ron` is refused before any op is read or run: as not RON when it
+  isn't (`apply` with no edits reads it), else as no data file
+  (CodeRabbit's review of #962).
+- **The bundle's layout** draws its atoms, struct names and field names
+  from the same alphabet (plain, Unicode, `r#foo-bar`), nested to 8; it
+  passes with no change to `layout.rs`, whose words already run to the
+  next space, bracket, `,`, `:` or quote.
+- Docs: the module doc and `docs/formats.md`'s *Editing a RON file
+  keeping its comments* say the limit; the book's *A tool that edits a
+  file* says a file nested deeper than the game loads is an error, never
+  a crash.
+- Searched the game: `gh search code --repo ibasho-corp/visions-of-shuyi
+  ron_text` finds `content/battle/tune.rs` and the bots' write-backs,
+  which call `parse`, `set_field`, `append_to_list` and `apply` on
+  tuning files nested a few levels: they see the new error only on a
+  file the game couldn't load.
+
+Guard: `a_text_nested_near_rons_limit_parses_exactly_when_ron_reads_it` and `a_text_of_any_brackets_parses_exactly_when_ron_reads_it` (shuyi-assets) hold the parser's depth to `ron`'s over every kind of bracket; `every_text_ron_writes_is_read_with_its_names` now draws raw names (`r#foo-bar`, `r#1a`), which 3821's guard drew none of; `laying_out_is_undone_by_compacting_and_changes_nothing_twice` (shuyi-ui) draws raw and Unicode names nested to 8.
+Behaviour: shuyi-assets: `ron_text`'s `parse`, `apply`, `set_field`, `append_to_list`, `set_entry` and `remove_entry` answer `nested deeper than RON reads` (an `EditError::Parse`, or `NotAValue` for an edit's value) for a text nested past `ron`'s limit, where they ran out of stack and aborted the process.
+Behaviour: shuyi-cli: `patch`'s `not RON` and `its value is not RON` errors say what follows their prefix in `ron_text`'s words (`… at 1:66`), not `ron`'s.
+No break.
+Skills: none, the skill pack names no `ron_text` edit; the limit is `ron`'s, which a game's files already keep to load.
+Book: updated, `site/content/learn/book/assets-and-formats.md` (*A tool that edits a file*).
+Coordinated: 3783 (#961 and this PR land in either order: the second merges `main` and keeps both shapes, #961's `applied`/`applied_to` split and this PR's order, a text not RON refused as SH3004 before the data-file check)
+Follow-ups: none

@@ -649,9 +649,16 @@ impl serde::Serialize for Shape {
     }
 }
 
-/// A name as Rust allows one, ASCII or not, made `'static` for `serde`.
+/// A name as Rust allows one, ASCII or not, or one `ron` writes as a raw
+/// identifier (`r#foo-bar`, `r#a.b+c`, `r#1a`: a `-`, `.` or `+` in it, or
+/// a digit first), made `'static` for `serde`. 3821's guard drew only the
+/// first kind, so it missed 3819's bug (3818).
 fn names() -> impl Strategy<Value = &'static str> {
-    "[A-Za-z_éñ日Жß][A-Za-z0-9_éñ日Жß]{0,5}".prop_map(|n| &*Box::leak(n.into_boxed_str()))
+    prop_oneof![
+        "[A-Za-z_éñ日Жß][A-Za-z0-9_éñ日Жß]{0,5}",
+        "[A-Za-z0-9_][A-Za-z0-9_.+-]{0,5}",
+    ]
+    .prop_map(|n| &*Box::leak(n.into_boxed_str()))
 }
 
 /// Fields with names apart, so each is found by its own.
@@ -956,4 +963,141 @@ proptest! {
         want.push(')');
         prop_assert_eq!(ron_value(&out), ron_value(&want));
     }
+}
+
+/// One level of nesting around `inner`, as `ron` reads it: each kind of
+/// bracket, a map's key or value, and `Some`.
+fn wrap(level: u8, inner: &str) -> String {
+    match level % 10 {
+        0 => format!("[{inner}]"),
+        1 => format!("[1, {inner}]"),
+        2 => format!("({inner})"),
+        3 => format!("(a: {inner})"),
+        4 => format!("A({inner})"),
+        5 => format!("A(r#b-c: {inner})"),
+        6 => format!("{{1: {inner}}}"),
+        7 => format!("{{{inner}: 1}}"),
+        _ => format!("Some({inner})"),
+    }
+}
+
+/// The innermost value of a nested text.
+const CORES: [&str; 6] = ["1", "()", "( )", "[]", "A()", "{}"];
+
+/// A text nested `levels.len()` deep around `core`, the first level
+/// outermost.
+fn nested(levels: &[u8], core: &str) -> String {
+    levels
+        .iter()
+        .rev()
+        .fold(core.to_owned(), |inner, &l| wrap(l, &inner))
+}
+
+/// `[` × `n`, then `]` × `n`.
+fn lists_in_lists(n: usize) -> String {
+    format!("{}{}", "[".repeat(n), "]".repeat(n))
+}
+
+proptest! {
+    // The guard of 3818: a text nested `n` deep, `n` around `ron`'s limit,
+    // parses in this reader exactly when `ron` reads it. `Some` is drawn
+    // most, as it is the one level that spends a single guard of `ron`'s
+    // 128: lists alone stop at 64.
+    #[test]
+    fn a_text_nested_near_rons_limit_parses_exactly_when_ron_reads_it(
+        levels in (120usize..=136).prop_flat_map(|n| prop::collection::vec(
+            prop_oneof![3 => Just(9u8), 1 => 0u8..9], n)),
+        core in prop::sample::select(CORES.as_slice()),
+    ) {
+        let text = nested(&levels, core);
+        let ron = ::ron::from_str::<::ron::Value>(&text).is_ok();
+        prop_assert_eq!(parse(&text).is_ok(), ron, "{}", text);
+    }
+
+    // The same, at every depth up to where lists stop.
+    #[test]
+    fn a_text_of_any_brackets_parses_exactly_when_ron_reads_it(
+        levels in prop::collection::vec(0u8..10, 50..=80),
+        core in prop::sample::select(CORES.as_slice()),
+    ) {
+        let text = nested(&levels, core);
+        let ron = ::ron::from_str::<::ron::Value>(&text).is_ok();
+        prop_assert_eq!(parse(&text).is_ok(), ron, "{}", text);
+    }
+}
+
+#[test]
+fn ron_reads_to_its_limit_and_so_does_this_reader() {
+    for (text, reads) in [
+        (nested(&[9; 128], "1"), true),
+        (nested(&[9; 129], "1"), false),
+        (lists_in_lists(64), true),
+        (lists_in_lists(65), false),
+        (nested(&[2; 64], "()"), true),
+        (nested(&[2; 65], "1"), false),
+    ] {
+        assert_eq!(
+            ::ron::from_str::<::ron::Value>(&text).is_ok(),
+            reads,
+            "ron: {text}"
+        );
+        assert_eq!(parse(&text).is_ok(), reads, "{text}");
+    }
+    // Where it goes too deep: the 65th list's bracket.
+    let error = parse(&format!("\n {}", lists_in_lists(65))).unwrap_err();
+    assert_eq!(error.message(), "nested deeper than RON reads");
+    assert_eq!(error.line_column(), (2, 66));
+}
+
+#[test]
+fn every_edit_refuses_a_text_nested_past_rons_limit_and_does_not_abort() {
+    let deep = lists_in_lists(100_000);
+    assert!(parse(&deep).is_err());
+    let parse_error = |r: Result<String, EditError>| {
+        assert!(
+            matches!(&r, Err(EditError::Parse(e)) if e.message() == "nested deeper than RON reads"),
+            "{r:?}"
+        );
+    };
+    parse_error(set_field(&deep, &[], "a", "1"));
+    parse_error(append_to_list(&deep, &[], "1"));
+    parse_error(set_entry(&deep, &[], "1", "1"));
+    parse_error(remove_entry(&deep, &[], "1"));
+    let at = |p: &str| Pointer::parse(p).unwrap();
+    assert!(matches!(
+        apply(&deep, &[Edit::replace(at("/0"), "1")]),
+        Err(EditError::Parse(_))
+    ));
+    // At the limit, each still edits.
+    let depth = |n: usize| nested(&vec![3; n], "1");
+    let at_limit = depth(64);
+    assert!(set_field(&at_limit, &[], "a", "2").is_ok());
+    assert!(apply(&at_limit, &[Edit::replace(at("/a"), "2")]).is_ok());
+    let map = format!("{{1: {}}}", nested(&[9; 125], "1"));
+    assert!(set_entry(&map, &[], "1", "2").is_ok());
+    assert!(set_entry(&map, &[], "2", "3").is_ok());
+    assert!(remove_entry(&map, &[], "1").is_ok());
+    assert!(append_to_list(&lists_in_lists(63), &[], "[]").is_ok());
+}
+
+#[test]
+fn an_edits_value_nested_past_rons_limit_is_refused_and_does_not_abort() {
+    let deep = lists_in_lists(100_000);
+    let not_a_value = |r: Result<String, EditError>| {
+        assert!(matches!(r, Err(EditError::NotAValue(_))), "{r:?}");
+    };
+    not_a_value(set_field("(a: 1)", &[], "a", &deep));
+    not_a_value(append_to_list("[1]", &[], &deep));
+    not_a_value(set_entry("{1: 2}", &[], "1", &deep));
+    not_a_value(set_entry("{1: 2}", &[], &deep, "1"));
+    not_a_value(remove_entry("{1: 2}", &[], &deep));
+    let at = |p: &str| Pointer::parse(p).unwrap();
+    let error = apply("(a: 1)", &[Edit::replace(at("/a"), &deep)]).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            EditError::AtEdit { index: 0, error } if matches!(**error, EditError::NotAValue(_))
+        ),
+        "{error:?}"
+    );
 }

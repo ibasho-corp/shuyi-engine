@@ -161,11 +161,10 @@ ticket lint require it.
 
 ## Open questions
 
-While a ticket has questions nobody has settled, its file in `open/`
-holds them in a `## Open questions` section, after `## Nick input`: the
-*question pass* (ticket 3735). The `write-ticket` skill's cold read
-writes the first lines, and `work-ticket` §0 settles them before any
-code. One line per question (a long one wraps onto indented lines):
+A ticket's questions go in a `## Open questions` section, after
+`## Nick input`: the *question pass* (ticket 3735). A `write-ticket`
+cold read, when one runs, writes the first lines, and `work-ticket` §0
+settles them before any code. One line per question (a long one wraps onto indented lines):
 
 ```text
 - Q<n> [<kind>] (needs Q<a>, Q<b>) <question> | default: <answer> | <state>
@@ -179,24 +178,25 @@ code. One line per question (a long one wraps onto indented lines):
 | `default:` | The answer the writer would give: the agent's for a fact or a technical choice, the recommendation Nick takes with a "yes" |
 | `<state>` | `open`; `held: <why>`; `settled by doc: <ref>`; `settled by agent: <where it is written>`; `settled by nick: <decisions.md heading>` |
 
-A doc's `<ref>` is a file with its line (`crates/xtask/src/tickets.rs:205`),
-an ADR (`ADR-0187`), a heading of `docs/decisions.md` (its date and
-title, or `docs/decisions.md#…`), or a ticket (`3712`, `game#1131`).
+A doc's `<ref>` cites where: a file with its line
+(`crates/xtask/src/tickets.rs:205`), an ADR (`ADR-0187`), a heading of
+`docs/decisions.md`, or a ticket (`3712`, `game#1131`). A `product` line
+is settled by Nick, or by a doc citing his standing decision.
 
-A settled answer is folded into the ticket's text, and the section is
-deleted once every line is settled. The ticket lint fails:
+A settled answer is folded into the ticket's text, and its line stays,
+settled: the section is the record of who settled what, and moves to
+`done/` with the ticket (ticket 3947). The ticket lint fails:
 
-- the section in a ticket in `done/`, and a second section in one ticket;
-- a line that doesn't parse, and an id twice;
+- a line still `open` or `held` in a ticket in `done/`;
+- a second section in one ticket;
+- a line that doesn't parse (its shape, its kind, its state, the text
+  each state but `open` carries), and an id twice;
 - a `product` line `settled by agent`: only Nick settles one;
-- a line `settled by doc` that cites no ref, and one `settled by nick`
-  that names no heading of `docs/decisions.md`;
+- a line `settled by nick` that names no heading of `docs/decisions.md`
+  (its date and title, or `docs/decisions.md#…`);
 - an open or held `product` line on a ticket without
   `nick_input: decision`;
-- a `needs` id not in the section, and `needs` that lead back to their
-  own question.
-
-It warns about a section whose every line is settled.
+- a `needs` id not in the section, or the line's own.
 
 ## Breaking changes
 

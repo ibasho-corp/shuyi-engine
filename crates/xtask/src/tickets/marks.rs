@@ -51,21 +51,27 @@ fn row(line: &str) -> Option<Row<'_>> {
 /// Each line of `text`, split on `\n` with its `\r` kept, and whether it is
 /// outside fenced blocks. As in `CommonMark`, a fence opens with three or
 /// more backticks or tildes, and closes on a line of at least as many of
-/// the same character and nothing else.
-fn lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
+/// the same character and nothing else; either is indented three spaces at
+/// most, and a backtick fence's info string holds no backtick (that line
+/// is inline code).
+pub(super) fn lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
     let mut fence: Option<(char, usize)> = None;
     text.split('\n').map(move |raw| {
-        let line = raw.strip_suffix('\r').unwrap_or(raw).trim_start();
+        let full = raw.strip_suffix('\r').unwrap_or(raw);
+        let line = full.trim_start_matches(' ');
+        let marker = full.len() - line.len() <= 3;
         let run = |c: char| line.chars().take_while(|&x| x == c).count();
         match fence {
             Some((c, n)) => {
-                if run(c) >= n && line.trim_end().chars().all(|x| x == c) {
+                if marker && run(c) >= n && line.trim_end().chars().all(|x| x == c) {
                     fence = None;
                 }
                 (raw, false)
             }
             None => match line.chars().next() {
-                Some(c @ ('`' | '~')) if run(c) >= 3 => {
+                Some(c @ ('`' | '~'))
+                    if marker && run(c) >= 3 && !(c == '`' && line[run(c)..].contains('`')) =>
+                {
                     fence = Some((c, run(c)));
                     (raw, false)
                 }

@@ -148,7 +148,7 @@ None.
   pointer it builds.
 - Changing `MapText::write_back` (`grid_map/write.rs`): it keeps calling
   the four, which now go through `apply`.
-- `patch`'s own `ron` parse before `apply` (3818 takes it out).
+- `patch`'s own `ron` parse before `apply`: 3818 (done) took it out.
 - Sequences given as a map while quests are given as a slice
   (`SequenceRunner::run` takes `&BTreeMap<String, EventSequence<A>>`,
   `QuestLog::update` takes `&[QuestDef]`; [ADR-0216](../../docs/adr/0216-quests-are-conditions-over-story-variables.md)'s

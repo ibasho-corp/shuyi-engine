@@ -83,24 +83,40 @@ fn a_stray_closing_bracket_stays_at_the_left() {
     assert_eq!(layout("(]", 0), "(\n]");
 }
 
-/// A compact RON value, as `ron::to_string` writes one, with raw strings
-/// and chars too.
+/// A name as `ron` writes one: a plain one, ASCII or not (`hp`, `日Ж`), or
+/// a raw identifier for a name with a `-`, `.` or `+` in it or a digit
+/// first (`r#foo-bar`, `r#a.b+c`, `r#1a`). The alphabet of `ron_text`'s
+/// `names()` (shuyi-assets, 3818).
+fn ron_name() -> impl Strategy<Value = String> {
+    prop_oneof![
+        "[A-Za-z_éñ日Жß][A-Za-z0-9_éñ日Жß]{0,5}",
+        "[A-Za-z0-9_][A-Za-z0-9_.+-]{0,5}".prop_map(|n| format!("r#{n}")),
+    ]
+}
+
+/// A compact RON value, as `ron::to_string` writes one, with raw strings,
+/// chars, raw and Unicode names too, nested up to 8 deep.
 fn ron_value() -> impl Strategy<Value = String> {
     let leaf = prop_oneof![
         any::<i64>().prop_map(|n| n.to_string()),
-        "[A-Za-z_][A-Za-z0-9_]{0,6}",
+        ron_name(),
         any::<String>().prop_map(|s| ron::to_string(&s).unwrap()),
         any::<char>().prop_map(|c| ron::to_string(&c).unwrap()),
         "[^#]{0,10}".prop_map(|s| format!("r#\"{s}\"#")),
     ];
-    leaf.prop_recursive(4, 32, 5, |inner| {
+    leaf.prop_recursive(8, 64, 5, |inner| {
         prop_oneof![
             prop::collection::vec(inner.clone(), 0..5).prop_map(|v| format!("({})", v.join(","))),
             prop::collection::vec(inner.clone(), 0..5).prop_map(|v| format!("[{}]", v.join(","))),
-            prop::collection::vec(("[a-z_]{1,6}", inner.clone()), 0..5).prop_map(|v| {
-                let fields: Vec<String> = v.into_iter().map(|(k, v)| format!("{k}:{v}")).collect();
-                format!("Named({})", fields.join(","))
-            }),
+            (
+                ron_name(),
+                prop::collection::vec((ron_name(), inner.clone()), 0..5)
+            )
+                .prop_map(|(name, v)| {
+                    let fields: Vec<String> =
+                        v.into_iter().map(|(k, v)| format!("{k}:{v}")).collect();
+                    format!("{name}({})", fields.join(","))
+                }),
             prop::collection::vec((inner.clone(), inner), 0..4).prop_map(|v| {
                 let pairs: Vec<String> = v.into_iter().map(|(k, v)| format!("{k}:{v}")).collect();
                 format!("{{{}}}", pairs.join(","))
