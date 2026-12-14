@@ -116,11 +116,12 @@ fn strike_into(area: &mut TileSet, from: Pos, ranges: &Ranges, reach: Option<u32
     };
     let reach = i32::try_from(reach).unwrap_or(i32::MAX);
     let top = from.y.saturating_sub(reach).max(0);
-    let bottom = from
+    let end = from
         .y
         .saturating_add(reach)
-        .min(i32::from(area.height()) - 1);
-    for y in top..=bottom {
+        .saturating_add(1)
+        .min(i32::from(area.height()));
+    for y in top..end {
         let dy = from.y.abs_diff(y);
         for &(min, max) in ranges {
             // The row's tiles at a distance in `min..=max` are those with
