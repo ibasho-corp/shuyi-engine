@@ -396,7 +396,7 @@ impl PointerFrame<'_> {
     /// so it is no click, and a new press after the focus came back holds
     /// what is held then; a finger's leaves, as a lifted one does. So is
     /// one sent in an earlier frame that the frame pacer still keeps
-    /// ([`kept_taken_back`](PointerReader::kept_taken_back), ticket 2422). The
+    /// ([`kept_taken_back`](PointerReader::kept_taken_back)). The
     /// other buttons are keys, let go as keys are, so a click finished
     /// before the focus loss keeps them held.
     pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {

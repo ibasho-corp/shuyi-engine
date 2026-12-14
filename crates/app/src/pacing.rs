@@ -288,7 +288,7 @@ impl Held {
     /// reader holds: a focus loss in the poll takes it back, as one cut
     /// short in the same poll is ([`PointerFrame::release_all`]). The
     /// player never finished it, so it is no click: its `PointerDown` is
-    /// taken out of the kept input, and no `PointerUp` closes it (2422).
+    /// taken out of the kept input, and no `PointerUp` closes it.
     ///
     /// [`PointerFrame::release_all`]: crate::pointer::PointerFrame::release_all
     pub(crate) fn take_input(
@@ -727,7 +727,7 @@ mod tests {
     }
 
     /// A press kept by a skipped frame and cut short by a focus loss in a
-    /// later poll is no click (2422), whether that poll runs the game or is
+    /// later poll is no click, whether that poll runs the game or is
     /// skipped too; a press after it is a click again.
     #[test]
     fn a_kept_press_a_later_focus_loss_cuts_short_is_no_click() {
