@@ -758,7 +758,8 @@ above. So the pointers address the value, as `ron` prints it: a map's
 `/name`, `/tiles/cells/12`, `/legend/names/'.'`, and a feature by its
 tile as a struct, `/features/(x:1,y:8)`, not `(1, 8)` as the file writes
 it; a dialogue's `/scenes/0/scene/steps/2/text`. With `--print` or
-`--dry-run`, `value` answers the value after the ops, so a tool can read
+`--dry-run`, `value` answers the value the new text reads as (printed
+too as a `value:` line), so a tool can read
 the pointers' shape (with no ops, the value as it is). A dialogue's
 `file`, `story`, `var_lines` and each scene's `file`, `line` and `lines`
 follow from its text: an edit of them alone is refused, and with a
@@ -768,7 +769,9 @@ keep their order: a scene renamed keeps its lines and comments, its
 before it; a scene moved is refused. A scene removed goes with the
 comments inside it, as a RON value removed does; its undo puts the scene
 back without them. The undo of a value edited gives a file that reads
-as the same value, and its bytes where the writer kept the lines: a
+as the same value, but for what its text decides (a dialogue's line ids,
+a scene's `line` and `lines`: a first scene removed and put back stands
+a line lower), and its bytes where the writer kept the lines: a
 dialogue line continued over several lines that changed is written on
 one, and its undo writes it back on one; keep a copy of the file where
 its layout matters. A value its kind doesn't read or write is refused
@@ -810,8 +813,8 @@ bytes, not by its checkout, so a restored copy holding the same bytes
 passes its `base` check too, though that copy's kinds may still refuse
 its values); `text` with `--print` or `--dry-run` (with
 no ops, only for a file a kind reads, or a `.ron` file that is RON);
-`value`, for a file edited through its value, that value printed as RON,
-with `--print` or `--dry-run`; and
+`value`, for a file edited through its value, the value the new text
+reads as, printed as RON, with `--print` or `--dry-run`; and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
 nothing was written). When the new text reads as a kind the old didn't,
 `limits` says that `inverse` may be refused by that kind.

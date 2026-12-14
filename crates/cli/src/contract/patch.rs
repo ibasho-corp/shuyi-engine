@@ -259,8 +259,8 @@ pub struct PatchOutput {
     pub text: Option<String>,
     /// For a file whose text isn't RON (a `.map`, a `.dlg`), the value its
     /// kind reads, which the ops' pointers address, printed as RON on one
-    /// line (`(name:"Crossing",…)`), after the ops: with `print` or
-    /// `dry_run`.
+    /// line (`(name:"Crossing",…)`), as the new text reads it: with `print`
+    /// or `dry_run`.
     pub value: Option<String>,
     /// When a kind that read it doesn't read the new text: its errors, each
     /// with its line. Nothing was written.
@@ -578,10 +578,16 @@ fn by_value(
                 ),
             )
         })?;
+    // The value answered is the one the text written reads as: what the
+    // text decides (a dialogue's line ids, where its scenes are) may differ
+    // from the value edited.
+    let read = importers
+        .value_of(file, text.as_bytes(), &[kind])
+        .and_then(|(_, value)| value.ok());
     Ok(Patched {
         text,
         inverse: applied.inverse,
-        value: Some(applied.text),
+        value: Some(read.unwrap_or(applied.text)),
     })
 }
 
@@ -762,6 +768,9 @@ pub fn text(output: &PatchOutput) -> String {
         // reopens them.
         let ops = ops_json(&output.inverse).replace('\'', "'\\''");
         let _ = writeln!(out, "  undo: --base {} --ops '{ops}'", output.hash);
+    }
+    if let Some(value) = &output.value {
+        let _ = writeln!(out, "  value: {value}");
     }
     if let Some(text) = &output.text {
         out.push_str(text);

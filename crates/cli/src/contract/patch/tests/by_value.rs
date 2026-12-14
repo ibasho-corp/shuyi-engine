@@ -82,6 +82,8 @@ fn a_map_renamed_changes_only_its_name_line() {
     assert_eq!(now, MAP.replace("\"Cellar\"", "\"Wine cellar\""));
     assert_eq!(output.text.as_deref(), Some(now.as_str()));
     // The value the ops addressed, printed as RON, after them.
+    // Printed for people too.
+    assert!(text(&output).contains("\n  value: (name:\"Wine cellar\","));
     let value = output.value.unwrap();
     assert!(value.starts_with("(name:\"Wine cellar\","), "{value}");
     assert_eq!(output.inverse, [replace("/name", "\"Cellar\"")]);
@@ -254,6 +256,10 @@ fn a_first_scene_removed_comes_back_first_and_a_scene_keeps_its_place() {
     let output = run_on(&dir, "night.dlg", renamed, None).result.unwrap();
     let now = fs::read_to_string(dir.join("night.dlg")).unwrap();
     assert_eq!(now, DLG.replace("@scene gate", "@scene door"));
+    // The value answered is the text's: its lines' ids name the new scene.
+    let answered = output.value.as_deref().unwrap();
+    assert!(answered.contains("\"door_"), "{answered}");
+    assert!(!answered.contains("\"gate_"), "{answered}");
     let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
     assert!(undo.ok, "{undo:?}");
     assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
@@ -272,6 +278,21 @@ fn a_first_scene_removed_comes_back_first_and_a_scene_keeps_its_place() {
     assert_eq!(now, expected);
     let undo = run_on(&dir, "night.dlg", output.inverse, Some(&output.hash));
     assert!(undo.ok, "{undo:?}");
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    // Two scenes given one id are refused: a scene's id is unique.
+    let one = vec![
+        replace("/scenes/0/scene/id", "\"door\""),
+        replace("/scenes/1/scene/id", "\"door\""),
+    ];
+    let answer = run_on(&dir, "night.dlg", one, None);
+    assert!(
+        answer
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("two scenes have the id \"door\""),
+        "{answer:?}"
+    );
     assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
     // A scene moved is refused: the scenes keep their order in the file.
     fs::write(dir.join("night.dlg"), DLG).unwrap();

@@ -273,6 +273,17 @@ fn write_dialogue<D: Directive>(
                 .to_owned(),
         );
     }
+    for (at, scene) in new.scenes.iter().enumerate() {
+        if new.scenes[..at]
+            .iter()
+            .any(|s| s.scene.id == scene.scene.id)
+        {
+            return Err(format!(
+                "two scenes have the id \"{}\": a scene's id is unique",
+                scene.scene.id
+            ));
+        }
+    }
     for scene in &new.scenes {
         if let Some(was) = old.scenes.iter().find(|s| s.scene.id == scene.scene.id)
             && was.scene == with_line_ids(&scene.scene)
