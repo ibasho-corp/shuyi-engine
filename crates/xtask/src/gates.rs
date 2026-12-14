@@ -18,8 +18,8 @@
 //! still runs those on every code diff: it is the net for anything a local
 //! rule misses.
 //!
-//! The commands are the `run-gates` skill's: that skill stays the
-//! reference for what each gate checks and how to fix it.
+//! The commands are the `run-gates` skill's: its `reference/` files stay
+//! the reference for what each gate checks and how to fix it.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -71,7 +71,7 @@ pub enum Local {
 }
 
 /// Whether `--fast` runs a gate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy)]
 pub enum Fast {
     /// Not with `--fast`.
     No,
@@ -79,6 +79,10 @@ pub enum Fast {
     Yes,
     /// With `--fast`, only when a changed path ends with this.
     IfChanged(&'static str),
+    /// With `--fast`, only when a changed path satisfies the test; the text
+    /// says what the test looks for, for the summary. A full run is as
+    /// [`Local`] says (ticket 3946).
+    IfTouches(&'static str, fn(&str) -> bool),
 }
 
 /// One gate: the CI job it mirrors, when it applies, and its commands, or
@@ -178,6 +182,16 @@ fn touches_tutorial_steps(path: &str) -> bool {
         .iter()
         .any(|dir| under(path, dir))
         || xtask_module(path, &["tutorial_steps"])
+}
+
+/// Whether a changed path can change what the skill loaders' check finds
+/// (ticket 3946): a shared skill, a Codex loader, the skill pack, or the
+/// script that writes the loaders.
+fn touches_skills(path: &str) -> bool {
+    [".claude/skills", ".agents/skills", "skills"]
+        .iter()
+        .any(|dir| under(path, dir))
+        || path == "scripts/sync-agent-skills.ps1"
 }
 
 /// What [`builds_a_game`] looks for, in words, for the summary's reasons.
@@ -308,6 +322,10 @@ pub const GATES: &[Gate] = &[
         .fast(Fast::Yes)
         .steps(&["cargo xtask check-imports"]),
     gate("skill loaders", "tickets", Filter::Always)
+        .fast(Fast::IfTouches(
+            "no skill, loader or the loaders' generator changed",
+            touches_skills,
+        ))
         .steps(&["pwsh -File scripts/sync-agent-skills.ps1 -Check"]),
     // The book's project's steps as their source makes them (ticket 2858,
     // ADR-0168): a few seconds of `git apply`.
@@ -318,7 +336,7 @@ pub const GATES: &[Gate] = &[
             touches_tutorial_steps,
         ))
         .hint(
-            "record a step's edit: cargo xtask tutorial-steps --record NN, or make the steps from the source again: --write (the run-gates skill, \"The tutorial's steps\")",
+            "record a step's edit: cargo xtask tutorial-steps --record NN, or make the steps from the source again: --write (.claude/skills/run-gates/reference/tutorial.md)",
         )
         .steps(&["cargo xtask tutorial-steps --check"]),
     // A crate's copy of the workspace's lints (ticket 3261).
@@ -402,7 +420,7 @@ pub const GATES: &[Gate] = &[
             touches_tutorial_locks,
         ))
         .hint(
-            "refresh the locks: for step in site/tutorial/*/; do (cd \"$step\" && cargo metadata --format-version 1 > /dev/null); done; cargo xtask tutorial-steps --locks (the run-gates skill, \"The tutorial's steps\")",
+            "refresh the locks: for step in site/tutorial/*/; do (cd \"$step\" && cargo metadata --format-version 1 > /dev/null); done; cargo xtask tutorial-steps --locks (.claude/skills/run-gates/reference/tutorial.md)",
         )
         .steps(&[
         "site/tutorial/01-new: cargo metadata --locked --format-version 1 >null",
@@ -824,7 +842,10 @@ pub fn plan(gate: &Gate, outputs: &BTreeMap<String, bool>, paths: &[String], fas
             Fast::IfChanged(suffix) if !paths.iter().any(|p| p.ends_with(suffix)) => {
                 return Plan::NotNeeded(format!("no `{suffix}` file changed (--fast)"));
             }
-            Fast::Yes | Fast::IfChanged(_) => {}
+            Fast::IfTouches(what, test) if !paths.iter().any(|p| test(p)) => {
+                return Plan::NotNeeded(format!("{what} (--fast)"));
+            }
+            Fast::Yes | Fast::IfChanged(_) | Fast::IfTouches(..) => {}
         }
     }
     Plan::Run
@@ -1042,7 +1063,7 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
     // `--fast` shows only the fast gates: the others are the full run's.
     let mut rows: Vec<(&Gate, Plan, Option<Outcome>)> = GATES
         .iter()
-        .filter(|gate| !options.fast || gate.fast != Fast::No)
+        .filter(|gate| !options.fast || !matches!(gate.fast, Fast::No))
         .map(|gate| (gate, plan(gate, &outputs, &paths, options.fast), None))
         .collect();
     let mut failed = false;
@@ -1731,6 +1752,37 @@ mod tests {
             assert!(running(&[path], true).contains(&"crew pin"), "{path}");
         }
         assert!(!running(&["docs/x.md"], true).contains(&"crew pin"));
+    }
+
+    /// The fast set checks the skill loaders when a skill, a loader, the
+    /// skill pack or the loaders' generator changed, and a full run on any
+    /// diff, as CI does (ticket 3946).
+    #[test]
+    fn the_fast_set_checks_the_skill_loaders_when_a_skill_changes() {
+        for path in [
+            ".claude/skills/run-gates/SKILL.md",
+            ".claude/skills/run-gates/reference/api.md",
+            ".agents/skills/run-gates/SKILL.md",
+            "skills/shuyi-gates/SKILL.md",
+            "scripts/sync-agent-skills.ps1",
+        ] {
+            assert!(running(&[path], true).contains(&"skill loaders"), "{path}");
+        }
+        for path in [
+            "docs/x.md",
+            "crates/core/src/lib.rs",
+            "skillset/x.md",
+            "scripts/other.ps1",
+        ] {
+            assert!(!running(&[path], true).contains(&"skill loaders"), "{path}");
+            assert!(running(&[path], false).contains(&"skill loaders"), "{path}");
+        }
+        let gate = GATES.iter().find(|g| g.name == "skill loaders").unwrap();
+        let (outputs, paths) = outputs_for(&["docs/x.md"]);
+        assert_eq!(
+            plan(gate, &outputs, &paths, true),
+            Plan::NotNeeded("no skill, loader or the loaders' generator changed (--fast)".into())
+        );
     }
 
     /// The fast set (the pre-push hook's) checks the imports of the code a
