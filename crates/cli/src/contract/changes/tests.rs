@@ -79,14 +79,27 @@ fn game(name: &str, source: Option<&str>) -> PathBuf {
     dir
 }
 
-/// `changes` in `dir` with `from` and the scratch game's feed.
+/// `changes` in `dir` with `from` and the scratch game's feed, offline:
+/// GitHub can't be asked.
 fn run(dir: &Path, from: Option<&str>) -> Answer<ChangesOutput> {
+    run_with(dir, from, None, &offline())
+}
+
+/// `changes` in `dir` with `from`, `to` and the scratch game's feed, GitHub
+/// asked through `fetch`.
+fn run_with(
+    dir: &Path,
+    from: Option<&str>,
+    to: Option<&str>,
+    fetch: &dyn Fetch,
+) -> Answer<ChangesOutput> {
     let input = ChangesInput {
         from: from.map(str::to_owned),
+        to: to.map(str::to_owned),
         feed: Some("feed.json".to_owned()),
         ..ChangesInput::default()
     };
-    changes(&input, dir)
+    changes_with(&input, dir, fetch)
 }
 
 /// The `to` of each listed entry's, and whether it is partial.
@@ -202,7 +215,10 @@ fn a_game_pinned_inside_an_entry_hears_it_partial_and_every_entry_after() {
     );
     assert_eq!(
         answer.limits,
-        ["the API's lines carry no call sites: the compiler finds those once the pin moves"]
+        [
+            "the feed ends at d1d1d1d1d1d1, 2026-11-27",
+            "the API's lines carry no call sites: the compiler finds those once the pin moves"
+        ]
     );
     fs::remove_dir_all(&dir).unwrap();
 }
@@ -226,8 +242,10 @@ fn a_release_starts_after_its_tag_a_path_names_from_and_an_older_sha_hears_every
     );
     assert!(answer.help.as_deref().unwrap().contains("--from"));
 
-    // `--from` a sha older than the feed: every entry, and the limit.
-    let answer = run(&dir, Some("0123456789abcdef"));
+    // `--from` a sha older than the feed (GitHub says it is behind the
+    // newest and the first commit): every entry, and the limit.
+    let older = GitHub::new(&[(NEWEST, Ok(behind())), (FIRST, Ok(behind()))]);
+    let answer = run_with(&dir, Some("0123456789abcdef"), None, &older);
     assert_eq!(
         listed(&answer),
         [(sha("b3"), false), (sha("d1"), false)],
@@ -235,7 +253,7 @@ fn a_release_starts_after_its_tag_a_path_names_from_and_an_older_sha_hears_every
     );
     assert_eq!(answer.result.as_ref().unwrap().quiet, 2);
     assert!(
-        answer.limits[0].starts_with(
+        answer.limits[1].starts_with(
             "your engine (0123456789ab) is older than the feed, which starts at a1a1a1a1a1a1 \
              (0.1.0); the changelog says what came before"
         ),
@@ -280,7 +298,7 @@ fn ok_is_a_pin_at_the_newest_and_not_a_behaviour_line_alone() {
     let answer = run(&dir, Some(&sha("c3")));
     assert!(!answer.ok);
     assert_eq!(listed(&answer), [(sha("d1"), false)]);
-    assert!(answer.limits.is_empty(), "{:?}", answer.limits);
+    assert_eq!(answer.limits, ["the feed ends at d1d1d1d1d1d1, 2026-11-27"]);
     // A migration with no call site in the game, on a quiet entry's
     // neighbour, is nothing to change.
     let mut feed = read_feed(FIXTURE, "fixture").unwrap();
@@ -292,9 +310,9 @@ fn ok_is_a_pin_at_the_newest_and_not_a_behaviour_line_alone() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
-/// `answer` over `feed` with no game's files.
+/// `answer` over `feed` with no game's files, offline.
 fn answer_of(feed: &Feed, from: &Rev, to: Option<&Rev>) -> Answer<ChangesOutput> {
-    super::answer(feed, from, true, to, &[])
+    super::answer(feed, from, true, to, &[], &offline())
 }
 
 #[test]
@@ -489,11 +507,15 @@ fn the_text_is_markdown_with_the_range_the_diff_and_the_call_sites() {
     let answer = run(&dir, None);
     let said = text(answer.result.as_ref().unwrap());
     insta::assert_snapshot!(said);
-    // Through `to_text`, the limit follows.
-    assert!(answer.to_text(text).ends_with(
-        "limits:\n  - the API's lines carry no call sites: the compiler finds those once the pin \
-         moves\n"
-    ));
+    // Through `to_text`, the limits follow: the feed's end first.
+    let said = answer.to_text(text);
+    assert!(
+        said.ends_with(
+            "limits:\n  - the feed ends at d1d1d1d1d1d1, 2026-11-27\n  - the API's lines carry no \
+             call sites: the compiler finds those once the pin moves\n"
+        ),
+        "{said}"
+    );
     fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -536,4 +558,428 @@ fn parse_args_reads_each_flag_once() {
         "--to takes a value"
     );
     assert!(usage("cargo shuyi").starts_with("usage: cargo shuyi changes [--from"));
+}
+
+// --- A sha in no entry, placed by GitHub (3796, ADR-0219) ---------------
+
+/// The fixture's newest commit, the base of the first compare.
+const NEWEST: &str = "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1";
+
+/// The fixture's first commit.
+const FIRST: &str = "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
+
+/// The commit past the feed of the game that found 3796.
+const PAST: &str = "670e4f93ee87a85ad379f5b9a7269bb49eba16b5";
+
+/// A compare answer `ahead` by `by`.
+fn ahead(by: u64) -> String {
+    format!("{{\"status\": \"ahead\", \"ahead_by\": {by}, \"behind_by\": 0}}")
+}
+
+/// A compare answer `behind`.
+fn behind() -> String {
+    "{\"status\": \"behind\", \"ahead_by\": 0, \"behind_by\": 3}".to_owned()
+}
+
+/// A compare answer `diverged`.
+fn diverged() -> String {
+    "{\"status\": \"diverged\", \"ahead_by\": 2, \"behind_by\": 3}".to_owned()
+}
+
+/// What `curl -f` says of an HTTP error `status`.
+fn http(status: u16) -> Result<String, String> {
+    Err(format!(
+        "curl: (22) The requested URL returned error: {status}"
+    ))
+}
+
+/// A [`Fetch`] that answers every request as offline.
+fn offline() -> GitHub {
+    GitHub::new(&[])
+}
+
+/// A fake GitHub: the compare answer for each base, keeping the URLs asked.
+/// A base it has no answer for is offline.
+struct GitHub {
+    answers: Vec<(String, Result<String, String>)>,
+    asked: RefCell<Vec<String>>,
+}
+
+impl GitHub {
+    fn new(answers: &[(&str, Result<String, String>)]) -> GitHub {
+        GitHub {
+            answers: answers
+                .iter()
+                .map(|(base, answer)| ((*base).to_owned(), answer.clone()))
+                .collect(),
+            asked: RefCell::new(Vec::new()),
+        }
+    }
+}
+
+impl Fetch for GitHub {
+    fn fetch(&self, url: &str) -> Result<String, String> {
+        self.asked.borrow_mut().push(url.to_owned());
+        self.answers
+            .iter()
+            .find(|(base, _)| url.contains(&format!("/compare/{base}...")))
+            .map_or_else(
+                || Err("curl: (6) Could not resolve host: api.github.com".to_owned()),
+                |(_, answer)| answer.clone(),
+            )
+    }
+}
+
+/// Past the feed: ahead of its newest by 51, and on main.
+fn past_the_feed() -> GitHub {
+    GitHub::new(&[(NEWEST, Ok(ahead(51))), ("main", Ok(behind()))])
+}
+
+#[test]
+fn a_pin_past_the_feeds_end_on_main_is_sh3022_naming_the_end_and_lists_nothing() {
+    let dir = game("past", Some(&git(PAST)));
+    let github = past_the_feed();
+    let answer = run_with(&dir, None, None, &github);
+    assert_eq!(answer.code.as_deref(), Some("SH3022"), "{answer:?}");
+    assert!(answer.result.is_none());
+    let error = answer.error.unwrap();
+    assert!(
+        error.starts_with(
+            "the game's Cargo.lock pins 670e4f93ee87, 51 commits past the change feed's newest \
+             commit, d1d1d1d1d1d1 (2026-11-27), if it is main's own commit"
+        ),
+        "{error}"
+    );
+    assert!(error.contains("merge commit"), "{error}");
+    assert!(
+        answer
+            .help
+            .unwrap()
+            .contains("nothing past d1d1d1d1d1d1 is known")
+    );
+    // Asked of the feed's repository: against the newest, then main.
+    assert_eq!(
+        *github.asked.borrow(),
+        [
+            format!(
+                "https://api.github.com/repos/ibasho-corp/shuyi-engine/compare/{NEWEST}...{PAST}?per_page=1"
+            ),
+            format!(
+                "https://api.github.com/repos/ibasho-corp/shuyi-engine/compare/main...{PAST}?per_page=1"
+            ),
+        ]
+    );
+    // `--from` too, and one commit past says "commit".
+    let one = GitHub::new(&[
+        (NEWEST, Ok(ahead(1))),
+        ("main", Ok("{\"status\": \"identical\"}".to_owned())),
+    ]);
+    let answer = run_with(&dir, Some(PAST), None, &one);
+    assert_eq!(answer.code.as_deref(), Some("SH3022"));
+    assert!(
+        answer
+            .error
+            .unwrap()
+            .starts_with("--from 670e4f93ee87, 1 commit past")
+    );
+    // `--to` past the feed is the same code, naming the newest commit.
+    let answer = run_with(&dir, Some(&sha("b2")), Some(PAST), &past_the_feed());
+    assert_eq!(answer.code.as_deref(), Some("SH3022"));
+    let error = answer.error.unwrap();
+    assert!(
+        error.starts_with("--to 670e4f93ee87, 51 commits past"),
+        "{error}"
+    );
+    assert!(error.contains("d1d1d1d1d1d1 (2026-11-27)"), "{error}");
+    // Through the command line: exit 1, an operation's.
+    assert_eq!(codes::exit_code(Some("SH3022")), 1);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_sha_off_main_or_off_its_first_parents_is_sh0001_saying_so() {
+    let dir = game("off-main", None);
+    // Ahead of the newest, but main is behind it (or apart): a branch's.
+    for main in [Ok(ahead(4)), Ok(diverged())] {
+        let github = GitHub::new(&[(NEWEST, Ok(ahead(9))), ("main", main)]);
+        let answer = run_with(&dir, Some(PAST), None, &github);
+        assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+        assert!(answer.error.unwrap().contains("isn't on the engine's main"),);
+    }
+    // Diverged from the newest: off main.
+    let answer = run_with(
+        &dir,
+        Some(PAST),
+        None,
+        &GitHub::new(&[(NEWEST, Ok(diverged()))]),
+    );
+    assert_eq!(answer.code.as_deref(), Some("SH0001"));
+    assert!(answer.error.unwrap().contains("isn't on the engine's main"));
+    // Behind the newest, ahead of the first: inside the span, a branch's.
+    for first in [Ok(ahead(2)), Ok(diverged())] {
+        let github = GitHub::new(&[(NEWEST, Ok(behind())), (FIRST, first)]);
+        let answer = run_with(&dir, Some(PAST), None, &github);
+        assert_eq!(answer.code.as_deref(), Some("SH0001"));
+        let error = answer.error.unwrap();
+        assert!(error.contains("not on main's first-parent line"), "{error}");
+        assert!(error.contains("give the merge commit"), "{error}");
+        assert!(answer.result.is_none());
+    }
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn to_older_than_the_feed_is_sh0001_naming_its_first_commit() {
+    let dir = game("to-older", None);
+    let github = GitHub::new(&[(NEWEST, Ok(behind())), (FIRST, Ok(behind()))]);
+    let answer = run_with(&dir, Some(&sha("b2")), Some("0123456789abcdef"), &github);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"));
+    assert!(answer.result.is_none());
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("--to 0123456789ab is older than the feed, which starts at a1a1a1a1a1a1 (2026-11-20)")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_compare_that_fails_is_sh3023_never_sh3022_and_its_help_follows_why() {
+    let dir = game("unplaced", Some(&git(PAST)));
+    // A rate limit, no network, a body without status: run it again.
+    for newest in [
+        http(403),
+        http(429),
+        Err("curl: (6) Could not resolve host: api.github.com".to_owned()),
+        Ok("{\"message\": \"Server Error\"}".to_owned()),
+        Ok("<html>".to_owned()),
+    ] {
+        let answer = run_with(&dir, None, None, &GitHub::new(&[(NEWEST, newest)]));
+        assert_eq!(answer.code.as_deref(), Some("SH3023"), "{answer:?}");
+        assert!(answer.result.is_none());
+        let error = answer.error.unwrap();
+        assert!(
+            error.starts_with(
+                "the game's Cargo.lock pins 670e4f93ee87, in no entry of the change feed, which \
+                 runs from a1a1a1a1a1a1 (2026-11-20) to d1d1d1d1d1d1 (2026-11-27): it may be newer \
+                 than the feed or older than its start"
+            ),
+            "{error}"
+        );
+        assert!(answer.help.unwrap().contains("`GITHUB_TOKEN`"));
+    }
+    // The second compare failing is no answer too, never SH3022.
+    let github = GitHub::new(&[(NEWEST, Ok(ahead(51))), ("main", http(403))]);
+    assert_eq!(
+        run_with(&dir, None, None, &github).code.as_deref(),
+        Some("SH3023")
+    );
+    let github = GitHub::new(&[(NEWEST, Ok(behind())), (FIRST, http(500))]);
+    assert_eq!(
+        run_with(&dir, None, None, &github).code.as_deref(),
+        Some("SH3023")
+    );
+    // A 404 or 422: check the sha; the lock's pin, in Cargo.lock.
+    for status in [404, 422] {
+        let github = GitHub::new(&[(NEWEST, http(status))]);
+        let lock = run_with(&dir, None, None, &github);
+        assert_eq!(lock.code.as_deref(), Some("SH3023"));
+        let help = lock.help.unwrap();
+        assert!(
+            help.contains("`source` line in the game's Cargo.lock"),
+            "{help}"
+        );
+        assert!(!help.contains("GITHUB_TOKEN"), "{help}");
+        // A 404 won't pass again; a 422 may be GitHub limiting requests.
+        let (again, later) = (
+            help.contains("won't help"),
+            help.contains("run it again later"),
+        );
+        assert_eq!((again, later), (status == 404, status == 422), "{help}");
+        let given = run_with(&dir, Some("0123456"), None, &github);
+        assert!(given.error.unwrap().starts_with("--from 0123456,"));
+        let help = given.help.unwrap();
+        assert!(help.contains("all 40 digits"), "{help}");
+        assert_eq!(help.contains("won't help"), status == 404, "{help}");
+        let to = run_with(&dir, Some(&sha("b2")), Some("0123456"), &github);
+        assert!(to.error.unwrap().starts_with("--to 0123456,"));
+    }
+    // A feed whose repository isn't on GitHub can't be asked.
+    let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+    feed.repo = "https://gitlab.com/someone/engine".to_owned();
+    let answer = super::answer(
+        &feed,
+        &Rev::Sha(PAST.to_owned()),
+        false,
+        None,
+        &[],
+        &past_the_feed(),
+    );
+    assert_eq!(answer.code.as_deref(), Some("SH3023"));
+    assert!(answer.help.unwrap().contains("isn't on GitHub"));
+    // Nowhere does an unplaced answer suggest a commit of the feed.
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn relation_reads_the_status_and_ahead_by_and_refuses_what_isnt_github() {
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
+    let ask = |answer: Result<String, String>| {
+        relation(&feed, NEWEST, PAST, &GitHub::new(&[(NEWEST, answer)]))
+    };
+    assert_eq!(ask(Ok(ahead(51))), Ok(Relation::Ahead { by: 51 }));
+    assert_eq!(ask(Ok(behind())), Ok(Relation::Behind));
+    assert_eq!(ask(Ok(diverged())), Ok(Relation::Diverged));
+    assert_eq!(
+        ask(Ok("{\"status\": \"identical\"}".to_owned())),
+        Ok(Relation::Identical)
+    );
+    assert!(matches!(
+        ask(Ok("{}".to_owned())),
+        Err(NoAnswer::Unreachable(_))
+    ));
+    assert!(matches!(
+        ask(Ok("{\"status\": \"sideways\"}".to_owned())),
+        Err(NoAnswer::Unreachable(_))
+    ));
+    assert!(matches!(ask(http(404)), Err(NoAnswer::NoSuchCommit(_))));
+    assert!(matches!(ask(http(422)), Err(NoAnswer::Refused(_))));
+    assert!(matches!(ask(http(403)), Err(NoAnswer::Unreachable(_))));
+    for (repo, place) in [
+        (
+            "https://github.com/ibasho-corp/shuyi-engine",
+            Some(("ibasho-corp", "shuyi-engine")),
+        ),
+        ("https://github.com/o/n.git/", Some(("o", "n"))),
+        ("https://gitlab.com/o/n", None),
+        ("https://github.com/o", None),
+        ("https://github.com/o/n/tree/main", None),
+        ("https://github.com/../n", None),
+        ("https://github.com/o/..", None),
+        ("https://github.com/o/.", None),
+        ("https://github.com/o/.github", Some(("o", ".github"))),
+        ("https://github.com/o/n?x=1", None),
+        ("r", None),
+    ] {
+        assert_eq!(github_repo(repo), place, "{repo}");
+    }
+    let mut elsewhere = feed.clone();
+    elsewhere.repo = "r".to_owned();
+    let github = past_the_feed();
+    assert_eq!(
+        relation(&elsewhere, NEWEST, PAST, &github),
+        Err(NoAnswer::NotGitHub("r".to_owned()))
+    );
+    assert!(github.asked.borrow().is_empty());
+}
+
+#[test]
+fn the_token_goes_with_a_compare_to_api_github_com_alone_on_curls_input() {
+    let api = format!("https://api.github.com/repos/o/n/compare/{NEWEST}...{PAST}?per_page=1");
+    let (args, input) = curl_args(&api, true, Some("ghs_secret"));
+    assert!(args.iter().all(|a| !a.contains("ghs_secret")), "{args:?}");
+    assert_eq!(input.as_deref(), Some("Authorization: Bearer ghs_secret\n"));
+    assert!(args.windows(2).any(|w| w == ["-H", "@-"]), "{args:?}");
+    assert_eq!(args.last(), Some(&api));
+    // Unset or empty: no header, no input.
+    for token in [None, Some(""), Some("  ")] {
+        let (args, input) = curl_args(&api, true, token);
+        assert_eq!(input, None);
+        assert!(!args.contains(&"@-".to_owned()));
+    }
+    // A feed's request never has it, whatever its URL looks like: the
+    // purpose decides, not the shape.
+    for url in [
+        FEED_URL,
+        api.as_str(),
+        "https://api.github.com/repos/o/n/contents/changes.json?ref=topic/compare/data",
+    ] {
+        let (args, input) = curl_args(url, false, Some("ghs_secret"));
+        assert_eq!(input, None, "{url}");
+        assert_eq!(args.last().map(String::as_str), Some(url));
+        assert!(!args.contains(&"@-".to_owned()), "{url}");
+    }
+    // A compare to a host that only starts like GitHub's: never.
+    for url in [
+        "https://api.github.com.example.org/x",
+        "http://api.github.com/x",
+    ] {
+        let (args, input) = curl_args(url, true, Some("ghs_secret"));
+        assert_eq!(input, None, "{url}");
+        assert_eq!(args, ["-fsSL", "--max-time", "30", url]);
+    }
+}
+
+#[test]
+fn a_compare_goes_through_compare_and_a_feed_through_fetch() {
+    /// Answers `compare` alone; `fetch` fails.
+    struct CompareOnly;
+    impl Fetch for CompareOnly {
+        fn fetch(&self, _: &str) -> Result<String, String> {
+            Err("not a compare".to_owned())
+        }
+        fn compare(&self, _: &str) -> Result<String, String> {
+            Ok(behind())
+        }
+    }
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
+    assert_eq!(
+        relation(&feed, NEWEST, PAST, &CompareOnly),
+        Ok(Relation::Behind)
+    );
+    let dir = game("compare-only", Some(&git(sha("d1").as_str())));
+    let input = ChangesInput {
+        feed: Some("https://example.org/changes.json".to_owned()),
+        ..ChangesInput::default()
+    };
+    // The feed's URL is fetched, never compared.
+    assert_eq!(
+        changes_with(&input, &dir, &CompareOnly).code.as_deref(),
+        Some("SH3004")
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_feed_commit_that_isnt_a_sha_is_never_put_in_a_url() {
+    // The newest or the first commit (entry 3, the fixture's oldest): a
+    // path, or a branch's name.
+    for (entry, bad) in [
+        (0, "../../user"),
+        (0, "main"),
+        (3, "main"),
+        (3, "a1a1a1a1/x"),
+    ] {
+        let mut feed = read_feed(FIXTURE, "fixture").unwrap();
+        feed.entries[entry].commits[0].sha = bad.to_owned();
+        let github = past_the_feed();
+        let answer = super::answer(&feed, &Rev::Sha(PAST.to_owned()), true, None, &[], &github);
+        assert_eq!(answer.code.as_deref(), Some("SH3023"), "{bad}: {answer:?}");
+        let error = answer.error.unwrap();
+        assert!(
+            error.contains(&format!("the feed's commit {bad} isn't a sha")),
+            "{error}"
+        );
+        assert!(answer.help.unwrap().contains("the feed is broken"));
+        assert!(github.asked.borrow().is_empty(), "{bad}");
+    }
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
+    let github = past_the_feed();
+    assert_eq!(
+        relation(&feed, "main", "x/y", &github),
+        Err(NoAnswer::BadFeed("x/y".to_owned()))
+    );
+}
+
+#[test]
+fn an_answer_without_to_names_the_feeds_end_and_one_with_to_doesnt() {
+    let feed = read_feed(FIXTURE, "fixture").unwrap();
+    let answer = answer_of(&feed, &Rev::Sha(sha("d1")), None);
+    assert!(answer.ok);
+    assert_eq!(answer.limits, ["the feed ends at d1d1d1d1d1d1, 2026-11-27"]);
+    let to = answer_of(&feed, &Rev::Sha(sha("b1")), Some(&Rev::Sha(sha("b2"))));
+    assert!(
+        to.limits.iter().all(|l| !l.starts_with("the feed ends")),
+        "{:?}",
+        to.limits
+    );
 }
