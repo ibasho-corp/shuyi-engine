@@ -271,6 +271,16 @@ cargo xtask check-targets
     Check that no two workspace packages build a binary, or an example, of
     the same name: their outputs are one file.
 
+== check-lld | ci
+cargo xtask check-lld
+    CI's tickets job runs this, and `gates --fast`.
+    Check that the engine's Windows GNU builds link with lld:
+    .cargo/config.toml's [target.x86_64-pc-windows-gnu] rustflags name
+    -fuse-ld=lld and its [env] sets WINAPI_NO_BUNDLED_LIBRARIES; a workflow
+    job whose cargo builds for that target keeps the link-arg in any
+    RUSTFLAGS it sets; a job that installs MSYS2's gcc installs its lld
+    too, and exports with --release.
+
 == check-publish | you
 cargo xtask check-publish [--order | --index]
     Check that the engine crates are the publish list (ADR-0152): each takes the workspace's version and `publish`, every

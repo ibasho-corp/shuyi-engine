@@ -224,8 +224,10 @@ that changes more than resolving its parents needs (ticket 2065).
 - Nick's machine: Windows 11, Rust with the **GNU** host toolchain; **no
   MSVC**. Never require MSVC locally; CI may use MSVC on GitHub runners.
 - Local builds need MSYS2's mingw-w64 toolchain (`winget install -e --id
-  MSYS2.MSYS2`, then `pacman -S mingw-w64-x86_64-gcc`), on `PATH` as
-  `C:\msys64\mingw64\bin`.
+  MSYS2.MSYS2`, then `pacman -S mingw-w64-x86_64-gcc
+  mingw-w64-x86_64-lld`), on `PATH` as `C:\msys64\mingw64\bin`. The
+  engine links that target with lld (`.cargo/config.toml`, ticket 3980);
+  `shuyi doctor` says when it is missing.
 - Use `cargo install --locked <tool>`; `cargo-binstall` doesn't build
   there.
 - On Linux, in a dev container or in a cloud agent's container, `bash

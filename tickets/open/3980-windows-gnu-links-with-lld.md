@@ -158,6 +158,7 @@ Then `Test-Path C:\msys64\mingw64\bin\ld.lld.exe` prints `True`.
 ## Progress
 
 - Steps 1, 2 and 4 done: lld installed, the config selects it (with `-B`, since MSYS2's mingw64 folder isn't on Nick's PATH), the release export keeps the config's lld flags, doctor checks `ld.lld.exe`; tests pass. Next: CI's export job, the xtask check, AGENTS.md.
+- Steps 3 and 5 done: export.yml (and the template's byte-equal copy) installs lld; `cargo xtask check-lld` in `gates --fast` and CI's tickets job; AGENTS.md. Next: the workspace's tests with lld, the link-phase peaks.
 
 ## Completion notes
 
