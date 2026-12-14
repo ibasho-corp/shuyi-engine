@@ -109,4 +109,11 @@ OpenAI halves their current equivalents ("I think they're on 6.2 and
   (`tickets/TEMPLATE.md` is the repository's ticket template).
 - Skills: none, the skill pack in `skills/` names no model pair.
 - Guides: none, no direction, module or move.
+- 3945 and 3947 move to `done/` in their own PRs (#954 and 3947's), so
+  only their `model:` lines changed here; each settles its line naming
+  3949 at its merge, as agreed with those sessions.
+- Coordinated: 3945 (#954 rewrites AGENTS.md's section; on a conflict
+  its paragraph is kept, with its pointer to *Model and effort
+  guidance*), 3947 (its Context line is left as it is), 3796 (#951's new
+  3799 takes the new pair at whichever merge comes second).
 - Follow-ups: none
