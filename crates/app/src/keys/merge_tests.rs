@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use macroquad::miniquad::MouseButton;
+use macroquad::miniquad::{EventHandler, MouseButton, TouchPhase};
 use shuyi_ui::frame::GlyphBuffer;
 use shuyi_ui::input::{Key, PointerInput};
 use shuyi_ui::toy::{self, Action, Toy, ToyCtx};
@@ -411,5 +411,62 @@ fn as_the_webs_bundle_orders_them() {
             Up(Key::MouseBack),
             PointerLeft
         ]
+    );
+}
+
+#[test]
+fn a_finger_is_replayed_once_as_the_left_button() {
+    let mut replay = Replay::default();
+    // macroquad queues the left button, then the touch itself.
+    replay.mouse_button_down_event(MouseButton::Left, 1.0, 2.0);
+    replay.touch_event(TouchPhase::Started, 0, 1.0, 2.0);
+    replay.mouse_button_up_event(MouseButton::Left, 1.0, 2.0);
+    replay.touch_event(TouchPhase::Ended, 0, 1.0, 2.0);
+    assert_eq!(
+        replay.0,
+        [
+            Replayed::ButtonDown(MouseButton::Left),
+            Replayed::ButtonUp(MouseButton::Left)
+        ]
+    );
+}
+
+#[test]
+fn a_click_between_two_shifts_let_go_keeps_shift_held() {
+    let mut pointer = PointerReader::new(120.0);
+    // Both Shifts held from before; the left let go, a click, the right
+    // let go, all in one frame.
+    let replayed = [
+        Replayed::KeyUp(KeyCode::LeftShift),
+        Replayed::ButtonDown(MouseButton::Left),
+        Replayed::KeyUp(KeyCode::RightShift),
+    ];
+    let keys = sets(&[KeyCode::LeftShift, KeyCode::RightShift], &[], &[]);
+    let press = Reading {
+        pressed: true,
+        down: true,
+        ..inside()
+    };
+    assert_eq!(
+        merge(&replayed, &keys, &mut pointer, DRAWN, &press),
+        [moved(), PointerDown, Up(Key::Shift)]
+    );
+}
+
+#[test]
+fn a_key_pressed_again_then_let_go_with_no_event_ends_up() {
+    let mut pointer = PointerReader::new(120.0);
+    // A let go and pressed again; then the window lost focus, and
+    // macroquad let A go with no event.
+    let keys = sets(&[KeyCode::A], &[KeyCode::A], &[]);
+    assert_eq!(
+        merge(
+            &[Replayed::KeyUp(KeyCode::A), key_down(KeyCode::A)],
+            &keys,
+            &mut pointer,
+            None,
+            &inside()
+        ),
+        [Up(Key::A), down(Key::A), Up(Key::A)]
     );
 }

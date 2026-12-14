@@ -4,7 +4,7 @@
 //! hearing what the window's focus is made from (`WindowHeard`).
 
 use macroquad::input::utils::{register_input_subscriber, repeat_all_miniquad_input};
-use macroquad::miniquad::{EventHandler, KeyMods, MouseButton};
+use macroquad::miniquad::{EventHandler, KeyMods, MouseButton, TouchPhase};
 use macroquad::prelude::{
     KeyCode, get_char_pressed, get_keys_down, get_keys_pressed, get_keys_released, is_key_down,
 };
@@ -304,6 +304,11 @@ impl EventHandler for Replay {
     fn mouse_button_up_event(&mut self, button: MouseButton, _: f32, _: f32) {
         self.0.push(Replayed::ButtonUp(button));
     }
+
+    /// Nothing: macroquad has already queued a finger as the left button
+    /// (its `simulate_mouse_with_touch`), and miniquad's default would
+    /// press it a second time.
+    fn touch_event(&mut self, _: TouchPhase, _: u64, _: f32, _: f32) {}
 }
 
 // The frame's keys and mouse buttons in one stream, in the order they
@@ -355,10 +360,25 @@ pub(crate) fn merge(
     let mut frame = pointer.begin(drawn, reading, &mut out);
     let down = |code: KeyCode| keys.down.contains(&code);
     let mut seen = Seen::default();
+    // The keys down as the frame began, as far as the replay tells: those
+    // down at its end, each replayed event undone, the last first. Kept as
+    // the replay goes, so a modifier is let go with its last side at that
+    // event, not by what is down at the end.
+    let mut held = keys.down.clone();
+    for &event in replayed.iter().rev() {
+        match event {
+            Replayed::KeyDown { code, .. } => held.retain(|&c| c != code),
+            Replayed::KeyUp(code) if !held.contains(&code) => held.push(code),
+            _ => {}
+        }
+    }
     for &event in replayed {
         match event {
             Replayed::KeyDown { code, shift } => {
                 seen.key_downs.push(code);
+                if !held.contains(&code) {
+                    held.push(code);
+                }
                 if let Some(key) = to_key(code) {
                     out.push(RawInputEvent::Down(Chord {
                         key,
@@ -368,7 +388,8 @@ pub(crate) fn merge(
             }
             Replayed::KeyUp(code) => {
                 seen.key_ups.push(code);
-                let other_held = other_side(code).is_some_and(down);
+                held.retain(|&c| c != code);
+                let other_held = other_side(code).is_some_and(|other| held.contains(&other));
                 if let Some(key) = to_key(code).filter(|_| !other_held) {
                     out.push(RawInputEvent::Up(key));
                 }
@@ -391,14 +412,17 @@ pub(crate) fn merge(
             }
         }
     }
-    let missed = |set: &[KeyCode], seen: &[KeyCode]| -> Vec<KeyCode> {
-        set.iter().copied().filter(|c| !seen.contains(c)).collect()
+    let unreplayed = |set: &[KeyCode]| -> Vec<KeyCode> {
+        let replayed = |c: &KeyCode| seen.key_downs.contains(c) || seen.key_ups.contains(c);
+        set.iter().copied().filter(|c| !replayed(c)).collect()
     };
-    out.extend(from_sets(
-        missed(&keys.released, &seen.key_ups),
-        missed(&keys.pressed, &seen.key_downs),
-        down,
-    ));
+    let mut released = unreplayed(&keys.released);
+    // A key the replay left down, but that macroquad's set says was let go
+    // and is up at the end, was let go with no event, as macroquad does
+    // when the window loses focus.
+    let silent = |c: &KeyCode| !down(*c) && keys.released.contains(c);
+    released.extend(held.iter().copied().filter(silent));
+    out.extend(from_sets(released, unreplayed(&keys.pressed), down));
     if let Some(mut frame) = frame {
         frame.buttons(&seen.left_out_of(reading), &mut out);
         frame.end(reading, &mut out);

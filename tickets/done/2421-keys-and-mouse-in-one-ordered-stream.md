@@ -125,7 +125,14 @@ None.
 - Deviation: the pointer's place (`PointerMoved` or `PointerLeft`) now
   comes before the frame's key events, not after: the press needs it to
   know whether it is inside the frame.
-- Tests: 11 of the merge in `keys/merge_tests.rs` (the shift-click's order
+- After review (CodeRabbit on the PR): the replay ignores miniquad's raw
+  touch, which its default handler pressed a second time (macroquad has
+  already queued the finger as the left button); the keys down are kept
+  as the replay goes, so a modifier is let go with its last side at that
+  event; a key the replay left down that macroquad let go with no event
+  (a focus loss) is let go after it; and the controllers come before the
+  keys and the mouse again, as before the stream.
+- Tests: 14 of the merge in `keys/merge_tests.rs` (the shift-click's order
   and, through `Game::frame` with the toy game, its `held` holding the
   action Shift is bound to; a key pressed then another let go; a tap; a
   modifier let go with its last side; nothing replayed; what the replay

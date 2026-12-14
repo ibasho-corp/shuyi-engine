@@ -650,12 +650,14 @@ impl Platform for Macroquad {
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
         self.held.take_input(out);
-        let (reader, drawn) = &mut self.pointer;
-        let reading = reader.read(self.focus.is_focused());
-        out.extend(self.stream.poll(reader, *drawn, &reading));
+        // The controllers before the keys and the mouse, as before the
+        // stream: a click keeps what a controller holds as it goes down.
         if let Some(pads) = &mut self.pads {
             out.extend(pads.poll(self.focus.is_focused()));
         }
+        let (reader, drawn) = &mut self.pointer;
+        let reading = reader.read(self.focus.is_focused());
+        out.extend(self.stream.poll(reader, *drawn, &reading));
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
