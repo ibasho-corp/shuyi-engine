@@ -173,6 +173,7 @@ Follow-ups: none
 Book: the chapter *Quests over the story* shows the file and its check.
 Skills: the `shuyi-dialogue` skill's *Quests a scene starts* names the file and its fields.
 No break: every item is new.
+Behaviour: shuyi-assets: a problem of an event sequence quotes a `Set`'s value or an `If`'s test of more than 80 bytes cut to its first 80 and `...`, as the quest check does (CodeRabbit on #940: one quote a problem of a long test kept the problems' size unbounded).
 Searched the game for `QuestDef` (`gh search code --repo
 ibasho-corp/visions-of-shuyi`): no hit, nothing for it to adopt.
 Coordinated: 2179 (#934 and this PR both edit docs/formats.md in different sections; whoever lands second merges main and keeps both).

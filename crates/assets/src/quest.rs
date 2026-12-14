@@ -56,11 +56,12 @@ use shuyi_core::character::CharacterId;
 use shuyi_core::quest::{ObjectiveDef, QuestDef};
 use shuyi_core::story::{Kind, StoryDecls, StoryError, Test, VarName};
 
-use crate::error::ContentError;
+use crate::error::{ContentError, excerpt};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::lang::English;
 use crate::ron::parse_ron_implicit_some;
 use crate::ron_text::{self, Node};
+use crate::sequence::line_at;
 
 impl AssetKind for QuestFile {
     const NAME: &str = "quest";
@@ -346,13 +347,6 @@ fn lines_of(breaks: &[usize], node: &Node, fields: &[&'static str]) -> Lines {
     }
 }
 
-/// The 1-based line of byte `at` of a text whose line breaks are at
-/// `breaks`, in order.
-fn line_at(breaks: &[usize], at: usize) -> u32 {
-    let n = breaks.partition_point(|&b| b < at) + 1;
-    u32::try_from(n).unwrap_or(u32::MAX)
-}
-
 /// Checks every quest of a game, in `files` (each the file as the bundle
 /// shows it, and the file as read), against its English text (`english`),
 /// its event sequences' ids (`sequences`, the keys
@@ -594,7 +588,7 @@ impl Checker<'_> {
         field: &str,
         source: &str,
     ) -> Option<Test> {
-        let what = format!("{name}: {field} \"{source}\"");
+        let what = format!("{name}: {field} \"{}\"", excerpt(source));
         let parsed = match Test::parse(source) {
             Ok(parsed) => parsed,
             Err(e) => {

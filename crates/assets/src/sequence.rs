@@ -41,7 +41,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_core::sequence::{EventSequence, EventStep, MAX_DEPTH};
 use shuyi_core::story::{Expr, StoryDecls, StoryError, Test, VarName};
 
-use crate::error::ContentError;
+use crate::error::{ContentError, excerpt};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
 use crate::ron::parse_ron;
 use crate::ron_text::{self, Item};
@@ -248,7 +248,7 @@ fn lines_of<A>(breaks: &[usize], items: &[Item], steps: &[StepFile<A>]) -> Vec<S
 
 /// The 1-based line of byte `at` of a text whose line breaks are at
 /// `breaks`, in order.
-fn line_at(breaks: &[usize], at: usize) -> u32 {
+pub(crate) fn line_at(breaks: &[usize], at: usize) -> u32 {
     let n = breaks.partition_point(|&b| b < at) + 1;
     u32::try_from(n).unwrap_or(u32::MAX)
 }
@@ -460,19 +460,20 @@ impl Walk<'_, '_> {
                 kind
             }
         };
+        let shown = excerpt(value);
         let expr = match Expr::parse(value) {
             Ok(expr) => expr,
             Err(e) => {
-                self.problem(line, format!("Set {var}: value \"{value}\": {e}"));
+                self.problem(line, format!("Set {var}: value \"{shown}\": {e}"));
                 return None;
             }
         };
-        let characters = self.characters(&expr.characters(), "value", value, line);
+        let characters = self.characters(&expr.characters(), "value", &shown, line);
         let value_kind = match expr.kind_in(self.decls) {
             Ok(k) => Some(k),
             Err(errors) => {
                 for e in errors {
-                    self.problem(line, format!("Set {var}: value \"{value}\": {e}"));
+                    self.problem(line, format!("Set {var}: value \"{shown}\": {e}"));
                 }
                 None
             }
@@ -483,7 +484,7 @@ impl Walk<'_, '_> {
             self.problem(
                 line,
                 format!(
-                    "Set {var}: {var} is {}; its value \"{value}\" is {}",
+                    "Set {var}: {var} is {}; its value \"{shown}\" is {}",
                     kind.name(),
                     value_kind.name()
                 ),
@@ -497,16 +498,17 @@ impl Walk<'_, '_> {
     /// Reads and checks an `If`'s test, `when`: the test if it reads,
     /// with or without other problems, which fail the check anyway.
     fn test(&mut self, when: &str, line: Option<&StepLine>) -> Option<Test> {
+        let shown = excerpt(when);
         let test = match Test::parse(when) {
             Ok(test) => test,
             Err(e) => {
-                self.problem(line, format!("If: when \"{when}\": {e}"));
+                self.problem(line, format!("If: when \"{shown}\": {e}"));
                 return None;
             }
         };
-        self.characters(&test.characters(), "when", when, line);
+        self.characters(&test.characters(), "when", &shown, line);
         for e in test.check(self.decls) {
-            self.problem(line, format!("If: when \"{when}\": {e}"));
+            self.problem(line, format!("If: when \"{shown}\": {e}"));
         }
         Some(test)
     }
