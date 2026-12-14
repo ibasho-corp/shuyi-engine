@@ -952,3 +952,74 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_raw_some_is_a_variant_and_a_raw_true_key_no_bool() {
+    // `ron` reads `r#Some([1, 2])` as a variant holding the list, so `/0`
+    // is the list, where `Some([1, 2])`'s `/0` is the list's first item.
+    assert_eq!(read("r#Some([1, 2])", "/0"), Some("[1, 2]"));
+    assert_eq!(read("Some([1, 2])", "/0"), Some("1"));
+    let text = "{r#true: 1, true: 2}";
+    value_of(text);
+    assert_eq!(
+        set_entry(text, &[], "true", "9").unwrap(),
+        "{r#true: 1, true: 9}"
+    );
+    let text = "{true: 1, \"r#true\": 2}";
+    assert_eq!(read(text, "/r#true"), Some("2"));
+}
+
+#[test]
+fn raw_names_reach_their_entries_and_fields() {
+    // A struct key's field is a name: `(true: 1)` finds `(r#true: 1)`.
+    assert_eq!(
+        set_entry("{(r#true: 1): 2}", &[], "(true: 1)", "9").unwrap(),
+        "{(r#true: 1): 9}"
+    );
+    // A segment written raw names only the string key, as before; a key
+    // written raw is named as `ron` reads it.
+    assert_eq!(read("{Wall: 1, \"r#Wall\": 2}", "/r#Wall"), Some("2"));
+    assert_eq!(read("{Wall: 1}", "/r#Wall"), None);
+    assert_eq!(read("{r#Wall: 1}", "/Wall"), Some("1"));
+    let applied = undoes("{Wall: 1}", &[Edit::add(at("/r#Wall"), "2")]);
+    assert_eq!(
+        value_of(&applied.text),
+        value_of("{Wall: 1, \"r#Wall\": 2}")
+    );
+    // In a map key a map's key keeps its `r#`, a struct's field drops it.
+    let text = "{{r#true: 1}: 2, {true: 1}: 3}";
+    assert_eq!(
+        set_entry(text, &[], "{true: 1}", "9").unwrap(),
+        "{{r#true: 1}: 2, {true: 1}: 9}"
+    );
+    // A field named `1` or `foo-bar`, written raw.
+    assert_eq!(read("(r#1: 7)", "/1"), Some("7"));
+    assert_eq!(read("(r#1: 7)", "/2"), None);
+    let applied = undoes("(r#foo-bar: 1, a: 2)", &[Edit::remove(at("/foo-bar"))]);
+    assert_eq!(applied.text, "(a: 2)");
+}
+
+#[test]
+fn a_raw_key_that_keeps_its_r_hash_is_named_by_it_and_added_as_written() {
+    // `r#true` is no bool: `/r#true` names it, and an edit there undoes.
+    assert_eq!(read("{r#true: 1}", "/r#true"), Some("1"));
+    let applied = undoes("{r#true: 1}", &[Edit::replace(at("/ r#true"), "2")]);
+    assert_eq!(applied.text, "{r#true: 2}");
+    // A raw-named struct key is added as written, not as a string.
+    let applied = undoes("{}", &[Edit::add(at("/r#Wall(1)"), "2")]);
+    assert_eq!(applied.text, "{r#Wall(1): 2}");
+}
+
+#[test]
+fn a_raw_named_struct_key_is_its_own_key_beside_a_string() {
+    let applied = undoes("{\"Wall(1)\": 9}", &[Edit::add(at("/r#Wall(1)"), "2")]);
+    assert_eq!(applied.text, "{\"Wall(1)\": 9, r#Wall(1): 2}");
+    assert_eq!(read("{r#Wall(1): 2}", "/r#Wall(1)"), Some("2"));
+    assert_eq!(
+        read("{Wall(1): 1, \"r#Wall(1)\": 2}", "/r#Wall(1)"),
+        Some("2")
+    );
+    // A raw segment with spaces names the string key it named before.
+    assert_eq!(read("{Wall: 1, \" r#Wall\": 2}", "/ r#Wall"), Some("2"));
+    assert_eq!(read("{Wall: 1}", "/ r#Wall"), None);
+}
