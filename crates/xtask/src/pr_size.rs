@@ -661,9 +661,10 @@ pub fn hook_input(json: &str) -> HookInput {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrStep {
     /// `git commit` alone: answered only when it crosses a threshold. It
-    /// records the index, unless the command stages first (`git add`,
-    /// `git commit -a`), when it records the working tree.
-    Commit { stages_first: bool },
+    /// records the index, unless the command stages first (`git add`, `git
+    /// commit -a`) or names paths (`--`, `--only`, `--include`), when it
+    /// may record the working tree.
+    Commit { beyond_the_index: bool },
     /// `git push` or `gh pr create`, with a commit or not: always answered.
     PushOrPr,
 }
@@ -683,16 +684,40 @@ pub fn pr_step(command: &str) -> Option<PrStep> {
     {
         Some(PrStep::PushOrPr)
     } else if let Some(at) = words.windows(2).position(|pair| pair == ["git", "commit"]) {
-        let all = |word: &&str| {
-            *word == "--all"
-                || (word.starts_with('-') && !word.starts_with("--") && word.contains('a'))
+        // `-a`, `-o`, `-i`, alone or in a cluster (`-am`), and their long
+        // forms; `--` before paths.
+        let beyond = |word: &&str| {
+            matches!(
+                *word,
+                "--" | "--all" | "--only" | "--include" | "--pathspec-from-file"
+            ) || word.starts_with("--pathspec-from-file=")
+                || (word.starts_with('-')
+                    && !word.starts_with("--")
+                    && word.contains(['a', 'o', 'i']))
         };
-        let stages_first =
-            words.windows(2).any(|pair| pair == ["git", "add"]) || words[at + 2..].iter().any(all);
-        Some(PrStep::Commit { stages_first })
+        let beyond_the_index = words.windows(2).any(|pair| pair == ["git", "add"])
+            || words[at + 2..].iter().any(beyond);
+        Some(PrStep::Commit { beyond_the_index })
     } else {
         None
     }
+}
+
+/// Whether a `git commit` in `command` has a bare argument that names a path
+/// in `dir`: `git commit -m x big.rs` commits `big.rs` as the working tree
+/// holds it. A message word that happens to name a file errs toward the
+/// working tree, which only warns more.
+pub fn commit_names_a_path(command: &str, dir: &Path) -> bool {
+    let words: Vec<&str> = command
+        .split(|c: char| c.is_whitespace() || ";&|(){}\"'".contains(c))
+        .filter(|word| !word.is_empty())
+        .collect();
+    let Some(at) = words.windows(2).position(|pair| pair == ["git", "commit"]) else {
+        return false;
+    };
+    words[at + 2..]
+        .iter()
+        .any(|word| !word.starts_with('-') && dir.join(word).exists())
 }
 
 /// A Claude Code `PreToolUse` hook's answer that gives the session
@@ -719,7 +744,8 @@ fn unmeasured(error: &str) -> String {
 /// hook process itself runs in the main checkout, not the worktree).
 /// `fallback` is measured when the input names no directory. A commit is
 /// judged on the tree it will record (the index, or the working tree when
-/// it stages first), and answered only when that takes the count across
+/// it stages first or names paths), and answered only when that takes the
+/// count across
 /// [`WARN`] or [`LIMIT`] from the count at `HEAD`; a push or a new PR is
 /// judged on the working tree whenever there is a warning. A failed
 /// measurement answers so in one line. The command always runs.
@@ -746,10 +772,11 @@ pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
         base: Some(base.clone()),
         ..Options::default()
     };
+    let cwd = input.cwd.as_deref().unwrap_or(&root);
     let tree = match step {
         PrStep::Commit {
-            stages_first: false,
-        } => Tree::Index,
+            beyond_the_index: false,
+        } if !commit_names_a_path(&input.command, cwd) => Tree::Index,
         _ => Tree::Working,
     };
     let outcome = run_on(&root, &options, tree);

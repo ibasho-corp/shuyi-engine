@@ -103,8 +103,11 @@ None.
   without the working tree) and answers only when `crosses_a_threshold`
   from that count to the count of the tree the commit records: the
   index, or the working tree when the command stages first (`git add`,
-  `git commit -a`). An untracked file left out of commits then can't
-  repeat the warning at each one (CodeRabbit's review on the PR). A push
+  `git commit -a`) or names paths (`--`, `--only`, `--include`, or a bare
+  argument that names a path in the checkout, `commit_names_a_path`; a
+  message word that names a file only errs toward warning). An untracked
+  file left out of commits then can't repeat the warning at each one
+  (both from CodeRabbit's reviews on the PR). A push
   and `gh pr create` are judged on the working tree, as before. The hook still runs on every commit (the six entries of
   `.claude/settings.json` are unchanged); only its answer is held back.
 - **A failed measurement** now answers in one line, `pr-size: couldn't

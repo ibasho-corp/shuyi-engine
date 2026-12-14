@@ -295,7 +295,7 @@ fn the_hook_input_names_the_directory_and_the_command() {
 fn only_a_commit_a_push_or_a_new_pr_is_a_pr_step() {
     for command in ["git commit -m x", "cd /d/w && git commit -F msg.txt"] {
         let step = Some(PrStep::Commit {
-            stages_first: false,
+            beyond_the_index: false,
         });
         assert_eq!(pr_step(command), step, "{command}");
     }
@@ -304,8 +304,16 @@ fn only_a_commit_a_push_or_a_new_pr_is_a_pr_step() {
         "git commit -a -m x",
         "git commit --all -m x",
         "git add . && git commit -m x",
+        "git commit -m x -- big.rs",
+        "git commit --only -m x big.rs",
+        "git commit -o -m x big.rs",
+        "git commit -i -m x big.rs",
+        "git commit --include -m x big.rs",
+        "git commit --pathspec-from-file=paths.txt -m x",
     ] {
-        let step = Some(PrStep::Commit { stages_first: true });
+        let step = Some(PrStep::Commit {
+            beyond_the_index: true,
+        });
         assert_eq!(pr_step(command), step, "{command}");
     }
     for command in [
@@ -317,6 +325,22 @@ fn only_a_commit_a_push_or_a_new_pr_is_a_pr_step() {
     }
     for command in ["", "git status", "git commit-tree abc", "gh pr view 274"] {
         assert_eq!(pr_step(command), None, "{command}");
+    }
+}
+
+#[test]
+fn a_commit_names_a_path_by_a_bare_argument_that_exists() {
+    // The tests run in the crate's folder, which holds `Cargo.toml`.
+    let here = Path::new(".");
+    assert!(commit_names_a_path("git commit -m x Cargo.toml", here));
+    assert!(commit_names_a_path("git commit -m \"x\" src", here));
+    for command in [
+        "git commit -m \"fix the hook\"",
+        "git commit -F no-such-message-3950.txt",
+        "git commit --file=Cargo.toml",
+        "git push origin Cargo.toml",
+    ] {
+        assert!(!commit_names_a_path(command, here), "{command}");
     }
 }
 
@@ -385,6 +409,10 @@ fn commits_are_told_once_and_failures_in_a_line(root: &Path) {
     };
     let over = "over the limit of 1,500";
     assert_eq!(hook(root, "git commit -m small", "trunk"), "");
+    for names_it in ["git commit -m big big.rs", "git commit -m big -- big.rs"] {
+        let answer = hook(root, names_it, "trunk");
+        assert!(answer.contains(over), "{names_it}: {answer}");
+    }
     let staging = hook(root, "git add big.rs && git commit -m big", "trunk");
     assert!(staging.contains(over), "{staging}");
     run_git(&["add", "big.rs"]);
