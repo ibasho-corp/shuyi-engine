@@ -270,13 +270,7 @@ fn grouped_sh(then: &str, file: &Path, pid: &Path) -> Grouped {
 fn survives(pid: &Path, seconds: u64) -> bool {
     let pid = fs::read_to_string(pid).unwrap().trim().to_owned();
     let runs = || {
-        let output = Command::new("ps")
-            .args(["-o", "stat=", "-p", &pid])
-            .stderr(Stdio::null())
-            .output()
-            .expect("ps runs");
-        let state = String::from_utf8_lossy(&output.stdout);
-        let state = state.trim();
+        let state = state(&pid);
         !state.is_empty() && !state.starts_with('Z')
     };
     let until = Instant::now() + Duration::from_secs(seconds);
@@ -312,6 +306,30 @@ fn ending_a_group_ends_what_its_process_started() {
     fs::remove_dir_all(&dir).unwrap();
 }
 
+/// The state `ps` gives the process `pid`, empty once it is gone.
+#[cfg(unix)]
+fn state(pid: &str) -> String {
+    let output = Command::new("ps")
+        .args(["-o", "stat=", "-p", pid])
+        .stderr(Stdio::null())
+        .output()
+        .expect("ps runs");
+    String::from_utf8_lossy(&output.stdout).trim().to_owned()
+}
+
+/// Waits, for up to 10 seconds, until `grouped`'s first process has
+/// exited by itself and is not yet waited for (a zombie), so an exit code
+/// is its own, not a kill's.
+#[cfg(unix)]
+fn exited(grouped: &Grouped) {
+    let pid = grouped.id().to_string();
+    let until = Instant::now() + Duration::from_secs(10);
+    while !state(&pid).starts_with('Z') {
+        assert!(Instant::now() < until, "it never exited by itself");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 #[cfg(unix)]
 #[test]
 fn a_group_whose_first_process_ended_is_ended_too() {
@@ -319,6 +337,7 @@ fn a_group_whose_first_process_ended_is_ended_too() {
     let (file, pid) = (dir.join("written"), dir.join("pid"));
     // It exits at once, its child still running.
     let mut grouped = grouped_sh("exit 0", &file, &pid);
+    exited(&grouped);
     assert_eq!(grouped.end().and_then(|status| status.code()), Some(0));
     assert!(!survives(&pid, 2), "its child runs on");
     assert!(!appears(&file, 2), "its child wrote after the end");
@@ -335,6 +354,7 @@ fn a_grace_keeps_the_exit_code_and_still_ends_the_group() {
     let (closed, heard) = channel();
     closed.send(()).unwrap();
     let mut grouped = grouped_sh("exit 7", &file, &pid);
+    exited(&grouped);
     let status = grouped.end_after(Some(&heard), Duration::from_secs(1));
     assert_eq!(status.and_then(|status| status.code()), Some(7));
     assert!(!survives(&pid, 2), "its child runs on");
@@ -346,9 +366,11 @@ fn a_grace_keeps_the_exit_code_and_still_ends_the_group() {
 #[test]
 fn a_group_waited_for_is_never_signalled_again() {
     let mut grouped = spawn_grouped(&mut sh("exit 3", &[])).unwrap();
-    assert_eq!(grouped.end().and_then(|status| status.code()), Some(3));
+    exited(&grouped);
+    let first = grouped.end();
+    assert_eq!(first.and_then(|status| status.code()), Some(3));
     // Its number may be another's now: only the status kept is said.
-    assert_eq!(grouped.end().and_then(|status| status.code()), Some(3));
+    assert_eq!(grouped.end(), first);
 }
 
 #[test]
