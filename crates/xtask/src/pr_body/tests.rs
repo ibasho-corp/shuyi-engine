@@ -88,6 +88,8 @@ fn the_template_criterion_needs_a_complete_clean_block() {
     let failed = format!("{tick}{}", block(&facts, Some("typos")));
     let problems = check(&failed, &facts);
     assert_eq!(lines_named(&problems), ["line 1"], "{problems:?}");
+    // Quoted in a code span, it is no claim.
+    assert_eq!(check("It fails on `all gates`.\n", &facts), Vec::<String>::new());
     // Said outside a checklist, it fails even over a good block.
     let prose = format!(
         "All gates in the run-gates skill pass.\n\n{}",

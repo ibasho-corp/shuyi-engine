@@ -627,7 +627,8 @@ fn gate_problems(lines: &[Line], facts: &Facts) -> Vec<String> {
             continue;
         }
         let lower = line.plain.to_ascii_lowercase();
-        if lower.contains("all gates") {
+        // In a code span it is a quoted term, not a claim.
+        if line.outside_code.to_ascii_lowercase().contains("all gates") {
             let template = is_checklist(line.raw)
                 && lower.contains("all gates in the run-gates skill pass")
                 && clean_block;

@@ -98,7 +98,8 @@ bodies, #804–#953):
   `contract stays`, `contract::VERSION`, or `VERSION` on a line naming
   the contract, with filler words (`at`, `to`, `from`, `stays`, …)
   between; in `38 → 39` or `from 38 to 39` the last one is the claim.
-- *"All gates"* fails anywhere but in the ticket template's criterion,
+- *"All gates"* fails anywhere (but in a code span, a quoted term) but
+  in the ticket template's criterion,
   "All gates in the `run-gates` skill pass", ticked in a body that also
   carries a complete `gates` block with no failed row: the skill defines
   that pass as the fast gates locally and the rest in CI, and the block
