@@ -1,0 +1,120 @@
+---
+id: "3984"
+title: "`gates --fast` builds no engine crate on a push that changes no file the engine's gates read"
+type: infra
+milestone: After MVP
+tier: 2
+model: opus-5.5 / gpt-6.1-sol
+effort: high
+status: todo
+blocked_by: ["3963"]
+nick_input: none
+completed:
+---
+
+# 3984 — `gates --fast` without the engine when it isn't needed
+
+## Context
+
+Found by the session-memory survey of 2026-12-14 (see 3978's Context).
+
+The pre-push hook runs `cargo xtask gates --fast`. `cargo xtask` builds
+xtask with `shuyi-cli`, `shuyi-sound` and `shuyi-embed`
+(`crates/xtask/Cargo.toml`). So every push compiles the engine's
+heaviest crate in that worktree, even a push of tickets or docs:
+
+- MEASURED: the `shuyi_cli` rustc peaks at 1.55–1.64 GB, `read_fonts`
+  at about 1 GB, and the dependency phase runs up to 24 rustc at once
+  for about 70 s (0.9–1.4 GB).
+- MEASURED from git: at least 22% of merged PRs touch neither
+  `crates/cli` nor what xtask builds from it (tickets, docs, retros,
+  posts, research), and sessions that never open a PR are on top.
+
+3963 (open) gives xtask a light build: a default `engine` feature, an
+`xtask-process` alias for `--no-default-features`, and the hooks'
+`pr-size`, `pr-title`, `mend-merges` and `check-merges` moved onto it.
+It keeps `gates` an engine command, because gates "starts
+`trim-targets` after a passing run" and its fast set runs `cargo
+xtask check-imports` (`crates/xtask/src/gates.rs`, the `imports` gate,
+`Fast::Yes`). This ticket finishes that: `gates` builds light, and runs
+its engine steps as subprocesses only when the push needs them.
+
+The gates are already subprocess steps (`gate(...).steps(&[...])`,
+`gates.rs:306` on), and the engine lint already runs only on a `.rs`
+change (`Fast::IfChanged(".rs")`, `gates.rs:317`). 3979 changes that
+step to `--bin shuyi`.
+
+With 3983, a session that changes no Rust code then builds no
+`shuyi-cli` at all.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- `gates` compiles without the `engine` feature. 3963's list of engine
+  commands drops it, and `usage.txt`'s `gates` entry loses `| engine`.
+- The steps that need the engine run through the full build, as
+  subprocesses: `cargo xtask check-imports`, and `trim-targets` after a
+  passing run (in the background, as today, ADR-0167).
+- The `imports` gate runs in the fast set only when the push touches
+  what `check-imports` reads: `Fast::IfTouches` with the paths of its
+  inputs (read them from `crates/xtask/src/imports.rs`: the template,
+  the examples, the snippets and the skills), in place of `Fast::Yes`.
+- Every other fast step that runs `cargo xtask <command>` names a light
+  command, or runs through `cargo xtask-process`. A test lists the fast
+  set's steps and fails on one that would build the engine without an
+  `IfChanged` or `IfTouches` condition, naming it.
+- `scripts/git-hooks/pre-push` runs the light build
+  (`cargo xtask-process gates --fast`).
+- `trim-targets` after `--fast`, once a day (ADR-0167): when the light
+  build ran it, it starts the full one only if that program is already
+  built in this `target/`; otherwise it skips the trim that day.
+
+**Out (do not do):**
+- The full `gates` (CI's): it builds everything anyway.
+- Changing what any gate checks.
+
+**Estimated size:** about 500 lines (code 200, tests 250, docs 50).
+
+## Implementation steps
+
+1. After 3963: move `gates` out of the engine list; the `imports` gate's
+   condition; the trim's condition.
+2. The pre-push hook's command.
+3. The test of *Scope* over `GATES`.
+4. Measure once, in a fresh worktree seeded as 3982 does, on a branch
+   that changes only `tickets/`: `git push`'s pre-push peak private
+   memory and time, before and after. Write both in the notes.
+
+## Acceptance criteria
+
+- [ ] On a branch that changes only `tickets/`, the pre-push hook
+      compiles no `shuyi-*` crate but the ones the light xtask needs
+      (`cargo build -v` output in the notes).
+- [ ] On a branch that changes a `.rs` file, the engine lint and the
+      imports gate still run.
+- [ ] The test fails on a fixture fast step that builds the engine with
+      no condition.
+- [ ] The peak and time before and after are in the notes.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: the fast set's conditions (step 3); the existing
+  `fast_runs_the_quick_gates_and_the_lint_only_on_rust` and
+  `the_fast_set_runs_check_imports` tests changed to the new conditions.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
+line: what now fails if the problem comes back, or `Guard: none, <why>`.
+A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
+moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
+heading drop what it moved out.)*
