@@ -1391,8 +1391,11 @@ compares it with `map`, and rewrites only what differs:
   characters stand for one terrain; a row keeps its line ending, and the
   lines after the last row stay.
 
-Writing back the map `source` parses to gives `source` back, byte for
-byte. A tile whose terrain has no character in `map.legend` is a
+An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
+and the `//` comment after an entry taken out stays, on a line of its
+own. Writing back the map `source` parses to gives `source` back, byte
+for byte, and the text written is read back before it is given: it
+reads as `map`, or `write_back` says why not. A tile whose terrain has no character in `map.legend` is a
 `grid_map::WriteError`: `write_back` never makes one up. `grid_map::print`
 stays the writer of a fresh map. The `.dlg` writer, `write_scene`, is
 ticket 3822's.

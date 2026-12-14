@@ -5,13 +5,15 @@
 use crate::prelude::*;
 
 use core::fmt;
+use core::ops::Range;
 
 use serde::Serialize;
+use serde::de::DeserializeOwned;
 use shuyi_core::Pos;
 
 use super::{GridMap, MapFeature, MapText, SEPARATOR, parse};
 use crate::error::ContentError;
-use crate::ron_text;
+use crate::ron_text::{self, EditError};
 
 /// The name a source's problems are reported under: `write_back` is given
 /// no file.
@@ -31,27 +33,41 @@ pub enum WriteError {
         /// The tile, `(x, y)`.
         at: Pos,
     },
-    /// The header couldn't be edited where it is: a value that doesn't
-    /// write as RON, or a header the edit can't read. Why, in words.
-    Header(String),
+    /// A name, legend entry, look or feature of the map doesn't write as
+    /// RON: why, as the RON writer says.
+    Value(String),
+    /// An edit of the header was refused where it is.
+    Edit(EditError),
+    /// The text written doesn't read as a map of the format: the map
+    /// breaks its rules (a feature or a prop off the map, a tile look it
+    /// doesn't have). The written text's problems.
+    Invalid(Vec<ContentError>),
+    /// The text written reads as another map: the map's legend says one
+    /// thing in its `names` and another in its `terrains`.
+    Mismatch,
 }
 
 impl fmt::Display for WriteError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let problems = |f: &mut fmt::Formatter<'_>, what: &str, errors: &[ContentError]| {
+            f.write_str(what)?;
+            errors.iter().try_for_each(|error| write!(f, "\n  {error}"))
+        };
         match self {
-            WriteError::Parse(errors) => {
-                f.write_str("the source doesn't parse:")?;
-                for error in errors {
-                    write!(f, "\n  {error}")?;
-                }
-                Ok(())
-            }
+            WriteError::Parse(errors) => problems(f, "the source doesn't parse:", errors),
             WriteError::NoCharacter { at } => write!(
                 f,
                 "tile ({}, {}): its terrain has no character in the legend",
                 at.x, at.y
             ),
-            WriteError::Header(why) => write!(f, "the header can't be edited: {why}"),
+            WriteError::Value(why) => write!(f, "a value doesn't write as RON: {why}"),
+            WriteError::Edit(error) => write!(f, "the header can't be edited: {error}"),
+            WriteError::Invalid(errors) => {
+                problems(f, "the map isn't one the format holds:", errors)
+            }
+            WriteError::Mismatch => f.write_str(
+                "the text written reads as another map: the legend's names and terrains disagree",
+            ),
         }
     }
 }
@@ -67,9 +83,11 @@ impl<T, F> MapText<T, F> {
     ///   is written, never taken out;
     /// - each `legend` and `features` entry that was added, changed or
     ///   taken out, one entry at a time ([`ron_text::set_entry`],
-    ///   [`ron_text::remove_entry`]): a feature that moved is taken out at
-    ///   its old place and added at its new one; a header with no
-    ///   `features` gets the field;
+    ///   [`ron_text::remove_entry`]), its key found by the value it reads as
+    ///   (`(+1,8)` is `(1, 8)`, every time it is written): a feature that
+    ///   moved is taken out at its old place and added at its new one. The
+    ///   comment after an entry taken out stays on a line of its own, where
+    ///   the entry was. A header with no `features` gets the field;
     /// - each tile whose terrain changed, written as the legend's first
     ///   character for it ([`Legend::char_for`](super::Legend::char_for)).
     ///   Every other tile keeps its character, even when two characters
@@ -81,17 +99,20 @@ impl<T, F> MapText<T, F> {
     /// byte for byte, so `write_back(source, &parsed)` of the map `source`
     /// parses to gives `source` back. A legend character is never made up:
     /// to write a new terrain, add its character to `map.legend`'s `names`
-    /// and `terrains`.
+    /// and `terrains`. The text written is read back before it is given:
+    /// it reads as `map`.
     ///
-    /// For a map not read from a file, [`print`](super::print) writes one
+    /// For a map not read from a file, [`print`](super::print()) writes one
     /// whole.
     ///
     /// # Errors
     ///
-    /// [`WriteError::Parse`] if `source` isn't a map of this format,
+    /// [`WriteError::Parse`] if `source` isn't a map of this format;
     /// [`WriteError::NoCharacter`] for a tile whose terrain has no
-    /// character in `map.legend`, and [`WriteError::Header`] for a name,
-    /// look or feature that doesn't write as RON.
+    /// character in `map.legend`; [`WriteError::Value`] for a value that
+    /// doesn't write as RON, and [`WriteError::Edit`] for an edit the
+    /// header refuses; [`WriteError::Invalid`] and [`WriteError::Mismatch`]
+    /// when the text written wouldn't read as `map`.
     pub fn write_back(&self, source: &str, map: &GridMap<T, F>) -> Result<String, WriteError>
     where
         T: Copy + Default + PartialEq,
@@ -103,6 +124,11 @@ impl<T, F> MapText<T, F> {
         let tiles = write_tiles(tiles, &old, map)?;
         let mut out = write_header(header, &old, map)?;
         out.push_str(&tiles);
+        let read: GridMap<T, F> =
+            parse(SOURCE, &out, &self.format, &self.terrain).map_err(WriteError::Invalid)?;
+        if read != *map {
+            return Err(WriteError::Mismatch);
+        }
         Ok(out)
     }
 }
@@ -123,7 +149,7 @@ fn separator_start(source: &str) -> usize {
 
 /// `value` as RON, on one line.
 fn ron_of(value: &(impl Serialize + ?Sized)) -> Result<String, WriteError> {
-    ::ron::to_string(value).map_err(|e| WriteError::Header(e.to_string()))
+    ::ron::to_string(value).map_err(|e| WriteError::Value(e.to_string()))
 }
 
 /// The key of the feature at `at`, as a map's header writes it.
@@ -131,9 +157,107 @@ fn place(at: Pos) -> String {
     format!("({}, {})", at.x, at.y)
 }
 
-/// What an edit of the header failed with, as a [`WriteError`].
-fn edit_error(error: &ron_text::EditError) -> WriteError {
-    WriteError::Header(error.to_string())
+/// The header `text` parsed for where its pieces are.
+fn spans(text: &str) -> Result<ron_text::Node, WriteError> {
+    ron_text::parse(text).map_err(|e| WriteError::Edit(EditError::Parse(e)))
+}
+
+/// The root's map `field` in `text`, its keys read as `K`: each entry is
+/// found by the value its key reads as, however it is written.
+struct Entries<'a, K> {
+    field: &'a str,
+    key: core::marker::PhantomData<fn() -> K>,
+}
+
+impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
+    fn of(field: &'a str) -> Self {
+        Self {
+            field,
+            key: core::marker::PhantomData,
+        }
+    }
+
+    /// Each entry whose key reads as `key`: its span, and its key as
+    /// written.
+    fn matching(&self, text: &str, key: &K) -> Result<Vec<(Range<usize>, String)>, WriteError> {
+        let root = spans(text)?;
+        let Some(map) = root.field(self.field).and_then(ron_text::Node::container) else {
+            return Ok(Vec::new());
+        };
+        Ok(map
+            .items()
+            .iter()
+            .filter_map(|item| {
+                let written = &text[item.key()?];
+                let read = crate::ron::parse_ron::<K>(SOURCE, written).ok()?;
+                (read == *key).then(|| (item.span(), written.to_owned()))
+            })
+            .collect())
+    }
+
+    /// The first entry whose key reads as `key`, as [`Self::matching`].
+    fn find(&self, text: &str, key: &K) -> Result<Option<(Range<usize>, String)>, WriteError> {
+        Ok(self.matching(text, key)?.into_iter().next())
+    }
+
+    /// `text` with every entry keyed `key` taken out.
+    fn remove(&self, mut text: String, key: &K) -> Result<String, WriteError> {
+        while let Some((span, written)) = self.find(&text, key)? {
+            text = keep_trailing_comment(&text, span);
+            text =
+                ron_text::remove_entry(&text, &[self.field], &written).map_err(WriteError::Edit)?;
+        }
+        Ok(text)
+    }
+
+    /// `text` with the entry keyed `key` set to `value`: where it is
+    /// written once, its value replaced; else added after the last entry.
+    fn set(&self, mut text: String, key: &K, value: &str) -> Result<String, WriteError> {
+        let written = match &self.matching(&text, key)?[..] {
+            [(_, written)] => written.clone(),
+            [] => ron_of(key)?,
+            _ => {
+                text = self.remove(text, key)?;
+                ron_of(key)?
+            }
+        };
+        ron_text::set_entry(&text, &[self.field], &written, value).map_err(WriteError::Edit)
+    }
+}
+
+/// `text` with the `//` comment after the entry at `span`, when the entry
+/// has its line to itself, moved to a line of its own above it at its
+/// indentation: taking the entry out then leaves the comment where it was.
+fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
+    let line_start = text[..span.start].rfind('\n').map_or(0, |i| i + 1);
+    let indent = &text[line_start..span.start];
+    let line_end = text[span.end..]
+        .find('\n')
+        .map_or(text.len(), |i| span.end + i);
+    let after = &text[span.end..line_end];
+    let after = after.strip_suffix('\r').unwrap_or(after);
+    let rest = after.trim_start_matches(' ');
+    let rest = rest
+        .strip_prefix(',')
+        .unwrap_or(rest)
+        .trim_start_matches(' ');
+    if !indent.bytes().all(|b| b == b' ' || b == b'\t') || !rest.starts_with("//") {
+        return text.to_owned();
+    }
+    let comment_at = span.end + (after.len() - rest.len());
+    let eol = if text[..line_end].ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let mut out = String::with_capacity(text.len() + indent.len() + eol.len());
+    out.push_str(&text[..line_start]);
+    out.push_str(indent);
+    out.push_str(rest);
+    out.push_str(eol);
+    out.push_str(text[line_start..comment_at].trim_end_matches(' '));
+    out.push_str(&text[comment_at + rest.len()..]);
+    out
 }
 
 /// The `header` (the text before the separator) of the map `old`, edited
@@ -149,21 +273,22 @@ where
     let mut text = header.to_owned();
     if old.name != new.name {
         text = ron_text::set_field(&text, &[], "name", &ron_of(&new.name)?)
-            .map_err(|e| edit_error(&e))?;
+            .map_err(WriteError::Edit)?;
     }
+    let legend = Entries::<char>::of("legend");
     let (was, is) = (&old.legend.names, &new.legend.names);
-    for c in was.keys().filter(|c| !is.contains_key(c)) {
-        text =
-            ron_text::remove_entry(&text, &["legend"], &ron_of(c)?).map_err(|e| edit_error(&e))?;
-    }
+    // Added before any is taken out, so a new entry takes its neighbours'
+    // indentation, not an empty map's.
     for (c, id) in is.iter().filter(|&(c, id)| was.get(c) != Some(id)) {
-        text = ron_text::set_entry(&text, &["legend"], &ron_of(c)?, &ron_of(id)?)
-            .map_err(|e| edit_error(&e))?;
+        text = legend.set(text, c, &ron_of(id)?)?;
+    }
+    for c in was.keys().filter(|c| !is.contains_key(c)) {
+        text = legend.remove(text, c)?;
     }
     text = write_features(text, old, new)?;
     if old.look != new.look {
         text = ron_text::set_field(&text, &[], "look", &ron_of(&new.look)?)
-            .map_err(|e| edit_error(&e))?;
+            .map_err(WriteError::Edit)?;
     }
     Ok(text)
 }
@@ -180,32 +305,37 @@ where
     if old.features == new.features {
         return Ok(text);
     }
-    let root = ron_text::parse(&text).map_err(|e| WriteError::Header(e.to_string()))?;
-    if root.field("features").is_none() {
+    if spans(&text)?.field("features").is_none() {
         let entries = new
             .features
             .iter()
             .map(|(&at, f)| Ok(format!("{}: {}", place(at), ron_of(f)?)))
             .collect::<Result<Vec<_>, WriteError>>()?;
         let value = format!("{{ {} }}", entries.join(", "));
-        return ron_text::set_field(&text, &[], "features", &value).map_err(|e| edit_error(&e));
+        return ron_text::set_field(&text, &[], "features", &value).map_err(WriteError::Edit);
     }
-    for &at in old
+    let features = Entries::<(i32, i32)>::of("features");
+    for (&at, feature) in &new.features {
+        if old.features.get(&at) != Some(feature) {
+            let value = ron_of(feature)?;
+            text = match features.find(&text, &(at.x, at.y))? {
+                Some(_) => features.set(text, &(at.x, at.y), &value)?,
+                None => ron_text::set_entry(&text, &["features"], &place(at), &value)
+                    .map_err(WriteError::Edit)?,
+            };
+        }
+    }
+    // Taken out after the new ones are added: a moved feature takes its
+    // neighbours' indentation.
+    for at in old
         .features
         .keys()
         .filter(|at| !new.features.contains_key(at))
     {
-        text =
-            ron_text::remove_entry(&text, &["features"], &place(at)).map_err(|e| edit_error(&e))?;
-    }
-    for (&at, feature) in &new.features {
-        if old.features.get(&at) != Some(feature) {
-            text = ron_text::set_entry(&text, &["features"], &place(at), &ron_of(feature)?)
-                .map_err(|e| edit_error(&e))?;
-        }
+        text = features.remove(text, &(at.x, at.y))?;
     }
     if new.features.is_empty() && only_spaces_in(&text, "features") {
-        text = ron_text::set_field(&text, &[], "features", "{}").map_err(|e| edit_error(&e))?;
+        text = ron_text::set_field(&text, &[], "features", "{}").map_err(WriteError::Edit)?;
     }
     Ok(text)
 }
@@ -246,9 +376,11 @@ where
     let rows: Vec<(Vec<char>, &str)> = rows
         .iter()
         .map(|row| {
-            let end = row.len() - row.trim_end_matches(['\n', '\r']).len();
-            let (text, end) = row.split_at(row.len() - end);
-            (text.chars().collect(), end)
+            // One `\n` and one `\r` before it, as the parser takes off: a
+            // `\r` before those is a tile.
+            let text = row.strip_suffix('\n').unwrap_or(row);
+            let text = text.strip_suffix('\r').unwrap_or(text);
+            (text.chars().collect(), &row[text.len()..])
         })
         .collect();
 

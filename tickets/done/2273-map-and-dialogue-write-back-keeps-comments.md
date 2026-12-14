@@ -241,10 +241,23 @@ Deviations:
   continuation rule across comment lines, line ids compared cleared).
   The title and the criteria say only what shipped; 3783 now waits for
   3822 too, and 2218's Out names it.
-- `WriteError` has a third variant, `Header(String)`: a name, look or
-  feature that doesn't write as RON, or an edit `ron_text` refuses.
-  Neither happens on a source the format read, but `write_back` returns
-  it rather than panic.
+- `WriteError` has four variants more than the two the Scope named, each
+  typed (CodeRabbit's review of #939): `Value` (a value that doesn't
+  write as RON), `Edit` (a header edit `ron_text` refuses, its
+  `EditError`), and, from a last check that the text written reads back
+  as the asked-for map, `Invalid` (it doesn't read: the map breaks the
+  format's rules) and `Mismatch` (it reads as another map: the legend's
+  `names` and `terrains` disagree). Every success is a text that reads as
+  `map`.
+- Entry edits find a key by the value it reads as, not its text: a
+  feature written `(+0,0)` is the one at `(0, 0)`, and a key written
+  twice (the reader takes the last) is taken out every time. New entries
+  are added before old ones are taken out, so a moved feature takes its
+  neighbours' indentation. The `//` comment after an entry taken out
+  (which `ron_text::remove_entry` takes with it) is first moved to a line
+  of its own above the entry, so it stays where the entry was.
+- A row's line end is one `\n` and one `\r` before it, as the parser
+  takes off: a legend's `'\r'` tile before them stays a tile.
 - `NoCharacter` holds the tile as a `Pos` (`at`), not two numbers.
 - A tile keeps its character only while the map's legend still maps
   that character to the tile's terrain (not only when the terrain is

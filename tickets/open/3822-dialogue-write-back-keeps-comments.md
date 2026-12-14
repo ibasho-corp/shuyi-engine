@@ -84,15 +84,23 @@ None.
     kept steps are paired in order, as a changed step, written where the
     old one started.
   - A step's own lines are its start line, its continuation lines, and
-    for a block every line to its `@endchoice` or `@endif`. Comment
-    lines, blank lines and `@delivery` lines are no step's, and they
-    stay.
+    for a block every line to its `@endchoice` or `@endif` but its
+    comment and blank lines. Comment lines, blank lines and the
+    `@delivery` lines between steps are no step's, and they stay.
+  - A block's `@delivery` lines are its own: they reach only its parts
+    (the parser puts the outer delivery back at each `* option`,
+    `@else`, `@endchoice` and `@endif`), so they go with a removed block
+    and change no line after it. Its comment and blank lines stay where
+    they were, between the outer list's steps; a block written whole is
+    written where it started, after them.
   - A `Choice` with as many options as before, an `If` on the same
     character, or an `IfTest` on the same test, is lined up inside: each
     option's `* tone: text` line is rewritten only if its tone or text
     changed, and each part's steps are lined up as above. `@else` is
     added before `@endif` when `otherwise` stops being empty, and removed
-    with every line from it to the `@endif` when it becomes empty. Any
+    when it becomes empty, with the own lines of its part's steps and the
+    part's `@delivery` lines; the part's comment and blank lines stay,
+    before the `@endif`. Any
     other changed block is written whole.
   - A written speech or narration line names its direction only when it
     differs from the `@delivery` in force at that place in the file. A

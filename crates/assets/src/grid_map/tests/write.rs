@@ -193,6 +193,92 @@ fn an_emptied_features_map_keeps_its_comment() {
     assert_eq!(super::parse_map(&out), Ok(map));
 }
 
+/// A map of `source`, one row of plain tiles, with `features`.
+fn signs(source: &str, features: &[((i32, i32), &str)]) -> Map {
+    let mut map: Map = super::parse_map(source).unwrap();
+    map.features = features
+        .iter()
+        .map(|&((x, y), words)| (Pos::new(x, y), Thing::Sign(words.to_owned())))
+        .collect();
+    map
+}
+
+#[test]
+fn a_key_is_found_by_the_value_it_reads_as() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (+0,0): Sign(\"A\"), (1, 0): Sign(\"B\") },\n)\n---\n..\n";
+    // Taken out, though written `(+0,0)`.
+    let map = signs(source, &[((1, 0), "B")]);
+    let out = text_format().write_back(source, &map).unwrap();
+    assert!(out.contains("features: { (1, 0): Sign(\"B\") },"), "{out}");
+    // Changed where it is, as it is written.
+    let map = signs(source, &[((0, 0), "C"), ((1, 0), "B")]);
+    let out = text_format().write_back(source, &map).unwrap();
+    assert!(out.contains("{ (+0,0): Sign(\"C\"), (1, 0)"), "{out}");
+}
+
+#[test]
+fn a_key_written_twice_goes_every_time() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (0,0): Sign(\"A\"), (0, 0): Sign(\"A\") },\n)\n---\n..\n";
+    let out = text_format()
+        .write_back(source, &signs(source, &[]))
+        .unwrap();
+    assert!(out.contains("features: {},"), "{out}");
+    let changed = signs(source, &[((0, 0), "B")]);
+    let out = text_format().write_back(source, &changed).unwrap();
+    assert_eq!(super::parse_map(&out), Ok(changed));
+    assert_eq!(out.matches("Sign").count(), 1, "{out}");
+}
+
+#[test]
+fn a_moved_features_comment_stays_where_it_was() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    (0, 0): Sign(\"A\"), // The start.\n  },\n)\n---\n..\n";
+    let moved = signs(source, &[((1, 0), "A")]);
+    let out = text_format().write_back(source, &moved).unwrap();
+    assert_eq!(
+        out,
+        "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    // The start.\n    (1, 0): Sign(\"A\"),\n  },\n)\n---\n..\n"
+    );
+    // A comment on a one-line map's line is the field's: it stays as it is.
+    let one_line = "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: { (0, 0): Sign(\"A\") }, // The start.\n)\n---\n..\n";
+    let out = text_format().write_back(one_line, &moved).unwrap();
+    assert!(
+        out.contains("{ (1, 0): Sign(\"A\") }, // The start.\n"),
+        "{out}"
+    );
+}
+
+#[test]
+fn a_carriage_return_tile_stays_a_tile() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\", '\\r': \"forest\" },\n)\n---\n.\r\r\n.\r\r\n";
+    let map: Map = super::parse_map(source).unwrap();
+    assert_eq!(map.tiles.width(), 2);
+    assert_eq!(text_format().write_back(source, &map).unwrap(), source);
+}
+
+#[test]
+fn a_map_the_text_wouldnt_read_as_is_an_error() {
+    let source = "(\n  name: \"T\",\n  legend: { '.': \"plain\", ',': \"plain\" },\n)\n---\n.,\n";
+    // Its legend says plain for `,` and means a forest.
+    let mut map: Map = super::parse_map(source).unwrap();
+    map.legend.terrains.insert(',', 1);
+    map.tiles = Grid::from_cells(2, 1, vec![0, 1]).unwrap();
+    let error = text_format().write_back(source, &map).unwrap_err();
+    assert_eq!(error, WriteError::Mismatch);
+    assert!(error.to_string().contains("names and terrains disagree"));
+    // A feature off the map.
+    let off = signs(source, &[((5, 5), "A")]);
+    let error = text_format().write_back(source, &off).unwrap_err();
+    assert!(
+        matches!(&error, WriteError::Invalid(e) if !e.is_empty()),
+        "{error:?}"
+    );
+    assert!(
+        error
+            .to_string()
+            .starts_with("the map isn't one the format holds:")
+    );
+}
+
 #[test]
 fn a_last_row_with_no_line_end_keeps_none() {
     let source =
