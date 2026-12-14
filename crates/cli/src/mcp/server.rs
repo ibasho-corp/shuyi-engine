@@ -1330,15 +1330,21 @@ impl<'a> Server<'a> {
             return None;
         }
         if !self.forwarded.contains_key(&workspace) {
-            let (words, run_in) = super::forward::words(root, &workspace)?;
+            let folders = project_root(self.folder());
+            let the_folders = own.as_ref() != Some(&workspace)
+                && self.workspace_of(&folders).as_ref() == Some(&workspace);
+            // The session folder's server is started as the roots' answer
+            // starts it, by the folder's project, whichever project of its
+            // workspace the call names: it is the one the session follows,
+            // and every call there shares it.
+            let launch = if the_folders { folders.as_path() } else { root };
+            let (words, run_in) = super::forward::words(launch, &workspace)
+                .or_else(|| super::forward::words(root, &workspace))?;
             let server = self.forwarding.as_ref()?.spawn(&words, &run_in);
             self.forwarded.insert(workspace.clone(), server);
             self.started += 1;
             self.instances.insert(workspace.clone(), self.started);
-            let folders = project_root(self.folder());
-            if own.as_ref() != Some(&workspace)
-                && self.workspace_of(&folders).as_ref() == Some(&workspace)
-            {
+            if the_folders {
                 self.docs_at = Some(workspace.clone());
                 self.follow = Some(workspace.clone());
             }

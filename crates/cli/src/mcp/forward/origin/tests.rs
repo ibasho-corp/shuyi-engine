@@ -115,12 +115,36 @@ fn the_inputs_cover_what_the_build_reads() {
     for input in INPUTS.iter().filter(|input| !input.starts_with(':')) {
         assert!(top.join(input).exists(), "{input}");
     }
-    // Every folder of a build's output is one `build.rs` skips: one it
-    // reads is an input.
-    for output in BUILD_OUTPUT {
-        let skipped = format!("\"**/{output}/**\"");
-        assert!(build.contains(&skipped), "build.rs skips no {skipped}");
+    // Every folder of a build's output is one `build.rs` skips in that
+    // input's table: one it reads is an input. A table skips a pattern
+    // itself, or takes `NOT_TEXT`'s.
+    let not_text_at = build.find("const NOT_TEXT").unwrap();
+    let not_text = &build[not_text_at..not_text_at + build[not_text_at..].find("];").unwrap()];
+    for (under, folders) in BUILD_OUTPUT {
+        let source = format!("\"../../{}\"", under.trim_end_matches('/'));
+        let at = build
+            .find(&source)
+            .unwrap_or_else(|| panic!("build.rs reads no {source}"));
+        let table = &build[at..at + build[at..].find("write").unwrap()];
+        for folder in folders {
+            let skipped = format!("\"**/{folder}/**\"");
+            let skips = table.contains(&skipped)
+                || (table.contains("NOT_TEXT") && not_text.contains(&skipped));
+            assert!(skips, "build.rs's table of {under} skips no {skipped}");
+        }
     }
+}
+
+#[test]
+fn a_builds_output_is_no_input_only_where_its_table_skips_it() {
+    assert!(built("examples/hello/target/"));
+    assert!(built("examples/hello/dist/report.md"));
+    assert!(built("site/tutorial/01-new/.sentry-native/"));
+    assert!(built("site/snippets/project/target/"));
+    // The skills' table embeds every file, a `dist` too.
+    assert!(!built("skills/shuyi-input/dist/notes.md"));
+    assert!(!built("site/snippets/project/dist/"));
+    assert!(!built("crates/cli/src/target/mod.rs"));
 }
 
 /// `git <args>` in `dir`, which must work: what it printed.
@@ -226,7 +250,7 @@ fn a_worktree_differs_only_when_an_input_does() {
     commit(&tree, "a ticket");
     write(&tree, "tickets/open/1-a.md", "edited\n");
     write(&tree, "target/debug/shuyi.exe", "built\n");
-    write(&tree, "crates/cli/target/x.rs", "built\n");
+    write(&tree, "examples/hello/target/x.rs", "built\n");
     write(&tree, "examples/hello/dist/report.md", "exported\n");
     write(
         &tree,
@@ -245,8 +269,10 @@ fn a_worktree_differs_only_when_an_input_does() {
         // A project's file anywhere, whose `command` starts its server.
         ("evals/game/shuyi.ron", "(command: \"cargo other\")\n"),
         ("tools/new/shuyi.ron", "()\n"),
-        // A file git ignores that the embedder still reads.
+        // A file git ignores that the embedder still reads, and one in a
+        // folder named as a build's output, which the skills' table reads.
         ("skills/shuyi-input/notes.md", "an ignored note\n"),
+        ("skills/shuyi-input/dist/notes.md", "a note\n"),
     ] {
         let before = fs::read_to_string(tree.join(file)).ok();
         write(&tree, file, text);

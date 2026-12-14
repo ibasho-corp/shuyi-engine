@@ -70,9 +70,13 @@ forward starts.
    commit, when `git diff --quiet <built commit> -- <inputs>` fails in
    the workspace (its branch's changes and the main checkout's after the
    fork alike), or when `git ls-files --others --directory --
-   <inputs>` there prints a path outside build output (`target`,
-   `dist`, `.sentry-native`, the folders `build.rs` skips), or when git
-   can't answer. A file git ignores counts: the embedder reads it.
+   <inputs>` there prints a path that isn't build output, or when git
+   can't answer. Build output (`origin::BUILD_OUTPUT`) is a `target`,
+   `dist` or `.sentry-native` folder only under an input whose table
+   `build.rs` writes without it (`examples`, `site/tutorial`, and
+   `target` under `site/snippets`); under `skills` or any other input
+   every file counts. A file git ignores counts too: the embedder reads
+   it.
 4. **The roots' answer** (`Server::rooted`, `starts_now`) starts the
    session folder's server only when it runs already, or when it is
    another workspace's and `differs` holds. The server's own workspace
@@ -81,7 +85,10 @@ forward starts.
 5. **The first use.** `Server::forward_to` starts a server when a call
    needs it (a tool call, a task, `start`), as before. When the server
    it starts is the session folder's workspace's, not the server's own,
-   it sets `follow` and `docs_at` to it, as the roots' answer does: its
+   it starts it as the roots' answer would, by the session folder's
+   project (its `command`, else the workspace's `.mcp.json` entry),
+   whichever project of that workspace the call names, and sets `follow`
+   and `docs_at` to it, as the roots' answer does: its
    tool list replaces the server's once it answers, with
    `notifications/tools/list_changed` if it differs, and the skills and
    resources go to it once it is ready. A call into another workspace
@@ -116,6 +123,13 @@ forward starts.
 - A `shuyi` started otherwise than by `cargo run` (installed, or a build
   run directly) starts every worktree's server at the roots' answer, as
   before.
+- The built commit is read at start, after cargo has built or found the
+  program: a checkout that moves in that moment (a commit or a checkout
+  in the second between) records the new commit for the old program, and
+  a worktree that matches the new one waits for its first call. Tying
+  the commit to the build instead means `build.rs` watching `.git`,
+  which rebuilds `shuyi-cli` at every commit: the cost this decision
+  removes.
 
 ## Alternatives considered
 

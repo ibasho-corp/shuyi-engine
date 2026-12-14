@@ -179,3 +179,32 @@ fn an_engine_moved_restart_lists_its_tools_only_for_a_folder_in_its_workspace() 
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
 }
+
+#[test]
+fn a_first_call_to_another_project_of_the_folders_workspace_starts_the_folders_server() {
+    let own = scratch("first-launch-own", GAME);
+    let theirs = scratch("first-launch-theirs", GAME);
+    fs::create_dir_all(theirs.join("other")).unwrap();
+    fs::write(
+        theirs.join("other/shuyi.ron"),
+        r#"(command: "cargo other", game: (package: "fake"))"#,
+    )
+    .unwrap();
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.differs.set(false);
+    let asked = Rc::clone(&workspaces.asked);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // The first call names a project of the folder's workspace whose own
+    // `command` differs: the server it starts is the folder's, as the
+    // roots' answer would have started it, and that project's calls share
+    // it.
+    let result = called(&mut server, "check", &json!({ "project": "other" }));
+    assert_eq!(result["structuredContent"]["by"], "forwarded", "{result}");
+    assert_eq!(
+        *asked.spawned.borrow(),
+        [("shuyi mcp".to_owned(), theirs.clone())]
+    );
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}

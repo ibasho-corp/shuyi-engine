@@ -251,8 +251,9 @@ What was done:
   the run-time `CARGO_MANIFEST_DIR` cargo hands the program is the same
   folder) and `Origin::differs` (`git diff --quiet <built commit> --
   <inputs>`, and `git ls-files --others --directory -- <inputs>` in the
-  workspace listing nothing but build output: `target`, `dist`,
-  `.sentry-native`, the folders `build.rs` skips).
+  workspace listing nothing but build output: a `target`, `dist` or
+  `.sentry-native` folder under an input whose table `build.rs` writes
+  without it, `examples`, `site/tutorial`, `site/snippets`'s `target`).
 - `Forwarding::differs` (true by default); `Processes` carries the
   origin, recorded in `mcp::main` before the server serves.
 - `Server::rooted` starts the folder's server only when
@@ -260,7 +261,9 @@ What was done:
   `differs`); the server's own workspace is never checked.
   `Server::forward_to`, when it starts the session folder's workspace's
   server (not the server's own: the engine-moved restart is unchanged),
-  sets `follow` and `docs_at` as the roots' answer does. The
+  starts it by the session folder's project, as the roots' answer
+  would, whichever project of that workspace the call names, and sets
+  `follow` and `docs_at` as the roots' answer does. The
   engine-moved restart's fresh server is followed only when the
   session's folder is in its workspace (or in none): not when it waits
   in another whose server hasn't started.
@@ -271,15 +274,16 @@ server start nothing and the docs stay the server's; the first call
 starts it once, then the list follows with one `tools/list_changed` and
 `resources/read` goes to it; a call into a third workspace leaves both;
 a worktree that differs starts at once; an engine-moved restart lists
-its tools only for a folder in its workspace) through the `Workspaces`
+its tools only for a folder in its workspace; a first call to another
+project of the folder's workspace starts the folder's server) through the `Workspaces`
 fake's new `differs`. `forward/origin/tests.rs` runs the git check over real
 repositories and worktrees: a ticket change, a build's output
 (`target`, `dist`, `.sentry-native`) and a fresh worktree are no
 difference; a change under `crates/`, to `skills/shuyi-input/SKILL.md`,
 to an example, to `Cargo.lock`, to a project's `shuyi.ron` outside the
 other inputs, a new `shuyi.ron`, an untracked `skills/<name>/SKILL.md`,
-a git-ignored file under `skills/`, and a branch commit to `crates/`
-each differ; a server built from a later commit differs, one whose
+a git-ignored file under `skills/`, a `skills/…/dist/` file, and a
+branch commit to `crates/` each differ; a server built from a later commit differs, one whose
 checkout moved after it started doesn't (the built commit, not
 `HEAD`), and one built dirty (tracked or untracked) has no commit and
 differs from every worktree; a program `cargo run` of its package
@@ -287,7 +291,7 @@ didn't start has no origin. `the_inputs_cover_what_the_build_reads`
 reads `build.rs`'s `.dir(` and `Path::new(` sources and the engine
 crates' `include_str!`/`include_bytes!` (not `xtask`'s, a test's or a
 doc test's), and checks each build-output folder is one `build.rs`
-skips; checked to fail with `site/data` left out of the list.
+skips in that input's table; checked to fail with `site/data` left out of the list.
 
 Existing tests changed: none. Every test that expects a spawn at
 `roots/list` keeps it through the fake's default `differs: true`, a
@@ -343,7 +347,14 @@ Deviations:
   embedder reads what git ignores; the origin is recorded only for a
   program `cargo run` started, since one started directly may be older
   than its checkout; and the engine-moved restart no longer takes the
-  tool list of a session whose folder waits in another workspace.
+  tool list of a session whose folder waits in another workspace. From
+  its second review: build output is left out only under the inputs
+  whose tables skip it (a `dist` under `skills` is embedded), and the
+  first call starts the folder's workspace's server by the folder's
+  project, not by the one it names. Its other finding, a checkout that
+  moves between cargo's build and the start's `git` read, is left as a
+  consequence in ADR-0223: closing it means `build.rs` watching `.git`,
+  which rebuilds `shuyi-cli` at every commit.
 
 For Nick: a worktree session that changes no engine code, skill,
 example or Learn page now builds no `shuyi` when it starts; its first

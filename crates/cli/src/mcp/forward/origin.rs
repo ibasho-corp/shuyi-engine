@@ -45,10 +45,25 @@ pub const INPUTS: [&str; 18] = [
     ":(glob)**/shuyi.ron",
 ];
 
-/// The folders of what builds and a game's tools write, which `build.rs`
-/// skips (`**/target/**`, `**/dist/**`, `**/.sentry-native/**`): an
-/// untracked path in one is none of the inputs.
-const BUILD_OUTPUT: [&str; 3] = ["target", "dist", ".sentry-native"];
+/// The folders of what builds and a game's tools write, under each input
+/// whose table `build.rs` writes without them (`**/target/**`,
+/// `**/dist/**`, `**/.sentry-native/**`): an untracked path in one is none
+/// of the inputs. Under any other input, such as `skills`, whose table
+/// embeds every file, it is one.
+const BUILD_OUTPUT: [(&str, &[&str]); 3] = [
+    ("examples/", &["target", "dist", ".sentry-native"]),
+    ("site/tutorial/", &["target", "dist", ".sentry-native"]),
+    ("site/snippets/", &["target"]),
+];
+
+/// Whether the untracked path `path` (from the checkout's top) is a
+/// build's output that no table embeds ([`BUILD_OUTPUT`]).
+fn built(path: &str) -> bool {
+    BUILD_OUTPUT.iter().any(|(under, folders)| {
+        path.strip_prefix(under)
+            .is_some_and(|rest| rest.split('/').any(|folder| folders.contains(&folder)))
+    })
+}
 
 /// What a server was built from.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -122,7 +137,6 @@ fn unchanged(dir: &Path, commit: &str) -> bool {
     ]
     .concat();
     let untracked = [&["ls-files", "--others", "--directory", "--"][..], &INPUTS].concat();
-    let built = |path: &str| path.split('/').any(|folder| BUILD_OUTPUT.contains(&folder));
     git(dir, &diff).is_some_and(|output| output.status.success())
         && said(dir, &untracked).is_some_and(|listed| listed.lines().all(built))
 }
