@@ -600,7 +600,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
 | 3364 | The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket |
-| 3370 | The in-house sound's output opens without holding the game's thread while its device wakes |
+| 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
 | 3371 | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
 | 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |

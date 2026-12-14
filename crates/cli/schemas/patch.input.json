@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PatchInput",
+  "description": "What `patch` reads.",
+  "type": "object",
+  "properties": {
+    "base": {
+      "description": "The hash of the bytes the tool read (16 lowercase hex digits, as an\nanswer's `hash` gives it): a file whose hash isn't this is refused\nwith nothing written. None applies the ops to the file as it is.",
+      "type": [
+        "string",
+        "null"
+      ],
+      "default": null
+    },
+    "dry_run": {
+      "description": "Whether to write nothing, and answer the new text.",
+      "type": "boolean",
+      "default": false
+    },
+    "file": {
+      "description": "The file, from the project's root (or the working folder outside a\nproject), inside it.",
+      "type": "string"
+    },
+    "ops": {
+      "description": "The ops, applied in order; none answers the file's hash and writes\nnothing.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PatchOp"
+      }
+    },
+    "print": {
+      "description": "Whether to answer the new text too.",
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "file"
+  ],
+  "$defs": {
+    "PatchOp": {
+      "description": "One op of a patch, an RFC 6902 object: `path` and `from` are JSON\nPointers into the file's RON tree (`/hero/x`), `value` is RON text\n(`\"3\"`, `\"\\\"Ana\\\"\"`).",
+      "type": "object",
+      "properties": {
+        "from": {
+          "description": "Where from, for `move`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "op": {
+          "description": "What it does.",
+          "type": "string",
+          "enum": [
+            "add",
+            "remove",
+            "replace",
+            "move"
+          ]
+        },
+        "path": {
+          "description": "Where.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value, for `replace` and `add`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "op",
+        "path"
+      ]
+    }
+  }
+}

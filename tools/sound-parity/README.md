@@ -127,6 +127,12 @@ add that the output's buffer ran dry so many times, or that it never did, so the
 isn't the output's. A gap the output made delays what follows by its own length,
 and nothing of the sound is lost; one the loopback made loses the sound instead.
 
+The same line's `kept` counts the commands the mixer's queue refused, full while no
+callback drained it, and that the backend kept to send once it had room, and
+`kept_most` the most kept at once (ticket 3371). A stop, a pause, a resume or a
+volume change is never lost to a device that wakes late, only late: a run whose
+`kept` isn't 0 sent commands faster than the callbacks took them.
+
 The in-house feeder counts each track too (ticket 3320), in each run's `streams`
 line: `{"track", "stalled", "lowest"}` for each music or voice track since the probe
 last asked, and whether the `sound-feed` thread was raised. A **stalled frame** is

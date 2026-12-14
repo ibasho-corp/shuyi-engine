@@ -446,7 +446,7 @@ fn new_doctor_explain_and_schema_need_no_project() {
     assert_eq!(shuyi(&dir, &["schema", "a", "b"]).status.code(), Some(2));
     let output = shuyi(&dir, &["schema", "--out", "s"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
-    assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 64);
+    assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 66);
 
     let output = shuyi(&dir, &["new", "blank", "g", "--json"]);
     assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
@@ -627,6 +627,77 @@ fn import_outside_a_project_reads_the_engines_standard_kinds() {
         limits.to_string().contains("names no game tool program"),
         "{limits}"
     );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn patch_outside_a_project_edits_a_file_on_its_hash_with_the_engines_kinds() {
+    let dir = scratch("patch");
+    fs::write(dir.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    // No ops: the file's hash, and nothing written.
+    let output = shuyi(&dir, &["patch", "colors.ron", "--json"]);
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    let answer = json(&output);
+    let base = answer["result"]["hash"].as_str().unwrap().to_owned();
+    assert_eq!(answer["result"]["written"], false);
+    assert!(answer["limits"].to_string().contains("no project here"));
+    let ops = r#"[{"op":"replace","path":"/text","value":"\"blue\""}]"#;
+    let output = shuyi(
+        &dir,
+        &["patch", "colors.ron", "--base", &base, "--ops", ops],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stdout(&output).starts_with("patch: colors.ron refused\n"),
+        "{}",
+        stdout(&output)
+    );
+    let ops = r##"[{"op":"replace","path":"/text","value":"\"#ff0000\""}]"##;
+    let output = shuyi(
+        &dir,
+        &[
+            "patch",
+            "colors.ron",
+            "--base",
+            &base,
+            "--ops",
+            ops,
+            "--json",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{}", stdout(&output));
+    assert_eq!(json(&output)["result"]["written"], true);
+    assert_eq!(
+        fs::read_to_string(dir.join("colors.ron")).unwrap(),
+        "{ \"text\": \"#ff0000\" }"
+    );
+    // Below a project file that doesn't load, it is refused, not run on
+    // the working folder.
+    let below = dir.join("sub");
+    fs::create_dir_all(&below).unwrap();
+    fs::write(below.join("colors.ron"), "{ \"text\": \"#ffffff\" }").unwrap();
+    fs::write(dir.join("shuyi.ron"), "not a project").unwrap();
+    let output = shuyi(&below, &["patch", "colors.ron", "--ops", ops]);
+    assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
+    assert!(
+        stderr(&output).starts_with("patch: error[SH1002]: "),
+        "{}",
+        stderr(&output)
+    );
+    fs::remove_file(dir.join("shuyi.ron")).unwrap();
+    // The old base is stale now.
+    let output = shuyi(
+        &dir,
+        &["patch", "colors.ron", "--base", &base, "--ops", ops],
+    );
+    assert_eq!(output.status.code(), Some(1));
+    assert!(
+        stderr(&output).starts_with("patch: error[SH3021]: "),
+        "{}",
+        stderr(&output)
+    );
+    assert_eq!(shuyi(&dir, &["patch"]).status.code(), Some(2));
+    assert_eq!(shuyi(&dir, &["patch", "../x.ron"]).status.code(), Some(2));
     fs::remove_dir_all(&dir).unwrap();
 }
 

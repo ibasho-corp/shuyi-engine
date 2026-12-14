@@ -143,6 +143,9 @@ pub const NO_CRASH_RECORD: Code = Code("SH3019");
 /// `debug-file`: `crash --symbols` was given a file that doesn't read as
 /// a program with its debug information (a PE or ELF file).
 pub const DEBUG_FILE: Code = Code("SH3020");
+/// `stale-base`: `patch` was given the hash of a file that has changed
+/// since: nothing was written.
+pub const STALE_BASE: Code = Code("SH3021");
 
 /// A code's class: what kind of fix it asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -697,6 +700,15 @@ pub static TABLE: &[Entry] = &[
         "The debug file doesn't read as a program",
         "give `--symbols` the `<package>.debug` file kept beside the report's build's package \
          (`shuyi export --release` keeps it), not the package itself"
+    ),
+    row!(
+        STALE_BASE,
+        "stale-base",
+        Operation,
+        "SH3021",
+        "The file changed since its hash was read",
+        "read the file again (an empty `patch` answers its hash), redo the edit on what it holds \
+         now, and send it with the new hash as `base`"
     ),
 ];
 
