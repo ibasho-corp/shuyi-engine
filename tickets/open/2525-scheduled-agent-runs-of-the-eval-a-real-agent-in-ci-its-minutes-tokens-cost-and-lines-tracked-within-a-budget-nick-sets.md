@@ -268,11 +268,13 @@ continues to use the capability in tickets/README.md.
        file (read without following a link: a link or anything else
        leaves the run ungraded), and step 7 writes the record; then moves the agent's
        other notes out of `game` into
-       `<run>/reports/`: every Markdown file (`.md`), at any depth
-       (`target/` aside), that the base doesn't have, as a
-       `docs/NOTES.md` would be. Never another kind of file: a game may
-       keep its levels in new `.txt` or `.ron` files the grade read, and
-       the project uploaded must still be the one graded. Then deletes `agent.jsonl`
+       `<run>/reports/`: a file named `PROBLEMS.md` or `NOTES.md` that
+       the base doesn't have, at any depth (`target/` aside), as a
+       `docs/NOTES.md` would be. Those two names are the reports: the
+       run line names them, and nothing else. Every other file is the
+       game, whatever its kind (a level in a new `levels/1.txt` or
+       `levels/1.md` that the grade read stays), so the project uploaded
+       is the one graded. Then deletes `agent.jsonl`
        (the transcript) and `<run>/reports/`. The repository is public,
        so anyone signed in can download its artifacts (ADR-0111): the
        transcript and the reports never leave the runner, and keeping
@@ -464,8 +466,8 @@ so in the PR.
       (3951) and the spend cap; `eval-run.json` has `problems` (a fake
       agent that writes `PROBLEMS.md` with `network, tool` records both)
       and `stopped_before_result`; no `PROBLEMS.md`, `NOTES.md` or new
-      `.md` file is left in the project that is uploaded, and a new
-      `.txt` level file is (tests with the fakes).
+      file of either name is left in the project that is uploaded, and
+      a new `.txt` or `.md` level file is (tests with the fakes).
 - [ ] The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
       makes after the agent's process group is gone and the key search
       finished on the runner's own copy, after every process of
@@ -498,7 +500,7 @@ so in the PR.
   run that finishes and one past a one-second box; a fake agent that
   writes `PROBLEMS.md`, `NOTES.md` and a nested `docs/NOTES.md` (all
   moved out and deleted before the upload, its kinds kept) and a
-  `levels/1.txt` (kept); one whose
+  `levels/1.txt` and a `levels/1.md` (both kept); one whose
   stream has no `result` event (`stopped_before_result`); a run stopped
   before its key search leaves no upload folder; a copy that fails part
   way leaves nothing in `upload/`; a fake agent that starts a child in a
