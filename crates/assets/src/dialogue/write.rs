@@ -382,12 +382,20 @@ fn common_pairs<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
     }
     let mut kept = Vec::new();
     let (mut i, mut j) = (0, 0);
-    while i < n && j < m {
+    // Each turn moves on in `old`, in `new` or in both: at most one turn
+    // an item.
+    for _ in old.iter().chain(new) {
+        if i == n || j == m {
+            break;
+        }
+        let here = i * width + j;
         if old[i] == new[j] {
             kept.push((i, j));
             i += 1;
             j += 1;
-        } else if common[(i + 1) * width + j] > common[i * width + j + 1] {
+        } else if common[here] > common[here + 1] {
+            // Here is the larger of below and right: skipping `new[j]`
+            // would lose a kept pair, so `old[i]` goes.
             i += 1;
         } else {
             j += 1;

@@ -285,7 +285,7 @@ Deviations:
   comment lines it held, which is "where it started, after them" once its
   own lines are gone.
 
-Size: 1,853 counted lines (code 915, tests 910, docs 28),
+Size: 1,861 counted lines (code 923, tests 910, docs 28),
 against the estimate of 1,000; not split. The ticket's split point
 (`remove_scene` and the `@delivery` rule, past 900) was passed with that
 code finished and tested, and what came after it is the review of this
