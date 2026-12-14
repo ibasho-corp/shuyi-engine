@@ -74,7 +74,7 @@ shared instruction work.
    [ADR-0166](docs/adr/0166-fast-gates-locally-the-full-gates-in-ci.md)).
    Never weaken a gate to pass it. A scanner's finding wrong here is
    argued with in its file, with why, never with `// NOSONAR` or
-   `#[allow]` (`run-gates`, *Scanners*; `sonar-triage`). CodeRabbit's
+   `#[allow]` (`run-gates`, *Hooks and scanners*; `sonar-triage`). CodeRabbit's
    comments are advice
    ([ADR-0174](docs/adr/0174-coderabbit-reviews-every-pr-as-advice.md)).
 7. **Licenses.** The engine is MIT OR Apache-2.0. Ship only
@@ -152,11 +152,11 @@ Shuyi Crew's.
 
 - Nick's machine: Windows 11, the **GNU** Rust host toolchain, MSYS2's
   mingw-w64 on `PATH`, and **no MSVC** (not installed): never require it
-  locally; CI may use it. Setup: `run-gates`' *Environment facts*.
+  locally; CI may use it. Setup: `run-gates`' `reference/setup.md`.
 - Set git's hooks once per clone: `git config core.hooksPath
   scripts/git-hooks`. The pre-push hook runs the fast gates; a
   work-in-progress push is `SHUYI_WIP_PUSH=1 git push`, never
-  `--no-verify` (`run-gates`, *Hooks*).
+  `--no-verify` (`run-gates`' `reference/hooks.md`).
 - The command guard, `shuyi-guard`, reads each shell command an agent
   runs before it runs; its refusal names the allowed form. Where no hook
   runs it (no pre-tool hook, or hooks off), keep its rules by hand: no forced push, no bare `git stash pop`, `drop`

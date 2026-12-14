@@ -153,7 +153,7 @@ None.
 - The three harness entries (`.claude/settings.json`,
   `.codex/config.toml`, `.cursor/hooks.json`) call `guard-hook.sh
   --engine`.
-- The `run-gates` skill's *Hooks* sentence "which refuses the command too
+- The `run-gates` skill's `reference/hooks.md` sentence "which refuses the command too
   when the guard can't build or run" becomes that a guard that doesn't
   build answers with the last good build, and that with none the command
   is refused. The script's header comment and `.codex/config.toml`'s

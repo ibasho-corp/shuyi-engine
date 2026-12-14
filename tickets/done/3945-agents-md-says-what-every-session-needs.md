@@ -188,14 +188,16 @@ Measured with `wc -w`, and per section by words between headings:
 What moved where, each piece grepped first in its new home:
 
 - The hook mechanics (pre-push, post-commit, post-checkout), the WIP
-  push and the guard's harness wiring and gaps: `run-gates`, a new
-  *Hooks* section, built from the paragraph that was already there. The
-  compression and the trim were already in its `build-folders.md`.
+  push and the guard's harness wiring and gaps: `run-gates`' new
+  `reference/hooks.md`, built from the paragraph that was in its
+  `SKILL.md`, which now points there under *Hooks and scanners* (3513
+  caps `SKILL.md` at 8,000 bytes). The compression and the trim were
+  already in its `build-folders.md`.
 - The `winget`/`pacman` lines, `cargo-binstall` and `setup-linux.sh`:
-  `run-gates`' *Environment facts*.
-- Zizmor, CodeQL, SonarCloud and the `// NOSONAR` rule: `run-gates`, a
-  new *Scanners* section (zizmor's `.github/zizmor.yml` rule had no
-  home but `AGENTS.md`).
+  `run-gates`' new `reference/setup.md`.
+- Zizmor, CodeQL, SonarCloud and the `// NOSONAR` rule: *Scanners* in
+  `run-gates`' `reference/coverage.md` (zizmor's `.github/zizmor.yml`
+  rule had no home but `AGENTS.md`).
 - The guard's full refusal list: its crate doc (`crates/guard/src/lib.rs`)
   already held it; `README.md`'s guard row now points there.
 - The skill-loader sync and its no-symlink aside: the `document` skill,
@@ -243,6 +245,6 @@ Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950 rewords it, 3945 deletes it;
 Coordinated: 3947 (both write `write-ticket`'s sibling-id spelling; whichever lands second keeps one bullet; 3947 settles its own clause naming 3945)
 Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-ticket` §6: this PR already cites it by number)
 Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)
-Coordinated: 3513 (`run-gates`' new *Hooks* and *Scanners* and `AGENTS.md` fall under its byte caps; caps are measured after whichever lands first)
+Coordinated: 3513 (it caps `AGENTS.md`, `docs/README.md` and four skills' `SKILL.md`, `run-gates`' at 8,000 bytes, and lands first; this PR keeps the moved hook, setup and scanner text in `run-gates`' reference files, and at its merge of `main` points 3513's hooks line there and lowers the caps of the files it shrank)
 
 Follow-ups: none

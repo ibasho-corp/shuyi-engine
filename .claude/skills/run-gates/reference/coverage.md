@@ -19,3 +19,11 @@ uncovered. To run them by hand, with the checker's venv
 
 Never leave a file of ours out with `sonar.coverage.exclusions`: only the
 vendored `mq_js_bundle.js` and `sapp_jsutils.js` are.
+
+## Scanners
+
+CI also measures coverage, scans with SonarCloud, audits the workflows
+with zizmor (in `lint`) and the code with CodeQL. A zizmor finding wrong
+here goes in `.github/zizmor.yml`, with why. A Sonar finding is argued
+with in `tools/sonar-triage/policy.jsonc`, never with `// NOSONAR` or
+`#[allow]` (the `sonar-triage` skill).

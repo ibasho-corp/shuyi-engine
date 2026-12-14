@@ -1,0 +1,52 @@
+# The hooks, the work-in-progress push and the command guard
+
+Read this when a hook or the guard refuses something, or when a change
+adds a hook.
+
+Set git's hooks up once per clone (`scripts/setup-linux.sh` does it on
+Linux):
+
+```bash
+git config core.hooksPath scripts/git-hooks
+```
+
+Git runs them, whatever the harness:
+
+- **pre-push** (`scripts/git-hooks/pre-push`) refuses a forced update of
+  any branch and the deletion of `main` (ticket 3741), then runs `cargo
+  xtask gates --fast` and `cargo xtask check-merges` over what each ref
+  pushes, and refuses the push when one fails. On a branch that names no
+  ticket it then notes the titles the PR may take (`cargo xtask pr-title
+  --note`, ticket 3918).
+- **post-commit** (`scripts/git-hooks/post-commit`) runs `cargo xtask
+  mend-merges` after each merge commit: a merge that changes more than
+  resolving its parents is split into the merge alone and a commit of its
+  own changes, with the same files, among commits no remote has yet
+  (ticket 3532), so a merge of `main` never needs a force-push or a new
+  PR. If the pre-push hook refuses a merge anyway, run `cargo xtask
+  mend-merges` and push again; never force-push.
+- **post-checkout**, on Windows, compresses a new worktree's `target/`
+  ([the build folders](build-folders.md), which also say how a
+  passing gates run trims the idle worktrees' caches).
+
+On a `tNNNN-…` branch the hook's ticket lint reads the ticket from the
+branch, as CI does: until the ticket is in `tickets/done/`, a push is
+refused. Archive the ticket first (the `work-ticket` skill, §5), or push
+a work-in-progress with `SHUYI_WIP_PUSH=1 git push` (`$env:SHUYI_WIP_PUSH
+= '1'; git push` in PowerShell): every gate still runs, and the ticket
+lint skips only its check that the ticket is done (`gates --fast --wip`,
+ticket 3741), which CI keeps. Never `--no-verify`: the command guard
+refuses it, and it would skip the pre-push hook's refusal of a forced
+update too.
+
+The command guard, `shuyi-guard` (`crates/guard`, ticket 3741; its crate
+doc lists what it refuses), reads each shell command an agent runs, before
+it runs. Claude Code (`.claude/settings.json`), Codex (`.codex/config.toml`,
+once the project is trusted) and Cursor (`.cursor/hooks.json`) run it
+through `scripts/guard-hook.sh`, which refuses the command too when the
+guard can't build or run. Not covered: a bare MCP client or any harness
+without a pre-tool hook that can refuse a shell call, and a session with
+its hooks off (Claude Code's `disableAllHooks` or `--bare`, Codex's
+`[features] hooks = false` or an untrusted project). There only the
+pre-push hook's refusal of a forced update holds, and `--no-verify` skips
+even that: `AGENTS.md`, *Environment*, lists the rules kept by hand.
