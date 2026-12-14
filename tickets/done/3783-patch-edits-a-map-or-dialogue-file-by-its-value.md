@@ -160,4 +160,5 @@ the engine's dialogue kind reads change, as the `Behaviour:` line says.
 
 Game: nothing to adopt, its kinds are RON files; a `.dlg` it patches is edited as the `Behaviour:` line says, and its maps would need `map_kind` only if it patches `.map` files
 Skills: none, the pack's `patch` example (`shuyi-test`) edits a RON tuning file, which is unchanged
+Coordinated: 3792 (both change `crates/cli/src/template/plans.golden`; whichever of #961 and #949 lands second merges `main` and re-blesses it with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never hand-resolved)
 Follow-ups: none
