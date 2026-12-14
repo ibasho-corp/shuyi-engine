@@ -354,7 +354,8 @@ parts write is merged by the engine, never by text:
 - **every `.ron` file** (`shuyi.ron`, `en.ron`, `palette.ron`, …): the
   first part's text is kept with its comments, and the next part's
   struct fields and map entries it lacks are added, each with its
-  comments; a struct or a map both have is merged the same way, a list
+  comments (a name as `ron` reads it: `r#b` is the field `b`, and
+  `r#Game(…)` is `Game(…)`); a struct or a map both have is merged the same way, a list
   gains the items it lacks (a struct of it with an `id` merges into
   the first's struct of the same `id`, as a keymap's layout does, and two
   of one `id` in the next part's list fail), and

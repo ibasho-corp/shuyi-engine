@@ -11,7 +11,7 @@
 //! [`Node`]): it is never rewritten, so what comes out is the first file
 //! with the second's pieces inserted.
 
-use shuyi_assets::ron_text::{Container, Delim, Item, Node, indent_at, parse};
+use shuyi_assets::ron_text::{Container, Delim, Item, Node, indent_at, key_text, parse};
 
 /// `text` with no spaces or comments outside its strings, to compare.
 fn normalized(text: &str) -> String {
@@ -49,6 +49,18 @@ fn normalized(text: &str) -> String {
         }
     }
     out
+}
+
+/// A key of a container of `delim`, `text`, to compare as `ron` reads it:
+/// a struct field's raw identifier (`r#steps`) is its name (`steps`), and
+/// a map's key is its [`key_text`] (`r#k` is `k`, `r#true` no `true`).
+fn key_name(delim: Delim, text: &str) -> String {
+    let key = normalized(text);
+    match (delim, key.strip_prefix("r#")) {
+        (Delim::Paren, Some(name)) => name.to_owned(),
+        (Delim::Paren, None) => key,
+        _ => key_text(text),
+    }
 }
 
 /// A value's text on one line, cut short, for an error.
@@ -114,7 +126,8 @@ impl Merge<'_> {
             return self.containers(b, o, at);
         }
         let (b, o) = (&self.base[base.span()], &self.other[other.span()]);
-        if normalized(b) == normalized(o) {
+        // As `ron` reads them: `r#Wall` is `Wall`, `r#true` no `true`.
+        if key_text(b) == key_text(o) {
             Ok(())
         } else {
             Err((
@@ -134,7 +147,7 @@ impl Merge<'_> {
             return true;
         }
         let keyed = |c: &Container| c.items().iter().all(|item| item.key().is_some());
-        let name = |text: &str, c: &Container| c.name().map(|r| text[r].to_owned());
+        let name = |text: &str, c: &Container| c.name().map(|r| key_text(&text[r]));
         let names_agree = match (name(self.base, base), name(self.other, other)) {
             (Some(a), Some(b)) => a == b,
             _ => true,
@@ -177,29 +190,29 @@ impl Merge<'_> {
                         self.nodes(b.value(), item.value(), &format!("{at}[id: {id}]"))?;
                         continue;
                     }
-                    let text = normalized(&self.other[item.span()]);
+                    let text = key_text(&self.other[item.span()]);
                     let there = base
                         .items()
                         .iter()
-                        .any(|b| normalized(&self.base[b.span()]) == text)
+                        .any(|b| key_text(&self.base[b.span()]) == text)
                         || added
                             .iter()
-                            .any(|a| normalized(&self.other[a.span()]) == text);
+                            .any(|a| key_text(&self.other[a.span()]) == text);
                     if !there {
                         added.push(item);
                     }
                 }
                 Some(key) => {
-                    let key = normalized(&self.other[key]);
+                    let key = key_name(base.delim(), &self.other[key]);
                     let here = match base.delim() {
                         Delim::Brace => format!("{at}[{key}]"),
                         _ if at.is_empty() => key.clone(),
                         _ => format!("{at}.{key}"),
                     };
-                    let same = base
-                        .items()
-                        .iter()
-                        .find(|b| b.key().is_some_and(|k| normalized(&self.base[k]) == key));
+                    let same = base.items().iter().find(|b| {
+                        b.key()
+                            .is_some_and(|k| key_name(base.delim(), &self.base[k]) == key)
+                    });
                     match same {
                         Some(b) => self.nodes(b.value(), item.value(), &here)?,
                         None => added.push(item),
@@ -293,8 +306,11 @@ fn id_of(text: &str, node: &Node) -> Option<String> {
     container
         .items()
         .iter()
-        .find(|item| item.key().is_some_and(|k| normalized(&text[k]) == "id"))
-        .map(|item| normalized(&text[item.value().span()]))
+        .find(|item| {
+            item.key()
+                .is_some_and(|k| key_name(Delim::Paren, &text[k]) == "id")
+        })
+        .map(|item| key_text(&text[item.value().span()]))
 }
 
 /// `other` merged into `base` (see the module's doc); or where they differ

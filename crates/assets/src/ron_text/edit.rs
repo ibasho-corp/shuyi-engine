@@ -480,7 +480,14 @@ fn add(text: &str, path: &Pointer, value: &str) -> Result<(String, AddUndo), Edi
             }
             let key = new_key(text, container, last);
             let landed = path.with_last(key_text(&key));
-            if node.slot(&key_text(&key), 0).is_ok() {
+            let written = key_text(&key);
+            // By the key itself, never a string's text: `r#Wall(1)` is no
+            // `"Wall(1)"`.
+            if container
+                .items()
+                .iter()
+                .any(|i| i.map_key.as_deref() == Some(written.as_str()))
+            {
                 // The key the segment writes is there, spelled otherwise.
                 let (text, undo) = replace(text, &landed, value)?;
                 return Ok((text, AddUndo::Replace(undo)));
@@ -514,7 +521,18 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
         .bytes()
         .next()
         .is_some_and(|b| b.is_ascii_digit() || b"+-\"'([{".contains(&b))
-        || ["r\"", "r#", "b\""].iter().any(|p| segment.starts_with(p));
+        || segment.starts_with("b\"")
+        // A raw string, or a raw name with more after it (`r#Wall(1)`); a
+        // bare raw identifier, `r#k`, is written as a string key.
+        || segment
+            .strip_prefix('r')
+            .is_some_and(|rest| rest.trim_start_matches('#').starts_with('"'))
+        || segment.strip_prefix("r#").is_some_and(|rest| {
+            rest.bytes()
+                .take_while(|b| super::is_raw_identifier_byte(*b))
+                .count()
+                < rest.len()
+        });
     if literal && one_value(segment, super::header(text)) == Ok(segment) {
         return segment.to_owned();
     }
@@ -618,16 +636,18 @@ fn remove(text: &str, path: &Pointer) -> Result<Removed, EditError> {
         Kind::Struct => path.clone(),
     };
     // An `add` puts it back unless a field of the same name is left (it
-    // would set that one), or a map's key couldn't be written back.
+    // would set that one), a raw field's name couldn't be written plain
+    // (`r#foo-bar`), or a map's key couldn't be written back.
     let adds_back = match kind {
         Kind::Seq => true,
         Kind::Struct => {
-            container
-                .items()
-                .iter()
-                .filter(|i| i.field == item.field)
-                .count()
-                == 1
+            item.field.as_deref().is_some_and(is_name)
+                && container
+                    .items()
+                    .iter()
+                    .filter(|i| i.field == item.field)
+                    .count()
+                    == 1
         }
         Kind::Map => {
             adds_back_key(&new, &back, item.map_key.as_deref())

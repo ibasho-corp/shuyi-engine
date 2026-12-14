@@ -98,13 +98,18 @@ pub struct NoInput {}
 #[serde(rename_all = "lowercase")]
 // An input's choice: a later answer may add one (ADR-0039).
 #[non_exhaustive]
+// Its schema's words are short: three tools take it, and the tool list's
+// budget counts each (`TOOLS_LIST_BUDGET`); their descriptions say more.
+#[schemars(description = "Everything since the start, or only what is new.")]
 pub enum Answering {
     /// Everything since the start, as the answers always held.
     #[default]
+    #[schemars(description = "Everything since the start.")]
     All,
     /// Only what is new: the events, sounds and log lines since the last
     /// answer that carried them; the scene and the frame marked unchanged
     /// when they are the last ones carried; no modules.
+    #[schemars(description = "Only what is new since the last answer; no modules.")]
     New,
 }
 
@@ -284,6 +289,54 @@ pub struct StepInput {
     pub answer: Answering,
     /// Play only if the session is still on this run and frame.
     pub expect: Option<Expect>,
+    /// After the script, frames run until the scene's value at `path`
+    /// equals `equals`, at most `max_frames`; then `frames` idle frames.
+    // No schema words: `STEP` says it, and the tool list's budget counts
+    // both (`TOOLS_LIST_BUDGET`).
+    #[schemars(description = "")]
+    pub until: Option<Until>,
+    /// With `until`, the most frames it runs.
+    #[schemars(description = "")]
+    pub max_frames: u32,
+}
+
+/// What a `step`'s `until` waits for: the scene's data at a JSON Pointer
+/// equal to a value.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An input of two fields, built with `Until::new`: it may grow (other
+// conditions than equality, ADR-0039).
+#[non_exhaustive]
+#[schemars(description = "")]
+pub struct Until {
+    /// A JSON Pointer into the scene's data (`/hero/landed`).
+    #[schemars(description = "JSON Pointer into the scene's data.")]
+    pub path: String,
+    /// The value it waits for.
+    #[schemars(description = "")]
+    pub equals: Value,
+}
+
+impl Until {
+    /// Waits until the scene's data at `path` equals `equals`.
+    pub fn new(path: impl Into<String>, equals: Value) -> Self {
+        Self {
+            path: path.into(),
+            equals,
+        }
+    }
+}
+
+/// How a `step`'s `until` ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+// An answer, read field by field: it may grow (ADR-0039).
+#[non_exhaustive]
+pub struct UntilAnswer {
+    /// True if the value matched; false if `max_frames` ran first.
+    pub met: bool,
+    /// The frames run in all when it stopped.
+    pub frame: u32,
 }
 
 /// What `step` saw: `run`'s answer, everything since the start; with
@@ -363,6 +416,10 @@ pub struct StepOutput {
     /// carried it: the limits name the first.
     #[serde(default)]
     pub new_problems: u32,
+    /// With `until`, whether it matched and at which frame; left out
+    /// otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub until: Option<UntilAnswer>,
 }
 
 impl From<RunOutput> for StepOutput {
@@ -390,6 +447,7 @@ impl From<RunOutput> for StepOutput {
             session: output.session,
             since: None,
             new_problems: 0,
+            until: None,
         }
     }
 }
@@ -1126,14 +1184,13 @@ const SESSION_SCENE: &str = "The scene on screen in the session now (a stage's m
 
 /// What `step`'s tool does.
 const STEP: &str = "Play on in the session: a script of keys, pad buttons and waits, then \
-     `frames` idle frames. Answers as `run` does, for everything since the start; with `answer: \
-     \"new\"`, only what is new since the last answer: the events, sounds and log lines after \
-     it; the scene and the frame marked `scene_unchanged` and `frame_unchanged` when they are \
-     the last ones, a scene on the same screen and of the same kind as `scene_patch` (RFC 6902 \
-     changes of the data you hold, applied in order) and `scene_text` (if the text changed). \
-     `expect` (`run` and \
-     `frame`, from an answer) refuses the step, playing nothing, if the session moved since. \
-     Every answer has `run` and `new_problems`, the log's new warnings and errors.";
+     `frames` idle frames; answers as `run` does. With `answer: \"new\"`, only what is new: the \
+     events, sounds and log lines since the last answer, `scene_unchanged` and \
+     `frame_unchanged`, or `scene_patch` (RFC 6902, applied in order) and `scene_text`. \
+     `expect` (`run`, `frame`) refuses the step, playing nothing, if the session moved. `until` \
+     (`path`, `equals`) runs frames after the script until the scene's data there equals it, \
+     at most `max_frames`; the answer's `until` has `met` and the `frame`. Answers carry `run` \
+     and `new_problems`, the log's new warnings and errors.";
 
 /// What `start`'s tool does.
 const START: &str = "Build the game's tool program and start its game headless in the session, as \

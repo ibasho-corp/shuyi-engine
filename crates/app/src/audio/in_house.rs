@@ -12,6 +12,8 @@
 //!   in and sends back to be freed here: it allocates and frees nothing. This side
 //!   names their places ([`Remote::reserve_sound`]), so nothing waits on the audio
 //!   thread, and a play sent after its sound always finds it (`Inbox::apply_with`).
+//!   A job that empties a place, refused while every box is away, waits here and goes
+//!   once one comes back (`emptying`): a place is never lost to a late callback.
 //! - **Music and voices** stream. A [`Feeding`] on a worker decodes ahead into a ring
 //!   a track's length doesn't change. It loops by starting its decoder again, so a
 //!   loop's way back is in the ring before the mix gets there; round a loop region,
@@ -635,6 +637,10 @@ struct Engine {
     away: usize,
     /// What the queue refused, sent first once it has room.
     kept: kept::Queue<VoiceId>,
+    /// Jobs that empty a place, refused while every box was away: given again,
+    /// oldest first, until they go. Each place has at most one, so they are at most
+    /// [`STREAMS`] and [`SOUNDS`] together.
+    emptying: VecDeque<Job>,
     live: VecDeque<Live>,
     feedings: Feedings,
     #[cfg(not(target_arch = "wasm32"))]
@@ -680,6 +686,7 @@ fn sides(rate: u32) -> (Engine, AudioSide) {
         back: from_audio,
         away: 0,
         kept: kept::Queue::default(),
+        emptying: VecDeque::new(),
         live: VecDeque::new(),
         #[cfg(not(target_arch = "wasm32"))]
         _worker: Worker::start(feedings.clone()),
@@ -730,24 +737,42 @@ impl Engine {
         }
     }
 
-    /// Hands `job` over, or does it here while the mixer is here. Whether that was
-    /// done: with every box away it wasn't.
-    fn give(&mut self, mut job: Job) -> bool {
+    /// Hands `job` over, or does it here while the mixer is here. With every box
+    /// away it is refused, and back it comes.
+    fn give(&mut self, mut job: Job) -> Result<(), Job> {
         if let Some(here) = &mut self.here {
             job.run(&mut here.0);
             self.done(&job);
-            return true;
+            return Ok(());
         }
         self.collect();
         if self.away >= JOBS {
-            return false;
+            return Err(job);
         }
         match self.jobs.send(Box::new(job)) {
             Ok(()) => {
                 self.away += 1;
-                true
+                Ok(())
             }
-            Err(_) => false,
+            Err(job) => Err(*job),
+        }
+    }
+
+    /// Gives `job`, which empties a place, after those kept before it, or keeps it
+    /// until a box comes back: its place is freed when it does (`done`), however
+    /// late, and never lost.
+    fn empty(&mut self, job: Job) {
+        self.emptying.push_back(job);
+        self.give_emptying();
+    }
+
+    /// Gives the jobs that empty a place kept, oldest first, until one is refused.
+    fn give_emptying(&mut self) {
+        while let Some(job) = self.emptying.pop_front() {
+            if let Err(job) = self.give(job) {
+                self.emptying.push_front(job);
+                return;
+            }
         }
     }
 
@@ -788,9 +813,7 @@ impl Engine {
                 continue;
             }
             live.stop.store(true, Ordering::Release);
-            if !self.give(Job::Take(live.stream, None)) {
-                self.live.push_back(live);
-            }
+            self.empty(Job::Take(live.stream, None));
         }
     }
 }
@@ -961,7 +984,7 @@ impl InHouse {
             .remote
             .reserve_sound()
             .map_err(|_| "the bank of sounds is full".to_owned())?;
-        if !engine.give(Job::Sound(id, Some(pcm))) {
+        if engine.give(Job::Sound(id, Some(pcm))).is_err() {
             engine.remote.release_sound(id);
             return Err("the sound queue is full".to_owned());
         }
@@ -989,7 +1012,10 @@ impl InHouse {
             .remote
             .reserve_stream()
             .map_err(|_| "no stream is free".to_owned())?;
-        if !engine.give(Job::Stream(stream, Some(Box::new(feed)))) {
+        if engine
+            .give(Job::Stream(stream, Some(Box::new(feed))))
+            .is_err()
+        {
             engine.remote.release_stream(stream);
             return Err("the sound queue is full".to_owned());
         }
@@ -1003,7 +1029,7 @@ impl InHouse {
         }
         let Ok(voice) = engine.remote.play_stream(stream, params) else {
             stop.store(true, Ordering::Release);
-            let _ = engine.give(Job::Take(stream, None));
+            engine.empty(Job::Take(stream, None));
             return Err("no voice is free".to_owned());
         };
         engine.live.push_back(Live {
@@ -1022,6 +1048,7 @@ impl InHouse {
         };
         let _ = engine.flush();
         engine.collect();
+        engine.give_emptying();
         engine.sweep();
         let problems = engine.feedings.take_problems();
         for problem in problems {
@@ -1426,6 +1453,7 @@ impl Backend for InHouse {
             } else {
                 // What the queue refused goes in this frame's, ahead of nothing.
                 let _ = engine.flush();
+                engine.give_emptying();
                 engine.remote.publish();
                 // Given once by the output, at the frame after: the device it gave
                 // up, said whatever the game asks of the player (ticket 3350).
@@ -1443,10 +1471,9 @@ impl Backend for InHouse {
 
     fn remove_sound(&mut self, sound: Clip) {
         self.stop(&sound);
-        if let Clip::Effect { id, .. } = sound
-            && !self.engine().give(Job::Unsound(id, None))
-        {
-            self.say("the sound queue is full: a sound removed stays in memory");
+        // With every box away, it waits for one to come back, and leaves the bank then.
+        if let Clip::Effect { id, .. } = sound {
+            self.engine().empty(Job::Unsound(id, None));
         }
     }
 

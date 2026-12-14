@@ -232,3 +232,35 @@ fn a_merge_never_panics_on_any_text() {
         let _ = merge(&a.concat(), &b.concat());
     });
 }
+
+#[test]
+fn a_field_written_raw_merges_with_the_same_field_written_plain() {
+    // `r#b` is the field `b`, as `ron` reads it: one field, never two.
+    assert_eq!(merge("(b: [1])", "(r#b: [2])").unwrap(), "(b: [1, 2])");
+    assert_eq!(merge("(r#b: [1])", "(b: [2])").unwrap(), "(r#b: [1, 2])");
+    assert!(merge("(b: 1)", "(r#b: 2)").is_err());
+    // A struct's name and a map's key the same way; `r#true` stays no bool.
+    assert_eq!(
+        merge("Game(a: [1])", "r#Game(a: [2])").unwrap(),
+        "Game(a: [1, 2])"
+    );
+    assert_eq!(merge("{k: [1]}", "{r#k: [2]}").unwrap(), "{k: [1, 2]}");
+    assert_eq!(
+        merge("{true: 1}", "{r#true: 2}").unwrap(),
+        "{true: 1, r#true: 2}"
+    );
+    // An `id` written raw is the same `id`.
+    let (_, why) = merge("(l: [])", "(l: [(id: Wall), (id: r#Wall)])").unwrap_err();
+    assert!(why.contains("a second struct with this `id`"), "{why}");
+    // A record matched by its `id` merges whichever way the `id` is written.
+    assert_eq!(
+        merge("[(id: Wall, a: [1])]", "[(id: r#Wall, a: [2])]").unwrap(),
+        "[(id: Wall, a: [1, 2])]"
+    );
+    assert!(merge("(a: true)", "(a: r#true)").is_err());
+    // A list gains only the items it lacks, as `ron` reads them.
+    assert_eq!(
+        merge("[Wall]", "[r#Wall, r#true]").unwrap(),
+        "[Wall, r#true]"
+    );
+}

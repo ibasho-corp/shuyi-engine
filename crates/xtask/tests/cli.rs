@@ -43,7 +43,10 @@ fn check_links_passes_on_the_repository() {
 fn check_links_takes_no_arguments() {
     let (ok, err) = xtask(&["check-links", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-links: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -57,7 +60,10 @@ fn check_docs_passes_on_the_repository() {
 fn check_docs_takes_no_arguments() {
     let (ok, err) = xtask(&["check-docs", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-docs: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -195,7 +201,8 @@ fn ticket_lint_rejects_an_unknown_option() {
     ] {
         let (ok, err) = xtask(args);
         assert!(!ok, "{args:?}");
-        assert!(err.contains("usage:"), "{args:?}: {err}");
+        assert!(err.starts_with("ticket-lint: "), "{args:?}: {err}");
+        assert!(err.contains(&format!("({})", args[1])), "{args:?}: {err}");
     }
 }
 
@@ -210,7 +217,10 @@ fn check_no_std_passes_on_the_repository() {
 fn check_no_std_takes_no_arguments() {
     let (ok, err) = xtask(&["check-no-std", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-no-std: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -224,7 +234,10 @@ fn check_layers_passes_on_the_repository() {
 fn check_layers_takes_no_arguments() {
     let (ok, err) = xtask(&["check-layers", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-layers: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -238,7 +251,10 @@ fn check_modules_passes_on_the_repository() {
 fn check_modules_takes_no_arguments() {
     let (ok, err) = xtask(&["check-modules", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-modules: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -259,14 +275,20 @@ fn check_devcontainers_passes_on_the_repository() {
 fn check_devcontainers_takes_no_arguments() {
     let (ok, err) = xtask(&["check-devcontainers", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-devcontainers: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
 fn check_pins_takes_no_arguments() {
     let (ok, err) = xtask(&["check-pins", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-pins: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -280,14 +302,17 @@ fn check_toolchain_passes_on_the_repository() {
 fn check_toolchain_takes_no_arguments() {
     let (ok, err) = xtask(&["check-toolchain", "extra"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("check-toolchain: takes no arguments (extra)"),
+        "{err}"
+    );
 }
 
 #[test]
 fn api_refuses_an_unknown_option() {
     let (ok, err) = xtask(&["api", "--bless"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(err.starts_with("api: unknown flag (--bless)"), "{err}");
 }
 
 #[test]
@@ -295,7 +320,7 @@ fn skill_examples_refuses_an_unknown_option_and_names_a_skill_it_lacks() {
     let (ok, err) = xtask(&["skill-examples", "--keep"]);
     assert!(!ok);
     assert!(
-        err.starts_with("skill-examples: unknown option --keep"),
+        err.starts_with("skill-examples: unknown flag (--keep)"),
         "{err}"
     );
     // A name no skill has makes no game, and fails.
@@ -340,7 +365,10 @@ fn compile_times_reads_its_budget_before_it_builds() {
 fn compile_times_rejects_an_unknown_option() {
     let (ok, err) = xtask(&["compile-times", "--fast"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("compile-times: unknown flag (--fast)"),
+        "{err}"
+    );
 }
 
 #[test]
@@ -375,5 +403,200 @@ fn changelog_site_writes_the_pages() {
 fn changelog_refuses_an_unknown_option() {
     let (ok, err) = xtask(&["changelog", "--bogus"]);
     assert!(!ok);
-    assert!(err.contains("usage:"), "{err}");
+    assert!(
+        err.starts_with("changelog: unknown flag (--bogus)"),
+        "{err}"
+    );
+}
+
+/// Runs the binary and returns whether it succeeded, its stdout and its
+/// stderr.
+fn xtask_out(args: &[&str]) -> (bool, String, String) {
+    let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .args(args)
+        .current_dir(std::env::temp_dir())
+        .output()
+        .unwrap_or_else(|e| panic!("the xtask binary does not run: {e}"));
+    (
+        output.status.success(),
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+    )
+}
+
+/// Ticket 3787's guard: each command `help` lists, given a flag it doesn't
+/// know, fails before it runs, in under 3 KB, naming the command and the
+/// flag; and `--help` prints its usage alone.
+#[test]
+fn a_bad_flag_to_each_command_names_it_briefly() {
+    let (ok, list, _) = xtask_out(&["help"]);
+    assert!(ok);
+    assert!(list.contains("You run these:"), "{list}");
+    assert!(list.contains("CI and the bots run these:"), "{list}");
+    let mut commands: Vec<Vec<&str>> = list
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("cargo xtask "))
+        .map(|rest| {
+            rest.split_whitespace()
+                .take_while(|w| !w.starts_with(['<', '[', '(', '-']))
+                .collect()
+        })
+        .collect();
+    commands.dedup();
+    assert!(commands.len() > 60, "{}", commands.len());
+    for words in &commands {
+        let mut args = words.clone();
+        args.push("--no-such-flag");
+        let (ok, _, err) = xtask_out(&args);
+        assert!(!ok, "{args:?}");
+        let first = err.lines().next().unwrap_or_default();
+        assert!(first.starts_with(words[0]), "{args:?}: {first}");
+        assert!(first.contains("(--no-such-flag)"), "{args:?}: {first}");
+        assert!(err.len() < 3 * 1024, "{args:?}: {} bytes", err.len());
+        let mut help = words.clone();
+        help.push("--help");
+        let (ok, out, _) = xtask_out(&help);
+        assert!(ok, "{help:?}");
+        assert!(
+            out.contains(&format!("cargo xtask {}", words.join(" "))),
+            "{help:?}: {out}"
+        );
+        assert!(out.len() < 3 * 1024, "{help:?}");
+    }
+}
+
+#[test]
+fn mend_merges_refuses_an_argument_and_repairs_nothing() {
+    let (ok, err) = xtask(&["mend-merges", "--bad"]);
+    assert!(!ok);
+    assert!(
+        err.starts_with("mend-merges: takes no arguments (--bad)"),
+        "{err}"
+    );
+}
+
+#[test]
+fn flaky_refuses_what_its_subcommand_cannot_read_with_its_usage_alone() {
+    for (args, what) in [
+        (&["flaky", "report", "extra"][..], "unexpected `extra`"),
+        (&["flaky", "rerun", "--failures", "f"], "needs --attempt"),
+        (
+            &["flaky", "report", "--failures", "f", "--attempt", "nope"],
+            "--attempt takes a number, not `nope`",
+        ),
+    ] {
+        let (ok, err) = xtask(args);
+        assert!(!ok, "{args:?}");
+        let first = err.lines().next().unwrap_or_default();
+        assert!(
+            first.starts_with(&format!("{} {}: {what}", args[0], args[1])),
+            "{first}"
+        );
+        assert!(
+            err.contains(&format!("cargo xtask {} {}", args[0], args[1])),
+            "{err}"
+        );
+        assert!(err.len() < 3 * 1024, "{args:?}");
+    }
+}
+
+/// The eval commands keep their documented "couldn't grade" for arguments
+/// they can't read, whichever check refuses them.
+#[test]
+fn an_eval_command_refused_its_arguments_exits_ungraded() {
+    for args in [
+        &["eval-grade", "--no-such-flag"][..],
+        &["eval-grade", "only-a-task.ron"],
+        &["eval-reference", "--shard", "1/2"],
+    ] {
+        let status = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(args)
+            .current_dir(std::env::temp_dir())
+            .output()
+            .unwrap_or_else(|e| panic!("the xtask binary does not run: {e}"))
+            .status;
+        assert_eq!(status.code(), Some(2), "{args:?}");
+    }
+}
+
+/// Ticket 3787's guard, the other half: arguments the pre-check passes but a
+/// command's own parser refuses go through the same message, naming the
+/// command and what it read, then its usage alone.
+#[test]
+fn a_parsers_refusal_names_the_command_and_its_arguments() {
+    let flag_only = [
+        "roadmap",
+        "adrs",
+        "check-publish",
+        "seed-target",
+        "check-merges",
+        "ticket-lint",
+        "tickets ready",
+        "tickets peers",
+        "contract",
+        "api",
+        "api-text",
+        "compile-times",
+        "gates",
+        "trim-targets",
+        "crew",
+        "crew-pin",
+        "pr-size",
+        "conflict-report",
+        "docs-rules",
+        "ticket-commands",
+        "changelog",
+        "changes",
+        "llms",
+        "site-data",
+        "book-pad",
+        "tutorial-steps",
+        "update-locks",
+        "cli-notices",
+        "golden",
+        "ci-jobs",
+        "flaky report",
+        "next-id reserve",
+    ];
+    let mut cases: Vec<(Vec<&str>, &str)> = flag_only
+        .iter()
+        .map(|command| {
+            let mut args: Vec<&str> = command.split(' ').collect();
+            args.push("stray");
+            (args, "(stray)")
+        })
+        .collect();
+    for (args, shown) in [
+        (&["adrs-for"][..], "(none given)"),
+        (&["tools-reuse", "a", "b"], "(a b)"),
+        (&["tickets", "footprint"], "(none given)"),
+        (&["tickets", "conflicts", "37x", "3788"], "(37x 3788)"),
+        (&["tickets", "doubt", "37x"], "(37x)"),
+        (&["next-id", "bogus"], "(bogus)"),
+        (
+            &["docs-rs", "--features-flag", "shuyi-core"],
+            "(--features-flag shuyi-core)",
+        ),
+        (&["skill-examples", "--shard", "9"], "(--shard 9)"),
+        (&["game-green"], "(none given)"),
+        (&["pr-title"], "(none given)"),
+        (
+            &["cli-notices", "--out", "a", "--target", "b"],
+            "(--out a --target b)",
+        ),
+    ] {
+        cases.push((args.to_vec(), shown));
+    }
+    for (args, shown) in &cases {
+        let (ok, err) = xtask(args);
+        assert!(!ok, "{args:?}");
+        let first = err.lines().next().unwrap_or_default();
+        assert!(first.starts_with(args[0]), "{args:?}: {first}");
+        assert!(first.ends_with(shown), "{args:?}: {first}");
+        assert!(
+            err.contains("`cargo xtask help` lists every command"),
+            "{args:?}"
+        );
+        assert!(err.len() < 3 * 1024, "{args:?}: {} bytes", err.len());
+    }
 }
