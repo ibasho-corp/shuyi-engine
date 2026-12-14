@@ -238,5 +238,6 @@ Coordinated: 3795 (both edit `tools-for-agents.md`, in different paragraphs; who
 Coordinated: 3794 (both edit `tools-for-agents.md`, in different paragraphs; whoever lands second keeps both)
 Coordinated: 3781 (both change `plans.golden`; whoever lands second re-blesses it)
 Coordinated: 3796 (`shuyi-new-game`'s pin bullet keeps 3792's closing clause and gains 3796's `SH3022` sentences; whoever lands second merges them, drops the template `AGENTS.md` sentence and re-blesses `plans.golden`)
+Coordinated: 3513 (its `tools/context-budget.ron` caps a new grid game's `AGENTS.md` and `crates/rules/AGENTS.md`; whoever lands second sets the caps from the sizes after both)
 
 Follow-ups: 3974, 3975
