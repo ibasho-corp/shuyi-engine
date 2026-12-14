@@ -139,6 +139,10 @@ jobs:
           tool: cargo-nextest
       - name: The tests
         id: tests
+        # The workspace's test build exists here: the check that its games
+        # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
+        env:
+          SHUYI_WORKSPACE_TESTS: "1"
         run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}

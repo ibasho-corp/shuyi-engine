@@ -92,16 +92,24 @@ fn games() -> Vec<PathBuf> {
 
 #[test]
 fn the_workspaces_games_build_their_tools_from_its_test_build() {
+    // The check reads the workspace's test build, which only CI's test job
+    // (`cargo nextest run --workspace`) has made when it runs: under
+    // `cargo test -p shuyi-cli` it would build the rest of the workspace's
+    // tests itself, 8 to 9 GB more at its peak (ticket 3978).
+    if std::env::var_os("SHUYI_WORKSPACE_TESTS").is_none_or(|value| value != "1") {
+        eprintln!("skipped: the workspace's test build is CI's (SHUYI_WORKSPACE_TESTS=1 runs it)");
+        return;
+    }
     let games = games();
     let names: Vec<_> = games.iter().filter_map(|dir| dir.file_name()).collect();
     assert!(
         names.iter().any(|name| *name == "hello-grid"),
         "the workspace's games: {names:?}"
     );
-    // The workspace's test build, as `cargo nextest run --workspace` and
-    // `cargo test --workspace` make it: built already when the tests run
-    // there, so this only reads it. Run without the variables cargo set
-    // for this test, as that build was.
+    // The workspace's test build, as `cargo nextest run --workspace` makes
+    // it: CI's test job sets SHUYI_WORKSPACE_TESTS on that step, where the
+    // build exists already, so this only reads it. Run without the
+    // variables cargo set for this test, as that build was.
     let test = ["test", "--workspace", "--no-run"].map(str::to_owned);
     let tested: BTreeSet<String> = (units(&workspace(), &test).0.into_iter())
         .flat_map(|(_, files)| files)

@@ -143,6 +143,9 @@ mod usage;
 #[path = "../../cli/src/test_exe.rs"]
 mod test_exe;
 mod workflows;
+// A scan of the tests alone, run as one (ticket 3978).
+#[cfg(test)]
+mod workspace_builds;
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
