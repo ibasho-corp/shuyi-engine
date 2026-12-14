@@ -307,6 +307,7 @@ The ones a game registers with its own types or rules:
 | keymap | `keymap::KeymapDef<A>` | `keymap::KeymapRon<A>` | `keymap` | `ron` | its actions |
 | cinematic | `cinematic::CinematicFile<S, P>` | `cinematic::CinematicRon<S, P>` | `cinematic` | `ron` | its shots and shared lists |
 | sequence | `sequence::SequenceFile<A>`: an event sequence as written, one a file | `sequence::SequenceRon<A>` | `sequence` | `ron` | its step type; `sequence::check` takes its dialogue scenes and story declarations |
+| quest | `quest::QuestFile`: a list of quests as written | `quest::QuestRon` | `quest` | `ron` | nothing; `quest::check` takes its English text, sequence ids and story declarations |
 | dialogue | `dialogue::DialogueFile<D>` | `dialogue::Dlg<D>` | `dlg` | `dlg` | its directives |
 | language pack | `lang::LangPack` | `lang::LangPackRon` | `lang-pack` | `ron` | its limits, tokens, variants, data-text rules and data text |
 | english | `lang::English`: the screen text by key, as one file (`en.ron`) holds it | `ron::Ron<English>` | `ron` | `ron` | nothing |
@@ -722,10 +723,10 @@ What each one reads:
   or `Cells(…)`; ticket 3803). A patch, an inside corner or a kit's cell outside its
   picture fails naming the recipe's file and line and the picture; a quarter kit's tile
   has even sides.
-- **`.dlg`, `.map`, keymaps, cinematics, event sequences and the RON
-  sidecars** read what their parsers read (`dialogue::parse_dlg`,
+- **`.dlg`, `.map`, keymaps, cinematics, event sequences, quests and the
+  RON sidecars** read what their parsers read (`dialogue::parse_dlg`,
   `grid_map::parse`, `KeymapDef::from_source`, `cinematic::parse`,
-  `sequence::parse`, each module's
+  `sequence::parse`, `quest::parse`, each module's
   `from_source`), with the file named as the bundle shows it.
 
 ### Tables in JSON and CSV
@@ -1185,6 +1186,15 @@ assets loaded, with the functions that were there before the registry:
   a cycle of `Run`s, a chain of `Run`s or `If`s past `MAX_DEPTH`), each
   problem at its step's line. It builds the `EventSequence`s
   `SequenceRunner::run` takes;
+- every quest at once (`quest::check`, ADR-0216), each file with the path
+  it is shown at: against the English text, the event sequences' ids
+  (the keys `sequence::check` gives) and the story declarations, refusing
+  a second quest of an id (across files too, naming the first), a quest
+  with no objectives, a second objective of an id, a text key, a sequence
+  or a variable the game lacks, a test that doesn't read or fit, a
+  character's id in a test and a `progress` that isn't a number, each at
+  its field's line. It builds the `QuestDef`s, by id, that
+  `QuestLog::update` takes;
 - a voice manifest against the dialogue (`voice::from_source`), a cast
   against who speaks and the game's clip variants
   (`voice::cast_from_source`, with the voice tool's own settings type), tips against the

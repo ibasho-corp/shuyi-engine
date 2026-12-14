@@ -27,6 +27,7 @@ const GAMES: &[(&str, &str)] = &[
     ("map", "map"),
     ("cinematic", "cinematic"),
     ("sequence", "sequence"),
+    ("quest", "quest"),
     ("language pack", "lang-pack"),
     ("table", "ron"),
     ("table", "json"),

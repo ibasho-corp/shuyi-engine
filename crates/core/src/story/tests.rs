@@ -232,9 +232,11 @@ fn the_type_check_finds_each_mistake() {
 
 #[test]
 fn a_test_names_its_characters_and_variables() {
-    let test = Test::parse("scout and ($gold > 2 or not smith) and $gold != 1 and $paid").unwrap();
+    let test = Test::parse("smith and ($gold > 2 or not scout) and $gold != 1 and $paid and smith")
+        .unwrap();
     let ids: Vec<&str> = test.characters().iter().map(|c| c.0.as_str()).collect();
-    assert_eq!(ids, ["scout", "smith"]);
+    // In the order first read, each once.
+    assert_eq!(ids, ["smith", "scout"]);
     let vars: Vec<&str> = test.vars().iter().map(|v| v.as_str()).collect();
     assert_eq!(vars, ["$gold", "$paid"]);
     assert_eq!(

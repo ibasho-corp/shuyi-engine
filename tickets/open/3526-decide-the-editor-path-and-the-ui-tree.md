@@ -59,7 +59,7 @@ What exists today:
   - scripts (2101, Rhai);
   - the `hello-grid` example and the box-pushing tutorial (2803);
   - story variables (2140) and event sequences (2141), both done, and
-    quests as data (2177), done, and their file format (2180), `todo`.
+    quests as data (2177) and their file format (2180), both done.
 
   Godot removed VisualScript because it lacked high-level blocks (1135's
   Context). Quests, dialogue choices, switches and win conditions are

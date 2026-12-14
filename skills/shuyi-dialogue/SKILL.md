@@ -385,6 +385,18 @@ that changes the story (a scene's changes applied, a sequence's `run`):
 it gives back each `QuestEvent` once. A worked quest, and what to do
 with its events, is in [references/quests.md](references/quests.md).
 
+The quests are built in code, or written in files
+(`quests/farm.ron`, a list `(quests: [...])` a file): the format
+`shuyi::assets::quest::QuestRon`, registered at start-up, reads each,
+and `quest::check(&files, &english, &sequence_ids, &decls)` checks them
+all at load and gives the `Vec<QuestDef>` `update` takes. A quest's
+fields are `id`, `title`, `summary` (text keys), `starts_when`,
+`objectives`, and optionally `fails_when` and `sequence`; an
+objective's are `id`, `text`, `done_when`, and optionally `optional:
+true`, `shown_when` and `progress: (var: "$wolves", target: 5)`. Tests
+are text, as an `@if`'s; an optional field is its value, never
+`Some(…)`. Each problem names its file and line.
+
 ## A preview for your writer
 
 A writer with no source checks their scenes in a **dialogue preview**: a
