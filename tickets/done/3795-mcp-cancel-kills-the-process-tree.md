@@ -163,7 +163,8 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   for the exit code and the last output, as it did before
   (`a_host_that_stops_is_said_at_once_and_its_child_ended_aside`). A
   server that exits within those 10 s first ends what is still in its
-  grace and waits for it (`finish_aside`, as `serve` returns, its input
+  grace, within 500 ms (what a forwarded server gets to end its own
+  hosts), and waits for it (`finish_aside`, as `serve` returns, its input
   ended or its reading or writing failed, so a caller of the public
   `serve` gets it too, and as a `Server` is dropped, for a caller that
   calls it without `serve`; the threads are the process's, as one server

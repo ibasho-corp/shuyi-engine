@@ -147,9 +147,16 @@ impl Grouped {
             // The grace in short waits, so the server's exit is heard
             // between them ([`HURRY`]), up to a deadline: counted waits
             // run long where the system oversleeps them (macOS).
-            let until = Instant::now() + grace;
+            let mut until = Instant::now() + grace;
+            let mut hurried = false;
             if let Some(closed) = &closed {
-                while !self.waited && !HURRY.load(Ordering::SeqCst) {
+                loop {
+                    // Told the server is ending, it keeps the moment a
+                    // server gets to end its own hosts, no more.
+                    if !hurried && HURRY.load(Ordering::SeqCst) {
+                        hurried = true;
+                        until = until.min(Instant::now() + LAST_MOMENT);
+                    }
                     let left = until.saturating_duration_since(Instant::now());
                     if left.is_zero() {
                         break;
@@ -187,11 +194,16 @@ impl Grouped {
 /// The threads ending programs aside ([`Grouped::end_aside`]).
 static ASIDE: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
 
-/// Whether the threads ending programs aside are to end them now.
+/// Whether the threads ending programs aside are to end them soon: within
+/// [`LAST_MOMENT`].
 static HURRY: AtomicBool = AtomicBool::new(false);
 
-/// Ends now every program still in its grace aside
-/// ([`Grouped::end_aside`]), with its group, and waits until each has
+/// What is left of a grace once the server ends: the moment a forwarded
+/// server gets to end its own hosts as its stdin closes.
+const LAST_MOMENT: Duration = Duration::from_millis(500);
+
+/// Ends every program still in its grace aside ([`Grouped::end_aside`]),
+/// with its group, within [`LAST_MOMENT`], and waits until each has
 /// ended: the server calls it before it exits, which would stop those
 /// threads with their programs still running.
 pub(crate) fn finish_aside() {
