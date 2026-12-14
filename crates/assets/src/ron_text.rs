@@ -530,7 +530,9 @@ impl<'a> Parser<'a> {
     fn trivia(&mut self) -> Result<(), ParseError> {
         for _ in self.steps() {
             match (self.peek(), self.peek_at(1)) {
-                (Some(b), _) if b.is_ascii_whitespace() => self.advance(1),
+                _ if self.peek_char().is_some_and(is_ron_space) => {
+                    self.advance(self.peek_char().map_or(1, char::len_utf8));
+                }
                 (Some(b'/'), Some(b'/')) => {
                     for _ in self.steps() {
                         if self.peek().is_none_or(|b| b == b'\n') {
@@ -653,14 +655,14 @@ impl<'a> Parser<'a> {
     /// Past a word or a number: a value that isn't in brackets or quotes.
     fn atom(&mut self) {
         for _ in self.steps() {
-            let Some(b) = self.peek() else {
+            let Some(c) = self.peek_char() else {
                 break;
             };
-            let comment = b == b'/' && matches!(self.peek_at(1), Some(b'/' | b'*'));
-            if b.is_ascii_whitespace() || b",:()[]{}\"'".contains(&b) || comment {
+            let comment = c == '/' && matches!(self.peek_at(1), Some(b'/' | b'*'));
+            if is_ron_space(c) || ",:()[]{}\"'".contains(c) || comment {
                 break;
             }
-            self.advance(1);
+            self.advance(c.len_utf8());
         }
     }
 
@@ -846,12 +848,44 @@ impl<'a> Parser<'a> {
 /// leaves checking to `ron`, so it takes a superset of that, with no
 /// Unicode tables. After the first, an ASCII digit goes too.
 fn is_name_start(c: char) -> bool {
-    c == '_' || c.is_ascii_alphabetic() || (!c.is_ascii() && !RON_SPACE_PAST_ASCII.contains(&c))
+    c == '_' || c.is_ascii_alphabetic() || (!c.is_ascii() && !is_ron_space(c))
 }
 
-/// The characters past ASCII that `ron` reads as white space
-/// (`ron::parse::is_whitespace_char`): never part of a name.
-const RON_SPACE_PAST_ASCII: [char; 5] = ['\u{85}', '\u{200E}', '\u{200F}', '\u{2028}', '\u{2029}'];
+/// Whether `ron` reads `c` as white space: the one rule this module and its
+/// writers keep (3823). It is `ron`'s own set
+/// (`ron::parse::is_whitespace_char`, read in the pinned 0.12.3): neither
+/// ASCII's (it has U+000B) nor `char::is_whitespace`'s (it has U+200E and
+/// U+200F, and no U+00A0). The test `ron_space_is_rons` holds it to
+/// `ron`'s.
+#[must_use]
+pub(crate) const fn is_ron_space(c: char) -> bool {
+    matches!(
+        c,
+        ' ' | '\t'
+            | '\n'
+            | '\r'
+            | '\x0B'
+            | '\x0C'
+            | '\u{85}'
+            | '\u{200E}'
+            | '\u{200F}'
+            | '\u{2028}'
+            | '\u{2029}'
+    )
+}
+
+/// White space as [`is_ron_space`] reads it that keeps to a line: all
+/// but `\n`, where this module's lines end.
+#[must_use]
+pub(crate) const fn is_line_space(c: char) -> bool {
+    c != '\n' && is_ron_space(c)
+}
+
+/// `text` without the white space `ron` reads at either end.
+#[must_use]
+pub(crate) fn trim_ron_space(text: &str) -> &str {
+    text.trim_matches(is_ron_space)
+}
 
 /// Whether `b` may be in a raw identifier: `ron` takes `.`, `+` and `-`
 /// there too (`r#foo-bar`).
@@ -938,7 +972,7 @@ pub fn indent_at(text: &str, at: usize) -> String {
 /// `header` is the text the piece goes in's [`header`]: the `ron` crate
 /// reads the piece under its `#![enable(…)]` lines, as the text reads it.
 fn one_value<'a>(piece: &'a str, header: &str) -> Result<&'a str, EditError> {
-    let piece = piece.trim();
+    let piece = trim_ron_space(piece);
     let mut parser = Parser::new(piece);
     let node = parser.value().map_err(EditError::NotAValue)?;
     if node.start != 0 || node.end != piece.len() {
@@ -1012,7 +1046,7 @@ pub fn key_text(key: &str) -> String {
             .is_some_and(|c| c.is_alphanumeric() || c == '_');
         let (read, keep) = match (parser.peek(), parser.peek_at(1)) {
             (None, _) => break,
-            (Some(b), _) if b.is_ascii_whitespace() => (parser.trivia(), false),
+            _ if parser.peek_char().is_some_and(is_ron_space) => (parser.trivia(), false),
             (Some(b'/'), Some(b'/' | b'*')) => (parser.trivia(), false),
             (Some(b'"'), _) => (parser.string(), true),
             (Some(b'\''), _) => (parser.char_literal(), true),
@@ -1109,7 +1143,7 @@ fn add_last(text: &str, container: &Container, piece: &str) -> String {
             edits.push((last.value.end, ",".to_owned()));
         }
         let line_start = text[..container.close].rfind('\n').map_or(0, |i| i + 1);
-        if text[line_start..container.close].trim().is_empty() {
+        if text[line_start..container.close].chars().all(is_ron_space) {
             edits.push((line_start, format!("{indent}{piece},{eol}")));
         } else {
             let close_indent = indent_at(text, container.open);

@@ -776,3 +776,170 @@ proptest! {
         holds(&text, &root, &shape).map_err(|e| TestCaseError::fail(format!("{text}\n{e}")))?;
     }
 }
+
+/// Every character the pinned `ron` reads as white space (3823), in
+/// order.
+const RON_SPACES: [char; 11] = [
+    '\t', '\n', '\u{b}', '\u{c}', '\r', ' ', '\u{85}', '\u{200E}', '\u{200F}', '\u{2028}',
+    '\u{2029}',
+];
+
+/// What `ron` reads `text` as.
+fn ron_value(text: &str) -> ::ron::Value {
+    ::ron::from_str(text).unwrap_or_else(|e| panic!("not RON: {text:?}\n{e:?}"))
+}
+
+// The guard of 3823: `is_ron_space` is `ron`'s own set, over every `char`.
+// After a string, only white space, a comment, a comma or the bracket may
+// come; a comma or a bracket there makes the text no RON (`,,`, `]]`).
+#[test]
+fn ron_space_is_rons() {
+    let mut found = Vec::new();
+    for c in (0..=u32::from(char::MAX)).filter_map(char::from_u32) {
+        let text = format!("[\"a\"{c}, 2]");
+        let ron = ::ron::from_str::<::ron::Value>(&text).is_ok();
+        assert_eq!(ron, is_ron_space(c), "{c:?}");
+        if ron {
+            found.push(c);
+        }
+    }
+    assert_eq!(found, RON_SPACES);
+    assert!(is_line_space('\u{2028}') && !is_line_space('\n'));
+}
+
+// 3823: each character `ron` reads as white space is white space to the
+// reader and to every edit, between entries and inside a key, and each
+// edit gives what `ron` then reads.
+#[test]
+fn every_white_space_of_ron_is_read_and_kept_by_the_edits() {
+    for c in RON_SPACES {
+        let text = format!(
+            "{c}(m: {{\"a\": 1,{c}\"b\": 2}},{c}k: {{(1,{c}8): 1}}, l: [1,{c}2],{c}f: (x: 1,{c}y: 2)){c}"
+        );
+        let expect = |m: &str, k: &str, l: &str, f: &str| {
+            ron_value(&format!("(m: {{{m}}}, k: {{{k}}}, l: [{l}], f: ({f}))"))
+        };
+        let root = parse(&text).unwrap_or_else(|e| panic!("{c:?}: {e:?}"));
+        assert_eq!(root.items().len(), 4, "{c:?}");
+        assert_eq!(&text[root.at(&["f", "y"]).unwrap().span()], "2", "{c:?}");
+        let key = root.field("k").unwrap().items()[0].key().unwrap();
+        assert_eq!(key_text(&text[key]), "(1,8)", "{c:?}");
+        let same = expect(r#""a": 1, "b": 2"#, "(1, 8): 1", "1, 2", "x: 1, y: 2");
+        assert_eq!(ron_value(&text), same, "{c:?}");
+
+        let set = set_entry(&text, &["m"], "\"b\"", "3").unwrap();
+        let want = expect(r#""a": 1, "b": 3"#, "(1, 8): 1", "1, 2", "x: 1, y: 2");
+        assert_eq!(ron_value(&set), want, "{c:?}: {set:?}");
+        // The key with the white space in it names the same entry.
+        let key = format!("(1,{c}8)");
+        let set = set_entry(&text, &["k"], &key, "2").unwrap();
+        let want = expect(r#""a": 1, "b": 2"#, "(1, 8): 2", "1, 2", "x: 1, y: 2");
+        assert_eq!(ron_value(&set), want, "{c:?}: {set:?}");
+
+        let removed = remove_entry(&text, &["m"], "\"a\"").unwrap();
+        let want = expect(r#""b": 2"#, "(1, 8): 1", "1, 2", "x: 1, y: 2");
+        assert_eq!(ron_value(&removed), want, "{c:?}: {removed:?}");
+        let removed = remove_entry(&text, &["m"], "\"b\"").unwrap();
+        let want = expect(r#""a": 1"#, "(1, 8): 1", "1, 2", "x: 1, y: 2");
+        assert_eq!(ron_value(&removed), want, "{c:?}: {removed:?}");
+
+        // A value wrapped in it is the value, as one wrapped in spaces is.
+        let field = set_field(&text, &["f"], "x", &format!("{c}9{c}")).unwrap();
+        let want = expect(r#""a": 1, "b": 2"#, "(1, 8): 1", "1, 2", "x: 9, y: 2");
+        assert_eq!(ron_value(&field), want, "{c:?}: {field:?}");
+
+        let appended = append_to_list(&text, &["l"], &format!("{c}3")).unwrap();
+        let want = expect(r#""a": 1, "b": 2"#, "(1, 8): 1", "1, 2, 3", "x: 1, y: 2");
+        assert_eq!(ron_value(&appended), want, "{c:?}: {appended:?}");
+
+        let pointer = |p: &str| Pointer::parse(p).unwrap();
+        let edits = [
+            Edit::replace(pointer("/f/y"), format!("{c}5")),
+            Edit::remove(pointer("/m/a")),
+            Edit::remove(pointer("/l/0")),
+            Edit::add(pointer("/m/c"), "4"),
+        ];
+        let applied = apply(&text, &edits).unwrap_or_else(|e| panic!("{c:?}: {e:?}"));
+        let want = expect(r#""b": 2, "c": 4"#, "(1, 8): 1", "2", "x: 1, y: 5");
+        assert_eq!(ron_value(&applied.text), want, "{c:?}: {:?}", applied.text);
+        let undone = apply(&applied.text, &applied.inverse).unwrap();
+        assert_eq!(ron_value(&undone.text), same, "{c:?}: {:?}", undone.text);
+    }
+}
+
+// 3823: a value's span stops before the white space after it, so the
+// white space stays where the value is replaced.
+#[test]
+fn a_value_ends_before_rons_white_space() {
+    let out = set_field("(foo: true\u{200E}, bar: 1)", &[], "foo", "false").unwrap();
+    assert_eq!(out, "(foo: false\u{200E}, bar: 1)");
+    let out = set_field("(foo: 1)", &[], "foo", "\u{200E}2\u{200E}").unwrap();
+    assert_eq!(out, "(foo: 2)");
+}
+
+// 3823: U+00A0 is no white space to `ron`, so it is none to the edits.
+#[test]
+fn a_no_break_space_stays_refused() {
+    let text = "(a: 1,\u{A0}b: 2)";
+    assert!(::ron::from_str::<::ron::Value>(text).is_err());
+    let edits = [Edit::replace(Pointer::parse("/a").unwrap(), "3")];
+    assert!(matches!(apply(text, &edits), Err(EditError::Parse(_))));
+    assert!(matches!(
+        set_field("(foo: 1)", &[], "foo", "\u{A0}2"),
+        Err(EditError::NotAValue(_))
+    ));
+    assert!(!is_ron_space('\u{A0}'));
+}
+
+/// A struct's fields `a` to `e`, each a number, with random white space
+/// `ron` reads around each.
+fn spaced_structs() -> impl Strategy<Value = (String, Vec<u32>)> {
+    let space = prop::sample::select(RON_SPACES.to_vec());
+    (
+        prop::collection::vec(0u32..100, 1..=5),
+        prop::collection::vec(prop::collection::vec(space, 0..3), 12),
+    )
+        .prop_map(|(values, spaces)| {
+            let gap = |i: usize| spaces[i].iter().collect::<String>();
+            let mut text = format!("{}(", gap(11));
+            for (i, value) in values.iter().enumerate() {
+                let name = field_name(i);
+                let _ = write!(
+                    text,
+                    "{}{name}:{}{value}{},",
+                    gap(i),
+                    gap(i + 5),
+                    gap(10 - i)
+                );
+            }
+            text.push(')');
+            text.push_str(&gap(11));
+            (text, values)
+        })
+}
+
+/// The `i`th field's name: `a`, `b`, …
+fn field_name(i: usize) -> String {
+    char::from(b'a' + u8::try_from(i).unwrap()).to_string()
+}
+
+proptest! {
+    // 3823: random white space `ron` reads, between and around entries,
+    // is read by this reader, and an edit gives what `ron` then reads.
+    #[test]
+    fn random_ron_white_space_reads_as_ron_reads_it((text, values) in spaced_structs(), new in 100u32..200) {
+        prop_assert!(::ron::from_str::<::ron::Value>(&text).is_ok(), "{:?}", text);
+        let root = parse(&text).map_err(|e| TestCaseError::fail(format!("{text:?}\n{e:?}")))?;
+        for (i, value) in values.iter().enumerate() {
+            prop_assert_eq!(&text[root.field(&field_name(i)).unwrap().span()], value.to_string());
+        }
+        let out = set_field(&text, &[], "a", &new.to_string()).unwrap();
+        let mut want = String::from("(");
+        for (i, value) in values.iter().enumerate() {
+            let value = if i == 0 { new } else { *value };
+            let _ = write!(want, "{}: {value},", field_name(i));
+        }
+        want.push(')');
+        prop_assert_eq!(ron_value(&out), ron_value(&want));
+    }
+}

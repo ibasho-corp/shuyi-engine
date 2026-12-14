@@ -246,21 +246,31 @@ fn a_moved_features_comment_stays_where_it_was() {
         out,
         "(\n  name: \"T\",\n  legend: { '.': \"plain\" },\n  features: {\n    // The start.\n    (1, 0): Sign(\"A\"),\n  },\n)\n---\n..\n"
     );
-    // After other white space too (a tab, a form feed), the entry taken
-    // out with nothing in its place. U+0085, which `ron` reads as white
-    // space and `ron_text` doesn't, is refused, never written wrong (3823).
-    let next_line = source.replace("), // The start.", "),\u{85}// The start.");
-    assert!(matches!(
-        text_format().write_back(&next_line, &signs(&next_line, &[])),
-        Err(WriteError::Edit(_))
-    ));
-    for blank in ["\t", "\u{c}"] {
+    // After any other white space `ron` reads (a tab, a form feed, U+0085,
+    // U+200E, U+2028…), the entry taken out with nothing in its place
+    // (3823).
+    let blanks = [
+        "\t", "\u{b}", "\u{c}", "\u{85}", "\u{200E}", "\u{200F}", "\u{2028}", "\u{2029}",
+    ];
+    for blank in blanks {
         let spaced = source.replace("), // The start.", &format!("),{blank}// The start."));
         let out = text_format()
             .write_back(&spaced, &signs(&spaced, &[]))
             .unwrap();
         assert!(
             out.contains("  features: {\n    // The start.\n  },\n"),
+            "{blank:?}: {out:?}"
+        );
+        // And with it before the entry on its line: the comment is kept at
+        // the entry's indentation, the character in it.
+        let before = source.replace("    (0, 0)", &format!("    {blank}(0, 0)"));
+        let out = text_format()
+            .write_back(&before, &signs(&before, &[]))
+            .unwrap();
+        assert!(
+            out.contains(&format!(
+                "  features: {{\n    {blank}// The start.\n  }},\n"
+            )),
             "{blank:?}: {out:?}"
         );
     }
