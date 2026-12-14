@@ -215,9 +215,12 @@ folds actions onto fewer buttons to make a game fit.
 ## Before you push input work
 
 `cargo shuyi lint`, among the checks before a push (`shuyi-gates`),
-fails a key or button named in the game's code outside its tests, or in
-player text (`SH2101`). What no gate fails:
+fails a key or button named in the game's code outside its tests, and
+the common ways player text names one (`SH2101`: "press F", "[F]",
+`Shift+`, `WASD`). It is a partial check: prose such as "Space to end
+your turn" passes it. What no gate fails:
 
+- [ ] No key name in player text; `{Action}` placeholders name them.
 - [ ] Every new or changed screen declares its actions: `cargo shuyi
       check --target all` only warns on a screen that declares none, so
       read its warnings.

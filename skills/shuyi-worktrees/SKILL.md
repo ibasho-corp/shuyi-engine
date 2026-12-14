@@ -109,7 +109,11 @@ git repository, so a game not in git yet is refused (`SH1010`).
 ## Git's hooks
 
 Set git's hooks once per clone, from the game's root (`cargo shuyi
-repos` does it when it makes the repository):
+repos` does it when it makes the repository). First read what the clone
+has: `git config core.hooksPath` prints nothing, or `scripts/git-hooks`,
+when it is safe to set. A clone that names another folder (`.githooks`)
+keeps its own hooks: leave it, and tell the developer that the game's
+hooks don't run there.
 
 ```bash
 git config core.hooksPath scripts/git-hooks

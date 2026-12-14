@@ -35,17 +35,23 @@ None.
 **In:**
 - `shuyi --help`, `shuyi -h` and `shuyi help` print the usage to stdout
   and exit 0, with a project or without one, beside `--version`'s
-  handling in `main_with`.
+  handling in `main_with`, before the project lookup.
 - The class: every top-level spelling of help. `shuyi help <command>`
-  prints that command's `--help` where it has one, else the usage.
+  runs as `<command> --help`, after the project lookup, so a command
+  whose help names the game's own options (`frame-png --help`, from the
+  game tool program) shows them; a command with no `--help` of its own
+  prints the usage.
 
 **Out (do not do):**
-- `shuyi` with no argument: it stays exit 2 (no command given).
+- `shuyi` with no argument: inside a project it stays exit 2 (no
+  command given), and without a `shuyi.ron` it stays exit 3 (a setup to
+  fix).
 - Rewriting the usage text.
 
 ## Implementation steps
 
-1. Handle the help spellings in `main_with` before the project lookup.
+1. Handle the top-level help spellings in `main_with` before the
+   project lookup, and `help <command>` after it.
 2. Tests in `crates/cli/src/lib.rs`'s tests: each spelling, in a folder
    with a `shuyi.ron` and in one without, exits 0 and prints the usage.
 

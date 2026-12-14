@@ -34,7 +34,7 @@ game one part at a time.
   the game's code holds what a migration renames: that is the plan. Each
   Monday the game's `.github/workflows/engine-changes.yml` runs it and
   keeps one open issue labelled `engine-changes` with its answer, closed
-  once the pin is current.
+  once `changes` finds nothing left for the game to adopt.
 
 ## Steps
 

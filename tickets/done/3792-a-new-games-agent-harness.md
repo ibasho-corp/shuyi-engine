@@ -229,11 +229,12 @@ names the rules crate's `AGENTS.md` and `CLAUDE.md`.
 
 No guide changes: this adds no direction, module or move.
 
-Breaking: none. Behaviour: none for a game's code: only the text `shuyi
-new` writes changes (and a grid game gets `crates/rules/CLAUDE.md`).
+No break.
+
+Behaviour: shuyi-cli: `shuyi new` writes a shorter `AGENTS.md` (the checks before a push, `engine-notes.md`, the lines that ask the developer first), and a grid game gets `crates/rules/CLAUDE.md`
 
 Coordinated: 3791 (3791 owns the form of every skill description and keeps what 3792 changes in `shuyi-gates`' and `shuyi-worktrees`'; whoever lands second merges the hunks)
 Coordinated: 3795 (both edit `tools-for-agents.md`, in different paragraphs; whoever lands second keeps both)
 Coordinated: 3781 (both change `plans.golden`; whoever lands second re-blesses it)
 
-Follow-ups: 3974
+Follow-ups: 3974, 3975

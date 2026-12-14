@@ -1,0 +1,70 @@
+---
+id: "3975"
+title: A game's Linux setup leaves a `core.hooksPath` the clone already sets, as `shuyi repos` does
+type: bug
+milestone: After MVP
+model: sonnet-5 / gpt-6.1-terra
+effort: low
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3975 — Linux setup keeps a game's own hooks path
+
+## Context
+
+Found in review of 3792 (PR #949). The template's
+`templates/shuyi-default/base/scripts/setup-linux.sh` sets git's hooks
+for a game's clone: when `scripts/git-hooks` exists, `CI` is unset and
+`core.hooksPath` isn't already `scripts/git-hooks`, it runs `git config
+core.hooksPath scripts/git-hooks`. A clone whose developer set another
+folder (`.githooks`, a hook manager's) loses those hooks silently on the
+first run of the script.
+
+`cargo shuyi repos` does the same job and leaves another folder alone
+(`crates/cli/src/repos.rs`: "`core.hooksPath` names another folder:
+left as it is"). The two places that set the hooks disagree, and the
+`shuyi-worktrees` skill (3792) now tells the agent to read the setting
+first and leave another folder as it is.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- `setup-linux.sh` sets `core.hooksPath` only when it is unset, and
+  when it names another folder says so in its summary (the game's hooks
+  don't run there) and leaves it.
+- The class: every writer of `core.hooksPath` that `shuyi new` ships or
+  runs (`setup-linux.sh`, `repos`, the dev container's setup) follows
+  one rule, and a test over the template's scripts holds it.
+
+**Out (do not do):**
+- The engine's own `scripts/setup-linux.sh` (its developers' hooks are
+  the engine's rule, `AGENTS.md`).
+
+## Implementation steps
+
+1. Change the hooks block of the template's `setup-linux.sh`.
+2. A test that runs it in a scratch git repository with
+   `core.hooksPath` unset, set to `scripts/git-hooks`, and set to
+   `.githooks`, and reads the setting after each.
+
+## Acceptance criteria
+
+- [ ] A clone with another `core.hooksPath` keeps it after the script,
+      and the script says so; a test holds the three cases.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Integration: the script in a scratch repository, three settings.
+
+## Completion notes
