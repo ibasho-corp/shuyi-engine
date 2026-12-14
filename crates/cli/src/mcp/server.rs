@@ -1263,7 +1263,7 @@ impl<'a> Server<'a> {
         match reply {
             Ok(mut answered) => {
                 answered["id"] = Value::Null;
-                if away.op == Op::Start && away.waits {
+                if away.op == Op::Start && away.waits && self.lists_server_seconds() {
                     let took = self.forwarded.get(&away.workspace).and_then(|s| s.took());
                     with_server_seconds(&mut answered, took);
                 }
@@ -1297,6 +1297,20 @@ impl<'a> Server<'a> {
                 response(&Value::Null, &tool_result(&answer, png))
             }
         }
+    }
+
+    /// Whether the `start` it lists may answer `server_seconds`: its own
+    /// list's does, and one it follows from an older engine's server may
+    /// not, whose schema allows no field it doesn't name.
+    fn lists_server_seconds(&self) -> bool {
+        self.tools
+            .iter()
+            .find(|tool| tool["name"] == "start")
+            .is_none_or(|start| {
+                start["outputSchema"]
+                    .to_string()
+                    .contains("\"server_seconds\"")
+            })
     }
 
     /// Whether the server of `workspace` is still starting: it hasn't

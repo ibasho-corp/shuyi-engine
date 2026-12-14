@@ -91,6 +91,11 @@ None. Nick's OK for the engine step, 2026-12-14 (game#1513's session).
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
 - [x] `gates --fast` and the touched crates' clippy and tests pass locally.
+  One exception, twice: in the full local `cargo test -p shuyi-cli`,
+  `builds::the_workspaces_games_build_their_tools_from_its_test_build`
+  (its nested `cargo` run failed) failed; it passed run alone and with
+  the whole `it` binary (`--test it`), and CI's test jobs passed it. This
+  change doesn't touch what it tests (the example games' builds).
 
 ## Tests required
 
@@ -99,11 +104,14 @@ None. Nick's OK for the engine step, 2026-12-14 (game#1513's session).
 
 ## Completion notes
 
-What was done: as the Scope says. `Process` measures from `initialize`
-sent (as it starts) to the answer read; a task reads it at its next poll,
-so the time may run over by one poll. A forwarded server started at the
-client's roots and already built before the call came is ready when it
-comes: no `server_seconds`, since the call waited for no build.
+What was done: as the Scope says. `Process` measures from its launch to
+the moment its stdout's reader thread hears the answer to `initialize`,
+not when the server next reads it (a task's poll may come later). A
+forwarded server started at the client's roots and already built before the call came is ready when it
+comes: no `server_seconds`, since the call waited for no build. Nor when the
+tool list the server follows is an older engine's server's, whose
+`start` schema doesn't name the field (`additionalProperties: false`):
+the answer must fit the schema the client was shown.
 
 `START`'s description was tightened by about 130 bytes so the old
 protocol's `tools/list` stays under its budget with the new field's

@@ -1994,7 +1994,9 @@ first answer, its own build (`cargo run` of its `command`) included,
 which `build_seconds` doesn't count. A server already built starts in a
 second or two; minutes mean it was built, cold in a fresh worktree.
 Cargo's messages of that build aren't read (a `command` may run it
-quietly), so the server's coldness is read from the time alone.
+quietly), so the server's coldness is read from the time alone. It is
+left out when the tool list the server follows is an older engine's,
+whose `start` schema doesn't name it.
 
 The session (`start` … `stop`) is the process's on both: one client has
 a server on stdio, so no tool takes a session handle.

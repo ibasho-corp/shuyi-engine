@@ -370,3 +370,21 @@ fn a_forwarded_servers_own_tools_flag_is_left_out() {
     );
     assert_eq!(without_tools(&words(&["mcp"])), words(&["mcp"]));
 }
+
+#[test]
+fn it_times_its_start_to_when_its_answer_to_initialize_came() {
+    let (mut process, _, server) = scripted("");
+    assert_eq!(process.took(), None, "not before it answered");
+    assert!(!answers_initialize(
+        r#"{"jsonrpc":"2.0","id":3,"result":{}}"#
+    ));
+    let answer = r#"{"jsonrpc":"2.0","id":0,"result":{}}"#;
+    assert!(answers_initialize(answer));
+    // Heard by its reader 20 s after it started, read later: timed as
+    // heard, not as read.
+    process.began = Instant::now().checked_sub(Duration::from_secs(60)).unwrap();
+    *process.answered.lock().unwrap() = Some(process.began + Duration::from_secs(20));
+    server.send(answer.to_owned()).unwrap();
+    assert_eq!(process.ready(false), Some(Ok(())));
+    assert_eq!(process.took(), Some(Duration::from_secs(20)));
+}

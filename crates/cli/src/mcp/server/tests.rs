@@ -1070,7 +1070,7 @@ fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
     // A tool that isn't `start` waits as long, and says nothing of it.
     let checked = called(&mut server, "check", &json!({}));
     assert_eq!(checked["structuredContent"]["by"], "forwarded");
-    assert!(checked["structuredContent"].get("server_seconds").is_none());
+    assert_eq!(server_seconds(&checked), None, "{checked}");
     let started = called(&mut server, "start", &json!({}));
     assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
     assert_eq!(server_seconds(&started), Some(345), "rounded up: {started}");
@@ -1085,6 +1085,18 @@ fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
     ready.set(true);
     let again = called(&mut server, "start", &json!({}));
     assert_eq!(server_seconds(&again), None, "{again}");
+    // A list it follows from an older engine's server, whose `start`
+    // allows no `server_seconds`: never added, so the answer fits it.
+    assert!(server.lists_server_seconds(), "its own list's does");
+    for tool in &mut server.tools {
+        if tool["name"] == "start" {
+            tool["outputSchema"] = json!({ "type": "object", "additionalProperties": false });
+        }
+    }
+    ready.set(false);
+    let older = called(&mut server, "start", &json!({}));
+    assert_eq!(older["structuredContent"]["by"], "forwarded", "{older}");
+    assert_eq!(server_seconds(&older), None, "{older}");
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
 }
