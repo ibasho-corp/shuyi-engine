@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -98,6 +98,12 @@ pub trait Forward {
     /// [`Self::response`] reads, and forgotten once that call's response
     /// is read. None if it sent none (the default).
     fn progress(&self, _token: &str) -> Option<Step> {
+        None
+    }
+
+    /// How long it took from its start to its answer to `initialize`, its
+    /// build included, once it has answered: none before (the default).
+    fn took(&self) -> Option<Duration> {
         None
     }
 }
@@ -263,6 +269,10 @@ pub struct Process {
     copied: Option<Receiver<()>>,
     /// Whether it answered `initialize`, once known.
     state: Option<Result<(), String>>,
+    /// When it was sent `initialize`, as it started.
+    began: Instant,
+    /// How long it took to answer `initialize`, once it has.
+    took: Option<Duration>,
     /// The id of its next request.
     next: u64,
     /// The responses read while waiting for another, by id: a task's,
@@ -292,6 +302,8 @@ impl Process {
             tail,
             copied: None,
             state: None,
+            began: Instant::now(),
+            took: None,
             next: INITIALIZE + 1,
             kept: BTreeMap::new(),
             progress: BTreeMap::new(),
@@ -501,6 +513,7 @@ impl Forward for Process {
                 Err(why) => Err(why),
                 Ok(Some(answer)) if answer.get("result").is_some() => {
                     self.write(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+                    self.took = Some(self.began.elapsed());
                     Ok(())
                 }
                 Ok(Some(answer)) => Err(format!(
@@ -529,6 +542,10 @@ impl Forward for Process {
 
     fn progress(&self, token: &str) -> Option<Step> {
         self.progress.get(token).cloned()
+    }
+
+    fn took(&self) -> Option<Duration> {
+        self.took
     }
 }
 

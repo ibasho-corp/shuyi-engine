@@ -696,6 +696,7 @@ struct Workspaces {
     answers: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
+    took: Rc<Cell<Option<Duration>>>,
 }
 
 impl Workspaces {
@@ -712,6 +713,7 @@ impl Workspaces {
             answers: Rc::new(Cell::new(true)),
             dropped: Rc::default(),
             asked: Rc::default(),
+            took: Rc::default(),
         }
     }
 }
@@ -739,6 +741,7 @@ impl<'a> Forwarding<'a> for Workspaces {
             answers: Rc::clone(&self.answers),
             dropped: Rc::clone(&self.dropped),
             asked: Rc::clone(&self.asked),
+            took: Rc::clone(&self.took),
             sent: None,
         })
     }
@@ -755,6 +758,7 @@ struct Forwarded {
     answers: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
+    took: Rc<Cell<Option<Duration>>>,
     sent: Option<(u64, Value)>,
 }
 
@@ -839,6 +843,10 @@ impl Forward for Forwarded {
         let (sent, result) = self.sent.take()?;
         assert_eq!(sent, id);
         Some(Ok(json!({ "jsonrpc": "2.0", "id": id, "result": result })))
+    }
+
+    fn took(&self) -> Option<Duration> {
+        self.took.get()
     }
 }
 
@@ -1031,6 +1039,54 @@ fn runs_there_are_counted_here(server: &mut Server<'_>, asked: &Asked, started: 
         );
     }
     assert_eq!(asked.called.borrow().len(), before, "not sent");
+}
+
+/// The `server_seconds` of a `start`'s tool result, if it has one, and
+/// that its text says the same as its answer.
+fn server_seconds(result: &Value) -> Option<u64> {
+    let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text, result["structuredContent"], "{result}");
+    result["structuredContent"]["result"]
+        .get("server_seconds")
+        .map(|seconds| seconds.as_u64().unwrap())
+}
+
+#[test]
+fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
+    let own = scratch("fw-took-own", GAME);
+    let theirs = scratch(
+        "fw-took-theirs",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    // Still building: 5m 44.2s from its launch to its first answer.
+    workspaces.ready.set(false);
+    workspaces
+        .took
+        .set(Some(Duration::from_millis(5 * 60_000 + 44_200)));
+    let ready = Rc::clone(&workspaces.ready);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // A tool that isn't `start` waits as long, and says nothing of it.
+    let checked = called(&mut server, "check", &json!({}));
+    assert_eq!(checked["structuredContent"]["by"], "forwarded");
+    assert!(checked["structuredContent"].get("server_seconds").is_none());
+    let started = called(&mut server, "start", &json!({}));
+    assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
+    assert_eq!(server_seconds(&started), Some(345), "rounded up: {started}");
+    // A failed one has no result to carry it.
+    let failed = called(&mut server, "start", &json!({ "start": "fail" }));
+    assert_eq!(
+        failed["structuredContent"]["result"],
+        Value::Null,
+        "{failed}"
+    );
+    // Once it is running, a `start` there waits for no build.
+    ready.set(true);
+    let again = called(&mut server, "start", &json!({}));
+    assert_eq!(server_seconds(&again), None, "{again}");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
 }
 
 #[test]

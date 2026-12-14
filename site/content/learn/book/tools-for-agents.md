@@ -222,7 +222,9 @@ call's outcome is unknown, and `check` or the files say what is. While a task wo
 says what it is doing and for how long (`building: 212 units done, 3m10s`, `tries 120/500`), and a
 call with a `progressToken` hears each step as it comes, with or without tasks. A fresh worktree's
 first `start` builds from cold, for minutes; later ones rebuild what changed, in seconds, and the
-answer's `build_seconds` and `cold_build` say which it was. `playtest` and `autobalance` take `time`,
+answer's `build_seconds` and `cold_build` say which it was. A `start` passed on to another
+worktree's server that was still starting says how long that server took, its own build included,
+in `server_seconds`. `playtest` and `autobalance` take `time`,
 a limit in seconds, and report their wall time and seconds per try beside their results.
 
 The server keeps one game running headless between calls, a **session**, so an agent can press a key,

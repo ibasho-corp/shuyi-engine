@@ -560,6 +560,34 @@ fn a_forwarded_long_tool_works_while_its_server_builds_then_completes() {
 }
 
 #[test]
+fn a_forwarded_start_task_that_waited_for_its_server_says_how_long_it_took() {
+    let own = scratch("tasks-away-took-own", GAME);
+    let theirs = scratch("tasks-away-took-theirs", THEIRS);
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.ready.set(false);
+    workspaces.took.set(Some(Duration::from_secs(240)));
+    let ready = Rc::clone(&workspaces.ready);
+    let (mut server, project) = forwards(&own, &theirs, &Gate::open(), workspaces);
+    tasked_call(&mut server, "start", &project);
+    assert_eq!(got(&mut server, "shuyi-1")["status"], "working");
+    ready.set(true);
+    let completed = got(&mut server, "shuyi-1");
+    assert_eq!(completed["status"], "completed", "{completed}");
+    assert_eq!(
+        server_seconds(&completed["result"]),
+        Some(240),
+        "{completed}"
+    );
+    // The next one finds it running.
+    tasked_call(&mut server, "start", &project);
+    let completed = got(&mut server, "shuyi-2");
+    assert_eq!(completed["status"], "completed", "{completed}");
+    assert_eq!(server_seconds(&completed["result"]), None, "{completed}");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
 fn a_forwarded_start_that_completes_makes_the_session_that_servers() {
     let own = scratch("tasks-away-start-own", GAME);
     let theirs = scratch("tasks-away-start-theirs", THEIRS);

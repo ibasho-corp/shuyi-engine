@@ -53,7 +53,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -277,6 +277,10 @@ struct Away {
     /// server's own workspace: this server's own answer and picture, which
     /// it answers if that one doesn't start.
     fallback: Option<(Value, Option<String>)>,
+    /// Whether its server was still starting (building) when the call
+    /// came: a `start`'s answer then says how long that took
+    /// (`server_seconds`).
+    waits: bool,
 }
 
 impl Away {
@@ -298,6 +302,7 @@ impl Away {
             id: None,
             instance: None,
             fallback: None,
+            waits: false,
         }
     }
 }
@@ -377,6 +382,29 @@ fn poll_away(
         Ok(None) if may_wait => Some(server.request("tools/call", &away.params)),
         Ok(None) => None,
         Err(why) => Some(Err(why)),
+    }
+}
+
+/// `answered`, another workspace's server's response to a `start` that
+/// waited for that server to start, with `server_seconds` in its answer's
+/// result: how long that server `took` to start, its build included, in
+/// whole seconds rounded up. Its text is made again from the answer. An
+/// answer with no result (the start failed) is left as it is.
+fn with_server_seconds(answered: &mut Value, took: Option<Duration>) {
+    let Some(took) = took else {
+        return;
+    };
+    let Some(answer) = answered.pointer_mut("/result/structuredContent") else {
+        return;
+    };
+    let Some(result) = answer["result"].as_object_mut() else {
+        return;
+    };
+    let seconds = u32::try_from(took.as_millis().div_ceil(1000)).unwrap_or(u32::MAX);
+    result.insert("server_seconds".to_owned(), json!(seconds));
+    let text = serde_json::to_string_pretty(answer).unwrap_or_default();
+    if let Some(content) = answered.pointer_mut("/result/content/0/text") {
+        *content = json!(text);
     }
 }
 
@@ -1117,6 +1145,7 @@ impl<'a> Server<'a> {
             workspace = self.forward_to(root)?;
         }
         let mut away = Away::new(workspace, op, arguments);
+        away.waits = self.starting(&away.workspace);
         let servers = (&mut self.forwarded, &self.instances);
         Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1176,6 +1205,7 @@ impl<'a> Server<'a> {
             return ended_as(response(&Value::Null, &tool_result(&answer, png)));
         };
         let mut away = Away::new(workspace, op, &arguments);
+        away.waits = self.starting(&away.workspace);
         away.fallback = Some((answer, png));
         match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1233,6 +1263,10 @@ impl<'a> Server<'a> {
         match reply {
             Ok(mut answered) => {
                 answered["id"] = Value::Null;
+                if away.op == Op::Start && away.waits {
+                    let took = self.forwarded.get(&away.workspace).and_then(|s| s.took());
+                    with_server_seconds(&mut answered, took);
+                }
                 if away.fallback.is_some() && self.follow.is_none() && self.listing.is_none() {
                     self.follow = Some(away.workspace.clone());
                 }
@@ -1263,6 +1297,14 @@ impl<'a> Server<'a> {
                 response(&Value::Null, &tool_result(&answer, png))
             }
         }
+    }
+
+    /// Whether the server of `workspace` is still starting: it hasn't
+    /// answered `initialize` yet, so a call to it waits for its build.
+    fn starting(&mut self, workspace: &Path) -> bool {
+        self.forwarded
+            .get_mut(workspace)
+            .is_some_and(|server| server.ready(false).is_none())
     }
 
     /// The workspace of the project root `root`, looked up once.
@@ -1408,8 +1450,10 @@ impl<'a> Server<'a> {
         let Some(workspace) = self.restart_to(op, root, &answer) else {
             return response(id, &tool_result(&answer, png));
         };
+        let waits = self.starting(&workspace);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
         let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
         away.fallback = Some((answer, png));
         let mut answered = self.away_ended(away, reply);
         answered["id"] = id.clone();
@@ -1463,8 +1507,11 @@ impl<'a> Server<'a> {
                 None => return error(id, INTERNAL_ERROR, NOT_RUNNING),
             }
         }
+        let waits = self.starting(&workspace);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
-        let mut answered = self.away_ended(Away::new(workspace, op, arguments), reply);
+        let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
+        let mut answered = self.away_ended(away, reply);
         answered["id"] = id.clone();
         answered
     }

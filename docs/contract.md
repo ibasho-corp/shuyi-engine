@@ -1987,7 +1987,14 @@ server that answers it, and `starting the project's own server` while
 that one builds. `start`'s answer has `build_seconds` (whole seconds,
 rounded up) and `cold_build` (it compiled crates that aren't the game's
 own, as a fresh worktree's first build does, for minutes; later builds
-redo what changed, in seconds), left out when nothing was built.
+redo what changed, in seconds), left out when nothing was built. A
+forwarded `start` that came while its server was still starting has
+`server_seconds` too: how long that server took from its launch to its
+first answer, its own build (`cargo run` of its `command`) included,
+which `build_seconds` doesn't count. A server already built starts in a
+second or two; minutes mean it was built, cold in a fresh worktree.
+Cargo's messages of that build aren't read (a `command` may run it
+quietly), so the server's coldness is read from the time alone.
 
 The session (`start` … `stop`) is the process's on both: one client has
 a server on stdio, so no tool takes a session handle.
