@@ -146,6 +146,12 @@ pub const DEBUG_FILE: Code = Code("SH3020");
 /// `stale-base`: `patch` was given the hash of a file that has changed
 /// since: nothing was written.
 pub const STALE_BASE: Code = Code("SH3021");
+/// `past-the-feed`: `changes` was given a commit of `main` newer than the
+/// change feed's newest: nothing past the feed's end is known yet.
+pub const PAST_THE_FEED: Code = Code("SH3022");
+/// `unplaced`: `changes` was given a commit in no entry of the feed, and
+/// GitHub couldn't say whether it is newer or older than the feed.
+pub const UNPLACED: Code = Code("SH3023");
 
 /// A code's class: what kind of fix it asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -709,6 +715,24 @@ pub static TABLE: &[Entry] = &[
         "The file changed since its hash was read",
         "read the file again (an empty `patch` answers its hash), redo the edit on what it holds \
          now, and send it with the new hash as `base`"
+    ),
+    row!(
+        PAST_THE_FEED,
+        "past-the-feed",
+        Operation,
+        "SH3022",
+        "The engine's commit is past the change feed",
+        "wait for the engine's site to publish entries past the feed's newest commit: nothing \
+         past it is known yet, so there is no list to give"
+    ),
+    row!(
+        UNPLACED,
+        "unplaced",
+        Operation,
+        "SH3023",
+        "The engine's commit can't be placed against the change feed",
+        "check the sha (or give all 40 digits of it) if GitHub has no such commit; otherwise \
+         run it again with the network, with `GITHUB_TOKEN` set after a rate limit"
     ),
 ];
 
