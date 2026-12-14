@@ -158,6 +158,9 @@ struct ByValue<K> {
     /// value of the same content has it, to compare two values by what an
     /// edit sets.
     derived: fn(&mut K),
+    /// Whether two values are equal (`PartialEq`: a map's entries in any
+    /// order, an enum's variant by its name).
+    eq: fn(&K, &K) -> bool,
 }
 
 /// Kind `K`, its summary, its writer in our text format if it has one,
@@ -228,16 +231,19 @@ impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
 
     fn same_value(&self, a: &str, b: &str) -> Option<bool> {
         let by_value = self.by_value.as_ref()?;
-        Some(content(by_value, a).is_some_and(|a| Some(a) == content(by_value, b)))
+        Some(match (content(by_value, a), content(by_value, b)) {
+            (Some(a), Some(b)) => (by_value.eq)(&a, &b),
+            _ => false,
+        })
     }
 }
 
 /// `K` read from RON `text` with what the text decides set as its content
-/// gives it, printed again.
-fn content<K>(by_value: &ByValue<K>, text: &str) -> Option<String> {
+/// gives it.
+fn content<K>(by_value: &ByValue<K>, text: &str) -> Option<K> {
     let mut value = (by_value.read)(text).ok()?;
     (by_value.derived)(&mut value);
-    (by_value.print)(&value).ok()
+    Some(value)
 }
 
 /// Whether the RON texts `a` and `b` read as the same value.
@@ -616,7 +622,7 @@ impl Importers {
         write_back: impl Fn(&str, &str, &K) -> Result<String, String> + Send + Sync + 'static,
     ) -> Self
     where
-        K: AssetKind + Debug + Serialize + DeserializeOwned,
+        K: AssetKind + Debug + PartialEq + Serialize + DeserializeOwned,
     {
         self.written_back_with(summary, write_back, |_| {})
     }
@@ -632,7 +638,7 @@ impl Importers {
         derived: fn(&mut K),
     ) -> Self
     where
-        K: AssetKind + Debug + Serialize + DeserializeOwned,
+        K: AssetKind + Debug + PartialEq + Serialize + DeserializeOwned,
     {
         self.kinds.push(Box::new(KindOf::<K> {
             summary,
@@ -642,6 +648,7 @@ impl Importers {
                 read: read_ron::<K>,
                 write_back: Box::new(write_back),
                 derived,
+                eq: K::eq,
             }),
         }));
         self

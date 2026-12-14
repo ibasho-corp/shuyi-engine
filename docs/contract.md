@@ -764,8 +764,11 @@ the pointers' shape (with no ops, the value as it is). A dialogue's
 `file`, `story`, `var_lines` and each scene's `file`, `line` and `lines`
 follow from its text: an edit of them alone is refused, and with a
 scene's content they are read from the text written. A dialogue's scenes
-keep their order: a scene renamed keeps its lines and comments, its
-`@scene` line naming the new id; a new scene is written after the scene
+keep their order: a scene of a new id in the place of a scene gone
+(the scene after the last one kept) is taken as that scene renamed, as
+the patch's ops aren't read, only the value they give: it keeps its
+lines and comments, its `@scene` line naming the new id, so a scene
+replaced by another there keeps the comments of the one it replaced; a new scene is written after the scene
 before it; a scene moved is refused. A scene removed goes with the
 comments inside it, as a RON value removed does; its undo puts the scene
 back without them. The undo of a value edited gives a file that reads

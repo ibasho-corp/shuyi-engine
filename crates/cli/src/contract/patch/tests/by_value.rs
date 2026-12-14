@@ -428,3 +428,36 @@ fn an_edit_whose_undo_wouldnt_apply_to_what_is_written_is_refused() {
     assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// A kind of a game's whose map of names any order holds.
+#[derive(Debug, PartialEq, Serialize, Deserialize)]
+struct Table {
+    names: std::collections::HashMap<String, u32>,
+}
+
+impl shuyi_assets::format::AssetKind for Table {
+    const NAME: &str = "table";
+}
+
+#[test]
+fn two_values_are_the_same_by_their_content_in_any_order_and_variant() {
+    let tables = Importers::new(shuyi_assets::format::Formats::new())
+        .kind_written_back::<Table>(|_| String::new(), |_, source, _| Ok(source.to_owned()));
+    let same = |a: &str, b: &str| tables.same_value("table", a, b);
+    assert!(same(r#"(names:{"a":1,"b":2})"#, r#"(names:{"b":2,"a":1})"#));
+    assert!(!same(
+        r#"(names:{"a":1,"b":2})"#,
+        r#"(names:{"a":1,"b":3})"#
+    ));
+    // A map's features are told apart by their variant's name.
+    let maps = importers();
+    let feature = |thing: &str| {
+        format!(
+            "(name:\"Cellar\",tiles:(width:1,height:1,cells:[(0)]),features:{{(x:0,y:0):{thing}}},\
+             legend:(names:{{'.':\"floor\"}},terrains:{{'.':(0)}}),look:(\"outdoor\",\"noon\",{{}}))"
+        )
+    };
+    assert!(maps.same_value("map", &feature("Chest"), &feature("Chest")));
+    assert!(!maps.same_value("map", &feature("Chest"), &feature("Sign(\"x\")")));
+    assert!(!maps.same_value("map", &feature("Chest"), &feature("Gone")));
+}
