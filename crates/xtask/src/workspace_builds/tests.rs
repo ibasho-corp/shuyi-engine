@@ -146,6 +146,49 @@ fn the_flag_in_a_comment_or_inside_a_longer_string_passes() {
     );
 }
 
+#[test]
+fn a_brace_in_a_character_ends_no_test_module() {
+    let text = "#[cfg(test)]\nmod checks {\n    const CLOSE: char = '}';\n    \
+                fn helper<'a>(_: &'a str) {}\n    #[test]\n    fn builds() {\n        \
+                let _ = [\"--workspace\"];\n    }\n}\n";
+    let found = errors("crates/cli/src/lib.rs", text);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(
+        found[0].starts_with("crates/cli/src/lib.rs:7: "),
+        "{found:#?}"
+    );
+}
+
+#[test]
+fn a_file_module_declared_inside_an_inline_test_module_is_read() {
+    let lib = "#[cfg(test)]\nmod checks {\n    mod nested;\n}\n";
+    let nested = "fn builds() {\n    let _ = [\"--workspace\"];\n}\n";
+    let files = [
+        ("crates/a/src/lib.rs", lib),
+        ("crates/a/src/checks/nested.rs", nested),
+    ]
+    .map(|(path, text)| (path.to_owned(), text.to_owned()));
+    let found = check(&files);
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(
+        found[0].starts_with("crates/a/src/checks/nested.rs:2: "),
+        "{found:#?}"
+    );
+}
+
+#[test]
+fn a_root_bound_again_to_a_package_folder_is_no_root() {
+    let text = test_file(
+        r#"    let root = workspace();
+    let root = root.join("crates/cli");
+    let output = Command::new("cargo").arg("test").current_dir(&root).output();"#,
+    );
+    assert_eq!(
+        errors("crates/cli/tests/it/builds.rs", &text),
+        Vec::<String>::new()
+    );
+}
+
 /// A `ci.yml` whose test step has `env`.
 fn ci(env: &str) -> String {
     format!(

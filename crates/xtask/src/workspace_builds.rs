@@ -63,6 +63,9 @@ pub fn run(root: &Path) -> Vec<String> {
         }
         match std::fs::read_to_string(root.join(path)) {
             Ok(text) => files.push((path.to_owned(), text)),
+            // Listed but deleted, as CI's sound give-up job leaves its
+            // files: nothing to scan.
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => errors.push(format!("{path}: {e}")),
         }
     }
@@ -175,7 +178,14 @@ fn lex(text: &str) -> Source {
             blank(&mut masked, i + 1, end);
             i = end + 1;
         } else if bytes[i] == b'\'' {
-            i = char_literal(text, i).unwrap_or(i + 1);
+            // A character's brace is no delimiter; a lifetime stays code.
+            match char_literal(text, i) {
+                Some(end) => {
+                    blank(&mut masked, i + 1, end - 1);
+                    i = end;
+                }
+                None => i += 1,
+            }
         } else {
             i += 1;
         }
@@ -290,6 +300,15 @@ fn test_regions(masked: &[u8]) -> (Vec<(usize, usize)>, Vec<String>) {
         } else {
             let close = closing(masked, stop);
             regions.push((start, close));
+            // An inline test module's own `mod child;` files, in its folder.
+            let words: Vec<&str> = text[start..stop].split_whitespace().collect();
+            if let Some(at) = words.iter().position(|w| *w == "mod")
+                && let Some(name) = words.get(at + 1)
+            {
+                for child in declared_modules(&masked[stop + 1..close]) {
+                    modules.push(format!("{name}/{child}"));
+                }
+            }
             from = from.max(close);
         }
     }
@@ -487,8 +506,11 @@ fn root_names(source: &Source, start: usize, end: usize) -> BTreeSet<String> {
             continue;
         }
         let (_, stop) = statement(&source.masked, eq + 1);
+        // A name bound again to something else is no longer the root.
         if is_root(&code[eq + 1..stop.min(code.len())], &roots) {
             roots.insert(name.to_owned());
+        } else {
+            roots.remove(name);
         }
     }
     roots
