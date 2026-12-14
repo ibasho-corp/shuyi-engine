@@ -570,7 +570,7 @@ fn a_private_file_stays_private_and_a_link_is_refused() {
 }
 
 #[test]
-fn deep_nesting_is_refused_before_it_is_parsed_and_raw_names_are_ron() {
+fn deep_nesting_is_refused_without_aborting_and_raw_names_are_ron() {
     let dir = scratch("deep");
     let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));
     fs::write(dir.join("deep.ron"), &deep).unwrap();

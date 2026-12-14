@@ -6,7 +6,11 @@
 //! container, struct name, field name and item starts and ends. It skips
 //! spaces, `//` and nested `/* */` comments, strings, raw strings, byte
 //! strings and characters, and a `#![enable(…)]` line before the value.
-//! It never rewrites the text: the tree holds byte offsets into it.
+//! It never rewrites the text: the tree holds byte offsets into it. It
+//! reads as deep as the `ron` crate does, and no deeper: past `ron`'s
+//! nesting limit (64 lists inside each other, 128 `Some`s, as its
+//! `recursion_limit` counts) it answers `nested deeper than RON reads`, so no text
+//! runs it out of stack, an edit's value included.
 //!
 //! Two edits on it, keyed by a path of field names from the root
 //! (`&["levels"]`, `&["crops", "wheat"]`, `&[]` for the root itself):
@@ -479,11 +483,21 @@ impl fmt::Display for EditError {
 
 impl core::error::Error for EditError {}
 
+/// How deep the `ron` crate reads (`ron::Options::recursion_limit`'s
+/// default in the pinned 0.12.3): the guards it may hold at once while it
+/// reads a value. [`Parser::value`] counts them as `ron` does, and stops
+/// where `ron` would, so a text nested past it is refused, not read until
+/// the stack runs out (3818).
+const RON_DEPTH: usize = 128;
+
 /// The reader of a RON text.
 struct Parser<'a> {
     text: &'a str,
     bytes: &'a [u8],
     at: usize,
+    /// The guards `ron` would hold at this point of the text: see
+    /// [`Parser::nested`].
+    guards: usize,
 }
 
 impl<'a> Parser<'a> {
@@ -492,7 +506,25 @@ impl<'a> Parser<'a> {
             text,
             bytes: text.as_bytes(),
             at: 0,
+            guards: 0,
         }
+    }
+
+    /// `guards` held from here on, or the error at `at` when that is more
+    /// than `ron` holds. `ron` takes one for a container (a list, a map, a
+    /// tuple, a struct, `A(…)`; not `()`, which is a unit) and one more for
+    /// each item, key and field name in it: an item of a list at depth `g`
+    /// is read at `g + 2`. `Some(v)` takes one, and reads `v` at `g + 1`.
+    /// So `ron` reads 64 lists inside each other, and 128 `Some`s.
+    fn nested(&self, guards: usize, at: usize) -> Result<usize, ParseError> {
+        if guards > RON_DEPTH {
+            return Err(ParseError::new(
+                self.text,
+                at,
+                "nested deeper than RON reads".to_owned(),
+            ));
+        }
+        Ok(guards)
     }
 
     /// Past `n` more bytes. Every move forward goes through here.
@@ -754,6 +786,17 @@ impl<'a> Parser<'a> {
         start: usize,
     ) -> Result<Node, ParseError> {
         let open = self.at;
+        // The guards `ron` holds in it (`Parser::nested`): none for `()`,
+        // one for `Some(…)`'s value, two for any other's items.
+        let outer = self.guards;
+        let unit = name.is_none() && delim == Delim::Paren && self.peek_at(1) == Some(b')');
+        let some = delim == Delim::Paren && name.is_some_and(|(s, e)| &self.text[s..e] == "Some");
+        let own = if unit {
+            outer
+        } else {
+            self.nested(outer + 1, open)?
+        };
+        let inner = if some { own } else { own + 1 };
         self.advance(1);
         let close_byte = delim.close();
         let mut items = Vec::new();
@@ -771,6 +814,7 @@ impl<'a> Parser<'a> {
                 Some(_) => {}
             }
             let item_start = self.at;
+            self.guards = self.nested(inner, item_start)?;
             let key = match delim {
                 Delim::Brace => {
                     let key = self.value()?;
@@ -824,6 +868,7 @@ impl<'a> Parser<'a> {
         if !closed {
             return self.fail("a bracket never closed");
         }
+        self.guards = outer;
         let close = self.at;
         self.advance(1);
         Ok(Node {
