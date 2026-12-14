@@ -320,7 +320,7 @@ other `{{`:
 | `{{id}}` | Its reverse-DNS id, `--id` (`com.example.<crate name>` without), as `shuyi.ron`'s `app` and `app_info.rs` hold it |
 | `"{{engine.<crate>}}"` | With its quotes: the dependency on that engine crate (`shuyi`, `core`, `assets`, `ui`, `platform`, `app`, `cli`), a TOML inline table: the engine's repository at `main` or a commit, or a checkout |
 | `{{engine_ref}}` | The engine's commit the game builds with, as a workflow's `uses: ibasho-corp/shuyi-engine/…@` names it: the 40-digit `--engine-rev`, else `main` |
-| `{{engine.docs}}` | A Markdown list of the engine's rules and docs for the game's agent. At `main`: `AGENTS.md` and the site's `llms.txt` and `llms-full.txt`. At a commit: `AGENTS.md` and the book's Markdown at that commit. In a checkout: the same two, as paths |
+| `{{engine.docs}}` | A Markdown list of the engine's docs for the game's agent, never its own `AGENTS.md` or `tickets/`, which are for working on the engine (3791). At `main`: the site's `llms.txt` and `llms-full.txt`. At a commit: the book's Markdown and the guides at that commit. In a checkout: the same two, as paths |
 | `{{private_url}}` | The game's private repository, `--private-url` (`https://github.com/<owner>/<repo>.git`). Only a game with private files has one: `new` needs the flag when `private-files` is `yes` and refuses it otherwise, and a file that holds the placeholder fails without it |
 | `{{answer.<question>}}` | That question's answers, joined by `,` |
 

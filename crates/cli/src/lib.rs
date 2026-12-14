@@ -705,8 +705,10 @@ fn check_skills(cwd: &Path, args: &[String], command: &str) -> u8 {
     };
     // The engine's own pack, checked from the engine's root: a
     // description's form fails there, and only warns in a game's pack.
-    against.engine_pack = Path::new(&dir) == Path::new(skills::PACK)
-        && cwd.join("crates/cli/src/skills.rs").is_file();
+    // Compared resolved, so `./skills` or its absolute path count too.
+    let resolved = |path: &Path| std::fs::canonicalize(path).ok();
+    against.engine_pack = cwd.join("crates/cli/src/skills.rs").is_file()
+        && resolved(&folder).is_some_and(|f| Some(f) == resolved(&cwd.join(skills::PACK)));
     let pack = match skills::Pack::read(&folder) {
         Ok(pack) => pack,
         Err(e) => {

@@ -165,6 +165,8 @@ Deviations:
   folder `skills` from a root holding `crates/cli/src/skills.rs`), not by
   a new flag, so no game's command line changes.
 
+Gates: locally `cargo xtask gates --fast`, clippy and the tests of `shuyi-cli`, as the `run-gates` skill says (ADR-0166); the full list is CI's on this PR. One local test, `builds::the_workspaces_games_build_their_tools_from_its_test_build`, ran out of memory building the whole workspace on a machine shared by several sessions; CI runs it.
+
 Guard: `a_description_opens_with_when_and_is_short_in_the_engines_pack_and_warns_in_a_games` and `check_skills_fails_a_descriptions_form_in_the_engines_pack_and_warns_in_a_games` (the form, both modes); `the_skill_pack_passes_check_skills` runs the pack in the engine's mode; `engine_docs_name_no_file_internal_to_the_engine` and `no_file_a_new_game_gets_sends_its_agent_into_the_engines_own_rules` (every file `new` writes, for each kind of engine); `every_example_of_the_engine_is_named_by_a_skill` (a capability shipped as an example that the pack doesn't name)
 
 Follow-ups: none

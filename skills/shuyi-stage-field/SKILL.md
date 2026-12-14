@@ -96,11 +96,14 @@ parts come:
    read `dt`: `input.dt()` is how long a frame took, which differs from
    machine to machine. Only a skin reads it, to show motion between
    steps.
-3. **Count in fixed point.** A position is an `FxVec2` and a speed an
-   `FxVec2` per step (`FxVec2::from_px(2, 0)` is two pixels a step), added
+3. **Count in whole tiles, or in fixed point.** On a grid, a thing
+   stands on a tile: its position is a `Pos` and it moves by a `Dir`, a
+   tile at a time when its timer fires, as Snake's body and food do.
+   Off the grid, a position is an `FxVec2` and a speed an `FxVec2` per
+   step (`FxVec2::from_px(2, 0)` is two pixels a step), added
    each step; slow one with `scale_toward_zero`, never `*`, so a speed
    going left stops as one going right does. A box is an `FxRect`, and a
-   skin draws a thing at `pos.floor_px()`. Time a rule with
+   skin draws a thing at `pos.floor_px()`. Either way, time a rule with
    `shuyi_core::timer`'s `Countdown` and `Every` in the state, advanced by
    one in each step of `FrameInput::ticks()`: a cooldown of 30 steps is
    half a second.

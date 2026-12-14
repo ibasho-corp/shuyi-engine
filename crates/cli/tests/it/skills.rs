@@ -170,12 +170,16 @@ fn check_skills_fails_a_descriptions_form_in_the_engines_pack_and_warns_in_a_gam
     // The engine's own pack, from its root: the same fails.
     fs::create_dir_all(dir.join("crates/cli/src")).unwrap();
     fs::write(dir.join("crates/cli/src/skills.rs"), "").unwrap();
-    let (code, out, err) = check_skills(&dir, &["skills"]);
-    assert_eq!(code, Some(1), "{out}{err}");
-    assert!(
-        err.starts_with("skills/shuyi-x/SKILL.md:1: description: open with `Use when"),
-        "{err}"
-    );
+    // However the folder is written.
+    let absolute = dir.join("skills").to_string_lossy().into_owned();
+    for folder in ["skills", "./skills", "skills/", absolute.as_str()] {
+        let (code, out, err) = check_skills(&dir, &[folder]);
+        assert_eq!(code, Some(1), "{folder}: {out}{err}");
+        assert!(
+            err.contains("/shuyi-x/SKILL.md:1: description: open with `Use when"),
+            "{folder}: {err}"
+        );
+    }
     fs::remove_dir_all(&dir).unwrap();
 }
 
