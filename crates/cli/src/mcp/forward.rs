@@ -28,7 +28,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::child::{Grouped, keep_tail, spawn_grouped};
+use super::child::{Grouped, STOPPING, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
 use crate::progress::Step;
 use crate::project::Project;
@@ -390,7 +390,7 @@ impl Process {
         let status = self
             .child
             .as_mut()
-            .and_then(|child| child.end_after(copied, Duration::from_secs(1)))
+            .and_then(|child| child.end_after(copied, STOPPING))
             .and_then(|status| status.code());
         // Its stderr closes as it ends: let the copy catch up, briefly.
         if let Some(copied) = &self.copied {

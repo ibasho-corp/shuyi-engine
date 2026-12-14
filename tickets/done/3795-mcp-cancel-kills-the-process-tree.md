@@ -155,7 +155,9 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   group is still signalled after
   (`a_grace_keeps_the_exit_code_and_still_ends_the_group`).
   `Program::stopped` and `Process::stopped` end the child that way after
-  a second (they waited for it before): a host that stopped answering is
+  up to 10 s (`STOPPING`; they waited for it before, and a second was too
+  short for a coverage build's profile, merged at exit under a lock: CI's
+  `coverage` found a profile cut in half): a host that stopped answering is
   ended with what it started.
 - `Program::start` (new, out of `Cargo::launch`, so a test launches a
   `sh` host through the same path) and `Process::start` spawn through

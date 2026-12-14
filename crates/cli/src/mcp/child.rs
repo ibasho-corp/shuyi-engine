@@ -35,6 +35,12 @@ const MESSAGE_FORMAT: &str = "--message-format=json-render-diagnostics";
 /// How much of the program's last output an error keeps, in bytes.
 const TAIL: usize = 6000;
 
+/// How long a program that stopped answering has to end by itself before
+/// it is ended: long enough for its last writes at exit (a coverage
+/// build's profile, merged under a lock other processes hold), which a
+/// kill would cut in half.
+pub(super) const STOPPING: Duration = Duration::from_secs(10);
+
 /// Launches the game's tool program with cargo (`$CARGO`, or `cargo`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Cargo;
@@ -345,7 +351,7 @@ impl Program {
         // what it started.
         let status = self
             .child
-            .end_after(Some(&self.copied), Duration::from_secs(1))
+            .end_after(Some(&self.copied), STOPPING)
             .and_then(|status| status.code());
         // Its stderr closes as it ends: let the copy catch up, briefly.
         let _ = self.copied.recv_timeout(Duration::from_secs(1));
