@@ -138,15 +138,12 @@ fn without_code_spans(text: &str) -> String {
                 && chars[j..].iter().take_while(|&&c| c == '`').count() == run
                 && (j == 0 || chars[j - 1] != '`')
         });
-        match close {
-            Some(j) => {
-                out.push(' ');
-                i = j + run;
-            }
-            None => {
-                out.extend(&chars[i..i + run]);
-                i += run;
-            }
+        if let Some(j) = close {
+            out.push(' ');
+            i = j + run;
+        } else {
+            out.extend(&chars[i..i + run]);
+            i += run;
         }
     }
     out
@@ -163,7 +160,9 @@ fn plain(text: &str) -> String {
         rest = after.find(')').map_or(after, |end| &after[end + 1..]);
     }
     out.push_str(rest);
-    out.chars().filter(|c| !matches!(c, '`' | '*' | '[' | ']')).collect()
+    out.chars()
+        .filter(|c| !matches!(c, '`' | '*' | '[' | ']'))
+        .collect()
 }
 
 /// One word of a line: its text without the punctuation around it, and
@@ -173,6 +172,8 @@ struct Word<'a> {
     text: &'a str,
     stops: bool,
     comma: bool,
+    /// It opens a parenthesis: `(3459:` is an aside, not the verb's object.
+    aside: bool,
 }
 
 /// The words of `text`.
@@ -186,7 +187,13 @@ fn words(text: &str) -> Vec<Word<'_>> {
             let end = raw.trim_end_matches([')', ']', '"', '\'']);
             let stops = end.ends_with([',', '.', ';', ':']);
             let comma = end.ends_with(',');
-            (!text.is_empty()).then_some(Word { text, stops, comma })
+            let aside = raw.starts_with('(');
+            (!text.is_empty()).then_some(Word {
+                text,
+                stops,
+                comma,
+                aside,
+            })
         })
         .collect()
 }
@@ -199,6 +206,11 @@ fn is_number(word: &str) -> bool {
 /// The four digits of a ticket number, `None` for any other word.
 fn ticket_number(word: &str) -> Option<&str> {
     (word.len() == 4 && is_number(word)).then_some(word)
+}
+
+/// A range's first part (`3744` of `3744–3750`), or the word.
+fn lead_of(word: &str) -> &str {
+    word.split(['–', '-']).next().unwrap_or(word)
 }
 
 /// The number of `ADR-NNNN` (with anything after the digits, as `§2`).
@@ -254,51 +266,24 @@ const FILLER: &[&str] = &[
     "still",
 ];
 
-/// A version a body names, and where it is read at the head and the base.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Versioned {
-    /// `contract::VERSION`, `crates/cli/src/contract.rs` (ADR-0150).
-    Contract,
-    /// `pack::VERSION`, `crates/assets/src/pack.rs`.
-    Pack,
-}
+/// The versions a body may name: each one's name in prose, and the file
+/// whose `pub const VERSION: u32` it is.
+const CONTRACT: (&str, &str) = ("contract", "crates/cli/src/contract.rs");
+const PACK: (&str, &str) = ("pack", "crates/assets/src/pack.rs");
 
-impl Versioned {
-    /// Its name in prose, lower case.
-    fn name(self) -> &'static str {
-        match self {
-            Versioned::Contract => "contract",
-            Versioned::Pack => "pack",
-        }
-    }
-
-    /// The other one.
-    fn other(self) -> Self {
-        match self {
-            Versioned::Contract => Versioned::Pack,
-            Versioned::Pack => Versioned::Contract,
-        }
-    }
-
-    /// The file whose `pub const VERSION: u32` it is.
-    fn file(self) -> &'static str {
-        match self {
-            Versioned::Contract => "crates/cli/src/contract.rs",
-            Versioned::Pack => "crates/assets/src/pack.rs",
-        }
-    }
-}
-
-/// The versions of `what` a line names: the number after `<name>
-/// version`, `<name>'s version`, `<name> stays`, `<name>::VERSION`, or a
-/// bare `VERSION` on a line naming it and not the other; of `38 → 39` or
-/// `from 38 to 39`, the last.
-fn versions_named(plain: &str, what: Versioned) -> Vec<u32> {
+/// The versions of `name` (`contract` or `pack`) a line names: the number
+/// after `<name> version`, `<name>'s version`, `<name> stays`,
+/// `<name>::VERSION`, or a bare `VERSION` on a line naming it and not the
+/// other; of `38 → 39` or `from 38 to 39`, the last.
+fn versions_named(plain: &str, name: &str) -> Vec<u32> {
     let words = words(plain);
     let lower_line = plain.to_ascii_lowercase();
-    let bare_is_ours =
-        lower_line.contains(what.name()) && !lower_line.contains(what.other().name());
-    let name = what.name();
+    let other = if name == CONTRACT.0 {
+        PACK.0
+    } else {
+        CONTRACT.0
+    };
+    let bare_is_ours = lower_line.contains(name) && !lower_line.contains(other);
     let possessive = format!("{name}'s");
     let path = format!("{name}::version");
     let mut found = Vec::new();
@@ -323,11 +308,7 @@ fn versions_named(plain: &str, what: Versioned) -> Vec<u32> {
             continue;
         };
         // `38 → 39`, `38 -> 39`, `38 to 39`: the last is the claim.
-        while !words[j].stops
-            && matches!(
-                words.get(j + 1).map(|w| w.text),
-                Some("→" | "->" | "to")
-            )
+        while !words[j].stops && matches!(words.get(j + 1).map(|w| w.text), Some("→" | "->" | "to"))
         {
             let Some(next) = words.get(j + 2).and_then(|w| w.text.parse::<u32>().ok()) else {
                 break;
@@ -344,17 +325,16 @@ fn versions_named(plain: &str, what: Versioned) -> Vec<u32> {
 /// contract's when it is more than `main`'s plus one.
 fn versions(lines: &[Line], facts: &Facts) -> Vec<String> {
     let mut problems = Vec::new();
-    for what in [Versioned::Contract, Versioned::Pack] {
-        let (head, base) = match what {
-            Versioned::Contract => (facts.contract, facts.base_contract),
-            Versioned::Pack => (facts.pack, None),
-        };
+    let pairs = [
+        (CONTRACT.0, facts.contract, facts.base_contract),
+        (PACK.0, facts.pack, None),
+    ];
+    for (name, head, base) in pairs {
         let Some(head) = head else {
             continue;
         };
-        let name = what.name();
         for line in lines.iter().filter(|line| !line.code) {
-            for named in versions_named(&line.plain, what) {
+            for named in versions_named(&line.plain, name) {
                 if named != head {
                     problems.push(format!(
                         "{}: names {name} version {named}, but the head's `{name}::VERSION` \
@@ -394,9 +374,19 @@ const ADR_AFTER: &[&str] = &[
 const ADR_BACKGROUND: &[&str] = &["as", "what", "which", "where", "that", "per"];
 /// Words before a ticket number that make it this PR's own.
 const TICKET_BEFORE: &[&str] = &["wrote", "writes", "files", "filed", "completes", "closes"];
+/// Words before `new ticket` that make it another's (`its new ticket`).
+const SOMEONE_ELSES: &[&str] = &["its", "their", "whose", "his", "her"];
 /// Words before `ticket(s)` and a number that make it this PR's own.
 const TICKET_WORD_BEFORE: &[&str] = &[
-    "new", "wrote", "writes", "adds", "added", "files", "filed", "closes", "completes",
+    "new",
+    "wrote",
+    "writes",
+    "adds",
+    "added",
+    "files",
+    "filed",
+    "closes",
+    "completes",
 ];
 
 /// The ADR and ticket numbers a line names as this PR's own; `first` says
@@ -407,12 +397,14 @@ fn own_in_line(plain: &str, first: bool) -> (Vec<String>, Vec<String>) {
     let lower: Vec<String> = words.iter().map(|w| w.text.to_ascii_lowercase()).collect();
     let mut adrs = Vec::new();
     let mut tickets = Vec::new();
-    let adjacent = |i: usize| i > 0 && !words[i - 1].stops;
+    let adjacent = |i: usize| i > 0 && !words[i - 1].stops && !words[i].aside;
     for (i, word) in words.iter().enumerate() {
         if let Some(adr) = adr_number(word.text) {
             let before = adjacent(i) && ADR_BEFORE.contains(&lower[i - 1].as_str());
             let after = !word.stops
-                && lower.get(i + 1).is_some_and(|w| ADR_AFTER.contains(&w.as_str()))
+                && lower
+                    .get(i + 1)
+                    .is_some_and(|w| ADR_AFTER.contains(&w.as_str()))
                 && !(i > 0 && ADR_BACKGROUND.contains(&lower[i - 1].as_str()));
             if before || after {
                 adrs.push(adr.to_owned());
@@ -420,8 +412,7 @@ fn own_in_line(plain: &str, first: bool) -> (Vec<String>, Vec<String>) {
             continue;
         }
         // A range's first number (`3744–3750`) opens it too.
-        let lead = word.text.split(['–', '-']).next().unwrap_or_default();
-        if ticket_number(lead).is_none() {
+        if ticket_number(lead_of(word.text)).is_none() {
             continue;
         }
         let opens = (first && i == 1 && matches!(words[0].text, "Ticket" | "Tickets"))
@@ -430,7 +421,10 @@ fn own_in_line(plain: &str, first: bool) -> (Vec<String>, Vec<String>) {
                 && matches!(lower[i - 1].as_str(), "ticket" | "tickets")
                 && i >= 2
                 && !words[i - 2].stops
-                && TICKET_WORD_BEFORE.contains(&lower[i - 2].as_str()));
+                && TICKET_WORD_BEFORE.contains(&lower[i - 2].as_str())
+                && !(i >= 3
+                    && (SOMEONE_ELSES.contains(&lower[i - 3].as_str())
+                        || lower[i - 3].ends_with("'s"))));
         if !opens {
             continue;
         }
@@ -447,8 +441,10 @@ fn own_in_line(plain: &str, first: bool) -> (Vec<String>, Vec<String>) {
                 Some(_) if words[j].comma => j + 1,
                 _ => break,
             };
-            let lead = |w: &Word| ticket_number(w.text.split(['–', '-']).next().unwrap_or_default());
-            if words.get(next).is_some_and(|w| lead(w).is_some()) {
+            if words
+                .get(next)
+                .is_some_and(|w| ticket_number(lead_of(w.text)).is_some())
+            {
                 j = next;
             } else {
                 break;
@@ -512,8 +508,7 @@ struct Block {
 fn blocks(lines: &[Line]) -> Vec<Block> {
     let mut found = Vec::new();
     for (start, line) in lines.iter().enumerate() {
-        if line.code || !line.plain.contains("Local gates") || !line.plain.contains("xtask gates")
-        {
+        if line.code || !line.plain.contains("Local gates") || !line.plain.contains("xtask gates") {
             continue;
         }
         let mut indices = vec![start];
@@ -607,7 +602,7 @@ fn gate_problems(lines: &[Line], facts: &Facts) -> Vec<String> {
             .filter(|gate| {
                 !rows
                     .iter()
-                    .any(|row| row.first().is_some_and(|n| n.eq_ignore_ascii_case(gate)))
+                    .any(|row| row.first().is_some_and(|cell| names(cell, gate)))
                     && !names(&prose, gate)
             })
             .map(String::as_str)
@@ -669,11 +664,25 @@ fn is_checklist(raw: &str) -> bool {
     text.starts_with("[x]") || text.starts_with("[X]") || text.starts_with("[ ]")
 }
 
-/// `line` from `Breaking:` on, its spaces made one and a last `.` dropped,
-/// for comparing a body's line with the notes'.
+/// Whether a `Breaking:` line says there is none (`Breaking: none, …`).
+fn says_none(line: &str) -> bool {
+    let rest = line.strip_prefix("Breaking:").unwrap_or(line).trim_start();
+    rest.get(..4)
+        .is_some_and(|word| word.eq_ignore_ascii_case("none"))
+}
+
+/// What a `Breaking:` line breaks, for comparing a body's line with the
+/// notes': its crates and the first five words after them. A body may
+/// shorten the line's end; a wrong crate or item still differs.
 fn breaking_key(line: &str) -> String {
-    let text = line.split_whitespace().collect::<Vec<_>>().join(" ");
-    text.trim_end_matches('.').to_owned()
+    let rest = line.strip_prefix("Breaking:").unwrap_or(line);
+    let (crates, what) = rest.split_once(": ").unwrap_or((rest, ""));
+    let words: Vec<&str> = what
+        .split_whitespace()
+        .take(5)
+        .map(|word| word.trim_end_matches([',', '.', ';', ':']))
+        .collect();
+    format!("{}: {}", crates.trim(), words.join(" "))
 }
 
 /// "No break" over a ticket with a `Breaking:` line, and a `Breaking:`
@@ -684,14 +693,14 @@ fn break_claims(lines: &[Line], facts: &Facts) -> Vec<String> {
     let tickets = facts.completes.join(", ");
     for line in lines.iter().filter(|line| !line.code) {
         let lower = line.raw.to_ascii_lowercase();
-        let says_none = lower.match_indices("no break").any(|(at, _)| {
+        let claims_none = lower.match_indices("no break").any(|(at, _)| {
             let rest = &lower[at + "no break".len()..];
             let before = lower[..at].chars().next_back();
             !before.is_some_and(char::is_alphanumeric)
                 && (!rest.starts_with(|c: char| c.is_alphanumeric())
                     || rest.starts_with("ing change"))
         });
-        if says_none && !facts.breaking.is_empty() {
+        if claims_none && !facts.breaking.is_empty() {
             problems.push(format!(
                 "{}: says there is no break, but ticket {tickets}'s notes have {} \
                  `Breaking:` line(s)",
@@ -703,6 +712,7 @@ fn break_claims(lines: &[Line], facts: &Facts) -> Vec<String> {
         let text = text.strip_prefix("- ").unwrap_or(text);
         if let Some(rest) = text.strip_prefix("Breaking:")
             && !rest.trim().is_empty()
+            && !says_none(text)
             && !facts.completes.is_empty()
             && !notes.contains(&breaking_key(text))
         {
@@ -770,19 +780,20 @@ pub fn facts(repo: &Path, base: &str, head: &str) -> Result<Facts, String> {
             facts.breaking.extend(
                 crate::tickets::breaking_lines(&text)
                     .into_iter()
+                    .filter(|line| !says_none(line))
                     .map(str::to_owned),
             );
         }
         facts.changed.push(path.to_owned());
     }
-    let version = |rev: &str, what: Versioned| {
-        git(repo, &["show", &format!("{rev}:{}", what.file())])
+    let version = |rev: &str, file: &str| {
+        git(repo, &["show", &format!("{rev}:{file}")])
             .ok()
             .and_then(|text| crate::contract::version_in(&text))
     };
-    facts.contract = version(head, Versioned::Contract);
-    facts.base_contract = version(base, Versioned::Contract);
-    facts.pack = version(head, Versioned::Pack);
+    facts.contract = version(head, CONTRACT.1);
+    facts.base_contract = version(base, CONTRACT.1);
+    facts.pack = version(head, PACK.1);
     Ok(facts)
 }
 

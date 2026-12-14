@@ -277,11 +277,9 @@ that changes more than resolving its parents needs (ticket 2065).
   commit, a push or `gh pr create` (a warning past the size a session
   finishes well, ticket 2053), and `cargo xtask pr-title --hook` before
   `gh pr create` and `gh pr edit`, which refuses a `--title` CI's
-  `tickets` job would fail (ticket 3918), and a `--body` or
-  `--body-file` `cargo xtask pr-body` fails (ticket 3948). Codex and
-  Cursor have no per-command hook for them: run `cargo xtask pr-title
-  "<title>"` and `cargo xtask pr-body <file>` before `gh pr create` (the
-  `work-ticket` skill, §6).
+  `tickets` job would fail (ticket 3918). Codex and Cursor have no
+  per-command hook for them: run `cargo xtask pr-title "<title>"` before
+  `gh pr create` (the `work-ticket` skill, §6).
 - Never run mutation testing on Nick's machine (CI runs it).
 - The pinned Rust (`rust-toolchain.toml`) moves with the `bump-rust` skill.
 - The web build uses macroquad's own loader, not `wasm-bindgen`

@@ -520,10 +520,16 @@ fn options_take_one_form() {
 fn steps_read_the_body_and_its_file() {
     let text = |t: &str| (Body::Text(t.to_owned()), None);
     let file = |f: &str| (Body::File(f.to_owned()), None);
-    assert_eq!(bodies("gh pr create -t 'x' --body 'a b'"), vec![text("a b")]);
+    assert_eq!(
+        bodies("gh pr create -t 'x' --body 'a b'"),
+        vec![text("a b")]
+    );
     assert_eq!(bodies("gh pr create -t 'x' -b 'a'"), vec![text("a")]);
     assert_eq!(bodies("gh pr create -t 'x' --body='a'"), vec![text("a")]);
-    assert_eq!(bodies("gh pr create --body-file b.md -t 'x'"), vec![file("b.md")]);
+    assert_eq!(
+        bodies("gh pr create --body-file b.md -t 'x'"),
+        vec![file("b.md")]
+    );
     assert_eq!(bodies("gh pr edit -F b.md"), vec![file("b.md")]);
     assert_eq!(bodies("gh pr edit --body-file=b.md"), vec![file("b.md")]);
     // The head a body is read against.
@@ -577,9 +583,20 @@ fn the_hook_refuses_a_body_the_check_fails() {
         "gh pr create -t '[3948] x' --body 'hi'",
         "gh pr edit --body 'hi'",
     ] {
-        assert_eq!(answer_with(&input(command), current, |_| None, fails_on_at), "");
+        assert_eq!(
+            answer_with(&input(command), current, |_| None, fails_on_at),
+            ""
+        );
     }
-    assert!(refusal(&answer_with(&input("gh pr edit --body '@x'"), current, |_| None, fails_on_at)).is_some());
+    assert!(
+        refusal(&answer_with(
+            &input("gh pr edit --body '@x'"),
+            current,
+            |_| None,
+            fails_on_at
+        ))
+        .is_some()
+    );
 }
 
 /// The hook's answer on a real `gh pr create --body-file`: a repository
@@ -591,7 +608,14 @@ fn the_hook_checks_a_body_file_in_its_repository() {
     std::fs::create_dir_all(&dir).unwrap();
     let git = |args: &[&str]| {
         let out = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .current_dir(&dir)
             .output()

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3948 — The PR body checked by the tickets job
@@ -135,26 +135,93 @@ bodies, #804–#953):
 
 ## Acceptance criteria
 
-- [ ] Bodies shaped like #302, #297 and #283 fail with the line named;
+- [x] Bodies shaped like #302, #297 and #283 fail with the line named;
       this repository's last 20 merged PR bodies pass (or each failure
       is a real error, listed in the notes).
-- [ ] A bare `@word` fails; one in backticks or a code block passes.
-- [ ] A body saying "No break" over a ticket with a `Breaking:` line
+- [x] A bare `@word` fails; one in backticks or a code block passes.
+- [x] A body saying "No break" over a ticket with a `Breaking:` line
       fails, and so does a gates block missing a fast gate.
-- [ ] CI's `tickets` job, a body edit and the Claude Code hook run it.
-- [ ] `work-ticket` §6 has no re-read ritual left.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] CI's `tickets` job, a body edit and the Claude Code hook run it.
+- [x] `work-ticket` §6 has no re-read ritual left.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: each check, on bodies from the three incidents and a clean one.
 - Integration: the hook's answer on a `gh pr create --body-file`.
 
-## Progress
-
-- Steps 1–4 written: `pr_body.rs` and its tests, the hook's `--body`/`--body-file` in `pr_title.rs`, the `tickets` step and `pr-body.yml`, `work-ticket` §6 and the rule 11 copies. Not yet built (the machine's commit memory was full). Next: build, test, run over the last 20 merged bodies.
-
 ## Completion notes
+
+- `cargo xtask pr-body (<file> | -) [--base] [--head] [--pr-branch]`
+  (`crates/xtask/src/pr_body.rs`): a pure `check(body, facts)` over facts
+  read from git (the diff's added and changed paths, `contract::VERSION`
+  at the head and the base, `pack::VERSION` at the head, the `Breaking:`
+  lines of each ticket the diff adds to `tickets/done/`, and `GATES`).
+  It fails, naming the line: a contract or pack version other than the
+  head's (the contract's also past `main`'s plus one); an ADR or ticket
+  named as the PR's own that the diff doesn't add or change; "all
+  gates" but in the template's criterion over a complete, clean block; a
+  gates block leaving out a gate; a gate the block shows failed called
+  passed; "no break" over a ticket with a `Breaking:` line; a `Breaking:`
+  line whose crates and first five words no notes' line has; a bare
+  `@word` outside code. A `dependabot/` branch isn't checked.
+- The hook: `pr_title.rs` reads `--body`/`-b` and `--body-file`/`-F`
+  (and their `=` forms) beside `--title`, and refuses a body `pr-body`
+  fails, read in the step's directory against its head. A body it can't
+  read (`$`, stdin's `-`) is left to CI; a body-only `gh pr edit` is
+  checked too.
+- CI: a step of the `tickets` job reads the body as it is now (`gh api`,
+  the payload's when GitHub can't be asked), so a re-run after an edit
+  reads the new one; `pr-body.yml` runs on `pull_request: edited` when the
+  body changed, one concurrency group per PR with `cancel-in-progress`,
+  on the `tickets` job's cache (`shared-key: tickets`, added to both).
+- `work-ticket` §6's two re-read bullets are one ("Paste the `--fast`
+  block; the tickets job checks the body"), `pr-body` sits beside
+  `pr-title` for harnesses without the hook, and rule 11's copies in
+  `work-ticket`, `write-ticket` and `sonar-fix` cite the rule and the
+  check; `run-gates`' `tickets.md` and `usage.txt` list the command.
+- 3971's clause on this ticket now says what holds: the body reading
+  moves onto `located` with the title's.
+
+**The last 20 merged PRs (#932–#953)**, each body against its own squash
+commit and its parent: 19 pass against the fast gates their commit had
+(`skill loaders` became a fast gate in #945, after most of them were
+written: against today's list, 14 blocks leave it out). One fails, a
+real error:
+- #934 retyped its gates table under a `## Local gates` heading instead
+  of pasting the block, and ticked "All gates in the `run-gates` skill
+  pass" over it.
+
+The number, version, mention and break checks over the last 150 merged
+bodies (#804–#953) find one more real error: #830 says "`pack::VERSION`
+stays 2" where it was 29. Running them showed three readings too wide,
+fixed before this PR: notes saying `Breaking: none` counted as a break
+(#950), "its new ticket 3823" and "wrote (3459: …" read as the PR's own
+(#941, #802), and a body's shortened `Breaking:` line differing from the
+notes' (#918, #858, #853, #808, #933), now compared by crates and first
+five words.
+
+Deviations:
+- The pack version is checked beside the contract's: §6's re-read named
+  both, and with only the contract checked the pack's re-read would have
+  stayed.
+- The template's criterion "All gates in the `run-gates` skill pass"
+  passes over a complete, clean block (28 of 150 bodies tick it); any
+  other "all gates" fails, as the ticket says.
+- `AGENTS.md` is unchanged: 3945 (#954) deletes its per-command hook
+  bullet, so `pr-body` is named in `work-ticket` §6 beside `pr-title`.
+
+Size: 1,699 counted lines, not split: the ticket has no split point, and
+the hook's part (`pr_title.rs` and its tests, about 260 lines), the one
+piece that could land apart, is finished and tested; the checks grew
+past the estimate from reading 150 real bodies' phrasing.
+
+Follow-ups: none
+Book: none, xtask only: no public API, schema or template changes.
+Skills: none, the skill pack (`skills/`) is unchanged: `pr-body` is the engine's own PR tooling.
+Guides: none, no new direction, module or move.
+Nick input: none.
+Coordinated: 3513 (both add a step to `ci.yml`'s `tickets` job and lines to `main.rs` and `usage.txt`, apart; it reads `GATES`' `name` and `fast`, which 3513 keeps); 3945 (#954 deletes `AGENTS.md`'s hook bullet, so 3948 leaves `AGENTS.md` alone; its rule 11 citations and this check clause merge at the second landing); 3949 (the `model:` line moves to the new pair at the merge if 3949 lands first); 3947, 3796 and 3951 (separate hunks of `work-ticket`, `ci.yml`, `main.rs` and `usage.txt`); 3917, 3792, 3950, 3783 and 3818 told, no overlap.

@@ -36,7 +36,7 @@ fn block(facts: &Facts, failed: Option<&str>) -> String {
         } else {
             "passed (1 s)"
         };
-        out.push_str(&format!("| {gate} | `tickets` | {result} |\n"));
+        out += &["| ", gate, " | `tickets` | ", result, " |\n"].concat();
     }
     out
 }
@@ -89,7 +89,10 @@ fn the_template_criterion_needs_a_complete_clean_block() {
     let problems = check(&failed, &facts);
     assert_eq!(lines_named(&problems), ["line 1"], "{problems:?}");
     // Said outside a checklist, it fails even over a good block.
-    let prose = format!("All gates in the run-gates skill pass.\n\n{}", block(&facts, None));
+    let prose = format!(
+        "All gates in the run-gates skill pass.\n\n{}",
+        block(&facts, None)
+    );
     assert_eq!(check(&prose, &facts).len(), 1);
 }
 
@@ -102,7 +105,7 @@ fn a_gates_block_missing_a_fast_gate_fails() {
     let short: String = full
         .lines()
         .filter(|line| !line.starts_with("| siblings |"))
-        .map(|line| format!("{line}\n"))
+        .flat_map(|line| [line, "\n"])
         .collect();
     let body = format!("Summary.\n\n{short}");
     let problems = check(&body, &facts);
@@ -134,7 +137,8 @@ fn a_failed_gate_called_passed_fails() {
 /// #297: contract version 38 where the merge made it 39.
 #[test]
 fn a_stale_contract_version_fails() {
-    let body = "## Summary\n\n- `playtest`'s answer: each entrant has `tries`. Contract version 38.\n";
+    let body =
+        "## Summary\n\n- `playtest`'s answer: each entrant has `tries`. Contract version 38.\n";
     let problems = check(body, &facts(39, 38, &[]));
     assert_eq!(lines_named(&problems), ["line 3"], "{problems:?}");
     assert!(problems[0].contains("is 39"), "{problems:?}");
@@ -160,7 +164,7 @@ fn contract_versions_read_every_form() {
         ("`VERSION` 9 of the pack", vec![]),
         ("the contract's schemas", vec![]),
     ] {
-        assert_eq!(versions_named(&plain(line), Versioned::Contract), named, "{line}");
+        assert_eq!(versions_named(&plain(line), "contract"), named, "{line}");
     }
     for (line, named) in [
         ("`pack::VERSION` 9 and the golden rows", vec![9]),
@@ -169,14 +173,17 @@ fn contract_versions_read_every_form() {
         ("`VERSION` 62 of the contract, and the pack's docs", vec![]),
         ("Contract version 38.", vec![]),
     ] {
-        assert_eq!(versions_named(&plain(line), Versioned::Pack), named, "{line}");
+        assert_eq!(versions_named(&plain(line), "pack"), named, "{line}");
     }
     let pack = Facts {
         pack: Some(30),
         ..clean()
     };
     let problems = check("- `pack::VERSION` 29 and every game bakes again.\n", &pack);
-    assert!(problems[0].contains("`pack::VERSION` is 30"), "{problems:?}");
+    assert!(
+        problems[0].contains("`pack::VERSION` is 30"),
+        "{problems:?}"
+    );
     // At the head's version, but two past `main`'s.
     let problems = check("Contract version 63.\n", &facts(63, 61, &[]));
     assert!(problems[0].contains("takes 62"), "{problems:?}");
@@ -186,7 +193,8 @@ fn contract_versions_read_every_form() {
 /// diff added ADR-0086.
 #[test]
 fn the_wrong_own_adr_fails() {
-    let body = "## Summary\n\n- **Named wide sets.** One look-up.\n- ADR-0083 records the choices.\n";
+    let body =
+        "## Summary\n\n- **Named wide sets.** One look-up.\n- ADR-0083 records the choices.\n";
     let problems = check(body, &clean());
     assert_eq!(lines_named(&problems), ["line 4"], "{problems:?}");
     assert!(problems[0].contains("ADR-0083"), "{problems:?}");
@@ -203,54 +211,116 @@ fn own_numbers_are_the_marked_ones() {
         ("- ADR-0194 amends ADR-0092 §2.", vec!["0194"], vec![]),
         ("- **ADR-0195** amends ADR-0039.", vec!["0195"], vec![]),
         ("Docs: ADR-0211 (amends ADR-0210 §3).", vec!["0211"], vec![]),
-        ("[ADR-0217](docs/adr/0217-x.md) amends ADR-0213 §6", vec!["0217"], vec![]),
+        (
+            "[ADR-0217](docs/adr/0217-x.md) amends ADR-0213 §6",
+            vec!["0217"],
+            vec![],
+        ),
         ("It adds ADR-0088 and ADR-0089.", vec!["0088"], vec![]),
         ("ADR-0086 (new) says how.", vec!["0086"], vec![]),
         ("as ADR-0038 records, a break needs a line", vec![], vec![]),
         ("the layers (ADR-0002) hold", vec![], vec![]),
         ("Writes ticket 3952 (`bug`, MVP).", vec![], vec!["3952"]),
         ("New ticket **3361**: the package.", vec![], vec!["3361"]),
-        ("New tickets 3775 and 3776, for the pin.", vec![], vec!["3775", "3776"]),
-        ("new tickets 3744–3750, the clauses.", vec![], vec!["3744", "3750"]),
+        (
+            "New tickets 3775 and 3776, for the pin.",
+            vec![],
+            vec!["3775", "3776"],
+        ),
+        (
+            "new tickets 3744–3750, the clauses.",
+            vec![],
+            vec!["3744", "3750"],
+        ),
         ("Closes ticket 3291.", vec![], vec!["3291"]),
         ("Wrote 3371 (from the review).", vec![], vec!["3371"]),
         ("the debug.rs files; 3518 also edits", vec![], vec![]),
-        ("3580's clause on this ticket now says 3580 watches", vec![], vec![]),
+        (
+            "3580's clause on this ticket now says 3580 watches",
+            vec![],
+            vec![],
+        ),
         ("which the move had to pass: engine#2544", vec![], vec![]),
+        (
+            "2273 answered: its new ticket 3823 will change it",
+            vec![],
+            vec![],
+        ),
+        (
+            "the one peer that wrote (3459: skills) touches none",
+            vec![],
+            vec![],
+        ),
+        ("#939's new ticket 3823 will change it", vec![], vec![]),
     ] {
         let (a, t) = own_in_line(&plain(line), false);
-        assert_eq!((a, t), (
-            adrs.iter().map(|s: &&str| (*s).to_owned()).collect::<Vec<_>>(),
-            tickets.iter().map(|s: &&str| (*s).to_owned()).collect::<Vec<_>>()
-        ), "{line}");
+        assert_eq!(
+            (a, t),
+            (
+                adrs.iter()
+                    .map(|s: &&str| (*s).to_owned())
+                    .collect::<Vec<_>>(),
+                tickets
+                    .iter()
+                    .map(|s: &&str| (*s).to_owned())
+                    .collect::<Vec<_>>()
+            ),
+            "{line}"
+        );
     }
     // The first line's `Ticket NNNN` is the ticket the PR completes.
     assert_eq!(own_in_line("Ticket 3955. Pages fails.", true).1, ["3955"]);
-    assert_eq!(own_in_line("Ticket 3955. Pages fails.", false).1, Vec::<String>::new());
+    assert_eq!(
+        own_in_line("Ticket 3955. Pages fails.", false).1,
+        Vec::<String>::new()
+    );
     let problems = check("Ticket 3955: pages.\n", &clean());
     assert_eq!(lines_named(&problems), ["line 1"], "{problems:?}");
-    assert_eq!(check("Ticket 2303: glyphs.\n", &clean()), Vec::<String>::new());
+    assert_eq!(
+        check("Ticket 2303: glyphs.\n", &clean()),
+        Vec::<String>::new()
+    );
 }
 
 /// "No break" over a ticket with a `Breaking:` line fails, and so does a
 /// `Breaking:` line the notes don't hold.
 #[test]
 fn a_no_break_claim_over_a_breaking_ticket_fails() {
-    let breaking = ["Breaking: shuyi-assets: `font::FontAtlasDef`: a struct literal adds `wide_sets`."];
+    let breaking =
+        ["Breaking: shuyi-assets: `font::FontAtlasDef`: a struct literal adds `wide_sets`."];
     let facts = facts(62, 62, &breaking);
     let problems = check("Follow-ups: none\n\nNo break.\n", &facts);
     assert_eq!(lines_named(&problems), ["line 3"], "{problems:?}");
     assert!(check("There is no breaking change here.\n", &facts)[0].contains("no break"));
+    // A body's `Breaking: none` names no line of the notes.
+    assert_eq!(
+        check("Breaking: none, only new items.\n", &clean()),
+        Vec::<String>::new()
+    );
     // "No `Breaking:` line" and "no breaks" aren't the claim.
-    assert_eq!(check("Breakage: no breaksies.\n", &facts), Vec::<String>::new());
+    assert_eq!(
+        check("Breakage: no breaksies.\n", &facts),
+        Vec::<String>::new()
+    );
 
     let body = "## Breaking\n\n\
                 - Breaking: shuyi-assets: `font::FontAtlasDef`: a struct literal adds `wide_sets`\n\
                 - Breaking: shuyi-assets: `lang::LangInfo`: a struct literal adds `wide_font`.\n";
     let problems = check(body, &facts);
     assert_eq!(lines_named(&problems), ["line 4"], "{problems:?}");
+    // A body may shorten the line's end, not change what breaks.
+    let short = "Breaking: shuyi-assets: `font::FontAtlasDef`: a struct literal adds `wide_sets` (migration in the notes).\n";
+    assert_eq!(check(short, &facts), Vec::<String>::new());
+    let wrong = "Breaking: shuyi-ui: `font::FontAtlasDef`: a struct literal adds `wide_sets`.\n";
+    assert_eq!(check(wrong, &facts).len(), 1);
+    // Over a completed ticket with no `Breaking:` line, both fail.
+    assert_eq!(check(body, &clean()).len(), 2);
     // A PR that completes no ticket has no notes to hold its lines to.
-    assert_eq!(check(body, &clean()), Vec::<String>::new());
+    let none = Facts {
+        completes: Vec::new(),
+        ..clean()
+    };
+    assert_eq!(check(body, &none), Vec::<String>::new());
 }
 
 /// A bare `@word` fails; in backticks or a code block it passes, and an
@@ -306,7 +376,14 @@ fn facts_read_the_diff() {
     std::fs::create_dir_all(&dir).unwrap();
     let run = |args: &[&str]| {
         let status = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.name=t",
+                "-c",
+                "user.email=t@t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(args)
             .current_dir(&dir)
             .output()
@@ -319,9 +396,9 @@ fn facts_read_the_diff() {
         std::fs::write(path, text).unwrap();
     };
     run(&["init", "-q", "-b", "main"]);
-    let contract = Versioned::Contract.file();
+    let contract = CONTRACT.1;
     write(contract, "pub const VERSION: u32 = 61;\n");
-    write(Versioned::Pack.file(), "pub const VERSION: u32 = 30;\n");
+    write(PACK.1, "pub const VERSION: u32 = 30;\n");
     write("tickets/open/2303-x.md", "# 2303 — X\n");
     run(&["add", "-A"]);
     run(&["commit", "-q", "-m", "base"]);
@@ -331,7 +408,8 @@ fn facts_read_the_diff() {
     std::fs::remove_file(dir.join("tickets/open/2303-x.md")).unwrap();
     write(
         "tickets/done/2303-x.md",
-        "# 2303 — X\n\n## Completion notes\n\n- Breaking: shuyi-ui: `F`: gone.\n",
+        "# 2303 — X\n\n## Completion notes\n\n- Breaking: shuyi-ui: `F`: gone.\n\
+         Breaking: none of the others.\n",
     );
     run(&["add", "-A"]);
     run(&["commit", "-q", "-m", "work"]);
