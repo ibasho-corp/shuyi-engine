@@ -70,7 +70,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow | ready |
 | 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow | ready |
 | 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow | ready |
-| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list of the site's crates, and a PR's CI fails when the two disagree | ready |
+| 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 | 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone | after 3934, 3935, 3936, 3937 |
 <!-- End of the list. -->
@@ -719,7 +719,7 @@ feed's end as older than the feed.
 
 | Ticket | What |
 | ------ | ---- |
-| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
+| 3955 (done) | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
 | 3796 | `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new |
 
 ### Where a release publishes (Nick, 2026-11-18)
