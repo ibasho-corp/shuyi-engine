@@ -1,4 +1,4 @@
-use super::{ENTRIES, Runs, Stop, check, flags, list, refusal, synopsis, takes_arguments};
+use super::{ENTRIES, Runs, Stop, TEXT, check, flags, list, refusal, synopsis, takes_arguments};
 
 /// The most a refusal may print: the old whole manual was about 36 KB.
 const MOST: usize = 3 * 1024;
@@ -20,7 +20,7 @@ fn refused(stop: Option<Stop>) -> String {
 
 #[test]
 fn an_unknown_flag_to_each_command_is_refused_briefly_naming_both() {
-    for entry in ENTRIES {
+    for entry in ENTRIES.iter() {
         let mut given = command_words(entry.command);
         given.push("--no-such-flag");
         let text = refused(check(&args(&given)));
@@ -153,7 +153,7 @@ fn help_lists_every_command_in_two_parts() {
     let ci = text
         .find("CI and the bots run these:")
         .expect("the second part");
-    for entry in ENTRIES {
+    for entry in ENTRIES.iter() {
         let first = synopsis(entry)[0];
         let at = text.find(first).unwrap_or_else(|| panic!("{first}"));
         assert_eq!(at > ci, entry.runs == Runs::Ci, "{first}");
@@ -199,7 +199,7 @@ fn a_bot_or_ci_command_says_so_first() {
 #[test]
 fn no_entry_keeps_a_ticket_tail() {
     let tail = regex_free_ticket_tail;
-    for entry in ENTRIES {
+    for entry in ENTRIES.iter() {
         assert!(!tail(entry.text), "{}", entry.command);
     }
 }
@@ -266,4 +266,20 @@ fn a_refusal_from_a_commands_own_parser_names_what_it_read() {
         "{text}"
     );
     assert!(text.len() < MOST);
+}
+
+#[test]
+fn every_header_of_the_file_is_an_entry() {
+    let headers: Vec<&str> = TEXT.lines().filter(|l| l.starts_with("== ")).collect();
+    assert_eq!(headers.last(), Some(&"== end"));
+    for header in &headers[..headers.len() - 1] {
+        assert!(
+            header.ends_with(" | you") || header.ends_with(" | ci"),
+            "{header}"
+        );
+    }
+    assert_eq!(ENTRIES.len(), headers.len() - 1);
+    for entry in ENTRIES.iter() {
+        assert!(entry.text.starts_with("cargo xtask "), "{}", entry.command);
+    }
 }

@@ -231,7 +231,7 @@ not this ticket's.
     `credits`. The xtask is never published, and 2015's `check-layers`
     rules cover `shuyi-*` crates only.
 - **Wiring:** `main.rs` (the match and the module doc's list), its
-  entry in `usage.rs`,
+  entry in `usage.txt`,
   the xtask's `description` in its `Cargo.toml`, a step in `ci.yml`'s
   `tickets` job after `check-links`, and a line in the `run-gates`
   skill after `check-links`.

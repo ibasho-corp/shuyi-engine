@@ -518,3 +518,85 @@ fn an_eval_command_refused_its_arguments_exits_ungraded() {
         assert_eq!(status.code(), Some(2), "{args:?}");
     }
 }
+
+/// Ticket 3787's guard, the other half: arguments the pre-check passes but a
+/// command's own parser refuses go through the same message, naming the
+/// command and what it read, then its usage alone.
+#[test]
+fn a_parsers_refusal_names_the_command_and_its_arguments() {
+    let flag_only = [
+        "roadmap",
+        "adrs",
+        "check-publish",
+        "seed-target",
+        "check-merges",
+        "ticket-lint",
+        "tickets ready",
+        "tickets peers",
+        "contract",
+        "api",
+        "api-text",
+        "compile-times",
+        "gates",
+        "trim-targets",
+        "crew",
+        "crew-pin",
+        "pr-size",
+        "conflict-report",
+        "docs-rules",
+        "ticket-commands",
+        "changelog",
+        "changes",
+        "llms",
+        "site-data",
+        "book-pad",
+        "tutorial-steps",
+        "update-locks",
+        "cli-notices",
+        "golden",
+        "ci-jobs",
+        "flaky report",
+        "next-id reserve",
+    ];
+    let mut cases: Vec<(Vec<&str>, &str)> = flag_only
+        .iter()
+        .map(|command| {
+            let mut args: Vec<&str> = command.split(' ').collect();
+            args.push("stray");
+            (args, "(stray)")
+        })
+        .collect();
+    for (args, shown) in [
+        (&["adrs-for"][..], "(none given)"),
+        (&["tools-reuse", "a", "b"], "(a b)"),
+        (&["tickets", "footprint"], "(none given)"),
+        (&["tickets", "conflicts", "37x", "3788"], "(37x 3788)"),
+        (&["tickets", "doubt", "37x"], "(37x)"),
+        (&["next-id", "bogus"], "(bogus)"),
+        (
+            &["docs-rs", "--features-flag", "shuyi-core"],
+            "(--features-flag shuyi-core)",
+        ),
+        (&["skill-examples", "--shard", "9"], "(--shard 9)"),
+        (&["game-green"], "(none given)"),
+        (&["pr-title"], "(none given)"),
+        (
+            &["cli-notices", "--out", "a", "--target", "b"],
+            "(--out a --target b)",
+        ),
+    ] {
+        cases.push((args.to_vec(), shown));
+    }
+    for (args, shown) in &cases {
+        let (ok, err) = xtask(args);
+        assert!(!ok, "{args:?}");
+        let first = err.lines().next().unwrap_or_default();
+        assert!(first.starts_with(args[0]), "{args:?}: {first}");
+        assert!(first.ends_with(shown), "{args:?}: {first}");
+        assert!(
+            err.contains("`cargo xtask help` lists every command"),
+            "{args:?}"
+        );
+        assert!(err.len() < 3 * 1024, "{args:?}: {} bytes", err.len());
+    }
+}

@@ -47,7 +47,7 @@ None.
 
 - **`cargo xtask golden --breaks --base <rev> [--pr-branch <branch>]`**
   in `crates/xtask/src/golden.rs`, beside `--bless`, with its lines in
-  `main.rs`'s `match` and `usage.rs`'s `golden` entry:
+  `main.rs`'s `match` and `usage.txt`'s `golden` entry:
   - reads `git diff -U0 --no-renames <base> -- ':(glob)**/tests/golden/*.ron'`
     through 2010's `Runner` (`crates/xtask/src/api.rs`), which the tests
     fake. A removed row line (a `-` line holding a `"name": ` entry) is a
@@ -88,7 +88,7 @@ None.
 - **Docs:** the module docs of `shuyi_assets::golden`
   (`crates/assets/src/golden.rs`, *A moved value is a break*) and the
   `run-gates` skill's section *Golden tables (CI's `determinism` job)*
-  say CI now checks the `Breaking:` line; `usage.rs`'s entry for
+  say CI now checks the `Breaking:` line; `usage.txt`'s entry for
   `golden`.
 
 **Out (do not do):**

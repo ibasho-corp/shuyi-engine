@@ -196,37 +196,47 @@ fn main() -> ExitCode {
         Some("ticket-lint") => ticket_lint(&root, &args[1..]),
         Some("roadmap") => roadmap(&root, &args[1..]),
         Some("tickets") => tickets_command(&root, &args[1..]),
-        Some("check-links") => report("check-links", &links::run(&root), &[]),
-        Some("check-docs") => check_docs(&root),
+        Some("check-links") if args.len() == 1 => report("check-links", &links::run(&root), &[]),
+        Some("check-docs") if args.len() == 1 => check_docs(&root),
         Some("adrs" | "adr-index") => adrs_command(&root, &args[1..]),
         Some("adrs-for") => adrs_for(&root, &args[1..]),
-        Some("check-paths") => report("check-paths", &paths::run(&root), &[]),
-        Some("check-install") => report("check-install", &install_lines::run(&root), &[]),
+        Some("check-paths") if args.len() == 1 => report("check-paths", &paths::run(&root), &[]),
+        Some("check-install") if args.len() == 1 => {
+            report("check-install", &install_lines::run(&root), &[])
+        }
         Some("cli-notices") => cli_notices(&root, &args[1..]),
-        Some("check-doc-examples") => report("check-doc-examples", &doc_examples::run(&root), &[]),
+        Some("check-doc-examples") if args.len() == 1 => {
+            report("check-doc-examples", &doc_examples::run(&root), &[])
+        }
         Some("check-merges") => check_merges(&root, &args[1..]),
         Some("mend-merges") => mend_merges(&root),
-        Some("check-book") => report("check-book", &book::run(&root), &[]),
+        Some("check-book") if args.len() == 1 => report("check-book", &book::run(&root), &[]),
         Some("next-id") => next_id(&root, &args[1..]),
-        Some("check-no-std") => report("check-no-std", &no_std::run(&root), &[]),
-        Some("check-layers") => report("check-layers", &layers::run(&root), &[]),
-        Some("check-imports") => report("check-imports", &imports::run(&root), &[]),
-        Some("lint-copy") => report("lint-copy", &lint_copy::run(&root), &[]),
-        Some(c @ "check-siblings") => report(c, &siblings::run(&root), &[]),
+        Some("check-no-std") if args.len() == 1 => report("check-no-std", &no_std::run(&root), &[]),
+        Some("check-layers") if args.len() == 1 => report("check-layers", &layers::run(&root), &[]),
+        Some("check-imports") if args.len() == 1 => {
+            report("check-imports", &imports::run(&root), &[])
+        }
+        Some("lint-copy") if args.len() == 1 => report("lint-copy", &lint_copy::run(&root), &[]),
+        Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
         Some(c @ ("crew" | "crew-pin")) => crew(&root, c, &args[1..]),
-        Some(c @ "check-targets") => report(c, &targets::run(&root), &[]),
+        Some(c @ "check-targets") if args.len() == 1 => report(c, &targets::run(&root), &[]),
         Some("check-publish") => check_publish(&root, &args[1..]),
-        Some("check-modules") => {
+        Some("check-modules") if args.len() == 1 => {
             // The modules, then the guides against the same concerns
             // (ticket 2004).
             let mut errors = modules::run(&root);
             errors.extend(guides::run_repo(&root));
             report("check-modules", &errors, &[])
         }
-        Some("check-pins") => report("check-pins", &pins::run(&root), &[]),
-        Some("check-workflows") => report("check-workflows", &workflows::run(&root), &[]),
-        Some("check-toolchain") => report("check-toolchain", &toolchain::run(&root), &[]),
-        Some("check-devcontainers") => {
+        Some("check-pins") if args.len() == 1 => report("check-pins", &pins::run(&root), &[]),
+        Some("check-workflows") if args.len() == 1 => {
+            report("check-workflows", &workflows::run(&root), &[])
+        }
+        Some("check-toolchain") if args.len() == 1 => {
+            report("check-toolchain", &toolchain::run(&root), &[])
+        }
+        Some("check-devcontainers") if args.len() == 1 => {
             let mut errors = devcontainers::run(&root);
             errors.extend(devcontainers::run_features(&root));
             report("check-devcontainers", &errors, &[])
@@ -238,23 +248,11 @@ fn main() -> ExitCode {
         Some("contract") => contract_check(&root, &args[1..]),
         Some("skill-examples") => skill_examples(&root, &args[1..]),
         // Their parsers' words go through the one path; they parse again.
-        Some("eval-grade") => match eval::grade::Options::parse(&args[1..]) {
-            Err(e) => usage_error(&e),
-            Ok(_) => ExitCode::from(eval::grade::command(
-                &root,
-                &args[1..],
-                &script::System::default(),
-            )),
-        },
-        Some("eval-reference") => {
-            if let Err(e) = eval::reference::Options::parse(&args[1..]) {
-                return usage_error(&e);
-            }
-            let env_target = std::env::var_os("CARGO_TARGET_DIR").is_some();
-            let (maker, runner) = skills::runners(&root, eval::reference::BUILD, env_target);
-            ExitCode::from(eval::reference::command(&root, &args[1..], &maker, &runner))
+        Some("eval-grade") => eval_grade(&root, &args[1..]),
+        Some("eval-reference") => eval_reference(&root, &args[1..]),
+        Some("compile-messages") if args.len() == 1 => {
+            report("compile-messages", &compile_messages::run(&root), &[])
         }
-        Some("compile-messages") => report("compile-messages", &compile_messages::run(&root), &[]),
         Some("compile-times") => compile_times(&root, &args[1..]),
         Some("template-lines") => template_lines(&root, &args[1..]),
         Some("gates") => gates(&root, &args[1..]),
@@ -266,13 +264,7 @@ fn main() -> ExitCode {
         Some("trim-targets") => trim_targets(&root, &args[1..]),
         Some("game-green") => game_green(&args[1..]),
         Some("ci-jobs") => ci_jobs_command(&root, &args[1..]),
-        Some("flaky") => {
-            if let Some(what) = flaky::unreadable(&args[1..]) {
-                return usage_error(&what);
-            }
-            let (errors, warnings) = flaky::run(&root, &args[1..]);
-            report("flaky", &errors, &warnings)
-        }
+        Some("flaky") => flaky_command(&root, &args[1..]),
         Some("changelog") => changelog(&root, &args[1..]),
         Some("changes") => changes(&root, &args[1..]),
         Some("llms") => llms(&root, &args[1..]),
@@ -289,6 +281,34 @@ fn main() -> ExitCode {
         // `usage::check` refused every other command already.
         _ => usage_error("no command reads these"),
     }
+}
+
+/// `eval-grade <task.ron> <project> …`; its parser's words go through the
+/// one refusal before it parses again to grade.
+fn eval_grade(root: &Path, args: &[String]) -> ExitCode {
+    if let Err(e) = eval::grade::Options::parse(args) {
+        return usage_error(&e);
+    }
+    ExitCode::from(eval::grade::command(root, args, &script::System::default()))
+}
+
+/// `eval-reference (<id> | --all …)`, as `eval_grade`.
+fn eval_reference(root: &Path, args: &[String]) -> ExitCode {
+    if let Err(e) = eval::reference::Options::parse(args) {
+        return usage_error(&e);
+    }
+    let env_target = std::env::var_os("CARGO_TARGET_DIR").is_some();
+    let (maker, runner) = skills::runners(root, eval::reference::BUILD, env_target);
+    ExitCode::from(eval::reference::command(root, args, &maker, &runner))
+}
+
+/// `flaky <subcommand> …`: what it can't read, before it runs.
+fn flaky_command(root: &Path, args: &[String]) -> ExitCode {
+    if let Some(what) = flaky::unreadable(args) {
+        return usage_error(&what);
+    }
+    let (errors, warnings) = flaky::run(root, args);
+    report("flaky", &errors, &warnings)
 }
 
 /// `ci-jobs (--check | --measure …)`: the CI jobs' list and their times.

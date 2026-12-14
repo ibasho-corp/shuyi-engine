@@ -352,7 +352,7 @@ Then tell the session "done". It checks the result, read-only, with
    `crates/xtask/src/repo_settings.rs` and its tests on those fixtures
    (read with `include_str!`). Wire it into `crates/xtask/src/main.rs`
    (a match arm and the doc comment's list of commands; its entry in
-   `usage.rs`), name
+   `usage.txt`), name
    it in the `description` of `crates/xtask/Cargo.toml`, and add
    `gh_get` to `.cargo/mutants.toml`'s `exclude_re` with a comment.
 4. Write `GOVERNANCE.md` and `docs/continuity.md`, the `AGENTS.md`

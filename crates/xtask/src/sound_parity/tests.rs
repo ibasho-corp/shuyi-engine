@@ -1485,3 +1485,10 @@ fn only_the_shapes_run_takes_are_read() {
     assert!(!read(&["gate", "--dir", "d"]));
     assert!(!read(&["mixer", "extra"]));
 }
+
+#[test]
+fn arguments_it_cannot_read_fail_before_anything_runs() {
+    let failure = format!("{:?}", std::process::ExitCode::FAILURE);
+    let code = super::command(Path::new("no-such-root"), &["gate".to_owned()]);
+    assert_eq!(format!("{code:?}"), failure);
+}

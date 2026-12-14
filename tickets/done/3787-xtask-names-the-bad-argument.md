@@ -87,7 +87,7 @@ None.
 
 ## Completion notes
 
-- `crates/xtask/src/usage.rs` holds one entry per command (70: the
+- `crates/xtask/src/usage.txt` holds one entry per command (76: the
   `tickets`, `flaky` and `sound-parity` subcommands each their own), each
   marked who runs it; a CI or bot command's paragraph opens with which job
   or bot. `cargo xtask help` (and `cargo xtask` alone, which still fails)
@@ -121,13 +121,16 @@ None.
     flag (`--pr-title --help`) it is that value, so CI's checks never
     exit 0 on a title. `update-locks --package`, the one spelling a
     parser took that no synopsis named, has its synopsis line.
+  - The entries live in a plain file, `usage.txt`, that `usage.rs` reads
+    with `include_str!`: as Rust items, 70 entries of one shape were
+    almost half the PR's lines in SonarCloud's duplication measure.
   - A value error inside a module (`ci-jobs --runs x`, `flaky rerun`
     without `--attempt`) keeps its own one-line message, which names the
     argument already.
   - `tools/sound-parity/footprint.ron`'s cut of the sound commands' usage
-    now cuts their entries from `usage.rs`; six open tickets that said to
+    now cuts their entries from `usage.txt`; six open tickets that said to
     add a command's lines to `main.rs`'s `USAGE` now say its entry in
-    `usage.rs` (2016, 2028, 2035, 2236, 2523, 2809).
+    `usage.txt` (2016, 2028, 2035, 2236, 2523, 2809).
 - Guard: `a_bad_flag_to_each_command_names_it_briefly` (`tests/cli.rs`)
   runs the binary on every command `cargo xtask help` lists with an
   unknown flag: each fails, names the command and the flag in its first
@@ -135,17 +138,17 @@ None.
   `usage::tests` holds every entry to the same, every command that takes
   no arguments to refusing one, and every CI entry to saying who runs it.
 - Book: none, `cargo xtask` is this repository's own tool and no chapter
-  of the book describes it; the docs map's row now names `usage.rs`.
+  of the book describes it; the docs map's row now names `usage.txt`.
 - Skills: none, no schema, template, format or problem code changed.
 - Sound parity: none, `sound_parity.rs` only checks its arguments before it
   runs (`reads`); no gate, cell, budget or command the README names
   changed.
 - No break: `xtask` is not shipped, and the versioned `tickets` and
   `next-id` answers are unchanged.
-- Size: 2,395 counted lines, about 1,500 of them the old `USAGE` moving
-  from `main.rs` into `usage.rs`'s entries, which can't land apart from the
+- Size: 2,502 counted lines, about 1,500 of them the old `USAGE` moving
+  from `main.rs` into `usage.txt`'s entries, which can't land apart from the
   check that reads them.
 - Coordinated: 3953 (it edits `check-workflows`' usage text: in `main.rs`'s
   `USAGE` if it lands first, which this PR's merge of main carries into
-  `usage.rs`; in `usage.rs`'s entry if this lands first)
+  `usage.txt`; in `usage.txt`'s entry if this lands first)
 - Follow-ups: none

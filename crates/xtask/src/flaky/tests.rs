@@ -478,3 +478,26 @@ fn a_calibration_table_counts_each_run_and_cell() {
     assert!(table.contains("| `a b` | 2 in 4 | 2, 3 |"), "{table}");
     assert!(calibration("bench", &jobs, Path::new("."), "abc").is_err());
 }
+
+#[test]
+fn what_a_subcommand_cannot_read_is_said_before_it_runs() {
+    let read = |words: &[&str]| {
+        super::unreadable(&words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>())
+    };
+    assert_eq!(read(&[]).as_deref(), Some("needs a subcommand"));
+    assert_eq!(
+        read(&["bogus"]).as_deref(),
+        Some("unknown subcommand `bogus`")
+    );
+    assert_eq!(read(&["matrices", "x"]).as_deref(), Some("unexpected `x`"));
+    assert_eq!(read(&["matrices"]), None);
+    assert_eq!(
+        read(&["calibration", "--job", "j"]).as_deref(),
+        Some("needs --jobs")
+    );
+    assert_eq!(
+        read(&["report", "--failures", "f", "--attempt", "x"]).as_deref(),
+        Some("--attempt takes a number, not `x`")
+    );
+    assert_eq!(read(&["report", "--failures", "f", "--attempt", "2"]), None);
+}
