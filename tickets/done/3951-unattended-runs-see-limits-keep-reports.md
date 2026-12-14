@@ -138,8 +138,8 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   the docs misses, and commits only reviewed excerpts.
 - 2525's plan: step 4 sends the line and its spend cap; step 6 moves
   `PROBLEMS.md` and `NOTES.md` out before grading; step 7 records
-  `problems` and `stopped_before_result`; step 8 moves any other file
-  of those two names out, deletes them with the transcript, and
+  `problems` and `stopped_before_result`; step 8 deletes the reports
+  with the transcript, takes nothing else out of the game, and
   only after the key search builds the upload folder, outside the run's
   and refused if it exists; the upload reads only that folder. Its
   criteria and tests match.
@@ -158,12 +158,16 @@ Deviations:
   notes could land anywhere, a changed `README.md` included). `NOTES.md`
   is a report like `PROBLEMS.md`: left out of the lines, moved out
   before grading.
-- "Any other report the agent wrote" (2525) is settled as those two
-  names, `PROBLEMS.md` and `NOTES.md`, at any depth but `target/`, and
-  nothing else: any other file is the game's (a level may be a new
-  `.txt` or `.md` file the grade read), uploaded as the agent left it.
-  (CodeRabbit on #959 asked first for every new `.md` and `.txt`, then
-  showed that loses game files: the names are the boundary.) 2525's "no free text leaves the runner" is
+- "Any other report the agent wrote" (2525) is settled as the two paths
+  the run line names, `PROBLEMS.md` and `NOTES.md` at the game's root,
+  the same two `eval-grade` leaves out of the lines, taken out before
+  the grade; nothing else. Any other file, of any kind or name and at
+  any depth, is the game's, counted, graded and uploaded as the agent
+  left it. (CodeRabbit on #959 asked in turn for every new `.md` and
+  `.txt`, every new `.md`, and both names at any depth; each lost a
+  game file or counted a report one way and uploaded it another. The
+  two root paths are the one boundary the run line, the grade and the
+  upload all share.) 2525's "no free text leaves the runner" is
   restated as what holds: the transcript and the reports never leave it;
   the game is uploaded as the agent left it, as before, and the key
   search guards it.

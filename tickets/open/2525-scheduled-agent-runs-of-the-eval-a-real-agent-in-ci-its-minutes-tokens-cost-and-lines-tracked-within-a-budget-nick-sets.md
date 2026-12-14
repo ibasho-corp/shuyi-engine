@@ -222,8 +222,12 @@ continues to use the capability in tickets/README.md.
        through `sh -c`, checked gone with `pgrep -u eval-agent`), so
        nothing of the agent writes any more or runs during the grade;
        then moves the agent's reports, the two files the run line names
-       (`PROBLEMS.md` and `NOTES.md`), out of `game`, into
-       `<run>/reports/` beside `agent.jsonl`; then makes a fresh folder for the grade's
+       in the game's folder (`PROBLEMS.md` and `NOTES.md` at its root,
+       the two paths `eval-grade` leaves out of the lines), out of
+       `game`, into `<run>/reports/` beside `agent.jsonl`. Only those
+       two paths are reports: a file of either name deeper in the
+       project (a `docs/NOTES.md`, a `levels/NOTES.md`) is the game's,
+       counted, graded and uploaded like any other file; then makes a fresh folder for the grade's
        result, `$RUNNER_TEMP/grade/<run>` (root's create, which fails if
        it exists, then given to `eval-agent`). Then grades the project
        with the plain `PATH`, as `eval-agent` too (its checks run the
@@ -266,15 +270,10 @@ continues to use the capability in tickets/README.md.
        grade started, can write any more; then moves the grade's
        `eval-result.json` to `<run>/eval-result.json`, if it is a regular
        file (read without following a link: a link or anything else
-       leaves the run ungraded), and step 7 writes the record; then moves the agent's
-       other notes out of `game` into
-       `<run>/reports/`: a file named `PROBLEMS.md` or `NOTES.md` that
-       the base doesn't have, at any depth (`target/` aside), as a
-       `docs/NOTES.md` would be. Those two names are the reports: the
-       run line names them, and nothing else. Every other file is the
-       game, whatever its kind (a level in a new `levels/1.txt` or
-       `levels/1.md` that the grade read stays), so the project uploaded
-       is the one graded. Then deletes `agent.jsonl`
+       leaves the run ungraded), and step 7 writes the record. Nothing
+       more is taken out of `game`: every file left is the game, whatever
+       its kind or name, so the project uploaded is the one graded and
+       counted. Then deletes `agent.jsonl`
        (the transcript) and `<run>/reports/`. The repository is public,
        so anyone signed in can download its artifacts (ADR-0111): the
        transcript and the reports never leave the runner, and keeping
@@ -465,9 +464,9 @@ so in the PR.
 - [ ] The agent's first message is the task's prompt, the run line
       (3951) and the spend cap; `eval-run.json` has `problems` (a fake
       agent that writes `PROBLEMS.md` with `network, tool` records both)
-      and `stopped_before_result`; no `PROBLEMS.md`, `NOTES.md` or new
-      file of either name is left in the project that is uploaded, and
-      a new `.txt` or `.md` level file is (tests with the fakes).
+      and `stopped_before_result`; no root `PROBLEMS.md` or `NOTES.md`
+      is in the project that is uploaded, and every other file the
+      grade saw is (tests with the fakes).
 - [ ] The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
       makes after the agent's process group is gone and the key search
       finished on the runner's own copy, after every process of
@@ -498,9 +497,9 @@ so in the PR.
   search.
 - Unit, Linux only: `run.rs` with the fakes in a temporary folder, one
   run that finishes and one past a one-second box; a fake agent that
-  writes `PROBLEMS.md`, `NOTES.md` and a nested `docs/NOTES.md` (all
-  moved out and deleted before the upload, its kinds kept) and a
-  `levels/1.txt` and a `levels/1.md` (both kept); one whose
+  writes a root `PROBLEMS.md` and `NOTES.md` (moved out before the
+  grade and deleted, its kinds kept) and a `levels/NOTES.md`, a
+  `levels/1.txt` and a `levels/1.md` (all three graded and uploaded); one whose
   stream has no `result` event (`stopped_before_result`); a run stopped
   before its key search leaves no upload folder; a copy that fails part
   way leaves nothing in `upload/`; a fake agent that starts a child in a
