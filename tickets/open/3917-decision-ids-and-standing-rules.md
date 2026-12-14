@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3516"]
 nick_input: none
 completed:
@@ -153,6 +153,10 @@ removed and added).
 - Unit (`tickets.rs`): a known and an unknown `D-…` id in a ticket.
 - Integration: `check-docs` passes on the repository after the
   migration.
+
+## Progress
+
+- Step 2 (migration) done first: 346 rules got ids and topics, 11 `Revised by:` and 29 `Narrowed by:`; the diff adds nothing else (checked by a script). Next: step 1, `decisions.rs`.
 
 ## Completion notes
 

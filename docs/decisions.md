@@ -4,6 +4,36 @@ Nick's product decisions for Shuyi Engine. Each records his words verbatim,
 then the rule that follows from them. Technical decisions are ADRs in
 [`adr/`](adr/README.md).
 
+Each rule carries an id, `D-`, its part's date and its number within that
+day, then its topics in brackets. A rule a later one replaces whole ends
+with `Revised by:` and that rule's id; one a later rule changes only in
+part ends with `Narrowed by:`. [`standing-rules.md`](standing-rules.md)
+lists the rules in force by topic, each linked to its part here; the
+adr-index bot writes it from this file.
+
+**Topics:**
+
+- `scope`: what the engine is for, the MVP, 1.0 and the end goal
+- `game`: the engine and Visions of Shuyi
+- `parking`: what is parked, and what is unparked
+- `features`: what the engine offers a game: modules, kinds of game, 3D
+- `examples`: the examples and demos
+- `targets`: the systems a game is exported to
+- `platform`: the in-house platform layer and what it replaces
+- `sound`: the engine's sound and its replacement of quad-snd
+- `networking`: online play, servers and their hosting
+- `tools`: the tools for developers and agents: `shuyi`, its MCP server, the editor
+- `docs`: the book, the tutorial and the website
+- `benchmarks`: comparisons with other engines
+- `names`: the names, the crate names held, the logo
+- `licenses`: the licenses, and what is never copied
+- `releases`: what a release waits for, and how it publishes
+- `security`: advisories and a public demo's defenses
+- `contributions`: who may contribute, and governance
+- `process`: how the engine is developed: tickets, pull requests, CI, reviews
+- `crew`: Shuyi Crew and Shuyi Studio
+- `money`: what costs money, and who pays
+
 ## 2026-10-14: the split, the plan, the repository, the name, the license
 
 Source: game ticket 1101 (the feasibility study,
@@ -21,8 +51,8 @@ Source: game ticket 1101 (the feasibility study,
 > prospecting new devs to make their games, not constrained to tactical
 > rpgs"
 
-**Rule:** the engine serves the game first, and other people's 2D games
-second. It never holds anything of the game (`AGENTS.md`, rule 4).
+**Rule:** `D-2026-10-14.1` (scope, game) the engine serves the game first, and other people's 2D games
+second. It never holds anything of the game (`AGENTS.md`, rule 4). **Narrowed by:** D-2026-10-17.1.
 
 ### The plan: B, with parked work written down
 
@@ -43,18 +73,18 @@ The study offered three plans:
 
 **Rules:**
 
-- **The MVP is parity.** The engine reaches the MVP when it does
+- **The MVP is parity.** `D-2026-10-14.2` (scope) The engine reaches the MVP when it does
   everything the game needs today, from its own repository, and is
   usable by agents. [`ROADMAP.md`](ROADMAP.md) lists the tickets.
-- **What is parked.** Other game styles (1119–1128), networking
+- **What is parked.** `D-2026-10-14.3` (parking) Other game styles (1119–1128), networking
   (1140–1150) and visual scripting (1135) are written down as `Parked:`
   tickets. They start after the MVP, or earlier only when the game needs
   them:
   - 1119–1125 if the game's ticket 0060 says the army walks around freely;
-  - 1140–1150 if the game's ticket 0053 picks an online mode.
-- **The repository.** The engine has its own repository from 2026-10-14
+  - 1140–1150 if the game's ticket 0053 picks an online mode. **Narrowed by:** D-2026-10-20.2.
+- **The repository.** `D-2026-10-14.4` (process) The engine has its own repository from 2026-10-14
   (`github.com/Zafnok/shuyi-engine`). It holds plans, tickets and skills.
-  The code arrives with the game's ticket 1131, after the carve.
+  The code arrives with the game's ticket 1131, after the carve. **Narrowed by:** D-2026-11-30.1.
 
 ### Networking, if it doesn't cost the game
 
@@ -67,10 +97,10 @@ The study offered three plans:
 > both abstracted primitives/interfaces as well as the lower level stuff
 > if a certain quirk needs to be used."
 
-**Rule:** [ADR-0006](adr/0006-networking-in-layers-transports-sessions-sync-models-services.md).
+**Rule:** `D-2026-10-14.5` (networking, parking) [ADR-0006](adr/0006-networking-in-layers-transports-sessions-sync-models-services.md).
 The networking tickets are parked as above. Global chat and MMO scale
 need Nick's go-ahead after ticket 1150 shows their running costs and
-legal duties.
+legal duties. **Narrowed by:** D-2026-11-28.15.
 
 ### Visibility and license
 
@@ -79,10 +109,10 @@ which license, he chose **MIT OR Apache-2.0**, the recommended option.
 
 **Rule:**
 
-- The repository is public.
-- The engine is dual-licensed MIT OR Apache-2.0, at the user's option
+- `D-2026-10-14.6` (process) The repository is public.
+- `D-2026-10-14.7` (licenses) The engine is dual-licensed MIT OR Apache-2.0, at the user's option
   (`LICENSE-MIT`, `LICENSE-APACHE`).
-- The game's own `LICENSE` is unchanged.
+- `D-2026-10-14.8` (licenses, game) The game's own `LICENSE` is unchanged.
 
 ### The name: Shuyi Engine
 
@@ -113,14 +143,14 @@ Nick then chose **"Shuyi Engine"** over "Shuyi".
 
 **Rules:**
 
-- **Names:**
+- **Names:** `D-2026-10-14.9` (names)
   - display name: Shuyi Engine;
   - repository: `Zafnok/shuyi-engine`;
   - crates: `shuyi-core`, `shuyi-assets`, `shuyi-ui`, `shuyi-app` and
     `shuyi-cli`, plus later crates under `shuyi-*`;
-  - command-line binary: `shuyi`.
-- **No registration.** The name is not registered as a trademark.
-- **Forks.** The README asks forks to choose their own name. It welcomes
+  - command-line binary: `shuyi`. **Narrowed by:** D-2026-11-30.1.
+- **No registration.** `D-2026-10-14.10` (names) The name is not registered as a trademark.
+- **Forks.** `D-2026-10-14.11` (names) The README asks forks to choose their own name. It welcomes
   "made with Shuyi Engine".
 
 ### Formats as plugins
@@ -135,15 +165,15 @@ Nick then chose **"Shuyi Engine"** over "Shuyi".
 
 **Rules:**
 
-- [ADR-0007](adr/0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
+- `D-2026-10-14.12` (features) [ADR-0007](adr/0007-formats-are-plugins-standard-files-always-optimized-ones-optional.md)
   makes formats plugins.
-- Tickets:
+- `D-2026-10-14.13` (features) Tickets:
   - 2201: the registry;
   - 2202: dialogue formats (Yarn Spinner, Ink);
   - 2203: more image and audio formats;
   - 2204: an optimized pack format for shipping;
   - 2901: research on better images with machine learning, to be shipped
-    as a separate repository with a loader plugin.
+    as a separate repository with a loader plugin. **Narrowed by:** D-2026-12-02.4.
 
 ### Still open
 
@@ -176,7 +206,7 @@ Source: Nick, in a Claude Code session on 2026-10-15.
 
 **Rules:**
 
-- **Targets and their order.** The details are in
+- **Targets and their order.** `D-2026-10-15.1` (targets) The details are in
   [ADR-0008](adr/0008-export-targets-profiles-as-data-platform-backends-controls-that-fit-one-bit-and-budgets.md)
   and tickets 3001–3016.
   - **The Steam Deck and the Playdate** are wanted for the game. Their
@@ -185,7 +215,7 @@ Source: Nick, in a Claude Code session on 2026-10-15.
     "maybe") are `Parked:` tickets until Nick unparks them. Each costs
     money and brings an agreement: a developer program, kits, store
     fees.
-- **The Playdate rule.** On the Playdate a game may need only the d-pad,
+- **The Playdate rule.** `D-2026-10-15.2` (targets) On the Playdate a game may need only the d-pad,
   A, B and the crank. "A+B" is read as two buttons, plus the A+B chord
   Nick offered on 2026-10-07 (game ticket 1025: "chording A+B if we need
   to"). Nick can veto the chord.
@@ -194,20 +224,20 @@ Source: Nick, in a Claude Code session on 2026-10-15.
     fails, and `shuyi export playdate` refuses.
   - Optional actions may go anywhere, the system menu included.
   - The engine never drops a required action to make a game fit.
-- **1-bit, easily.** Graphics are a skin (ADR-0002 §4), so a game gets a
+- **1-bit, easily.** `D-2026-10-15.3` (targets) Graphics are a skin (ADR-0002 §4), so a game gets a
   1-bit look from a pattern map for its palette roles, plus dithering of
   its sprites at bake time.
   - Roles that tell things apart, such as the sides in a battle, must
     stay distinct, or the check fails.
   - Hand-drawn 1-bit art overrides any asset.
-- **A good frame rate, as numbers.** Every target has budgets in its
+- **A good frame rate, as numbers.** `D-2026-10-15.4` (targets) Every target has budgets in its
   profile. On the Playdate the starting budget is 30 frames a second,
   held: no frame over 50 ms, on both hardware revisions, even while the
   enemy thinks.
   - CI gates on exact proxies (instruction counts, memory, size).
   - Device tickets measure the real thing.
   - Every number is provisional until its device ticket measures it.
-- **What this doesn't change.**
+- **What this doesn't change.** `D-2026-10-15.5` (targets, scope, game)
   - The MVP is still parity with the game.
   - The game's own Playdate port (game ticket 1025) is still parked
     until after launch, in the game repository. These tickets make the
@@ -245,39 +275,39 @@ Then:
 
 **Rules:**
 
-- **The engine grows in modules.** A game takes only the modules it uses,
+- **The engine grows in modules.** `D-2026-10-16.1` (features) A game takes only the modules it uses,
   and a developer learns only those. The default engine stays small.
   [ADR-0009](adr/0009-modules-a-small-default-engine-and-opt-in-crates.md)
   says what a module is; ticket 2003 builds the catalog and the way a
   game opts in.
-- **A developer sets a direction, then adds modules that fit it.** A
+- **A developer sets a direction, then adds modules that fit it.** `D-2026-10-16.2` (features) A
   direction is a choice per concern: the perspective (top-down grid,
   top-down free, isometric, side view), how bodies move and animate
   (drawn clips, rigid-body physics, procedural animation), and so on.
   Modules that answer the same concern differently are alternatives, and
   the engine says so instead of letting them clash.
-- **It is obvious what each piece is for.** Every module and kit says
+- **It is obvious what each piece is for.** `D-2026-10-16.3` (features) Every module and kit says
   which direction it is built for. Where the type system can enforce it,
   it does: a side-view controller can't be used in a top-down stage.
-- **Moving between directions is documented.** A game may change
+- **Moving between directions is documented.** `D-2026-10-16.4` (features, docs) A game may change
   perspective between stages (ADR-0003 §1). Each supported move has a
   guide and an example. Ticket 2004 writes the guides, one per direction
   and one per move.
-- **Many kinds of game, where it makes sense.** Each module names the
+- **Many kinds of game, where it makes sense.** `D-2026-10-16.5` (features, examples) Each module names the
   kinds of game it serves and shows one in an example. A module is
   written when a kind of game needs it, not to fill a list.
-- **Visual programming, eventually.** "Blueprints or Scratch" is the same
+- **Visual programming, eventually.** `D-2026-10-16.6` (tools, parking) "Blueprints or Scratch" is the same
   goal as on 2026-10-14. It stays the parked research ticket 1135
   (ADR-0005 §5: a graph is a view over text). Modules keep their
   settings as data, so a visual editor can show them.
-- **Procedural animation is a module, and it is parked.** Bodies and
+- **Procedural animation is a module, and it is parked.** `D-2026-10-16.7` (features, parking) Bodies and
   limbs that move by rules each step instead of by drawn frames, as in
   Rain World.
   [ADR-0010](adr/0010-procedural-animation-bodies-limbs-and-strips.md)
   sets its design, and tickets 2701–2704 are `Parked:`. They start after
   the MVP and after the real-time tickets they build on, when Nick
-  unparks them. Visions of Shuyi doesn't need them.
-- **Inspired by, nothing copied.** No name, creature, art or sound from
+  unparks them. Visions of Shuyi doesn't need them. **Narrowed by:** D-2026-11-28.28.
+- **Inspired by, nothing copied.** `D-2026-10-16.8` (licenses) No name, creature, art or sound from
   Rain World goes into the engine or its examples.
 
 ## 2026-10-17: true 3D, HD-2D, and the GBA and DS
@@ -297,11 +327,11 @@ Source: Nick, in a Claude Code session on 2026-10-17.
 
 **Rules:**
 
-- **The engine is no longer 2D only.** This lifts "without 3D" from
+- **The engine is no longer 2D only.** `D-2026-10-17.1` (scope, features) This lifts "without 3D" from
   2026-10-14 (ADR-0003). 2D stays first: everything already planned
   comes before 3D, and the default engine stays 2D. 3D is modules a game
   opts into (ADR-0009).
-- **Three 3D directions and one hybrid.** Each is a template for
+- **Three 3D directions and one hybrid.** `D-2026-10-17.2` (features) Each is a template for
   `shuyi new`, with its guide and example, as every direction has
   (ADR-0009 §5–§6):
   - **first person**;
@@ -315,11 +345,11 @@ Source: Nick, in a Claude Code session on 2026-10-17.
 
   [ADR-0011](adr/0011-3d-fixed-point-space-a-3d-view-in-the-frame-and-hd-2d-as-a-skin.md)
   sets the design. Tickets 3101–3109.
-- **The GBA and the DS are export targets.** Each is a profile, a
+- **The GBA and the DS are export targets.** `D-2026-10-17.3` (targets) Each is a profile, a
   backend and a device ticket, as ADR-0008 set for every target.
   [ADR-0012](adr/0012-gba-and-ds-targets-capabilities-indexed-colour-two-screens-and-homebrew.md)
   sets the design. Tickets 3017–3027.
-- **Not every target runs every feature.** A target's profile says what
+- **Not every target runs every feature.** `D-2026-10-17.4` (targets, features) A target's profile says what
   its hardware can do (3D or none, colours, screens, memory), and each
   module says what it needs. A game that uses something its target
   lacks doesn't export there: `shuyi check --target` names what doesn't
@@ -329,13 +359,13 @@ Source: Nick, in a Claude Code session on 2026-10-17.
   - **DS**: 3D within its hardware's limits, HD-2D in a reduced form,
     and two screens;
   - **PC, the web, the Steam Deck**: everything.
-- **Inspired by, nothing copied.** No name, art or asset from Square
+- **Inspired by, nothing copied.** `D-2026-10-17.5` (licenses) No name, art or asset from Square
   Enix's games goes into the engine or its examples, and nothing of
   Nintendo's (logos, SDKs, firmware) goes into this repository.
-- **All of it is parked.** Nothing in Visions of Shuyi needs 3D, HD-2D,
+- **All of it is parked.** `D-2026-10-17.6` (parking) Nothing in Visions of Shuyi needs 3D, HD-2D,
   the GBA or the DS, and the MVP is still parity with the game. Tickets
-  3017–3027 and 3101–3109 are `Parked:` until Nick unparks them.
-- **To ask Nick when unparked** (each ticket's *Nick input* says which):
+  3017–3027 and 3101–3109 are `Parked:` until Nick unparks them. **Narrowed by:** D-2026-11-28.28.
+- **To ask Nick when unparked** `D-2026-10-17.7` (targets, parking) (each ticket's *Nick input* says which):
   - **Selling GBA and DS games.** Nintendo no longer licenses either
     system, so a game ships as homebrew: a ROM for flash carts and
     emulators, or a cartridge from a small publisher. Booting needs
@@ -361,7 +391,7 @@ doesn't need it, he chose **parked**, the recommended option.
 
 **Rules:**
 
-- **`shuyi new` asks.** With no template named, it asks the questions a
+- **`shuyi new` asks.** `D-2026-10-17.8` (tools) With no template named, it asks the questions a
   new game needs, one per concern, and each answer turns on what it
   needs. The questions:
   - the perspectives, more than one allowed: top-down, side view, and so
@@ -372,19 +402,19 @@ doesn't need it, he chose **parked**, the recommended option.
   - the music: recorded files, MIDI, or both;
   - the export targets, more than one allowed;
   - online play.
-- **Every answer can be given without the questions**, as flags or as a
+- **Every answer can be given without the questions** `D-2026-10-17.9` (tools), as flags or as a
   file, so agents and CI make the same games people do.
-- **Templates can be extended.** A template is data, and anyone can write
+- **Templates can be extended.** `D-2026-10-17.10` (tools) A template is data, and anyone can write
   one. The engine's own templates use the same format.
   [ADR-0013](adr/0013-starting-a-game-a-wizard-over-the-catalog-and-templates-made-of-parts.md)
   sets the design. Tickets 2501–2505 build it, after the MVP.
-- **Planned answers are shown, not offered.** An answer whose module
+- **Planned answers are shown, not offered.** `D-2026-10-17.11` (tools) An answer whose module
   isn't built yet, or is parked, appears with its ticket. It can't be
   picked until it is ready.
-- **MIDI is a module, and it is parked.**
+- **MIDI is a module, and it is parked.** `D-2026-10-17.12` (features, sound, parking)
   [ADR-0014](adr/0014-midi-music-sequences-and-a-sound-bank-in-a-module.md)
   sets its design. Tickets 2205 and 2206 are `Parked:` until Nick
-  unparks them. Visions of Shuyi doesn't need them.
+  unparks them. Visions of Shuyi doesn't need them. **Narrowed by:** D-2026-11-28.28.
 
 ## 2026-10-18: real-time strategy at scale, visual novels, detective games
 
@@ -398,7 +428,7 @@ Source: Nick, in a Claude Code session on 2026-10-18.
 
 **Rules:**
 
-- **Three more kinds of game, each a module** (ADR-0009): the engine
+- **Three more kinds of game, each a module** `D-2026-10-18.1` (features) (ADR-0009): the engine
   names the kinds of game it serves, and these three join the list.
   - **Real-time strategy with a thousand units or more**, and the AI to
     run them: pathfinding shared by whole armies, units that steer
@@ -417,21 +447,21 @@ Source: Nick, in a Claude Code session on 2026-10-18.
   [ADR-0016](adr/0016-visual-novels-and-detective-games-a-story-stage-a-case-file-and-a-fair-play-check.md)
   sets the design of both. Tickets 2721–2726 (visual novels) and
   2727–2732 (detective games).
-- **"Thousand+" is a number the engine is tested against.** The RTS
+- **"Thousand+" is a number the engine is tested against.** `D-2026-10-18.2` (features) The RTS
   module's performance budgets (2718) start at 1 000 units moving and
   fighting at 60 steps a second on the Steam Deck, with 5 000 as the
   stretch. Every number is provisional until its device ticket measures
   it, as ADR-0008 set.
-- **The AI is the engine's, and it stays fair and deterministic.** A
+- **The AI is the engine's, and it stays fair and deterministic.** `D-2026-10-18.3` (features) A
   computer opponent sees only what its side sees, unless its difficulty
   settings say otherwise, and it acts only through the commands a player
   could give. It thinks in work units, never time (ADR-0008 §6), so it
   decides the same on every device and replays stay exact.
-- **All of it is parked until after Visions of Shuyi launches.** That is
+- **All of it is parked until after Visions of Shuyi launches.** `D-2026-10-18.4` (parking) That is
   later than the other parked work, which waits for the MVP: these
   tickets wait for the game's release. Nothing in the game needs them.
-  Tickets 2705–2734 are `Parked:` until Nick unparks them.
-- **Inspired by, nothing copied.** No name, character, story, art or
+  Tickets 2705–2734 are `Parked:` until Nick unparks them. **Revised by:** D-2026-11-28.28.
+- **Inspired by, nothing copied.** `D-2026-10-18.5` (licenses) No name, character, story, art or
   sound from existing strategy games, visual novels or mysteries goes
   into the engine or its examples.
 
@@ -447,19 +477,19 @@ Source: Nick, in a Claude Code session on 2026-10-19.
 
 **Rules:**
 
-- **What already existed.** Visual scripting was the parked research
+- **What already existed.** `D-2026-10-19.1` (tools) Visual scripting was the parked research
   ticket 1135 (2026-10-14, ADR-0005 §5: a graph is a view over text).
   It decided the graph, not an editor around it, and nothing showed a
   running game's layouts, bounds or skeletons.
-- **The debug view comes after the MVP, not parked.** Tickets 2315 and
+- **The debug view comes after the MVP, not parked.** `D-2026-10-19.2` (tools) Tickets 2315 and
   2316 draw gizmos over the running game by channel, and pause and
   step it. They need nothing parked, and they help any game, Visions
   of Shuyi's grid maps included. They never come before the game's
   Chapter 1 work.
-- **Each channel is parked with what it draws.** Collision (2317),
+- **Each channel is parked with what it draws.** `D-2026-10-19.3` (tools, parking) Collision (2317),
   level layouts (2318), skeletons (2319) and 3D (2320) draw parked
   work. Each starts when that work is unparked and done.
-- **The editor is parked, with 1135.** Research on the workspace
+- **The editor is parked, with 1135.** `D-2026-10-19.4` (tools, parking) Research on the workspace
   (2506), then its shell with a live view, a tree and an inspector
   (2507), then the graph panel (2508). It stays a view over text files:
   agents and git read the same files a person edits in it.
@@ -483,14 +513,14 @@ Source: Nick, in a Claude Code session on 2026-10-19.
 
 **Rules:**
 
-- **60 by default.** A game made with the engine runs at most 60 frames
+- **60 by default.** `D-2026-10-19.5` (features) A game made with the engine runs at most 60 frames
   a second unless its developer says otherwise.
-- **The developer decides the default and the choices;** the cap can be
+- **The developer decides the default and the choices;** `D-2026-10-19.6` (features) the cap can be
   turned off, but only on purpose.
-- **The player can change it** on the options screen.
-- **It never fights the display:** with vsync or VRR the cap adds no
+- **The player can change it** `D-2026-10-19.7` (features) on the options screen.
+- **It never fights the display:** `D-2026-10-19.8` (features) with vsync or VRR the cap adds no
   stutter.
-- **A game asks for a new cap and can check it took effect.** Ticket
+- **A game asks for a new cap and can check it took effect.** `D-2026-10-19.9` (features) Ticket
   2321.
 
 ## 2026-10-19: the platform layer goes in-house, and the end goal
@@ -555,12 +585,12 @@ On graphics:
 
 **Rules:**
 
-- **The end goal.** Shuyi Engine aims to be the most AI-friendly
+- **The end goal.** `D-2026-10-19.10` (scope) Shuyi Engine aims to be the most AI-friendly
   cross-platform 2D engine in Rust, 3D later, with many ports. The
   measure: an agent asked "make me a snake game with Shuyi Engine" makes
   it, with a web build, a Playdate build and the other targets, in under
   an hour and in few lines. Every new API is judged against it.
-- **The platform layer goes in-house, in this order:**
+- **The platform layer goes in-house, in this order:** `D-2026-10-19.11` (platform)
   1. sound, replacing quad-snd and macroquad's audio. The research
      comes first (2902), then our own WAV, Ogg and Vorbis readers, a
      mixer and sound output on each platform (2210–2214, 3030–3032), if
@@ -574,17 +604,17 @@ On graphics:
      winit and wgpu with our own 2D renderer on top. The research comes
      first (3034).
   5. Each replacement moves to its own repository, which the engine
-     depends on (2008).
-- **All of it is parked until the MVP.** Nobody starts these tickets
+     depends on (2008). **Narrowed by:** D-2026-11-24.5.
+- **All of it is parked until the MVP.** `D-2026-10-19.12` (platform, parking) Nobody starts these tickets
   until Nick unparks them. The repositories (2008) wait longer, until
-  each piece is a full replacement, and Nick says when.
-- **Written by us, never copied.** No source code is copied, translated
+  each piece is a full replacement, and Nick says when. **Narrowed by:** D-2026-10-31.5, D-2026-11-12.1, D-2026-11-22.1, D-2026-11-22.3, D-2026-11-22.6.
+- **Written by us, never copied.** `D-2026-10-19.13` (platform, licenses) No source code is copied, translated
   line by line or closely paraphrased from another library. Each piece is
   written from the format's specification and the operating system's
   documentation. [ADR-0021](adr/0021-the-platform-layer-in-house-clean-room-pieces-in-their-own-crates.md)
   says how.
-- **Same license as the engine.** Every new piece is MIT OR Apache-2.0.
-- **Every graphics API, through wgpu.** The engine draws on Vulkan,
+- **Same license as the engine.** `D-2026-10-19.14` (platform, licenses) Every new piece is MIT OR Apache-2.0.
+- **Every graphics API, through wgpu.** `D-2026-10-19.15` (platform) The engine draws on Vulkan,
   Metal, Direct3D 12, OpenGL and GLES, and WebGL 2 and WebGPU on the
   web, not only what miniquad covers. Asked whether that meant writing a
   backend per graphics API ourselves, Nick said no:
@@ -597,7 +627,7 @@ On graphics:
   So the graphics go through `wgpu` (MIT OR Apache-2.0), which covers all
   of those APIs, and our own 2D renderer sits on top of it. 3034 plans
   it.
-- **The window through winit; controllers and sound decided after
+- `D-2026-10-19.16` (platform) **The window through winit; controllers and sound decided after
   research.** Told that Bevy (the engine Nick names as the one to rival
   someday) uses winit for its window, wgpu for its graphics, gilrs for
   controllers and rodio for sound (checked on crates.io, Bevy 0.20,
@@ -618,7 +648,7 @@ On graphics:
     code, or another library) is decided by a research ticket, 2903,
     before 2402 and 2403 start. It can be changed later either way;
   - sound: the same, with 2902 deciding before 2210–2214 and
-    3030–3032 start. quad-snd still goes.
+    3030–3032 start. quad-snd still goes. **Narrowed by:** D-2026-11-24.5.
 
 ## 2026-10-20: Steam achievements and cloud saves get tickets
 
@@ -850,11 +880,11 @@ Asked which new kinds of game get parked tickets, he picked
 
 **Rules:**
 
-- **Built for one game first.** As Jai is built for Jonathan Blow's
+- **Built for one game first.** `D-2026-10-20.1` (scope, game) As Jai is built for Jonathan Blow's
   games, the engine is built for Visions of Shuyi first, and happens to
   handle many other games. Work the game doesn't need never goes ahead
   of work it does.
-- **Real time waits for the game's launch.** The real-time tickets
+- **Real time waits for the game's launch.** `D-2026-10-20.2` (parking, game) The real-time tickets
   (1119–1125 and 1127), and the tickets built on them (1126, 1128,
   2106, 2317, 2318, and this comparison's real-time tickets), are
   parked until Visions of Shuyi launches, not only until the MVP. This
@@ -863,25 +893,25 @@ Asked which new kinds of game get parked tickets, he picked
   - the game's ticket 0060 (the army walks around freely) still
     unparks 1119–1125;
   - a piece the game asks for through its `engine-change` skill is
-    split out and unparked on its own.
-- **The end goal waits with it.** Snake and a platformer need that
+    split out and unparked on its own. **Narrowed by:** D-2026-10-30.1, D-2026-11-28.28.
+- **The end goal waits with it.** `D-2026-10-20.3` (scope, parking) Snake and a platformer need that
   real-time work, so they come after the launch too. Until then the
   agent check of the end goal measures turn-based games.
-  [`ROADMAP.md`](ROADMAP.md), *The end goal*, shows the chain.
-- **The protections are in the MVP,** and the first release (2005) waits
+  [`ROADMAP.md`](ROADMAP.md), *The end goal*, shows the chain. **Revised by:** D-2026-10-30.5.
+- **The protections are in the MVP,** `D-2026-10-20.4` (scope, releases) and the first release (2005) waits
   for the ones a release needs. [`ROADMAP.md`](ROADMAP.md), phase 2,
-  lists them.
-- **The features most games expect come after the MVP, not parked.**
+  lists them. **Narrowed by:** D-2026-11-01.9.
+- **The features most games expect come after the MVP, not parked.** `D-2026-10-20.5` (scope, features)
   [`ROADMAP.md`](ROADMAP.md), phase 3, lists them in order. Some take
   the turn-game half of a parked ticket (the mouse in menus and on grid
   maps from 1121, rotated sprites and drawn shapes from 2703); the
   real-time half stays parked.
-- **Three more kinds of game, parked until after the launch.**
+- **Three more kinds of game, parked until after the launch.** `D-2026-10-20.6` (features, parking)
   Roguelikes, a gallery of small games and hex grids join the kinds of
   game the engine serves (ADR-0009). Under the rule above they wait for
   the launch, as real-time strategy, visual novels and detective games
-  do (2026-10-18), not only for the MVP. Nick may veto that reading.
-- **Decisions left for later** are in the tickets that need them
+  do (2026-10-18), not only for the MVP. Nick may veto that reading. **Revised by:** D-2026-11-28.28.
+- **Decisions left for later** `D-2026-10-20.7` (scope) are in the tickets that need them
   (`nick_input`): how much the scheduled agent check may spend, paid
   code signing, a backup owner and the repository's settings, sending
   crash reports, the community directory and the names of other
@@ -904,21 +934,21 @@ that code writes `shuyi_core` either way, so the names stay as chosen.
 
 **Rules:**
 
-- **Six names are held.** `shuyi-core`, `shuyi-assets`, `shuyi-ui`,
+- **Six names are held.** `D-2026-10-21.1` (names) `shuyi-core`, `shuyi-assets`, `shuyi-ui`,
   `shuyi-platform`, `shuyi-app` and `shuyi-cli` were published on
   2026-10-21 as empty 0.0.0 placeholders, owned by `Zafnok`. Each is a
   library with no code, both license files, and a README that points
   here. The repository's own crates stay `publish = false` until 2005.
-- **The token.** Nick made it for this run only: the `publish-new`
+- **The token.** `D-2026-10-21.2` (names) Nick made it for this run only: the `publish-new`
   scope, the crates `shuyi-*`, a short expiry. It was revoked after the
   run. Its value is recorded nowhere.
-- **Only these six.** The other planned names (`shuyi-sound`,
+- **Only these six.** `D-2026-10-21.3` (names) The other planned names (`shuyi-sound`,
   `shuyi-playdate` and the rest) are not held. crates.io forbids
   holding names "for a prolonged period" with no development behind
   them, so each is published when its crate is real. (A seventh,
   `shuyi`, followed on 2026-10-22: see *the bare name `shuyi` is held
-  too*.)
-- **2005 publishes the next version of each** through trusted
+  too*.) **Narrowed by:** D-2026-10-22.7.
+- **2005 publishes the next version of each** `D-2026-10-21.4` (names, releases) through trusted
   publishing, with no publish by hand.
 
 Told that the placeholders would be published, Nick added:
@@ -958,23 +988,23 @@ He then chose to have parked tickets written for the gaps.
 
 **Rules:**
 
-- **Proximity audio already had a ticket**: 2363 (positional 2D sound),
+- **Proximity audio already had a ticket** `D-2026-10-22.1` (sound, parking): 2363 (positional 2D sound),
   parked with the real-time work.
-- **A day and night is engine look, the day's meaning is the game's.**
+- **A day and night is engine look, the day's meaning is the game's.** `D-2026-10-22.2` (features)
   2369 blends named lights over the game's own clock; when shops close
   or what comes out at night stays the game's.
-- **Weather's rules are the game's.** 2370 brings its look and sound
+- **Weather's rules are the game's.** `D-2026-10-22.3` (features) 2370 brings its look and sound
   together (particles across the view, a tinted overlay, a looped
   sound, a fade between them); what rain or snow does is the game's.
-- **Voice chat is researched first, and shipping it is Nick's call.**
+- **Voice chat is researched first, and shipping it is Nick's call.** `D-2026-10-22.4` (networking)
   2910 ends with a question to him on the duties it brings
   (moderation, minors, the stores' rules).
-- **Ray and path tracing are an opt-in module for PCs and current
+- `D-2026-10-22.5` (features) **Ray and path tracing are an opt-in module for PCs and current
   consoles.** It is behind a new `ray_tracing` capability (ADR-0012 §1,
   3017) that the Playdate, the GBA and the DS never have, and is
   optional by default, so a game that turns it on still runs elsewhere
   with its usual look. 2911 researches light (3D and 2D) and sound.
-- All four tickets are parked like the rest, until Nick unparks them or
+- `D-2026-10-22.6` (parking) All four tickets are parked like the rest, until Nick unparks them or
   the game asks for one.
 
 ## 2026-10-22: the bare name `shuyi` is held too
@@ -990,20 +1020,20 @@ because the crate doesn't exist yet. Nick:
 
 **Rules:**
 
-- **`shuyi` is held** as an empty 0.0.0 placeholder like the six (a
+- **`shuyi` is held** `D-2026-10-22.7` (names) as an empty 0.0.0 placeholder like the six (a
   library with no code, both license files, a README that points here),
   owned by `Zafnok`. A crate with real work planned behind it (2003)
   fits the 2026-10-21 rule against holding names with nothing behind
   them.
-- **The token.** The 2026-10-21 token's crate scope `shuyi-*` doesn't
+- **The token.** `D-2026-10-22.8` (names) The 2026-10-21 token's crate scope `shuyi-*` doesn't
   match the bare name, and it was revoked anyway. Nick made a new one
   for this run only: the `publish-new` scope, the crate `shuyi` only, a
   short expiry, revoked after the run. Its value is recorded nowhere.
-- **Still no defensive names.** `shuyi-engine` (the repository's name)
+- **Still no defensive names.** `D-2026-10-22.9` (names) `shuyi-engine` (the repository's name)
   and `shuyi_engine` are free, but no crate is planned under them, so
   they are not held; crates.io's policy is against exactly that. The
   planned module crates are still published when each is real.
-- **2003, not 2005, publishes its first real version**, since 2003
+- **2003, not 2005, publishes its first real version** `D-2026-10-22.10` (names, releases), since 2003
   (after the MVP) is where the crate is written. It goes through trusted
   publishing like the others, with no publish by hand.
 
@@ -1032,40 +1062,40 @@ While the tickets were being written, he added:
 
 **Rules:**
 
-- **Nothing in the backlog served a first-person crawler.** The grid kit
+- **Nothing in the backlog served a first-person crawler.** `D-2026-10-22.11` (features) The grid kit
   has cells, not walls between them, and nothing drew a grid from
   inside or ran a party RPG. ADR-0033 adds two modules: `shuyi-crawl`
   (the labyrinth: 2741–2744, 2753, 2755) and `shuyi-rpg` (a party of
   any size, sheets, items, battles, abilities, encounters, shops:
   2745–2752), with the example and template in 2754.
-- **A party of one comes first.** Every part of `shuyi-rpg` is tested
+- **A party of one comes first.** `D-2026-10-22.12` (features) Every part of `shuyi-rpg` is tested
   with a party of one and a full one. The crawler template starts with
   a party of one (`max: 1`); raising `max` gives a full party with no
   other change.
-- **Daphne's opening needs nothing new.** It is a cinematic, then
+- **Daphne's opening needs nothing new.** `D-2026-10-22.13` (features, game) It is a cinematic, then
   dialogue over the labyrinth's view before the first step. The crawler
   example has an opening of that shape, with its own story.
-- **Diablo-likes** get ADR-0034: a `shuyi-action` module for real-time
+- **Diablo-likes** `D-2026-10-22.14` (features) get ADR-0034: a `shuyi-action` module for real-time
   hits, skills, packs and the HUD, loot rolled from affix tables and an
   inventory grid in `shuyi-rpg`, and waypoints in the default crates
   (2756–2764). They wait for the real-time work, like the rest of it.
-- **Roguelikes already had tickets** (2118–2120, 2735). The gaps were a
+- **Roguelikes already had tickets** `D-2026-10-22.15` (features) (2118–2120, 2735). The gaps were a
   turn order by speed (2765), a message log (2766), progress kept
   between runs (2767), and the genre's habits in its template (2768).
-- **The bar for engine work** (ADR-0033 §17). A piece goes in an engine
+- **The bar for engine work** `D-2026-10-22.16` (features, scope) (ADR-0033 §17). A piece goes in an engine
   crate when at least two different kinds of game would use it as it
   is and it names no game's content. A genre's habit (Wizardry's
   trapped chests, a town of an inn and a temple, permadeath, potions
   that look different each run, a town portal) goes in that genre's
   template, as code and data the new game owns, edits or deletes. Each
   engine ticket says which kinds of game use it.
-- **One demo per genre.** Each genre's example is a small complete game
+- **One demo per genre.** `D-2026-10-22.17` (examples, licenses) Each genre's example is a small complete game
   made only from the engine, with its own story, numbers and art made
   for it, copying no other game. It is also the genre's integration
   test.
-- All of it is parked until after Visions of Shuyi launches, like the
+- `D-2026-10-22.18` (parking) All of it is parked until after Visions of Shuyi launches, like the
   other kinds of game. The 3D labyrinth skin (2753) also waits for the
-  3D work.
+  3D work. **Revised by:** D-2026-11-28.28.
 
 ## 2026-10-24: perf traces agents can read, in the MVP, with the live link
 
@@ -1091,17 +1121,17 @@ in the MVP and the link part later.
 
 **Rules:**
 
-- **Perf traces are in the MVP:** frame times and spans (3063), the
+- **Perf traces are in the MVP:** `D-2026-10-24.1` (tools, scope) frame times and spans (3063), the
   trace through `shuyi run`, MCP and a running build's file (2553), the
   heap counter (3064), memory tags (3065), heap snapshots and diffs in
   the trace (2554), and the trace over the live link (2555).
   [`ROADMAP.md`](ROADMAP.md), phase 2, has their order.
-- **The live link (2521) is in the MVP.** The link for the web build and
+- **The live link (2521) is in the MVP.** `D-2026-10-24.2` (tools, scope) The link for the web build and
   a Steam Deck on the LAN (2522) stays after the MVP.
-- **Only debug builds measure,** and a new game's debug builds count
+- **Only debug builds measure,** `D-2026-10-24.3` (tools) and a new game's debug builds count
   the heap with no setting to turn on, so the traces are there when an
   agent asks.
-- **The on-screen views stay parked.** 2325 and 2368 draw what these
+- **The on-screen views stay parked.** `D-2026-10-24.4` (tools, parking) 2325 and 2368 draw what these
   tickets measure, and wait for Nick as before.
 
 ## 2026-10-24: local split screen for two to four players, parked
@@ -1122,12 +1152,12 @@ listener per view, an example and a template part.
 
 **Rules:**
 
-- **Split screen is parked** with the rest of the real-time work, until
+- **Split screen is parked** `D-2026-10-24.5` (features, parking) with the rest of the real-time work, until
   Nick unparks it: 2385 (the layouts and the player's pick), 2386 (a view
   per seat and the check per target), 2387 (a listener per view), 2774
-  (the example) and 2775 (the template part).
-- **Up to four players**, the same cap as 2406's seats.
-- **Both directions for two players**: side by side (a vertical
+  (the example) and 2775 (the template part). **Revised by:** D-2026-11-28.28.
+- **Up to four players** `D-2026-10-24.6` (features), the same cap as 2406's seats.
+- **Both directions for two players** `D-2026-10-24.7` (features): side by side (a vertical
   divider) and stacked (a horizontal one). The game says which it
   allows, and the player picks among them in the options.
 
@@ -1156,22 +1186,22 @@ Then, on what the A/B is for:
 
 **Rules:**
 
-- **The A/B is parked** with the real-time work, until Nick unparks it:
+- **The A/B is parked** `D-2026-10-26.1` (benchmarks, parking) with the real-time work, until Nick unparks it:
   2776 (the maze chase, Shuyi's reference) and 2562 (the A/B itself).
-  Unparking 1119 and 2739 doesn't unpark these; Nick says.
-- **What it measures, in this order:** whether an agent makes the game in
+  Unparking 1119 and 2739 doesn't unpark these; Nick says. **Revised by:** D-2026-10-30.1.
+- **What it measures, in this order:** `D-2026-10-26.2` (benchmarks) whether an agent makes the game in
   one shot, the friction on the way (failed builds, retries, minutes,
   tokens), how deterministically it checks its work (replays, the
   contract and MCP, against looking at the screen), and the lines it
   writes. Lines count least, but they are the measure least open to
   argument, so they are always reported.
-- **The same task on both sides:** the same agent, model, prompt (only
+- **The same task on both sides:** `D-2026-10-26.3` (benchmarks) the same agent, model, prompt (only
   the engine's name changes), time box and budget, run several times
   each.
-- **Its games and its numbers go on the engine's GitHub Pages**, and the
+- **Its games and its numbers go on the engine's GitHub Pages** `D-2026-10-26.4` (benchmarks, docs), and the
   games' code is committed in this repository. The agents' transcripts
   are not published unless Nick says.
-- **It is a maze chase, not Pac-Man.** Pac-Man is Bandai Namco's
+- **It is a maze chase, not Pac-Man.** `D-2026-10-26.5` (examples, licenses) Pac-Man is Bandai Namco's
   trademark, so the A/B uses no name, character, maze layout, sound or
   art from it. Nick may veto this rule.
 
@@ -1198,12 +1228,12 @@ change in the game, each made in the pin move's own PR.
 
 **Rules:**
 
-- **2014 is dropped:** its file is deleted, and its number isn't reused.
+- **2014 is dropped:** `D-2026-10-26.6` (game, process) its file is deleted, and its number isn't reused.
   This repository's CI builds no copy of the game.
-- **The game finds its own breaks** at its pin moves (the game's
+- **The game finds its own breaks** `D-2026-10-26.7` (game, process) at its pin moves (the game's
   `engine-pin` skill). An engine PR that knows it breaks the game says
   so in its `Breaking:` line (2010), as before.
-- **The first release (2005) no longer waits for 2014.** When the game
+- **The first release (2005) no longer waits for 2014.** `D-2026-10-26.8` (game, releases) When the game
   moves from the git revision to released versions, the game's ticket
   for the move keeps its pin moves working on versions.
 
@@ -1222,14 +1252,14 @@ went up, and while 2808 (`llms.txt`) was in its pull request:
 
 **Rules:**
 
-- **The book shows the engine at work:** its chapters carry pictures of
+- **The book shows the engine at work:** `D-2026-10-28.1` (docs) its chapters carry pictures of
   a game running, made by the engine's own tools from a script and
   checked like the book's code, so a picture can't go stale (2813).
-- **The site has a playground:** a game playing in the page beside its
+- **The site has a playground:** `D-2026-10-28.2` (docs, money) a game playing in the page beside its
   data files, which a reader edits and runs again with no install. It
   edits files, not Rust code: compiling Rust in the browser needs a
-  build server, which costs money (3069, 2814).
-- **What the site says follows the tickets.** The home page's feature
+  build server, which costs money (3069, 2814). **Narrowed by:** D-2026-11-17.3.
+- **What the site says follows the tickets.** `D-2026-10-28.3` (docs) The home page's feature
   cards take their status from the tickets they name, and a change to a
   public item changes the book or says why not (2815). `llms.txt` and
   `llms-full.txt` are made from the Learn pages at each deploy (2808),
@@ -1262,7 +1292,7 @@ the cost of its agent runs, he chose **"After the maze chase"**.
 
 **Rules:**
 
-- **The demo chain is unparked**, in this order:
+- **The demo chain is unparked** `D-2026-10-30.1` (parking, examples, benchmarks), in this order:
   - 2115 (timers, already open);
   - 2137, 1119's tick part split out of it: `TickSim`, records that
     replay, and `TickDriver` with the latch that gives each press to
@@ -1273,16 +1303,16 @@ the cost of its agent runs, he chose **"After the maze chase"**.
     doesn't wait for the eval);
   - 2562 (the A/B). It still asks Nick what it may spend before any
     agent runs.
-- **The rest of real time stays parked**, 1119 among them, now
+- **The rest of real time stays parked** `D-2026-10-30.2` (parking), 1119 among them, now
   fixed-point numbers and the entity arena, after 2137. So do
   collision, cameras, the platformer, and the brick-breaker and the
   shooter (2738). The 2026-10-20 rule holds for them. A gap the demos
-  find becomes a ticket, open if a demo needs it, parked if not.
-- **The game still comes first** when it asks for something: a request
+  find becomes a ticket, open if a demo needs it, parked if not. **Narrowed by:** D-2026-11-28.28.
+- **The game still comes first** `D-2026-10-30.3` (game) when it asks for something: a request
   from the game goes ahead of the demo chain.
-- **Not Pac-Man** (2026-10-26): the maze chase takes no name,
+- **Not Pac-Man** `D-2026-10-30.4` (examples, licenses) (2026-10-26): the maze chase takes no name,
   character, maze, sound or art from it.
-- **The end goal's snake is measured again**: the agent eval's snake
+- **The end goal's snake is measured again** `D-2026-10-30.5` (scope, examples): the agent eval's snake
   task gets its reference (2739) and is graded in CI (2524's grader, CI's
   job in 3421).
 
@@ -1292,7 +1322,7 @@ Source: Nick, on the limit of about 600 changed lines:
 
 > "Engine work is more technical than game so 1500 is about right there"
 
-**Rule:** a ticket is one PR of about 1,500 changed lines or fewer, without
+**Rule:** `D-2026-10-29.1` (process) a ticket is one PR of about 1,500 changed lines or fewer, without
 fixtures and snapshots (the `write-ticket` skill). Estimates and periodic checks
 keep to it, and no CI check measures a PR.
 
@@ -1303,7 +1333,7 @@ ownership options and their implementation risks:
 
 > I want A but only if we can have some way of automated parity checking (speed + correctness). Additionally A should be surrounded by a first ticket which gates progress (i.e. do not immediately rm quad-snd) and slowly reduces dependency on it as we get confirmation each goal has been met... and end ticket removes it after everything is checked out
 
-**Rules:** choose the hybrid ownership plan: library codecs and desktop
+**Rules:** `D-2026-10-31.1` (sound, platform) choose the hybrid ownership plan: library codecs and desktop
 output, an owned small mixer and current-loader browser bridge. A first
 ticket (2573) must establish working automated correctness and speed
 checks before replacement implementation starts. Keep old and new paths
@@ -1311,7 +1341,7 @@ side by side; advance each stage only after its comparative checks pass.
 A final ticket (3079) removes quad-snd and macroquad audio only after all
 consumers and required behavior qualify. The research request unparks
 2902 alone; the replacement and parity build tickets stay parked. The
-technical plan is [ADR-0066](adr/0066-sound-uses-library-codecs-and-output-with-an-owned-mixer-and-parity-gates.md).
+technical plan is [ADR-0066](adr/0066-sound-uses-library-codecs-and-output-with-an-owned-mixer-and-parity-gates.md). **Narrowed by:** D-2026-10-31.5.
 
 ## 2026-10-31: public demo defenses get a ticket track
 
@@ -1322,15 +1352,15 @@ binary analysis, watermarking and capture controls:
 
 **Rules:**
 
-- Preserve separate tickets for what a game discloses, what its final
+- `D-2026-10-31.2` (security) Preserve separate tickets for what a game discloses, what its final
   package contains, hosted previews, release identity and bounded
   experiments. A future implementation still follows one ticket, one
   branch and one PR.
-- The ticket track does not claim that a public clip can be made
+- `D-2026-10-31.3` (security) The ticket track does not claim that a public clip can be made
   human-readable and reliably AI-inaccessible. Measure video and binary
   hardening before promising it as protection.
-- Hosted networking work stays parked until Nick explicitly unparks
-  it. Putting it in the backlog is not starting that work.
+- `D-2026-10-31.4` (security, networking, parking) Hosted networking work stays parked until Nick explicitly unparks
+  it. Putting it in the backlog is not starting that work. **Narrowed by:** D-2026-11-23.1, D-2026-11-25.5.
 
 ## 2026-10-31: the sound build chain starts now, ahead of the MVP
 
@@ -1340,12 +1370,12 @@ the MVP as decided on 2026-10-19. His answer:
 
 > "Unpark the whole chain"
 
-**Rules:** 2573, 2210, 3030, 3031, 3032, 2397 and 3079 are no longer parked.
+**Rules:** `D-2026-10-31.5` (sound, parking) 2573, 2210, 3030, 3031, 3032, 2397 and 3079 are no longer parked.
 This commits to leaving quad-snd now rather than after the MVP. Everything
 else about the plan of 2026-10-31 above holds: they run one ticket at a time,
 in the order of their blockers, each behind 2573's gates, and only 3079
 removes quad-snd. The controllers, the two small ones and macroquad, the
-later steps of the platform layer's plan, stay parked.
+later steps of the platform layer's plan, stay parked. **Narrowed by:** D-2026-12-14.1.
 
 ## 2026-10-31: the sound replacement stays reversible
 
@@ -1359,16 +1389,16 @@ Source: Nick, in a Claude Code session, while 2573 was being worked:
 
 **Rules:**
 
-- Whether to give up is Nick's alone. An agent that hits a roadbump reports what
+- `D-2026-10-31.6` (sound) Whether to give up is Nick's alone. An agent that hits a roadbump reports what
   it found and what it costs, and goes on with what it can. It never gives up,
   stops the chain or drops a ticket on its own judgement.
-- At any stage until 3079 merges, Nick saying so scraps all of it in one session
+- `D-2026-10-31.7` (sound) At any stage until 3079 merges, Nick saying so scraps all of it in one session
   (the `give-up-sound-replacement` skill): one PR, with the game on quad-snd.
-- After 3079 it is harder, as he says: a revert, which later work can conflict with.
-- Making the new backend the default (3084) and deleting quad-snd (3079) are
+- `D-2026-10-31.8` (sound) After 3079 it is harder, as he says: a revert, which later work can conflict with.
+- `D-2026-10-31.9` (sound, game) Making the new backend the default (3084) and deleting quad-snd (3079) are
   separate steps. 3079 waits until the game has run on that default through a
   moved pin, and its removal must be proven undoable before it merges.
-- How this is held is technical:
+- `D-2026-10-31.10` (sound) How this is held is technical:
   [ADR-0068](adr/0068-the-sound-replacement-stays-reversible-at-every-stage.md).
 
 ## 2026-11-01: `shuyi-alloc-count` and `shuyi-playdate` are held too
@@ -1383,16 +1413,16 @@ had left it out. `shuyi-playdate` is the Playdate backend. Nick:
 
 **Rules:**
 
-- **Both are held** as empty 0.0.0 placeholders like the seven (a library with
+- **Both are held** `D-2026-11-01.1` (names) as empty 0.0.0 placeholders like the seven (a library with
   no code, both license files, a README that points here), owned by `Zafnok`.
   Each is a real crate in this repository, which fits the 2026-10-21 rule that a
   name is published when its crate is real.
-- **The token.** Nick made one for this run only: the `publish-new` scope, the
+- **The token.** `D-2026-11-01.2` (names) Nick made one for this run only: the `publish-new` scope, the
   crates `shuyi-*`, a short expiry. Nick revokes it after the run. Its value is
   recorded nowhere.
-- **2005 publishes the next version of both** with the others, through trusted
+- **2005 publishes the next version of both** `D-2026-11-01.3` (names, releases) with the others, through trusted
   publishing.
-- **Still no defensive names.** The planned crates that don't exist yet, and
+- **Still no defensive names.** `D-2026-11-01.4` (names) The planned crates that don't exist yet, and
   `shuyi-engine`, stay unheld.
 
 ## 2026-11-01: the tutorial and the book teach from nothing
@@ -1417,18 +1447,18 @@ Source: Nick, in a session of this repository, reading the tutorial's pages:
 
 **Rules:**
 
-- **The tutorial's reader has never programmed or made a game.** It explains
+- **The tutorial's reader has never programmed or made a game.** `D-2026-11-01.5` (docs) It explains
   the engine's ideas and as much Rust as a game needs, on the lines that use
-  them (2818). The book gets the same treatment (2819).
-- **The tutorial is written for people.** Agents read the engine's source and
+  them (2818). The book gets the same treatment (2819). **Narrowed by:** D-2026-11-03.5.
+- **The tutorial is written for people.** `D-2026-11-01.6` (docs) Agents read the engine's source and
   its indices, so `llms-full.txt` leaves the tutorial out (2818).
-- **The tutorial shows before and after.** Its pictures come from real edits to
+- **The tutorial shows before and after.** `D-2026-11-01.7` (docs) Its pictures come from real edits to
   a step, so they can't go stale (2818).
-- **The playground reaches the tutorial** (2820), and still edits data files:
+- **The playground reaches the tutorial** `D-2026-11-01.8` (docs, money, parking) (2820), and still edits data files:
   this doesn't change the 2026-10-28 decision. Hot reload doesn't give a code
   pad, as a browser has no compiler, so editing Rust in a page needs a build
   server, which costs money. That is researched in 2916, parked until Nick
-  decides whether it is worth its cost.
+  decides whether it is worth its cost. **Narrowed by:** D-2026-11-03.9.
 
 ## 2026-11-01: governance and the community files are parked
 
@@ -1446,19 +1476,19 @@ Nick:
 
 **Rules:**
 
-- **2016 and 1132 are parked,** and the first release no longer waits for
+- **2016 and 1132 are parked,** `D-2026-11-01.9` (contributions, releases, parking) and the first release no longer waits for
   them. This replaces "governance" among the MVP's protections
   (2026-10-20). 2016 waits until Nick asks; 1132 comes back if the engine
   gets traction and he asks.
-- **2005 keeps three parts:** `main` requires its checks, private
+- **2005 keeps three parts:** `D-2026-11-01.10` (releases, security) `main` requires its checks, private
   vulnerability reporting is on (both Nick's clicks), and a short
   `SECURITY.md`: the latest release only, a private channel, best effort with
-  no promised time.
-- **No backup is named.** `Zafnok` stays the crates' one owner, and 2005 no
+  no promised time. **Narrowed by:** D-2026-11-28.47.
+- **No backup is named.** `D-2026-11-01.11` (names, releases) `Zafnok` stays the crates' one owner, and 2005 no
   longer asks.
-- **Outside pull requests stay closed** at the first release, and
+- **Outside pull requests stay closed** `D-2026-11-01.12` (contributions, releases) at the first release, and
   `CONTRIBUTING.md` no longer promises a decision before it.
-- 2525 and 2807 no longer wait for 2016.
+- `D-2026-11-01.13` (contributions) 2525 and 2807 no longer wait for 2016.
 
 ## 2026-11-03: Bad Apple and DOOM
 
@@ -1479,7 +1509,7 @@ maze chase"**.
 
 **Rules:**
 
-- **DOOM runs from its own released code,** through doomgeneric, in a
+- **DOOM runs from its own released code,** `D-2026-11-03.1` (examples, licenses) through doomgeneric, in a
   new public repository, `Zafnok/shuyi-doom`, under the GPL (the version
   its vendored files allow: GPL-2.0-or-later if every file says "or
   later"). It uses the engine as any game does, under the engine's MIT
@@ -1487,11 +1517,11 @@ maze chase"**.
   needs, and a link to the port. Nothing of id Software's game data is
   shipped: the port plays Freedoom (BSD-style), and a player may load
   their own WAD.
-- **Bad Apple!! isn't shipped either.** The video and its song belong
+- **Bad Apple!! isn't shipped either.** `D-2026-11-03.2` (examples, licenses) The video and its song belong
   to their makers (`AGENTS.md` rule 7). The engine ships a flipbook
   player, an original clip of our own, and a recipe for the player to
   make a flipbook from their own copy.
-- **The tickets are open, after the maze chase (2776)**, and the game
+- **The tickets are open, after the maze chase (2776)** `D-2026-11-03.3` (examples, game), and the game
   still comes first. Bad Apple: 2399 (pictures painted at run time),
   2248 (one-bit flipbooks), then 2779 (the example). DOOM: 2399, 2249
   (sounds made at run time) and 2137, then 2780 (the port on the
@@ -1532,27 +1562,27 @@ public. Asked what a first-time visitor sees, he wrote his own:
 
 **Rules:**
 
-- **One book holds everything.** The tutorial becomes the book's project,
+- **One book holds everything.** `D-2026-11-03.4` (docs) The tutorial becomes the book's project,
   a whole game built step by step, as the Rust book's guessing game and
   its later projects are. The concept chapters stay, and the book can
-  take more projects later (2823, 2824).
-- **Every passage says who it is for:** a reader new to programming and
+  take more projects later (2823, 2824). **Revised by:** D-2026-11-08.1.
+- **Every passage says who it is for:** `D-2026-11-03.5` (docs) a reader new to programming and
   game making, new to Rust, or new to Shuyi. What is left is what everyone
-  reads (2825).
-- **A reader filters the book to what they know.** A short welcome page
+  reads (2825). **Revised by:** D-2026-11-08.2.
+- **A reader filters the book to what they know.** `D-2026-11-03.6` (docs) A short welcome page
   asks the three questions, with a skip to the whole book, and a bar at
   the top of every page changes the answers later. A reader can skip
-  ahead to where their knowledge ends (2826).
-- **A reader who knew an earlier Shuyi sees what changed since.** It has
+  ahead to where their knowledge ends (2826). **Revised by:** D-2026-11-08.3.
+- **A reader who knew an earlier Shuyi sees what changed since.** `D-2026-11-03.7` (docs) It has
   nothing to show until there are two releases, so it comes after the MVP
   (2829).
-- **The book is interactive:** quick checks in the page (2827), exercises
+- **The book is interactive:** `D-2026-11-03.8` (docs, releases) quick checks in the page (2827), exercises
   done in the playground and checked by the game (2828), and the
   playground on the project's steps (2820). So the playground's chain
   (3069, 2814, 2820) comes before going public too.
-- **The code pad's research is unparked** (2916). Renting a build server
+- **The code pad's research is unparked** `D-2026-11-03.9` (docs, money, parking) (2916). Renting a build server
   still waits for Nick's answer to what it reports, and the playground
-  keeps editing data files until then.
+  keeps editing data files until then. **Narrowed by:** D-2026-11-17.1.
 
 ## 2026-11-05: the first release waits for everything before going public
 
@@ -1572,21 +1602,21 @@ below. Nick:
 
 **Rules:**
 
-- **A ticket's `blocked_by` names everything it waits for,** not only the
+- **A ticket's `blocked_by` names everything it waits for,** `D-2026-11-05.1` (process) not only the
   tickets a decision named at the time. "Waits for the MVP" means the
   MVP's open tickets are in the list.
-- **The first release (2005) is the public launch,** so it waits for the
+- **The first release (2005) is the public launch,** `D-2026-11-05.2` (releases) so it waits for the
   MVP's open tickets (2041, 3085, 2577, 2250, 2251) and for everything
   that comes before going public: the one book (2823–2828), the
   playground (3069, 2814, 2820), 2817, 2822, 2777 and 2576. The blog
   (2805) and sponsors (2806) don't hold it up.
-- **Breaks already planned land before the release:** 2544 (the `bots`
+- **Breaks already planned land before the release:** `D-2026-11-05.3` (releases) 2544 (the `bots`
   operation), 2391 (one picture type) and 2389 with 2388 (the inks).
-  They join the MVP.
-- **The tutorial is finished before it is redesigned:** 2817 comes
+  They join the MVP. **Narrowed by:** D-2026-12-01.1.
+- **The tutorial is finished before it is redesigned:** `D-2026-11-05.4` (docs) 2817 comes
   before 2823. The exercises' design moves from 2823 to 2828, which
   comes after the playground they are done in.
-- This sharpens "no real version before the engine is stable"
+- `D-2026-11-05.5` (releases) This sharpens "no real version before the engine is stable"
   (2026-10-21): stable means the tickets above are done.
 
 ## 2026-11-08: the book's project folds into its chapters, and a fourth kind of reader
@@ -1617,15 +1647,15 @@ the revised mock, he signed it off: **"Yes, signed off"**.
 
 **Rules:**
 
-- **The project is folded into the chapters.** The chapters go in the
+- **The project is folded into the chapters.** `D-2026-11-08.1` (docs) The chapters go in the
   project's order, and each ends with the steps that use its idea. A
   follow-up project, a new game, comes after the whole book (2830).
-- **Four kinds of reader:** new to programming, new to making games, new
+- **Four kinds of reader:** `D-2026-11-08.2` (docs) new to programming, new to making games, new
   to Rust, new to Shuyi. Game loops, sprites and ECS are notes for a
   reader new to making games (2825).
-- **The questions open as a popup on a first visit,** with the skip in
+- **The questions open as a popup on a first visit,** `D-2026-11-08.3` (docs) with the skip in
   the popup. Nothing else on the page says where to start (2826).
-- ADR-0090 holds the design.
+- `D-2026-11-08.4` (docs) ADR-0090 holds the design.
 
 ## 2026-11-08: the export targets in tiers, and PICO-8 as tier 3
 
@@ -1642,14 +1672,14 @@ then devices"**. Then:
 
 **Rules:**
 
-- **Tier 1:** Windows, Linux, macOS and the web (3004).
-- **Tier 2:** the Steam Deck, the Playdate, the Switch, Android and iOS,
+- **Tier 1:** `D-2026-11-08.5` (targets) Windows, Linux, macOS and the web (3004).
+- **Tier 2:** `D-2026-11-08.6` (targets) the Steam Deck, the Playdate, the Switch, Android and iOS,
   PlayStation and Xbox, the GBA and the DS. The Playdate is the first of
   them being worked, alongside tier 1, and is still tier 2.
-- **Tier 3:** PICO-8. Its ticket (3098, a research ticket) is parked
+- **Tier 3:** `D-2026-11-08.7` (targets, parking) PICO-8. Its ticket (3098, a research ticket) is parked
   until Nick unparks it, and not before every tier 1 and tier 2 target
   is done.
-- A tier orders the targets; it doesn't unpark any. The parked tier 2
+- `D-2026-11-08.8` (targets, parking) A tier orders the targets; it doesn't unpark any. The parked tier 2
   targets (2026-10-15 and 2026-10-17) stay parked until Nick says.
 
 ## 2026-11-08: Rhai for mods' scripts, with one license exception
@@ -1684,13 +1714,13 @@ speed of its own reflection glue), he chose **"Yes, Rhai
 
 **Rules:**
 
-- **`shuyi-script` is Rhai** (ADR-0093). No language of our own.
-- **`smartstring` is the one exception to ADR-0002 §8**, in `deny.toml`,
+- **`shuyi-script` is Rhai** `D-2026-11-08.9` (features) (ADR-0093). No language of our own.
+- **`smartstring` is the one exception to ADR-0002 §8** `D-2026-11-08.10` (licenses), in `deny.toml`,
   for version 1.0.1 alone, while Rhai's `compact_str` feature keeps its
   code out of every program (a test checks the feature). Its RustSec
   advisory (unmaintained, RUSTSEC-2026-0249) is ignored for the same
   reason.
-- **The exception goes when Rhai drops `smartstring`** (its 2.0, or a
+- **The exception goes when Rhai drops `smartstring`** `D-2026-11-08.11` (licenses) (its 2.0, or a
   release that makes it optional). Not legal advice: MPL-2.0's duties
   come with distributing its code, and no game does.
 
@@ -1715,14 +1745,14 @@ Shown the filter built that way, he answered **"Yes, signed off"**.
 
 **Rules:**
 
-- **A note of an audience the reader knows is left out whole,** with no
+- **A note of an audience the reader knows is left out whole,** `D-2026-11-09.1` (docs) with no
   line in its place. The popup's answers and the bar's toggles decide
   which.
-- **Every note the reader sees has hide,** which folds it to a line, and
+- **Every note the reader sees has hide,** `D-2026-11-09.2` (docs) which folds it to a line, and
   the line has show.
-- The bar still says how many notes it leaves out, and **Show all** shows
+- `D-2026-11-09.3` (docs) The bar still says how many notes it leaves out, and **Show all** shows
   them for the visit.
-- ADR-0098 holds the design; it amends ADR-0090 §6.
+- `D-2026-11-09.4` (docs) ADR-0098 holds the design; it amends ADR-0090 §6.
 
 ## 2026-11-10: no PRs or issues on other projects
 
@@ -1760,8 +1790,8 @@ until the MVP, he chose **"Unpark 3033 only"**.
 
 **Rules:**
 
-- **3033 is unparked** and worked now.
-- **The rest of the in-house platform layer stays parked** until the
+- **3033 is unparked** `D-2026-11-12.1` (platform, parking) and worked now.
+- **The rest of the in-house platform layer stays parked** `D-2026-11-12.2` (platform, parking) until the
   MVP, as decided on 2026-10-19: unparking 3033 unparks no other ticket.
 
 ## 2026-11-12: `shuyi new` sets up a game's repositories
@@ -1788,16 +1818,16 @@ many commits setting up its private assets repository:
 
 **Rules:**
 
-- `shuyi new` asks whether to put the game on GitHub. The game's
+- `D-2026-11-12.3` (tools) `shuyi new` asks whether to put the game on GitHub. The game's
   repository is named from the game (`visions-of-shuyi`), the private
   files' repository the same with `-assets`.
-- **Defaults:** the game's repository public, the files' private; the
+- **Defaults:** `D-2026-11-12.4` (tools) the game's repository public, the files' private; the
   developer is asked and may choose otherwise.
-- Every key and secret the game's builds need to read the private
+- `D-2026-11-12.5` (tools) Every key and secret the game's builds need to read the private
   repository is made by the engine's tools, not by hand.
-- The private repository has an opinionated layout (writing, sprites,
+- `D-2026-11-12.6` (tools) The private repository has an opinionated layout (writing, sprites,
   sounds…), or the folders the developer names.
-- The skill for working with the private files ships with the
+- `D-2026-11-12.7` (tools) The skill for working with the private files ships with the
   template.
 
 Tickets 2590–2593.
@@ -1814,9 +1844,9 @@ of `shuyi new` listed every file it wrote:
 
 **Rules:**
 
-- `shuyi new` asks whether to include the example files; the answer is
+- `D-2026-11-13.1` (tools) `shuyi new` asks whether to include the example files; the answer is
   yes by default, so a newcomer gets them as today.
-- Answering no leaves them out, and the game it makes still builds,
+- `D-2026-11-13.2` (tools) Answering no leaves them out, and the game it makes still builds,
   passes its gates and keeps its skills.
 
 Ticket 2597.
@@ -1831,7 +1861,7 @@ refused a fourth quick check in chapter 9:
 
 **Rules:**
 
-- A concept chapter or a project step ends with `## Check yourself`
+- `D-2026-11-13.3` (docs) A concept chapter or a project step ends with `## Check yourself`
   holding two quick checks or more; there is no most.
 
 Made in ticket 2816's PR, at Nick's word.
@@ -1853,7 +1883,7 @@ that remove those breaks come before the first release.
 
 **Rules:**
 
-- The engine follows semver. Before the first release (2005), every
+- `D-2026-11-14.1` (releases) The engine follows semver. Before the first release (2005), every
   planned break that a release can't soften is done, or its shape is
   settled:
   - every exhaustive public type an open ticket plans to grow moves
@@ -1863,13 +1893,13 @@ that remove those breaks come before the first release.
   - the contract's version says what a client may rely on (2088);
   - the assets' lifetimes are decided (2906);
   - the breaks no attribute softens land: 2347, 2348, 2405, 2409, 2133,
-    2136, 2239, 3041 and 3044.
-- The sound backend's swap and the controllers' swap stay internal
+    2136, 2239, 3041 and 3044. **Revised by:** D-2026-12-01.1.
+- `D-2026-11-14.2` (releases, sound, platform) The sound backend's swap and the controllers' swap stay internal
   after the release: games never see quad-snd or gilrs. The
   `in-house-sound` feature keeps its name for good, and no feature is
   named for quad-snd (2084). The release ships with quad-snd as the
   default.
-- A breaking release after the MVP is fine for 3D (31xx) and other work
+- `D-2026-11-14.3` (releases, parking) A breaking release after the MVP is fine for 3D (31xx) and other work
   of that size. Parked work that would break stays parked; when it is
   unparked, its ticket says whether it needs a breaking release.
 
@@ -1897,11 +1927,11 @@ chose **"One shared, free"**.
 
 **Rules:**
 
-- The code pad is a Codespace on the reader's own GitHub account, opened
+- `D-2026-11-17.1` (docs, money) The code pad is a Codespace on the reader's own GitHub account, opened
   from the book, with a command that checks an exercise that edits Rust
   (ADR-0126, 2837, 2838). No build server: editing Rust inside the page
   waits until Nick asks for it again, and costs money then.
-- One Codespaces prebuild, kept within his included storage: one
+- `D-2026-11-17.2` (docs, money) One Codespaces prebuild, kept within his included storage: one
   configuration with every step of the book's project built in it, one
   region, one version kept, made when its dev container changes, not on
   every push. Nothing on his account bills for it; if it would, it isn't
@@ -1927,14 +1957,14 @@ rebuilding it there, he said: "Write the ticket".
 
 **Rules:**
 
-- The book's Codespace serves the book, and a step's page there plays the
+- `D-2026-11-17.3` (docs) The book's Codespace serves the book, and a step's page there plays the
   step as the reader has changed it (2840); its playground edits the
   step's Rust in tabs as it edits the data files (2841). The reader
   follows the book in the Codespace, not only in the editor.
-- The public site is unchanged: it edits data files only, and links the
+- `D-2026-11-17.4` (docs, money) The public site is unchanged: it edits data files only, and links the
   Codespace for the Rust. Still no build server: the Rust is built in the
   reader's own Codespace, on their account.
-- It stays within the one free prebuild (the decision above): if the
+- `D-2026-11-17.5` (docs, money) It stays within the one free prebuild (the decision above): if the
   book's site and tools would push it past his included storage, he is
   asked again.
 
@@ -1966,23 +1996,23 @@ delete them".
 
 **Rules:**
 
-- **A tag's release publishes nowhere by default,** whether or not the
+- **A tag's release publishes nowhere by default,** `D-2026-11-18.1` (releases, tools) whether or not the
   game has private files. CI builds the packages and keeps them in a
   **draft** GitHub Release of the tag, which only people who can change
   the game see; nothing is public until the developer chooses.
-- **The developer picks where it publishes,** each place an option they
+- **The developer picks where it publishes,** `D-2026-11-18.2` (releases, tools) each place an option they
   turn on: itch.io (`ITCH_GAME`, there already), the major storefronts,
   and a public GitHub Release with the packages (`PUBLISH_ON_GITHUB`),
   which is never the default.
-- "The major storefronts" is read as Steam, GOG and the Epic Games Store
+- `D-2026-11-18.3` (releases, tools) "The major storefronts" is read as Steam, GOG and the Epic Games Store
   beside itch.io, each its own ticket (3321, 3322, 3323), and `shuyi
   repos` asking which ones the developer wants (3410). Nick may name
   others.
-- A private repository's release is private already: it is published
+- `D-2026-11-18.4` (releases, tools) A private repository's release is private already: it is published
   there as before.
-- A game's debug files are never published anywhere: each release keeps
+- `D-2026-11-18.5` (releases, tools) A game's debug files are never published anywhere: each release keeps
   them in a draft of their own, `<tag>-debug`.
-- The scratch run: made and run by the session that works 3406; Nick
+- `D-2026-11-18.6` (process) The scratch run: made and run by the session that works 3406; Nick
   deleted the two repositories himself, keeping `delete_repo` from the
   session.
 
@@ -1995,8 +2025,8 @@ keep it parked until the MVP, he chose **"Unpark 2215 now"**.
 
 **Rules:**
 
-- **2215 is unparked** and worked now.
-- **The rest of the in-house platform layer stays parked** until the
+- **2215 is unparked** `D-2026-11-22.1` (platform, parking) and worked now.
+- **The rest of the in-house platform layer stays parked** `D-2026-11-22.2` (platform, parking) until the
   MVP, as decided on 2026-10-19: unparking 2215 unparks no other ticket.
 
 ## 2026-11-22: the research of replacing macroquad unparked, not the build
@@ -2014,14 +2044,14 @@ he chose **"Unpark research now"**, then:
 
 **Rules:**
 
-- **3034 is unparked** and worked now. It writes the report, the ADR and
+- **3034 is unparked** `D-2026-11-22.3` (platform, parking) and worked now. It writes the report, the ADR and
   the tickets, and builds nothing that ships, so it closes no door on
   sound.
-- **Every ticket it writes is `Parked:`,** as the rest of the in-house
+- **Every ticket it writes is `Parked:`,** `D-2026-11-22.4` (platform, parking) as the rest of the in-house
   platform layer is until the MVP (2026-10-19), and each has 3079 in its
   `blocked_by`, directly or through the chain: nothing of the build
   starts before quad-snd is removed (or the sound chain is given up).
-- The rest of the platform layer's order stands: controllers (2903) stay
+- `D-2026-11-22.5` (platform, parking) The rest of the platform layer's order stands: controllers (2903) stay
   parked, and unparking 3034 unparks nothing else. File embedding (2215)
   was unparked on its own the same day (above).
 
@@ -2037,9 +2067,9 @@ the Steam Deck.
 
 **Rules:**
 
-- **2903 is unparked** and worked now. It ends by asking Nick which way
+- **2903 is unparked** `D-2026-11-22.6` (platform, parking) and worked now. It ends by asking Nick which way
   to go.
-- **The build it picks stays parked** until the MVP, as decided on
+- **The build it picks stays parked** `D-2026-11-22.7` (platform, parking) until the MVP, as decided on
   2026-10-19: 2402, 2403, 2408 and any ticket the research writes.
 
 ## 2026-11-23: the hosted preview (2602) unparked, built and tested locally only
@@ -2056,15 +2086,15 @@ approves its measured cost", he said:
 
 **Rules:**
 
-- **2602 is unparked** and may be worked now.
-- **2602 runs on Nick's machine and in CI only.** No server is rented,
+- **2602 is unparked** `D-2026-11-23.1` (networking, parking) and may be worked now.
+- **2602 runs on Nick's machine and in CI only.** `D-2026-11-23.2` (networking, money) No server is rented,
   no hosting account is opened, and nothing is deployed where the
   public can reach it. Its measured CPU, memory, traffic and session
   limits are the cost estimate Nick decides a real deployment from.
-- **Paid hosting waits for Nick's go-ahead** on that measured cost, as
+- **Paid hosting waits for Nick's go-ahead** `D-2026-11-23.3` (networking, money) on that measured cost, as
   any server does (2026-10-14, *Networking, if it doesn't cost the
   game*).
-- Unparking 2602 unparks nothing else: 2603, 3083 and 2093 stay parked,
+- `D-2026-11-23.4` (networking, parking) Unparking 2602 unparks nothing else: 2603, 3083 and 2093 stay parked,
   and the rest of networking stays parked.
 
 ## 2026-11-24: the last five engine crate names are held
@@ -2079,16 +2109,16 @@ needs each). Nick:
 
 **Rules:**
 
-- **All five are held** as empty 0.0.0 placeholders like the nine (a
+- **All five are held** `D-2026-11-24.1` (names) as empty 0.0.0 placeholders like the nine (a
   library with no code, both license files, a README that points here),
   owned by `Zafnok`, published by Nick on 2026-11-24. Each is a real
   crate in this repository, which fits the 2026-10-21 rule.
-- **The token.** Nick made one for this run: the `publish-new` scope,
+- **The token.** `D-2026-11-24.2` (names) Nick made one for this run: the `publish-new` scope,
   the crates `shuyi-*`, a 7-day expiry. Its value is recorded nowhere.
-- **This answers 3528's question 3 and is 3510's setup.** All fourteen
+- **This answers 3528's question 3 and is 3510's setup.** `D-2026-11-24.3` (names, releases) All fourteen
   engine crates now have a name on crates.io, so 3510's
   `cargo xtask check-publish --index` can join CI as soon as it exists.
-- **Still no defensive names.** `shuyi-contract` (planned, not yet a
+- **Still no defensive names.** `D-2026-11-24.4` (names) `shuyi-contract` (planned, not yet a
   crate) and `shuyi-engine` stay unheld.
 
 ## 2026-11-24: controllers through SDL3, with our own start-up for Switch 2 pads
@@ -2121,23 +2151,23 @@ and the first branch of his answer holds.
 
 **Rules:**
 
-- **Desktop pads go through SDL3** (Zlib), built from source with only
+- **Desktop pads go through SDL3** `D-2026-11-24.5` (platform) (Zlib), built from source with only
   its input parts. gilrs leaves the engine. 2402 does it. The web keeps
   `gamepad.js`.
-- **Switch 2 pads get a fix of our own:** a small `shuyi-pads` crate
+- **Switch 2 pads get a fix of our own:** `D-2026-11-24.6` (platform) a small `shuyi-pads` crate
   sends the documented start-up command over USB, and the pad is then
   read through SDL3 or, if SDL3 won't take it, by the crate itself.
   2403 does it, in a few days' work, and the crate can move to its own
   repository later (2008).
-- **Nothing is cloned.** The fix is written from switchbrew's protocol
+- **Nothing is cloned.** `D-2026-11-24.7` (platform, licenses) The fix is written from switchbrew's protocol
   description and from what the pad does when tried; no library's source
   is read for it (ADR-0021 §2).
-- **"Write our own" (2402 and 2403 as first planned) is not taken**,
+- **"Write our own" (2402 and 2403 as first planned) is not taken** `D-2026-11-24.8` (platform),
   because the fix exists. If 2403 finds the fix can't work beside SDL3
   on a platform, the crate reads that pad itself there; that is still
   SDL3 with a fix for Switch.
-- **The Steam Deck is a follow-up:** 2414 tries both on the Deck.
-- **The build stays parked** until the MVP, as decided on 2026-10-19:
+- **The Steam Deck is a follow-up:** `D-2026-11-24.9` (platform, targets) 2414 tries both on the Deck.
+- **The build stays parked** `D-2026-11-24.10` (platform, parking) until the MVP, as decided on 2026-10-19:
   2402 and 2403 are still `Parked:`.
 
 Asked nothing more, Nick added, on hearing SDL3 adds about 1.8 MB to a
@@ -2168,15 +2198,15 @@ support a toggle because SDL3 adds about 1.8 MB to a game:
 
 **Rules:**
 
-- **A new dependency that a game doesn't strictly need, and that makes
+- `D-2026-11-24.11` (features) **A new dependency that a game doesn't strictly need, and that makes
   a shipped game bigger, comes behind a toggle**: a cargo feature a game
   can turn off.
-- **On or off by default is decided per case** and said in the ticket
+- **On or off by default is decided per case** `D-2026-11-24.12` (features) and said in the ticket
   or ADR that adds it; controllers are on by default (the entry above).
-- "Strictly required" means the engine can't build or run a game
+- `D-2026-11-24.13` (features) "Strictly required" means the engine can't build or run a game
   without it (the window, drawing, the run loop). A dependency only
   build tools or tests use doesn't count: it never reaches a game.
-- The ticket that adds such a dependency says how much bigger a game
+- `D-2026-11-24.14` (features, process) The ticket that adds such a dependency says how much bigger a game
   gets, measured on a stripped release build, and what turning it off
   costs the game.
 
@@ -2197,33 +2227,33 @@ Source: Nick, in the session that planned the next example game:
 
 **Rules:**
 
-- **The next example is "trails", an original light-trail arena.**
+- **The next example is "trails", an original light-trail arena.** `D-2026-11-25.1` (examples, licenses)
   - It is a grid, top-down, real-time game on TickSim, after the snake example (2739).
   - It is never named or styled after Tron or any other existing game, its look or its marks.
   - It plays offline against bots first, then online.
-- **Its online play is real-time rooms on a server that decides everything.**
+- **Its online play is real-time rooms on a server that decides everything.** `D-2026-11-25.2` (examples, networking)
   - The server runs the simulation. Clients send their inputs and follow the server's steps.
   - Rooms have a capped number of seats, 8 for trails. Bots ride every empty seat.
   - A joining player takes over a bot's seat (drop in). A player who leaves or goes silent is replaced by a bot (drop out).
   - Rounds restart without end.
-- **Matchmaking is a black box.**
+- **Matchmaking is a black box.** `D-2026-11-25.3` (examples, networking)
   - The player presses "Play online" and the server picks a room with a free seat, or opens one, up to about 10 rooms.
   - There are no accounts, ratings, room browser, invite codes, player names or chat.
   - No personal data is kept: addresses are held only in memory, for rate limits.
-- **Hosting must be always free.**
+- **Hosting must be always free.** `D-2026-11-25.4` (networking, money)
   - Oracle Cloud's Always Free tier is the host.
   - Nick does every account step himself: signup, the card Oracle asks for to verify identity, two-step sign-in, a $1 budget alert, creating the VM and opening its ports. Agents never do these.
   - The rule of 2026-11-23 still holds: anything that costs money waits for Nick. That includes upgrading to Pay As You Go (reported to stop idle reclaim, possibly with a temporary card hold), a domain for a Cloudflare fallback, and a paid host such as Fly.io or Hetzner.
   - If the free tier changes or the VM is reclaimed, the server is rebuilt from the repository's setup script, and Nick is told before any money is spent.
-- **This unparks, for the example only:**
+- **This unparks, for the example only:** `D-2026-11-25.5` (networking, parking)
   - 1142 (WebSocket in the web build);
   - the new tickets 2612–2619 (seats, `shuyi-net`, rooms, quick play, `shuyi-server`, the native client, the host and its watch);
   - 2788–2791 (the trails example, its server, its online client, its load test);
   - 2854–2856 (the book's online chapter, the skill pack, the hosting page).
   - 2522 was already ready.
-- **The rest of networking stays parked.**
+- **The rest of networking stays parked.** `D-2026-11-25.6` (networking, parking, game)
   - 1140, 1141, 1143–1150, 2529, 2550, 2551, 2601, 2603–2608, 2720 and 2774–2775 stay parked. Some are amended to build on the new work.
-  - This does not answer the game's 0053: nothing networked reaches Visions of Shuyi through this decision (ADR-0006 §10).
+  - This does not answer the game's 0053: nothing networked reaches Visions of Shuyi through this decision (ADR-0006 §10). **Narrowed by:** D-2026-11-28.17, D-2026-11-28.28.
 
 ## 2026-11-25: the research scripts move to a repository of their own
 
@@ -2238,12 +2268,12 @@ reverse-engineering research scripts, after 3083):
 
 **Rules:**
 
-- **2093 is unparked and no longer waits for 3083.** It moves
+- **2093 is unparked and no longer waits for 3083.** `D-2026-11-25.7` (process, parking) It moves
   `tools/research/` with its history to a public repository of its own
   and removes it from the engine.
-- **Only tickets and the research reports link that repository.** The
+- **Only tickets and the research reports link that repository.** `D-2026-11-25.8` (process, docs) The
   book, the README and the other docs don't.
-- 2611 and 3083 stay as they were; 3083 takes what it needs from the
+- `D-2026-11-25.9` (process) 2611 and 3083 stay as they were; 3083 takes what it needs from the
   new repository when it starts.
 
 ## 2026-11-25: shuyi new's prompts show only what can be answered
@@ -2263,7 +2293,7 @@ terminal), on the id question, then on a skipped question's line:
 
 **Rules:**
 
-- **The id question says what the id is for**, in plain words, with an
+- **The id question says what the id is for** `D-2026-11-25.10` (tools), in plain words, with an
   example from the game's name: "A unique id for the game, like
   io.github.yourname.<crate name>: app stores ask for one." The id
   still names the save folder by default
@@ -2275,7 +2305,7 @@ terminal), on the id question, then on a skipped question's line:
   > this question. Next question should be what folder name are game's
   > saves under and pre-filled with the id used from prev answer. Then
   > they can overwrite that."
-- **The save folder is a question of its own, right after the id**,
+- **The save folder is a question of its own, right after the id** `D-2026-11-25.11` (tools),
   prefilled with the id the developer just gave (ticket 3430). At 3430's
   sign-off, the same day, it doesn't call the id a good name:
   > "id rather it not suggest the id is a good name. Just prefill with
@@ -2286,9 +2316,9 @@ terminal), on the id question, then on a skipped question's line:
   It reads: "Which folder are the game's saves kept in, on the player's
   computer? The id is the default, since it is nearly sure to be
   unique."
-- **A question with nothing to pick is not shown** in a terminal: it
+- **A question with nothing to pick is not shown** `D-2026-11-25.12` (tools) in a terminal: it
   takes its default unseen.
-- **`shuyi new <dir> --questions` is the view that shows them all**,
+- **`shuyi new <dir> --questions` is the view that shows them all** `D-2026-11-25.13` (tools),
   each skipped one with why, so their wording can still be checked.
 
 ## 2026-11-25: the publish list (3510) joins the MVP
@@ -2304,8 +2334,8 @@ of the release?", Nick:
 
 **Rules:**
 
-- **3510 is an MVP ticket,** and 2005 waits for it.
-- **This answers 3528's question 6 for 3510 only.** 3511, 3512 and the
+- **3510 is an MVP ticket,** `D-2026-11-25.14` (releases) and 2005 waits for it.
+- **This answers 3528's question 6 for 3510 only.** `D-2026-11-25.15` (releases) 3511, 3512 and the
   question's other picks are still Nick's to make there.
 
 ## 2026-11-25: the benchmark is a blind race against other engines
@@ -2341,22 +2371,22 @@ Source: Nick, in a session of this repository:
 
 **Rules:**
 
-- **What the benchmark measures, in his order:** the time from the
+- **What the benchmark measures, in his order:** `D-2026-11-25.16` (benchmarks) the time from the
   prompt to a working game in the intended design; the follow-up prompts
   needed to refine it; and lines. Friction points and quality are
   reported with them. Being the engine agents lean on comes first; lines
   come second.
-- **It is blind:** a fresh agent in an empty folder, with no
+- **It is blind:** `D-2026-11-25.17` (benchmarks) a fresh agent in an empty folder, with no
   personalization, gets one line, "Make X with <engine> - <link>", and
   nothing else. The same line with no engine named is an arm too, so the
   agent picks.
-- **Against other engines:** Bevy first, and the others he named
+- **Against other engines:** `D-2026-11-25.18` (benchmarks) Bevy first, and the others he named
   (Godot, Unreal). Which arms run, and what a round may spend, are asked
   in 3432.
-- **The tickets:** 3432 (the blind start, the arms, one shot) and 3433
+- **The tickets:** `D-2026-11-25.19` (benchmarks) 3432 (the blind start, the arms, one shot) and 3433
   (the follow-up prompts), after the A/B (2562). They don't replace
   2562's warm-start A/B or the eval (2524, 2525).
-- **A brief names no existing game,** under the 2026-10-26 rule: "Make
+- **A brief names no existing game,** `D-2026-11-25.20` (benchmarks, licenses) under the 2026-10-26 rule: "Make
   Doom" becomes an original first-person shooter in corridors, and DOOM
   itself stays the port in `Zafnok/shuyi-doom` (2026-11-03). Nick may
   veto this, as he may the 2026-10-26 rule.
@@ -2373,12 +2403,12 @@ crate, not yet written) were both free. Asked which to hold, with
 
 **Rules:**
 
-- **`shuyi-net` is held** as an empty 0.0.0 placeholder like the
+- **`shuyi-net` is held** `D-2026-11-26.1` (names) as an empty 0.0.0 placeholder like the
   fourteen (a library with no code, both license files, a README that
   points here), owned by `Zafnok`, published by Nick with a short-lived
   `publish-new` token for `shuyi-*`, as on 2026-11-24. 2613's PR merges
   after it.
-- **`shuyi-server` waits for its crate.** It is held when 2616 makes it
+- **`shuyi-server` waits for its crate.** `D-2026-11-26.2` (names) It is held when 2616 makes it
   real, under the 2026-10-21 rule (a name is held when its crate is
   real); 2616's **Nick input** asks for it then.
 
@@ -2407,17 +2437,17 @@ Nick chose:
 
 **Rules:**
 
-- **Before every release,** a fresh agent session, in an empty folder
+- **Before every release,** `D-2026-11-28.1` (releases, tools) a fresh agent session, in an empty folder
   outside this repository, makes the tutorial's box pusher (2803) from
   the website's `llms.txt` and the MCP server alone. Snake waits for
   real time. The session writes down each name it guessed wrong, each
   failed tool call, its minutes and its lines.
-- **Each miss becomes a ticket.** The release waits for the ones the
+- **Each miss becomes a ticket.** `D-2026-11-28.2` (releases) The release waits for the ones the
   session judges are breaks.
-- It runs in a normal session of Nick's usual use: no API key and no
+- `D-2026-11-28.3` (releases, money) It runs in a normal session of Nick's usual use: no API key and no
   money beyond that. The paid scheduled runs and their monthly money
   stay 2525's.
-- **The tickets:** 3459 (the smoke test, and the line in
+- **The tickets:** `D-2026-11-28.4` (releases) 3459 (the smoke test, and the line in
   `docs/releasing.md` that repeats it each release), which 2005 waits
   for, and a line in 2005's sign-off.
 
@@ -2430,10 +2460,10 @@ pinned to that exact commit, builds and passes its tests, Nick chose:
 
 **Rules:**
 
-- **The game reports back.** The game's CI, once it is green at an
+- **The game reports back.** `D-2026-11-28.5` (releases, game) The game's CI, once it is green at an
   engine commit, says so to this repository, and the release can't be
   tagged at a commit without that green report.
-- **The tickets:** game#1426 (the game sends the report) and 3551 (the
+- **The tickets:** `D-2026-11-28.6` (releases, game) game#1426 (the game sends the report) and 3551 (the
   release refuses a tag without it), linked both ways. Both are done
   (3551 on 2026-12-01: `cargo xtask game-green`), and 2005's release
   workflow runs that check first.
@@ -2480,14 +2510,14 @@ first. Nick:
 
 **Rules:**
 
-- **A hole in our own crates gets a GitHub security advisory on this
+- `D-2026-11-28.7` (security) **A hole in our own crates gets a GitHub security advisory on this
   repository, and nothing on RustSec.** `AGENTS.md` rule 12 stays as it
   is, with no exception. Projects that check with `cargo audit` or
   `cargo deny` don't hear of it unless someone else files it.
-- **Until the engine has users and stars.** Then this is asked again.
+- **Until the engine has users and stars.** `D-2026-11-28.8` (security) Then this is asked again.
   Nick named no number, so a session doesn't decide when; it asks him
   when it sees users.
-- 3512's runbook sends advisories to the GitHub advisory only.
+- `D-2026-11-28.9` (security) 3512's runbook sends advisories to the GitHub advisory only.
 
 ### No backup, and a list of the services
 
@@ -2506,9 +2536,9 @@ Nick:
 
 **Rules:**
 
-- **No account successor and no second crates.io owner,** as on
+- **No account successor and no second crates.io owner,** `D-2026-11-28.10` (names, process) as on
   2026-11-01. Nick clicks nothing.
-- **`docs/continuity.md` lists the services the project runs on:** the
+- **`docs/continuity.md` lists the services the project runs on:** `D-2026-11-28.11` (process) the
   service's name and, in a few words, what the project uses it for. It
   has no username, email, organization or project name, login, holder,
   recovery detail or secret, and no settings page that names an account.
@@ -2522,7 +2552,7 @@ Nick picked all four groups:
 
 > "Publish itself (Rec.),Later breaks (Rec.),Drift & bad files,Newcomer's first look"
 
-**Rules:** each of these is an MVP ticket, and 2005 waits for it:
+**Rules:** `D-2026-11-28.12` (releases) each of these is an MVP ticket, and 2005 waits for it:
 
 - the publish itself: 3511 (the oldest Rust a game may use, stated apart
   from ours) and 3512 (the security-release runbook);
@@ -2576,7 +2606,7 @@ Asked how big the world is and where it runs, he answered:
 
 **Rules:**
 
-- **The example after trails is "delve", an original first-person
+- `D-2026-11-28.13` (examples, licenses) **The example after trails is "delve", an original first-person
   online dungeon world.**
   - It starts when trails is built fully: its first ticket waits for
     2791 (trails measured) and 2790 (trails online).
@@ -2594,8 +2624,8 @@ Asked how big the world is and where it runs, he answered:
   - It runs without updates for a long time: the world renews itself in
     a loop (the deep floors reshape on a cycle, monsters and treasure
     come back), so the same release keeps being worth playing. Nick may
-    veto the shape of the loop when the design ticket (3601) shows it.
-- **Players sign in through GitHub or Discord (OAuth).**
+    veto the shape of the loop when the design ticket (3601) shows it. **Narrowed by:** D-2026-11-28.28.
+- **Players sign in through GitHub or Discord (OAuth).** `D-2026-11-28.14` (examples, networking)
   - The server keeps no password and no email. It keeps, per account,
     a keyed hash of the provider's user id, the character, mutes and
     blocks, and when it was last seen.
@@ -2603,7 +2633,7 @@ Asked how big the world is and where it runs, he answered:
   - Nick registers the two OAuth apps himself (free); agents never do.
   - This is not 1148's accounts (ratings, matchmaking): 2633 and 2634
     build the sign-in alone, and 1148 builds on them later.
-- **Chat is free text, unfiltered, with mute and block, and no
+- `D-2026-11-28.15` (examples, networking) **Chat is free text, unfiltered, with mute and block, and no
   reports.**
   - Channels: the players near you, your party, the whole world, and a
     whisper to one character.
@@ -2619,7 +2649,7 @@ Asked how big the world is and where it runs, he answered:
     delve is announced. What stays possible without reading reports:
     Nick (or an agent he asks) can ban an account and delete a
     character with the server's operator command (2636).
-- **Hosting is always free.**
+- **Hosting is always free.** `D-2026-11-28.16` (examples, networking, money)
   - Dozens of players at a peak, 0 to 5 on average, one world on one
     server.
   - 3608 measures delve's server. If it fits beside trails on trails'
@@ -2631,7 +2661,7 @@ Asked how big the world is and where it runs, he answered:
     and says so.
   - The rule of 2026-11-23 still holds: anything that costs money waits
     for Nick.
-- **This unparks, for delve only:**
+- **This unparks, for delve only:** `D-2026-11-28.17` (examples, parking)
   - the dungeon-crawler pieces it needs: 2741–2752 (the labyrinth, the
     view, the 2D skins, the automap, the party, items, making
     characters, battles, the battle screen, abilities, encounters and
@@ -2640,15 +2670,15 @@ Asked how big the world is and where it runs, he answered:
   - 2753 (the 3D skin), 2754 (the single-player crawler example and
     template) and 2755 (its bots) stay parked, and so do the rest of
     networking and 1150's MMO-scale research: dozens of players are not
-    MMO scale.
-- **The new tickets:** 2631–2637 (the shared world, its views, sign-in,
+    MMO scale. **Narrowed by:** D-2026-11-28.28.
+- **The new tickets:** `D-2026-11-28.18` (examples, networking) 2631–2637 (the shared world, its views, sign-in,
   chat, the server's world host and its files), 2638 (a country check on
   the server, below), 2797 (party battles
   with several players), 3272 (a line of free text and the chat panel),
   3356 (opening a web address in the browser), 3601–3609 (delve
   itself) and 2870–2871 (the skill pack and the book). 36xx is a new
   block, since 27xx is full.
-- This does not answer the game's 0053: nothing networked reaches
+- `D-2026-11-28.19` (networking, game) This does not answer the game's 0053: nothing networked reaches
   Visions of Shuyi through this decision (ADR-0006 §10).
 
 ### delve is offered in the United States only
@@ -2662,29 +2692,29 @@ Online Safety Act or the EU's Digital Services Act, Nick answered:
 
 **Rules:**
 
-- **delve's server admits players from the United States only.** It
+- **delve's server admits players from the United States only.** `D-2026-11-28.20` (examples, networking) It
   looks up the country of a connection's address when the connection
   opens, and refuses others with a message saying delve isn't offered in
   their country. 2638 adds this check to `shuyi-server` for any game, and
   delve turns it on with `US` (3607, 3609).
-- **No personal data comes of it.** The country is looked up in memory
+- **No personal data comes of it.** `D-2026-11-28.21` (examples, networking) The country is looked up in memory
   and never logged or kept, like the address itself (2616).
-- **The lookup costs nothing.** The country table is a free file under a
+- **The lookup costs nothing.** `D-2026-11-28.22` (examples, money, licenses) The country table is a free file under a
   permissive licence (DB-IP's *IP to Country Lite*, CC BY 4.0 as last
   known; 2638 checks it on the day and asks Nick before using anything
   else), refreshed monthly on the server, with its credit on delve's
   privacy page.
-- **A check by address is not airtight.** A VPN gets around it. It
+- **A check by address is not airtight.** `D-2026-11-28.23` (examples, networking) A VPN gets around it. It
   shows that delve is not offered elsewhere, and that is as far as Nick
   wants to go. The site card, the sign-in screen and the privacy page say
   "United States only".
-- **The legal flag stays as it is, for the US.** This is not legal
+- **The legal flag stays as it is, for the US.** `D-2026-11-28.24` (examples, networking) This is not legal
   advice. Even in the US, a service where people type to each other has
   duties: one example is reporting child sexual abuse material it learns
   of. The operator's ban and delete (2636) are how Nick acts. A lawyer's
   look is still worth it before delve is announced, and Nick may skip
   it.
-- **Trails is unchanged.** It has no chat, so it needs no country check.
+- **Trails is unchanged.** `D-2026-11-28.25` (examples) It has no chat, so it needs no country check.
 
 ## 2026-11-28: parity with the other engines, the tiers, and the north star
 
@@ -2702,7 +2732,7 @@ and, while the research ran:
 > "do not assume our engine is superior in any way, don't be a glaze
 > bot. We want to be fully fledged, the first choice, no trade offs."
 
-**Rule:** a comparison never assumes Shuyi is ahead. A feature another
+**Rule:** `D-2026-11-28.26` (benchmarks, scope) a comparison never assumes Shuyi is ahead. A feature another
 engine has and Shuyi lacks, or does worse, is a gap and gets a ticket;
 "ours is better" needs evidence from the code.
 
@@ -2724,12 +2754,12 @@ and, for the rest:
 
 **Rules:**
 
-- **Four tiers** (`tickets/README.md`, *Tiers*): 0 affects Visions of
+- **Four tiers** `D-2026-11-28.27` (scope, process) (`tickets/README.md`, *Tiers*): 0 affects Visions of
   Shuyi; 1 the MVP; 2 parity with the other engines, 3D and the genre
   packs included; 3 past parity: the north star's app and the consoles.
   A ticket's `tier:` says which; 3563 gives every open ticket one and
   makes the lint require it.
-- **Unparked to tier 2**, by the groups he picked ("Real-time core,
+- **Unparked to tier 2** `D-2026-11-28.28` (parking), by the groups he picked ("Real-time core,
   Visual effects, Grids and generation, Real-time verification", then
   "Online play, Accessibility + MIDI + split screen", then 3D and the
   genre packs): 181 tickets, listed in 2924's completion notes. Among
@@ -2744,7 +2774,7 @@ and, for the rest:
   small examples). The crawler pieces delve had unparked the same day
   (2741–2752, 2766) are tier 2 as well, and 2753–2755, which delve's
   entry above kept parked, are unparked by this answer.
-- **Still parked:** the editor (2506–2508; 3526 decides its path),
+- **Still parked:** `D-2026-11-28.29` (parking) the editor (2506–2508; 3526 decides its path),
   phones (2407, 3015), the consoles and old handhelds (tier 3), the
   in-house platform's winit chain, store services, Steam networking,
   accounts and chat, and the rest no group named.
@@ -2765,7 +2795,7 @@ Nick picked "MVP, unsigned + checksums". On the MCP session's cost (every
 > and I am working 2873 right now. Likely yes we should work this before
 > mvp"
 
-**Rules:** 3562 (binaries, unsigned, with `SHA256SUMS`), 3467 (the
+**Rules:** `D-2026-11-28.30` (releases) 3562 (binaries, unsigned, with `SHA256SUMS`), 3467 (the
 session answers only what is new) and 3471 (the tool list's size and
 access markers) are MVP tickets, and 2005 waits for them.
 
@@ -2797,13 +2827,13 @@ On vision-model or LLM playtesters that cost money per run:
 
 **Rules:**
 
-- **Shuyi runs no service and pays for nothing on a user's behalf:** no
+- **Shuyi runs no service and pays for nothing on a user's behalf:** `D-2026-11-28.31` (money, scope) no
   hosting, gallery, game servers or paid model runs for users.
   `shuyi publish` (3357) uploads only to the developer's own accounts,
   off until the developer picks a place.
-- **No telemetry of any kind, not even opt-in.** Nothing in the engine,
+- **No telemetry of any kind, not even opt-in.** `D-2026-11-28.32` (scope) Nothing in the engine,
   its tools or its templates sends data anywhere on its own.
-- **`shuyi feedback` (3497) writes a local file, and only a person runs
+- `D-2026-11-28.33` (tools) **`shuyi feedback` (3497) writes a local file, and only a person runs
   it:** it refuses without a terminal, under an agent's environment, and
   without a typed word; the skills tell agents never to run it.
 
@@ -2813,7 +2843,7 @@ On vision-model or LLM playtesters that cost money per run:
 > are missing in a category, our next release(s) should focus hard
 > there."
 
-**Rule:** 3432 publishes every row, losses included; a lost category is
+**Rule:** `D-2026-11-28.34` (benchmarks) 3432 publishes every row, losses included; a lost category is
 what the next releases focus on.
 
 ### Rules: Rust and Rhai, and a Rhai template measured
@@ -2886,27 +2916,27 @@ leaving the machine". How a non-coder gets the toolchain:
 
 **Rules:**
 
-- **The studio is for games,** every game made with Shuyi, tried first
+- **The studio is for games,** `D-2026-11-28.35` (crew) every game made with Shuyi, tried first
   on Visions of Shuyi's work. The engine's own ticket tools are separate
-  repository work.
-- **Harnesses first, at tier 2:** the studio rides on Claude Code, Codex
+  repository work. **Revised by:** D-2026-12-03.17.
+- **Harnesses first, at tier 2:** `D-2026-11-28.36` (crew) the studio rides on Claude Code, Codex
   and Cursor through skills, MCP, and plugins and mods that change the
   harness's own UI and behaviour (3721). Its tickets are 2923 and
   3701–3721 but 3718, open at tier 2.
-- **The north star, tier 3, is Shuyi Studio** (a working name), an app
+- **The north star, tier 3, is Shuyi Studio** `D-2026-11-28.37` (crew, parking) (a working name), an app
   of our own; its research, 3718, stays parked.
-- **The engine-repository pieces that fix major problems join the MVP:**
+- **The engine-repository pieces that fix major problems join the MVP:** `D-2026-11-28.38` (process, releases)
   reserved ids (3564), the ADR index's union (3565), and footprints and
   the conflict check (3567, 3568), which holds the sprite case. The
   cheap ones are tier 2 (3566, 3569–3573).
-- **Four control levels:** `engineer`, `designer`, `director` and
+- **Four control levels:** `D-2026-11-28.39` (crew) `engineer`, `designer`, `director` and
   `one-shot`. **The floor** at every level: money, accounts, publishing,
   licenses, and anything that leaves the machine.
-- **Rule 1 holds per worker:** each worker works one ticket or item, one
+- **Rule 1 holds per worker:** `D-2026-11-28.40` (crew, process) each worker works one ticket or item, one
   branch, one PR; one chat may conduct several, up to the user's agent
   count. 3708 updates `AGENTS.md` when the conductor lands.
-- **No token budget questions:** the evals run on Nick's subscription.
-- **The toolchain:** a bundled download only if every bundled tool's
+- **No token budget questions:** `D-2026-11-28.41` (crew, money) the evals run on Nick's subscription.
+- **The toolchain:** `D-2026-11-28.42` (crew, licenses) a bundled download only if every bundled tool's
   license passes ADR-0002 §8 and it costs nothing; otherwise the agent
   installs the official toolchain (3562's `shuyi setup`, 3718).
 
@@ -2921,15 +2951,15 @@ Source: Nick, in a Claude Code session on 2026-11-28:
 
 **Rules:**
 
-- **Every game shows the card unless it turns it off.** It is on by
+- **Every game shows the card unless it turns it off.** `D-2026-11-28.43` (features, licenses) It is on by
   default, in every new game and every game that moves its pin past
   3279, and one call turns it off. Turning it off is always allowed and
   free: the licenses (MIT OR Apache-2.0) ask nothing of the kind.
-- **The engine gets a logo of its own.** 2874 draws it, a mark and a
+- **The engine gets a logo of its own.** `D-2026-11-28.44` (names) 2874 draws it, a mark and a
   wordmark, with the card's pictures in colour and in one bit. Nick picks
   one of three candidates. It is original, nothing of the game's, and
   not like another engine's mark.
-- **Visions of Shuyi shows the card** (`game#1430`), and its credits name
+- **Visions of Shuyi shows the card** `D-2026-11-28.45` (game) (`game#1430`), and its credits name
   the engine.
 
 ## 2026-11-28: no up-to-date branch rule for `main`
@@ -2941,7 +2971,7 @@ to date with `main` before it merges, Nick answered:
 
 > "no, this slows down concurrent development."
 
-**Rule:** `main`'s ruleset never requires an up-to-date branch, and no
+**Rule:** `D-2026-11-28.46` (process) `main`'s ruleset never requires an up-to-date branch, and no
 merge queue is planned. Parked 2016 no longer turns the setting on. A
 PR that breaks `main` next to another is caught after the merge
 instead: ticket 3580 makes a red `main` open an issue that the next
@@ -2972,22 +3002,22 @@ answered:
 
 **Rules:**
 
-- **No required checks day to day.** `main`'s ruleset keeps a pull
+- **No required checks day to day.** `D-2026-11-28.47` (process, releases) `main`'s ruleset keeps a pull
   request and no required status check. Merges aren't held until a
   branch is up to date. This answers 2060's first question. 2005 no
   longer turns those settings on at the release.
-- **A release needs a green `main`.** A tag is refused unless this
+- **A release needs a green `main`.** `D-2026-11-28.48` (releases) A tag is refused unless this
   repository's CI finished green on the tagged commit itself (a
   cancelled or skipped run doesn't count). That comes on top of the
   game's green report. 3551 checks both.
-- **Nick picks the tickets.** No skill, lint or ticket ranks one track
+- **Nick picks the tickets.** `D-2026-11-28.49` (process) No skill, lint or ticket ranks one track
   above another, and a retro doesn't report After-MVP work as a problem
   in itself. Release blockers and other tracks run side by side.
-- **`shuyi-net` may publish in 0.1** if it is minimally viable: its
+- **`shuyi-net` may publish in 0.1** `D-2026-11-28.50` (releases, networking) if it is minimally viable: its
   rooms bound what a peer can make them send (2623), and its public
   types follow ADR-0039 (3556, then 3904 for its last two). 2005 doesn't wait for 2623: if it isn't
   done by the release, `shuyi-net` stays unpublished for that release.
-- **The backlog may grow.** A retro or an audit files every ticket and
+- **The backlog may grow.** `D-2026-11-28.51` (process) A retro or an audit files every ticket and
   amendment it needs, combining small related ones. No cap.
 
 ## 2026-11-29: CodeRabbit on the engine, as a trial
@@ -2999,13 +3029,13 @@ repositories, Nick installed its GitHub App on this repository and said:
 
 **Rules:**
 
-- **It reviews every PR of this repository** except Dependabot's and the
+- **It reviews every PR of this repository** `D-2026-11-29.1` (process) except Dependabot's and the
   News posts, as `.coderabbit.yaml` says (ticket 3584, ADR-0174). It is
   free; nothing is paid for it.
-- **It is a trial.** Ticket 3585 judges it after three weeks, on how
+- **It is a trial.** `D-2026-11-29.2` (process) Ticket 3585 judges it after three weeks, on how
   many of its comments led to a fix, and says whether to keep, tune or
   remove it. Uninstalling the app ends it.
-- **It is advice, never a gate,** and it doesn't cover the game
+- **It is advice, never a gate,** `D-2026-11-29.3` (process) and it doesn't cover the game
   repository.
 
 ## 2026-11-29: Macs from the M1 on, no older Macs
@@ -3020,15 +3050,15 @@ silicon in 3348's capture route. Nick said:
 
 **Rules:**
 
-- **Shuyi supports Macs with Apple silicon, the M1 and later.** Intel
+- **Shuyi supports Macs with Apple silicon, the M1 and later.** `D-2026-11-29.4` (targets) Intel
   Macs aren't supported, and no ticket adds or keeps work for them.
-- **macOS 14.2 may be the floor.** Every M1 runs it and later releases,
+- **macOS 14.2 may be the floor.** `D-2026-11-29.5` (targets) Every M1 runs it and later releases,
   so CPAL's 14.2 (ADR-0142) isn't worked around. 3349 is dropped, and
   3084 no longer waits on it. `mac-floor.sh --expect 14.2` stays, so a
   CPAL that asks for a newer macOS is still seen.
-- **3348 records Apple silicon alone.** Its `macos-15-intel` runner is
+- **3348 records Apple silicon alone.** `D-2026-11-29.6` (targets) Its `macos-15-intel` runner is
   out of scope.
-- **The Intel half of what we build goes,** in 3359: the
+- **The Intel half of what we build goes,** `D-2026-11-29.7` (targets) in 3359: the
   `x86_64-apple-darwin` slice of `shuyi export macos`, the Intel runner
   of `sound-macos`, the Intel `shuyi` binary of a release, and the docs
   that name Intel Macs, with the floor written in
@@ -3051,11 +3081,11 @@ and, of the website's new address:
 
 **Rules:**
 
-- **The engine is Nick's.** Hosting it in Ibasho Corp.'s organization
+- **The engine is Nick's.** `D-2026-11-30.1` (process, licenses) Hosting it in Ibasho Corp.'s organization
   is for Actions' concurrency alone, and gives Ibasho Corp. no rights
   beyond the licenses'. The README's *Who owns it* says so (ticket 3588).
-- **The licenses' copyright line stays in Nick's name.**
-- **The website moves to `shuyi.dev`,** Nick's own domain, not one of
+- **The licenses' copyright line stays in Nick's name.** `D-2026-11-30.2` (licenses)
+- **The website moves to `shuyi.dev`,** `D-2026-11-30.3` (docs, names) Nick's own domain, not one of
   Ibasho Corp.'s.
 
 ## 2026-12-01: what 1.0 is for
@@ -3110,35 +3140,35 @@ answer, and he was told so.
 
 **Rules:**
 
-- **1.0 ships soon, and breaks are fine after it.** Nothing joins the
+- **1.0 ships soon, and breaks are fine after it.** `D-2026-12-01.1` (releases) Nothing joins the
   first release only to spare a later break. A break comes in a new
   version, and the version is raised and a release cut only when Nick
   says so: nothing tags or publishes on its own (2005's release starts
   from a tag he pushes).
-- **Draw order is in 1.0:** 3282, split out of 1120. Sprites and
+- **Draw order is in 1.0:** `D-2026-12-01.2` (releases, features) 3282, split out of 1120. Sprites and
   overlays carry a sort key, and every painter draws each layer by it.
   It is tier 1, and 2005 waits for it.
-- **Cameras, scrolling and zoom wait** (1120, tier 2), and 1.0 leaves no
+- **Cameras, scrolling and zoom wait** `D-2026-12-01.3` (releases, features) (1120, tier 2), and 1.0 leaves no
   room for them. When they come they may break the frame's API and its
   snapshots, but only once the game's watcher of engine changes works
   on released versions, so the game is told of the break (2005's game
   ticket keeps it working). 3343 (culling to the camera) stays tier 2
   with them.
-- **One number type is in 1.0:** 2139 (fixed-point numbers, vectors,
+- **One number type is in 1.0:** `D-2026-12-01.4` (releases, features) 2139 (fixed-point numbers, vectors,
   rects, angles, square roots), tier 1. The real-time work built on it
   (1119, 1122, 2124, 2701) stays tier 2.
-- **Animation clips and animated tiles are in 1.0,** because the game
+- **Animation clips and animated tiles are in 1.0,** `D-2026-12-01.5` (releases, features, game) because the game
   will need them: 2231 and 2359, tier 0. The sheet importers (1123),
   Tiled and LDtk (2274, 1124) and particles (2103) stay tier 2.
-- **1.0 is for turn-based and grid games drawn as pixel art, and says
+- `D-2026-12-01.6` (releases, scope) **1.0 is for turn-based and grid games drawn as pixel art, and says
   so.** 2843's README and the book say that real time (free movement,
   collision, cameras) and smooth 2D come in later releases. Online
   real-time play (2604, 2605) is not in 1.0.
-- **Tier 2, after 1.0, unchanged:** 3237 (effects on today's renderer),
+- **Tier 2, after 1.0, unchanged:** `D-2026-12-01.7` (releases, features) 3237 (effects on today's renderer),
   3236 (smooth 2D's research, which reports to Nick before anything is
   built), 2363 (positional sound), 2146 (a game's rules as a script),
   2736 and 2738 (the match-3 and the brick-breaker).
-- **The tickets:** 2005 waits for 2139, 2231, 2359 and 3282, and no
+- **The tickets:** `D-2026-12-01.8` (releases) 2005 waits for 2139, 2231, 2359 and 3282, and no
   ticket is blocked by this decision any more.
 
 ## 2026-12-01: shuyi-procgen's name is held, once its scope is checked
@@ -3169,7 +3199,7 @@ Claude checked both:
 
 **Rules:**
 
-- **`shuyi-procgen` is held** as an empty 0.0.0 placeholder like
+- **`shuyi-procgen` is held** `D-2026-12-01.9` (names) as an empty 0.0.0 placeholder like
   `shuyi-net` (a library with no code, both license files, a README
   that points here), owned by `Zafnok`, published by Nick with a
   short-lived `publish-new` token for `shuyi-*`. 2118's PR merges after
@@ -3216,7 +3246,7 @@ license carries a rider. So Shuyi's channel is a part of the journal
 
 **Rules:**
 
-- **The studio's layers serve the engine's own tickets too, where they
+- `D-2026-12-02.1` (crew) **The studio's layers serve the engine's own tickets too, where they
   fit.** Games stay first: Visions of Shuyi is the first test, and where
   a game's need and the engine's pull apart, the game's wins. Which
   layer fits the engine is technical, the agent's to say:
@@ -3232,14 +3262,14 @@ license carries a rider. So Shuyi's channel is a part of the journal
     engine's profile asks Nick every product question), the eval's
     brief (3716, 3717), a game's conductor (3719), and the parked app
     (3718).
-- **Sessions say what they are about to change, while they work.** A
+- **Sessions say what they are about to change, while they work.** `D-2026-12-02.2` (crew, process) A
   session broadcasts the files and resources it is starting on and why;
   a session on the same ones answers "me too", "tell me what you
   decide" or a concern, and the line stays open until both land. 3729
   does it now through the harness's own messaging, in the `work-ticket`
   skill; 3730 makes it part of `shuyi work`'s journal, for the engine
   and every game; 3731 delivers it through each harness's hooks.
-- **A message between sessions on one machine doesn't leave it,** so it
+- **A message between sessions on one machine doesn't leave it,** `D-2026-12-02.3` (crew, process) so it
   is not on the floor. A peer's message is advice: it never changes a
   ticket's scope by itself, and an agreement between two sessions is
   written in both tickets' completion notes.
@@ -3345,14 +3375,14 @@ and, for the name: "No name needed now".
 
 **Rules:**
 
-- **No separate "better images" repository, and no plugin.** ADR-0007
+- **No separate "better images" repository, and no plugin.** `D-2026-12-02.4` (features, process) ADR-0007
   §6's plan waits for a learned codec worth shipping; the result says
   what would make one.
-- **The materials go to the research repository** that ticket 2093 made
+- **The materials go to the research repository** `D-2026-12-02.5` (process) that ticket 2093 made
   (the decision of 2026-11-25), in a folder `2901/`: the measuring tool,
   the test set, the full report and tables, the figures and the notes.
   As that decision says, only tickets and the research reports link it.
-- **The engine keeps the result and the versions tried**, in
+- **The engine keeps the result and the versions tried** `D-2026-12-02.6` (process), in
   [`research/2901-better-images.md`](research/2901-better-images.md), and
   no measuring code: 2901's scripts are not kept in `xtask`.
 
@@ -3374,7 +3404,7 @@ it now recommended, Nick chose:
 
 **Rules:**
 
-- **`shuyi-server` is held** as an empty 0.0.0 placeholder like
+- **`shuyi-server` is held** `D-2026-12-02.7` (names) as an empty 0.0.0 placeholder like
   `shuyi-net` and `shuyi-procgen` (a library with no code, both license
   files, a README that points here), owned by `Zafnok`, published by
   Nick with a short-lived `publish-new` token for `shuyi-*`. 2616's PR
@@ -3414,22 +3444,22 @@ is rebased onto a newer `main` with its own changes unchanged
 
 **Rules:**
 
-- **Built:** the question pass, as skill steps (3735) and as data in
+- **Built:** `D-2026-12-03.1` (crew) the question pass, as skill steps (3735) and as data in
   `shuyi-work` (3736); a goal with no tickets becomes tickets (3737);
   invariants over a game's real rules (3738); the studio's protocols
   checked over every order of events, with an ADR (3739); a guard is
   seen failing (3740); the floor's guards as checks (3741); the loop
   learns in its idle time (3742); shipped skill text is linted (3743).
-- **Not built:** the worker's routine by ticket kind (the report's F),
+- **Not built:** `D-2026-12-03.2` (crew) the worker's routine by ticket kind (the report's F),
   and the worker and conductor self-checks (G): a fresh-eyes review
   before each push, testing the belief after two failed fixes, stuck
   detection. CodeRabbit already reviews each PR, and the self-checks
   cost tokens on every ticket. Nothing that adds a reviewer or a design
   round because a diff touches the public API is built either.
-- **The studio's words avoid the sources' own.** Its interview is the
+- **The studio's words avoid the sources' own.** `D-2026-12-03.3` (crew, licenses) Its interview is the
   *question pass*; no command, skill or file is named after another
   collection's skill.
-- **A sign-off survives a rebase that leaves the patch unchanged.**
+- **A sign-off survives a rebase that leaves the patch unchanged.** `D-2026-12-03.4` (crew)
   `land` (3704) accepts the user's sign-off when the item's patch is
   the same as the one signed off; any change to the patch makes it
   stale. The patch's identity is
@@ -3465,11 +3495,11 @@ about 600 lines, after the parked 3079), Nick answered:
 
 **Rules:**
 
-- **A Linux package needs `libasound.so.2` to start.** No run-time load
+- **A Linux package needs `libasound.so.2` to start.** `D-2026-12-03.5` (targets, sound) No run-time load
   of ALSA is planned, and nothing waits for one: 3084 may make the
   in-house sound the default, and 3079 removes quad-snd, with the
   library still a requirement. `docs/targets/desktop.md` says so.
-- **A player without it is told so, in words.** Where the library is
+- **A player without it is told so, in words.** `D-2026-12-03.6` (targets) Where the library is
   missing, the player sees which library their system lacks and how to
   install it, not the loader's error alone, and the game doesn't start.
   The loader refuses before the game's code runs, so the notice comes
@@ -3535,7 +3565,7 @@ Later in the same session, Nick:
 
 **Rules:**
 
-- **A ticket that needs the user is asked as soon as it is ready and
+- `D-2026-12-03.7` (crew, process) **A ticket that needs the user is asked as soon as it is ready and
   gets a session of its own.** Its question goes to the user as
   written, as 3732 asks it, in the first cohort for a ticket with no
   blocker, within 3732's limit of three questions at a time. The
@@ -3544,18 +3574,18 @@ Later in the same session, Nick:
   recommendation; a setup's steps) while the rest of the course runs,
   brings the question up to date as a new version of it, then waits
   (3751). An answer that comes first is final.
-- **Waiting blocks only what needs the answer.** The tickets whose
+- **Waiting blocks only what needs the answer.** `D-2026-12-03.8` (crew, process) The tickets whose
   `blocked_by` reaches the waiting one wait for it; every other ticket
   runs as though it weren't there. The answer is never assumed: no
   ticket that needs it starts on the recommendation.
-- **A waiting ticket hears the course.** The other sessions' landings
+- **A waiting ticket hears the course.** `D-2026-12-03.9` (crew, process) The other sessions' landings
   and choices reach it while it waits, and its question is brought up
   to date when what landed changes it, so the user answers what is true
   when they read it, not what was true when it was asked.
-- **Asking never stops the loop.** A question is posted where the user
+- **Asking never stops the loop.** `D-2026-12-03.10` (crew, process) A question is posted where the user
   will see it, and the conductor goes on; it waits on the user only
   when nothing else is ready or running, as the rule of 2026-12-02 says.
-- **The studio's mod owns how a question is shown and held.** The
+- **The studio's mod owns how a question is shown and held.** `D-2026-12-03.11` (crew) The
   studio reaches Claude's desktop app as a mod (3721), so the inbox of
   questions, how one is held and how it is answered are the mod's to
   shape, not the base harness's. `shuyi work` keeps the question as
@@ -3613,7 +3643,7 @@ ok lets get few more candidates". Offered eighteen short names, he chose
 
 **Rules:**
 
-- **Shuyi Crew is the orchestrator:** the planner, the live state and
+- **Shuyi Crew is the orchestrator:** `D-2026-12-03.12` (crew) the planner, the live state and
   claims, landing, `status` and the charter, context packs, the
   conductor and its loop, the messages between runs, and the evals of
   all of it (the studio's tickets of ADR-0187). It knows no game and no
@@ -3622,21 +3652,21 @@ ok lets get few more candidates". Offered eighteen short names, he chose
   Its crates are `shuyi-crew` (the program, `shuyi-crew`) and
   `shuyi-crew-plan` (the pure planner); its repository is
   `ibasho-corp/shuyi-crew`.
-- **Shuyi Studio is the mod:** the plugins and hooks that turn a
+- **Shuyi Studio is the mod:** `D-2026-12-03.13` (crew) the plugins and hooks that turn a
   harness (Claude's desktop app and Claude Code first, then Codex and
   Cursor) into the studio's one pane. It lives in `studio/` of Shuyi
   Crew's repository for now, under the plugin id `shuyi-studio`, and
   gets its own repository, `ibasho-corp/shuyi-studio`, when a ticket
   moves it there. The parked app (3718) keeps the name Shuyi Studio.
-- **Their names carry Shuyi, not Ibasho:** they are Nick's, as the
+- **Their names carry Shuyi, not Ibasho:** `D-2026-12-03.14` (crew, names) they are Nick's, as the
   engine is, and short, since "Shuyi" already says whose they are.
-- **Ownership and license are the engine's.** Both are Nick's
+- **Ownership and license are the engine's.** `D-2026-12-03.15` (crew, licenses) Both are Nick's
   personally, hosted in Ibasho Corp.'s organization for convenience
   only, which gives Ibasho Corp. no rights beyond the licenses' (as the
   decision of 2026-11-30 says of the engine). Both are MIT OR
   Apache-2.0, public, and free. Their READMEs say so as the engine's
   *Who owns it* does, and the name "Shuyi" stays outside the licenses.
-- **The engine never waits on them.** No engine gate, CI job, git hook,
+- **The engine never waits on them.** `D-2026-12-03.16` (crew, process) No engine gate, CI job, git hook,
   tracked harness hook or required skill step runs Shuyi Crew or Shuyi
   Studio, the engine has no Cargo edge to them, and no engine ticket
   names one of their tickets in `blocked_by`. Shuyi Crew adapts to the
@@ -3644,8 +3674,8 @@ ok lets get few more candidates". Offered eighteen short names, he chose
   asks for one here as a ticket, the way the game does. The engine's own
   ticket tools (`cargo xtask next-id`, the ticket lint, `tickets
   footprint`, `conflicts`, `doubt`, `check-merges`, the ADR index bot)
-  stay in the engine and keep changing there.
-- **What still holds:** the decisions of 2026-11-28 (the north star),
+  stay in the engine and keep changing there. **Narrowed by:** D-2026-12-12.1.
+- **What still holds:** `D-2026-12-03.17` (crew) the decisions of 2026-11-28 (the north star),
   2026-12-02 and 2026-12-03 on the studio carry into Shuyi Crew: Visions
   of Shuyi and the engine stay its first users, harnesses first at tier
   2, the app parked at tier 3, the four control levels and the floor,
@@ -3653,7 +3683,7 @@ ok lets get few more candidates". Offered eighteen short names, he chose
   blocking only what needs its answer. Superseded: the studio "is for
   games NOT the engine" (it is for any repository now, the engine and
   games first), and ADR-0187's placement of it inside the engine.
-- **The tickets that make it so** are 3756 (the ADR, `AGENTS.md`, the
+- **The tickets that make it so** `D-2026-12-03.18` (crew) are 3756 (the ADR, `AGENTS.md`, the
   roadmap, and the ticket lint's `crew#` and guard), 3757 (the
   repository, its seed and its first tickets) and 3758 (the studio's
   tickets leave the engine).
@@ -3696,23 +3726,23 @@ touches, Nick answered: "go ahead".
 
 **Rules:**
 
-- **Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.** No
+- **Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.** `D-2026-12-08.1` (money, crew) No
   paid edition, paid feature or paid hosted version of any of them:
   they are free dev tools, as the decision of 2026-12-03 (*the
   orchestrator and the studio's mod leave the engine*) already makes
   them MIT OR Apache-2.0, public and free. Anything else that touches
   money stays Nick's to decide (the `ask-nick` skill).
-- **The mod is the starting point; a native app is the aim, if billing
+- `D-2026-12-08.2` (crew, parking) **The mod is the starting point; a native app is the aim, if billing
   allows.** Shuyi Studio stays a mod of the harness at tier 2 (3721),
   and the app stays parked at tier 3 (3718). When 3718 is unparked, its
   research first settles whether an app can run on the user's own
   subscription under the vendors' terms on the day; if it can't, the
   mod may be Shuyi Studio's final form, and Nick decides.
-- **Shuyi Crew studies the free tools beside it:** Beads, Gas Town and
+- **Shuyi Crew studies the free tools beside it:** `D-2026-12-08.3` (crew) Beads, Gas Town and
   Freehand (3766), in its own words, as 2925 did for others' skills.
   Its findings amend the Crew tickets Nick picks; no Crew ticket waits
   on it, since Nick set no order.
-- **The long-horizon eval gains a third arm** (3717): the conductor with
+- **The long-horizon eval gains a third arm** `D-2026-12-08.4` (crew) (3717): the conductor with
   workers on the full reading list instead of 3706's context packs. It
   measures what a large up-front reading list costs on our own work;
   Freehand's finding, that a harness's own prompt and tools cost
@@ -3738,18 +3768,18 @@ decision of 2026-12-03:
 
 **Rules:**
 
-- **Developing the engine requires Shuyi Crew**, and so does developing
+- **Developing the engine requires Shuyi Crew** `D-2026-12-12.1` (crew, process), and so does developing
   Visions of Shuyi. The engine's own process (its gates, CI, git hooks,
   tracked harness hooks and the skills that work its tickets) may run
   Shuyi Crew, at a version the engine pins, as the game pins the
   engine. This replaces the decision of 2026-12-03's rule *the engine
   never waits on them* for the engine's development (3771).
-- **Using the engine never requires it.** Nothing a game gets from the
+- **Using the engine never requires it.** `D-2026-12-12.2` (crew, scope) Nothing a game gets from the
   engine (its crates, the `shuyi` command, the templates `shuyi new`
   writes, the skill pack in `skills/`, the MCP server) depends on Shuyi
   Crew. A game's developer may take it as a pass-through: offered, never
   needed, and a game without it works as before.
-- **The engine pins a Shuyi Crew release**, and a new release reaches it
+- **The engine pins a Shuyi Crew release** `D-2026-12-12.3` (crew, process), and a new release reaches it
   as a pin PR the engine's CI checks, never as Shuyi Crew's `main` (3772,
   crew#0006).
 
@@ -3779,10 +3809,10 @@ Source: Nick, in a Claude Code session on 2026-12-12, asking for ticket
 
 **Rules:**
 
-- **Now, a revision:** until Shuyi Crew publishes versions, the engine
+- **Now, a revision:** `D-2026-12-12.4` (crew, process) until Shuyi Crew publishes versions, the engine
   pins one of its commits (`shuyi-crew.rev`, 3772) and runs the program
   built from it, with no Cargo edge. It is a stopgap.
-- **Later, a version in `Cargo.toml`:** once Shuyi Crew ships versions
+- **Later, a version in `Cargo.toml`:** `D-2026-12-12.5` (crew, process) once Shuyi Crew ships versions
   (its first release, crew#0005), the pin is a version requirement in
   the engine's development tools' `Cargo.toml`, as any dependency, and
   the revision pin goes (3775, ADR-0214 §3). What a game gets from the
@@ -3803,7 +3833,7 @@ holding it now recommended, Nick chose:
 
 **Rules:**
 
-- **`shuyi-ecs` is held** as an empty 0.0.0 placeholder like
+- **`shuyi-ecs` is held** `D-2026-12-13.1` (names) as an empty 0.0.0 placeholder like
   `shuyi-procgen` and `shuyi-server` (a library with no code, both
   license files, a README that points here), owned by `Zafnok`,
   published by Nick with a short-lived `publish-new` token for
@@ -3821,12 +3851,12 @@ rewritten (ticket 3949):
 
 **Rules:**
 
-- **The pairs name current models on both sides:** the Claude halves
+- **The pairs name current models on both sides:** `D-2026-12-13.2` (process) the Claude halves
   are `haiku-5.5`, `sonnet-5.5`, `opus-5.5` and `fable-5.2`; the OpenAI
   halves move to OpenAI's current equivalents (Nick thinks the 6.2 and
   6.3 generations), checked against OpenAI's model list when 3949 is
   worked.
-- **Open and parked tickets' `model` lines are rewritten** to the new
+- **Open and parked tickets' `model` lines are rewritten** `D-2026-12-13.3` (process) to the new
   pairs in the same PR; done tickets keep theirs as history.
 
 ## 2026-12-14: the default sound waits for the game, sessions pick as before, and follow-ups join the release on their own
@@ -3866,15 +3896,15 @@ that agents added 8 of the 9 tickets that joined it in the window
 
 **Rules:**
 
-- **The default sound stays unpublishable on purpose** until the game
+- **The default sound stays unpublishable on purpose** `D-2026-12-14.1` (sound, releases, game) until the game
   is proven on it. 3079 stays parked; a retro or a ticket doesn't
   report the crates.io build of the default sound as a problem before
   then.
-- **3559 is answered by the decision of 2026-11-28:** sessions pick as
+- **3559 is answered by the decision of 2026-11-28:** `D-2026-12-14.2` (process) sessions pick as
   before (its option C), and 3558 and 3464 stay `After MVP` (option C).
-- **A follow-up joins the release on its own:** a ticket that is a
+- **A follow-up joins the release on its own:** `D-2026-12-14.3` (releases, process) a ticket that is a
   split or a follow-up of a ticket already in 2005's `blocked_by` may
   join it without asking. Any other ticket joins only by Nick's
   decision. 3913 checks it.
-- **3916 and 3934–3938 stay in the release** as follow-ups of 3906 and
+- **3916 and 3934–3938 stay in the release** `D-2026-12-14.4` (releases) as follow-ups of 3906 and
   3933, which 2005 named.
