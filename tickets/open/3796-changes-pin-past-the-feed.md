@@ -130,8 +130,14 @@ none. No earlier ticket touched this (`tickets/done` searched for
     argument that couldn't be placed (the lock's pin, `--from` or
     `--to`), and F and N with their dates. It says that commit is in
     neither, so it may be newer than the feed or older than its start.
-    The help says to rerun with network, with `GITHUB_TOKEN` set if
-    GitHub answered with a rate limit. It never suggests putting a
+    The help follows why the compare failed. After a 404 or 422 (GitHub
+    has no such commit, or won't take the prefix), it says to check the
+    sha or give all 40 digits. For the lock's pin, it says to check the
+    engine's `source` line in `Cargo.lock`. A retry can't fix a typo.
+    After no network, a 403 or 429, or a body without `status`, it says
+    to rerun with network, with `GITHUB_TOKEN` set after a rate limit.
+    For a `repo` not on GitHub, it says the feed's repository can't be
+    asked. It never suggests putting a
     commit of the feed in that argument's place: a `--from` from the
     feed would ask for a different range, not the changes since the
     game's pin, and could list nothing while the feed holds changes the
