@@ -178,7 +178,12 @@ Deviations:
   step 8, before the last report sweep; the grade writes its result to
   the agent user's `HOME` and the runner moves it out; a withheld run
   uploads only a record the runner writes, so the record job keeps its
-  reason. (CodeRabbit on #959, ten comments.)
+  reason, with the key's value replaced in the file's path; the grade
+  writes to a fresh root-made folder after the agent's processes are
+  killed, and a result that is a link is refused; a process left after
+  the kill uploads nothing. (CodeRabbit on #959, fourteen comments.)
+  That the game's own code runs in its grade, and could change its
+  result, is older than this ticket and is 3977's.
 
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.
@@ -191,4 +196,4 @@ Coordinated: 3948 (both add commands to crates/xtask/src/main.rs and usage.txt, 
 Coordinated: 3945 (asked how 3951 words "report what is broken"; it is the eval agent's run line, not AGENTS.md's rule, and the two need not match)
 Coordinated: 3949 (it changes only the `model:` line of 2525, this PR other lines; apart hunks)
 Coordinated: 3917 (both add to crates/xtask/src/main.rs, apart and additive; whoever lands second keeps both)
-Follow-ups: none
+Follow-ups: 3977
