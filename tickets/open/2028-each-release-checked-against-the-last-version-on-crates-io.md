@@ -73,7 +73,7 @@ None.
 - **`cargo xtask release-api [--version <X.Y.Z>] [--summary <file>]`**
   (`crates/xtask/src/release_api.rs`, tests in
   `release_api/tests.rs`, as `api.rs` has them; its lines in
-  `main.rs`'s `USAGE` and `match`):
+  `main.rs`'s `match` and its entry in `usage.txt`):
   - **The release's version:** `--version`, or by default `version` in
     the root `Cargo.toml`'s `[workspace.package]`, read with
     `toolchain.rs`'s `value_of` (made `pub(crate)`). It must be a plain
