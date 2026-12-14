@@ -284,6 +284,12 @@ Deviations:
 
 Follow-ups: 3822, 3823
 
+Past 1,000 counted lines (1,067) through the review's fixes: it would
+split cleanly at the checks that make a write faithful (entries matched
+by the key they read as, the comments kept and checked, the read-back,
+in `grid_map/write.rs`, and their tests), which fix this PR's own writer
+and so stay in it.
+
 - 3823 (from CodeRabbit's review): `ron_text` reads only ASCII white
   space, `ron` more (U+0085), so a header `ron` reads with such a
   character is refused by `write_back` (`WriteError::Edit`), never
