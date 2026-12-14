@@ -159,10 +159,10 @@ Shuyi Crew's.
   `--no-verify` (`run-gates`' `reference/hooks.md`).
 - The command guard, `shuyi-guard`, reads each shell command an agent
   runs before it runs; its refusal names the allowed form. Where no hook
-  runs it (no pre-tool hook, or hooks off), keep its rules by hand: no forced push, no bare `git stash pop`, `drop`
-  or `clear`, no rename of an open PR's branch, no `--no-verify`, no change
-  to `core.hooksPath`, no `git worktree remove` or `move` of a relative
-  path, and no `git reset --hard` or `git clean -f` outside a scratch
-  folder.
+  runs it (no pre-tool hook, or hooks off), keep its rules by hand: no
+  forced push, no bare `git stash pop`, `drop` or `clear`, no rename of
+  an open PR's branch, no `--no-verify`, no change to `core.hooksPath`,
+  no `git worktree remove` or `move` of a relative path, and no `git
+  reset --hard` or `git clean -f` outside a scratch folder.
 - Never run mutation testing on Nick's machine (CI runs it).
 - The pinned Rust (`rust-toolchain.toml`) moves with the `bump-rust` skill.
