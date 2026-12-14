@@ -1490,3 +1490,19 @@ fn a_new_set_of_drawn_characters_draws_the_frame_again() {
     game.set_font_chars(None);
     assert_eq!(shown(&game), Some('y'));
 }
+
+#[test]
+fn a_key_let_go_keeps_the_others_down_for_their_own_release() {
+    let mut keys = KeysDown::default();
+    let (shift, ctrl) = (Key::Shift, Key::Ctrl);
+    assert_eq!(keys.released(&[down(shift), down(ctrl)]), []);
+    assert_eq!(keys.released(&[RawInputEvent::Up(shift)]), [shift]);
+    assert_eq!(keys.released(&[RawInputEvent::Up(ctrl)]), [ctrl]);
+    // Each let go once: a second release was never heard going down.
+    assert_eq!(keys.released(&[RawInputEvent::Up(ctrl)]), []);
+    // Let go and pressed again within a frame, it ends the frame down.
+    let again = [down(shift), RawInputEvent::Up(shift), down(shift)];
+    assert_eq!(keys.released(&again), []);
+    keys.forget();
+    assert_eq!(keys.released(&[RawInputEvent::Up(shift)]), []);
+}

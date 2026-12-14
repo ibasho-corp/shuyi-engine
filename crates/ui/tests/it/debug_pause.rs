@@ -11,11 +11,12 @@ use std::rc::Rc;
 
 use insta::assert_snapshot;
 use proptest::prelude::*;
+use shuyi_platform::SystemEvent;
 use shuyi_platform::harness::{FRAME_DT, Harness};
 use shuyi_ui::audio::AudioRequest;
 use shuyi_ui::debug::gizmo::READOUT;
 use shuyi_ui::frame::{GizmoShape, GlyphBuffer};
-use shuyi_ui::input::{Chord, Key};
+use shuyi_ui::input::{Button, Chord, Key, PadKind};
 use shuyi_ui::module::{Hook, Install, Module};
 use shuyi_ui::toy::grid::Field;
 use shuyi_ui::toy::tick::DotStage;
@@ -244,6 +245,78 @@ fn a_pause_pressed_in_slow_motion_acts_at_once_and_drops_what_slow_motion_kept()
     h.keys("F3").wait(0.2);
     assert!(!log.borrow().is_empty());
     assert!(log.borrow().iter().all(|seen| seen.actions.is_empty()));
+}
+
+#[test]
+fn a_lost_focus_drops_the_presses_slow_motion_kept() {
+    let (mut h, log) = recorder();
+    h.ctx_mut().debug_view.set_slow(4);
+    // Frame 1 of 4 keeps the press; the focus lost meanwhile lets go of
+    // everything held, so frame 4 never sees it.
+    h.frame(&[down("f")], FRAME_DT);
+    h.system(SystemEvent::FocusLost);
+    h.frame(&[], FRAME_DT).frame(&[], FRAME_DT);
+    assert!(!log.borrow().is_empty());
+    assert!(log.borrow().iter().all(|seen| seen.actions.is_empty()));
+}
+
+#[test]
+fn a_resume_drops_the_presses_slow_motion_kept_whichever_frame_it_lands_on() {
+    // A press on frames 1 to 3 of 4 is kept (frame 4 runs it at once).
+    for skipped in 0..3 {
+        let (mut h, log) = recorder();
+        h.ctx_mut().debug_view.set_slow(4);
+        // Line the press up so the suspend and the resume land on
+        // different frames of the four.
+        for _ in 0..skipped {
+            h.frame(&[], FRAME_DT);
+        }
+        h.frame(&[down("f")], FRAME_DT);
+        h.system(SystemEvent::Suspend).system(SystemEvent::Resume);
+        for _ in 0..8 {
+            h.frame(&[], FRAME_DT);
+        }
+        let confirms = log
+            .borrow()
+            .iter()
+            .filter(|seen| seen.actions.contains(&Action::Confirm))
+            .count();
+        assert_eq!(confirms, 0, "{skipped} frames before the press");
+    }
+}
+
+#[test]
+fn a_lost_focus_keeps_a_buttons_release_slow_motion_kept() {
+    let (mut h, log) = recorder();
+    h.ctx_mut().debug_view.set_slow(4);
+    let south = Button::parse("South").unwrap_or_else(|e| panic!("{e}"));
+    let confirms = |log: &Log| {
+        log.borrow()
+            .iter()
+            .filter(|seen| seen.actions.contains(&Action::Confirm))
+            .count()
+    };
+    // Frame 4 of 4 runs the press; frame 1 of the next four keeps the
+    // release, and the focus lost after it must not drop it: the pads'
+    // merge would think the button still down and swallow its next press.
+    h.frame(&[], FRAME_DT)
+        .frame(&[], FRAME_DT)
+        .frame(&[], FRAME_DT);
+    h.frame(
+        &[RawInputEvent::PadDown(south, PadKind::Generic, 0)],
+        FRAME_DT,
+    );
+    assert_eq!(confirms(&log), 1);
+    h.frame(&[RawInputEvent::PadUp(south, 0)], FRAME_DT);
+    h.system(SystemEvent::FocusLost)
+        .system(SystemEvent::FocusGained);
+    h.ctx_mut().debug_view.set_slow(1);
+    h.frame(&[], FRAME_DT);
+    h.frame(
+        &[RawInputEvent::PadDown(south, PadKind::Generic, 0)],
+        FRAME_DT,
+    );
+    assert_eq!(confirms(&log), 2);
 }
 
 /// A module that counts its `before_update` calls.

@@ -25,7 +25,9 @@ the most players that has a free seat, and opens rooms up to a cap, with
 no lobby, account or name. The server around it is `shuyi-server`
 (2616), which serves a director's rooms over WebSocket. Its `lockstep`
 module plays a turn game between peers
-([ADR-0215](../../docs/adr/0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md)):
+([ADR-0215](../../docs/adr/0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md),
+its messages in a binary form of its own,
+[ADR-0218](../../docs/adr/0218-lockstep-messages-in-a-binary-form.md)):
 each runs the same `TurnRules` from the same seed and sends only its
 commands, each with the state's hash after it, so a desync stops the
 match at the first command whose result differs; its handshake refuses
@@ -67,18 +69,18 @@ chooses. Rollback and a referee are parked (1146, 1147).
   the faults too: it is `with_faults(Faults::none())`. A game that
   doesn't turn the front door's `net` feature on builds none of it: no
   default feature reaches the crate.
-- **Lockstep**, measured on 2026-12-13 with Hello, Grid playing two of
-  its stages in a `LockstepSession` over a `MemoryNetwork`, release
-  builds before `wasm-opt`: **+201,324 bytes** of `.wasm` over the same
-  game using the `MemoryNetwork` alone (4,758,669 → 4,959,993; the
-  network alone is +37,944 over the game without it, 4,720,725). Of that,
-  RON's messages are about 159 KB (decoding them about 80 KB), the
-  session's own code about 37 KB, and the state's hash about 6 KB; 2644
-  moves the messages to a form of the engine's own, to take most of the
-  159 KB away. Commit-reveal and the debug channel are features of their
-  own, off unless named.
+- **Lockstep**, measured on 2026-12-13 with Hello, Grid making a
+  `LockstepSession` of its stage over a `MemoryNetwork`, playing a
+  command and reading its peer's, release builds before `wasm-opt`:
+  **+77,965 bytes** of `.wasm` over the same game using the
+  `MemoryNetwork` alone (4,778,922 → 4,856,887). Its messages are in a
+  binary form of the crate's own (2644); in RON, as 1140 wrote them, the
+  same game was +222,008 (5,000,930), so the form takes 144,043 bytes
+  away. Of what is left, the session's own code is about 37 KB and the
+  state's hash about 6 KB (1140's measure). Commit-reveal and the debug
+  channel are features of their own, off unless named.
 - **Dependencies:** `shuyi-core`, for the faults' `SimRng` and lockstep's
-  `state_hash`; `serde` and `ron`, which carry lockstep's messages and
+  `state_hash`; `serde`, which carries lockstep's messages and
   which every game has already through `shuyi-assets`; with the
   `commit-reveal` feature, `sha2` (MIT OR Apache-2.0); with `debug`, the
   engine's `shuyi-ui`, which the front door's `net` feature turns on.

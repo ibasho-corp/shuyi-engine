@@ -601,7 +601,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
 | 3364 | The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
-| 3371 | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
+| 3371 (done) | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
 | 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
 | 3913 | Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
@@ -788,7 +788,7 @@ is done.
 | 3804 (done) | TTF and OTF baked by the font tools: `font-atlas --px` for cells, and `text-font` for proportional fonts (after 2224) |
 | 2334 (done) | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
 | 3296 (done) | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
-| 3297 | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
+| 3297 (done) | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
 | 2339 | Screen transition looks: fade, wipe and dissolve, on every painter |
 | 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
 

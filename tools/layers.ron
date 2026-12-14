@@ -183,9 +183,9 @@
             engine: ["shuyi-core", "shuyi-ui"],
             outside: Only([
                 // Lockstep's messages carry the game's command, its own
-                // serde type, in RON (ADR-0215).
+                // serde type, in a binary form of the crate's own
+                // (ADR-0218).
                 "serde",
-                "ron",
                 // Commit-reveal's commitments (its `commit-reveal`
                 // feature): SHA-256, which no one inverts (ADR-0215).
                 "sha2",

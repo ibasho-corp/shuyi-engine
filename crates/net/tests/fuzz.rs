@@ -7,6 +7,8 @@
 use std::path::Path;
 use std::{fs, panic};
 
+use shuyi_net::lockstep::wire::Message;
+
 #[test]
 #[cfg_attr(target_os = "wasi", ignore = "reads a folder and catches panics")]
 fn fuzz_messages_takes_every_kept_input() {
@@ -33,4 +35,30 @@ fn fuzz_messages_takes_every_kept_input() {
         failed.is_empty(),
         "the messages driver panicked on {failed:?}"
     );
+}
+
+/// The kept input `name`.
+fn kept(name: &str) -> Vec<u8> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fuzz-regressions")
+        .join(name);
+    fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+#[test]
+#[cfg_attr(target_os = "wasi", ignore = "reads a folder")]
+fn the_first_kept_inputs_are_what_the_folder_says() {
+    // A handshake, and a turn: messages in this form, not another.
+    assert!(matches!(
+        Message::<u8>::decode(&kept("hello")),
+        Ok(Message::Hello(_))
+    ));
+    assert!(matches!(
+        Message::<u8>::decode(&kept("turn-out-of-turn")),
+        Ok(Message::Turn { turn: 1, .. })
+    ));
+    // Too deep to be a message.
+    let deep = Message::<u8>::decode(&kept("deep-nesting"));
+    assert!(deep.is_err());
+    assert!(!shuyi_net::fuzz::messages(&kept("deep-nesting")));
 }
