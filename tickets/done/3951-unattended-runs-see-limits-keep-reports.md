@@ -174,8 +174,11 @@ Deviations:
   of that user is killed, and the search reads the runner's copy in a
   folder only root writes, which is what is uploaded. A descendant that
   left the agent's process group can't change the bytes searched, and
-  the agent can't write the upload folders. (CodeRabbit on #959, six
-  comments.)
+  the agent can't write the upload folders. The kill comes first in
+  step 8, before the last report sweep; the grade writes its result to
+  the agent user's `HOME` and the runner moves it out; a withheld run
+  uploads only a record the runner writes, so the record job keeps its
+  reason. (CodeRabbit on #959, ten comments.)
 
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.

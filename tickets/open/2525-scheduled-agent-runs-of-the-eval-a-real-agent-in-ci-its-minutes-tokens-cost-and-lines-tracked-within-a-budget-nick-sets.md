@@ -223,9 +223,11 @@ continues to use the capability in tickets/README.md.
        `<run>/reports/` beside `agent.jsonl`. Then grades the project with the plain `PATH`,
        as `eval-agent` too (its checks run the agent's code): `cargo
        xtask eval-grade evals/tasks/<id>.ron <run>/game --base <base>
-       --out <run>/eval-result.json` (2524; it leaves both out of the
+       --out <HOME>/eval-result.json`, the agent user's own `HOME`, which
+       it can write (2524; it leaves both out of the
        lines too, 3951);
-    7. writes `eval-run.json`: the grade, `task`, `run`, `date`,
+    7. writes `eval-run.json`, once step 8's kill has run and moved the
+       grade's result out of the agent's `HOME`: the grade, `task`, `run`, `date`,
        `engine` (the commit), `agent`, `agent_version` (`claude
        --version`), `model`, `mcp_connected` (the server's `status` in
        `system/init`), `timed_out`, `wall_seconds` (the agent's start to
@@ -243,7 +245,14 @@ continues to use the capability in tickets/README.md.
        MCP server didn't connect or a docs URL 404'd then shows it, and
        the trend doesn't blame the engine. Data, never the report's
        text;
-    8. after the grade, moves the agent's other notes out of `game` into
+    8. after the grade, first kills every process of `eval-agent`
+       (`pkill -KILL -u eval-agent` through `sh -c`, then checked gone
+       with `pgrep -u eval-agent`, the run withheld if one is left), so
+       no descendant that left the agent's process group, and none the
+       grade started, can write any more; then moves
+       `<HOME>/eval-result.json` to `<run>/eval-result.json`, and step 7
+       writes the record; then moves the agent's
+       other notes out of `game` into
        `<run>/reports/`: every Markdown or plain-text file (`.md`,
        `.txt`), at any depth (`target/` aside), that the base doesn't
        have, as a `docs/NOTES.txt` would be. Then deletes `agent.jsonl`
@@ -254,17 +263,20 @@ continues to use the capability in tickets/README.md.
        is uploaded is the game: its code, data and the template's own
        docs as the agent left them, comments and changed `README.md`
        included, as before 3951; the key search below is what guards
-       it. Then every process of `eval-agent` is killed (`pkill -KILL
-       -u eval-agent` through `sh -c`, then checked gone with `pgrep -u
-       eval-agent`, the run withheld if one is left), so no descendant
-       that left the agent's process group, and none the grade started,
-       can still write. Then `game` (less `target/`), `cargo.log` and
+       it. Then `game` (less `target/`), `cargo.log` and
        `eval-run.json` are copied into `$RUNNER_TEMP/staging/<run>`,
        which only root can write, and the key's value is searched for in
        that copy, never in `game`. If a file holds it, the copy and the
-       run's folder are deleted except `eval-run.json`, which then says
-       only that the run was withheld and in which file the key was
-       found: its path, never the value. Passing, the copy is renamed
+       run's folder are deleted, and the runner writes a new
+       `eval-run.json` of its own in their place: `withheld: true`, the
+       reason (`key found`, or `a process of eval-agent was left`) and
+       the path of the file that held the key, never its value nor any
+       field read from the agent's files. That record alone goes into
+       `staging/<run>` and is renamed into `upload/<run>` as below, so
+       the `eval-run-<task>` artifact carries it to the record job (which
+       counts it at `per_run_usd`, as a lost run, and keeps its reason),
+       and `eval-project-<task>` gets nothing of the run. Passing, the
+       copy is renamed
        whole to `$RUNNER_TEMP/upload/<run>` (one rename on one
        filesystem, so the upload sees the run complete or not at all; a
        copy that fails leaves only the staging folder, which nothing
@@ -276,7 +288,9 @@ continues to use the capability in tickets/README.md.
     stream reads. This ticket writes the first adapter Nick chooses; the Claude Code details above are an example.
 - **`cargo xtask eval-record <results.json> --planned <matrix>
   <eval-run.json>...`** (`crates/xtask/src/eval/record.rs`): appends the
-  runs to the array, and a `lost` entry for each planned run that has no
+  runs to the array (a `withheld` run as such, with its reason and the
+  file's path, counted at `per_run_usd`), and a `lost` entry for each
+  planned run that has no
   `eval-run.json` (a job that hit its timeout), which the plan counts at
   `per_run_usd`. It keeps a summary per task and ISO week: runs, passes,
   the pass rate (`indicative` when there was one run), and the medians
@@ -419,8 +433,10 @@ so in the PR.
       counts a run with no cost and a lost run at `per_run_usd`, and
       refuses a k past 360 minutes (tests on a made-up `results.json`).
 - [ ] A run whose files hold the key's value keeps only an
-      `eval-run.json` that names the file and not the value (a test
-      with a fake key).
+      `eval-run.json` the runner writes, that names the file and not the
+      value, and it reaches the record job through `eval-run-<task>`
+      while `eval-project-<task>` has nothing of the run (a test with a
+      fake key).
 - [ ] The agent's first message is the task's prompt, the run line
       (3951) and the spend cap; `eval-run.json` has `problems` (a fake
       agent that writes `PROBLEMS.md` with `network, tool` records both)
