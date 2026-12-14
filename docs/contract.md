@@ -774,7 +774,10 @@ a scene's `line` and `lines`: a first scene removed and put back stands
 a line lower), and its bytes where the writer kept the lines: a
 dialogue line continued over several lines that changed is written on
 one, and its undo writes it back on one; keep a copy of the file where
-its layout matters. A value its kind doesn't read or write is refused
+its layout matters. An edit whose undo wouldn't apply to the value
+written, and be written back, is refused before anything is written
+(an edit of a dialogue's `lines` beside its content). A value its kind
+doesn't read or write is refused
 (`SH0001`: a name that isn't a string, a field the kind doesn't have,
 which would be dropped, a feature off the map, a legend whose names and
 terrains disagree). The

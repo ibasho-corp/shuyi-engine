@@ -386,3 +386,27 @@ fn a_map_a_format_already_read_is_not_edited_through_a_writer_of_its_own() {
     assert_eq!(fs::read_to_string(dir.join("cellar.map")).unwrap(), MAP);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn an_edit_whose_undo_wouldnt_apply_to_what_is_written_is_refused() {
+    let dir = scratch("dlg-undo");
+    fs::write(dir.join("night.dlg"), DLG).unwrap();
+    // A step removed, and the line of that step, which the text then no
+    // longer has, set beside it: the undo would set it first.
+    let ops = vec![
+        PatchOp::remove("/scenes/0/scene/steps/1"),
+        replace("/scenes/0/lines/steps/1", "9"),
+    ];
+    let answer = run_on(&dir, "night.dlg", ops, None);
+    assert_eq!(answer.code.as_deref(), Some("SH0001"), "{answer:?}");
+    assert!(
+        answer
+            .error
+            .as_deref()
+            .unwrap()
+            .contains("its undo wouldn't apply to the value written"),
+        "{answer:?}"
+    );
+    assert_eq!(fs::read_to_string(dir.join("night.dlg")).unwrap(), DLG);
+    fs::remove_dir_all(&dir).unwrap();
+}

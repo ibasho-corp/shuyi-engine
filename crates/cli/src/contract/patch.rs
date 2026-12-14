@@ -583,11 +583,29 @@ fn by_value(
     // from the value edited.
     let read = importers
         .value_of(file, text.as_bytes(), &[kind])
-        .and_then(|(_, value)| value.ok());
+        .and_then(|(_, value)| value.ok())
+        .unwrap_or_else(|| applied.text.clone());
+    // Its undo applies to that value and is written back, or nothing is
+    // written: an edit of what the text decides (where a step is) beside
+    // the content may leave an undo that names what the text no longer
+    // holds.
+    let undone = ron_text::apply(&read, &applied.inverse)
+        .map_err(|e| e.to_string())
+        .and_then(|undone| importers.write_value(kind, file, &text, &undone.text));
+    if let Err(e) = undone {
+        return Err(fail(
+            codes::WRONG_ARGUMENTS,
+            format!(
+                "{}: its undo wouldn't apply to the value written ({e}): edit what the text \
+                 decides (a dialogue's `line` and `lines`) apart from the content, or not at all",
+                input.file
+            ),
+        ));
+    }
     Ok(Patched {
         text,
         inverse: applied.inverse,
-        value: Some(read.unwrap_or(applied.text)),
+        value: Some(read),
     })
 }
 
