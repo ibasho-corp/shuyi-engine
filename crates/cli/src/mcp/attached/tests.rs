@@ -215,7 +215,13 @@ fn a_start_ends_the_session_before_and_a_lost_link_ends_this_one() {
 /// The names of `answer`'s result's fields, sorted.
 fn fields(answer: &Value) -> Vec<String> {
     let result = answer["result"].as_object();
-    let mut names: Vec<String> = result.into_iter().flat_map(|r| r.keys().cloned()).collect();
+    // A headless session's changes no frame counts: the link has none.
+    let link_has = |name: &String| name != "unframed";
+    let mut names: Vec<String> = result
+        .into_iter()
+        .flat_map(|r| r.keys().cloned())
+        .filter(link_has)
+        .collect();
     names.sort();
     names
 }

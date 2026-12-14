@@ -258,11 +258,11 @@ fn the_frame_is_left_out_when_it_is_the_last_ones() {
 #[test]
 fn a_moved_session_is_named_with_what_was_expected() {
     let mut expect = Expect::default();
-    assert_eq!(moved(None, 3), Ok(()));
-    assert_eq!(moved(Some(&expect), 3), Ok(()));
+    assert_eq!(moved(None, 3, 0), Ok(()));
+    assert_eq!(moved(Some(&expect), 3, 0), Ok(()));
     expect.frame = Some(3);
-    assert_eq!(moved(Some(&expect), 3), Ok(()));
-    let (code, error) = moved(Some(&expect), 5).unwrap_err();
+    assert_eq!(moved(Some(&expect), 3, 0), Ok(()));
+    let (code, error) = moved(Some(&expect), 5, 0).unwrap_err();
     assert_eq!(code, codes::SESSION_MOVED);
     assert_eq!(
         error,
@@ -270,10 +270,41 @@ fn a_moved_session_is_named_with_what_was_expected() {
          read it again (`scene`), then plan from there"
     );
     expect.run = Some(1);
+    let on = |run, frames| OnNow {
+        run,
+        frames,
+        unframed: None,
+    };
     assert_eq!(
-        moved_error(&expect, Some(2), None),
+        moved_error(&expect, on(Some(2), None)),
         "the session moved since you read it: it is on run 2 (expected 1); nothing played: read \
          it again (`scene`), then plan from there"
     );
-    assert!(moved_error(&expect, Some(2), Some(0)).contains("run 2 (expected 1) and frame 0"));
+    assert!(moved_error(&expect, on(Some(2), Some(0))).contains("run 2 (expected 1) and frame 0"));
+}
+
+#[test]
+fn a_change_no_frame_counts_moves_the_session_on_either_side() {
+    let mut expect = Expect::default();
+    expect.frame = Some(3);
+    // Not expected: only the frame is checked, and a risen count is named.
+    assert_eq!(moved(Some(&expect), 3, 2), Ok(()));
+    let (_, error) = moved(Some(&expect), 4, 2).unwrap_err();
+    assert!(
+        error.contains("frame 4 (expected 3) and unframed 2"),
+        "{error}"
+    );
+    // Expected: refused when the session's is higher, or lower.
+    expect.unframed = Some(1);
+    assert_eq!(moved(Some(&expect), 3, 1), Ok(()));
+    for unframed in [0, 2] {
+        let (code, error) = moved(Some(&expect), 3, unframed).unwrap_err();
+        assert_eq!(code, codes::SESSION_MOVED);
+        assert!(
+            error.contains(&format!(
+                "frame 3 (expected 3) and unframed {unframed} (expected 1)"
+            )),
+            "{error}"
+        );
+    }
 }

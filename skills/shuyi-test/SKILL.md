@@ -181,9 +181,12 @@ colours or the frame's text.
    `cargo shuyi run --script "Enter Right" --frames 30` gives the same
    answer once, for a script.
 
-   Step with `answer: "new"` and `expect`, the last answer's `run` and
-   `frames`: `{ "script": …, "answer": "new", "expect": { "run": 1,
-   "frame": 14 } }`. The answer then holds only what is new since the
+   Step with `answer: "new"` and `expect`, the last answer's `run`,
+   `frames` and `unframed`: `{ "script": …, "answer": "new", "expect":
+   { "run": 1, "frame": 14, "unframed": 0 } }`. `unframed` rises at a
+   `debug` step, which changes the game with no frame, and at a step
+   that stopped part way (`SH0001`, its answer what played: plan on
+   from it). The answer then holds only what is new since the
    last (the events, sounds and log lines after it; the scene whole only
    when it went to another screen or kind, else `scene_unchanged`, or
    `scene_patch`: apply each patch, in order, to the scene's data you

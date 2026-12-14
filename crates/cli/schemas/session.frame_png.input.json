@@ -34,7 +34,7 @@
       "default": null
     },
     "expect": {
-      "description": "Paint only if the session is still on this run and frame.",
+      "description": "Paint only if the session hasn't moved.",
       "anyOf": [
         {
           "$ref": "#/$defs/Expect"
@@ -59,11 +59,11 @@
   "additionalProperties": false,
   "$defs": {
     "Expect": {
-      "description": "What a session's call expects the session to be on, from the last\nanswer read: refused, with nothing played, when it moved since.",
+      "description": "Refused, nothing played, if the session moved since that answer.",
       "type": "object",
       "properties": {
         "frame": {
-          "description": "The frames run, as an answer gave them.",
+          "description": "The last answer's `frames`.",
           "type": [
             "integer",
             "null"
@@ -73,7 +73,17 @@
           "minimum": 0
         },
         "run": {
-          "description": "The session's `run`, as an answer gave it: a `start` or a `reset`\nsince moved it on.",
+          "description": "The last answer's `run`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "default": null,
+          "minimum": 0
+        },
+        "unframed": {
+          "description": "The last answer's `unframed`.",
           "type": [
             "integer",
             "null"

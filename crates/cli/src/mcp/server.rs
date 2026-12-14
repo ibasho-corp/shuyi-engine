@@ -78,7 +78,7 @@ const INSTRUCTIONS: &str = "Shuyi Engine's tool contract on a game. Each operati
     the tools that run the game take `project`, the game's folder. To play a game and look at \
     it: `start` (with `project`), then `step`, `scene`, `frame_png` and `events` (`perf` for \
     the frames' times), `reset` to start over, `stop` at the end; call `start` again after changing the game's code. \
-    Step with `answer: \"new\"` and `expect` (the last answer's `run` and `frames`): each answer \
+    Step with `answer: \"new\"` and `expect` (the last answer's `run`, `frames` and `unframed`): each answer \
     then carries only what is new since the last, and a step on a game that moved is refused; \
     `new_problems` counts the log's new warnings and errors. `start` \
     with `link` attaches the session to a debug build running in its window instead. A failed \
@@ -216,6 +216,9 @@ pub struct Server<'a> {
     run: u32,
     /// The frames the session's last answer said it had run.
     frames: Option<u32>,
+    /// The changes no frame counts the session's last answer said it had
+    /// (`unframed`), if it said.
+    unframed: Option<u32>,
     /// The tasks of the process, and the calls that wait on their hosts or
     /// on another server.
     tasks: Tasks<Work<'a>>,
@@ -515,6 +518,7 @@ impl<'a> Server<'a> {
             restarted: false,
             run: 0,
             frames: None,
+            unframed: None,
             tasks: Tasks::default(),
             outbox: Vec::new(),
             now: SystemTime::now,
@@ -1772,12 +1776,18 @@ impl<'a> Server<'a> {
     }
 
     /// `answer`'s result (a session answer's) with the session's `run`,
-    /// its frames kept as the session's last.
+    /// its frames and `unframed` kept as the session's last: a `step` that
+    /// stopped part way answers them too.
     fn stamp(&mut self, answer: &mut Value) {
         if let Some(result) = answer["result"].as_object_mut() {
             result.insert("run".to_owned(), json!(self.run));
             if let Some(frames) = result.get("frames").and_then(Value::as_u64) {
+                let count = |name: &str| {
+                    let count = result.get(name).and_then(Value::as_u64);
+                    count.and_then(|n| u32::try_from(n).ok())
+                };
                 self.frames = u32::try_from(frames).ok();
+                self.unframed = count("unframed");
             }
         }
     }
@@ -1812,7 +1822,12 @@ impl<'a> Server<'a> {
         let expect: Expect = serde_json::from_value(arguments.get("expect")?.clone()).ok()?;
         let run = expect.run?;
         (run != self.run).then(|| {
-            let error = super::news::moved_error(&expect, Some(self.run), self.frames);
+            let now = super::news::OnNow {
+                run: Some(self.run),
+                frames: self.frames,
+                unframed: self.unframed,
+            };
+            let error = super::news::moved_error(&expect, now);
             failed(op, codes::SESSION_MOVED, error)
         })
     }

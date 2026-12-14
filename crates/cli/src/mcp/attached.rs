@@ -90,6 +90,7 @@ impl Attached {
             screens: status.screens,
             session: None,
             run: None,
+            unframed: None,
             new_problems,
             build_seconds: None,
             cold_build: None,
@@ -141,6 +142,7 @@ impl Attached {
                 let output = EventsOutput {
                     frames,
                     run: None,
+                    unframed: None,
                     events: Vec::new(),
                     sounds: Vec::new(),
                     sounds_added: Vec::new(),
@@ -346,6 +348,7 @@ impl Attached {
         let output = FramePngOutput {
             frames: status.frames,
             run: None,
+            unframed: None,
             top_screen: status.top_screen,
             width: shot.width,
             height: shot.height,

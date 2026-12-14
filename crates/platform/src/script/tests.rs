@@ -408,6 +408,28 @@ fn the_harness_panics_on_a_file_it_cant_read() {
     Script::new(vec![Step::Drop("no/such.file".to_owned())]).play(&mut h);
 }
 
+#[test]
+#[cfg(feature = "std")]
+fn a_step_passes_no_frame_only_when_it_says_it_changes_the_game_with_none() {
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/src/script/tests.rs");
+    // One of each kind, each playing something.
+    let steps = [
+        Step::Keys("Enter".to_owned()),
+        Step::Pad("South".to_owned()),
+        Step::Act("Confirm".to_owned()),
+        Step::Wait(1.0 / 60.0),
+        Step::Crank(15.0),
+        Step::Debug("grid".to_owned()),
+        Step::Drop(file.to_owned()),
+    ];
+    for step in steps {
+        let mut h: Harness<Toy> = Harness::new(toy::game());
+        Script::new(vec![step.clone()]).play(&mut h);
+        let passed = h.frame_count() > 0;
+        assert_eq!(passed, !step.changes_with_no_frame(), "{step}");
+    }
+}
+
 /// What `steps` answer as the toy plays them, and how many frames played.
 fn tried(steps: Vec<Step>) -> (Result<(), String>, u32) {
     let mut h: Harness<Toy> = Harness::new(toy::game());
