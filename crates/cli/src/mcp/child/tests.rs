@@ -293,6 +293,8 @@ fn ending_a_group_ends_what_its_process_started() {
     let mut alone = grouped_sh("wait", &file, &pid);
     let _ = alone.child.kill();
     let _ = alone.child.wait();
+    // Waited for here, it is never signalled again.
+    alone.waited = true;
     assert!(appears(&file, 5), "the setup's child never wrote");
     fs::remove_file(&file).unwrap();
     // Its group ended, its child has ended and wrote nothing.

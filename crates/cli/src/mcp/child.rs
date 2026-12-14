@@ -143,7 +143,9 @@ impl Grouped {
         grace: Duration,
     ) -> Receiver<Option<ExitStatus>> {
         let (ended, status) = channel();
-        let thread = std::thread::spawn(move || {
+        // If no thread can be made, the closure, and the child with it,
+        // is dropped here: ended at once (`Drop`), its status unsaid.
+        let thread = std::thread::Builder::new().spawn(move || {
             // The grace in short waits, so the server's exit is heard
             // between them ([`HURRY`]), up to a deadline: counted waits
             // run long where the system oversleeps them (macOS).
@@ -169,7 +171,7 @@ impl Grouped {
             }
             let _ = ended.send(self.end());
         });
-        if let Ok(mut aside) = ASIDE.lock() {
+        if let (Ok(thread), Ok(mut aside)) = (thread, ASIDE.lock()) {
             aside.retain(|thread| !thread.is_finished());
             aside.push(thread);
         }
@@ -188,6 +190,13 @@ impl Grouped {
         let _ = self.child.kill();
         (self.waited, self.status) = (true, self.child.wait().ok());
         self.status
+    }
+}
+
+impl Drop for Grouped {
+    /// Ends it with its group if nothing did: no path drops one running.
+    fn drop(&mut self) {
+        self.end();
     }
 }
 

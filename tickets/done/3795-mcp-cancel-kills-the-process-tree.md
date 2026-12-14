@@ -171,6 +171,9 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   serves a process;
   `a_server_that_exits_first_ends_what_is_ending_aside`): a host that stopped answering is
   ended with what it started.
+- A `Grouped` dropped without being ended ends itself (`Drop`), so no
+  path drops one running: one whose thread aside couldn't be made is
+  ended where it is.
 - A dropped `Program` is ended before its stdin closes: closed first,
   its host starts to exit and write its coverage profile, and the group
   kill, a few milliseconds behind (it runs `kill`), cut that in half
