@@ -41,8 +41,10 @@ const FORMAT: &str = "|{f}|{p}";
 pub fn refuse(cx: &ExportCx, exporter: &dyn Exporter) -> Result<(), ExportError> {
     for args in exporter.cargo_args(cx) {
         super::no_debug_features(&args)?;
-        let flags = target(&args).map_or(&[][..], |triple| exporter.rustflags(triple));
-        let nodes = resolve(cx, &args, flags)?;
+        let triple = target(&args);
+        let flags = triple.map_or(&[][..], |triple| exporter.rustflags(triple));
+        let lld = triple.map_or_else(Vec::new, |triple| exporter.lld_flags(cx, triple));
+        let nodes = resolve(cx, &args, &lld, flags)?;
         let found = violations(&nodes);
         if !found.is_empty() {
             return Err(refusal(&args, &nodes, &found));
@@ -368,15 +370,19 @@ pub fn encoded_flags(release: bool, lld: &[String], rustflags: &[&str]) -> Optio
     Some(flags.join("\x1f"))
 }
 
-/// The packages of the build `cargo <build>` in `cx`'s project, with the Rust
-/// flags `rustflags` after the machine's ([`encoded_flags`]), as `cargo tree`
-/// resolves them.
-fn resolve(cx: &ExportCx, build: &[String], rustflags: &[&str]) -> Result<Vec<Node>, ExportError> {
+/// The packages of the build `cargo <build>` in `cx`'s project, with the
+/// configuration's flags `lld` its build keeps and the Rust flags `rustflags`
+/// after the machine's ([`encoded_flags`]), as `cargo tree` resolves them.
+fn resolve(
+    cx: &ExportCx,
+    build: &[String],
+    lld: &[String],
+    rustflags: &[&str],
+) -> Result<Vec<Node>, ExportError> {
     let args = tree_args(build)?;
     let mut cargo = crate::cargo_command();
     cargo.args(&args).current_dir(&cx.root);
-    let lld = target(build).map_or_else(Vec::new, |triple| cx.lld_flags(triple));
-    if let Some(flags) = encoded_flags(cx.release, &lld, rustflags) {
+    if let Some(flags) = encoded_flags(cx.release, lld, rustflags) {
         cargo.env(paths::ENCODED, flags);
     }
     let output = cargo.output().map_err(|e| {

@@ -170,14 +170,16 @@ What was done:
   chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
   check of debug and edition features (`live_link::refuse`) and its native
   notices resolve the build with the same flags (`ExportCx::lld_flags`,
-  through `live_link::encoded_flags`), so the three see one dependency
-  graph: a `--cfg` in the configuration's list chooses the same
-  dependencies for each. Tests beside
+  through `live_link::encoded_flags` and the new `Exporter::lld_flags`), so
+  the three see one dependency graph: a `--cfg` in the configuration's list
+  chooses the same dependencies for each. The Playdate exporter's builds
+  keep none of them, and its check resolves without them, as before. Tests beside
   `the_flags_go_after_the_ones_already_set_and_never_replace_them`: one
   that selects lld, one without it (the template's config among them).
 - `shuyi doctor`: a check `lld`, after `msys2-gcc`, on a windows-gnu host
   when the working folder's or its git root's `.cargo/config.toml` selects
-  lld (the working folder's, a folder's above it, or the git root's); it
+  lld (a `.cargo/config.toml` in the working folder, a folder above it, or
+  the git root); it
   fails, with `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm
   --needed mingw-w64-x86_64-lld` as its install, when
   `C:/msys64/mingw64/bin/ld.lld.exe` is missing. A game from the template
@@ -237,9 +239,10 @@ Deviations:
   doesn't use yet. `crates/cli/src/template/plans.golden` re-blessed.
 - **`check-lld` runs locally only when its files change**, as the crew
   pin's gate does; CI's tickets job runs it on every PR.
-- **The doctor reads the configs Cargo would**: the working folder's and
-  each folder's above it, through a new `Probe::working_dir` (by default
-  unknown), and the git root's.
+- **The doctor reads `.cargo/config.toml` in the working folder and each
+  folder above it**, through a new `Probe::working_dir` (by default
+  unknown), and the git root's. It doesn't read the legacy `.cargo/config`
+  or `$CARGO_HOME/config.toml`, which Cargo also reads.
 - **Nick's setup was done by this session**: `pacman -S --needed
   mingw-w64-x86_64-lld` (after removing a stale `db.lck` of 2026-12-02,
   with no pacman running).

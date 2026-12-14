@@ -158,25 +158,39 @@ fn rustflags_of(line: &str) -> Option<String> {
     Some(value.trim_matches(['"', '\'']).to_owned())
 }
 
-/// A job's lines before its `steps:` (its own `env`), and each step's lines:
-/// a step starts at a `- ` as indented as the first one under `steps:`.
+/// A job's own lines (its keys other than `steps`, before or after it, its
+/// `env` among them), and each step's lines: a step starts at a `- ` as
+/// indented as the first one under `steps:`, and the steps end at the next
+/// key as indented as `steps:` itself.
 fn steps<'a>(code: &[&'a str]) -> (Vec<&'a str>, Vec<Vec<&'a str>>) {
     let mut head = Vec::new();
     let mut steps: Vec<Vec<&'a str>> = Vec::new();
+    let mut keys: Option<usize> = None;
     let mut in_steps = false;
     let mut indent = None;
     for &line in code {
+        let trimmed = line.trim_start();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let depth = line.len() - trimmed.len();
         if !in_steps {
-            if line.trim() == "steps:" {
+            if trimmed == "steps:" {
                 in_steps = true;
+                keys = Some(depth);
             } else {
                 head.push(line);
             }
             continue;
         }
-        let trimmed = line.trim_start();
-        let depth = line.len() - trimmed.len();
-        if trimmed.starts_with("- ") && indent.is_none_or(|i| i == depth) {
+        let is_item = trimmed.starts_with("- ");
+        if !is_item && keys.is_some_and(|k| depth <= k) {
+            // A key of the job after its steps.
+            in_steps = false;
+            head.push(line);
+            continue;
+        }
+        if is_item && indent.is_none_or(|i| i == depth) {
             indent = Some(depth);
             steps.push(vec![line]);
         } else if let Some(step) = steps.last_mut() {
@@ -327,6 +341,10 @@ WINAPI_NO_BUNDLED_LIBRARIES = "1"
              RUSTFLAGS: -C link-arg=-fuse-ld=lld\n",
         );
         assert_eq!(check(CONFIG, &workflow(&own_step)), Vec::<String>::new());
+        // A job's `env` written after its steps is still the job's.
+        let after = fixed.replace("    runs-on: windows-latest\n", "")
+            + "    env:\n      RUSTFLAGS: -D warnings\n    runs-on: windows-latest\n";
+        assert_eq!(check(CONFIG, &workflow(&after)).len(), 1, "{after}");
         // With no RUSTFLAGS at all, the configuration's flags count.
         let none = job.replace("env:\n  RUSTFLAGS: -D warnings\n", "");
         assert_eq!(check(CONFIG, &workflow(&none)), Vec::<String>::new());

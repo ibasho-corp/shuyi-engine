@@ -140,6 +140,14 @@ pub trait Exporter: Sync {
         &[]
     }
 
+    /// The flags of the project's configuration that its build for `triple`
+    /// keeps, which its check of features resolves with too: by default
+    /// those that select lld ([`ExportCx::lld_flags`]), as
+    /// [`ExportCx::build`] keeps them.
+    fn lld_flags(&self, cx: &ExportCx, triple: &str) -> Vec<String> {
+        cx.lld_flags(triple)
+    }
+
     /// Whether `shuyi.ron`'s `export` part applies to it.
     fn takes_export_part(&self) -> bool {
         true
