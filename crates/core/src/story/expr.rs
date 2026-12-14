@@ -3,6 +3,7 @@
 
 use alloc::borrow::ToOwned;
 use alloc::boxed::Box;
+use alloc::collections::BTreeSet;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec;
@@ -298,10 +299,13 @@ impl Expr {
     /// The characters it asks are there, each once, in the order they are
     /// written.
     pub fn characters(&self) -> Vec<&CharacterId> {
+        // In the order first read; the set keeps the check of each new one
+        // from walking all those before it.
         let mut found = Vec::new();
+        let mut seen = BTreeSet::new();
         self.visit(&mut |e| {
             if let Expr::Present(c) = e
-                && !found.contains(&c)
+                && seen.insert(c)
             {
                 found.push(c);
             }

@@ -28,13 +28,13 @@ fn input(more: impl FnOnce(&mut AutobalanceInput)) -> AutobalanceInput {
     input
 }
 
-/// What `autobalance` found on `game` with `input`, which ran, its time
+/// What `autobalance` found on `game` with `input`, which ran, its times
 /// left out.
 fn found(game: &dyn GameTools, input: &AutobalanceInput) -> AutobalanceOutput {
     let answer = autobalance(game, input);
     assert!(answer.error.is_none(), "{:?}", answer.error);
     let mut output = answer.result.unwrap_or_else(|| panic!("no result"));
-    output.seconds = 0.0;
+    (output.seconds, output.seconds_per_try) = (0.0, 0.0);
     output
 }
 

@@ -53,6 +53,7 @@ use super::{Answer, Op, Problem, codes};
 use crate::expect::{Expect, holds};
 use crate::frame_png::{self, Script, Step};
 use crate::game::{GameArg, GameTools, check_start, is_unsupported};
+use crate::progress;
 
 /// The play guide's file, at the project's root.
 pub const FILE: &str = "play.ron";
@@ -350,9 +351,15 @@ pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<
         return Answer::failed(Op::Verify, codes::WRONG_ARGUMENTS, error);
     }
     let mut verdicts = Vec::new();
-    for scenario in (file.scenarios.iter())
+    let chosen: Vec<&Scenario> = (file.scenarios.iter())
         .filter(|s| input.scenarios.is_empty() || input.scenarios.contains(&s.name))
-    {
+        .collect();
+    let total = u64::try_from(chosen.len()).unwrap_or(u64::MAX);
+    for (at, scenario) in (1..).zip(chosen) {
+        let step = progress::Step::new(format!("scenario {at}/{total}: {}", scenario.name))
+            .with_done(at - 1)
+            .with_total(total);
+        progress::report(&step);
         match play(game, root, &file, scenario) {
             Ok(verdict) => verdicts.push(verdict),
             Err(e) => return Answer::failed(Op::Verify, codes::NOT_OFFERED, e),

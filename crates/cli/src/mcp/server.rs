@@ -42,6 +42,14 @@
 //! has no game until `start`'s task completes (ADR-0159). A call another
 //! workspace's server answers is a task too, its call sent once that
 //! server is ready (ADR-0162).
+//!
+//! A task says how far it has got: its host's last step and
+//! the time it has run are its `statusMessage`, and a call with a
+//! `progressToken` hears each new step as `notifications/progress`. A long
+//! tool's call with a `progressToken` from a client that asked for no task
+//! (any client of the old protocol) is answered the same way, as a task
+//! kept apart whose response is sent when it ends, so the server answers
+//! other requests and sends the notifications meanwhile.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -56,6 +64,7 @@ use super::tasks::{EXTENSION, State, Tasks};
 use super::{Expect, Groups, StartInput, group, not_listed, takes_project, tasked, tool, tools_in};
 use crate::contract::codes::{self, Code};
 use crate::contract::{Op, VERSION};
+use crate::progress::{Built, Step};
 use crate::project::Project;
 
 /// The versions of the old MCP protocol, the one `initialize` starts,
@@ -128,6 +137,18 @@ pub trait Link {
     fn reply(&mut self) -> Option<Result<Reply, String>> {
         None
     }
+
+    /// How far the host has got with the request sent: its build, then
+    /// the tool's own steps. None if it doesn't say (the default).
+    fn progress(&self) -> Option<Step> {
+        None
+    }
+
+    /// The build of the host's program, once it has finished: none for a
+    /// host that wasn't built (the default).
+    fn built(&self) -> Option<Built> {
+        None
+    }
 }
 
 /// Starts hosts of a game's tools.
@@ -163,6 +184,11 @@ pub struct Server<'a> {
     workspaces: BTreeMap<PathBuf, Option<PathBuf>>,
     /// The projects' own servers, by workspace.
     forwarded: BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+    /// Which server each workspace runs now, counted as they are started:
+    /// a call sent to one that was replaced since is answered by none.
+    instances: BTreeMap<PathBuf, u64>,
+    /// How many of the projects' own servers it has started.
+    started: u64,
     /// The workspace whose server runs the session's game, if not this
     /// server.
     session_at: Option<PathBuf>,
@@ -193,6 +219,9 @@ pub struct Server<'a> {
     /// The tasks of the process, and the calls that wait on their hosts or
     /// on another server.
     tasks: Tasks<Work<'a>>,
+    /// The responses to calls answered after their request, waiting to be
+    /// written.
+    outbox: Vec<Value>,
     /// The time now, for a task's times.
     now: fn() -> SystemTime,
 }
@@ -232,9 +261,14 @@ struct Away {
     op: Op,
     /// The `tools/call` parameters it is sent.
     params: Value,
+    /// The `progressToken` its steps come under.
+    token: String,
     /// The id it was sent under ([`Forward::send`]); none until the server
     /// is ready.
     id: Option<u64>,
+    /// Which of the workspace's servers it was sent to (its count among
+    /// those started): only that one answers it.
+    instance: Option<u64>,
     /// When it is the engine-moved restart's call to a fresh server of the
     /// server's own workspace: this server's own answer and picture, which
     /// it answers if that one doesn't start.
@@ -243,13 +277,22 @@ struct Away {
 
 impl Away {
     /// The call of the tool of `op` with `arguments`, to the server of
-    /// `workspace`.
+    /// `workspace`, which says how far it has got under a token of its own
+    /// ([`Forward::progress`]).
     fn new(workspace: PathBuf, op: Op, arguments: &Value) -> Self {
+        let n = AWAY_CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        let token = format!("shuyi-away-{n}");
         Self {
             workspace,
             op,
-            params: json!({ "name": op.name(), "arguments": arguments }),
+            params: json!({
+                "name": op.name(),
+                "arguments": arguments,
+                "_meta": { "progressToken": token },
+            }),
+            token,
             id: None,
+            instance: None,
             fallback: None,
         }
     }
@@ -265,19 +308,57 @@ enum Replied {
 /// Why a call to a workspace's server has no answer: it isn't running.
 const NOT_RUNNING: &str = "the project's own server isn't running";
 
+/// How many calls this process has sent to other workspaces' servers:
+/// each its own `progressToken`, `shuyi-away-<n>`, so each hears only its
+/// own steps.
+static AWAY_CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How far `work` has got: its host's last step, or the server's that
+/// answers it, which says it builds itself until it is ready.
+fn step_of(work: &Work<'_>, forwarded: &BTreeMap<PathBuf, Box<dyn Forward + '_>>) -> Option<Step> {
+    match work {
+        Work::Here(pending) => pending.host.progress(),
+        Work::There(away) if away.id.is_none() => {
+            Some(Step::new("starting the project's own server"))
+        }
+        Work::There(away) => forwarded.get(&away.workspace)?.progress(&away.token),
+    }
+}
+
+/// The `progressToken` a request's `params` carry, if any.
+fn progress_token(params: &Value) -> Option<Value> {
+    params["_meta"]
+        .get("progressToken")
+        .filter(|token| token.is_string() || token.is_number())
+        .cloned()
+}
+
+/// The servers of the projects' workspaces, and which instance each is
+/// ([`Server`]'s `instances`).
+type Servers<'s, 'a> = (
+    &'s mut BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+    &'s BTreeMap<PathBuf, u64>,
+);
+
 /// The response of `away`'s server to its call, once it has come, or why
 /// there is none: none while that server builds or works. The call is
 /// sent once the server is ready; to a server that only answers as it
-/// waits, it is made then if `may_wait`.
-fn poll_away<'a>(
-    forwarded: &mut BTreeMap<PathBuf, Box<dyn Forward + 'a>>,
+/// waits, it is made then if `may_wait`. A call sent to a server since
+/// replaced is answered by none: the replacement's ids are its own.
+fn poll_away(
+    servers: Servers<'_, '_>,
     away: &mut Away,
     may_wait: bool,
 ) -> Option<Result<Value, String>> {
+    let (forwarded, instances) = servers;
+    let now = instances.get(&away.workspace).copied();
     let Some(server) = forwarded.get_mut(&away.workspace) else {
         return Some(Err(NOT_RUNNING.to_owned()));
     };
     if let Some(id) = away.id {
+        if away.instance != now {
+            return Some(Err(NOT_RUNNING.to_owned()));
+        }
         return server.response(id);
     }
     if let Err(why) = server.ready(false)? {
@@ -286,6 +367,7 @@ fn poll_away<'a>(
     match server.send("tools/call", &away.params) {
         Ok(Some(id)) => {
             away.id = Some(id);
+            away.instance = now;
             server.response(id)
         }
         Ok(None) if may_wait => Some(server.request("tools/call", &away.params)),
@@ -422,6 +504,8 @@ impl<'a> Server<'a> {
             folder: None,
             workspaces: BTreeMap::new(),
             forwarded: BTreeMap::new(),
+            instances: BTreeMap::new(),
+            started: 0,
             session_at: None,
             follow: None,
             listing: None,
@@ -432,6 +516,7 @@ impl<'a> Server<'a> {
             run: 0,
             frames: None,
             tasks: Tasks::default(),
+            outbox: Vec::new(),
             now: SystemTime::now,
         }
     }
@@ -499,6 +584,9 @@ impl<'a> Server<'a> {
             .get(META_VERSION)
             .filter(|_| method != "initialize");
         match version {
+            None if method == "tools/call" => self
+                .answered_later(id, &params, false)
+                .unwrap_or_else(|| vec![self.of_old(id, method, &params)]),
             None => vec![self.of_old(id, method, &params)],
             Some(Value::String(version)) if version == STATELESS => {
                 self.of_stateless(id, method, &params)
@@ -521,6 +609,12 @@ impl<'a> Server<'a> {
             "notifications/cancelled" => {
                 let ended = &params["requestId"];
                 self.subscriptions.retain(|id| id != ended);
+                // A call answered later is stopped as its task would be: a
+                // forwarded one with its server, whatever that server's
+                // engine knows of cancelling one request.
+                if let Some(task) = self.tasks.answering_call(ended) {
+                    self.cancel(&task);
+                }
                 Vec::new()
             }
             _ => Vec::new(),
@@ -580,6 +674,10 @@ impl<'a> Server<'a> {
                     && let Some(task) = self.task_call(id, params)
                 {
                     out.push(of_2026(task, "task"));
+                    return out;
+                }
+                if let Some(answered) = self.answered_later(id, params, true) {
+                    out.extend(answered);
                     return out;
                 }
                 out.push(complete(self.tool_call(id, params)));
@@ -761,9 +859,36 @@ impl<'a> Server<'a> {
     }
 
     /// [`Self::poll`]'s messages, as JSON. The tasks whose hosts replied
-    /// end first.
+    /// end first: the responses of calls answered later, and each new step
+    /// of a call with a `progressToken`, come before the rest.
     fn polled(&mut self) -> Vec<Value> {
         self.advance();
+        let mut out = std::mem::take(&mut self.outbox);
+        out.extend(self.progress_notes());
+        out.extend(self.followed());
+        out
+    }
+
+    /// The `notifications/progress` of each working task whose call carried
+    /// a `progressToken`, if its step is new.
+    fn progress_notes(&mut self) -> Vec<Value> {
+        let mut notes = Vec::new();
+        for task in self.tasks.working(None) {
+            let forwarded = &self.forwarded;
+            let step = self
+                .tasks
+                .work(&task)
+                .and_then(|work| step_of(work, forwarded));
+            if let Some(note) = step.and_then(|step| self.tasks.progress(&task, &step)) {
+                notes.push(note);
+            }
+        }
+        notes
+    }
+
+    /// The notifications that the tools changed, once the followed server
+    /// is ready ([`Self::poll`]).
+    fn followed(&mut self) -> Vec<Value> {
         let Some(workspace) = self.follow.clone() else {
             return Vec::new();
         };
@@ -828,8 +953,10 @@ impl<'a> Server<'a> {
     /// Whether the server of `workspace` answers a task's call now: a
     /// request to it would wait until the call ends.
     fn answers_a_task(&self, workspace: &Path) -> bool {
+        let now = self.instances.get(workspace).copied();
         self.tasks.works().any(|work| {
-            matches!(work, Work::There(away) if away.workspace == workspace && away.id.is_some())
+            matches!(work, Work::There(away)
+                if away.workspace == workspace && away.id.is_some() && away.instance == now)
         })
     }
 
@@ -850,7 +977,8 @@ impl<'a> Server<'a> {
             return error(id, INVALID_PARAMS, "taskId: a task's id");
         };
         self.advance();
-        if !self.tasks.has(task) {
+        // A call answered later is no task its client was given.
+        if !self.tasks.has(task) || self.tasks.answers_a_call(task) {
             return error(
                 id,
                 INVALID_PARAMS,
@@ -858,7 +986,11 @@ impl<'a> Server<'a> {
             );
         }
         let result = if method == "tasks/get" {
-            self.tasks.detailed(task).unwrap_or_default()
+            let forwarded = &self.forwarded;
+            let step = |work: &Work<'a>| step_of(work, forwarded);
+            self.tasks
+                .detailed(task, (self.now)(), step)
+                .unwrap_or_default()
         } else {
             self.cancel(task);
             json!({})
@@ -872,6 +1004,46 @@ impl<'a> Server<'a> {
     /// sent once that server is ready. The task exists before its answer is
     /// sent.
     fn task_call(&mut self, id: &Value, params: &Value) -> Option<Value> {
+        let task = self.new_task(params)?;
+        if let Some(token) = progress_token(params) {
+            self.tasks.heard_by(&task, token);
+        }
+        self.tasks.json(&task).map(|task| response(id, &task))
+    }
+
+    /// The messages for `tools/call` with `params`, under `id`, from a
+    /// client that asked for no task (on 2026-07-28 if `stateless`), when
+    /// the call carries a `progressToken` and its tool is a task's: a task
+    /// kept apart, whose response [`Self::poll`] sends when it ends, its
+    /// steps heard meanwhile. Its response now if it ended at once; none if
+    /// the call isn't one.
+    fn answered_later(
+        &mut self,
+        id: &Value,
+        params: &Value,
+        stateless: bool,
+    ) -> Option<Vec<Value>> {
+        let token = progress_token(params)?;
+        let task = self.new_task(params)?;
+        self.tasks.heard_by(&task, token);
+        self.tasks.answering(&task, id.clone(), stateless);
+        Some(self.answer_of(&task).into_iter().collect())
+    }
+
+    /// The response task `task` owes its `tools/call`, if it has ended and
+    /// owes one: made a 2026-07-28 one if its call was.
+    fn answer_of(&mut self, task: &str) -> Option<Value> {
+        let (answer, stateless) = self.tasks.answer(task)?;
+        Some(if stateless {
+            of_2026(answer, "complete")
+        } else {
+            answer
+        })
+    }
+
+    /// A task of the `tools/call` with `params`: its id. None if its tool
+    /// isn't one ([`tasked`], `start` with `link` not either).
+    fn new_task(&mut self, params: &Value) -> Option<String> {
         let (op, session) = tool(params["name"].as_str()?)?;
         let arguments = params.get("arguments").cloned().unwrap_or(Value::Null);
         // A tool of a group it doesn't list is refused as `tools/call` is.
@@ -885,8 +1057,7 @@ impl<'a> Server<'a> {
         let (arguments, root) = self.absolute(op, session, arguments);
         if let Some(workspace) = self.forward_to(&root) {
             let state = self.away_task(workspace, op, &root, &arguments)?;
-            let task = self.tasks.make(op, (self.now)(), state);
-            return self.tasks.json(&task).map(|task| response(id, &task));
+            return Some(self.tasks.make(op, (self.now)(), state));
         }
         let prepared = if op == Op::Start {
             self.end_session_elsewhere(None);
@@ -908,8 +1079,7 @@ impl<'a> Server<'a> {
                 }
             }
         };
-        let task = self.tasks.make(op, (self.now)(), state);
-        self.tasks.json(&task).map(|task| response(id, &task))
+        Some(self.tasks.make(op, (self.now)(), state))
     }
 
     /// The state of a task of the tool of `op` with `arguments`, on the
@@ -932,7 +1102,8 @@ impl<'a> Server<'a> {
             workspace = self.forward_to(root)?;
         }
         let mut away = Away::new(workspace, op, arguments);
-        Some(match poll_away(&mut self.forwarded, &mut away, false) {
+        let servers = (&mut self.forwarded, &self.instances);
+        Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
             None => State::Working(Work::There(away)),
         })
@@ -955,7 +1126,8 @@ impl<'a> Server<'a> {
                     reply.map(Replied::Host)
                 }
                 Some(Work::There(away)) => {
-                    poll_away(&mut self.forwarded, away, true).map(Replied::Server)
+                    let servers = (&mut self.forwarded, &self.instances);
+                    poll_away(servers, away, true).map(Replied::Server)
                 }
                 None => None,
             };
@@ -970,6 +1142,9 @@ impl<'a> Server<'a> {
                 _ => continue,
             };
             self.tasks.ended(&task, state);
+            if let Some(answer) = self.answer_of(&task) {
+                self.outbox.push(answer);
+            }
         }
         self.tasks.expire((self.now)());
     }
@@ -987,7 +1162,7 @@ impl<'a> Server<'a> {
         };
         let mut away = Away::new(workspace, op, &arguments);
         away.fallback = Some((answer, png));
-        match poll_away(&mut self.forwarded, &mut away, false) {
+        match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
             None => State::Working(Work::There(away)),
         }
@@ -997,8 +1172,28 @@ impl<'a> Server<'a> {
     /// (the game's tool program and its build are killed), or the server
     /// that answers it, which is started again on the next call.
     fn cancel(&mut self, id: &str) {
-        if let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled) {
+        if let Some(Work::There(away)) = self.tasks.end(id, (self.now)(), State::Cancelled)
+            && (away.id.is_none() || away.instance == self.instances.get(&away.workspace).copied())
+        {
             self.lost(&away.workspace);
+        }
+    }
+
+    /// Stops `start`'s task `task`, which a later `start` replaces. A call
+    /// answered later is answered now, an error result that says so (the
+    /// client that cancels a call hears nothing, as it asked; a task's
+    /// client reads `cancelled`).
+    fn supersede(&mut self, task: &str) {
+        self.cancel(task);
+        if let Some((call, stateless)) = self.tasks.take_answering(task) {
+            let why = "a later `start` replaced this one before its game started";
+            let answer = failed(Op::Start, codes::NO_SESSION, why);
+            let answered = response(&call, &tool_result(&answer, None));
+            self.outbox.push(if stateless {
+                of_2026(answered, "complete")
+            } else {
+                answered
+            });
         }
     }
 
@@ -1008,6 +1203,7 @@ impl<'a> Server<'a> {
         // `docs_at` stays: until the next call starts that server again and
         // it is ready, the server answers the skills itself.
         self.forwarded.remove(workspace);
+        self.instances.remove(workspace);
         if self.session_at.as_deref() == Some(workspace) {
             self.session_at = None;
         }
@@ -1033,10 +1229,18 @@ impl<'a> Server<'a> {
                 answered
             }
             Err(why) => {
-                self.lost(&away.workspace);
+                // A server since replaced is the replacement's to lose, and
+                // the restart that started the replacement stands.
+                let now = self.instances.get(&away.workspace).copied();
+                let its_own = away.id.is_none() || away.instance == now;
+                if its_own {
+                    self.lost(&away.workspace);
+                }
                 let (answer, png) = match away.fallback {
                     Some((answer, png)) => {
-                        self.restarted = false;
+                        if its_own {
+                            self.restarted = false;
+                        }
                         (not_restarted(answer, &why), png)
                     }
                     None => (failed(away.op, codes::GAME_PROGRAM, why), None),
@@ -1069,6 +1273,8 @@ impl<'a> Server<'a> {
             let (words, run_in) = super::forward::words(root, &workspace)?;
             let server = self.forwarding.as_ref()?.spawn(&words, &run_in);
             self.forwarded.insert(workspace.clone(), server);
+            self.started += 1;
+            self.instances.insert(workspace.clone(), self.started);
         }
         Some(workspace)
     }
@@ -1261,7 +1467,7 @@ impl<'a> Server<'a> {
             // A `start` still building, here or in another workspace's
             // server, would take the session back.
             for task in self.tasks.working(Some(Op::Start)) {
-                self.cancel(&task);
+                self.supersede(&task);
             }
         }
         if at.is_some()
@@ -1347,6 +1553,16 @@ impl<'a> Server<'a> {
             Err(e) => return (failed(op, codes::GAME_PROGRAM, e), None),
         };
         if op == Op::Start {
+            if let (Some(built), Some(result)) =
+                (pending.host.built(), answer["result"].as_object_mut())
+            {
+                let seconds = u32::try_from(built.took.as_millis().div_ceil(1000));
+                result.insert(
+                    "build_seconds".to_owned(),
+                    json!(seconds.unwrap_or(u32::MAX)),
+                );
+                result.insert("cold_build".to_owned(), json!(built.cold));
+            }
             // A session record that played differently has `ok` false and
             // a result: the game stands on that frame, to look at.
             if answer["ok"] == true || !answer["result"].is_null() {
@@ -1471,7 +1687,7 @@ impl<'a> Server<'a> {
         };
         let mut limits = Vec::new();
         for task in self.tasks.working(Some(Op::Start)) {
-            self.cancel(&task);
+            self.supersede(&task);
             limits.push(format!(
                 "the start that was building (task `{task}`) was cancelled"
             ));
@@ -1618,10 +1834,16 @@ impl<'a> Server<'a> {
         }
         let Some(game) = self.game.as_mut() else {
             if let Some(task) = self.tasks.working(Some(Op::Start)).first() {
-                let why = format!(
-                    "no game is running yet: `start` is building it, as task `{task}`; call this \
-                     again once `tasks/get` says the task completed"
-                );
+                let why = if self.tasks.answers_a_call(task) {
+                    "no game is running yet: `start` is building it; call this again once \
+                     `start` has answered"
+                        .to_owned()
+                } else {
+                    format!(
+                        "no game is running yet: `start` is building it, as task `{task}`; call \
+                         this again once `tasks/get` says the task completed"
+                    )
+                };
                 return (failed(op, codes::NO_SESSION, why), None);
             }
             return (no_session(op), None);

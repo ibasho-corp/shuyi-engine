@@ -4,6 +4,7 @@
 //! `shuyi explain` prints the page of.
 use crate::prelude::*;
 
+use alloc::borrow::Cow;
 use core::fmt;
 
 /// A problem code: `SH` and four digits, never reused or renumbered
@@ -145,9 +146,42 @@ pub fn line_of(source: &str, needle: &str) -> Option<u32> {
     u32::try_from(index + 1).ok()
 }
 
+/// The most bytes of a file's text one problem quotes ([`excerpt`]).
+pub(crate) const EXCERPT_BYTES: usize = 80;
+
+/// `text` as a problem quotes it: whole when at most [`EXCERPT_BYTES`]
+/// long, else its start, cut at a character's edge, then `...`. A text
+/// quoted by each of many problems then keeps them small.
+pub(crate) fn excerpt(text: &str) -> Cow<'_, str> {
+    if text.len() <= EXCERPT_BYTES {
+        return Cow::Borrowed(text);
+    }
+    // The last edge at or before the limit, found by an iterator: 0 is
+    // always one, and no count can stop moving.
+    let end = (0..=EXCERPT_BYTES)
+        .rev()
+        .find(|&at| text.is_char_boundary(at))
+        .unwrap_or(0);
+    Cow::Owned(format!("{}...", &text[..end]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_excerpt_keeps_a_short_text_and_cuts_a_long_one_at_a_characters_edge() {
+        let full = "a".repeat(EXCERPT_BYTES);
+        assert_eq!(excerpt(&full), full);
+        let long = format!("{full}b");
+        assert_eq!(excerpt(&long), format!("{full}..."));
+        // A two-byte letter across the cut is left out whole.
+        let wide = format!("{}é tail", "a".repeat(EXCERPT_BYTES - 1));
+        assert_eq!(
+            excerpt(&wide),
+            format!("{}...", "a".repeat(EXCERPT_BYTES - 1))
+        );
+    }
 
     #[test]
     fn display_with_line_and_column() {

@@ -22,6 +22,18 @@ fn input(more: impl FnOnce(&mut AutobalanceInput)) -> AutobalanceInput {
     input
 }
 
+#[test]
+fn a_try_takes_the_time_each_try_took_not_the_wall_time_over_the_threads() {
+    let mut searching = Searching::new(100);
+    let report = found(&Fake::default(), &input(|_| {})).before;
+    // Two evaluations of 4 tries each, 1 second each try (on threads, the
+    // wall time is shorter): a second a try.
+    searching.evaluated(&report, 2, 2, Duration::from_secs(4));
+    searching.evaluated(&report, 4, 1, Duration::from_secs(4));
+    assert_eq!(searching.per_try(), 1.0);
+    assert_eq!(Searching::new(1).per_try(), 0.0);
+}
+
 /// The fake with `balance`.
 fn fake(balance: FakeBalance) -> Fake {
     Fake {
@@ -287,7 +299,7 @@ fn what_it_finds_is_the_same_on_any_number_of_threads() {
     let game = Fake::default();
     let on = |threads: u32| {
         let mut output = found(&game, &input(|i| i.threads = Some(threads)));
-        output.seconds = 0.0;
+        (output.seconds, output.seconds_per_try) = (0.0, 0.0);
         output
     };
     let one = on(1);
@@ -344,6 +356,7 @@ fn a_time_of_0_stops_before_the_second_evaluation() {
     let mut timed = found(&Fake::default(), &input(|i| i.time = Some(3600)));
     let mut untimed = found(&Fake::default(), &input(|_| {}));
     (timed.seconds, untimed.seconds) = (0.0, 0.0);
+    (timed.seconds_per_try, untimed.seconds_per_try) = (0.0, 0.0);
     assert_eq!(timed, untimed);
 }
 

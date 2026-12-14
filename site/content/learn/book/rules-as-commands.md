@@ -382,6 +382,40 @@ screen and change nothing. `QuestEvent::Done` carries the sequence the quest nam
 game starts its `SequenceRunner`. A quest's tests read story variables only, as a
 sequence's do. ADR-0216 has the details.
 
+A game may write its quests in files instead, a list of them a file (`quests/farm.ron`),
+each test in the story language, as a `.dlg`'s `@if` is, and each optional field written as
+its value:
+
+```ron
+(
+    quests: [
+        (
+            id: "plots",
+            title: "quest.plots.title",
+            summary: "quest.plots.summary",
+            starts_when: "$gate_open",
+            fails_when: "$day > 5",
+            objectives: [
+                (
+                    id: "pick",
+                    text: "quest.plots.pick",
+                    done_when: "$picked >= 3",
+                    progress: (var: "$picked", target: 3),
+                ),
+            ],
+        ),
+    ],
+)
+```
+
+The format `shuyi::assets::quest::QuestRon` reads each file, and `quest::check` checks them
+all at load, with the English text, the ids of the sequences `sequence::check` built and
+the story declarations, and gives the quests in the order of their ids, as `update` takes
+them. It names the file and the line of each problem: a quest id twice (in two files too),
+a quest with no objectives, an objective id twice in a quest, a text key, a sequence or a
+variable the game lacks, a test that doesn't read or has the wrong type, a character in a
+test, and a `progress` that isn't a number.
+
 ## A rules crate of their own
 
 A game made with `--template grid` keeps its rules in a crate of their own,
