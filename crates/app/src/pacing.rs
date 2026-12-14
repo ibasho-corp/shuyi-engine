@@ -27,6 +27,8 @@ use shuyi_platform::SystemEvent;
 use shuyi_ui::RawInputEvent;
 use shuyi_ui::frame_cap::{FrameCap, Pacing};
 
+use crate::pointer::PointerReader;
+
 /// How far under the period the frame interval without the pacer's waits
 /// may be and still count as limited already (by vsync, the display or the
 /// machine): a share of the period, of a rolling average, so jitter
@@ -279,9 +281,31 @@ impl Held {
         self.system.extend(system);
     }
 
-    /// Moves the kept input into `out`, ahead of what comes after.
-    pub(crate) fn take_input(&mut self, out: &mut Vec<RawInputEvent>) {
+    /// Moves the kept input into `out`, then the poll's own (`poll`, which
+    /// reads the window through the `pointer` reader).
+    ///
+    /// A primary press kept, whose release hasn't come, is the press the
+    /// reader holds: a focus loss in the poll takes it back, as one cut
+    /// short in the same poll is ([`PointerFrame::release_all`]). The
+    /// player never finished it, so it is no click: its `PointerDown` is
+    /// taken out of the kept input, and no `PointerUp` closes it.
+    ///
+    /// [`PointerFrame::release_all`]: crate::pointer::PointerFrame::release_all
+    pub(crate) fn take_input(
+        &mut self,
+        out: &mut Vec<RawInputEvent>,
+        pointer: &mut PointerReader,
+        poll: impl FnOnce(&mut PointerReader) -> Vec<RawInputEvent>,
+    ) {
+        let open = open_press(&self.input).map(|at| out.len() + at);
         out.append(&mut self.input);
+        pointer.set_press_kept(open.is_some());
+        let mut events = poll(pointer);
+        if let Some(at) = open.filter(|_| pointer.kept_taken_back()) {
+            out.remove(at);
+        }
+        pointer.set_press_kept(false);
+        out.append(&mut events);
     }
 
     /// Moves the kept system events into `out`, ahead of what comes after.
@@ -299,6 +323,14 @@ impl Held {
     pub(crate) fn take_press(&mut self) -> bool {
         std::mem::take(&mut self.press)
     }
+}
+
+/// Where in `input` the last primary press is, if no release follows it.
+fn open_press(input: &[RawInputEvent]) -> Option<usize> {
+    let at = input
+        .iter()
+        .rposition(|e| matches!(e, RawInputEvent::PointerDown | RawInputEvent::PointerUp))?;
+    (input[at] == RawInputEvent::PointerDown).then_some(at)
 }
 
 /// Seconds on the loop's one clock, which the pacer, `App::frame`'s time
@@ -341,7 +373,12 @@ pub(crate) fn sleep(secs: f64, now: impl Fn() -> f64) {
 
 #[cfg(test)]
 mod tests {
+    use macroquad::miniquad::MouseButton;
+    use shuyi_ui::frame::console::{ConsoleSpec, ScaleMode};
+
     use super::*;
+    use crate::keys::{KeySets, Replayed, merge};
+    use crate::pointer::Reading;
 
     /// A machine and its display on a fake clock: each frame's work takes
     /// `work` seconds (`slow` for the frames it names), and the swap
@@ -615,8 +652,9 @@ mod tests {
             [SystemEvent::ToggleFullscreen],
         );
         let mut out = Vec::new();
-        held.take_input(&mut out);
-        out.push(RawInputEvent::Up(Key::D));
+        held.take_input(&mut out, &mut PointerReader::default(), |_| {
+            vec![RawInputEvent::Up(Key::D)]
+        });
         assert_eq!(
             out,
             [
@@ -631,9 +669,174 @@ mod tests {
         assert_eq!(system, [SystemEvent::ToggleFullscreen]);
         // Once: the next frame gets only its own.
         let (mut out, mut system) = (Vec::new(), Vec::new());
-        held.take_input(&mut out);
+        held.take_input(&mut out, &mut PointerReader::default(), |_| Vec::new());
         held.take_system(&mut system);
         assert!(out.is_empty() && system.is_empty());
+    }
+
+    /// 100 × 32 text cells, drawn at a whole scale in a 1920 × 1080 window.
+    const DRAWN: Option<(ConsoleSpec, ScaleMode)> =
+        Some((ConsoleSpec::text(100, 32), ScaleMode::Integer));
+
+    /// The mouse at console pixel (400, 256), inside the frame.
+    fn inside() -> Reading {
+        Reading {
+            at: (961.0, 541.0),
+            window: (1920.0, 1080.0),
+            dpi: 1.0,
+            ..Reading::default()
+        }
+    }
+
+    fn moved() -> RawInputEvent {
+        RawInputEvent::PointerMoved { x: 400, y: 256 }
+    }
+
+    /// One poll of the window through the pacer: what it `replayed`, with
+    /// the pointer's `reading`, after the input `held` keeps.
+    fn poll(
+        held: &mut Held,
+        pointer: &mut PointerReader,
+        replayed: &[Replayed],
+        reading: &Reading,
+    ) -> Vec<RawInputEvent> {
+        let mut out = Vec::new();
+        held.take_input(&mut out, pointer, |pointer| {
+            merge(replayed, &KeySets::default(), pointer, DRAWN, reading)
+        });
+        out
+    }
+
+    /// A skipped frame's poll: its input is kept, and none played.
+    fn skip(
+        held: &mut Held,
+        pointer: &mut PointerReader,
+        replayed: &[Replayed],
+        reading: &Reading,
+    ) {
+        let input = poll(held, pointer, replayed, reading);
+        held.keep(input, []);
+    }
+
+    fn pressed() -> Reading {
+        Reading {
+            pressed: true,
+            down: true,
+            ..inside()
+        }
+    }
+
+    /// A press kept by a skipped frame and cut short by a focus loss in a
+    /// later poll is no click, whether that poll runs the game or is
+    /// skipped too; a press after it is a click again.
+    #[test]
+    fn a_kept_press_a_later_focus_loss_cuts_short_is_no_click() {
+        let lost = [Replayed::FocusLost];
+        let mut held = Held::default();
+        let mut pointer = PointerReader::new(120.0);
+        skip(
+            &mut held,
+            &mut pointer,
+            &[Replayed::ButtonDown(MouseButton::Left)],
+            &pressed(),
+        );
+        assert_eq!(poll(&mut held, &mut pointer, &lost, &inside()), [moved()]);
+
+        let mut held = Held::default();
+        let mut pointer = PointerReader::new(120.0);
+        skip(
+            &mut held,
+            &mut pointer,
+            &[Replayed::ButtonDown(MouseButton::Left)],
+            &pressed(),
+        );
+        skip(&mut held, &mut pointer, &lost, &inside());
+        assert_eq!(poll(&mut held, &mut pointer, &[], &inside()), [moved()]);
+
+        let click = [
+            Replayed::ButtonDown(MouseButton::Left),
+            Replayed::ButtonUp(MouseButton::Left),
+        ];
+        let frame = Reading {
+            pressed: true,
+            released: true,
+            ..inside()
+        };
+        assert_eq!(
+            poll(&mut held, &mut pointer, &click, &frame),
+            [RawInputEvent::PointerDown, RawInputEvent::PointerUp]
+        );
+    }
+
+    /// A finger's press kept and cut short by a later focus loss leaves,
+    /// with no click.
+    #[test]
+    fn a_kept_finger_a_later_focus_loss_cuts_short_leaves() {
+        let mut held = Held::default();
+        let mut pointer = PointerReader::new(120.0);
+        let touched = Reading {
+            touches: 1,
+            ..pressed()
+        };
+        skip(
+            &mut held,
+            &mut pointer,
+            &[Replayed::ButtonDown(MouseButton::Left)],
+            &touched,
+        );
+        assert_eq!(
+            poll(&mut held, &mut pointer, &[Replayed::FocusLost], &inside()),
+            [moved(), RawInputEvent::PointerLeft]
+        );
+    }
+
+    /// A press kept by a skipped frame and let go in a later poll is a
+    /// click, as is one let go before a focus loss; a press the game has
+    /// already played is let go at a focus loss, not taken back.
+    #[test]
+    fn a_kept_press_let_go_is_still_a_click() {
+        let (down, up) = (
+            Replayed::ButtonDown(MouseButton::Left),
+            Replayed::ButtonUp(MouseButton::Left),
+        );
+        let released = Reading {
+            released: true,
+            ..inside()
+        };
+        let click = [
+            moved(),
+            RawInputEvent::PointerDown,
+            RawInputEvent::PointerUp,
+        ];
+        let mut held = Held::default();
+        let mut pointer = PointerReader::new(120.0);
+        skip(&mut held, &mut pointer, &[down], &pressed());
+        assert_eq!(poll(&mut held, &mut pointer, &[up], &released), click);
+
+        let mut held = Held::default();
+        let mut pointer = PointerReader::new(120.0);
+        skip(&mut held, &mut pointer, &[down], &pressed());
+        assert_eq!(
+            poll(
+                &mut held,
+                &mut pointer,
+                &[up, Replayed::FocusLost],
+                &released
+            ),
+            click
+        );
+
+        let mut held = Held::default();
+        let mut pointer = PointerReader::new(120.0);
+        assert_eq!(
+            poll(&mut held, &mut pointer, &[down], &pressed()),
+            [moved(), RawInputEvent::PointerDown]
+        );
+        skip(&mut held, &mut pointer, &[Replayed::FocusLost], &inside());
+        assert_eq!(
+            poll(&mut held, &mut pointer, &[], &inside()),
+            [RawInputEvent::PointerUp]
+        );
     }
 
     /// A mouse press on a skipped frame reaches the next that runs, once.
