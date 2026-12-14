@@ -356,14 +356,20 @@ impl PointerFrame<'_> {
         }
     }
 
-    /// Every button's press held let go, as the window lost focus. A press
-    /// sent in this frame is taken back instead ([`taken_back`](Self::taken_back)):
-    /// the player never finished it, so it is no click, and a new press
-    /// after the focus came back holds what is held then.
+    /// Every button's press held let go, as the window lost focus. A
+    /// primary press sent in this frame is taken back instead
+    /// ([`taken_back`](Self::taken_back)): the player never finished it,
+    /// so it is no click, and a new press after the focus came back holds
+    /// what is held then; a finger's leaves, as a lifted one does. The
+    /// other buttons are keys, let go as keys are, so a click finished
+    /// before the focus loss keeps them held.
     pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
-        for (button, at) in std::mem::take(&mut self.sent) {
+        let primary = self.sent.iter().position(|&(b, _)| b == Button::Primary);
+        if let Some(i) = primary {
+            let (_, at) = self.sent.remove(i);
             self.taken_back.push(at);
-            self.hold_no_more(button);
+            self.reader.held = false;
+            self.lifted |= self.reader.touch;
         }
         let buttons = (0..OTHER.len()).map(|i| Button::Other(1 << i));
         for button in std::iter::once(Button::Primary).chain(buttons) {
@@ -375,14 +381,6 @@ impl PointerFrame<'_> {
     /// went, for the frame to take them out.
     pub(crate) fn taken_back(&self) -> &[usize] {
         &self.taken_back
-    }
-
-    /// `button`'s press held no more, with nothing sent.
-    fn hold_no_more(&mut self, button: Button) {
-        match button {
-            Button::Primary => self.reader.held = false,
-            Button::Other(bit) => self.reader.other_held &= !bit,
-        }
     }
 
     /// `button`'s press, let go in this frame, held again with nothing

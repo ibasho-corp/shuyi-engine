@@ -138,13 +138,14 @@ None.
   events go just before the frame's first mouse button press, so a
   click keeps what a controller holds, and after the keys otherwise, as
   before the stream (the last press of a key and a button held together
-  owns the repeat). A press sent in a frame that a focus loss cuts
-  short is taken back, so it is no click, and a new press after the
-  focus came back holds only what is held then; and a button macroquad restores
+  owns the repeat). A primary press sent in a frame that a focus loss
+  cuts short is taken back, so it is no click (a finger's place leaves
+  too), and a new press after the focus came back holds only what is
+  held then; the other buttons are let go as keys are; and a button macroquad restores
   as the mouse comes back into the window with it held (X11, which
   queues a release as it does) takes back the release sent and stays
   held.
-- Tests: 19 of the merge in `keys/merge_tests.rs` (the shift-click's order
+- Tests: 21 of the merge in `keys/merge_tests.rs` (the shift-click's order
   and, through `Game::frame` with the toy game, its `held` holding the
   action Shift is bound to; a key pressed then another let go; a tap; a
   modifier let go with its last side; nothing replayed; what the replay
@@ -171,4 +172,4 @@ No break: `keys::poll` and `keys::ordered` keep their signatures and
 results; the game names neither (`gh search code --repo
 ibasho-corp/visions-of-shuyi 'keys::poll'` and `'keys::ordered'` find
 only its done tickets).
-Follow-ups: none
+Follow-ups: 2422 (a press the frame pacer still keeps at a focus loss)

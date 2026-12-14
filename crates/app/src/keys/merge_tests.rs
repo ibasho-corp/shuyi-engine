@@ -660,3 +660,52 @@ fn a_button_held_back_into_the_window_stays_held() {
         []
     );
 }
+
+#[test]
+fn a_click_finished_before_a_focus_loss_keeps_the_other_buttons_held() {
+    let mut pointer = PointerReader::new(120.0);
+    let frame = Reading {
+        pressed: true,
+        released: true,
+        other_pressed: 1,
+        other_released: 1,
+        ..inside()
+    };
+    let replayed = [
+        Replayed::ButtonDown(MouseButton::Right),
+        Replayed::ButtonDown(MouseButton::Left),
+        Replayed::ButtonUp(MouseButton::Left),
+        Replayed::FocusLost,
+    ];
+    assert_eq!(
+        merge(&replayed, &KeySets::default(), &mut pointer, DRAWN, &frame),
+        [
+            moved(),
+            down(Key::MouseRight),
+            PointerDown,
+            PointerUp,
+            Up(Key::MouseRight)
+        ]
+    );
+}
+
+#[test]
+fn a_finger_a_focus_loss_cut_short_leaves_with_no_click() {
+    let mut pointer = PointerReader::new(120.0);
+    let tap = Reading {
+        pressed: true,
+        released: true,
+        touches: 1,
+        ..inside()
+    };
+    assert_eq!(
+        merge(
+            &[Replayed::ButtonDown(MouseButton::Left), Replayed::FocusLost],
+            &KeySets::default(),
+            &mut pointer,
+            DRAWN,
+            &tap
+        ),
+        [moved(), PointerLeft]
+    );
+}
