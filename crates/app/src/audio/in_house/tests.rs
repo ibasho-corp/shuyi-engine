@@ -1047,3 +1047,179 @@ fn a_play_is_refused_while_a_command_sent_before_it_is_kept() {
         "the old voice stopped, the new one plays"
     );
 }
+
+/// How many places of the bank are free: each reserved, counted and freed again.
+fn free_sounds(engine: &mut Engine) -> usize {
+    let mut taken = Vec::new();
+    while let Ok(sound) = engine.remote.reserve_sound() {
+        taken.push(sound);
+    }
+    for sound in &taken {
+        engine.remote.release_sound(*sound);
+    }
+    taken.len()
+}
+
+/// How many stream slots are free, as [`free_sounds`] counts the bank's places.
+fn free_streams(engine: &mut Engine) -> usize {
+    let mut taken = Vec::new();
+    while let Ok(stream) = engine.remote.reserve_stream() {
+        taken.push(stream);
+    }
+    for stream in &taken {
+        engine.remote.release_stream(*stream);
+    }
+    taken.len()
+}
+
+/// The mixer seated and every voice busy with a looped sound, then sounds added
+/// with no callback until `away` boxes are away, as before a device's first
+/// callback or while the output is held (ticket 3372).
+fn every_voice_busy_and_boxes_away(backend: &mut InHouse, side: &mut AudioSide, away: usize) {
+    let clip = effect(backend, &wav(100));
+    assert!(backend.play(&clip, 1.0, true).is_some());
+    assert_eq!(left(side, 1), [1], "the mixer is seated");
+    for _ in 1..VOICES {
+        assert!(backend.play(&clip, 1.0, true).is_some());
+    }
+    while backend.engine().away < away {
+        backend
+            .add_sound(&samples(1))
+            .unwrap_or_else(|e| panic!("{e}"));
+    }
+}
+
+#[test]
+fn a_tracks_slot_refused_its_take_while_every_box_is_away_comes_back_later() {
+    let (mut backend, mut side) = backend();
+    every_voice_busy_and_boxes_away(&mut backend, &mut side, JOBS - 1);
+    let track = stream(wav(4));
+    // Its stream takes the last box; no voice is free, and its take finds no box.
+    assert_eq!(backend.play(&track, 1.0, false), None);
+    assert_eq!(backend.said, ["no voice is free"]);
+    let engine = backend.engine();
+    assert_eq!(engine.away, JOBS);
+    assert_eq!(engine.emptying.len(), 1, "the take is kept");
+    assert_eq!(
+        free_streams(engine),
+        STREAMS - 1,
+        "its slot is held meanwhile"
+    );
+    // The late callback sends the boxes back; a frame's close gives the take; the
+    // next callback runs it, and a call collects it.
+    left(&mut side, 1);
+    backend.frame(true);
+    backend.frame(false);
+    assert!(
+        backend.engine().emptying.is_empty(),
+        "given at the frame's close"
+    );
+    left(&mut side, 1);
+    backend.tidy();
+    let engine = backend.engine();
+    assert_eq!(engine.away, 0);
+    assert_eq!(free_streams(engine), STREAMS, "its slot came back");
+    assert_eq!(backend.said, ["no voice is free"], "nothing else said");
+}
+
+#[test]
+fn a_sound_removed_while_every_box_is_away_leaves_the_bank_later() {
+    let (mut backend, mut side) = backend();
+    every_voice_busy_and_boxes_away(&mut backend, &mut side, JOBS - 1);
+    let gone = backend
+        .add_sound(&samples(1))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let free = free_sounds(backend.engine());
+    assert_eq!(backend.engine().away, JOBS);
+    backend.remove_sound(gone);
+    assert!(backend.said.is_empty(), "nothing said while it waits");
+    let engine = backend.engine();
+    assert_eq!(engine.emptying.len(), 1, "the removal is kept");
+    assert_eq!(free_sounds(engine), free, "its place is held meanwhile");
+    // The late callback; a call that gives the removal; a callback that runs it;
+    // a call that collects it.
+    left(&mut side, 1);
+    backend.tidy();
+    assert!(
+        backend.engine().emptying.is_empty(),
+        "given at the next call"
+    );
+    left(&mut side, 1);
+    backend.tidy();
+    let engine = backend.engine();
+    assert_eq!(engine.away, 0);
+    assert_eq!(free_sounds(engine), free + 1, "its place came back");
+    assert!(backend.said.is_empty(), "{:?}", backend.said);
+}
+
+/// The stream a kept job empties, or the sound.
+fn emptied(job: &Job) -> String {
+    match job {
+        Job::Take(stream, _) => format!("{stream:?}"),
+        Job::Unsound(sound, _) => format!("{sound:?}"),
+        Job::Start(_) | Job::Sound(..) | Job::Stream(..) => panic!("fills no place"),
+    }
+}
+
+#[test]
+fn the_jobs_that_empty_a_place_are_given_oldest_first_and_stop_at_a_refusal() {
+    let (mut engine, mut side) = sides(RATE);
+    engine.seat();
+    while engine.give(Job::Start(None)).is_ok() {}
+    let first = engine
+        .remote
+        .reserve_stream()
+        .unwrap_or_else(|_| panic!("a slot"));
+    let second = engine
+        .remote
+        .reserve_sound()
+        .unwrap_or_else(|_| panic!("a place"));
+    engine.empty(Job::Take(first, None));
+    engine.empty(Job::Unsound(second, None));
+    let kept = |engine: &Engine| engine.emptying.iter().map(emptied).collect::<Vec<_>>();
+    assert_eq!(kept(&engine), [format!("{first:?}"), format!("{second:?}")]);
+    // Every box back, then all but one away again: the oldest goes, the next waits.
+    left(&mut side, 1);
+    engine.collect();
+    while engine.away < JOBS - 1 {
+        assert!(engine.give(Job::Start(None)).is_ok());
+    }
+    engine.give_emptying();
+    assert_eq!(kept(&engine), [format!("{second:?}")]);
+    // A later one goes after it, never before.
+    let third = engine
+        .remote
+        .reserve_stream()
+        .unwrap_or_else(|_| panic!("a slot"));
+    engine.empty(Job::Take(third, None));
+    assert_eq!(kept(&engine), [format!("{second:?}"), format!("{third:?}")]);
+    left(&mut side, 1);
+    engine.give_emptying();
+    assert!(engine.emptying.is_empty());
+    left(&mut side, 1);
+    engine.collect();
+    assert_eq!(free_streams(&mut engine), STREAMS);
+    assert_eq!(free_sounds(&mut engine), SOUNDS);
+}
+
+/// Every job that empties a place goes through what keeps it while every box is
+/// away (ticket 3372): none is given where a refusal would be dropped or only said.
+#[test]
+fn every_job_that_empties_a_place_goes_through_what_keeps_it() {
+    let backend = include_str!("../in_house.rs");
+    for job in ["Job::Take(", "Job::Unsound("] {
+        let mut made = 0;
+        for line in backend.lines().filter(|line| line.contains(job)) {
+            // A match's arm names it; any other line makes one.
+            if line.contains("=>") {
+                continue;
+            }
+            assert!(
+                line.contains(&format!(".empty({job}")),
+                "{job} made outside `Engine::empty`: {line}"
+            );
+            made += 1;
+        }
+        assert!(made > 0, "{job} is made somewhere");
+    }
+}
