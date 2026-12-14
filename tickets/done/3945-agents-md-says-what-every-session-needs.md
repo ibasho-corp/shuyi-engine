@@ -238,10 +238,6 @@ Deviations:
 - The map's site row links the shortcodes folder, as `check-docs` asked
   once the book's rows stopped linking each shortcode.
 
-Size: about 1,140 counted lines, under the 1,500 limit. It would split
-cleanly at the docs map: the row trims in `docs/README.md` could land
-apart from `AGENTS.md` and the skills.
-
 Book: none, no public item, operation or format changed; this is the
 repository's own process.
 Skills: none, no schema, template, format or problem code changed (only
