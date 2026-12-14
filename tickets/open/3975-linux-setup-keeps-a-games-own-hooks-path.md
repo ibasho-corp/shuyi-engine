@@ -36,14 +36,16 @@ None.
 ## Scope
 
 **In:**
-- `setup-linux.sh` sets `core.hooksPath` only when it is unset and the
-  folder `git rev-parse --git-path hooks` names holds no hook of the
-  developer's (a file not ending in `.sample`), as the `shuyi-worktrees`
-  skill says: in a linked worktree `.git` is a file and the hooks are
-  the main checkout's, so the script never reads `.git/hooks` itself.
-  When it names another folder, or that folder has hooks of its own, the
-  script says so in its summary (the game's hooks don't run there) and
-  leaves it. Every game's copy is the engine's
+- `setup-linux.sh` reads `core.hooksPath` first, as the
+  `shuyi-worktrees` skill's *Git's hooks* says: `scripts/git-hooks` is
+  already set (its `post-checkout` is the game's, never a developer's
+  hook, and nothing is said); another folder is left and reported; unset,
+  the script looks in the folder `git rev-parse --git-path hooks` names
+  (in a linked worktree `.git` is a file and the hooks are the main
+  checkout's, so never `.git/hooks` itself) and sets the path only when
+  no file there is a hook of the developer's (one not ending in
+  `.sample`). When it leaves the clone, its summary says the game's
+  hooks don't run there. Every game's copy is the engine's
   `scripts/setup-linux.sh` byte for byte
   (`every_setup_script_is_the_engines_and_installs_doctors_table`,
   `crates/cli/src/contract/new/tests.rs`), so the change is made in the
