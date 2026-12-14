@@ -38,18 +38,23 @@ None.
 **In:**
 - `setup-linux.sh` sets `core.hooksPath` only when it is unset, and
   when it names another folder says so in its summary (the game's hooks
-  don't run there) and leaves it.
+  don't run there) and leaves it. Every game's copy is the engine's
+  `scripts/setup-linux.sh` byte for byte
+  (`every_setup_script_is_the_engines_and_installs_doctors_table`,
+  `crates/cli/src/contract/new/tests.rs`), so the change is made in the
+  engine's script and the template's copy together, and that test keeps
+  holding them equal and checking the package lists.
 - The class: every writer of `core.hooksPath` that `shuyi new` ships or
   runs (`setup-linux.sh`, `repos`, the dev container's setup) follows
   one rule, and a test over the template's scripts holds it.
 
 **Out (do not do):**
-- The engine's own `scripts/setup-linux.sh` (its developers' hooks are
-  the engine's rule, `AGENTS.md`).
+- Loosening the test that holds the two scripts equal.
 
 ## Implementation steps
 
-1. Change the hooks block of the template's `setup-linux.sh`.
+1. Change the hooks block of the engine's `scripts/setup-linux.sh` and
+   of the template's copy, the same.
 2. A test that runs it in a scratch git repository with
    `core.hooksPath` unset, set to `scripts/git-hooks`, and set to
    `.githooks`, and reads the setting after each.
