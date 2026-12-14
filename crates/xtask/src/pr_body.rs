@@ -101,7 +101,7 @@ fn lines(body: &str) -> Vec<Line<'_>> {
         // A list item, heading, quote or table row starts a block of its
         // own: a span never joins across it.
         let end = (i + 1..raws.len())
-            .find(|&j| code[j] || raws[j].trim().is_empty() || starts_a_block(raws[j]))
+            .find(|&j| code[j] || raws[j].trim().is_empty() || starts_a_block(raws[j], raws[j - 1]))
             .unwrap_or(raws.len());
         let paragraph = without_code_spans(&raws[i..end].join("\n"));
         outside.extend(paragraph.split('\n').map(str::to_owned));
@@ -121,12 +121,17 @@ fn lines(body: &str) -> Vec<Line<'_>> {
         .collect()
 }
 
-/// Whether `raw` starts a Markdown block of its own: a list item (`- `,
-/// `* `, `+ `, `1. `, `1) `), a heading, a quote or a table row.
-fn starts_a_block(raw: &str) -> bool {
+/// Whether `raw`, after the line `prev` of a paragraph, starts a Markdown
+/// block of its own: a list item (`- `, `* `, `+ `, `1. `, `1) `), a
+/// heading, a quote after a line outside it, or a table row after a row.
+/// A quote's next `>` line, and a `|` line in prose, go on its paragraph.
+fn starts_a_block(raw: &str, prev: &str) -> bool {
     let text = raw.trim_start();
+    let prev = prev.trim_start();
     let digits = text.chars().take_while(char::is_ascii_digit).count();
-    text.starts_with(['#', '>', '|'])
+    text.starts_with('#')
+        || (text.starts_with('>') && !prev.starts_with('>'))
+        || (text.starts_with('|') && prev.starts_with('|'))
         || ["- ", "* ", "+ "]
             .iter()
             .any(|marker| text.starts_with(marker))
