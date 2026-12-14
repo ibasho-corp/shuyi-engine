@@ -187,6 +187,10 @@ pub(crate) struct PointerReader {
     /// Which [`OTHER`] buttons had their press sent and not yet their
     /// release, a bit each.
     other_held: u8,
+    /// Whether the press held was sent in input the frame pacer still
+    /// keeps, which the game hasn't played ([`Held`](crate::pacing::Held)),
+    /// and whether a focus loss took it back.
+    kept: KeptPress,
     notches: Notches,
     /// The side buttons down at the last read, on Windows.
     #[cfg(windows)]
@@ -207,10 +211,28 @@ impl PointerReader {
             held: false,
             touch: false,
             other_held: 0,
+            kept: KeptPress::None,
             notches: Notches::new(notch),
             #[cfg(windows)]
             side: windows::SideButtons::default(),
         }
+    }
+
+    /// Says whether the press held is in input the frame pacer keeps, not
+    /// yet played: a focus loss then takes it back
+    /// ([`PointerFrame::release_all`]) rather than letting it go.
+    pub(crate) fn set_press_kept(&mut self, kept: bool) {
+        self.kept = if kept {
+            KeptPress::Kept
+        } else {
+            KeptPress::None
+        };
+    }
+
+    /// Whether a focus loss took back the kept press since
+    /// [`set_press_kept`](Self::set_press_kept).
+    pub(crate) fn kept_taken_back(&self) -> bool {
+        self.kept == KeptPress::TakenBack
     }
 
     /// The pointer's events in a frame `reading` gives, over the last frame
@@ -270,6 +292,18 @@ impl PointerReader {
             taken_back: Vec::new(),
         })
     }
+}
+
+/// The reader's press held, as the frame pacer keeps it
+/// ([`PointerReader::set_press_kept`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum KeptPress {
+    /// Not in the pacer's kept input, or none held.
+    None,
+    /// In the pacer's kept input, not yet played.
+    Kept,
+    /// Kept, and taken back by a focus loss.
+    TakenBack,
 }
 
 /// A button of the mouse: the primary, or one of the [`OTHER`] by its bit.
@@ -360,7 +394,9 @@ impl PointerFrame<'_> {
     /// primary press sent in this frame is taken back instead
     /// ([`taken_back`](Self::taken_back)): the player never finished it,
     /// so it is no click, and a new press after the focus came back holds
-    /// what is held then; a finger's leaves, as a lifted one does. The
+    /// what is held then; a finger's leaves, as a lifted one does. So is
+    /// one sent in an earlier frame that the frame pacer still keeps
+    /// ([`kept_taken_back`](PointerReader::kept_taken_back), ticket 2422). The
     /// other buttons are keys, let go as keys are, so a click finished
     /// before the focus loss keeps them held.
     pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
@@ -368,6 +404,10 @@ impl PointerFrame<'_> {
         if let Some(i) = primary {
             let (_, at) = self.sent.remove(i);
             self.taken_back.push(at);
+            self.reader.held = false;
+            self.lifted |= self.reader.touch;
+        } else if self.reader.held && self.reader.kept == KeptPress::Kept {
+            self.reader.kept = KeptPress::TakenBack;
             self.reader.held = false;
             self.lifted |= self.reader.touch;
         }

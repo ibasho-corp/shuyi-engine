@@ -649,15 +649,17 @@ impl Platform for Macroquad {
     }
 
     fn poll_input(&mut self, out: &mut Vec<RawInputEvent>) {
-        self.held.take_input(out);
         let (reader, drawn) = &mut self.pointer;
-        let reading = reader.read(self.focus.is_focused());
-        let mut events = self.stream.poll(reader, *drawn, &reading);
-        if let Some(pads) = &mut self.pads {
-            let at = keys::before_the_first_press(&events);
-            events.splice(at..at, pads.poll(self.focus.is_focused()));
-        }
-        out.append(&mut events);
+        let (stream, pads, focused) = (&mut self.stream, &mut self.pads, self.focus.is_focused());
+        self.held.take_input(out, reader, |reader| {
+            let reading = reader.read(focused);
+            let mut events = stream.poll(reader, *drawn, &reading);
+            if let Some(pads) = pads {
+                let at = keys::before_the_first_press(&events);
+                events.splice(at..at, pads.poll(focused));
+            }
+            events
+        });
         #[cfg(feature = "link")]
         out.append(&mut self.link_input);
     }
