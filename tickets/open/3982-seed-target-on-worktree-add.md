@@ -73,12 +73,16 @@ None.
     program`.
 - **An empty seed is no seed.** When the donor keeps its `xtask.exe`
   but its third-party units are gone (a trimmed or cleaned `target/`),
-  `seed-target` links and copies nothing and still exits 0 today
-  (`seed::Report`, `crates/cli/src/worktrees/seed.rs`, its `linked`
-  and copied counts both 0). It now fails then, with the error `nothing
-  to seed: the donor's target/ has no third-party units`, so the record
-  says `not seeded: …` and the session's fallback runs. A test of the
-  seed over an empty donor `target/`.
+  `seed-target` visits no eligible donor file and still exits 0 today.
+  It now fails when the donor has none: `seed::Report`'s `linked`,
+  copied **and `kept`** counts all 0 (`crates/cli/src/worktrees/seed.rs`;
+  each eligible donor file lands in exactly one of them, and a file the
+  worktree already has counts as `kept`, `seed.rs:369-370`, so a repeat
+  seed, which links and copies nothing, is not empty). The error is
+  `nothing to seed: the donor's target/ has no third-party units`, so
+  the record says `not seeded: …` and the session's fallback runs.
+  Tests: a seed over an empty donor `target/` fails; a second seed
+  right after a successful one succeeds.
 - **The donor's `Cargo.lock` is never written.** `seed-target` asks
   `cargo metadata` in the donor (`path_packages_of`,
   `crates/cli/src/worktrees/seed.rs`), which may rewrite the donor's
