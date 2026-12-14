@@ -263,6 +263,14 @@ Deviations:
 
 Follow-ups: 3822
 
+Coordinated: 2180 (both write `docs/formats.md`, at
+different places: whichever lands second merges `main` and keeps both)
+Coordinated: 2179 (#934 adds one bullet to `docs/formats.md`'s
+*Untrusted files*, apart from this ticket's part; the second to land
+keeps both)
+Coordinated: 3819 (#925 changes how `ron_text` matches raw names; this
+ticket passes plain keys and field names, so nothing changes here)
+
 No break: only new items (`MapText::write_back`, `grid_map::WriteError`).
 No `Behaviour:` line: nothing existing changed. The game
 (`gh search code --repo ibasho-corp/visions-of-shuyi 'grid_map::print'`,
