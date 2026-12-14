@@ -288,9 +288,10 @@ fn one_field_is_built_per_kind() {
 
 // ---------------------------------------------------------------- properties
 
-/// A random grid of up to 8 × 8 with some stop tiles on it.
+/// A random grid of up to 8 × 16 with some stop tiles on it: taller than
+/// most ranges, so rows out of reach are common.
 fn arb_stops() -> impl Strategy<Value = TileSet> {
-    (1u16..=8, 1u16..=8).prop_flat_map(|(width, height)| {
+    (1u16..=8, 1u16..=16).prop_flat_map(|(width, height)| {
         let tile = (0..i32::from(width), 0..i32::from(height));
         prop::collection::vec(tile, 0..6).prop_map(move |tiles| set(width, height, &tiles))
     })
