@@ -108,7 +108,7 @@ What is parked, and what is unparked.
 What the engine offers a game: modules, kinds of game, 3D.
 
 - [`D-2026-10-14.12`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): ADR-0007 makes formats plugins.
-- [`D-2026-10-14.13`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): Tickets: (narrowed by [`D-2026-12-02.4`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository))
+- [`D-2026-10-14.13`](decisions.md#2026-10-14-the-split-the-plan-the-repository-the-name-the-license): Tickets (narrowed by [`D-2026-12-02.4`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository))
 - [`D-2026-10-16.1`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): The engine grows in modules.
 - [`D-2026-10-16.2`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): A developer sets a direction, then adds modules that fit it.
 - [`D-2026-10-16.3`](decisions.md#2026-10-16-modules-many-kinds-of-game-procedural-animation): It is obvious what each piece is for.
@@ -460,7 +460,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-11-28.4`](decisions.md#2026-11-28-the-first-releases-guards): The tickets
 - [`D-2026-11-28.5`](decisions.md#2026-11-28-the-first-releases-guards): The game reports back.
 - [`D-2026-11-28.6`](decisions.md#2026-11-28-the-first-releases-guards): The tickets
-- [`D-2026-11-28.12`](decisions.md#2026-11-28-the-first-releases-guards): Each of these is an MVP ticket, and 2005 waits for it:
+- [`D-2026-11-28.12`](decisions.md#2026-11-28-the-first-releases-guards): Each of these is an MVP ticket, and 2005 waits for it
 - [`D-2026-11-28.30`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): 3562 (binaries, unsigned, with `SHA256SUMS`), 3467 (the session answers only what is new) and 3471 (the tool list's size and access markers) are MVP tickets…
 - [`D-2026-11-28.38`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): The engine-repository pieces that fix major problems join the MVP
 - [`D-2026-11-28.47`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): No required checks day to day.

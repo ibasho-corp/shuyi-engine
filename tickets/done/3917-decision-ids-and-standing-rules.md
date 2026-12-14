@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: ["3516"]
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3917 — Decisions get ids and topics, a rule a later one replaces says so, and a generated standing-rules page lists the rules in force
@@ -131,18 +131,18 @@ removed and added).
 
 ## Acceptance criteria
 
-- [ ] Every rule in `docs/decisions.md` (each form step 1 names) has a
+- [x] Every rule in `docs/decisions.md` (each form step 1 names) has a
       unique id and known topics, and Nick's
       quoted words and the headings are byte-for-byte unchanged (a diff
       of the file adds only ids, topics, `**Revised by:**`,
       `**Narrowed by:**` and the topic list).
-- [ ] `docs/standing-rules.md` lists each topic's unrevised rules, the
+- [x] `docs/standing-rules.md` lists each topic's unrevised rules, the
       bot writes it on `main`, and `check-docs` fails it when stale or
       edited in a PR.
-- [ ] A ticket naming an unknown `D-…` id fails `cargo xtask ticket-lint`.
-- [ ] The `ask-nick` and `work-ticket` skills say the new steps, and
+- [x] A ticket naming an unknown `D-…` id fails `cargo xtask ticket-lint`.
+- [x] The `ask-nick` and `work-ticket` skills say the new steps, and
       `scripts/sync-agent-skills.ps1 -Check` passes.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -154,12 +154,76 @@ removed and added).
 - Integration: `check-docs` passes on the repository after the
   migration.
 
-## Progress
-
-- Step 2 (migration) done first: 346 rules got ids and topics, 11 `Revised by:` and 29 `Narrowed by:`; the diff adds nothing else (checked by a script). Next: step 1, `decisions.rs`.
-- Steps 1, 3 (code) and 4 (lint): `decisions.rs` parses and lints, `adrs --write/--check/--untouched` cover `docs/standing-rules.md`, check-docs lints, the ticket lint fails an unknown id; tests pass. Bold leads that wrap now carry the id after them. Next: the workflow, the ADR, the skills and the map.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+
+- **The migration.** All 346 rules of `docs/decisions.md` (every form
+  step 1 names) have an id and topics after their bold lead; 11 rules a
+  later one replaces whole end with `**Revised by:**` and 29 changed in
+  part end with `**Narrowed by:**`, read through oldest first. A script
+  checked the diff against `main`: with the ids, topics, marks and the
+  topic list taken out, the file is byte for byte `main`'s.
+- **`crates/xtask/src/decisions.rs`** reads the rules, the topic list and
+  the marks, lints them, and renders `docs/standing-rules.md`. `cargo
+  xtask adrs --write` writes the page, `--check` (the bot's last step)
+  fails it stale, and `--untouched <base>` (in `check-docs`, through
+  `adr_index::guard_with`) fails a PR that edits it; a base without the
+  page passes. `check-docs` and `adrs` also fail a rule without an id or
+  topics, an id whose date isn't its part's, a duplicate id, an unknown
+  topic, and a mark naming an id no rule has, the rule itself or an
+  earlier one.
+- **The ticket lint** fails a `D-YYYY-MM-DD.N` a ticket names that
+  `docs/decisions.md` doesn't hold, in code spans too.
+- **The bot** (`.github/workflows/adr-index.yml`) runs on a change to
+  `docs/decisions.md` or `decisions.rs`, commits `docs/standing-rules.md`
+  with the indexes, and tests "nothing to push" with `git status
+  --porcelain` and `git add`s the files first, so a page written for the
+  first time is published.
+- **The skills and the map.** `ask-nick` numbers a new part's rules,
+  gives them topics and marks what they replace; `work-ticket` §0 reads
+  `docs/standing-rules.md` first and cites a rule by its id. The docs
+  map has a row for the page, and the loaders are synced.
+
+Deviations:
+
+- **20 topics, not about 15**: `security`, `money`, `crew`, `game` and
+  `benchmarks` each gathered enough rules that folding them into another
+  hid them.
+- **The page is about 600 lines, not a page or two**: 335 rules stand,
+  each under each of its topics. A rule shows its bold lead, or its first
+  sentence cut at 160 characters.
+- **A bold lead that wraps** takes the id after its closing `**` (on its
+  second line), and a bullet with no bold lead takes it first; the
+  ticket named only the one-line form.
+- **ADR-0221**, not planned by the ticket: the ids, the marks on the
+  older rule (unlike ADR-0205's forward lines), the page and its guard
+  amend ADR-0182 §3 and §5 as ADR-0200 did. A second `next-id adr` run
+  also reserved 0222; the command guard refuses deleting the ref, so it
+  stays. No ticket: a spare reservation, which later numbers skip.
+- **`pr-size` counts `docs/standing-rules.md` as generated**, as it
+  counts the conflict report's files.
+- The clauses that waited on this ticket in 2844 and 3513 now say what
+  holds. 3513 isn't done (no `tools/context-budget.ron` on `main`) and
+  2844 isn't, so the **Out** section's either-order items were nothing to
+  do here; both tickets name their part.
+- Docs: the docs map's row, ADR-0221 and the two skills (the `document`
+  skill's homes for a new generated page and a process change).
+
+Notes for Nick: which later rule revises or narrows an older one, and
+each rule's topics, are the agent's reading of your decisions, not your
+words. `docs/standing-rules.md` is where to look when one reads wrong;
+fixing it is a line in `docs/decisions.md`.
+
+Size: 1,997 counted lines, the migration (802 lines: 346 rules, where
+the ticket estimated about 300) and the check that reads it can't land
+apart: the check fails every rule without an id, and ids no check reads
+drift.
+
+Coordinated: told the sessions of 3513, 3949, 3792, 3948, 3950, 3783,
+3796, 3945, 3818, 3951 and 3947 (`tickets peers`); none answered before
+the PR. 3513's session was told its ticket's clause now holds.
+
+No break: `xtask` isn't published, and no game reads these checks.
+
+Follow-ups: none

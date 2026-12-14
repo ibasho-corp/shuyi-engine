@@ -91,6 +91,8 @@ fn each_file_is_its_kind() {
         "crates/xtask/tests/fixtures/conflict-pairs.ron",
         "tools/conflict-precision.ron",
         "tools/conflict-weights.ron",
+        // `adrs --write` makes the standing rules (ticket 3917).
+        "docs/standing-rules.md",
     ] {
         assert_eq!(classify(written), left(LeftOut::Generated));
     }

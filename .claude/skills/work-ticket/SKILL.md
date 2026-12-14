@@ -14,7 +14,11 @@ so discipline here is the whole quality system.
 1. Read `AGENTS.md` and `docs/README.md` (the docs map).
 2. Read the ticket fully, then the docs that the map's *What each task
    reads* names for its block, then every ADR, decision and
-   game-repository page the ticket links. Then run `cargo xtask
+   game-repository page the ticket links. Read Nick's rules in force in
+   [`docs/standing-rules.md`](../../../docs/standing-rules.md), under
+   the topics the ticket touches, and the parts of `docs/decisions.md`
+   they link (ticket 3917); a ticket cites a rule by its id
+   (`D-2026-10-14.2`), which the ticket lint checks. Then run `cargo xtask
    adrs-for <path>...` on the files and folders the ticket's steps edit,
    and read each ADR it lists with the ADRs that change it (ticket 3516):
    an ADR's `Governs:` line says where its rule applies.
@@ -44,7 +48,8 @@ so discipline here is the whole quality system.
       ibasho-corp/visions-of-shuyi`). `settled by doc:` cites where: a
       file with its line, an ADR, a decision's heading, a ticket.
       Step 3's stale names are facts settled here.
-   2. **A standing decision**, in `docs/decisions.md` or an ADR: cited,
+   2. **A standing decision**, in `docs/standing-rules.md` (each rule's
+      id, linked to its part of `docs/decisions.md`) or an ADR: cited,
       never asked again.
    3. **Technical questions:** yours to decide (`AGENTS.md`). Write the
       choice into the ticket's text before the code (`settled by agent:`
