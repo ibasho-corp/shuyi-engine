@@ -5,7 +5,7 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: blocked
+status: todo
 blocked_by: ["2273", "3773", "3822"]
 nick_input: none
 completed:
@@ -19,8 +19,8 @@ Split off 3773, which shipped `shuyi patch`
 (`crates/cli/src/contract/patch.rs`) for RON files before the map and
 dialogue writers existed, so a `.map` or `.dlg` file is refused there as
 not RON (`SH3004`). This ticket is that part. 2273 (done) wrote
-`MapText::write_back`; its `.dlg` half was split off as 3822, which
-writes `dialogue::write_scene` and `remove_scene`.
+`MapText::write_back`; its `.dlg` half was split off as 3822 (done),
+which wrote `dialogue::write_scene` and `remove_scene`.
 
 A `.map` file is a RON header, a `---` line and a grid; a `.dlg` file is
 scenes, `#` comments and continued lines. Neither is one RON text, so the
