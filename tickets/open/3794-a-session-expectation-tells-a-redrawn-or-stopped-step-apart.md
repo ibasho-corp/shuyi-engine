@@ -46,7 +46,10 @@ None.
   carries it with `run` and `frames`, so a call made before either is
   refused `SH0009`. A failed `step` answers what to expect from now on in
   its error's answer (or its `limits`), so a client can go on without a
-  `scene` first.
+  `scene` first, and the server refreshes the run and frame it keeps from
+  it: today a later refusal (`SH0009`, a wrong `run`) can quote the frame
+  of the last answer that passed, not the frame the failed step stopped on
+  (CodeRabbit on #933 at `ebee9ad`).
 - `mcp::news::moved` and `moved_error` name it; the session tools'
   schemas and `docs/contract.md`'s session section say so.
 
@@ -70,6 +73,8 @@ None.
       answer before it is refused `SH0009`.
 - [ ] A `step` that stops at an unreadable drop after a `debug` step, then
       a call that `expect`s the answer before it, is refused `SH0009`.
+- [ ] After a `step` that stopped part way, a refusal names the frame it
+      stopped on.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
