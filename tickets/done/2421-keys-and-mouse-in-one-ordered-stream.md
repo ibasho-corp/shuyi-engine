@@ -143,6 +143,10 @@ None.
 - ADR-0213 point 5 still says `shuyi-app` gives the keys before the
   pointer, and names this ticket: an accepted ADR isn't edited, and the
   sentence names the ticket that changed it.
+- Past the 1,000 lines planned with the review's fixes and their tests,
+  under 1,500. It would split cleanly at the pointer reader's
+  `begin`/`PointerFrame`/`end` refactor, landed first with its tests,
+  then the replay and the merge.
 
 Book: `site/content/learn/book/actions.md` says a Shift let go just after
 the click, before the next frame, still makes a shift-click.
