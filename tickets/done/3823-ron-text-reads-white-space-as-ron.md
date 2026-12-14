@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3823 — ron_text reads white space as ron does
@@ -80,19 +80,19 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Every character the pinned `ron` reads as white space parses as
+- [x] Every character the pinned `ron` reads as white space parses as
       white space in `ron_text`, between entries and inside a key.
-- [ ] A map entry removed after such a character (U+0085, U+200E,
+- [x] A map entry removed after such a character (U+0085, U+200E,
       U+2028 among them) keeps its `//` comment through
       `MapText::write_back`.
-- [ ] `set_field` on `(foo: true\u{200E}, bar: 1)` replaces `true` and
+- [x] `set_field` on `(foo: true\u{200E}, bar: 1)` replaces `true` and
       keeps the U+200E.
-- [ ] `set_field("(foo: 1)", &[], "foo", "\u{200E}2\u{200E}")` sets
+- [x] `set_field("(foo: 1)", &[], "foo", "\u{200E}2\u{200E}")` sets
       `foo` to `2`, as a value wrapped in spaces does.
-- [ ] U+00A0 stays refused, as `ron` refuses it.
-- [ ] One function decides white space for the parser and the edits.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] U+00A0 stays refused, as `ron` refuses it.
+- [x] One function decides white space for the parser and the edits.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -102,5 +102,42 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- `ron_text::is_ron_space` (`pub(crate)`) is the one rule: `ron`'s
+  `is_whitespace_char` of 0.12.3, with `is_line_space` (it but `\n`) and
+  `trim_ron_space` built on it. It is used by `Parser::trivia`,
+  `Parser::atom` (which now steps by `char`), `key_text`, `one_value`,
+  `apply`'s value trimming, `add_last`'s empty-line test, the removal's
+  rules (`starts_its_line`, the comma's and the line's white space),
+  the pointer's raw-name trim, and `keep_trailing_comment` and
+  `comma_after_comments` in `grid_map/write.rs`. The old
+  `RON_SPACE_PAST_ASCII` list (3821) is gone into it.
+- The old reader missed U+000B too: `u8::is_ascii_whitespace` has no
+  vertical tab.
+- Tests: `ron_space_is_rons` holds the rule to `ron` over every `char`
+  (`["a"<c>, 2]` reads only where `<c>` is white space);
+  `every_white_space_of_ron_is_read_and_kept_by_the_edits` runs each
+  edit (`set_entry`, a key with the character inside, `remove_entry`,
+  `set_field` with a wrapped value, `append_to_list`, `apply` and its
+  undo) for each of the eleven and compares what `ron` reads;
+  `a_value_ends_before_rons_white_space`, `a_no_break_space_stays_refused`
+  and the property `random_ron_white_space_reads_as_ron_reads_it`.
+  2273's `a_moved_features_comment_stays_where_it_was` now keeps the
+  comment after each non-ASCII white space, and after it before the
+  entry on its line.
+- Deviation: none. `only_spaces_in` (`grid_map/write.rs`, `{  }` written
+  `{}`) stays ASCII spaces: it is a choice of the writer's layout, not a
+  reading of white space; `{\u{200E}}` is left as it is, which `ron`
+  reads.
+- Game: searched `gh search code --repo ibasho-corp/visions-of-shuyi
+  ron_text` — its tuning tools (`crates/content/src/battle/tune.rs`,
+  `crates/tools/src/lettering.rs`) use the edits.
+
+Behaviour: shuyi-assets: `ron_text` reads U+000B, U+0085, U+200E, U+200F, U+2028 and U+2029 as white space, as `ron` does: a text with one between entries is read and edited, not refused; an edit's value is trimmed of `ron`'s white space only, so one wrapped in U+00A0 or U+3000 is now refused as `ron` refuses it.
+Guard: `ron_space_is_rons` fails when `is_ron_space` and the pinned `ron` disagree on any `char`, and `every_white_space_of_ron_is_read_and_kept_by_the_edits` runs every edit over every one of them.
+Follow-ups: none
+Skills: none, the skill pack names no white-space rule of `ron_text`: a game sees `ron` and `ron_text` agree, nothing to do differently.
+Book: `assets-and-formats.md` says the tool reads white space as `ron` does; `docs/formats.md` has the rule.
+No break.
+Nick input: none.
+Coordinated: no overlap answered; told 3822, 3795, 3792, 3946, 3791, 3796, 3781 (three delivered, four queued).
+Coordinated: 3822 (#947 and this PR each add a paragraph to `docs/formats.md`, in different sections; the second to land keeps both. The .dlg writer doesn't go through `ron_text`.)
