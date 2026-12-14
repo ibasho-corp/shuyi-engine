@@ -98,8 +98,10 @@ fn lines(body: &str) -> Vec<Line<'_>> {
             i += 1;
             continue;
         }
-        let end = (i..raws.len())
-            .find(|&j| code[j] || raws[j].trim().is_empty())
+        // A list item, heading, quote or table row starts a block of its
+        // own: a span never joins across it.
+        let end = (i + 1..raws.len())
+            .find(|&j| code[j] || raws[j].trim().is_empty() || starts_a_block(raws[j]))
             .unwrap_or(raws.len());
         let paragraph = without_code_spans(&raws[i..end].join("\n"));
         outside.extend(paragraph.split('\n').map(str::to_owned));
@@ -117,6 +119,18 @@ fn lines(body: &str) -> Vec<Line<'_>> {
             outside_code,
         })
         .collect()
+}
+
+/// Whether `raw` starts a Markdown block of its own: a list item (`- `,
+/// `* `, `+ `, `1. `, `1) `), a heading, a quote or a table row.
+fn starts_a_block(raw: &str) -> bool {
+    let text = raw.trim_start();
+    let digits = text.chars().take_while(char::is_ascii_digit).count();
+    text.starts_with(['#', '>', '|'])
+        || ["- ", "* ", "+ "]
+            .iter()
+            .any(|marker| text.starts_with(marker))
+        || (digits > 0 && (text[digits..].starts_with(". ") || text[digits..].starts_with(") ")))
 }
 
 /// Which lines are in a fenced code block, its fences included. A fence

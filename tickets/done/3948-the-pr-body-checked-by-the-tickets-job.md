@@ -215,7 +215,11 @@ a gates block's own prose is checked against its failed rows; "contract
 is version N", "no breaking API changes" and `Breaking: none` are claims;
 an edit's body is read against the PR's head on GitHub; `pr-body.yml`
 reads the current body; Dependabot's PRs are skipped by author, not by
-branch name (so `--pr-branch` went). "Implements ADR-NNNN" stays
+branch name (so `--pr-branch` went). Its second pass: a code span never
+joins two list items, a `--repo` command's body and a `--body-file` an
+earlier command in the call may write are left to CI, and `pr-body.yml`
+checks out the merge ref when it runs and fails when the head moved
+before the body was read. "Implements ADR-NNNN" stays
 background: a PR implements an ADR that usually exists already.
 
 Deviations:

@@ -359,12 +359,15 @@ fn a_bare_mention_fails() {
         "~~~\n@x\n~~~\n",
         "~~~ text\n~~~ example\n@x\n~~~\n",
         "Run `a\n@x b` here.\n",
+        "- one `a\n  @x` b\n",
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
         "`--ops <json | @file.json>`\n",
         "An @ alone, and @-signs.\n",
     ] {
         assert_eq!(check(body, &clean()), Vec::<String>::new(), "{body}");
     }
+    // Each list item is a block of its own: no span joins two of them.
+    assert_eq!(check("- first `\n- @someone `\n", &clean()).len(), 1);
     for body in ["(@types/node)", "see @x.", "`code` @user `code`"] {
         assert_eq!(check(body, &clean()).len(), 1, "{body}");
     }

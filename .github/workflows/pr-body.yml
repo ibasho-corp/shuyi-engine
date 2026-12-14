@@ -34,10 +34,12 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      # The PR's merge ref, whole: HEAD^1 is the base tip the diff is read
-      # against, as in the `tickets` job.
+      # The PR's merge ref as it is when the run starts, not the event's
+      # commit (a push may have come since), whole: HEAD^1 is the base tip
+      # the diff is read against, as in the `tickets` job.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
           persist-credentials: false
           fetch-depth: 0
       - run: rustup show
@@ -52,8 +54,16 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           body="$RUNNER_TEMP/pr-body.md"
-          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$body"; then
+          pr="$RUNNER_TEMP/pr.json"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$pr"; then
             echo "::error title=pr-body::GitHub couldn't be asked for the PR's body: re-run this job"
             exit 1
           fi
+          # The body is read against the head checked out: a push between the
+          # two would pair a body with the wrong commit.
+          if [ "$(jq -r .head.sha "$pr")" != "$(git rev-parse HEAD^2)" ]; then
+            echo "::error title=pr-body::the PR's head moved while this ran: re-run this job"
+            exit 1
+          fi
+          jq -r '.body // ""' "$pr" > "$body"
           cargo xtask pr-body "$body" --base HEAD^1

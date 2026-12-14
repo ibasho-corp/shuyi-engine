@@ -469,6 +469,8 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Found, Option<
     let mut guarded = false;
     let mut located = Vec::new();
     let mut words: Vec<Token> = Vec::new();
+    // The words of the commands before, which may write a body's file.
+    let mut earlier: Vec<String> = Vec::new();
     let mut before = Sep::Then;
     for token in tokens.into_iter().chain([Token::Sep(Sep::Then)]) {
         let Token::Sep(after) = token else {
@@ -476,7 +478,15 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Found, Option<
             continue;
         };
         guarded |= words.first().is_some_and(opens_a_block);
-        if let Some(step) = step(&words) {
+        if let Some(mut step) = step(&words) {
+            // A file an earlier command names may be written before `gh`
+            // reads it (`printf … > b.md; gh pr create -F b.md`): what is
+            // there now isn't what `gh` sends, so it is left to CI.
+            if let Some((Body::File(file), _)) = &step.body
+                && earlier.iter().any(|word| word.ends_with(file.as_str()))
+            {
+                step.body = None;
+            }
             located.push((step, here.clone().filter(|_| !branch_moved)));
         } else {
             match moves(&words, here.as_deref()) {
@@ -494,7 +504,10 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Found, Option<
             Sep::Close => here = outer.pop().flatten(),
             Sep::Then | Sep::Apart => {}
         }
-        words.clear();
+        earlier.extend(words.drain(..).filter_map(|word| match word {
+            Token::Word { text, .. } => Some(text),
+            Token::Sep(_) => None,
+        }));
         before = after;
     }
     located
@@ -639,6 +652,8 @@ fn step(words: &[Token]) -> Option<Found> {
     let mut head: Option<String> = None;
     let mut body: Option<Body> = None;
     let mut silent = false;
+    // `--repo` (`-R`): a PR of another repository, whose facts aren't here.
+    let mut elsewhere = false;
     let mut rest = words[start + 3..].iter();
     while let Some(word) = rest.next() {
         let Token::Word {
@@ -663,6 +678,11 @@ fn step(words: &[Token]) -> Option<Found> {
             flag if flag.starts_with("--body-file=") => {
                 body = value(&flag[12..]).map(Body::File);
             }
+            "--repo" | "-R" => {
+                elsewhere = true;
+                rest.next();
+            }
+            flag if flag.starts_with("--repo=") => elsewhere = true,
             flag if flag.starts_with("--fill") || flag == "-f" => silent = true,
             flag if SWITCHES.contains(&flag) || (flag.starts_with("--") && flag.contains('=')) => {}
             flag if flag.starts_with('-') => {
@@ -672,8 +692,9 @@ fn step(words: &[Token]) -> Option<Found> {
             _ => silent = true,
         }
     }
-    // Stdin's `-` (a heredoc's, a pipe's) can't be read before it runs.
-    let body = body.filter(|body| *body != Body::File("-".to_owned()));
+    // Stdin's `-` (a heredoc's, a pipe's) can't be read before it runs, and
+    // another repository's facts aren't here.
+    let body = body.filter(|body| *body != Body::File("-".to_owned()) && !elsewhere);
     if silent || (title.is_none() && body.is_none()) {
         return None;
     }

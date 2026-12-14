@@ -553,6 +553,25 @@ fn steps_read_the_body_and_its_file() {
         assert_eq!(bodies(command), vec![], "{command}");
         assert_eq!(steps(command), vec![create("x", None)], "{command}");
     }
+    // Another repository's PR: its facts aren't here.
+    for command in [
+        "gh pr edit --repo o/other --body 'x'",
+        "gh pr edit -R o/other -F b.md",
+        "gh pr create --repo=o/other -t 'x' -b 'y'",
+    ] {
+        assert_eq!(bodies(command), vec![], "{command}");
+    }
+    // A file an earlier command may write isn't read before it runs.
+    for command in [
+        "printf '%s\\n' 'ok' > b.md; gh pr create -t 'x' -F b.md",
+        "cp draft.md b.md && gh pr edit -F b.md",
+    ] {
+        assert_eq!(bodies(command), vec![], "{command}");
+    }
+    assert_eq!(
+        bodies("cd D:/w && gh pr edit -F b.md"),
+        vec![edited("b.md")]
+    );
     // Another PR's edit, or `--fill`: silent.
     for command in ["gh pr edit 860 -F b.md", "gh pr create --fill -F b.md"] {
         assert_eq!(bodies(command), vec![], "{command}");
