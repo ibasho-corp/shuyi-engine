@@ -1,6 +1,6 @@
 ---
 name: shuyi-worktrees
-description: Keep the disk and the first build of a game's many git worktrees in check, as coding agents make them (Codex's and Claude Code's worktree folders included). Seed a new worktree's build from the warm main checkout before its first build (`cargo shuyi seed-target --into`), and trim the incremental caches of idle worktrees when the disk runs low, or now and then (`cargo shuyi trim-targets`); set git's hooks once per clone. Use when starting work in a new worktree, setting up a clone, or when the disk is low. Not for removing, pruning or archiving a worktree, which it never does.
+description: Use when starting work in a new git worktree of a game, setting up a clone, or when the disk is low. Covers seeding a new worktree's build (`cargo shuyi seed-target --into`), trimming idle worktrees' build caches (`cargo shuyi trim-targets`) and git's hooks. Not for removing, pruning or archiving a worktree, which it never does.
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
