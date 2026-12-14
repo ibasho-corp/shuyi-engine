@@ -8,12 +8,18 @@
 //! function of the inserts and removes alone, so it is the same on every
 //! run and target.
 
+use alloc::boxed::Box;
+use alloc::string::String;
 use alloc::vec::Vec;
 use core::any::Any;
 use core::cell::{Cell, RefCell};
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 use crate::change::clamp;
 use crate::entity::Entity;
+use crate::value::{Value, ValueError, to_value};
 
 /// No dense place: the entity holds no such component.
 const NONE: u32 = u32::MAX;
@@ -21,7 +27,7 @@ const NONE: u32 = u32::MAX;
 /// When a component was inserted, and last written. `changed` is a `Cell`
 /// so a query writing the value through `&World` can stamp it while the
 /// values are borrowed.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Ticks {
     pub(crate) added: u32,
     pub(crate) changed: Cell<u32>,
@@ -29,7 +35,7 @@ pub(crate) struct Ticks {
 
 /// One component type's values, by entity.
 #[doc(hidden)]
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Column<T> {
     sparse: Vec<u32>,
     dense: Vec<Entity>,
@@ -85,16 +91,23 @@ impl<T: 'static> Column<T> {
             self.ticks[place].changed.set(tick);
             return;
         }
+        let ticks = Ticks {
+            added: tick,
+            changed: Cell::new(tick),
+        };
+        self.push(entity, value, ticks);
+    }
+
+    /// Puts `entity`'s value last in the dense order, with its ticks, as a
+    /// load does: `entity` holds none yet.
+    fn push(&mut self, entity: Entity, value: T, ticks: Ticks) {
         let index = entity.index() as usize;
         if self.sparse.len() <= index {
             self.sparse.resize(index + 1, NONE);
         }
         self.sparse[index] = u32::try_from(self.dense.len()).unwrap_or(NONE);
         self.dense.push(entity);
-        self.ticks.push(Ticks {
-            added: tick,
-            changed: Cell::new(tick),
-        });
+        self.ticks.push(ticks);
         self.data.get_mut().push(value);
     }
 
@@ -112,21 +125,76 @@ impl<T: 'static> Column<T> {
     }
 }
 
+/// One place of a column's dense order: its entity and its ticks, `added`
+/// then `changed`.
+pub(crate) type Place = (Entity, u32, u32);
+
 /// A column of any type, as the world holds it.
 pub(crate) trait AnyColumn {
     /// Drops `entity`'s value, if it holds one (a despawn).
     fn drop_value(&mut self, entity: Entity);
     /// Clamps every tick older than the oldest age to it.
     fn clamp_ticks(&mut self, now: u32);
+    /// The dense order, with each value's ticks.
+    fn order(&self) -> Vec<Place>;
+    /// `entity`'s value's serde form, if it holds one.
+    ///
+    /// # Panics
+    ///
+    /// When a query of `&mut T` holds the column.
+    fn save(&self, entity: Entity) -> Option<Result<Value, ValueError>>;
+    /// An empty column of the same type, to load into.
+    fn empty(&self) -> Box<dyn AnyColumn>;
+    /// Reads `text` as the type's RON and puts it last in the dense order
+    /// for `place`'s entity, which holds none yet; what is wrong if it
+    /// doesn't read.
+    fn load(&mut self, place: Place, text: &str) -> Result<(), String>;
+    /// A copy of the column.
+    ///
+    /// # Panics
+    ///
+    /// When a query of `&mut T` holds the column.
+    fn clone_box(&self) -> Box<dyn AnyColumn>;
     /// The column, to downcast.
     fn as_any(&self) -> &dyn Any;
     /// The column, to downcast and change.
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
 
-impl<T: 'static> AnyColumn for Column<T> {
+impl<T: Serialize + DeserializeOwned + Clone + 'static> AnyColumn for Column<T> {
     fn drop_value(&mut self, entity: Entity) {
         self.take(entity);
+    }
+
+    fn order(&self) -> Vec<Place> {
+        self.dense
+            .iter()
+            .zip(&self.ticks)
+            .map(|(&entity, ticks)| (entity, ticks.added, ticks.changed.get()))
+            .collect()
+    }
+
+    fn save(&self, entity: Entity) -> Option<Result<Value, ValueError>> {
+        let place = self.place(entity)?;
+        Some(to_value(&self.data.borrow()[place]))
+    }
+
+    fn empty(&self) -> Box<dyn AnyColumn> {
+        Box::new(Self::default())
+    }
+
+    fn load(&mut self, (entity, added, changed): Place, text: &str) -> Result<(), String> {
+        let value = shuyi_assets::parse_ron::<T>("", text).map_err(|e| e.message)?;
+        let ticks = Ticks {
+            added,
+            changed: Cell::new(changed),
+        };
+        self.push(entity, value, ticks);
+        Ok(())
+    }
+
+    fn clone_box(&self) -> Box<dyn AnyColumn> {
+        Box::new(self.clone())
     }
 
     fn clamp_ticks(&mut self, now: u32) {

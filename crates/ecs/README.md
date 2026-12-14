@@ -31,10 +31,8 @@ passes CI.
   it.** Queries borrow whole columns, so the schedule refuses such a
   system when it is built, even when the queries' filters keep them
   apart: split it in two.
-- **Saving, hashing and cloning a world, and running a schedule in a
-  stage.** Those come with 2179 (the dump, the load, the hash and
-  `World: Clone`) and 2108 (a stage's ECS, the parallel schedule and the
-  example).
+- **Running a schedule in a stage.** That comes with 2108 (a stage's
+  ECS, the parallel schedule and the example).
 
 ## What it costs
 
@@ -42,8 +40,10 @@ passes CI.
   design added 17,715 bytes to a small game's web build;
   `docs/research/ecs.md`). This crate's own measure comes with its
   example (2108).
-- **Dependencies:** `serde` alone (MIT OR Apache-2.0), which every game
-  has already. It builds without `std`, for the Playdate too.
+- **Dependencies:** `serde` alone outside the engine (MIT OR
+  Apache-2.0), which every game has already, and the engine's
+  `shuyi-core` and `shuyi-assets`, which every game has too. It builds
+  without `std`, for the Playdate too.
 
 ## How to start
 
@@ -68,6 +68,69 @@ world.spawn((Pos(0), Vel(2)));
 let mut schedule = Schedule::builder().add("step", step).build()?;
 schedule.run(&mut world);
 ```
+
+## The world's state
+
+A world's whole state is one RON text, `world.dump()?`, its lines ended
+by `\n` on every system. `world.load(&text)?` reads it back into a world
+with the same types registered under the same names; `world.hash()?` is
+`shuyi_core::state_hash` of the same form, so every registered component
+and resource is in it with no opt-in; and `world.clone()` copies each
+value through its type, for a search or a check on a copy.
+
+```ron
+(
+    slots: [
+        (generation: 0, live: true),
+        (generation: 1, live: false),
+        (generation: 0, live: true),
+    ],
+    free: [
+        1,
+    ],
+    tick: 4,
+    last_runs: {
+        "watch": 1,
+    },
+    resources: {
+        "arrivals": (2),
+    },
+    entities: {
+        0: {"pos": (x: 1, y: 2), "vel": (3)},
+        2: {"pos": (x: 0, y: 0)},
+    },
+    columns: {
+        "pos": [(id: 0, added: 0, changed: 3), (id: 2, added: 4, changed: 4)],
+        "vel": [(id: 0, added: 0, changed: 0)],
+    },
+)
+```
+
+- `slots` and `free` are the allocator: each slot's generation and
+  whether an entity holds it, in index order, and the free stack, the
+  next to reuse last. A dead slot off the free stack is retired, at the
+  last generation.
+- `tick` and `last_runs` are the change tick and each system's last run
+  by its name, so a write a reader hasn't seen yet is still `Changed`
+  to it after a load.
+- `resources` holds each resource that holds a value, by its name.
+- `entities` holds each live entity by id (the `u64` an `Entity` saves
+  as: the generation high, the index low), in index order, with its
+  parts by name. A part's value sits under its name, written through its
+  own serde derive: `/entities/0/pos/x` as a JSON Pointer.
+- `columns` holds each component's dense order with each value's
+  `added` and `changed` ticks, so a loaded world visits, spawns and
+  hashes as the saved one would.
+
+Names are written in name order, so the order types are registered in
+changes no dump and no hash. A world is dumped between a schedule's
+runs: inside its commands, while a deferred spawn waits, `dump` and
+`hash` are an error.
+
+`load` checks the allocator, that each part is on a live entity and that
+each column's order lists exactly the entities with that part; it refuses
+a broken dump, or a name no type is registered under, with a `LoadError`
+naming where (a JSON Pointer), and leaves the world as it was.
 
 ## Beside the arena
 

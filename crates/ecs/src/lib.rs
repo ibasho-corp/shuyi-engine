@@ -59,9 +59,14 @@
 //! # Ok::<(), shuyi_ecs::ScheduleError>(())
 //! ```
 //!
-//! The world's text dump, its load and its hash, `World: Clone`, a
-//! schedule run in a stage and the parallel schedule are to come
-//! (`crates/ecs/README.md`).
+//! - **The state** is one RON text, [`World::dump`]: the allocator, the
+//!   change ticks, the resources and the entities with their parts by
+//!   name. [`World::load`] reads it back, checked; [`World::hash`] hashes
+//!   it, every registered component and resource with no opt-in; and a
+//!   `World` clones, each value through its type.
+//!
+//! A schedule run in a stage and the parallel schedule are to come (2108,
+//! `crates/ecs/README.md`).
 #![cfg_attr(docsrs, feature(doc_cfg))]
 #![cfg_attr(not(feature = "std"), no_std)]
 #![forbid(unsafe_code)]
@@ -74,11 +79,13 @@ mod access;
 mod change;
 mod column;
 mod command;
+mod dump;
 mod entity;
 mod query;
 mod resource;
 mod schedule;
 mod system;
+mod value;
 mod world;
 
 #[cfg(test)]
@@ -86,6 +93,7 @@ mod tests;
 
 pub use change::{Added, Changed, Mut};
 pub use command::Commands;
+pub use dump::{DumpError, LoadError};
 pub use entity::Entity;
 pub use query::{Fetch, Filter, Has, Query, With, Without};
 pub use resource::{Res, ResMut};

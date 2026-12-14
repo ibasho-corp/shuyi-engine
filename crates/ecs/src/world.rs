@@ -20,12 +20,12 @@ use crate::change::{CHECK_EVERY, Mut, SystemTicks, clamp};
 use crate::column::{AnyColumn, Column};
 use crate::entity::{Entities, Entity};
 use crate::query::{Fetch, Filter, Query};
-use crate::resource::{Res, ResMut, Resource};
+use crate::resource::{Res, ResMut, Resource, Slot};
 
 /// A registered component type: its name and its column.
-struct Registered {
-    name: &'static str,
-    column: Box<dyn AnyColumn>,
+pub(crate) struct Registered {
+    pub(crate) name: &'static str,
+    pub(crate) column: Box<dyn AnyColumn>,
 }
 
 /// Entities, their components, and the resources: the state of a stage
@@ -50,14 +50,47 @@ struct Registered {
 /// ```
 pub struct World {
     pub(crate) entities: Entities,
-    columns: Vec<Registered>,
+    pub(crate) columns: Vec<Registered>,
     by_type: BTreeMap<TypeId, usize>,
-    resources: Vec<Resource>,
+    pub(crate) resources: Vec<Resource>,
     resources_by_type: BTreeMap<TypeId, usize>,
     /// The change tick now: what a write outside a system is stamped with.
-    tick: u32,
+    pub(crate) tick: u32,
     /// Each system's last run, by the system's name.
-    last_runs: BTreeMap<String, u32>,
+    pub(crate) last_runs: BTreeMap<String, u32>,
+}
+
+impl Clone for World {
+    /// A copy of the world, each value cloned through its type: it dumps
+    /// as the world does, and changing one leaves the other as it was.
+    /// A value whose `Clone` shares its state (an `Rc<RefCell<_>>`) shares
+    /// it between the copies too; no component or resource holds such
+    /// state (ADR-0189 §3). A clone taken inside a schedule's commands,
+    /// while a deferred spawn waits, keeps that slot held with no command
+    /// to fill it, so it is never dumped: clone between a schedule's runs.
+    ///
+    /// # Panics
+    ///
+    /// When a query of `&mut T` or a [`ResMut`] is held.
+    fn clone(&self) -> Self {
+        let columns = self.columns.iter().map(|registered| Registered {
+            name: registered.name,
+            column: registered.column.clone_box(),
+        });
+        let resources = self.resources.iter().map(|resource| Resource {
+            name: resource.name,
+            slot: resource.slot.clone_box(),
+        });
+        Self {
+            entities: self.entities.clone(),
+            columns: columns.collect(),
+            by_type: self.by_type.clone(),
+            resources: resources.collect(),
+            resources_by_type: self.resources_by_type.clone(),
+            tick: self.tick,
+            last_runs: self.last_runs.clone(),
+        }
+    }
 }
 
 impl Default for World {
@@ -175,7 +208,10 @@ impl World {
         );
         self.resources_by_type
             .insert(TypeId::of::<T>(), self.resources.len());
-        self.resources.push(Resource { name, value: None });
+        self.resources.push(Resource {
+            name,
+            slot: Box::new(Slot::<T>(None)),
+        });
         self
     }
 
@@ -322,8 +358,7 @@ impl World {
     ///
     /// When `T` isn't registered as a resource.
     pub fn insert_resource<T: 'static>(&mut self, value: T) {
-        let place = self.resource_place::<T>();
-        self.resources[place].value = Some(Box::new(RefCell::new(value)));
+        *self.slot_mut::<T>() = Some(RefCell::new(value));
     }
 
     /// Takes resource `T` out, if it holds a value.
@@ -332,12 +367,15 @@ impl World {
     ///
     /// When `T` isn't registered as a resource.
     pub fn remove_resource<T: 'static>(&mut self) -> Option<T> {
+        self.slot_mut::<T>().take().map(RefCell::into_inner)
+    }
+
+    /// Resource `T`'s slot, to change.
+    fn slot_mut<T: 'static>(&mut self) -> &mut Option<RefCell<T>> {
         let place = self.resource_place::<T>();
-        let value = self.resources[place].value.take()?;
-        value
-            .downcast::<RefCell<T>>()
-            .ok()
-            .map(|cell| cell.into_inner())
+        let slot = self.resources[place].slot.as_any_mut();
+        let slot: &mut Slot<T> = slot.downcast_mut().unwrap_or_else(|| unreachable!());
+        &mut slot.0
     }
 
     fn resource_place<T: 'static>(&self) -> usize {
