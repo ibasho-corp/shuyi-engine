@@ -27,6 +27,10 @@ so discipline here is the whole quality system.
    git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
    ```
 
+   In a shallow clone (`git rev-parse --is-shallow-repository` says
+   `true`), `git fetch --unshallow` first: the shallow boundary would
+   pass for the page's commit and hide what came after it.
+
    Then run `cargo xtask adrs-for <path>...` on the files and folders
    the ticket's steps edit, and read each ADR it lists with the ADRs
    that change it (ticket 3516): an ADR's `Governs:` line says where its

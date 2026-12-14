@@ -104,6 +104,9 @@ Rules:
      ```bash
      git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
      ```
+
+     In a shallow clone, `git fetch --unshallow` first, or the shallow
+     boundary passes for the page's commit.
    - Leave `docs/standing-rules.md` alone: the adr-index bot writes it on
      `main` after the merge, and `check-docs` fails a PR that edits it.
 2. In the ticket's `## Open questions`, each answered line becomes
