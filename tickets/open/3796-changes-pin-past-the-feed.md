@@ -130,9 +130,12 @@ none. No earlier ticket touched this (`tickets/done` searched for
     argument that couldn't be placed (the lock's pin, `--from` or
     `--to`), and F and N with their dates. It says that commit is in
     neither, so it may be newer than the feed or older than its start.
-    The help says to rerun with network, or to give that same argument
-    a commit the feed lists: `--from` for the pin or `--from`, `--to`
-    for `--to`. Never list entries when the direction isn't known.
+    The help says to rerun with network, with `GITHUB_TOKEN` set if
+    GitHub answered with a rate limit. It never suggests putting a
+    commit of the feed in that argument's place: a `--from` from the
+    feed would ask for a different range, not the changes since the
+    game's pin, and could list nothing while the feed holds changes the
+    game lacks. Never list entries when the direction isn't known.
 - **Authentication, optional.** `Curl` sends `Authorization: Bearer
   $GITHUB_TOKEN` to `https://api.github.com/` only, and only when the
   variable is set. Pass the header on stdin (`-H @-`), never in the
