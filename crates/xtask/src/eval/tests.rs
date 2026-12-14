@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::grade::{self, Checks, Lines, Over, left_out, numstat, web_dist, web_folder_holds};
 use super::reference::{self, done_waits, places_engine_crate, refuse_overlay};
+use super::run_line::{self, Kind as Problem, kinds};
 use super::task::{After, GATES, Input, Kind, Reference, Task, input_args};
 use crate::script::{self, Expect, Ran, Runner, Step};
 
@@ -226,6 +227,69 @@ fn numstat_counts_lines_files_and_binaries_and_leaves_out_builds_and_locks() {
     assert!(!left_out("crates/target.rs", None));
     assert!(left_out("site/dist/web/a", Some("site/dist/web/")));
     assert_eq!(numstat("", everything, "game", None), Lines::default());
+}
+
+#[test]
+fn the_run_line_names_the_tasks_minutes_and_follows_its_prompt_verbatim() {
+    let task = Task {
+        time_box_minutes: 45,
+        ..task()
+    };
+    let line = run_line::line(&task);
+    assert!(line.starts_with("You have about 45 minutes."), "{line}");
+    assert!(!line.contains("{minutes}"), "{line}");
+    assert!(line.contains(run_line::PROBLEMS), "{line}");
+    for kind in Problem::ALL {
+        assert!(line.contains(&format!("`{kind}`")), "{kind} not in {line}");
+    }
+    let first = run_line::first_message(&task);
+    assert_eq!(first, format!("Make me a game.\n{line}"));
+}
+
+#[test]
+fn a_reports_first_line_names_its_kinds_each_once_and_an_unknown_one_is_other() {
+    assert_eq!(
+        kinds("network, tool\nthe MCP server didn't connect"),
+        [Problem::Network, Problem::Tool]
+    );
+    assert_eq!(
+        kinds("\n# `Tool`, network,tool\n"),
+        [Problem::Network, Problem::Tool]
+    );
+    assert_eq!(kinds("docs, weather"), [Problem::Docs, Problem::Other]);
+    assert_eq!(kinds(""), []);
+    assert_eq!(kinds("  \n , \n"), []);
+}
+
+#[test]
+fn the_agents_report_is_not_the_game_and_counts_no_lines() {
+    let path = run_line::PROBLEMS;
+    assert!(left_out(path, None));
+    assert!(!left_out(&format!("crates/{path}"), None));
+    let base = temp("problems-base");
+    let game = temp("problems-game");
+    fs::write(base.join("README.md"), "a\n").unwrap();
+    fs::write(game.join("README.md"), "a\nb\n").unwrap();
+    let task = Task {
+        checks: vec![],
+        ..task()
+    };
+    let scratch = temp("problems-scratch");
+    let lines = |game: &Path| {
+        let base = grade::Base::whole(&base);
+        let system = script::System::default();
+        let graded = grade::grade(&task, game, Checks::All, Some(base), "x", &scratch, &system);
+        let r = graded.result;
+        (
+            r["lines_added"].clone(),
+            r["lines_removed"].clone(),
+            r["files_changed"].clone(),
+        )
+    };
+    let without = lines(&game);
+    assert_eq!(without, (json!(1), json!(0), json!(1)));
+    fs::write(game.join(path), "network, tool\nno network\n").unwrap();
+    assert_eq!(lines(&game), without);
 }
 
 #[test]

@@ -116,17 +116,30 @@ repository, that is the first **break**: log it, file it (§6) and stop.
 
 Its `cwd` is the game's folder. Its only MCP server is `shuyi mcp`, from
 the CLI of §2, given in a file **outside** the game's folder. Its first
-message is exactly the task's `prompt` from `evals/tasks/box-pushing.ron`,
-a newline, and this line, and nothing else:
+message is exactly what `cargo xtask eval-prompt
+evals/tasks/box-pushing.ron` prints (run in this repository's checkout at
+`<commit>`), a newline, and this line, and nothing else:
 
 ```text
 Shuyi Engine's docs for agents: https://shuyi.dev/llms.txt
 ```
 
-Claude Code (PowerShell; `$prompt` holds the two lines; `$shuyi` is the
+`eval-prompt` prints the task's `prompt` verbatim, then the **run line**
+(`crates/xtask/src/eval/run_line.rs`, ticket 3951), harness text the same
+in every run: the time it has (the task's `time_box_minutes`), that no one
+will answer its questions, and that what in the environment blocks it (an
+install, the network, a tool) goes in `PROBLEMS.md` in its folder, the
+first line naming the kinds (`install`, `network`, `tool`, `credential`,
+`docs`, `other`). The task's words stay untouched; the run line is what an
+unattended run owes the agent: the limits it is held to, and a way to say
+the run, not it, is broken.
+
+Claude Code (PowerShell; `$prompt` holds the message; `$shuyi` is the
 program §2 installed and checked):
 
 ```powershell
+$prompt = ((cargo xtask eval-prompt evals/tasks/box-pushing.ron) -join "`n") +
+    "`nShuyi Engine's docs for agents: https://shuyi.dev/llms.txt"
 & $shuyi --version   # the candidate's version
 # The session finds the same program first, as a person who ran the
 # installer's PATH line would.
@@ -154,11 +167,27 @@ Pop-Location
   message, the `shuyi` server in a `CODEX_HOME` of the run's own (never
   the user's `~/.codex/config.toml`).
 - Run it in the background: it may take its full hour (the task's
-  `time_box_minutes`). Stop it at twice that, and log the stop.
+  `time_box_minutes`, which the run line tells it). Stop it at twice
+  that, and log the stop.
 
 **Never help it.** No message after the first. A question it asks, or a
 point where it stops to wait for an answer, is a miss; the run ends
-there. Don't fix its folder between its turns.
+there (the run line told it no one answers). Don't fix its folder between
+its turns.
+
+**Its report is not the game.** Once it has stopped, before §5's grade,
+move its report out of the game's folder, beside the transcript:
+
+```powershell
+if (Test-Path "$run\box-pusher\PROBLEMS.md") {
+    Move-Item "$run\box-pusher\PROBLEMS.md" "$run\PROBLEMS.md"
+    cargo xtask eval-problems "$run\PROBLEMS.md"   # its kinds, for §4
+}
+```
+
+`eval-grade` leaves a `PROBLEMS.md` out of the lines anyway; moving it
+keeps the game the agent's work alone, and the report with the run's
+other raw output.
 
 ## 4. The log
 
@@ -179,6 +208,16 @@ each `tool_use` and its `tool_result`, each assistant text). Write
   code (cargo's git checkout, `~/.cargo/git`, `~/.cargo/registry`)
   because the docs didn't say;
 - **Questions**: any it asked;
+- **Reported by the agent**: what the agent itself said was broken, from
+  its `PROBLEMS.md` (the kinds `eval-problems` printed, then each problem)
+  and its last message, with the transcript's lines. Your summary,
+  reviewed: the problem in your words, never a secret, a token or a
+  file's contents it may have quoted. Kept apart from the docs misses:
+  a problem of the environment (the network, an install that failed on
+  this machine) is not a miss of the docs, and a stop it reported is
+  judged by it before the transcript is read for a docs cause. A problem
+  it reported that the engine or its docs caused is a miss too, in
+  **Misses**;
 - its **wall-clock minutes**, and the **lines** it wrote: `eval-grade`'s
   `lines` added and removed over the base;
 - **Misses**: one row each, with its kind (*break* or *friction*, §6)
@@ -190,8 +229,9 @@ Count, from the transcript's `tool_use` items: the MCP calls
 (`.cargo/git`). Then run `cargo shuyi docs <what it looked for>` for a
 few of the source reads, to judge whether the docs had the answer.
 
-Keep the transcript out of the repository (it may hold the machine's
-paths); quote the lines a miss needs.
+Keep the transcript and the raw `PROBLEMS.md` out of the repository (they
+may hold the machine's paths); quote the lines a miss needs, and commit
+only your reviewed excerpts.
 
 ## 5. The grade
 

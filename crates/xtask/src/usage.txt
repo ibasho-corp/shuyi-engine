@@ -396,6 +396,18 @@ cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]
     eval-result.json). Exits 0 when every check passed, 1 when one failed,
     2 when it couldn't grade.
 
+== eval-prompt | you
+cargo xtask eval-prompt <task.ron>
+    Print what an unattended agent is sent first: the task's prompt,
+    verbatim, then the run line (its time box, that no one answers, and
+    PROBLEMS.md for what blocked it). The release smoke test sends it.
+
+== eval-problems | you
+cargo xtask eval-problems <report>
+    Print the kinds an agent's PROBLEMS.md names on its first line
+    (install, network, tool, credential, docs, other), comma-separated,
+    each once, or `none`. A word the list lacks counts as other.
+
 == eval-reference | ci
 cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>]
     [--template-only | --with-template [--template-out <dir>]]

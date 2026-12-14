@@ -18,6 +18,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::run_line;
 use super::task::{After, Planned, Task};
 use crate::script::{self, Runner, Step, Verdict};
 
@@ -524,7 +525,9 @@ fn relative<'a>(path: &'a str, root: &str) -> &'a str {
 }
 
 /// Whether the game's file `path` is left out of its lines: under
-/// [`LEFT_OUT`] or the web build's folder `dist`, or a `Cargo.lock`.
+/// [`LEFT_OUT`] or the web build's folder `dist`, a `Cargo.lock`, or the
+/// agent's report of what blocked it ([`run_line::PROBLEMS`], which is not
+/// the game).
 pub fn left_out(path: &str, dist: Option<&str>) -> bool {
     let under = |folder: &str| {
         let folder = folder.trim_end_matches('/');
@@ -535,4 +538,5 @@ pub fn left_out(path: &str, dist: Option<&str>) -> bool {
         || dist.is_some_and(under)
         || path == "Cargo.lock"
         || path.ends_with("/Cargo.lock")
+        || path == run_line::PROBLEMS
 }

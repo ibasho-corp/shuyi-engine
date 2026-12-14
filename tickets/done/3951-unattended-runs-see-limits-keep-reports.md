@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3951 — Unattended runs see their limits and keep their reports
@@ -54,7 +54,7 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   environment blocks you (an install, the network, a tool failing),
   write `PROBLEMS.md` in this folder, its first line the kinds that
   apply, comma-separated, from `install`, `network`, `tool`,
-  `credential`, `docs` and `other` (e.g. `network, tool`), then what
+  `credential`, `docs` and `other` (for example `network, tool`), then what
   and how for each, then go on if you can. Name what is broken, never a secret or a
   file's contents." 2525 adds its spend cap to the line.
 - The report is not the game: `eval-grade`'s line count
@@ -101,18 +101,18 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
 
 ## Acceptance criteria
 
-- [ ] The smoke test's first message carries the run line, and its log
+- [x] The smoke test's first message carries the run line, and its log
       template has *Reported by the agent*.
-- [ ] 2525's plan sends the line, keeps the reported kinds and
+- [x] 2525's plan sends the line, keeps the reported kinds and
       `stopped_before_result` in `eval-run.json`, and takes every
       agent-written report out of the project before its upload.
-- [ ] 2525's upload takes only a record whose key search finished.
-- [ ] `eval-grade`'s line count leaves out `PROBLEMS.md`, and a
+- [x] 2525's upload takes only a record whose key search finished.
+- [x] `eval-grade`'s line count leaves out `PROBLEMS.md`, and a
       report naming two kinds records both.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -121,3 +121,48 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   `PROBLEMS.md`; a first line `network, tool` parses to both kinds.
 
 ## Completion notes
+
+- `crates/xtask/src/eval/run_line.rs`: the run line (`LINE`, with
+  `{minutes}` filled from the task by `line`), `first_message` (the
+  prompt verbatim, a newline, the line), `PROBLEMS`, and `kinds`, which
+  reads a report's first line into the fixed kinds, each once; a word
+  the list lacks counts as `other`, so a report is never lost.
+- `eval-grade`'s `left_out` drops a root `PROBLEMS.md`; a test counts the
+  same lines with and without one, through real `git diff`.
+- Two commands: `cargo xtask eval-prompt <task.ron>` prints the first
+  message, which the smoke test sends, and `cargo xtask eval-problems
+  <report>` prints a report's kinds, which its log records.
+- `release-smoke-test`: §3 builds the first message with `eval-prompt`,
+  says what the run line is and why, and moves `PROBLEMS.md` out of the
+  game before grading; §4 has *Reported by the agent*, kept apart from
+  the docs misses, and commits only reviewed excerpts.
+- 2525's plan: step 4 sends the line and its spend cap; step 6 moves the
+  agent's reports out before grading; step 7 records `problems` and
+  `stopped_before_result`; step 8 deletes the reports with the
+  transcript and writes a `finalized` marker after the key search; the
+  upload takes only finalized run folders. Its criteria and tests match.
+- `evals/README.md`: *The run line*, what it says and why.
+
+Deviations:
+- The line says "for example" where the ticket said "e.g.": the engine
+  lint reads lone letters in a Rust string as keys.
+- The ticket asked for a `const`; a `const` can't hold the minutes, so it
+  holds `{minutes}` and `line` fills it in. The test checks it names
+  the task's minutes and leaves no `{minutes}`.
+- `eval-problems` is new: `kinds` needed a caller outside the tests, and
+  the smoke log needs the kinds the same way 2525 reads them.
+- "Any other report the agent wrote" (2525) is settled as any Markdown
+  file at the project's root that the base lacks, besides `PROBLEMS.md`.
+
+Book: none, `xtask` ships nothing to games and the book doesn't
+document the eval.
+Skills: none, no schema, template, format or problem code changed;
+the release-smoke-test skill is the repository's (`.claude/skills/`),
+not the shipped pack.
+Guides: none, no direction, module or move of a game.
+Coordinated: 3513 (both add commands to crates/xtask/src/main.rs and usage.txt, additive; whoever lands second keeps both)
+Coordinated: 3948 (both add commands to crates/xtask/src/main.rs and usage.txt, additive; whoever lands second keeps both)
+Coordinated: 3945 (asked how 3951 words "report what is broken"; it is the eval agent's run line, not AGENTS.md's rule, and the two need not match)
+Coordinated: 3949 (it changes only the `model:` line of 2525, this PR other lines; apart hunks)
+Coordinated: 3917 (both add to crates/xtask/src/main.rs, apart and additive; whoever lands second keeps both)
+Follow-ups: none
