@@ -113,6 +113,8 @@ impl Session for FakeSession {
                 }
                 Step::Act(_) => 2,
                 Step::Wait(seconds) => wait_frames(*seconds),
+                // Drawn again, as the Harness does: no frame passes.
+                Step::Debug(_) => 0,
                 // A step a later engine adds: a frame.
                 _ => 1,
             };

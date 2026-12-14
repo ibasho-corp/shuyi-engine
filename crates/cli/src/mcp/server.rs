@@ -78,12 +78,13 @@ const INSTRUCTIONS: &str = "Shuyi Engine's tool contract on a game. Each operati
     the tools that run the game take `project`, the game's folder. To play a game and look at \
     it: `start` (with `project`), then `step`, `scene`, `frame_png` and `events` (`perf` for \
     the frames' times), `reset` to start over, `stop` at the end; call `start` again after changing the game's code. \
-    Step with `answer: \"new\"` and `expect` (the last answer's `run` and `frames`): each answer \
+    Step with `answer: \"new\"` and `expect` (the last answer's `run`, `frames` and `unframed`): each answer \
     then carries only what is new since the last, and a step on a game that moved is refused; \
     `new_problems` counts the log's new warnings and errors. `start` \
     with `link` attaches the session to a debug build running in its window instead. A failed \
     answer is an error result with a `code` (`SH0001`): branch on it, and `explain` says what \
-    it means. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
+    it means; a failed `step` with a `result` stopped part way and answers what played: take \
+    it as the last answer (its news, its `expect`), or read `scene` with `answer: \"all\"`. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
     `play a sound`, `Sprite`): it searches the engine's Learn pages, skills, examples and \
     problem codes at the game's engine revision. Each tool's `annotations` say whether it \
     only reads; its output schema keeps no field's description, which `shuyi schema \
@@ -216,6 +217,9 @@ pub struct Server<'a> {
     run: u32,
     /// The frames the session's last answer said it had run.
     frames: Option<u32>,
+    /// The changes no frame counts the session's last answer said it had
+    /// (`unframed`), if it said.
+    unframed: Option<u32>,
     /// The tasks of the process, and the calls that wait on their hosts or
     /// on another server.
     tasks: Tasks<Work<'a>>,
@@ -487,6 +491,16 @@ fn project_root(folder: &Path) -> PathBuf {
     Project::find(folder).map_or_else(|_| folder.to_path_buf(), |project| project.root)
 }
 
+impl Drop for Server<'_> {
+    /// Ends its hosts (as its fields drop), and every host in this process
+    /// still ending aside, with what it started, waiting until they have:
+    /// a caller that drops its server and exits leaves none running.
+    fn drop(&mut self) {
+        self.game = None;
+        super::child::finish_aside();
+    }
+}
+
 impl<'a> Server<'a> {
     /// A server in the working folder `cwd`, starting hosts with
     /// `launch`. It answers every call itself until given
@@ -515,6 +529,7 @@ impl<'a> Server<'a> {
             restarted: false,
             run: 0,
             frames: None,
+            unframed: None,
             tasks: Tasks::default(),
             outbox: Vec::new(),
             now: SystemTime::now,
@@ -1772,12 +1787,18 @@ impl<'a> Server<'a> {
     }
 
     /// `answer`'s result (a session answer's) with the session's `run`,
-    /// its frames kept as the session's last.
+    /// its frames and `unframed` kept as the session's last: a `step` that
+    /// stopped part way answers them too.
     fn stamp(&mut self, answer: &mut Value) {
         if let Some(result) = answer["result"].as_object_mut() {
             result.insert("run".to_owned(), json!(self.run));
             if let Some(frames) = result.get("frames").and_then(Value::as_u64) {
+                let count = |name: &str| {
+                    let count = result.get(name).and_then(Value::as_u64);
+                    count.and_then(|n| u32::try_from(n).ok())
+                };
                 self.frames = u32::try_from(frames).ok();
+                self.unframed = count("unframed");
             }
         }
     }
@@ -1809,10 +1830,28 @@ impl<'a> Server<'a> {
         if !matches!(op, Op::Step | Op::FramePng) {
             return None;
         }
-        let expect: Expect = serde_json::from_value(arguments.get("expect")?.clone()).ok()?;
-        let run = expect.run?;
-        (run != self.run).then(|| {
-            let error = super::news::moved_error(&expect, Some(self.run), self.frames);
+        // `run` read on its own: an `expect` with a field this server
+        // doesn't know is still checked here, before `without_run` drops it.
+        let run = arguments
+            .pointer("/expect/run")
+            .filter(|run| !run.is_null())?;
+        let Some(run) = run.as_u64() else {
+            let error = format!("expect.run: a run, as an answer gave it, not {run}");
+            return Some(failed(op, codes::WRONG_ARGUMENTS, error));
+        };
+        let expect: Expect =
+            serde_json::from_value(arguments["expect"].clone()).unwrap_or_default();
+        let expect = Expect {
+            run: u32::try_from(run).ok(),
+            ..expect
+        };
+        (u64::from(self.run) != run).then(|| {
+            let now = super::news::OnNow {
+                run: Some(self.run),
+                frames: self.frames,
+                unframed: self.unframed,
+            };
+            let error = super::news::moved_error(&expect, now);
             failed(op, codes::SESSION_MOVED, error)
         })
     }

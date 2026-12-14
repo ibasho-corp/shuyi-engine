@@ -1,6 +1,6 @@
 ---
 id: "3448"
-title: "A light shuyi-process crate: the ticket lint and next-id, set up per repository, run by the engine's xtask and by a game's"
+title: "A light shuyi-process crate: the ticket lint, set up per repository, run by the engine's xtask and by a game's"
 type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: decision
 completed:
 ---
 
-# 3448 — A light `shuyi-process` crate: the ticket lint and next-id, set up per repository
+# 3448 — A light `shuyi-process` crate: the ticket lint, set up per repository
 
 ## Context
 
@@ -52,6 +52,34 @@ command for every game" **Out**, as an engine step that needs Nick's OK.
 That is this ticket's Nick input. The precedent is 3403, which shipped
 `trim-targets` and `seed-target` to games through `shuyi-cli`.
 
+**Ids are reserved in one place, and it is not this crate** (the retro
+of PRs #838–#941, 2026-12-14). Three programs now pick and reserve
+ticket numbers, each its own way:
+- the engine's `cargo xtask next-id` (`crates/xtask/src/ids.rs`, 1,342
+  lines; reservations as refs `refs/shuyi/ids/<kind>/<n>` on `origin`,
+  tickets 2052 and 3564);
+- Shuyi Crew's `shuyi-crew id new|reserve|check` (crew#0034, done;
+  `crates/shuyi-crew/src/ids.rs` in `ibasho-corp/shuyi-crew`, 2,138
+  lines; refs `refs/shuyi-crew/ids/<kind>/<number>`, its
+  `docs/ids.md`), for any project whose `shuyi-crew.ron` has an `ids`
+  section;
+- the game's `cargo xtask next-id` (its `crates/xtask/src/ids.rs`,
+  game#0144), which reads `origin/main` and the open PRs and reserves
+  nothing; game#1423 plans to take the engine's from this crate.
+
+The engine's profile for Shuyi Crew, `shuyi-crew.ron`, has no `ids`
+section, and its line 14 points Crew's `id new` at the engine's own
+allocator (`new_id: Some("cargo xtask next-id ticket {block}")`), so the
+engine uses one of them today. Moving the engine's `next-id` into this
+crate for games would add a fourth home for the same job. Since
+2026-12-12 developing the engine and the game requires Shuyi Crew, and
+the game runs the Shuyi Crew its engine pins (`docs/decisions.md`,
+*2026-12-12: Shuyi Crew is required to develop the engine and the game,
+and optional to use the engine*). So a game reserves ids through Shuyi
+Crew's `id`, and `next-id` stays out of this crate. What the engine
+ships never names Shuyi Crew (`AGENTS.md`, *Sibling repositories*),
+which is one more reason it can't carry a `next-id` that calls it.
+
 **A light crate, not `shuyi-cli`.** The game's process crate was split
 out of its xtask (game#0188) so that the commit hooks build in seconds.
 `shuyi-cli` is too heavy for it. So the shared code goes in a new crate
@@ -60,8 +88,8 @@ whose only dependencies are `serde`, `serde_norway` and `serde_json`.
 ## Nick input
 
 **Decision:** may the engine ship its repository-process tools to every
-game? These are the ticket lint and next-id here, and pr-size and the
-gates runner in 3449. A game made with `shuyi new` would get them as
+game? These are the ticket lint here, and pr-size and the gates runner
+in 3449 (ids come from Shuyi Crew's `id`, above). A game made with `shuyi new` would get them as
 `cargo shuyi tickets …`, and the game would drop its copies. Ask with
 the `ask-nick` skill before step 2. If he says no, the crate is still
 the engine's own, and the game keeps porting.
@@ -77,8 +105,8 @@ the engine's own, and the game keeps porting.
   - ids, blocks and the `blocked_by` existence;
   - the either-order clauses and their names back;
   - done boxes, stale blockers and estimates (`tickets/size.rs`);
-  - the PR title rules (`tickets/pr.rs`).
-- **`next-id` moves into it** (`crates/xtask/src/ids.rs`).
+  - the PR title rules (`tickets/pr.rs`);
+  - not the reservation guard (`tickets/reserved.rs`): a hook, below.
 - **A repository's rules become config**, read from one RON file
   (`tools/process.ron` here):
   - the id blocks, the types and statuses;
@@ -88,11 +116,15 @@ the engine's own, and the game keeps porting.
   - whether a blocked ticket may have an empty `blocked_by`;
   - the size thresholds.
 - **A repository's own rules stay as hooks** it passes in: for the game,
-  the Nick-quote warning and the playtest headings. The engine's
-  `cargo xtask ticket-lint` and `next-id` keep every message and exit
-  code they have today.
-- **`cargo shuyi tickets lint` and `cargo shuyi tickets next-id`** for a
-  game, through `shuyi-cli` as 3403 did, if Nick says yes.
+  the Nick-quote warning and the playtest headings; for the engine, the
+  lint's check that a new ticket's number is reserved
+  (`crates/xtask/src/tickets/reserved.rs`, which reads `refs/shuyi/ids/`
+  through `crates/xtask/src/ids.rs`; both stay in xtask). A game that reserves through Shuyi Crew checks with
+  `shuyi-crew id check` in its own CI, not through this crate. The
+  engine's `cargo xtask ticket-lint` and `next-id` keep every message
+  and exit code they have today.
+- **`cargo shuyi tickets lint`** for a game, through `shuyi-cli` as 3403
+  did, if Nick says yes.
 - **The API is additive:** a new crate. The xtask is not public.
 - **Estimated size:** about 1,400 lines (code 500, tests 500, docs and
   config 400). Most of the code is moved, not written.
@@ -106,12 +138,28 @@ the engine's own, and the game keeps porting.
   and its ports.
 - Changing any engine lint rule: the engine's tickets must pass exactly
   as before.
+- `next-id` and id reservations: Shuyi Crew's `id` (crew#0034) is the
+  one place. The engine's `next-id` stays in xtask, and 3973 moves it
+  and the reservation guard onto Shuyi Crew's `id`. The game's half
+  (taking Shuyi Crew's `id` instead of a port) is game#1423's to
+  settle. **Either order with 3973's follow-up** (3973 keeps
+  `tickets/reserved.rs` as the guard while old branches still reserve,
+  and files the follow-up that removes it): if that follow-up is done,
+  the engine's reservation hook is its call of `shuyi-crew id check`, and
+  `tickets/reserved.rs` is gone; if not, the hook is
+  `tickets/reserved.rs`, and the follow-up replaces the hook's body.
+- xtask's light build and its one git runner: 3963's. **Either order
+  with 3963:** if 3963 is done, its one git runner and `changed` sit in
+  `crates/xtask/src/git.rs` and `refs` in `crates/xtask/src/refs.rs`:
+  move the git runner and `changed` into `shuyi-process` with the lint
+  (behind the crate's git trait), and leave `refs` in xtask; if not,
+  nothing to do (3963 puts them beside the lint in `shuyi-process`).
 
 ## Implementation steps
 
 1. Create the crate. Move the lint's parsing and checks from
-   `crates/xtask/src/tickets.rs` (and `tickets/*.rs`) and `ids.rs`,
-   with their tests. The xtask keeps thin callers.
+   `crates/xtask/src/tickets.rs` (and `tickets/*.rs`), with their
+   tests. `ids.rs` stays in xtask. The xtask keeps thin callers.
 2. Ask Nick (the `ask-nick` skill). Record his answer in
    `docs/decisions.md`.
 3. Turn every engine-specific constant into a `Config` field read from
@@ -119,9 +167,9 @@ the engine's own, and the game keeps porting.
 4. Read the game's `tickets.rs` (public repository) for the rules it
    has and the engine lacks. Make each one a config field or a hook,
    and port its test cases.
-5. If Nick said yes, add `tickets lint` and `tickets next-id` to the
-   `shuyi-cli` tool program and the template's alias, and document them
-   in the skill pack (`skills/`).
+5. If Nick said yes, add `tickets lint` to the `shuyi-cli` tool program
+   and the template's alias, and document it in the skill pack
+   (`skills/`).
 6. Write an ADR (the `write-adr` skill): one process crate for every
    repository.
 

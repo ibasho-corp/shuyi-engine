@@ -1422,8 +1422,32 @@ header is checked to be still there: an edit that would take one out
 with what it changes (a comment inside a changed value, or between a
 moved entry's key and value) writes nothing (`WriteError::CommentLost`). A tile whose terrain has no character in `map.legend` is a
 `grid_map::WriteError`: `write_back` never makes one up. `grid_map::print`
-stays the writer of a fresh map. The `.dlg` writer, `write_scene`, is
-ticket 3822's.
+stays the writer of a fresh map.
+
+A `.dlg` file is written back one scene at a time (ticket 3822):
+`dialogue::write_scene::<D>(file, source, &scene)` parses `source`, finds
+the scene with `scene.id`, and lines its old steps up with the new ones by
+their longest common subsequence, compared with their line ids cleared.
+A step that is the same keeps its lines byte for byte, a removed step
+loses its own lines (its line and the lines continuing it; a block's
+every line but its comments and blank lines), a new step is written
+right after the step before it, and an old and a new step left between
+the same two kept steps are a changed step, written where the old one
+was. A `@choice` with as many options, or an `@if` on the same character
+or test, is lined up inside: an option's `* tone: text` line is
+rewritten only if it changed, and `@else` comes and goes with the steps
+under it. Comments, blank lines and the `@delivery` lines between steps
+stay. A written line names its direction only where it differs from the
+`@delivery` in force there, and a line with none under a `@delivery`, or
+one its ( ) can't hold (a `:` in a speech line's, `):` in a narration
+line's), is written between a `@delivery` line of its own and one putting
+the delivery back; `print_scene` writes such a direction so too.
+A scene the file doesn't hold is added at its end after one blank line,
+and `dialogue::remove_scene::<D>(file, source, id)` takes one out with
+the comments inside it. New lines end as the file's first line does.
+Writing back a scene the file holds gives the file back, byte for byte.
+A source that doesn't parse, or a missing scene for `remove_scene`, is a
+`dialogue::WriteError`. `print_scene` stays the writer of a fresh scene.
 
 ### 4. Registering it
 

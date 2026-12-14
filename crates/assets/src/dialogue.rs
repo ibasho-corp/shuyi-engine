@@ -2,6 +2,8 @@
 //! reply choices and music changes. [`parse_dlg`] turns a file into scenes,
 //! [`check_scene`] and [`check_duplicates`] validate them against the
 //! game's [`SceneRules`], and [`print_scene`] writes a scene back out.
+//! [`write_scene`] writes a changed scene into the file it was read from,
+//! keeping its comments and layout, and [`remove_scene`] takes one out.
 //! Every line that shows text has a [`LineId`]. Lines in an `@if` block
 //! play only while a character is there ([`Present`]), or while a test of
 //! the story's variables holds.
@@ -65,6 +67,7 @@ mod line_id;
 mod parse;
 mod present;
 mod walk;
+mod write;
 
 use alloc::collections::BTreeMap;
 use core::fmt;
@@ -87,6 +90,7 @@ pub use parse::{
 };
 pub use present::{Present, TextBoxAt};
 pub use walk::StepAt;
+pub use write::{WriteError, remove_scene, write_scene};
 
 use crate::error::{ContentError, codes};
 use crate::format::{AssetKind, AssetPath, DecodeCx, TextFormat};
@@ -958,6 +962,18 @@ pub fn print_scene<D: Directive>(scene: &Scene<D>) -> String {
 
 /// Appends `step`'s line(s) to `out`, each starting with `indent`.
 fn print_step<D: Directive>(out: &mut String, step: &Step<D>, indent: &str) {
+    if let Some(direction) = direction(step).filter(|d| !writes_inline(step, d)) {
+        // A direction the line's ( ) can't hold is the delivery of that
+        // line alone.
+        for part in [indent, "@delivery ", direction, "\n"] {
+            out.push_str(part);
+        }
+        print_step(out, &undirected(step), indent);
+        for part in [indent, "@delivery clear\n"] {
+            out.push_str(part);
+        }
+        return;
+    }
     let line = match step {
         Step::Caption { text } => format!("@caption {text}"),
         Step::Place {
@@ -1015,20 +1031,51 @@ fn print_step<D: Directive>(out: &mut String, step: &Step<D>, indent: &str) {
             test,
             then,
             otherwise,
-        } => {
-            // `false` or `3` alone would read back as a character's id.
-            let test = test.to_string();
-            let test = if parse::reads_as_id(&test) {
-                format!("({test})")
-            } else {
-                test
-            };
-            print_if(out, &test, then, otherwise, indent)
-        }
+        } => print_if(out, &if_test(test), then, otherwise, indent),
     };
     out.push_str(indent);
     out.push_str(&line);
     out.push('\n');
+}
+
+/// Whether the speech or narration line `step` can name `direction` in its
+/// own ( ): a speech line's ends at the first `:`, a narration line's at
+/// the first `):`.
+fn writes_inline<D>(step: &Step<D>, direction: &str) -> bool {
+    let end = if matches!(step, Step::Say { .. }) {
+        ":"
+    } else {
+        "):"
+    };
+    !direction.contains(end)
+}
+
+/// The direction of the speech or narration line `step`, if it has one.
+fn direction<D>(step: &Step<D>) -> Option<&str> {
+    match step {
+        Step::Say { direction, .. } | Step::Narrate { direction, .. } => direction.as_deref(),
+        _ => None,
+    }
+}
+
+/// `step` with no direction of its own.
+fn undirected<D: Clone>(step: &Step<D>) -> Step<D> {
+    let mut step = step.clone();
+    if let Step::Say { direction, .. } | Step::Narrate { direction, .. } = &mut step {
+        *direction = None;
+    }
+    step
+}
+
+/// What follows `@if` for `test`: the test, in parentheses when it would
+/// read back as a character's id (`false` or `3` alone).
+fn if_test(test: &Test) -> String {
+    let test = test.to_string();
+    if parse::reads_as_id(&test) {
+        format!("({test})")
+    } else {
+        test
+    }
 }
 
 /// Appends an `@if <test>` block's lines but its `@endif` to `out`, each

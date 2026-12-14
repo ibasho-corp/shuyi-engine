@@ -31,10 +31,15 @@ game one part at a time.
   hold the words, best first, each with its file and section.
 - Moving the engine's pin: run `cargo shuyi changes` (or the MCP tool
   `changes`) first. It lists what changed since the pin, and every place
-  the game's code holds what a migration renames: that is the plan. Each
-  Monday the game's `.github/workflows/engine-changes.yml` runs it and
-  keeps one open issue labelled `engine-changes` with its answer, closed
-  once `changes` finds nothing left for the game to adopt.
+  the game's code holds what a migration renames: that is the plan.
+  `SH3022` says the feed ends before the pin: nothing newer is known
+  until the engine's site publishes, so there is nothing to move yet.
+  Each Monday the game's `.github/workflows/engine-changes.yml` runs it
+  and keeps one open issue labelled `engine-changes` with its answer,
+  closed once `changes` finds nothing left for the game to adopt. When
+  the engine's change feed ends before the pin (`SH3022`), it closes the
+  issue and its run fails until the engine's site publishes past the
+  pin.
 
 ## Steps
 

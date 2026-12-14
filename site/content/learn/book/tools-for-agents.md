@@ -87,9 +87,12 @@ network, and answers each change past the pin, oldest first: the API's signature
 each `Breaking:` and `Behaviour:` line, and each migration's code before and after, with every place
 your code holds what it renames, by file, line and column. Run it before moving the pin: its answer is
 the plan, and the compiler finds the rest once the pin moves. `--feed <file>` reads a feed saved
-before, with no network. A game made by `shuyi new` runs it each Monday in
-`.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open issue labelled
-`engine-changes` holding the answer, closed once the pin is current; delete the file to turn it off.
+before, with no network. A pin the feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN`
+if you set it: past the feed's end it is `SH3022` (nothing newer is known until the site publishes),
+and when GitHub can't answer it is `SH3023`, never a guess. A game made by `shuyi new` runs it each
+Monday in `.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open
+issue labelled `engine-changes` holding the answer, closed once the pin is current, or past the feed's
+end, where the run fails until the site publishes; delete the file to turn it off.
 
 A game gives the tools what they need of it in its tool program
 ([chapter 1](@/learn/book/quick-start.md#what-it-is-made-of)). On the short path that is `BasicTools`:
@@ -213,7 +216,9 @@ The server speaks both generations of MCP: protocol 2026-07-28 to a client that 
 Code v2), and the older one, started by `initialize`, to the others (Codex, older Claude Code).
 On 2026-07-28, to a client with MCP tasks, the long tools (`start`, `playtest`, `autobalance`,
 `bake`, `export`) answer a task the agent polls and can stop, so a cold build doesn't run past the
-client's timeout; a client without tasks waits on the call as before. While a task works, its status
+client's timeout; a client without tasks waits on the call as before. Stopping a task ends the game's
+tool program and everything it started, but what it wrote before it stopped may be there: a stopped
+call's outcome is unknown, and `check` or the files say what is. While a task works, its status
 says what it is doing and for how long (`building: 212 units done, 3m10s`, `tries 120/500`), and a
 call with a `progressToken` hears each step as it comes, with or without tasks. A fresh worktree's
 first `start` builds from cold, for minutes; later ones rebuild what changed, in seconds, and the
@@ -241,9 +246,12 @@ An agent pays for every word it reads, so it steps with `answer: "new"`: each an
 only what happened since the last one: the events, sounds and log lines after it, and the scene and
 the frame only when they changed (`scene_unchanged` and `frame_unchanged` say when they didn't).
 A scene changed on its screen comes as `scene_patch` (RFC 6902), applied in order to the data held.
-Every answer says `run`, which goes up at each `start` and `reset`, and `frames`; a `step` with
-`expect: { "run": 2, "frame": 14 }` from the answer the agent planned on plays nothing if the game
-has moved since, and answers `SH0009`. To wait for the game, not guess a `wait`, a `step` runs
+Every answer says `run`, which goes up at each `start` and `reset`, `frames`, and `unframed`, which
+goes up at each `step` that turned debug channels on (no frame passes) or stopped at a step that
+can't play; a `step` with `expect: { "run": 2, "frame": 14, "unframed": 0 }` from the answer the
+agent planned on plays nothing if the game has moved since, and answers `SH0009`. A `step` that
+stopped part way answers `SH0001` with what the steps before it played, so the agent plans on from
+that answer. To wait for the game, not guess a `wait`, a `step` runs
 `until` a value of the scene: `"until": { "path": "/hero/landed", "equals": true }, "max_frames":
 600` runs whole frames after the script until the scene's data there equals the value, and its
 answer's `until` says whether it was `met` and on which `frame`; still headless, so the same call

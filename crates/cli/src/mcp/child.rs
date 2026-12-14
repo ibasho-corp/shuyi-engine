@@ -14,10 +14,12 @@
 //! build ([`Link::built`]).
 
 use std::fmt::Write as _;
-use std::io::{BufRead, BufReader, Read, Write};
-use std::process::{Child, ChildStdin, Stdio};
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::io::{self, BufRead, BufReader, Read, Write};
+use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -35,6 +37,18 @@ const MESSAGE_FORMAT: &str = "--message-format=json-render-diagnostics";
 /// How much of the program's last output an error keeps, in bytes.
 const TAIL: usize = 6000;
 
+/// How long a program that stopped answering has to end by itself before
+/// it is ended: long enough for its last writes at exit (a coverage
+/// build's profile, merged under a lock other processes hold), which a
+/// kill would cut in half. The grace runs aside ([`Grouped::end_aside`]):
+/// the server waits [`SAID`] at most for its exit code and last words.
+pub(super) const STOPPING: Duration = Duration::from_secs(10);
+
+/// How long the server waits for a program that stopped answering to end,
+/// for its exit code and the last of its output, before it says so
+/// without them.
+pub(super) const SAID: Duration = Duration::from_secs(1);
+
 /// Launches the game's tool program with cargo (`$CARGO`, or `cargo`).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Cargo;
@@ -47,42 +61,194 @@ impl<'a> Launch<'a> for Cargo {
                 format!("{FILE} names no game tool program (`game`), and the tool runs the game"),
             ));
         };
-        let mut child = crate::cargo_command()
-            .args(run_args(program))
-            .current_dir(&project.root)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| (codes::TOOLCHAIN, format!("cannot run cargo: {e}")))?;
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            let _ = child.kill();
-            return Err((
-                codes::TOOLCHAIN,
-                "cargo started without its pipes".to_owned(),
-            ));
-        };
-        let (sent, replies) = channel();
-        let watched = Arc::new(Mutex::new(Watched::new(Instant::now())));
-        let watching = Arc::clone(&watched);
-        std::thread::spawn(move || read_replies(BufReader::new(stdout), &sent, &watching));
-        let tail = Arc::new(Mutex::new(Vec::new()));
-        let kept = Arc::clone(&tail);
-        let (ended, copied) = channel();
-        std::thread::spawn(move || {
-            keep_tail(stderr, &kept);
-            let _ = ended.send(());
+        let mut command = crate::cargo_command();
+        command.args(run_args(program)).current_dir(&project.root);
+        Ok(Box::new(Program::start(&mut command)?))
+    }
+}
+
+/// A child started in a process group of its own, on Unix, so that
+/// [`Grouped::end`] ends what it started too: a kill of the process alone
+/// leaves its children running (what the game's tool program starts, a
+/// forwarded server's hosts). Elsewhere it is spawned as it is: on Windows,
+/// cargo's job object ends what `cargo run` started when cargo ends.
+///
+/// The group's id is the child's pid, which stays its own until it is
+/// waited for, even once it has ended. So the group is signalled only
+/// before then, and every wait goes through here: one waited for may have
+/// left its number to another process.
+pub(super) struct Grouped {
+    child: Child,
+    /// Whether it was waited for: its group is never signalled again.
+    waited: bool,
+    /// Its exit status, once waited for, if it could be read.
+    status: Option<ExitStatus>,
+}
+
+/// `command` started in a [`Grouped`].
+pub(super) fn spawn_grouped(command: &mut Command) -> io::Result<Grouped> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt as _;
+        // The group's id is the child's own pid.
+        command.process_group(0);
+    }
+    Ok(Grouped {
+        child: command.spawn()?,
+        waited: false,
+        status: None,
+    })
+}
+
+impl Grouped {
+    /// Its process id, the group's.
+    #[cfg(test)]
+    pub(super) fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Its stdin, stdout and stderr, each once.
+    pub(super) fn pipes(
+        &mut self,
+    ) -> (Option<ChildStdin>, Option<ChildStdout>, Option<ChildStderr>) {
+        let child = &mut self.child;
+        (child.stdin.take(), child.stdout.take(), child.stderr.take())
+    }
+
+    /// Ends it as [`Self::end`] does, once it has had `grace` to end by
+    /// itself: until `closed` hears that its stderr closed, as it does when
+    /// it exits, so it can say why it stopped and exit with its own code.
+    /// That is seen without waiting for it, so its group is still signalled
+    /// after: what it left running ends too.
+    pub(super) fn end_after(
+        &mut self,
+        closed: Option<&Receiver<()>>,
+        grace: Duration,
+    ) -> Option<ExitStatus> {
+        if !self.waited
+            && let Some(closed) = closed
+        {
+            let _ = closed.recv_timeout(grace);
+        }
+        self.end()
+    }
+
+    /// Ends it as [`Self::end_after`] does, on a thread of its own, so the
+    /// grace holds up no caller: its exit status comes on the channel
+    /// returned once it has ended. [`finish_aside`] cuts the grace short
+    /// and waits for it, so the server never exits with it still running.
+    pub(super) fn end_aside(
+        mut self,
+        closed: Option<Receiver<()>>,
+        grace: Duration,
+    ) -> Receiver<Option<ExitStatus>> {
+        let (ended, status) = channel();
+        // If no thread can be made, the closure, and the child with it,
+        // is dropped here: ended at once (`Drop`), its status unsaid.
+        let thread = std::thread::Builder::new().spawn(move || {
+            // The grace in short waits, so the server's exit is heard
+            // between them ([`HURRY`]), up to a deadline: counted waits
+            // run long where the system oversleeps them (macOS).
+            let mut until = Instant::now() + grace;
+            let mut hurried = false;
+            if let Some(closed) = &closed {
+                loop {
+                    // Told the server is ending, it keeps the moment a
+                    // server gets to end its own hosts, no more.
+                    if !hurried && HURRY.load(Ordering::SeqCst) {
+                        hurried = true;
+                        until = until.min(Instant::now() + LAST_MOMENT);
+                    }
+                    let left = until.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
+                        break;
+                    }
+                    match closed.recv_timeout(left.min(Duration::from_millis(50))) {
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Ok(()) | Err(RecvTimeoutError::Disconnected) => break,
+                    }
+                }
+            }
+            let _ = ended.send(self.end());
         });
-        Ok(Box::new(Program {
-            child,
-            stdin: Some(stdin),
-            replies,
-            tail,
-            copied,
-            watched,
-        }))
+        if let (Ok(thread), Ok(mut aside)) = (thread, ASIDE.lock()) {
+            aside.retain(|thread| !thread.is_finished());
+            aside.push(thread);
+        }
+        status
+    }
+
+    /// Ends it, and every process of its group (on Unix) if it wasn't
+    /// waited for yet, then waits for it: its exit status, none if it was
+    /// killed or couldn't be read.
+    pub(super) fn end(&mut self) -> Option<ExitStatus> {
+        if self.waited {
+            return self.status;
+        }
+        #[cfg(unix)]
+        kill_group(self.child.id());
+        let _ = self.child.kill();
+        (self.waited, self.status) = (true, self.child.wait().ok());
+        self.status
+    }
+}
+
+impl Drop for Grouped {
+    /// Ends it with its group if nothing did: no path drops one running.
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+
+/// The threads ending programs aside ([`Grouped::end_aside`]).
+static ASIDE: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// Whether the threads ending programs aside are to end them soon: within
+/// [`LAST_MOMENT`].
+static HURRY: AtomicBool = AtomicBool::new(false);
+
+/// What is left of a grace once the server ends: the moment a forwarded
+/// server gets to end its own hosts as its stdin closes.
+const LAST_MOMENT: Duration = Duration::from_millis(500);
+
+/// Ends every program still in its grace aside ([`Grouped::end_aside`]),
+/// with its group, within [`LAST_MOMENT`], and waits until each has
+/// ended: the server calls it before it exits, which would stop those
+/// threads with their programs still running.
+pub(crate) fn finish_aside() {
+    HURRY.store(true, Ordering::SeqCst);
+    let threads = ASIDE.lock().map(|mut aside| std::mem::take(&mut *aside));
+    for thread in threads.unwrap_or_default() {
+        let _ = thread.join();
+    }
+    // A server served again in this process gives its grace again.
+    HURRY.store(false, Ordering::SeqCst);
+}
+
+/// Sends `SIGKILL` to the process group `group` with `kill`, the command,
+/// as only the platform crates hold `unsafe` (ADR-0021 §6): with no new
+/// dependency, and `sh`'s own `kill` where there is no `kill` program. A
+/// group with no process left is no error; a `kill` that can't run says so
+/// on stderr.
+#[cfg(unix)]
+fn kill_group(group: u32) {
+    let target = format!("-{group}");
+    let quiet = |command: &mut Command| {
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+    };
+    let ran = quiet(Command::new("kill").args(["-s", "KILL", "--", &target]));
+    let ran = match ran {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            quiet(Command::new("sh").args(["-c", "kill -s KILL -- \"$0\"", &target]))
+        }
+        ran => ran,
+    };
+    if let Err(e) = ran {
+        eprintln!("mcp: could not end process group {group}, so what it started may run on: {e}");
     }
 }
 
@@ -211,25 +377,77 @@ fn reply_of(reply: &str) -> Result<Reply, String> {
 
 /// A running game tool program.
 struct Program {
-    child: Child,
+    /// None once it stopped and is being ended aside.
+    child: Option<Grouped>,
+    /// Its exit code, once it stopped and said it.
+    code: Option<i32>,
     stdin: Option<ChildStdin>,
     /// The replies on its stdout, as [`read_replies`] reads them.
     replies: Receiver<String>,
     tail: Arc<Mutex<Vec<u8>>>,
-    /// Hears when its stderr has been copied to the end.
-    copied: Receiver<()>,
+    /// Hears when its stderr has been copied to the end; taken when it
+    /// stopped.
+    copied: Option<Receiver<()>>,
     /// How far it has got, as [`read_replies`] reads it.
     watched: Arc<Mutex<Watched>>,
 }
 
 impl Program {
+    /// `command` started as a host, in a group of its own
+    /// ([`Grouped`]), with pipes to its stdin, stdout and stderr, and
+    /// a thread reading each of the two.
+    fn start(command: &mut Command) -> Result<Self, (Code, String)> {
+        let mut child = spawn_grouped(
+            command
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        )
+        .map_err(|e| (codes::TOOLCHAIN, format!("cannot run cargo: {e}")))?;
+        let (Some(stdin), Some(stdout), Some(stderr)) = child.pipes() else {
+            child.end();
+            return Err((
+                codes::TOOLCHAIN,
+                "cargo started without its pipes".to_owned(),
+            ));
+        };
+        let (sent, replies) = channel();
+        let watched = Arc::new(Mutex::new(Watched::new(Instant::now())));
+        let watching = Arc::clone(&watched);
+        std::thread::spawn(move || read_replies(BufReader::new(stdout), &sent, &watching));
+        let tail = Arc::new(Mutex::new(Vec::new()));
+        let kept = Arc::clone(&tail);
+        let (ended, copied) = channel();
+        std::thread::spawn(move || {
+            keep_tail(stderr, &kept);
+            let _ = ended.send(());
+        });
+        Ok(Self {
+            child: Some(child),
+            code: None,
+            stdin: Some(stdin),
+            replies,
+            tail,
+            copied: Some(copied),
+            watched,
+        })
+    }
+
     /// Why it answered nothing: it stopped, with its exit code and the
-    /// last of its output.
+    /// last of its output. It is ended, with what it started that runs on.
     fn stopped(&mut self) -> String {
         self.stdin = None;
-        let status = self.child.wait().ok().and_then(|status| status.code());
-        // Its stderr closes as it ends: let the copy catch up, briefly.
-        let _ = self.copied.recv_timeout(Duration::from_secs(1));
+        // A moment to end by itself and say why, then it is ended, with
+        // what it started: aside, so the server goes on.
+        if let Some(child) = self.child.take() {
+            let ended = child.end_aside(self.copied.take(), STOPPING);
+            self.code = ended
+                .recv_timeout(SAID)
+                .ok()
+                .flatten()
+                .and_then(|s| s.code());
+        }
+        let status = self.code;
         let tail = self
             .tail
             .lock()
@@ -285,12 +503,17 @@ impl Link for Program {
 }
 
 impl Drop for Program {
-    /// Closes its stdin and ends it: nothing it would still say is
-    /// wanted.
+    /// Ends it, with what it started (its group, [`Grouped::end`]), then
+    /// closes its stdin: nothing it would still say is wanted, and a tool
+    /// cancelled writes nothing more. Ended first, it is still waiting on
+    /// its stdin, not halfway through its exit's last writes (a coverage
+    /// build's profile), which its stdin's end would start and the kill
+    /// cut in half.
     fn drop(&mut self) {
+        if let Some(child) = self.child.as_mut() {
+            child.end();
+        }
         self.stdin = None;
-        let _ = self.child.kill();
-        let _ = self.child.wait();
     }
 }
 

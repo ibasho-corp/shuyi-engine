@@ -24,6 +24,7 @@ gh pr list --state merged --base main --search "merged:>2026-12-04T18:00:00Z" --
 ```
 
 Below 50, leave the ticket `todo`: the tools have too few PRs to judge.
+**Met:** the command printed 101 on 2026-12-14.
 
 The retro of PRs #720–#830 (2026-12-04) found that the tools added for
 parallel sessions cost a lot, and that nobody has measured what they
@@ -37,6 +38,7 @@ return. These are the tools:
 | `tickets conflicts` | 3568, #799 | `conflicts.rs` 527 and its tests 376 |
 | `tickets doubt` | 3570, #806; 3596, #810 | `doubt.rs` 963 and its tests 566 |
 | Sessions tell each other (`[shuyi-intent]`) | 3729, #791; 3754, #827 | `peers.rs` 720 and its tests 685; `work-ticket` §2 *Tell the other sessions*, 3,932 bytes |
+| The conflict report, its learned weights and precision, and its weekly job | 3571, #855; 3599, #884; 3941, #887 | `crates/xtask/src/conflict_report*`, `tickets/weights.rs`, `tools/conflict-weights.ron`, `tools/conflict-precision.ron`, `.github/workflows/conflict-report.yml` (added after `0839c3e5`: count them with `wc -l` on the report's commit) |
 
 What the retro found:
 
@@ -69,6 +71,52 @@ What the retro found:
   merge conflict that a message or `conflicts` prevented. 3571's
   backtest (open) measures `conflicts` against history, but nothing
   measures the messages.
+
+**What the retro of PRs #838–#941 (2026-12-14) added.** The conflict
+tools kept growing after they had measured themselves at about chance.
+Each number below was checked on `18d91cff`:
+
+- **The measurement.** `tools/conflict-precision.ron`, written by `cargo
+  xtask conflict-report --write-precision` on 2026-12-12, gives the
+  share of the pairs held apart that went on to conflict, in permille,
+  over the backtest's later half:
+  - `Exclusive` 162 (support 37);
+  - `Word` 176 (support 17);
+  - `Score` 240 (support 125).
+
+  Pairs conflict at a base rate of 142 per thousand (0.142,
+  `tickets/done/3941-conflict-weights-learn-resource-rates.md`, the
+  notes' report: 826 pairs, 118 conflicted). No kind reaches `TRUST_PERMILLE`, 500
+  (`crates/xtask/src/tickets/conflicts.rs:69`), so no `apart` is
+  trusted, and §1 of the `work-ticket` skill switches nothing on one.
+- **Growth after the measurement.** #855 (3571) measured the predictor
+  at about the base rate (`Exclusive` 0.130 against 0.146,
+  `tickets/done/3571-weekly-conflict-report-and-backtest.md`). Then #884 (3599, +1,809 −261 lines) and
+  #887 (3941, +408 −147) grew it by about 2.2k more lines. #855 itself
+  added 9,586.
+- **No effect from #887.** #887's own table shows recall 0.330 with the
+  resources' learned rates and 0.338 without them (3941's notes).
+- **The weekly report has no reader.** `conflict-report.yml` writes
+  only the job's step summary (`cargo xtask conflict-report >>
+  "$GITHUB_STEP_SUMMARY"`, line 48). It has run once, on 3599's
+  branch, as run 48892711547 (`gh run list --workflow
+  conflict-report.yml`).
+- **Shuyi Crew already does two of the tools that 3569 and 3572 plan.**
+  The pinned program's `shuyi-crew plan --agents <n>` picks the items
+  that may run together and says why each held one waits. Its
+  `shuyi-crew claim` claims an item's resources before a PR exists.
+  Both are in Shuyi Crew's `docs/shuyi-crew-ron.md` at the pin,
+  `92715055`, and CI's `crew` job runs `plan --agents 4` on every PR.
+  The decision of 2026-12-03 (*the orchestrator and the studio's mod
+  leave the engine*) names "the planner, the live state and claims" as
+  Shuyi Crew's. Yet 3569 (`tickets ready --parallel N`) and 3572
+  (claims before a PR exists) still plan both in `crates/xtask`.
+
+**Order.** This report runs before any more coordination work in the
+engine, 3569 and 3572 included. Those two extend the tools it judges.
+Each may also belong to Shuyi Crew, which already does its work. Its
+verdict settles both (*Scope*). This note says what must come first,
+not which track Nick works first: the milestone stays his.
 
 Nick asked for the messages on 2026-12-02 (`docs/decisions.md`, *the
 studio's layers serve the engine too, and sessions talk while they
@@ -110,6 +158,28 @@ other verdicts are technical, the agent's to make.
   - a *cut* tool gets a follow-up ticket, written in this PR, that
     removes it;
   - the messages wait for Nick's answer if they don't pay.
+- The conflict report, with its learned weights and precision and its
+  weekly job (the table's last row), gets a verdict by `tickets
+  conflicts`' line of the rule: it exists to tune that line. If
+  `tickets conflicts` doesn't pay, they become advisory with it, or are
+  cut with it, but only when their own citations (step 6) are zero too:
+  with any, they stay advisory. Either way, the weekly job then stops, or its report
+  reaches a reader: an issue, or a file in the repository. The replay
+  the report runs, and this report's step 4, stay while this report
+  uses them.
+- 3569 and 3572 get a verdict each. The *Order* paragraph gives the
+  facts it starts from. Each one is one of these:
+  - **retired** as Shuyi Crew's work: deleted, and listed `"retired"`
+    in `tools/moved-tickets.ron`, as that file's one retired ticket was;
+  - **rescoped** to what the engine must offer Shuyi Crew for its
+    `plan` or its `claim`, through the commands the engine owns
+    (`docs/ticket-commands.md`);
+  - **kept** as it is, with the reason.
+
+  The PR edits each ticket to match. 3572 blocks on 3569 and uses its
+  `--parallel`: if 3569 is retired, 3572 is retired or rescoped too,
+  with 3569 out of its `blocked_by` and nothing left that needs
+  `--parallel`.
 
 **Out (do not do):**
 - Changing what a tool computes, its weights or its thresholds.
@@ -273,7 +343,8 @@ estimate (a `research` ticket).
    `Coordinated:` line naming an overlap). Count the citations with
    `rg` over the bodies of step 1 and the done tickets of the 50,
    searching for each tool's command name (`next-id`, `tickets
-   footprint`, `tickets conflicts`, `tickets doubt`, `tickets peers`),
+   footprint`, `tickets conflicts`, `conflict-report`, `tickets doubt`,
+   `tickets peers`),
    and write the counts in the report. Messages that don't pay go to Nick (*Nick input*) with the
    recommendation.
 7. **Apply.** Edit the `work-ticket` skill for each advisory verdict.
@@ -308,6 +379,9 @@ estimate (a `research` ticket).
 - [ ] Each advisory verdict changes the `work-ticket` skill, and the
       skill's bytes don't grow overall.
 - [ ] Each cut verdict has its follow-up ticket in `tickets/open/`.
+- [ ] The conflict report and its weekly job have a verdict, citing
+      `tools/conflict-precision.ron`. 3569 and 3572 are each retired,
+      rescoped or kept, with the reason.
 - [ ] If the messages don't pay, Nick's answer is in
       `docs/decisions.md`, and a Shuyi Crew ticket asks crew#3730's and
       crew#3731's Scope to match it.

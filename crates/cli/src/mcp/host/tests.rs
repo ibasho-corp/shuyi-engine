@@ -622,14 +622,14 @@ fn start_refuses_an_option_the_game_doesnt_offer() {
     assert_eq!(lobby["ok"], true, "{lobby}");
 }
 
-/// `answer`'s result without `new_problems`, the field every session
-/// answer gained.
+/// `answer`'s result without `new_problems` and `unframed`, the fields
+/// every session answer gained.
 fn without_new_problems(answer: &Value) -> Value {
     let mut result = answer["result"].clone();
-    let removed = result
-        .as_object_mut()
-        .and_then(|r| r.remove("new_problems"));
-    assert_eq!(removed, Some(json!(0)), "{answer}");
+    for gained in ["new_problems", "unframed"] {
+        let removed = result.as_object_mut().and_then(|r| r.remove(gained));
+        assert_eq!(removed, Some(json!(0)), "{gained}: {answer}");
+    }
     result
 }
 
@@ -1153,4 +1153,100 @@ fn a_step_that_cant_play_answers_before_its_until_runs() {
     assert_eq!(stepped["error"], format!("step 2: {why}"), "{stepped}");
     // No frame of the `until` ran: the game stands where the step stopped.
     assert_eq!(stepped["limits"], json!([run::stopped_on(2)]));
+}
+
+/// The `expect` of `answer`'s result: its frames and `unframed`.
+fn expect_of(answer: &Value) -> Value {
+    let result = &answer["result"];
+    json!({ "frame": result["frames"], "unframed": result["unframed"] })
+}
+
+#[test]
+fn a_plan_made_before_a_debug_step_is_refused_though_no_frame_passed() {
+    let game = Fake::default();
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    let started = ask(&mut host, Op::Start, json!({}));
+    assert_eq!(started["result"]["unframed"], 0, "{started}");
+    let before = ask(&mut host, Op::Step, json!({ "frames": 2 }));
+    let plan = expect_of(&before);
+    let debug = json!({ "script": { "steps": [{ "debug": "grid" }] }, "expect": plan });
+    let drawn = ask(&mut host, Op::Step, debug);
+    assert_eq!(drawn["ok"], true, "{drawn}");
+    assert_eq!(drawn["result"]["frames"], 2, "no frame passed: {drawn}");
+    assert_eq!(drawn["result"]["unframed"], 1, "{drawn}");
+    // The plan made before it, on the same frame: refused.
+    for (op, input) in [
+        (Op::Step, json!({ "frames": 1, "expect": plan })),
+        (Op::FramePng, json!({ "expect": plan })),
+    ] {
+        let refused = ask(&mut host, op, input);
+        assert_eq!(refused["code"], "SH0009", "{refused}");
+        let error = refused["error"].as_str().unwrap_or_default();
+        assert!(error.contains("unframed 1 (expected 0)"), "{error}");
+    }
+    // Each answer says it, and the plan made after it plays.
+    for op in [Op::Scene, Op::Events, Op::Perf] {
+        assert_eq!(
+            ask(&mut host, op, json!({}))["result"]["unframed"],
+            1,
+            "{op:?}"
+        );
+    }
+    let next = json!({ "frames": 1, "expect": expect_of(&drawn) });
+    assert_eq!(ask(&mut host, Op::Step, next)["result"]["frames"], 3);
+    // A reset starts the count again.
+    assert_eq!(
+        ask(&mut host, Op::Reset, json!({}))["result"]["unframed"],
+        0
+    );
+}
+
+#[test]
+fn a_step_that_stops_after_a_debug_step_answers_what_to_expect_from_now_on() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "drop: levels/one.txt: permission denied";
+    session.fails = Some((3, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    // A file there, so the drop passes the check before anything plays.
+    let dir = scratch("stops");
+    fs::create_dir_all(dir.join("levels")).unwrap();
+    fs::write(dir.join("levels/one.txt"), "#").unwrap();
+    let mut host = Host::new(&game, project(dir.clone()));
+    let started = ask(&mut host, Op::Start, json!({}));
+    let plan = expect_of(&started);
+    let steps = json!([{ "keys": "Tab" }, { "debug": "grid" }, { "drop": "levels/one.txt" }]);
+    let stopped = ask(
+        &mut host,
+        Op::Step,
+        json!({ "script": { "steps": steps }, "frames": 5, "answer": "new", "expect": plan }),
+    );
+    assert_eq!(stopped["ok"], false, "{stopped}");
+    assert_eq!(stopped["code"], codes::WRONG_ARGUMENTS.0, "{stopped}");
+    assert_eq!(stopped["error"], format!("step 3: {why}"));
+    assert_eq!(stopped["limits"][0], run::stopped_on(2));
+    // It answers what played, and no idle frame ran.
+    let result = &stopped["result"];
+    assert_eq!(
+        (&result["frames"], &result["unframed"]),
+        (&json!(2), &json!(1))
+    );
+    assert_eq!(result["top_screen"], "stage", "{stopped}");
+    // The plan made before it is refused, the frame it stopped on named.
+    let refused = ask(&mut host, Op::Step, json!({ "frames": 1, "expect": plan }));
+    assert_eq!(refused["code"], "SH0009", "{refused}");
+    let error = refused["error"].as_str().unwrap_or_default();
+    assert!(
+        error.contains("frame 2 (expected 0) and unframed 1 (expected 0)"),
+        "{error}"
+    );
+    // The client goes on from the failed answer, with no `scene` first.
+    let next = json!({ "frames": 1, "answer": "new", "expect": expect_of(&stopped) });
+    let next = ask(&mut host, Op::Step, next);
+    assert_eq!(next["ok"], true, "{next}");
+    assert_eq!(next["result"]["frames"], 3, "{next}");
+    assert_eq!(next["result"]["since"], 2, "its cursors moved: {next}");
+    fs::remove_dir_all(&dir).unwrap();
 }

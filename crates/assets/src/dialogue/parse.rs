@@ -117,7 +117,7 @@ enum Condition {
 }
 
 /// How far reaction lines are indented under their option.
-const REACTION_INDENT: usize = 2;
+pub(super) const REACTION_INDENT: usize = 2;
 
 /// Parses dialogue `source` (errors attributed to `file`) into its scenes,
 /// in file order, and every syntax error found. A scene with errors in it

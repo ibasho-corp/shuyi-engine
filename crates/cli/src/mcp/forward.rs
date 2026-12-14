@@ -21,14 +21,14 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use super::child::keep_tail;
+use super::child::{Grouped, SAID, STOPPING, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
 use crate::progress::Step;
 use crate::project::Project;
@@ -255,7 +255,7 @@ impl Forward for Failed {
 pub struct Process {
     /// What it is, for errors: `the project's own server ("…" in …)`.
     named: String,
-    child: Option<Child>,
+    child: Option<Grouped>,
     stdin: Option<Box<dyn Write + Send>>,
     lines: Receiver<String>,
     tail: Arc<Mutex<Vec<u8>>>,
@@ -326,24 +326,24 @@ impl Process {
         if let Some(groups) = GROUPS.get() {
             command.env(super::TOOLS_VAR, groups);
         }
-        let spawned = command
-            .args(without_tools(args))
-            .current_dir(root)
-            .env(FORWARDED, "1")
-            // So `cargo` picks the toolchain of the project's checkout.
-            .env_remove("RUSTUP_TOOLCHAIN")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn();
+        // In a group of its own: ending it ends its build too.
+        let spawned = spawn_grouped(
+            command
+                .args(without_tools(args))
+                .current_dir(root)
+                .env(FORWARDED, "1")
+                // So `cargo` picks the toolchain of the project's checkout.
+                .env_remove("RUSTUP_TOOLCHAIN")
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped()),
+        );
         let mut child = match spawned {
             Ok(child) => child,
             Err(e) => return Err(format!("{named} didn't start: {e}")),
         };
-        let (Some(stdin), Some(stdout), Some(stderr)) =
-            (child.stdin.take(), child.stdout.take(), child.stderr.take())
-        else {
-            let _ = child.kill();
+        let (Some(stdin), Some(stdout), Some(stderr)) = child.pipes() else {
+            child.end();
             return Err(format!("{named} started without its pipes"));
         };
         let (sent, lines) = channel();
@@ -384,15 +384,14 @@ impl Process {
             return why.clone();
         }
         self.stdin = None;
-        let status = self
-            .child
-            .as_mut()
-            .and_then(|child| child.wait().ok())
-            .and_then(|status| status.code());
-        // Its stderr closes as it ends: let the copy catch up, briefly.
-        if let Some(copied) = &self.copied {
-            let _ = copied.recv_timeout(Duration::from_secs(1));
-        }
+        // A moment to end by itself and say why, then it is ended, with
+        // what it started: aside, so the server goes on. The copy of its
+        // stderr has caught up once it has ended.
+        let status = self.child.take().and_then(|child| {
+            let ended = child.end_aside(self.copied.take(), STOPPING);
+            ended.recv_timeout(SAID).ok().flatten()
+        });
+        let status = status.and_then(|status| status.code());
         let tail = self
             .tail
             .lock()
@@ -534,18 +533,15 @@ impl Forward for Process {
 }
 
 impl Drop for Process {
-    /// Closes its stdin, which ends it, and makes sure it has ended.
+    /// Closes its stdin, which ends it, and makes sure it has ended, with
+    /// what it started (its process group, on Unix).
     fn drop(&mut self) {
         self.stdin = None;
         if let Some(child) = self.child.as_mut() {
             // A moment to end by itself, as a server does when its stdin
-            // closes; then it is ended.
-            let _ = self
-                .copied
-                .as_ref()
-                .map(|copied| copied.recv_timeout(Duration::from_millis(500)));
-            let _ = child.kill();
-            let _ = child.wait();
+            // closes, ending its own hosts (each in a group of its own).
+            // Then it is ended, with what else its group holds.
+            child.end_after(self.copied.as_ref(), Duration::from_millis(500));
         }
     }
 }

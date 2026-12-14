@@ -75,8 +75,9 @@ step that can't play only as it comes (a dropped file that can't be
 read, an action that a layout a step before it switched to binds to
 nothing) is answered `SH0001` too, naming the step (`step 2: drop:
 levels/one.txt: …`), with the frame it stopped on in `limits`: the steps
-before it played, and over MCP the session's game stands there (`verify`
-fails that scenario with both instead); one
+before it played, and over MCP the session's game stands there, its
+`step` answering what they played ([the session's `expect`](#the-mcp-server);
+`verify` fails that scenario with both instead); one
 wait is at most 33.3 seconds headless (the Harness's 2000 frames) and
 half an hour over the live link. The game's own start options (`frame-png --help` lists them, such
 as Hello, Grid's `--stage` and `--seed`) go to `run`, `scene`,
@@ -1237,19 +1238,34 @@ each migration with `found`: every place one of its `find` strings occurs
 in the game's `*.rs` and `Cargo.toml` files (`file` from the root,
 `/`-separated, 1-based `line` and `column` in characters, and the line's
 `text`; `target/`, folders starting with `.` and a folder with its own
-`[workspace]` are skipped). A sha in no entry, with the feed's first entry
-at `from: null`, is taken as older than the feed: every entry, with a
-limit. Ok when no listed entry has a `breaking` or `behaviour` line, an
-API line or a call site; a limit says the API's lines carry no call
-sites. The text is Markdown: a first line `the engine: <from> to <to>, N
+`[workspace]` are skipped). A sha in no entry is placed by asking GitHub's
+compare API of the feed's `repo` (ADR-0219), through `curl` with
+`GITHUB_TOKEN` as a header on its input when set, sent to
+`api.github.com` only: ahead of the feed's newest commit and on `main`,
+it is past the feed's end (`SH3022`); behind its first commit, older
+than the feed, and a `from` there lists every entry, with a limit;
+anything else is off `main` (`SH0001`); no answer is `SH3023`. Ok when no
+listed entry has a `breaking` or `behaviour` line, an API line or a call
+site; a limit says the API's lines carry no call sites, and an answer
+without `to` has a limit naming the feed's end (`the feed ends at
+d67df23f5df3, 2026-12-05`). The text is Markdown: a first line `the engine: <from> to <to>, N
 entries (M quiet)`, then each entry.
 
 Refuses:
 
 - `SH0001`: a pin the lock can't give (a path checkout, engine crates at
   two pins, no lock), each naming `--from`; a `--from` or `--to` of
-  neither shape, or one the feed has no commit for (a sha older than the
-  feed excepted); a `--to` older than the pin.
+  neither shape, or a release the feed has no commit for; a sha GitHub
+  finds off `main` or off its first-parent line (naming the merge commit
+  to give); a `--to` older than the feed (naming its first commit) or
+  than the pin.
+- `SH3022`: a sha on `main` past the feed's newest commit (the pin,
+  `--from` or `--to`), naming that commit, its date and how far past it
+  the sha is. Nothing is listed until the site publishes.
+- `SH3023`: a sha in no entry that GitHub couldn't place (no network, a
+  rate limit, a sha it has no commit for, a `repo` not on GitHub),
+  naming the argument and the feed's first and newest commits; its help
+  says what to check.
 - `SH3004`: a feed that can't be fetched (naming the URL) or read; one
   whose `schema` isn't 1 says to update the engine's tools.
 
@@ -1925,8 +1941,12 @@ hour) and `pollIntervalMs` (2,000 for `start`, 10,000 for the others).
 `completed` with `result`, the result the call answers without tasks (a
 failed tool's error result too, its `code` kept); `failed` with
 `error`, a JSON-RPC error; or `cancelled`. `tasks/cancel` stops a
-working task (the game's tool program and its build are killed) and
-answers an empty result, also for a task that ended. An unknown task,
+working task (the game's tool program and its build are killed, with
+every process they started: on Unix the host runs in a process group of
+its own, ended whole) and answers an empty result, also for a task that
+ended. A cancelled call's outcome is unknown: what it wrote before it
+stopped (a `bake`'s pack, an `autobalance`'s stage with `apply`) may be
+there, and `check` or the files say what is. An unknown task,
 or one an hour past its end, is `-32602`; `tasks/get` and
 `tasks/cancel` from a client without the extension `-32021`. A session
 tool called while `start`'s task works answers `SH0002`, its `error`
@@ -2121,15 +2141,28 @@ answer after one carries everything.
 Over the link, `answer: "new"` changes only the log: the link carries
 no scene or events.
 
-**`expect: { run, frame }`** (either, or both) on `step` and
-`frame_png` is refused with `SH0009` when the session's `run` or frames
-differ, naming both, and nothing plays: a plan made from one answer
-never plays on a game that a `reset`, a second `start` or another call
-moved. The server checks `run`, the game's tool program the frame. The
-server the client talks to counts the runs, of a session that another
-workspace's server runs too, and sends that server the call without
-`expect.run`. Over the link only `run` is checked: the build runs on in
-its window, its frame moving between any two calls.
+**`expect: { run, frame, unframed }`** (any of them) on `step` and
+`frame_png` is refused with `SH0009` when the session's `run`, frames or
+`unframed` differ, naming them, and nothing plays: a plan made from one
+answer never plays on a game that a `reset`, a second `start` or another
+call moved. Every session answer says `unframed`: the changes to the
+game no frame counts since the run started. It rises by one at each
+`step` whose script played a `debug` step (channels turned on and the
+frame drawn again, with no frame passing, ADR-0085), or stopped at a
+step that can't play (ticket 3794). Such a stopped `step` answers
+`SH0001` with what the steps before it played as its `result` (the
+frames, `unframed`, the scene and the news, as any `step` answers them,
+no idle frame or `until` run), and the limit naming the frame it stopped
+on: a client goes on from it with no `scene` first. The server checks
+`run`, the game's tool program the frame and `unframed`; a refusal names
+the frames and `unframed` of the last answer, a stopped `step`'s too.
+The server the client talks to counts the runs, of a session that
+another workspace's server runs too, and sends that server the call
+without `expect.run`. It reads `expect.run` on its own, so an `expect`
+with a field it doesn't know still has its run checked, and refuses one
+it can't read (`SH0001`). Over the link only `run` is checked: the build
+runs on in its window, its frame moving between any two calls, and its
+answers carry no `unframed`.
 
 **A session over the link.** `start` with `link` (`{ "address":
 "127.0.0.1:7357", "token": "…" }`, from the build's log line) attaches

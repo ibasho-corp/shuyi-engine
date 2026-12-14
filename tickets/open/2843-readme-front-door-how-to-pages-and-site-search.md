@@ -130,6 +130,12 @@ say whether a stranger would know what the engine is and how to start.
   --yes` (`install_lines.rs`'s `NEXT`). **Either order with 3488:** if 3488 is done, keep the `design.ron`
   sentence; if not, drop it, and 3488 adds it.
 
+**Either order with 2880:** if 2880 is done, `cargo xtask check-docs`
+fails a crate under `crates/` with no row in the README's crate table,
+and a row naming no crate: keep one row a crate in the short table, and
+point that check at the table if its heading changes; if not, nothing to
+do (2880 adds the rows and the check).
+
 **Out (do not do):**
 - The `shuyi` crate root's whole-game example, the entry-point doc
   examples are 2842's (done), the docs.rs metadata 2872's (done). The README

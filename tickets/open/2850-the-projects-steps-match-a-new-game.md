@@ -48,6 +48,12 @@ the template since then left step 1 behind, and nothing failed:
 The tickets 2225, 2502 and 3425 each checked the quick start and not the
 project, so the fix is the check as much as the files.
 
+**From the retro of PRs #838–#941:** 3774 (#911) gave every new game a
+`play.ron`, and no step of the book's project has one. This check finds
+it, so add the template's to step 1 (carried by `tutorial-steps
+--write`); 2881, which waits on this ticket, teaches it at step 9 and
+has CI run `verify`.
+
 ## Nick input
 
 None.

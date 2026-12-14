@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3946 — run-gates read on demand
@@ -92,15 +92,15 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `run-gates/SKILL.md` is at most 1,500 words.
-- [ ] Every gate hint that names `run-gates` leads to text that exists.
-- [ ] `cargo xtask gates --fast` runs the skill-loader check on a diff
+- [x] `run-gates/SKILL.md` is at most 1,500 words.
+- [x] Every gate hint that names `run-gates` leads to text that exists.
+- [x] `cargo xtask gates --fast` runs the skill-loader check on a diff
       that touches a skill and skips it otherwise.
-- [ ] The template's gates box names the local checks only.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The template's gates box names the local checks only.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -108,3 +108,55 @@ None.
 - Unit: the ticket lint accepts both gates-box wordings.
 
 ## Completion notes
+
+- `run-gates/SKILL.md` is 1,281 words (from 7,892): *Before a push*,
+  a table from each gate or CI job to its file, *`cargo xtask gates`*,
+  the hooks and the work-in-progress push, and *Environment facts*.
+  Each section from *The code gates* on is a file of
+  `.claude/skills/run-gates/reference/`, its heading the file's title.
+- *Before a push* no longer asks for the wasm32 golden run or the API
+  check before a push: CI's `determinism` and `api` jobs run them, and
+  their files say to run them to reproduce a failure. The game at the
+  next pin and the Rust bump's full run stay.
+- The `skill loaders` gate runs in `--fast` only when a path under
+  `.claude/skills/`, `.agents/skills/` or `skills/`, or
+  `scripts/sync-agent-skills.ps1`, changed (`Fast::IfTouches`, a
+  predicate with its reason for the summary); a full run is unchanged.
+  The skill's preamble asking for it by hand is gone.
+- The hints in `gates.rs` (the tutorial's steps and locks) and
+  `flaky.rs`' rule name their reference file.
+- The template's gates box is "`gates --fast` and the touched crates'
+  clippy and tests pass locally."
+
+Deviations:
+- *`cargo xtask gates`* kept its paragraphs on the post-checkout
+  compression, `seed-target`, the build folders and the trim only in a
+  new `reference/build-folders.md`: kept in `SKILL.md`, the file was
+  past the 1,500 words the criteria allow.
+- Two sentences of the moved text changed beyond links, as *Before a
+  push* now says: `api.md` and `determinism.md` say to run their check to
+  reproduce a failure, not before pushing.
+- The ticket lint never read the gates box, so it already accepts both
+  wordings. What did read it is the footprint (`tickets/footprint.rs`'
+  `text_of`), which drops the template's lines as boilerplate: the 692
+  open tickets that keep the old box would each have gained a `run-gates`
+  footprint. `RETIRED_TEMPLATE_LINES` keeps the old wording boilerplate,
+  and the test reads both.
+- `tools/sound-parity/footprint.ron`: the run-gates edits giving up
+  makes now name `reference/code.md` and `reference/determinism.md`;
+  `reference/sound-parity.md` is removed whole, and the table's row for it
+  is cut from `SKILL.md`.
+- The other skills that name a `run-gates` section
+  (`dependency-upkeep`, `bump-rust`, `sonar-fix`) are 3947's (**Out**);
+  the table of `SKILL.md` names each of those sections, so their links
+  still lead to text. `site/README.md`'s link now names the file.
+
+Size: 1,899 counted lines, almost all the skill's text moved unchanged into its reference files: a move counts its lines twice and can't land in halves.
+Book: none, no public API changes.
+Skills: none, the skill pack is untouched; only this repository's
+`run-gates` and the tickets' template change.
+Game: nothing to adopt, the game keeps its own `run-gates` and template
+(`gh search code --repo ibasho-corp/visions-of-shuyi run-gates`).
+Coordinated: 3822, 3795, 3792, 3823, 3791, 3796, 3781 told (intent sent; no overlap answered)
+Coordinated: 3955 (both edit site/README.md, different rows; its change to site/check-build.sh may change reference/site.md's line about it, which it fixes there)
+Follow-ups: none

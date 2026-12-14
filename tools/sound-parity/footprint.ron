@@ -9,6 +9,7 @@
     owned: [
         ".agents/skills/give-up-sound-replacement",
         ".claude/skills/give-up-sound-replacement",
+        ".claude/skills/run-gates/reference/sound-parity.md",
         "crates/app/examples/sound_probe.rs",
         "crates/app/src/audio/in_house",
         "crates/app/src/audio/in_house.rs",
@@ -83,22 +84,22 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
             with: "run: cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
         ),
         Replace(
-            file: ".claude/skills/run-gates/SKILL.md",
+            file: ".claude/skills/run-gates/reference/code.md",
             find: "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
             with: "CARGO_BUILD_WARNINGS=deny cargo test -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-procgen -p shuyi-ecs --no-default-features --locked --no-fail-fast",
         ),
         Replace(
-            file: ".claude/skills/run-gates/SKILL.md",
+            file: ".claude/skills/run-gates/reference/determinism.md",
             find: "- on wasm32 under wasmtime in the `determinism` job, with every unit and\n  integration test of `shuyi-core`, `shuyi-assets`, `shuyi-ui`,\n  `shuyi-platform` and `shuyi-sound`, and Hello, Grid's and Snake's\n  `golden` tests.\n",
             with: "- on wasm32 under wasmtime in the `determinism` job, with every unit and\n  integration test of `shuyi-core`, `shuyi-assets`, `shuyi-ui` and\n  `shuyi-platform`, and Hello, Grid's and Snake's `golden` tests.\n",
         ),
         Replace(
-            file: ".claude/skills/run-gates/SKILL.md",
+            file: ".claude/skills/run-gates/reference/determinism.md",
             find: "a record's state hash at each step (`examples/hello-grid/tests/golden/hello-grid.ron`),\na script's rendered samples (`crates/sound/tests/golden/mix.ron`).\n",
             with: "a record's state hash at each step (`examples/hello-grid/tests/golden/hello-grid.ron`).\n",
         ),
         Replace(
-            file: ".claude/skills/run-gates/SKILL.md",
+            file: ".claude/skills/run-gates/reference/determinism.md",
             find: "cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-sound -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
             with: "cargo test --target wasm32-wasip1 --locked --no-fail-fast --lib --tests -p shuyi-core -p shuyi-assets -p shuyi-ui -p shuyi-platform -p shuyi-script -p shuyi-net -p shuyi-procgen -p shuyi-ecs -- --nocapture",
         ),
@@ -462,10 +463,10 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             find: "          echo \"sound=$sound\" >> \"$GITHUB_OUTPUT\"\n",
             with: "",
         ),
-        Cut(
+        Replace(
             file: ".claude/skills/run-gates/SKILL.md",
-            from: "## The sound parity gates",
-            to: "## Golden tables",
+            find: "| `sound-parity` (CI only) | [`sound-parity.md`](reference/sound-parity.md) |\n",
+            with: "",
         ),
         Cut(
             file: "docs/README.md",

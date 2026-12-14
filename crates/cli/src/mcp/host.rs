@@ -37,7 +37,7 @@ use crate::contract::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
     export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
 };
-use crate::frame_png::{self, Capture, Image, MAX_SCALE, Shot, every_frames, sheet};
+use crate::frame_png::{self, Capture, Image, MAX_SCALE, Shot, Step, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};
 use crate::progress;
 use crate::project::{FILE, Project};
@@ -288,14 +288,16 @@ fn clips(op: Op, input: Value, game: &dyn GameTools, root: &Path) -> Value {
 }
 
 /// The session's game: the options or the session record it started with,
-/// the game, the heap snapshots `perf` took of it, by frame, and what the
-/// answers carried since it started.
+/// the game, the heap snapshots `perf` took of it, by frame, what the
+/// answers carried since it started, and its changes that no frame counts
+/// (`unframed`): a `step` that played a `debug` step or stopped part way.
 struct Live {
     start: Vec<GameArg>,
     session: Option<SessionInput>,
     game: Box<dyn Session>,
     snapshots: Vec<HeapSnapshot>,
     carried: Carried,
+    unframed: u32,
 }
 
 /// The game's side of the server: the game's tools on its project, and
@@ -440,6 +442,7 @@ impl<'a> Host<'a> {
                 .zip(played.as_ref())
                 .map(|(input, played)| SessionPlayed::of(&input.file, played)),
             run: None,
+            unframed: Some(0),
             new_problems,
             build_seconds: None,
             cold_build: None,
@@ -450,6 +453,7 @@ impl<'a> Host<'a> {
             game,
             snapshots: Vec::new(),
             carried,
+            unframed: 0,
         });
         let (differs, mut limits) = played.map_or((false, Vec::new()), |played| {
             (played.first_difference.is_some(), played.limits)
@@ -490,21 +494,29 @@ fn step(live: &mut Live, root: &Path, input: &StepInput) -> Answer<StepOutput> {
         Ok(script) => script,
         Err(e) => return Answer::failed(Op::Step, codes::WRONG_ARGUMENTS, e),
     };
-    if let Err((code, e)) = news::moved(input.expect.as_ref(), game.frame_count()) {
+    if let Err((code, e)) = news::moved(input.expect.as_ref(), game.frame_count(), live.unframed) {
         return Answer::failed(Op::Step, code, e);
     }
-    // A step that can't play answers before `until` runs.
-    if let Err(e) = game.play(&script) {
-        let stopped = run::stopped_on(game.frame_count());
-        return Answer::failed(Op::Step, codes::WRONG_ARGUMENTS, e).limited(stopped);
+    // A step that can't play answers before `until` runs, with what the
+    // steps before it played.
+    let played = game.play(&script);
+    let redrawn = script.steps.iter().any(Step::changes_with_no_frame);
+    if played.is_err() || redrawn {
+        live.unframed += 1;
     }
-    let until = input
-        .until
-        .as_ref()
-        .map(|until| run_until(game, until, input.max_frames));
-    game.idle(input.frames);
+    let until = played.is_ok().then(|| {
+        let until = input.until.as_ref();
+        let until = until.map(|until| run_until(game, until, input.max_frames));
+        game.idle(input.frames);
+        until
+    });
     let (output, mut limits) = run::run_output(game);
+    if played.is_err() {
+        limits.insert(0, run::stopped_on(game.frame_count()));
+    }
     let mut output = StepOutput::from(output);
+    output.unframed = Some(live.unframed);
+    let until = until.flatten();
     let mut unnamed = None;
     if let Some((answer, never_named)) = until {
         output.until = Some(answer);
@@ -531,12 +543,18 @@ fn step(live: &mut Live, root: &Path, input: &StepInput) -> Answer<StepOutput> {
         output.since = Some(events_at.min(log_at));
     }
     limits.extend(problem);
-    let answer = Answer::new(Op::Step, unnamed.is_none(), output, limits);
-    match unnamed {
-        // It ran, so it answers what it ran, with the path's problem.
-        Some(e) => {
-            let mut answer = answer.with_code(codes::NO_VALUE);
-            answer.error = Some(format!("until: {e}"));
+    // It ran, so it answers what it ran, with the step that can't play or
+    // the path's problem.
+    let failed = match (played, unnamed) {
+        (Err(e), _) => Some((codes::WRONG_ARGUMENTS, e)),
+        (Ok(()), Some(e)) => Some((codes::NO_VALUE, format!("until: {e}"))),
+        (Ok(()), None) => None,
+    };
+    let answer = Answer::new(Op::Step, failed.is_none(), output, limits);
+    match failed {
+        Some((code, e)) => {
+            let mut answer = answer.with_code(code);
+            answer.error = Some(e);
             answer
         }
         None => answer,
@@ -618,6 +636,7 @@ fn scene(live: &mut Live, input: &SceneInput) -> Answer<SessionSceneOutput> {
     let Some(output) = answer.result.as_mut() else {
         return answer;
     };
+    output.unframed = Some(live.unframed);
     let (carried, answering) = (&mut live.carried, input.answer);
     let problems = carried.problems(game);
     let log_at = carried.take_log(game, &mut output.log, answering);
@@ -644,6 +663,7 @@ fn events(live: &mut Live, input: &EventsInput) -> Answer<EventsOutput> {
     let output = EventsOutput {
         frames,
         run: None,
+        unframed: Some(live.unframed),
         events,
         sounds,
         sounds_added: game.sounds_added(),
@@ -697,7 +717,11 @@ fn perf_read(live: &mut Live, input: &PerfInput) -> Answer<PerfOutput> {
             process_heap: game.counts_process_heap(),
         })
     });
-    taken.unwrap_or_else(|(code, error)| Answer::failed(Op::Perf, code, error))
+    let mut answer = taken.unwrap_or_else(|(code, error)| Answer::failed(Op::Perf, code, error));
+    if let Some(output) = answer.result.as_mut() {
+        output.unframed = Some(live.unframed);
+    }
+    answer
 }
 
 /// What a session's game gave `perf`: its records, the heap snapshot it
@@ -767,6 +791,7 @@ pub(crate) fn perf_answer(
         diff,
         kept: frames(kept),
         run: None,
+        unframed: None,
         new_problems: 0,
     };
     Ok(Answer::new(Op::Perf, true, output, limits))
@@ -777,7 +802,7 @@ pub(crate) fn perf_answer(
 /// sheet.
 fn frame_png(live: &mut Live, input: Value) -> Reply {
     let op = Op::FramePng;
-    match frame_png_of(&mut *live.game, input) {
+    match frame_png_of(&mut *live.game, input, live.unframed) {
         Ok((mut output, png)) => {
             let (new_problems, problem) = live.carried.problems(&*live.game);
             output.new_problems = new_problems;
@@ -792,13 +817,18 @@ fn frame_png(live: &mut Live, input: Value) -> Reply {
     }
 }
 
-/// `frame_png`'s answer and its PNG.
-fn frame_png_of(game: &mut dyn Session, input: Value) -> Result<(FramePngOutput, Vec<u8>), Failed> {
+/// `frame_png`'s answer and its PNG, on a session whose changes no frame
+/// counts are `unframed`.
+fn frame_png_of(
+    game: &mut dyn Session,
+    input: Value,
+    unframed: u32,
+) -> Result<(FramePngOutput, Vec<u8>), Failed> {
     let input: FramePngInput = read(input).map_err(wrong)?;
     if let Some(scale) = input.scale.filter(|s| !(1..=MAX_SCALE).contains(s)) {
         return Err(wrong(format!("scale: 1 to {MAX_SCALE}, not {scale}")));
     }
-    news::moved(input.expect.as_ref(), game.frame_count())?;
+    news::moved(input.expect.as_ref(), game.frame_count(), unframed)?;
     let top = |game: &dyn Session| game.screens().last().cloned().unwrap_or_default();
     let paint = |game: &dyn Session| game.picture(input.scale).map_err(|e| (code_of(&e), e));
     let encode = |image: &Image| {
@@ -810,6 +840,7 @@ fn frame_png_of(game: &mut dyn Session, input: Value) -> Result<(FramePngOutput,
         let output = FramePngOutput {
             frames: game.frame_count(),
             run: None,
+            unframed: Some(unframed),
             top_screen: top(game),
             width: image.width,
             height: image.height,
@@ -834,6 +865,7 @@ fn frame_png_of(game: &mut dyn Session, input: Value) -> Result<(FramePngOutput,
     let output = FramePngOutput {
         frames: game.frame_count(),
         run: None,
+        unframed: Some(unframed),
         top_screen: top(game),
         width: sheet.width,
         height: sheet.height,

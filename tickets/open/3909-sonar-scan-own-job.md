@@ -18,8 +18,9 @@ completed:
 The retro of PRs #720–#830 (2026-12-04) found that #826 (ticket 3598,
 the web shell's JS coverage) made `coverage` wait for `web-render`.
 `.github/workflows/ci.yml:1773` now reads `needs: [changes,
-web-render]`, because the job's SonarCloud scan reads the JS coverage
-that `web-render` uploads (`js-coverage`, `ci.yml:595`). The scan is one
+web-render]` (`ci.yml:1881` on 2026-12-14), because the job's SonarCloud
+scan reads the JS coverage that `web-render` uploads (`js-coverage`,
+`ci.yml:676` on 2026-12-14). The scan is one
 step. The `cargo llvm-cov` run before it, which takes 11 to 20 minutes,
 waits for `web-render` too, though it needs nothing from it.
 
@@ -47,6 +48,17 @@ is done).
 Clippy report 1.8, the scan 1.6). That chain, about 46 minutes, was the
 run's critical path.
 
+**Measured again on 2026-12-14** (the retro of PRs #838–#941):
+`coverage` still waits, `ci.yml:1881` reading `needs: [changes,
+web-render]`. Of the 46 full PR runs (runs that ran `test
+(windows-latest)`) that succeeded from 2026-12-12 18:00 UTC, after the
+batch of CI-speed PRs (3923, 3925, 3932 and others), `coverage` was the
+last job to finish in 29 (`sound-parity / sound-parity` in 13). The
+batch cut the median runner minutes of a full run from 400 to 341
+(15%), but its median wall time only from 57 to 55 minutes (49 full runs
+before 2026-12-11 19:00 against those 46; each run's `createdAt` to
+`updatedAt`, its jobs from the jobs API): this chain is what holds it.
+
 ## Nick input
 
 None.
@@ -70,7 +82,7 @@ None.
   shares). `gates.rs` moves the scan from the `coverage` gate's
   `ci_only` text to a `sonar` gate (ci-only), so
   `every_ci_job_is_a_gate_with_its_filter` passes.
-- The comments above `coverage` (`ci.yml:1765-1770`) and the `run-gates`
+- The comments above `coverage` (`ci.yml:1873-1878` on 2026-12-14) and the `run-gates`
   skill's *Coverage and SonarCloud* section say which job does what.
 
 **Out (do not do):**

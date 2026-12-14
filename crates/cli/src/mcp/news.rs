@@ -193,25 +193,47 @@ impl Carried {
     }
 }
 
-/// Why a call that `expect`s the session on a frame is refused, when it is
-/// on `frames` (the session's run is the server's to check): the problem
-/// code and the error, naming both; or nothing to refuse.
-pub(crate) fn moved(expect: Option<&Expect>, frames: u32) -> Result<(), (codes::Code, String)> {
+/// Where a session is: its run, the frames it ran and its changes that no
+/// frame counts (`unframed`), each where known.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct OnNow {
+    /// The session's run (the server's).
+    pub(crate) run: Option<u32>,
+    /// The frames run.
+    pub(crate) frames: Option<u32>,
+    /// The changes no frame counts: a `debug` step played, a step that
+    /// stopped part way.
+    pub(crate) unframed: Option<u32>,
+}
+
+/// Why a call that `expect`s the session on a frame and a count of
+/// changes no frame counts is refused, when it is on `frames` and
+/// `unframed` (the session's run is the server's to check): the problem
+/// code and the error, naming them; or nothing to refuse.
+pub(crate) fn moved(
+    expect: Option<&Expect>,
+    frames: u32,
+    unframed: u32,
+) -> Result<(), (codes::Code, String)> {
     let Some(expect) = expect else {
         return Ok(());
     };
-    match expect.frame {
-        Some(frame) if frame != frames => Err((
-            codes::SESSION_MOVED,
-            moved_error(expect, None, Some(frames)),
-        )),
-        _ => Ok(()),
+    let differs = |expected: Option<u32>, is: u32| expected.is_some_and(|e| e != is);
+    if differs(expect.frame, frames) || differs(expect.unframed, unframed) {
+        let now = OnNow {
+            run: None,
+            frames: Some(frames),
+            // Named when expected, or when it rose.
+            unframed: (expect.unframed.is_some() || unframed > 0).then_some(unframed),
+        };
+        return Err((codes::SESSION_MOVED, moved_error(expect, now)));
     }
+    Ok(())
 }
 
-/// The error of a call `expect`ing what the session isn't on: its `run`
-/// and `frames`, where known.
-pub(crate) fn moved_error(expect: &Expect, run: Option<u32>, frames: Option<u32>) -> String {
+/// The error of a call `expect`ing what the session isn't on: where it is
+/// `now`, as far as known.
+pub(crate) fn moved_error(expect: &Expect, now: OnNow) -> String {
     let side = |name: &str, expected: Option<u32>, is: Option<u32>| {
         is.map(|is| match expected {
             Some(expected) => format!("{name} {is} (expected {expected})"),
@@ -219,8 +241,9 @@ pub(crate) fn moved_error(expect: &Expect, run: Option<u32>, frames: Option<u32>
         })
     };
     let sides: Vec<String> = [
-        side("run", expect.run, run),
-        side("frame", expect.frame, frames),
+        side("run", expect.run, now.run),
+        side("frame", expect.frame, now.frames),
+        side("unframed", expect.unframed, now.unframed),
     ]
     .into_iter()
     .flatten()

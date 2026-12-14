@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 0
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3796 — `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new
@@ -217,23 +217,23 @@ none. No earlier ticket touched this (`tickets/done` searched for
 
 ## Acceptance criteria
 
-- [ ] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`), and whose `main...sha` compare answers `behind`, fails with `SH3022`. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
-- [ ] `--to` a sha past the feed answers the same code, naming the feed's newest commit.
-- [ ] A sha `ahead` of the newest commit whose `main...sha` compare answers `ahead` or `diverged` (a branch's commit) answers `SH0001`, saying it isn't on `main`.
-- [ ] `--to` a sha older than the feed (`behind` the first commit) answers `SH0001`, naming the feed's first commit and its date, and lists nothing.
-- [ ] A failed compare, a rate limit's 403 included, answers `SH3023`, never `SH3022`. The template's workflow then fails its step and leaves the `engine-changes` issue as it was (a fourth case in CI's `templates` job).
-- [ ] The template's workflow, on an `SH3022` answer, closes the open `engine-changes` issue with a comment naming the feed's end, opens none, and fails its run. CI's `templates` job checks the step's `past_feed=true`.
-- [ ] A pin `behind` the newest and `behind` the first commit is listed as today, with the "older than the feed" limit.
-- [ ] A pin `behind` the newest and `ahead` of the first commit answers `SH0001`, saying it isn't on `main`'s first-parent line.
-- [ ] A `diverged` pin answers `SH0001`, saying it is off `main`.
-- [ ] A failed compare (an error from `Fetch`) fails with `SH3023`, naming the feed's first and newest commits with their dates, and lists nothing.
-- [ ] `GITHUB_TOKEN` reaches only `api.github.com` requests, through stdin. A test reads the arguments `Curl` builds and finds no token in them.
-- [ ] An answer without `--to` carries the limit naming the feed's newest commit and its date.
-- [ ] The ADR, `docs/change-feed.md`, `docs/contract.md`, the code's page and the template's workflow say the new rule.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`), and whose `main...sha` compare answers `behind`, fails with `SH3022`. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
+- [x] `--to` a sha past the feed answers the same code, naming the feed's newest commit.
+- [x] A sha `ahead` of the newest commit whose `main...sha` compare answers `ahead` or `diverged` (a branch's commit) answers `SH0001`, saying it isn't on `main`.
+- [x] `--to` a sha older than the feed (`behind` the first commit) answers `SH0001`, naming the feed's first commit and its date, and lists nothing.
+- [x] A failed compare, a rate limit's 403 included, answers `SH3023`, never `SH3022`. The template's workflow then fails its step and leaves the `engine-changes` issue as it was (a fourth case in CI's `templates` job).
+- [x] The template's workflow, on an `SH3022` answer, closes the open `engine-changes` issue with a comment naming the feed's end, opens none, and fails its run. CI's `templates` job checks the step's `past_feed=true`.
+- [x] A pin `behind` the newest and `behind` the first commit is listed as today, with the "older than the feed" limit.
+- [x] A pin `behind` the newest and `ahead` of the first commit answers `SH0001`, saying it isn't on `main`'s first-parent line.
+- [x] A `diverged` pin answers `SH0001`, saying it is off `main`.
+- [x] A failed compare (an error from `Fetch`) fails with `SH3023`, naming the feed's first and newest commits with their dates, and lists nothing.
+- [x] `GITHUB_TOKEN` reaches only `api.github.com` requests, through stdin. A test reads the arguments `Curl` builds and finds no token in them.
+- [x] An answer without `--to` carries the limit naming the feed's newest commit and its date.
+- [x] The ADR, `docs/change-feed.md`, `docs/contract.md`, the code's page and the template's workflow say the new rule.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -249,7 +249,67 @@ none. No earlier ticket touched this (`tickets/done` searched for
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+What was done:
+
+- `changes.rs`: `relation` asks GitHub's compare API of the feed's `repo`
+  (`compare/<base>...<sha>?per_page=1`, reading `status` and `ahead_by`),
+  and `outside` places a sha in no entry by the Scope's table: past the
+  feed's end on `main` (`SH3022`), older than the feed (the old answer
+  for `from`, `SH0001` naming the first commit for `--to`), off `main` or
+  off its first parents (`SH0001`, saying which), or unknown (`SH3023`,
+  its help following why). `answer` takes the `Fetch`; a `Rev::Version`
+  in no entry stays `SH0001`. An answer without `--to` carries the limit
+  `the feed ends at <sha>, <day>`.
+- `Curl` builds its arguments and stdin in `curl_args`: `GITHUB_TOKEN`
+  goes to `https://api.github.com/` alone, as `-H @-` on stdin.
+- Codes `SH3022` (`past-the-feed`) and `SH3023` (`unplaced`), with their
+  pages; ADR-0219 amends ADR-0171 §2, §4 and §6.
+- The template's `engine-changes.yml`: `GITHUB_TOKEN` on the changes
+  step; `SH3022` writes `past_feed=true` and no body, the keep step
+  closes an open issue with a comment quoting the error, and a last step
+  fails the run. CI's `templates` job runs two more cases of the step
+  (`past`, `unplaced`) and reads the keep and last steps with `yq`.
+- Docs: `docs/change-feed.md`, `docs/contract.md` (`changes` and its
+  refusals), the book's *Tools for agents*, the template's `AGENTS.md`,
+  and `skills/shuyi-new-game`.
+
+Deviations:
+
+- `relation` returns `Result<Relation, NoAnswer>`, not `Result<Relation,
+  String>`: `SH3023`'s help follows why the compare failed (a 404 or 422,
+  no network or a rate limit, a `repo` not on GitHub), so the error
+  keeps its kind. A 404 or 422 is read from `curl -f`'s own message
+  (`The requested URL returned error: 404`).
+- The `Curl` request to `api.github.com` also sends `Accept:
+  application/vnd.github+json` (in the arguments; no secret).
+- With the oldest entry's `from` not `null` (a cut feed), a sha GitHub
+  places older than the feed answers `SH0001` naming the feed's first
+  commit, as it answered `SH0001` before.
+
+Guard: `a_pin_past_the_feeds_end_on_main_is_sh3022_naming_the_end_and_lists_nothing`, `a_sha_off_main_or_off_its_first_parents_is_sh0001_saying_so`, `to_older_than_the_feed_is_sh0001_naming_its_first_commit` and `a_compare_that_fails_is_sh3023_never_sh3022_and_its_help_follows_why` cover every argument a sha comes from (the lock, `--from`, `--to`) and every placement; no path reads a sha in no entry as older without GitHub's `behind` twice. CI's `templates` job fails a workflow that turns `SH3022` into an issue or `SH3023` into a pass.
+
+Behaviour: shuyi-cli: `changes` given a sha in no entry of the feed asks GitHub's compare API (with `GITHUB_TOKEN` when set) instead of reading it as older than the feed: past the feed's end on `main` it answers `SH3022`, off `main` `SH0001`, and with no answer from GitHub `SH3023`; only a sha GitHub places older than the feed lists every entry.
+Behaviour: shuyi-cli: `changes --to <sha>` with a sha in no entry answers `SH3022`, `SH0001` naming the feed's first commit, or `SH3023`, in place of `--to <sha>: no commit of the feed`.
+Behaviour: shuyi-cli: an answer of `changes` without `--to` has a first limit `the feed ends at <12 digits>, <day>`.
+Behaviour: templates: a new game's `engine-changes.yml` closes its open `engine-changes` issue and fails its run on `SH3022`, and sends its `GITHUB_TOKEN` to the changes step.
+
+No break: the `--json` shape is unchanged, and no public item changed.
+The game's search (`gh search code --repo ibasho-corp/visions-of-shuyi
+"shuyi changes"`) finds its `engine-pin` skill, which runs `changes --to
+<main's full commit>`: while the feed is stale it now answers `SH3022`
+(the Behaviour lines above) instead of `no commit of the feed`.
+
+Game: nothing to adopt, the game's `engine-pin` skill reads the new answer as an error, as it read the old one; a game made by `shuyi new` gets the workflow at creation only (ADR-0171).
+
+Book: the chapter *Tools for agents* (`site/content/learn/book/tools-for-agents.md`) says what a pin past the feed answers.
+
+Skills: `skills/shuyi-new-game/SKILL.md` says what `SH3022` means when moving the pin.
+
+Coordinated: 3795 (#943 edits another paragraph of `docs/contract.md`, *The MCP server*'s Tasks; whoever lands second merges `main` and keeps both)
+Coordinated: 3792 (#949 moves the template AGENTS.md's sentence on engine-changes.yml into `skills/shuyi-new-game`; whoever lands second merges `main`, drops the AGENTS.md sentence, keeps 3796's closing rule after #949's clause and its `SH3022` line in the skill's bullet, and re-blesses `plans.golden`)
+Coordinated: 3955 (both edit `.github/workflows/ci.yml`, different jobs; either lands first)
+Coordinated: 3794 (both edit `docs/contract.md` and the book's *Tools for agents*, different paragraphs; either lands first)
+Coordinated: 3783 (both edit `docs/contract.md`, its `patch` and `changes` sections, and both move `plans.golden`; whoever lands second merges `main` and re-blesses it)
+Coordinated: 3949 (#955 renames the tickets' `model:` pairs; the new 3799 keeps `sonnet-5 / gpt-6.1-terra` until it lands, and whichever of #951 and #955 merges second sets 3799's line to `sonnet-5.5 / gpt-6.1-terra`; 3796, done, keeps its pair)
+
+Follow-ups: 3799

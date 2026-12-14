@@ -33,7 +33,7 @@ pub const LEDGER: &str = "tools/flaky.ron";
 const AGGREGATOR: &str = "ci-result";
 
 /// What the `run-gates` skill says to do about a re-run, named in warnings.
-const RULE: &str = "the run-gates skill, *When CI fails but local passes*";
+const RULE: &str = ".claude/skills/run-gates/reference/ci-fails.md";
 
 /// `tools/flaky.ron`.
 #[derive(Debug, Deserialize)]

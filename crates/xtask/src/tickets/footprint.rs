@@ -480,13 +480,18 @@ fn gather_named(
     }
 }
 
-/// The body after `## Context`, without the template's lines and the
-/// **Out** list.
+/// Lines the template had once, which the tickets written from it keep:
+/// boilerplate as the template's own (ticket 3946 reworded the gates box).
+const RETIRED_TEMPLATE_LINES: &[&str] = &["- [ ] All gates in the `run-gates` skill pass."];
+
+/// The body after `## Context`, without the template's lines, those it had
+/// once, and the **Out** list.
 pub fn text_of(body: &str, template: &str) -> String {
     let boilerplate: BTreeSet<&str> = template
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
+        .chain(RETIRED_TEMPLATE_LINES.iter().copied())
         .collect();
     let mut out = String::new();
     let mut started = false;
@@ -1575,5 +1580,24 @@ lift words: sprite
                 .contains("no ticket 2002")
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    /// Both wordings of the template's gates box are boilerplate: the
+    /// template's own, and the one the tickets written before 3946 keep, so
+    /// neither names the `run-gates` skill as a ticket's footprint.
+    #[test]
+    fn both_wordings_of_the_gates_box_are_boilerplate() {
+        let template = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tickets/TEMPLATE.md"),
+        )
+        .unwrap();
+        let new = "- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.";
+        assert!(template.contains(new), "the template's gates box moved");
+        for line in [new, "- [ ] All gates in the `run-gates` skill pass."] {
+            let body = format!("## Context\n\nA real line.\n\n## Acceptance criteria\n\n{line}\n");
+            let text = text_of(&body, &template);
+            assert!(text.contains("A real line."), "{text}");
+            assert!(!text.contains("pass"), "{line}: {text}");
+        }
     }
 }

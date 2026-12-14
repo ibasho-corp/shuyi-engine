@@ -70,7 +70,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3935 | Before the first release, each of shuyi-assets' argued exhaustive types says why it can't grow | ready |
 | 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow | ready |
 | 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow | ready |
-| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list of the site's crates, and a PR's CI fails when the two disagree | ready |
+| 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 | 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone | after 3934, 3935, 3936, 3937 |
 <!-- End of the list. -->
@@ -290,6 +290,7 @@ These tickets, in order:
 | 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
 | 3580 | A red `main` opens an issue, and the next session fixes `main` before its own ticket |
+| 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers |
 | 2005 | The first release on crates.io, and the game on versions |
 
 ## Phase 3: after the MVP
@@ -604,13 +605,13 @@ tickets above and the amendments to open tickets its PR lists:
 | 3371 (done) | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
 | 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
 | 3912 | A fix of what an earlier change broke names its guard, whatever its type: a `fixes:` field the ticket lint reads |
-| 3913 | Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
+| 3913 | Only Nick's decision or a follow-up of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason |
 | 3914 | Research: the coordination tools show their worth over the 50 PRs after #830, and each that doesn't pay becomes advisory or is cut |
 | 3918 (done) | A PR's title is checked when `gh pr create` or `gh pr edit` sets it, not first in CI |
 | 3919 | An advisory CI finds before the weekly check gets its issue first, and the dependency-upkeep skill says how |
 | 3920 | A preflight at a ticket's start finds advisories and red jobs on main before the first push |
 | 3921 (done) | Every kept `Cargo.lock` moves together with `cargo xtask update-locks`, and CI checks the tutorial locks' advisories |
-| 3922 | The advisory check runs daily, not weekly |
+| 3922 | Every kept `Cargo.lock` is audited for advisories, on every PR and daily, from one list |
 | 3763 | A smoke run that never reaches the docs is a break; the grade skips what the host can't run; two runs |
 | 3814 | Every walk over a `.dlg` scene's steps names every kind of step |
 | 3815 | A warning from a game's check is a warning everywhere: printed as one, decided through one helper |
@@ -654,6 +655,60 @@ answers 403, and `scripts/setup-linux.sh` failed on it in every try
 | ------ | ---- |
 | 3952 (done) | A third-party apt source that fails no longer stops Linux setup or any CI step that installs packages |
 
+### From the retro of PRs #838–#941
+
+A retro of PRs #838–#941 (2026-12-14) found these, besides 3960 above
+and the amendments to open tickets its PR lists:
+- the command guard can be walked past with a quoting form it misreads,
+  and costs a `cargo run` on every shell call;
+- the in-house sound drops what its full queues refuse, a class fixed
+  one member at a time, and its device cells were never shown red;
+- `main` gets a verdict on one push in five, `crew-status` never ran to
+  its end, and flakes are re-run by hand with an empty ledger;
+- the coordination and Crew tooling grew before its worth was measured,
+  and a guard enforced a product rule Nick hadn't given;
+- the docs, the module catalog and the roadmap's Parked rows drifted;
+- the window's new kits (the ECS, grid paths, text menus, quests) are
+  under no performance budget, and the ECS world fits none of the
+  turn tools.
+
+| Ticket | What |
+| ------ | ---- |
+| 3956 | The command guard reads every quoting form as bash and PowerShell do |
+| 3962 | The command guard's hook answers from a prebuilt binary, with no `cargo run` per shell call |
+| 3971 | Every `cargo xtask` call in workflows, hooks and scripts passes its usage check, and `pr-title --hook` reads commands with the guard's reader |
+| 3373 | No hand-off the in-house sound's audio thread refuses is dropped or turned into an error, held by a test of behaviour |
+| 3374 | The headphone-unplug cell is shown red on the output from before 3365's fix, and a real-device sound check runs before each game pin bump |
+| 3957 | `crew-status` is seen setting the pinned Shuyi Crew commit's status on `main` once 3905 lands, and a PR never ticks a criterion only a run on `main` can check |
+| 3961 | The `crew` CI job runs on a PR only when the ticket commands, the Crew profile or pin, or the job change, and `tickets ready`'s text answer is a promised one |
+| 3970 | `check-siblings` reads everything the `shuyi` binary and the shipped crates embed, from `build.rs`'s own list |
+| 3958 | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
+| 3965 | `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week |
+| 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
+| 3959 | No tracked file is binary to git unless `.gitattributes` says so |
+| 3963 | xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed |
+| 3964 | The sound give-up footprint quotes no line of a shared file |
+| 3966 | Bookkeeping costs no commits: CI measures the size and the `Size:` line says only why, and `Coordinated:` agreements live in the PR body |
+| 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |
+| 3969 | A ticket its own session works next is filed in the PR that works it, and a failure the notes leave unexplained becomes a ticket |
+| 3972 | A worker's required reading has a word budget a gate holds |
+| 3973 | Ids are reserved in one place: `cargo xtask next-id` runs Shuyi Crew's `id`, taking the old ref too while old branches still reserve, and the engine's own allocator goes |
+| 3797 | A module answer's status agrees with its tickets: the adr-index bot writes it from `tickets/`, and a PR never sets it by hand |
+| 3798 | A game that names the engine's default features by hand learns when they change |
+| 2181 | An ECS world works with lockstep, the dead-end solver and history, and its hash streams |
+| 3375 | The bench gate plays an ECS step, a partial A* path, a text-run menu and a quest update under heap and instruction budgets |
+| 2182 | Grid A* runs on dense arrays with a limit, the text menu lays each label out once a frame, quest updates allocate only for a new quest, and the dead-end store keeps nothing for a refused state |
+| 3824 | One address for a value in a data file: `compare` takes a JSON Pointer, and `ron_text`'s edits go through `apply` |
+| 3825 | Every public serde type a game's state can hold has a schema, `shuyi-ecs` included |
+| 3826 | Event sequences are given to the runner as a slice, as quests are |
+| 2880 | The README's crate table has a row for every crate, checked |
+| 2881 | The book's project keeps the play guide a new game has, and CI runs `verify` on every step |
+| 2882 | `docs/platform-backends.md` says how a backend sends the other mouse buttons and the modifiers, and MCP clients are told `verify --guide`, `patch` and playtest's `time` |
+| 2883 | Stale homes after the Crew move and the networking work are fixed, and the roadmap's Parked rows and moved ids outside tickets are checked |
+
+3914 (the coordination tools' worth) now comes before 3569 and 3572,
+and before any more conflict-check work.
+
 ### The change feed stopped (2026-12-14)
 
 The game found the change feed nine days old. `pages.yml` had failed on
@@ -664,7 +719,7 @@ feed's end as older than the feed.
 
 | Ticket | What |
 | ------ | ---- |
-| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
+| 3955 (done) | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
 | 3796 | `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new |
 
 ### Where a release publishes (Nick, 2026-11-18)

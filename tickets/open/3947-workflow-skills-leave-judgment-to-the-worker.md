@@ -60,6 +60,19 @@ advance, and rules written three or four times:
    12. A worker reads `AGENTS.md`, `work-ticket` and often
    `write-ticket`, so the same rule up to four times, and the copies
    drift.
+8. **The question pass's lint outweighs its use** (the retro of PRs
+   #838–#941, 2026-12-14). `crates/xtask/src/tickets/questions.rs` is
+   795 lines (about 520 before its tests, #840) linting a ticket's
+   `## Open questions`: each line's shape, unique ids, `needs` and their
+   loops, the form of each `settled by` reference, and who may settle a
+   `product` line. Three open tickets have the section (3786, 3789,
+   3949) and no done one. No done one can: the lint fails the section in
+   a ticket in `done/` (`check`, "a done ticket has no `## Open
+   questions`"), and `tickets/README.md`'s *Open questions* says to fold
+   each answer into the text and delete the section. So the record of
+   which answers Nick gave, and where, is erased when the ticket is
+   archived, though `ask-nick` writes `settled by nick: <heading>` for
+   exactly that.
 
 Kept, and checked: `work-ticket` §0.3 (check a ticket older than 7 days
 against the code, backed by the retro), the Progress line (3573),
@@ -109,17 +122,41 @@ given.
   (the rule) and `work-ticket` §3 (how), and `write-ticket` points
   there; each story is told once; `work-ticket` §3 cites hard rules 4,
   5, 8 and 12 by number and keeps only what `AGENTS.md` lacks.
+- **The open-questions lint, cut to what guards something**
+  (Context 8). `questions.rs` keeps: a line's shape and its kind and
+  state words, unique ids, a `needs` id that exists, and the two rules
+  that guard Nick's say (a `product` line is never `settled by agent`:
+  `by nick`, naming a heading of `docs/decisions.md`, or `by doc`,
+  citing a standing decision, as `work-ticket` §0 asks; an open or held
+  `product` line needs `nick_input: decision`). It drops the loop search over
+  `needs`, the shape checks of each `settled by doc` and `settled by
+  agent` reference beyond "not empty", and the warning on a section
+  whose lines are all settled. **Done tickets keep their answers:** the
+  section stays in a done ticket, and the lint fails only an `open` or
+  `held` line there. A loop in `needs` stops no answer from being
+  wrong: no question of it can be asked, which the worker sees.
+  `tickets/README.md`'s *Open questions* (its list of what the lint
+  fails too), and the
+  `write-ticket` and `work-ticket` §0 text that says to delete the
+  section, say so. The module, tests apart, ends under half its size
+  today; the completion notes give the before and after line counts.
 
 **Out (do not do):**
 - `run-gates` (3946), `AGENTS.md` (3945), the PR body check (3948).
-- Changing any rule's meaning or any check of finished work.
+- Changing any rule's meaning or any check of finished work, but the
+  open-questions lint above.
+- Removing the `## Open questions` section's format, or editing the three
+  open tickets that use it (their lines stay valid).
 
 ## Implementation steps
 
 1. Grep the three skills and `AGENTS.md` for each story and rule named
    in Context 7; list the copies in the completion notes.
 2. Edit `write-ticket`, `retro` and `work-ticket` as the Scope says.
-3. `pwsh -File scripts/sync-agent-skills.ps1 -Check`,
+3. Cut `crates/xtask/src/tickets/questions.rs` and its tests as the
+   Scope says (`loops`, `names_a_ref` and its helpers, the done-ticket
+   error in `check`), and edit `tickets/README.md`'s *Open questions*.
+4. `pwsh -File scripts/sync-agent-skills.ps1 -Check`,
    `cargo xtask check-links`, the ticket lint.
 
 ## Acceptance criteria
@@ -131,6 +168,12 @@ given.
 - [ ] `retro` no longer tells anyone to replace a PR for a merge.
 - [ ] Each story and rule named in Context 7 appears once, with
       pointers elsewhere.
+- [ ] A done ticket whose `## Open questions` lines are all settled
+      passes the ticket lint, and one with an `open` line fails; a
+      `product` line settled by agent still fails, and one settled by
+      doc still passes; `questions.rs` before
+      its tests is under half its size at the start (counts in the
+      notes).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
@@ -138,6 +181,9 @@ given.
 
 ## Tests required
 
-- None beyond the docs and skill-loader gates: no code changes.
+- Unit (`questions.rs`): the kept checks keep their tests; a done
+  ticket with every line settled passes and one with an `open` or
+  `held` line fails.
+- Otherwise the docs and skill-loader gates.
 
 ## Completion notes

@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
 status: todo
-blocked_by: ["3514", "3568", "3571"]
+blocked_by: ["3514", "3568", "3571", "3914"]
 nick_input: none
 completed:
 ---
@@ -47,6 +47,10 @@ be trusted. 3571 lists them in
 pairs, 219 conflicted) no kind reached 500 permille (`Exclusive` 130 over
 169 pairs held apart, a word 178 over 28, the score 178 over 285), so no
 `apart` is trusted today and the `work-ticket` skill switches on none.
+
+**Waits for 3914:** its verdict retires, rescopes or keeps this ticket;
+Shuyi Crew's pinned program already has `plan --agents <n>` and `claim`
+(its `docs/shuyi-crew-ron.md` at `92715055`).
 
 ## Nick input
 

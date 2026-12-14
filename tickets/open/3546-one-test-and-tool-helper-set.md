@@ -150,8 +150,8 @@ None.
     and `run_with_input` as provided methods that answer "this runner
     can't" (the fakes that need neither write nothing more), and one real
     `System` runner;
-  - the four callers use them. `api::Ran` and `api::Runner` stay
-    nameable where they are (a `pub use`). `contract::lint`'s `Cargo`,
+  - `repos/host.rs` and `contract/lint.rs` use them. xtask's `api.rs`
+    and `script.rs` keep their own (*xtask's side*, below). `contract::lint`'s `Cargo`,
     `Ran` (`success`, `stdout`, `stderr`) and `ThisMachine` are public
     API, and `lint(&dyn Cargo, …)` and `contract::cli::lint` take a
     `Cargo`, which a game may implement: they keep their names, fields
@@ -172,13 +172,19 @@ None.
   `ticket_file(dir, id)`. `guides.rs`, `site_data.rs` and `api.rs` use
   them.
 - **The window's copies (the retro of 2026-12-04):**
-  - The git calls of `peers.rs`, `ids.rs` and `doubt.rs` go through
-    `shuyi_cli::tools::git`. Peers keeps its `Runner` for its fakes,
-    through the one `Runner` above. `doubt`'s batched `git grep` keeps
-    its arguments.
-  - One `gh` runner, `shuyi_cli::tools::gh(dir, args)` over `Runner`,
-    for `game_green::gh_api`, `ci_jobs::gh`, `ids::gh_open_prs` and
-    `tickets::gh_listing`.
+  - The git calls of `peers.rs`, `ids.rs` and `doubt.rs` are 3963's:
+    its `crates/xtask/src/git.rs` takes them.
+  - One `gh` runner in xtask, `crates/xtask/src/gh.rs`: `gh(runner,
+    dir, args)` over `api::Runner`, for `game_green::gh_api`,
+    `ci_jobs::gh`, `ids::gh_open_prs`, `tickets::gh_listing`,
+    `pr_title::pr_head`, `conflict_report::gh` and
+    `conflict_report::replay::gh_force_pushes` (each keeps its own
+    error text, and `pr_head` its `None` when `gh` can't say).
+    `api::System` reads stdout lossily (`Ran.stdout` is a `String`), but
+    `game_green::gh_api` refuses one that isn't UTF-8 today
+    (`String::from_utf8`), and keeps refusing it through `gh.rs`: the
+    runner says when stdout wasn't UTF-8 (how is the worker's choice),
+    and a test where it wasn't gets `game_green`'s error.
   - **One reader of the open PRs:** `ids::gh_open_prs` takes a
     `Runner` and a repository. `tickets peers` reads, for each
     repository it lists (this one and each `shuyi.peers.repository`),
@@ -199,19 +205,27 @@ None.
   callers).
 - **Behaviour:** none for a game. Only test and tool internals change.
 
+**xtask's side, in either order with 3963:** 3963's light build of
+xtask can't reach `shuyi-cli`, and its `crates/xtask/src/git.rs` (or
+`shuyi-process`'s, if 3448 moved it) is xtask's one git runner. So
+`shuyi_cli::tools`'s git and process runner serve `crates/cli` only.
+xtask's git copies are 3963's to merge, whichever lands first; xtask's
+`api::Runner` and `script::Runner` stay in xtask; and xtask's `gh`
+runner is xtask's own (above).
+
 **Out (do not do):**
-- **The changed-files listings.** They differ on purpose: pr-size uses
-  `numstat -z -M` with untracked files, docs-rules uses `--name-only
-  --no-renames`, and the tickets lint leaves untracked files out. Keep
-  each one.
+- **The changed-files listings:** 3963 makes them one reader, each
+  caller taking what it needs (pr-size `numstat -z -M` with untracked
+  files, docs-rules `--name-only --no-renames`, the tickets lint without
+  untracked files).
 - Sharing `argv` across crates: it would need a test-support feature.
 - The flag parsers themselves: 3451.
 - `contract/run.rs`'s private `Ran` (a played session, not a process).
 - The readers of a ticket id from a PR title, a branch or a ticket's
   sections, and `is_four_digits` itself: 3911.
 - Changing what 2028, 2035 and 3415 call: they plan work through
-  `api.rs`'s `Runner`, which keeps its name and path (a `pub use`), so
-  nothing in them changes.
+  `api.rs`'s `Runner`, which stays where it is, so nothing in them
+  changes.
 
 **Estimated size:** about 1,750 lines changed (about 1,200 removed, 550
 added).
@@ -228,19 +242,21 @@ Keep the scratch folders and argv here.
 2. Add the `testing` modules. Replace the scratch helpers and the `args`
    copies, and drop the trailing `remove_dir_all` teardowns where the
    guard now lives to the end of the test.
-3. Add `crates/cli/src/tools.rs` (git, base, manifest, pipes). Route the
-   copies through it, keeping each caller's error text.
+3. Add `crates/cli/src/tools.rs` (git, base, manifest, pipes). Route
+   `crates/cli`'s copies through it, keeping each caller's error text.
 4. Point `modules.rs` at the catalog types and delete its own.
 5. Add `Ran` and `Runner` to `crates/cli/src/tools.rs`, with
-   `Ran::passed` and `Ran::failed`. Move `api.rs`, `script.rs`,
-   `repos/host.rs` and `contract/lint.rs` onto them, then their fakes.
+   `Ran::passed` and `Ran::failed`. Move `repos/host.rs` and
+   `contract/lint.rs` onto them, then their fakes. xtask's `api.rs` and
+   `script.rs` keep theirs.
 6. Add `front_matter` to `tools.rs`, with its tests first (LF, CRLF, a
    BOM, no closing line). Point `book.rs`, `llms.rs`, `changelog.rs` and
    `corpus.rs` at it. Move `quoted` to one `pub(crate)` escaper and
    delete the two `toml_string`s. Add `ticket_ids` and `ticket_file` to
    `tickets.rs` and point the three readers at them.
-7. The window's copies: `tools::gh`, then `game_green`, `ci_jobs`,
-   `ids` and `gh_listing` on it. `gh_open_prs` takes a `Runner`. Then
+7. The window's copies: xtask's `gh.rs`, then `game_green`, `ci_jobs`,
+   `ids`, `gh_listing`, `pr_title`, `conflict_report` and its `replay`
+   on it. `gh_open_prs` takes a `Runner`. Then
    `peers.rs` reads the open PRs through it and each other PR its
    sessions name one by one, and `repo_of` is renamed in `pr_size.rs`.
 
@@ -248,13 +264,17 @@ Keep the scratch folders and argv here.
 
 - [ ] `grep -rlnE "fn (scratch|temp_dir)\(" crates` finds only the shared
       helpers and the wrappers this ticket keeps.
-- [ ] `grep -rnE "^fn git\(" crates` finds one definition.
+- [ ] `grep -rnE "^(pub(\(crate\))? )?fn git\(" crates/cli/src` finds
+      one git runner, `shuyi_cli::tools::git` (`pub fn git`); a test
+      helper that only builds a string, as `contract/changes/tests.rs`'s,
+      doesn't count. xtask's runners are 3963's, in either order.
 - [ ] Every cli and xtask test passes, and no test leaves a
       `shuyi-*` folder in the system temp folder after it passes.
 - [ ] `cargo xtask check-modules` gives the same result on
       `docs/modules.ron`, and names an unknown key.
-- [ ] `grep -rnE "^pub struct Ran\b" crates` finds two definitions,
-      `shuyi_cli::tools::Ran` and the public `contract::lint::Ran`.
+- [ ] `grep -rnE "^pub struct Ran\b" crates/cli/src` finds two
+      definitions, `shuyi_cli::tools::Ran` and the public
+      `contract::lint::Ran` (xtask's `api::Ran` and `script::Ran` stay).
 - [ ] A CRLF page's front matter is read by all four callers: the
       corpus gives its title, and the changelog strips it (tests).
 - [ ] A title or description holding a newline is written as TOML that
@@ -262,9 +282,11 @@ Keep the scratch folders and argv here.
       `guides.rs` (tests).
 - [ ] `grep -rn "fn ticket_ids\|fn done_ticket" crates/xtask/src` finds
       only `tickets.rs`'s.
-- [ ] `rg -n 'Command::new\("gh"\)' crates/xtask/src` finds nothing:
-      the one `gh` call of xtask's runs is `shuyi_cli::tools::gh`
-      (`crates/cli/src/tools.rs`). `rg -n "state=all|--paginate" crates/xtask/src/tickets/peers.rs`
+- [ ] `rg -n 'Command::new\("gh"\)' crates/xtask/src` finds nothing,
+      and `rg -n '\.run\w*\([^)]*"gh"' crates/xtask/src` finds only
+      `crates/xtask/src/gh.rs`'s `runner.run(dir, "gh", …)`: the one
+      `gh` call of xtask's runs.
+      `rg -n "state=all|--paginate" crates/xtask/src/tickets/peers.rs`
       finds nothing, and the peers tests give the same answers.
 - [ ] `rg -n "fn repo_of" crates/xtask/src` finds one definition.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
