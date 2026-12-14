@@ -218,17 +218,22 @@ continues to use the capability in tickets/README.md.
        started outlives it; the run is marked `timed_out`. Signals go
        through `sh -c` and the shell's own `kill`: the bare image may
        have no `/bin/kill`, and `libc::kill` needs `unsafe`;
-    6. moves the agent's reports, the two files the run line names
+    6. kills every process of `eval-agent` (`pkill -KILL -u eval-agent`
+       through `sh -c`, checked gone with `pgrep -u eval-agent`), so
+       nothing of the agent writes any more or runs during the grade;
+       then moves the agent's reports, the two files the run line names
        (`PROBLEMS.md` and `NOTES.md`), out of `game`, into
-       `<run>/reports/` beside `agent.jsonl`. Then kills every process
-       of `eval-agent` (`pkill -KILL -u eval-agent` through `sh -c`,
-       checked gone with `pgrep -u eval-agent`), so nothing of the agent
-       runs during the grade, and makes a fresh folder for the grade's
+       `<run>/reports/` beside `agent.jsonl`; then makes a fresh folder for the grade's
        result, `$RUNNER_TEMP/grade/<run>` (root's create, which fails if
        it exists, then given to `eval-agent`). Then grades the project
        with the plain `PATH`, as `eval-agent` too (its checks run the
-       agent's code): `cargo xtask eval-grade evals/tasks/<id>.ron
-       <run>/game --base <base> --out $RUNNER_TEMP/grade/<run>/eval-result.json`
+       agent's code), from the `xtask` the runner built before the agent
+       started (`cargo build -p xtask`, run as root; `eval-agent` only
+       reads and runs it, as `cargo xtask` would need to write the
+       checkout's `target/`): `target/debug/xtask eval-grade
+       evals/tasks/<id>.ron <run>/game --base <base> --out
+       $RUNNER_TEMP/grade/<run>/eval-result.json`, the game's builds in
+       its own `game/target/`
        (2524; it leaves both reports out of the lines too, 3951). The
        game's own code runs in the grade and could still change its own
        result, as in every grade of an agent's game: isolating the

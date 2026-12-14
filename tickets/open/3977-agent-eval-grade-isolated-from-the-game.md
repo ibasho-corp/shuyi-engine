@@ -36,34 +36,34 @@ None.
 ## Scope
 
 **In:**
-- The grade's result can't be written by the code it runs. One way: the
-  checks run as `eval-agent`, and `eval-grade` itself as another user (or
-  root), writing its result where `eval-agent` can't. The checks are
-  already child commands of `eval-grade` (`script::Runner`), so the
-  runner can drop privileges for each check alone. Another way: the
-  result goes to the runner through a pipe it holds (an `--out -` to
-  stdout, with the report on stderr), never a file.
+- The grade's result can't be written by the code it runs: the checks
+  run as `eval-agent`, and `eval-grade` itself as another user, writing
+  its result in a folder `eval-agent` can't write. The checks are
+  already child commands of `eval-grade` (`script::Runner`), so it
+  drops privileges for each check alone. Not a pipe to the runner: with
+  the grader and the checks under one user, a check could open the
+  grader's `/proc/<pid>/fd/1` and write into the stream.
 - A test with a fake game whose check tries to rewrite the result, and
   one that swaps it for a link: the recorded grade is the grader's.
 
 **Out (do not do):**
 - 2525's runner itself (2525 builds it); the eval's tasks and checks.
 
-**Estimated size:** about 250 lines (the channel in `grade.rs`, 2525's
+**Estimated size:** about 250 lines (the privilege drop in `grade.rs`, 2525's
 text or runner, and the two tests).
 
 ## Implementation steps
 
-1. Choose the channel (a privilege drop per check, or the result on a
-   pipe), and write it into 2525's plan if 2525 isn't done, or into its
-   runner if it is.
+1. Write the privilege drop per check into 2525's plan if 2525 isn't
+   done, or into its runner if it is.
 2. Change `eval-grade` as the choice needs (`crates/xtask/src/eval/grade.rs`).
 3. The tests above, Linux only where they need a second user.
 
 ## Acceptance criteria
 
 - [ ] A check of the graded game can't change the result 2525 records
-      (tests: a rewrite and a link).
+      (tests: a rewrite, a link, and a write through the grader's
+      `/proc` entries).
 - [ ] `eval-grade`'s result is the same as before for an honest game
       (its tests).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -72,6 +72,7 @@ text or runner, and the two tests).
 
 ## Tests required
 
-- Unit: a fake check that rewrites the result, and one that links it.
+- Unit, Linux only: a fake check that rewrites the result, one that
+  links it, and one that writes to the grader's `/proc/<pid>/fd/1`.
 
 ## Completion notes
