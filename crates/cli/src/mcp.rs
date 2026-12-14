@@ -803,6 +803,9 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         // With `apply`, the stage's files are written over.
         (Op::Autobalance, _) => Access::loses("Balance a stage with its knobs", false),
         (Op::Import, _) => Access::reads("Read a file through the formats"),
+        // It writes over a data file. It answers the ops that undo it, but a
+        // kind of the game's formats may refuse them, so a client asks first.
+        (Op::Patch, _) => Access::loses("Edit a data file", false),
         (Op::Bake, _) => Access::writes("Bake the game's pack", true),
         // It replaces its `out` folder.
         (Op::Export, _) => Access::loses("Build and package the game", false),
@@ -890,7 +893,7 @@ pub(crate) fn group(op: Op, session: bool) -> Group {
         | Op::Reset
         | Op::Stop => Group::Play,
         Op::Docs | Op::Explain | Op::Modules | Op::Check | Op::Lint | Op::Changes => Group::Look,
-        Op::New | Op::Add | Op::Import | Op::Sfx | Op::Bake => Group::Make,
+        Op::New | Op::Add | Op::Import | Op::Patch | Op::Sfx | Op::Bake => Group::Make,
         Op::Run
         | Op::Scene
         | Op::Replay
@@ -1007,6 +1010,16 @@ pub(crate) fn not_listed(name: &str, group: Group, listed: Groups) -> String {
 }
 
 /// What `sfx`'s tool does.
+const PATCH: &str = "Edit one of the game's data files (`file`, from the game's folder) the way \
+     to change its data: `ops`, a list of RFC 6902 ops (`replace`, `add`, `remove`, `move`) whose \
+     `path` and `from` are JSON Pointers into the RON file (`/hero/x`, `/items/0`, \
+     `/features/(1,8)`) and whose `value` is RON text (`\"3\"`, `\"\\\"Ana\\\"\"`). First call it \
+     with no `ops`: it writes nothing and answers the file's `hash`. Send that as `base`, and a \
+     file that changed since is refused (SH3021) with nothing written. The new text must still \
+     read as every kind that read the old (a palette, a font...), or it is refused with their \
+     errors. The answer's `inverse` undoes it: send it as `ops` with `base` set to the answer's \
+     `hash`. `dry_run` writes nothing and answers the new `text`.";
+
 const SFX: &str = "A sound effect (`.sfx.ron`: a wave, a pitch, how loud it rises, holds and \
      fades) from one of the engine's presets (`source`: `coin`; a `seed` varies it) or from a \
      file: its text, how long it plays and its loudest sample, or a file's problems with their \
@@ -1244,6 +1257,7 @@ fn description(op: Op, session: bool) -> &'static str {
             "Read a file (from the game's folder) through the format registry as every kind \
              that knows it, or give its errors."
         }
+        (Op::Patch, _) => PATCH,
         (Op::Bake, _) => {
             "Bake the game's sources into one pack: what went in, the sizes, how long baking and \
              loading took."
@@ -1339,10 +1353,9 @@ fn tool_listing(op: Op, session: bool) -> Value {
     let mut tool = Map::new();
     tool.insert("name".to_owned(), json!(op.name()));
     tool.insert("description".to_owned(), json!(description(op, session)));
-    tool.insert(
-        "inputSchema".to_owned(),
-        schema_value(&input.text, takes_project(op, session)),
-    );
+    let mut input = schema_value(&input.text, takes_project(op, session));
+    headless(&mut input);
+    tool.insert("inputSchema".to_owned(), input);
     let mut output = output_schema(op, &output.text);
     compact(&mut output);
     tool.insert("outputSchema".to_owned(), output);
@@ -1365,12 +1378,33 @@ const SCHEMA_PARTS: [&str; 8] = [
     "contains",
 ];
 
+/// The keys of a schema's top that a model reads nothing from: its
+/// dialect, which MCP reads as 2020-12 when it is left out (the schemas'
+/// own), and its Rust type's name (`PatchInput`).
+const HEADER: [&str; 2] = ["$schema", "title"];
+
+/// `schema` without its [`HEADER`] keys; the schema files keep them.
+fn headless(schema: &mut Value) {
+    if let Some(object) = schema.as_object_mut() {
+        for key in HEADER {
+            object.remove(key);
+        }
+    }
+}
+
 /// `schema` with every `description` and `title` below its top level
-/// left out: what validates an answer (`type`, `properties`, `required`,
-/// `$defs`, `$ref`, `enum`, `items`, `anyOf`, ...) is kept, and the words
-/// stay in the schema files (`shuyi schema <name>`). A property named
-/// `description` or `title` is kept: only a schema's own words go.
+/// left out, and its top's [`HEADER`]: what validates an answer (`type`,
+/// `properties`, `required`, `$defs`, `$ref`, `enum`, `items`, `anyOf`,
+/// ...) is kept, and the words stay in the schema files (`shuyi schema
+/// <name>`). A property named `description` or `title` is kept: only a
+/// schema's own words go.
 pub(crate) fn compact(schema: &mut Value) {
+    headless(schema);
+    compact_parts(schema);
+}
+
+/// `schema`'s parts compacted ([`compact_below`]).
+fn compact_parts(schema: &mut Value) {
     let Some(object) = schema.as_object_mut() else {
         return;
     };
@@ -1395,7 +1429,7 @@ fn compact_below(schema: &mut Value) {
         object.remove("description");
         object.remove("title");
     }
-    compact(schema);
+    compact_parts(schema);
 }
 
 /// The output schema of `op`'s tool, from its answer's schema `text`; for

@@ -15,7 +15,7 @@
 
 use super::{
     Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain, export,
-    import, lint, modules, new, playtest, replay, run, sfx, verify,
+    import, lint, modules, new, patch, playtest, replay, run, sfx, verify,
 };
 
 /// Every op's flag that is the CLI's alone: the op (`None` for every op),
@@ -190,6 +190,7 @@ pub(crate) fn usage(op: Op) -> String {
         Op::Playtest => playtest::usage(command, &[]),
         Op::Autobalance => autobalance::usage(command, &[]),
         Op::Import => import::usage(command),
+        Op::Patch => patch::usage(command),
         Op::Bake => bake::usage(command),
         Op::Export => export::usage(command),
         Op::Doctor => doctor::usage(command),
