@@ -294,7 +294,19 @@ fn the_hook_input_names_the_directory_and_the_command() {
 #[test]
 fn only_a_commit_a_push_or_a_new_pr_is_a_pr_step() {
     for command in ["git commit -m x", "cd /d/w && git commit -F msg.txt"] {
-        assert_eq!(pr_step(command), Some(PrStep::Commit), "{command}");
+        let step = Some(PrStep::Commit {
+            stages_first: false,
+        });
+        assert_eq!(pr_step(command), step, "{command}");
+    }
+    for command in [
+        "git commit -am x",
+        "git commit -a -m x",
+        "git commit --all -m x",
+        "git add . && git commit -m x",
+    ] {
+        let step = Some(PrStep::Commit { stages_first: true });
+        assert_eq!(pr_step(command), step, "{command}");
     }
     for command in [
         "git add . ; git push",
@@ -359,10 +371,11 @@ fn an_unmeasured_answer_is_one_line_and_says_ci_will() {
 }
 
 /// The hook in [`a_real_diff_is_measured_and_judged`]'s repository at
-/// `root`, whose working tree holds an uncommitted `big.rs` past the limit:
-/// a commit that takes the count across a threshold is told once, the next
-/// commit, already past it, is not, and a push still is; a measurement that
-/// fails says so in one line and blocks nothing.
+/// `root`, whose working tree holds an untracked `big.rs` past the limit:
+/// a commit is judged on the tree it records, so one that leaves `big.rs`
+/// out is not told, one that stages or holds it is, the next commit, already
+/// past the limit, is not, and a push still is; a measurement that fails
+/// says so in one line and blocks nothing.
 fn commits_are_told_once_and_failures_in_a_line(root: &Path) {
     let run_git = |args: &[&str]| git(root, args).unwrap();
     let hook = |cwd: &Path, command: &str, base: &str| {
@@ -370,9 +383,13 @@ fn commits_are_told_once_and_failures_in_a_line(root: &Path) {
             serde_json::json!({ "cwd": cwd, "tool_input": { "command": command } }).to_string();
         hook_answer(&input, Path::new("."), Some(base))
     };
-    let commit = hook(root, "git commit -m big", "trunk");
-    assert!(commit.contains("over the limit of 1,500"), "{commit}");
+    let over = "over the limit of 1,500";
+    assert_eq!(hook(root, "git commit -m small", "trunk"), "");
+    let staging = hook(root, "git add big.rs && git commit -m big", "trunk");
+    assert!(staging.contains(over), "{staging}");
     run_git(&["add", "big.rs"]);
+    let staged = hook(root, "git commit -m big", "trunk");
+    assert!(staged.contains(over), "{staged}");
     run_git(&["commit", "-q", "-m", "big"]);
     std::fs::write(root.join("edit.rs"), "a\nc\nd\ne\n").unwrap();
     assert_eq!(hook(root, "git commit -am more", "trunk"), "");
@@ -420,12 +437,12 @@ fn a_real_diff_is_measured_and_judged() {
     run_git(&["add", "a.snap", "edit.rs", "picture.bin"]);
     run_git(&["commit", "-q", "-m", "second"]);
 
-    let (files, from) = changed_files(&root, "trunk").unwrap();
+    let (files, from) = files_of(&root, "trunk", Tree::Working).unwrap();
     let size = Size::of(files);
     assert_eq!(size.counted(), 5, "{:?}", size.files);
     assert_eq!(size.left_out(), 1);
     assert!(size.report(&from).starts_with("pr-size: 5 counted lines"));
-    assert!(changed_files(&root, "no-such-ref-2053").is_err());
+    assert!(files_of(&root, "no-such-ref-2053", Tree::Working).is_err());
 
     // Over the limit: a local run and the hook warn, CI fails.
     write("big.rs", &"line\n".repeat(LIMIT));

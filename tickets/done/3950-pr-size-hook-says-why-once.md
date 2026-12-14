@@ -101,10 +101,11 @@ None.
   create`. A command with both counts as a push. On a commit the hook
   also counts `HEAD` (`counted_at_head`: the merge base to `HEAD`,
   without the working tree) and answers only when `crosses_a_threshold`
-  from that count to the working tree's. That compares what the commit
-  can add, though unstaged and untracked files count as part of it, as
-  they always have in `pr-size`. A push and `gh pr create` answer as
-  before. The hook still runs on every commit (the six entries of
+  from that count to the count of the tree the commit records: the
+  index, or the working tree when the command stages first (`git add`,
+  `git commit -a`). An untracked file left out of commits then can't
+  repeat the warning at each one (CodeRabbit's review on the PR). A push
+  and `gh pr create` are judged on the working tree, as before. The hook still runs on every commit (the six entries of
   `.claude/settings.json` are unchanged); only its answer is held back.
 - **A failed measurement** now answers in one line, `pr-size: couldn't
   measure (<error>); CI will`, as context, never as a refusal. It covers

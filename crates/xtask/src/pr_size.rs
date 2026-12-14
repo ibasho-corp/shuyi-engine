@@ -447,21 +447,39 @@ fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     }
 }
 
-/// The changed files of `repo_root`'s working tree against `base`'s merge
-/// base with `HEAD`, untracked files included, and the short hash counted
-/// from.
-pub fn changed_files(
+/// Which tree a run measures against the base.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tree {
+    /// What `HEAD` holds: a commit's count before it.
+    Head,
+    /// What the index holds: the tree a plain `git commit` records.
+    Index,
+    /// The working tree, untracked files included: what a push or a PR
+    /// will hold once it is all committed.
+    Working,
+}
+
+/// The changed files of `repo_root`'s `tree` against `base`'s merge base
+/// with `HEAD` (the working tree's untracked files included), and the short
+/// hash counted from.
+pub fn files_of(
     repo_root: &Path,
     base: &str,
+    tree: Tree,
 ) -> Result<(Vec<(String, usize)>, String), String> {
     let from = git(repo_root, &["merge-base", base, "HEAD"])?
         .trim()
         .to_owned();
-    let diff = git(
-        repo_root,
-        &["diff", "--numstat", "-z", "-M", "--no-ext-diff", &from],
-    )?;
-    let mut files = numstat(&diff);
+    let mut args = vec!["diff", "--numstat", "-z", "-M", "--no-ext-diff"];
+    match tree {
+        Tree::Head => args.extend([from.as_str(), "HEAD"]),
+        Tree::Index => args.extend(["--cached", from.as_str()]),
+        Tree::Working => args.push(&from),
+    }
+    let mut files = numstat(&git(repo_root, &args)?);
+    if tree != Tree::Working {
+        return Ok((files, from.chars().take(10).collect()));
+    }
     let untracked = git(
         repo_root,
         &["ls-files", "--others", "--exclude-standard", "-z"],
@@ -477,23 +495,9 @@ pub fn changed_files(
     Ok((files, from.chars().take(10).collect()))
 }
 
-/// The counted lines `HEAD` already holds: `base`'s merge base with `HEAD`
-/// to `HEAD`, without the working tree. A commit's count before it.
+/// The counted lines `HEAD` already holds: a commit's count before it.
 pub fn counted_at_head(repo_root: &Path, base: &str) -> Result<usize, String> {
-    let from = git(repo_root, &["merge-base", base, "HEAD"])?;
-    let diff = git(
-        repo_root,
-        &[
-            "diff",
-            "--numstat",
-            "-z",
-            "-M",
-            "--no-ext-diff",
-            from.trim(),
-            "HEAD",
-        ],
-    )?;
-    Ok(Size::of(numstat(&diff)).counted())
+    Ok(Size::of(files_of(repo_root, base, Tree::Head)?.0).counted())
 }
 
 /// Whether going from `before` counted lines to `after` crosses [`WARN`] or
@@ -595,10 +599,15 @@ fn pr_ticket(
     Ok((Some(kind), ticket, strict))
 }
 
-/// Measures and judges `repo_root`'s PR.
+/// Measures and judges `repo_root`'s PR, its working tree.
 pub fn run(repo_root: &Path, options: &Options) -> Outcome {
+    run_on(repo_root, options, Tree::Working)
+}
+
+/// Measures and judges `repo_root`'s PR as `tree` holds it.
+pub fn run_on(repo_root: &Path, options: &Options, tree: Tree) -> Outcome {
     let base = base_of(repo_root, options.base.as_deref());
-    let (files, from) = match changed_files(repo_root, &base) {
+    let (files, from) = match files_of(repo_root, &base, tree) {
         Ok(found) => found,
         Err(e) => {
             return Outcome {
@@ -651,8 +660,10 @@ pub fn hook_input(json: &str) -> HookInput {
 /// The PR step a shell command runs, for the hook.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PrStep {
-    /// `git commit` alone: answered only when it crosses a threshold.
-    Commit,
+    /// `git commit` alone: answered only when it crosses a threshold. It
+    /// records the index, unless the command stages first (`git add`,
+    /// `git commit -a`), when it records the working tree.
+    Commit { stages_first: bool },
     /// `git push` or `gh pr create`, with a commit or not: always answered.
     PushOrPr,
 }
@@ -671,8 +682,14 @@ pub fn pr_step(command: &str) -> Option<PrStep> {
             .any(|three| three == ["gh", "pr", "create"])
     {
         Some(PrStep::PushOrPr)
-    } else if words.windows(2).any(|pair| pair == ["git", "commit"]) {
-        Some(PrStep::Commit)
+    } else if let Some(at) = words.windows(2).position(|pair| pair == ["git", "commit"]) {
+        let all = |word: &&str| {
+            *word == "--all"
+                || (word.starts_with('-') && !word.starts_with("--") && word.contains('a'))
+        };
+        let stages_first =
+            words.windows(2).any(|pair| pair == ["git", "add"]) || words[at + 2..].iter().any(all);
+        Some(PrStep::Commit { stages_first })
     } else {
         None
     }
@@ -701,9 +718,11 @@ fn unmeasured(error: &str) -> String {
 /// PR step, else the warning for the repository of the session's `cwd` (the
 /// hook process itself runs in the main checkout, not the worktree).
 /// `fallback` is measured when the input names no directory. A commit is
-/// answered only when it takes the count across [`WARN`] or [`LIMIT`] from
-/// the count at `HEAD`; a push or a new PR whenever there is a warning. A
-/// failed measurement answers so in one line. The command always runs.
+/// judged on the tree it will record (the index, or the working tree when
+/// it stages first), and answered only when that takes the count across
+/// [`WARN`] or [`LIMIT`] from the count at `HEAD`; a push or a new PR is
+/// judged on the working tree whenever there is a warning. A failed
+/// measurement answers so in one line. The command always runs.
 pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
     let input = hook_input(stdin);
     // No command (a person running `--hook` by hand) answers as a push.
@@ -727,14 +746,20 @@ pub fn hook_answer(stdin: &str, fallback: &Path, base: Option<&str>) -> String {
         base: Some(base.clone()),
         ..Options::default()
     };
-    let outcome = run(&root, &options);
+    let tree = match step {
+        PrStep::Commit {
+            stages_first: false,
+        } => Tree::Index,
+        _ => Tree::Working,
+    };
+    let outcome = run_on(&root, &options, tree);
     if !outcome.errors.is_empty() {
         return unmeasured(&outcome.errors.join("; "));
     }
     if outcome.warnings.is_empty() {
         return String::new();
     }
-    if step == PrStep::Commit {
+    if matches!(step, PrStep::Commit { .. }) {
         match counted_at_head(&root, &base) {
             Ok(before) if !crosses_a_threshold(before, outcome.counted) => return String::new(),
             Ok(_) => {}
