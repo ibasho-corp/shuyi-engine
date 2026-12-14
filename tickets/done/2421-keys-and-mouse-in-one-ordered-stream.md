@@ -130,9 +130,16 @@ None.
   already queued the finger as the left button); the keys down are kept
   as the replay goes, so a modifier is let go with its last side at that
   event; a key the replay left down that macroquad let go with no event
-  (a focus loss) is let go after it; and the controllers come before the
-  keys and the mouse again, as before the stream.
-- Tests: 14 of the merge in `keys/merge_tests.rs` (the shift-click's order
+  (a focus loss) is let go after it. Then the replay records the focus
+  loss too (miniquad's minimize, where macroquad lets go of every key and
+  button with no event of their own), and the frame starts from the keys
+  down at the last frame's end, so those let go come where the focus
+  loss came, before a click after the focus is back. The controllers'
+  events go just before the frame's first mouse button press, so a
+  click keeps what a controller holds, and after the keys otherwise, as
+  before the stream (the last press of a key and a button held together
+  owns the repeat).
+- Tests: 17 of the merge in `keys/merge_tests.rs` (the shift-click's order
   and, through `Game::frame` with the toy game, its `held` holding the
   action Shift is bound to; a key pressed then another let go; a tap; a
   modifier let go with its last side; nothing replayed; what the replay

@@ -272,6 +272,9 @@ pub(crate) enum Replayed {
     ButtonDown(MouseButton),
     /// It went up.
     ButtonUp(MouseButton),
+    /// The window lost focus (miniquad's minimize): macroquad lets go of
+    /// every key and button down then, with no event of their own.
+    FocusLost,
 }
 
 /// What macroquad's input queue replays into for the frame's keys and
@@ -309,6 +312,10 @@ impl EventHandler for Replay {
     /// (its `simulate_mouse_with_touch`), and miniquad's default would
     /// press it a second time.
     fn touch_event(&mut self, _: TouchPhase, _: u64, _: f32, _: f32) {}
+
+    fn window_minimized_event(&mut self) {
+        self.0.push(Replayed::FocusLost);
+    }
 }
 
 // The frame's keys and mouse buttons in one stream, in the order they
@@ -337,12 +344,14 @@ impl EventHandler for Replay {
 // goes where the pointer is at the frame's end.
 
 /// What macroquad's sets say of a frame's keys: the codes let go and
-/// pressed in it, and those down at its end.
+/// pressed in it, those down at its end, and those down at the last
+/// frame's end, as it began.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(crate) struct KeySets {
     pub released: Vec<KeyCode>,
     pub pressed: Vec<KeyCode>,
     pub down: Vec<KeyCode>,
+    pub before: Vec<KeyCode>,
 }
 
 /// The frame's key and pointer events, in the order they happened, from
@@ -360,18 +369,10 @@ pub(crate) fn merge(
     let mut frame = pointer.begin(drawn, reading, &mut out);
     let down = |code: KeyCode| keys.down.contains(&code);
     let mut seen = Seen::default();
-    // The keys down as the frame began, as far as the replay tells: those
-    // down at its end, each replayed event undone, the last first. Kept as
-    // the replay goes, so a modifier is let go with its last side at that
-    // event, not by what is down at the end.
-    let mut held = keys.down.clone();
-    for &event in replayed.iter().rev() {
-        match event {
-            Replayed::KeyDown { code, .. } => held.retain(|&c| c != code),
-            Replayed::KeyUp(code) if !held.contains(&code) => held.push(code),
-            _ => {}
-        }
-    }
+    // The keys down as the frame began, kept as the replay goes: a
+    // modifier is let go with its last side at that event, not by what is
+    // down at the end, and a focus loss lets go of what is down then.
+    let mut held = keys.before.clone();
     for &event in replayed {
         match event {
             Replayed::KeyDown { code, shift } => {
@@ -410,6 +411,19 @@ pub(crate) fn merge(
                     }
                 }
             }
+            Replayed::FocusLost => {
+                let mut let_go = Vec::new();
+                for code in held.drain(..) {
+                    seen.key_ups.push(code);
+                    if let Some(key) = to_key(code).filter(|key| !let_go.contains(key)) {
+                        let_go.push(key);
+                        out.push(RawInputEvent::Up(key));
+                    }
+                }
+                if let Some(frame) = &mut frame {
+                    frame.release_all(&mut out);
+                }
+            }
         }
     }
     let unreplayed = |set: &[KeyCode]| -> Vec<KeyCode> {
@@ -420,8 +434,10 @@ pub(crate) fn merge(
     // A key the replay left down, but that macroquad's set says was let go
     // and is up at the end, was let go with no event, as macroquad does
     // when the window loses focus.
-    let silent = |c: &KeyCode| !down(*c) && keys.released.contains(c);
-    released.extend(held.iter().copied().filter(silent));
+    let silent: Vec<KeyCode> = (held.iter().copied())
+        .filter(|&c| !down(c) && keys.released.contains(&c) && !released.contains(&c))
+        .collect();
+    released.extend(silent);
     out.extend(from_sets(released, unreplayed(&keys.pressed), down));
     if let Some(mut frame) = frame {
         frame.buttons(&seen.left_out_of(reading), &mut out);
@@ -467,6 +483,8 @@ impl Seen {
 pub(crate) struct InputStream {
     subscriber: Option<usize>,
     replay: Replay,
+    /// The keys down at the last frame's end.
+    down: Vec<KeyCode>,
 }
 
 impl InputStream {
@@ -483,16 +501,34 @@ impl InputStream {
             .subscriber
             .get_or_insert_with(register_input_subscriber);
         repeat_all_miniquad_input(&mut self.replay, subscriber);
+        let down: Vec<KeyCode> = get_keys_down().into_iter().collect();
         let sets = KeySets {
             released: get_keys_released().into_iter().collect(),
             pressed: get_keys_pressed().into_iter().collect(),
-            down: get_keys_down().into_iter().collect(),
+            before: std::mem::replace(&mut self.down, down.clone()),
+            down,
         };
         let mut events = merge(&self.replay.0, &sets, pointer, drawn, reading);
         self.replay.0.clear();
         events.extend(typed());
         events
     }
+}
+
+/// Where a frame's controller events go among its key and pointer
+/// events: just before its first mouse button press, so a click keeps
+/// what a controller holds as it goes down, and after the keys otherwise,
+/// as before the stream (the last press of a key and a button held
+/// together owns the repeat).
+pub(crate) fn before_the_first_press(events: &[RawInputEvent]) -> usize {
+    events
+        .iter()
+        .position(|event| match event {
+            RawInputEvent::PointerDown => true,
+            RawInputEvent::Down(chord) => chord.key.is_mouse(),
+            _ => false,
+        })
+        .unwrap_or(events.len())
 }
 
 #[cfg(test)]
@@ -525,6 +561,7 @@ mod tests {
                 Replayed::ButtonDown(MouseButton::Left),
                 Replayed::KeyUp(KeyCode::LeftShift),
                 Replayed::ButtonUp(MouseButton::Left),
+                Replayed::FocusLost,
             ]
         );
     }

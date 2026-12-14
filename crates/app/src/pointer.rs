@@ -347,6 +347,14 @@ impl PointerFrame<'_> {
         }
     }
 
+    /// Every button's press held let go, as the window lost focus.
+    pub(crate) fn release_all(&mut self, out: &mut Vec<RawInputEvent>) {
+        self.release(Button::Primary, out);
+        for i in 0..OTHER.len() {
+            self.release(Button::Other(1 << i), out);
+        }
+    }
+
     /// Whether a press of `button` was sent and its release not yet.
     fn holds(&self, button: Button) -> bool {
         match button {

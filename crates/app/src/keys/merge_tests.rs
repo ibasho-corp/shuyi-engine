@@ -54,6 +54,7 @@ fn sets(released: &[KeyCode], pressed: &[KeyCode], down: &[KeyCode]) -> KeySets 
         released: released.to_vec(),
         pressed: pressed.to_vec(),
         down: down.to_vec(),
+        before: Vec::new(),
     }
 }
 
@@ -441,7 +442,10 @@ fn a_click_between_two_shifts_let_go_keeps_shift_held() {
         Replayed::ButtonDown(MouseButton::Left),
         Replayed::KeyUp(KeyCode::RightShift),
     ];
-    let keys = sets(&[KeyCode::LeftShift, KeyCode::RightShift], &[], &[]);
+    let keys = KeySets {
+        before: vec![KeyCode::LeftShift, KeyCode::RightShift],
+        ..sets(&[KeyCode::LeftShift, KeyCode::RightShift], &[], &[])
+    };
     let press = Reading {
         pressed: true,
         down: true,
@@ -469,4 +473,88 @@ fn a_key_pressed_again_then_let_go_with_no_event_ends_up() {
         ),
         [Up(Key::A), down(Key::A), Up(Key::A)]
     );
+}
+
+#[test]
+fn a_click_after_the_focus_came_back_keeps_no_key_let_go_as_it_left() {
+    let mut pointer = PointerReader::new(120.0);
+    // Shift held from before and A pressed; the window lost focus and got
+    // it back; then a click, all in one frame.
+    let keys = KeySets {
+        before: vec![KeyCode::LeftShift],
+        ..sets(&[KeyCode::LeftShift, KeyCode::A], &[KeyCode::A], &[])
+    };
+    let press = Reading {
+        pressed: true,
+        down: true,
+        ..inside()
+    };
+    assert_eq!(
+        merge(
+            &[
+                key_down(KeyCode::A),
+                Replayed::FocusLost,
+                Replayed::ButtonDown(MouseButton::Left)
+            ],
+            &keys,
+            &mut pointer,
+            DRAWN,
+            &press
+        ),
+        [
+            moved(),
+            down(Key::A),
+            Up(Key::Shift),
+            Up(Key::A),
+            PointerDown
+        ]
+    );
+}
+
+#[test]
+fn a_focus_loss_lets_go_of_the_buttons_held() {
+    let mut pointer = PointerReader::new(120.0);
+    let press = Reading {
+        pressed: true,
+        down: true,
+        other_pressed: 1,
+        other_down: 1,
+        ..inside()
+    };
+    let _ = merge(
+        &[
+            Replayed::ButtonDown(MouseButton::Left),
+            Replayed::ButtonDown(MouseButton::Right),
+        ],
+        &KeySets::default(),
+        &mut pointer,
+        DRAWN,
+        &press,
+    );
+    let lost = Reading {
+        released: true,
+        other_released: 1,
+        ..inside()
+    };
+    assert_eq!(
+        merge(
+            &[Replayed::FocusLost],
+            &KeySets::default(),
+            &mut pointer,
+            DRAWN,
+            &lost
+        ),
+        [PointerUp, Up(Key::MouseRight)]
+    );
+}
+
+#[test]
+fn the_controllers_go_before_the_first_press_and_after_the_keys_otherwise() {
+    let keys = [down(Key::A), Up(Key::B)];
+    assert_eq!(before_the_first_press(&keys), 2);
+    let clicked = [moved(), down(Key::Shift), PointerDown, Up(Key::Shift)];
+    assert_eq!(before_the_first_press(&clicked), 2);
+    let right = [down(Key::E), down(Key::MouseRight)];
+    assert_eq!(before_the_first_press(&right), 1);
+    assert_eq!(before_the_first_press(&[]), 0);
 }
