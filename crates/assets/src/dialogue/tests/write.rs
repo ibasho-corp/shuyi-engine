@@ -312,6 +312,20 @@ fn a_choice_built_with_no_line_ids_is_found_where_it_moved() {
 }
 
 #[test]
+fn an_if_block_built_with_no_line_ids_is_found_where_it_moved() {
+    let source = "@scene a\n@if m\nm:  Hi.\n@else\n>  Nobody.\n@endif\n> After.\n@end\n";
+    let mut scene = scene_of(source);
+    scene.steps = bare(&scene.steps);
+    scene.steps.swap(0, 1);
+    let written = write(source, &scene);
+    assert_eq!(
+        written,
+        "@scene a\n> After.\n@if m\nm:  Hi.\n@else\n>  Nobody.\n@endif\n@end\n"
+    );
+    reads_as(&written, &scene);
+}
+
+#[test]
 fn a_choice_is_lined_up_inside() {
     let source = "@scene a\n@choice\n* earnest: Then we wait.\n  # agreed\n  m: Agreed.\n\
                   *  wry:  Then we pay.\n  @delivery low\n  m: Fine.\n@endchoice\nm: Off we go.\n@end\n";
