@@ -12,7 +12,22 @@ so discipline here is the whole quality system.
 ## 0. Orient
 
 1. Read the ticket fully, then every ADR, decision and game-repository
-   page it links.
+   page it links. Read Nick's rules in force in
+   [`docs/standing-rules.md`](../../../docs/standing-rules.md), under
+   the topics the ticket touches, and the parts of `docs/decisions.md`
+   they link (ticket 3917); a ticket cites a rule by its id
+   (`D-2026-10-14.2`), which the ticket lint checks. The bot writes the
+   page after each merge, so it can lag the file. This shows every line
+   the file gained since the page was last written; read the rules it
+   shows too, as one may revise a rule the page still lists:
+
+   ```bash
+   git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
+   ```
+
+   In a shallow clone (`git rev-parse --is-shallow-repository` says
+   `true`), `git fetch --unshallow` first: the shallow boundary would
+   pass for the page's commit and hide what came after it.
 2. Look up the docs map's rows (`docs/README.md`) for what you will
    change, and read their homes. Then run `cargo xtask adrs-for
    <path>...` on the files and folders the ticket's steps edit, and read
@@ -46,7 +61,8 @@ so discipline here is the whole quality system.
       ibasho-corp/visions-of-shuyi`). `settled by doc:` cites where: a
       file with its line, an ADR, a decision's heading, a ticket.
       Step 3's stale names are facts settled here.
-   2. **A standing decision**, in `docs/decisions.md` or an ADR: cited
+   2. **A standing decision**, in `docs/standing-rules.md` (each rule's
+      id, linked to its part of `docs/decisions.md`) or an ADR: cited
       (`settled by doc:`, a product line too), never asked again.
    3. **Technical questions:** yours to decide (`AGENTS.md`). Write the
       choice into the ticket's text before the code (`settled by agent:`

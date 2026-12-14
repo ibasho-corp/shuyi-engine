@@ -9,9 +9,12 @@ name: Indexes
 #   only their own new files;
 # - docs/ROADMAP.md's `(done)` marks and its list *Left before the
 #   release*, from tickets/ (ticket 3906, ADR-0182's amendment), so a PR
-#   merged beside another no longer leaves them stale on `main`.
-# `cargo xtask check-docs` fails a PR that edits either; the ticket lint
-# only warns on a stale list or mark.
+#   merged beside another no longer leaves them stale on `main`;
+# - docs/standing-rules.md, the decisions' rules in force by topic, from
+#   docs/decisions.md (ticket 3917, ADR-0221), so two PRs that each add a
+#   decision touch only decisions.md.
+# `cargo xtask check-docs` fails a PR that edits any of them; the ticket
+# lint only warns on a stale list or mark.
 #
 # It pushes to `main` with ADR_INDEX_DEPLOY_KEY, the private half of the
 # `adr-index bot` deploy key (write access), a secret of the `adr-index`
@@ -34,9 +37,11 @@ on:
       - "!docs/adr/README.md"
       - "tickets/**"
       - "docs/ROADMAP.md"
+      - "docs/decisions.md"
       # A change to how the rows, marks or list are made writes them again.
       - "crates/xtask/src/adr_index.rs"
       - "crates/xtask/src/adrs.rs"
+      - "crates/xtask/src/decisions.rs"
       - "crates/xtask/src/generated.rs"
       - "crates/xtask/src/ids.rs"
       - "crates/xtask/src/tickets/release.rs"
@@ -133,16 +138,19 @@ jobs:
             rm -rf "$ssh_dir"
             return "$status"
           }
-          files=(docs/adr docs/ROADMAP.md)
+          files=(docs/adr docs/ROADMAP.md docs/standing-rules.md)
 
           for attempt in $(seq 1 "$tries"); do
             base=$(git rev-parse --short HEAD)
             env -u KEY cargo xtask adrs --write
             env -u KEY cargo xtask roadmap
-            if git diff --quiet -- "${files[@]}"; then
+            # `git status`, not `git diff`: a page the run writes for the
+            # first time is untracked, and `git diff` doesn't see it.
+            if [ -z "$(git status --porcelain -- "${files[@]}")" ]; then
               echo "The indexes already match $base; nothing to push."
               exit 0
             fi
+            git add -- "${files[@]}"
             git -c user.name=shuyi-bot -c user.email=shuyi-bot@users.noreply.github.com \
               commit -q -m "Indexes: refresh after $base" -- "${files[@]}"
             if push; then
