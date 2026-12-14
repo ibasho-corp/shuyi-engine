@@ -1792,7 +1792,13 @@ fn arb_side() -> impl Strategy<Value = Side> {
 fn arb_simple_step() -> impl Strategy<Value = TStep> {
     prop_oneof![
         arb_text().prop_map(|text| Step::Caption { text }),
-        (arb_side(), arb_id(), arb_id()).prop_map(|(side, c, e)| place(side, &c, &e)),
+        // `@left clear` empties the side, and `@music stop` stops the music.
+        (
+            arb_side(),
+            arb_id().prop_filter("clear", |c| c != "clear"),
+            arb_id()
+        )
+            .prop_map(|(side, c, e)| place(side, &c, &e)),
         arb_side().prop_map(|side| Step::Clear { side }),
         (arb_id(), proptest::option::of(arb_id()), arb_text()).prop_map(|(s, e, text)| say(
             &s,
@@ -1800,7 +1806,9 @@ fn arb_simple_step() -> impl Strategy<Value = TStep> {
             &text
         )),
         arb_text().prop_map(|text| narrate(&text)),
-        arb_id().prop_map(|cue| Step::Music(MusicLine::Cue(cue))),
+        arb_id()
+            .prop_filter("stop", |cue| cue != MusicLine::STOP)
+            .prop_map(|cue| Step::Music(MusicLine::Cue(cue))),
         Just(Step::Music(MusicLine::Stop)),
         arb_id().prop_map(|kind| Step::Directive(Cue::Weather(kind))),
         Just(Step::Directive(Cue::Shake)),

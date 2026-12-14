@@ -1438,8 +1438,10 @@ or test, is lined up inside: an option's `* tone: text` line is
 rewritten only if it changed, and `@else` comes and goes with the steps
 under it. Comments, blank lines and the `@delivery` lines between steps
 stay. A written line names its direction only where it differs from the
-`@delivery` in force there, and a line with none under a `@delivery` is
-written between `@delivery clear` and a line putting the delivery back.
+`@delivery` in force there, and a line with none under a `@delivery`, or
+one its ( ) can't hold (a `:` in a speech line's, `):` in a narration
+line's), is written between a `@delivery` line of its own and one putting
+the delivery back; `print_scene` writes such a direction so too.
 A scene the file doesn't hold is added at its end after one blank line,
 and `dialogue::remove_scene::<D>(file, source, id)` takes one out with
 the comments inside it. New lines end as the file's first line does.

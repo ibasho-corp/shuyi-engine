@@ -207,6 +207,84 @@ fn a_test_block_keeps_its_delivery_inside() {
 }
 
 #[test]
+fn a_scene_built_with_no_line_ids_changes_nothing() {
+    let source = "@scene a\n@left m  calm\nm:  Hi there.\n@choice\n*  a:  One.\n  m:  Yes.\n\
+                  * b: Two.\n@endchoice\n@if m\n>  Here.\n@endif\n@end\n";
+    let mut scene = scene_of(source);
+    scene.steps = bare(&scene.steps);
+    assert_eq!(write(source, &scene), source);
+}
+
+#[test]
+fn a_direction_its_line_cant_hold_is_a_delivery_of_its_own() {
+    let source = "@scene a\n@delivery a):b\n> Before.\n@delivery c:d\nm: Said.\n@delivery clear\n\
+                  > Plain.\n@end\n";
+    let mut scene = scene_of(source);
+    let (before, said) = (scene.steps[0].clone(), scene.steps[1].clone());
+    scene.steps.push(before);
+    scene.steps.push(said);
+    let written = write(source, &scene);
+    assert_eq!(
+        written,
+        "@scene a\n@delivery a):b\n> Before.\n@delivery c:d\nm: Said.\n@delivery clear\n\
+         > Plain.\n@delivery a):b\n> Before.\n@delivery clear\n@delivery c:d\nm: Said.\n\
+         @delivery clear\n@end\n"
+    );
+    reads_as(&written, &scene);
+    // A scene of its own, written whole, keeps them too.
+    let alone = Scene::new("b", scene.steps.clone());
+    reads_as(&write(source, &alone), &alone);
+    reads_as(&print_scene(&alone), &alone);
+}
+
+#[test]
+fn a_block_puts_back_the_delivery_it_opened_under() {
+    let source = "@scene a\n@if m\n@delivery low\nm: In.\n@endif\nm: Out.\n@end\n";
+    let mut scene = scene_of(source);
+    scene.steps.push(say("m", None, "Next."));
+    let written = write(source, &scene);
+    assert_eq!(
+        written,
+        "@scene a\n@if m\n@delivery low\nm: In.\n@endif\nm: Out.\nm: Next.\n@end\n"
+    );
+    reads_as(&written, &scene);
+}
+
+#[test]
+fn a_narration_names_a_direction_with_a_colon_in_its_own_brackets() {
+    let source = "@scene a\n> Before.\n@end\n";
+    let mut scene = scene_of(source);
+    scene.steps.push(Step::Narrate {
+        text: "After.".into(),
+        direction: Some("c:d".into()),
+        line: LineId::default(),
+    });
+    let written = write(source, &scene);
+    assert_eq!(written, "@scene a\n> Before.\n> (c:d): After.\n@end\n");
+    reads_as(&written, &scene);
+}
+
+#[test]
+fn a_comment_in_a_choice_leaves_its_reply_s_delivery() {
+    let source = "@scene a\n@choice\n* a: One.\n  @delivery low\n  m: Yes.\n# about it\n  m: Two.\n\
+                  * b: Other.\n@endchoice\n@end\n";
+    let mut scene = scene_of(source);
+    let Step::Choice { options } = &mut scene.steps[0] else {
+        panic!("not a @choice");
+    };
+    options[0].steps.push(say("m", None, "Three."));
+    options[1].steps.push(say("m", None, "New."));
+    let written = write(source, &scene);
+    assert_eq!(
+        written,
+        "@scene a\n@choice\n* a: One.\n  @delivery low\n  m: Yes.\n# about it\n  m: Two.\n\
+         \x20 @delivery clear\n  m: Three.\n  @delivery low\n* b: Other.\n  m: New.\n\
+         @endchoice\n@end\n"
+    );
+    reads_as(&written, &scene);
+}
+
+#[test]
 fn a_choice_is_lined_up_inside() {
     let source = "@scene a\n@choice\n* earnest: Then we wait.\n  # agreed\n  m: Agreed.\n\
                   * wry: Then we pay.\n  @delivery low\n  m: Fine.\n@endchoice\nm: Off we go.\n@end\n";
@@ -344,12 +422,19 @@ fn with_notes(printed: &str, notes: &[u8]) -> String {
     for (k, line) in printed.split_terminator('\n').enumerate() {
         let indent = if in_choice { "  " } else { "" };
         let directive = in_scene && previous != "@choice";
-        let note = match notes.get(k).copied().unwrap_or(0) % 5 {
+        let note = match notes.get(k).copied().unwrap_or(0) % 6 {
             1 => Some(format!("# note {k}")),
             2 if directive => Some("@delivery low".to_owned()),
             3 if directive => Some("@delivery clear".to_owned()),
-            4 if directive => Some("@delivery soft".to_owned()),
+            4 if directive => Some("@delivery a):b".to_owned()),
+            5 if directive => Some("@delivery c:d".to_owned()),
             _ => None,
+        };
+        // A comment in a `@choice` is anywhere: at no indent too.
+        let indent = if k % 3 == 0 && note.as_ref().is_some_and(|n| n.starts_with('#')) {
+            ""
+        } else {
+            indent
         };
         if let Some(note) = note {
             for part in [indent, &note, "\n"] {
@@ -394,7 +479,13 @@ enum Edit {
 
 fn arb_edit() -> impl Strategy<Value = Edit> {
     let at = 0..12_usize;
-    let direction = prop_oneof![Just(None), Just(Some("low")), Just(Some("loud"))];
+    let direction = prop_oneof![
+        Just(None),
+        Just(Some("low")),
+        Just(Some("loud")),
+        Just(Some("a):b")),
+        Just(Some("c:d")),
+    ];
     prop_oneof![
         (at.clone(), arb_step()).prop_map(|(at, step)| Edit::Insert(at, step)),
         (at.clone(), arb_step()).prop_map(|(at, step)| Edit::Replace(at, step)),
@@ -452,6 +543,37 @@ fn noted_source(scene: &Scene<Cue>, notes: &[u8]) -> (String, String) {
     let tail = format!("\n# between\n{other}");
     source.push_str(&tail);
     (source, tail)
+}
+
+/// `steps` with the direction `DIRECTIONS[picks[k] % 5]` given to their
+/// text step `k`, at every depth.
+fn directed(steps: &mut [TStep], picks: &[u8], next: &mut usize) {
+    const DIRECTIONS: [Option<&str>; 5] =
+        [None, Some("low"), Some("a):b"), Some("c:d"), Some("(x)")];
+    for step in steps {
+        match step {
+            Step::Say { direction, .. } | Step::Narrate { direction, .. } => {
+                let pick = picks.get(*next).copied().unwrap_or(0);
+                *direction = DIRECTIONS[usize::from(pick) % DIRECTIONS.len()].map(Into::into);
+                *next += 1;
+            }
+            Step::Choice { options } => {
+                for option in options {
+                    directed(&mut option.steps, picks, next);
+                }
+            }
+            Step::If {
+                then, otherwise, ..
+            }
+            | Step::IfTest {
+                then, otherwise, ..
+            } => {
+                directed(then, picks, next);
+                directed(otherwise, picks, next);
+            }
+            _ => {}
+        }
+    }
 }
 
 /// Text that looks like a `.dlg` file, often parsing as one.
@@ -522,22 +644,55 @@ proptest! {
         prop_assert!(written.ends_with(&tail), "{}", written);
     }
 
-    /// Neither function panics on any text, and a scene written into text
-    /// that parses reads back as asked.
+    /// Neither function panics on any text: each writes into text that
+    /// parses, and refuses text that doesn't, and a scene written into it
+    /// reads back as asked.
     #[test]
     fn any_text_is_written_into_or_refused(
         source in arb_dlg_text(),
         steps in proptest::collection::vec(arb_step(), 0..6),
     ) {
         let scene = Scene::new("a", steps);
-        if let Ok(written) = write_scene::<Cue>("t.dlg", &source, &scene) {
-            let (again, errors) = parse_dlg::<Cue>("t.dlg", &written);
-            prop_assert_eq!(errors, vec![], "{:?}", written);
-            let found = again.iter().find(|p| p.scene.id == "a").unwrap();
-            prop_assert_eq!(bare(&found.scene.steps), bare(&scene.steps), "{:?}", written);
+        let (parsed, errors) = parse_dlg::<Cue>("t.dlg", &source);
+        let written = write_scene::<Cue>("t.dlg", &source, &scene);
+        let removed = remove_scene::<Cue>("t.dlg", &source, "a");
+        if !errors.is_empty() {
+            prop_assert_eq!(written, Err(WriteError::Parse(errors.clone())));
+            prop_assert_eq!(removed, Err(WriteError::Parse(errors)));
+            return Ok(());
         }
-        if let Ok(removed) = remove_scene::<Cue>("t.dlg", &source, "a") {
-            prop_assert!(removed.len() < source.len() || source.is_empty());
+        let written = written.unwrap();
+        let (again, errors) = parse_dlg::<Cue>("t.dlg", &written);
+        prop_assert_eq!(errors, vec![], "{:?}", written);
+        let found = again.iter().find(|p| p.scene.id == "a").unwrap();
+        prop_assert_eq!(bare(&found.scene.steps), bare(&scene.steps), "{:?}", written);
+        let had = parsed.iter().filter(|p| p.scene.id == "a").count();
+        match removed {
+            Ok(removed) => {
+                let (left, errors) = parse_dlg::<Cue>("t.dlg", &removed);
+                prop_assert_eq!(errors, vec![], "{:?}", removed);
+                prop_assert_eq!(left.iter().filter(|p| p.scene.id == "a").count() + 1, had);
+            }
+            Err(error) => prop_assert!(had == 0 && error == WriteError::NoScene("a".into())),
         }
+    }
+
+    /// A scene whose lines have directions of any kind, `(` `)`, `:` and
+    /// `):` in them too, prints and writes so that it reads back with them.
+    #[test]
+    fn every_direction_reads_back(
+        steps in proptest::collection::vec(arb_step(), 0..8),
+        picks in proptest::collection::vec(any::<u8>(), 0..40),
+    ) {
+        let mut scene = Scene::new("a", steps);
+        directed(&mut scene.steps, &picks, &mut 0);
+        let (parsed, errors) = parse_dlg::<Cue>("t.dlg", &print_scene(&scene));
+        prop_assert_eq!(errors, vec![]);
+        prop_assert_eq!(bare(&parsed[0].scene.steps), bare(&scene.steps));
+        let source = "@scene a\n@delivery a):b\n> One.\n@end\n";
+        let written = write(source, &scene);
+        let (parsed, errors) = parse_dlg::<Cue>("t.dlg", &written);
+        prop_assert_eq!(errors, vec![], "{}", written);
+        prop_assert_eq!(bare(&parsed[0].scene.steps), bare(&scene.steps), "{}", written);
     }
 }

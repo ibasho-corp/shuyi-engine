@@ -227,46 +227,85 @@ scan from the start lines `Lines` gives (a block's end is its
 replayed from the source with the parser's rules, so a new or changed
 line names its direction only where it differs, and a line with none
 under a delivery is written between `@delivery clear` and the delivery
-put back. The `@if <test>` text that `print_step` wrote inline is now a
-private `if_test`, shared with the writer; `print_step` writes what it
-did. `REACTION_INDENT` (`parse.rs`) is `pub(super)` for the writer.
+put back. The old and new steps are lined up by a table of their
+longest common subsequence after their common start (so a scene written
+back unchanged fills none), and lists whose table would pass 4,194,304
+cells (two of about 2,000 steps that differ at the start) by their
+common start and end alone, in bounded memory. The `@if <test>` text
+that `print_step` wrote inline is now a private `if_test`, shared with
+the writer. `REACTION_INDENT` (`parse.rs`) is `pub(super)` for the
+writer.
 
-Tests: `dialogue/tests/write.rs` (21): each acceptance case on Hello,
+A direction a line's ( ) can't hold (a `:` in a speech line's, which
+ends at the first `:`; `):` in a narration line's) is written as a
+`@delivery` of that line alone, by the writer and by `print_step`: the
+parser takes such a direction from a `@delivery` line, and `print_scene`
+wrote it inline, where a speech line failed to parse and a narration
+line read back as another direction and text (CodeRabbit's review of
+#947). The class is every writer of a line's direction: `print_step`
+(and `print_scene` through it) and the writer's `write_step`, both
+fixed.
+
+Guard: `every_direction_reads_back` (`dialogue/tests/write.rs`) prints and
+writes scenes whose lines, at every depth, carry directions with `( )`,
+`:` and `):`, and reads each back; the edit property's `@delivery` lines
+and edited directions hold them too.
+
+Tests: `dialogue/tests/write.rs` (27): each acceptance case on Hello,
 Grid's `intro.dlg` and on small sources, the tie rule, a continued
-reaction line, an `@if <test>` block's `@delivery` kept inside, a
-removed block's deliveries, a block of another shape written whole,
-`\r\n`, adding and removing scenes, and both `WriteError`s; three
-properties (write-back of what was read is the identity; random edits
-of random scenes, in sources with comment and `@delivery` lines between
-their steps and a second scene after, read back as asked and keep every
-comment and the other scene; random `.dlg`-like text never panics, and
-a scene written into it reads back), run at 5,000 cases locally once.
+reaction line, an `@if <test>` block's `@delivery` kept inside and put
+back after it, a comment at no indent in a `@choice`, a removed block's
+deliveries, a block of another shape written whole, a scene built with
+no line ids, directions its lines' ( ) can't hold, `\r\n`, adding and
+removing scenes, and both `WriteError`s; four properties (write-back of
+what was read is the identity; random edits of random scenes, in sources
+with comment and `@delivery` lines between their steps and a second
+scene after, read back as asked and keep every comment and the other
+scene; random `.dlg`-like text is written into when it parses and
+refused with its problems when it doesn't; every direction reads back),
+run at 4,000 to 5,000 cases locally once. `dialogue/write/tests.rs` (4):
+the alignment keeps a longest common subsequence (against brute force),
+its tie rule, and the table's bound on both sides of it. The tests'
+`arb_step` no longer makes a `@left clear …` portrait or a `@music stop`
+cue, which read back as other steps.
 
 Deviations:
-- The tests are in `dialogue/tests/write.rs`, a child of the dialogue
-  tests as 2273's `grid_map/tests/write.rs` is, not
-  `dialogue/write/tests.rs`: `arb_step`, `arb_id` and `bare` are reached
-  there as they are, so none was made `pub(super)` (step 3).
+- The writer's tests are in `dialogue/tests/write.rs`, a child of the
+  dialogue tests as 2273's `grid_map/tests/write.rs` is: `arb_step`,
+  `arb_id` and `bare` are reached there as they are, so none was made
+  `pub(super)` (step 3). `dialogue/write/tests.rs` holds the tests of
+  the private alignment.
+- `print_step` changed (the directions above), though the Scope kept it
+  as it was: it wrote lines that didn't read back.
 - A block written whole goes in place of its old closing line, after the
   comment lines it held, which is "where it started, after them" once its
   own lines are gone.
 
-Size: 1,404 counted lines (code 834, of which `write.rs` is 806 with
-its doc comments; tests 544; docs 26), against the estimate of 1,000.
-It is under 1,500; the ticket's split (`remove_scene` and the
-`@delivery` rule) was past its 900, but that code was finished and
-tested with the rest, so it stays (work-ticket §3, *A split keeps
-finished work*).
+Size: 1,774 counted lines (code 911, tests 828, docs 28, data 7),
+against the estimate of 1,000; not split. The ticket's split point
+(`remove_scene` and the `@delivery` rule, past 900) was passed with that
+code finished and tested, and what came after it is the review of this
+same code: tests CI's mutants job asked for, the direction fix and its
+guard, and the bounded alignment. None of it lands apart from the writer
+it tests and fixes (work-ticket §3, *A split keeps finished work*).
 
 Updated 3783: its context says 3822 is done, and its `status` is `todo`,
 its last blocker done (it names the two functions
 it uses).
 
 No break: only new items (`dialogue::write_scene`, `remove_scene`,
-`WriteError`). No `Behaviour:` line: `print_scene` writes what it did.
+`WriteError`).
+
+Behaviour: shuyi-assets: `dialogue::print_scene` writes a line whose
+direction its ( ) can't hold (a `:` in a speech line's, `):` in a
+narration line's) between `@delivery <direction>` and `@delivery clear`;
+it wrote it inline, where it didn't read back. Every other line prints
+as it did.
+
 The game (`gh search code --repo ibasho-corp/visions-of-shuyi
-'print_scene'`) calls `print_scene` in `crates/content/src/dialogue.rs`,
-which is unchanged.
+'print_scene'`) calls `print_scene` in `crates/content/src/dialogue.rs`;
+it sees the change only for such a direction, which it couldn't read
+back before.
 
 Book: none, the book teaches reading a `.dlg` file, not writing one back;
 `docs/formats.md` (*Writing a hand-written file back*) and the `dialogue`

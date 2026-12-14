@@ -11,7 +11,7 @@ use core::fmt;
 use super::parse::REACTION_INDENT;
 use super::{
     DialogueFile, Directive, LineId, Lines, PartLines, Scene, Step, if_test, parse_dlg_file,
-    print_scene, print_step,
+    print_scene, print_step, undirected, writes_inline,
 };
 use crate::error::ContentError;
 
@@ -62,9 +62,11 @@ impl core::error::Error for WriteError {}
 ///   they go. Any other changed block is written whole;
 /// - a written speech or narration line names its direction only when it
 ///   differs from the `@delivery` in force where it stands; a line with no
-///   direction under a `@delivery` is written between `@delivery clear`
-///   and a line putting the delivery back. A changed line that was
-///   continued over several lines is written on one.
+///   direction under a `@delivery`, or one its ( ) can't hold (a `:` in a
+///   speech line's, `):` in a narration line's), is written between a
+///   `@delivery` line of its own and one putting the delivery back. A
+///   changed line that was continued over several lines is written on
+///   one.
 ///
 /// Comment lines, blank lines and the `@delivery` lines between steps are
 /// no step's, and stay. New lines end as the file's first line does
@@ -132,12 +134,15 @@ pub fn remove_scene<D: Directive>(
     let lines: Vec<&str> = source.split('\n').collect();
     let start = line_index(scene.line);
     let end = scene_end(&lines, start);
-    // The last element has no line end after it: it is no blank line.
-    let blank_after = end + 2 < lines.len() && lines[end + 1].trim().is_empty();
+    // When the blank line is the last element (no line end after it), it
+    // is put back below.
+    let blank_after = lines
+        .get(end + 1)
+        .is_some_and(|line| line.trim().is_empty());
     let last = if blank_after { end + 1 } else { end };
     let mut kept: Vec<&str> = lines[..start].to_vec();
     kept.extend(&lines[last + 1..]);
-    if last + 1 == lines.len() && start > 0 {
+    if last + 1 == lines.len() {
         // The scene ended the file with no line end: the line before it
         // keeps its own.
         kept.push("");
@@ -213,15 +218,17 @@ fn first_word(body: &str) -> &str {
 
 /// The index of the `@end` of the scene whose `@scene` is line `start`.
 fn scene_end(lines: &[&str], start: usize) -> usize {
-    (start + 1..lines.len())
+    // Its `@scene` line is no `@end`.
+    (start..lines.len())
         .find(|&i| first_word(split_indent(lines[i]).1) == "@end")
-        .unwrap_or(lines.len() - 1)
+        .unwrap_or(start)
 }
 
-/// The `@delivery` in force after each line of the scene starting at line
+/// The `@delivery` in force after each line from the `@scene` on line
 /// `start`, by line index, as the parser keeps it: `@delivery` sets it, a
 /// block's parts each start from the one in force where it opened, and the
-/// block puts that one back when it closes.
+/// block puts that one back when it closes. Every `@` line of a source that
+/// parses is a directive: one can't be indented as a continuation.
 fn deliveries(lines: &[&str], start: usize) -> Vec<Option<String>> {
     let mut after = vec![None; lines.len()];
     let mut current: Option<String> = None;
@@ -230,40 +237,32 @@ fn deliveries(lines: &[&str], start: usize) -> Vec<Option<String>> {
     let mut blocks: Vec<(bool, Option<String>)> = Vec::new();
     for (i, raw) in lines.iter().enumerate().skip(start) {
         let (indent, body) = split_indent(raw);
-        if !(body.is_empty() || body.starts_with('#')) {
-            let in_choice = blocks.iter().any(|(choice, _)| *choice);
-            if in_choice && indent == 0 {
-                // An option or `@endchoice`: the reply before it is over.
-                if let Some((_, outer)) = blocks.iter().rev().find(|(choice, _)| *choice) {
+        let note = body.is_empty() || body.starts_with('#');
+        if !note && indent == 0 {
+            // In a `@choice`, an option or `@endchoice`: the reply before it
+            // is over.
+            if let Some((_, outer)) = blocks.iter().rev().find(|(choice, _)| *choice) {
+                current.clone_from(outer);
+            }
+        }
+        match first_word(body) {
+            "@delivery" => {
+                let args = body["@delivery".len()..].trim();
+                current = (args != "clear").then(|| args.to_owned());
+            }
+            "@choice" => blocks.push((true, current.clone())),
+            "@if" => blocks.push((false, current.clone())),
+            "@else" => {
+                if let Some((_, outer)) = blocks.last() {
                     current.clone_from(outer);
                 }
             }
-            let statement = indent == 0 || (in_choice && indent == REACTION_INDENT);
-            if statement {
-                match first_word(body) {
-                    "@end" => {
-                        after[i] = None;
-                        break;
-                    }
-                    "@delivery" => {
-                        let args = body["@delivery".len()..].trim();
-                        current = (args != "clear").then(|| args.to_owned());
-                    }
-                    "@choice" => blocks.push((true, current.clone())),
-                    "@if" => blocks.push((false, current.clone())),
-                    "@else" => {
-                        if let Some((_, outer)) = blocks.last() {
-                            current.clone_from(outer);
-                        }
-                    }
-                    "@endchoice" | "@endif" => {
-                        if let Some((_, outer)) = blocks.pop() {
-                            current = outer;
-                        }
-                    }
-                    _ => {}
+            "@endchoice" | "@endif" => {
+                if let Some((_, outer)) = blocks.pop() {
+                    current = outer;
                 }
             }
+            _ => {}
         }
         after[i].clone_from(&current);
     }
@@ -325,15 +324,52 @@ enum Op {
     Add(usize),
 }
 
+/// Most cells of the table [`common_pairs`] fills: lists that would need
+/// more (two of about 2,000 steps that differ at the start) are lined up by
+/// their common start and end alone ([`common_end`]), in bounded memory.
+const MOST_CELLS: usize = 1 << 22;
+
 /// The ops that make `new` of `old`: their longest common subsequence
 /// kept (on a tie, the earlier old item), and the items between two kept
-/// ones paired in order.
+/// ones paired in order. The common start is kept first, so lists that
+/// are the same fill no table.
 fn align<T: PartialEq>(old: &[T], new: &[T]) -> Vec<Op> {
+    let start = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    let (old_rest, new_rest) = (&old[start..], &new[start..]);
+    let cells = (old_rest.len() + 1).saturating_mul(new_rest.len() + 1);
+    let rest = if cells <= MOST_CELLS {
+        common_pairs(old_rest, new_rest)
+    } else {
+        common_end(old_rest, new_rest)
+    };
+    let kept = (0..start)
+        .map(|k| (k, k))
+        .chain(rest.into_iter().map(|(i, j)| (start + i, start + j)));
+    let (n, m) = (old.len(), new.len());
+    let mut ops = Vec::new();
+    let (mut from_old, mut from_new) = (0, 0);
+    for (i, j) in kept.chain([(n, m)]) {
+        let paired = (i - from_old).min(j - from_new);
+        ops.extend((0..paired).map(|k| Op::Change(from_old + k, from_new + k)));
+        ops.extend((from_old + paired..i).map(Op::Remove));
+        ops.extend((from_new + paired..j).map(Op::Add));
+        if i < n {
+            ops.push(Op::Keep(i));
+        }
+        from_old = i + 1;
+        from_new = j + 1;
+    }
+    ops
+}
+
+/// The pairs of indices of `old` and `new` their longest common
+/// subsequence keeps, the earlier old item on a tie.
+fn common_pairs<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
     let (n, m) = (old.len(), new.len());
     let width = m + 1;
     // `common[i * width + j]`: the longest common subsequence of `old[i..]`
     // and `new[j..]`.
-    let mut common = vec![0_usize; (n + 1) * width];
+    let mut common = vec![0_u32; (n + 1) * width];
     for i in (0..n).rev() {
         for j in (0..m).rev() {
             common[i * width + j] = if old[i] == new[j] {
@@ -356,20 +392,19 @@ fn align<T: PartialEq>(old: &[T], new: &[T]) -> Vec<Op> {
             j += 1;
         }
     }
-    let mut ops = Vec::new();
-    let (mut from_old, mut from_new) = (0, 0);
-    for (i, j) in kept.into_iter().chain([(n, m)]) {
-        let paired = (i - from_old).min(j - from_new);
-        ops.extend((0..paired).map(|k| Op::Change(from_old + k, from_new + k)));
-        ops.extend((from_old + paired..i).map(Op::Remove));
-        ops.extend((from_new + paired..j).map(Op::Add));
-        if i < n {
-            ops.push(Op::Keep(i));
-        }
-        from_old = i + 1;
-        from_new = j + 1;
-    }
-    ops
+    kept
+}
+
+/// The pairs of indices of `old` and `new` that end both alike.
+fn common_end<T: PartialEq>(old: &[T], new: &[T]) -> Vec<(usize, usize)> {
+    let end = old
+        .iter()
+        .rev()
+        .zip(new.iter().rev())
+        .take_while(|(a, b)| a == b)
+        .count();
+    let (skip_old, skip_new) = (old.len() - end, new.len() - end);
+    (0..end).map(|k| (skip_old + k, skip_new + k)).collect()
 }
 
 /// `step` with its line ids cleared, to compare.
@@ -417,8 +452,9 @@ fn written<D: Directive>(step: &Step<D>, indent: &str, delivery: Option<&str>) -
 
 /// Appends `step`'s lines to `out` at `indent`, where the `@delivery` in
 /// force is `delivery`: a line names its direction only when it differs
-/// from it, and a line with none under it is written between
-/// `@delivery clear` and a line putting it back.
+/// from it. A line with none under it, or one its ( ) can't hold (a `:`
+/// in a speech line's, `):` in a narration line's), is written between a
+/// `@delivery` line of its own and one putting `delivery` back.
 fn write_step<D: Directive>(
     out: &mut String,
     step: &Step<D>,
@@ -427,25 +463,21 @@ fn write_step<D: Directive>(
 ) {
     match step {
         Step::Say { direction, .. } | Step::Narrate { direction, .. } => {
-            match (direction.as_deref(), delivery) {
-                (Some(own), Some(delivery)) if own == delivery => {
-                    let mut step = step.clone();
-                    if let Step::Say { direction, .. } | Step::Narrate { direction, .. } = &mut step
-                    {
-                        *direction = None;
-                    }
-                    print_step(out, &step, indent);
-                }
-                (None, Some(delivery)) => {
-                    for part in [indent, "@delivery clear\n"] {
+            let own = direction.as_deref();
+            match own {
+                _ if own == delivery => print_step(out, &undirected(step), indent),
+                Some(own) if writes_inline(step, own) => print_step(out, step, indent),
+                // No direction under a delivery, or one the line's ( )
+                // can't hold: the delivery of this line alone.
+                _ => {
+                    for part in [indent, "@delivery ", own.unwrap_or("clear"), "\n"] {
                         out.push_str(part);
                     }
-                    print_step(out, step, indent);
-                    for part in [indent, "@delivery ", delivery, "\n"] {
+                    print_step(out, &undirected(step), indent);
+                    for part in [indent, "@delivery ", delivery.unwrap_or("clear"), "\n"] {
                         out.push_str(part);
                     }
                 }
-                _ => print_step(out, step, indent),
             }
         }
         Step::Choice { options } => {
@@ -583,7 +615,8 @@ impl<'a> Writer<'a> {
     /// `place`, is.
     fn span<D>(&self, step: &Step<D>, start: usize, place: Place) -> Span {
         let last = match step {
-            Step::Choice { .. } => (start + 1..self.lines.len())
+            // Its `@choice` line is no `@endchoice`.
+            Step::Choice { .. } => (start..self.lines.len())
                 .find(|&i| first_word(split_indent(self.lines[i]).1) == "@endchoice")
                 .unwrap_or(start),
             Step::If { .. } | Step::IfTest { .. } => self.endif(start),
@@ -804,3 +837,6 @@ impl<'a> Writer<'a> {
         self.replaced.insert(at, lines);
     }
 }
+
+#[cfg(test)]
+mod tests;
