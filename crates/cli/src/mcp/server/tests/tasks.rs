@@ -583,6 +583,21 @@ fn a_forwarded_start_task_that_waited_for_its_server_says_how_long_it_took() {
     let completed = got(&mut server, "shuyi-2");
     assert_eq!(completed["status"], "completed", "{completed}");
     assert_eq!(server_seconds(&completed["result"]), None, "{completed}");
+    // Started while the list shown allows no `server_seconds`, it answers
+    // none, though that list changes before the server is ready.
+    let listed = server.tools.clone();
+    for tool in &mut server.tools {
+        if tool["name"] == "start" {
+            tool["outputSchema"] = json!({ "type": "object", "additionalProperties": false });
+        }
+    }
+    ready.set(false);
+    tasked_call(&mut server, "start", &project);
+    server.tools = listed;
+    ready.set(true);
+    let completed = got(&mut server, "shuyi-3");
+    assert_eq!(completed["status"], "completed", "{completed}");
+    assert_eq!(server_seconds(&completed["result"]), None, "{completed}");
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
 }

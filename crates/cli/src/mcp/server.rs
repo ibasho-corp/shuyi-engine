@@ -278,8 +278,8 @@ struct Away {
     /// it answers if that one doesn't start.
     fallback: Option<(Value, Option<String>)>,
     /// Whether its server was still starting (building) when the call
-    /// came: a `start`'s answer then says how long that took
-    /// (`server_seconds`).
+    /// came, and the `start` listed then names `server_seconds`: a
+    /// `start`'s answer then says how long that took.
     waits: bool,
 }
 
@@ -400,7 +400,7 @@ fn with_server_seconds(answered: &mut Value, took: Option<Duration>) {
     let Some(result) = answer["result"].as_object_mut() else {
         return;
     };
-    let seconds = u32::try_from(took.as_millis().div_ceil(1000)).unwrap_or(u32::MAX);
+    let seconds = u32::try_from(took.as_nanos().div_ceil(1_000_000_000)).unwrap_or(u32::MAX);
     result.insert("server_seconds".to_owned(), json!(seconds));
     let text = serde_json::to_string_pretty(answer).unwrap_or_default();
     if let Some(content) = answered.pointer_mut("/result/content/0/text") {
@@ -1145,7 +1145,7 @@ impl<'a> Server<'a> {
             workspace = self.forward_to(root)?;
         }
         let mut away = Away::new(workspace, op, arguments);
-        away.waits = self.starting(&away.workspace);
+        away.waits = self.times_server(&away.workspace);
         let servers = (&mut self.forwarded, &self.instances);
         Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1205,7 +1205,7 @@ impl<'a> Server<'a> {
             return ended_as(response(&Value::Null, &tool_result(&answer, png)));
         };
         let mut away = Away::new(workspace, op, &arguments);
-        away.waits = self.starting(&away.workspace);
+        away.waits = self.times_server(&away.workspace);
         away.fallback = Some((answer, png));
         match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1263,7 +1263,7 @@ impl<'a> Server<'a> {
         match reply {
             Ok(mut answered) => {
                 answered["id"] = Value::Null;
-                if away.op == Op::Start && away.waits && self.lists_server_seconds() {
+                if away.op == Op::Start && away.waits {
                     let took = self.forwarded.get(&away.workspace).and_then(|s| s.took());
                     with_server_seconds(&mut answered, took);
                 }
@@ -1311,6 +1311,14 @@ impl<'a> Server<'a> {
                     .to_string()
                     .contains("\"server_seconds\"")
             })
+    }
+
+    /// Whether a `start` sent now to the server of `workspace` reports how
+    /// long that server took to start: it is still starting, and the list
+    /// shown now allows the field. Decided as the call begins, so a list
+    /// that changes while it works doesn't change its answer's shape.
+    fn times_server(&mut self, workspace: &Path) -> bool {
+        self.lists_server_seconds() && self.starting(workspace)
     }
 
     /// Whether the server of `workspace` is still starting: it hasn't
@@ -1464,7 +1472,7 @@ impl<'a> Server<'a> {
         let Some(workspace) = self.restart_to(op, root, &answer) else {
             return response(id, &tool_result(&answer, png));
         };
-        let waits = self.starting(&workspace);
+        let waits = self.times_server(&workspace);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
         let mut away = Away::new(workspace, op, arguments);
         away.waits = waits;
@@ -1521,7 +1529,7 @@ impl<'a> Server<'a> {
                 None => return error(id, INTERNAL_ERROR, NOT_RUNNING),
             }
         }
-        let waits = self.starting(&workspace);
+        let waits = self.times_server(&workspace);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
         let mut away = Away::new(workspace, op, arguments);
         away.waits = waits;

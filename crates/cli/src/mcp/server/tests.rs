@@ -1062,9 +1062,9 @@ fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
     let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
     // Still building: 5m 44.2s from its launch to its first answer.
     workspaces.ready.set(false);
-    workspaces
-        .took
-        .set(Some(Duration::from_millis(5 * 60_000 + 44_200)));
+    workspaces.took.set(Some(
+        Duration::from_secs(5 * 60 + 44) + Duration::from_nanos(1),
+    ));
     let ready = Rc::clone(&workspaces.ready);
     let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
     // A tool that isn't `start` waits as long, and says nothing of it.
@@ -1073,7 +1073,11 @@ fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
     assert_eq!(server_seconds(&checked), None, "{checked}");
     let started = called(&mut server, "start", &json!({}));
     assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
-    assert_eq!(server_seconds(&started), Some(345), "rounded up: {started}");
+    assert_eq!(
+        server_seconds(&started),
+        Some(345),
+        "rounded up from 1 ns: {started}"
+    );
     // A failed one has no result to carry it.
     let failed = called(&mut server, "start", &json!({ "start": "fail" }));
     assert_eq!(
