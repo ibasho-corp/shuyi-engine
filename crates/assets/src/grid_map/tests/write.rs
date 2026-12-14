@@ -364,12 +364,21 @@ fn a_row_ending_in_a_carriage_return_tile_ends_with_crlf() {
     let mut changed = map;
     changed.tiles = Grid::from_cells(2, 2, vec![0, 1, 0, 1]).unwrap();
     let out = text_format().write_back(&source, &changed).unwrap();
-    assert_eq!(out, format!("{legend}.\r\r\n.\r\r\n"));
-    // Shrunk to a row ending in one, as the old one did not.
+    assert_eq!(out, format!("{legend}.\r\r\n.\r\r"));
+    // Written back unchanged, a bare `\r` at the file's end stays bare.
+    let bare = format!("{legend}..\n.\r\r");
+    let map: Map = super::parse_map(&bare).unwrap();
+    assert_eq!(text_format().write_back(&bare, &map).unwrap(), bare);
+    // Shrunk to a row ending in one: it ends as the old last row did, bare,
+    // with the `\r` that keeps its tile.
     let crlf = format!("{legend}.\r\r\n..");
     let mut shrunk: Map = super::parse_map(&crlf).unwrap();
     shrunk.tiles = Grid::from_cells(2, 1, vec![0, 1]).unwrap();
     let out = text_format().write_back(&crlf, &shrunk).unwrap();
+    assert_eq!(out, format!("{legend}.\r\r"));
+    // And with a line end, where the old last row had one.
+    let ended = format!("{legend}.\r\r\n..\n");
+    let out = text_format().write_back(&ended, &shrunk).unwrap();
     assert_eq!(out, format!("{legend}.\r\r\n"));
 }
 

@@ -100,7 +100,11 @@ impl<T, F> MapText<T, F> {
     ///   Every other tile keeps its character, even when two characters
     ///   stand for one terrain. A taller or wider map writes its new tiles,
     ///   a smaller one drops them. A row keeps its line ending (`\r\n`
-    ///   too), and the lines after the last row stay.
+    ///   too), and the lines after the last row stay, with two exceptions:
+    ///   when the height changes, the new last row ends as the old last row
+    ///   did and every other row with a line end; and a row whose last tile
+    ///   is `\r` ends with one more `\r` (`\r\n`, or `\r` at the file's
+    ///   end), as the parser takes one off.
     ///
     /// Everything else (comments, blank lines, the header's layout) is kept
     /// byte for byte, so `write_back(source, &parsed)` of the map `source`
@@ -529,7 +533,8 @@ where
         // The last row ends as the old last row did when that had no
         // `\n` (the file's end); any other row ends with one. The parser
         // takes one `\r` off a row's end, before its `\n` or at the file's
-        // end: a row whose last tile is `\r` ends `\r\n`, so the tile stays.
+        // end: a row whose last tile is `\r` ends with one more, so the tile
+        // stays (`\r\n`, or a bare `\r` at the file's end).
         let row_end = if ends_bare && y + 1 == new_height {
             last_end
         } else if end.ends_with('\n') {
@@ -537,10 +542,10 @@ where
         } else {
             ending
         };
-        out.push_str(if out.ends_with('\r') && row_end != "\r\n" {
-            "\r\n"
-        } else {
-            row_end
+        out.push_str(match row_end {
+            "" if out.ends_with('\r') => "\r",
+            "\n" if out.ends_with('\r') => "\r\n",
+            _ => row_end,
         });
     }
     out.push_str(&after.concat());
