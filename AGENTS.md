@@ -274,8 +274,10 @@ that changes more than resolving its parents needs (ticket 2065).
   only the pre-push hook's refusal of a forced update holds, and
   `--no-verify` skips even that: keep those rules by hand.
 - Claude Code's hooks also run `cargo xtask pr-size --hook` before a
-  commit, a push or `gh pr create` (a warning past the size a session
-  finishes well, ticket 2053), and `cargo xtask pr-title --hook` before
+  commit, a push or `gh pr create` (a warning past the size reviews and
+  mutation testing handle well, ticket 2053; on a commit, only the one
+  that crosses 1,000 or 1,500 counted lines, ticket 3950), and `cargo
+  xtask pr-title --hook` before
   `gh pr create` and `gh pr edit`, which refuses a `--title` CI's
   `tickets` job would fail (ticket 3918). Codex and Cursor have no
   per-command hook for them: run `cargo xtask pr-title "<title>"` before

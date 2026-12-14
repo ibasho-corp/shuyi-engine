@@ -113,9 +113,10 @@ None.
 
 **Out (do not do):**
 - The thresholds (1,000 warns, 1,500 needs the line), what `pr-size`
-  counts, and the hook's timing and wording: 3950's scope, which edits
-  `hook_answer` and the warnings in `pr_size.rs`, not `size_problem`.
-  Neither waits on the other; whoever lands second merges `main`.
+  counts, and the hook's timing and wording: 3950 (done) set them, in
+  `hook_answer`, `warning` and the `split` text of `size_problem` (the
+  reason, 2053, and that finished, tested work stays). An edit to
+  `size_problem` here keeps those.
 - Holding a waiter to the order a `Coordinated:` line states: 3760 (its
   `Waits on:` line and the wake on merge).
 - Rewriting `Size:` or `Coordinated:` lines in tickets already in
