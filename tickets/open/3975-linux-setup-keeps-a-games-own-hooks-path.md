@@ -52,8 +52,11 @@ None.
   engine's script and the template's copy together, and that test keeps
   holding them equal and checking the package lists.
 - The class: every writer of `core.hooksPath` that `shuyi new` ships or
-  runs (`setup-linux.sh`, `repos`, the dev container's setup) follows
-  one rule, and a test over the template's scripts holds it.
+  runs (`setup-linux.sh`, `repos`, the dev container's setup), and every
+  line that tells a person to set it (`shuyi doctor`'s fix for hooks
+  that aren't set), follows one rule, and a test over them holds it:
+  `doctor` offers its line only when the rule would set the path, and
+  otherwise says the developer's hooks are kept.
 
 **Out (do not do):**
 - Loosening the test that holds the two scripts equal.
