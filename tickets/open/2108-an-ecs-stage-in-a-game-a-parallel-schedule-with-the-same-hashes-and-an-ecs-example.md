@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["2107", "2179"]
+blocked_by: ["2107", "2179", "2181"]
 nick_input: none
 completed:
 ---
@@ -24,6 +24,17 @@ say what they borrow (`access::Access`, a hidden part of `Param`), which
 the parallel schedule reads to find the systems that may run at once.
 2107 split off the world's dump, load, hash and `World: Clone` into
 2179, which this ticket now waits for too.
+
+**Waits for 2181 too** (the retro of PRs #838–#941): it makes `World`
+`Serialize` and `Eq` and its hash stream with no heap call. Without
+it, `EcsRules` can't be `Serialize`, so it can't run under
+`LockstepSession` or save its `History`, and `World::hash`, which this
+ticket runs once per command and once per step, builds a tree of every
+value each time. A world reads back only into one with its
+registrations (`World::load`; 2181 gives no `Deserialize`), so
+`EcsRules` reads a saved `History` back through it. An ECS game's
+dead-end check runs keyed (`solve_keyed`): the change ticks move on
+every run, so the whole-state search rarely meets one world twice.
 
 2107 builds `shuyi-ecs`. This ticket puts it in a game: the state
 changes only through commands (turn games) or inputs per step (tick

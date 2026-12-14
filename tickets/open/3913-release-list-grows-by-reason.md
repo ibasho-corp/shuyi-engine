@@ -1,6 +1,6 @@
 ---
 id: "3913"
-title: "Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason the ticket lint checks"
+title: "Only Nick's decision or a follow-up of a listed ticket adds to 2005's `blocked_by`: each open blocker carries a `release:` reason the ticket lint checks"
 type: infra
 milestone: After MVP
 tier: 2
@@ -12,7 +12,7 @@ nick_input: decision
 completed:
 ---
 
-# 3913 — Only Nick's decision or a split of a listed ticket adds to 2005's `blocked_by`
+# 3913 — Only Nick's decision or a follow-up of a listed ticket adds to 2005's `blocked_by`
 
 ## Context
 
@@ -61,9 +61,21 @@ Between `6c9d3233` (the previous retro, #686) and `0839c3e5` (#830):
   would take that line as Nick's.
 
 So the release's list needs a reason per ticket, checked: either a
-decision of Nick's that selects it for the release, or a split of a
+decision of Nick's that selects it for the release, or a follow-up of a
 ticket already on the list. Anything else is a question for Nick, or a
 milestone after the release.
+
+**Nick's answer, 2026-12-14** (`docs/decisions.md`, *the default sound
+waits for the game, sessions pick as before, and follow-ups join the
+release on their own*). The retro of PRs #838–#941 found that agents
+added 8 of the 9 tickets that joined 2005 in that window: 3916 (a
+follow-up of 3906), 3933 to 3938 (3933 filed the other five as its
+follow-ups) and 3952. Nick: "only follow ups of the cohort already
+there can automatically join as blockers otherwise its my (Nick's)
+decision". So the second reason is wider than a split: **a follow-up**
+of a listed ticket, which that ticket names on its `Follow-ups:` line
+or in a paragraph that says `split` or `moved to`. 3289 and 3591, which
+the readings below found to be follow-ups and not splits, pass with it.
 
 **A mention is not a selection.** Decisions name tickets for many
 reasons. The 11-28 tiers decision names 3563 as the ticket that writes
@@ -103,10 +115,12 @@ Nick's answer first (*Nick input*). None of the eight is a split.
   3904 (the same paragraph, and not the 11-28 line #817 wrote), and
   3723 (of 3467: `(not done: moved to 3723`,
   `tickets/done/3467-session-answers-only-whats-new.md:168`);
-- neither: 3289 and 3591 (follow-ups, not splits), 3583 and 3560
-  (from the retro of 11-28, named in no decision), and 3529 (Nick's
-  legal decision, which 2847 waits for, named in no decision either).
-  These five and 3563 are asked (*Nick input*).
+- a follow-up: 3289 (`Follow-ups: 3289` in 3282's notes) and 3591
+  (in 3582's), which pass under Nick's answer of 2026-12-14;
+- neither: 3583 and 3560 (from the retro of 11-28, named in no
+  decision), and 3529 (Nick's legal decision, which 2847 waits for,
+  named in no decision either). These three and 3563 are asked (*Nick
+  input*).
 
 Related: 2099 (done) wrote the lint this extends. 3556's split is the
 model of a legitimate split: its **Split** line said where, and its
@@ -115,9 +129,9 @@ notes name the four tickets.
 ## Nick input
 
 **Decision:** once the lint exists, for each open ticket that 2005
-waits for and that has neither a selection nor a split as its reason
-(six today: 3289, 3529, 3560, 3563, 3583 and 3591; recount when the PR
-runs), does it stay in the first release? Ask once, as one batched question
+waits for and that has neither a selection nor a follow-up as its
+reason (four on 2026-12-14: 3529, 3560, 3563 and 3583; recount when the
+PR runs), does it stay in the first release? Ask once, as one batched question
 with the `ask-nick` skill. Give each ticket's one-line *what* and
 size, and say why it joined (whose PR, and what it found). Recommend
 keeping a ticket that fixes a gate or a break a game would feel. Show him, in the same question, the `2005 waits for` sentences step 7
@@ -137,9 +151,10 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
     `2005 waits for` and lists the id before the sentence ends. A
     mention elsewhere in the section, however worded, doesn't count.
     The lines of that sentence were written by Nick's decision (step 5);
-  - `release: split of NNNN`: NNNN is in 2005's `blocked_by` (open or
-    done), and NNNN's ticket names this id in a paragraph or list item
-    that also says `split` or `moved to`.
+  - `release: follow-up of NNNN`: NNNN is in 2005's `blocked_by` (open
+    or done), and NNNN's ticket names this id on its `Follow-ups:` line,
+    or in a paragraph or list item that also says `split` or `moved to`
+    (Nick, 2026-12-14).
 - New ticket-lint errors (`crates/xtask/src/tickets/release.rs`), each
   naming the file and the fix:
   - an open ticket 2005 waits for with no `release:`;
@@ -147,23 +162,24 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
   - a decision date with no section whose `2005 waits for` sentence
     lists the id; when the section names the id elsewhere, the error
     says it is named there but not selected;
-  - a split whose NNNN is the ticket's own id, is off the list, or
+  - a follow-up whose NNNN is the ticket's own id, is off the list, or
     doesn't name the id that way;
   - a `release:` on an open ticket 2005 doesn't name (stale).
 - 2099's first error, reworded so that changing the milestone comes
   first: "{path}: an open `MVP` ticket that 2005's `blocked_by` doesn't
   name: give it the milestone it really has (most tickets: `After
-  MVP`); only a decision of Nick's or a split of a ticket 2005 names
+  MVP`); only a decision of Nick's or a follow-up of a ticket 2005 names
   adds it to 2005's `blocked_by`, with its `release:` reason". The
   second error (a blocker's blocker of another milestone) gets the same
   order.
 - The `release:` lines written on every open blocker, by the readings
-  in the Context, rechecked when the PR runs. Then the six without a
+  in the Context, rechecked when the PR runs. Then the ones without a
   reason are settled by Nick's answer.
 - Docs (the `document` skill): `tickets/README.md`'s frontmatter block
   gains the field; the `write-ticket` skill's *An `MVP` ticket goes in
   2005's `blocked_by`* says how a ticket joins. The `work-ticket` skill's
-  split (§5) says a split's tickets carry `release: split of NNNN`.
+  split (§5) says a split's or a follow-up's tickets carry `release:
+  follow-up of NNNN` when NNNN is on 2005's list.
   The two skills don't grow: each paragraph is rewritten in place, and
   3513 is about to cap them.
 
@@ -172,7 +188,7 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
   Nick's 2026-11-28 rule (*Nick picks the tickets*), and 3559's question.
 - Capping the backlog, or the number of tickets in the release.
 - Whether 3901–3904 stay in the release (ADR-0195 against the 12-01
-  rule): they pass as splits here. That question is Nick's, asked from
+  rule): they pass as follow-ups here. That question is Nick's, asked from
   the retro, not by this lint.
 - Giving decisions ids (3917): the reason names a date.
 - Capping the skills' bytes (3513): this ticket only keeps the two
@@ -195,9 +211,10 @@ Context's #817 case stays open until the new ticket lands.
    `release: Option<String>` (`scalar_string(map, "release")`), with a
    doc comment naming this ticket.
 2. **The reason.** In `crates/xtask/src/tickets/release.rs`:
-   `enum Reason { Decision(String), Split(String) }` and
+   `enum Reason { Decision(String), FollowUp(String) }` and
    `parse_reason(&str) -> Result<Reason, String>`. Accept exactly
-   `decision YYYY-MM-DD` (a real date) and `split of NNNN` (four digits).
+   `decision YYYY-MM-DD` (a real date) and `follow-up of NNNN` (four
+   digits).
    Anything else is the "neither form" error, which quotes both forms.
 3. **The decisions index.** `decision_sections(text) -> Vec<Section>`:
    for each `## YYYY-MM-DD: …` heading of `docs/decisions.md`, its date,
@@ -209,13 +226,14 @@ Context's #817 case stays open until the new ticket lands.
    sentence ending in `:` before a list selects nothing. CRLF is read as
    LF. An id is a whole word: use the lint's four-digit test
    (`tickets.rs:954`), not a new one.
-4. **The split check.** `names_split(text, id) -> bool`: the
-   paragraphs and list items of a ticket's file (split at blank lines and
-   at `- ` items) where `id` is a whole word and either `split` or
-   `moved to` appears. Read NNNN's file from `open/` or `done/`. Before
-   reading it, refuse a split whose NNNN is the ticket's own id: a
-   ticket's own heading ("# 3999 — split work") would otherwise pass as
-   its own parent.
+4. **The follow-up check.** `names_follow_up(text, id) -> bool`: true
+   when `id` is a whole word on the file's `Follow-ups:` line (the
+   completion notes' line the ticket lint already reads), or in one of
+   the paragraphs and list items of the file (split at blank lines and at
+   `- ` items) where either `split` or `moved to` appears. Read NNNN's
+   file from `open/` or `done/`. Before reading it, refuse a follow-up
+   whose NNNN is the ticket's own id: a ticket's own heading ("# 3999 —
+   split work") would otherwise pass as its own parent.
 5. **The selecting sentence is Nick's, every line of it.** For a
    decision reason, run `git blame --porcelain docs/decisions.md` once
    per lint run, through the lint's `git` helper
@@ -233,7 +251,7 @@ Context's #817 case stays open until the new ticket lands.
    older section. One line that fails fails the selection. The error says: "{path}:
    `release: decision {date}`: line docs/decisions.md:{line} of the
    sentence that selects {id} was written by {commit summary}, not by
-   Nick's decision; ask Nick (the `ask-nick` skill) or name a split". Without git (a tarball), warn
+   Nick's decision; ask Nick (the `ask-nick` skill) or name a follow-up". Without git (a tarball), warn
    and skip this step: the CI `tickets` job has full history
    (`fetch-depth: 0`).
 6. **The errors**: `check_reasons(tickets, decisions, blame) ->
@@ -268,12 +286,12 @@ Context's #817 case stays open until the new ticket lands.
 - [ ] A section's "2005 waits for it:" over a list selects nothing; a
       list item that says "MVP" beside an id selects nothing (the 3563
       case).
-- [ ] `release: split of 3556` passes on 3901 (3556's notes name it in
-      the paragraph that says "split"), and fails on 3289 written as
-      `split of 3282` (3282 names 3289 only as a follow-up).
-- [ ] A split of a ticket that isn't in 2005's `blocked_by` fails, and so
-      does `release: split of NNNN` on ticket NNNN itself, even when its
-      heading says "split".
+- [ ] `release: follow-up of 3556` passes on 3901 (3556's notes name it
+      in the paragraph that says "split"), `follow-up of 3282` passes on
+      3289 (`Follow-ups: 3289`), and `follow-up of 3933` passes on 3934.
+- [ ] A follow-up of a ticket that isn't in 2005's `blocked_by` fails,
+      and so does `release: follow-up of NNNN` on ticket NNNN itself,
+      even when its heading says "split".
 - [ ] A `2005 waits for` line added by a decision ticket's PR fails for
       an id that ticket's file doesn't name, and passes for one it does.
 - [ ] A decision line written by a commit that isn't the section's own
@@ -303,15 +321,15 @@ Context's #817 case stays open until the new ticket lands.
   three-digit id and free text; `decision_sections` on two sections of
   one date, CRLF, a heading with no body, a selection sentence wrapped
   over two lines, "waits for it", and an id mentioned outside the
-  sentence; `names_split` on a split
-  paragraph, a `moved to` criterion, a follow-up line (fails), and an id
-  that is only part of a word (fails).
+  sentence; `names_follow_up` on a split paragraph, a `moved to`
+  criterion, a `Follow-ups:` line, an id named only in prose that says
+  neither (fails), and an id that is only part of a word (fails).
 - Unit (`check_reasons`): each of the five errors from a small set of
   fake tickets, with a fake blame (its line, its commit and its
   summary) and no real git; a passing set gives no error. A wrapped
   selection whose phrase line, and then whose id line, is blamed to a
   commit that isn't a decision. A decision ticket's commit adding an id
-  its file doesn't name. A split naming the ticket's own id, with a
+  its file doesn't name. A follow-up naming the ticket's own id, with a
   heading that says "split".
 - Integration: the lint passes on the repository after step 7.
 

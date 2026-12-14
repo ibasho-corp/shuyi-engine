@@ -1,0 +1,270 @@
+---
+id: "3968"
+title: "`compile-times` fails only past its own noise, and a weekly job that missed its week is noticed"
+type: bug
+milestone: After MVP
+model: sonnet-5 / gpt-6.1-terra
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3968 — `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed
+
+## Context
+
+The retro of PRs #838–#941 (2026-12-14) found two of CI's own checks
+wrong in opposite ways: one fails when nothing changed, and nobody
+hears when the weekly ones don't run. Each fact was checked again on
+2026-12-14.
+
+**`compile-times` failed four times on noise and drift.** It holds a new
+`grid` game's rebuild after a one-line change, as the median over three
+pairs of its time over a reference build's timed just before it, to
+`tools/compile-budget.ron`'s `rebuild_over_reference` (linux 1.40,
+windows 1.48; `crates/xtask/src/compile_times.rs:184` and `:301`,
+ADR-0120). The failures, from each job's log:
+
+| Run (attempt 1) | Leg, CPU | Rebuilds, s | References, s | Ratio | Budget |
+| --- | --- | --- | --- | --- | --- |
+| `main` 49156628795 | windows, EPYC 7763 | 6.58, 5.19, 3.69 | 3.20, 3.48, 4.10 | 1.491 | 1.480 |
+| 49086979282 | windows, Xeon 8573C | 2.67, 3.36, 3.23 | 2.00, 2.00, 2.15 | 1.502 | 1.480 |
+| 48916695438 | windows, EPYC 7763 | 3.52, 4.37, 5.23 | 2.41, 2.58, 3.27 | 1.599 | 1.480 |
+| 49198236046 | linux, EPYC 9V45 | 1.21, 1.24, 1.28 | 0.89, 0.88, 0.88 | 1.409 | 1.400 |
+
+Each passed on a plain re-run of the same commit. Two things made them:
+
+- **Noise inside one measure.** In 49156628795 the three pairs' ratios
+  were 2.06, 1.49 and 0.90 (6.58 / 3.20, 5.19 / 3.48, 3.69 / 4.10): a
+  rebuild that took 1.8 times another of the same run. The passing runs
+  read are tight: e.g. 1.99, 1.96, 1.85 over 1.42, 1.49, 1.40.
+- **Drift that ate the margin.** The budget is the highest ratio of 20
+  calibration runs plus 20% (ADR-0120 §3): run 43775373036 on
+  `9ac070d6` (2026-11-15) measured 1.069–1.171 on Linux and 1.136–1.232
+  on Windows. Of 42 passing `compile-times` jobs read from 2026-12-04 to
+  12-14 (the retro's CI data, each job's log), Linux gave 1.214–1.362 and
+  Windows 1.299–1.432. It had risen by 2026-12-04, before this window,
+  and the in-house sound's 40 crates (229 dependencies, 2026-12-05) left
+  it about where it was. Windows' typical 1.39 sits 6% under 1.48, and
+  the Linux EPYC 9V45 reads 1.36 against 1.40, so one slow pair or one
+  slower CPU fails it.
+
+**It was fixed before, and the fix didn't hold.** 2070 (done, #446,
+2026-11-15) found the Linux budget failing "on the runner's speed, not
+the code" and replaced seconds with this ratio, calibrated once. Its fix
+held the CPU's speed, not the noise within a measure, and nothing
+checks that the calibration still holds: a rise of 15–20% went unseen
+until it failed, and each failure was cleared by a re-run (3958's
+Context lists them among the 20 PRs re-run by hand). This ticket fixes
+the class: a measure that can't tell noise from a slowdown says so and
+measures again, and a measure creeping up to its budget warns before it
+fails.
+
+**The weekly jobs missed a week, and nothing said so.** GitHub Actions
+ran nothing from 2026-12-05 12:22:32 to 12-11 04:50:45 (`gh api
+"repos/ibasho-corp/shuyi-engine/actions/runs?created=2026-12-05T12:23:00Z..2026-12-11T04:00:00Z"`
+gives `total_count` 0). The Monday 2026-12-07 runs of `security.yml`,
+`sonar-triage.yml`, `scorecard.yml`, `codeql.yml`, `long-run.yml` and
+`mutants.yml` never happened: each one's newest scheduled run (`gh api
+repos/ibasho-corp/shuyi-engine/actions/workflows/<file>/runs?event=schedule`)
+is of 2026-11-30, and that `mutants.yml` run (46475597099) was
+cancelled, after the failures of 11-09, 11-16 and 11-23. A RustSec
+advisory published that week would have shown nowhere until the next
+Monday. `conflict-report.yml` has never run on its schedule. The daily
+`dependabot-waiting.yml` keeps one issue while its list isn't empty
+(ticket 2057), and `crew-watch.yml` does so for the pin: nothing does it
+for the scheduled runs themselves.
+
+**Either order with 3958:** if 3958 is done, `tools/flaky.ron` lists the
+two `compile-times` legs naming this ticket: remove those entries in
+this PR (the ticket lint fails them once this is done). If not, nothing
+to do (3958 then adds no `compile-times` entry).
+
+**Either order with 3415:** if 3415 is done, its edit ratios (`lib` and
+`rules`, through `tools` and `test`) are budgeted ratios of a round too:
+the spread rule of step 3 judges each of them, and the calibration of
+step 5 gives each its spread. If not, write the rule over every
+budgeted ratio a round gives, so 3415's new ones get it with no change
+of its own.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+- **Find the drift** between the calibration of 2026-11-15 and
+  2026-12-04, from `main`'s `compile-times` logs, and fix its cause if it
+  is a regression of a new game's rebuild.
+- **The measure knows its noise.** Five pairs a round instead of three;
+  a round whose pairs' ratios spread past a calibrated bound is
+  *inconclusive* and is measured again, at most twice; the gate fails
+  only a conclusive ratio over the budget.
+- **A warning before the budget.** A conclusive ratio within 5% of its
+  budget is a `::warning::` naming the budget and the calibration, so a
+  drift shows before it fails.
+- **A new calibration** behind the numbers, as ADR-0120 §3 asks, written
+  in `tools/compile-budget.ron`.
+- **The scheduled runs watched.** `cargo xtask schedules` reads every
+  workflow's `schedule:`, and finds each whose newest scheduled or
+  dispatched run on the default branch is late or didn't succeed. A
+  daily workflow dispatches a late one once and keeps one issue labelled
+  `missed-run` listing them, closed when the list is empty.
+- An amendment of ADR-0120 for the noise rule (`write-adr`'s way of
+  changing an ADR).
+- What changes for a game: nothing. `compile-times` and the workflows
+  are the engine's own; no public API changes.
+
+**Out (do not do):**
+- The budgets of the dependency count (`dependencies`): unchanged.
+- Making the weekly mutation run finish: 3553. Until it does,
+  `mutants.yml` is listed as not succeeding, which is true.
+- Timeouts on the workflows' jobs: 3508. A red run of 3965's cache
+  check is listed here like any other scheduled run; nothing to do for
+  it.
+- Retrying a failed conclusive measure: a slowdown fails as before.
+
+**Estimated size:** about 950 lines (code 350, tests 400, workflows and
+docs 200).
+
+## Implementation steps
+
+1. **The drift.** List `main`'s push runs of CI from 2026-11-15 to
+   2026-12-04 that ran `compile-times`, and read each leg's ratio and CPU
+   from its log (the row "The rebuild over the reference build (median
+   of each pair's)" and the heading's CPU), by date. Name the commit, or
+   the range, where each OS's ratio rose, in the notes with the table. If
+   a change made a new game's rebuild slower (its template, its
+   profile, a build script, a crate in the game's own build), fix it here
+   when it is a few lines, or write its ticket (`write-ticket`) and say
+   so. If the rise is a change the game needs, the notes say which.
+2. **Five pairs.** `REBUILDS` (`compile_times.rs:44`) becomes 5, for the
+   `build` and the `check` rebuilds alike. Note the job's time before and
+   after from the PR's runs.
+3. **The spread rule.** `Times` gains `spread()`, the largest pair ratio
+   over the smallest (1.0 with fewer than two pairs). `Budget` gains
+   `pair_spread: {"linux": …, "windows": …}`. `check` answers a third
+   verdict, *inconclusive*, when `spread()` is over the OS's
+   `pair_spread`, whatever the ratio. `run`'s caller in `main.rs` (the
+   `compile-times --budget` path, `main.rs:794-860`) measures the rounds again on an
+   inconclusive verdict, up to two more times, keeping the game and its
+   clean build and timing only new pairs; it judges the last measure. A
+   third inconclusive measure passes with a `::warning::` naming each
+   measure's ratio and spread ("the runner was too noisy to judge"), and
+   the step summary's table says so; but when all three measures' ratios
+   are over the budget, it fails as a slowdown, noisy or not. Every
+   measure's pairs go in the JSON artifact (a `measures` array). The rule
+   judges the budgeted ratios only: `rebuild_over_reference` today (and
+   3415's, see the clause); the `check` rebuilds are timed and reported
+   as now. `Verdict` gains the third outcome as a field or an enum, as
+   its tests read best.
+4. **The warning.** A conclusive ratio over 95% of its budget writes a
+   warning naming the ratio, the budget and the calibration run in
+   `compile-budget.ron`'s comment, into `Verdict::warnings`, which the
+   job already prints.
+5. **The calibration.** On the PR's branch, `gh workflow run
+   calibrate.yml --ref <branch> -f job=compile-times -f count=20`, then
+   again on the same commit. From the first: each OS's `pair_spread` is
+   the largest spread among its 20 runs plus 20%; each OS's
+   `rebuild_over_reference` is the highest conclusive ratio plus 20%,
+   lowered to today's (1.40, 1.48) if it comes out higher only when step
+   1 found and fixed the cause, and otherwise set from the calibration
+   with step 1's finding in the comment (ADR-0120 §3: a number goes up
+   only with a calibration behind it). The second run must pass every
+   run with no inconclusive third measure. If it doesn't, set both
+   numbers from the two runs together (40 runs, the same rule) and run a
+   third calibration of 20, which must pass so; name all of them. Both run ids, the commit and
+   the spreads go in the file's comment and the notes.
+6. **The schedules.** `crates/xtask/src/schedules.rs`, run as `cargo xtask
+   schedules [--repo <owner/name>] [--summary <file>] [--dispatch]`
+   (`main.rs`, `usage.txt`). It reads each `*.yml` of
+   `.github/workflows/` with `serde_norway`, and for each with
+   `on.schedule`, its crons' period: `M * * * *` hourly, `M H * * *`
+   daily, `M H * * D` weekly; another form fails, naming the file, so a
+   new one is taught. A workflow with several crons takes the shortest
+   period. `schedules.yml` lists itself like any other. Through one small function over `gh api` (tests
+   take fixtures), it reads the newest run of the workflow on the
+   default branch whose event is `schedule` or `workflow_dispatch`. A
+   workflow is listed when that run was created more than its period
+   plus a grace ago (hourly 6 hours, daily 2 days, weekly 8 days), or
+   there is none, or its conclusion is `failure`, `cancelled` or
+   `timed_out`. Each line names the workflow, its newest run's date,
+   link and conclusion. With `--dispatch`, it runs `gh workflow run
+   <file> --ref <default branch>` for each late one that has
+   `workflow_dispatch`, at most once a day for each (it reads the newest
+   dispatched run's date first), and says so on the line; a late one
+   without it (`codeql.yml`, `scorecard.yml` today) is listed only. It
+   writes the list to `--summary` and exits 1 when it isn't empty.
+7. **The workflow** `.github/workflows/schedules.yml`: daily (`cron: "23
+   9 * * *"`, after the Monday ones' usual start) and
+   `workflow_dispatch`, `permissions: {}` at the top, one job with
+   `actions: write`, `contents: read`, `issues: write`, a
+   `timeout-minutes`, pinned actions and `persist-credentials: false`.
+   It runs `cargo xtask schedules --dispatch --summary <file>`; on exit 1
+   it opens one issue labelled `missed-run` with the list (or edits the
+   open one's body), on 0 it closes an open one with a comment, as
+   `dependabot-waiting.yml` does. The issue's body says what a session
+   does: a dispatched run that passes closes it the next day; one that
+   fails gets a ticket (`write-ticket`). The label is made as
+   `dependabot-waiting.yml` makes its own (`gh label create --force`).
+   GitHub dispatches only a workflow on the default branch, so for the
+   PR it also runs on `pull_request` on its own paths (the workflow and
+   `crates/xtask/src/schedules.rs`) as a dry run: `cargo xtask
+   schedules --summary <file>` with no `--dispatch` and no issue step,
+   `actions: read` only, as `crew-watch.yml`'s `dry-run` job does. Put
+   the PR run's list in the notes.
+8. **The docs.** ADR-0120 amended (five pairs, the spread rule, the
+   warning, the new calibration). `docs/README.md`'s row for
+   `tools/compile-budget.ron` names `pair_spread`. The `run-gates` skill:
+   *compile-times* says what *inconclusive* means and that a third one
+   passes with a warning; *When CI fails but local passes* names the
+   `missed-run` issue. Then `pwsh -File scripts/sync-agent-skills.ps1`.
+
+## Acceptance criteria
+
+- [ ] Step 1's table and finding are in the notes.
+- [ ] Guard: `check` answers *inconclusive* for the pairs of run
+      49156628795 (rebuilds 6.58, 5.19, 3.69; references 3.20, 3.48,
+      4.10, a spread of 2.28) with any `pair_spread` under that, and fails tight pairs over
+      the budget (a unit test each).
+- [ ] Guard: a conclusive ratio at 96% of the budget warns, and one at
+      94% doesn't.
+- [ ] Two calibration runs of 20 on one commit: every run of the second
+      passes with no inconclusive third measure (ids in the notes and in
+      `compile-budget.ron`).
+- [ ] Guard: `schedules` lists a fixture weekly workflow whose newest run
+      is 8 days and 1 minute old, and not one 7 days and 23 hours old;
+      lists one whose newest run was cancelled; fails a cron it can't
+      read; dispatches a late one once a day at most.
+- [ ] Guard: a measure whose three ratios are all over the budget fails,
+      however noisy.
+- [ ] `schedules.yml`'s dry run ran on the PR, dispatching nothing and
+      touching no issue (link and list in the notes); zizmor,
+      `check-pins` and `check-workflows` pass it.
+- [ ] The ADR amendment and the docs of step 8 are written.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Unit (`compile_times.rs`): `spread`; `check`'s three verdicts at each
+  edge; the warning's edge; the re-measure loop with a runner that gives
+  noisy pairs twice then tight ones, and one that stays noisy.
+- Unit (`schedules.rs`): each cron form and a refused one; the grace at
+  each period's edge; the conclusions listed; the once-a-day dispatch.
+- Integration: the two calibration runs; the PR's dry run of
+  `schedules.yml`.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
+line: what now fails if the problem comes back, or `Guard: none, <why>`.
+A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
+moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
+heading drop what it moved out.)*

@@ -73,6 +73,11 @@ None.
   `--fast` block; the tickets job checks the body"); rule 11's copies in
   the skills cite the rule and the check.
 
+**Either order with 3971:** if 3971 is done, read `--body` and
+`--body-file` from the guard's `located` commands, as `pr_title` reads
+`--title`; if not, add them to `pr_title.rs`'s reader, and 3971 moves
+them onto `located` with the title's.
+
 **Out (do not do):**
 - Judging whether the code really breaks (the `api` job does that, on
   the ticket's `Breaking:` lines).

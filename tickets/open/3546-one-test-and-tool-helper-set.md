@@ -199,11 +199,19 @@ None.
   callers).
 - **Behaviour:** none for a game. Only test and tool internals change.
 
+**Either order with 3963:** if 3963 is done, xtask's git runner and
+changed-files reader are `crates/xtask/src/git.rs` (and
+`shuyi-process`'s, if 3448 moved them), and xtask's light build can't
+reach `shuyi-cli`: route only `crates/cli`'s git, gh and process-runner
+copies through `shuyi_cli::tools`, and leave xtask's `api::Runner` and
+`script::Runner` in xtask; if not, the same, and 3963 makes xtask's
+`git.rs`.
+
 **Out (do not do):**
-- **The changed-files listings.** They differ on purpose: pr-size uses
-  `numstat -z -M` with untracked files, docs-rules uses `--name-only
-  --no-renames`, and the tickets lint leaves untracked files out. Keep
-  each one.
+- **The changed-files listings:** 3963 makes them one reader, each
+  caller taking what it needs (pr-size `numstat -z -M` with untracked
+  files, docs-rules `--name-only --no-renames`, the tickets lint without
+  untracked files).
 - Sharing `argv` across crates: it would need a test-support feature.
 - The flag parsers themselves: 3451.
 - `contract/run.rs`'s private `Ran` (a played session, not a process).
@@ -248,7 +256,8 @@ Keep the scratch folders and argv here.
 
 - [ ] `grep -rlnE "fn (scratch|temp_dir)\(" crates` finds only the shared
       helpers and the wrappers this ticket keeps.
-- [ ] `grep -rnE "^fn git\(" crates` finds one definition.
+- [ ] `grep -rnE "^fn git\(" crates` finds two definitions:
+      `shuyi_cli::tools::git` and xtask's `git.rs` (3963).
 - [ ] Every cli and xtask test passes, and no test leaves a
       `shuyi-*` folder in the system temp folder after it passes.
 - [ ] `cargo xtask check-modules` gives the same result on

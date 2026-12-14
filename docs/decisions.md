@@ -3828,3 +3828,53 @@ rewritten (ticket 3949):
   worked.
 - **Open and parked tickets' `model` lines are rewritten** to the new
   pairs in the same PR; done tickets keep theirs as history.
+
+## 2026-12-14: the default sound waits for the game, sessions pick as before, and follow-ups join the release on their own
+
+Source: Nick, in a Claude Code session on 2026-12-14, answering the
+retro of PRs #838–#941. The retro found that the in-house sound, the
+default since #852 (3084), can't build from crates.io while quad-snd is
+in the graph (ADR-0203), and that 3079, which removes quad-snd, is
+parked:
+
+> "this is intentional until the game is proven working w the default
+> sound..."
+
+On closing 3559 (what sessions work on until the first release) as
+answered by the decision of 2026-11-28 (*Nick picks the tickets*):
+
+> "this sounds reasonable"
+
+On its second question, whether the outside review's open tickets 3558
+(a cap on Markdown table cells) and 3464 (a cap on the eval references'
+lines) join the release (2873 and 2921 were already done):
+
+> "dont really think these should be release blockers they arent very
+> mvp feeling to me"
+
+On which tickets join 2005's `blocked_by` (3913), after the retro found
+that agents added 8 of the 9 tickets that joined it in the window
+(3916, 3933–3938 and 3952):
+
+> "id assume these are all filed as follow ups of the initial cohort
+> then if thats the case its reasonable they would join release
+> blockers and I see no issue"
+
+> "I mean I guess we just say "only follow ups of the cohort already
+> there can automatically join as blockers" otherwise its my (Nick's)
+> decision..."
+
+**Rules:**
+
+- **The default sound stays unpublishable on purpose** until the game
+  is proven on it. 3079 stays parked; a retro or a ticket doesn't
+  report the crates.io build of the default sound as a problem before
+  then.
+- **3559 is answered by the decision of 2026-11-28:** sessions pick as
+  before (its option C), and 3558 and 3464 stay `After MVP` (option C).
+- **A follow-up joins the release on its own:** a ticket that is a
+  split or a follow-up of a ticket already in 2005's `blocked_by` may
+  join it without asking. Any other ticket joins only by Nick's
+  decision. 3913 checks it.
+- **3916 and 3934–3938 stay in the release** as follow-ups of 3906 and
+  3933, which 2005 named.

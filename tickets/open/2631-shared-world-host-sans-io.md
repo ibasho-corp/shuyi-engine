@@ -38,9 +38,24 @@ completed:
   `outcome`) is for one game with one side to move; `shuyi_net`
   (`crates/net/src/lib.rs`) has `PeerId`, `Channel`, `NetEvent`,
   `Transport`, `MemoryNetwork`, and `room::{Room, Outbox, RoomClient}`.
-  `shuyi-net` has no outside crate today (its `Cargo.toml`: "No outside
-  crate: the crate is pure"); `shuyi-core` already uses `serde`, and
-  `postcard` is in `Cargo.lock`.
+- **`shuyi-net`'s byte forms** (checked 2026-12-14 on 18d91cffd, by the
+  retro of PRs #838–#941). It already writes messages two ways:
+  - `room::wire` (2614): fixed bytes written by hand, "never serde's"
+    (`crates/net/src/room/wire.rs:1-3`), over `shuyi_core::tick::bytes`
+    for a step's inputs;
+  - `lockstep::wire` (2644, #932, [ADR-0218](../../docs/adr/0218-lockstep-messages-in-a-binary-form.md)):
+    a binary form of the crate's own written over `serde`
+    (`crates/net/src/lockstep/wire.rs`, `wire/form.rs`, 902 lines), for
+    which `shuyi-net` now depends on `serde` (`crates/net/Cargo.toml`).
+  A third form here, for the world's commands, views and journal, is one
+  more to fuzz and keep. ADR-0218's *Alternatives considered*
+  (`docs/adr/0218-lockstep-messages-in-a-binary-form.md:140-143`) turned
+  `postcard` down as "a new outside crate in a pure module". It is new to
+  `shuyi-net`, but not to a game's build: `postcard` is a dependency of
+  `shuyi-assets`, not optional (`crates/assets/Cargo.toml:121`, the
+  pack's form, ADR-0023), so every game already links it. Its other
+  reasons (its code monomorphized for each message type, a version a
+  game's build pins) still hold, and only a measurement weighs them.
 - `grep -rnw` over `tickets/open` for `WorldRules`, `World`,
   `WorldClient`, `PlayerId` and `Journal`: only this ticket's set (2632
   adds the views and `WorldClient`; 2633 the `AccountId` a player joins
@@ -73,12 +88,28 @@ None.
     state machine, and its journal (the commands in the order applied,
     and the steps between them) replays to the same state hash on every
     target;
-  - the byte form of commands, views and the journal. Recommended:
-    `serde` with `postcard` (both MIT OR Apache-2.0; `postcard` is
-    already in `Cargo.lock`), added to `shuyi-net` with their lines in
-    `tools/layers.ron`; the alternative is a `Wire` trait of the crate's
-    own as `shuyi_core::tick::bytes` has. The ADR picks one and says
-    why;
+  - **one byte form for `shuyi-net`'s serde messages, decided first, by
+    measurement**, before any of the world's code: `postcard` (MIT OR
+    Apache-2.0, already in every game through `shuyi-assets`) against
+    ADR-0218's form. Measure as ADR-0218 measured: the `.wasm` bytes
+    lockstep adds to Hello, Grid's web build (release, before
+    `wasm-opt`) with its messages through each form, and the bytes of
+    each lockstep message in each. Keep the form whose build is smaller;
+    when the two builds are within 10 KB, the one whose messages are
+    smaller. The ADR gives the numbers. The world's commands, views and journal use
+    the kept form. If it is ADR-0218's, the world calls it where it is
+    (`lockstep::wire`'s form made `pub(crate)`, not moved). If it is
+    `postcard`, it joins `shuyi-net` with its line in
+    `tools/layers.ron`, and moving lockstep to it is a follow-up ticket
+    written in this PR. `room::wire` stays hand-written, its bytes fixed
+    whatever a library does, as its doc says; the ADR says so;
+  - **ADR-0218's alternatives corrected**: the new ADR has the line
+    `- **Amends:** ADR-0218 (postcard is already in every game's build
+    through shuyi-assets; the byte form chosen by measurement)`, and its
+    own *Context* says what ADR-0218's `postcard` bullet got wrong.
+    ADR-0218 itself is not edited: the adr-index bot writes its
+    changed-by block from that line after the merge (the `write-adr`
+    skill, step 5);
   - the scale it is for (dozens to a few hundred players on one
     process) and what it leaves to 1150 (zones, shards, interest grids).
 - **`shuyi_net::world`**, pure (no I/O, no clock, no threads, no
@@ -153,8 +184,8 @@ The new public types: `WorldConfig` and `WorldStats` are
 `#[non_exhaustive]` (ADR-0039); `Audience` and `PlayerId` are left
 exhaustive, listed in `tools/exhaustive.ron` as `closed` and `plain`.
 
-**Estimated size:** about 1,400 lines (code 650, tests 550, the ADR and
-docs 200).
+**Estimated size:** about 1,500 lines (code 650, tests 550, the ADR, the
+measurement and docs 300).
 
 **Split:** past 1,000 lines, split off the `Journal` and `replay` (step
 5 and its tests) into a new ticket that 2637 then also waits for.
@@ -162,9 +193,12 @@ docs 200).
 ## Implementation steps
 
 1. Read `crates/net/src/room.rs` and `room/host.rs` (how `Room` and
-   `Outbox` are laid out and tested) and ADR-0155. Write the ADR.
-2. Add the byte form the ADR picks (and the `tools/layers.ron` lines if
-   outside crates join `shuyi-net`).
+   `Outbox` are laid out and tested), ADR-0155 and ADR-0218 (its
+   *Consequences* say how it measured).
+2. Measure the two byte forms as the Scope says, on a scratch branch for
+   `postcard`'s build; write the ADR with the numbers and its `Amends:`
+   line for ADR-0218. Then use the kept form (and the `tools/layers.ron` line if
+   `postcard` joins `shuyi-net`).
 3. `world.rs`: `WorldRules`, `PlayerId`, `Audience`, `Addressed`,
    `Refused`, `WorldConfig`, `WorldStats`.
 4. `world/host.rs`: `World`, `join`, `leave`, `command`, `advance`,
@@ -179,6 +213,13 @@ docs 200).
 
 - [ ] The ADR exists, names this ticket, and is linked from ADR-0006's
       §9 as a later note ("a shared world of dozens: ADR-NNNN").
+- [ ] The ADR gives both forms' measured `.wasm` bytes and message sizes,
+      and the world's messages use the form it keeps; `shuyi-net` writes
+      its serde messages in one form, or a follow-up ticket written in
+      this PR moves lockstep to it.
+- [ ] The new ADR amends ADR-0218 (its `Amends:` line), and its
+      *Context* says `postcard` is already in every game's build through
+      `shuyi-assets`.
 - [ ] A test plays `Tag` with 40 players joining and leaving over 2,000
       steps, and `World::replay` of its journal gives the same hash at
       every step.

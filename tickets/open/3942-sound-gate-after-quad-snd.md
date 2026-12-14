@@ -51,7 +51,21 @@ in-house rows get their absolute speed checks only from:
 So removing quad-snd as the code stands would leave the in-house backend's
 CPU, memory and latency with no limit at all, which is weakening a gate
 (`AGENTS.md`, rule 6). This ticket gives the in-house rows limits of their
-own, measured from what they already record, **before** 3079. 3079's removal
+own, measured from what they already record, **before** 3079.
+
+**A fixed CPU limit would move with the runner.** On Windows `cpu_ms`
+counts millions of the process's cycles (`QueryProcessCycleTime`), and
+`capture.py` says only its ratios are held, "a runner's clock isn't a
+fixed number" (the `Windows` class, about line 634). Even the ratio of
+two backends measured in the same job moved with the runner: in
+`budget.ron` (about lines 304–308) the Windows in-house CPU ranged from
+2.131 to 4.254 times quad-snd's over 117 jobs, "each job's ratio
+steady, the runner's what moves it". An absolute limit set from one
+calibration's runners would fail on the next runner model, or be set so
+wide that it holds nothing. quad-snd was the same job's reference; once
+it goes, the gate needs another one: a fixed workload measured in the
+same job, which no sound ticket changes (the retro of PRs #838–#941,
+2026-12-14). 3079's removal
 then only deletes quad-snd's half: the old probe, the old rows and
 `old_new`. What stays is a regression gate on the in-house backend that
 records one backend instead of two on each system. In CI run 47104905997
@@ -71,10 +85,14 @@ None.
 
 - **`own` limits in `budget.ron`.** A new section `own`, keyed by the
   in-house rows (`windows-in-house`, `linux-in-house`, `browser-in-house`,
-  `macos-in-house`), each with `cpu_ms`, `peak_kib` and `latency_ms` as
+  `macos-in-house`), each with `peak_kib` and `latency_ms` as
   `(max: <number>, max_spread: <number>)`: the most the median may be, in the
   metric's own unit, and the most its interquartile range over its median may
-  be. Each limit is set by `old_new`'s rule (the comment above `old_new`): a
+  be; and `cpu_ms` as `(max_ratio: <number>, max_spread: <number>)`: the most
+  its median may be over the same job's reference workload's median (below),
+  and the most the interquartile range of the per-pair ratios over their
+  median may be. Memory and latency stay absolute: neither is a count of
+  the runner's cycles. Each limit is set by `old_new`'s rule (the comment above `old_new`): a
   quarter past the worst median measured, each spread twice the worst, from
   one 20-run calibration (`calibrate.yml`) of this ticket's branch on the
   pinned runner images. The comment above each row names the run and the
@@ -89,9 +107,28 @@ None.
   its `own` cells: they are mandatory. The median is over sides `a` and `b`
   pooled, with the existing `median` (`sound_parity.rs`, about line 1203);
   the spread is the interquartile range over that median, as `ratios`
-  (about line 1036) works it out for a ratio. `perf.jsonl`'s rows carry the
+  (about line 1036) works it out for a ratio. `own:cpu_ms` is judged as
+  `old-new:cpu_ms` is, with the reference's runs in the old side's
+  place: each pair's ratio of the in-house run to the reference run of
+  that pair, their median against `max_ratio`. `perf.jsonl`'s rows carry the
   same metric names on every in-house row, the browser's included
   (`capture.py`, `one_perf`, about line 881).
+- **A same-job reference workload.** The probe gains a mode,
+  `reference`, beside `perf <burn>` (`crates/app/examples/sound_probe.rs`,
+  the match about line 160): a fixed integer workload shaped like a mix
+  (eight voices of `i16` samples times fixed gains, summed into `i32`
+  and clamped, over a fixed buffer of about a second of stereo, run a
+  fixed number of times so that it takes about as long as the `perf`
+  workload), written in the probe, using no engine crate, so no sound
+  ticket changes what it measures. It says `"playing"` and `"played"`
+  around the work as `perf` does, so `capture.py` measures its `cpu_ms`
+  with the same `usage` and `chrome_cpu_ms`. A test pins the workload's
+  result (a hash of its last buffer), so a change to it fails, and its
+  doc comment says that changing it means calibrating `own` again.
+  `write_perf` (`capture.py`, about line 942) runs one reference run in
+  each pair, between its two sides, and writes it to `perf.jsonl` as
+  side `reference` on every in-house row; the old rows don't record it.
+  It runs on the browser's page too (the same code, built for wasm32).
 - **The browser's `peak_kib` is a peak.** Natively the probe reads `VmHWM`
   (`sound_probe.rs`, `peak_kib`, about line 815) and Windows the process's
   peak (`capture.py`, `process_peak_kib`, about line 561). But the browser's
@@ -187,7 +224,7 @@ moves it).
 
 No public type changes: `xtask` is not published.
 
-**Estimated size:** about 1,500 lines (code 400, tests 600, docs 300, data 200).
+**Estimated size:** about 1,750 lines (code 500, tests 700, docs 330, data 220).
 
 **Split:** past 900 lines, split off step 5 (`capture.py` without the old
 probe, and its tests) into a new ticket, which 3079 also waits for.
@@ -198,12 +235,23 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    `Browser.play` samples `chrome_kib()` every 20 ms between `"playing"`
    and `"played"` and records the largest as `peak_kib`; a test in
    `capture_test.py` feeds a rising and falling reading and gets its top.
+   **The reference workload** (Scope, *A same-job reference workload*):
+   the probe's `reference` mode and its pinned-result test, and
+   `write_perf`'s `reference` side on the in-house rows, with a test in
+   `capture_test.py` that a pair's rows hold it. This lands before the
+   calibration too.
 2. **Calibrate.** Dispatch `calibrate.yml` for 20 runs on this branch (as
    `tools/sound-parity/README.md` says). From each run's artifacts, read
    `perf.jsonl`'s sides `a` and `b` of each in-house row and work out each
-   metric's median and interquartile range over median. Write `budget.ron`'s
+   metric's median and interquartile range over median, and `cpu_ms`'s
+   median ratio to the `reference` side. Write `budget.ron`'s
    `own` section by `old_new`'s rule, with a comment per row naming the run
-   and the extremes. From the same runs, set again the browser `peak_kib`
+   and the extremes. The comment of each `cpu_ms` row also gives the
+   spread across the 20 jobs of the absolute median and of the ratio to
+   the reference: the reference earns its place if the ratio's is the
+   smaller. If on some row it isn't, try a reference shaped closer to the
+   mix (more voices, a resampling step) before writing the row, and say
+   in the completion notes what was tried and what each measured. From the same runs, set again the browser `peak_kib`
    limits that step 1 moves (Scope, *The browser's `peak_kib` is a peak*),
    each by its section's rule, with its comment. Raise `version`. Work the numbers out with the
    gate's own `median` and spread (a test-only helper or a step of
@@ -212,7 +260,10 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    an earlier attempt's.
 3. **`own` in the gate.** In `crates/xtask/src/sound_parity.rs`: the
    `Budget` struct gains `own: BTreeMap<String, BTreeMap<String, Own>>`, with
-   `Own { max: f64, max_spread: f64 }`. `own_cells` reads `perf.jsonl` as
+   `Own` either `{ max: f64, max_spread: f64 }` (absolute) or
+   `{ max_ratio: f64, max_spread: f64 }` (over the reference); `cpu_ms`
+   must be the second, and a `perf.jsonl` with no `reference` side fails
+   `own:cpu_ms`. `own_cells` reads `perf.jsonl` as
    `performance_cells` does (about line 1119) and judges each metric's
    median, and adds `own:underruns`. `platform_cells` calls it for a
    `NewBackend` row. `perf_failures` (about line 231) includes, for a
@@ -265,6 +316,13 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
       (no old row, no `old-new.jsonl`), with a budget holding no old rows and
       no `old_new`, passes the gate; the same with `own` missing for one row
       fails it; the same with a doubled `cpu_ms` fails `own:cpu_ms`.
+- [ ] `own:cpu_ms` is a ratio to the same job's `reference` runs, and each
+      `cpu_ms` row's comment compares the spread across jobs of the ratio
+      and of the absolute median.
+- [ ] A test pins the reference workload's result; a test: `own:cpu_ms`
+      fails on a `perf.jsonl` with no `reference` side, and on one whose
+      in-house runs doubled against an unchanged reference, and passes when
+      both doubled (a slower runner).
 - [ ] A test: `own:underruns` fails on a `perf.jsonl` with one gap or one
       stalled frame on side `a` or `b`, and passes on none.
 - [ ] A test: an in-house row whose platform has an `old_new` row gets no
@@ -294,10 +352,14 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 ## Tests required
 
 - Unit (`crates/xtask/src/sound_parity/tests.rs`): `own_cells` passed,
-  failed and inconclusive; a `NewBackend` row without an `own` row; the
+  failed and inconclusive; `own:cpu_ms` over the reference (a slower
+  runner passes, a slower backend fails, no reference fails); a
+  `NewBackend` row without an `own` row; the
   gate over a folder with no old rows; the decoder share without an old
   side.
-- Python (`capture_test.py`): the in-house probe alone.
+- Python (`capture_test.py`): the in-house probe alone; the `reference`
+  side in each pair of an in-house row's `perf.jsonl`.
+- Probe: the reference workload's pinned result.
 - Integration: one CI run of the sound jobs on this branch, and the 20-run
   calibration, both named in the completion notes.
 

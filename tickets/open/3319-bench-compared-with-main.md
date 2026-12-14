@@ -148,6 +148,11 @@ None.
   count on either side is not compared); if not, nothing to do (3342
   adds it to this comparison).
 
+**Either order with 3375:** if 3375 is done, compare the toy's kit
+reports (`crates/cli/toy/dist/bench/kits/<name>/bench-report.json`) with
+`main`'s too, as Hello, Grid's is; if not, nothing to do (3375 compares
+them when it lands).
+
 **Out (do not do):**
 - Wall time: never a gate (ADR-0081).
 - The heap's peak and the packages' sizes against `main`: a follow-up

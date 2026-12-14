@@ -66,6 +66,12 @@ None.
 - The `work-ticket` skill's §2 (*Start*) runs it before any code, and
   says what to do with each warning.
 
+**Either order with 3922:** if 3922 is done, every kept lock is audited
+by `lint`'s *Every kept lock's advisories* step
+(`scripts/audit-locks.sh`): report each lock's advisory as failing
+`lint`, and no lock as checked by no job; if not, nothing to do (3922
+updates this report and its test when it lands after this ticket).
+
 **Out (do not do):**
 - Running advisories in `gates --fast` or the pre-push hook: an
   advisory isn't the push's fault, and refusing every push for it stops
