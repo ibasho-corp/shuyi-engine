@@ -521,3 +521,24 @@ fn a_host_that_stops_is_said_at_once_and_its_child_ended_aside() {
     fs::remove_dir_all(&dir).unwrap();
     fs::remove_dir_all(&project.root).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_server_that_exits_first_ends_what_is_ending_aside() {
+    let dir = folder("finish");
+    let (file, pid) = (dir.join("written"), dir.join("pid"));
+    // Its stderr never says it closed: only the grace, or the server's
+    // exit, ends it.
+    let (_open, never) = channel();
+    let ended = grouped_sh("wait", &file, &pid).end_aside(Some(never), STOPPING);
+    let asked = Instant::now();
+    finish_aside();
+    assert!(
+        asked.elapsed() < Duration::from_secs(3),
+        "the server waited out the grace"
+    );
+    assert!(ended.try_recv().is_ok(), "it was not ended before the exit");
+    assert!(!survives(&pid, 2), "its child runs on");
+    assert!(!appears(&file, 2), "its child wrote after the end");
+    fs::remove_dir_all(&dir).unwrap();
+}

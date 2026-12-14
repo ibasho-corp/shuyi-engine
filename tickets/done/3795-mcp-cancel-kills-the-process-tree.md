@@ -162,8 +162,9 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   stderr open holds up no other request: the server waits 1 s at most
   for the exit code and the last output, as it did before
   (`a_host_that_stops_is_said_at_once_and_its_child_ended_aside`). A
-  server that exits within those 10 s leaves that thread's kill undone,
-  as the **Out** line on the server dying says: a host that stopped answering is
+  server that exits within those 10 s first ends what is still in its
+  grace and waits for it (`finish_aside`, after `serve` returns;
+  `a_server_that_exits_first_ends_what_is_ending_aside`): a host that stopped answering is
   ended with what it started.
 - `Program::start` (new, out of `Cargo::launch`, so a test launches a
   `sh` host through the same path) and `Process::start` spawn through
@@ -207,7 +208,7 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   `export`, `bake` and the others start outside the MCP server.
 
 Tests: `cargo test -p shuyi-cli --lib mcp::` on Windows (186) and on
-Linux in WSL (190, the `#[cfg(unix)]` ones included).
+Linux in WSL (191, the `#[cfg(unix)]` ones included).
 
 Guard: `ending_a_group_ends_what_its_process_started`, `a_group_whose_first_process_ended_is_ended_too` and `a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started` (Unix) fail when a spawn of the server's leaves its children behind; both production spawns go through `spawn_grouped` and `end_group`
 Behaviour: shuyi-cli: a cancelled or stopped MCP call on Unix now ends every process its host started (the game's tool program's children, a forwarded server's hosts), not only the process the server spawned

@@ -16,8 +16,10 @@
 use std::fmt::Write as _;
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStderr, ChildStdin, ChildStdout, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -133,16 +135,33 @@ impl Grouped {
 
     /// Ends it as [`Self::end_after`] does, on a thread of its own, so the
     /// grace holds up no caller: its exit status comes on the channel
-    /// returned once it has ended.
+    /// returned once it has ended. [`finish_aside`] cuts the grace short
+    /// and waits for it, so the server never exits with it still running.
     pub(super) fn end_aside(
         mut self,
         closed: Option<Receiver<()>>,
         grace: Duration,
     ) -> Receiver<Option<ExitStatus>> {
         let (ended, status) = channel();
-        std::thread::spawn(move || {
-            let _ = ended.send(self.end_after(closed.as_ref(), grace));
+        let thread = std::thread::spawn(move || {
+            let until = Instant::now() + grace;
+            while !self.waited && !HURRY.load(Ordering::SeqCst) {
+                let left = until.saturating_duration_since(Instant::now());
+                if left.is_zero() {
+                    break;
+                }
+                let Some(closed) = &closed else { break };
+                match closed.recv_timeout(left.min(Duration::from_millis(50))) {
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Ok(()) | Err(RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            let _ = ended.send(self.end());
         });
+        if let Ok(mut aside) = ASIDE.lock() {
+            aside.retain(|thread| !thread.is_finished());
+            aside.push(thread);
+        }
         status
     }
 
@@ -158,6 +177,24 @@ impl Grouped {
         let _ = self.child.kill();
         (self.waited, self.status) = (true, self.child.wait().ok());
         self.status
+    }
+}
+
+/// The threads ending programs aside ([`Grouped::end_aside`]).
+static ASIDE: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// Whether the threads ending programs aside are to end them now.
+static HURRY: AtomicBool = AtomicBool::new(false);
+
+/// Ends now every program still in its grace aside
+/// ([`Grouped::end_aside`]), with its group, and waits until each has
+/// ended: the server calls it before it exits, which would stop those
+/// threads with their programs still running.
+pub(crate) fn finish_aside() {
+    HURRY.store(true, Ordering::SeqCst);
+    let threads = ASIDE.lock().map(|mut aside| std::mem::take(&mut *aside));
+    for thread in threads.unwrap_or_default() {
+        let _ = thread.join();
     }
 }
 

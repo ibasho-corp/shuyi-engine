@@ -1647,7 +1647,11 @@ pub fn main(args: &[String], cwd: &Path) -> u8 {
                 server = server.forwarding(Box::new(forward::Processes));
             }
             let stdout = std::io::stdout();
-            match serve(&mut server, BufReader::new(std::io::stdin()), stdout.lock()) {
+            let outcome = serve(&mut server, BufReader::new(std::io::stdin()), stdout.lock());
+            // Its hosts end with it, those ending aside too.
+            drop(server);
+            child::finish_aside();
+            match outcome {
                 Ok(()) => 0,
                 Err(e) => {
                     eprintln!("mcp: {e}");
