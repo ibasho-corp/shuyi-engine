@@ -199,8 +199,9 @@ merged).
 
 **From 3513 (done):** when this ticket's edits shrink the `work-ticket`
 skill, lower its cap in `tools/context-budget.ron` to the skill's new
-size times 1.05, rounded up to the next 100 (`cargo xtask check-context`
-prints it, and fails the PR otherwise).
+size times 1.05, rounded up to the next 100, and the `total` to the
+capped files' sizes together times 1.05, rounded up once (`cargo xtask
+check-context` prints both, and fails the PR otherwise).
 
 A report, skill edits and follow-up tickets; no code. It has no size
 estimate (a `research` ticket).

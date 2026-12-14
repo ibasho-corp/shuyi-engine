@@ -229,7 +229,9 @@ fn the_work_ticket_skill_fails_one_byte_past_its_cap() {
     let path = ".claude/skills/work-ticket/SKILL.md";
     let row = budget.files.iter().find(|r| r.path == path).unwrap();
     let size = bytes(&fs::read(repo().join(path)).unwrap());
-    assert!(size <= row.max_bytes && row.max_bytes <= cap_for(size));
+    // A cap left loose by two PRs merged apart is a warning on `main`
+    // (ADR-0220 §5), so only the size is held under it here.
+    assert!(size <= row.max_bytes);
     // Text appended up to the cap passes, and one byte more fails.
     let room = row.max_bytes - size;
     assert_eq!(

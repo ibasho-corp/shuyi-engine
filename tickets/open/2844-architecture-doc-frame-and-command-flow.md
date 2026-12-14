@@ -146,8 +146,10 @@ counts only at the start of a line), and 2099's roadmap block in
 whole (`cargo xtask check-context`). `docs/architecture.md` is read
 whole by most blocks' *Read first* cell, so add it there as a capped
 row (`read_by`: "the *Read first* cell of most blocks"), its cap its
-size times 1.05 rounded up to the next 100, and raise the `total` by
-that cap; `check-context` prints both numbers.
+size times 1.05 rounded up to the next 100, and the `total` the
+capped files' sizes together times 1.05, rounded up once to the next
+100 (not the sum of the rounded caps); `check-context` prints both
+numbers.
 
 ## Implementation steps
 
