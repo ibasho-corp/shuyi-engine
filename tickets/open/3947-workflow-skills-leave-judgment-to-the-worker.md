@@ -92,8 +92,8 @@ given.
   request from the game, or has `nick_input`; skipped for a follow-up
   the same session works next, small mechanical tickets, and tickets
   filed inside a `retro` (the worker's §0 pass covers them). Say why.
-  **From 3945 (done):** the `crew#`/`game#` id spelling is already in
-  *Check the dependency chain*; keep it beside this ticket's edits.
+  It also receives the `crew#`/`game#` id spelling from 3945 if that
+  hasn't landed (whichever lands second merges them).
 - `retro`: the goal (enough independent reviewers that no single view
   anchors the result, the whole window covered), the user's number as a
   hard cap when given, otherwise the orchestrator sizes it (about one
