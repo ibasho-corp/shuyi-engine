@@ -218,5 +218,6 @@ Skills: none, no schema, template, format or problem code changed
 Guides: none, no direction, module or move added
 Coordinated: 3781 (both edit docs/contract.md, other paragraphs: its Steps and `verify`, this one Tasks; whoever lands second merges main and keeps both)
 Coordinated: 3792 (both edit site/content/learn/book/tools-for-agents.md, other paragraphs: its game `AGENTS.md` one, this one the tasks one; whoever lands second merges main and keeps both)
+Coordinated: 3794 (#952; both edit crates/cli/src/mcp.rs, docs/contract.md and the book's tools-for-agents chapter, other lines: its `Expect`, session outputs, the contract's session `expect` and the book's word-cost paragraph; this one `serve`'s end and `main`, the Tasks sentence and the tasks paragraph; whoever lands second merges main and keeps both)
 Follow-ups: none
 Nick input: none
