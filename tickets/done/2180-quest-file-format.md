@@ -175,5 +175,6 @@ Skills: the `shuyi-dialogue` skill's *Quests a scene starts* names the file and 
 No break: every item is new.
 Searched the game for `QuestDef` (`gh search code --repo
 ibasho-corp/visions-of-shuyi`): no hit, nothing for it to adopt.
-Coordinated: no overlap answered; told 3952, 3953, 3372, 2421, 3785,
+Coordinated: 2179 (#934 and this PR both edit docs/formats.md in different sections; whoever lands second merges main and keeps both).
+Coordinated: no other overlap answered; told 3952, 3953, 3372, 2421, 3785,
 2273, 3819, 2179, 3790, 3781 and 3787 of the files.
