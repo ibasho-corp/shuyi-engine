@@ -139,7 +139,7 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
 - 2525's plan: step 4 sends the line and its spend cap; step 6 moves
   `PROBLEMS.md` and `NOTES.md` out before grading; step 7 records
   `problems` and `stopped_before_result`; step 8 moves the other new
-  `.md` and `.txt` files out, deletes them with the transcript, and
+  `.md` files out, deletes them with the transcript, and
   only after the key search builds the upload folder, outside the run's
   and refused if it exists; the upload reads only that folder. Its
   criteria and tests match.
@@ -159,8 +159,9 @@ Deviations:
   is a report like `PROBLEMS.md`: left out of the lines, moved out
   before grading.
 - "Any other report the agent wrote" (2525) is settled as those two
-  files, then, after the grade, every new `.md` or `.txt` file at any
-  depth but `target/`. 2525's "no free text leaves the runner" is
+  files, then, after the grade, every new `.md` file at any depth but
+  `target/`; never another kind, as a game's levels may be new `.txt`
+  files the grade read. 2525's "no free text leaves the runner" is
   restated as what holds: the transcript and the reports never leave it;
   the game is uploaded as the agent left it, as before, and the key
   search guards it.
