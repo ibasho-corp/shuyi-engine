@@ -1903,3 +1903,29 @@ fn a_refusal_after_a_step_that_stopped_names_the_frame_it_stopped_on() {
     );
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn an_expect_with_a_field_this_server_doesnt_know_still_has_its_run_checked() {
+    let dir = scratch("unknown-expect", GAME);
+    let game = Fake::default();
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    called(&mut server, "start", &json!({}));
+    called(&mut server, "reset", &json!({}));
+    // A later client's field beside a stale run: refused here, by its run.
+    let later = json!({ "frames": 1, "expect": { "run": 1, "frame": 0, "later": 0 } });
+    let stale = called(&mut server, "step", &later);
+    let answer = &stale["structuredContent"];
+    assert_eq!(answer["code"], "SH0009", "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("run 2 (expected 1)"),
+        "{answer}"
+    );
+    // A run it can't read is refused, never dropped unchecked.
+    let unread = json!({ "frames": 1, "expect": { "run": "two" } });
+    let refused = called(&mut server, "step", &unread);
+    assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
+    fs::remove_dir_all(&dir).unwrap();
+}

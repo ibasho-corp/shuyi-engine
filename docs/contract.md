@@ -2139,7 +2139,9 @@ on: a client goes on from it with no `scene` first. The server checks
 the frames and `unframed` of the last answer, a stopped `step`'s too.
 The server the client talks to counts the runs, of a session that
 another workspace's server runs too, and sends that server the call
-without `expect.run`. Over the link only `run` is checked: the build
+without `expect.run`. It reads `expect.run` on its own, so an `expect`
+with a field it doesn't know still has its run checked, and refuses one
+it can't read (`SH0001`). Over the link only `run` is checked: the build
 runs on in its window, its frame moving between any two calls, and its
 answers carry no `unframed`.
 

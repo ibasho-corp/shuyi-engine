@@ -83,7 +83,8 @@ const INSTRUCTIONS: &str = "Shuyi Engine's tool contract on a game. Each operati
     `new_problems` counts the log's new warnings and errors. `start` \
     with `link` attaches the session to a debug build running in its window instead. A failed \
     answer is an error result with a `code` (`SH0001`): branch on it, and `explain` says what \
-    it means. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
+    it means; a failed `step` with a `result` stopped part way and answers what played: take \
+    it as the last answer (its news, its `expect`), or read `scene` with `answer: \"all\"`. Before guessing a type's, a function's or a file's name, call `docs` (`query`: \
     `play a sound`, `Sprite`): it searches the engine's Learn pages, skills, examples and \
     problem codes at the game's engine revision. Each tool's `annotations` say whether it \
     only reads; its output schema keeps no field's description, which `shuyi schema \
@@ -1819,9 +1820,22 @@ impl<'a> Server<'a> {
         if !matches!(op, Op::Step | Op::FramePng) {
             return None;
         }
-        let expect: Expect = serde_json::from_value(arguments.get("expect")?.clone()).ok()?;
-        let run = expect.run?;
-        (run != self.run).then(|| {
+        // `run` read on its own: an `expect` with a field this server
+        // doesn't know is still checked here, before `without_run` drops it.
+        let run = arguments
+            .pointer("/expect/run")
+            .filter(|run| !run.is_null())?;
+        let Some(run) = run.as_u64() else {
+            let error = format!("expect.run: a run, as an answer gave it, not {run}");
+            return Some(failed(op, codes::WRONG_ARGUMENTS, error));
+        };
+        let expect: Expect =
+            serde_json::from_value(arguments["expect"].clone()).unwrap_or_default();
+        let expect = Expect {
+            run: u32::try_from(run).ok(),
+            ..expect
+        };
+        (u64::from(self.run) != run).then(|| {
             let now = super::news::OnNow {
                 run: Some(self.run),
                 frames: self.frames,
