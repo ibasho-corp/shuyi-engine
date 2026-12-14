@@ -149,16 +149,21 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   running on (`a_group_whose_first_process_ended_is_ended_too`). Every
   wait now goes through `Grouped`, so a group whose first process was
   waited for, and whose number may be another's, is never signalled
-  (`a_group_waited_for_is_never_signalled_again`). `Program::stopped`
-  and `Process::stopped` end the child through it (they waited for it
-  before): a host that stopped answering is ended with what it started.
+  (`a_group_waited_for_is_never_signalled_again`). Its end is seen, for a
+  grace, by its stderr closing (`Grouped::end_after`), which reaps
+  nothing: it can say why it stopped and exit with its own code, and its
+  group is still signalled after
+  (`a_grace_keeps_the_exit_code_and_still_ends_the_group`).
+  `Program::stopped` and `Process::stopped` end the child that way after
+  a second (they waited for it before): a host that stopped answering is
+  ended with what it started.
 - `Program::start` (new, out of `Cargo::launch`, so a test launches a
   `sh` host through the same path) and `Process::start` spawn through
   it; both `Drop`s, and both "started without its pipes" paths, end it
-  through `Grouped::end`. `Process` still gives its server 500 ms to end
-  by itself, now waited for by its exit (`Grouped::ended_within`), not
-  by its stderr's end; a server that ended by itself is not signalled
-  again, and its hosts, each in its own group, were its to end. A forwarded server's own `Program`s go through the
+  through `Grouped`. `Process` still gives its server 500 ms to end by
+  itself (`end_after`), then signals its group whether it ended or not,
+  so a launcher that exits first leaves nothing of its group running; the
+  server's hosts, each in its own group, are its to end in that time. A forwarded server's own `Program`s go through the
   same code, so each of its hosts has a group of its own, and a
   forwarded server that ends by itself (its stdin closed) drops its
   server, whose `Program`s end their groups.
@@ -169,8 +174,9 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   server's). The Linux test of a real `cargo run` passes with and
   without the group kill; the `sh` tests fail without it (checked by
   turning the group kill off: they failed, all else passed). They read
-  the child's pid and check that it ended, beside the file it would
-  write.
+  the child's pid and check with `ps` that it ended (a zombie counts
+  as ended), beside the file it would write; their paths reach `sh` as
+  arguments.
 - Windows: `a_dropped_program_ends_what_cargo_run_started` (all
   platforms) builds a small program that writes `started`, then
   `written` after 3 s, launches it through `Cargo`, and drops the host
@@ -193,7 +199,7 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   `export`, `bake` and the others start outside the MCP server.
 
 Tests: `cargo test -p shuyi-cli --lib mcp::` on Windows (186) and on
-Linux in WSL (188, the `#[cfg(unix)]` ones included).
+Linux in WSL (189, the `#[cfg(unix)]` ones included).
 
 Guard: `ending_a_group_ends_what_its_process_started`, `a_group_whose_first_process_ended_is_ended_too` and `a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started` (Unix) fail when a spawn of the server's leaves its children behind; both production spawns go through `spawn_grouped` and `end_group`
 Behaviour: shuyi-cli: a cancelled or stopped MCP call on Unix now ends every process its host started (the game's tool program's children, a forwarded server's hosts), not only the process the server spawned

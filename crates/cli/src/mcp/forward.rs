@@ -384,10 +384,13 @@ impl Process {
             return why.clone();
         }
         self.stdin = None;
+        // A moment to end by itself and say why, then it is ended, with
+        // what it started.
+        let copied = self.copied.as_ref();
         let status = self
             .child
             .as_mut()
-            .and_then(Grouped::end)
+            .and_then(|child| child.end_after(copied, Duration::from_secs(1)))
             .and_then(|status| status.code());
         // Its stderr closes as it ends: let the copy catch up, briefly.
         if let Some(copied) = &self.copied {
@@ -540,12 +543,9 @@ impl Drop for Process {
         self.stdin = None;
         if let Some(child) = self.child.as_mut() {
             // A moment to end by itself, as a server does when its stdin
-            // closes, ending its own hosts (each in a group of its own):
-            // waited for by its exit, not by its stderr's end. Then it is
-            // ended, with its group.
-            if !child.ended_within(Duration::from_millis(500)) {
-                child.end();
-            }
+            // closes, ending its own hosts (each in a group of its own).
+            // Then it is ended, with what else its group holds.
+            child.end_after(self.copied.as_ref(), Duration::from_millis(500));
         }
     }
 }

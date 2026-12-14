@@ -236,26 +236,48 @@ fn appears(path: &Path, seconds: u64) -> bool {
     path.exists()
 }
 
-/// `sh` running `script`, through [`spawn_grouped`], once its child has
-/// had a moment to start.
+/// `sh` running `script`, through [`spawn_grouped`], with `args` as its
+/// `$1`, `$2`…
 #[cfg(unix)]
-fn grouped_sh(script: &str) -> Grouped {
-    let child = spawn_grouped(Command::new("sh").args(["-c", script])).unwrap();
-    std::thread::sleep(Duration::from_millis(300));
+fn sh(script: &str, args: &[&Path]) -> Command {
+    let mut command = Command::new("sh");
+    command.args(["-c", script, "sh"]).args(args);
+    command
+}
+
+/// The script of [`grouped_sh`]: its child writes `$1` after a second,
+/// once its pid is in `$2`; then `then`.
+#[cfg(unix)]
+fn writes_later(then: &str) -> String {
+    format!("(sleep 1; touch \"$1\") & echo $! > \"$2.new\"; mv \"$2.new\" \"$2\"; {then}")
+}
+
+/// [`writes_later`] with `then` run through [`spawn_grouped`], once its
+/// child's pid is in `pid` (a fresh one for each run).
+#[cfg(unix)]
+fn grouped_sh(then: &str, file: &Path, pid: &Path) -> Grouped {
+    let _ = fs::remove_file(pid);
+    let child = spawn_grouped(&mut sh(&writes_later(then), &[file, pid])).unwrap();
+    assert!(appears(pid, 10), "the script's child never started");
     child
 }
 
-/// Whether the process `pid` (written in the file `pid`) still runs after
-/// `seconds`, looked at every 50 milliseconds; ended with `kill` if so.
+/// Whether the process whose pid is in the file `pid` still runs after
+/// `seconds`, looked at every 50 milliseconds with `ps`: one gone, or a
+/// zombie not yet reaped by its new parent, has ended. Ended with `kill`
+/// if it runs on.
 #[cfg(unix)]
 fn survives(pid: &Path, seconds: u64) -> bool {
     let pid = fs::read_to_string(pid).unwrap().trim().to_owned();
     let runs = || {
-        Command::new("kill")
-            .args(["-0", &pid])
+        let output = Command::new("ps")
+            .args(["-o", "stat=", "-p", &pid])
             .stderr(Stdio::null())
-            .status()
-            .is_ok_and(|status| status.success())
+            .output()
+            .expect("ps runs");
+        let state = String::from_utf8_lossy(&output.stdout);
+        let state = state.trim();
+        !state.is_empty() && !state.starts_with('Z')
     };
     let until = Instant::now() + Duration::from_secs(seconds);
     while Instant::now() < until {
@@ -268,31 +290,19 @@ fn survives(pid: &Path, seconds: u64) -> bool {
     true
 }
 
-/// A script whose child writes `file` after a second, its pid in `pid`;
-/// then `then`.
-#[cfg(unix)]
-fn writes_later(file: &Path, pid: &Path, then: &str) -> String {
-    format!(
-        "(sleep 1; touch '{}') & echo $! > '{}'; {then}",
-        file.display(),
-        pid.display()
-    )
-}
-
 #[cfg(unix)]
 #[test]
 fn ending_a_group_ends_what_its_process_started() {
     let dir = folder("group");
     let (file, pid) = (dir.join("written"), dir.join("pid"));
-    let script = writes_later(&file, &pid, "wait");
     // A kill of the process alone leaves its child to write.
-    let mut alone = grouped_sh(&script);
+    let mut alone = grouped_sh("wait", &file, &pid);
     let _ = alone.child.kill();
     let _ = alone.child.wait();
     assert!(appears(&file, 5), "the setup's child never wrote");
     fs::remove_file(&file).unwrap();
     // Its group ended, its child has ended and wrote nothing.
-    let mut grouped = grouped_sh(&script);
+    let mut grouped = grouped_sh("wait", &file, &pid);
     grouped.end();
     assert!(!survives(&pid, 2), "a process of the group runs on");
     assert!(
@@ -308,7 +318,7 @@ fn a_group_whose_first_process_ended_is_ended_too() {
     let dir = folder("leader");
     let (file, pid) = (dir.join("written"), dir.join("pid"));
     // It exits at once, its child still running.
-    let mut grouped = grouped_sh(&writes_later(&file, &pid, "exit 0"));
+    let mut grouped = grouped_sh("exit 0", &file, &pid);
     assert_eq!(grouped.end().and_then(|status| status.code()), Some(0));
     assert!(!survives(&pid, 2), "its child runs on");
     assert!(!appears(&file, 2), "its child wrote after the end");
@@ -317,11 +327,27 @@ fn a_group_whose_first_process_ended_is_ended_too() {
 
 #[cfg(unix)]
 #[test]
+fn a_grace_keeps_the_exit_code_and_still_ends_the_group() {
+    let dir = folder("grace");
+    let (file, pid) = (dir.join("written"), dir.join("pid"));
+    // Told its stderr closed, as a copier says, it is not waited for
+    // before its group is signalled.
+    let (closed, heard) = channel();
+    closed.send(()).unwrap();
+    let mut grouped = grouped_sh("exit 7", &file, &pid);
+    let status = grouped.end_after(Some(&heard), Duration::from_secs(1));
+    assert_eq!(status.and_then(|status| status.code()), Some(7));
+    assert!(!survives(&pid, 2), "its child runs on");
+    assert!(!appears(&file, 2), "its child wrote after the end");
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
 fn a_group_waited_for_is_never_signalled_again() {
-    let mut grouped = grouped_sh("exit 3");
-    assert!(grouped.ended_within(Duration::from_secs(5)));
-    // Its number may be another's now: only the status kept is said.
+    let mut grouped = spawn_grouped(&mut sh("exit 3", &[])).unwrap();
     assert_eq!(grouped.end().and_then(|status| status.code()), Some(3));
+    // Its number may be another's now: only the status kept is said.
     assert_eq!(grouped.end().and_then(|status| status.code()), Some(3));
 }
 
@@ -361,25 +387,33 @@ fn a_dropped_program_ends_what_cargo_run_started() {
 /// Launches a host that `sh` runs, `script`, as [`Cargo`] launches
 /// `cargo run`: through [`Program::start`].
 #[cfg(unix)]
-struct Shell(String);
+struct Shell {
+    script: String,
+    args: Vec<PathBuf>,
+}
 
 #[cfg(unix)]
 impl<'a> Launch<'a> for Shell {
     fn launch(&self, _: &Project) -> Result<Box<dyn Link + 'a>, (Code, String)> {
-        let program = Program::start(Command::new("sh").args(["-c", &self.0]))?;
+        let args: Vec<&Path> = self.args.iter().map(PathBuf::as_path).collect();
+        let program = Program::start(&mut sh(&self.script, &args))?;
         Ok(Box::new(program))
     }
 }
 
-/// The line a host writes to answer `op`, quoted for `sh`.
+/// The line a host writes to answer `op`, in a file of `dir`, so `sh`
+/// reads it as it is.
 #[cfg(unix)]
-fn answer_line(op: Op) -> String {
+fn answer_line(dir: &Path, op: Op) -> PathBuf {
     let answer = crate::contract::Answer::new(op, true, json!({}), Vec::new());
     let reply = Reply {
         answer: Some(serde_json::to_value(answer).unwrap()),
         ..Reply::default()
     };
-    format!("'{REPLY}{}'", serde_json::to_string(&reply).unwrap())
+    let path = dir.join(format!("{op:?}.line"));
+    let line = format!("{REPLY}{}\n", serde_json::to_string(&reply).unwrap());
+    fs::write(&path, line).unwrap();
+    path
 }
 
 #[cfg(unix)]
@@ -390,15 +424,16 @@ fn a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started() {
     let (file, pid) = (dir.join("written"), dir.join("pid"));
     // It answers `start` and `stop`, then runs on whatever its stdin
     // says; its child writes after a delay.
-    let script = format!(
-        "(sleep 2; touch '{}') & echo $! > '{}'\nread -r line; printf '%s\\n' {}\n\
-         read -r line; printf '%s\\n' {}\nwhile :; do sleep 1; done\n",
-        file.display(),
-        pid.display(),
-        answer_line(Op::Start),
-        answer_line(Op::Stop),
-    );
-    let mut server = Server::new(dir.clone(), Box::new(Shell(script)));
+    let script = "(sleep 2; touch \"$1\") & echo $! > \"$2\"\nread -r line; cat \"$3\"\n\
+                  read -r line; cat \"$4\"\nwhile :; do sleep 1; done\n"
+        .to_owned();
+    let args = vec![
+        file.clone(),
+        pid.clone(),
+        answer_line(&dir, Op::Start),
+        answer_line(&dir, Op::Stop),
+    ];
+    let mut server = Server::new(dir.clone(), Box::new(Shell { script, args }));
     let call = |server: &mut Server<'_>, name: &str| {
         let written = server.handle(
             &json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call",
@@ -409,6 +444,7 @@ fn a_stop_ends_a_host_that_ignores_its_stdins_end_and_what_it_started() {
         serde_json::from_str::<Value>(&written[0]).unwrap()["result"]["structuredContent"].clone()
     };
     for _ in 0..2 {
+        let _ = fs::remove_file(&pid);
         let started = call(&mut server, "start");
         assert_eq!(started["ok"], true, "{started}");
         let stopped = call(&mut server, "stop");

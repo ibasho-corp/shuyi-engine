@@ -101,24 +101,22 @@ impl Grouped {
         (child.stdin.take(), child.stdout.take(), child.stderr.take())
     }
 
-    /// Whether it ended by itself within `wait`, looked at every 20
-    /// milliseconds. Its group is then left alone: what it started is its
-    /// own to end.
-    pub(super) fn ended_within(&mut self, wait: Duration) -> bool {
-        let until = Instant::now() + wait;
-        loop {
-            if self.waited {
-                return true;
-            }
-            if let Ok(Some(status)) = self.child.try_wait() {
-                (self.waited, self.status) = (true, Some(status));
-                return true;
-            }
-            if Instant::now() >= until {
-                return false;
-            }
-            std::thread::sleep(Duration::from_millis(20));
+    /// Ends it as [`Self::end`] does, once it has had `grace` to end by
+    /// itself: until `closed` hears that its stderr closed, as it does when
+    /// it exits, so it can say why it stopped and exit with its own code.
+    /// That is seen without waiting for it, so its group is still signalled
+    /// after: what it left running ends too.
+    pub(super) fn end_after(
+        &mut self,
+        closed: Option<&Receiver<()>>,
+        grace: Duration,
+    ) -> Option<ExitStatus> {
+        if !self.waited
+            && let Some(closed) = closed
+        {
+            let _ = closed.recv_timeout(grace);
         }
+        self.end()
     }
 
     /// Ends it, and every process of its group (on Unix) if it wasn't
@@ -343,7 +341,12 @@ impl Program {
     /// last of its output. It is ended, with what it started that runs on.
     fn stopped(&mut self) -> String {
         self.stdin = None;
-        let status = self.child.end().and_then(|status| status.code());
+        // A moment to end by itself and say why, then it is ended, with
+        // what it started.
+        let status = self
+            .child
+            .end_after(Some(&self.copied), Duration::from_secs(1))
+            .and_then(|status| status.code());
         // Its stderr closes as it ends: let the copy catch up, briefly.
         let _ = self.copied.recv_timeout(Duration::from_secs(1));
         let tail = self
