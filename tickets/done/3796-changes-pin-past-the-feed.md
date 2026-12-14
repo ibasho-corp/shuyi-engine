@@ -306,5 +306,7 @@ Book: the chapter *Tools for agents* (`site/content/learn/book/tools-for-agents.
 Skills: `skills/shuyi-new-game/SKILL.md` says what `SH3022` means when moving the pin.
 
 Coordinated: 3795 (#943 edits another paragraph of `docs/contract.md`, *The MCP server*'s Tasks; whoever lands second merges `main` and keeps both)
+Coordinated: 3792 (#949 moves the template AGENTS.md's sentence on engine-changes.yml into `skills/shuyi-new-game`; 3792 words 3796's SH3022 sentence there, and whoever lands second merges `main`, keeps both skill sentences and re-blesses `plans.golden`)
+Coordinated: 3955 (both edit `.github/workflows/ci.yml`, different jobs; either lands first)
 
 Follow-ups: none
