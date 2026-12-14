@@ -156,10 +156,12 @@ pub(crate) fn excerpt(text: &str) -> Cow<'_, str> {
     if text.len() <= EXCERPT_BYTES {
         return Cow::Borrowed(text);
     }
-    let mut end = EXCERPT_BYTES;
-    while !text.is_char_boundary(end) {
-        end -= 1;
-    }
+    // The last edge at or before the limit, found by an iterator: 0 is
+    // always one, and no count can stop moving.
+    let end = (0..=EXCERPT_BYTES)
+        .rev()
+        .find(|&at| text.is_char_boundary(at))
+        .unwrap_or(0);
     Cow::Owned(format!("{}...", &text[..end]))
 }
 
