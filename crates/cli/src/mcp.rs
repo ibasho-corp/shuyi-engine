@@ -1705,10 +1705,23 @@ const POLL: Duration = Duration::from_millis(200);
 /// Serves MCP messages from `input`, one per line, writing each message
 /// the server has for one on a line of its own, and the notification that
 /// its tools changed when they do ([`server::Server::poll`]), until `input`
-/// ends. Then a host that stopped answering and is still being ended has
-/// ended, with what it started: the hosts the server still holds end as it
-/// is dropped.
+/// ends or reading or writing fails. Then every host in this process that
+/// stopped answering and is still being ended, in its grace, is ended now
+/// with what it started; the hosts the server still holds end as it is
+/// dropped. One server serves a process (its stdin and stdout): a second
+/// in the same process would cut the first's graces short as it ends.
 pub fn serve(
+    server: &mut server::Server<'_>,
+    input: impl BufRead + Send + 'static,
+    output: impl Write,
+) -> std::io::Result<()> {
+    let outcome = serve_lines(server, input, output);
+    child::finish_aside();
+    outcome
+}
+
+/// [`serve`]'s loop, until `input` ends or reading or writing fails.
+fn serve_lines(
     server: &mut server::Server<'_>,
     input: impl BufRead + Send + 'static,
     mut output: impl Write,
@@ -1732,10 +1745,7 @@ pub fn serve(
                 messages
             }
             Err(RecvTimeoutError::Timeout) => server.poll(),
-            Err(RecvTimeoutError::Disconnected) => {
-                child::finish_aside();
-                return Ok(());
-            }
+            Err(RecvTimeoutError::Disconnected) => return Ok(()),
         };
         for message in &messages {
             writeln!(output, "{message}")?;
