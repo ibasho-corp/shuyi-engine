@@ -54,6 +54,12 @@ If not, runs on `main` cancel each other, and the issue names the
 commits since the last green run, as the Scope says. 3905 adds the
 first-red-commit naming and the commit-order rule when it lands.
 
+**Either order with 3955:** if 3955 is done, the workflow watches
+`Pages` beside `CI` from the start, as the Scope says; if not, the same
+(3955 adds `Pages` only when this ticket lands first). `pages.yml` failed
+on every push to `main` from 2026-12-05 to 2026-12-14, and nothing
+reported it (3955's Context).
+
 ## Nick input
 
 None.
@@ -61,8 +67,8 @@ None.
 ## Scope
 
 **In:**
-- `.github/workflows/main-red.yml`, on `workflow_run` of CI completed
-  on `main`: on a failure, it opens (or comments on) one issue labelled
+- `.github/workflows/main-red.yml`, on `workflow_run` of CI and of
+  Pages (`pages.yml`) completed on `main`: on a failure, it opens (or comments on) one issue labelled
   `main-red`, naming the run, its failed jobs and the commits since the
   last green run; on a success, it closes the issue with a comment
   naming the run. A bot's commit (`shuyi-bot`: the ADR index, and the
@@ -93,6 +99,7 @@ None.
 ## Acceptance criteria
 
 - [ ] A failed CI run on `main` opens one `main-red` issue, a second adds a comment, and a green run closes it.
+- [ ] A failed Pages run on `main` does the same, its issue naming the Pages run and its failed step (3955).
 - [ ] `work-ticket` §1 checks the issue before choosing a ticket.
 - [ ] zizmor passes on the new workflow.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

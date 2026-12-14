@@ -1,0 +1,193 @@
+---
+id: "3796"
+title: "`shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new"
+type: bug
+milestone: After MVP
+tier: 0
+model: sonnet-5 / gpt-6.1-terra
+effort: medium
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3796 — `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new
+
+## Context
+
+`cargo shuyi changes` (3456, ADR-0171, `crates/cli/src/contract/changes.rs`)
+reads the change feed (3455, ADR-0169) and lists each entry past the
+game's pin. A new game's weekly workflow
+(`templates/shuyi-default/base/.github/workflows/engine-changes.yml`,
+3722) keeps an `engine-changes` issue holding the answer.
+
+**What the game saw (2026-12-14).** The feed was stale: the site had
+not published since 2026-12-05 (3955). Its newest commit is
+`d67df23f5df39e4056d76260946cafc43f952853` (#837). The game pins
+`670e4f93ee87a85ad379f5b9a7269bb49eba16b5` (committed 2026-12-12).
+That commit is a descendant of `d67df23f`, 51 first-parent commits
+later (`git merge-base --is-ancestor d67df23f 670e4f93` holds, and
+`git rev-list --first-parent --count d67df23f..670e4f93` is 51).
+`cargo shuyi changes --json` answered `ok: false`, `from: 670e4f93…`,
+`to: d67df23f…`, with 40 entries for PRs #679–#840. The game already
+has all of them. In the weekly workflow, that answer becomes an issue
+telling the game to move its pin for changes it already has.
+`--to c9b95f1a…` and `--to 5c0fe7a7…` (commits past the feed) answered
+`SH0001` "`--to …: no commit of the feed`", which doesn't say where the
+feed ends.
+
+**Why.** `answer` in `changes.rs` (about line 505) locates `from` in the
+feed's commits. When it isn't there, and the oldest entry has
+`from: null` (the feed's first), the arm
+
+```rust
+(None, Rev::Sha(sha)) if oldest.from.is_none() => { /* "older than the feed" */ }
+```
+
+takes it as **older than the feed**, adds the limit "your engine … is
+older than the feed, which starts at …", and `range` lists every entry
+(`from.map_or(entries.len() - 1, …)`). The feed's first entry has
+`from: null` for good, so every sha that isn't in the feed reads as
+older: one newer than the feed's end, one older than its start, and one
+off `main`'s first-parent line all get the same answer. ADR-0171 §4 and
+its *Consequences*, `docs/change-feed.md` ("A sha in no entry is older
+than the feed") and `docs/contract.md` (about line 1230) state this
+rule. It was written while the feed was always current, so a pin past
+its end couldn't happen.
+
+**The class.** Any sha in no entry is guessed to be older. It covers
+`from` from the lock, `from` given, and `to` (whose error names nothing
+useful). The fix decides with evidence, and refuses when there is
+none. No earlier ticket touched this (`tickets/done` searched for
+`older than the feed` and `no commit of the feed`, and `git log -i
+--grep='older than the feed'`).
+
+## Nick input
+
+`None.`
+
+## Scope
+
+**In:**
+- **Ancestry, not a guess.** N is `entries[0].commits.last()`: the feed
+  is newest first, and an entry's commits oldest first (`Feed`'s and
+  `Place`'s docs in `changes.rs`). The compare is asked with a `--feed`
+  file too. When a sha (from the lock, `--from` or
+  `--to`) is in no entry, `changes` asks GitHub how it relates to the
+  feed. It uses the feed's `repo` (`https://github.com/<owner>/<name>`)
+  and GitHub's compare API,
+  `https://api.github.com/repos/<owner>/<name>/compare/<base>...<sha>?per_page=1`,
+  reading only its `status` (`ahead`, `behind`, `identical`,
+  `diverged`). The request goes through the op's `Fetch`, which is
+  `curl` (ADR-0171: no HTTP client crate). Call the feed's newest
+  commit N (`entries[0]`'s last commit) and its first commit F (the
+  oldest entry's first commit):
+  - compare `N...sha` is `ahead`: **the feed ends before the pin.** A
+    failed answer with a new problem code (the next free `SH30xx`,
+    `SH3022` today: "The engine's commit is past the change feed"). Its
+    error names N's short sha and date, and how far the pin is past it
+    (`ahead_by` commits: all of them, not first-parent only). Its help says the site hasn't published the
+    newer entries yet, and that `--to <a commit of the feed>` is
+    still the answer up to N. It lists nothing. For `--to`, the same
+    code and words.
+  - `behind`: compare `F...sha`. `behind` there means **older than the
+    feed**: today's answer (every entry, and the limit). Anything else
+    means a commit inside the feed's span that isn't on `main`'s first
+    parents (a commit of a PR's branch): `SH0001`, saying to give the
+    merge commit that brought it as `--from`. Don't look the merge up.
+  - `diverged`: **off `main`**: `SH0001`, saying so.
+  - **No answer** (any `Fetch` error: no network, a rate limit's 403
+    or 429, a 404 or 422 for a sha or prefix GitHub doesn't take, a
+    body without `status`, a `repo` not on GitHub; and `identical`,
+    which can't happen for a sha in no entry): fail with the new
+    code. The error names F and N with their dates and says the pin is
+    in neither, so it may be newer than the feed or older than its
+    start. The help says to rerun with network, or to give `--from` a
+    commit of the feed. Never list entries when the direction isn't
+    known.
+- **Authentication, optional.** `Curl` sends `Authorization: Bearer
+  $GITHUB_TOKEN` to `https://api.github.com/` only, and only when the
+  variable is set. Pass the header on stdin (`-H @-`), never in the
+  arguments. The template's `engine-changes.yml` step sets
+  `GITHUB_TOKEN: ${{ github.token }}`, since runners share an IP's
+  unauthenticated limit (60 an hour). No other request carries it.
+- **The feed's end, always said.** An answer with no `--to` adds a limit
+  naming N's short sha and the date of its feed commit
+  (`FeedCommit::date`): "the feed ends at d67df23f5df3, 2026-12-05", so a reader sees how current the feed is.
+- **Docs, in the same PR.** Record the new rule as an ADR amending
+  ADR-0171 §4 and its *Consequences* line on a commit off `main` (the
+  `write-adr` skill). Update `docs/change-feed.md` ("A sha in no entry
+  …"), `docs/contract.md` (`changes`, about line 1230), the new code's
+  page `crates/cli/errors/SH3022.md` (as `SH3021.md` is written), its
+  `codes.rs` entry, and the template workflow's comment. The `--json`
+  shape doesn't change.
+
+**Out (do not do):**
+- The stale feed itself, `pages.yml`: 3955.
+- Call sites found by word in a migration (3728): a different part of
+  `changes.rs` (`walk.rs` and the text's call-site lines). Either can
+  land first.
+- A copy of the engine's history in the feed, or `git` on the game's
+  machine: the compare API answers in one request.
+- The game's pin and the game's repository.
+
+## Implementation steps
+
+1. `crates/cli/src/contract/codes.rs` and `crates/cli/errors/`: add the
+   new code. `cargo xtask` lists it where the other codes are listed
+   (the problem codes' pages, the skill pack's list if one names
+   codes).
+2. `crates/cli/src/contract/changes.rs`: add a function
+   `relation(feed: &Feed, base: &str, sha: &str, fetch: &dyn Fetch) ->
+   Result<Relation, String>`, where `Relation` is `Ahead { by: u64 }`,
+   `Behind`, `Diverged` or `Identical`, parsed from the compare
+   answer's `status` and `ahead_by` with `serde_json`. Error when
+   `repo` isn't a `https://github.com/<owner>/<name>` URL.
+3. `answer`: take `fetch`, which `changes_with` already has. Replace
+   the `(None, Rev::Sha(sha)) if oldest.from.is_none()` arm, and the
+   `to` arm's `Ok(None)`, with the table in the Scope. A `Rev::Version`
+   (a release tag) in no entry stays `SH0001` as today.
+4. `Curl::fetch`: build its arguments and its stdin in a pure function
+   (`curl_args(url, token) -> (Vec<String>, Option<String>)`) that the
+   test reads. Add the token header for `api.github.com` as the Scope
+   says.
+5. The limit naming the feed's end.
+6. Docs and the ADR (Scope), and
+   `templates/shuyi-default/base/.github/workflows/engine-changes.yml`'s
+   `env`.
+
+## Acceptance criteria
+
+- [ ] With the fixture feed, a pin whose compare against the newest commit answers `ahead` (`ahead_by: 51`) fails with the new code. The error names the feed's newest commit and its date and says the pin is 51 commits past it, and no entries are listed.
+- [ ] `--to` a sha past the feed answers the same code, naming the feed's newest commit.
+- [ ] A pin `behind` the newest and `behind` the first commit is listed as today, with the "older than the feed" limit.
+- [ ] A pin `behind` the newest and `ahead` of the first commit answers `SH0001`, saying it isn't on `main`'s first-parent line.
+- [ ] A `diverged` pin answers `SH0001`, saying it is off `main`.
+- [ ] A failed compare (an error from `Fetch`) fails with the new code, naming the feed's first and newest commits with their dates, and lists nothing.
+- [ ] `GITHUB_TOKEN` reaches only `api.github.com` requests, through stdin. A test reads the arguments `Curl` builds and finds no token in them.
+- [ ] An answer without `--to` carries the limit naming the feed's newest commit and its date.
+- [ ] The ADR, `docs/change-feed.md`, `docs/contract.md`, the code's page and the template's workflow say the new rule.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [ ] All gates in the `run-gates` skill pass.
+
+## Tests required
+
+- Unit (`crates/cli/src/contract/changes/tests.rs`): a fake `Fetch` that
+  answers the feed at `FEED_URL` and a canned compare JSON per URL
+  (`{"status": "ahead", "ahead_by": 51}` and the others). One case per
+  acceptance line. The existing "older than the feed" case
+  (`run(&dir, Some("0123456789abcdef"))`) gets `behind` answers.
+- Unit: `relation` on a `repo` not on GitHub, and on a compare body
+  without `status`.
+- Unit: the arguments `Curl` passes for an `api.github.com` URL with
+  `GITHUB_TOKEN` set, and for the feed's URL.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket: what was done,
+deviations, notes for Nick, and always a `Follow-ups:` line naming the
+tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
+line: what now fails if the problem comes back, or `Guard: none, <why>`.)*

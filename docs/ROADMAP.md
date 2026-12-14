@@ -654,6 +654,19 @@ answers 403, and `scripts/setup-linux.sh` failed on it in every try
 | ------ | ---- |
 | 3952 | A third-party apt source that fails no longer stops Linux setup or any CI step that installs packages |
 
+### The change feed stopped (2026-12-14)
+
+The game found the change feed nine days old. `pages.yml` had failed on
+every push to `main` since #841: `llms.txt` linked an API text file for
+`shuyi-guard` that `api-text` never writes. `cargo shuyi changes` then
+listed changes the game already had, because it read a pin past the
+feed's end as older than the feed.
+
+| Ticket | What |
+| ------ | ---- |
+| 3955 | The site publishes again: llms.txt links the API text of the crates api-text writes, from one list, and a PR's CI fails when the two disagree |
+| 3796 | `shuyi changes` says the feed ends before the game's pin, naming the feed's newest commit, instead of listing old changes as new |
+
 ### Where a release publishes (Nick, 2026-11-18)
 
 A tag's release publishes nowhere until the developer picks where (3406,
