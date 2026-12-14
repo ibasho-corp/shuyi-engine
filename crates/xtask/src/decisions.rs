@@ -462,12 +462,11 @@ fn push_rule(
     };
     let revised_by = marks("**Revised by:**");
     let narrowed_by = marks("**Narrowed by:**");
-    let summary = match bold {
-        Some(bold) => bold.trim().trim_end_matches([':', ',', ';']).to_owned(),
-        None => {
-            let text = rest.split("**Revised by:**").next().unwrap_or_default();
-            summary_of(text.split("**Narrowed by:**").next().unwrap_or_default())
-        }
+    let summary = if let Some(bold) = bold {
+        bold.trim().trim_end_matches([':', ',', ';']).to_owned()
+    } else {
+        let text = rest.split("**Revised by:**").next().unwrap_or_default();
+        summary_of(text.split("**Narrowed by:**").next().unwrap_or_default())
     };
     out.rules.push(Rule {
         id,
@@ -602,9 +601,9 @@ fn read(root: &Path) -> Result<Option<Decisions>, String> {
 
 /// The ids the repository's decisions hold; empty without the file.
 pub fn known_ids(root: &Path) -> Result<BTreeSet<String>, String> {
-    Ok(read(root)?
-        .map(|d| d.rules.into_iter().map(|r| r.id).collect())
-        .unwrap_or_default())
+    Ok(read(root)?.map_or_else(BTreeSet::new, |d| {
+        d.rules.into_iter().map(|r| r.id).collect()
+    }))
 }
 
 /// Writes [`STANDING`] from the decisions; nothing without them.

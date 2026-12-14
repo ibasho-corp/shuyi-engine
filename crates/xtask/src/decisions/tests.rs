@@ -300,12 +300,9 @@ fn a_repository_without_decisions_has_no_page_and_no_errors() {
 /// the bot's (`adrs --check` on `main`): a PR that adds a decision leaves it
 /// as the base has it.
 #[test]
-fn the_repositorys_decisions_pass_the_lint() {
+fn the_decisions_of_this_repository_pass_the_lint() {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_eq!(lint_repo(&root), Vec::<String>::new());
-    assert!(
-        !parse(&fs::read_to_string(root.join(DECISIONS)).unwrap())
-            .rules
-            .is_empty()
-    );
+    let rules = parse(&fs::read_to_string(root.join(DECISIONS)).unwrap()).rules;
+    assert!(rules.len() > 300, "{}", rules.len());
 }

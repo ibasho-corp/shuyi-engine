@@ -2567,7 +2567,7 @@ README.md
         let both: BTreeSet<String> = ["D-2026-10-14.2", "D-2026-10-14.9"]
             .map(str::to_owned)
             .into();
-        assert!(check_decision_ids(&[t], &both).is_empty());
+        assert_eq!(check_decision_ids(&[t], &both), Vec::<String>::new());
     }
 
     // -- follow-ups promised in prose --
