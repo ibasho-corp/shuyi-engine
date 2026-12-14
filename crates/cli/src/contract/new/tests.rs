@@ -100,22 +100,19 @@ fn the_engines_docs_are_those_of_the_engine_the_game_builds_with() {
     };
     assert_eq!(
         engine_docs(&Engine::Main, None),
-        "- its rules: [`AGENTS.md`](https://github.com/ibasho-corp/shuyi-engine/blob/main/AGENTS.md)\n\
-         - its docs, page by page: [`llms.txt`](https://shuyi.dev/llms.txt)\n\
+        "- its docs, page by page: [`llms.txt`](https://shuyi.dev/llms.txt)\n\
          - its docs, in one file: [`llms-full.txt`](https://shuyi.dev/llms-full.txt)"
     );
     assert_eq!(
         engine_docs(&at("abc1234"), None),
-        "- its rules: [`AGENTS.md`](https://github.com/ibasho-corp/shuyi-engine/blob/abc1234/AGENTS.md)\n\
-         - its book, in Markdown: [`site/content/learn`](https://github.com/ibasho-corp/shuyi-engine/tree/abc1234/site/content/learn), \
+        "- its book, in Markdown: [`site/content/learn`](https://github.com/ibasho-corp/shuyi-engine/tree/abc1234/site/content/learn), \
          whose code is in `site/snippets/` at the same commit\n\
          - its guides, which kits and modules go with each kind of game: \
          [`docs/guides`](https://github.com/ibasho-corp/shuyi-engine/tree/abc1234/docs/guides)"
     );
     assert_eq!(
         engine_docs(&checkout, Some("D:/e")),
-        "- its rules: `D:/e/AGENTS.md`\n\
-         - its book, in Markdown: `D:/e/site/content/learn/`, whose code is in \
+        "- its book, in Markdown: `D:/e/site/content/learn/`, whose code is in \
          `D:/e/site/snippets/`\n\
          - its guides, which kits and modules go with each kind of game: \
          `D:/e/docs/guides/`"
@@ -127,7 +124,7 @@ fn a_new_games_agents_file_links_the_docs_of_its_engine() {
     let template = built_in();
     let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for (engine, holds, lacks) in [
-        (Engine::Main, "/blob/main/AGENTS.md", "site/content/learn"),
+        (Engine::Main, "/llms-full.txt", "site/content/learn"),
         (
             Engine::Rev {
                 rev: "abc1234".to_owned(),
@@ -149,6 +146,75 @@ fn a_new_games_agents_file_links_the_docs_of_its_engine() {
         let agents = String::from_utf8_lossy(&plan.files[Path::new("AGENTS.md")]);
         assert!(agents.contains(holds), "{agents}");
         assert!(!agents.contains(lacks), "{agents}");
+    }
+}
+
+/// The engine's files that are for working on the engine, not with it
+/// (3791): a game's agent is never sent to them.
+const ENGINE_INTERNAL: [&str; 2] = ["AGENTS.md", "tickets/"];
+
+#[test]
+fn engine_docs_name_no_file_internal_to_the_engine() {
+    for (engine, root) in [
+        (Engine::Main, None),
+        (
+            Engine::Rev {
+                rev: "abc1234".to_owned(),
+            },
+            None,
+        ),
+        (
+            Engine::Path {
+                path: "e".to_owned(),
+            },
+            Some("D:/e"),
+        ),
+    ] {
+        let docs = engine_docs(&engine, root);
+        for internal in ENGINE_INTERNAL {
+            assert!(!docs.contains(internal), "{internal} in:\n{docs}");
+        }
+    }
+}
+
+#[test]
+fn no_file_a_new_game_gets_sends_its_agent_into_the_engines_own_rules() {
+    let template = built_in();
+    let cwd = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    // As `engine_root` writes the checkout's path.
+    let root = std::path::absolute(cwd.join("."))
+        .unwrap()
+        .to_string_lossy()
+        .replace('\\', "/");
+    for engine in [
+        Engine::Main,
+        Engine::Rev {
+            rev: "abc1234".to_owned(),
+        },
+        Engine::Path {
+            path: ".".to_owned(),
+        },
+    ] {
+        let mut input = NewInput::new("g");
+        input.engine = engine;
+        let (plan, _) = plan(&cwd, &template, &input, "Moon", "moon").unwrap();
+        for (path, bytes) in &plan.files {
+            let text = String::from_utf8_lossy(bytes);
+            // A line that names the engine's repository, or its checkout,
+            // names none of its internal files.
+            for line in text
+                .lines()
+                .filter(|l| l.contains(ENGINE_GIT) || l.contains(&root))
+            {
+                for internal in ENGINE_INTERNAL {
+                    assert!(
+                        !line.contains(internal),
+                        "{}: {internal} of the engine: {line}",
+                        path.display()
+                    );
+                }
+            }
+        }
     }
 }
 

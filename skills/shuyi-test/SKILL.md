@@ -1,6 +1,6 @@
 ---
 name: shuyi-test
-description: Test a Shuyi Engine game at every layer, with unit and property tests of its rules, its screens played through the engine's headless Harness, the tool contract in tests, text snapshots of a look, and pictures of frames to review. Use when adding or changing rules, a screen or a stage, when a change needs a test that proves it, or when you want to see a frame without a window. Not for running the checks before a commit (shuyi-gates), for a bug only a record reproduces (shuyi-debug-replay), or for measuring how hard a stage is (shuyi-balance-bots).
+description: Use when adding or changing rules, a screen or a stage, when a change needs a test, or to see a frame without a window. Covers unit and property tests, the headless Harness, the contract in tests, snapshots and frame pictures. Not for pre-commit checks (shuyi-gates), a bug a record shows (shuyi-debug-replay) or difficulty (shuyi-balance-bots).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.7"
@@ -53,6 +53,14 @@ colours or the frame's text.
    `outcome`. Check a refused command too: `check` refuses it and
    nothing changes. The same seed and the same commands always give the
    same state, so a test never flakes.
+
+   Rules that step in time (a `TickSim`, `shuyi-stage-field`) are tested
+   the same way, with a `TickInput` a step in place of a command: a
+   `TickRecord` played with `tick::replay` gives the same hash at every
+   step, and a Harness test steps the stage at 30 and at 60 frames a
+   second and checks it moved as far. The engine's Snake example
+   (`examples/snake`, its `tests/it/frames.rs` and `tests/golden.rs`)
+   does both.
 
 2. **Properties.** Add `proptest = "1"` under `[dev-dependencies]` of the
    crate it tests (never `[dependencies]`: the rules may hold no outside

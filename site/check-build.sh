@@ -87,18 +87,6 @@ for project in "${projects[@]}"; do
   fi
 done
 
-# Learn links each engine crate's API docs: data/api.toml has a row for
-# each `shuyi*` package under crates/, by rustdoc's name for it. A package
-# with its own `publish = false` is a tool of this repository (the command
-# guard, `shuyi-guard`), no API a game builds on, and has none.
-for manifest in "$site_dir"/../crates/*/Cargo.toml; do
-  package="$(sed -nE 's/^name = "(shuyi[a-z0-9-]*)"$/\1/p' "$manifest" | head -n 1)"
-  [ -n "$package" ] || continue
-  grep -qx 'publish = false' "$manifest" && continue
-  grep -qxF "name = \"${package//-/_}\"" "$site_dir/data/api.toml" ||
-    fail "site/data/api.toml has no row for $package (its API docs, /api/${package//-/_}/)"
-done
-
 bash "$site_dir/errors.sh"
 bash "$site_dir/copy-playground.sh"
 bash "$site_dir/copy-previews.sh"

@@ -113,6 +113,9 @@ impl Runner for Fake {
     }
 }
 
+/// The file is named after the library's rustdoc name, not the package's:
+/// a package with a `[lib] name` of its own (`shuyi-app`'s `shuyi_window`
+/// here) is found by it (ticket 3955).
 #[test]
 fn build_runs_rustdoc_on_the_nightly_with_the_features_and_reads_its_file() {
     let dir = std::env::temp_dir().join(format!("rustdoc-index-{}", std::process::id()));
@@ -120,7 +123,7 @@ fn build_runs_rustdoc_on_the_nightly_with_the_features_and_reads_its_file() {
     fs::create_dir_all(&doc).unwrap();
     fs::copy(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("src/rustdoc_index/fixture/fixture.json"),
-        doc.join("fixture.json"),
+        doc.join("shuyi_window.json"),
     )
     .unwrap();
     let fake = Fake {
@@ -129,7 +132,8 @@ fn build_runs_rustdoc_on_the_nightly_with_the_features_and_reads_its_file() {
     };
     let index = build(
         Path::new("."),
-        "fixture",
+        "shuyi-app",
+        "shuyi_window",
         &["--features", "std"],
         &dir,
         &fake,
@@ -140,7 +144,7 @@ fn build_runs_rustdoc_on_the_nightly_with_the_features_and_reads_its_file() {
     assert_eq!(seen.len(), 1);
     assert!(
         seen[0].starts_with(&format!(
-            "cargo +{NIGHTLY} rustdoc -p fixture --lib --features std --target-dir "
+            "cargo +{NIGHTLY} rustdoc -p shuyi-app --lib --features std --target-dir "
         )),
         "{}",
         seen[0]
@@ -150,7 +154,30 @@ fn build_runs_rustdoc_on_the_nightly_with_the_features_and_reads_its_file() {
         ok: false,
         seen: std::cell::RefCell::default(),
     };
-    let error = build(Path::new("."), "fixture", &[], &dir, &failing).unwrap_err();
+    let error = build(
+        Path::new("."),
+        "shuyi-app",
+        "shuyi_window",
+        &[],
+        &dir,
+        &failing,
+    )
+    .unwrap_err();
     assert!(error.contains("failed") && error.contains("no"), "{error}");
+    // Named after the package, the file isn't found.
+    let named_by_package = Fake {
+        ok: true,
+        seen: std::cell::RefCell::default(),
+    };
+    let error = build(
+        Path::new("."),
+        "shuyi-app",
+        "shuyi_app",
+        &[],
+        &dir,
+        &named_by_package,
+    )
+    .unwrap_err();
+    assert!(error.contains("shuyi_app.json"), "{error}");
     fs::remove_dir_all(&dir).unwrap();
 }

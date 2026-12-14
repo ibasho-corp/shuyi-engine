@@ -1632,6 +1632,14 @@ text isn't RON, the piece isn't one value, or the path names no list or
 no struct; nothing changes then. `shuyi new`'s composer (`ron_merge`)
 reads the same tree.
 
+White space is what the `ron` crate reads as white space, and nothing
+else (ticket 3823): space, tab, LF, CR, U+000B, U+000C, U+0085, U+200E,
+U+200F, U+2028 and U+2029, and not U+00A0. One function decides it for
+the reader, a key's text, the trimming of an edit's value
+(`"\u{200E}2"` is `2`), the edits' line rules and the grid map's write
+back, and a test holds it to the pinned `ron`'s set over every `char`.
+Lines still end at `\n` only: U+2028 is white space inside a line.
+
 Two edits on a map, keyed by an entry's key as RON text (ticket 3417):
 `set_entry(text, path, key, value)` replaces the entry's value or adds
 the entry after the last one, and `remove_entry(text, path, key)` takes

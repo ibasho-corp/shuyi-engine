@@ -145,13 +145,14 @@ pub struct SceneAsk<'a> {
 }
 
 impl RunInput {
-    /// Whether the Harness can play it: every step of its script
-    /// ([`frame_png::check`]), at most [`MAX_IDLE_FRAMES`] frames after, and
+    /// Whether the Harness can play it: every step of its script as it
+    /// reads ([`frame_png::check_steps`]: its files to drop are the
+    /// project's, looked at by [`frame_png::check_at`] as it plays), at most [`MAX_IDLE_FRAMES`] frames after, and
     /// no start options with a session record, whose start is the game's
     /// real one. Its actions' names are the game's to check
     /// ([`check_actions`]).
     pub fn check(&self) -> Result<(), String> {
-        frame_png::check(&self.script)?;
+        frame_png::check_steps(&self.script)?;
         if self.session.is_some() && !self.start.is_empty() {
             return Err(
                 "session: a record starts as the game really starts, with no start options"
@@ -196,9 +197,13 @@ fn played<T>(
     root: &Path,
     input: &RunInput,
 ) -> Result<Ran, Answer<T>> {
-    input
-        .check()
-        .map_err(|e| Answer::failed(op, codes::WRONG_ARGUMENTS, e))?;
+    let refused = |e| Answer::failed(op, codes::WRONG_ARGUMENTS, e);
+    let script = frame_png::check_at(&input.script, root).map_err(refused)?;
+    let input = &RunInput {
+        script,
+        ..input.clone()
+    };
+    input.check().map_err(refused)?;
     if op == Op::Run && (input.path.is_some() || input.shape) {
         let error = "path and shape are `scene`'s: `run` answers the whole scene";
         return Err(Answer::failed(op, codes::WRONG_ARGUMENTS, error));
@@ -231,7 +236,10 @@ fn played<T>(
             session.set_perf(true);
             first = session.heap_snapshot();
         }
-        session.play(&input.script);
+        if let Err(e) = session.play(&input.script) {
+            let stopped = stopped_on(session.frame_count());
+            return Err(Answer::failed(op, codes::WRONG_ARGUMENTS, e).limited(stopped));
+        }
         session.idle(input.frames);
     }
     // Read after the script: its frames add lines (`Session::play_record`).
@@ -247,6 +255,13 @@ fn played<T>(
         limits,
         differs,
     })
+}
+
+/// What an answer's limits say of a script that stopped at a step that
+/// can't play (`Session::play`'s error): the frame it stopped on, the
+/// steps before it played.
+pub fn stopped_on(frame: u32) -> String {
+    format!("the script stopped on frame {frame}: the steps before the one named played")
 }
 
 /// Whether `session`'s game can press every action `script` names: one

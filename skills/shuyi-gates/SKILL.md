@@ -1,6 +1,6 @@
 ---
 name: shuyi-gates
-description: The checks a game on Shuyi Engine passes before every commit (fmt, clippy, the tests, verify, check, check --target, check-keys and lint), what each finding means, and why none is ever weakened to pass. Use before committing or pushing a game's change, when its CI fails, or when `cargo shuyi lint` or the rules crate's fence reports a problem. Not for writing the tests themselves (shuyi-test) or for a bug found by playing (shuyi-debug-replay).
+description: Use when committing or pushing a game's change, when its CI fails, or when `cargo shuyi lint` or the rules crate's fence reports a problem. Covers the checks a game passes (fmt, clippy, tests, verify, check, lint), what each finding means, and why none is weakened. Not for writing tests (shuyi-test) or a bug found by playing (shuyi-debug-replay).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

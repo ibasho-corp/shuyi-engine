@@ -1,6 +1,6 @@
 ---
 name: shuyi-procgen
-description: Maps made from a seed for a grid game on Shuyi Engine, through the engine's procgen module, roguelikes first. It has noise in integers today (value and gradient, with octaves), the same on every target; level generators and an example are to come. Use when someone asks for terrain, caves or floors made from a seed, or for noise. Not for a level drawn by hand (shuyi-stage-grid) or for random draws during play (the rules' SimRng).
+description: Use when someone asks for terrain, caves or floors made from a seed, or for noise, in a grid game. Covers the engine's procgen module, integer value and gradient noise with octaves, the same on every target; level generators are to come. Not for a level drawn by hand (shuyi-stage-grid) or random draws during play (the rules' SimRng).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

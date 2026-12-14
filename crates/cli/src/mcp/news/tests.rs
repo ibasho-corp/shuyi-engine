@@ -45,7 +45,9 @@ impl Growing {
 }
 
 impl Session for Growing {
-    fn play(&mut self, _: &Script) {}
+    fn play(&mut self, _: &Script) -> Result<(), String> {
+        Ok(())
+    }
     fn idle(&mut self, frames: u32) {
         self.steps(frames, "info");
     }

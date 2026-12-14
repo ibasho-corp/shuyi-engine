@@ -438,7 +438,14 @@ pub(crate) fn from_record(
 /// A game running headless.
 pub trait Session {
     /// Plays `script`'s steps, in order.
-    fn play(&mut self, script: &Script);
+    ///
+    /// # Errors
+    ///
+    /// A step that can't play as it comes ([`Script::try_play`]), named
+    /// (`step 3: drop: levels/one.txt: …`), with the steps before it
+    /// played: a file to drop that can't be read, or an action the keymap
+    /// in use then binds to nothing (a step before it switched layouts).
+    fn play(&mut self, script: &Script) -> Result<(), String>;
 
     /// Runs `frames` frames with no input.
     fn idle(&mut self, frames: u32);
@@ -581,16 +588,26 @@ pub trait Session {
     /// `scale` × `scale`: those pictures with their frames' numbers, in
     /// order (`clip` and `compare`). A frame before the game has loaded is
     /// not painted. By default the game offers none.
+    ///
+    /// # Errors
+    ///
+    /// The problem code and why: a step that can't play
+    /// ([`codes::WRONG_ARGUMENTS`], as [`play`](Self::play) answers it,
+    /// with the steps before it played), a picture the game couldn't paint,
+    /// or none offered ([`code_of`]).
     fn play_painting(
         &mut self,
         script: &Script,
         scale: Option<u32>,
         wants: &mut dyn FnMut(u32) -> bool,
-    ) -> Result<Vec<(u32, Image)>, String> {
+    ) -> Result<Vec<(u32, Image)>, (Code, String)> {
         let _ = (script, scale, wants);
-        Err(unsupported(
-            "a clip of a session's frames",
-            "session, with Headless::with_picture",
+        Err((
+            codes::NOT_OFFERED,
+            unsupported(
+                "a clip of a session's frames",
+                "session, with Headless::with_picture",
+            ),
         ))
     }
 }
@@ -798,8 +815,8 @@ fn music(command: &MusicCommand) -> (&'static str, &str) {
 }
 
 impl<G: GameData> Session for Headless<G> {
-    fn play(&mut self, script: &Script) {
-        script.play(&mut self.harness);
+    fn play(&mut self, script: &Script) -> Result<(), String> {
+        script.try_play(&mut self.harness)
     }
 
     fn idle(&mut self, frames: u32) {
@@ -1066,16 +1083,17 @@ impl<G: GameData> Session for Headless<G> {
         script: &Script,
         scale: Option<u32>,
         wants: &mut dyn FnMut(u32) -> bool,
-    ) -> Result<Vec<(u32, Image)>, String> {
+    ) -> Result<Vec<(u32, Image)>, (Code, String)> {
         let Some(picture) = &self.picture else {
-            return Err(unsupported(
+            let e = unsupported(
                 "a clip of a session's frames",
                 "session, with Headless::with_picture",
-            ));
+            );
+            return Err((codes::NOT_OFFERED, e));
         };
         let mut painted: Vec<(u32, Image)> = Vec::new();
         let mut error = None;
-        script.play_each(&mut self.harness, &mut |h| {
+        let played = script.try_play_each(&mut self.harness, &mut |h| {
             let frame = h.frame_count();
             // A crank, debug or drop step, or a wait of 0, may end on a
             // frame already painted.
@@ -1088,7 +1106,8 @@ impl<G: GameData> Session for Headless<G> {
                 Err(e) => error = Some(e),
             }
         });
-        error.map_or(Ok(painted), Err)
+        played.map_err(|e| (codes::WRONG_ARGUMENTS, e))?;
+        error.map_or(Ok(painted), |e| Err((code_of(&e), e)))
     }
 }
 

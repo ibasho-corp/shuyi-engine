@@ -217,7 +217,9 @@ fn a_game_that_wont_start_or_paint_says_why() {
 struct Unpainted;
 
 impl Session for Unpainted {
-    fn play(&mut self, _: &crate::frame_png::Script) {}
+    fn play(&mut self, _: &crate::frame_png::Script) -> Result<(), String> {
+        Ok(())
+    }
     fn idle(&mut self, _: u32) {}
     fn frame_count(&self) -> u32 {
         0
@@ -821,8 +823,8 @@ struct Rising {
 }
 
 impl Session for Rising {
-    fn play(&mut self, script: &crate::frame_png::Script) {
-        self.fake.play(script);
+    fn play(&mut self, script: &crate::frame_png::Script) -> Result<(), String> {
+        self.fake.play(script)
     }
 
     fn idle(&mut self, frames: u32) {
@@ -1017,6 +1019,27 @@ proptest::proptest! {
 }
 
 #[test]
+fn a_step_that_cant_play_is_steps_answer_and_the_game_stands_where_it_stopped() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "act: Confirm has neither a key nor a button in the player's keymap now";
+    session.fails = Some((2, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    assert_eq!(ask(&mut host, Op::Start, json!({}))["ok"], true);
+    let steps = json!({ "script": { "steps": [{ "keys": "Tab" }, { "act": "Confirm" }] } });
+    let stepped = ask(&mut host, Op::Step, steps);
+    assert_eq!(stepped["code"], codes::WRONG_ARGUMENTS.0, "{stepped}");
+    assert_eq!(stepped["error"], format!("step 2: {why}"));
+    assert_eq!(stepped["limits"], json!([run::stopped_on(2)]));
+    // The session goes on from the frame it stopped on.
+    let stepped = ask(&mut host, Op::Step, json!({ "frames": 1 }));
+    assert_eq!(stepped["result"]["frames"], 3, "{stepped}");
+}
+
+#[test]
 fn a_long_tool_says_how_far_it_has_got_on_lines_before_its_reply() {
     let game = Fake::default();
     let dir = scratch("progress");
@@ -1108,4 +1131,26 @@ fn patch_answers_as_the_clis_json_does_and_its_inverse_undoes_it() {
     for dir in [cli, mcp] {
         fs::remove_dir_all(dir).unwrap();
     }
+}
+
+#[test]
+fn a_step_that_cant_play_answers_before_its_until_runs() {
+    let mut session = FakeSession::on("stage", "map");
+    let why = "drop: levels/one.txt: permission denied";
+    session.fails = Some((2, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut host = Host::new(&game, project(PathBuf::from(".")));
+    assert_eq!(ask(&mut host, Op::Start, json!({}))["ok"], true);
+    let steps = json!({
+        "script": { "steps": [{ "keys": "Tab" }, { "act": "Confirm" }] },
+        "until": { "path": "/turn", "equals": 9 },
+        "max_frames": 30,
+    });
+    let stepped = ask(&mut host, Op::Step, steps);
+    assert_eq!(stepped["error"], format!("step 2: {why}"), "{stepped}");
+    // No frame of the `until` ran: the game stands where the step stopped.
+    assert_eq!(stepped["limits"], json!([run::stopped_on(2)]));
 }

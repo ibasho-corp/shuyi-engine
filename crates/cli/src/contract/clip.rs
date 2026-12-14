@@ -29,7 +29,7 @@ use serde::{Deserialize, Serialize};
 use shuyi_assets::ron_text;
 
 use super::codes::{self, Code};
-use super::run::{MAX_IDLE_FRAMES, check_actions};
+use super::run::{self, MAX_IDLE_FRAMES, check_actions};
 use super::session::{Scene, Session};
 use super::{Answer, Op};
 use crate::codec::encode_gif;
@@ -116,11 +116,12 @@ impl Default for ClipInput {
 }
 
 impl ClipInput {
-    /// Whether it can be played and painted: its script
-    /// ([`frame_png::check`]), its numbers in their ranges, and `to` not
+    /// Whether it can be played and painted: its script as it reads
+    /// ([`frame_png::check_steps`]: its files to drop are the project's,
+    /// looked at by [`frame_png::check_at`] as it plays), its numbers in their ranges, and `to` not
     /// before `from`. An error names the field.
     pub fn check(&self) -> Result<(), String> {
-        frame_png::check(&self.script)?;
+        frame_png::check_steps(&self.script)?;
         let within = |name: &str, n: u64, low: u64, high: u64| {
             if (low..=high).contains(&n) {
                 Ok(())
@@ -317,8 +318,32 @@ struct Painted {
     max: u32,
 }
 
-/// An error of `op`: its problem code and its text.
-type Failed = (Code, String);
+/// An error of `op`: its problem code, its text, and what its limits
+/// say (the frame a script stopped on).
+struct Failed {
+    code: Code,
+    error: String,
+    limits: Vec<String>,
+}
+
+impl From<(Code, String)> for Failed {
+    fn from((code, error): (Code, String)) -> Self {
+        Self {
+            code,
+            error,
+            limits: Vec::new(),
+        }
+    }
+}
+
+impl Failed {
+    /// The answer of `op` that says it.
+    fn answer<T>(self, op: Op) -> Answer<T> {
+        let mut answer = Answer::failed(op, self.code, self.error);
+        answer.limits = self.limits;
+        answer
+    }
+}
 
 /// How many frames of `frame_bytes` each fit in [`MAX_HELD_BYTES`] when
 /// `copies` of each are held: at least 1.
@@ -344,8 +369,18 @@ fn paint(session: &mut dyn Session, input: &ClipInput, copies: u64) -> Result<Pa
     let idle = then_frames(&Script::default(), input.frames);
     for script in [&input.script, &idle] {
         let mut wants = |frame| pick.wants(frame);
-        let painted = session.play_painting(script, input.scale, &mut wants);
-        frames.extend(painted.map_err(game)?);
+        match session.play_painting(script, input.scale, &mut wants) {
+            Ok(painted) => frames.extend(painted),
+            Err((code, error)) if code == codes::WRONG_ARGUMENTS => {
+                let limits = vec![run::stopped_on(session.frame_count())];
+                return Err(Failed {
+                    code,
+                    error,
+                    limits,
+                });
+            }
+            Err(failed) => return Err(failed.into()),
+        }
     }
     Ok(Painted {
         frames,
@@ -370,7 +405,7 @@ fn write_gif(
     let out = input.out.as_deref().unwrap_or(default);
     if frames.is_empty() {
         let e = "no frame to paint: the span holds no frame of the run".to_owned();
-        return Err((codes::WRONG_ARGUMENTS, e));
+        return Err((codes::WRONG_ARGUMENTS, e).into());
     }
     let images: Vec<&Image> = frames.iter().map(|(_, image)| image).collect();
     let gif = encode_gif(&images, stride).map_err(|e| (codes::FILE, format!("the GIF: {e}")))?;
@@ -380,7 +415,7 @@ fn write_gif(
             "the GIF is {bytes} bytes, more than max_bytes ({max_bytes}): raise stride, \
              narrow from and to, lower scale or raise max_bytes"
         );
-        return Err((codes::WRONG_ARGUMENTS, e));
+        return Err((codes::WRONG_ARGUMENTS, e).into());
     }
     let path = root.join(out);
     if let Some(dir) = path.parent() {
@@ -414,17 +449,25 @@ fn cut_limit(cut: Option<u32>, max: u32, asked: u32) -> Option<String> {
     cut.map(|frame| format!("the clip stops at {why}: frame {frame} and later aren't in it"))
 }
 
-/// `input` checked as the game takes it.
-fn checked(game: &dyn GameTools, input: &ClipInput) -> Result<(), Failed> {
-    input.check().map_err(|e| (codes::WRONG_ARGUMENTS, e))?;
-    check_start(game.frame_options(), &input.start).map_err(|e| (codes::WRONG_ARGUMENTS, e))
+/// `input` checked as the game takes it, each file its script drops from
+/// the project's folder `root` ([`frame_png::check_at`]).
+fn checked(game: &dyn GameTools, root: &Path, input: &ClipInput) -> Result<ClipInput, Failed> {
+    let refused = |e| (codes::WRONG_ARGUMENTS, e);
+    let script = frame_png::check_at(&input.script, root).map_err(refused)?;
+    let input = ClipInput {
+        script,
+        ..input.clone()
+    };
+    input.check().map_err(refused)?;
+    check_start(game.frame_options(), &input.start).map_err(refused)?;
+    Ok(input)
 }
 
 /// `clip`: plays `input`'s replay in `game` and writes the GIF under the
 /// project's folder `root`.
 pub fn clip(game: &dyn GameTools, root: &Path, input: &ClipInput) -> Answer<ClipOutput> {
     let made = || -> Result<(ClipOutput, Vec<String>), Failed> {
-        checked(game, input)?;
+        let input = &checked(game, root, input)?;
         let mut session = game.session(&input.start).map_err(|e| (code_of(&e), e))?;
         let painted = paint(&mut *session, input, 1)?;
         let gif = write_gif(root, input, "clip.gif", &painted.frames, painted.cut)?;
@@ -440,7 +483,7 @@ pub fn clip(game: &dyn GameTools, root: &Path, input: &ClipInput) -> Answer<Clip
     };
     match made() {
         Ok((output, limits)) => Answer::new(Op::Clip, true, output, limits),
-        Err((code, e)) => Answer::failed(Op::Clip, code, e),
+        Err(failed) => failed.answer(Op::Clip),
     }
 }
 
@@ -535,7 +578,7 @@ fn rows(a: &serde_json::Value, b: &serde_json::Value) -> (Vec<NumberRow>, u32, u
 pub fn compare(game: &dyn GameTools, root: &Path, input: &CompareInput) -> Answer<CompareOutput> {
     match compared(game, root, input) {
         Ok((output, limits)) => Answer::new(Op::Compare, true, output, limits),
-        Err((code, e)) => Answer::failed(Op::Compare, code, e),
+        Err(failed) => failed.answer(Op::Compare),
     }
 }
 
@@ -545,10 +588,9 @@ fn compared(
     root: &Path,
     input: &CompareInput,
 ) -> Result<(CompareOutput, Vec<String>), Failed> {
-    let clip = &input.clip;
-    checked(game, clip)?;
+    let clip = &checked(game, root, &input.clip)?;
     if input.file.is_empty() {
-        return Err((codes::WRONG_ARGUMENTS, "file: the RON file".into()));
+        return Err((codes::WRONG_ARGUMENTS, "file: the RON file".to_owned()).into());
     }
     let (path, name) = field_path(&input.field).map_err(|e| (codes::WRONG_ARGUMENTS, e))?;
     let run = |value: &str| -> Result<(Painted, Result<Scene, String>), Failed> {

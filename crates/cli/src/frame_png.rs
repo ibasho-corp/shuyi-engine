@@ -287,13 +287,21 @@ pub fn parse_step(flag: &str, value: &str) -> Option<Result<Step, String>> {
     Some(step.check().map(|()| step).map_err(|e| format!("--{e}")))
 }
 
-/// Whether the Harness can play every step of `script`: each step
-/// ([`Script::check`]), waits of at most [`MAX_WAIT`] seconds, and a file
-/// to drop that is there, from the working folder (the game's project
-/// folder). An error names the step.
-pub fn check(script: &Script) -> Result<(), String> {
+/// Whether the Harness can play every step of `script` as it reads, with
+/// no file looked at: each step ([`Script::check`]) and waits of at most
+/// [`MAX_WAIT`] seconds. What an input's parser checks, before the
+/// project's folder is known; [`check_at`] looks at the files to drop. An
+/// error names the step.
+pub fn check_steps(script: &Script) -> Result<(), String> {
     script.check()?;
-    check_waits(&script.steps, MAX_WAIT)?;
+    check_waits(&script.steps, MAX_WAIT)
+}
+
+/// Whether the Harness can play every step of `script`: [`check_steps`],
+/// and a file to drop that is there, as its path names it (rooted at the
+/// project's folder by [`check_at`]). An error names the step.
+pub fn check(script: &Script) -> Result<(), String> {
+    check_steps(script)?;
     for (i, step) in script.steps.iter().enumerate() {
         if let Step::Drop(path) = step
             && !Path::new(path).is_file()
@@ -305,6 +313,64 @@ pub fn check(script: &Script) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+/// `script` with each file a `drop` step names from the project's folder
+/// `root`, as a game's files name it, whatever folder the tools run in: a
+/// game hears a dropped file's name, never its path. An error names the
+/// step whose path, from `root`, isn't text (a step's path is UTF-8): its
+/// file couldn't be named.
+pub fn rooted(script: &Script, root: &Path) -> Result<Script, String> {
+    let mut steps = Vec::with_capacity(script.steps.len());
+    for (i, step) in script.steps.iter().enumerate() {
+        steps.push(match step {
+            Step::Drop(path) => {
+                let joined = root.join(path);
+                let text = joined.to_str().ok_or_else(|| {
+                    format!(
+                        "step {}: drop: {path}: the game's folder {} isn't UTF-8 text, as a \
+                         dropped file's path must be",
+                        i + 1,
+                        root.display()
+                    )
+                })?;
+                Step::Drop(text.to_owned())
+            }
+            other => other.clone(),
+        });
+    }
+    Ok(Script::new(steps))
+}
+
+/// Whether `path`, where its links lead, is inside the project's folder
+/// `root`: a path that leads out through a link isn't, and neither is
+/// one that can't be resolved (not there, or not readable).
+pub fn inside(root: &Path, path: &Path) -> bool {
+    match (fs::canonicalize(root), fs::canonicalize(path)) {
+        (Ok(root), Ok(path)) => path.starts_with(root),
+        _ => false,
+    }
+}
+
+/// `script` [`rooted`] at the project's folder `root`, if the Harness can
+/// play every step of it there ([`check`]) and each file it drops is the
+/// game's own: inside `root` where its links lead ([`inside`]). An error
+/// names the step.
+pub fn check_at(script: &Script, root: &Path) -> Result<Script, String> {
+    let script = rooted(script, root)?;
+    check(&script)?;
+    for (i, step) in script.steps.iter().enumerate() {
+        if let Step::Drop(path) = step
+            && !inside(root, Path::new(path))
+        {
+            return Err(format!(
+                "step {}: drop: {path} leads outside the game's folder through a link: a \
+                 script drops only the game's own files",
+                i + 1
+            ));
+        }
+    }
+    Ok(script)
 }
 
 /// The command's arguments.
@@ -470,7 +536,8 @@ pub fn parse_args(args: &[String], options: &[GameOption]) -> Result<Options, St
         step.check().map_err(|e| format!("--{e}"))?;
         parsed.script.steps.insert(0, step);
     }
-    check(&parsed.script)?;
+    // Its files to drop are the project's, checked as it runs (`check_at`).
+    check_steps(&parsed.script)?;
     Ok(parsed)
 }
 
@@ -498,7 +565,8 @@ impl Shot {
     }
 }
 
-/// Runs the command: the game plays the script and paints the frame, as
+/// Runs the command: the game plays the script, each file it drops from
+/// the project's folder `root` ([`check_at`]), and paints the frame, as
 /// the display of `target` (the profile of [`Options::target`]) shows it,
 /// which is written under `root` (if `out` is relative); returns what to
 /// print.
@@ -508,7 +576,8 @@ pub fn run(
     game: &dyn GameTools,
     target: Option<&TargetProfile>,
 ) -> Result<String, String> {
-    let (game_options, script, scale) = (&options.game, &options.script, options.scale);
+    let script = &check_at(&options.script, root)?;
+    let (game_options, scale) = (&options.game, options.scale);
     let one_bit = one_bit(target);
     let painted = |script: &Script| paint(game, options, script, one_bit);
     let Some((capture, output)) = options.capture else {

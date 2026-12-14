@@ -11,7 +11,7 @@ cee06c333bba1e49 .github/workflows/engine-changes.yml
 00d2473abc6e6b9e .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-356d26992f070307 AGENTS.md
+e2b0925253e769f4 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
 c73cd6e53b0e6812 README.md
@@ -53,7 +53,7 @@ cee06c333bba1e49 .github/workflows/engine-changes.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
-356d26992f070307 AGENTS.md
+e2b0925253e769f4 AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 05ebe663f8e29b66 Cargo.toml
 c73cd6e53b0e6812 README.md
@@ -76,7 +76,7 @@ b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
 5f42b9ec9f9b69a6 crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
-3ec7c609f190f436 crates/game/src/stages/top_down_grid/tools.rs
+c3ac9e0efe30f19d crates/game/src/stages/top_down_grid/tools.rs
 df0f80e15e89256a crates/game/src/stages/top_down_grid.rs
 fa79fef809ca4800 crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
@@ -105,7 +105,7 @@ cee06c333bba1e49 .github/workflows/engine-changes.yml
 00d2473abc6e6b9e .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 49ee40e211c25cec .gitignore
-323b90600f236f69 AGENTS.md
+b7b7705e5510c48a AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
 ef12aa049b5398f1 README.md

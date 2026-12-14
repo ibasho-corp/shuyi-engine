@@ -7,8 +7,10 @@
 //!   it shows, each `try_it` and `shot` by its pictures as images,
 //!   `engine_terms` by appendix A's table, and its links made absolute;
 //! - `llms.txt`: `site/llms-header.md`, the version and the commit, then the
-//!   links, a list per Learn section, the contract, the API docs, the
-//!   released versions' copies and the optional reading;
+//!   links, a list per Learn section, the contract, the API docs (the
+//!   crates of `site/data/api.toml`, the list `cargo xtask api-text` writes
+//!   from, which this command holds to the packages under `crates/`, ticket
+//!   3955), the released versions' copies and the optional reading;
 //! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`],
 //!   warning within [`FULL_MARGIN_BYTES`] of it; a section with
 //!   `extra.lookup` (the problem codes) is its own page and a list of its
@@ -175,6 +177,7 @@ pub fn run(root: &Path, options: &Options, env: &Env) -> Outcome {
             return out;
         }
     };
+    out.errors.extend(check_membership(root));
     let (pages, errors) = read_pages(root);
     out.errors.extend(errors);
     let sections = sections(&pages);
@@ -399,13 +402,27 @@ fn write_site(root: &Path, public: &Path, written: &Written, out: &mut Outcome) 
         .filter(|dir| !public.join(dir).is_dir())
         .collect();
     for dir in &unbuilt {
+        let held = if *dir == "api/" {
+            ", only held to site/data/api.toml's crates"
+        } else {
+            ""
+        };
         out.notes.push(format!(
-            "llms.txt: the links into {dir} weren't checked, since {} has no {dir} (pages.yml writes it)",
+            "llms.txt: the links into {dir} weren't checked{held}, since {} has no {dir} (pages.yml writes it)",
             public.display()
         ));
     }
-    out.errors
-        .extend(check_links(&llms, facts, root, public, &unbuilt));
+    let libs: Vec<&str> = crates.iter().map(|krate| krate.lib.as_str()).collect();
+    out.errors.extend(check_links(
+        &llms,
+        facts,
+        root,
+        public,
+        &Unbuilt {
+            dirs: &unbuilt,
+            api_libs: &libs,
+        },
+    ));
 }
 
 /// What `llms.txt` and `llms-full.txt` say they document.
@@ -1496,52 +1513,43 @@ struct Crate {
     description: String,
 }
 
-/// Every `shuyi` and `shuyi-*` package in `crates/*/Cargo.toml`, by
-/// rustdoc's folder name.
+/// The crates of `site/data/api.toml`, the one list of the crates whose API
+/// the site documents (ticket 3955), sorted by rustdoc's folder name: each
+/// with the `description` of the package under `crates/` its row names
+/// ([`api_text::row_package`]).
 fn api_crates(root: &Path) -> Result<Vec<Crate>, Vec<String>> {
-    let entries = fs::read_dir(root.join("crates")).map_err(|e| vec![format!("crates/: {e}")])?;
+    let rows = api_text::site_rows(root).map_err(|e| vec![e])?;
+    let packages = api_text::engine_packages(root)?;
     let mut crates = Vec::new();
     let mut errors = Vec::new();
-    for entry in entries.flatten() {
-        let manifest = entry.path().join("Cargo.toml");
-        if !manifest.is_file() {
-            continue;
+    for row in &rows {
+        match api_text::row_package(row, &packages) {
+            Ok(package) => crates.push(Crate {
+                lib: row.name.clone(),
+                description: package.description.clone(),
+            }),
+            Err(e) => errors.push(e),
         }
-        let shown = format!("crates/{}/Cargo.toml", entry.file_name().to_string_lossy());
-        let table = match read_toml(&manifest, &shown) {
-            Ok(table) => table,
-            Err(e) => {
-                errors.push(e);
-                continue;
-            }
-        };
-        let package = table.get("package");
-        let Some(name) = package
-            .and_then(|p| p.get("name"))
-            .and_then(toml::Value::as_str)
-        else {
-            continue;
-        };
-        if name != "shuyi" && !name.starts_with("shuyi-") {
-            continue;
-        }
-        let lib = table
-            .get("lib")
-            .and_then(|lib| lib.get("name"))
-            .and_then(toml::Value::as_str)
-            .map_or_else(|| name.replace('-', "_"), str::to_owned);
-        let description = package
-            .and_then(|p| p.get("description"))
-            .and_then(toml::Value::as_str)
-            .unwrap_or_default()
-            .to_owned();
-        crates.push(Crate { lib, description });
     }
     crates.sort_by(|a, b| a.lib.cmp(&b.lib));
     if errors.is_empty() {
         Ok(crates)
     } else {
         Err(errors)
+    }
+}
+
+/// What [`api_text::check_rows`] finds between `site/data/api.toml` and the
+/// packages under `crates/` at `root`: the membership check, held here, in a
+/// command CI's `site` job runs on every PR (ticket 3955).
+fn check_membership(root: &Path) -> Vec<String> {
+    let rows = match api_text::site_rows(root) {
+        Ok(rows) => rows,
+        Err(e) => return vec![e],
+    };
+    match api_text::engine_packages(root) {
+        Ok(packages) => api_text::check_rows(&rows, &packages),
+        Err(errors) => errors,
     }
 }
 
@@ -1746,15 +1754,36 @@ fn llms_txt(listing: &Listing) -> String {
     out
 }
 
+/// The folders of the site `pages.yml` alone writes, which a build in CI's
+/// `site` job has not: `llms.txt`'s links into them aren't checked against
+/// `public`. A link into `api/` is still held to the crates of
+/// `site/data/api.toml` (ticket 3955).
+struct Unbuilt<'a> {
+    /// The folders, each with its `/` (`api/`, `changes/`).
+    dirs: &'a [&'a str],
+    /// The rustdoc names of `api.toml`'s crates.
+    api_libs: &'a [&'a str],
+}
+
+/// The rustdoc name an API link's `path` (`api/<lib>/index.html` or
+/// `api/<lib>.txt`) names, if it is one of those.
+fn api_link_lib(path: &str) -> Option<&str> {
+    let rest = path.strip_prefix("api/")?;
+    rest.strip_suffix("/index.html")
+        .or_else(|| rest.strip_suffix(".txt"))
+        .filter(|lib| !lib.is_empty() && !lib.contains('/'))
+}
+
 /// Every link of `llms` that names no file: one to the site, in `public`
-/// (but one into a folder of `unbuilt`), and one to the repository
-/// at the commit, in the checkout at `root`.
+/// (but one into a folder of `unbuilt`, and there an API link to a crate
+/// of no row of `api.toml`), and one to the repository at the commit, in
+/// the checkout at `root`.
 fn check_links(
     llms: &str,
     facts: &Facts,
     root: &Path,
     public: &Path,
-    unbuilt: &[&str],
+    unbuilt: &Unbuilt,
 ) -> Vec<String> {
     let at_commit = [
         raw_url(facts),
@@ -1773,8 +1802,16 @@ fn check_links(
             if path.is_empty() || path.ends_with('/') {
                 path.push_str("index.html");
             }
-            let unchecked = unbuilt.iter().any(|dir| path.starts_with(dir));
-            if !unchecked && !public.join(&path).is_file() {
+            let unchecked = unbuilt.dirs.iter().any(|dir| path.starts_with(dir));
+            if unchecked && unbuilt.dirs.contains(&"api/") && path.starts_with("api/") {
+                // Its shape, as pages.yml will write it: a crate of the list.
+                if !api_link_lib(&path).is_some_and(|lib| unbuilt.api_libs.contains(&lib)) {
+                    errors.push(format!(
+                        "llms.txt:{line}: {dest_url} names no crate of site/data/api.toml \
+                         (api/<crate>/index.html or api/<crate>.txt, which pages.yml writes)"
+                    ));
+                }
+            } else if !unchecked && !public.join(&path).is_file() {
                 errors.push(format!(
                     "llms.txt:{line}: {dest_url} names no file in {}",
                     public.display()

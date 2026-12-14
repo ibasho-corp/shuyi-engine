@@ -2117,7 +2117,9 @@ jobs:
   # give outputs that never name each other's, and no page loads anything
   # from another host. Then the docs for agents over a build (ticket 2808):
   # no shortcode left unexpanded, every llms.txt link resolving but the API
-  # docs' (pages.yml builds those), and llms-full.txt under its budget.
+  # docs' (pages.yml builds those), each API link naming a crate of
+  # site/data/api.toml, every published engine crate with its row there
+  # (ticket 3955), and llms-full.txt under its budget.
   # The feature cards' statuses come from their tickets (ticket 2815), the
   # playground's files from Hello, Grid's (ticket 2814), the Examples
   # cards' previews from each example's preview.png (ticket 2811), and the

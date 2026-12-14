@@ -13,7 +13,7 @@ use shuyi_core::Pos;
 
 use super::{GridMap, MapFeature, MapText, SEPARATOR, parse};
 use crate::error::ContentError;
-use crate::ron_text::{self, EditError};
+use crate::ron_text::{self, EditError, is_line_space, is_ron_space};
 
 /// The name a source's problems are reported under: `write_back` is given
 /// no file.
@@ -250,10 +250,11 @@ impl<'a, K: DeserializeOwned + PartialEq + Serialize> Entries<'a, K> {
 fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     let line_start = text[..span.start].rfind('\n').map_or(0, |i| i + 1);
     let indent = &text[line_start..span.start];
-    // White space as `ron_text::remove_entry` reads it (`trim_start`), so
-    // every line it would take with its comment has the comment kept.
+    // White space as `ron_text::remove_entry` reads it, `ron`'s own
+    // (`ron_text::is_ron_space`), so every line it would take with its
+    // comment has the comment kept.
     let after_value = &text[span.end..];
-    let to_comma = after_value.len() - after_value.trim_start().len();
+    let to_comma = after_value.len() - after_value.trim_start_matches(is_ron_space).len();
     let tail = if after_value[to_comma..].starts_with(',') {
         span.end + to_comma + 1
     } else if comma_after_comments(&after_value[to_comma..]) {
@@ -266,8 +267,8 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     let line_end = text[tail..].find('\n').map_or(text.len(), |i| tail + i);
     let after = &text[tail..line_end];
     let after = after.strip_suffix('\r').unwrap_or(after);
-    let rest = after.trim_start();
-    if !indent.trim_start().is_empty() || !rest.starts_with("//") {
+    let rest = after.trim_start_matches(is_ron_space);
+    if !indent.chars().all(is_line_space) || !rest.starts_with("//") {
         return text.to_owned();
     }
     let comment_at = tail + (after.len() - rest.len());
@@ -281,7 +282,7 @@ fn keep_trailing_comment(text: &str, span: Range<usize>) -> String {
     out.push_str(indent);
     out.push_str(rest);
     out.push_str(eol);
-    out.push_str(text[line_start..comment_at].trim_end());
+    out.push_str(text[line_start..comment_at].trim_end_matches(is_ron_space));
     out.push_str(&text[comment_at + rest.len()..]);
     out
 }
@@ -295,7 +296,7 @@ pub(super) fn comma_after_comments(text: &str) -> bool {
         } else {
             block_comment(rest)
         };
-        rest = rest[len..].trim_start();
+        rest = rest[len..].trim_start_matches(is_ron_space);
     }
     rest.len() < text.len() && rest.starts_with(',')
 }

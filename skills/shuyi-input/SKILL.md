@@ -1,6 +1,6 @@
 ---
 name: shuyi-input
-description: Input on Shuyi Engine — a game's code reacts to actions, never keys, and every key and button is the player's to rebind. Covers the keymap file, actions of the game's own, help text that names the player's keys, controllers, targets without a keyboard, and the checks that catch a hard-coded key. Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Not for building a screen itself (shuyi-screen) or for the rest of the checks before a commit (shuyi-gates).
+description: Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Covers actions never keys, the keymap, help text, controllers, targets without a keyboard. Not for building a screen (shuyi-screen) or the other pre-commit checks (shuyi-gates).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"

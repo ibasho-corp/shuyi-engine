@@ -359,3 +359,138 @@ fn the_cli_reads_a_clip_and_a_comparison() {
     );
     assert!(parse_args(&args("--stride 0"), &[]).is_err());
 }
+
+/// The project's folder `name` with the file `levels/one.txt`.
+fn with_level(name: &str) -> PathBuf {
+    let root = scratch(name);
+    fs::create_dir_all(root.join("levels")).unwrap();
+    fs::write(root.join("levels/one.txt"), "a level").unwrap();
+    root
+}
+
+/// A frame of waiting, then `levels/one.txt` dropped.
+fn dropping() -> Script {
+    Script::new(vec![
+        crate::frame_png::Step::Wait(1.0 / 60.0),
+        crate::frame_png::Step::Drop("levels/one.txt".to_owned()),
+    ])
+}
+
+/// That `answer` failed with `SH0001` at the drop, step 2, after the frame
+/// before it played: no panic, the step named, the frame in its limits.
+fn stopped_at_the_drop<T: std::fmt::Debug>(answer: &Answer<T>) {
+    assert!(!answer.ok, "{answer:?}");
+    assert_eq!(answer.code.as_deref(), Some(codes::WRONG_ARGUMENTS.0));
+    let error = answer.error.as_deref().unwrap_or_default();
+    assert!(error.starts_with("step 2: drop: "), "{error}");
+    assert!(error.contains("one.txt"), "{error}");
+    assert_eq!(answer.limits, [run::stopped_on(1)], "{answer:?}");
+}
+
+#[test]
+fn a_dropped_file_that_cant_be_read_is_each_operations_answer_not_a_panic() {
+    let root = with_level("unreadable");
+    let Some(_held) = crate::contract::fake::unreadable(&root.join("levels/one.txt")) else {
+        // Only a superuser on Unix reads it anyway.
+        #[cfg(not(unix))]
+        panic!("the file couldn't be held unreadable");
+        #[cfg(unix)]
+        return;
+    };
+    let run_input = run::RunInput {
+        script: dropping(),
+        ..run::RunInput::default()
+    };
+    stopped_at_the_drop(&run::run_at(&tools(), &root, &run_input));
+    stopped_at_the_drop(&run::scene_at(&tools(), &root, &run_input));
+    let clip_input = ClipInput {
+        script: dropping(),
+        ..twenty()
+    };
+    stopped_at_the_drop(&clip(&tools(), &root, &clip_input));
+    assert!(!root.join("clip.gif").exists());
+    let mut compared = step("1", "2");
+    compared.clip.script = dropping();
+    fs::write(root.join("speed.ron"), "(step: 1)").unwrap();
+    stopped_at_the_drop(&compare(&tools(), &root, &compared));
+
+    // MCP's `step`: the session stands on the frame it stopped on.
+    let project = crate::project::Project {
+        root: root.clone(),
+        config: crate::project::Config::default(),
+    };
+    let game = tools();
+    let mut host = crate::mcp::host::Host::new(&game, project);
+    let mut ask = |op, input| {
+        let request = crate::mcp::host::Request { op, input };
+        host.call(&request).answer.unwrap()
+    };
+    assert_eq!(ask(Op::Start, serde_json::json!({}))["ok"], true);
+    let script = serde_json::json!({ "script": dropping() });
+    let stepped = ask(Op::Step, script);
+    assert_eq!(stepped["code"], codes::WRONG_ARGUMENTS.0, "{stepped}");
+    assert!(
+        stepped["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("step 2: drop: ")
+    );
+    assert_eq!(stepped["limits"][0], run::stopped_on(1));
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_dropped_file_is_the_projects_wherever_the_tools_run() {
+    let root = with_level("rooted");
+    // The tests run in the crate's folder, which has no `levels/one.txt`.
+    assert!(!std::path::Path::new("levels/one.txt").exists());
+    let input = run::RunInput {
+        script: dropping(),
+        ..run::RunInput::default()
+    };
+    let answer = run::run_at(&tools(), &root, &input);
+    assert!(answer.ok, "{answer:?}");
+    assert_eq!(answer.result.unwrap().frames, 2);
+    // The file it names must be the project's.
+    let input = run::RunInput {
+        script: Script::new(vec![crate::frame_png::Step::Drop("no/such.txt".to_owned())]),
+        ..run::RunInput::default()
+    };
+    let answer = run::run_at(&tools(), &root, &input);
+    assert_eq!(answer.code.as_deref(), Some(codes::WRONG_ARGUMENTS.0));
+    assert!(
+        answer
+            .error
+            .unwrap()
+            .contains("is no file in the game's folder")
+    );
+    let _ = fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_cli_leaves_a_dropped_file_to_the_projects_folder() {
+    // From a folder below the project's, `levels/one.txt` isn't there: the
+    // parsers read the step, and the operation looks for the file in the
+    // project's folder.
+    let args = |text: &str| -> Vec<String> { text.split(' ').map(str::to_owned).collect() };
+    let clip = parse_args(&args("--drop levels/one.txt"), &[]).unwrap();
+    assert_eq!(clip.script, dropping_only());
+    let compared = parse_compare_args(
+        &args("--file s.ron --field step --a 1 --b 2 --drop levels/one.txt"),
+        &[],
+    )
+    .unwrap();
+    assert_eq!(compared.clip.script, dropping_only());
+    let run = run::RunInput {
+        script: dropping_only(),
+        ..run::RunInput::default()
+    };
+    assert_eq!(run.check(), Ok(()));
+}
+
+/// `levels/one.txt` dropped, alone.
+fn dropping_only() -> Script {
+    Script::new(vec![crate::frame_png::Step::Drop(
+        "levels/one.txt".to_owned(),
+    )])
+}

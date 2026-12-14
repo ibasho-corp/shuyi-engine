@@ -423,13 +423,12 @@ pub(super) fn map_slot(items: &[Item], segment: &str) -> Option<usize> {
     };
     // A whole bare raw identifier, spaces around it too (`/ r#k`); a
     // raw-named struct key (`r#Wall(1)`) is matched as a key.
-    let raw_name = segment
-        .trim()
+    let raw_name = super::trim_ron_space(segment)
         .strip_prefix("r#")
         .is_some_and(|rest| !rest.is_empty() && rest.bytes().all(super::is_raw_identifier_byte));
     if raw_name {
         by_quotes().or_else(|| exact.starts_with("r#").then(by_key).flatten())
-    } else if segment.trim().starts_with("r#") {
+    } else if super::trim_ron_space(segment).starts_with("r#") {
         // A raw-named key (`r#Wall(1)`): the string key it named before
         // first.
         by_quotes().or_else(by_key)

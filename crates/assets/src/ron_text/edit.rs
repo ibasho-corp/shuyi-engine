@@ -5,8 +5,8 @@ use core::ops::Range;
 
 use super::pointer::{Kind, Miss, Pointer, seq_index};
 use super::{
-    Container, Delim, EditError, Node, add_last, indent_at, key_text, line_ending, one_value,
-    parse, splice,
+    Container, Delim, EditError, Node, add_last, indent_at, is_line_space, is_ron_space, key_text,
+    line_ending, one_value, parse, splice, trim_ron_space,
 };
 use crate::prelude::*;
 
@@ -222,11 +222,11 @@ fn replayed(text: &str, edits: &[Edit]) -> Result<String, EditError> {
 fn apply_one(text: &str, edit: &Edit) -> Result<(String, Vec<Edit>), EditError> {
     match edit {
         Edit::Replace { path, value } => {
-            let (text, inverse) = replace(text, path, value.trim())?;
+            let (text, inverse) = replace(text, path, trim_ron_space(value))?;
             Ok((text, vec![inverse]))
         }
         Edit::Add { path, value } => {
-            let (text, inverse) = add(text, path, value.trim())?;
+            let (text, inverse) = add(text, path, trim_ron_space(value))?;
             Ok((text, vec![inverse.into_edit()]))
         }
         Edit::Remove { path } => {
@@ -588,11 +588,10 @@ fn line_start(text: &str, at: usize) -> usize {
     text[..at].rfind('\n').map_or(0, |i| i + 1)
 }
 
-/// Whether only spaces and tabs are before `at` on its line.
+/// Whether only white space ([`is_line_space`]) is before `at` on its
+/// line.
 fn starts_its_line(text: &str, at: usize) -> bool {
-    text[line_start(text, at)..at]
-        .bytes()
-        .all(|b| b == b' ' || b == b'\t')
+    text[line_start(text, at)..at].chars().all(is_line_space)
 }
 
 /// What a [`remove`] gave.
@@ -732,7 +731,7 @@ fn removal(text: &str, container: &Container, index: usize) -> [Range<usize>; 2]
     let (start, end) = (item.span().start, item.span().end);
     let comma = item.comma;
     if let Some(comma) = comma
-        && !text[end..comma].trim().is_empty()
+        && !text[end..comma].chars().all(is_ron_space)
     {
         return [start..end, comma..comma + 1];
     }
@@ -741,24 +740,18 @@ fn removal(text: &str, container: &Container, index: usize) -> [Range<usize>; 2]
     if let Some(line_end) = line_end
         && starts_its_line(text, start)
     {
-        let rest = text[tail..line_end].trim_start();
+        let rest = text[tail..line_end].trim_start_matches(is_ron_space);
         if rest.is_empty() || rest.starts_with("//") {
             return [0..0, line_start(text, start)..line_end];
         }
     }
-    let spaces = text[..start]
-        .bytes()
-        .rev()
-        .take_while(|b| *b == b' ' || *b == b'\t')
-        .count();
+    let spaces = text[..start].len() - text[..start].trim_end_matches(is_line_space).len();
     if let Some(comma) = comma {
         if index + 1 == items.len() && index > 0 {
             return [0..0, (start - spaces).max(item.lead())..comma + 1];
         }
-        let after = text[comma + 1..]
-            .bytes()
-            .take_while(|b| *b == b' ' || *b == b'\t')
-            .count();
+        let after =
+            text[comma + 1..].len() - text[comma + 1..].trim_start_matches(is_line_space).len();
         return [0..0, start..comma + 1 + after];
     }
     match index.checked_sub(1).and_then(|i| items[i].comma) {
