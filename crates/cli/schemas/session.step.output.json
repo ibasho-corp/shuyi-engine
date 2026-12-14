@@ -892,6 +892,15 @@
           "description": "The top screen's name; empty once every screen has closed.",
           "type": "string"
         },
+        "unframed": {
+          "description": "The session's changes that no frame counts since its run started:\nit rises by one at each `step` that played a `debug` step or\nstopped part way. `expect` it with `run` and `frames`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "until": {
           "description": "With `until`, whether it matched and at which frame; left out\notherwise.",
           "anyOf": [

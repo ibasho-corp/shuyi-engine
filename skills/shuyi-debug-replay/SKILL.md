@@ -175,8 +175,8 @@ clock, the store.
    `frame_png` go on from the frame it stopped on, and `reset` plays it again.
    Step on with `answer: "new"` (only what changed since the last answer:
    the new events and log lines, the scene only when it changed) and `expect`
-   (the last answer's `run` and `frames`), so a step planned before a
-   `reset` plays nothing (`SH0009`).
+   (the last answer's `run`, `frames` and `unframed`), so a step planned
+   before a `reset`, or a `debug` step, plays nothing (`SH0009`).
 4. Fix the bug, then keep the file as a golden session, a test that plays it
    (`shuyi::prelude::test::assert_session`) in a test with `golden` in its name.
    `SHUYI_BLESS=1 cargo test golden` writes it again when a change is meant.

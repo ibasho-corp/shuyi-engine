@@ -75,8 +75,9 @@ step that can't play only as it comes (a dropped file that can't be
 read, an action that a layout a step before it switched to binds to
 nothing) is answered `SH0001` too, naming the step (`step 2: drop:
 levels/one.txt: …`), with the frame it stopped on in `limits`: the steps
-before it played, and over MCP the session's game stands there (`verify`
-fails that scenario with both instead); one
+before it played, and over MCP the session's game stands there, its
+`step` answering what they played ([the session's `expect`](#the-mcp-server);
+`verify` fails that scenario with both instead); one
 wait is at most 33.3 seconds headless (the Harness's 2000 frames) and
 half an hour over the live link. The game's own start options (`frame-png --help` lists them, such
 as Hello, Grid's `--stage` and `--seed`) go to `run`, `scene`,
@@ -2121,15 +2122,28 @@ answer after one carries everything.
 Over the link, `answer: "new"` changes only the log: the link carries
 no scene or events.
 
-**`expect: { run, frame }`** (either, or both) on `step` and
-`frame_png` is refused with `SH0009` when the session's `run` or frames
-differ, naming both, and nothing plays: a plan made from one answer
-never plays on a game that a `reset`, a second `start` or another call
-moved. The server checks `run`, the game's tool program the frame. The
-server the client talks to counts the runs, of a session that another
-workspace's server runs too, and sends that server the call without
-`expect.run`. Over the link only `run` is checked: the build runs on in
-its window, its frame moving between any two calls.
+**`expect: { run, frame, unframed }`** (any of them) on `step` and
+`frame_png` is refused with `SH0009` when the session's `run`, frames or
+`unframed` differ, naming them, and nothing plays: a plan made from one
+answer never plays on a game that a `reset`, a second `start` or another
+call moved. Every session answer says `unframed`: the changes to the
+game no frame counts since the run started. It rises by one at each
+`step` whose script played a `debug` step (channels turned on and the
+frame drawn again, with no frame passing, ADR-0085), or stopped at a
+step that can't play (ticket 3794). Such a stopped `step` answers
+`SH0001` with what the steps before it played as its `result` (the
+frames, `unframed`, the scene and the news, as any `step` answers them,
+no idle frame or `until` run), and the limit naming the frame it stopped
+on: a client goes on from it with no `scene` first. The server checks
+`run`, the game's tool program the frame and `unframed`; a refusal names
+the frames and `unframed` of the last answer, a stopped `step`'s too.
+The server the client talks to counts the runs, of a session that
+another workspace's server runs too, and sends that server the call
+without `expect.run`. It reads `expect.run` on its own, so an `expect`
+with a field it doesn't know still has its run checked, and refuses one
+it can't read (`SH0001`). Over the link only `run` is checked: the build
+runs on in its window, its frame moving between any two calls, and its
+answers carry no `unframed`.
 
 **A session over the link.** `start` with `link` (`{ "address":
 "127.0.0.1:7357", "token": "…" }`, from the build's log line) attaches

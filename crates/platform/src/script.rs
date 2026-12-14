@@ -110,6 +110,25 @@ fn is_channel_id(id: &str) -> bool {
 }
 
 impl Step {
+    /// Whether it changes the game with no frame passing: a debug step,
+    /// which turns channels on and draws the frame again (ADR-0085). Every
+    /// other step plays its input in frames, or plays nothing (an empty
+    /// `keys`, a wait of 0 seconds). A tool that tells where a game is by
+    /// its frames counts these steps too (MCP's `expect`): a new step that
+    /// passes no frame says so here.
+    #[must_use]
+    pub fn changes_with_no_frame(&self) -> bool {
+        match self {
+            Step::Debug(_) => true,
+            Step::Keys(_)
+            | Step::Pad(_)
+            | Step::Act(_)
+            | Step::Wait(_)
+            | Step::Crank(_)
+            | Step::Drop(_) => false,
+        }
+    }
+
     /// Whether it can be played: names `Chord::parse` and `Button::parse`
     /// know, an action named, a wait that is a number of seconds, 0 or
     /// more, and a crank's number of degrees. An action's name is looked

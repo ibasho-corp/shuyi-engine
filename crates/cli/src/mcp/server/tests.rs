@@ -1863,3 +1863,69 @@ fn a_server_cut_to_groups_lists_only_their_tools_and_refuses_the_others() {
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
 }
+
+#[test]
+fn a_refusal_after_a_step_that_stopped_names_the_frame_it_stopped_on() {
+    let dir = scratch("stopped", GAME);
+    // A file there, so the drop passes the check before anything plays.
+    fs::create_dir_all(dir.join("levels")).unwrap();
+    fs::write(dir.join("levels/one.txt"), "#").unwrap();
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    session.fails = Some((2, "drop: levels/one.txt: permission denied"));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    called(&mut server, "start", &json!({}));
+    let steps = json!([{ "keys": "Tab Tab" }, { "drop": "levels/one.txt" }]);
+    let stopped = called(
+        &mut server,
+        "step",
+        &json!({ "script": { "steps": steps } }),
+    );
+    let answer = &stopped["structuredContent"];
+    assert_eq!(stopped["isError"], true, "{stopped}");
+    assert_eq!(answer["code"], "SH0001", "{answer}");
+    assert_eq!(answer["result"]["run"], 1, "{answer}");
+    // The server's own refusal (a wrong run) names where it stopped.
+    let stale = called(
+        &mut server,
+        "step",
+        &json!({ "frames": 1, "expect": { "run": 7 } }),
+    );
+    let error = stale["structuredContent"]["error"]
+        .as_str()
+        .unwrap_or_default();
+    assert!(
+        error.contains("run 1 (expected 7) and frame 4 and unframed 1"),
+        "{error}"
+    );
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn an_expect_with_a_field_this_server_doesnt_know_still_has_its_run_checked() {
+    let dir = scratch("unknown-expect", GAME);
+    let game = Fake::default();
+    let mut server = Server::new(dir.clone(), Box::new(InProcess::new(&game)));
+    called(&mut server, "start", &json!({}));
+    called(&mut server, "reset", &json!({}));
+    // A later client's field beside a stale run: refused here, by its run.
+    let later = json!({ "frames": 1, "expect": { "run": 1, "frame": 0, "later": 0 } });
+    let stale = called(&mut server, "step", &later);
+    let answer = &stale["structuredContent"];
+    assert_eq!(answer["code"], "SH0009", "{answer}");
+    assert!(
+        answer["error"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("run 2 (expected 1)"),
+        "{answer}"
+    );
+    // A run it can't read is refused, never dropped unchecked.
+    let unread = json!({ "frames": 1, "expect": { "run": "two" } });
+    let refused = called(&mut server, "step", &unread);
+    assert_eq!(refused["structuredContent"]["code"], "SH0001", "{refused}");
+    fs::remove_dir_all(&dir).unwrap();
+}

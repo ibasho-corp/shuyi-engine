@@ -120,12 +120,17 @@ pub enum Answering {
 // An input: built with `default()` and its fields assigned, it may grow
 // (ADR-0039).
 #[non_exhaustive]
+#[schemars(description = "Refused, nothing played, if the session moved since that answer.")]
+// Its words are short: two tools take it, and the tool list's
+// budget counts each (`TOOLS_LIST_BUDGET`). A `start` or a `reset` moves
+// `run` on; a `debug` step, or a step that stopped part way, `unframed`.
 pub struct Expect {
-    /// The session's `run`, as an answer gave it: a `start` or a `reset`
-    /// since moved it on.
+    /// The last answer's `run`.
     pub run: Option<u32>,
-    /// The frames run, as an answer gave them.
+    /// The last answer's `frames`.
     pub frame: Option<u32>,
+    /// The last answer's `unframed`.
+    pub unframed: Option<u32>,
 }
 
 /// What the session's `scene` answers beyond the scene: one value of its
@@ -256,6 +261,11 @@ pub struct StartOutput {
     /// The session's run: it rises by one at each `start` and `reset`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<u32>,
+    /// The session's changes that no frame counts since its run started:
+    /// it rises by one at each `step` that played a `debug` step or
+    /// stopped part way. `expect` it with `run` and `frames`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unframed: Option<u32>,
     /// The warnings and errors in the log since the last answer that
     /// carried it: the limits name the first.
     #[serde(default)]
@@ -287,7 +297,7 @@ pub struct StepInput {
     /// `new`: only what is new since the last answer (`StepOutput`); `all`
     /// (the default): everything since the start, as `run` answers.
     pub answer: Answering,
-    /// Play only if the session is still on this run and frame.
+    /// Play only if the session hasn't moved.
     pub expect: Option<Expect>,
     /// After the script, frames run until the scene's value at `path`
     /// equals `equals`, at most `max_frames`; then `frames` idle frames.
@@ -352,6 +362,11 @@ pub struct StepOutput {
     /// The session's run: it rises by one at each `start` and `reset`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<u32>,
+    /// The session's changes that no frame counts since its run started:
+    /// it rises by one at each `step` that played a `debug` step or
+    /// stopped part way. `expect` it with `run` and `frames`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unframed: Option<u32>,
     /// The top screen's name; empty once every screen has closed.
     pub top_screen: String,
     /// The open screens, bottom first.
@@ -428,6 +443,7 @@ impl From<RunOutput> for StepOutput {
         Self {
             frames: output.frames,
             run: None,
+            unframed: None,
             top_screen: output.top_screen,
             screens: output.screens,
             quit: output.quit,
@@ -465,6 +481,11 @@ pub struct SessionSceneOutput {
     /// The session's run: it rises by one at each `start` and `reset`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<u32>,
+    /// The session's changes that no frame counts since its run started:
+    /// it rises by one at each `step` that played a `debug` step or
+    /// stopped part way. `expect` it with `run` and `frames`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unframed: Option<u32>,
     /// The top screen's name.
     pub top_screen: String,
     /// The scene, null if no stage is open, or with `path` or `shape`,
@@ -514,6 +535,7 @@ impl From<SceneOutput> for SessionSceneOutput {
         Self {
             frames: output.frames,
             run: None,
+            unframed: None,
             top_screen: output.top_screen,
             scene: ShownScene::of(output.scene),
             scene_unchanged: false,
@@ -598,7 +620,7 @@ pub struct FramePngInput {
     /// The sheet's cells in a row, 1 to `count`; as square as it can be
     /// if none.
     pub columns: Option<u32>,
-    /// Paint only if the session is still on this run and frame.
+    /// Paint only if the session hasn't moved.
     pub expect: Option<Expect>,
 }
 
@@ -613,6 +635,11 @@ pub struct FramePngOutput {
     /// The session's run: it rises by one at each `start` and `reset`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<u32>,
+    /// The session's changes that no frame counts since its run started:
+    /// it rises by one at each `step` that played a `debug` step or
+    /// stopped part way. `expect` it with `run` and `frames`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unframed: Option<u32>,
     /// The top screen's name.
     pub top_screen: String,
     /// The picture's width in pixels.
@@ -654,6 +681,11 @@ pub struct EventsOutput {
     /// The session's run: it rises by one at each `start` and `reset`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<u32>,
+    /// The session's changes that no frame counts since its run started:
+    /// it rises by one at each `step` that played a `debug` step or
+    /// stopped part way. `expect` it with `run` and `frames`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unframed: Option<u32>,
     /// What happened since the start, in frame order, then the game's own
     /// events; with `answer: "new"`, those since the last answer that
     /// carried them.
@@ -750,6 +782,11 @@ pub struct PerfOutput {
     /// The session's run: it rises by one at each `start` and `reset`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<u32>,
+    /// The session's changes that no frame counts since its run started:
+    /// it rises by one at each `step` that played a `debug` step or
+    /// stopped part way. `expect` it with `run` and `frames`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unframed: Option<u32>,
     /// The warnings and errors in the log since the last answer that
     /// carried it: the limits name the first.
     #[serde(default)]
