@@ -136,18 +136,13 @@ and `a_sound_removed_while_every_box_is_away_leaves_the_bank_later` (integration
 `the_jobs_that_empty_a_place_are_given_oldest_first_and_stop_at_a_refusal` (unit,
 the order), and the guard below.
 
-Guard: `every_job_that_empties_a_place_goes_through_what_keeps_it` reads
-`in_house.rs`, and fails on any `Job::Take(` or `Job::Unsound(` that is made
-anywhere but in a call to `Engine::empty`, so a `give` whose refusal is dropped or
-only said can't come back.
+Guard: `every_job_that_empties_a_place_goes_through_what_keeps_it` reads `in_house.rs`, and fails on any `Job::Take(` or `Job::Unsound(` made anywhere but in a call to `Engine::empty`, so a `give` whose refusal is dropped or only said can't come back.
 
-Behaviour: shuyi-app (`in-house-sound`): a sound removed while every hand-over box
-is away leaves the bank once a box comes back, and the warning "the sound queue is
-full: a sound removed stays in memory" is no longer logged. A track whose start
-finds no voice, with every box away, gives its stream slot back once a box comes
-back, where before the slot stayed taken for the rest of the run. The game's code
-has no match for the warning or for `remove_sound` (`gh search code`): its pin
-notes say it makes no sounds at run time.
+Behaviour: shuyi-app (`in-house-sound`): a sound removed while every hand-over box is away leaves the bank once a box comes back, where before it stayed in memory for the rest of the run.
+Behaviour: shuyi-app (`in-house-sound`): the warning "the sound queue is full: a sound removed stays in memory" is no longer logged.
+Behaviour: shuyi-app (`in-house-sound`): a track whose start finds no voice, with every hand-over box away, gives its stream slot back once a box comes back, where before the slot stayed taken for the rest of the run.
+
+The game's code has no match for the warning or for `remove_sound` (`gh search code`): its pin notes say it makes no sounds at run time.
 
 No break.
 
