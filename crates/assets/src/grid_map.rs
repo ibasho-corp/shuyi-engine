@@ -24,6 +24,11 @@
 //!
 //! The look is kept beside the tiles, for a skin to paint them by; the
 //! rules never need it. As a format (ADR-0007): [`MapText`].
+//!
+//! Two writers: [`print()`] writes a whole map, as a fresh file;
+//! [`MapText::write_back`] writes a changed map into the text it was read
+//! from, rewriting only what changed, so the file's comments, layout and
+//! tile characters stay.
 
 use crate::prelude::*;
 
@@ -644,6 +649,10 @@ pub fn line_number(i: usize) -> u32 {
 pub fn column_number(i: usize) -> u32 {
     u32::try_from(i + 1).unwrap_or(u32::MAX)
 }
+
+mod write;
+
+pub use write::WriteError;
 
 #[cfg(test)]
 mod tests;

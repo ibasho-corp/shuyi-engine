@@ -1389,6 +1389,42 @@ impl Encode for TxtImg {
 Decoding what `encode` writes gives an asset equal to the one encoded. A
 property test checks it on random assets the format can hold.
 
+#### Writing a hand-written file back
+
+`Encode` writes an asset whole, as a fresh file. A tool that changes a
+file an author wrote by hand (an autobalance's `--apply`, an agent that
+moves a sign) writes into the file's own text instead, so the author's
+comments and layout stay. For a `.map` file, `MapText::write_back(source,
+&map)` (ticket 2273) parses `source` with the format's own rules,
+compares it with `map`, and rewrites only what differs:
+
+- the header's `name` and `look`, each written whole when it changed,
+  and each `legend` and `features` entry added, changed or taken out, one
+  at a time, through `ron_text`'s `set_field`, `set_entry` and
+  `remove_entry` (below);
+- the tiles: a tile keeps its character while the new legend gives that
+  character the tile's terrain (even one that changed, and when two
+  characters stand for one terrain); any other is written as the
+  legend's first character for its terrain. A row keeps its line ending,
+  and the lines after the last row stay; a new row ends as the separator
+  line does. Two cases differ: when the old last row had no line end (the
+  file's end) and the height changes, the new last row has none either,
+  and the old one gets the separator's; and a row whose last tile is
+  `\r` ends with one more `\r`, as the reader takes one off.
+
+An entry is found by the value its key reads as (`(+1,8)` is `(1, 8)`),
+and the `//` comment after an entry taken out stays: on a line of its
+own where the entry had its line to itself, else where it was (after the
+entry before it on a shared line). Writing back the map `source` parses to gives `source` back, byte
+for byte, and the text written is read back before it is given: it
+reads as `map`, or `write_back` says why not. Every comment of the
+header is checked to be still there: an edit that would take one out
+with what it changes (a comment inside a changed value, or between a
+moved entry's key and value) writes nothing (`WriteError::CommentLost`). A tile whose terrain has no character in `map.legend` is a
+`grid_map::WriteError`: `write_back` never makes one up. `grid_map::print`
+stays the writer of a fresh map. The `.dlg` writer, `write_scene`, is
+ticket 3822's.
+
 ### 4. Registering it
 
 ```rust

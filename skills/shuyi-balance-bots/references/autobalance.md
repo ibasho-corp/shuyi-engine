@@ -13,7 +13,7 @@ Add to the imports of `bots.rs`:
 use std::ops::RangeInclusive;
 use std::path::PathBuf;
 
-use shuyi::prelude::grid::{GridMap, grid_map::print};
+use shuyi::prelude::grid::{GridMap, MapText};
 use shuyi::prelude::test::Knob;
 use shuyi_cli::{AutobalancePlan, Tunable};
 ```
@@ -68,8 +68,9 @@ impl Knob<GridMap<TerrainId, Feature>> for WandererStart {
 
 The plan: the playtest's entrants and checks, and a `Tunable` of the
 map with its knobs, a try on a changed map, and the writer `--apply`
-uses (`grid_map::print` writes a `.map` file back; it doesn't keep the
-file's comments).
+uses: `MapText::write_back` writes the changed map into the file's own
+text, rewriting only the features that moved, so the file's comments
+and layout stay.
 
 ```rust
 /// The autobalance of the stage of `map`, written to `file` (`--apply`):
@@ -97,8 +98,13 @@ pub fn tuning(map: GridMap<TerrainId, Feature>, file: PathBuf) -> Result<Autobal
                 tries.pop().ok_or_else(|| "no try".to_owned())
             }),
             Box::new(move |map| {
-                let text = print(map).ok_or("the map has a tile its legend can't write")?;
-                std::fs::write(&file, text).map_err(|e| format!("{}: {e}", file.display()))?;
+                let at = |e: &dyn std::fmt::Display| format!("{}: {e}", file.display());
+                let source = std::fs::read_to_string(&file).map_err(|e| at(&e))?;
+                let format = MapText::<TerrainId, Feature>::new(rules::FORMAT, |n| {
+                    rules::TERRAIN_NAMES.named(n)
+                });
+                let text = format.write_back(&source, map).map_err(|e| at(&e))?;
+                std::fs::write(&file, text).map_err(|e| at(&e))?;
                 Ok(vec!["crates/game/files/stage.map".to_owned()])
             }),
         )),
