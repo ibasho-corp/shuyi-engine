@@ -6,7 +6,7 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: blocked
-blocked_by: ["2273", "3773"]
+blocked_by: ["2273", "3773", "3822"]
 nick_input: none
 completed:
 ---
@@ -19,7 +19,8 @@ Split off 3773 at its *Either order with 2273* line: 3773 shipped
 `shuyi patch` (`crates/cli/src/contract/patch.rs`) for RON files, and
 2273 wasn't done, so a `.map` or `.dlg` file is refused there as not RON
 (`SH3004`). This ticket is that part, once 2273 has written
-`MapText::write_back` and `dialogue::write_scene` (and `remove_scene`).
+`MapText::write_back` and 3822 `dialogue::write_scene` (and
+`remove_scene`): 2273 split its `.dlg` half off as 3822.
 
 A `.map` file is a RON header, a `---` line and a grid; a `.dlg` file is
 scenes, `#` comments and continued lines. Neither is one RON text, so the
@@ -54,7 +55,7 @@ None.
 - In `patch`: for a file such a kind reads, the ops apply to the printed
   value through `ron_text::apply`, the edited RON is deserialized as the
   kind's value, written through 2273's `MapText::write_back` or
-  `dialogue::write_scene` (`remove_scene` for a scene that goes), and the
+  3822's `dialogue::write_scene` (`remove_scene` for a scene that goes), and the
   inverse ops are those `ron_text::apply` gave on the value. The written
   text is read by the format's reader before it replaces the file. The
   hash check, the temporary file and the answer stay 3773's.
@@ -63,14 +64,14 @@ None.
 
 **Out (do not do):**
 - Everything 3773 shipped: the operation, its hash, its format check.
-- The write-back itself: 2273.
+- The write-back itself: 2273 (the map's) and 3822 (the dialogue's).
 
 **Estimated size:** about 400 lines (code 200, tests 170, docs 30).
 
 ## Implementation steps
 
-1. Read 3773's `contract/patch.rs` and 2273's `MapText::write_back`,
-   `dialogue::write_scene` and `remove_scene`.
+1. Read 3773's `contract/patch.rs`, 2273's `MapText::write_back`, and
+   3822's `dialogue::write_scene` and `remove_scene`.
 2. Add the hook to `ImportKind` and the map and dialogue kinds.
 3. Route a file such a kind reads through it in `patch`.
 4. Docs: `docs/contract.md`'s `patch` section, the book's

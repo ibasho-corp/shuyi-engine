@@ -1,6 +1,6 @@
 ---
 id: "2273"
-title: Grid maps and dialogue files are written back without losing comments or layout
+title: Grid maps are written back without losing comments or layout
 type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 2273 — Grid maps and dialogue files are written back without losing comments or layout
+# 2273 — Grid maps are written back without losing comments or layout
 
 ## Context
 
@@ -83,10 +83,11 @@ None.
   it sat alone on them (the comment lines above it stay); a path with no
   map, or no such entry, is an `EditError`. Call them; step 2 is done.
   The contract's `patch` operation is 3773's (done); its path for `.map`
-  and `.dlg` files through this ticket's `write_back` and `write_scene` is
-  3783's.
+  and `.dlg` files through this ticket's `write_back` and 3822's
+  `write_scene` is 3783's.
 - `MapText::write_back(&self, source, map) -> Result<String,
-  WriteError>`, for `F: MapFeature + PartialEq + Clone`. It parses
+  WriteError>`, for `T: Copy + Default + PartialEq` and `F: MapFeature +
+  PartialEq + Clone`, in `grid_map/write.rs`. It parses
   `source` with the format's own rules, compares it with `map`, and
   changes only what differs:
   - `name` and `look` through `set_field`, the value written by
@@ -104,54 +105,23 @@ None.
     last row (the parser trims empty ones) stay as they were.
   - `WriteError` (`#[non_exhaustive]` enum, with `Display`): the source
     doesn't parse (its `ContentError`s); a terrain has no character in
-    `map.legend` (the tile's `(x, y)`). `write_back` never invents a
+    `map.legend` (the tile's `(x, y)`); a name, look or feature that
+    doesn't write as RON. `write_back` never invents a
     legend character: the caller adds one to `map.legend.names` and
     `terrains`, and `write_back` writes it as a new entry.
-- `dialogue::write_scene::<D>(file, source, scene) -> Result<String,
-  WriteError>` and `dialogue::remove_scene::<D>(file, source, id)`, in a
-  new `crates/assets/src/dialogue/write.rs`, for `D: Directive +
-  PartialEq`:
-  - `write_scene` finds the scene with `scene.id` in `source`. If there
-    is none, it adds `print_scene(scene)` at the end of the file, after
-    one blank line.
-  - Otherwise it lines up the old steps with the new ones by their
-    longest common subsequence (a fixed tie rule: keep the earlier old
-    step). A step that is the same keeps its source lines byte for byte.
-    A removed step loses its own lines. A new or changed step is written
-    with `print_step` at its list's indent, right after the own lines of
-    the step before it.
-  - A step's own lines are its start line, its continuation lines, and
-    for a block every line to its `@endchoice` or `@endif`. Comment
-    lines, blank lines and `@delivery` lines are no step's, and they
-    stay.
-  - A `Choice` with as many options as before, or an `If` on the same
-    character, is lined up inside: each option's `* tone: text` line is
-    rewritten only if its tone or text changed, and each part's steps
-    are lined up as above. `@else` is added when `otherwise` stops being
-    empty, and removed with its lines when it becomes empty. Any other
-    changed block is written whole with `print_step`.
-  - A written speech or narration line names its direction only when it
-    differs from the `@delivery` in force at that place in the file.
-    `print_step` itself is unchanged.
-  - A changed line that was continued over several lines is written on
-    one line. Its continuation lines go.
-  - `remove_scene` takes out the lines from `@scene id` to its `@end`,
-    and the one blank line after them if there is one. A scene that
-    isn't there is a `WriteError`.
-  - `WriteError` here: the source doesn't parse; no scene with that id
-    (for `remove_scene`). `#[non_exhaustive]`, with `Display`.
-- The step end lines come from a crate-private helper in `write.rs` (or
-  a crate-private record the parser fills). `Lines` and `PartLines`
-  don't change.
+- **Split to 3822:** the `.dlg` half (`dialogue::write_scene`,
+  `remove_scene`, their `WriteError`, the step-span helper), with its
+  Scope as it was here, at this ticket's **Split:** line.
 - Everything is `no_std` with `alloc`, like the rest of `shuyi-assets`,
   and pure: text in, text out.
 - The skill pack's `autobalance.md` example writes the stage with
   `MapText::write_back`, and its note about lost comments goes.
-- No API break: only new items. `print` and `print_scene` stay as they
-  are. The game may move its `print_map` to `write_back` in a ticket of
-  its own; no game PR has to follow this one.
+- No API break: only new items. `print` stays as it is. The game may
+  move its `print_map` to `write_back` in a ticket of its own; no game PR
+  has to follow this one.
 
 **Out (do not do):**
+- The `.dlg` writer: 3822.
 - `Encode` for `MapText` or `Dlg`. `Encode::encode` can't fail, and
   `print` returns `None` for a tile whose terrain has no character. A
   fresh map or scene is `print` or `print_scene`, as today. 2218 writes
@@ -169,11 +139,9 @@ None.
   token spans, and it leaves `.dlg` and the map's tile rows out.
 - Fuzzing the new functions in CI (2020 covers the registered formats).
 
-**Estimated size:** about 1,600 lines (code 800, tests 650, docs 150).
-
-**Split:** past 900 lines, split off the `.dlg` half (steps 4 and 5)
-into a new ticket that keeps this ticket's `.dlg` Scope, blocked by
-none.
+**Estimated size:** about 700 lines (code 300, tests 300, docs 100),
+for the map half. It was about 1,600 with the `.dlg` half, which went
+to 3822 at this ticket's split point (past 900 lines).
 
 ## Implementation steps
 
@@ -186,16 +154,13 @@ none.
 3. Add `MapText::write_back` and the map's `WriteError` in
    `grid_map.rs` (or a `grid_map/write.rs` if the file passes about 700
    lines). Tests in `grid_map/tests.rs`.
-4. Add `dialogue/write.rs`: the step-span helper, the step alignment,
-   `write_scene`, `remove_scene` and its `WriteError`. Re-export them
-   from `dialogue`.
-5. Tests for `write.rs` in `dialogue/write/tests.rs`.
+4. (Split to 3822: `dialogue/write.rs`.)
+5. (Split to 3822: its tests.)
 6. Change the snippet in `skills/shuyi-balance-bots/references/autobalance.md`
    and check that the skill pack's worked examples still pass.
 7. Docs: in `docs/formats.md`, under *3. Writing back (optional)*, a
-   short part on writing a hand-written file back (`write_back`,
-   `write_scene`, what is kept); the module docs of `grid_map` and
-   `dialogue` name the new functions beside `print` and `print_scene`.
+   short part on writing a hand-written file back (`write_back`, what
+   is kept); the module docs of `grid_map` name it beside `print`.
 
 ## Acceptance criteria
 
@@ -213,37 +178,38 @@ none.
       inside a string or a comment, and adds a missing key;
       `remove_entry` takes out the last entry of a map without leaving
       a stray comma.
-- [ ] On Hello, Grid's `intro.dlg`, changing the text of the second
+- [ ] ~~On Hello, Grid's `intro.dlg`, changing the text of the second
       `guide:` line changes only that line, and the six comment lines
-      stay.
-- [ ] Adding a narration step after `@left guide calm` adds exactly one
-      line, right after it.
-- [ ] Emptying the `@if` block's `otherwise` removes the `@else` line
+      stay.~~ (not done: moved to 3822)
+- [ ] ~~Adding a narration step after `@left guide calm` adds exactly one
+      line, right after it.~~ (not done: moved to 3822)
+- [ ] ~~Emptying the `@if` block's `otherwise` removes the `@else` line
       and the narration under it, and keeps `@if guide`, its line and
-      `@endif`.
-- [ ] A changed line under `@delivery low` whose direction is `low` is
-      written with no `(low)`.
-- [ ] `write_scene` with a new id adds the scene at the end, after one
+      `@endif`.~~ (not done: moved to 3822)
+- [ ] ~~A changed line under `@delivery low` whose direction is `low` is
+      written with no `(low)`.~~ (not done: moved to 3822)
+- [ ] ~~`write_scene` with a new id adds the scene at the end, after one
       blank line; `remove_scene` takes a scene out and keeps the scenes
-      around it byte for byte.
-- [ ] Property: `write_back(source, parse(source))` and
-      `write_scene(source, scene)` for a scene of the file return
-      `source` unchanged.
+      around it byte for byte.~~ (not done: moved to 3822)
+- [ ] Property: `write_back(source, parse(source))` returns `source`
+      unchanged.
+- [ ] ~~Property: `write_scene(source, scene)` for a scene of the file
+      returns `source` unchanged.~~ (not done: moved to 3822)
 - [ ] Property: whatever the edit, the output parses to the asked-for
-      map or scene, and nothing panics on random text.
+      map, and nothing panics on random text.
+- [ ] ~~The same for a scene.~~ (not done: moved to 3822)
 - [ ] `shuyi-assets` builds with `--no-default-features`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
-- Unit: each acceptance case above, on the two example files and on
-  small hand-written sources; `ron_text`'s two new edits; every
-  `WriteError`.
+- Unit: each acceptance case above, on `stage.map` and on small
+  hand-written sources; `ron_text`'s two new edits; every `WriteError`.
 - Property: write-back of what was read is the identity; the output
-  parses to what was asked; random edits of random maps and scenes
-  (from the generators `grid_map/tests.rs` and `dialogue/tests.rs`
-  already use) keep every comment line of the source.
+  parses to what was asked; random edits of random maps (from the
+  generator `grid_map/tests.rs` already uses) keep every comment line of
+  the source.
 - Integration: the skill pack's autobalance example compiles and
   writes a map that keeps its comments.
 
