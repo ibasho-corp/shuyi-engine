@@ -328,8 +328,8 @@ fn source(engine: &Engine, root: Option<&str>, folder: &str) -> String {
 /// The engine's docs for a game's agent, as a Markdown list, one link or
 /// path per line: those of the engine the game builds with. At a commit or
 /// in a checkout the guides are their own line: the book copies them from
-/// `docs/guides/` as it builds. Never the engine's own `AGENTS.md` or
-/// `tickets/`: those are for working on the engine, not with it (3791).
+/// `docs/guides/` as it builds. Never the files of the engine's own
+/// process: those are for working on the engine, not with it (3791).
 fn engine_docs(engine: &Engine, root: Option<&str>) -> String {
     match (engine, root) {
         (Engine::Path { .. }, Some(root)) => format!(
