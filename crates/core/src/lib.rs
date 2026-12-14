@@ -20,7 +20,8 @@
 //! ([`story`]: [`StoryDecls`] and the [`StoryState`] a game keeps in its
 //! save, at the root) and the event sequences that run over them
 //! ([`sequence`]: the [`SequenceRunner`] a game keeps in its state, at the
-//! root).
+//! root), and the quests whose objectives read them ([`quest`]: the
+//! [`QuestLog`] a game keeps in its state, at the root).
 //!
 //! **The `bots` feature**, on by default (ADR-0173): the bots and the
 //! threat areas. A game whose rules need no bot turns it off, and its
@@ -91,6 +92,7 @@ pub mod hash;
 pub mod history;
 pub mod made;
 pub mod path;
+pub mod quest;
 pub mod rng;
 pub mod save;
 pub mod search;
@@ -125,6 +127,7 @@ pub use path::{
     Corners, Diagonals, PathOptions, Reach, TilePath, Topology, find_path, flow_field,
     flow_field_on, reachable, reachable_on,
 };
+pub use quest::QuestLog;
 pub use rng::{Bag, RandomSource, ScriptedRng, SimRng};
 pub use save::{SaveFormat, SaveHeader};
 pub use search::{
@@ -150,8 +153,8 @@ pub use turn::TurnRules;
 /// the timers, the grid's positions and paths, the arena a tick stage
 /// keeps its things in and its ids ([`arena`]), fixed-point numbers,
 /// vectors, rectangles and angles ([`fx`], [`angle`]), the ease and tween types, a
-/// state's hash and a save's header, a story's variables and the runner of
-/// its event sequences, the bots that
+/// state's hash and a save's header, a story's variables, the runner of
+/// its event sequences and its quest log, the bots that
 /// play a turn game and the pilots that play a tick game (with the `bots`
 /// feature) and the level solver that proves a level winnable
 /// (the playtest runner and the autobalance search are in
@@ -165,11 +168,12 @@ pub mod prelude {
     pub use crate::{
         ActionId, Angle, Arena, Bag, ContentHash, Corners, Countdown, Diagonals, Dir, Dir8, Ease,
         Every, Family, Fx, FxRect, FxVec2, Grid, History, Id, Limits, Liveness, Made, Move,
-        PathOptions, Pos, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader, ScriptedRng,
-        SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError, Solver, StateHash,
-        StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim, TilePath,
-        Topology, TurnRules, Tween, check_no_dead_ends, check_no_dead_ends_keyed, find_path,
-        flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed, state_hash,
+        PathOptions, Pos, QuestLog, RandomSource, Reach, Reconciled, SaveFormat, SaveHeader,
+        ScriptedRng, SearchKey, SeatInput, SequenceRunner, SimRng, Solve, SolveError, Solver,
+        StateHash, StoryDecls, StoryState, TerrainId, TerrainNames, TickInput, TickRecord, TickSim,
+        TilePath, Topology, TurnRules, Tween, check_no_dead_ends, check_no_dead_ends_keyed,
+        find_path, flow_field, flow_field_on, reachable, reachable_on, solve, solve_keyed,
+        state_hash,
     };
     #[cfg(feature = "bots")]
     pub use crate::{

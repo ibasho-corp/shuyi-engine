@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2141"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2177 — Quests and objectives as data over story variables
@@ -97,26 +97,13 @@ None.
     `QuestLog` are `#[non_exhaustive]` with constructors taking no two
     neighbouring numbers or `bool`s (ADR-0151); `QuestState` and
     `QuestEvent` are `#[non_exhaustive]` enums.
-- **The quest format**: asset kind `quest`, format `QuestRon` in
-  `crates/assets/src/quest.rs` (tests beside it), extension `ron`, a list
-  of quests per file (`(quests: [...])`), unknown fields refused, tests
-  written as text in 2140's language as a `.dlg` `@if` is, a `progress`
-  as `(var: "$wolves", target: 5)`, and its limit `TEXT_MAX_BYTES` as the
-  cinematic's. `check(files, english, sequences,
-  decls)` refuses, each with the file and line (`ron_text` gives the
-  lines, as 2178 does): duplicate quest ids (across files too), a quest
-  with no objectives, duplicate objective ids in a quest, text keys
-  missing from the English text the game passes (`lang::English`), a
-  sequence id not among the ids the game passes, and what 2140 refuses
-  in a test (unknown variable, a type mismatch), a character's id in a
-  test, and a `progress` variable that isn't a declared number. Its
-  rows beside the other formats': `crates/assets/src/format/builtin_tests.rs`
-  (id, extension, limit, the fuzzed decode), the golden row `quest:
-  quest` in `crates/assets/src/format/golden_tests.rs` and
-  `crates/assets/tests/golden/formats.ron`, and `crates/assets/src/fuzz.rs`'s
-  `register_games` (`docs/formats.md`, *Fuzzing*).
-- Docs: a row for the kind in `docs/formats.md`'s table of the formats a
-  game registers; the crate docs; a section in the book's
+- `QuestLog::update` takes the quests as a slice (`&[QuestDef]`) and
+  orders them by id itself, so a game builds them in a `vec!`; of two of
+  one id only the first is read, so a repeated `update` still reports
+  nothing, and likewise of two objectives of one id in a quest (settled by
+  agent, when written; the rules for ids after CodeRabbit's review of
+  #923).
+- Docs: the crate docs; a section in the book's
   `site/content/learn/book/rules-as-commands.md` after *Scenes that
   wait*, with a snippet in `site/snippets/src/rules.rs` (a quest over the
   garden's story, its anchor `quest` after the `sequence` one); a section
@@ -131,6 +118,8 @@ None.
 **Out (do not do):**
 - story variables: 2140 (done); event sequences: 2141 (done); the
   `sequence` file: 2178;
+- the quest file format (`QuestRon`, its `check`, its rows and its
+  `docs/formats.md` row): 2180, split off at the size valve;
 - a quest log screen or widget: the game draws it from `QuestLog`;
 - quests written in a script (`shuyi-script`; 2146, parked) and visual
   scripting (1135);
@@ -156,33 +145,97 @@ its rows and its formats row) into a new ticket blocked by this one.
 
 ## Acceptance criteria
 
-- [ ] A quest with two objectives, one optional, is `Hidden` until
+- [x] A quest with two objectives, one optional, is `Hidden` until
       `starts_when` holds, `Active` after, and `Done` when the one that
       isn't optional is done; `update` reports `Started`,
       `ObjectiveDone` and `Done` once each, however often it is called.
-- [ ] A quest whose `fails_when` holds is `Failed` and stays so when
+- [x] A quest whose `fails_when` holds is `Failed` and stays so when
       the condition stops holding; a `Done` quest never becomes
       `Failed`.
-- [ ] A `QuestLog` saved to RON and read back is equal, with the same
+- [x] A `QuestLog` saved to RON and read back is equal, with the same
       `state_hash`.
-- [ ] The quest `check` refuses a duplicate quest id, a quest with no
+- [ ] ~~The quest `check` refuses a duplicate quest id, a quest with no
       objectives, an unknown text key and an unknown sequence id, each
-      with the file and line.
-- [ ] The golden row `quest: quest` passes on x64 and wasm32 (CI's
-      `determinism` job).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+      with the file and line.~~ (not done: moved to 2180)
+- [ ] ~~The golden row `quest: quest` passes on x64 and wasm32 (CI's
+      `determinism` job).~~ (not done: moved to 2180)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Unit: every quest state change, and that each event fires once.
 - Property: for random variable values, `QuestLog::update` called twice
   in a row reports nothing the second time.
-- Fuzz-style: `QuestRon` joins the fuzzed decodes in
-  `crates/assets/src/format/builtin_tests.rs` and never panics.
+- Fuzz-style: moved to 2180 with the format.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+
+- `shuyi_core::quest` (`crates/core/src/quest.rs`, tests in
+  `crates/core/src/quest/tests.rs`): `QuestDef`, `ObjectiveDef`,
+  `QuestState`, `QuestEvent` and `QuestLog`, as the Scope says, with a
+  doc example of a quest with two objectives. `QuestLog` is at the
+  crate's root and in its prelude, beside `SequenceRunner`. `QuestEvent`
+  has a constructor per variant (`started`, `objective_done`, `done`,
+  `failed`), for a game's tests to compare against.
+- Tests: every state change, each event once, `Done` before `Failed`,
+  objectives read only while active and kept once done, entries kept
+  across changed defs, a character's id reading as nobody, `shown` and
+  `progress`, the RON round trip with its `state_hash`, and a property
+  test (256 cases) that a second `update` in a row reports nothing and
+  no event repeats over a run.
+- ADR-0216 (quests are conditions over story variables; the log's
+  rules). The book's *Quests over the story*
+  (`site/content/learn/book/rules-as-commands.md`, after *Scenes that
+  wait*) with the snippet anchors `quest` and `quest-test` in
+  `site/snippets/src/rules.rs` (the garden's harvest). The
+  `shuyi-dialogue` skill's *Quests a scene starts*, after *A scene inside
+  a sequence*, its worked quest in `skills/shuyi-dialogue/references/quests.md`:
+  with 2178's sequence files beside it the skill passed its 500 lines. `tools/imports.ron` allows `shuyi::core::quest` in those
+  three places, as it does `shuyi::core::sequence`.
+- `cargo xtask check-layers`: ok, `shuyi-core` gains no dependency.
+
+Deviations:
+
+- **The format moved to 2180**, at the ticket's **Split:** line: the core
+  and its tests were 785 counted lines before any doc, so with the docs
+  the whole ticket would have passed 900 well before the format. 2180
+  holds `QuestRon`, its `check`, its rows (builtin, golden, fuzz) and its
+  `docs/formats.md` row; its two criteria here are unticked, moved there.
+  The ticket's title already named only what shipped.
+- `QuestLog::update` takes the quests as a slice and orders them by id
+  itself (settled by agent while writing it; ADR-0216's *Alternatives*):
+  a map keyed by id, as `SequenceRunner::run` takes, could hold a key
+  that isn't its def's id.
+- The skill's section is named *Quests a scene starts* and the book's
+  *Quests over the story*; 2180 names both.
+
+Follow-ups: 2180
+
+Game: nothing to adopt, the game's side quests stay in its own code
+(game#1072, game#1074), and this ticket only adds. Searched
+`gh search code --repo ibasho-corp/visions-of-shuyi` for `QuestLog`,
+`shuyi_core::quest` and `mod quest`: no hits, so the new prelude name
+`QuestLog` meets no name of the game's under `prelude::*`.
+
+No break: the API only grows (`shuyi_core::quest`, `QuestLog` at the
+root and in the prelude).
+
+Coordinated: told the sessions of 3785, 3772, 2178, 3774, 2419, 2643,
+2171, 3370, 3773, 2107 and 3296 (`[shuyi-intent]`, from `cargo xtask
+tickets peers`).
+
+Coordinated: 2178 (PR #922 lands first; this PR merges `main` after it
+in the book's chapter, the `shuyi-dialogue` skill and
+`tools/imports.ron`; what it told of the format tables is in 2180's
+Context)
+
+Coordinated: 2171 (PR #901 and this PR both add names to the core's
+prelude list in `crates/core/src/lib.rs`; whoever lands second merges
+and keeps both, sorted)
+
+Coordinated: 3773 (PR #919 changes `docs/formats.md`, which this PR no
+longer touches since the format moved to 2180)

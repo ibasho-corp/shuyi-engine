@@ -521,6 +521,11 @@
             why: "an event sequence's steps and cues (`EventSequence`, `EventStep`, `Cue`), which only a game that runs sequences names, beside the `SequenceRunner` in the prelude: `Cue` and `EventStep` are too plain a name for it (2141)",
         ),
         (
+            path: "shuyi::core::quest",
+            in: ["skills/shuyi-dialogue", "site/snippets/src/rules.rs", "site/content/learn/book/rules-as-commands.md"],
+            why: "a quest's definitions and events (`QuestDef`, `ObjectiveDef`, `QuestEvent`, `QuestState`), which only a game with quests names, beside the `QuestLog` in the prelude: `QuestState` and the events are too plain a name for it (2177)",
+        ),
+        (
             path: "shuyi::procgen",
             in: ["skills/shuyi-procgen"],
             why: "the procgen module, a game's own choice behind its feature, named by its module as the dialogue's is",
