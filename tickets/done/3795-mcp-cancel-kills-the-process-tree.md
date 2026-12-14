@@ -171,6 +171,10 @@ so no `Breaking:` line is expected (CI's `api` job checks).
   serves a process;
   `a_server_that_exits_first_ends_what_is_ending_aside`): a host that stopped answering is
   ended with what it started.
+- A dropped `Program` is ended before its stdin closes: closed first,
+  its host starts to exit and write its coverage profile, and the group
+  kill, a few milliseconds behind (it runs `kill`), cut that in half
+  (CI's `coverage`: a profile with a corrupt header).
 - `Program::start` (new, out of `Cargo::launch`, so a test launches a
   `sh` host through the same path) and `Process::start` spawn through
   it; both `Drop`s, and both "started without its pipes" paths, end it

@@ -494,14 +494,17 @@ impl Link for Program {
 }
 
 impl Drop for Program {
-    /// Closes its stdin and ends it, with what it started (its group,
-    /// [`Grouped::end`]): nothing it would still say is wanted, and a tool
-    /// cancelled writes nothing more.
+    /// Ends it, with what it started (its group, [`Grouped::end`]), then
+    /// closes its stdin: nothing it would still say is wanted, and a tool
+    /// cancelled writes nothing more. Ended first, it is still waiting on
+    /// its stdin, not halfway through its exit's last writes (a coverage
+    /// build's profile), which its stdin's end would start and the kill
+    /// cut in half.
     fn drop(&mut self) {
-        self.stdin = None;
         if let Some(child) = self.child.as_mut() {
             child.end();
         }
+        self.stdin = None;
     }
 }
 
