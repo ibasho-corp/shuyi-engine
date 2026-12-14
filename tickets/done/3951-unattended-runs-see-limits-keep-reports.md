@@ -133,14 +133,16 @@ None. 2525's budget stays Nick's (2525's own *Nick input*).
   message, which the smoke test sends, and `cargo xtask eval-problems
   <report>` prints a report's kinds, which its log records.
 - `release-smoke-test`: §3 builds the first message with `eval-prompt`,
-  says what the run line is and why, and moves `PROBLEMS.md` out of the
-  game before grading; §4 has *Reported by the agent*, kept apart from
+  says what the run line is and why, and moves `PROBLEMS.md` and
+  `NOTES.md` out of the game before grading; §4 has *Reported by the agent*, kept apart from
   the docs misses, and commits only reviewed excerpts.
 - 2525's plan: step 4 sends the line and its spend cap; step 6 moves
-  `PROBLEMS.md` out before grading; step 7 records `problems` and
-  `stopped_before_result`; step 8 moves the other reports out and deletes them with the
-  transcript and writes a `finalized` marker after the key search; the
-  upload takes only finalized run folders. Its criteria and tests match.
+  `PROBLEMS.md` and `NOTES.md` out before grading; step 7 records
+  `problems` and `stopped_before_result`; step 8 moves the other new
+  `.md` and `.txt` files out, deletes them with the transcript, and
+  only after the key search builds the upload folder, outside the run's
+  and refused if it exists; the upload reads only that folder. Its
+  criteria and tests match.
 - `evals/README.md`: *The run line*, what it says and why.
 
 Deviations:
@@ -151,11 +153,22 @@ Deviations:
   the task's minutes and leaves no `{minutes}`.
 - `eval-problems` is new: `kinds` needed a caller outside the tests, and
   the smoke log needs the kinds the same way 2525 reads them.
-- "Any other report the agent wrote" (2525) is settled as every Markdown
-  file, at any depth but `target/`, that the base lacks, besides
-  `PROBLEMS.md`. They are moved out after the grade, so their lines
-  still count. (CodeRabbit on #959: root-only let a `docs/NOTES.md`
-  reach the public artifact.)
+- The run line names where its notes go: "note what you assumed in
+  `NOTES.md` in this folder" (the ticket's line named no file, so the
+  notes could land anywhere, a changed `README.md` included). `NOTES.md`
+  is a report like `PROBLEMS.md`: left out of the lines, moved out
+  before grading.
+- "Any other report the agent wrote" (2525) is settled as those two
+  files, then, after the grade, every new `.md` or `.txt` file at any
+  depth but `target/`. 2525's "no free text leaves the runner" is
+  restated as what holds: the transcript and the reports never leave it;
+  the game is uploaded as the agent left it, as before, and the key
+  search guards it.
+- 2525's `finalized` marker became an upload folder outside the run's,
+  made only after the agent's process group is gone and the key search
+  finished, with a create that fails if it exists: a marker in the run's
+  folder was one the agent could write too. (CodeRabbit on #959, three
+  comments.)
 
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.

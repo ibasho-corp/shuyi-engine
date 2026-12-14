@@ -193,8 +193,8 @@ continues to use the capability in tickets/README.md.
        `cargo.log`;
     4. runs the agent in `game` with the task's `prompt`, then the run
        line (3951: `eval::run_line::first_message`, the time box, that no
-       one answers, and `PROBLEMS.md` for what in the environment blocks
-       it) with one sentence more, its spend cap: "You may spend about
+       one answers, `NOTES.md` for what it assumed and `PROBLEMS.md` for
+       what in the environment blocks it) with one sentence more, its spend cap: "You may spend about
        <per_run_usd> US dollars; the run stops there." Nothing else. In
        its own process group (`CommandExt::process_group(0)`).
        For Claude Code: `claude -p <message> --model <model>
@@ -213,11 +213,12 @@ continues to use the capability in tickets/README.md.
        started outlives it; the run is marked `timed_out`. Signals go
        through `sh -c` and the shell's own `kill`: the bare image may
        have no `/bin/kill`, and `libc::kill` needs `unsafe`;
-    6. moves the agent's report `PROBLEMS.md` out of `game`, into
+    6. moves the agent's reports, the two files the run line names
+       (`PROBLEMS.md` and `NOTES.md`), out of `game`, into
        `<run>/reports/` beside `agent.jsonl`. Then grades the project with the plain `PATH`: `cargo
        xtask eval-grade evals/tasks/<id>.ron <run>/game --base <base>
-       --out <run>/eval-result.json` (2524; it leaves a `PROBLEMS.md` out
-       of the lines too, 3951);
+       --out <run>/eval-result.json` (2524; it leaves both out of the
+       lines too, 3951);
     7. writes `eval-run.json`: the grade, `task`, `run`, `date`,
        `engine` (the commit), `agent`, `agent_version` (`claude
        --version`), `model`, `mcp_connected` (the server's `status` in
@@ -236,22 +237,30 @@ continues to use the capability in tickets/README.md.
        MCP server didn't connect or a docs URL 404'd then shows it, and
        the trend doesn't blame the engine. Data, never the report's
        text;
-    8. moves the agent's other reports out of `game` into
-       `<run>/reports/`: every Markdown file, at any depth (`target/`
-       aside), that the base doesn't have (its notes, what it assumed,
-       a `docs/NOTES.md`), after the grade, so their lines still count
-       as the game's. Then deletes `agent.jsonl` (the transcript) and
-       `<run>/reports/`
-       (the repository is public, so anyone signed in can download its
-       artifacts, ADR-0111: no free text the agent wrote leaves the
-       runner, and keeping it anywhere waits on Nick's word, as the
-       transcripts do), then searches every file left (the project,
-       `cargo.log`, `eval-run.json`) for the key's value. If a file holds
-       it, the run's folder is deleted except `eval-run.json`, which then
-       says only that the run was withheld and in which file the key was
+    8. after the grade, moves the agent's other notes out of `game` into
+       `<run>/reports/`: every Markdown or plain-text file (`.md`,
+       `.txt`), at any depth (`target/` aside), that the base doesn't
+       have, as a `docs/NOTES.txt` would be. Then deletes `agent.jsonl`
+       (the transcript) and `<run>/reports/`. The repository is public,
+       so anyone signed in can download its artifacts (ADR-0111): the
+       transcript and the reports never leave the runner, and keeping
+       them anywhere waits on Nick's word, as the transcripts do. What
+       is uploaded is the game: its code, data and the template's own
+       docs as the agent left them, comments and changed `README.md`
+       included, as before 3951; the key search below is what guards
+       it. Then searches every file left (the project, `cargo.log`,
+       `eval-run.json`) for the key's value. If a file holds it, the
+       run's folder is deleted except `eval-run.json`, which then says
+       only that the run was withheld and in which file the key was
        found: its path, never the value. Last, once the search has
-       finished, it writes the marker `<run>/finalized`: a run stopped
-       between writing the record and the end of the search has none;
+       finished, it builds the upload folder `$RUNNER_TEMP/upload/<run>`
+       and copies into it what step 6 of the job uploads. That folder
+       is outside the run's folder, made only now, when the agent's
+       process group is gone (step 5), with a create that fails if it
+       exists: one there already (an agent that made it, or a run before
+       it) withholds the run, as a found key does. So the agent can't
+       write or forge what is uploaded, and a run stopped before its
+       search finished has no upload folder;
   - each agent is one small adapter type: its command line and how its
     stream reads. This ticket writes the first adapter Nick chooses; the Claude Code details above are an example.
 - **`cargo xtask eval-record <results.json> --planned <matrix>
@@ -295,10 +304,10 @@ continues to use the capability in tickets/README.md.
        Code example: `@anthropic-ai/claude-code` at the exact version);
     5. `cargo xtask eval-run`, the only step with the selected adapter's key (Claude Code example: `ANTHROPIC_API_KEY:
        ${{ secrets.ANTHROPIC_API_KEY }}` in its `env:`);
-    6. with `if: always()`, uploads two artifacts kept 30 days, of the
-       run folders that hold the marker `finalized` only (step 8; a run
-       folder without it is skipped, so a run stopped before its key
-       search finished publishes nothing): `eval-run-<task>` (the
+    6. with `if: always()`, uploads two artifacts kept 30 days, from
+       `$RUNNER_TEMP/upload/` only, never a run's own folder (step 8
+       builds it once the key search has finished, so a run stopped
+       before that publishes nothing): `eval-run-<task>` (the
        `eval-run.json` files only) and `eval-project-<task>` (each run's
        project without `target/`, and its `cargo.log`; the agent's
        reports were taken out at steps 6 and 8 and deleted at step 8);
@@ -404,12 +413,14 @@ so in the PR.
 - [ ] The agent's first message is the task's prompt, the run line
       (3951) and the spend cap; `eval-run.json` has `problems` (a fake
       agent that writes `PROBLEMS.md` with `network, tool` records both)
-      and `stopped_before_result`; no `PROBLEMS.md` or other report the
-      agent wrote is left in the project that is uploaded (tests with the
-      fakes).
-- [ ] The upload takes only run folders with the `finalized` marker: a
-      run stopped before its key search finished has none (a test with
-      the fakes, and the workflow's upload step reads it).
+      and `stopped_before_result`; no `PROBLEMS.md`, `NOTES.md` or new
+      `.md` or `.txt` file is left in the project that is uploaded
+      (tests with the fakes).
+- [ ] The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
+      makes after the agent's process group is gone and the key search
+      finished: a run stopped before its search has none there, and one
+      whose upload folder already existed is withheld (tests with the
+      fakes, and the workflow's upload step reads only that folder).
 - [ ] A test reads the workflow as YAML: its only triggers are
       `schedule` and `workflow_dispatch`; `permissions: {}` is at the
       top; only the `run` job names the `agent-eval` environment, and
@@ -432,10 +443,11 @@ so in the PR.
   search.
 - Unit, Linux only: `run.rs` with the fakes in a temporary folder, one
   run that finishes and one past a one-second box; a fake agent that
-  writes `PROBLEMS.md`, a `NOTES.md` and a nested `docs/NOTES.md` (all
-  moved out and deleted before the upload, its kinds kept) and one whose stream has no `result` event
-  (`stopped_before_result`); a run stopped before its key search leaves
-  no `finalized`.
+  writes `PROBLEMS.md`, `NOTES.md` and a nested `docs/NOTES.txt` (all
+  moved out and deleted before the upload, its kinds kept); one whose
+  stream has no `result` event (`stopped_before_result`); a run stopped
+  before its key search leaves no upload folder; an agent that makes
+  `$RUNNER_TEMP/upload/<run>` itself gets its run withheld.
 - Integration (`crates/xtask/tests/cli.rs`): `eval-run` with
   `GITHUB_ACTIONS` removed from the child's environment exits 2; the
   workflow read as YAML.

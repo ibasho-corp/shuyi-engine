@@ -59,7 +59,8 @@ cargo xtask eval-prompt evals/tasks/box-pushing.ron
 ```
 
 It says how many minutes it has (the task's `time_box_minutes`), that no
-one will answer its questions (decide, and note what it assumed), and
+one will answer its questions (decide, and note what it assumed in
+`NOTES.md`), and
 that what in the environment blocks it (an install, the network, a tool,
 a credential, the docs) goes in `PROBLEMS.md` in its folder, the first
 line the kinds that apply, comma-separated. 2525 adds its spend cap.
@@ -72,9 +73,9 @@ was gone, must not look like one where the agent failed: its own report
 says which. The task's words are what is measured, so they never change;
 the run line is not part of the task.
 
-The report is not the game: the run moves `PROBLEMS.md` out of the game's
-folder before grading, and `eval-grade` leaves one out of the lines
-anyway. `cargo xtask eval-problems <file>` prints its kinds (`install`,
+The reports are not the game: the run moves `PROBLEMS.md` and `NOTES.md`
+out of the game's folder before grading, and `eval-grade` leaves both out
+of the lines anyway. `cargo xtask eval-problems <file>` prints its kinds (`install`,
 `network`, `tool`, `credential`, `docs`, `other`; a word the list lacks
 counts as `other`). The smoke test's log summarizes it under *Reported by
 the agent*; 2525 keeps only the kinds, never the text.
@@ -126,7 +127,7 @@ Both exit 0 when every check passed, 1 when one failed and 2 when one
 couldn't be graded. A result holds each check's verdict, seconds and
 why it failed, the lines added and removed and the files changed over
 the base (builds, `dist/`, `Cargo.lock` and the agent's `PROBLEMS.md`
-left out), and what is
+and `NOTES.md` left out), and what is
 unmeasured. CI puts each task's checks passed, lines added and seconds
 in each leg's summary, and uploads each leg's results as the artifact
 `eval-results-<i>`.

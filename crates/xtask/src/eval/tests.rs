@@ -239,6 +239,7 @@ fn the_run_line_names_the_tasks_minutes_and_follows_its_prompt_verbatim() {
     assert!(line.starts_with("You have about 45 minutes."), "{line}");
     assert!(!line.contains("{minutes}"), "{line}");
     assert!(line.contains(run_line::PROBLEMS), "{line}");
+    assert!(line.contains(run_line::NOTES), "{line}");
     for kind in Problem::ALL {
         assert!(line.contains(&format!("`{kind}`")), "{kind} not in {line}");
     }
@@ -264,8 +265,10 @@ fn a_reports_first_line_names_its_kinds_each_once_and_an_unknown_one_is_other() 
 #[test]
 fn the_agents_report_is_not_the_game_and_counts_no_lines() {
     let path = run_line::PROBLEMS;
-    assert!(left_out(path, None));
-    assert!(!left_out(&format!("crates/{path}"), None));
+    for report in [path, run_line::NOTES] {
+        assert!(left_out(report, None));
+        assert!(!left_out(&format!("crates/{report}"), None));
+    }
     let base = temp("problems-base");
     let game = temp("problems-game");
     fs::write(base.join("README.md"), "a\n").unwrap();
@@ -289,6 +292,7 @@ fn the_agents_report_is_not_the_game_and_counts_no_lines() {
     let without = lines(&game);
     assert_eq!(without, (json!(1), json!(0), json!(1)));
     fs::write(game.join(path), "network, tool\nno network\n").unwrap();
+    fs::write(game.join(run_line::NOTES), "assumed a 5 by 3 room\n").unwrap();
     assert_eq!(lines(&game), without);
 }
 

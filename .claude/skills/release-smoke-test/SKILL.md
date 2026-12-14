@@ -127,7 +127,8 @@ Shuyi Engine's docs for agents: https://shuyi.dev/llms.txt
 `eval-prompt` prints the task's `prompt` verbatim, then the **run line**
 (`crates/xtask/src/eval/run_line.rs`, ticket 3951), harness text the same
 in every run: the time it has (the task's `time_box_minutes`), that no one
-will answer its questions, and that what in the environment blocks it (an
+will answer its questions (it notes what it assumed in `NOTES.md`), and
+that what in the environment blocks it (an
 install, the network, a tool) goes in `PROBLEMS.md` in its folder, the
 first line naming the kinds (`install`, `network`, `tool`, `credential`,
 `docs`, `other`). The task's words stay untouched; the run line is what an
@@ -177,19 +178,19 @@ point where it stops to wait for an answer, is a miss; the run ends
 there (the run line told it no one answers). Don't fix its folder between
 its turns.
 
-**Its report is not the game.** Once it has stopped, before §5's grade,
-move its report out of the game's folder, beside the transcript:
+**Its reports are not the game.** Once it has stopped, before §5's grade,
+move its reports out of the game's folder, beside the transcript:
 
 ```powershell
-if (Test-Path "$run\box-pusher\PROBLEMS.md") {
-    Move-Item "$run\box-pusher\PROBLEMS.md" "$run\PROBLEMS.md"
-    cargo xtask eval-problems "$run\PROBLEMS.md"   # its kinds, for §4
+foreach ($report in 'PROBLEMS.md', 'NOTES.md') {
+    if (Test-Path "$run\box-pusher\$report") { Move-Item "$run\box-pusher\$report" "$run\$report" }
 }
+if (Test-Path "$run\PROBLEMS.md") { cargo xtask eval-problems "$run\PROBLEMS.md" }   # its kinds, for §4
 ```
 
-`eval-grade` leaves a `PROBLEMS.md` out of the lines anyway; moving it
-keeps the game the agent's work alone, and the report with the run's
-other raw output.
+`eval-grade` leaves both out of the lines anyway; moving them keeps the
+game the agent's work alone, and the reports with the run's other raw
+output.
 
 ## 4. The log
 
@@ -211,8 +212,8 @@ each `tool_use` and its `tool_result`, each assistant text). Write
   because the docs didn't say;
 - **Questions**: any it asked;
 - **Reported by the agent**: what the agent itself said was broken, from
-  its `PROBLEMS.md` (the kinds `eval-problems` printed, then each problem)
-  and its last message, with the transcript's lines. Your summary,
+  its `PROBLEMS.md` (the kinds `eval-problems` printed, then each problem),
+  its `NOTES.md` where it bears on one, and its last message, with the transcript's lines. Your summary,
   reviewed: the problem in your words, never a secret, a token or a
   file's contents it may have quoted. Kept apart from the docs misses:
   a problem of the environment (the network, an install that failed on
@@ -231,7 +232,7 @@ Count, from the transcript's `tool_use` items: the MCP calls
 (`.cargo/git`). Then run `cargo shuyi docs <what it looked for>` for a
 few of the source reads, to judge whether the docs had the answer.
 
-Keep the transcript and the raw `PROBLEMS.md` out of the repository (they
+Keep the transcript and the raw `PROBLEMS.md` and `NOTES.md` out of the repository (they
 may hold the machine's paths); quote the lines a miss needs, and commit
 only your reviewed excerpts.
 

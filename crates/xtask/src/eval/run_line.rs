@@ -2,9 +2,9 @@
 //! reports back (ticket 3951). The release smoke test and the scheduled
 //! eval (2525) send the task's `prompt` verbatim, then [`line()`]: the time
 //! it has, that no one answers, and where to say what in the environment
-//! blocked it. The report, [`PROBLEMS`], is not the game: the grader leaves
-//! it out of the lines, and its first line's [`Kind`]s are what a run
-//! keeps of it.
+//! blocked it. The reports, [`PROBLEMS`] and [`NOTES`], are not the game:
+//! the grader leaves them out of the lines, and the first line's [`Kind`]s
+//! of [`PROBLEMS`] are what a run keeps of them.
 
 use std::fmt;
 
@@ -14,10 +14,14 @@ use super::task::Task;
 /// blocks it.
 pub const PROBLEMS: &str = "PROBLEMS.md";
 
+/// The file the agent notes what it assumed in, in the game's folder: a
+/// report too, never the game.
+pub const NOTES: &str = "NOTES.md";
+
 /// The run line, `{minutes}` standing for the task's `time_box_minutes`.
 /// Identical across runs: harness text, never the task's.
 pub const LINE: &str = "You have about {minutes} minutes. No one will answer questions during \
-this run: decide, and note what you assumed. If the environment blocks you (an install, the \
+this run: decide, and note what you assumed in `NOTES.md` in this folder. If the environment blocks you (an install, the \
 network, a tool failing), write `PROBLEMS.md` in this folder, its first line the kinds that \
 apply, comma-separated, from `install`, `network`, `tool`, `credential`, `docs` and `other` \
 (for example `network, tool`), then what and how for each, then go on if you can. Name what is \
