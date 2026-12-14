@@ -22,7 +22,13 @@ one browser engine: Chromium.
 
 - CI's `web-render` job (`.github/workflows/ci.yml`, about lines
   307–470, ticket 2019) installs one browser:
-  `python -m playwright install --with-deps chromium` (line 336).
+  `bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"`.
+- **From 3952 (done):** `playwright install --with-deps` runs `apt-get
+  update && apt-get install`, which a failing third-party apt source
+  stops; `tools/web-check/install-browser.sh <python> <browser>` installs
+  a browser and its packages with the update tolerated, and the test
+  `every_apt_update_lets_the_install_run_after_it_fails` fails any
+  `--with-deps` in a workflow or script.
 - `tools/web-check/check.py` launches only
   `playwright.chromium.launch(args=CHROMIUM_ARGS)` (line 380). Its modes
   are `boot`, `capture`, `fixtures` and `frame` (3505).
@@ -178,7 +184,8 @@ Firefox) into a new ticket that names this one.
    `persist-credentials: false`. A matrix `browser: [firefox, webkit]`
    with `fail-fast: false`. It installs the checker from
    `requirements.txt` with `--require-hashes`, runs
-   `playwright install --with-deps ${{ matrix.browser }}`, downloads
+   `bash tools/web-check/install-browser.sh <python> ${{ matrix.browser }}`
+   (not `--with-deps`, 3952), downloads
    `web-pages`, and runs with
    `--browser ${{ matrix.browser }}`:
    - `check.py fixtures`;

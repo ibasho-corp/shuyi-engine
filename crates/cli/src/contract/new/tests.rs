@@ -986,6 +986,250 @@ fn every_setup_script_is_the_engines_and_installs_doctors_table() {
     }
 }
 
+// Where `apt-get update` isn't followed directly, past its own flags,
+// by `||` in `line`, or where Playwright runs its own `apt-get update &&
+// apt-get install` (`--with-deps`, or `install-deps` but its
+// `--dry-run`): quoted text and a comment don't count. A failed update
+// must never stop the install after it (engine ticket 3952).
+fn untolerated_update(line: &str) -> bool {
+    if line.trim_start().starts_with('#') {
+        return false;
+    }
+    // The line with its quoted text taken out, so a message that names
+    // the update isn't read as one.
+    let mut bare = String::new();
+    let mut quote = None;
+    for c in line.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None => bare.push(c),
+        }
+    }
+    if bare.contains("--with-deps")
+        || (bare.contains("install-deps") && !bare.contains("--dry-run"))
+    {
+        return true;
+    }
+    bare.split("apt-get update")
+        .skip(1)
+        .any(|after| after.split_whitespace().find(|word| !word.starts_with('-')) != Some("||"))
+}
+
+#[test]
+fn an_apt_update_is_followed_by_or_alone() {
+    let fails = [
+        "sudo apt-get update && sudo apt-get install -y foo",
+        "sudo apt-get update && sudo apt-get install foo || echo failed",
+        "          sudo apt-get update",
+        "apt-get update -qq && apt-get install -y -qq openssh-client",
+        "if as_root apt-get update &&",
+        "\"$py\" -m playwright install --with-deps chromium",
+        "npx playwright install-deps chromium",
+    ];
+    for line in fails {
+        assert!(untolerated_update(line), "{line}");
+    }
+    let passes = [
+        "sudo apt-get update || echo \"::warning::apt-get update failed\"",
+        "$as_root apt-get update -qq || echo \"apt-get update failed\" >&2",
+        "      as_root apt-get update ||",
+        "        echo \"setup-linux: apt-get update failed for some source\" >&2",
+        "# apt-get update && apt-get install, the old form",
+        "sudo apt-get install -y valgrind",
+        "\"$python\" -m playwright install-deps --dry-run \"$browser\"",
+        "\"$python\" -m playwright install \"$browser\"",
+    ];
+    for line in passes {
+        assert!(!untolerated_update(line), "{line}");
+    }
+}
+
+/// Every workflow, action and shell script, a git hook included, of the
+/// engine (`.github/`, `scripts/`, `tools/`, `templates/`) and of every game `new` makes
+/// writes `apt-get update` with `||` after it, and runs no Playwright
+/// `--with-deps`: a third-party apt source
+/// that fails the update must not stop the install (engine ticket 3952).
+#[test]
+fn every_apt_update_lets_the_install_run_after_it_fails() {
+    // A workflow or action by its extension, a shell script by its
+    // extension or, with none (a git hook), by its `#!` line.
+    let scanned = |path: &Path, bytes: &[u8]| {
+        let shebang = bytes
+            .split(|&b| b == b'\n')
+            .next()
+            .and_then(|line| std::str::from_utf8(line).ok())
+            .is_some_and(|line| line.starts_with("#!") && line.contains("sh"));
+        path.extension()
+            .map_or(shebang, |e| e == "sh" || e == "yml" || e == "yaml")
+    };
+    let mut files = Vec::new();
+    for dir in [".github", "scripts", "tools", "templates"] {
+        for path in files_under(&engine_checkout().join(dir)) {
+            let bytes = fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+            if scanned(&path, &bytes) {
+                let text =
+                    String::from_utf8(bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+                files.push((path.display().to_string(), text));
+            }
+        }
+    }
+    for (short, plan) in every_short_names_game() {
+        for (path, bytes) in &plan.files {
+            if scanned(path, bytes) {
+                let text = String::from_utf8(bytes.clone()).unwrap();
+                files.push((format!("{short}: {}", path.display()), text));
+            }
+        }
+    }
+    for needed in [
+        "ci.yml",
+        "private-files/action.yml",
+        "setup-linux.sh",
+        "identity.sh",
+        "git-hooks/pre-push",
+    ] {
+        assert!(
+            files
+                .iter()
+                .any(|(file, _)| file.replace('\\', "/").ends_with(needed)),
+            "the scan reads no {needed}"
+        );
+    }
+    let mut wrong = Vec::new();
+    for (file, text) in &files {
+        for (number, line) in text.lines().enumerate() {
+            if untolerated_update(line) {
+                wrong.push(format!("{file}:{}: {}", number + 1, line.trim()));
+            }
+        }
+    }
+    assert!(
+        wrong.is_empty(),
+        "an `apt-get update` that fails here stops the install: write it \
+         `sudo apt-get update || echo \"::warning::apt-get update failed for some source; \
+         installing from the lists it could refresh\"` (in a script, `… || echo \"…\" >&2`), \
+         then the install on its own line; for a Playwright browser, \
+         `bash tools/web-check/install-browser.sh <python> <browser>`, never `--with-deps` \
+         (engine ticket 3952)\n{}",
+        wrong.join("\n")
+    );
+}
+
+/// The engine's `scripts/setup-linux.sh`, run with fake `apt-get`,
+/// `sudo`, `dpkg-query`, `rustup` and `sleep` first on `PATH`: the update
+/// fails with the 403 a runner image's packages.microsoft.com gave
+/// (engine ticket 3952), and the install exits `install_exit`. Returns
+/// the script's status, its stderr and each install's arguments.
+#[cfg(unix)]
+fn run_setup_linux(
+    name: &str,
+    install_exit: u8,
+) -> (std::process::ExitStatus, String, Vec<String>) {
+    use crate::test_exe::write_executable;
+    let dir = scratch(name);
+    let bin = dir.join("bin");
+    let home = dir.join("home");
+    fs::create_dir_all(&bin).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let log = dir.join("installs");
+    let fakes = [
+        (
+            "apt-get",
+            format!(
+                "#!/bin/sh\n\
+                 case \"$1\" in\n\
+                 update)\n\
+                 echo 'Err:6 https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' >&2\n\
+                 echo '  403  Forbidden [IP: 13.107.213.40 443]' >&2\n\
+                 echo \"E: The repository 'https://packages.microsoft.com/ubuntu/26.04/prod resolute InRelease' is no longer signed.\" >&2\n\
+                 exit 100 ;;\n\
+                 install)\n\
+                 shift\n\
+                 echo \"$*\" >> '{}'\n\
+                 exit {install_exit} ;;\n\
+                 esac\n\
+                 exit 2\n",
+                log.display()
+            ),
+        ),
+        ("sudo", "#!/bin/sh\nexec \"$@\"\n".to_owned()),
+        ("dpkg-query", "#!/bin/sh\nexit 1\n".to_owned()),
+        (
+            "rustup",
+            "#!/bin/sh\n\
+             case \"$1 $2\" in\n\
+             '--version '*) echo 'rustup 1.28.2 (e4f3ad6f8 2025-04-28)' ;;\n\
+             'toolchain list') echo '1.98.1-x86_64-unknown-linux-gnu (active, default)' ;;\n\
+             'target list') echo wasm32-unknown-unknown ;;\n\
+             esac\n\
+             exit 0\n"
+                .to_owned(),
+        ),
+        ("sleep", "#!/bin/sh\nexit 0\n".to_owned()),
+    ];
+    for (name, text) in fakes {
+        write_executable(&bin.join(name), text.as_bytes(), 0o755);
+    }
+    let path = format!(
+        "{}:{}",
+        bin.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let output = std::process::Command::new("bash")
+        .arg(engine_checkout().join("scripts/setup-linux.sh"))
+        .env("PATH", path)
+        .env("HOME", &home)
+        .env("CI", "1")
+        .env_remove("GITHUB_PATH")
+        .env_remove("CARGO_HOME")
+        .env_remove("RUSTUP_HOME")
+        .output()
+        .unwrap();
+    let installs = fs::read_to_string(&log)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let _ = fs::remove_dir_all(&dir);
+    (
+        output.status,
+        String::from_utf8_lossy(&output.stderr).into_owned(),
+        installs,
+    )
+}
+
+#[cfg(unix)]
+#[test]
+fn setup_linux_installs_after_a_failed_apt_update() {
+    let script = fs::read_to_string(engine_checkout().join("scripts/setup-linux.sh")).unwrap();
+    let apt = script_list(&script, "APT").join(" ");
+    let (status, stderr, installs) = run_setup_linux("apt-update-fails", 0);
+    assert!(status.success(), "{status}\n{stderr}");
+    assert!(
+        stderr.contains(
+            "setup-linux: apt-get update failed for some source (above); installing from the \
+             lists it could refresh"
+        ),
+        "{stderr}"
+    );
+    assert_eq!(
+        installs,
+        [format!("-y --no-install-recommends {apt}")],
+        "{stderr}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn setup_linux_still_gives_up_on_an_install_that_fails_three_times() {
+    let (status, stderr, installs) = run_setup_linux("apt-install-fails", 100);
+    assert_eq!(status.code(), Some(1), "{stderr}");
+    assert!(stderr.contains("apt-get failed on try 3 of 3"), "{stderr}");
+    assert_eq!(installs.len(), 3, "{stderr}");
+}
+
 #[test]
 fn every_dev_container_is_set_up_as_the_engines() {
     let read = |bytes: &[u8]| -> serde_json::Value {

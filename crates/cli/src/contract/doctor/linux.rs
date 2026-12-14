@@ -155,7 +155,8 @@ pub(crate) const SCRIPT: &str = "scripts/setup-linux.sh";
 /// `missing`, with no question: the game's [`SCRIPT`] when
 /// the working folder has it, else the distribution's package manager,
 /// through `sudo` unless the user is root; none on an unknown
-/// distribution.
+/// distribution. On apt, a source that fails the update doesn't stop
+/// the install, whose status is the command's.
 pub(crate) fn install_all(probe: &dyn Probe, missing: &[&str]) -> Option<String> {
     if probe.exists(Path::new(SCRIPT)) {
         return Some(format!("bash {SCRIPT}"));
@@ -170,7 +171,7 @@ pub(crate) fn install_all(probe: &dyn Probe, missing: &[&str]) -> Option<String>
         .join(" ");
     Some(match manager {
         Manager::Apt => format!(
-            "{sudo}apt-get update && {sudo}env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+            "{sudo}apt-get update || true; {sudo}env DEBIAN_FRONTEND=noninteractive apt-get install -y \
              --no-install-recommends {packages}"
         ),
         Manager::Dnf => format!("{sudo}dnf install -y {packages}"),
@@ -402,6 +403,35 @@ mod tests {
             help.starts_with("`sudo apt-get install -y libxi-dev`;"),
             "{help}"
         );
+    }
+
+    // Engine ticket 3952: a third-party apt source that fails the
+    // update (a runner image's packages.microsoft.com answered 403)
+    // must not skip the install, so the update is never joined to it
+    // by `&&`, and the command's status is the install's.
+    #[test]
+    fn the_apt_fallback_installs_after_a_failed_update() {
+        for (root, sudo) in [(true, ""), (false, "sudo ")] {
+            let machine =
+                linux(Some(UBUNTU), "").with("id -u", if root { "0\n" } else { "1000\n" });
+            let command = install_all(&machine, &["cc", "lib-gl"]).unwrap();
+            assert_eq!(
+                command,
+                format!(
+                    "{sudo}apt-get update || true; {sudo}env DEBIAN_FRONTEND=noninteractive \
+                     apt-get install -y --no-install-recommends build-essential libgl1-mesa-dev"
+                )
+            );
+            let (update, install) = command
+                .split_once("apt-get update")
+                .unwrap()
+                .1
+                .split_once(';')
+                .unwrap();
+            assert_eq!(update, " || true", "{command}");
+            assert!(!install.contains("&&"), "{command}");
+            assert!(!install.contains("||"), "{command}");
+        }
     }
 
     #[test]

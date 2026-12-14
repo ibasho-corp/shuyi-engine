@@ -481,7 +481,7 @@ mod tests {
         assert!(
             said.contains(
                 "  1. cc (asks for sudo's password unless you are root)\n     sudo apt-get update \
-                 && sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
+                 || true; sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y \
                  --no-install-recommends build-essential\n"
             ),
             "{said}"
@@ -518,7 +518,7 @@ mod tests {
     #[test]
     fn yes_installs_rust_then_what_its_host_needs_and_checks_each() {
         let host = "rustc 1.98.1\nbinary: rustc\nhost: x86_64-unknown-linux-gnu\n";
-        let apt = "sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive apt-get \
+        let apt = "sudo apt-get update || true; sudo env DEBIAN_FRONTEND=noninteractive apt-get \
                    install -y --no-install-recommends build-essential";
         let brings = BTreeMap::from([
             (

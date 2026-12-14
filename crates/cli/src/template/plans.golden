@@ -8,7 +8,7 @@
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 ff569add73c2ffe1 .github/workflows/ci.yml
 02a6ca8918b1a4d7 .github/workflows/engine-changes.yml
-17237b56eb57de1c .github/workflows/export.yml
+00d2473abc6e6b9e .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
 c77f148cfc74680e AGENTS.md
@@ -41,7 +41,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-bc1bd62c158563b5 scripts/setup-linux.sh
+dccf880359af462b scripts/setup-linux.sh
 3e6ef653d960af9c shuyi.ron
 
 [grid] base, stage-top-down-grid
@@ -49,7 +49,7 @@ bc1bd62c158563b5 scripts/setup-linux.sh
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 ff569add73c2ffe1 .github/workflows/ci.yml
 02a6ca8918b1a4d7 .github/workflows/engine-changes.yml
-17237b56eb57de1c .github/workflows/export.yml
+00d2473abc6e6b9e .github/workflows/export.yml
 690ba812fb5da2d7 .github/workflows/playtest.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 7798fc67608aa8a1 .gitignore
@@ -93,16 +93,16 @@ e71f6b9b1b8aac5f crates/rules/tests/layers.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-bc1bd62c158563b5 scripts/setup-linux.sh
+dccf880359af462b scripts/setup-linux.sh
 9b8d50fda130b6aa shuyi.ron
 
 [blank+private] base, private-files
 83704d78ca4c46ba .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
-f40f9293286d0c58 .github/actions/private-files/action.yml
+6a137a90924bd60c .github/actions/private-files/action.yml
 ff569add73c2ffe1 .github/workflows/ci.yml
 02a6ca8918b1a4d7 .github/workflows/engine-changes.yml
-17237b56eb57de1c .github/workflows/export.yml
+00d2473abc6e6b9e .github/workflows/export.yml
 2d0a7246dc0e7b2c .github/workflows/release.yml
 49ee40e211c25cec .gitignore
 69f06994bca17a64 AGENTS.md
@@ -136,5 +136,5 @@ cbf29ce484222325 private.rev
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-bc1bd62c158563b5 scripts/setup-linux.sh
+dccf880359af462b scripts/setup-linux.sh
 0682948a464dbbc9 shuyi.ron

@@ -206,7 +206,8 @@ jobs:
           PACKAGES: ${{ inputs.system-packages }}
         run: |
           # shellcheck disable=SC2086 # one word a package
-          sudo apt-get update && sudo apt-get install -y $PACKAGES
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get install -y $PACKAGES
       - name: Build
         if: inputs.build != ''
         env:

@@ -413,7 +413,7 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Install Xvfb and Mesa's software GL
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri mesa-utils
       - name: The renderer and Mesa's version
         run: xvfb-run -a -s "-screen 0 1280x1024x24" glxinfo -B
@@ -541,7 +541,7 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/web-check"
           "$RUNNER_TEMP/web-check/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
-          "$RUNNER_TEMP/web-check/bin/python" -m playwright install --with-deps chromium
+          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
       - name: The checker's fixtures fail
         run: |
           "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py fixtures --out target/web-check/fixtures
@@ -619,7 +619,7 @@ jobs:
       # web export needs wasm-opt (ticket 3099).
       - name: Hello, Grid's packed web export boots
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get install -y --no-install-recommends binaryen
           (cd examples/hello-grid && cargo shuyi export web --release --out dist/export/web-packed)
           page=$(ls -d examples/hello-grid/dist/export/web-packed/hello-grid-*-web)
@@ -1373,7 +1373,7 @@ jobs:
     steps:
       - name: Install git and jq
         run: |
-          apt-get update
+          apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends git jq ca-certificates
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1613,7 +1613,7 @@ jobs:
         run: bash scripts/setup-linux.sh
       - name: Install Valgrind
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get install -y --no-install-recommends valgrind
           valgrind --version
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -1690,7 +1690,7 @@ jobs:
       - name: Its launcher, with and without ALSA's library
         if: ${{ !cancelled() }}
         run: |
-          sudo apt-get update
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
           sudo apt-get install -y --no-install-recommends xvfb libgl1-mesa-dri libasound2t64 strace
           bash tools/export-check/launcher.sh "$RUNNER_TEMP/package-linux"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
