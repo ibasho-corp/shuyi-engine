@@ -358,7 +358,7 @@ pub fn encoded_flags(release: bool, rustflags: &[&str]) -> Option<String> {
     if !release && rustflags.is_empty() {
         return None;
     }
-    let mut flags: Vec<String> = paths::remapped_flags_here(&[])
+    let mut flags: Vec<String> = paths::remapped_flags_here(&[], &[])
         .split('\x1f')
         .filter(|flag| !flag.is_empty())
         .map(str::to_owned)

@@ -719,7 +719,10 @@ impl ExportCx {
         if self.release {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
-            cargo.env(paths::ENCODED, paths::remapped_flags_here(&remaps));
+            // The variable hides the configuration's `rustflags` from
+            // Cargo: those that select lld are kept (ticket 3980).
+            let lld = paths::lld_flags(&self.root, triple);
+            cargo.env(paths::ENCODED, paths::remapped_flags_here(&lld, &remaps));
             if keep_debug {
                 cargo.env("CARGO_PROFILE_RELEASE_STRIP", "false");
                 cargo.env("CARGO_PROFILE_RELEASE_DEBUG", "line-tables-only");

@@ -241,7 +241,7 @@ fn tools_here(cx: &ExportCx) -> Result<Tools, ExportError> {
     } else {
         Vec::new()
     };
-    let flags = paths::remapped_flags_here(&remaps);
+    let flags = paths::remapped_flags_here(&[], &remaps);
     Ok(Tools {
         sdk,
         arm_gcc,

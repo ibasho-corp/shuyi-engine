@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: setup
 completed:
@@ -154,6 +154,10 @@ Then `Test-Path C:\msys64\mingw64\bin\ld.lld.exe` prints `True`.
 - Unit: doctor's install line and missing-lld problem; the xtask check
   over fixtures.
 - Integration: the workspace's tests with lld (step 6).
+
+## Progress
+
+- Steps 1, 2 and 4 done: lld installed, the config selects it (with `-B`, since MSYS2's mingw64 folder isn't on Nick's PATH), the release export keeps the config's lld flags, doctor checks `ld.lld.exe`; tests pass. Next: CI's export job, the xtask check, AGENTS.md.
 
 ## Completion notes
 

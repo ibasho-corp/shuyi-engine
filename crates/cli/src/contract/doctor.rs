@@ -43,6 +43,13 @@ pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// toolchain (the engine's `.cargo/config.toml` names it as the linker).
 pub const MSYS2_GCC: &str = "C:/msys64/mingw64/bin/gcc.exe";
 
+/// Where MSYS2's `mingw-w64-x86_64-lld` puts LLVM's lld, which gcc runs
+/// for `-fuse-ld=lld` (ticket 3980).
+pub(crate) const MSYS2_LLD: &str = "C:/msys64/mingw64/bin/ld.lld.exe";
+
+/// The Windows GNU target, whose `.cargo/config.toml` table may select lld.
+const WINDOWS_GNU: &str = "x86_64-pc-windows-gnu";
+
 /// What `doctor` checks: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -385,6 +392,9 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
                 ),
             }
         });
+        if selects_lld(probe) {
+            checks.push(lld_check(probe));
+        }
         checks.push(windres_check(probe));
     }
     if host.as_deref().is_some_and(|h| h.contains("-linux-")) {
@@ -425,6 +435,39 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     checks.extend(worktree_checks(probe, windows));
     install::fill(probe, host.as_deref(), &mut checks);
     DoctorOutput { host, checks }
+}
+
+/// Whether the project `doctor` runs in links the Windows GNU target with
+/// lld: the `.cargo/config.toml` of the working folder, or of the root of
+/// its git checkout, has `[target.x86_64-pc-windows-gnu]` `rustflags` that
+/// name `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
+/// configuration from the template doesn't, and is told nothing of lld.
+fn selects_lld(probe: &dyn Probe) -> bool {
+    let config = Path::new(".cargo").join("config.toml");
+    let top = probe
+        .output("git", &["rev-parse", "--show-toplevel"])
+        .map(|top| Path::new(top.trim()).join(&config));
+    std::iter::once(config.clone())
+        .chain(top)
+        .filter_map(|path| probe.read(&path))
+        .any(|text| !crate::export::paths::lld_flags_of(&text, WINDOWS_GNU).is_empty())
+}
+
+/// The check of LLVM's lld at MSYS2's place ([`MSYS2_LLD`]), for a project
+/// that selects it ([`selects_lld`]): gcc finds it there by the `-B` of
+/// the engine's configuration, not on PATH.
+fn lld_check(probe: &dyn Probe) -> Check {
+    if probe.exists(Path::new(MSYS2_LLD)) {
+        pass("lld", MSYS2_LLD)
+    } else {
+        fail(
+            "lld",
+            None,
+            "this project's .cargo/config.toml links the Windows GNU target with LLVM's lld \
+             (`-fuse-ld=lld`), which MSYS2 installs: `C:\\msys64\\usr\\bin\\pacman.exe -S \
+             mingw-w64-x86_64-lld`",
+        )
+    }
 }
 
 /// The check of Apple's Command Line Tools on a Mac, which bring the C
@@ -934,6 +977,41 @@ wasm32-unknown-unknown
             check.found.as_deref(),
             Some("gcc on PATH: gcc (Rev1) 14.2.0")
         );
+    }
+
+    #[test]
+    fn a_project_that_selects_lld_needs_it_and_one_that_does_not_is_told_nothing() {
+        let selects = "[target.x86_64-pc-windows-gnu]\n\
+                       rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]\n";
+        let template = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
+        let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
+        // In the working folder, without ld.lld.exe: a problem, with the
+        // pacman line, right after gcc's check.
+        let missing = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        let output = checks(&missing);
+        let check = lld(&output).unwrap();
+        assert!(!check.ok && !check.optional);
+        assert!(check.help.as_deref().unwrap().contains("-fuse-ld=lld"));
+        assert_eq!(
+            check.install.as_deref(),
+            Some(r"& C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-lld")
+        );
+        assert_eq!(output.checks[4].name, "lld");
+        assert!(names(&output, false).contains(&"lld"));
+        // At the git checkout's root, with ld.lld.exe: it passes.
+        let mut installed = rust("x86_64-pc-windows-gnu")
+            .with("git rev-parse --show-toplevel", "D:/engine\n")
+            .reading("D:/engine/.cargo/config.toml", selects);
+        installed.files.push(PathBuf::from(MSYS2_LLD));
+        let check = lld(&checks(&installed)).unwrap();
+        assert_eq!((check.ok, check.found.as_deref()), (true, Some(MSYS2_LLD)));
+        // A game whose configuration doesn't select it, or that has none.
+        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        assert_eq!(lld(&checks(&game)), None);
+        assert_eq!(lld(&checks(&rust("x86_64-pc-windows-gnu"))), None);
+        // Another host never links for the GNU target.
+        let msvc = rust("x86_64-pc-windows-msvc").reading(".cargo/config.toml", selects);
+        assert_eq!(lld(&checks(&msvc)), None);
     }
 
     #[test]

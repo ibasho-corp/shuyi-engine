@@ -110,12 +110,63 @@ fn rustup_home() -> Option<PathBuf> {
         .or_else(|| home().map(|home| home.join(".rustup")))
 }
 
+/// What a linker argument says to select LLVM's lld, in a Cargo
+/// configuration's `rustflags` (`-C link-arg=-fuse-ld=lld`, ticket 3980).
+pub const LLD: &str = "-fuse-ld=lld";
+
+/// The `rustflags` of `[target.<triple>]` in the Cargo configuration
+/// `text`, if they select lld ([`LLD`]): as an array or as one string
+/// split on white space. Empty otherwise, and when `text` isn't TOML.
+pub fn lld_flags_of(text: &str, triple: &str) -> Vec<String> {
+    let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
+        return Vec::new();
+    };
+    let Some(item) = doc
+        .get("target")
+        .and_then(|t| t.get(triple))
+        .and_then(|t| t.get("rustflags"))
+    else {
+        return Vec::new();
+    };
+    let flags: Vec<String> = if let Some(array) = item.as_array() {
+        array
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_owned))
+            .collect()
+    } else if let Some(text) = item.as_str() {
+        text.split_whitespace().map(str::to_owned).collect()
+    } else {
+        Vec::new()
+    };
+    if flags.iter().any(|flag| flag.contains(LLD)) {
+        flags
+    } else {
+        Vec::new()
+    }
+}
+
+/// [`lld_flags_of`] for the project at `root`: the first
+/// `.cargo/config.toml` in `root` or a folder above it whose
+/// `[target.<triple>]` `rustflags` select lld, as Cargo would read them
+/// there. Empty when none does.
+pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
+    root.ancestors()
+        .filter_map(|dir| std::fs::read_to_string(dir.join(".cargo").join("config.toml")).ok())
+        .map(|text| lld_flags_of(&text, triple))
+        .find(|flags| !flags.is_empty())
+        .unwrap_or_default()
+}
+
 /// The value of [`ENCODED`] for a build with `remaps`: the flags already
 /// in `encoded` (that variable), else those in `plain` (`RUSTFLAGS`, split
-/// on white space), then a `--remap-path-prefix` for each remap.
+/// on white space), then `lld` (a configuration's `rustflags` that select
+/// lld, [`lld_flags`]) unless those already name a `-fuse-ld=`, then a
+/// `--remap-path-prefix` for each remap. Without `lld` the variable would
+/// hide them from Cargo, and the build would link with GNU ld.
 pub fn remapped_flags(
     encoded: Option<OsString>,
     plain: Option<OsString>,
+    lld: &[String],
     remaps: &[(PathBuf, String)],
 ) -> String {
     let mut flags: Vec<String> = match (encoded, plain) {
@@ -131,6 +182,9 @@ pub fn remapped_flags(
             .collect(),
         _ => Vec::new(),
     };
+    if !flags.iter().any(|flag| flag.contains("-fuse-ld=")) {
+        flags.extend(lld.iter().cloned());
+    }
     for (from, to) in remaps {
         flags.push(format!("--remap-path-prefix={}={to}", from.display()));
     }
@@ -138,10 +192,11 @@ pub fn remapped_flags(
 }
 
 /// [`remapped_flags`] with this process's variables.
-pub fn remapped_flags_here(remaps: &[(PathBuf, String)]) -> String {
+pub fn remapped_flags_here(lld: &[String], remaps: &[(PathBuf, String)]) -> String {
     remapped_flags(
         std::env::var_os(ENCODED),
         std::env::var_os("RUSTFLAGS"),
+        lld,
         remaps,
     )
 }
@@ -292,7 +347,7 @@ mod tests {
             "--remap-path-prefix=/work/game=game\x1f--remap-path-prefix=/home/me/.cargo=/cargo";
         // RUSTFLAGS, split on white space.
         assert_eq!(
-            remapped_flags(None, Some("-D warnings".into()), &remaps),
+            remapped_flags(None, Some("-D warnings".into()), &[], &remaps),
             format!("-D\x1fwarnings\x1f{tail}")
         );
         // CARGO_ENCODED_RUSTFLAGS wins over RUSTFLAGS, as in cargo.
@@ -300,16 +355,86 @@ mod tests {
             remapped_flags(
                 Some("-C\x1ftarget-cpu=native".into()),
                 Some("-D warnings".into()),
+                &[],
                 &remaps
             ),
             format!("-C\x1ftarget-cpu=native\x1f{tail}")
         );
         // An empty encoded variable is no flags: RUSTFLAGS then counts.
         assert_eq!(
-            remapped_flags(Some("".into()), Some("-D warnings".into()), &remaps),
+            remapped_flags(Some("".into()), Some("-D warnings".into()), &[], &remaps),
             format!("-D\x1fwarnings\x1f{tail}")
         );
-        assert_eq!(remapped_flags(None, None, &remaps), tail);
+        assert_eq!(remapped_flags(None, None, &[], &remaps), tail);
+    }
+
+    const LLD_CONFIG: &str = r#"
+[target.x86_64-pc-windows-gnu]
+linker = "C:/msys64/mingw64/bin/gcc.exe"
+rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/bin/"]
+"#;
+
+    #[test]
+    fn a_config_that_selects_lld_keeps_its_flags_before_the_remaps() {
+        let remaps = [(PathBuf::from("/work/game"), "game".to_owned())];
+        let lld = lld_flags_of(LLD_CONFIG, "x86_64-pc-windows-gnu");
+        assert_eq!(
+            lld,
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/"
+            ]
+        );
+        assert_eq!(
+            remapped_flags(None, Some("-D warnings".into()), &lld, &remaps),
+            "-D\x1fwarnings\x1f-C\x1flink-arg=-fuse-ld=lld\x1f-C\x1f\
+             link-arg=-BC:/msys64/mingw64/bin/\x1f--remap-path-prefix=/work/game=game"
+        );
+        // A linker the environment already chose wins, once.
+        assert_eq!(
+            remapped_flags(None, Some("-C link-arg=-fuse-ld=bfd".into()), &lld, &[]),
+            "-C\x1flink-arg=-fuse-ld=bfd"
+        );
+        // The engine's own configuration selects it.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let engine = lld_flags(&root.join("examples/hello-grid"), "x86_64-pc-windows-gnu");
+        assert!(engine.iter().any(|f| f.contains(LLD)), "{engine:?}");
+    }
+
+    #[test]
+    fn a_config_without_lld_adds_nothing() {
+        let gcc = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc\"\n";
+        let flags = "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"target-cpu=native\"]\n";
+        for text in [gcc, flags, "", "not = toml = at all"] {
+            assert_eq!(
+                lld_flags_of(text, "x86_64-pc-windows-gnu"),
+                Vec::<String>::new()
+            );
+        }
+        // Another target's table is not this one's.
+        assert!(lld_flags_of(LLD_CONFIG, "x86_64-unknown-linux-gnu").is_empty());
+        // One string, split on white space.
+        let string = "[target.x86_64-pc-windows-gnu]\nrustflags = \"-C link-arg=-fuse-ld=lld\"\n";
+        assert_eq!(
+            lld_flags_of(string, "x86_64-pc-windows-gnu"),
+            ["-C", "link-arg=-fuse-ld=lld"]
+        );
+        let remaps = [(PathBuf::from("/w"), "game".to_owned())];
+        assert_eq!(
+            remapped_flags(None, Some("-D warnings".into()), &[], &remaps),
+            "-D\x1fwarnings\x1f--remap-path-prefix=/w=game"
+        );
+        // A template's game, whose configuration doesn't select it.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/shuyi-default/base");
+        assert!(
+            lld_flags_of(
+                &std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap(),
+                "x86_64-pc-windows-gnu"
+            )
+            .is_empty()
+        );
     }
 
     #[test]

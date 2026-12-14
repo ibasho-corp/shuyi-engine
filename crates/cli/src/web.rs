@@ -284,7 +284,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
     if options.release {
         let outside = paths::outside(root, &workspace);
         let remaps = paths::remaps(&workspace, &target, &rules.package, &outside);
-        build.env(paths::ENCODED, paths::remapped_flags_here(&remaps));
+        build.env(paths::ENCODED, paths::remapped_flags_here(&[], &remaps));
         build.env("CARGO_PROFILE_RELEASE_STRIP", "true");
     }
     let status = build
