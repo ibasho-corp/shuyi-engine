@@ -296,6 +296,27 @@ fn every_nan_dumps_and_hashes_as_the_one_ron_reads_back() {
     assert_ne!(finite.hash(), plain.hash());
 }
 
+/// A component whose field's name is no ASCII one: `ron` writes it
+/// plainly (ticket 3821).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Uni {
+    café: u8,
+}
+
+#[test]
+fn a_component_with_a_unicode_field_dumps_and_loads_back() {
+    let mut world = world();
+    world.register::<Uni>("uni");
+    world.spawn((Uni { café: 1 },));
+    let text = dump(&world);
+    assert!(text.contains("(café: 1)"), "{text}");
+    let mut back = super::world();
+    back.register::<Uni>("uni");
+    back.load(&text).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(dump(&back), text);
+    assert_eq!(back.hash(), world.hash());
+}
+
 #[test]
 fn a_value_nested_past_rons_limit_inside_a_dump_is_refused_by_its_limit() {
     let deep = format!("{}{}", "[".repeat(100_000), "]".repeat(100_000));

@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 3821 — The RON text reader reads every identifier RON writes, Unicode ones (`café: 1`) included
@@ -114,20 +114,20 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `ron_text::parse("(café: 1)")` reads one field named `café`, and a
+- [x] `ron_text::parse("(café: 1)")` reads one field named `café`, and a
       struct name, an enum variant and a word map key with Unicode
       letters are read too.
-- [ ] `set_field` adds a field `café` plainly, and `is_name` still
+- [x] `set_field` adds a field `café` plainly, and `is_name` still
       refuses `a.b` and `foo-bar`.
-- [ ] A property test checks that `ron_text::parse` reads every text
+- [x] A property test checks that `ron_text::parse` reads every text
       `ron` writes and reads back, over generated values whose names are
       ASCII and Unicode, finding each struct field by name. This is the
       class's guard (the completion notes' `Guard:` line names it).
-- [ ] A `shuyi-ecs` world with a component whose field is named `café`
+- [x] A `shuyi-ecs` world with a component whose field is named `café`
       dumps and loads back to an equal dump.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -138,4 +138,27 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `Parser::field_name` reads whole `char`s: a name starts with `_`, an
+  ASCII letter or any `char` past ASCII, and goes on with those or an
+  ASCII digit (`is_name_start`, a superset of `ron`'s XID rule, with no
+  new dependency). The raw identifier's branch is 3819's, unchanged.
+- `edit.rs`'s `is_name` asks `ron` itself: it takes a name when `ron`
+  reads `(<name>: 0)` as a struct of exactly that one field, so
+  `café` is written plainly and `a.b`, `foo-bar`, `1a` stay refused.
+- The property test `every_text_ron_writes_is_read_with_its_names`
+  serializes generated values of every serde shape (ASCII and Unicode
+  names, with and without struct names) through
+  `shuyi_assets::ron::to_string_pretty`, and checks that `parse` reads
+  each text `ron` reads back, each struct's fields found by name, each
+  list's items counted, each map key read again. With the old ASCII-only
+  scanner it fails at once on a Unicode field. It found no other gap.
+- `shuyi-ecs`: a component `Uni { café: u8 }` dumps and loads back to an
+  equal dump and hash.
+- No deviation from the steps.
+
+Guard: the property test `ron_text::tests::every_text_ron_writes_is_read_with_its_names` reads every text `ron` writes, over every serde shape and Unicode names
+Follow-ups: none
+Behaviour: shuyi-assets: `ron_text::parse` and its edits read a struct field named with non-ASCII letters (`(café: 1)`), which they refused before; `apply`'s `add` writes such a field or word map key plainly
+Book: none, the book's `ron_text` section names no rule for names, and what `ron` writes now simply reads
+Skills: none, no schema, template, format or problem code changed
+Game: nothing to adopt, the game's `ron_text` reader (`crates/content/src/battle/tune.rs`, found with `gh search code --repo ibasho-corp/visions-of-shuyi ron_text`) reads ASCII tuning files, which read as before

@@ -504,6 +504,13 @@ impl<'a> Parser<'a> {
         self.bytes.get(self.at).copied()
     }
 
+    /// The whole `char` here, never a piece of one.
+    fn peek_char(&self) -> Option<char> {
+        self.text
+            .get(self.at..)
+            .and_then(|rest| rest.chars().next())
+    }
+
     fn peek_at(&self, ahead: usize) -> Option<u8> {
         self.bytes.get(self.at + ahead).copied()
     }
@@ -714,18 +721,14 @@ impl<'a> Parser<'a> {
         let start = self.at;
         if self.at_raw_identifier() {
             self.raw_identifier();
-        } else if self
-            .peek()
-            .is_some_and(|b| b.is_ascii_alphabetic() || b == b'_')
-        {
+        } else if self.peek_char().is_some_and(is_name_start) {
             for _ in self.steps() {
-                if !self
-                    .peek()
-                    .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_')
-                {
-                    break;
+                match self.peek_char() {
+                    Some(c) if is_name_start(c) || c.is_ascii_digit() => {
+                        self.advance(c.len_utf8());
+                    }
+                    _ => break,
                 }
-                self.advance(1);
             }
         } else {
             return Ok(None);
@@ -836,6 +839,19 @@ impl<'a> Parser<'a> {
         })
     }
 }
+
+/// Whether `c` may start a plain name: `_`, an ASCII letter or any other
+/// `char` past ASCII but those `ron` reads as white space. `ron` takes `_`
+/// or an XID start there, then XID continues; this reader finds spans and
+/// leaves checking to `ron`, so it takes a superset of that, with no
+/// Unicode tables. After the first, an ASCII digit goes too.
+fn is_name_start(c: char) -> bool {
+    c == '_' || c.is_ascii_alphabetic() || (!c.is_ascii() && !RON_SPACE_PAST_ASCII.contains(&c))
+}
+
+/// The characters past ASCII that `ron` reads as white space
+/// (`ron::parse::is_whitespace_char`): never part of a name.
+const RON_SPACE_PAST_ASCII: [char; 5] = ['\u{85}', '\u{200E}', '\u{200F}', '\u{2028}', '\u{2029}'];
 
 /// Whether `b` may be in a raw identifier: `ron` takes `.`, `+` and `-`
 /// there too (`r#foo-bar`).
