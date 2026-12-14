@@ -518,8 +518,9 @@ fn options_take_one_form() {
 
 #[test]
 fn steps_read_the_body_and_its_file() {
-    let text = |t: &str| (Body::Text(t.to_owned()), None);
-    let file = |f: &str| (Body::File(f.to_owned()), None);
+    let text = |t: &str| (Body::Text(t.to_owned()), Against::Head);
+    let file = |f: &str| (Body::File(f.to_owned()), Against::Head);
+    let edited = |f: &str| (Body::File(f.to_owned()), Against::PullRequest);
     assert_eq!(
         bodies("gh pr create -t 'x' --body 'a b'"),
         vec![text("a b")]
@@ -530,12 +531,16 @@ fn steps_read_the_body_and_its_file() {
         bodies("gh pr create --body-file b.md -t 'x'"),
         vec![file("b.md")]
     );
-    assert_eq!(bodies("gh pr edit -F b.md"), vec![file("b.md")]);
-    assert_eq!(bodies("gh pr edit --body-file=b.md"), vec![file("b.md")]);
+    // An edit is read against the PR's head on GitHub.
+    assert_eq!(bodies("gh pr edit -F b.md"), vec![edited("b.md")]);
+    assert_eq!(bodies("gh pr edit --body-file=b.md"), vec![edited("b.md")]);
     // The head a body is read against.
     assert_eq!(
         bodies("gh pr create -H me:t3948-x -F b.md"),
-        vec![(Body::File("b.md".to_owned()), Some("t3948-x".to_owned()))]
+        vec![(
+            Body::File("b.md".to_owned()),
+            Against::Branch("t3948-x".to_owned())
+        )]
     );
     // A body edited without a title is still a step; its title isn't.
     assert_eq!(steps("gh pr edit -F b.md"), vec![]);
@@ -566,7 +571,7 @@ fn the_hook_refuses_a_body_the_check_fails() {
         })
         .to_string()
     };
-    let fails_on_at = |_: &Path, _: Option<&str>, body: &Body| match body {
+    let fails_on_at = |_: &Path, _: &Against, body: &Body| match body {
         Body::Text(text) if text.contains('@') => Err("line 1: a mention".to_owned()),
         _ => Ok(()),
     };

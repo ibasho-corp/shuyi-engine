@@ -80,13 +80,14 @@ title's.
 **How the checks read a body** (settled by agent, from 150 merged
 bodies, #804–#953):
 - A command of its own, `cargo xtask pr-body (<file> | -) [--base <rev>]
-  [--head <rev>] [--pr-branch <branch>]`, in `crates/xtask/src/pr_body.rs`:
+  [--head <rev>]`, in `crates/xtask/src/pr_body.rs`:
   the hook and CI call the same pure `check(body, facts)`. The facts are
   read from git: the files the diff adds or changes (`<base>...<head>`),
   `contract::VERSION` at the head and at the base, the `Breaking:` lines
   of each ticket the diff adds to `tickets/done/`, and the gates of
-  `gates.rs`. A `dependabot/` branch's body is Dependabot's text, not
-  ours, and isn't checked.
+  `gates.rs`. A Dependabot PR's body is Dependabot's text, not ours: CI
+  skips it by the PR's author, not its branch's name, which anyone may
+  choose.
 - *A PR's own number* is one a phrase marks: `adds`, `new`, `writes` or
   `wrote` before `ADR-NNNN`, or `ADR-NNNN` followed by `(new)`,
   `amends`, `records`, `extends`, `supersedes` or `replaces` (the ADR
@@ -112,9 +113,11 @@ bodies, #804–#953):
   that names that gate with "pass".
 - *The edited body:* `pr-body.yml` runs on `pull_request: edited` when
   the body changed, in a concurrency group per PR with
-  `cancel-in-progress`. The `tickets` job reads the body as it is now
-  (`gh api`, the payload's when GitHub can't be asked), so a re-run of
-  it after an edit reads the new one.
+  `cancel-in-progress`; it reads the body from GitHub when it runs, as
+  runs may enter the group out of order, and fails when it can't. The
+  `tickets` job reads the body as it is now too (`gh api`; the payload's,
+  with a warning, when GitHub can't be asked), so a re-run of it after an
+  edit reads the new one.
 
 **Out (do not do):**
 - Judging whether the code really breaks (the `api` job does that, on
@@ -156,7 +159,7 @@ bodies, #804–#953):
 
 ## Completion notes
 
-- `cargo xtask pr-body (<file> | -) [--base] [--head] [--pr-branch]`
+- `cargo xtask pr-body (<file> | -) [--base] [--head]`
   (`crates/xtask/src/pr_body.rs`): a pure `check(body, facts)` over facts
   read from git (the diff's added and changed paths, `contract::VERSION`
   at the head and the base, `pack::VERSION` at the head, the `Breaking:`
@@ -168,11 +171,12 @@ bodies, #804–#953):
   gates block leaving out a gate; a gate the block shows failed called
   passed; "no break" over a ticket with a `Breaking:` line; a `Breaking:`
   line whose crates and first five words no notes' line has; a bare
-  `@word` outside code. A `dependabot/` branch isn't checked.
+  `@word` outside code. CI skips Dependabot's PRs by their author.
 - The hook: `pr_title.rs` reads `--body`/`-b` and `--body-file`/`-F`
   (and their `=` forms) beside `--title`, and refuses a body `pr-body`
-  fails, read in the step's directory against its head. A body it can't
-  read (`$`, stdin's `-`) is left to CI; a body-only `gh pr edit` is
+  fails, read in the step's directory against its head (an edit's, the
+  head the PR has on GitHub). A body it can't read (`$`, stdin's `-`), or
+  a head not fetched here, is left to CI; a body-only `gh pr edit` is
   checked too.
 - CI: a step of the `tickets` job reads the body as it is now (`gh api`,
   the payload's when GitHub can't be asked), so a re-run after an edit

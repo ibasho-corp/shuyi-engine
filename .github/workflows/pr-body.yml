@@ -8,9 +8,11 @@ name: PR body
 # this passes, if it failed on the old body.
 #
 # One group per PR, `cancel-in-progress`: a newer edit cancels the check of
-# an older one, so no stale result stands for the body the PR has now. An
-# edit of the title alone, whose job skips, has a group of its own, so it
-# cancels no check.
+# an older one. Runs may enter the group out of order, so the body is read
+# from GitHub when the check runs, never from the event: the run that
+# survives checks the body the PR has then, and fails when it can't be read.
+# An edit of the title alone, whose job skips, has a group of its own, so it
+# cancels no check. Dependabot's text isn't ours: its PRs are skipped.
 
 on:
   pull_request:
@@ -25,11 +27,12 @@ concurrency:
 jobs:
   body:
     name: body
-    if: github.event.changes.body != null
+    if: github.event.changes.body != null && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
+      pull-requests: read
     steps:
       # The PR's merge ref, whole: HEAD^1 is the base tip the diff is read
       # against, as in the `tickets` job.
@@ -45,9 +48,12 @@ jobs:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Check the PR's body
         env:
-          PR_BODY: ${{ github.event.pull_request.body }}
-          HEAD_REF: ${{ github.head_ref }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           body="$RUNNER_TEMP/pr-body.md"
-          printf '%s' "$PR_BODY" > "$body"
-          cargo xtask pr-body "$body" --base HEAD^1 --pr-branch "$HEAD_REF"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$body"; then
+            echo "::error title=pr-body::GitHub couldn't be asked for the PR's body: re-run this job"
+            exit 1
+          fi
+          cargo xtask pr-body "$body" --base HEAD^1

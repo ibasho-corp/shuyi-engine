@@ -51,7 +51,7 @@
 //! - `cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes]`
 //! - `cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)`
-//! - `cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>] [--pr-branch <branch>]`
+//! - `cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask ticket-commands (--write | --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>])`
 //! - `cargo xtask flaky rerun|report|calibration …`
@@ -1067,10 +1067,6 @@ fn pr_body(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = pr_body::Options::parse(args) else {
         return usage_error(DONT_FIT);
     };
-    if !pr_body::is_checked(options.pr_branch.as_deref()) {
-        eprintln!("pr-body: a Dependabot PR's body is Dependabot's text: not checked");
-        return ExitCode::SUCCESS;
-    }
     let body = if options.file == "-" {
         let mut stdin = String::new();
         std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin).map(|_| stdin)

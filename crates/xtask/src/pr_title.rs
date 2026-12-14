@@ -83,13 +83,24 @@ pub enum Body {
     File(String),
 }
 
+/// The commit a body is read against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Against {
+    /// `HEAD`: a `gh pr create` from the current branch.
+    Head,
+    /// A `gh pr create --head <branch>`.
+    Branch(String),
+    /// A `gh pr edit`: the head the PR has on GitHub, which may be behind
+    /// the local branch.
+    PullRequest,
+}
+
 /// What one `gh pr create` or `gh pr edit` gives that the hook can read:
-/// its title's step, and its body with the head it is read against
-/// (`None` for the current branch's).
+/// its title's step, and its body with the commit it is read against.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Found {
     title: Option<Step>,
-    body: Option<(Body, Option<String>)>,
+    body: Option<(Body, Against)>,
 }
 
 /// A `gh` step whose title the hook can read.
@@ -429,7 +440,7 @@ fn steps_in(command: &str, shell: Shell) -> Vec<Step> {
 
 /// The bodies of a bash `command`'s steps, with their heads, in order.
 #[cfg(test)]
-fn bodies(command: &str) -> Vec<(Body, Option<String>)> {
+fn bodies(command: &str) -> Vec<(Body, Against)> {
     located_steps(command, Path::new("."), Shell::Bash)
         .into_iter()
         .filter_map(|(found, _)| found.body)
@@ -682,7 +693,14 @@ fn step(words: &[Token]) -> Option<Found> {
     });
     Some(Found {
         title,
-        body: body.map(|body| (body, head.filter(|_| create))),
+        body: body.map(|body| {
+            let against = match (create, head) {
+                (false, _) => Against::PullRequest,
+                (true, Some(head)) => Against::Branch(head),
+                (true, None) => Against::Head,
+            };
+            (body, against)
+        }),
     })
 }
 
@@ -717,10 +735,33 @@ fn answer(
     answer_with(stdin, current, pr_head, |_, _, _| Ok(()))
 }
 
-/// `body`'s problems, read in `dir` against `head` (a branch, `None` for
-/// `HEAD`), as `cargo xtask pr-body` reads them; a file that can't be read
-/// is left to CI.
-fn check_body(dir: &Path, head: Option<&str>, body: &Body) -> Result<(), String> {
+/// `body`'s problems, read in `dir` against the commit `against` names, as
+/// `cargo xtask pr-body` reads them. A file, a PR's head or a commit that
+/// can't be read leaves the body to CI.
+fn check_body(dir: &Path, against: &Against, body: &Body) -> Result<(), String> {
+    let head = match against {
+        Against::Head => "HEAD".to_owned(),
+        Against::Branch(branch) => branch.clone(),
+        Against::PullRequest => {
+            let pushed = first_line(
+                Command::new("gh")
+                    .args(["pr", "view", "--json", "headRefOid", "-q", ".headRefOid"])
+                    .current_dir(dir),
+            );
+            match pushed.filter(|oid| !oid.is_empty()) {
+                Some(oid) => oid,
+                None => return Ok(()),
+            }
+        }
+    };
+    let here = first_line(
+        Command::new("git")
+            .args(["cat-file", "-e", &format!("{head}^{{commit}}")])
+            .current_dir(dir),
+    );
+    if here.is_none() {
+        return Ok(());
+    }
     let text = match body {
         Body::Text(text) => text.clone(),
         Body::File(file) => match std::fs::read_to_string(dir.join(native_path(file))) {
@@ -731,7 +772,7 @@ fn check_body(dir: &Path, head: Option<&str>, body: &Body) -> Result<(), String>
     let Ok(repo) = crate::pr_size::repo_of(dir) else {
         return Ok(());
     };
-    let problems = crate::pr_body::run(&repo, &text, None, head);
+    let problems = crate::pr_body::run(&repo, &text, None, Some(&head));
     if problems.is_empty() {
         Ok(())
     } else {
@@ -744,15 +785,15 @@ fn answer_with(
     stdin: &str,
     current: impl Fn(&Path) -> Option<String>,
     pr_head: impl Fn(&Path) -> Option<String>,
-    body_check: impl Fn(&Path, Option<&str>, &Body) -> Result<(), String>,
+    body_check: impl Fn(&Path, &Against, &Body) -> Result<(), String>,
 ) -> String {
     let input = hook_input(stdin);
     let dir = input.cwd.unwrap_or_else(|| PathBuf::from("."));
     let tool: serde_json::Value = serde_json::from_str(stdin).unwrap_or_default();
     let shell = Shell::of_tool(tool["tool_name"].as_str().unwrap_or_default());
     for (found, place) in located_steps(&input.command, &dir, shell) {
-        if let (Some((body, head)), Some(place)) = (&found.body, &place)
-            && let Err(why) = body_check(place, head.as_deref(), body)
+        if let (Some((body, against)), Some(place)) = (&found.body, &place)
+            && let Err(why) = body_check(place, against, body)
         {
             return deny_json(&format!("pr-body: {why}")) + "\n";
         }

@@ -88,6 +88,12 @@ fn the_template_criterion_needs_a_complete_clean_block() {
     let failed = format!("{tick}{}", block(&facts, Some("typos")));
     let problems = check(&failed, &facts);
     assert_eq!(lines_named(&problems), ["line 1"], "{problems:?}");
+    // A `--list` block says what would run, not what ran.
+    let listed = format!(
+        "{tick}{}",
+        block(&facts, None).replace("gates --fast`)", "gates --fast --list`)")
+    );
+    assert_eq!(check(&listed, &facts).len(), 1);
     // Quoted in a code span, it is no claim.
     assert_eq!(
         check("It fails on `all gates`.\n", &facts),
@@ -137,6 +143,11 @@ fn a_failed_gate_called_passed_fails() {
     let problems = check(&body, &facts);
     assert_eq!(lines_named(&problems), ["line 1"], "{problems:?}");
     assert!(problems[0].contains("`typos`"), "{problems:?}");
+    // The block's own prose is a claim too; its rows aren't.
+    let prose =
+        block(&facts, Some("typos")).replacen("(`def456`).", "(`def456`). typos passed.", 1);
+    let problems = check(&prose, &facts);
+    assert_eq!(lines_named(&problems), ["line 1"], "{problems:?}");
 }
 
 /// #297: contract version 38 where the merge made it 39.
@@ -162,6 +173,8 @@ fn contract_versions_read_every_form() {
         ("The contract stays 62.", vec![62]),
         ("- Contract: additive. `VERSION` stays 62.", vec![62]),
         ("This PR keeps `VERSION` at 62 in the contract.", vec![62]),
+        ("The contract is version 38.", vec![38]),
+        ("the contract is new", vec![]),
         ("raises `contract::VERSION` from 61 to 62", vec![62]),
         ("the contract version 61 → 62", vec![62]),
         ("contract version 38 where the merge made it 39", vec![38]),
@@ -297,6 +310,10 @@ fn a_no_break_claim_over_a_breaking_ticket_fails() {
     let problems = check("Follow-ups: none\n\nNo break.\n", &facts);
     assert_eq!(lines_named(&problems), ["line 3"], "{problems:?}");
     assert!(check("There is no breaking change here.\n", &facts)[0].contains("no break"));
+    assert_eq!(check("No breaking API changes.\n", &facts).len(), 1);
+    // `Breaking: none` is the same claim, and `nonexistent` isn't `none`.
+    assert_eq!(check("Breaking: none, only new items.\n", &facts).len(), 1);
+    assert!(!says_none("Breaking: nonexistent: `x`: gone"));
     // A body's `Breaking: none` names no line of the notes.
     assert_eq!(
         check("Breaking: none, only new items.\n", &clean()),
@@ -340,6 +357,8 @@ fn a_bare_mention_fails() {
         "Run ``a `@x` b`` here.\n",
         "```text\n@coderabbitai resume\n```\n",
         "~~~\n@x\n~~~\n",
+        "~~~ text\n~~~ example\n@x\n~~~\n",
+        "Run `a\n@x b` here.\n",
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
         "`--ops <json | @file.json>`\n",
         "An @ alone, and @-signs.\n",
@@ -355,21 +374,18 @@ fn a_bare_mention_fails() {
 fn options_take_a_file_and_the_revisions() {
     let args = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
     assert_eq!(
-        Options::parse(&args(&["-", "--base", "HEAD^1", "--pr-branch", "t1-x"])),
+        Options::parse(&args(&["-", "--base", "HEAD^1"])),
         Some(Options {
             file: "-".into(),
             base: Some("HEAD^1".into()),
             head: None,
-            pr_branch: Some("t1-x".into()),
         })
     );
     assert_eq!(Options::parse(&args(&[])), None);
     assert_eq!(Options::parse(&args(&["a", "b"])), None);
     assert_eq!(Options::parse(&args(&["a", "--base"])), None);
     assert_eq!(Options::parse(&args(&["a", "--bad"])), None);
-    assert!(is_checked(Some("t1-x")));
-    assert!(is_checked(None));
-    assert!(!is_checked(Some("dependabot/cargo/serde-1")));
+    assert_eq!(Options::parse(&args(&["a", "--pr-branch", "b"])), None);
 }
 
 /// `facts` reads a real diff: a scratch repository whose branch adds an

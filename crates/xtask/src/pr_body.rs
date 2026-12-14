@@ -87,17 +87,54 @@ impl Line<'_> {
 
 /// The body's lines.
 fn lines(body: &str) -> Vec<Line<'_>> {
-    let mut fence: Option<(char, usize)> = None;
-    body.lines()
+    let raws: Vec<&str> = body.lines().collect();
+    let code = fenced(&raws);
+    // A code span may cross a line break inside its paragraph.
+    let mut outside: Vec<String> = Vec::with_capacity(raws.len());
+    let mut i = 0;
+    while i < raws.len() {
+        if code[i] || raws[i].trim().is_empty() {
+            outside.push(raws[i].to_owned());
+            i += 1;
+            continue;
+        }
+        let end = (i..raws.len())
+            .find(|&j| code[j] || raws[j].trim().is_empty())
+            .unwrap_or(raws.len());
+        let paragraph = without_code_spans(&raws[i..end].join("\n"));
+        outside.extend(paragraph.split('\n').map(str::to_owned));
+        i = end;
+    }
+    raws.iter()
+        .zip(code)
+        .zip(outside)
         .enumerate()
-        .map(|(index, raw)| {
+        .map(|(index, ((raw, code), outside_code))| Line {
+            number: index + 1,
+            raw,
+            code,
+            plain: plain(raw),
+            outside_code,
+        })
+        .collect()
+}
+
+/// Which lines are in a fenced code block, its fences included. A fence
+/// closes on a run of the opener's character at least as long, with
+/// nothing after it but spaces and tabs.
+fn fenced(raws: &[&str]) -> Vec<bool> {
+    let mut fence: Option<(char, usize)> = None;
+    raws.iter()
+        .map(|raw| {
             let trimmed = raw.trim_start();
-            let opens = ['`', '~'].into_iter().find_map(|c| {
+            let marker = ['`', '~'].into_iter().find_map(|c| {
                 let run = trimmed.chars().take_while(|&x| x == c).count();
                 (run >= 3).then_some((c, run))
             });
-            let code = match (fence, opens) {
-                (Some((c, run)), Some((d, n))) if c == d && n >= run => {
+            match (fence, marker) {
+                (Some((c, run)), Some((d, n)))
+                    if c == d && n >= run && trimmed[n..].trim_matches([' ', '\t']).is_empty() =>
+                {
                     fence = None;
                     true
                 }
@@ -107,21 +144,14 @@ fn lines(body: &str) -> Vec<Line<'_>> {
                     true
                 }
                 (None, None) => false,
-            };
-            let outside_code = without_code_spans(raw);
-            Line {
-                number: index + 1,
-                raw,
-                code,
-                plain: plain(raw),
-                outside_code,
             }
         })
         .collect()
 }
 
 /// `text` with each code span (a run of backticks to the next run of the
-/// same length) made one space. An unclosed run stays as it is.
+/// same length) made one space, and the line breaks inside it kept. An
+/// unclosed run stays as it is.
 fn without_code_spans(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::new();
@@ -140,6 +170,7 @@ fn without_code_spans(text: &str) -> String {
         });
         if let Some(j) = close {
             out.push(' ');
+            out.extend(chars[i..j].iter().filter(|&&c| c == '\n'));
             i = j + run;
         } else {
             out.extend(&chars[i..i + run]);
@@ -292,7 +323,7 @@ fn versions_named(plain: &str, name: &str) -> Vec<u32> {
         let next = words.get(i + 1).map(|w| w.text.to_ascii_lowercase());
         let named = (lower == name || lower == possessive)
             && !word.stops
-            && matches!(next.as_deref(), Some("version" | "stays"));
+            && matches!(next.as_deref(), Some("version" | "stays" | "is" | "at"));
         if !(named || lower == path || (word.text == "VERSION" && bare_is_ours)) {
             continue;
         }
@@ -500,6 +531,8 @@ struct Block {
     /// The index of its first line.
     start: usize,
     fast: bool,
+    /// `--list`: what would run, not what ran.
+    list: bool,
     /// Its lines' indices.
     lines: Vec<usize>,
 }
@@ -532,6 +565,7 @@ fn blocks(lines: &[Line]) -> Vec<Block> {
         found.push(Block {
             start,
             fast: line.plain.contains("gates --fast"),
+            list: line.plain.contains("--list"),
             lines: indices,
         });
     }
@@ -620,15 +654,15 @@ fn gate_problems(lines: &[Line], facts: &Facts) -> Vec<String> {
                 missing.join(", ")
             ));
         }
-        clean_block |= missing.is_empty() && !block_failed;
+        clean_block |= missing.is_empty() && !block_failed && !block.list;
     }
     for (i, line) in lines.iter().enumerate() {
-        if line.code || in_block.contains(&i) {
+        if line.code {
             continue;
         }
         let lower = line.plain.to_ascii_lowercase();
         // In a code span it is a quoted term, not a claim.
-        if line.outside_code.to_ascii_lowercase().contains("all gates") {
+        if !in_block.contains(&i) && line.outside_code.to_ascii_lowercase().contains("all gates") {
             let template = is_checklist(line.raw)
                 && lower.contains("all gates in the run-gates skill pass")
                 && clean_block;
@@ -642,7 +676,9 @@ fn gate_problems(lines: &[Line], facts: &Facts) -> Vec<String> {
                 ));
             }
         }
-        if lower.contains("pass") {
+        // A row says its own result; the block's prose is a claim.
+        let row = in_block.contains(&i) && line.raw.trim_start().starts_with('|');
+        if !row && lower.contains("pass") {
             for gate in failed.iter().filter(|gate| names(&lower, gate)) {
                 problems.push(format!(
                     "{}: calls `{gate}` passed, but the gates block shows it failed or \
@@ -672,7 +708,8 @@ fn is_checklist(raw: &str) -> bool {
 /// Whether a `Breaking:` line says there is none (`Breaking: none, …`).
 fn says_none(line: &str) -> bool {
     let rest = line.strip_prefix("Breaking:").unwrap_or(line).trim_start();
-    rest.get(..4)
+    rest.split(|c: char| !c.is_alphanumeric())
+        .next()
         .is_some_and(|word| word.eq_ignore_ascii_case("none"))
 }
 
@@ -701,11 +738,14 @@ fn break_claims(lines: &[Line], facts: &Facts) -> Vec<String> {
         let claims_none = lower.match_indices("no break").any(|(at, _)| {
             let rest = &lower[at + "no break".len()..];
             let before = lower[..at].chars().next_back();
+            let word_ends = |rest: &str| !rest.starts_with(|c: char| c.is_alphanumeric());
             !before.is_some_and(char::is_alphanumeric)
-                && (!rest.starts_with(|c: char| c.is_alphanumeric())
-                    || rest.starts_with("ing change"))
+                && (word_ends(rest) || rest.strip_prefix("ing").is_some_and(word_ends))
         });
-        if claims_none && !facts.breaking.is_empty() {
+        let text = line.raw.trim_start();
+        let text = text.strip_prefix("- ").unwrap_or(text);
+        let none_line = text.starts_with("Breaking:") && says_none(text);
+        if (claims_none || none_line) && !facts.breaking.is_empty() {
             problems.push(format!(
                 "{}: says there is no break, but ticket {tickets}'s notes have {} \
                  `Breaking:` line(s)",
@@ -713,8 +753,6 @@ fn break_claims(lines: &[Line], facts: &Facts) -> Vec<String> {
                 facts.breaking.len()
             ));
         }
-        let text = line.raw.trim_start();
-        let text = text.strip_prefix("- ").unwrap_or(text);
         if let Some(rest) = text.strip_prefix("Breaking:")
             && !rest.trim().is_empty()
             && !says_none(text)
@@ -809,12 +847,11 @@ pub struct Options {
     pub file: String,
     pub base: Option<String>,
     pub head: Option<String>,
-    pub pr_branch: Option<String>,
 }
 
 impl Options {
-    /// The options of `pr-body (<file> | -) [--base <rev>] [--head <rev>]
-    /// [--pr-branch <branch>]`, or `None` when they don't fit.
+    /// The options of `pr-body (<file> | -) [--base <rev>] [--head <rev>]`,
+    /// or `None` when they don't fit.
     pub fn parse(args: &[String]) -> Option<Self> {
         let mut options = Options::default();
         let mut file = None;
@@ -823,7 +860,6 @@ impl Options {
             match arg.as_str() {
                 "--base" => options.base = Some(rest.next()?.clone()),
                 "--head" => options.head = Some(rest.next()?.clone()),
-                "--pr-branch" => options.pr_branch = Some(rest.next()?.clone()),
                 flag if flag.starts_with("--") => return None,
                 _ if file.is_some() => return None,
                 path => file = Some(path.to_owned()),
@@ -832,12 +868,6 @@ impl Options {
         options.file = file?;
         Some(options)
     }
-}
-
-/// Whether a PR on `branch` is checked: a Dependabot branch's body is
-/// Dependabot's text, not ours.
-pub fn is_checked(branch: Option<&str>) -> bool {
-    !branch.is_some_and(|branch| branch.starts_with("dependabot/"))
 }
 
 /// The problems of `body` on `head` against `base` in `repo`.

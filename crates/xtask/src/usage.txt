@@ -506,7 +506,7 @@ cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] |
     `cargo xtask pr-body` fails, and is silent otherwise.
 
 == pr-body | you
-cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>] [--pr-branch <branch>]
+cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]
     CI's tickets job runs this, and pr-body.yml on an edit of the body.
     Check a PR's body (<file>, or stdin) against <head> (by default HEAD)
     and <rev> (by default origin/main): a contract version it names is the
@@ -516,7 +516,7 @@ cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>] [--pr-branch <bra
     gate the command runs; "no break" holds against the completed
     ticket's `Breaking:` lines, and its own `Breaking:` lines are the
     notes'; no bare `@word` outside code (AGENTS.md rule 11). Exit 1
-    naming each line. A `dependabot/` --pr-branch isn't checked.
+    naming each line. CI skips a Dependabot PR's body, by its author.
     `pr-title --hook` runs it on a gh pr create or edit's --body or
     --body-file.
 
