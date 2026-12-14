@@ -145,15 +145,16 @@ impl Grouped {
         let (ended, status) = channel();
         let thread = std::thread::spawn(move || {
             // The grace in short waits, so the server's exit is heard
-            // between them ([`HURRY`]).
-            let tick = Duration::from_millis(50);
-            let ticks = grace.as_millis().div_ceil(tick.as_millis());
+            // between them ([`HURRY`]), up to a deadline: counted waits
+            // run long where the system oversleeps them (macOS).
+            let until = Instant::now() + grace;
             if let Some(closed) = &closed {
-                for _ in 0..ticks {
-                    if self.waited || HURRY.load(Ordering::SeqCst) {
+                while !self.waited && !HURRY.load(Ordering::SeqCst) {
+                    let left = until.saturating_duration_since(Instant::now());
+                    if left.is_zero() {
                         break;
                     }
-                    match closed.recv_timeout(tick) {
+                    match closed.recv_timeout(left.min(Duration::from_millis(50))) {
                         Err(RecvTimeoutError::Timeout) => {}
                         Ok(()) | Err(RecvTimeoutError::Disconnected) => break,
                     }
