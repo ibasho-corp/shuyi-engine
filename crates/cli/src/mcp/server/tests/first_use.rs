@@ -34,7 +34,7 @@ fn roots_in_a_worktree_built_as_the_server_start_nothing() {
     assert!(written.is_empty(), "{written:?}");
     assert!(asked.spawned.borrow().is_empty(), "nothing built");
     assert_eq!(*asked.checked.borrow(), [PathBuf::from("theirs")]);
-    assert!(server.poll().is_empty());
+    assert_eq!(server.poll(), Vec::<String>::new());
     // The server answers the tools and the docs itself meanwhile.
     assert_eq!(listed(&mut server), json!(tools()));
     let page = skill_page(&mut server);
@@ -42,7 +42,7 @@ fn roots_in_a_worktree_built_as_the_server_start_nothing() {
     assert!(page["result"]["theirs"].is_null(), "its own: {page}");
     assert!(asked.spawned.borrow().is_empty(), "nor by the docs");
     // A folder in the server's own workspace is never checked.
-    assert!(rooted(&mut server, &own).is_empty());
+    assert_eq!(rooted(&mut server, &own), Vec::<Value>::new());
     assert_eq!(asked.checked.borrow().len(), 1);
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();

@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3983 — A worktree's MCP server starts on first use
@@ -217,42 +217,123 @@ None.
 
 ## Acceptance criteria
 
-- [ ] In a worktree whose inputs equal the outer server's built
+- [x] In a worktree whose inputs equal the outer server's built
       commit, with no untracked input, `roots/list` starts no forwarded
       server (tested and seen once, step 4).
-- [ ] The first forwarded `tools/call` in the session's workspace starts
+- [x] The first forwarded `tools/call` in the session's workspace starts
       it, `tools/list_changed` follows once it answers, and resources go
       to it; a call into another workspace leaves both on the session's
       (tested).
-- [ ] A branch that changes `crates/` or an embedded folder (`skills/`),
+- [x] A branch that changes `crates/` or an embedded folder (`skills/`),
       an untracked input, a server built from another commit or built
       dirty, each starts it at `roots/list` (tested).
-- [ ] The inputs list matches `crates/cli/build.rs`'s embedded folders
+- [x] The inputs list matches `crates/cli/build.rs`'s embedded folders
       (tested).
-- [ ] The ADR is written and ADR-0035 and ADR-0162 name it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The ADR is written and ADR-0035 and ADR-0162 name it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
 - Unit: the server tests of *Scope*, through the `Forwarding` fake and a
   faked branch check.
 
-## Progress
-
-- Steps 1–3: `forward::origin` (the built commit, the inputs, the
-  check), `Forwarding::differs`, `rooted`'s `starts_now` and
-  `forward_to`'s follow; tests in `forward/origin/tests.rs` and
-  `server/tests/first_use.rs`; ADR-0223; `docs/contract.md`. Next: run
-  the tests, then step 4.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+What was done:
+
+- `crates/cli/src/mcp/forward/origin.rs`: `INPUTS` (what the server's
+  build reads and its start runs), `Origin` (the built commit, none if
+  built dirty or git can't say: recorded by `Origin::of_this_program`
+  from `CARGO_MANIFEST_DIR`'s checkout, when that is a git checkout's
+  top) and `Origin::differs` (`git diff --quiet <built commit> --
+  <inputs>` and `git ls-files --others --exclude-standard -- <inputs>`
+  in the workspace).
+- `Forwarding::differs` (true by default); `Processes` carries the
+  origin, recorded in `mcp::main` before the server serves.
+- `Server::rooted` starts the folder's server only when
+  `starts_now` (it runs already, or it is another workspace's and
+  `differs`); the server's own workspace is never checked.
+  `Server::forward_to`, when it starts the session folder's workspace's
+  server (not the server's own: the engine-moved restart is unchanged),
+  sets `follow` and `docs_at` as the roots' answer does.
+- ADR-0223, and `docs/contract.md`'s *Each project gets its own server*.
+
+Tests: `server/tests/first_use.rs` (roots in a worktree built as the
+server start nothing and the docs stay the server's; the first call
+starts it once, then the list follows with one `tools/list_changed` and
+`resources/read` goes to it; a call into a third workspace leaves both;
+a worktree that differs starts at once) through the `Workspaces` fake's
+new `differs`. `forward/origin/tests.rs` runs the git check over real
+repositories and worktrees: a ticket change, an ignored build output
+and a fresh worktree are no difference; a change under `crates/`, to
+`skills/shuyi-input/SKILL.md`, to an example, to `Cargo.lock`, an
+untracked `skills/<name>/SKILL.md`, and a branch commit to `crates/`
+each differ; a server built from a later commit differs, one whose
+checkout moved after it started doesn't (the built commit, not
+`HEAD`), and one built dirty (tracked or untracked) has no commit and
+differs from every worktree. `the_inputs_cover_what_the_build_reads`
+reads `build.rs`'s `.dir(` and `Path::new(` sources and the engine
+crates' `include_str!`/`include_bytes!` (not `xtask`'s, a test's or a
+doc test's); checked to fail with `site/data` left out of the list.
+
+Existing tests changed: none. Every test that expects a spawn at
+`roots/list` keeps it through the fake's default `differs: true`, a
+branch that changes `crates/`; `forward/tests.rs` builds
+`Processes::default()` where it named the unit struct.
+
+Step 4, on `d66ba84e2` (this branch on `main`'s tip `5307ffc5a`): this
+branch's `shuyi.exe mcp`, run in this worktree as the outer server, a
+fresh worktree of its `HEAD` with only `tickets/README.md` changed as
+the client's root.
+
+- 15 s after the roots' answer, no process under the outer
+  `shuyi.exe` (`Get-CimInstance Win32_Process`, its descendants).
+- `resources/read` of `skill://shuyi-input/SKILL.md` answered by the
+  outer server, still nothing under it.
+- The first `tools/call` (`docs`, "play a sound") started `cargo run -q
+  --bin shuyi -- mcp` in the worktree; once that build was warm, the
+  worktree's server answered it `ok` in 11 s. The first cold try
+  answered `SH3005`: rustc crashed (`STATUS_STACK_BUFFER_OVERRUN`) in
+  the worktree's build while other builds ran beside it, as it did once
+  in this branch's own clippy run at the same time; the same build run
+  alone succeeded, and no code here touches it.
+- With `skills/shuyi-input/SKILL.md` changed in that worktree, its
+  server ran 15 s after the roots' answer: the eager start.
+
+Deviations:
+
+- The inputs (Q1, Q2): the ticket's list plus `docs/modules.ron`,
+  `site/data`, `LICENSE-MIT`, `LICENSE-APACHE` (the CLI's
+  `include_str!`), `.mcp.json`, `.cargo/config.toml` and
+  `rust-toolchain.toml` (what the forward's start reads); the guard
+  test reads the includes too, not only `build.rs`.
+- *Its checkout* is the one the program was built from (Q3), so an
+  installed or registry `shuyi`, or a game's git-dependency build
+  (whose commit isn't in the game's repository), starts eagerly as
+  before: nothing changes for a game.
+- ADR-0223 amends ADR-0035 §2 and extends ADR-0162 §2, not §1 (Q4).
+  The adr-index bot writes their changed-by lines naming it on `main`
+  after the merge (ADR-0205).
+- The branch check is faked through `Forwarding::differs`; the git
+  check is tested over real repositories (Q5).
+
+For Nick: a worktree session that changes no engine code, skill,
+example or Learn page now builds no `shuyi` when it starts; its first
+`shuyi` tool call waits for that build instead (93–254 s cold,
+measured by 3978).
+
+Book: none, no public API or book topic changed: the MCP server's
+behaviour is the contract's prose, `docs/contract.md`, updated.
+Skills: none, no schema, template, format or problem code changed.
+Behaviour: none for a game: a game's server records no origin its
+repository knows, so a game's worktree starts its server as before.
+No break.
+
+Coordinated: 3783 (both edit `crates/cli/src/mcp.rs`: #961 the `PATCH`
+description, this ticket `mcp::main`'s origin record; separate hunks,
+either lands first). Told, no overlap: 3513, 3978, 3917, 3949, 3792,
+3948, 3982, 3945, 3951, 3980.
+
+Follow-ups: none

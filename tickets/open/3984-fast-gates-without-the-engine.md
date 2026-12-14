@@ -44,8 +44,9 @@ The gates are already subprocess steps (`gate(...).steps(&[...])`,
 change (`Fast::IfChanged(".rs")`, `gates.rs:317`). 3979 changes that
 step to `--bin shuyi`.
 
-With 3983, a session that changes no Rust code then builds no
-`shuyi-cli` at all.
+3983 (done) builds no `shuyi` at a worktree session's start when the
+worktree's build inputs are the running server's, so with this ticket a
+session that changes no Rust code builds no `shuyi-cli` at all.
 
 ## Nick input
 

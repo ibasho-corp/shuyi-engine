@@ -77,7 +77,7 @@ fn the_inputs_cover_what_the_build_reads() {
                 if !matches!(name.as_str(), "target" | "tests" | "xtask") {
                     folders.push(path);
                 }
-            } else if name.ends_with(".rs") && name != "tests.rs" {
+            } else if path.extension().is_some_and(|e| e == "rs") && name != "tests.rs" {
                 files.push(path);
             }
         }
@@ -229,11 +229,11 @@ fn a_worktree_differs_only_when_an_input_does() {
         ("skills/shuyi-new/SKILL.md", "a new skill\n"),
         ("Cargo.lock", "# a lock\n"),
     ] {
-        let had = fs::read_to_string(tree.join(file)).ok();
+        let before = fs::read_to_string(tree.join(file)).ok();
         write(&tree, file, text);
         assert!(origin.differs(&tree), "{file}");
-        match had {
-            Some(had) => write(&tree, file, &had),
+        match before {
+            Some(before) => write(&tree, file, &before),
             None => fs::remove_file(tree.join(file)).unwrap(),
         }
         assert!(!origin.differs(&tree), "{file} put back");
