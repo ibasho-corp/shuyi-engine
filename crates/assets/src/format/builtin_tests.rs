@@ -38,8 +38,8 @@ use crate::names::{self, Names, NamesRon};
 use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
 use crate::picture_set::{PictureRules, PictureSetRon};
-use crate::ron::{Ron, parse_ron};
 use crate::quest::{self, QuestRon};
+use crate::ron::{Ron, parse_ron};
 use crate::sequence::{self, SequenceRon, SequenceSource, StepFile};
 use crate::tileset::{TerrainTilesRon, TileRules};
 use shuyi_core::TerrainId;
@@ -1183,7 +1183,11 @@ fn quest_reads_a_file_as_written_and_check_builds_its_quests() {
         .bool("$open", false)
         .int("$rings", 0);
     let english = |keys: &[&str]| {
-        crate::lang::English(keys.iter().map(|k| ((*k).to_owned(), String::new())).collect())
+        crate::lang::English(
+            keys.iter()
+                .map(|k| ((*k).to_owned(), String::new()))
+                .collect(),
+        )
     };
     let all = english(&["quest.gate", "quest.gate.summary", "quest.gate.ring"]);
     let checked = quest::check(&[("quests/gate.ron", &raw)], &all, &["gate"], &decls);
@@ -1193,8 +1197,10 @@ fn quest_reads_a_file_as_written_and_check_builds_its_quests() {
     let checked = quest::check(&[("quests/gate.ron", &raw)], &some, &["gate"], &decls);
     assert_eq!(
         shown(checked),
-        ["quests/gate.ron:10: quest \"gate\", objective \"ring\": text: no English text \
-          \"quest.gate.ring\""]
+        [
+            "quests/gate.ron:10: quest \"gate\", objective \"ring\": text: no English text \
+          \"quest.gate.ring\""
+        ]
     );
 }
 

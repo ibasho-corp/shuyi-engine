@@ -5,10 +5,10 @@ type: feature
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: ["2177", "2178"]
 nick_input: none
-completed:
+completed: 2026-12-13
 ---
 
 # 2180 — A game writes its quests in files, checked at load
@@ -116,18 +116,18 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The quest `check` refuses a duplicate quest id (across files too),
+- [x] The quest `check` refuses a duplicate quest id (across files too),
       a quest with no objectives, a duplicate objective id, an unknown
       text key, an unknown sequence id, an unknown variable, a character's
       id in a test and a `progress` variable that isn't a number, each
       with the file and line.
-- [ ] A checked file's quests run in `QuestLog::update` as the same
+- [x] A checked file's quests run in `QuestLog::update` as the same
       quests built in code do.
-- [ ] The golden row `quest: quest` passes on x64 and wasm32 (CI's
+- [x] The golden row `quest: quest` passes on x64 and wasm32 (CI's
       `determinism` job).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -138,6 +138,42 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+- `shuyi_assets::quest`: `QuestRon` (a unit format, id and kind `quest`,
+  `.ron`, `TEXT_MAX_BYTES`), `QuestFile` (a list `(quests: [...])` as
+  written, read with RON's `implicit_some`, each quest's and objective's
+  field lines kept beside it), `QuestEntry`, `ObjectiveEntry` and
+  `ProgressEntry` (the quests as written, with `new` and `with_`
+  builders), `parse`, and `check(files, english, sequences, decls)`,
+  which builds the `Vec<QuestDef>` in id order or reports every problem
+  the ticket lists, each at its file and field's line.
+- Tests: each refusal with its line, a file of two quests checked into
+  the quests built in code, the two run side by side through
+  `QuestLog::update` to the same events and log, quests across two files,
+  quests built in code (no line), and the unknown field.
+- Rows: `builtin_tests.rs` (id, extensions, limit, UTF-8, the read and
+  the check, the fuzzed decode), the golden row `quest: quest`, the
+  fuzz registry and its `GAMES` line, `tools/imports.ron`, and
+  `QuestRon` in `tools/exhaustive.ron` as `plain` (a unit struct).
+- Docs: `docs/formats.md` (a row, the parser, the check), the crate's
+  docs, the book's *Quests over the story* and the `shuyi-dialogue`
+  skill's *Quests a scene starts*.
+
+Deviations:
+
+- `check` takes `files: &[(&str, &QuestFile)]` (the path as shown, the
+  file) and `sequences: &[&str]`, as `sequence::check` takes its scene
+  ids: a game passes its sequence map's keys.
+- About 1,190 counted lines against the 650 estimated: the code's
+  builders and the line keeping took more than planned, and the tests
+  each refusal with its message.
+- The golden row was checked on x64 here; wasm32 is CI's `determinism`
+  job.
+
+Follow-ups: none
+Book: the chapter *Quests over the story* shows the file and its check.
+Skills: the `shuyi-dialogue` skill's *Quests a scene starts* names the file and its fields.
+No break: every item is new.
+Searched the game for `QuestDef` (`gh search code --repo
+ibasho-corp/visions-of-shuyi`): no hit, nothing for it to adopt.
+Coordinated: no overlap answered; told 3952, 3953, 3372, 2421, 3785,
+2273, 3819, 2179, 3790, 3781 and 3787 of the files.

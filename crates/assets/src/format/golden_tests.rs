@@ -11,8 +11,8 @@ use shuyi_core::state_hash;
 
 use super::builtin_tests::{
     ATLAS, Act, CREDITS, FILM, LIGHTS, MANIFEST, MAP, NAMES, PALETTE, PATTERN_MAP, PICTURE_SET,
-    QUEST, SCRIPT, SEQUENCE, Shot, TABLE, TERRAIN_TILES, TINY_FNT, TINY_RON, Table, bundle, lang_pack,
-    map_text, ogg, ogg_file, pack_files, picture_set, png_file, terrain_tiles, wav,
+    QUEST, SCRIPT, SEQUENCE, Shot, TABLE, TERRAIN_TILES, TINY_FNT, TINY_RON, Table, bundle,
+    lang_pack, map_text, ogg, ogg_file, pack_files, picture_set, png_file, terrain_tiles, wav,
 };
 use super::codec_tests::{FLAC, JPEG, JPEG_XL, MP3, QOI, WEBP};
 use super::*;
@@ -42,8 +42,8 @@ use crate::lighting::{Lighting, LightingRon};
 use crate::names::{Names, NamesRon};
 use crate::onebit::{PatternMapDef, PatternMapRon};
 use crate::palette::{PaletteDef, PaletteRon};
-use crate::ron::Ron;
 use crate::quest::{QuestFile, QuestRon};
+use crate::ron::Ron;
 use crate::sequence::{SequenceFile, SequenceRon};
 use crate::sfx::{SfxDef, SfxDefRon, SfxRon};
 use crate::target::{TargetProfile, TargetRon};

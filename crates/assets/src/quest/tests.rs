@@ -90,17 +90,19 @@ fn problems(text: &str) -> Vec<String> {
 }
 
 /// A file of one quest whose fields are `quest`, after its id, and whose
-/// objectives are `objectives`, each on a line of its own (line 3 on).
+/// objectives are `objectives`: the quest at line 1, its fields at line 2,
+/// `objectives` at line 3 and each objective on a line of its own after.
 fn quest(quest: &str, objectives: &[&str]) -> String {
-    let mut text = format!("(quests: [(\n  id: \"bread\", {quest}\n  objectives: [\n");
-    for o in objectives {
-        text.push_str(&format!("    ({o}),\n"));
-    }
-    text.push_str("  ],\n)])");
-    text
+    let list = objectives
+        .iter()
+        .map(|o| format!("    ({o}),\n"))
+        .collect::<Vec<_>>()
+        .concat();
+    format!("(quests: [(\n  id: \"bread\", {quest}\n  objectives: [\n{list}  ],\n)])")
 }
 
-const FINE: &str = r#"title: "quest.bread.title", summary: "quest.bread.summary", starts_when: "true","#;
+const FINE: &str =
+    r#"title: "quest.bread.title", summary: "quest.bread.summary", starts_when: "true","#;
 const BAKE: &str = r#"id: "bake", text: "quest.bread.bake", done_when: "$loaves >= 1""#;
 
 fn test(text: &str) -> Test {
@@ -143,16 +145,26 @@ fn in_code() -> Vec<QuestDef> {
 fn a_file_of_two_quests_checks_into_the_quests_built_in_code() {
     let file = read("quests/main.ron", MAIN);
     assert_eq!(file.quests().len(), 2);
-    let quests = check(&[("quests/main.ron", &file)], &english(), SEQUENCES, &decls())
-        .unwrap_or_else(|e| panic!("{e:?}"));
+    let quests = check(
+        &[("quests/main.ron", &file)],
+        &english(),
+        SEQUENCES,
+        &decls(),
+    )
+    .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(quests, in_code());
 }
 
 #[test]
 fn checked_quests_run_in_the_log_as_those_built_in_code() {
     let file = read("quests/main.ron", MAIN);
-    let from_file =
-        check(&[("quests/main.ron", &file)], &english(), SEQUENCES, &decls()).unwrap();
+    let from_file = check(
+        &[("quests/main.ron", &file)],
+        &english(),
+        SEQUENCES,
+        &decls(),
+    )
+    .unwrap();
     let from_code = in_code();
     let decls = decls();
     let mut story = decls.start();
@@ -215,11 +227,13 @@ fn check_refuses_a_second_quest_of_an_id_naming_the_first() {
 
 #[test]
 fn a_second_quest_built_in_code_names_the_first_by_its_file() {
-    let file = QuestFile::new(vec![
-        QuestEntry::new("x", "quest.bread.title", "quest.bread.summary", "true", vec![
-            ObjectiveEntry::new("a", "quest.bread.bake", "true"),
-        ]),
-    ]);
+    let file = QuestFile::new(vec![QuestEntry::new(
+        "x",
+        "quest.bread.title",
+        "quest.bread.summary",
+        "true",
+        vec![ObjectiveEntry::new("a", "quest.bread.bake", "true")],
+    )]);
     let got = check(&[("a", &file), ("b", &file)], &english(), &[], &decls());
     let got: Vec<String> = got.unwrap_err().iter().map(ToString::to_string).collect();
     assert_eq!(got, ["b: a second quest \"x\"; the first is at a"]);
@@ -358,9 +372,15 @@ fn check_refuses_a_progress_whose_variable_isnt_a_declared_number() {
 #[test]
 fn a_problem_of_a_quest_built_in_code_names_no_line() {
     let file = QuestFile::new(vec![
-        QuestEntry::new("x", "quest.bread.title", "quest.bread.summary", "true", Vec::new())
-            .with_fails_when("false")
-            .with_sequence("wolves_done"),
+        QuestEntry::new(
+            "x",
+            "quest.bread.title",
+            "quest.bread.summary",
+            "true",
+            Vec::new(),
+        )
+        .with_fails_when("false")
+        .with_sequence("wolves_done"),
     ]);
     let got = check(&[("quests/x.ron", &file)], &english(), SEQUENCES, &decls());
     let got: Vec<String> = got.unwrap_err().iter().map(ToString::to_string).collect();

@@ -211,7 +211,11 @@ impl ObjectiveEntry {
     /// Objective `id`, its text the text key `text`, done when the test
     /// `done_when` holds; not optional, always shown, with no progress.
     #[must_use]
-    pub fn new(id: impl Into<String>, text: impl Into<String>, done_when: impl Into<String>) -> Self {
+    pub fn new(
+        id: impl Into<String>,
+        text: impl Into<String>,
+        done_when: impl Into<String>,
+    ) -> Self {
         Self {
             id: id.into(),
             text: text.into(),
@@ -395,10 +399,7 @@ pub fn check(
                 checker.problem(
                     &place,
                     "id",
-                    format!(
-                        "a second quest \"{}\"; the first is at {there}",
-                        quest.id
-                    ),
+                    format!("a second quest \"{}\"; the first is at {there}", quest.id),
                 );
                 continue;
             }
@@ -448,8 +449,20 @@ impl Checker<'_> {
     fn quest(&mut self, quest: &QuestEntry, place: &Place<'_>) -> Option<QuestDef> {
         let name = format!("quest \"{}\"", quest.id);
         let quest_line = |field: &str| place.lines.map(|l| l.quest.of(field));
-        self.text(place.file, quest_line("title"), &name, "title", &quest.title);
-        self.text(place.file, quest_line("summary"), &name, "summary", &quest.summary);
+        self.text(
+            place.file,
+            quest_line("title"),
+            &name,
+            "title",
+            &quest.title,
+        );
+        self.text(
+            place.file,
+            quest_line("summary"),
+            &name,
+            "summary",
+            &quest.summary,
+        );
         let starts_when = self.test(
             place.file,
             quest_line("starts_when"),
@@ -458,7 +471,13 @@ impl Checker<'_> {
             &quest.starts_when,
         );
         let fails_when = quest.fails_when.as_ref().map(|text| {
-            self.test(place.file, quest_line("fails_when"), &name, "fails_when", text)
+            self.test(
+                place.file,
+                quest_line("fails_when"),
+                &name,
+                "fails_when",
+                text,
+            )
         });
         if let Some(sequence) = &quest.sequence
             && !self.sequences.contains(&sequence.as_str())
@@ -524,7 +543,13 @@ impl Checker<'_> {
     ) -> Option<ObjectiveDef> {
         let name = format!("{quest}, objective \"{}\"", objective.id);
         self.text(file, line("text"), &name, "text", &objective.text);
-        let done_when = self.test(file, line("done_when"), &name, "done_when", &objective.done_when);
+        let done_when = self.test(
+            file,
+            line("done_when"),
+            &name,
+            "done_when",
+            &objective.done_when,
+        );
         let shown_when = objective
             .shown_when
             .as_ref()
@@ -567,21 +592,22 @@ impl Checker<'_> {
         line: Option<u32>,
         name: &str,
         field: &str,
-        text: &str,
+        source: &str,
     ) -> Option<Test> {
-        let test = match Test::parse(text) {
-            Ok(test) => test,
+        let what = format!("{name}: {field} \"{source}\"");
+        let parsed = match Test::parse(source) {
+            Ok(parsed) => parsed,
             Err(e) => {
-                self.push(file, line, format!("{name}: {field} \"{text}\": {e}"));
+                self.push(file, line, format!("{what}: {e}"));
                 return None;
             }
         };
-        let mut fine = self.characters(file, line, &format!("{name}: {field} \"{text}\""), &test.characters());
-        for e in test.check(self.decls) {
-            self.push(file, line, format!("{name}: {field} \"{text}\": {e}"));
-            fine = false;
+        let mut sound = self.characters(file, line, &what, &parsed.characters());
+        for e in parsed.check(self.decls) {
+            self.push(file, line, format!("{what}: {e}"));
+            sound = false;
         }
-        fine.then_some(test)
+        sound.then_some(parsed)
     }
 
     /// Whether `characters`, those a test reads, are none: each is a
