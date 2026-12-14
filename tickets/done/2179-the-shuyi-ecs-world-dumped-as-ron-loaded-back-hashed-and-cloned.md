@@ -209,6 +209,8 @@ Coordinated: 3773 (both write `docs/formats.md`, in different sections: 2179 add
 
 Coordinated: 2644 (both write `docs/formats.md`: 2179 adds a bullet under *Untrusted files*, #932 changes the promise for lockstep's messages under *Untrusted files*; whoever lands second merges `main` and keeps both)
 
+Coordinated: 2180 (both write `docs/formats.md`: 2179 adds a bullet under *Untrusted files*, 2180 a row of the formats table and a check line; whoever lands second merges `main` and keeps both)
+
 No break: every item is new.
 
 Book: none, `shuyi-ecs` has no chapter of the book yet; its README holds the dump's layout, and 2108's example brings it into a stage.
