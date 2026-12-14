@@ -310,4 +310,4 @@ Coordinated: 3792 (#949 moves the template AGENTS.md's sentence on engine-change
 Coordinated: 3955 (both edit `.github/workflows/ci.yml`, different jobs; either lands first)
 Coordinated: 3794 (both edit `docs/contract.md` and the book's *Tools for agents*, different paragraphs; either lands first)
 
-Follow-ups: none
+Follow-ups: 3799
