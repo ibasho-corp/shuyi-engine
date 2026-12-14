@@ -96,14 +96,27 @@ them without asking questions.
 6. **Check the dependency chain** (below).
 7. **Check the claims against the code** (below).
 8. **A bug: look for the last time it was fixed** (below).
-9. **The cold read**, last (below): a fresh reader lists what it would
-   have to ask, and each question is settled or written down.
+9. **The cold read**, last, when it pays (below): a fresh reader lists
+   what it would have to ask, and each question is settled or written
+   down.
 
 ## The cold read
 
 "A model can finish it without asking" is tested, not hoped: the last
 step of writing a ticket is the question pass's first moment (ticket
 3735; the research report `docs/research/2925-skills-as-glue.md` §4).
+
+**When it runs.** It costs a subagent, and the worker asks the same
+questions again at pickup (`work-ticket` §0.4). In its own trial, none
+of the 66 questions it raised on three tickets reached Nick, and 36 were
+facts the linked files answered. So it runs where the ticket will be
+read cold, long after you, by a reader with none of your context:
+another session or harness works it later, **and** it is effort `high`
+or above, a request from the game, or has a `nick_input` other than
+`none`. Skip it for a follow-up this session
+works next, a small mechanical ticket, and the tickets a `retro` files:
+the worker's §0 pass covers them. Between those, judge: a product
+question you can't settle yourself is worth one.
 
 1. **Brief a fresh subagent** (not a fork: it must not know what you
    know), on a cheaper model if the harness offers one. Give it only
@@ -156,10 +169,12 @@ step of writing a ticket is the question pass's first moment (ticket
    - Q2 [product] (needs Q1) Does the game get it this release? | default: yes, behind a feature | open
    ```
 
-   It goes after `## Nick input`, only while a line is not settled. The
-   ticket lint checks it (`cargo xtask ticket-lint`).
-4. Say in the PR body how many questions the cold read raised, by
-   kind, and how many are left open.
+   It goes after `## Nick input`. A settled line stays, with its answer
+   folded into the text: it is the record of who settled what, and the
+   ticket keeps it in `done/`. The ticket lint checks it (`cargo xtask
+   ticket-lint`).
+4. When a cold read ran, say in the PR body how many questions it
+   raised, by kind, and how many are left open.
 
 Why: the retro of 2026-11-08 found most deviations came from a ticket
 that was wrong about the code, and a session that guesses an answer
@@ -175,17 +190,10 @@ ticket fixed the same problem, or one of its class, it came back:
 - the **Context** names that ticket and says why its fix didn't hold:
   it fixed one instance of a class, it lived in prose, it ran only in
   CI, it was closed unreproduced, a new path went round it;
-- the **Scope** fixes the class, not the new instance (`work-ticket`
-  §3, *A fix closes the class*), and an **Acceptance** box names the
-  guard that fails when it comes back anywhere in the class. The
-  completion notes' `Guard:` line names it; the lint fails a done bug
-  without one (ticket 3574).
-
-Why: the survey of 2026-11-28 (ticket 3574) found about twenty problems
-fixed more than once. In most of them, the second ticket fixed the new
-instance and said nothing about the first ticket. 2276 fixed a merge
-that broke `main`, two months after 2026, and left no guard, and 3550
-was the same failure five days later.
+- the **Scope** fixes the class, not the new instance, and an
+  **Acceptance** box names the guard that fails when it comes back
+  anywhere in the class (`AGENTS.md` rule 14; how, and why, in
+  `work-ticket` §3, *A fix closes the class*).
 
 ## Check the claims against the code
 
@@ -215,9 +223,8 @@ wrong about the code.
 - **A ticket that loosens or tightens a validator or a format** searches
   the game's ADRs for the rule
   (`gh search code --repo ibasho-corp/visions-of-shuyi '<rule>' path:docs/adr`)
-  and names the consequence for the game in its Scope. Why: 2350 said
-  "nothing in the game must change", but game ADR-0045 keeps `.dlg`
-  text ASCII.
+  and names the consequence for the game in its Scope (why: `work-ticket`
+  §5, *"Nothing in the game must change" is earned*).
 - **A ticket comes before its code.** A change with anything to decide
   gets its ticket before the code is written, not after. Acceptance
   values come from the requirement, never from pasting the code's
@@ -341,9 +348,13 @@ missing id means a session starts work it can't finish.
   and `check-docs` fails a PR that changes a row's mark (ticket 3906).
 - **Look the other way too.** Search `tickets/open/` for tickets this one
   unblocks or makes wrong, and update them in the same PR.
-- **Game tickets** go in `blocked_by` as `"game#NNNN"`. If the engine
-  change needs a game change, write that ticket in the game repository
-  too, and link both ways.
+- **Another repository's ids.** A game ticket is `game#NNNN`, in the
+  text and in `blocked_by` (`"game#NNNN"`); the game writes ours
+  `engine#NNNN`. A Shuyi Crew ticket is `crew#NNNN`: the tickets that
+  moved there kept their numbers (`tools/moved-tickets.ron`), and the
+  lint fails one written bare in an open ticket. If the engine change
+  needs a game change, write that ticket in the game repository too,
+  and link both ways.
 - **A follow-up you can name now, write now**, instead of promising one
   for later. It is parked if its work is parked, and its `blocked_by`
   holds what it waits for.

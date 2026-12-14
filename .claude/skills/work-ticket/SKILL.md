@@ -14,10 +14,27 @@ so discipline here is the whole quality system.
 1. Read `AGENTS.md` and `docs/README.md` (the docs map).
 2. Read the ticket fully, then the docs that the map's *What each task
    reads* names for its block, then every ADR, decision and
-   game-repository page the ticket links. Then run `cargo xtask
-   adrs-for <path>...` on the files and folders the ticket's steps edit,
-   and read each ADR it lists with the ADRs that change it (ticket 3516):
-   an ADR's `Governs:` line says where its rule applies.
+   game-repository page the ticket links. Read Nick's rules in force in
+   [`docs/standing-rules.md`](../../../docs/standing-rules.md), under
+   the topics the ticket touches, and the parts of `docs/decisions.md`
+   they link (ticket 3917); a ticket cites a rule by its id
+   (`D-2026-10-14.2`), which the ticket lint checks. The bot writes the
+   page after each merge, so it can lag the file. This shows every line
+   the file gained since the page was last written; read the rules it
+   shows too, as one may revise a rule the page still lists:
+
+   ```bash
+   git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
+   ```
+
+   In a shallow clone (`git rev-parse --is-shallow-repository` says
+   `true`), `git fetch --unshallow` first: the shallow boundary would
+   pass for the page's commit and hide what came after it.
+
+   Then run `cargo xtask adrs-for <path>...` on the files and folders
+   the ticket's steps edit, and read each ADR it lists with the ADRs
+   that change it (ticket 3516): an ADR's `Governs:` line says where its
+   rule applies.
 3. **Check a ticket older than 7 days against the code.** Its age is the
    date of the commit that added it (`git log --diff-filter=A --format=%ad
    --date=short -- tickets/open/<file>.md`). Re-check every type,
@@ -31,12 +48,12 @@ so discipline here is the whole quality system.
    Fix the ticket in this PR, before the code, and record each fix as a
    deviation in the Completion notes. Why: four of the six major
    deviations of a retro (2026-11-08) were in tickets 14–16 days old.
-   3042 planned a method 2411 had built, and 2350 and 2252 named files
-   and loaders that were gone.
+   3042 planned a method 2411 had built, and 2252 named loaders that
+   were gone.
 4. **The question pass**, beside step 3 and with its lookups (ticket
    3735). Before any code, write what you doubt as the ticket's
    `## Open questions` (the format is `tickets/README.md`'s *Open
-   questions*): the lines the cold read left (`write-ticket`), and each
+   questions*): the lines a cold read left (`write-ticket`), and each
    question reading the ticket raised, its kind, what it needs, and your
    default. Then settle them, in this order:
    1. **Facts, by lookup:** grep, `shuyi docs`, `tickets/done`, the
@@ -44,8 +61,9 @@ so discipline here is the whole quality system.
       ibasho-corp/visions-of-shuyi`). `settled by doc:` cites where: a
       file with its line, an ADR, a decision's heading, a ticket.
       Step 3's stale names are facts settled here.
-   2. **A standing decision**, in `docs/decisions.md` or an ADR: cited,
-      never asked again.
+   2. **A standing decision**, in `docs/standing-rules.md` (each rule's
+      id, linked to its part of `docs/decisions.md`) or an ADR: cited
+      (`settled by doc:`, a product line too), never asked again.
    3. **Technical questions:** yours to decide (`AGENTS.md`). Write the
       choice into the ticket's text before the code (`settled by agent:`
       says where), and in an ADR when `write-adr`'s bar is met.
@@ -57,9 +75,9 @@ so discipline here is the whole quality system.
       waits: `nick_input: decision`, and §1's stop.
 
    A settled answer is folded into the ticket's text (the steps, the
-   scope), and the section is deleted once every line is settled: the
-   lint warns about one left all settled, and fails a done ticket that
-   keeps one. No code is written on a guessed product answer; a
+   scope), and its line stays, settled: the section is the record of
+   who settled what, and goes to `done/` with the ticket, where the lint
+   fails a line still `open` or `held`. No code is written on a guessed product answer; a
    technical or fact question settled later than planned is a deviation
    in the Completion notes. A ticket with nothing to doubt gets no
    section.
@@ -77,13 +95,6 @@ so discipline here is the whole quality system.
   `dependency-upkeep` skill instead (ADR-0037 §5).
 - An open issue labelled `crew-pin`, or a user asking to move the Shuyi
   Crew pin, is worked as *A Crew pin PR* (below) says, with no ticket.
-- Otherwise, first check for waiting Dependabot PRs: `gh issue list
-  --label dependabot-waiting --state open`. The daily run
-  `.github/workflows/dependabot-waiting.yml` keeps that one issue, listing
-  each Dependabot PR open more than a day (ticket 2057). If it is open,
-  work its oldest PR with `dependency-upkeep` before any ticket, and tell
-  the user so. Why: at the retro of 2026-11-08, four Dependabot PRs had
-  sat red two days, because nothing chose them.
 - Otherwise run `cargo xtask tickets ready` (ticket 3514). It prints the
   ready tickets in order, one a line: `status: todo`, not parked, every
   `blocked_by` done (a `game#NNNN` in the game's `tickets/done/`, a
@@ -92,32 +103,28 @@ so discipline here is the whole quality system.
   `rank:`, then the first `docs/ROADMAP.md` row naming the ticket, then
   the id. Take its first row, unless your one sentence about the pick
   says why not, and tell the user which one you picked and why, in that
-  sentence. Tickets under its heading (on stderr) *Waiting only on tickets of the
-  game or Shuyi Crew, which couldn't be read* are not ready: say why
-  they couldn't be read. `--all` adds the open tickets that wait, with what each waits
-  for. Neither `docs/ROADMAP.md` nor `tickets/README.md` needs reading
-  whole for the pick.
-- **Check it may run beside the open PRs** before starting: `cargo xtask
-  tickets conflicts <picked> --open` (ticket 3568). An `apart` switches
-  tickets only when it is marked `trusted`: its kind of reason measured a
-  precision of at least 0.5 on the later half of the replayed history
-  (`tools/conflict-precision.ron`, written by `cargo xtask
-  conflict-report --write-precision`, ticket 3571, with the weights
-  `tickets conflicts` reads, ticket 3599), and an `Exclusive` resource
-  held at least 4 pairs apart there. Then pick another ready
-  ticket and tell the user why in one sentence, from its reason and its
-  precision. Any other `apart` is reported, with its reason, in the one
-  sentence about the pick (`apart from #812: both write
-  registry:contract-version, not trusted`), and the session keeps its
-  pick. The kinds, as the report to 2026-12-12 measured them (1,659
-  replayed pairs, 230 conflicted; the later half's base rate 0.142):
-  - an `Exclusive` resource: 0.162 over 37 pairs held apart;
-  - a word over `hold_lift_permille`: 0.176 over 17;
-  - a score at or over `hold_at_permille`: 0.240 over 125.
+  sentence. Tickets under its heading (on stderr) *Waiting only on
+  tickets of the game or Shuyi Crew, which couldn't be read* are not
+  ready: say why they couldn't be read. `--all` adds the open tickets
+  that wait, with what each waits for. Neither `docs/ROADMAP.md` nor
+  `tickets/README.md` needs reading whole for the pick.
 
-  None reaches 0.5, so today no `apart` switches tickets. A ticket the
-  user named is worked even on a trusted `apart`: tell the user what it
-  said, in one sentence. `already open as #N` is no conflict: the ticket
+  Name the open `dependabot-waiting` issue in that sentence too, if
+  there is one (`gh issue list --label dependabot-waiting --state
+  open`; a daily run keeps it, listing each Dependabot PR open more than
+  a day, ticket 2057). Take its oldest PR instead, with
+  `dependency-upkeep`, when that PR has waited over a week, blocks CI,
+  or the user asked for upkeep. Why: Nick works tracks in parallel, and
+  the issue already keeps the backlog in sight.
+- **Check it may run beside the open PRs** before starting: `cargo xtask
+  tickets conflicts <picked> --open` (ticket 3568). Switch to another
+  ready ticket only on an `apart` it marks `trusted` (the measured
+  precisions are in `tools/conflict-precision.ron`), and tell the user
+  why in one sentence. An `apart` not trusted is reported, with its
+  reason, in the one sentence about the pick (`apart from #812: both
+  write registry:contract-version, not trusted`), and the session keeps
+  its pick. A ticket the user named is worked even on a trusted
+  `apart`: tell the user what it said, in one sentence. `already open as #N` is no conflict: the ticket
   is being worked in PR #N, so never start a second branch for it.
   Pick another ready ticket and say so; for a ticket the user named,
   ask whether to continue PR #N or leave it. To continue it, first leave
@@ -270,21 +277,21 @@ overlap shows while both can still change course, not at the merge
 
 ## 3. Implement
 
-- Follow the **Implementation steps** in order. If a step turns out to be
-  wrong, deviate minimally and explain it in the Completion notes.
+- **The Implementation steps are the writer's plan**, made without the
+  code in front of it: order and merge them as the code needs. Scope
+  stays bound by **In** and **Out**. A deviation in the Completion notes
+  is a change in what ships or how, not in the order of the steps.
 - **Keep a `## Progress` section** in the ticket on its branch (ticket
   3573). After each implementation step add one line under that heading:
   the step, what is done, the failing check if any, and the next step.
   Commit it with the step's code. §5 deletes it.
-- **Respect the layers (ADR-0002):**
-  - `shuyi-core` is pure and deterministic, with no floats in a
-    simulation;
-  - `shuyi-assets` gets bytes and does no I/O;
-  - only platform backends (`shuyi-app` today) touch devices;
-    `shuyi-platform` is the boundary they implement.
-- **Nothing of the game.** No game crate, no game data id, no game asset,
-  no bought art (`AGENTS.md` rule 4).
-- **Input:** follow the `input-actions` skill (never a hard-coded key).
+- **`AGENTS.md`'s hard rules 4, 5, 8 and 12** hold here: nothing of the
+  game, the layers, no hard-coded key (the `input-actions` skill), no PR
+  or issue on another project. What they leave out: `shuyi-assets` gets
+  bytes and does no I/O, and `shuyi-platform` is the boundary the
+  backends implement. A ticket that asks for a PR or an issue upstream
+  gets the fix or the workaround here, and its Completion notes say what
+  was left out and why.
 - **Pictures and maps:** graphics are a skin (ADR-0002 §4). Tests of
   what happened read the scene or the state.
 - **A new file format** is a `Format` plugin (ADR-0007), with a
@@ -294,12 +301,10 @@ overlap shows while both can still change course, not at the merge
   - unit and property tests for logic;
   - Harness and snapshot tests for screens;
   - `frame-png` pictures for looks.
-- **Never open a PR or an issue on another project** (`AGENTS.md`,
-  rule 12), even where a ticket asks for one: fix or work around the
-  bug here, and say in the Completion notes that it was left out and
-  why.
 - **Watch the size.** `cargo xtask pr-size` counts the PR's lines as
-  CI does (the hook says so before a commit, a push or `gh pr create`).
+  CI does. The hook says so before a push or `gh pr create`, and
+  before the commit that takes the count past 1,000 or 1,500; when it
+  can't measure, it says so and CI measures (ticket 3950).
   - A ticket with no `**Estimated size:**` that needs one (listed in
     `tools/unestimated-tickets.txt`): estimate it before the code, as the
     `write-ticket` skill's step 5 says, write it in the ticket, and take
@@ -356,12 +361,10 @@ overlap shows while both can still change course, not at the merge
   the PR.
 - **A decision gets its ticket before its code.** A change found along
   the way with anything to decide is written as a ticket first, and the
-  code follows it. Its acceptance values come from the requirement,
-  never from pasting the code's output, and each bound or clamp it
-  changes gets a case that reaches it. Why: 3210 was written after its
-  code, inside #294, and its case "23 lines at row 2" copied an
-  off-by-one; fixing it took three PRs for about 10 lines.
-- **A fix closes the class, not the instance** (ticket 3574). Before
+  code follows it (`write-ticket`, *A ticket comes before its code*,
+  says how and why).
+- **A fix closes the class, not the instance** (`AGENTS.md` rule 14;
+  here, how). Before
   writing the fix of a bug, name the class it belongs to (every RON
   writer, every audio thread, every timing test, every reader of
   cargo's layout, every PR merged beside another), and grep for the

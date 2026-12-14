@@ -30,8 +30,8 @@
 //!   forecasts a player reads, and never whom the other side will strike,
 //!   plays fair.
 //! - **Cost.** Building an area walks a diamond around each stop tile,
-//!   row by row, clipped to the grid: stops × (rows × ranges + the tiles
-//!   in range). [`Threats::reaches`] and [`Threats::safe`] look up one bit
+//!   row by row, clipped to the grid and to the rows within the farthest
+//!   range: stops × (those rows × ranges + the tiles in range). [`Threats::reaches`] and [`Threats::safe`] look up one bit
 //!   per threat and allocate nothing.
 //!
 //! A piece at `P` on a 5 × 5 grid stops on the `o` tiles (and on its own)
@@ -83,8 +83,14 @@ pub fn strike_area(stops: &TileSet, ranges: &Ranges) -> TileSet {
     if ranges.is_empty() {
         return area;
     }
+    // The farthest distance any range strikes: rows past it hold nothing.
+    let reach = ranges
+        .iter()
+        .filter(|(min, max)| min <= max)
+        .map(|&(_, max)| max)
+        .max();
     for stop in stops.iter() {
-        strike_into(&mut area, stop, ranges);
+        strike_into(&mut area, stop, ranges, reach);
     }
     area
 }
@@ -100,11 +106,22 @@ pub fn strike_area_from(width: u16, height: u16, at: Pos, ranges: &Ranges) -> Ti
 
 /// Adds to `area` every tile within one of `ranges` of `from` (a tile of
 /// `area`'s grid), and `from` itself: the diamond row by row, each row's
-/// two bands clipped to the grid.
-fn strike_into(area: &mut TileSet, from: Pos, ranges: &Ranges) {
+/// two bands clipped to the grid, over only the rows within `reach` (the
+/// farthest `max` of a non-empty range; `None` when every range is empty).
+fn strike_into(area: &mut TileSet, from: Pos, ranges: &Ranges, reach: Option<u32>) {
     let width = i32::from(area.width());
     area.insert(from);
-    for y in 0..i32::from(area.height()) {
+    let Some(reach) = reach else {
+        return;
+    };
+    let reach = i32::try_from(reach).unwrap_or(i32::MAX);
+    let top = from.y.saturating_sub(reach).max(0);
+    let end = from
+        .y
+        .saturating_add(reach)
+        .saturating_add(1)
+        .min(i32::from(area.height()));
+    for y in top..end {
         let dy = from.y.abs_diff(y);
         for &(min, max) in ranges {
             // The row's tiles at a distance in `min..=max` are those with

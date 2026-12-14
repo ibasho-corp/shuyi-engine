@@ -86,6 +86,29 @@ Rules:
 
 1. Add a dated part to `docs/decisions.md` with his words **verbatim**,
    then the rule that follows from them.
+   - **Each rule gets its id and topics** after its bold lead
+     (ADR-0221): ``- **Bold lead.** `D-2026-12-14.5` (parking, money) …``
+     or ``**Rule:** `D-2026-12-14.5` (scope) …``. The id is the part's
+     date and the next number of that day's rules, counting the day's
+     earlier parts. Topics come from the file's `**Topics:**` list; a
+     new one joins the list in the same PR.
+   - **A rule the answer replaces** gets, at the end of its text,
+     `**Revised by:** D-….` (replaced whole: it leaves
+     `docs/standing-rules.md`) or `**Narrowed by:** D-….` (changed in
+     part: it stays there, with the link). Find them in
+     `docs/standing-rules.md` under the rule's topics, and in what the
+     file gained since the page was last written (the bot writes it after
+     each merge). Nothing else of an older part changes: not his words,
+     not a heading.
+
+     ```bash
+     git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
+     ```
+
+     In a shallow clone, `git fetch --unshallow` first, or the shallow
+     boundary passes for the page's commit.
+   - Leave `docs/standing-rules.md` alone: the adr-index bot writes it on
+     `main` after the merge, and `check-docs` fails a PR that edits it.
 2. In the ticket's `## Open questions`, each answered line becomes
    `settled by nick: <the heading>` (`2026-12-03: …`), and its answer is
    folded into the ticket's text; the ticket lint fails a product line

@@ -120,9 +120,8 @@ None.
   standing-rules page is 3917's. Part 5 here is a short hand-picked
   reading order. **From 3516 (done):** part 5 links `cargo xtask
   adrs-for`, which lists the ADRs whose `Governs:` line covers a path.
-  **Either order with 3917:** if 3917 is done, part 5 links
-  `docs/standing-rules.md` too; if not, nothing to do (3917 adds the
-  link to part 5).
+  **From 3917 (done):** part 5 links `docs/standing-rules.md` too,
+  Nick's rules in force by topic, which the adr-index bot writes.
 - A byte budget on the agents' required reading is 3513's (done).
 - The README as a front door is 2843's. It may link this page; this
   ticket doesn't edit `README.md`.

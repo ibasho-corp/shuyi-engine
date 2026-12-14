@@ -86,7 +86,8 @@ repository has no row here.
 
 | The fact | Its home | Update it on a change that … |
 | -------- | -------- | ---------------------------- |
-| His answers | [`decisions.md`](decisions.md) (the `ask-nick` skill) | needs a product decision |
+| His answers | [`decisions.md`](decisions.md) (the `ask-nick` skill): each rule with its id, its topics, and the later rule that revises or narrows it ([ADR-0221](adr/0221-decision-ids-and-the-standing-rules.md)) | needs a product decision |
+| His rules in force, by topic | [`standing-rules.md`](standing-rules.md), generated from `decisions.md` by `cargo xtask adrs --write` and written only by the adr-index bot on `main` (ticket 3917) | never by hand: change `decisions.md` |
 | The plan, in product terms | [`ROADMAP.md`](ROADMAP.md) | changes a phase, or what is parked |
 
 `ROADMAP.md` is in two tables, and that's fine: Nick reads it for the
