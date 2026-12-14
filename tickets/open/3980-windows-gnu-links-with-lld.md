@@ -76,11 +76,27 @@ Then `Test-Path C:\msys64\mingw64\bin\ld.lld.exe` prints `True`.
   `mingw-w64-x86_64-lld` beside its gcc (`export.yml:107`'s pacman
   line, and any other windows-gnu job: `grep -n "windows-gnu\|pacman"
   .github/workflows/*.yml`).
+- **Release exports.** A release `shuyi export` sets
+  `CARGO_ENCODED_RUSTFLAGS` to its path-remapping flags
+  (`crates/cli/src/export/paths.rs`, `remapped_flags`), and that
+  variable wins over the config file's `rustflags`, as the module's doc
+  says. So an export of the engine's examples would link with bfd. On a
+  windows-gnu export whose project's `.cargo/config.toml` (its
+  `[target.x86_64-pc-windows-gnu]` `rustflags`) names
+  `link-arg=-fuse-ld=lld`, `remapped_flags` keeps `-C` and
+  `link-arg=-fuse-ld=lld` before the remaps. A test in `paths.rs`
+  beside `the_flags_go_after_the_ones_already_set_and_never_replace_them`
+  covers it, and one that a config without it adds nothing.
 - `shuyi doctor` (`crates/cli/src/contract/doctor/install.rs`): the
   MSYS2 install line gains `mingw-w64-x86_64-lld`, and a check reports
   a problem with that line when `ld.lld.exe` is missing from the
-  mingw64 folder. Its tests (`install.rs`'s, which already assert the
-  line's packages) cover the new package.
+  mingw64 folder. The doctor also runs for games, whose windows-gnu
+  config links with gcc's default ld (*Out*): the check runs only when
+  the project's `.cargo/config.toml` selects lld (names
+  `-fuse-ld=lld`), and a game without it is told nothing new. Its tests
+  (`install.rs`'s, which already assert the line's packages) cover the
+  new package, a project that selects lld with and without `ld.lld.exe`,
+  and a project that doesn't select it.
 - `AGENTS.md`, *Environment*: the pacman line names `mingw-w64-x86_64-lld`.
   `scripts/setup-linux.sh` is untouched (Linux doesn't use this table).
 - The guard: an xtask check, run in `gates --fast`, that fails when
@@ -105,7 +121,8 @@ Then `Test-Path C:\msys64\mingw64\bin\ld.lld.exe` prints `True`.
 1. Nick's setup (above).
 2. `.cargo/config.toml` changes.
 3. CI's windows-gnu jobs: `RUSTFLAGS` and the pacman package.
-4. `doctor`: the package and the check, with tests.
+4. `doctor`: the package and the check, with tests. `paths.rs`: the
+   release export keeps the link-arg, with tests.
 5. The xtask check, with tests over fixtures (a config without the
    link-arg, a workflow job whose `RUSTFLAGS` lacks it).
 6. Locally: `cargo nextest run --workspace` and `cargo test --doc
@@ -121,8 +138,11 @@ Then `Test-Path C:\msys64\mingw64\bin\ld.lld.exe` prints `True`.
 - [ ] The workspace tests and doctests pass locally with lld, and the
       crash tests' backtraces still name `file:line`.
 - [ ] CI's windows-gnu jobs link with lld (their logs show the flag).
+- [ ] A release `shuyi export` of a windows-gnu example links with lld
+      (`-v` shows the flag beside the remaps).
 - [ ] `shuyi doctor` reports a problem, with the pacman line, when
-      `ld.lld.exe` is missing.
+      `ld.lld.exe` is missing in a project that selects lld, and nothing
+      new in one that doesn't.
 - [ ] The xtask check fails on each fixture and passes on the repository.
 - [ ] The link-phase peaks before and after are in the notes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

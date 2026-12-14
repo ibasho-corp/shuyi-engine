@@ -1,6 +1,6 @@
 ---
 id: "3983"
-title: "A worktree's own MCP server starts on the first call that needs it, not when the client lists its roots, unless the branch changes the engine's code"
+title: "A worktree's own MCP server starts on the first call that needs it, not when the client lists its roots, unless its build could differ from the outer server's"
 type: infra
 milestone: After MVP
 tier: 2
@@ -54,10 +54,11 @@ off session start and saves the `shuyi` binary's own compile and link
 3984 (`gates --fast` without the engine when no `.rs` changed), a
 session that changes no Rust code never builds `shuyi-cli`.
 
-**Parity.** A session working on the MCP server's own code (anything
-`shuyi-cli` builds from) needs its own build's tools at once, as today.
-So the eager start stays when the worktree's branch changes the
-engine's code.
+**Parity.** A session working on the MCP server's own code, or on
+anything `shuyi-cli` builds from or embeds (`crates/cli/build.rs`
+embeds `skills/`, the template and the Learn pages), needs its own
+build's tools and resources at once, as today. So the eager start stays
+whenever the worktree's inputs differ from the outer server's.
 
 ## Nick input
 
@@ -67,26 +68,50 @@ None.
 
 **In:**
 - `Server::rooted`: record the folder and its workspace (`workspace_of`,
-  the cached `cargo locate-project`), but spawn the forward only when the
-  branch changes the engine's code: when `git diff --quiet
-  <merge-base> -- crates Cargo.toml Cargo.lock` in the worktree fails,
-  where `<merge-base>` is `git merge-base HEAD <the outer server's
-  checkout's HEAD>`. When git can't answer, start eagerly, as today.
+  the cached `cargo locate-project`), but spawn the forward only when
+  the worktree's server could differ from the outer one. **The inputs**
+  are what `shuyi-cli`'s build reads: `crates`, `Cargo.toml`,
+  `Cargo.lock`, and every folder `crates/cli/build.rs` embeds (on
+  2026-12-14 its `shuyi_embed::Table` `.dir(…)` calls name
+  `templates/shuyi-default`, `skills`, `targets`, `site/content/learn`,
+  `site/snippets` and `site/tutorial`, and a `text` folder at
+  `build.rs:136`: read them from the file). A test reads `build.rs`'s
+  `.dir(` calls and fails when one is missing from the list. **The
+  check**, both ways, spawns eagerly when either fails or git can't
+  answer:
+  - in the worktree, `git diff --quiet <the outer server's checkout's
+    HEAD> -- <inputs>`: the worktree's files against the outer server's
+    commit, so it catches the branch's changes and the changes the
+    outer checkout got after the fork (a tool the outer server dropped
+    that the worktree's build still has would otherwise be listed by
+    nobody, and `tool_call` answers `Unknown tool` before any forward
+    starts, `server.rs:1329-1342`);
+  - in the outer server's checkout, `git diff --quiet HEAD --
+    <inputs>`: its own uncommitted changes, which its running build may
+    hold.
 - With no forward yet, `docs_at` and `follow` stay `None`, and the
-  outer server lists its own tools. The first call that forwards starts
-  the server through the existing paths, and the server sends
-  `notifications/tools/list_changed` once the forward answers, as it
-  does when a forward is ready today.
+  outer server lists its own tools. **When a tool call starts the
+  forward** (`tool_call` → `forward_to` → `forwarded_tool`,
+  `server.rs:1380`, and the task paths), it sets `follow` and `docs_at`
+  to the new workspace, as `rooted` does today (`server.rs:849-852`): so
+  `followed` sends `notifications/tools/list_changed` once the forward
+  answers (`server.rs:903-908`), and resources route to it
+  (`forwarded_resources`, `server.rs:802-803`).
 - An ADR (the `write-adr` skill) amending ADR-0035 §2 and ADR-0162 §1:
   the forward starts on first use, or at once for a branch that changes
   the engine's code, with this ticket's measurements.
 - Tests through the existing `Forwarding` fake
   (`crates/cli/src/mcp/server/tests.rs`, `roots_answer`, `initialized`):
-  - `roots/list` on a branch that changes nothing under `crates`,
-    `Cargo.toml` or `Cargo.lock` spawns nothing;
+  - `roots/list` in a worktree whose inputs equal the outer commit's
+    spawns nothing;
   - the first `tools/call` with a project in that worktree spawns the
-    forward once, and a second call reuses it;
-  - a branch that changes a file under `crates/` spawns at `roots/list`;
+    forward once, and a second call reuses it; after it, the tool list
+    follows the forward (`tools/list_changed` once it answers) and a
+    `resources/read` goes to it;
+  - a branch that changes a file under `crates/` spawns at `roots/list`,
+    and so does one that changes only `skills/shuyi-input/SKILL.md`;
+  - an outer checkout whose HEAD changed an input after the worktree
+    forked spawns at `roots/list`;
   - every existing test that expects a spawn at `roots/list` is kept,
     with a branch that changes `crates/`, or changed to expect the
     spawn on first use. Each changed test is listed in the notes.
@@ -111,19 +136,26 @@ None.
 2. The tests of *Scope*, then the existing roots tests.
 3. The ADR.
 4. Try it once in a fresh worktree of a ticket branch that changes
-   only `tickets/`: the session starts with no `cargo run … mcp` under
-   the outer `shuyi.exe` (`Get-CimInstance Win32_Process`), and a
-   `docs` call is answered by the outer server. Write what you saw in
-   the notes.
+   only `tickets/`, made from the outer checkout's HEAD: the session
+   starts with no `cargo run … mcp` under the outer `shuyi.exe`
+   (`Get-CimInstance Win32_Process`), and a `resources/read` of
+   `skill://shuyi-input/SKILL.md` is answered by the outer server with
+   still no forward. (A tool call such as `docs` resolves its project
+   from the session folder and starts the forward, which is the
+   intended first use, not this check.) Then one tool call starts it.
+   Write what you saw in the notes.
 
 ## Acceptance criteria
 
-- [ ] In a worktree whose branch changes nothing under `crates`,
-      `Cargo.toml` or `Cargo.lock`, `roots/list` starts no forwarded
-      server (tested and seen once, step 4).
-- [ ] The first forwarded `tools/call` starts it, and `tools/list_changed`
-      follows once it answers (tested).
-- [ ] A branch that changes `crates/` starts it at `roots/list`, as today
+- [ ] In a worktree whose inputs equal the outer server's commit,
+      `roots/list` starts no forwarded server (tested and seen once,
+      step 4).
+- [ ] The first forwarded `tools/call` starts it, `tools/list_changed`
+      follows once it answers, and resources go to it (tested).
+- [ ] A branch that changes `crates/` or an embedded folder (`skills/`),
+      or an outer checkout that moved on an input, starts it at
+      `roots/list` (tested).
+- [ ] The inputs list matches `crates/cli/build.rs`'s embedded folders
       (tested).
 - [ ] The ADR is written and ADR-0035 and ADR-0162 name it.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

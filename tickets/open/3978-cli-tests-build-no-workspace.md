@@ -63,10 +63,16 @@ None.
 - The class: no test under `crates/*/tests` or `crates/*/src` runs a
   cargo build of the whole workspace (`--workspace`, or a `cargo test`
   or `cargo build` run from the root without `-p`) unless that variable
-  gates it. A test in `crates/xtask` scans the Rust files for
-  `"--workspace"` in a test-only file or module and fails on each one
-  not inside a function that reads `SHUYI_WORKSPACE_TESTS`, naming the
-  file and line. The same test reads `.github/workflows/ci.yml` and
+  gates it. A test in `crates/xtask` scans the test-only files and
+  modules of the Rust files and fails on each of these, unless it is
+  inside a function that reads `SHUYI_WORKSPACE_TESTS`, naming the file
+  and line:
+  - a `"--workspace"` literal;
+  - a `cargo` command whose arguments hold `"test"` or `"build"` and no
+    `"-p"`, `"--package"` or `"--manifest-path"`, run with
+    `current_dir` of the workspace's root (`workspace()`,
+    `env!("CARGO_MANIFEST_DIR")` joined with `../..`, or a variable
+    bound to one), as `cargo test` from the root builds every member. The same test reads `.github/workflows/ci.yml` and
   fails when the test job's nextest step no longer sets the variable.
 - `run-gates` skill, its `reference/` page about code changes: one line
   saying the workspace-reuse check runs in CI's test job, and how to
@@ -99,10 +105,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `cargo test -p shuyi-cli` on a fresh target builds no unit that
-      `cargo build -p shuyi-cli --all-targets` doesn't, checked with
-      `cargo test -p shuyi-cli --no-run` then `cargo test -p shuyi-cli`
-      printing no `Compiling` line for another workspace crate's tests.
+- [ ] `cargo test -p shuyi-cli` builds no unit that `cargo build -p
+      shuyi-cli --all-targets` doesn't: on a fresh target, the units of
+      `cargo test -p shuyi-cli` (its `--message-format=json`
+      `compiler-artifact` lines, `package_id` and `target.name`, the
+      nested builds' included) are a subset of those of `cargo build -p
+      shuyi-cli --all-targets --message-format=json` on another fresh
+      target. Both counts are in the notes.
 - [ ] The peak and the wall time before and after are in the notes.
 - [ ] CI's test job runs the check: its log shows the test ran, not the
       skip line.
@@ -115,8 +124,10 @@ None.
 
 ## Tests required
 
-- Unit: the xtask scan over fixtures (gated, ungated, the `ci.yml`
-  fixture with and without the variable).
+- Unit: the xtask scan over fixtures (a gated and an ungated
+  `--workspace`; an ungated `cargo test` with `current_dir(workspace())`
+  and no `-p`; the same with `-p`, which passes; the `ci.yml` fixture
+  with and without the variable).
 - Integration: the scan over the repository passes.
 
 ## Completion notes

@@ -45,13 +45,27 @@ None.
   returns the map, and `object::File::parse` reads it. `memmap2` joins
   `shuyi-cli`'s `[dev-dependencies]` at the version the lock file has
   (MIT OR Apache-2.0; check with `cargo deny check licenses`).
+- `crates/cli/tests/it/binary.rs:789` and `:869` read the built
+  `shuyi.exe` (`fs::read(env!("CARGO_BIN_EXE_shuyi"))`, about 100 MB):
+  map it the same way.
 - Any other test or test helper in the workspace that reads a whole
-  built program or test program into memory: `grep -rn
-  "fs::read(.*\(current_exe\|exe\|program\|binary\)" crates --include=*.rs`,
+  built program or test program into memory: `grep -rni
+  "fs::read(.*\(current_exe\|CARGO_BIN_EXE\|exe\|program\|binary\)" crates --include=*.rs`,
   checking each hit that is in test code. Change each one the same way.
-- The guard: a test in `crates/xtask` that fails on `fs::read(` of
-  `current_exe()` (or of a variable bound to it) in a test-only file
-  or module, naming the file and line.
+- The guard: a test in `crates/xtask` over the test-only files and
+  modules. Per file, it collects:
+  - **program functions**: a `fn` whose body calls `current_exe()` or
+    names `env!("CARGO_BIN_EXE_…")` and returns it (`this_program`);
+  - **reader functions**: a `fn` that passes one of its parameters to
+    `fs::read` (`read`).
+
+  It fails, naming the file and line, on `fs::read` or a call of a
+  reader function whose argument is `current_exe()`, an
+  `env!("CARGO_BIN_EXE_…")`, a call of a program function, or a
+  variable bound to one of those. Its fixtures include today's
+  `symbols/tests.rs` chain (`read(&this_program())`) and `binary.rs`'s
+  direct `fs::read(env!("CARGO_BIN_EXE_shuyi"))`, both refused, and a
+  `fs::read` of a data file, which passes.
 
 **Out (do not do):**
 - Production code: `Symbols::open` already maps.
@@ -61,7 +75,8 @@ None.
 ## Implementation steps
 
 1. `symbols/tests.rs`: map instead of read.
-2. The grep, and the same change for each hit in test code.
+2. `binary.rs:789` and `:869`, the grep, and the same change for each
+   hit in test code.
 3. The xtask guard and its fixture test.
 4. Measure the `shuyi-cli` library test process's peak before and
    after (`cargo nextest run -p shuyi-cli --lib contract::crash`), and
@@ -69,9 +84,10 @@ None.
 
 ## Acceptance criteria
 
-- [ ] No test-only code in the workspace reads `current_exe()` with
-      `fs::read`: the guard passes on the repository and fails on a
-      fixture.
+- [ ] No test-only code in the workspace reads a built program or the
+      test program with `fs::read`, directly or through a helper: the
+      guard passes on the repository and fails on each fixture of
+      *Scope*.
 - [ ] The crash tests pass, and the peak before and after is in the notes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

@@ -49,6 +49,15 @@ None.
 - The two template steps that make a game with `shuyi new`
   (`gates.rs:508` and `:523`): `--bin shuyi` as well.
 - `ci.yml:150`: the same.
+- The other workflow steps that build or run `-p shuyi-cli` from a
+  folder of the workspace (on 2026-12-14: `ci.yml:709` `cargo build`,
+  `:965` `doctor`, `:972` and `:1146` `new`, `:1649` and `:1666`
+  `bench` from `crates/cli/toy`, `binaries.yml:150` the release
+  build). For each one: when its job builds the workspace or `--bin
+  shuyi` into the same target too, change it to `--bin shuyi`; when it
+  is the job's only build, it may keep `-p`, and goes in the guard's
+  list of allowed steps with why. `cargo update -p` and `cargo test -p`
+  are not builds of `shuyi` and stay as they are.
 - Any comment that quotes the old command (`grep -rn "\-p shuyi-cli"
   --include=*.rs --include=*.yml --include=*.ron --include=*.md .`
   outside `tickets/done`), the root `shuyi.ron` comments included.
@@ -56,8 +65,9 @@ None.
   `steps(&[…])` lists of `gates.rs`), `.github/workflows/*.yml`,
   `scripts/git-hooks/*` and `.claude/settings.json`, and fails on a
   `cargo run` or `cargo build` that names `-p shuyi-cli` or the
-  `cargo shuyi` alias from the root, naming where. A step that must use
-  `-p` is listed in the test with why.
+  `cargo shuyi` alias from the root, naming where. A step that keeps
+  `-p` (above) is listed in the test by its workflow, job and step name,
+  with why; a listed step that no longer exists fails the test too.
 
 **Out (do not do):**
 - The `shuyi` alias in `.cargo/config.toml` keeps `-p shuyi-cli`:
@@ -66,7 +76,9 @@ None.
 
 ## Implementation steps
 
-1. Change the three `gates.rs` steps and `ci.yml:150`.
+1. Change the three `gates.rs` steps and `ci.yml:150`; decide each of
+   the other workflow steps (*Scope*) and write the decisions in the
+   notes.
 2. Fix the comments the grep finds.
 3. The guard test, beside `gates.rs`'s tests.
 4. Measure once: from a warm `cargo build --bin shuyi`, the units the

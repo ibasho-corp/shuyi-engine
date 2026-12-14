@@ -61,8 +61,14 @@ None.
   passing run (in the background, as today, ADR-0167).
 - The `imports` gate runs in the fast set only when the push touches
   what `check-imports` reads: `Fast::IfTouches` with the paths of its
-  inputs (read them from `crates/xtask/src/imports.rs`: the template,
-  the examples, the snippets and the skills), in place of `Fast::Yes`.
+  inputs, in place of `Fast::Yes`. Read them from
+  `crates/xtask/src/imports.rs`; on 2026-12-14 they are the rules file
+  `tools/imports.ron` (`IMPORTS`), the `ROOTS` (`templates`,
+  `examples`, `site/snippets`, `skills`), the `PAGES`
+  (`site/content/learn/book`, `skills`), and each engine crate's
+  `src/lib.rs`, which gives the preludes' names (`imports.rs:94`). The
+  predicate is built from those constants, not a second list, so a new
+  input can't be missed.
 - Every other fast step that runs `cargo xtask <command>` names a light
   command, or runs through `cargo xtask-process`. A test lists the fast
   set's steps and fails on one that would build the engine without an
@@ -94,8 +100,12 @@ None.
 - [ ] On a branch that changes only `tickets/`, the pre-push hook
       compiles no `shuyi-*` crate but the ones the light xtask needs
       (`cargo build -v` output in the notes).
-- [ ] On a branch that changes a `.rs` file, the engine lint and the
-      imports gate still run.
+- [ ] On a branch that changes any `.rs` file, the engine lint still
+      runs; on one that changes a file `check-imports` reads (an engine
+      crate's `src/lib.rs`, `tools/imports.ron`, a book page, an
+      example), the imports gate runs; on one that changes only, say,
+      `crates/core/src/arena.rs`, the imports gate is skipped as not
+      needed (each tested).
 - [ ] The test fails on a fixture fast step that builds the engine with
       no condition.
 - [ ] The peak and time before and after are in the notes.

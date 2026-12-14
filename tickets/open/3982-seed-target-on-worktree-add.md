@@ -61,20 +61,35 @@ None.
     missing, do nothing;
   - its output goes nowhere the checkout shows, and the hook still
     exits 0 whatever it does, as today. `seed-target` already refuses
-    while a cargo build holds either `target/`.
+    while a cargo build holds either `target/`;
+  - **the outcome is recorded**: the hook writes `target/.shuyi-seed`,
+    one line, `seeded` or `not seeded: <the seed's last line of stderr,
+    or "no donor program">`, so a session can tell a refused seed from
+    a done one.
+- **The donor's `Cargo.lock` is never written.** `seed-target` asks
+  `cargo metadata` in the donor (`path_packages_of`,
+  `crates/cli/src/worktrees/seed.rs`), which may rewrite the donor's
+  tracked `Cargo.lock` when its manifests changed. It passes `--locked`,
+  so a lock that would change fails the seed (reported in the record
+  above) instead. A test of `path_packages_of` over a scratch workspace
+  whose manifest no longer matches its lock: the seed fails and the
+  lock's bytes are unchanged.
 - Off Windows the hook does nothing, as today. (The seed works there;
   keeping the hook's Windows-only shape is the smallest change. Say so
   in its comment.)
-- The `work-ticket` skill, §2: the manual seed step becomes a fallback,
-  for a worktree made without the hooks. Run
+- The `work-ticket` skill, §2: the hook seeds on Windows. The manual
+  seed step stays, for every worktree off Windows (Linux included), for
+  a worktree made without the hooks, and for one whose
+  `target/.shuyi-seed` says `not seeded`, with the existing advice to
+  wait for a build that holds the lock and run it again. Run
   `pwsh -File scripts/sync-agent-skills.ps1` after editing it.
 - The guard: a test (in `crates/xtask`, beside the tests of the other
   git hooks, or in `crates/cli`'s `worktrees::seed` tests) that makes a
   worktree of a scratch repository with the hook set and a fake donor
   `xtask.exe`, and checks that the hook ran the seed with `--into` the
-  new worktree; that a missing donor program or a failing seed still
-  leaves a checkout and exit code 0; and that a branch switch runs
-  nothing.
+  new worktree and wrote `seeded`; that a missing donor program or a
+  failing seed still leaves a checkout and exit code 0, and writes
+  `not seeded: …`; and that a branch switch runs nothing.
 
 **Out (do not do):**
 - Seeding on Linux or macOS.
@@ -98,10 +113,13 @@ None.
       main checkout has a built `xtask.exe`, and adds about 4 s or less
       (the time is in the notes).
 - [ ] The hook exits 0 and the checkout completes when the donor
-      program is missing or the seed fails (tested).
+      program is missing or the seed fails, and `target/.shuyi-seed`
+      says why (tested).
 - [ ] A branch switch runs no seed (tested).
-- [ ] `work-ticket` §2 says the hook seeds, and keeps the manual step as
-      a fallback.
+- [ ] A seed never changes the donor's `Cargo.lock` (tested).
+- [ ] `work-ticket` §2 says the hook seeds on Windows, and keeps the
+      manual step, with its wait-and-retry advice, off Windows, without
+      hooks, and after `not seeded`.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
