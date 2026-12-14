@@ -489,6 +489,8 @@ fn a_raw_identifier_that_is_no_plain_name_keeps_its_r_hash() {
         ("(r#true /* c */ : r#true)", "(true:r#true)"),
         ("{r#true: (r#true: r#k)}", "{r#true:(true:k)}"),
         ("[(r#a: 1), {r#true: 2}]", "[(a:1),{r#true:2}]"),
+        // A bracket closed before it is left: `r#true` here is in the map.
+        ("{(a), r#true: 1}", "{(a),r#true:1}"),
     ] {
         assert_eq!(key_text(key), text, "{key:?}");
     }

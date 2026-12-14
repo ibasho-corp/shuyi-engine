@@ -528,8 +528,10 @@ fn new_key(text: &str, map: &Container, segment: &str) -> String {
             .strip_prefix('r')
             .is_some_and(|rest| rest.trim_start_matches('#').starts_with('"'))
         || segment.strip_prefix("r#").is_some_and(|rest| {
-            let name = rest.bytes().take_while(|b| super::is_raw_identifier_byte(*b)).count();
-            name > 0 && name < rest.len()
+            rest.bytes()
+                .take_while(|b| super::is_raw_identifier_byte(*b))
+                .count()
+                < rest.len()
         });
     if literal && one_value(segment, super::header(text)) == Ok(segment) {
         return segment.to_owned();

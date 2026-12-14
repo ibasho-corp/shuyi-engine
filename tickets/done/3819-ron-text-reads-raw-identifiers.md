@@ -135,4 +135,7 @@ No break.
 Book: none, `key_text` is a helper for tools comparing RON keys (the
 template composer); no chapter teaches `ron_text`'s functions one by one.
 
+Skills: none, the skill pack teaches no `ron_text` function, and a game
+writes RON the same way with raw identifiers read or not.
+
 Follow-ups: none
