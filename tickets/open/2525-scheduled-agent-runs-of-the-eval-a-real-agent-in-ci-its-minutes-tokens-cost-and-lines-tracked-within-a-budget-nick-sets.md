@@ -243,7 +243,8 @@ continues to use the capability in tickets/README.md.
        result, as in every grade of an agent's game: isolating the
        grade from it is 3977;
     7. writes `eval-run.json`, once step 8's kill has run and moved the
-       grade's result out of the agent's `HOME`: the grade, `task`, `run`, `date`,
+       grade's result out of `$RUNNER_TEMP/grade/<run>/eval-result.json`
+       into `<run>/`: the grade, `task`, `run`, `date`,
        `engine` (the commit), `agent`, `agent_version` (`claude
        --version`), `model`, `mcp_connected` (the server's `status` in
        `system/init`), `timed_out`, `wall_seconds` (the agent's start to
@@ -289,15 +290,17 @@ continues to use the capability in tickets/README.md.
        it. Then `game` (less `target/`), `cargo.log` and
        `eval-run.json` are copied into `$RUNNER_TEMP/staging/<run>`,
        which only root can write, and the key's value is searched for in
-       that copy, never in `game`. If a file holds it, the copy and the
-       run's folder are deleted, and the runner writes a new
+       that copy, never in `game`. If a file holds it, or the run was
+       withheld above for a report path written during the grade, the
+       copy and the run's folder are deleted, and the runner writes a new
        `eval-run.json` of its own in their place: `withheld: true`, the
-       reason (`key found`, or `a report path written during the grade`)
-       and the path of the file that held the key,
+       reason (`key found`, or `a report path written during the grade`),
+       and, for a found key only, the path of the file that held it,
        with every occurrence of the key's value in the path replaced by
-       `[key]`, never the value nor any other field read from the
-       agent's files. That record is searched for the value too, and if
-       it still holds it, the path is dropped. That record alone goes into
+       `[key]` (a report path's record has no path); never the value nor
+       any other field read from the agent's files. That record is
+       searched for the value too, and if it still holds it, the path is
+       dropped. That record alone goes into
        `staging/<run>` and is renamed into `upload/<run>` as below, so
        the `eval-run-<task>` artifact carries it to the record job (which
        counts it at `per_run_usd`, as a lost run, and keeps its reason),
