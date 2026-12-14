@@ -222,7 +222,7 @@ impl GameTools for Tools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = self.harness(seed_of(options)?)?;
-        script.play(&mut h);
+        script.try_play(&mut h)?;
         let image = BasicTools::<Action, Own>::picture(&h, scale.unwrap_or(1))?;
         Ok(Shot::new(image, h.top_screen()))
     }

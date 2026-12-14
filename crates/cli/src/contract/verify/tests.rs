@@ -412,7 +412,8 @@ fn a_dropped_file_is_the_projects_whatever_folder_the_tools_run_in() {
     assert!(!Path::new("level.txt").exists());
     let answer = verify(&Fake::default(), &dir, &VerifyInput::default());
     assert!(answer.ok, "{answer:?}");
-    let rooted = rooted(&[Step::Drop("level.txt".into()), Step::Wait(1.0)], &dir);
+    let script = Script::new(vec![Step::Drop("level.txt".into()), Step::Wait(1.0)]);
+    let rooted = crate::frame_png::rooted(&script, &dir).unwrap().steps;
     assert_eq!(
         rooted[0],
         Step::Drop(dir.join("level.txt").display().to_string())
@@ -436,6 +437,28 @@ fn a_game_that_panics_fails_its_scenario_with_the_panic() {
     let why = &output.scenarios[0].failure.as_ref().unwrap().why;
     assert!(why.starts_with("the game panicked"), "{why}");
     assert!(why.ends_with(": the map has no floor"), "{why}");
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_step_that_cant_play_fails_its_scenario_with_the_step_and_the_frame() {
+    let dir = game_folder("cant-play", Some(PLAY));
+    let mut session = crate::contract::fake::FakeSession::on("stage", "map");
+    let why = "act: Confirm has neither a key nor a button in the player's keymap now";
+    session.fails = Some((1, why));
+    let game = Fake {
+        session: Ok(session),
+        ..Fake::default()
+    };
+    let answer = verify(&game, &dir, &VerifyInput::default());
+    assert!(!answer.ok);
+    assert_eq!(answer.code, None, "a failure, not an error");
+    let output = answer.result.unwrap();
+    let failed = output.scenarios[0].failure.as_ref().unwrap();
+    assert_eq!(
+        failed.why,
+        format!("step 1: {why} ({})", super::run::stopped_on(0))
+    );
     let _ = fs::remove_dir_all(&dir);
 }
 

@@ -62,8 +62,12 @@ pub struct FakeSession {
     /// [`Session::heap_snapshot`] takes the first left.
     pub snapshots: Vec<HeapSnapshot>,
     /// What [`Session::play`] panics with, if anything: a game that
-    /// panics, or a step that can't play.
+    /// panics.
     pub panics: Option<&'static str>,
+    /// The step that can't play, counted from 1, and why, if one can't:
+    /// [`Session::play`] plays the steps before it, then answers
+    /// `step N: why`.
+    pub fails: Option<(usize, &'static str)>,
 }
 
 impl FakeSession {
@@ -87,16 +91,22 @@ impl FakeSession {
             perf_on: false,
             snapshots: Vec::new(),
             panics: None,
+            fails: None,
         }
     }
 }
 
 impl Session for FakeSession {
-    fn play(&mut self, script: &Script) {
+    fn play(&mut self, script: &Script) -> Result<(), String> {
         if let Some(message) = self.panics {
             panic!("{message}");
         }
-        for step in &script.steps {
+        for (i, step) in script.steps.iter().enumerate() {
+            if let Some((n, why)) = self.fails
+                && n == i + 1
+            {
+                return Err(format!("step {n}: {why}"));
+            }
             self.frames += match step {
                 Step::Keys(keys) | Step::Pad(keys) => {
                     2 * u32::try_from(keys.split_whitespace().count()).unwrap_or(0)
@@ -107,6 +117,7 @@ impl Session for FakeSession {
                 _ => 1,
             };
         }
+        Ok(())
     }
 
     fn idle(&mut self, frames: u32) {
@@ -679,5 +690,56 @@ impl GameTools for Fake {
             bundle: Bundle::new(vec![Layer::table("base", sources)]),
             formats: Formats::standard(),
         })
+    }
+}
+
+/// The file at a path held unreadable while it lives: opened shared with
+/// no other reader on Windows, its permissions none on Unix (its own put
+/// back as it ends).
+pub struct Unreadable {
+    #[cfg(windows)]
+    _held: std::fs::File,
+    #[cfg(unix)]
+    path: std::path::PathBuf,
+    /// The file's own permissions, put back as it ends.
+    #[cfg(unix)]
+    before: std::fs::Permissions,
+}
+
+/// The file at `path` held [`Unreadable`]; `None` where it can't be (a
+/// superuser reads a file whatever its permissions, and other systems).
+pub fn unreadable(path: &std::path::Path) -> Option<Unreadable> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(path)
+            .ok()?;
+        Some(Unreadable { _held: held })
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let before = std::fs::metadata(path).ok()?.permissions();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).ok()?;
+        let held = Unreadable {
+            path: path.to_owned(),
+            before,
+        };
+        std::fs::read(path).is_err().then_some(held)
+    }
+    #[cfg(not(any(windows, unix)))]
+    {
+        let _ = path;
+        None
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Unreadable {
+    fn drop(&mut self) {
+        let _ = std::fs::set_permissions(&self.path, self.before.clone());
     }
 }

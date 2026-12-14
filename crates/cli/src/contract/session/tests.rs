@@ -36,7 +36,9 @@ fn a_music_command_is_named_with_its_cue() {
 struct Bare;
 
 impl Session for Bare {
-    fn play(&mut self, _: &Script) {}
+    fn play(&mut self, _: &Script) -> Result<(), String> {
+        Ok(())
+    }
     fn idle(&mut self, _: u32) {}
     fn frame_count(&self) -> u32 {
         0
@@ -146,7 +148,8 @@ mod toy {
         s.play(&Script::new(vec![
             Step::Keys("f f".into()),
             Step::Wait(0.05),
-        ]));
+        ]))
+        .unwrap();
         assert_eq!(s.frame_count(), 7);
         s.idle(3);
         assert_eq!(s.frame_count(), 10);
@@ -190,7 +193,7 @@ mod toy {
             Step::Wait(0.1),
             Step::Keys("f".into()),
         ];
-        s.play(&Script::new(steps));
+        s.play(&Script::new(steps)).unwrap();
         let (out, _) = run_output(&s);
         assert_eq!(out.sounds.len(), 2, "{:?}", out.sounds);
         let whys: Vec<_> = out
@@ -209,7 +212,8 @@ mod toy {
 
         let mut s = clicking();
         // Confirm opens the menu; Confirm there clicks, twice 2 frames apart.
-        s.play(&Script::new(vec![Step::Keys("f f f".into())]));
+        s.play(&Script::new(vec![Step::Keys("f f f".into())]))
+            .unwrap();
         let (out, _) = run_output(&s);
         let click = |frame| Sound {
             frame,
@@ -242,7 +246,8 @@ mod toy {
     #[test]
     fn its_events_are_the_screens_the_quit_and_the_games_own() {
         let mut s = session().with_events(|h| vec![format!("{} frames", h.frame_count())]);
-        s.play(&Script::new(vec![Step::Keys("f d d".into())]));
+        s.play(&Script::new(vec![Step::Keys("f d d".into())]))
+            .unwrap();
         assert_eq!(s.quit_frame(), Some(5));
         assert_eq!(
             s.events(),

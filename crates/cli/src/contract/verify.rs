@@ -48,7 +48,7 @@ use shuyi_assets::ron::parse_ron_implicit_some;
 use shuyi_ui::input::fit::ScreenKeys;
 
 use super::replay::{PanicAt, caught};
-use super::run::{check_actions, run_output};
+use super::run::{self, check_actions, run_output};
 use super::{Answer, Op, Problem, codes};
 use crate::expect::{Expect, holds};
 use crate::frame_png::{self, Script, Step};
@@ -230,7 +230,7 @@ pub fn read(root: &Path) -> Result<Option<PlayFile>, ContentError> {
         }
         Ok(_) => {}
     }
-    if !inside(root, &path) {
+    if !frame_png::inside(root, &path) {
         return Err(failed(
             "play.ron is a link to a file outside the game's folder: keep the guide in it"
                 .to_owned(),
@@ -385,10 +385,10 @@ fn quoted(names: &[&str]) -> String {
 
 /// `scenario` of `file` played in a fresh game of `game`, from the
 /// project's folder `root`, and judged; an error if the game's tools don't
-/// offer a game to play ([`GameTools::session`]). A step that panics as it
-/// plays (a file it drops that can't be read, an action a layout it
-/// switched to doesn't bind) or a game that panics fails the scenario,
-/// with the panic.
+/// offer a game to play ([`GameTools::session`]). A step that can't play
+/// as it comes (a file it drops that can't be read, an action a layout it
+/// switched to doesn't bind) fails the scenario with the step and the
+/// frame it stopped on, and a game that panics fails it with the panic.
 fn play(
     game: &dyn GameTools,
     root: &Path,
@@ -413,30 +413,24 @@ fn play(
     if let Err(e) = check_start(game.frame_options(), &scenario.start) {
         return Ok(stopped(format!("start: {e}")));
     }
-    let script = Script::new(rooted(&scenario.steps, root));
-    if let Err(e) = frame_png::check(&script) {
-        return Ok(stopped(e));
-    }
-    for (n, step) in script.steps.iter().enumerate() {
-        if let Step::Drop(path) = step
-            && !inside(root, Path::new(path))
-        {
-            let step = n + 1;
-            return Ok(stopped(format!(
-                "step {step}: drop: {path} leads outside the game's folder through a link: a \
-                 play guide drops only the game's own files"
-            )));
-        }
-    }
+    let script = match frame_png::check_at(&Script::new(scenario.steps.clone()), root) {
+        Ok(script) => script,
+        Err(e) => return Ok(stopped(e)),
+    };
     let mut session = match caught(|| game.session(&scenario.start)) {
         Ok(Ok(session)) => session,
         Ok(Err(e)) if is_unsupported(&e) => return Err(e),
         Ok(Err(e)) => return Ok(stopped(e)),
         Err(panic) => return Ok(stopped(panicked(panic))),
     };
+    // A step that can't play is the play's error; `caught` is for the
+    // game's own panics.
     let played = caught(|| {
         check_actions(&*session, &script)?;
-        session.play(&script);
+        session.play(&script).map_err(|e| {
+            let frame = session.frame_count();
+            format!("{e} ({})", run::stopped_on(frame))
+        })?;
         Ok(run_output(&*session))
     });
     let (output, limits) = match played {
@@ -511,28 +505,6 @@ fn leaves_the_game(path: &str) -> bool {
             .next()
             .is_some_and(|first| first.contains(':'))
         || parts.any(|part| part == "..")
-}
-
-/// Whether `path`, where its links lead, is inside the project's folder
-/// `root`: a path that leads out through a link isn't, and neither is
-/// one that can't be resolved (not there, or not readable).
-fn inside(root: &Path, path: &Path) -> bool {
-    match (fs::canonicalize(root), fs::canonicalize(path)) {
-        (Ok(root), Ok(path)) => path.starts_with(root),
-        _ => false,
-    }
-}
-
-/// `steps` with each file a `drop` step names from the project's folder
-/// `root`, as the file says it is, whatever folder the tools run in: the
-/// game hears a dropped file's name, never its path.
-fn rooted(steps: &[Step], root: &Path) -> Vec<Step> {
-    (steps.iter())
-        .map(|step| match step {
-            Step::Drop(path) => Step::Drop(root.join(path).display().to_string()),
-            other => other.clone(),
-        })
-        .collect()
 }
 
 /// A frame's snapshot text without its colours and legend: its
