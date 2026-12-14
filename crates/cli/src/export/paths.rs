@@ -111,7 +111,7 @@ fn rustup_home() -> Option<PathBuf> {
 }
 
 /// What a linker argument says to select LLVM's lld, in a Cargo
-/// configuration's `rustflags` (`-C link-arg=-fuse-ld=lld`, ticket 3980).
+/// configuration's `rustflags` (`-C link-arg=-fuse-ld=lld`).
 pub const LLD: &str = "-fuse-ld=lld";
 
 /// The `rustflags` of `[target.<triple>]` in the Cargo configuration

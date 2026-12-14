@@ -44,7 +44,7 @@ pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
 pub const MSYS2_GCC: &str = "C:/msys64/mingw64/bin/gcc.exe";
 
 /// Where MSYS2's `mingw-w64-x86_64-lld` puts LLVM's lld, which gcc runs
-/// for `-fuse-ld=lld` (ticket 3980).
+/// for `-fuse-ld=lld`.
 pub(crate) const MSYS2_LLD: &str = "C:/msys64/mingw64/bin/ld.lld.exe";
 
 /// The Windows GNU target, whose `.cargo/config.toml` table may select lld.
