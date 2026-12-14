@@ -196,7 +196,12 @@ continues to use the capability in tickets/README.md.
        one answers, `NOTES.md` for what it assumed and `PROBLEMS.md` for
        what in the environment blocks it) with one sentence more, its spend cap: "You may spend about
        <per_run_usd> US dollars; the run stops there." Nothing else. In
-       its own process group (`CommandExt::process_group(0)`).
+       its own process group (`CommandExt::process_group(0)`), as the
+       run's own unprivileged user, `eval-agent` (made in the container
+       with `useradd`, its `HOME` the run's empty one): it may write
+       only `game`, its `HOME` and the run's `bin/` log, never
+       `$RUNNER_TEMP/staging` or `$RUNNER_TEMP/upload`, which the runner
+       (root) makes first, mode 700.
        For Claude Code: `claude -p <message> --model <model>
        --max-budget-usd <per_run_usd> --output-format stream-json
        --verbose --permission-mode acceptEdits --allowedTools
@@ -215,7 +220,8 @@ continues to use the capability in tickets/README.md.
        have no `/bin/kill`, and `libc::kill` needs `unsafe`;
     6. moves the agent's reports, the two files the run line names
        (`PROBLEMS.md` and `NOTES.md`), out of `game`, into
-       `<run>/reports/` beside `agent.jsonl`. Then grades the project with the plain `PATH`: `cargo
+       `<run>/reports/` beside `agent.jsonl`. Then grades the project with the plain `PATH`,
+       as `eval-agent` too (its checks run the agent's code): `cargo
        xtask eval-grade evals/tasks/<id>.ron <run>/game --base <base>
        --out <run>/eval-result.json` (2524; it leaves both out of the
        lines too, 3951);
@@ -248,22 +254,24 @@ continues to use the capability in tickets/README.md.
        is uploaded is the game: its code, data and the template's own
        docs as the agent left them, comments and changed `README.md`
        included, as before 3951; the key search below is what guards
-       it. Then searches every file left (the project, `cargo.log`,
-       `eval-run.json`) for the key's value. If a file holds it, the
-       run's folder is deleted except `eval-run.json`, which then says
+       it. Then every process of `eval-agent` is killed (`pkill -KILL
+       -u eval-agent` through `sh -c`, then checked gone with `pgrep -u
+       eval-agent`, the run withheld if one is left), so no descendant
+       that left the agent's process group, and none the grade started,
+       can still write. Then `game` (less `target/`), `cargo.log` and
+       `eval-run.json` are copied into `$RUNNER_TEMP/staging/<run>`,
+       which only root can write, and the key's value is searched for in
+       that copy, never in `game`. If a file holds it, the copy and the
+       run's folder are deleted except `eval-run.json`, which then says
        only that the run was withheld and in which file the key was
-       found: its path, never the value. Last, once the search has
-       finished, it copies what step 6 of the job uploads into a staging
-       folder, `$RUNNER_TEMP/staging/<run>`, then renames it, whole, to
-       `$RUNNER_TEMP/upload/<run>` (one rename on one filesystem, so the
-       upload sees the run complete or not at all; a copy that fails
-       leaves only the staging folder, which nothing uploads). Both are
-       outside the run's folder and made only now, when the agent's
-       process group is gone (step 5), with a create that fails if
-       either exists: one there already (an agent that made it, or a
-       run before it) withholds the run, as a found key does. So the
-       agent can't write or forge what is uploaded, and a run stopped
-       before its search finished has nothing in `upload/`;
+       found: its path, never the value. Passing, the copy is renamed
+       whole to `$RUNNER_TEMP/upload/<run>` (one rename on one
+       filesystem, so the upload sees the run complete or not at all; a
+       copy that fails leaves only the staging folder, which nothing
+       uploads). So what is uploaded is the bytes searched, the agent
+       can't write or forge anything in `upload/`, an earlier run's
+       included, and a run stopped before its search finished has
+       nothing there;
   - each agent is one small adapter type: its command line and how its
     stream reads. This ticket writes the first adapter Nick chooses; the Claude Code details above are an example.
 - **`cargo xtask eval-record <results.json> --planned <matrix>
@@ -421,9 +429,12 @@ so in the PR.
       (tests with the fakes).
 - [ ] The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
       makes after the agent's process group is gone and the key search
-      finished: a run stopped before its search has none there, and one
-      whose upload folder already existed is withheld (tests with the
-      fakes, and the workflow's upload step reads only that folder).
+      finished on the runner's own copy, after every process of
+      `eval-agent` is gone: a run stopped before its search has none
+      there, a descendant that left the agent's process group can't
+      change what is uploaded, and the agent can't write into
+      `upload/` or `staging/` (tests with the fakes, Linux only, and the
+      workflow's upload step reads only that folder).
 - [ ] A test reads the workflow as YAML: its only triggers are
       `schedule` and `workflow_dispatch`; `permissions: {}` is at the
       top; only the `run` job names the `agent-eval` environment, and
@@ -450,9 +461,12 @@ so in the PR.
   moved out and deleted before the upload, its kinds kept); one whose
   stream has no `result` event (`stopped_before_result`); a run stopped
   before its key search leaves no upload folder; a copy that fails part
-  way leaves nothing in `upload/`; an agent that makes
-  `$RUNNER_TEMP/upload/<run>` or `staging/<run>` itself gets its run
-  withheld.
+  way leaves nothing in `upload/`; a fake agent that starts a child in a
+  new session (`setsid`) which writes the fake key into `game` after
+  the agent exits: the child is killed by user before the copy, and the
+  key, if written, is found in the copy; a fake agent that tries to
+  write into `$RUNNER_TEMP/upload/` or `staging/` is refused by the
+  file system, and nothing of it is uploaded.
 - Integration (`crates/xtask/tests/cli.rs`): `eval-run` with
   `GITHUB_ACTIONS` removed from the child's environment exits 2; the
   workflow read as YAML.

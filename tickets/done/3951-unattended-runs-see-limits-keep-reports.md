@@ -169,7 +169,13 @@ Deviations:
   finished, with a create that fails if it exists: a marker in the run's
   folder was one the agent could write too. It is filled in a staging
   folder and renamed into place whole, so a copy that fails part way
-  uploads nothing. (CodeRabbit on #959, four comments.)
+  uploads nothing. The agent and the grade run as their own
+  unprivileged user, `eval-agent`; before the key search every process
+  of that user is killed, and the search reads the runner's copy in a
+  folder only root writes, which is what is uploaded. A descendant that
+  left the agent's process group can't change the bytes searched, and
+  the agent can't write the upload folders. (CodeRabbit on #959, six
+  comments.)
 
 Book: none, `xtask` ships nothing to games and the book doesn't
 document the eval.
