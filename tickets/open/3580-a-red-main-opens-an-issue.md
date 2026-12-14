@@ -54,9 +54,9 @@ If not, runs on `main` cancel each other, and the issue names the
 commits since the last green run, as the Scope says. 3905 adds the
 first-red-commit naming and the commit-order rule when it lands.
 
-**Either order with 3955:** if 3955 is done, the workflow watches
-`Pages` beside `CI` from the start, as the Scope says; if not, the same
-(3955 adds `Pages` only when this ticket lands first). `pages.yml` failed
+**From 3955 (done):** the workflow watches `Pages` beside `CI` from
+the start, as the Scope says, with a failed Pages run in its fixtures:
+3955 landed first and left `Pages` to this ticket. `pages.yml` failed
 on every push to `main` from 2026-12-05 to 2026-12-14, and nothing
 reported it (3955's Context).
 
