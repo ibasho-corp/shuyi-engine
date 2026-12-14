@@ -393,7 +393,10 @@ pub fn check(
                 checker.problem(
                     &place,
                     "id",
-                    format!("a second quest \"{}\"; the first is at {there}", quest.id),
+                    format!(
+                        "a second quest \"{}\"; the first is at {there}",
+                        excerpt(&quest.id)
+                    ),
                 );
                 continue;
             }
@@ -501,7 +504,7 @@ impl Checker<'_> {
                     line("id"),
                     format!(
                         "{name}: a second objective \"{}\"; the first is{there}",
-                        objective.id
+                        excerpt(&objective.id)
                     ),
                 );
                 continue;
@@ -637,7 +640,7 @@ impl Checker<'_> {
     ) -> Option<(VarName, i64)> {
         let var = &progress.var;
         let Some(var_name) = VarName::new(var) else {
-            let e = StoryError::BadName(var.clone());
+            let e = StoryError::BadName(excerpt(var).into_owned());
             self.push(file, line, format!("{name}: progress: {e}"));
             return None;
         };

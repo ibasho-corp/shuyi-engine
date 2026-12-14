@@ -447,7 +447,7 @@ impl Walk<'_, '_> {
         let name = VarName::new(var);
         let kind = match &name {
             None => {
-                let e = StoryError::BadName(var.to_owned());
+                let e = StoryError::BadName(excerpt(var).into_owned());
                 self.problem(line, format!("Set: {e}"));
                 None
             }
