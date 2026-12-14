@@ -309,5 +309,6 @@ Coordinated: 3795 (#943 edits another paragraph of `docs/contract.md`, *The MCP 
 Coordinated: 3792 (#949 moves the template AGENTS.md's sentence on engine-changes.yml into `skills/shuyi-new-game`; whoever lands second merges `main`, drops the AGENTS.md sentence, keeps 3796's closing rule after #949's clause and its `SH3022` line in the skill's bullet, and re-blesses `plans.golden`)
 Coordinated: 3955 (both edit `.github/workflows/ci.yml`, different jobs; either lands first)
 Coordinated: 3794 (both edit `docs/contract.md` and the book's *Tools for agents*, different paragraphs; either lands first)
+Coordinated: 3783 (both edit `docs/contract.md`, its `patch` and `changes` sections, and both move `plans.golden`; whoever lands second merges `main` and re-blesses it)
 
 Follow-ups: 3799
