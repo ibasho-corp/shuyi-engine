@@ -140,3 +140,4 @@ Book: `assets-and-formats.md` says the tool reads white space as `ron` does; `do
 No break.
 Nick input: none.
 Coordinated: no overlap answered; told 3822, 3795, 3792, 3946, 3791, 3796, 3781 (three delivered, four queued).
+Coordinated: 3822 (#947 and this PR each add a paragraph to `docs/formats.md`, in different sections; the second to land keeps both. The .dlg writer doesn't go through `ron_text`.)
