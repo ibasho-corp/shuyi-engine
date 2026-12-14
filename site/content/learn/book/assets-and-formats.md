@@ -479,7 +479,8 @@ the designer's comments with `shuyi::assets::ron_text`. `append_to_list(text, &[
 &["crops", "wheat"], "price", "4")` sets one field, or adds it when it is missing. Each
 gives the new text, and every byte outside what it changed is the file's own: its
 comments, its blank lines and its layout. It reads white space as `ron` does, so a file
-the game loads is a file the tool can edit. The formats page says [what each edit
+the game loads is a file the tool can edit, and stops nesting where `ron` stops: a file
+nested deeper than the game could load is an error, never a crash. The formats page says [what each edit
 does](https://github.com/ibasho-corp/shuyi-engine/blob/main/docs/formats.md#editing-a-ron-file-keeping-its-comments).
 
 A tool that edits several places at once, or wants an undo, names them by JSON Pointer,

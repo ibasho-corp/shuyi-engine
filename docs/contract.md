@@ -1281,19 +1281,34 @@ each migration with `found`: every place one of its `find` strings occurs
 in the game's `*.rs` and `Cargo.toml` files (`file` from the root,
 `/`-separated, 1-based `line` and `column` in characters, and the line's
 `text`; `target/`, folders starting with `.` and a folder with its own
-`[workspace]` are skipped). A sha in no entry, with the feed's first entry
-at `from: null`, is taken as older than the feed: every entry, with a
-limit. Ok when no listed entry has a `breaking` or `behaviour` line, an
-API line or a call site; a limit says the API's lines carry no call
-sites. The text is Markdown: a first line `the engine: <from> to <to>, N
+`[workspace]` are skipped). A sha in no entry is placed by asking GitHub's
+compare API of the feed's `repo` (ADR-0219), through `curl` with
+`GITHUB_TOKEN` as a header on its input when set, sent to
+`api.github.com` only: ahead of the feed's newest commit and on `main`,
+it is past the feed's end (`SH3022`); behind its first commit, older
+than the feed, and a `from` there lists every entry, with a limit;
+anything else is off `main` (`SH0001`); no answer is `SH3023`. Ok when no
+listed entry has a `breaking` or `behaviour` line, an API line or a call
+site; a limit says the API's lines carry no call sites, and an answer
+without `to` has a limit naming the feed's end (`the feed ends at
+d67df23f5df3, 2026-12-05`). The text is Markdown: a first line `the engine: <from> to <to>, N
 entries (M quiet)`, then each entry.
 
 Refuses:
 
 - `SH0001`: a pin the lock can't give (a path checkout, engine crates at
   two pins, no lock), each naming `--from`; a `--from` or `--to` of
-  neither shape, or one the feed has no commit for (a sha older than the
-  feed excepted); a `--to` older than the pin.
+  neither shape, or a release the feed has no commit for; a sha GitHub
+  finds off `main` or off its first-parent line (naming the merge commit
+  to give); a `--to` older than the feed (naming its first commit) or
+  than the pin.
+- `SH3022`: a sha on `main` past the feed's newest commit (the pin,
+  `--from` or `--to`), naming that commit, its date and how far past it
+  the sha is. Nothing is listed until the site publishes.
+- `SH3023`: a sha in no entry that GitHub couldn't place (no network, a
+  rate limit, a sha it has no commit for, a `repo` not on GitHub),
+  naming the argument and the feed's first and newest commits; its help
+  says what to check.
 - `SH3004`: a feed that can't be fetched (naming the URL) or read; one
   whose `schema` isn't 1 says to update the engine's tools.
 

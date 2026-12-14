@@ -527,11 +527,13 @@ fn applied(input: &PatchInput, bytes: &[u8], read: bool) -> Result<Patched, Refu
             format!("{}: not UTF-8 text, so not RON", input.file),
         )
     })?;
-    // `ron`'s reader stops at its nesting limit: past it, `ron_text`'s
-    // parser, which has none, would run out of stack (3818).
-    ::ron::from_str::<::ron::Value>(text)
-        .map_err(|e| fail(codes::FILE, format!("{}: not RON: {e}", input.file)))?;
+    // A file no kind reads and not named `.ron` is refused before any op
+    // runs: as not RON when it isn't (`apply` with no edits reads it as the
+    // `ron` crate does, and writes nothing), else as no data file.
     if !read && !ron_named(&input.file) {
+        if let Err(e) = ron_text::apply(text, &[]) {
+            return Err(fail(codes::FILE, format!("{}: {e}", input.file)));
+        }
         return Err(fail(
             codes::WRONG_ARGUMENTS,
             format!(
@@ -613,29 +615,25 @@ fn by_value(
 /// refuses them: an op or a value that fails, with its index.
 fn applied_to(input: &PatchInput, text: &str) -> Result<ron_text::Applied, Refusal> {
     let fail = |code, error: String| (code, error);
-    let mut edits = Vec::with_capacity(input.ops.len());
-    // Its `#![enable(…)]` lines, which each value is read under, as the
-    // text reads it: `ron` read it, so `ron_text` parses it safely.
-    let header = ron_text::parse(text).map_or("", |node| &text[..node.span().start]);
-    for (index, op) in input.ops.iter().enumerate() {
-        // Each value too: one `ron` can't read never reaches `ron_text`.
-        if let Some(value) = op.value.as_deref() {
-            ::ron::from_str::<::ron::Value>(&format!("{header}{value}")).map_err(|e| {
-                fail(
-                    codes::WRONG_ARGUMENTS,
-                    format!("op {index}: its value is not RON: {e}"),
-                )
-            })?;
-        }
-        let edit = op
-            .edit()
-            .map_err(|e| fail(codes::WRONG_ARGUMENTS, format!("op {index}: {e}")))?;
-        edits.push(edit);
-    }
+    let edits = input
+        .ops
+        .iter()
+        .enumerate()
+        .map(|(index, op)| {
+            op.edit()
+                .map_err(|e| fail(codes::WRONG_ARGUMENTS, format!("op {index}: {e}")))
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    // `apply` reads the text and each value as the `ron` crate does, to
+    // its nesting limit, and refuses what `ron` refuses (3818).
     ron_text::apply(text, &edits).map_err(|e| match e {
-        EditError::AtEdit { index, error } => {
-            fail(codes::WRONG_ARGUMENTS, format!("op {index}: {error}"))
-        }
+        EditError::AtEdit { index, error } => match *error {
+            EditError::NotAValue(e) => fail(
+                codes::WRONG_ARGUMENTS,
+                format!("op {index}: its value is not RON: {e}"),
+            ),
+            error => fail(codes::WRONG_ARGUMENTS, format!("op {index}: {error}")),
+        },
         e => fail(codes::FILE, format!("{}: {e}", input.file)),
     })
 }

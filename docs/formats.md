@@ -1664,6 +1664,16 @@ the reader, a key's text, the trimming of an edit's value
 back, and a test holds it to the pinned `ron`'s set over every `char`.
 Lines still end at `\n` only: U+2028 is white space inside a line.
 
+Nesting stops where the `ron` crate's does (ticket 3818): `parse`
+counts the guards `ron` takes (its `recursion_limit`, 128): one for a
+container, one more for each item, key or field in it, one for `Some`,
+none for `()`. So 64 lists inside each other parse, and 65 are
+`nested deeper than RON reads`, at the bracket where it went too deep;
+128 `Some(…)` parse. Every edit parses through it, an edit's value
+included, so no text, however deep, runs the reader out of stack. A
+property holds it to `ron` over texts nested near the limit with every
+kind of bracket.
+
 Two edits on a map, keyed by an entry's key as RON text (ticket 3417):
 `set_entry(text, path, key, value)` replaces the entry's value or adds
 the entry after the last one, and `remove_entry(text, path, key)` takes
