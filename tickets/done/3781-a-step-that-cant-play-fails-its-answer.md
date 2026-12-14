@@ -194,3 +194,4 @@ None.
 - Coordinated: 3790 (#929 lands first; on merging main, `step` answers a `play` error before `until` runs)
 - Coordinated: 3297 (#931 adds a test at the end of frame_png/tests.rs; whoever lands second keeps both)
 - Coordinated: 3785 (this PR lands first; 3785 writes against `Session::play -> Result`, `step(live, &root, …)` and verify's `check_at`)
+- Coordinated: 3795 (it and this PR both edit docs/contract.md, on other paragraphs: its MCP server Tasks sentence; whoever lands second merges main and keeps both)
