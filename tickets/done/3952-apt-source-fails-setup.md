@@ -331,8 +331,16 @@ None.
   added to `scripts/setup-linux.sh` made
   `every_apt_update_lets_the_install_run_after_it_fails` fail naming the
   file and line; removed again.
-- Whether `packages.microsoft.com` still refuses is for this PR's CI
-  run to show: see the PR.
+- `packages.microsoft.com` had recovered by this PR's CI: run
+  49174838642's `coverage` job, on image `ubuntu-26.04` 20261129.15.1,
+  fetched its `InRelease` and lists with no error, so no job showed the
+  warning. The fake-`apt-get` tests are what prove the failing path.
+- The first attempt of that run failed `sound-parity` on one timing
+  cell, `linux-in-house old-new:latency_ms` (median ratio 0.640 against
+  its limit 0.64; calibrated 0.420 to 0.509), with no sound code
+  changed and the same packages installed. Its re-run passed. No
+  earlier sighting, so no `tools/flaky.ron` entry (one comes at the
+  second).
 - The game's own workflows (`ibasho-corp/visions-of-shuyi`: `ci.yml`,
   `mutants.yml`, `proptest-explore.yml`, `playtest.yml`,
   `private-land.yml`, `long-run.yml`, `release.yml`) run
