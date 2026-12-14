@@ -390,4 +390,9 @@ description, this ticket `mcp::main`'s origin record; separate hunks,
 either lands first). Told, no overlap: 3513, 3978, 3917, 3949, 3792,
 3948, 3982, 3945, 3951, 3980.
 
+Size: about 1,050 counted lines after the reviews, half of them tests.
+It would split cleanly between `forward::origin` with its tests (the
+git check) and the server's use of it, but neither lands alone: the
+check would be unused, or the server would have nothing to ask.
+
 Follow-ups: none
