@@ -162,5 +162,5 @@ Game: nothing to adopt, its kinds are RON files; a `.dlg` it patches is edited a
 Skills: none, the pack's `patch` example (`shuyi-test`) edits a RON tuning file, which is unchanged
 Coordinated: 3792 (both change `crates/cli/src/template/plans.golden`; whichever of #961 and #949 lands second merges `main` and re-blesses it with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never hand-resolved)
 Coordinated: 3796 (`docs/contract.md`: separate sections, either lands first; `plans.golden`: whichever of #961 and #951 lands second merges `main` and re-blesses it)
-Coordinated: 3818 (both change `contract/patch.rs`'s `applied`; #961 lands first, and #962 merges `main` after it, fitting its nesting change to the `applied` / `applied_to` split, with "not RON" still before the data-file check)
+Coordinated: 3818 (both change `contract/patch.rs`'s `applied`; whichever of #961 and #962 merges second merges `main` and fits the other's shape: #961's `applied` / `applied_to` split, #962's order with "not RON" before the data-file check)
 Follow-ups: none
