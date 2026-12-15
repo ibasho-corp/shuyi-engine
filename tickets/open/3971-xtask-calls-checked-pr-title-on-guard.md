@@ -175,10 +175,13 @@ no check of its own for them; if not, `pr_title` stays silent on a
 command holding one, as `tokens` is today, with a comment naming 3956,
 which removes it.
 
-**Either order with 3948:** if 3948 is done, its `--body` and
-`--body-file` reading in `pr_title.rs` moves onto `located`'s words
-with the title's; if not, nothing to do (3948 reads them from
-`located`).
+**From 3948 (done):** `pr_title.rs` reads `--body` (`-b`) and
+`--body-file` (`-F`) beside `--title` (`step` gives a `Found` with an
+optional `Body` and its head, and `answer_with` checks it with
+`check_body`): that reading moves onto `located`'s words with the
+title's, and its tests (`steps_read_the_body_and_its_file`,
+`the_hook_refuses_a_body_the_check_fails`,
+`the_hook_checks_a_body_file_in_its_repository`) keep passing.
 
 **Either order with 3963:** if 3963 is done, xtask has a light build
 (no `engine` feature) whose check is that `cargo tree -p xtask

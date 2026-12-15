@@ -203,7 +203,7 @@ fn a_server_that_refuses_to_initialize_says_so() {
 #[test]
 fn a_server_that_never_started_says_why() {
     let words = ["no-such-program-of-shuyi".to_owned(), "mcp".to_owned()];
-    let mut server = Processes.spawn(&words, &std::env::temp_dir());
+    let mut server = Processes::default().spawn(&words, &std::env::temp_dir());
     let Some(Err(why)) = server.ready(true) else {
         panic!("started");
     };
@@ -213,7 +213,7 @@ fn a_server_that_never_started_says_why() {
     );
     assert!(why.contains("didn't start"), "{why}");
     assert!(server.request("tools/list", &json!({})).is_err());
-    let mut server = Processes.spawn(&[], &std::env::temp_dir());
+    let mut server = Processes::default().spawn(&[], &std::env::temp_dir());
     assert!(server.request("tools/list", &json!({})).is_err());
 }
 
@@ -307,7 +307,11 @@ fn a_plain_path_has_no_verbatim_prefix() {
 #[test]
 fn cargo_finds_a_folders_workspace() {
     let dir = scratch("workspace");
-    assert_eq!(Processes.workspace(&dir), None, "outside a workspace");
+    assert_eq!(
+        Processes::default().workspace(&dir),
+        None,
+        "outside a workspace"
+    );
     fs::write(
         dir.join("Cargo.toml"),
         "[package]\nname = \"tiny\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace]\n",
@@ -315,10 +319,10 @@ fn cargo_finds_a_folders_workspace() {
     .unwrap();
     fs::create_dir_all(dir.join("src/below")).unwrap();
     fs::write(dir.join("src/lib.rs"), "").unwrap();
-    let found = Processes.workspace(&dir.join("src/below"));
+    let found = Processes::default().workspace(&dir.join("src/below"));
     assert_eq!(found, Some(plain(fs::canonicalize(&dir).unwrap())));
     assert!(!found.unwrap().display().to_string().starts_with(r"\\?\"));
-    assert_eq!(Processes.workspace(&dir.join("missing")), None);
+    assert_eq!(Processes::default().workspace(&dir.join("missing")), None);
     fs::remove_dir_all(&dir).unwrap();
 }
 

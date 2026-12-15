@@ -43,6 +43,8 @@
 //! - `cargo xtask api-text (--out <dir> [--plain <dir>] | --plain <dir> | --check)`
 //! - `cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]`
 //! - `cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]`
+//! - `cargo xtask eval-prompt <task.ron>`
+//! - `cargo xtask eval-problems <report>`
 //! - `cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>] [--template-only | --with-template [--template-out <dir>]]`
 //! - `cargo xtask compile-messages`
 //! - `cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]`
@@ -51,6 +53,7 @@
 //! - `cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes]`
 //! - `cargo xtask pr-size [--base <rev>] [--hook] [--ticket <file>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] | --hook)`
+//! - `cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]`
 //! - `cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]`
 //! - `cargo xtask ticket-commands (--write | --check [--base <rev>] [--pr-branch <branch>] [--pr-title <title>])`
 //! - `cargo xtask flaky rerun|report|calibration …`
@@ -86,8 +89,10 @@ mod compile_messages;
 mod compile_times;
 mod compress;
 mod conflict_report;
+mod context;
 mod contract;
 mod crew;
+mod decisions;
 mod devcontainers;
 mod doc_examples;
 mod docs;
@@ -118,6 +123,7 @@ mod no_std;
 mod paths;
 mod pins;
 mod platform_facts;
+mod pr_body;
 mod pr_size;
 mod pr_title;
 mod publish;
@@ -143,6 +149,9 @@ mod usage;
 #[path = "../../cli/src/test_exe.rs"]
 mod test_exe;
 mod workflows;
+// A scan of the tests alone, run as one (ticket 3978).
+#[cfg(test)]
+mod workspace_builds;
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -198,6 +207,7 @@ fn main() -> ExitCode {
         Some("tickets") => tickets_command(&root, &args[1..]),
         Some("check-links") if args.len() == 1 => report("check-links", &links::run(&root), &[]),
         Some("check-docs") if args.len() == 1 => check_docs(&root),
+        Some("check-context") => check_context(&root, &args[1..]),
         Some("adrs" | "adr-index") => adrs_command(&root, &args[1..]),
         Some("adrs-for") => adrs_for(&root, &args[1..]),
         Some("check-paths") if args.len() == 1 => report("check-paths", &paths::run(&root), &[]),
@@ -250,6 +260,8 @@ fn main() -> ExitCode {
         // Their parsers' words go through the one path; they parse again.
         Some("eval-grade") => eval_grade(&root, &args[1..]),
         Some("eval-reference") => eval_reference(&root, &args[1..]),
+        Some("eval-prompt") => eval_prompt(&args[1..]),
+        Some("eval-problems") => eval_problems(&args[1..]),
         Some("compile-messages") if args.len() == 1 => {
             report("compile-messages", &compile_messages::run(&root), &[])
         }
@@ -259,6 +271,7 @@ fn main() -> ExitCode {
         Some("pr-size") => pr_size(&root, &args[1..]),
         Some("conflict-report") => conflict_report(&root, &args[1..]),
         Some("pr-title") => pr_title(&args[1..]),
+        Some("pr-body") => pr_body(&root, &args[1..]),
         Some("docs-rules") => docs_rules(&root, &args[1..]),
         Some("ticket-commands") => ticket_commands_command(&root, &args[1..]),
         Some("trim-targets") => trim_targets(&root, &args[1..]),
@@ -290,6 +303,54 @@ fn eval_grade(root: &Path, args: &[String]) -> ExitCode {
         return usage_error(&e);
     }
     ExitCode::from(eval::grade::command(root, args, &script::System::default()))
+}
+
+/// `eval-prompt <task.ron>`: what an unattended agent is sent first, the
+/// task's prompt and the run line (ticket 3951).
+fn eval_prompt(args: &[String]) -> ExitCode {
+    let [task] = args else {
+        return usage_error("needs one task file");
+    };
+    match eval::task::Task::read(Path::new(task)) {
+        Ok(task) => {
+            let message = eval::run_line::first_message(&task);
+            match writeln!(std::io::stdout().lock(), "{message}") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
+        }
+        Err(e) => {
+            eprintln!("eval-prompt: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-problems <report>`: the kinds an agent's `PROBLEMS.md` names on
+/// its first line, comma-separated, or `none` (ticket 3951).
+fn eval_problems(args: &[String]) -> ExitCode {
+    let [report] = args else {
+        return usage_error("needs one report file");
+    };
+    match std::fs::read_to_string(report) {
+        Ok(text) => {
+            let kinds = eval::run_line::kinds(&text);
+            let words: Vec<&str> = kinds.iter().map(|k| k.word()).collect();
+            let line = if words.is_empty() {
+                "none".to_owned()
+            } else {
+                words.join(", ")
+            };
+            match writeln!(std::io::stdout().lock(), "{line}") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
+        }
+        Err(e) => {
+            eprintln!("eval-problems: {report}: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `eval-reference (<id> | --all …)`, as `eval_grade`.
@@ -330,6 +391,7 @@ fn check_docs(root: &Path) -> ExitCode {
     errors.extend(docs::crate_docs(root));
     errors.extend(ids::duplicate_adrs(root));
     errors.extend(adrs::lint_repo(root));
+    errors.extend(decisions::lint_repo(root));
     let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
         let mut errors = adr_index::run(root, &adr_index::Mode::Untouched(base.into()));
         errors.extend(tickets::roadmap_guard::untouched(root, base));
@@ -337,6 +399,24 @@ fn check_docs(root: &Path) -> ExitCode {
     });
     errors.extend(guard_errors);
     report("check-docs", &errors, &warnings)
+}
+
+/// `check-context [--write]`: the text an agent reads whole, held to
+/// `tools/context-budget.ron`, and the `run-gates` skill's table of gates
+/// to `gates.rs` (ticket 3513); `--write` writes the table first.
+fn check_context(root: &Path, args: &[String]) -> ExitCode {
+    match args {
+        [] => {}
+        [flag] if flag == "--write" => match context::write(root) {
+            Ok(true) => eprintln!("wrote the table of gates in {}", context::SKILL),
+            Ok(false) => {}
+            Err(e) => return report("check-context", &[e], &[]),
+        },
+        _ => return usage_error(DONT_FIT),
+    }
+    let outcome = context::run(root);
+    let _ = write!(std::io::stdout().lock(), "{}", outcome.table);
+    report("check-context", &outcome.errors, &outcome.warnings)
 }
 
 /// `roadmap [--check | --untouched <base-ref>]`: the list *Left before the
@@ -360,6 +440,7 @@ fn roadmap(root: &Path, args: &[String]) -> ExitCode {
 fn adrs_command(root: &Path, args: &[String]) -> ExitCode {
     if args.is_empty() {
         let mut errors = adrs::lint_repo(root);
+        errors.extend(decisions::lint_repo(root));
         let (guard_errors, warnings) = adr_index::guard_with(root, |base| {
             adr_index::run(root, &adr_index::Mode::Untouched(base.into()))
         });
@@ -372,6 +453,7 @@ fn adrs_command(root: &Path, args: &[String]) -> ExitCode {
     let mut errors = adr_index::run(root, &mode);
     if mode != adr_index::Mode::Write {
         errors.extend(adrs::lint_repo(root));
+        errors.extend(decisions::lint_repo(root));
     }
     report("adrs", &errors, &[])
 }
@@ -434,10 +516,19 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// `seed-target --into <worktree>`: seeds `<worktree>`'s `target/` from
-/// this one's (`shuyi_cli::worktrees::seed`).
+/// `seed-target [--keep-lock] --into <worktree>`: seeds `<worktree>`'s
+/// `target/` from this one's (`shuyi_cli::worktrees::seed`).
+///
+/// `--keep-lock` changes nothing: `cargo metadata` always runs with
+/// `--locked`. The post-checkout hook passes it so that an older program,
+/// which could rewrite the donor's `Cargo.lock`, refuses the flag before it
+/// runs (ticket 3982).
 fn seed_target(root: &Path, args: &[String]) -> ExitCode {
     use shuyi_cli::worktrees::seed;
+    let args = match args {
+        [keep, rest @ ..] if keep == "--keep-lock" => rest,
+        all => all,
+    };
     let [flag, into] = args else {
         return usage_error("needs --into <worktree>");
     };
@@ -1058,6 +1149,28 @@ fn pr_title(args: &[String]) -> ExitCode {
     };
     let errors: Vec<String> = pr_title::check(&title, &branch).err().into_iter().collect();
     report("pr-title", &errors, &[])
+}
+
+fn pr_body(root: &Path, args: &[String]) -> ExitCode {
+    let Some(options) = pr_body::Options::parse(args) else {
+        return usage_error(DONT_FIT);
+    };
+    let body = if options.file == "-" {
+        let mut stdin = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut stdin).map(|_| stdin)
+    } else {
+        std::fs::read_to_string(&options.file)
+    };
+    let errors = match body {
+        Ok(body) => pr_body::run(
+            root,
+            &body,
+            options.base.as_deref(),
+            options.head.as_deref(),
+        ),
+        Err(e) => vec![format!("{}: {e}", options.file)],
+    };
+    report("pr-body", &errors, &[])
 }
 
 fn docs_rules(root: &Path, args: &[String]) -> ExitCode {

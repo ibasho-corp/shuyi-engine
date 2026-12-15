@@ -18,6 +18,7 @@ use std::time::Duration;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use super::run_line;
 use super::task::{After, Planned, Task};
 use crate::script::{self, Runner, Step, Verdict};
 
@@ -203,6 +204,14 @@ pub fn to_file(
     }
     let head = runner.run(root, "git", &["rev-parse".to_owned(), "HEAD".to_owned()])?;
     let engine = head.stdout.trim().to_owned();
+    // A failed rev-parse (git refusing a checkout another user owns, say)
+    // would record an empty engine commit.
+    if head.code != Some(0) || engine.is_empty() {
+        return Err(format!(
+            "the engine's commit: git rev-parse HEAD failed: {}",
+            head.stderr.trim()
+        ));
+    }
     let scratch =
         std::env::temp_dir().join(format!("shuyi-eval-{}-{}", task.id, std::process::id()));
     let _ = fs::remove_dir_all(&scratch);
@@ -524,7 +533,9 @@ fn relative<'a>(path: &'a str, root: &str) -> &'a str {
 }
 
 /// Whether the game's file `path` is left out of its lines: under
-/// [`LEFT_OUT`] or the web build's folder `dist`, or a `Cargo.lock`.
+/// [`LEFT_OUT`] or the web build's folder `dist`, a `Cargo.lock`, or the
+/// agent's reports ([`run_line::PROBLEMS`] and [`run_line::NOTES`], which
+/// are not the game).
 pub fn left_out(path: &str, dist: Option<&str>) -> bool {
     let under = |folder: &str| {
         let folder = folder.trim_end_matches('/');
@@ -535,4 +546,6 @@ pub fn left_out(path: &str, dist: Option<&str>) -> bool {
         || dist.is_some_and(under)
         || path == "Cargo.lock"
         || path.ends_with("/Cargo.lock")
+        || path == run_line::PROBLEMS
+        || path == run_line::NOTES
 }

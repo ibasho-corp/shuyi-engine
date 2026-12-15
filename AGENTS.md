@@ -250,8 +250,11 @@ that changes more than resolving its parents needs (ticket 2065).
   and a commit of those changes (`cargo xtask mend-merges`, ticket 3532),
   so a merge of `main` never needs a force-push or a new PR. Its
   post-checkout hook, on Windows, compresses a new
-  worktree's `target/` with NTFS (about half the disk, no slower), and
-  a full `cargo xtask gates` compresses one that lacks it. A passing
+  worktree's `target/` with NTFS (about half the disk, no slower), then
+  seeds it from the main checkout's with that checkout's built
+  `xtask.exe` and writes the outcome in `target/.shuyi-seed` (ticket
+  3982); a full `cargo xtask gates` compresses a `target/` that lacks
+  it, and seeds nothing. A passing
   run, full or `--fast`, then deletes the incremental caches of the
   other, idle worktrees (`cargo xtask trim-targets`, ADR-0121), never a
   worktree: `--fast` starts it in the background at most once a day, so
@@ -274,8 +277,10 @@ that changes more than resolving its parents needs (ticket 2065).
   only the pre-push hook's refusal of a forced update holds, and
   `--no-verify` skips even that: keep those rules by hand.
 - Claude Code's hooks also run `cargo xtask pr-size --hook` before a
-  commit, a push or `gh pr create` (a warning past the size a session
-  finishes well, ticket 2053), and `cargo xtask pr-title --hook` before
+  commit, a push or `gh pr create` (a warning past the size reviews and
+  mutation testing handle well, ticket 2053; on a commit, only the one
+  that crosses 1,000 or 1,500 counted lines, ticket 3950), and `cargo
+  xtask pr-title --hook` before
   `gh pr create` and `gh pr edit`, which refuses a `--title` CI's
   `tickets` job would fail (ticket 3918). Codex and Cursor have no
   per-command hook for them: run `cargo xtask pr-title "<title>"` before

@@ -18,8 +18,10 @@
 //! still runs those on every code diff: it is the net for anything a local
 //! rule misses.
 //!
-//! The commands are the `run-gates` skill's: its `reference/` files stay
-//! the reference for what each gate checks and how to fix it.
+//! The commands are this table's. The `run-gates` skill's table of gates
+//! is generated from it ([`skill_table`], `cargo xtask check-context
+//! --write`, ticket 3513), and each gate names the file of the skill's
+//! `reference/` that holds its job's detail, which a failure points at.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -109,7 +111,17 @@ pub struct Gate {
     pub ci_only: Option<&'static str>,
     /// What to say after a failure: how to fix it.
     pub hint: Option<&'static str>,
+    /// The file of [`REFERENCE`] that holds its job's detail: what it
+    /// checks, how to run it alone, how to fix it.
+    pub reference: &'static str,
 }
+
+/// The `run-gates` skill's folder of each job's detail, from the root.
+pub const REFERENCE: &str = ".claude/skills/run-gates/reference";
+
+/// The reference of a gate whose job no file of its own covers: when CI
+/// fails, and how to read its job.
+const CI_FAILS: &str = "ci-fails.md";
 
 const fn gate(name: &'static str, job: &'static str, filter: Filter) -> Gate {
     Gate {
@@ -122,6 +134,7 @@ const fn gate(name: &'static str, job: &'static str, filter: Filter) -> Gate {
         steps: &[],
         ci_only: None,
         hint: None,
+        reference: CI_FAILS,
     }
 }
 
@@ -155,6 +168,53 @@ impl Gate {
         self.ci_only = Some(why);
         self
     }
+
+    const fn reference(mut self, file: &'static str) -> Self {
+        self.reference = file;
+        self
+    }
+
+    /// What a failure of `what` says: it, the hint, and the file to read.
+    fn failure(&self, what: &str) -> String {
+        let hint = self.hint.map_or_else(String::new, |h| format!("; {h}"));
+        format!("{what}{hint}; see {REFERENCE}/{}", self.reference)
+    }
+}
+
+/// Where a gate runs, in a word or two, for the skill's table.
+fn runs(gate: &Gate) -> &'static str {
+    if gate.ci_only.is_some() {
+        return "CI only";
+    }
+    match gate.fast {
+        Fast::Yes => "fast",
+        Fast::IfChanged(_) | Fast::IfTouches(..) => "fast if touched",
+        Fast::No => "full",
+    }
+}
+
+/// The `run-gates` skill's table of gates, one row a gate in [`GATES`]'s
+/// order: its name, its CI job, where it runs and its reference file. The
+/// skill holds it between two markers (`cargo xtask check-context`).
+pub fn skill_table() -> String {
+    table_of(GATES)
+}
+
+/// [`skill_table`] of `gates`, with `|` in a cell escaped.
+fn table_of(gates: &[Gate]) -> String {
+    let cell = |text: &str| text.replace('|', "\\|");
+    let mut out = String::from("| Gate | CI job | Runs | Reference |\n| --- | --- | --- | --- |\n");
+    for gate in gates {
+        let _ = writeln!(
+            out,
+            "| {} | {} | {} | {} |",
+            cell(gate.name),
+            cell(gate.job),
+            runs(gate),
+            cell(gate.reference)
+        );
+    }
+    out
 }
 
 /// The jobs of `ci.yml` that are no gate: the classifier, the checks
@@ -305,23 +365,29 @@ const BUILDS_A_GAME: Local = Local::When(
 /// Every gate, fast to slow: a run stops at the first failure.
 pub const GATES: &[Gate] = &[
     gate("fmt", "lint", CODE)
+        .reference("code.md")
         .fast(Fast::Yes)
         .steps(&["cargo fmt --all --check"]),
     gate("typos", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::Yes)
         .steps(&["typos"]),
     gate("ticket-lint", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::Yes)
         .steps(&["cargo xtask ticket-lint {pr-branch}"]),
     gate("engine lint", "test", CODE)
+        .reference("engine-lint.md")
         .fast(Fast::IfChanged(".rs"))
         .steps(&["cargo run -q -p shuyi-cli --locked -- lint"]),
     // The template's, the examples', the snippets' and the skills' imports
     // through the preludes (ADR-0161).
     gate("imports", "checks", CODE)
+        .reference("code.md")
         .fast(Fast::Yes)
         .steps(&["cargo xtask check-imports"]),
     gate("skill loaders", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::IfTouches(
             "no skill, loader or the loaders' generator changed",
             touches_skills,
@@ -330,22 +396,25 @@ pub const GATES: &[Gate] = &[
     // The book's project's steps as their source makes them (ticket 2858,
     // ADR-0168): a few seconds of `git apply`.
     gate("tutorial steps", "tickets", Filter::Always)
+        .reference("tutorial.md")
         .fast(Fast::Yes)
         .local(Local::When(
             "nothing changed under site/tutorial/ or site/tutorial-steps/, nor the tool (xtask's tutorial_steps)",
             touches_tutorial_steps,
         ))
         .hint(
-            "record a step's edit: cargo xtask tutorial-steps --record NN, or make the steps from the source again: --write (.claude/skills/run-gates/reference/tutorial.md)",
+            "record a step's edit: cargo xtask tutorial-steps --record NN, or make the steps from the source again: --write",
         )
         .steps(&["cargo xtask tutorial-steps --check"]),
     // A crate's copy of the workspace's lints (ticket 3261).
     gate("lint copy", "checks", CODE)
+        .reference("code.md")
         .fast(Fast::Yes)
         .steps(&["cargo xtask lint-copy"]),
     // Every file naming the sound replacement is in its footprint (ticket
     // 3597): a mention in a doc breaks giving up, whatever the PR touches.
     gate("sound footprint", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::Yes)
         .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
         .steps(&["cargo xtask sound-parity give-up"]),
@@ -354,6 +423,7 @@ pub const GATES: &[Gate] = &[
     // pack skill's step counts, whatever the PR touches. The engine's own
     // hooks, workflows and gates may run Shuyi Crew, and aren't read.
     gate("siblings", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::Yes)
         .hint(
             "open the pack skill's step with the condition ADR-0214 gives, or drop the mention \
@@ -363,6 +433,7 @@ pub const GATES: &[Gate] = &[
     // The Shuyi Crew pin's ledger holds the pin (ticket 3772): locally, when
     // the pin, its ledger or their reader changed.
     gate("crew pin", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::Yes)
         .local(Local::Under(&[
             "shuyi-crew.rev",
@@ -371,7 +442,7 @@ pub const GATES: &[Gate] = &[
         ]))
         .hint("add the pin's move to docs/crew-pins.md (the work-ticket skill, *A Crew pin PR*)")
         .steps(&["cargo xtask crew-pin --check"]),
-    gate("tickets' checks", "tickets", Filter::Always).steps(&[
+    gate("tickets' checks", "tickets", Filter::Always).reference("tickets.md").steps(&[
         "cargo xtask check-links",
         "cargo xtask changelog >null",
         "cargo xtask check-pins",
@@ -380,13 +451,16 @@ pub const GATES: &[Gate] = &[
         "cargo xtask ci-jobs --check",
         "cargo xtask check-devcontainers",
         "cargo xtask check-docs",
+        "cargo xtask check-context",
         "cargo xtask check-paths",
         "cargo xtask check-install",
         "cargo xtask check-merges",
         "cargo xtask docs-rules",
     ]),
     // `check-publish --index` needs the network: CI's `checks` job runs it.
-    gate("layers", "checks", CODE).steps(&["cargo xtask check-layers", "cargo xtask check-publish"]),
+    gate("layers", "checks", CODE)
+        .reference("code.md")
+        .steps(&["cargo xtask check-layers", "cargo xtask check-publish"]),
     // CI runs it on every pull request; it reads the site, the problem
     // codes, the examples (Hello, Grid's files, each one's preview.png and
     // shots/), the tickets (the feature cards) and the guides (the book's,
@@ -394,6 +468,7 @@ pub const GATES: &[Gate] = &[
     // As CI: the codes' pages, the playground's files, the previews and the
     // shots are written before `zola check` reads them (ticket 3540).
     gate("site", "site", Filter::Always)
+        .reference("site.md")
         .local(Local::Under(&[
             "site/",
             "crates/cli/errors/",
@@ -415,12 +490,13 @@ pub const GATES: &[Gate] = &[
     // stale takes seconds: `cargo metadata --locked` fails on a lock it
     // would have to change (ticket 2073).
     gate("tutorial locks", "tutorial", CODE)
+        .reference("tutorial.md")
         .local(Local::When(
             "nothing changed: no Cargo.toml or Cargo.lock under crates/, no root Cargo.toml or Cargo.lock, nothing under site/tutorial/ or site/tutorial-steps/",
             touches_tutorial_locks,
         ))
         .hint(
-            "refresh the locks: for step in site/tutorial/*/; do (cd \"$step\" && cargo metadata --format-version 1 > /dev/null); done; cargo xtask tutorial-steps --locks (.claude/skills/run-gates/reference/tutorial.md)",
+            "refresh the locks: for step in site/tutorial/*/; do (cd \"$step\" && cargo metadata --format-version 1 > /dev/null); done; cargo xtask tutorial-steps --locks",
         )
         .steps(&[
         "site/tutorial/01-new: cargo metadata --locked --format-version 1 >null",
@@ -434,22 +510,23 @@ pub const GATES: &[Gate] = &[
         "site/tutorial/09-test: cargo metadata --locked --format-version 1 >null",
         "site/tutorial/10-ship: cargo metadata --locked --format-version 1 >null",
         ]),
-    gate("clippy", "clippy", CODE).steps(&[
+    gate("clippy", "clippy", CODE).reference("code.md").steps(&[
         "cargo clippy --workspace --all-targets --features shuyi-app/capture,hello-grid/capture --locked -- -D warnings",
     ]),
-    gate("docs", "checks", CODE).steps(&[
+    gate("docs", "checks", CODE).reference("code.md").steps(&[
         "RUSTDOCFLAGS=\"-D warnings\" cargo doc --workspace --no-deps --locked",
         "cargo xtask check-doc-examples",
     ]),
     // `--all-features`, as CI's action passes it: the features off by
     // default bring outside crates too (`net`'s TLS, ticket 2617).
-    gate("deny", "lint", CODE).steps(&["cargo deny --all-features check"]),
+    gate("deny", "lint", CODE).reference("code.md").steps(&["cargo deny --all-features check"]),
     // `cargo-machete` itself: started by cargo under `cargo xtask`, it
     // reads its subcommand's name as a folder to check.
-    gate("machete", "lint", CODE).steps(&["cargo-machete"]),
+    gate("machete", "lint", CODE).reference("code.md").steps(&["cargo-machete"]),
     // CI's `test` runs the tests on nextest, then the doctests on cargo
     // (ADR-0206); here `cargo test` runs both, and a person needs no nextest.
     gate("test", "test", CODE)
+        .reference("code.md")
         .steps(&["cargo test --workspace --locked --no-fail-fast"]),
     // The host test denies its warnings through cargo's `build.warnings`,
     // not `RUSTFLAGS`: the flags are part of every unit's hash, so they
@@ -457,7 +534,7 @@ pub const GATES: &[Gate] = &[
     // first build has none of the default engine's kits; the kits' own
     // lines build them, so each stays `no_std` (ADR-0173). The host test
     // has every kit: each crate's dev-dependency on itself names them.
-    gate("no-std", "no-std", CODE).steps(&[
+    gate("no-std", "no-std", CODE).reference("code.md").steps(&[
         "cargo build -p shuyi-core -p shuyi-ui -p shuyi-platform -p shuyi-alloc-count -p shuyi-procgen -p shuyi-ecs --no-default-features --target thumbv7em-none-eabihf --locked",
         "cargo build -p shuyi-core --no-default-features --features bots --target thumbv7em-none-eabihf --locked",
         "cargo build -p shuyi-ui --no-default-features --features grid,dialogue,cinematic --target thumbv7em-none-eabihf --locked",
@@ -474,7 +551,7 @@ pub const GATES: &[Gate] = &[
     // The default engine without its kits, the macroquad backend's too, and
     // `shuyi-ui` with each kit off in turn (ADR-0173): a part of one that
     // another part names fails here.
-    gate("modules", "modules", CODE).steps(&[
+    gate("modules", "modules", CODE).reference("code.md").steps(&[
         "cargo xtask check-modules",
         "CARGO_BUILD_WARNINGS=deny cargo check -p shuyi-ui --no-default-features --features std --locked",
         "CARGO_BUILD_WARNINGS=deny cargo check -p shuyi-ui --no-default-features --features std,dialogue,cinematic --locked",
@@ -487,7 +564,7 @@ pub const GATES: &[Gate] = &[
         "cargo build -p shuyi --locked",
         "cargo test -p shuyi --all-features --locked",
     ]),
-    gate("wasm", "wasm", CODE).steps(&[
+    gate("wasm", "wasm", CODE).reference("code.md").steps(&[
         "examples/hello-grid: cargo shuyi check --target all",
         "examples/snake: cargo shuyi check --target all",
         "examples/trails: cargo shuyi check --target all",
@@ -502,6 +579,7 @@ pub const GATES: &[Gate] = &[
     // slower (ticket 2074). Only these steps write there, so the flag,
     // part of each unit's hash, never makes a second copy of a unit.
     gate("templates (grid)", "templates", CODE)
+        .reference("templates.md")
         .local(BUILDS_A_GAME)
         .fresh(&["target/gates/demo-grid"])
         .steps(&[
@@ -517,6 +595,7 @@ pub const GATES: &[Gate] = &[
             "target/gates/demo-grid: CARGO_TARGET_DIR={root}/target/gates/games CARGO_INCREMENTAL=0 cargo shuyi lint",
         ]),
     gate("templates (blank)", "templates", CODE)
+        .reference("templates.md")
         .local(BUILDS_A_GAME)
         .fresh(&["target/gates/demo-blank"])
         .steps(&[
@@ -534,10 +613,13 @@ pub const GATES: &[Gate] = &[
     // CI's job times the builds too; their budget is a runner's, so a
     // local run holds the crates' count alone.
     gate("compile-times (crates)", "compile-times", CODE)
+        .reference("compile-times.md")
         .steps(&["cargo xtask compile-times --budget tools/compile-budget.ron --count-only"]),
     gate("compile-messages", "checks", CODE)
+        .reference("compile-messages.md")
         .steps(&["cargo xtask compile-messages"]),
     gate("skill examples", "skills", CODE)
+        .reference("skills.md")
         .local(Local::When(
             concat!(
                 "nothing changed that a new game builds from (",
@@ -548,6 +630,7 @@ pub const GATES: &[Gate] = &[
         ))
         .steps(&["cargo xtask skill-examples"]),
     gate("tutorial-tries", "tutorial-tries", CODE)
+        .reference("code.md")
         .local(Local::When(
             concat!(
                 "nothing changed that a new game builds from (",
@@ -558,6 +641,7 @@ pub const GATES: &[Gate] = &[
         ))
         .steps(&["cargo xtask tutorial-tries --check"]),
     gate("exercises", "exercises", CODE)
+        .reference("code.md")
         .local(Local::When(
             concat!(
                 "nothing changed that a new game builds from (",
@@ -568,10 +652,11 @@ pub const GATES: &[Gate] = &[
         ))
         .steps(&["cargo xtask exercises"]),
     // CI's alone, with why.
-    gate("tutorial", "tutorial", CODE).ci_only(
+    gate("tutorial", "tutorial", CODE).reference("tutorial.md").ci_only(
         "builds and tests the ten steps of the tutorial's game, each from its own checked-in lock, `--locked`",
     ),
     gate("determinism", "determinism", CODE)
+        .reference("determinism.md")
         .ci_only("the tests on wasm32 under wasmtime; natively, `test` runs the golden tables"),
     gate("trails server", "trails-server", Filter::Output("trails_server")).ci_only(
         "release builds of `trails-server` for Linux on x86_64 and aarch64 runners; `cargo test -p trails` runs its tests here",
@@ -585,24 +670,26 @@ pub const GATES: &[Gate] = &[
     gate("eval", "eval", CODE).ci_only(
         "grades the eval's references in the Steam runtime's image, where `Export(\"linux\")` builds; `cargo xtask eval-reference <id>` grades one here",
     ),
-    gate("render", "render", CODE).ci_only("needs Xvfb and Mesa"),
+    gate("render", "render", CODE).reference("render.md").ci_only("needs Xvfb and Mesa"),
     gate("web-render", "web-render", CODE)
+        .reference("web-render.md")
         .ci_only("needs headless Chromium and Playwright"),
-    gate("mcp-client", "mcp-client", CODE).ci_only(
+    gate("mcp-client", "mcp-client", CODE).reference("mcp-client.md").ci_only(
         "needs the MCP Python SDK in a venv: `python tools/mcp-check/check.py --shuyi target/debug/shuyi --project examples/hello-grid` runs it here",
     ),
-    gate("bench", "bench", CODE).ci_only("counts instructions with Valgrind"),
+    gate("bench", "bench", CODE).reference("bench.md").ci_only("counts instructions with Valgrind"),
     gate("crew", "crew", Filter::Always).ci_only(
         "plans every ready ticket with the pinned Shuyi Crew, a footprint each, for minutes: `cargo xtask crew` installs it here, and the program it prints runs `items` and `plan --agents 4`",
     ),
     gate("coverage", "coverage", CODE)
+        .reference("coverage.md")
         .ci_only("cargo llvm-cov and the SonarCloud scan"),
     gate("zizmor", "lint", CODE).ci_only("the zizmor action audits the workflows"),
-    gate("api", "api", CRATES).ci_only("needs a nightly and two tools"),
-    gate("docs.rs", "checks", CODE).ci_only("needs a nightly"),
-    gate("sound parity", "sound-parity", Filter::Output("sound")).ci_only(
-        "records the backend's output from PulseAudio, Chromium and a Windows runner",
-    ),
+    gate("api", "api", CRATES).reference("api.md").ci_only("needs a nightly and two tools"),
+    gate("docs.rs", "checks", CODE).reference("docs-rs.md").ci_only("needs a nightly"),
+    gate("sound parity", "sound-parity", Filter::Output("sound"))
+        .reference("sound-parity.md")
+        .ci_only("records the backend's output from PulseAudio, Chromium and a Windows runner"),
     gate("sound give-up", "sound-give-up", Filter::Output("sound"))
         .ci_only("takes the sound replacement out of a checkout and builds what is left"),
     gate("playtest", "playtest", Filter::Always).ci_only("a bot plays Hello, Grid"),
@@ -611,6 +698,7 @@ pub const GATES: &[Gate] = &[
     gate("fuzz", "fuzz", Filter::Always)
         .ci_only("cargo-fuzz on a dated nightly, Linux only (ADR-0172)"),
     gate("mutants", "mutants", Filter::Always)
+        .reference("mutants.md")
         .ci_only("mutation testing runs in CI only, never on Nick's machine"),
     gate("codeql", "codeql", Filter::Always).ci_only("GitHub's CodeQL action"),
     gate("perspectives", "perspectives", Filter::Always).ci_only(
@@ -1127,10 +1215,13 @@ fn run_gate(root: &Path, gate: &Gate, root_text: &str, pr_branch: &[String]) -> 
         match status {
             Ok(status) if status.success() => {}
             Ok(status) => {
-                let hint = gate.hint.map_or_else(String::new, |h| format!("; {h}"));
-                return Outcome::Failed(start.elapsed(), format!("{step} ({status}){hint}"));
+                let text = gate.failure(&format!("{step} ({status})"));
+                eprintln!("{text}");
+                return Outcome::Failed(start.elapsed(), text);
             }
-            Err(e) => return Outcome::Failed(start.elapsed(), format!("{shown}: {e}")),
+            Err(e) => {
+                return Outcome::Failed(start.elapsed(), gate.failure(&format!("{shown}: {e}")));
+            }
         }
     }
     Outcome::Passed(start.elapsed())
@@ -2018,5 +2109,61 @@ CI only (`cargo xtask gates --list` gives each reason): imports, skill loaders.
         );
         assert!(listed.contains("CI only: needs Chromium"), "{listed}");
         assert!(!listed.contains("gives each reason"), "{listed}");
+    }
+
+    #[test]
+    fn the_skills_table_has_a_row_a_gate_in_order_and_escapes_bars() {
+        let table = skill_table();
+        let rows: Vec<&str> = table.lines().skip(2).collect();
+        assert_eq!(rows.len(), GATES.len());
+        for (row, gate) in rows.iter().zip(GATES) {
+            assert!(
+                row.starts_with(&format!("| {} | {} | ", gate.name, gate.job)),
+                "{row}"
+            );
+            assert!(row.ends_with(&format!(" | {} |", gate.reference)), "{row}");
+        }
+        assert!(table.contains("| fmt | lint | fast | code.md |"), "{table}");
+        assert!(
+            table.contains("| clippy | clippy | full | code.md |"),
+            "{table}"
+        );
+        assert!(
+            table.contains("| render | render | CI only | render.md |"),
+            "{table}"
+        );
+        let barred = [gate("a|b", "job", CODE).reference("c|d.md").steps(&["x"])];
+        assert!(
+            table_of(&barred).ends_with("| a\\|b | job | full | c\\|d.md |\n"),
+            "{}",
+            table_of(&barred)
+        );
+    }
+
+    #[test]
+    fn every_gates_reference_is_a_file_of_the_skill() {
+        let dir = repo().join(REFERENCE);
+        let missing: Vec<_> = GATES
+            .iter()
+            .filter(|g| !dir.join(g.reference).is_file())
+            .map(|g| format!("{}: {}", g.name, g.reference))
+            .collect();
+        assert!(missing.is_empty(), "{missing:?}");
+    }
+
+    #[test]
+    fn a_failed_gates_text_ends_with_its_reference() {
+        let fmt = &GATES[0];
+        assert_eq!(
+            fmt.failure("cargo fmt --all --check (exit code: 1)"),
+            "cargo fmt --all --check (exit code: 1); see .claude/skills/run-gates/reference/code.md"
+        );
+        let hinted = GATES.iter().find(|g| g.hint.is_some()).unwrap();
+        let text = hinted.failure("x (exit code: 1)");
+        assert!(
+            text.contains(hinted.hint.unwrap())
+                && text.ends_with(&format!("; see {REFERENCE}/{}", hinted.reference)),
+            "{text}"
+        );
     }
 }

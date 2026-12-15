@@ -146,6 +146,7 @@ fn each_refusal_of_the_seed_has_its_code() {
         (seed::Error::NoWorktree(path()), "SH0007"),
         (seed::Error::SameWorktree(path()), "SH0008"),
         (seed::Error::NoDonorBuild(path()), "SH1011"),
+        (seed::Error::NothingToSeed, "SH1011"),
         (seed::Error::Locked(path()), "SH3016"),
         (
             seed::Error::OtherVolume {

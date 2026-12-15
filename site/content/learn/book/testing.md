@@ -463,7 +463,8 @@ shuyi attach` plays steps on it and takes a picture of the real window.
 
 `cargo test --workspace` runs every test, and the game's CI runs them on every pull request
 with the rest of its gates: formatting, clippy (Rust's checker of good style), `cargo shuyi
-check` (with `--target all`) and `cargo shuyi lint`. The game's `AGENTS.md` lists them.
+check` (with `--target all`) and `cargo shuyi lint`. The game's `AGENTS.md` lists the fast ones to run
+before a push, and the `shuyi-gates` skill all of them.
 
 ## When a test fails
 

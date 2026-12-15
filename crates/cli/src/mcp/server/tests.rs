@@ -672,10 +672,12 @@ fn a_result_is_an_error_unless_its_answer_is_ok() {
 
 /// What the fake forwarded servers were asked: each server started (its
 /// words and folder), each tool called (its name and arguments), the
-/// folder of each server asked for its tools.
+/// folder of each server asked for its tools; and each workspace whose
+/// build was checked against the server's.
 #[derive(Default)]
 struct Asked {
     spawned: RefCell<Vec<(String, PathBuf)>>,
+    checked: RefCell<Vec<PathBuf>>,
     called: RefCell<Vec<(String, Value)>>,
     listed: RefCell<Vec<PathBuf>>,
 }
@@ -686,10 +688,14 @@ struct Asked {
 /// `ready` is. A call sent without waiting is answered once `answers`
 /// is set, and `dropped` counts the servers dropped (a cancel's stop).
 /// They answer the skills' and resources' methods with what they were
-/// asked, or, while `older` is set, as a server older than them.
+/// asked, or, while `older` is set, as a server older than them. Each
+/// workspace's build differs from the server's while `differs` is set,
+/// as a branch that changes `crates/` does: it starts at the roots'
+/// answer.
 struct Workspaces {
     of: Vec<(PathBuf, PathBuf)>,
     tools: Vec<Value>,
+    differs: Rc<Cell<bool>>,
     older: Rc<Cell<bool>>,
     fail: Rc<Cell<bool>>,
     ready: Rc<Cell<bool>>,
@@ -707,6 +713,7 @@ impl Workspaces {
                 .map(|(folder, ws)| (folder.to_path_buf(), PathBuf::from(ws)))
                 .collect(),
             tools: tools(),
+            differs: Rc::new(Cell::new(true)),
             older: Rc::default(),
             fail: Rc::default(),
             ready: Rc::new(Cell::new(true)),
@@ -744,6 +751,14 @@ impl<'a> Forwarding<'a> for Workspaces {
             took: Rc::clone(&self.took),
             sent: None,
         })
+    }
+
+    fn differs(&self, workspace: &Path) -> bool {
+        self.asked
+            .checked
+            .borrow_mut()
+            .push(workspace.to_path_buf());
+        self.differs.get()
     }
 }
 
@@ -1851,6 +1866,7 @@ fn a_subscription_hears_the_tool_list_follow_the_folder() {
     fs::remove_dir_all(&theirs).unwrap();
 }
 
+mod first_use;
 mod resources;
 mod tasks;
 

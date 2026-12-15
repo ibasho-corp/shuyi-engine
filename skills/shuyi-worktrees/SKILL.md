@@ -1,6 +1,6 @@
 ---
 name: shuyi-worktrees
-description: Use when starting work in a new git worktree of a game, after the gates pass, or when the disk is low. Covers seeding a new worktree's build from the warm main checkout (`cargo shuyi seed-target --into`) and trimming idle worktrees' build caches (`cargo shuyi trim-targets`). Not for removing, pruning or archiving a worktree, which it never does.
+description: Use when starting work in a new git worktree of a game, setting up a clone, or when the disk is low. Covers seeding a new worktree's build (`cargo shuyi seed-target --into`), trimming idle worktrees' build caches (`cargo shuyi trim-targets`) and git's hooks. Not for removing, pruning or archiving a worktree, which it never does.
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -32,8 +32,9 @@ git repository, so a game not in git yet is refused (`SH1010`).
 ## When to use it
 
 - **Seed:** in a new worktree, before its first build.
-- **Trim:** after the gates pass (the game's `AGENTS.md` ends its gate
-  list with it), and whenever the disk runs low.
+- **Trim:** when the disk runs low, or now and then; never as a step
+  of every check.
+- **Hooks:** once per clone (below).
 
 ## When not to
 
@@ -79,7 +80,8 @@ git repository, so a game not in git yet is refused (`SH1010`).
    game's path dependencies when it builds from a checkout of the
    engine), and few or no third-party crates.
 
-3. **Trim after the gates pass,** from any worktree of the game:
+3. **Trim when the disk runs low, or now and then,** from any worktree
+   of the game:
 
    ```bash
    cargo shuyi trim-targets --dry-run
@@ -103,6 +105,37 @@ git repository, so a game not in git yet is refused (`SH1010`).
      is merged, when `gh` is installed). A branch made from `origin/main`
      with no commit yet is never merged, so a session's fresh worktree
      keeps its build. The worktree itself stays.
+
+## Git's hooks
+
+Set git's hooks once per clone, from the game's root (`cargo shuyi
+repos` does it when it makes the repository), in a game that has
+`scripts/git-hooks` (`shuyi new` writes it; with none, set nothing).
+First read what the clone has, with `git config core.hooksPath`:
+
+- `scripts/git-hooks`: already set, nothing to do.
+- another folder (`.githooks`): the developer's own hooks. Leave it.
+- nothing: look in the folder `git rev-parse --git-path hooks` names (in
+  a linked worktree `.git` is a file and the hooks are the main
+  checkout's, so ask git rather than reading `.git/hooks`). A file there
+  not ending in `.sample` is a hook of the developer's: leave the clone
+  as it is. With none, set it.
+
+When you leave it, tell the developer that the game's hooks don't run
+there until they move their own into `scripts/git-hooks` (combining any
+of the same name, a `post-checkout` of theirs with the game's) and then
+set the path to it, as below.
+
+```bash
+git config core.hooksPath scripts/git-hooks
+```
+
+Its `post-checkout` hook, on Windows, compresses a new worktree's
+`target/` with NTFS: about half the disk, no slower. `cargo shuyi
+doctor` reports, as optional checks, hooks that aren't set and a
+`target/` without the compression, each with the line that fixes it.
+Its line for the hooks sets the path whatever the clone has: in a clone
+with hooks of the developer's, don't run it until those are moved.
 
 ## Where it looks
 
@@ -133,8 +166,9 @@ Branch on the answer's `code`, never its message:
   repository: make it with `git worktree add`, and pass its folder.
 - `SH0008`: `--into` names the worktree the command runs in: run it in
   the main checkout instead.
-- `SH1011`: the checkout it runs in has never built: build there first,
-  or run it in one that has.
+- `SH1011`: the checkout it runs in has never built, or its `target/`
+  holds no third-party units (cleaned): build there first, or run it
+  in one that has.
 - `SH3016`: a cargo build is running in one of the two worktrees: wait,
   then run it again.
 - `SH3017`: the two worktrees are on different volumes: skip the seed.

@@ -117,8 +117,10 @@ worktrees of the game's git repository, each with `--json` (an answer
   names the `donor` and `into`, and counts what was `linked`, `copied`,
   `rewritten` and `kept`, with the units left to rebuild (`rebuilt`).
   It refuses a folder that is no worktree of the repository (`SH0007`),
-  the worktree it runs in (`SH0008`), a donor with no build (`SH1011`), a
-  build running in either (`SH3016`) and another volume (`SH3017`).
+  the worktree it runs in (`SH0008`), a donor with no build or no
+  third-party units in it (`SH1011`), a build running in either
+  (`SH3016`) and another volume (`SH3017`). It never rewrites the
+  donor's `Cargo.lock`: `cargo metadata` runs with `--locked`.
 
 Both refuse a game in no git repository of its own (`SH1010`).
 
@@ -745,9 +747,53 @@ takes from its folder), its hash is
 checked once more, and the temporary file is renamed over it. The second
 check narrows the race with another writer to the moment between it and
 the rename, which no file system closes for a rename: two patches of one
-file at the same instant can both pass it. A `.map` or `.dlg` file isn't
-RON, so it is refused (`SH3004`) until 3783 edits the value its format
-reads. Through MCP, a `project` given that isn't found is refused, never
+file at the same instant can both pass it.
+
+A `.map` or `.dlg` file isn't RON: its kind reads it as a value
+(`GridMap`, `DialogueFile`), and `patch` edits that value (3783, ADR-0084
+§5). The value is printed as RON on one line (`ron::to_string`), the ops
+apply to that text, and the kind reads the result back as its value and
+writes it into the file's text, rewriting only what changed and keeping
+its comments (`MapText::write_back`; `dialogue::write_scene` and
+`remove_scene`, by each scene's id); the text written is then read as
+above. So the pointers address the value, as `ron` prints it: a map's
+`/name`, `/tiles/cells/12`, `/legend/names/'.'`, and a feature by its
+tile as a struct, `/features/(x:1,y:8)`, not `(1, 8)` as the file writes
+it; a dialogue's `/scenes/0/scene/steps/2/text`. With `--print` or
+`--dry-run`, `value` answers the value the new text reads as (printed
+too as a `value:` line), so a tool can read
+the pointers' shape (with no ops, the value as it is). A dialogue's
+`file`, `story`, `var_lines` and each scene's `file`, `line` and `lines`
+follow from its text: an edit of them alone is refused, and with a
+scene's content they are read from the text written. A dialogue's scenes
+keep their order: a scene of a new id in the place of a scene gone
+(the scene after the last one kept) is taken as that scene renamed, as
+the patch's ops aren't read, only the value they give: it keeps its
+lines and comments, its `@scene` line naming the new id, so a scene
+replaced by another there keeps the comments of the one it replaced; a new scene is written after the scene
+before it; a scene moved is refused. A scene removed goes with the
+comments inside it, as a RON value removed does; its undo puts the scene
+back without them. The undo of a value edited gives a file that reads
+as the same value, but for what its text decides (a dialogue's line ids,
+a scene's `line` and `lines`: a first scene removed and put back stands
+a line lower), and its bytes where the writer kept the lines: a
+dialogue line continued over several lines that changed is written on
+one, and its undo writes it back on one; keep a copy of the file where
+its layout matters. An edit whose undo wouldn't apply to the value
+written, and be written back, is refused before anything is written
+(an edit of a dialogue's `lines` beside its content). A value its kind
+doesn't read or write is refused
+(`SH0001`: a name that isn't a string, a field the kind doesn't have,
+which would be dropped, a feature off the map, a legend whose names and
+terrains disagree). The
+engine's dialogue kind is edited so; a game's map kind is when it is
+added with `Importers::map_kind` (unless the registry has a `map` format
+already: that one reads its maps, and they aren't edited through their
+value), and any kind of a game's whose text
+isn't RON with `Importers::kind_written_back` and its own writer. The
+engine's importers alone know no map kind (a map's terrains are the
+game's), so outside a game a `.map` is refused as not RON (`SH3004`).
+Through MCP, a `project` given that isn't found is refused, never
 read as the session's folder (a `project` written as the session folder's
 own path, as an omitted one is filled in, counts as none given; one that
 reaches it another way, `sub/..`, counts as named), and a patch that wrote its file is never
@@ -769,12 +815,14 @@ Flags:
 Answers: `file`; `base` (the hash before) and `hash` (after); `changed`;
 `written`; `kinds`, each kind that read it; `inverse`, the ops that undo
 it, in the input's shape: a patch of its own, sent with `base` set to
-`hash` (for `replace` ops alone, the same bytes back; otherwise a file
+`hash` (for `replace` ops alone on a RON file, the same bytes back; otherwise a file
 that reads as the same value; it names the file by its path and its
 bytes, not by its checkout, so a restored copy holding the same bytes
 passes its `base` check too, though that copy's kinds may still refuse
 its values); `text` with `--print` or `--dry-run` (with
-no ops, only for a file a kind reads, or a `.ron` file that is RON); and
+no ops, only for a file a kind reads, or a `.ron` file that is RON);
+`value`, for a file edited through its value, the value the new text
+reads as, printed as RON, with `--print` or `--dry-run`; and
 `errors`, a refused kind's problems with their lines (`ok` is false, and
 nothing was written). When the new text reads as a kind the old didn't,
 `limits` says that `inverse` may be refused by that kind.
@@ -2250,8 +2298,18 @@ of the workspace's `.mcp.json`, run there; or `shuyi mcp` in the
 project's root. A folder outside any workspace, or with neither a
 project nor an entry, is the server's own. The call goes on with its
 `project` (and `new`'s `dir`) made absolute, and its answer comes back
-as it is. When the session's folder is in another workspace, its server
-starts at the roots' answer, so its build runs while the agent works; a
+as it is. When the session's folder is in another workspace whose
+server could differ from the running one, its server starts at the
+roots' answer, so its build runs while the agent works, and its tools
+and docs are the session's from the start. It could differ unless the
+running server was started by `cargo run` and built clean from a git
+commit, and the workspace's files that build or start a server
+(`Cargo.toml`, `Cargo.lock`, `crates/`, the folders `shuyi` embeds,
+`.mcp.json`, every `shuyi.ron`, …) are that commit's, with none
+untracked but build output ([ADR-0223](adr/0223-a-worktrees-mcp-server-starts-on-first-use.md)).
+Otherwise it starts at the first call that needs it, and the running
+server answers the tools, skills and resources until then; once that
+call has started it, the tool list and the docs follow it as below. A
 call waits for it. One that doesn't build, or stops, answers `SH3005`
 with the last of its output, and the next call starts it again. A
 forwarded server forwards nothing itself (it runs with

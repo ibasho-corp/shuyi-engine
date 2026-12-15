@@ -44,4 +44,7 @@ and its workflows' artifacts, are anyone's.
   quotes a line of the private scripts or a row of the private maps, and
   on a job with the private files that caches `target/` or uploads an
   artifact `shuyi.ron`'s `private_assets.leaks.uploads` doesn't allow. It
-  names places only, never the text. Run it with the other gates.
+  names places only, never the text. Run it before every commit, not
+  only before a push: a push sends every commit, and CI's run and one
+  before the push read only the last, so a quote a later commit removes
+  is public all the same.

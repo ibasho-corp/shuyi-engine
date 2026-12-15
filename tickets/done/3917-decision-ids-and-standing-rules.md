@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3516"]
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3917 — Decisions get ids and topics, a rule a later one replaces says so, and a generated standing-rules page lists the rules in force
@@ -85,12 +85,10 @@ the `**Rules:**` bullets), which the agent writes.
 - An MCP tool or a search over the decisions: the docs search is 3412's.
 - A byte budget on the agents' required reading: 3513's
   `tools/context-budget.ron`, where `docs/decisions.md` is a report-only
-  row. **Either order with 3513:** if 3513 is done,
-  `docs/standing-rules.md` is required reading (the `work-ticket` change
-  above), so add it to `tools/context-budget.ron` as a report row, not
-  a capped one: only the bot on `main` writes it, so no PR could keep it
-  under a cap. If not, nothing to do (3513's step 2 adds the report row
-  when the page exists).
+  row. **From 3513 (done):** `docs/standing-rules.md` is required
+  reading (the `work-ticket` change above), so add it to
+  `tools/context-budget.ron` as a report row, not a capped one: only the
+  bot on `main` writes it, so no PR could keep it under a cap.
 - The short list of ADRs to read first, part 5 of
   `docs/architecture.md`, is 2844's. **Either order with 2844:** if 2844
   is done, the header that `adrs --write` puts on
@@ -131,18 +129,18 @@ removed and added).
 
 ## Acceptance criteria
 
-- [ ] Every rule in `docs/decisions.md` (each form step 1 names) has a
+- [x] Every rule in `docs/decisions.md` (each form step 1 names) has a
       unique id and known topics, and Nick's
       quoted words and the headings are byte-for-byte unchanged (a diff
       of the file adds only ids, topics, `**Revised by:**`,
       `**Narrowed by:**` and the topic list).
-- [ ] `docs/standing-rules.md` lists each topic's unrevised rules, the
+- [x] `docs/standing-rules.md` lists each topic's unrevised rules, the
       bot writes it on `main`, and `check-docs` fails it when stale or
       edited in a PR.
-- [ ] A ticket naming an unknown `D-…` id fails `cargo xtask ticket-lint`.
-- [ ] The `ask-nick` and `work-ticket` skills say the new steps, and
+- [x] A ticket naming an unknown `D-…` id fails `cargo xtask ticket-lint`.
+- [x] The `ask-nick` and `work-ticket` skills say the new steps, and
       `scripts/sync-agent-skills.ps1 -Check` passes.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -156,5 +154,99 @@ removed and added).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+
+- **The migration.** All 381 rules of `docs/decisions.md` (every form
+  step 1 names, and the ones below) have an id and topics after their
+  bold lead; 10 rules a later one replaces whole end with `**Revised
+  by:**` and 35 changed in part end with `**Narrowed by:**`, read through
+  oldest first. A script
+  checked the diff against `main`: with the ids, topics, marks and the
+  topic list taken out, the file is byte for byte `main`'s.
+- **`crates/xtask/src/decisions.rs`** reads the rules, the topic list and
+  the marks, lints them, and renders `docs/standing-rules.md`. `cargo
+  xtask adrs --write` writes the page, `--check` (the bot's last step)
+  fails it stale, and `--untouched <base>` (in `check-docs`, through
+  `adr_index::guard_with`) fails a PR that edits it; a base without the
+  page passes. `check-docs` and `adrs` also fail a rule without an id or
+  topics, an id whose date isn't its part's, a duplicate id, an unknown
+  topic, and a mark naming an id no rule has, the rule itself or an
+  earlier one.
+- **The ticket lint** fails a `D-YYYY-MM-DD.N` a ticket names that
+  `docs/decisions.md` doesn't hold, in code spans too.
+- **The bot** (`.github/workflows/adr-index.yml`) runs on a change to
+  `docs/decisions.md` or `decisions.rs`, commits `docs/standing-rules.md`
+  with the indexes, and tests "nothing to push" with `git status
+  --porcelain` and `git add`s the files first, so a page written for the
+  first time is published.
+- **The skills and the map.** `ask-nick` numbers a new part's rules,
+  gives them topics and marks what they replace; `work-ticket` §0 reads
+  `docs/standing-rules.md` first and cites a rule by its id. The docs
+  map has a row for the page, and the loaders are synced.
+
+Deviations:
+
+- **20 topics, not about 15**: `security`, `money`, `crew`, `game` and
+  `benchmarks` each gathered enough rules that folding them into another
+  hid them.
+- **The page is about 660 lines, not a page or two**: 371 rules stand,
+  each under each of its topics. A rule shows its bold lead, or its first
+  sentence cut at 160 characters.
+- **A bold lead that wraps** takes the id after its closing `**` (on its
+  second line), and a bullet with no bold lead takes it first; the
+  ticket named only the one-line form.
+- **ADR-0221**, not planned by the ticket: the ids, the marks on the
+  older rule (unlike ADR-0205's forward lines), the page and its guard
+  amend ADR-0182 §3 and §5 as ADR-0200 did. A second `next-id adr` run
+  also reserved 0222; the command guard refuses deleting the ref, so it
+  stays. No ticket: a spare reservation, which later numbers skip.
+- **`pr-size` counts `docs/standing-rules.md` as generated**, as it
+  counts the conflict report's files.
+- **From CodeRabbit's review of #963:** the first reading missed 35
+  rules. Prose or Nick's words between a lead and its bullets ended the
+  list (2026-10-21, 2026-11-10, 2026-11-24, 2026-12-12), and a lead with a
+  label (`**Rules (the loop):**`, 2026-12-02) wasn't one. Now every top
+  bullet after a lead, up to the next heading or lead, is a rule, and four
+  parts whose rules followed a bare "So:" (2026-10-20's achievements, the
+  two Spine parts and Bevy's homepage) got a `**Rules:**` lead, the only
+  line added to the file besides ids, topics and marks. The 2026-10-20
+  list "What the terms say about it" stays a reading of the terms, not
+  rules. Ids were renumbered in file order (none had reached `main`).
+  `D-2026-11-03.6` is narrowed, not revised, by the popup rule: the bar
+  on every page stays. The bot refuses to write the page from decisions
+  that fail the lint, and the skills also read what the file gained
+  since the commit that last wrote the page (`git diff`).
+- The clauses that waited on this ticket in 2844 and 3513 now say what
+  holds. 3513 isn't done (no `tools/context-budget.ron` on `main`) and
+  2844 isn't, so the **Out** section's either-order items were nothing to
+  do here; both tickets name their part.
+- Docs: the docs map's row, ADR-0221 and the two skills (the `document`
+  skill's homes for a new generated page and a process change).
+
+Notes for Nick: which later rule revises or narrows an older one, and
+each rule's topics, are the agent's reading of your decisions, not your
+words. `docs/standing-rules.md` is where to look when one reads wrong;
+fixing it is a line in `docs/decisions.md`.
+
+Size: 2,180 counted lines, the migration (about 900 lines: 381 rules, where
+the ticket estimated about 300) and the check that reads it can't land
+apart: the check fails every rule without an id, and ids no check reads
+drift.
+
+Coordinated: told the sessions of 3513, 3949, 3792, 3948, 3950, 3783,
+3796, 3945, 3818, 3951 and 3947 (`tickets peers`).
+3513's session was told its ticket's clause now holds.
+Coordinated: 3513 (#960; if it lands first, this PR adds
+`docs/standing-rules.md` as a report row of `tools/context-budget.ron`
+and keeps 3513's clause text; if this lands first, 3513 adds the row; #960
+moves 3513 to done, so the second to land drops the other's edit of
+`tickets/open/3513-…`).
+Coordinated: 3945 (#954 rewrites `work-ticket` §0 steps 1–2 and trims the
+docs map; the second to land merges, this PR's §0 sentence going after
+its step 2).
+Coordinated: 3947, 3948, 3949 (#955), 3951 (`main.rs`, `tickets.rs` and
+`work-ticket` touched in separate hunks; the second to land keeps both).
+
+No break: `xtask` isn't published, and no game reads these checks.
+
+Follow-ups: none

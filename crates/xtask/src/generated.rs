@@ -40,6 +40,53 @@ pub fn replace_block(text: &str, begin: &str, end: &str, body: &str) -> Result<S
     Ok(format!("{}{body}{}", &text[..start], &text[stop..]))
 }
 
+/// Where the whole block is, from the start of its `begin` line to the end
+/// of its `end` marker: `Ok(None)` with neither marker, and an error when
+/// one is missing, repeated, or `end` comes first. A writer refuses that
+/// text, which would leave a stale block beside a new one (ticket 2099).
+pub fn whole_span(text: &str, begin: &str, end: &str) -> Result<Option<(usize, usize)>, ()> {
+    let all = |marker: &str| {
+        let mut found = Vec::new();
+        let mut from = 0;
+        while let Some(at) = find_line(text, marker, from) {
+            found.push(at);
+            from = at + marker.len();
+        }
+        found
+    };
+    match (all(begin).as_slice(), all(end).as_slice()) {
+        ([], []) => Ok(None),
+        ([start], [stop]) if start < stop => Ok(Some((*start, stop + end.len()))),
+        _ => Err(()),
+    }
+}
+
+/// An error naming `path` and the `command` that writes the block, when
+/// `text`'s block between the markers isn't `body` (CRLF read as LF), or
+/// the markers aren't there once each, in order.
+pub fn check_block(
+    text: &str,
+    begin: &str,
+    end: &str,
+    body: &str,
+    path: &str,
+    command: &str,
+) -> Option<String> {
+    if !matches!(whole_span(text, begin, end), Ok(Some(_))) {
+        return Some(format!(
+            "{path}: the markers `{begin}` and `{end}` must be there once each, in order; \
+             put them back, then run `{command}`"
+        ));
+    }
+    let found = block(text, begin, end)?;
+    (!same(found, body)).then(|| {
+        format!(
+            "{path}: the block between `{begin}` and `{end}` is stale or edited by hand; \
+             run `{command}`"
+        )
+    })
+}
+
 /// Whether two texts are equal with CRLF read as LF.
 pub fn same(a: &str, b: &str) -> bool {
     a.replace("\r\n", "\n") == b.replace("\r\n", "\n")
@@ -92,6 +139,44 @@ mod tests {
         assert_eq!(block(&text, B, E), Some("\nx\n"));
         assert_eq!(block_lines(&text, B, E), vec![2..=4]);
         assert_eq!(block(&format!("say `{B}` and `{E}`\n"), B, E), None);
+    }
+
+    #[test]
+    fn the_whole_span_needs_each_marker_once_in_order() {
+        let text = format!("a\n{B}\nx\n{E}\nz\n");
+        let (start, stop) = whole_span(&text, B, E).unwrap().unwrap();
+        assert_eq!(&text[start..stop], format!("{B}\nx\n{E}"));
+        assert_eq!(whole_span("a\n", B, E), Ok(None));
+        for broken in [
+            format!("{B}\nx\n"),
+            format!("x\n{E}\n"),
+            format!("{E}\n{B}\n"),
+            format!("{text}{B}\ny\n{E}\n"),
+        ] {
+            assert_eq!(whole_span(&broken, B, E), Err(()), "{broken}");
+        }
+        // A marker quoted inside a line is no marker.
+        assert_eq!(
+            whole_span(&format!("{text}say `{E}`\n"), B, E),
+            whole_span(&text, B, E)
+        );
+    }
+
+    #[test]
+    fn check_block_passes_an_equal_block_and_names_the_command_otherwise() {
+        let lf = format!("a\n{B}\nx\n{E}\n");
+        assert_eq!(check_block(&lf, B, E, "\nx\n", "f.md", "cmd"), None);
+        let crlf = lf.replace('\n', "\r\n");
+        assert_eq!(check_block(&crlf, B, E, "\nx\n", "f.md", "cmd"), None);
+        let stale = check_block(&lf, B, E, "\ny\n", "f.md", "cmd").unwrap();
+        assert!(
+            stale.starts_with("f.md: ") && stale.contains("run `cmd`"),
+            "{stale}"
+        );
+        for broken in ["a\n".to_owned(), format!("{E}\n{B}\n"), format!("{B}\n")] {
+            let error = check_block(&broken, B, E, "", "f.md", "cmd").unwrap();
+            assert!(error.contains("once each, in order"), "{error}");
+        }
     }
 
     #[test]

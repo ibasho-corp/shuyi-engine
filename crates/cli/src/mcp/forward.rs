@@ -15,6 +15,10 @@
 //!
 //! [`Forwarding`] is the seam the server starts them and looks up
 //! workspaces through ([`Processes`] for real), so its tests run no cargo.
+//! It also says whether a workspace's server could differ from this one
+//! ([`origin`]): one that can't starts at the first call that needs it.
+
+pub mod origin;
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -27,6 +31,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+
+pub use origin::Origin;
 
 use super::child::{Grouped, SAID, STOPPING, keep_tail, spawn_grouped};
 use super::server::PROTOCOL_VERSIONS;
@@ -116,6 +122,14 @@ pub trait Forwarding<'a> {
 
     /// A forwarded server: `words` run in `root`.
     fn spawn(&self, words: &[String], root: &Path) -> Box<dyn Forward + 'a>;
+
+    /// Whether the server of the workspace at `workspace` could answer
+    /// otherwise than this one: then it starts at the roots' answer, so
+    /// its tools and docs are the session's at once; else at the first
+    /// call that needs it (ADR-0223). True unless it says otherwise.
+    fn differs(&self, _workspace: &Path) -> bool {
+        true
+    }
 }
 
 /// The words that start the server of the project at `root`, in the
@@ -211,11 +225,25 @@ fn plain(path: PathBuf) -> PathBuf {
 }
 
 /// Looks up workspaces with cargo and starts forwarded servers as
-/// processes.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct Processes;
+/// processes; a workspace's server differs from this one unless git says
+/// it would be built from what this one was built from ([`Origin`]).
+#[derive(Debug, Clone, Default)]
+pub struct Processes {
+    origin: Origin,
+}
+
+impl Processes {
+    /// Forwarding for a server built from `origin`.
+    pub fn new(origin: Origin) -> Self {
+        Self { origin }
+    }
+}
 
 impl<'a> Forwarding<'a> for Processes {
+    fn differs(&self, workspace: &Path) -> bool {
+        self.origin.differs(workspace)
+    }
+
     fn workspace(&self, folder: &Path) -> Option<PathBuf> {
         let cargo = crate::cargo();
         let output = Command::new(cargo)

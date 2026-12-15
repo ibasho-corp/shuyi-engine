@@ -198,6 +198,17 @@ cargo shuyi patch tuning.ron --base <the answer's hash> --ops '[{"op": "replace"
 
 `--dry-run` writes nothing and prints the new text.
 
+A map or a dialogue file isn't RON, so its ops edit the value the game reads from it, printed as
+RON: `--print` answers that value as `value`. A map's piece is at its tile written as a struct, and
+moving it rewrites only the map's `features` line, its comments kept:
+
+```bash
+cargo shuyi patch files/stage.map --print --ops '[{"op": "move", "from": "/features/(x:1,y:8)", "path": "/features/(x:2,y:8)"}]'
+```
+
+A game's maps are edited so once its tools add their kind with `Importers::map_kind`, as the
+templates do.
+
 ## The MCP server
 
 **MCP**, the Model Context Protocol, is a common way for an agent to call tools. `shuyi mcp` serves the
@@ -357,7 +368,12 @@ a skill that has gone wrong fails there first.
   installers read. Copy the folders into your agent's skills folder.
 
 A game's own `AGENTS.md` holds the rules a game on the engine keeps (this book's chapters 2, 4 and 5, in
-short), for any agent that reads it. It also links the engine's rules and docs, those of the engine the game
+short), for any agent that reads it, and stays short, as an agent loads it whole every session: the checks
+to run before a push (the game's CI runs the full list on every pull request), which skill holds each task,
+and the questions only you answer, such as whether to push a release's tag. When the engine itself seems
+wrong (a skill naming a command that doesn't exist, a tool failing with no problem code), the agent stops
+after one try, writes what it ran and saw in `engine-notes.md`, and tells you: reporting it to the engine
+is your call. It also links the engine's rules and docs, those of the engine the game
 builds with: for a game on `main`, the site's `llms.txt` and `llms-full.txt`; for a game on a commit
 (`--engine-rev`), this book's Markdown at that commit; for a game on a checkout (`--engine-path`), the same
 files in that folder.
