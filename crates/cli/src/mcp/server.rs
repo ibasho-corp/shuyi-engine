@@ -55,7 +55,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use serde_json::{Value, json};
 
@@ -249,6 +249,9 @@ struct Pending<'a> {
     /// root: a fresh server takes the call if the engine moved.
     arguments: Value,
     root: PathBuf,
+    /// Whether the list shown as the call began allows `start`'s
+    /// `server_seconds`, should a fresh server take it.
+    timed: bool,
 }
 
 /// A task's work: a call that waits on its host here, or on another
@@ -279,6 +282,10 @@ struct Away {
     /// server's own workspace: this server's own answer and picture, which
     /// it answers if that one doesn't start.
     fallback: Option<(Value, Option<String>)>,
+    /// Whether its server was still starting (building) when the call
+    /// came, and the `start` listed then names `server_seconds`: a
+    /// `start`'s answer then says how long that took.
+    waits: bool,
 }
 
 impl Away {
@@ -300,6 +307,7 @@ impl Away {
             id: None,
             instance: None,
             fallback: None,
+            waits: false,
         }
     }
 }
@@ -379,6 +387,29 @@ fn poll_away(
         Ok(None) if may_wait => Some(server.request("tools/call", &away.params)),
         Ok(None) => None,
         Err(why) => Some(Err(why)),
+    }
+}
+
+/// `answered`, another workspace's server's response to a `start` that
+/// waited for that server to start, with `server_seconds` in its answer's
+/// result: how long that server `took` to start, its build included, in
+/// whole seconds rounded up. Its text is made again from the answer. An
+/// answer with no result (the start failed) is left as it is.
+fn with_server_seconds(answered: &mut Value, took: Option<Duration>) {
+    let Some(took) = took else {
+        return;
+    };
+    let Some(answer) = answered.pointer_mut("/result/structuredContent") else {
+        return;
+    };
+    let Some(result) = answer["result"].as_object_mut() else {
+        return;
+    };
+    let seconds = u32::try_from(took.as_nanos().div_ceil(1_000_000_000)).unwrap_or(u32::MAX);
+    result.insert("server_seconds".to_owned(), json!(seconds));
+    let text = serde_json::to_string_pretty(answer).unwrap_or_default();
+    if let Some(content) = answered.pointer_mut("/result/content/0/text") {
+        *content = json!(text);
     }
 }
 
@@ -1137,6 +1168,7 @@ impl<'a> Server<'a> {
         arguments: &Value,
     ) -> Option<State<Work<'a>>> {
         let mut workspace = workspace;
+        let arrived = self.arrival(&workspace);
         if op == Op::Start {
             self.end_session_elsewhere(Some(&workspace));
             // Its game there is replaced by this one.
@@ -1144,7 +1176,9 @@ impl<'a> Server<'a> {
             // A start there that was building was cancelled with its server.
             workspace = self.forward_to(root)?;
         }
+        let waits = self.timed_since(&workspace, arrived);
         let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
         let servers = (&mut self.forwarded, &self.instances);
         Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1199,11 +1233,14 @@ impl<'a> Server<'a> {
     /// until that one answers.
     fn completed(&mut self, pending: Pending<'a>, reply: Result<Reply, String>) -> State<Work<'a>> {
         let (op, root, arguments) = (pending.op, pending.root.clone(), pending.arguments.clone());
+        let timed = pending.timed;
         let (answer, png) = self.finish(pending, reply);
         let Some(workspace) = self.restart_to(op, &root, &answer) else {
             return ended_as(response(&Value::Null, &tool_result(&answer, png)));
         };
         let mut away = Away::new(workspace, op, &arguments);
+        // The list shown as the task began decides, not the one shown now.
+        away.waits = timed && self.starting(&away.workspace);
         away.fallback = Some((answer, png));
         match poll_away((&mut self.forwarded, &self.instances), &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1261,6 +1298,10 @@ impl<'a> Server<'a> {
         match reply {
             Ok(mut answered) => {
                 answered["id"] = Value::Null;
+                if away.op == Op::Start && away.waits {
+                    let took = self.forwarded.get(&away.workspace).and_then(|s| s.took());
+                    with_server_seconds(&mut answered, took);
+                }
                 // The fresh server of this one's workspace lists the
                 // session's tools when the session's folder is in that
                 // workspace (or in none), not when it is in another whose
@@ -1303,6 +1344,58 @@ impl<'a> Server<'a> {
                 response(&Value::Null, &tool_result(&answer, png))
             }
         }
+    }
+
+    /// Whether the `start` it lists may answer `server_seconds`: its own
+    /// list's does, and one it follows from an older engine's server may
+    /// not, whose schema allows no field it doesn't name.
+    fn lists_server_seconds(&self) -> bool {
+        self.tools
+            .iter()
+            .find(|tool| tool["name"] == "start")
+            .is_none_or(|start| {
+                start["outputSchema"]
+                    .to_string()
+                    .contains("\"server_seconds\"")
+            })
+    }
+
+    /// Whether a `start` sent now to the server of `workspace` reports how
+    /// long that server took to start: it is still starting, and the list
+    /// shown now allows the field. Decided as the call begins, so a list
+    /// that changes while it works doesn't change its answer's shape.
+    fn times_server(&mut self, workspace: &Path) -> bool {
+        self.lists_server_seconds() && self.starting(workspace)
+    }
+
+    /// What a call to the server of `workspace` finds as it arrives:
+    /// which of that workspace's servers runs, and whether a `start` sent
+    /// to it now would report `server_seconds` ([`Self::times_server`]).
+    fn arrival(&mut self, workspace: &Path) -> (Option<u64>, bool) {
+        let instance = self.instances.get(workspace).copied();
+        (instance, self.times_server(workspace))
+    }
+
+    /// Whether a call that `arrived` ([`Self::arrival`]) reports
+    /// `server_seconds`, now that it is sent to the server of `workspace`:
+    /// as it arrived, if the same server takes it (stopping the session
+    /// elsewhere first may have given it time to finish starting), or as
+    /// it is now, if a fresh server replaced the one it found.
+    fn timed_since(&mut self, workspace: &Path, arrived: (Option<u64>, bool)) -> bool {
+        let (instance, timed) = arrived;
+        if self.instances.get(workspace).copied() == instance {
+            timed
+        } else {
+            self.times_server(workspace)
+        }
+    }
+
+    /// Whether the server of `workspace` is still starting: it hasn't
+    /// answered `initialize` yet, so a call to it waits for its build.
+    fn starting(&mut self, workspace: &Path) -> bool {
+        self.forwarded
+            .get_mut(workspace)
+            .is_some_and(|server| server.ready(false).is_none())
     }
 
     /// The workspace of the project root `root`, looked up once.
@@ -1466,8 +1559,10 @@ impl<'a> Server<'a> {
         let Some(workspace) = self.restart_to(op, root, &answer) else {
             return response(id, &tool_result(&answer, png));
         };
+        let waits = self.times_server(&workspace);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
         let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
         away.fallback = Some((answer, png));
         let mut answered = self.away_ended(away, reply);
         answered["id"] = id.clone();
@@ -1513,6 +1608,7 @@ impl<'a> Server<'a> {
         arguments: &Value,
     ) -> Value {
         let mut workspace = workspace;
+        let arrived = self.arrival(&workspace);
         if op == Op::Start {
             self.end_session_elsewhere(Some(&workspace));
             // A start there that was building was cancelled with its server.
@@ -1521,8 +1617,11 @@ impl<'a> Server<'a> {
                 None => return error(id, INTERNAL_ERROR, NOT_RUNNING),
             }
         }
+        let waits = self.timed_since(&workspace, arrived);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
-        let mut answered = self.away_ended(Away::new(workspace, op, arguments), reply);
+        let mut away = Away::new(workspace, op, arguments);
+        away.waits = waits;
+        let mut answered = self.away_ended(away, reply);
         answered["id"] = id.clone();
         answered
     }
@@ -1724,6 +1823,7 @@ impl<'a> Server<'a> {
             limits: Vec::new(),
             arguments: Value::Null,
             root: project.root,
+            timed: self.lists_server_seconds(),
         })
     }
 
@@ -1826,6 +1926,7 @@ impl<'a> Server<'a> {
             limits,
             arguments: Value::Null,
             root: project.root,
+            timed: self.lists_server_seconds(),
         })
     }
 
