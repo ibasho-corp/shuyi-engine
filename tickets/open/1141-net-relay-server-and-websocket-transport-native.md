@@ -4,7 +4,7 @@ title: "Networking, step 2: friend rooms by invite code, a relay room kind in sh
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1140", "2613", "2616", "2617"]

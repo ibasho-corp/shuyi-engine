@@ -4,7 +4,7 @@ title: "The pointer and the camera in 3D: a ray through the pointer cast against
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3105", "3106"]

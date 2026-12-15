@@ -3,7 +3,7 @@ id: "2884"
 title: "The agent eval's results on the website: each task's pass rate, minutes, cost and lines per release, read from the eval-results branch"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2525"]

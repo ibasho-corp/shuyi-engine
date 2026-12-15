@@ -3,7 +3,7 @@ id: "3910"
 title: "A corrupt `.profraw` or a SonarCloud outage no longer fails `coverage`: the profile is dropped with a warning, the scan warns"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

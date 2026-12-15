@@ -4,7 +4,7 @@ title: "The shuyi-animate skill's worked example: a new game reads an animation 
 type: feature
 milestone: After MVP
 tier: 1
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

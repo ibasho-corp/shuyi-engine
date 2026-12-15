@@ -3,7 +3,7 @@ id: "2851"
 title: "The book says what scales the window, and the glossary gets the words the last chapters bolded"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

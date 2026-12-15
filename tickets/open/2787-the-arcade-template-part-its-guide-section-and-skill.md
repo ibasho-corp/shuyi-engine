@@ -4,7 +4,7 @@ title: "The arcade template part: a `time` question, `stage-arcade-grid` on Tick
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2739", "3245"]

@@ -3,7 +3,7 @@ id: "2296"
 title: "Seek, position and rate of a playing sound or track: jump to a time, read where it is, and change its speed with a ramp, by handle"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3239"]

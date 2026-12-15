@@ -43,4 +43,10 @@
             expect: [Exists("/scene/data/outcome/Won"), Is("/scene/data/commands", "14")],
         ),
     ],
+    // The stage's part of the ship bar: the title's Confirm opens it, and
+    // its top line shows the turn.
+    ship: (
+        play: [act("Confirm")],
+        hud: ["/scene/data/turn"],
+    ),
 )

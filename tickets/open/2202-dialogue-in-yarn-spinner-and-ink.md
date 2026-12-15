@@ -3,7 +3,7 @@ id: "2202"
 title: "Dialogue in widely used formats: Yarn Spinner and Ink, beside our .dlg"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2201", "2140"]

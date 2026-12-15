@@ -4,7 +4,7 @@ title: "DOOM's music: its MUS lumps turned to MIDI and played through the engine
 type: feature
 milestone: "Engine: demos"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2780", "2206"]

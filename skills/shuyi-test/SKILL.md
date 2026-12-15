@@ -122,6 +122,18 @@ colours or the frame's text.
    frame. Never write the controls in `play.ron`: the guide reads them
    from the keymap.
 
+   **Done means the ship bar holds.** `cargo shuyi verify --complete`
+   plays the scenarios, then checks `play.ron`'s `ship:` part by part
+   through the game's tools: title, menus by Confirm (`ship.play`),
+   pause, settings with rebinding, the HUD's values in the scene
+   (`ship.hud`), a scenario won and one lost, restart, enough levels
+   (`ship.levels: (at: "/scene/data/levels", min: 3)`), music and sounds
+   in `audio.ron`, credits, no `{{` or `TODO` left, a web export that
+   builds. Each part missing has its code (`SH2201`–`SH2213`): run
+   `cargo shuyi explain <code>`, fix the game, run it again. Fix the
+   game, never the bar: lower it (a `min`, a screen's name) only when the
+   game truly differs.
+
 6. **A look as text.** `h.snapshot()` is the frame as text. Compare it
    with a file kept in the repository, written only when asked (an
    environment variable the test reads), and read the new file before

@@ -439,6 +439,31 @@ own. `cargo shuyi verify --guide` prints the guide, and an agent reads it first:
 controls by screen come from its keymap file, never from `play.ron`, so they can't drift. Add
 a scenario for each thing the game must do.
 
+### When is it finished?
+
+`play.ron` also holds the game's **ship bar**, `ship:`: what a finished game has, so that you,
+or an agent working for hours alone, can check it rather than guess. `cargo shuyi verify
+--complete` plays the scenarios, then checks each part through the game's tools, never its
+code: the title opens; the menus lead into play by Confirm; play pauses; there are settings
+that rebind the keys; the HUD's values are in the scene; a scenario wins, one loses, and the
+game restarts after the end; the scene counts enough levels; `audio.ron` has music and
+sounds; there are credits; no `{{` or `TODO` is left in the text; and the web export builds.
+
+```ron
+ship: (
+    play: [act("Confirm")],              // from the title into play
+    hud: ["/scene/data/score"],          // what the HUD shows, in the scene
+    levels: (at: "/scene/data/levels", min: 3),
+),
+```
+
+`ship:` holds only the game's own facts; the rest have defaults, the engine's screens' names
+(`pause`, `options`, `key_bindings`) among them. Each part missing comes with its problem code,
+`SH2201` to `SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's
+`play.ron` has the bar written out and commented, and fails it at first: no pause, no
+settings, no credits, no music, a placeholder `about`. It says nothing of how the game looks
+or whether it is fun.
+
 ## Golden values
 
 A record kept in the repository pins what the game does: its hash at every step, in a

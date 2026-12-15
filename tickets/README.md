@@ -71,30 +71,31 @@ are history and keep their bare ids.
 
 ## Model and effort guidance
 
+This section is the one home of the pairing rule; `AGENTS.md` and the
+`write-ticket` skill point here.
+
 Each ticket's `model` line names both recommended alternatives, Claude first
 and OpenAI second. Choose the model for your current harness; do not run both.
 
 | Recommendation (`model` value) | Use for |
 | ------------------------------ | ------- |
-| `haiku-4.5 / gpt-6-luna` | Mechanical renames, file moves, small data edits |
-| `sonnet-5 / gpt-6.1-terra` | Specified changes, existing patterns, clear bug fixes |
-| `opus-5.5 / gpt-6.1-sol` | Architecture, tricky invariants, work across crates, design facilitation |
-| `fable-5.1 / gpt-6-astra` | Story, dialogue, character voice, art direction |
+| `haiku-5.5 / gpt-6-luna` | Mechanical renames, file moves, small data edits |
+| `sonnet-5.5 / gpt-6.1-terra` | Specified changes, existing patterns, clear bug fixes |
+| `opus-5.5 / gpt-6.2-sol` | Architecture, tricky invariants, work across crates, design facilitation |
+| `fable-5.2 / gpt-6.3-astra` | Story, dialogue, character voice, art direction |
 
-These are Nick's paired routing preferences, not benchmark equivalence or
-guaranteed availability. They are recommendations, not a requirement to switch
-providers. Use the available member of the pair, or an explicitly chosen override.
-The `model` field is a human-readable pair, not a single API model id.
+These are Nick's paired routing preferences (decision of 2026-12-13), not
+benchmark equivalence or guaranteed availability. They are recommendations,
+not a requirement to switch providers. Use the available member of the pair,
+or an explicitly chosen override. The `model` field is a human-readable pair,
+not a single API model id. A done ticket keeps the pair it was worked on,
+and the ticket lint accepts the older pairs in `done/` only.
 
-`effort` is separate: high effort on an Opus/Sol ticket still recommends
-Opus/Sol. Complexity alone never changes that recommendation to Fable/Astra.
-Use the closest supported effort setting in the current harness. In particular,
-game ticket 1008 recommends `opus-5.5 / gpt-6.1-sol`, effort `high`.
-
-The mapping applies to open, parked and done tickets. Scope, blockers, status,
-effort and completion dates stay unchanged. Historical model comparisons,
-quotations, URLs and real harness configuration paths retain their meaning.
-Shared `AGENTS.md` instructions and skills remain usable by either harness.
+`effort` is the session's effort setting, chosen by whoever starts the
+session; skills and tickets add no "be careful" wording on top of it. It is
+separate from the model: high effort on an Opus/Sol ticket still recommends
+Opus/Sol, and complexity alone never changes that recommendation to
+Fable/Astra. Use the closest supported effort setting in the current harness.
 
 ## Frontmatter
 
@@ -105,7 +106,7 @@ title: Short imperative title
 type: feature        # feature | infra | decision | bug | research
 milestone: MVP       # MVP | After MVP | Parked: styles | Parked: networking | Parked: 3D | …
 tier: 1              # 0 | 1 | 2 | 3: the tiers below
-model: opus-5.5 / gpt-6.1-sol # choose one complete pair above
+model: opus-5.5 / gpt-6.2-sol # choose one complete pair above
 effort: high         # low | medium | high | xhigh | max
 status: todo         # todo | in-progress | blocked | done
 blocked_by: ["2002", "game#1131"]  # this repo's ids, game#NNNN for the game's, crew#NNNN for Shuyi Crew's

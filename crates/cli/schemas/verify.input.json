@@ -4,13 +4,18 @@
   "description": "What `verify` plays.",
   "type": "object",
   "properties": {
+    "complete": {
+      "description": "The ship bar too, `play.ron`'s `ship:`.",
+      "type": "boolean",
+      "default": false
+    },
     "guide": {
-      "description": "Answer the guide as text instead of playing.",
+      "description": "The guide as text, playing nothing.",
       "type": "boolean",
       "default": false
     },
     "scenarios": {
-      "description": "Only the scenarios of these names, in the file's order; every one\nif empty.",
+      "description": "Only these scenarios; every one if empty.",
       "type": "array",
       "default": [],
       "items": {

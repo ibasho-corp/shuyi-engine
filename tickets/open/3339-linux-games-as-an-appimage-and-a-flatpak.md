@@ -3,7 +3,7 @@ id: "3339"
 title: "Linux games package as an AppImage with a runtime of our own, and a Flatpak manifest is written beside it"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3049", "3071"]
