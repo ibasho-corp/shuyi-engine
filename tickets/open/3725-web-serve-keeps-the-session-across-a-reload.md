@@ -34,7 +34,7 @@ What holds the record across the reload (the research, *The web*): the
 tab's `sessionStorage`, which a reload keeps and closing the tab drops.
 A 10-minute record is about 0.5 MB and a whole one (`MAX_SESSION_FRAMES`,
 an hour) about 3 MB, under the 5 MB a browser gives an origin there. The
-web build has no `wasm-bindgen` (`AGENTS.md`, *Environment*), so the
+web build has no `wasm-bindgen` (`crates/cli/web/README.md`), so the
 page and the game talk through a JS plugin of our own, as
 `crates/cli/web/player-files.js` and `storage.js` do.
 

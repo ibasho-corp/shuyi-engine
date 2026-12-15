@@ -23,7 +23,7 @@ will play it: one click from the engine's site.
 What makes the web harder than the desktop:
 
 - **The web build uses macroquad's own loader, not `wasm-bindgen`**
-  (`AGENTS.md` *Environment*, game ADR-0034): the target is
+  (`crates/cli/web/README.md`, game ADR-0034): the target is
   `wasm32-unknown-unknown`, which has no C library. doomgeneric needs
   one: `malloc` and `free`, string and memory functions, `printf` and
   `sprintf`, `atoi`, `qsort`, a few `ctype` and `math` calls, and file

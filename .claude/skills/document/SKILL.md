@@ -43,7 +43,10 @@ it; read the map.
 5. **A new home gets a row.** A new file under `docs/`, a new folder of
    pages, or any new Markdown file the map doesn't cover: add its row to
    the map, in the table of its reader.
-6. **Run the check:**
+6. **A skill of ours** lives in `.claude/skills/`: after changing one
+   or the pack, run `pwsh -File scripts/sync-agent-skills.ps1` (Codex's
+   `.agents/skills/`).
+7. **Run the check:**
    ```bash
    cargo xtask check-docs   # every *.md has a row in docs/README.md
    cargo xtask check-links  # and every link resolves

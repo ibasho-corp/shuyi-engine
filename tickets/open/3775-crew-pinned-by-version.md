@@ -63,8 +63,8 @@ None.
 - **The guard**: `check-siblings` lets `crates/xtask/Cargo.toml` alone
   name Shuyi Crew's packages; every other manifest, the root's
   included, still fails. Its tests change to match.
-- **The docs**: ADR-0214's §3 holds as written; `AGENTS.md`'s *Sibling
-  repositories* and *Environment* say the pin is a version.
+- **The docs**: ADR-0214's §3 holds as written; `docs/crew-pins.md`
+  says the pin is a version.
 
 **Out (do not do):**
 - Publishing Shuyi Crew: crew#0005.
