@@ -1,15 +1,15 @@
 ---
 id: "3942"
-title: "The sound gates hold the in-house backend to limits of its own, so the gate that stays after quad-snd's removal needs nothing of quad-snd"
+title: "The sound gates hold the in-house backend to limits of its own, and judge it with no quad-snd row beside it"
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 3942 — The sound gates hold the in-house backend to limits of its own
@@ -326,10 +326,10 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 - [x] `budget.ron` has an `own` row for each in-house platform, each limit
       set from a named 20-run calibration by `old_new`'s rule, and `version`
       raised.
-- [ ] A matrix from CI on this branch shows `own:cpu_ms`, `own:peak_kib` and
+- [x] A matrix from CI on this branch shows `own:cpu_ms`, `own:peak_kib` and
       `own:latency_ms` passed on every in-house row, and `decoder-share`,
       `mixer-share` and `mixer-slowdown` on every in-house row that recorded
-      them. (not done: waits for this PR's CI)
+      them.
 - [ ] ~~A test: a matrix folder holding only the in-house rows' recordings
       (no old row, no `old-new.jsonl`), with a budget holding no old rows and
       no `old_new`, passes the gate; the same with `own` missing for one row
@@ -369,14 +369,14 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
       browser run with the in-house page alone: each writes `perf.jsonl`,
       `decoders.jsonl` and `mixer.jsonl`, and no `old-new.jsonl`.~~
       (not done: moved to 3994)
-- [ ] CI's sound jobs record what they recorded before (both probes), and
-      every cell passed before still passes. (not done: waits for this PR's CI)
-- [ ] `cargo xtask sound-parity give-up --apply` in CI's `sound-give-up`
-      job still passes, and `cargo test -p xtask` passes. (not done: waits for this PR's CI)
+- [x] CI's sound jobs record what they recorded before (both probes), and
+      every cell passed before still passes.
+- [x] `cargo xtask sound-parity give-up --apply` in CI's `sound-give-up`
+      job still passes, and `cargo test -p xtask` passes.
 - [x] The ADR extending ADR-0067 and the README's sections are written.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass. (not done: waits for this PR's CI)
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -439,6 +439,15 @@ uses.
 Every `own` and `peak_kib` cell of the 20 jobs passes the new limits
 (`cargo xtask sound-parity perf <row> --dir <job>`), and a doubled CPU fails
 `own:cpu_ms`.
+
+**This PR's CI:** run 49557690130, at `fed1882e9`, whose matrix is of merge
+`6007faa25` with budget version 12. Every `own` cell passed on all four
+in-house rows (CPU 0.315 to 0.550 of the reference's), with no unmet
+mandatory cell. No in-house row recorded decoder or mixer cells, as each
+still has an `old_new` row. Every sound job and `sound-give-up` passed.
+Windows `compile-times` failed twice (ratios 1.58 and 1.50 against 1.48),
+which is 3968's drift: this PR changes nothing a new game builds, and it
+passed when run again.
 
 **Deviations:**
 
