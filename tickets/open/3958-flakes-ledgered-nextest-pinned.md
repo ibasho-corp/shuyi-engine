@@ -90,6 +90,11 @@ removes the entry.
 past its own noise: write no `compile-times` entry. If not, add the two
 legs' entries naming 3968, and 3968's PR removes them.
 
+**Either order with 3990:** if 3990 is done, the Windows tests run in
+two legs, `test (windows-latest, 1/2)` and `test (windows-latest, 2/2)`:
+write the `Test` row with the leg its test runs in. If not, nothing to
+do (3990's PR renames the row).
+
 ## Nick input
 
 None.
