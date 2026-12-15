@@ -52,3 +52,5 @@ mod tests {
         assert!(floor.contains("walks onto floor"), "{floor}");
     }
 }
+
+compile_error!("scratch commit of ticket 3502: this step must fail web-tutorial");
