@@ -202,10 +202,12 @@ None.
   steers a path across rows on a hex map with the four directional
   actions alone, the cheapest path coming from `find_path` with
   `PathOptions::default().with_topology(Topology::Hex(layout))`.
-- **The perspective marker.** **Either order with 2184:** if 2184 is
-  done, add `HexGrid` to `shuyi_core::perspective` (ADR-0009 §3), with
-  `Projection::Hex` as its projection in `shuyi-ui`. If not, nothing
-  here: 2184 adds it (its clause says so).
+- **The perspective marker.** Add `HexGrid` to `shuyi_core::perspective`
+  (ADR-0009 §3; 2184 wrote the module), a unit struct implementing
+  `Perspective` with `NAME` its catalog id (`hex-grid`) and listed in
+  `tools/exhaustive.ron` beside `TopDownGrid`, and implement
+  `shuyi_ui::frame::perspective::Perspective2d` for it with
+  `Projection::Hex` as its `PROJECTION`.
 - **`examples/hello-hex`**, a turn game written the short way 2511's
   minimal template writes a game (its prelude and `run_game`), on the
   `shuyi` crate alone, drawn

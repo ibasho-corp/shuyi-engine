@@ -93,12 +93,10 @@ None.
     section; each drops its id. It is a module's skill: `shuyi add
     crawl` copies it into a game.
 - **The marker** `FirstPersonGrid` in `shuyi_crawl::perspective`,
-  implementing `shuyi_core::perspective::Perspective` (ADR-0009 §3).
-  **Either order with 2184:** if 2184 is done, implement its trait; if
-  not, add the trait with this one marker in `shuyi_core::perspective`,
-  as ADR-0009 §3 describes it but with no 2D projection on it (2184
-  keeps that in a trait of its own), and say so in the Completion
-  notes.
+  implementing `shuyi_core::perspective::Perspective` (ADR-0009 §3;
+  2184 wrote the trait): a unit struct with `NAME` its catalog id,
+  `first-person-grid`. It implements `Perspective` alone, not the 2D
+  trait `Perspective2d`.
 - **The map** in `shuyi_crawl::map`:
   - `Facing`: the four ways, with `left()`, `right()`, `back()`, and
     `to_dir()`/`from_dir()` to the grid kit's `Dir` (north is `Dir::Up`);

@@ -22,6 +22,9 @@
 //! width), next to [`GlyphBuffer::print`], [`GlyphBuffer::fill_rect`] and
 //! [`GlyphBuffer::draw_box`].
 //!
+//! With the `grid` feature, the projection each 2D perspective marker is
+//! drawn by (`perspective`: `Perspective2d`, ADR-0009 §3).
+//!
 //! The game picks the console's size when it starts; nothing here knows
 //! it.
 
@@ -38,6 +41,8 @@ pub mod onebit;
 pub mod painted;
 #[cfg(feature = "parts")]
 pub mod parts;
+#[cfg(feature = "grid")]
+pub mod perspective;
 pub mod portrait;
 #[cfg(any(test, feature = "raster"))]
 pub mod raster;

@@ -158,9 +158,12 @@ None. Our game's frames don't change.
   If not, nothing to do (2103 adds it).
 - Perspective (ADR-0009 §3): `WorldLayer`, `Camera` and a world scene
   are generic over `P: Perspective2d` (in `shuyi_ui::frame::perspective`),
-  and the drawing side reads `P`'s projection. The trait, the 2D trait
-  and the markers `TopDownGrid` and `TopDown` are 2184's (split out for the sprint of 2026-12-15), and
-  1126 and 1127 add `Isometric` and `SideView`.
+  and the drawing side reads `P`'s projection (`P::PROJECTION`). The
+  trait, the 2D trait and the markers `TopDownGrid` and `TopDown` are
+  2184's (done): `Perspective2d` is behind `shuyi-ui`'s `grid` feature,
+  as `Projection` is, so the world layers either sit behind it too or
+  move `Projection` into the frame. 1126 and 1127 add `Isometric` and
+  `SideView`.
 - **Either order with 3610:** if 3610 is done, its `stage-top-down`
   part's camera follows the mover through this ticket's `Camera`; if
   not, 3610 does.
