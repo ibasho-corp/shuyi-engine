@@ -32,7 +32,7 @@ each key the way every other hint does.
 
 **Friction numbers:** no friction review: a missing feature. The game
 builds and paints the styled hint itself meanwhile (game#0266, marked
-`engine#3299, moves (game 1517 deletes it)`); game#1517 deletes that
+`engine#3299, moves (game 1519 deletes it)`); game#1519 deletes that
 and moves the pin.
 
 **The generic shape:** the engine's debug-tools text (the Debug key's
@@ -66,7 +66,7 @@ None. Nick approved this engine change for game#0266 (2026-12-15).
   (the cursor keys as `cursor_keys_styled` gives them); their skins
   print them with `print_styled` / `print_centered_styled`.
 - **Breaking:** the four fields' type and `hint`'s and `paint_hint`'s
-  signatures change. The game's follow-up game#1517 adapts to it when it
+  signatures change. The game's follow-up game#1519 adapts to it when it
   moves the pin; this PR merges first. The views are
   `#[non_exhaustive]` already (ADR-0039); no new type.
 
@@ -132,13 +132,13 @@ None. Nick approved this engine change for game#0266 (2026-12-15).
 - Searched the game (pin 5307ffc5) for the changed items:
   `gh search code --repo ibasho-corp/visions-of-shuyi 'debug::hint'`
   and `'paint_hint'` find `crates/ui/src/screens/mod.rs`, which game#0266
-  replaces by its own styled hint marked for game#1517; no game code
+  replaces by its own styled hint marked for game#1519; no game code
   reads the three views' `help` or `status`.
 
-Game: game#1517 adopts it (moves the pin, deletes game#0266's workaround)
+Game: game#1519 adopts it (moves the pin, deletes game#0266's workaround)
 
 Follow-ups: none (the game's pin move and the removal of its workaround
-are game#1517)
+are game#1519)
 
 Breaking: shuyi-ui: debug::hint: returns Option<StyledText> instead of Option<String>
 
