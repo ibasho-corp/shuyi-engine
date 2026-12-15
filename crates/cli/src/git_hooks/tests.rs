@@ -393,14 +393,13 @@ impl Scratch {
 
 impl Drop for Scratch {
     fn drop(&mut self) {
-        // A locked hooks folder is opened again, so that it can go.
-        let hooks = self.0.join("main/.git/hooks");
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt as _;
-            let _ = fs::set_permissions(&hooks, fs::Permissions::from_mode(0o755));
+        // A locked hooks folder is opened again, so that it can go: by
+        // `chmod`, a child process, as `test_exe_guard` wants every
+        // execute bit set.
+        if cfg!(unix) {
+            let hooks = self.0.join("main/.git/hooks");
+            let _ = Command::new("chmod").arg("755").arg(&hooks).status();
         }
-        let _ = hooks;
         let _ = fs::remove_dir_all(&self.0);
     }
 }

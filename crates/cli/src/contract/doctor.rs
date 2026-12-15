@@ -811,14 +811,17 @@ wasm32-unknown-unknown
         assert!(!help.contains("git config"), "{help}");
         // Unset, with a hook of the developer's in git's own folder (here
         // a linked worktree's, the main checkout's): kept, and named. Its
-        // samples are no one's.
+        // samples are no one's. Git names it from the worktree; the key
+        // is joined as doctor joins it, on any system.
+        let folder = Path::new("D:/games/moon").join("../moon-main/.git/hooks");
+        let folder = folder.to_string_lossy();
         let samples = machine
             .clone()
             .with(
                 "git -C D:/games/moon rev-parse --git-path hooks",
-                "D:/games/moon-main/.git/hooks\n",
+                "../moon-main/.git/hooks\n",
             )
-            .listing("D:/games/moon-main/.git/hooks", &["pre-commit.sample"]);
+            .listing(&folder, &["pre-commit.sample"]);
         assert!(
             worktree(&samples)[0]
                 .3
@@ -826,10 +829,7 @@ wasm32-unknown-unknown
                 .unwrap()
                 .ends_with("`git config core.hooksPath scripts/git-hooks`")
         );
-        let own = samples.listing(
-            "D:/games/moon-main/.git/hooks",
-            &["pre-commit.sample", "pre-commit"],
-        );
+        let own = samples.listing(&folder, &["pre-commit.sample", "pre-commit"]);
         let (_, ok, seen, help) = &worktree(&own)[0];
         assert_eq!((*ok, seen), (false, &None));
         let help = help.as_deref().unwrap();
