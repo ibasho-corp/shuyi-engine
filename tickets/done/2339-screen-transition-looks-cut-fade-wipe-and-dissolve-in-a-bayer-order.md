@@ -462,7 +462,13 @@ Coordinated: 3980 (both PRs move a hash in
 `crates/cli/src/template/plans.golden`, this one the top-down-grid
 stage's `tools.rs`, #970 the template's `export.yml`: whichever lands
 second merges `main` and re-blesses it with `SHUYI_BLESS=1 cargo test -p
-shuyi-cli --lib template`, never by hand)
+shuyi-cli --lib template`, never by hand, then runs `cargo xtask
+sound-parity give-up`, as `tools/sound-parity/footprint.ron` quotes
+lines of it)
+
+Coordinated: 3799, 3975, 4002 (their #971, #974 and #987 move hashes
+in the same `plans.golden`: the same rule between each of them and
+this PR)
 
 Behaviour: shuyi-cli: `BasicTools::frame` (`frame-png` of a game on the
 engine's tools) turns idle motion on, as a platform does: a screen that
