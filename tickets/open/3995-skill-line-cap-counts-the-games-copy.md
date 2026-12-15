@@ -3,7 +3,7 @@ id: "3995"
 title: "A skill's 500-line cap is checked on the copy a game gets, which a template without worked examples makes two lines longer"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "Voices from Qwen3-TTS: an opt-in tool outside the engine makes a game's 
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: done
 blocked_by: []
