@@ -114,4 +114,6 @@ Behaviour: shuyi-cli: a new game's `engine-changes.yml` started by hand on a bra
 
 Guard: CI's `templates` job runs the keep step over a stand-in `gh` on every path, on a branch other than the default, and fails on any `gh issue edit|create|close` or `gh label create`
 
+Coordinated: 3980 (#970 also moves `plans.golden`; whichever lands second merges `main` and re-blesses with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never by hand; its `ci.yml` change is in the `tickets` job, not `templates`)
+
 Follow-ups: none
