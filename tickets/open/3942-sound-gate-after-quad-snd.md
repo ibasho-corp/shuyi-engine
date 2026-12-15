@@ -403,6 +403,12 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
   helper `calibrate_own` (an ignored test): done; every `xtask` test
   passes. Next: when run 49484649929 ends, fetch each job's artifacts by
   id, run `calibrate_own`, write `own` and the browser `peak_kib` limits.
+- Coordinated with 3364 (#985): it lands first. At the merge of main:
+  `version` 13, `own` in its `budget.rs` flatten (every `Own` number a
+  Ceiling) with `loosenings()` cases, a `raises` entry for each browser
+  `peak_kib` limit that rises, and keep its From-3364 note and 3376
+  clause here. 3502 (#978, #979), 3975 (#974) and 3991 (#980) edit other
+  entries of `footprint.ron`: keep both, rerun `cargo test -p xtask`.
 
 ## Completion notes
 
