@@ -74,6 +74,12 @@ None.
   count=20`), each by `budget.ron`'s `old_new` rule (a quarter past the worst
   measured median ratio): a lowered limit needs no `raises` entry, a raised
   one does (3364's check, `tools/sound-parity/README.md`).
+- **From 3376 (done):** where `budget.ron` has 3942's `own` section, its
+  `windows-in-house` `cpu_ms` limit set again from the same calibration with
+  `calibrate_own` (3942's rule; an ignored test in
+  `crates/xtask/src/sound_parity/tests.rs`): 3376's fix took the watch's
+  cycles from the in-house side after `own` was calibrated, and 3376's runs
+  had no reference workload to set it from.
 
 **Out (do not do):**
 
