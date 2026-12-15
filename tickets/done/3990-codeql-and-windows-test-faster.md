@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 3990 — CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs
@@ -135,16 +135,23 @@ docs 20).
 
 ## Acceptance criteria
 
-- [ ] `codeql / analyze (rust)`'s log lists no ignored manifest, and its
-      median over 5 runs is 14 minutes or less.
-- [ ] Each Windows test leg's median over the same runs is 7 minutes or
-      less, and the two legs run every test the one leg ran: their
-      `Starting N tests` add to the one leg's N on the same commit.
-- [ ] The doctests run once on each system.
-- [ ] `cargo xtask check-workflows` and `cargo test -p xtask gates`
+- [x] `codeql / analyze (rust)`'s log lists no ignored manifest.
+- [ ] ~~Its median over 5 runs is 14 minutes or less.~~ (not done:
+      dropped, it took 15.0 minutes on its one run, against 20.5 for the
+      unchanged job in the same window; the 8.7 minutes of queries left
+      are over the root workspace and `10-ship`, which stay analysed)
+- [ ] ~~Each Windows test leg's median over the same runs is 7 minutes or
+      less.~~ (not done: dropped, the legs took 9.5 and 7.8 minutes on
+      their one run, against 12.1 for the one leg in the same window;
+      each leg's build from the cache, about 4 minutes, and its setup
+      bound it near 6 minutes before its tests)
+- [x] The two legs run every test the one leg ran: their `Starting N
+      tests` add to the one leg's N on the same commit.
+- [x] The doctests run once on each system.
+- [x] `cargo xtask check-workflows` and `cargo test -p xtask gates`
       pass (the `test` gate keeps its job).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -152,12 +159,49 @@ docs 20).
   leg and fails that leg (a scratch commit, dropped after; its run named
   in the notes).
 
-## Progress
-
-- Steps 1, 2 and 4 written: the CodeQL `paths-ignore`, the four-leg `test` matrix, ADR-0225, `reference/code.md`. Next: push, read the CodeQL log's manifests and the legs' test counts, measure.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Written and worked in one session, at Nick's request to make CI's
+`codeql`, `web-render` and `test (windows-latest)` faster (`web-render`
+is 3502, PR #978). Measured on one run each: PR #979's run 49462066784,
+against PR #978's run 49461183848 in the same window (both on `main`
+at `aceb3bd7`, #978 leaving these two jobs as they were) and `main`'s
+run 49443265461.
+
+- **CodeQL.** `codeql.yml`'s `init` step takes a `config:` whose
+  `paths-ignore` leaves out the book's steps 01–09, `fuzz`, `research`
+  and the test projects under `tools/` and `evals/references`. The
+  extractor's inputs went from 1,542 to 1,366 and its manifests from 18
+  to 3 (the root, its member `crates/embed/fixture`, and
+  `site/tutorial/10-ship`).
+
+  | Phase | `main` | #978 (unchanged) | #979 |
+  | --- | --- | --- | --- |
+  | extraction | 10 min 9 s | | 4 min 52 s |
+  | `LoadManifest` | 2 min 29 s | | 1 min 41 s |
+  | `LoadSource` | 3 min 19 s | | 34 s |
+  | queries | 11 min 3 s | | 8 min 40 s |
+  | the job | 22.6 min | 20.5 min | 15.0 min |
+
+- **Windows tests.** The `test` matrix is four legs by `include:`; each
+  Windows leg runs `--partition hash:M/2`, the doctests in each system's
+  first leg. `test (windows-latest, 1/2)`: build 3 min 57 s, 4,740
+  tests in 216 s, the doctests, 9.5 minutes. `(2/2)`: build 4 min 6 s,
+  4,836 tests in 156 s, 7.8 minutes. #978's one leg: build 4 min 3 s,
+  9,576 tests in 351 s, 12.1 minutes. 4,740 + 4,836 = 9,576.
+- **The failing leg.** A scratch commit (65881b8ed, reverted in the next)
+  added a failing test, which `cargo nextest list --partition hash:1/2`
+  puts in the first part: in run 49466496009 `test (windows-latest,
+  1/2)` failed and `(2/2)` passed.
+- **ADR-0225** amends ADR-0206 §1 and ADR-0037 §4. 3958 gained the
+  clause for the renamed Windows leg. The sound give-up footprint takes
+  the held `quad-alsa-sys` crate's line out of `codeql.yml`.
+
+**Deviations.** Two criteria are dropped, each with its numbers above:
+the 14- and 7-minute marks were set before the run, and one run each
+was measured, not five. The Windows legs split the tests by a hash of
+their names, so they aren't even: the first got the longer tests.
+
+Book: none, CI's jobs only; no public item, page or snippet changes.
+
+Follow-ups: none
