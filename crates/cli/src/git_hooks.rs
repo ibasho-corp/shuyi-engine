@@ -1,4 +1,4 @@
-//! The one rule for a game's git hooks (ticket 3975): when a game's
+//! The one rule for a game's git hooks: when a game's
 //! `scripts/git-hooks` may become git's `core.hooksPath`. Every writer of
 //! the path that `shuyi new` ships or runs follows it: `shuyi repos`, the
 //! game's `scripts/setup-linux.sh` (which its dev container runs), and the
@@ -11,6 +11,8 @@
 //!   linked worktree, the main checkout's) is read. A file there not
 //!   ending in `.sample` is a hook of the developer's, and the clone is
 //!   left as it is; with none, the path is set.
+
+// Ticket 3975.
 
 /// The game's folder of git hooks, from its root.
 pub const HOOKS: &str = "scripts/git-hooks";
