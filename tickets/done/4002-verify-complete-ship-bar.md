@@ -144,6 +144,6 @@ Size: 1,937 counted lines, the parts can't land apart: the acceptance is the who
 
 Follow-ups: none
 
-Coordinated: 3799, 3975, 3980 (`crates/cli/src/template/plans.golden`: whichever lands later merges main, re-blesses it with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never by hand, then runs `cargo xtask sound-parity give-up`)
+Coordinated: 2339, 3799, 3975, 3980 (`crates/cli/src/template/plans.golden`: whichever lands later merges main, re-blesses it with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never by hand, then runs `cargo xtask sound-parity give-up`)
 Coordinated: 4006 (#986 lands first; this PR then merges main, regenerates the schemas, appends its own `versions.json` line, and makes room in descriptions under #986's lowered `TOOLS_LIST_BUDGET`, never raising it)
 Coordinated: 4007 (`versions.json`, `codes.rs`, the tool-list budget: whichever lands later regenerates the schemas, appends its line and makes room; the code rows are in apart blocks)
