@@ -745,3 +745,18 @@ fn every_scenario_the_engine_ships_reads() {
         }
     }
 }
+
+#[test]
+fn help_is_asked_in_an_options_place_never_as_a_value() {
+    assert!(asks_help(&args(&["--help"])));
+    assert!(asks_help(&args(&["--long", "-h"])));
+    assert!(asks_help(&args(&["--out", "reports", "--help"])));
+    // `--out --help` names a folder, and runs the bench.
+    assert!(!asks_help(&args(&["--out", "--help"])));
+    assert!(!asks_help(&args(&["--long"])));
+    // Each option `asks_help` skips the value of takes one.
+    for name in WITH_VALUE {
+        let error = parse_args(&args(&[name])).unwrap_err();
+        assert!(error.contains("needs a value"), "{name}: {error}");
+    }
+}

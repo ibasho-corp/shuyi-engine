@@ -44,9 +44,7 @@ That isn't an error. It's the tool being plain that there was something it could
 
 `cargo shuyi <op>` prints the answer for people, and with `--json` as one JSON document, for a
 program, whose **exit code** says its class: 0 when `ok`, 1 when it ran and found something, 2 for
-a wrong command, 3 for a setup to fix. `cargo shuyi --help` (or `-h`, or `help`) lists every command
-and passes, in a game's folder or not; `cargo shuyi help frame-png` shows that command's own
-options.
+a wrong command, 3 for a setup to fix. `cargo shuyi --help` lists every command.
 
 {% newcomer(to="programming", topic="JSON and an exit code") %}
 JSON is a common text format for data. A program's exit code is the number it hands back when it

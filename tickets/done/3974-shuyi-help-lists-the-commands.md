@@ -81,6 +81,12 @@ None.
 - Deviation: `bench --help` answered as a wrong argument (exit 2) though
   the usage sends readers to it; it now prints its usage and exits 0, as
   the guard below asked of every command the usage sends to `--help`.
+  It asks for help only in an option's place (`bench::asks_help`), so
+  `bench --out --help` still names a folder and runs (CodeRabbit's
+  review).
+- CI's `site` job fails on `main` itself: `llms-full.txt` is over its
+  byte budget (400,396 of 400,000 bytes at `dbf20cb26`). 3988 brings it
+  back under; the book's sentence here is kept to one short line.
 - Tests: `every_spelling_of_help_prints_the_usage_and_passes` (the three
   spellings and `help <unknown>`, with and without a `shuyi.ron`; no
   command stays 2 or 3) and `every_command_with_help_of_its_own_answers_it`.
@@ -91,6 +97,6 @@ Guard: `every_command_with_help_of_its_own_answers_it` runs `help <command>` for
 Behaviour: shuyi-cli: `shuyi --help`, `-h` and `help` print the usage to stdout and exit 0 (were SH0001, exit 2, on stderr); `help <command>` runs that command's `--help`; `bench --help` exits 0 with its usage (was exit 2)
 Book: `site/content/learn/book/tools-for-agents.md` says how to list the commands
 Skills: none, no schema, template, format or problem code changed
-Follow-ups: none
+Follow-ups: 3988
 Coordinated: 3799 (both edit site/content/learn/book/tools-for-agents.md, this one at about line 46 and #971 at about 95; whichever lands second keeps both sentences at its merge of main)
 Coordinated: 3975 (#974 adds `mod git_hooks;` to crates/cli/src/lib.rs, this one changes `main_with` and its tests; whichever lands second keeps both at its merge of main)
