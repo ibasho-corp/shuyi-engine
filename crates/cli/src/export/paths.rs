@@ -364,15 +364,25 @@ fn chooses_linker(flag: &str) -> bool {
     flag.contains("-fuse-ld=") || flag.starts_with("linker=") || flag.starts_with("-Clinker=")
 }
 
-/// Whether this process's environment chooses the linker for `triple`
-/// already: by [`linker_var`], or by a flag of `CARGO_ENCODED_RUSTFLAGS` or
-/// `RUSTFLAGS` that names it (`-fuse-ld=`, `linker=`). A configuration's lld
-/// flags then never reach a build.
-pub fn env_chooses_linker(triple: &str) -> bool {
+/// Whether this process's environment chooses another linker than gcc's
+/// lld for `triple`: by [`linker_var`], or by a flag of
+/// `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` that names one (`-fuse-ld=`,
+/// `linker=`) and isn't `-fuse-ld=lld`. A configuration's lld then never
+/// reaches a build; an environment that picks lld itself still needs it.
+pub fn env_chooses_other_linker(triple: &str) -> bool {
     linker_overridden(triple)
         || remapped_flags_here(&[], &[])
             .split('\x1f')
-            .any(chooses_linker)
+            .any(|flag| chooses_linker(flag) && !flag.contains(LLD))
+}
+
+/// Whether this process's `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` choose
+/// the linker, which keeps a configuration's lld flags out of a release
+/// build ([`remapped_flags`]).
+pub fn env_flags_choose_linker() -> bool {
+    remapped_flags_here(&[], &[])
+        .split('\x1f')
+        .any(chooses_linker)
 }
 
 /// [`remapped_flags`] with this process's variables.

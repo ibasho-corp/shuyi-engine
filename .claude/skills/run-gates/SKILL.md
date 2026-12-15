@@ -7,8 +7,8 @@ description: Run the quality gates before pushing — locally `cargo xtask gates
 
 ## Before a push: the fast gates and the crates you touched
 
-On Nick's machine a full `cargo xtask gates` takes about two hours for one
-change; CI runs the same gates as parallel jobs on every PR. So before a
+On Nick's machine a full `cargo xtask gates` takes about two hours; CI
+runs the same gates as parallel jobs on every PR. So before a
 push, run only (ticket 3544,
 [ADR-0166](../../../docs/adr/0166-fast-gates-locally-the-full-gates-in-ci.md)):
 
@@ -49,7 +49,7 @@ when a change adds to what it checks. *Runs*: `fast` in `--fast` (`if
 touched`: when its paths changed), `full` in a full run only; `cargo
 xtask gates --list` gives each local rule, and why CI alone runs some. A
 new gate names its file in `crates/xtask/src/gates.rs` (`.reference`),
-and `cargo xtask check-context --write` writes this table (ticket 3513).
+and `cargo xtask check-context --write` writes this table.
 
 <!-- The gates: written by cargo xtask check-context --write from crates/xtask/src/gates.rs; do not edit. -->
 | Gate | CI job | Runs | Reference |
@@ -64,6 +64,7 @@ and `cargo xtask check-context --write` writes this table (ticket 3513).
 | lint copy | checks | fast | code.md |
 | sound footprint | tickets | fast | tickets.md |
 | siblings | tickets | fast | tickets.md |
+| lld | tickets | fast | tickets.md |
 | crew pin | tickets | fast | tickets.md |
 | tickets' checks | tickets | full | tickets.md |
 | layers | checks | full | code.md |

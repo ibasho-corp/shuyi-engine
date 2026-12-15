@@ -434,6 +434,7 @@ pub const GATES: &[Gate] = &[
     // configuration's link-arg and env, and each workflow job that builds
     // for the target.
     gate("lld", "tickets", Filter::Always)
+        .reference("tickets.md")
         .fast(Fast::Yes)
         .local(Local::Under(&[
             ".cargo/config.toml",

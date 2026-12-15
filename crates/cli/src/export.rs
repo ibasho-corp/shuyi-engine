@@ -749,7 +749,9 @@ impl ExportCx {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
             let lld = self.lld_flags(triple);
-            if !lld.is_empty() {
+            // Only when the lld flags reach the build: a linker the
+            // environment's flags chose keeps them out, and winapi as it was.
+            if !lld.is_empty() && !paths::env_flags_choose_linker() {
                 cargo.env(paths::WINAPI_UNBUNDLED, "1");
             }
             cargo.env(paths::ENCODED, paths::remapped_flags_here(&lld, &remaps));
