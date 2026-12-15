@@ -107,8 +107,8 @@ None. Nick's OK for the engine step, 2026-12-14 (game#1513's session).
 What was done: as the Scope says. `Process` measures from its launch to
 the moment its stdout's reader thread hears the answer to `initialize`,
 not when the server next reads it (a task's poll may come later). A
-forwarded server started at the client's roots and already built before the call came is ready when it
-comes: no `server_seconds`, since the call waited for no build. Nor when the
+forwarded server already running when the call comes (an earlier call
+started it) is ready: no `server_seconds`, since the call waited for no build. Nor when the
 tool list the server follows is an older engine's server's, whose
 `start` schema doesn't name the field (`additionalProperties: false`):
 the answer must fit the schema the client was shown.
