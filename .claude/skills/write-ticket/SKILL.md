@@ -237,9 +237,6 @@ wrong about the code.
 
 ## A request from the game
 
-A request from Shuyi Crew is written the same way, its ticket there
-named `crew#NNNN`.
-
 Most engine work starts in the game: a game session found that it needs
 the engine changed (the game's `engine-change` skill), often after an
 engine-friction review (game ADR-0092). Such a ticket is written by a
@@ -281,6 +278,10 @@ ticket as its ticket: branch `game-NNNN-<slug>`, PR title `Game NNNN:
 game's PR moving the pin follows it. Such a change never breaks the
 API nor adds to it: the `api` job fails either under a `Game NNNN:`
 title.
+
+**A request from Shuyi Crew** keeps Context items 2, 4 and 5, its
+item 1 the `crew#NNNN` ticket. It has no friction numbers, game pin or
+`Game:` line: Shuyi Crew follows by a pin move (`docs/crew-pins.md`).
 
 ## A ticket-only PR
 
