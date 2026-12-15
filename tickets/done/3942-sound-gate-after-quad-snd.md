@@ -514,6 +514,11 @@ Coordinated: 3364 (3364's #985 lands first and adds `Budget.raises` and
 `budget.rs`; this ticket merges `main` after it, takes `version` 13 and adds
 `own` to its flatten)
 
+Coordinated: 3376 (3942 lands first; 3376 merges `main` into its branch, adds
+a per-thread `threads` field in `Metered.play_once` that the reference rows
+get too, and sets `own.windows-in-house.cpu_ms` again from its calibration
+with `calibrate_own`)
+
 Coordinated: 3502 (#978, #979), 3975 (#974), 3991 (#980), 4007 (#988)
 (each edits other entries of `footprint.ron`; the second to land keeps both
 and runs `cargo xtask sound-parity give-up`)
