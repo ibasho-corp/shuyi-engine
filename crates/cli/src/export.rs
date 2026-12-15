@@ -749,6 +749,9 @@ impl ExportCx {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
             let lld = self.lld_flags(triple);
+            if !lld.is_empty() {
+                cargo.env(paths::WINAPI_UNBUNDLED, "1");
+            }
             cargo.env(paths::ENCODED, paths::remapped_flags_here(&lld, &remaps));
             if keep_debug {
                 cargo.env("CARGO_PROFILE_RELEASE_STRIP", "false");

@@ -317,6 +317,11 @@ pub fn linker_overridden(triple: &str) -> bool {
     std::env::var_os(linker_var(triple)).is_some_and(|value| !value.is_empty())
 }
 
+/// The variable that has winapi link the system's import libraries, whose
+/// bundled ones lld refuses: a release build that keeps lld flags sets it,
+/// whatever the configuration's `[env]` says.
+pub const WINAPI_UNBUNDLED: &str = "WINAPI_NO_BUNDLED_LIBRARIES";
+
 /// The value of [`ENCODED`] for a build with `remaps`: the flags already
 /// in `encoded` (that variable), else those in `plain` (`RUSTFLAGS`, split
 /// on white space), then `lld` (a configuration's `rustflags` that select
@@ -361,8 +366,8 @@ fn chooses_linker(flag: &str) -> bool {
 
 /// Whether this process's environment chooses the linker for `triple`
 /// already: by [`linker_var`], or by a flag of `CARGO_ENCODED_RUSTFLAGS` or
-/// `RUSTFLAGS` ([`chooses_linker`]). A configuration's lld flags then never
-/// reach a build.
+/// `RUSTFLAGS` that names it (`-fuse-ld=`, `linker=`). A configuration's lld
+/// flags then never reach a build.
 pub fn env_chooses_linker(triple: &str) -> bool {
     linker_overridden(triple)
         || remapped_flags_here(&[], &[])

@@ -174,7 +174,9 @@ What was done:
   and no other link-arg can add an input its notices don't name, when the last
   `-fuse-ld=` is lld and the nearest `linker` isn't a linker itself
   (`ld.lld`, `lld-link`); a `-B` it can't keep drops the lld choice with
-  it, so gcc links with its own as before; and `remapped_flags` keeps those flags after
+  it, so gcc links with its own as before; a build that keeps them sets
+  `WINAPI_NO_BUNDLED_LIBRARIES=1` itself, whatever the configuration's
+  `[env]` says; and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
   chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
   check of debug and edition features (`live_link::refuse`) and its native

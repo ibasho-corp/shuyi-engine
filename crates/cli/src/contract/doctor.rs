@@ -134,6 +134,13 @@ pub trait Probe {
     fn working_dir(&self) -> Option<PathBuf> {
         None
     }
+
+    /// Whether the environment chooses the linker for `triple` already, so
+    /// no configuration's lld reaches a build. By default, no.
+    fn linker_chosen(&self, triple: &str) -> bool {
+        let _ = triple;
+        false
+    }
 }
 
 /// The machine `doctor` runs on.
@@ -150,6 +157,10 @@ impl Probe for ThisMachine {
 
     fn working_dir(&self) -> Option<PathBuf> {
         std::env::current_dir().ok()
+    }
+
+    fn linker_chosen(&self, triple: &str) -> bool {
+        crate::export::paths::env_chooses_linker(triple)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -452,7 +463,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
 /// configuration from the template doesn't, and is told nothing of lld.
 fn selects_lld(probe: &dyn Probe) -> bool {
     // A linker the environment chose wins, as in the export.
-    if crate::export::paths::env_chooses_linker(crate::export::paths::WINDOWS_GNU) {
+    if probe.linker_chosen(crate::export::paths::WINDOWS_GNU) {
         return false;
     }
     let above: Vec<PathBuf> = probe
@@ -606,6 +617,8 @@ mod tests {
         pub(super) os: &'static str,
         /// The folder it runs in, if known.
         cwd: Option<PathBuf>,
+        /// Whether its environment chooses the linker.
+        linker_chosen: bool,
     }
 
     impl Fake {
@@ -658,6 +671,10 @@ mod tests {
 
         fn working_dir(&self) -> Option<PathBuf> {
             self.cwd.clone()
+        }
+
+        fn linker_chosen(&self, _triple: &str) -> bool {
+            self.linker_chosen
         }
     }
 
@@ -1068,6 +1085,10 @@ wasm32-unknown-unknown
             );
         bfd.cwd = Some(PathBuf::from("/game/crates/rules"));
         assert_eq!(lld(&checks(&bfd)), None);
+        // A linker the environment chose: no lld asked for.
+        let mut chosen = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        chosen.linker_chosen = true;
+        assert_eq!(lld(&checks(&chosen)), None);
         // A game whose configuration doesn't select it, or that has none.
         let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
         assert_eq!(lld(&checks(&game)), None);

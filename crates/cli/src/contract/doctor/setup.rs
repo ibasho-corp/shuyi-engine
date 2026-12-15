@@ -287,6 +287,10 @@ impl Probe for Here {
     fn working_dir(&self) -> Option<PathBuf> {
         ThisMachine.working_dir()
     }
+
+    fn linker_chosen(&self, triple: &str) -> bool {
+        ThisMachine.linker_chosen(triple)
+    }
 }
 
 impl Machine for Here {
