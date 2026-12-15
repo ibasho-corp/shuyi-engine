@@ -278,15 +278,14 @@ fn open_stream(
         Some(open_on(endpoint, config, callback, lost, stats))
     };
     let (playing, refused) = or_the_endpoint(first, ENDPOINT_ITSELF, endpoint)?;
-    let on_the_default = refused.is_none();
-    if let Some(refused) = refused {
+    if let Some(refused) = &refused {
         let mut device = stats.device.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = write!(
             device,
             ", the endpoint itself as the default refused: {refused}"
         );
     }
-    Ok((playing, on_the_default))
+    Ok((playing, refused.is_none()))
 }
 
 /// A stream on `device`, in its own format, paused: it plays when told.
@@ -1217,6 +1216,30 @@ mod tests {
         assert_eq!(blocks.load(Ordering::Relaxed), 236);
         quiet.run(ms(11_020), &callback);
         assert_eq!(blocks.load(Ordering::Relaxed), 239, "from the pause's end");
+    }
+
+    /// The watch asks for the default device for a stream on an endpoint itself, and
+    /// for one on the default device only where the system doesn't tell of a new
+    /// default: on Windows, what the system says moves that stream.
+    #[test]
+    fn the_watch_looks_for_a_move_only_where_it_isnt_told() {
+        let callback: Callback = Arc::new(Mutex::new(|_: &mut [i16]| {}));
+        let stats = Arc::new(Stats::default());
+        let opener = Opener {
+            host: cpal::default_host(),
+            config: OutputConfig::new(44_100, crate::Channels::Stereo, 256),
+            callback: &callback,
+            lost: Arc::new(AtomicBool::new(false)),
+            stats: &stats,
+            on_the_default: Cell::new(false),
+        };
+        assert!(opener.looks_for_a_move(), "an endpoint itself");
+        opener.on_the_default.set(true);
+        assert_eq!(
+            opener.looks_for_a_move(),
+            !cfg!(windows),
+            "the default device"
+        );
     }
 
     /// A first callback given less than the buffer: the empty buffer later is larger.
