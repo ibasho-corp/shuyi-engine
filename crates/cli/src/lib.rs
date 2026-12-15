@@ -227,6 +227,9 @@ the tool contract (each also with --json; a wrong argument prints its usage):
                                      it, with NOTICES.txt, export-report.json and
                                      exposure-report.json
   doctor                             check the toolchain and say how to fix it
+  blender run <script.py> [--out <dir>] [--seed <n>]
+                                     run a game's Blender script headless: each file it
+                                     promised, with its SHA-256, and its log's errors
   sfx <preset | file.sfx.ron> [--seed N] [--out <file.sfx.ron>] [--wav <file.wav>]
                                      a sound effect from a preset or a file: its text,
                                      length and peak; --out writes it, --wav renders it
@@ -319,7 +322,7 @@ commands:
   bench-play <file> --out <file>     the game's side of `bench`: one scenario, its frames
 
 `{command} --version` says which version this is. It runs on the project in
-the first folder from here up that holds a {file} (new, doctor, setup, sfx, explain, docs, changes, attach, crash, schema, check-skills, mcp, reveal verify
+the first folder from here up that holds a {file} (new, doctor, setup, blender, sfx, explain, docs, changes, attach, crash, schema, check-skills, mcp, reveal verify
 and reveal open need none). An error has a problem
 code: `{command} explain <code>` says what it means. The exit code is 0
 when it passed, 1 when not, 2 for a wrong command, and 3 for a setup to fix

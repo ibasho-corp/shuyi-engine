@@ -6,7 +6,7 @@
 //! to fix before running it again (`SH1nnn`: no project, a project file
 //! that lacks what it needs, the toolchain).
 //!
-//! `new`, `doctor`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash` and `schema` need no project. `lint`,
+//! `new`, `doctor`, `blender`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash` and `schema` need no project. `lint`,
 //! `modules` and `add` run on the project, not its game. The others run on
 //! the project's game, in its tool program; `import` without one reads
 //! only the engine's standard kinds.
@@ -18,7 +18,7 @@ use serde::Serialize;
 
 use super::codes::{self, Code};
 use super::{
-    Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
+    Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor, explain,
     export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx, verify,
 };
 use crate::game::GameTools;
@@ -100,7 +100,7 @@ pub fn no_game(name: &str, args: &[String]) -> u8 {
 }
 
 /// Runs `name` with `args` if it is an op that needs no project (`new`,
-/// `doctor`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash`, `schema`, and `mcp`, which finds a project per
+/// `doctor`, `blender`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash`, `schema`, and `mcp`, which finds a project per
 /// call), in the working folder `cwd`; `None` if it isn't.
 pub fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -> Option<u8> {
     if name == "mcp" {
@@ -147,6 +147,10 @@ pub fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -
                 doctor::text,
             )
         }
+        "blender" => match blender::parse_args(&args) {
+            Ok(input) => print(json, &blender::blender(&input, cwd), blender::text),
+            Err(e) => wrong(json, Op::Blender, &e, &blender::usage(command)),
+        },
         "sfx" => match sfx::parse_args(&args) {
             Ok(input) => print(json, &sfx::sfx(&input, cwd), sfx::text),
             Err(e) => wrong(json, Op::Sfx, &e, &sfx::usage(command)),
@@ -910,7 +914,7 @@ mod tests {
             without_project("schema", &args(&["--out", "s"]), &dir, "shuyi"),
             Some(0)
         );
-        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 66);
+        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 68);
         // A file where the folder should be.
         fs::write(dir.join("f"), "").unwrap();
         assert_eq!(

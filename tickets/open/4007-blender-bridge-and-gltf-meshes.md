@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -36,19 +36,35 @@ this and cites Blender's license page.
 
 `None.`
 
+## Open questions
+
+- Q1 [fact] Is 3102 done, so the run checks that each glTF loads as its meshes? | default: no | settled by doc: 3102 (open, `blocked_by` 2201 and 3101)
+- Q2 [product] May the engine run Blender, which is GPL? | default: yes, as an outside program, never linked, with no `bpy` script shipped | settled by doc: D-2026-12-14.10
+- Q3 [technical] How does a script promise its outputs? | default: a line `# shuyi-output: <file>` in the script, the file under `--out` | settled by agent: Scope, ADR-0227 §3
+- Q4 [technical] What does the check do before 3102? | default: each promised file exists, and a `.gltf` or `.glb` says glTF 2.0 (its `asset.version`, the GLB header), so the checked-in glTF's test reads something | settled by agent: Scope, ADR-0227 §4
+- Q5 [technical] How does a CI job run the real Blender while no file imports `bpy`? | default: a fixture script of Python's standard library alone, which writes a glTF by hand, run in Blender's Python; the job installs Blender and sets `SHUYI_REQUIRE_BLENDER` | settled by agent: Scope, ADR-0227 §5
+- Q6 [technical] The default `--out`, the seed, and how they reach the script | default: the script's folder; seed 0 unless `--seed`; after `--` as `--out <dir> --seed <n>`, with `PYTHONHASHSEED=0` | settled by agent: Scope, ADR-0227 §2
+
 ## Scope
 
 **In:**
-- `shuyi blender run <script.py> [--out <dir>]`: finds Blender (PATH,
-  the usual install folders, or `blender:` in `shuyi.ron`), runs it
-  headless with a fixed seed and the factory settings, and reports its
-  log lines as problems.
-- `shuyi doctor` says whether Blender is found and its version.
-- **Either order with 3102:** if 3102 is done, `shuyi blender run`
-  checks that each glTF 2.0 output loads as its meshes; if not, it
-  checks only that the files exist, and 3102 adds the load check.
+- `shuyi blender run <script.py> [--out <dir>] [--seed <n>]`: finds
+  Blender (`blender:` in `shuyi.ron`, then PATH, then the usual install
+  folders), runs it headless (`--background --factory-startup`) with a
+  fixed seed (0 unless `--seed`; the script reads `--out <dir> --seed
+  <n>` after `--`, and `PYTHONHASHSEED` is 0), and reports its log's
+  errors and tracebacks as problems and its warnings as warnings. The
+  script promises each output with a line `# shuyi-output: <file>`
+  (under `--out`, which is the script's folder unless given); a promised
+  file is removed before the run, so a stale one never passes.
+- `shuyi doctor` says whether Blender is found and its version (an
+  optional check).
+- **Either order with 3102:** 3102 is not done, so `shuyi blender run`
+  checks that each promised file exists, and that a `.gltf` or `.glb`
+  says glTF 2.0; 3102 adds the load check.
 - Two runs of the same script give the same files (a test with a fake
-  Blender, and a CI job that runs the real one where installed).
+  Blender, and a CI job that runs the real one: a script of Python's
+  standard library alone, so no file imports `bpy`).
 - An ADR (Blender outside, GPL kept out) and a skill section.
 
 **Out (do not do):**
@@ -76,6 +92,11 @@ this and cites Blender's license page.
 ## Tests required
 
 Integration tests with a fake Blender; a loader test on a checked-in glTF.
+
+## Progress
+
+- Orient: done; branch `t4007-blender-bridge`, ADR-0227 reserved, peers told. Next: the ADR.
+- ADR-0227 written. Runner (`contract/blender.rs`, op `blender`, codes SH1012, SH3024–SH3026), doctor line, MCP tool (room made under `TOOLS_LIST_BUDGET`), `check-bpy` fast gate, CI job `blender.yml`, contract doc, skill and book sections: done; lib tests pass, the real Blender 5.3 run passes locally. Next: integration tests, 3102's clause, fast gates, archive.
 
 ## Completion notes
 

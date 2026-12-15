@@ -36,6 +36,7 @@ answers JSON ([The answer](#the-answer)).
 | `export` | Packages the game for a target, or plans or marks a release ([more](#export)). | the project file and cargo; the game for the check's controls ([more](#export)) |
 | `crash` | Reads a crash report and names its frames ([more](#crash)). | nothing |
 | `doctor` | Checks the tools the engine builds with ([more](#doctor)). | nothing |
+| `blender` | Runs a game's Blender script headless, as an outside program ([more](#blender)). | Blender |
 | `sfx` | A sound effect from a preset or a file ([more](#sfx)). | nothing |
 | `explain` | Every problem code, or one code's page ([more](#explain)). | nothing |
 | `docs` | Searches the engine's docs ([more](#docs)). | nothing |
@@ -1182,7 +1183,9 @@ package manager's command go on when one apt source fails its
 `apt-get update`, and the install says what is really missing (ticket
 3952). As optional checks (`optional`)
 that never fail it: `gh`, which only `shuyi repos` needs, `ssh-keygen`,
-which it and `export --recipient` need, and, in a git checkout, the disk
+which it and `export --recipient` need, `blender`, which only `blender
+run` needs (found as `blender run` finds it, without `shuyi.ron`, with
+its version), and, in a git checkout, the disk
 its worktrees take: `git-hooks`, whether `core.hooksPath` names the
 checkout's `scripts/git-hooks` when it has one, and on Windows
 `target-compression`, whether its `target/` carries NTFS compression (it
@@ -1190,6 +1193,56 @@ reads the attribute and compresses nothing; the help is the `compact`
 line the template's `post-checkout` hook runs).
 
 Refuses: nothing.
+
+### `blender`
+
+```text
+shuyi blender run <script.py> [--out <dir>] [--seed <n>]
+```
+
+Runs a game's Blender Python script in Blender, headless, as an outside
+program: Blender is GPL, so the engine never links it and ships no
+script that calls its API; the script is the game's own file
+([ADR-0227](adr/0227-blender-runs-outside-the-engine.md)). Blender is
+`shuyi.ron`'s `blender:` (a path from the project's root), else
+`blender` on `PATH`, else the usual install folders (on Windows each
+`Blender Foundation\Blender <version>`, the newest first, then Steam's;
+on macOS `/Applications/Blender.app`; on Linux `/snap/bin` and
+`/opt/blender`). It runs `--background --factory-startup
+--python-exit-code 1 --python <script> -- --out <dir> --seed <n>` with
+`PYTHONHASHSEED=0`, from the working folder: the script reads its
+folder and seed after `--` in `sys.argv`.
+
+A script promises each file it writes with a line `# shuyi-output:
+<file>`, a path under `--out`. The run removes those files first, so
+one left by an earlier run never passes.
+
+Flags:
+
+- `--out <dir>`: the folder the script writes into, made if missing;
+  the script's folder unless given.
+- `--seed <n>`: the seed the script reads; 0 unless given.
+
+Answers: the Blender it ran (`blender`) and its version, the arguments
+(`args`), its `exit_code`, each promised file written (`outputs`: its
+path, `bytes` and `sha256`, so two runs compare by their hashes), the
+log's tracebacks (at the script's line they last went through) and
+error lines as `problems`, its warning lines (`warnings`) and its last
+200 lines (`log`). A promised `.glb` or `.gltf` is checked for glTF 2.0
+(the GLB header, `asset.version`); until the engine loads meshes
+(ticket 3102) that is all, and a limit says so. A script that promises
+nothing gets a limit too.
+
+Refuses:
+
+- `SH0001`: a command other than `run`, no script, or a promise that
+  names no file under `--out`.
+- `SH1012`: no Blender found, or `blender:` names a file that isn't
+  there.
+
+Fails (`ok: false`, with the answer): `SH3024` when Blender exits with a
+failure or its log has an error line, `SH3025` when a promised file
+wasn't written, `SH3026` when a glTF isn't glTF 2.0.
 
 ### `sfx`
 
@@ -1914,9 +1967,9 @@ model's context, so it is kept small.
   | Hint | Tools |
   | ---- | ----- |
   | `readOnlyHint: true` | `check`, `lint`, `modules`, `run`, `replay`, `crash`, `import`, `doctor`, `explain`, `docs`, `changes`, and the session's `scene`, `frame_png`, `events`, `perf` |
-  | writes, `destructiveHint: false` | `new`, `add`, `bake`, `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
+  | writes, `destructiveHint: false` | `new`, `add`, `bake`, `blender` (Blender's files under `out`), `sfx`, `clip`, `compare`, `playtest` (its history), `attach` (a player's keys), `step` |
   | `destructiveHint: true` | `autobalance` (`apply` writes the stage's files), `export` (replaces its `out`), `patch` (writes over a data file; its undo may be refused), `start`, `reset`, `stop` (the running game is lost) |
-  | `idempotentHint: true` | the read-only tools but `frame_png` (with `every`, each call plays on), `add` (`changed: false` the second time), `bake`, `sfx`, `clip`, `compare`, `stop` |
+  | `idempotentHint: true` | the read-only tools but `frame_png` (with `every`, each call plays on), `add` (`changed: false` the second time), `bake`, `blender` (the same script gives the same files), `sfx`, `clip`, `compare`, `stop` |
   | `openWorldHint: true` | `changes` alone (it fetches the change feed); `new` never makes a repository through MCP |
 
   `frame_png` with `every` plays idle frames, so it isn't read-only then:
@@ -1943,7 +1996,7 @@ model's context, so it is kept small.
   | ----- | ----- |
   | `play` | the session's tools, `attach` |
   | `look` | `docs`, `explain`, `modules`, `check`, `lint`, `changes` |
-  | `make` | `new`, `add`, `import`, `patch`, `sfx`, `bake` |
+  | `make` | `new`, `add`, `import`, `patch`, `sfx`, `blender`, `bake` |
   | `test` | `run`, `replay`, `clip`, `compare`, `crash`, `playtest`, `autobalance` |
   | `ship` | `export`, `doctor` |
 

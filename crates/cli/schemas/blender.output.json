@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "What an operation answers.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "The problem code of its error (`SH1002`), or of its failure when\nit ran and failed on the setup (`doctor`); `shuyi explain <code>`\nprints its page.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "description": "The contract's version ([`VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "error": {
+      "description": "Why it could not run, if it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "help": {
+      "description": "How to fix it, with the code.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "What it could not determine, in plain words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ok": {
+      "description": "Whether it passed: nothing found by a check, runs that agree, a\ngame made, a toolchain complete. False too when it could not run.",
+      "type": "boolean"
+    },
+    "op": {
+      "description": "The operation.",
+      "type": "string",
+      "const": "blender"
+    },
+    "result": {
+      "description": "What it found or made; absent when it could not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/BlenderOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "op",
+    "ok",
+    "limits"
+  ],
+  "$defs": {
+    "BlenderFile": {
+      "description": "A file a script promised and wrote.",
+      "type": "object",
+      "properties": {
+        "bytes": {
+          "description": "Its length in bytes.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "file": {
+          "description": "Its path, from the working folder.",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Its SHA-256, in lowercase hexadecimal: two runs that agree give\nthe same.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "bytes",
+        "sha256"
+      ]
+    },
+    "BlenderOutput": {
+      "description": "What `blender run` answers.",
+      "type": "object",
+      "properties": {
+        "args": {
+          "description": "What it gave Blender after the program, in order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "blender": {
+          "description": "The Blender program it ran.",
+          "type": "string"
+        },
+        "exit_code": {
+          "description": "Blender's exit code; none if it was stopped by a signal.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int32"
+        },
+        "log": {
+          "description": "The log's last lines (at most 200): its standard output, then its\nstandard error.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "outputs": {
+          "description": "Each file the script promised and wrote, in the script's order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BlenderFile"
+          }
+        },
+        "problems": {
+          "description": "Each traceback (at the script's line it last went through) and\nerror line of Blender's log (`SH3024`), each promised file not\nwritten (`SH3025`), and each glTF that doesn't read as glTF 2.0\n(`SH3026`): none passes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Problem"
+          }
+        },
+        "version": {
+          "description": "Its version, the first line of `blender --version`, if it said.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "warnings": {
+          "description": "The log's warning lines.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "blender",
+        "args",
+        "outputs",
+        "problems",
+        "warnings",
+        "log"
+      ]
+    },
+    "Problem": {
+      "description": "A problem in a file: what a validator found, with where.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Its problem code (`SH2001`), if its class has one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "column": {
+          "description": "Its 1-based column, if known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "file": {
+          "description": "The file, as the game shows it (`files/stage.map`).",
+          "type": "string"
+        },
+        "help": {
+          "description": "How to fix it, with the code.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "description": "Its 1-based line, if known.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "message": {
+          "description": "What is wrong.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "message"
+      ]
+    }
+  }
+}

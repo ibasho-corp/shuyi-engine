@@ -34,7 +34,7 @@ use crate::contract::session::{
     Session, SessionInput, SessionPlayed, at_pointer, from_record, measured_start,
 };
 use crate::contract::{
-    Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
+    Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor, explain,
     export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
 };
 use crate::frame_png::{self, Capture, Image, MAX_SCALE, Shot, Step, every_frames, sheet};
@@ -179,6 +179,7 @@ pub fn one_off(
     match op {
         Op::New => new_answer(input, cwd),
         Op::Doctor => answered(op, input, |i| doctor::doctor(&doctor::ThisMachine, &i)),
+        Op::Blender => answered(op, input, |i| blender::blender(&i, cwd)),
         Op::Sfx => answered(op, input, |i| sfx::sfx(&i, cwd)),
         Op::Explain => answered(op, input, |i| explain::explain(&i)),
         Op::Docs => answered(op, input, |i| docs::docs(&i)),

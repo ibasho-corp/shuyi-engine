@@ -14,7 +14,7 @@ completed:
 
 # 3102 — Meshes, materials, skeletons and clips from glTF
 
-> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **Either order with 4007:** if 4007 is done, `shuyi blender run` checks that each glTF it writes loads as this ticket's meshes; if not, 4007 adds that check once this is done.
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **From 4007 (done):** `shuyi blender run` checks each `.glb` or `.gltf` a script promises for glTF 2.0 only (`gltf_2` in `crates/cli/src/contract/blender.rs`, `SH3026`, ADR-0227 §4). This ticket replaces that check with a load as its meshes, under the same code, and drops the answer's limit that names 3102.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the 3D slice's second ticket. Meshes made by Blender scripts come through 4007.
 

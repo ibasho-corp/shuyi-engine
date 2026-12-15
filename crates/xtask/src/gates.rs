@@ -430,6 +430,13 @@ pub const GATES: &[Gate] = &[
              from what the engine ships",
         )
         .steps(&["cargo xtask check-siblings"]),
+    // No file of the engine imports Blender's API, `bpy`: a script that
+    // calls it is GPL (ticket 4007, ADR-0227 §5), whatever the PR touches.
+    gate("no bpy", "tickets", Filter::Always)
+        .reference("tickets.md")
+        .fast(Fast::Yes)
+        .hint("describe Blender's call in prose or a single call in backticks; a script stays the game's")
+        .steps(&["cargo xtask check-bpy"]),
     // The Shuyi Crew pin's ledger holds the pin (ticket 3772): locally, when
     // the pin, its ledger or their reader changed.
     gate("crew pin", "tickets", Filter::Always)
@@ -1830,7 +1837,8 @@ mod tests {
                 "imports",
                 "lint copy",
                 "sound footprint",
-                "siblings"
+                "siblings",
+                "no bpy"
             ]
         );
         assert_eq!(
@@ -1842,12 +1850,13 @@ mod tests {
                 "imports",
                 "lint copy",
                 "sound footprint",
-                "siblings"
+                "siblings",
+                "no bpy"
             ]
         );
         assert_eq!(
             running(&["docs/x.md"], true),
-            ["typos", "ticket-lint", "sound footprint", "siblings"]
+            ["typos", "ticket-lint", "sound footprint", "siblings", "no bpy"]
         );
     }
 

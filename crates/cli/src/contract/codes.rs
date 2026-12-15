@@ -77,6 +77,8 @@ pub const NO_REPOSITORY: Code = Code("SH1010");
 /// `no-donor-build`: `seed-target` runs in a worktree with no build to
 /// seed from (`target/debug/`).
 pub const NO_DONOR_BUILD: Code = Code("SH1011");
+/// `no-blender`: `blender run` found no Blender to run.
+pub const NO_BLENDER: Code = Code("SH1012");
 /// `hard-coded-key`: the game's code or text names a key (`lint`'s
 /// `check-keys`).
 pub const HARD_CODED_KEY: Code = Code("SH2101");
@@ -152,6 +154,12 @@ pub const PAST_THE_FEED: Code = Code("SH3022");
 /// `unplaced`: `changes` was given a commit in no entry of the feed, and
 /// GitHub couldn't say whether it is newer or older than the feed.
 pub const UNPLACED: Code = Code("SH3023");
+/// `blender-failed`: the script `blender run` ran failed in Blender.
+pub const BLENDER_FAILED: Code = Code("SH3024");
+/// `missing-output`: a file a Blender script promised wasn't written.
+pub const MISSING_OUTPUT: Code = Code("SH3025");
+/// `gltf-output`: a glTF a Blender script wrote doesn't read as glTF 2.0.
+pub const GLTF_OUTPUT: Code = Code("SH3026");
 
 /// A code's class: what kind of fix it asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -419,6 +427,15 @@ pub static TABLE: &[Entry] = &[
         "The warm checkout has no build to seed from",
         "build there first (`cargo test --workspace --no-run`), or run `seed-target` in a \
          worktree that has built"
+    ),
+    row!(
+        NO_BLENDER,
+        "no-blender",
+        Setup,
+        "SH1012",
+        "No Blender to run",
+        "install Blender (https://www.blender.org/download), or name its program in shuyi.ron's \
+         `blender:`"
     ),
     row!(
         content::PARSE,
@@ -733,6 +750,32 @@ pub static TABLE: &[Entry] = &[
         "The engine's commit can't be placed against the change feed",
         "check the sha (or give all 40 digits of it) if GitHub has no such commit; otherwise \
          run it again with the network, with `GITHUB_TOKEN` set after a rate limit"
+    ),
+    row!(
+        BLENDER_FAILED,
+        "blender-failed",
+        Operation,
+        "SH3024",
+        "The Blender script failed",
+        "fix the script where its problems point, then run it again"
+    ),
+    row!(
+        MISSING_OUTPUT,
+        "missing-output",
+        Operation,
+        "SH3025",
+        "A file the Blender script promised wasn't written",
+        "write the file under the folder the script reads after `--out`, or drop its \
+         `# shuyi-output:` line"
+    ),
+    row!(
+        GLTF_OUTPUT,
+        "gltf-output",
+        Operation,
+        "SH3026",
+        "A glTF the Blender script wrote doesn't read as glTF 2.0",
+        "export glTF 2.0 (a `.glb`, or a `.gltf` with its buffers), and check the file's name \
+         matches what it holds"
     ),
 ];
 

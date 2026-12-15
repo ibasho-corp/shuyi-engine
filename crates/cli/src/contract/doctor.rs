@@ -4,7 +4,8 @@
 //! system libraries the backend links and opens, on macOS Apple's Command
 //! Line Tools, and the web target; and,
 //! as optional checks that never fail it, `gh`, which only `shuyi repos`
-//! needs, `ssh-keygen`, which it and `export --recipient` need, and, in a
+//! needs, `ssh-keygen`, which it and `export --recipient` need, Blender,
+//! which only `blender run` needs, with its version, and, in a
 //! git checkout, the disk its worktrees take: whether git's
 //! hooks are set to its `scripts/git-hooks`, and on Windows whether its
 //! `target/` carries NTFS compression, which the `post-checkout` hook
@@ -110,6 +111,13 @@ pub trait Probe {
         false
     }
 
+    /// The names in the folder at `path`, in any order; none when it
+    /// can't be read. By default, none.
+    fn names_in(&self, path: &Path) -> Vec<String> {
+        let _ = path;
+        Vec::new()
+    }
+
     /// Whether the folder at `path` carries NTFS compression (Windows'
     /// `FILE_ATTRIBUTE_COMPRESSED`), or `None` when it can't be read or
     /// the system has no such attribute. By default, `None`.
@@ -152,6 +160,18 @@ impl Probe for ThisMachine {
 
     fn is_folder(&self, path: &Path) -> bool {
         path.is_dir()
+    }
+
+    fn names_in(&self, path: &Path) -> Vec<String> {
+        fs::read_dir(path).map_or_else(
+            |_| Vec::new(),
+            |entries| {
+                entries
+                    .filter_map(|entry| entry.ok())
+                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            },
+        )
     }
 
     fn compressed(&self, path: &Path) -> Option<bool> {
@@ -237,6 +257,26 @@ fn repos_checks(probe: &dyn Probe) -> [Check; 2] {
         )
     };
     [optional(gh), optional(ssh_keygen)]
+}
+
+/// The optional check of Blender, which only `shuyi blender run` needs
+/// (ADR-0227): where it is found, with its version. It reads no
+/// `shuyi.ron`: one that names its Blender is read by the run.
+fn blender_check(probe: &dyn Probe) -> Check {
+    match super::blender::find(probe, None) {
+        Ok(path) => {
+            let version = super::blender::version(probe, &path);
+            let version = version.as_deref().unwrap_or("version unknown");
+            pass("blender", format!("{version} ({})", path.display()))
+        }
+        Err(_) => fail(
+            "blender",
+            None,
+            "optional: only `shuyi blender run` needs it, to run a game's Blender scripts. \
+             Install Blender from https://www.blender.org/download (on Windows `winget install \
+             -e --id BlenderFoundation.Blender`), or name its program in shuyi.ron's `blender:`",
+        ),
+    }
 }
 
 /// The game's folder of git hooks, from its root (`shuyi repos` sets
@@ -421,6 +461,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
         checks.push(xcode_check(probe));
     }
     checks.extend(repos_checks(probe));
+    checks.push(optional(blender_check(probe)));
     let windows = host.as_deref().is_some_and(|h| h.contains("-windows-"));
     checks.extend(worktree_checks(probe, windows));
     install::fill(probe, host.as_deref(), &mut checks);
@@ -603,7 +644,7 @@ mod tests {
     }
 
     #[test]
-    fn gh_and_ssh_keygen_are_optional_and_never_fail_doctor() {
+    fn gh_ssh_keygen_and_blender_are_optional_and_never_fail_doctor() {
         let targets = "x86_64-pc-windows-msvc\nwasm32-unknown-unknown\n";
         let machine =
             rust("x86_64-pc-windows-msvc").with("rustup target list --installed", targets);
@@ -616,7 +657,10 @@ mod tests {
             .filter(|c| c.optional)
             .map(|c| (c.name.as_str(), c.ok))
             .collect();
-        assert_eq!(optional, [("gh", false), ("ssh-keygen", false)]);
+        assert_eq!(
+            optional,
+            [("gh", false), ("ssh-keygen", false), ("blender", false)]
+        );
         let said = text(&output);
         assert!(
             said.contains("  --   gh\n       help: optional: only `shuyi repos` needs it"),
@@ -624,14 +668,21 @@ mod tests {
         );
         assert!(said.contains("https://cli.github.com"), "{said}");
         assert!(said.contains("openssh-client"), "{said}");
+        assert!(
+            said.contains("  --   blender\n       help: optional: only `shuyi blender run` needs it"),
+            "{said}"
+        );
         // Installed, they pass.
         let with = machine
             .with(
                 "gh --version",
                 "gh version 2.103.0 (2026-10-21)\nhttps://github.com/cli\n",
             )
-            .with("ssh-keygen -?", "");
+            .with("ssh-keygen -?", "")
+            .with("blender --version", "Blender 5.3.0\n\tbuild date: 2026-11-02\n");
         let found = checks(&with);
+        let blender = found.checks.iter().find(|c| c.name == "blender").unwrap();
+        assert_eq!(blender.found.as_deref(), Some("Blender 5.3.0 (blender)"));
         let gh = found.checks.iter().find(|c| c.name == "gh").unwrap();
         assert_eq!(
             (gh.ok, gh.found.as_deref()),
@@ -809,7 +860,7 @@ wasm32-unknown-unknown
             .filter(|c| c.optional)
             .map(|c| c.name)
             .collect();
-        assert_eq!(names, ["gh", "ssh-keygen", "git-hooks"]);
+        assert_eq!(names, ["gh", "ssh-keygen", "blender", "git-hooks"]);
         // An attribute it can't read says nothing.
         let unread = in_a_checkout().folder("D:/games/moon/target", None);
         assert_eq!(worktree(&unread), []);
