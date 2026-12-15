@@ -68,7 +68,8 @@ None.
     to do (3071's audit reads the libraries of the backend there is
     then).
 - **The docs:**
-  - `AGENTS.md`'s rule 5 and *Environment*;
+  - `AGENTS.md`'s rule 5, and `crates/cli/web/README.md`'s line on
+    macroquad's loader;
   - `docs/platform-backends.md`'s backends table and every "macroquad"
     in it;
   - `crates/app`'s crate docs and `Cargo.toml` description;
