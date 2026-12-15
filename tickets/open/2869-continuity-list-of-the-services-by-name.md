@@ -60,12 +60,17 @@ says whether even the few words of what each service is for are too much
 - **The rule, at the top of the file, as a comment for agents:** a
   ticket that adds a service adds one line here, by the same limit.
 - **The other tickets' clauses**, rewritten to that one-line rule (each a
-  short edit, keeping the rest of the ticket): 2525's *`docs/continuity.md`*
-  bullet and its steps and criteria; 2806's rows for Sponsors and Ko-fi;
+  short edit, keeping the rest of the ticket): 2806's rows for Sponsors and Ko-fi;
   2807's domain row (parked: only the clause changes); 3051's rows
   (parked: only the clause); and 2005's line about its crates.io row.
   Each now says "a line in `docs/continuity.md` (2869) naming the
   service", with no holder, settings page or recovery.
+- **From 2525 (done):** the file didn't exist when 2525 landed, so this
+  ticket adds its line: the scheduled agent eval runs Claude Code on
+  Nick's Claude subscription, its token the secret
+  `CLAUDE_CODE_OAUTH_TOKEN` of the `agent-eval` environment (only `main`
+  may use it), made with `claude setup-token` and renewed the same way
+  within the year it lasts (`evals/README.md`).
 - The docs map (`docs/README.md`): a row for the file (the `document`
   skill).
 

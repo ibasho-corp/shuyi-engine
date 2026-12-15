@@ -3916,3 +3916,36 @@ that agents added 8 of the 9 tickets that joined it in the window
   decision. 3913 checks it.
 - **3916 and 3934–3938 stay in the release** `D-2026-12-14.4` (releases) as follow-ups of 3906 and
   3933, which 2005 named.
+
+## 2026-12-14: the scheduled agent eval runs Claude Code on Nick's subscription, and its numbers go on the site
+
+Source: Nick, in the Claude Code session working 2525 (the scheduled
+agent runs of the eval). The money question 2525 asked first ("how much
+may it spend a month?") was already answered on 2026-11-28: "No token
+budget questions: the evals run on Nick's subscription"
+(`D-2026-11-28.41`). So the runs use a token of his Claude plan (`claude
+setup-token`), not an API key, and the session set the cadence itself
+(`evals/budget.ron`). Two questions were left.
+
+Asked whether the numbers (tasks, pass rate, minutes, cost, lines) get a
+page on the website, the transcripts never published, he picked
+"Numbers on the site".
+
+Asked which agents run the eval, the first being Claude Code on his
+subscription:
+
+> "claude code now, codex later, but not on critical path"
+
+**Rules:**
+
+- **Claude Code runs the scheduled eval, on Nick's subscription:** `D-2026-12-14.5` (benchmarks, money) its
+  token, made with `claude setup-token`, is the `agent-eval`
+  environment's only secret, and no API key is bought for it. The
+  budget in `evals/budget.ron` caps the runs by Claude Code's own
+  estimate of their cost, so they stay a small share of the plan.
+- **The numbers go on the website:** `D-2026-12-14.6` (benchmarks, docs) a results page shows each task's
+  pass rate, minutes, cost and lines by week (2884). The agents'
+  transcripts and reports are never published.
+- **Codex follows, off the critical path:** `D-2026-12-14.7` (benchmarks) a second adapter, OpenAI's
+  Codex CLI on Nick's ChatGPT plan (3986), comes after 2525 and blocks
+  nothing.

@@ -1,0 +1,30 @@
+// What the scheduled agent runs may spend, and how often they run (ticket
+// 2525): Nick's answers as data (docs/decisions.md, 2026-12-14, and
+// D-2026-11-28.41). The runs use Nick's Claude subscription, not an API
+// key, so the dollars are Claude Code's own estimate of a run's cost
+// (`total_cost_usd`, and its `--max-budget-usd` cap): they cap how much of
+// the plan the eval takes, and are never billed. `crates/xtask/src/eval/
+// budget.rs` reads it; `cargo xtask eval-plan` holds the runs to it.
+(
+    // A UTC calendar month's runs, by their recorded cost; a run with
+    // none (lost, withheld, stopped before its result) counts per_run_usd.
+    // Fits the schedule below: 3 tasks x 3 runs x 4.4 weeks x 25.
+    monthly_usd: 1000.0,
+    // One run's cap, reserved for each planned run.
+    per_run_usd: 25.0,
+    // k: each task runs this many times a week, for a pass rate.
+    runs_per_task: 3,
+    // Mondays at 04:00 UTC. Kept equal to agent-eval.yml's cron by a test.
+    schedule: "0 4 * * 1",
+    agents: [
+        (
+            id: "claude-code",
+            package: "@anthropic-ai/claude-code",
+            // npm's latest on 2026-12-14.
+            version: "2.1.347",
+            model: "claude-opus-5-5",
+        ),
+    ],
+    // The numbers go on the website (D-2026-12-14.6, 2884); transcripts never.
+    publish: Numbers,
+)

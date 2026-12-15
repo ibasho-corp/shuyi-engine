@@ -286,6 +286,8 @@ that changes more than resolving its parents needs (ticket 2065).
   per-command hook for them: run `cargo xtask pr-title "<title>"` before
   `gh pr create` (the `work-ticket` skill, §6).
 - Never run mutation testing on Nick's machine (CI runs it).
+- Never run `cargo xtask eval-run` on Nick's machine: it spends money,
+  and CI runs it (2525).
 - The pinned Rust (`rust-toolchain.toml`) moves with the `bump-rust` skill.
 - The web build uses macroquad's own loader, not `wasm-bindgen`
   (game ADR-0034). A crate that needs `wasm-bindgen` doesn't work in the

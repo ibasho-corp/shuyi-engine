@@ -56,9 +56,11 @@ text or runner, and the two tests).
 
 ## Implementation steps
 
-1. In 2525's plan if 2525 isn't done, or its runner if it is, change
-   only the launch: `eval-grade` as its own user, its result folder
-   owned by that user and closed to `eval-agent`.
+1. **From 2525 (done):** in its runner (`grade()` in
+   `crates/xtask/src/eval/run/process.rs`, which grades as `eval-agent`
+   through `Tools::as_agent`), change only the launch: `eval-grade` as
+   its own user, its result folder owned by that user and closed to
+   `eval-agent`.
 2. Change `eval-grade` as the choice needs (`crates/xtask/src/eval/grade.rs`).
 3. The tests above, Linux only where they need a second user.
 
