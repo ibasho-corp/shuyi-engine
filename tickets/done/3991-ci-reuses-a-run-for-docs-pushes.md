@@ -248,4 +248,9 @@ Skills: none, no schema, template, format or problem code changes.
 
 No break.
 
+Coordinated: 3799 (#971 changes one step of `ci.yml`'s `templates` job; the second to land keeps both at its merge of main).
+Coordinated: 3502 (#978 adds a `web-tutorial` job that `ci-result` needs: whichever lands second adds `web-tutorial` to the `reuse` job's `JOBS` after `web-render`, as `check-workflows` rule 5 requires, and to `tools/sound-parity/footprint.ron`'s find of that list).
+Coordinated: 3980 (#970 adds a `check-lld` step to the `tickets` job; separate hunks, and `changes.yml` neither installs gcc nor builds for windows-gnu).
+Coordinated: 2184 (#976 touches only tickets and docs: no overlap).
+
 Follow-ups: none
