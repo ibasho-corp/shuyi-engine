@@ -39,7 +39,9 @@ this game builds with, read:
 Tests are the review, and a change is done when its scenarios pass.
 Read `cargo shuyi verify --guide` first: what the game is, its controls,
 how it is won and lost, and its scenarios, from `play.ron`. Add a
-scenario there for each thing the game must do.
+scenario there for each thing the game must do. The game is finished
+when `cargo shuyi verify --complete` passes: it checks `play.ron`'s
+`ship:` bar, each part missing with a code `cargo shuyi explain` reads.
 
 Before a push, run the fast checks, and the clippy and tests of the
 crates you touched:

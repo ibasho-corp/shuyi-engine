@@ -380,7 +380,9 @@ files of its own, a `Cargo.toml` with its workspace's dependencies, a
 `en.ron` and `palette.ron` of its stage's text and colours, and a
 `play.ron` with its stage's `win`, `lose` and three scenarios, after the
 base's one, the title's (ticket 3774): the game's CI runs them with
-`cargo shuyi verify`.
+`cargo shuyi verify`. Its `ship:` adds the stage's way into play and its
+HUD's value to the base's ship bar, written out with its defaults and
+commented, which `cargo shuyi verify --complete` checks (ticket 4002).
 
 ## Stages
 
