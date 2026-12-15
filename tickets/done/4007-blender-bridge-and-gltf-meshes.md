@@ -157,9 +157,13 @@ contract rows land together (the contract's tests tie each op to them),
 the gate is ADR-0227's guarantee for the same change, and all of it was
 finished and tested when the count passed 1,500.
 
-Coordinated: 13 sessions told of the files (4006's about the shared op,
-codes and contract lines; whoever lands second renumbers); no answers by
-the PR.
+Coordinated: 4006 (#986 lands first; 4007 merges main, puts Op::Blender after Op::Voice, keeps both doctor checks, appends its own versions.json line, and makes room under #986's lowered TOOLS_LIST_BUDGET without raising it)
+Coordinated: 4002 (#987 and #988 each append a versions.json line and keep under TOOLS_LIST_BUDGET; the later regenerates the schemas; SH22nn and SH1012/SH3024–SH3026 don't collide)
+Coordinated: 3364 (#985 lands first; 4007 re-quotes gates.rs's fast-set arrays in footprint.ron with "sound budget" and "no bpy" at its merge)
+Coordinated: 3942 (footprint.ron: separate entries; the second keeps both and reruns `sound-parity give-up`)
+Coordinated: 3980 (doctor.rs and gates.rs in separate hunks; run-gates' SKILL.md nears check-context's 8,000-byte cap: the PR that passes it moves prose to a reference file, no cap raise)
+Coordinated: 3975 (#974 adds a required `Probe::files`: 4007's test `Machine` implements it at the merge; doctor's optional names and contract.md's doctor paragraph keep both)
+Coordinated: 3974, 3799, 3502, 3991 (separate hunks in lib.rs, gates.rs and the run-gates table; the Blender job is its own workflow, not in ci.yml, so `ci-result`, `JOBS` and `tools/ci-jobs.ron` are untouched)
 
 Follow-ups: none
 
