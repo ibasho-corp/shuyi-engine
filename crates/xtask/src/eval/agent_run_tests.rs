@@ -728,7 +728,11 @@ mod linux {
     /// Whether the `running` line, run, says `pid` runs.
     fn runs(pid: u32) -> bool {
         let line = process::running(&["-p", &pid.to_string()]);
-        Command::new(&line[0]).args(&line[1..]).status().unwrap().success()
+        Command::new(&line[0])
+            .args(&line[1..])
+            .status()
+            .unwrap()
+            .success()
     }
 
     #[test]
