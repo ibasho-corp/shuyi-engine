@@ -1,0 +1,7 @@
+---
+source: crates/cli/tests/it/toy.rs
+assertion_line: 639
+expression: png
+extension: png
+snapshot_kind: binary
+---

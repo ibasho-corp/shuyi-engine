@@ -6,7 +6,8 @@
 //! to fix before running it again (`SH1nnn`: no project, a project file
 //! that lacks what it needs, the toolchain).
 //!
-//! `new`, `doctor`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash` and `schema` need no project. `lint`,
+//! `new`, `doctor`, `sfx`, `explain`, `docs`, `changes`, `attach`, `crash`, `schema` and `voice
+//! setup` need no project. `lint`,
 //! `modules` and `add` run on the project, not its game. The others run on
 //! the project's game, in its tool program; `import` without one reads
 //! only the engine's standard kinds.
@@ -19,7 +20,7 @@ use serde::Serialize;
 use super::codes::{self, Code};
 use super::{
     Answer, Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx, verify,
+    export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx, verify, voice,
 };
 use crate::game::GameTools;
 use crate::project::Project;
@@ -109,6 +110,10 @@ pub fn without_project(name: &str, args: &[String], cwd: &Path, command: &str) -
     if name == "setup" {
         // Installs what `doctor` finds missing: no project, and no JSON.
         return Some(doctor::setup::main(args, command));
+    }
+    if name == "voice" && args.first().is_some_and(|arg| arg == "setup") {
+        // Installs Qwen3-TTS outside any project, once a person says yes.
+        return Some(voice::qwen::setup_main(&args[1..], command));
     }
     if name == "reveal" {
         // The reveal kit: `verify` and `open` need no project, and the
@@ -354,6 +359,7 @@ pub fn runs_the_game(name: &str) -> bool {
             | "patch"
             | "bake"
             | "export"
+            | "voice"
     )
 }
 
@@ -388,6 +394,10 @@ pub fn with_game(project: &Project, name: &str, args: &[String], game: &dyn Game
         "bake" => match bake::parse_args(&args) {
             Ok(input) => print(json, &bake::bake(game, project, &input), bake::text),
             Err(e) => wrong(json, Op::Bake, &e, &bake::usage(command)),
+        },
+        "voice" => match voice::parse_args(&args) {
+            Ok(input) => print(json, &voice::voice(game, project, &input), voice::text),
+            Err(e) => wrong(json, Op::Voice, &e, &voice::usage(command)),
         },
         "run" | "scene" => {
             let op = if name == "run" { Op::Run } else { Op::Scene };
@@ -648,6 +658,7 @@ mod tests {
             "patch",
             "bake",
             "export",
+            "voice",
         ] {
             assert!(runs_the_game(op), "{op}");
         }
@@ -892,6 +903,20 @@ mod tests {
     }
 
     #[test]
+    fn voice_setup_needs_no_project_and_voice_make_runs_the_game() {
+        let dir = std::env::temp_dir();
+        // `voice setup` needs none; `voice make` runs the game.
+        assert_eq!(
+            without_project("voice", &args(&["make"]), &dir, "shuyi"),
+            None
+        );
+        assert_eq!(
+            without_project("voice", &args(&["setup", "--bogus"]), &dir, "shuyi"),
+            Some(2)
+        );
+    }
+
+    #[test]
     fn the_ops_without_a_project_are_new_doctor_sfx_explain_docs_changes_attach_and_schema() {
         let dir = std::env::temp_dir().join(format!("shuyi-cli-free-{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);
@@ -910,7 +935,7 @@ mod tests {
             without_project("schema", &args(&["--out", "s"]), &dir, "shuyi"),
             Some(0)
         );
-        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 66);
+        assert_eq!(fs::read_dir(dir.join("s")).unwrap().count(), 68);
         // A file where the folder should be.
         fs::write(dir.join("f"), "").unwrap();
         assert_eq!(

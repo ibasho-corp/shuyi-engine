@@ -34,6 +34,12 @@
 //! doesn't read fails with its file and line, and `check` fails on it too
 //! ([`problems`]). A scenario's `until`, a condition to play on until,
 //! isn't played yet: such a scenario fails, saying so ([`NEEDS_UNTIL`]).
+//!
+//! With `complete`, it checks the game against its ship bar too, the
+//! file's `ship:` ([`ship`]): every part a finished game has, each read
+//! through the game's tools, each failure with its problem code.
+
+pub mod ship;
 
 use std::fmt::Write as _;
 use std::fs;
@@ -47,6 +53,7 @@ use shuyi_assets::error::codes::PARSE;
 use shuyi_assets::ron::parse_ron_implicit_some;
 use shuyi_ui::input::fit::ScreenKeys;
 
+pub use self::ship::{Levels, Ship, ShipVerdict};
 use super::replay::{PanicAt, caught};
 use super::run::{self, check_actions, run_output};
 use super::{Answer, Op, Problem, codes};
@@ -83,6 +90,24 @@ pub struct PlayFile {
     /// The scenarios `verify` plays, in order.
     #[serde(default)]
     pub scenarios: Vec<Scenario>,
+    /// The bar `verify --complete` checks the game at ([`ship`]); the
+    /// engine's defaults if left out.
+    #[serde(default)]
+    pub ship: Option<Ship>,
+}
+
+impl PlayFile {
+    /// What a game with no [`FILE`] is checked as by `verify --complete`:
+    /// no `about`, no ends, no scenarios, the bar's defaults.
+    fn none() -> Self {
+        Self {
+            about: String::new(),
+            win: Vec::new(),
+            lose: Vec::new(),
+            scenarios: Vec::new(),
+            ship: None,
+        }
+    }
 }
 
 /// One scenario of a [`PlayFile`].
@@ -124,11 +149,12 @@ impl Scenario {
 // (ADR-0039).
 #[non_exhaustive]
 pub struct VerifyInput {
-    /// Only the scenarios of these names, in the file's order; every one
-    /// if empty.
+    /// Only these scenarios; every one if empty.
     pub scenarios: Vec<String>,
-    /// Answer the guide as text instead of playing.
+    /// The guide as text, playing nothing.
     pub guide: bool,
+    /// The ship bar too, `play.ron`'s `ship:`.
+    pub complete: bool,
 }
 
 /// What `verify` found.
@@ -142,6 +168,10 @@ pub struct VerifyOutput {
     /// With `guide`, the guide as text.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guide: Option<String>,
+    /// With `complete`, each part of the ship bar, in order; each that
+    /// fails with its problem code.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ship: Vec<ShipVerdict>,
 }
 
 /// How one scenario went.
@@ -279,6 +309,9 @@ pub fn parse(text: &str) -> Result<PlayFile, ContentError> {
             }
         }
     }
+    if let Some(bar) = &file.ship {
+        ship::check(bar)?;
+    }
     Ok(file)
 }
 
@@ -313,7 +346,27 @@ pub fn problems(root: &Path) -> Vec<ContentError> {
 
 /// `verify`: plays the scenarios of the play guide of the project at
 /// `root` in `game` and judges them, or with `guide`, answers the guide.
+/// With `complete`, it checks the ship bar too, its web export built by
+/// `export web` ([`ship::web`]).
 pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<VerifyOutput> {
+    verify_with(game, root, input, &|| ship::web(game, root))
+}
+
+/// As [`verify`], with `web` to build the web export.
+pub(crate) fn verify_with(
+    game: &dyn GameTools,
+    root: &Path,
+    input: &VerifyInput,
+    web: &dyn Fn() -> Result<(), String>,
+) -> Answer<VerifyOutput> {
+    if input.complete && (input.guide || !input.scenarios.is_empty()) {
+        return Answer::failed(
+            Op::Verify,
+            codes::WRONG_ARGUMENTS,
+            "--complete plays every scenario and plays no guide: leave out --scenario and \
+             --guide",
+        );
+    }
     let file = match read(root) {
         Ok(file) => file,
         Err(e) => {
@@ -326,16 +379,25 @@ pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<
         let output = VerifyOutput {
             scenarios: Vec::new(),
             guide: Some(guide),
+            ship: Vec::new(),
         };
         return Answer::new(Op::Verify, true, output, limits);
     }
-    let Some(file) = file else {
-        return Answer::new(
-            Op::Verify,
-            true,
-            VerifyOutput::default(),
-            vec![NO_FILE.to_owned()],
-        );
+    let mut limits = Vec::new();
+    let file = match file {
+        Some(file) => file,
+        None if input.complete => {
+            limits.push(NO_FILE.to_owned());
+            PlayFile::none()
+        }
+        None => {
+            return Answer::new(
+                Op::Verify,
+                true,
+                VerifyOutput::default(),
+                vec![NO_FILE.to_owned()],
+            );
+        }
     };
     let unknown: Vec<&str> = (input.scenarios.iter())
         .filter(|name| !file.scenarios.iter().any(|s| &s.name == *name))
@@ -365,14 +427,19 @@ pub fn verify(game: &dyn GameTools, root: &Path, input: &VerifyInput) -> Answer<
             Err(e) => return Answer::failed(Op::Verify, codes::NOT_OFFERED, e),
         }
     }
-    let mut limits = Vec::new();
-    if file.scenarios.is_empty() {
+    if file.scenarios.is_empty() && !limits.iter().any(|l| l == NO_FILE) {
         limits.push("play.ron has no scenarios: nothing was played".to_owned());
     }
-    let ok = verdicts.iter().all(|v| v.passed);
+    let bar = if input.complete {
+        ship::bar(game, root, &file, &verdicts, web)
+    } else {
+        Vec::new()
+    };
+    let ok = verdicts.iter().all(|v| v.passed) && bar.iter().all(|v| v.passed);
     let output = VerifyOutput {
         scenarios: verdicts,
         guide: None,
+        ship: bar,
     };
     Answer::new(Op::Verify, ok, output, limits)
 }
@@ -693,6 +760,30 @@ pub fn text(output: &VerifyOutput) -> String {
         "{passed} of {} scenario(s) passed",
         output.scenarios.len()
     );
+    if output.ship.is_empty() {
+        return out;
+    }
+    let _ = writeln!(out, "\nthe ship bar (play.ron's ship:):");
+    for verdict in &output.ship {
+        let mark = if verdict.passed { "pass" } else { "FAIL" };
+        let _ = write!(out, "{mark}  {}", verdict.item);
+        if let Some(code) = &verdict.code {
+            let _ = write!(out, " [{code}]");
+        }
+        out.push('\n');
+        if let Some(why) = &verdict.why {
+            let _ = writeln!(out, "      {why}");
+        }
+        if let Some(code) = &verdict.code {
+            let _ = writeln!(out, "      see: shuyi explain {code}");
+        }
+    }
+    let held = output.ship.iter().filter(|v| v.passed).count();
+    let _ = writeln!(
+        out,
+        "{held} of {} part(s) of the bar held",
+        output.ship.len()
+    );
     out
 }
 
@@ -707,6 +798,7 @@ pub fn parse_args(args: &[String]) -> Result<VerifyInput, String> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--guide" => input.guide = true,
+            "--complete" => input.complete = true,
             "--scenario" => match args.next() {
                 Some(name) => input.scenarios.push(name.clone()),
                 None => return Err("--scenario needs a scenario's name".to_owned()),
@@ -720,12 +812,15 @@ pub fn parse_args(args: &[String]) -> Result<VerifyInput, String> {
 /// `verify`'s usage, run as `command`.
 pub fn usage(command: &str) -> String {
     format!(
-        "usage: {command} verify [--scenario <name>]... [--guide] [--json]\n\
+        "usage: {command} verify [--scenario <name>]... [--guide] [--complete] [--json]\n\
          plays each scenario of the game's play.ron in a fresh game and judges its \
          expectations; ok only when every one holds.\n\
          --scenario <name>  only this scenario (any number of times)\n\
          --guide            the guide as text instead: what the game is, its controls by \
-         screen from its keymap, how it is won and lost, the scenarios in words"
+         screen from its keymap, how it is won and lost, the scenarios in words\n\
+         --complete         and the ship bar, play.ron's ship: (title, menus, pause, settings, \
+         HUD, win, lose, restart, levels, audio, credits, no placeholder, the web export), \
+         each failure with its problem code"
     )
 }
 

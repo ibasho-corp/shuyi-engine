@@ -74,7 +74,8 @@ fn the_tools_that_run_the_game_or_read_its_files_take_a_project() {
             "import",
             "patch",
             "bake",
-            "export"
+            "export",
+            "voice"
         ]
     );
     assert!(!takes_project(Op::Scene, true));
@@ -340,6 +341,7 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_bel
             "kind": { "anyOf": [{ "$ref": "#/$defs/Kind" }, { "type": "null", "title": "Gone" }] },
             "list": { "type": "array", "items": { "type": "integer", "description": "Gone." }, "default": [] },
             "default": { "type": "integer", "default": 0 },
+            "format": { "type": "integer", "format": "uint32", "minimum": 0 },
         },
         "additionalProperties": false,
         "$defs": {
@@ -366,6 +368,7 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_bel
                 "kind": { "anyOf": [{ "$ref": "#/$defs/Kind" }, { "type": "null" }] },
                 "list": { "type": "array", "items": { "type": "integer" } },
                 "default": { "type": "integer" },
+                "format": { "type": "integer", "minimum": 0 },
             },
             "additionalProperties": false,
             "$defs": {

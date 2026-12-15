@@ -37,6 +37,7 @@ answers JSON ([The answer](#the-answer)).
 | `crash` | Reads a crash report and names its frames ([more](#crash)). | nothing |
 | `doctor` | Checks the tools the engine builds with ([more](#doctor)). | nothing |
 | `sfx` | A sound effect from a preset or a file ([more](#sfx)). | nothing |
+| `voice` | The game's voice clips made by Qwen3-TTS, an outside program, and its voice manifest ([more](#voice)). | the game, and Qwen3-TTS (`voice setup`) |
 | `explain` | Every problem code, or one code's page ([more](#explain)). | nothing |
 | `docs` | Searches the engine's docs ([more](#docs)). | nothing |
 | `changes` | What changed in the engine since the game's pin, from the change feed ([more](#changes)). | a `Cargo.lock`, or `--from`; the network, or `--feed` |
@@ -521,7 +522,7 @@ game whose tools don't offer `session_edited`.
 ### `verify`
 
 ```text
-shuyi verify [--scenario <name>]... [--guide]
+shuyi verify [--scenario <name>]... [--guide] [--complete]
 ```
 
 Plays the scenarios of the game's play guide, `play.ron` at its root
@@ -587,6 +588,42 @@ such a link doesn't read. Over MCP, a client with tasks gets a task for
 it, as for `playtest`. Ok only when every scenario
 passed. A game with no `play.ron` passes with a line in `limits`.
 
+`--complete` (`complete`; ticket 4002) plays every scenario, then checks
+the game against its **ship bar**: each part a finished game has, read
+through the game's tools (a fresh `session`, the scenarios' outcomes,
+`controls`' screens, `audio.ron` in the bundle `bake` gives, `lang`,
+`export web`), never its code. `play.ron`'s `ship:` gives only the
+game's own facts, each with a default; a file without it still reads.
+
+```ron
+ship: (
+    title: "title",                  // the screen a fresh game opens on
+    play: [act("Confirm")],          // from the title into play: actions, with a Confirm
+    pause: [act("Cancel")],          // in play, these open...
+    pause_screen: "pause",           // ...this screen (the engine's pause menu)
+    settings: "options",             // the settings screen...
+    rebinding: "key_bindings",       // ...and the one that rebinds the keys
+    hud: ["/scene/data/score"],      // the HUD's values, in play
+    restart: [act("Confirm")],       // once a scenario has ended a run, these start one
+    levels: (at: "/scene/data/levels", min: 3),
+    credits: "credits",              // the credits' screen
+),
+```
+
+Its parts, in the answer's `ship` in this order, each with `item`,
+`passed` and, failed, its `code` and `why`: `title` (`SH2201`), `menus`
+(`SH2202`), `pause` (`SH2203`), `settings` (`SH2204`), `hud` (`SH2205`),
+`win` and `lose` (`SH2206`, `SH2207`: written, and a scenario ends so),
+`restart` (`SH2208`: after the first scenario that ends, lost first,
+neither end holds and the title isn't on top), `levels` (`SH2209`: a
+number, or a list's length), `audio` (`SH2210`: `audio.ron` names a music
+cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
+text of the game's languages, nor `about`, holds `{{` or `TODO`) and
+`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
+Ok only when every scenario passed and every part held. A failed part is
+no error of the answer: its code is the part's, and `shuyi explain`
+describes it.
+
 Refuses:
 
 - `SH2001`: a `play.ron` that isn't a readable file of text, doesn't
@@ -597,7 +634,10 @@ Refuses:
   line. `check` fails on it too. What only playing finds, a dropped file
   that isn't there or an action the game hasn't, fails that scenario
   instead, and `check` doesn't look.
-- `SH0001`: a `--scenario` that names none of the file's.
+- `SH0001`: a `--scenario` that names none of the file's;
+  `--complete` with `--scenario` or `--guide`.
+- `SH2001` too for a `ship:` whose steps don't check, or whose `hud` or
+  `levels.at` isn't a JSON pointer.
 - `SH3001`: a game whose tools don't offer a game to play
   (`GameTools::session`).
 
@@ -1214,6 +1254,55 @@ their lines (`ok: false`, nothing written); what it wrote, in `written`.
 Refuses:
 
 - `SH0001`: an unknown name, listing the presets.
+
+### `voice`
+
+```text
+shuyi voice make [--only <clip>]
+shuyi voice setup [--yes] [--cuda]
+```
+
+The game's voice clips, made by Qwen3-TTS run as a separate program on
+this machine ([ADR-0228](adr/0228-voices-come-from-qwen3-tts-run-as-an-outside-program.md)).
+`make` runs on the game: its tools give the clips' folder, the manifest's
+name and the clips its plan wants, each with its cast voice
+(`GameTools::voices`, built with `GameVoices::from_plan` over the game's
+`Cast<VoiceSettings>` and `voice::plan`). It runs the program once for
+each clip whose words, direction, voice (its name, settings or sample)
+or model changed, or whose file is gone; removes the clips it made that
+the plan no longer wants; and writes `made.ron`, its record, and the
+game's voice manifest beside the clips.
+
+Flags:
+
+- `--only <clip>`: makes this clip again, up to date or not: its file
+  from the clips' folder, or its line id for each of the line's clips.
+  Nothing is removed.
+- `--yes` (`setup`): the person's yes to the download, which `setup`
+  otherwise asks for at a terminal and refuses without one.
+- `--cuda` (`setup`): installs PyTorch's build for CUDA 12.8 first.
+
+`setup` is the CLI's alone and needs no project: it says what it
+downloads (the model at its pinned revision, about 4.5 GB, and the
+Python packages) and where it installs them, outside any project
+(`SHUYI_VOICE_HOME`, else the system's cache folder). `doctor`'s
+optional `voice-model` check says whether it is installed.
+
+Answers: the model and its revision, the clips' folder, the clips made
+with why (`new`, `asked`, `words`, `voice`, `model`, `gone`), how many
+were up to date (`kept`), the files removed and the two files written.
+The MCP tool is marked destructive: it replaces clips and removes the
+ones it made, inside the game's voice folder.
+
+Refuses:
+
+- `SH0001`: `--only` names no clip the plan wants.
+- `SH1003`: Qwen3-TTS isn't installed at the pinned revision (run
+  `shuyi voice setup`), or the voice program failed on a clip: the clips
+  before it are kept and recorded.
+- `SH3001`: the game's tools don't give `voices`.
+- `SH3004`: a sample, the record or the manifest can't be read or
+  written.
 
 ### `explain`
 
@@ -1924,16 +2013,17 @@ model's context, so it is kept small.
 - **Compact answer schemas.** A tool's `outputSchema` keeps what
   validates `structuredContent` (`type`, `properties`, `required`,
   `$defs`, `$ref`, `enum`, `const`, `items`, `anyOf`, `oneOf`,
-  `additionalProperties`) and leaves out every `description` and `title`
-  below its top level; a property of either name stays. The words stay
+  `additionalProperties`, `minimum`) and leaves out every `description`,
+  `title`, `default` and `format` below its top level; a property of any
+  of those names stays. The words stay
   in the checked-in schemas, which `shuyi schema <name>` prints
   (`session.step.output`). The input schemas are whole. Neither keeps
   its top's `$schema` (MCP reads a schema without one as 2020-12, the
   dialect of ours) or `title` (the Rust type's name): the files do.
 - **A budget.** The old protocol's `tools/list` result, compact JSON, is
-  at most `TOOLS_LIST_BUDGET` bytes (`crates/cli/src/mcp.rs`): 159,744,
-  set at 158,864 measured, from 264,746 before the schemas were
-  compacted. It only goes down, and its test fails when the list is 4 KiB
+  at most `TOOLS_LIST_BUDGET` bytes (`crates/cli/src/mcp.rs`): 155,648,
+  set at 155,412 measured with `voice` listed and the formats left out
+  (ticket 4006), from 264,746 before the schemas were compacted. It only goes down, and its test fails when the list is 4 KiB
   or more under it, naming the size.
 - **Groups.** `shuyi mcp --tools <groups>` (or `SHUYI_MCP_TOOLS`; the
   flag wins) lists only the groups named, comma-separated, and answers
@@ -1943,7 +2033,7 @@ model's context, so it is kept small.
   | ----- | ----- |
   | `play` | the session's tools, `attach` |
   | `look` | `docs`, `explain`, `modules`, `check`, `lint`, `changes` |
-  | `make` | `new`, `add`, `import`, `patch`, `sfx`, `bake` |
+  | `make` | `new`, `add`, `import`, `patch`, `sfx`, `voice`, `bake` |
   | `test` | `run`, `replay`, `clip`, `compare`, `crash`, `playtest`, `autobalance` |
   | `ship` | `export`, `doctor` |
 

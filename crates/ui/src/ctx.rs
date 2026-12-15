@@ -34,6 +34,7 @@ use crate::frame::console::ConsoleSpec;
 use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
+use crate::frame::transition::TransitionLook;
 use crate::frame_cap::{CapRequest, CapStatus, FrameCap, Pacing};
 use crate::input::bindings::{LayoutBindings, PadBindings, PlayerKeys};
 use crate::input::help_keys::HelpKeys;
@@ -279,7 +280,10 @@ static NO_FONTS: FontTable = FontTable::new();
 /// Whether screens show their idle motion ([`Ctx::idle_motion`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum IdleMotion {
-    /// Nothing moves while a screen is left alone.
+    /// Nothing moves by time alone while a screen is left alone: no
+    /// screen transition look plays either
+    /// ([`Ctx::transition_look`] is dropped, and every change of screen
+    /// is a cut), so a test reads end states as they are.
     #[default]
     Off,
     /// Decoration moves.
@@ -546,6 +550,9 @@ pub struct Ctx<G: GameData> {
     /// The first screen the game starts over at, if a module asked
     /// ([`restart`](Self::restart)).
     restart: Option<FirstScreen<G>>,
+    /// The screen transition look asked for since `Game` last took one
+    /// ([`transition_look`](Self::transition_look)).
+    transition_look: Option<TransitionLook>,
 }
 
 /// Where the layout in use came from ([`Ctx::layout`]).
@@ -619,6 +626,7 @@ impl<G: GameData> Ctx<G> {
             modules: module::States::default(),
             reload_errors: module::ReloadErrors::default(),
             restart: None,
+            transition_look: None,
         };
         if ctx.default_layout().is_some() {
             ctx.resolve_layout();
@@ -813,6 +821,31 @@ impl<G: GameData> Ctx<G> {
     /// is asked no more.
     pub(crate) fn take_restart(&mut self) -> Option<FirstScreen<G>> {
         self.restart.take()
+    }
+
+    /// Paints the next change of screen as `look` (ADR-0230): a screen
+    /// asks in the update in which it returns its
+    /// [`Transition`](crate::screen::Transition), as it asks for a sound.
+    /// [`Game`](crate::Game) plays it from the last frame drawn, and while
+    /// it plays no screen gets a press. Asked with no change of screen, it
+    /// plays between the last frame and the next all the same (a screen
+    /// that changes all it shows). Asked twice before the next frame is
+    /// drawn, the last one plays. With [idle motion](Self::idle_motion)
+    /// off (every Harness, by default) it is dropped: the change is a cut.
+    ///
+    /// ```ignore
+    /// let black = ctx.palette.engine(EngineColor::Background);
+    /// ctx.transition_look(TransitionLook::fade(400, black));
+    /// Transition::Replace(Box::new(Play::new(ctx)))
+    /// ```
+    pub fn transition_look(&mut self, look: TransitionLook) {
+        self.transition_look = Some(look);
+    }
+
+    /// The look asked for ([`transition_look`](Self::transition_look)), if
+    /// one was: it is asked no more.
+    pub(crate) fn take_transition_look(&mut self) -> Option<TransitionLook> {
+        self.transition_look.take()
     }
 
     /// Takes how the asset `id` reloaded (`Hot::refresh`'s answer): a

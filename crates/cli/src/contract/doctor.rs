@@ -6,7 +6,8 @@
 //! as optional checks that never fail it, `gh`, which only `shuyi repos`
 //! needs, `ssh-keygen`, which it and `export --recipient` need, and, in a
 //! git checkout, the disk its worktrees take: whether git's
-//! hooks are set to its `scripts/git-hooks`, and on Windows whether its
+//! hooks are set to its `scripts/git-hooks`, whether `voice setup`
+//! installed Qwen3-TTS, which only `voice make` needs, and on Windows whether its
 //! `target/` carries NTFS compression, which the `post-checkout` hook
 //! gives a new worktree. `doctor` only reads that attribute: it never
 //! compresses anything.
@@ -452,6 +453,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     checks.extend(repos_checks(probe));
     let windows = host.as_deref().is_some_and(|h| h.contains("-windows-"));
     checks.extend(worktree_checks(probe, windows));
+    checks.push(voice_check(probe, super::voice::qwen::home().as_deref()));
     install::fill(probe, host.as_deref(), &mut checks);
     DoctorOutput { host, checks }
 }
@@ -511,6 +513,27 @@ fn lld_check(probe: &dyn Probe) -> Check {
              mingw-w64-x86_64-lld`",
         )
     }
+}
+
+/// The optional check of Qwen3-TTS, which only `shuyi voice make` needs:
+/// whether `voice setup` installed its pinned revision in `home`.
+fn voice_check(probe: &dyn Probe, home: Option<&Path>) -> Check {
+    use super::voice::qwen;
+    let installed = home.and_then(|home| probe.read(&home.join("revision")));
+    let check = match (home, installed) {
+        (Some(home), Some(revision)) if qwen::is_pinned(&revision) => pass(
+            "voice-model",
+            format!("{} in {}", qwen::model(), home.display()),
+        ),
+        (_, found) => fail(
+            "voice-model",
+            found.map(|revision| format!("revision {} installed", revision.trim())),
+            "optional: only `shuyi voice make` needs it, to make a game's voice clips. \
+             `shuyi voice setup` installs Qwen3-TTS and its pinned model (about 7 GB) once the \
+             person whose machine it is says yes",
+        ),
+    };
+    optional(check)
 }
 
 /// The check of Apple's Command Line Tools on a Mac, which bring the C
@@ -701,6 +724,24 @@ mod tests {
     }
 
     #[test]
+    fn the_voice_model_is_optional_and_found_at_its_pinned_revision() {
+        use crate::contract::voice::qwen;
+        let home = Path::new("cache/qwen3-tts");
+        let revision = home.join("revision");
+        let path = revision.to_str().unwrap();
+        let pinned = Fake::default().reading(path, &format!("{}\n", qwen::MODEL_REVISION));
+        let check = voice_check(&pinned, Some(home));
+        assert!(check.ok && check.optional, "{check:?}");
+        assert!(check.found.unwrap().contains(qwen::MODEL_REVISION));
+        let old = Fake::default().reading(path, "0123\n");
+        let check = voice_check(&old, Some(home));
+        assert!(!check.ok && check.optional, "{check:?}");
+        assert_eq!(check.found.as_deref(), Some("revision 0123 installed"));
+        assert!(check.help.unwrap().contains("shuyi voice setup"));
+        assert!(!voice_check(&pinned, None).ok);
+    }
+
+    #[test]
     fn gh_and_ssh_keygen_are_optional_and_never_fail_doctor() {
         let targets = "x86_64-pc-windows-msvc\nwasm32-unknown-unknown\n";
         let machine =
@@ -714,7 +755,10 @@ mod tests {
             .filter(|c| c.optional)
             .map(|c| (c.name.as_str(), c.ok))
             .collect();
-        assert_eq!(optional, [("gh", false), ("ssh-keygen", false)]);
+        assert_eq!(
+            optional,
+            [("gh", false), ("ssh-keygen", false), ("voice-model", false)]
+        );
         let said = text(&output);
         assert!(
             said.contains("  --   gh\n       help: optional: only `shuyi repos` needs it"),
@@ -735,7 +779,14 @@ mod tests {
             (gh.ok, gh.found.as_deref()),
             (true, Some("gh version 2.103.0 (2026-10-21)"))
         );
-        assert!(found.checks.iter().all(|c| c.ok));
+        // Only the voice model, which no fake machine installs, fails.
+        let failed: Vec<&str> = found
+            .checks
+            .iter()
+            .filter(|c| !c.ok)
+            .map(|c| c.name.as_str())
+            .collect();
+        assert_eq!(failed, ["voice-model"]);
         // The machine's own ssh-keygen starts or not; a program that
         // isn't there never does.
         assert!(!ThisMachine.starts("no-such-program-anywhere", &[]));
@@ -907,7 +958,7 @@ wasm32-unknown-unknown
             .filter(|c| c.optional)
             .map(|c| c.name)
             .collect();
-        assert_eq!(names, ["gh", "ssh-keygen", "git-hooks"]);
+        assert_eq!(names, ["gh", "ssh-keygen", "git-hooks", "voice-model"]);
         // An attribute it can't read says nothing.
         let unread = in_a_checkout().folder("D:/games/moon/target", None);
         assert_eq!(worktree(&unread), []);

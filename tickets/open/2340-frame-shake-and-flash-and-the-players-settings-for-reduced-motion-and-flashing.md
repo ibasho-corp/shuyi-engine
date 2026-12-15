@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["2339"]
+blocked_by: ["2339", "4105"]
 nick_input: none
 completed:
 ---
@@ -189,7 +189,7 @@ None.
 - **The rules in `Game`:**
   - idle motion off (every Harness): shakes and flashes asked for are
     dropped, as 2339 drops looks;
-  - `Motion::Reduced`: no shake. 2339's `Wipe` and `Dissolve` play as a
+  - `Motion::Reduced`: no shake. 4105's `Wipe` and `Dissolve` play as a
     `Fade` of the same length, through their `through` colour or else
     the colour the frame is cleared to (`GameData::blank_cell`'s
     background). `Fade` and `Cut` play as asked;

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2109", "2339"]
+blocked_by: ["2109", "2339", "4105"]
 nick_input: none
 completed:
 ---
@@ -286,7 +286,7 @@ than one PR. The last paragraph of **In** says how to split.
   - `enter_look(enter: EnterDef, palette: &Palette) -> TransitionLook`:
     `Fade` is 2339's `TransitionLook::fade(ms, palette.engine(
     EngineColor::Background))`, the colour `draw` clears to today;
-    `Dissolve` is `TransitionLook::dissolve(ms)`.
+    `Dissolve` is 4105's `TransitionLook::dissolve(ms)`.
   - In `draw`, for the first `ms` of a shot with an `enter`: the shot
     before it is drawn at its last millisecond (1 ms before this shot
     starts) into a second `GlyphBuffer`, and the two are composed with
