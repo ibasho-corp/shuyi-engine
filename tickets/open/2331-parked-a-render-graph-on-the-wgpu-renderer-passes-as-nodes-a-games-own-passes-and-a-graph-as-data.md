@@ -4,7 +4,7 @@ title: "A render graph on the wgpu renderer: passes as nodes with named inputs a
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3034", "3325"]

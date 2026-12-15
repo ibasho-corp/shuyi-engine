@@ -3,7 +3,7 @@ id: "3319"
 title: "The bench job compares each frame's instructions with main's and fails a rise past a margin unless the PR says why"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

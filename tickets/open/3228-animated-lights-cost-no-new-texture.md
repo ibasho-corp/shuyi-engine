@@ -3,7 +3,7 @@ id: "3228"
 title: "Animated lights cost no new texture per light: Paint::Shaded drawn by a light shader in shuyi-app, and the recoloured copies bounded"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2337"]

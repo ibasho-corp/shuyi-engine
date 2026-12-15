@@ -3,7 +3,7 @@ id: "3936"
 title: "Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow"
 type: infra
 milestone: MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3933"]

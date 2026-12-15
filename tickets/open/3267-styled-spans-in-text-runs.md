@@ -3,7 +3,7 @@ id: "3267"
 title: "Styled spans in text runs: colour roles, bold and italic as fonts by id, underline and strikethrough, a background, inline pictures, and spans the pointer clicks"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2334"]

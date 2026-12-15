@@ -4,7 +4,7 @@ title: A game writes NPC and enemy behaviour as a deterministic state machine, a
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

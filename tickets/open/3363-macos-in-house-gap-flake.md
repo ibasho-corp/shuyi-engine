@@ -4,7 +4,7 @@ title: "The macOS in-house sound's underruns cell fails on a gap nobody owns: it
 type: bug
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

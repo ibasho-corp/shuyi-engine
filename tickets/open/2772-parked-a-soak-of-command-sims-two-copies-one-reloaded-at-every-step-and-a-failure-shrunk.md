@@ -4,7 +4,7 @@ title: "A soak of command sims: a CommandSim stepped as two copies, one saved an
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2706", "2527"]

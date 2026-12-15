@@ -4,7 +4,7 @@ title: "Paths for free movement: a navigation mesh built from a tile collision m
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1122"]

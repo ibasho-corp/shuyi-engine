@@ -3,7 +3,7 @@ id: "3450"
 title: "One Learn-page shortcode reader for the docs corpus and cargo xtask llms, and one file walker and copy_tree over shuyi_embed::walk"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

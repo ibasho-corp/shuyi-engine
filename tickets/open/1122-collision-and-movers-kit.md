@@ -4,7 +4,7 @@ title: "Collision and movement kit: tile collision, boxes, pixel-stepping movers
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119"]

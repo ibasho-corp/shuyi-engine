@@ -21,7 +21,8 @@ use crate::frame::gizmo::{GizmoItem, GizmoShape, LabelText};
 use crate::frame::glyph_buffer::BoxStyle;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::prelude::*;
-use crate::screens::{center_x, print_centered};
+use crate::screens::{center_x, print_centered, print_centered_styled};
+use crate::text::StyledText;
 use crate::widgets::menu;
 
 /// Row of the debug menu's title.
@@ -39,7 +40,8 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &DebugMenuView, buf: &mut GlyphBuf
     let x = center_x(buf, usize::try_from(w).unwrap_or(0));
     menu::glyph::paint(ctx, &view.menu, buf, x, MENU_TITLE_ROW + 2);
     let bottom = i32::from(buf.height()) - 1;
-    print_centered(buf, bottom, &view.help, c(EngineColor::TextDim), black);
+    let colors = ctx.palette.text_colors_on(c(EngineColor::TextDim), black);
+    print_centered_styled(buf, bottom, &view.help, colors);
 }
 
 /// Paints the "Debug view" screen's `view` over the whole of `buf`, as
@@ -53,7 +55,8 @@ pub fn paint_view<G: GameData>(ctx: &Ctx<G>, view: &DebugViewView, buf: &mut Gly
     buf.fill_rect(buf.bounds(), Cell::new(' ', c(EngineColor::Text), black));
     let hi = c(EngineColor::Highlight);
     print_centered(buf, MENU_TITLE_ROW, &view.title, hi, black);
-    print_centered(buf, MENU_TITLE_ROW + 1, &view.status, dim, black);
+    let colors = || ctx.palette.text_colors_on(dim, black);
+    print_centered_styled(buf, MENU_TITLE_ROW + 1, &view.status, colors());
     let (w, h) = menu::glyph::size(ctx, &view.menu);
     let x = center_x(buf, usize::try_from(w).unwrap_or(0));
     menu::glyph::paint(ctx, &view.menu, buf, x, MENU_TITLE_ROW + 2);
@@ -61,7 +64,7 @@ pub fn paint_view<G: GameData>(ctx: &Ctx<G>, view: &DebugViewView, buf: &mut Gly
         print_centered(buf, MENU_TITLE_ROW + 3 + h, empty, dim, black);
     }
     let bottom = i32::from(buf.height()) - 1;
-    print_centered(buf, bottom, &view.help, dim, black);
+    print_centered_styled(buf, bottom, &view.help, colors());
 }
 
 /// Adds the debug view's `gizmos` to `buf` (ADR-0085), in the order
@@ -132,7 +135,12 @@ pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBu
     buf.print(CAMERA_LEFT, 0, &view.title, hi, black);
     let bottom = i32::from(buf.height()) - 1;
     let dim = c(EngineColor::TextDim);
-    buf.print(CAMERA_LEFT, bottom, &view.help, dim, black);
+    buf.print_styled(
+        CAMERA_LEFT,
+        bottom,
+        &view.help,
+        palette.text_colors_on(dim, black),
+    );
     buf.print(CAMERA_LEFT, 2, &view.info, text, black);
     let Some((picture, frame)) = &view.shown else {
         return;
@@ -157,20 +165,17 @@ pub fn paint_camera(palette: &Palette, view: &SceneCameraView, buf: &mut GlyphBu
 }
 
 /// Prints `hint` (a screen's view holds the [`hint`](super::hint))
-/// right-aligned on row `y`, one cell in from the edge, unless those cells
-/// or the one before them already hold text.
-pub fn paint_hint(palette: &Palette, hint: &str, buf: &mut GlyphBuffer, y: i32) {
-    let len = buf.text_cells(hint);
+/// right-aligned on row `y`, one cell in from the edge, its key a key cap
+/// where `buf` draws caps, unless those cells or the one before them
+/// already hold text.
+pub fn paint_hint(palette: &Palette, hint: &StyledText, buf: &mut GlyphBuffer, y: i32) {
+    let len = i32::try_from(hint.width(buf.widths())).unwrap_or(i32::MAX);
     let x = i32::from(buf.width()) - 1 - len;
     let free = (x - 1..x + len).all(|cx| buf.get(cx, y).is_some_and(|c| c.glyph == ' '));
     if free {
-        buf.print(
-            x,
-            y,
-            hint,
-            palette.engine(EngineColor::TextDim),
-            palette.engine(EngineColor::Background),
-        );
+        let dim = palette.engine(EngineColor::TextDim);
+        let colors = palette.text_colors_on(dim, palette.engine(EngineColor::Background));
+        buf.print_styled(x, y, hint, colors);
     }
 }
 

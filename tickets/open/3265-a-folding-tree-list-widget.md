@@ -3,7 +3,7 @@ id: "3265"
 title: "A folding tree list widget: rows with children, opened and closed by actions and the pointer, on the widget contract"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3230"]

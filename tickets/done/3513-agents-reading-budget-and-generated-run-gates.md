@@ -3,7 +3,7 @@ id: "3513"
 title: "What an agent must read before code has a byte budget, and the run-gates skill's table of gates is generated from gates.rs"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: done
 blocked_by: []

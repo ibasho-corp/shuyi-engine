@@ -3,7 +3,7 @@ id: "2247"
 title: "Loader errors in one call each: a bundle file's text or its not-found error, an error at an entry's id line, and a duplicate id with its code"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

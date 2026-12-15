@@ -3,7 +3,7 @@ id: "3354"
 title: "The game's identity on the web: its icons beside the page, and the page's title from app.name"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3049"]

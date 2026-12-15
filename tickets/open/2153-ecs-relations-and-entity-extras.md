@@ -3,7 +3,7 @@ id: "2153"
 title: "Relations in shuyi-ecs: parent and child entities, a game's own relations, despawn down the tree, and disabled, required and immutable components"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2107"]

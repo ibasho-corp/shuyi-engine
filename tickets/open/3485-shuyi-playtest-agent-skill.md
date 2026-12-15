@@ -4,7 +4,7 @@ title: "The shuyi-playtest-agent skill: an agent plays the game as a player, eve
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3475", "3481"]

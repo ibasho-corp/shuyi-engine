@@ -3,7 +3,7 @@ id: "3353"
 title: "A game on the short path runs on the Playdate: BasicGame's one-bit look and its pack from the .pdx, and Snake's Playdate build"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2739"]

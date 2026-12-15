@@ -4,7 +4,7 @@ title: "Visual novel voices and living characters: a voice per line id, mouths t
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2722", "2723", "2231", "2342", "2226", "2344", "2210"]
