@@ -267,7 +267,7 @@ Deviations:
 - CI's criterion: the export job's cargo isn't verbose, so its log can't
   show the flag; the local release export above shows the same path.
 
-- **Size:** 1,090 counted lines after eight rounds of review fixes (the
+- **Size:** 1,123 counted lines after nine rounds of review fixes (the
   ticket wasn't estimated). It would split cleanly at the guard:
   `cargo xtask check-lld` (`crates/xtask/src/lld.rs`, its gate and usage)
   apart from the config, export and doctor change. Not split: the guard
