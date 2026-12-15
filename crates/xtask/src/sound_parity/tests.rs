@@ -7,6 +7,21 @@ use super::compare::{Ch, Class, Fault, align, check, inject, repeat_difference};
 use super::corpus::{MARKER_HEAD_MS, RATE, marker, sources};
 use super::*;
 
+/// The probe's reference workload, the same file it builds (ticket 3942).
+#[path = "../../../app/examples/sound_probe/reference.rs"]
+mod reference;
+
+/// The reference workload's last mix is pinned: a change to it changes what
+/// `own:cpu_ms` is a ratio to, so `budget.ron`'s `own` is calibrated again with it.
+/// Each pass's mix depends only on its number, so the last alone is the run's.
+#[test]
+fn the_reference_workload_is_pinned() {
+    let mut work = reference::Reference::default();
+    work.pass(reference::PASSES - 1);
+    let hash = work.hash();
+    assert_eq!(hash, reference::PINNED, "the mix hashed to {hash:#018x}");
+}
+
 fn tolerance() -> Tolerance {
     Tolerance {
         timing_ms: 40,

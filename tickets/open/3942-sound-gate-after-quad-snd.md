@@ -6,7 +6,7 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -79,6 +79,30 @@ about 160 files name them, and the README says what the gate is.
 
 None.
 
+## Open questions
+
+- Q1 [fact] Is `own:underruns` the in-house rows' only gap check once
+  `old-new` goes? | default: no, `perf:underruns` already judges sides `a`
+  and `b` of `perf.jsonl` on every row | settled by doc:
+  `crates/xtask/src/sound_parity.rs:1172` (`performance_cells`, called for a
+  `NewBackend` row too) and its test
+  `a_stalled_stream_fails_the_underruns_cells_and_names_its_track`; a second
+  cell over the same rows would judge them twice, so none is added
+- Q2 [technical] Where does the test that pins the reference workload run, when
+  the probe's example has no test that CI runs? | default: the workload is
+  its own file, `crates/app/examples/sound_probe/reference.rs`, which the
+  probe and `xtask`'s tests both compile (`#[path]`), and the probe also
+  fails a run whose mix isn't the pinned one, on the web too | settled by
+  agent: Scope, *A same-job reference workload*
+- Q3 [technical] How is the reference spread in time? | default: one pass a
+  tick of the probe's loop, as the timed workload plays one, so that on the
+  web it spans frames and the page's `playing` and `played` reach the
+  capture around it | settled by agent: Scope, *A same-job reference workload*
+- Q4 [technical] How is `Own` written in RON, `max` or `max_ratio`? |
+  default: one struct with both optional and exactly one given, `cpu_ms`'s
+  `max_ratio`; a budget that gives neither, both or the wrong one fails the
+  metric's cell | settled by agent: Implementation steps, 3
+
 ## Scope
 
 **In:**
@@ -119,17 +143,20 @@ None.
   (eight voices of `i16` samples times fixed gains, summed into `i32`
   and clamped, over a fixed buffer of about a second of stereo, run a
   fixed number of times so that it takes about as long as the `perf`
-  workload), written in the probe, using no engine crate, so no sound
-  ticket changes what it measures. It says `"playing"` and `"played"`
+  workload), written in the probe's own file
+  (`crates/app/examples/sound_probe/reference.rs`), using no engine
+  crate, so no sound ticket changes what it measures, and spread one pass
+  a tick of the probe's loop, as the timed workload plays (Q3). It says `"playing"` and `"played"`
   around the work as `perf` does, so `capture.py` measures its `cpu_ms`
   on Windows, macOS and the browser with the same `usage` and
   `chrome_cpu_ms`. On Linux `Native.play_once` reads no CPU around those
   events: the probe measures it itself (`perf`'s `cpu_ns()` before and
   after, and `measure("cpu_ms", …)`, `sound_probe.rs` about lines
   595–606), so `reference` does the same around its work, and its Linux
-  rows have a `cpu_ms`. A test pins the workload's
-  result (a hash of its last buffer), so a change to it fails, and its
-  doc comment says that changing it means calibrating `own` again.
+  rows have a `cpu_ms`. A test in `xtask`, which compiles the same file,
+  pins the workload's result (a hash of its last buffer), so a change to
+  it fails, the probe fails a run whose hash isn't the pinned one (Q2), and
+  its doc comment says that changing it means calibrating `own` again.
   `write_perf` (`capture.py`, about line 942) runs one reference run in
   each pair, between its two sides, and writes it to `perf.jsonl` as
   side `reference` on every in-house row; the old rows don't record it.
@@ -149,13 +176,13 @@ None.
   its own section's rule, `performance`'s `peak_kib` for
   `browser-chromium` and `browser-in-house` and `old_new`'s `peak_kib` for
   `browser-in-house` (`max_ratio` and `max_spread`).
-- **`own:underruns`.** Today the in-house rows' only check of gaps and
-  stalled streams is `old-new:underruns`, which reads `old-new.jsonl`'s
-  `new` side (`old_new_cells`, about lines 713–723). `perf.jsonl` holds the
-  same `underruns`, `dry_callbacks` and `streams` for sides `a` and `b`.
-  A new mandatory `own:underruns` cell judges them as `old-new:underruns`
-  does (no gap, no stalled frame, with `gaps_detail`), so the check
-  survives 3079.
+- **Gaps after quad-snd.** `old-new:underruns` reads `old-new.jsonl`'s
+  `new` side (`old_new_cells`), and goes with it. `perf:underruns`
+  (`performance_cells`) already judges the same `underruns`,
+  `dry_callbacks` and `streams` of `perf.jsonl`'s sides `a` and `b` on
+  every row, the in-house ones included, and stays: no `own:underruns` is
+  added (Q1). A test holds `perf:underruns` failing on one gap or one
+  stalled frame of an in-house row's side `a` or `b`.
 - **The decoders and the mixer on the in-house rows.** The in-house probe
   answers `decoders <pair>` and `mixer <pair>` as the old one does: they
   are not behind a feature (`crates/app/examples/sound_probe.rs`, about
@@ -265,12 +292,12 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    an earlier attempt's.
 3. **`own` in the gate.** In `crates/xtask/src/sound_parity.rs`: the
    `Budget` struct gains `own: BTreeMap<String, BTreeMap<String, Own>>`, with
-   `Own` either `{ max: f64, max_spread: f64 }` (absolute) or
-   `{ max_ratio: f64, max_spread: f64 }` (over the reference); `cpu_ms`
+   `Own` one struct holding `max` (absolute) or `max_ratio` (over the
+   reference), exactly one, and `max_spread` (Q4); `cpu_ms`
    must be the second, and a `perf.jsonl` with no `reference` side fails
    `own:cpu_ms`. `own_cells` reads `perf.jsonl` as
    `performance_cells` does (about line 1119) and judges each metric's
-   median, and adds `own:underruns`. `platform_cells` calls it for a
+   median. `platform_cells` calls it for a
    `NewBackend` row. `perf_failures` (about line 231) includes, for a
    `NewBackend` row, failed or inconclusive `own` cells and the decoder
    and mixer share cells, so CI's re-measure covers them.
@@ -331,8 +358,9 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
       fails on a `perf.jsonl` with no `reference` side, and on one whose
       in-house runs doubled against an unchanged reference, and passes when
       both doubled (a slower runner).
-- [ ] A test: `own:underruns` fails on a `perf.jsonl` with one gap or one
-      stalled frame on side `a` or `b`, and passes on none.
+- [ ] A test: `perf:underruns` of an in-house row with no `old_new` row
+      fails on a `perf.jsonl` with one gap or one stalled frame on side `a`
+      or `b`, and passes on none (Q1).
 - [ ] A test: an in-house row whose platform has an `old_new` row gets no
       decoder or mixer cell, and its old row's `decoder-speed` ratio fails
       on a `decoders.jsonl` with no old samples; an in-house row with no
@@ -370,6 +398,14 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 - Probe: the reference workload's pinned result.
 - Integration: one CI run of the sound jobs on this branch, and the 20-run
   calibration, both named in the completion notes.
+
+## Progress
+
+- Step 1: the reference workload (`sound_probe/reference.rs`, the probe's
+  `reference` mode, its pin in `xtask`'s tests) and `write_perf`'s
+  `reference` side, and the browser's sampled peak, with `capture_test.py`'s
+  tests: done. Next: push, dispatch the 20-run calibration, then steps 3,
+  4 and 6 while it runs.
 
 ## Completion notes
 

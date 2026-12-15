@@ -11,6 +11,8 @@
         ".claude/skills/give-up-sound-replacement",
         ".claude/skills/run-gates/reference/sound-parity.md",
         "crates/app/examples/sound_probe.rs",
+        // Ticket 3942: the reference workload, the probe's own module.
+        "crates/app/examples/sound_probe",
         "crates/app/src/audio/in_house",
         "crates/app/src/audio/in_house.rs",
         "crates/cli/web/sound.js",
