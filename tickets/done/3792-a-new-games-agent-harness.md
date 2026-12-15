@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3792 — A new game's agent harness
@@ -137,18 +137,18 @@ tests 150).
 
 ## Acceptance criteria
 
-- [ ] A new game's `AGENTS.md` asks for the fast checks before a push,
+- [x] A new game's `AGENTS.md` asks for the fast checks before a push,
       not the full list before every commit, and holds every approval
       line.
-- [ ] It is at most 1,200 words (private-files part excluded), and a
+- [x] It is at most 1,200 words (private-files part excluded), and a
       template test fails past that.
-- [ ] A new grid game's `crates/rules/AGENTS.md` loads in Claude Code.
-- [ ] It says what to do when the engine is wrong, and the developer
+- [x] A new grid game's `crates/rules/AGENTS.md` loads in Claude Code.
+- [x] It says what to do when the engine is wrong, and the developer
       files any report.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -157,3 +157,90 @@ tests 150).
   `templates` job).
 
 ## Completion notes
+
+The template `AGENTS.md`, measured by section before (words, `wc`): the
+opening 49, *The layers* 301, *On Linux* 85, *Git's hooks and worktrees*
+106, *The tools* 884, *The skills* 96, *The short path* 206, *The
+stages* 212, *When the game outgrows the short path* 135, *Releasing*
+176, *The gates* 66: 2,359 in all. After: the opening, *The layers* 200,
+*The gates* 149, *Looking things up* 132, *Which skill for what* 104,
+*When the engine is wrong* 98, *Ask the developer first* 63: 831, and
+under 900 with `{{engine.docs}}` filled in.
+
+- *The gates*: before a push, `fmt`, `lint`, the touched crates' clippy
+  and tests, and `verify` (3774's last gate kept, with "a change is done
+  when its scenarios pass"); CI runs the full list on every PR, and a
+  command of it runs locally to reproduce a failure. `check-keys` left
+  the agent's list and stays in `ci.yml`; `trim-targets` left it for
+  `shuyi-worktrees` ("when the disk runs low, or now and then").
+- `shuyi-gates`: the same split (step 2 the fast checks, step 3 CI's
+  list), why `lint` with no `check_keys` passes unscanned and CI keeps
+  `check-keys`, `check --target all`'s warnings, and step 5 "Commit
+  `Cargo.lock`: CI fails without it." Its description says before a
+  push, not before every commit; its worked example's comments follow.
+- `shuyi-input`: *Before you push input work* keeps the screen-action
+  box (with why: `check --target all` only warns), the rebound-key and
+  controller-text boxes, and a line that `lint` fails `SH2101`.
+- What left `AGENTS.md`, and where it is: the tool table to `cargo
+  shuyi` alone (its usage lists every command), `docs` and `explain`
+  (kept as *Looking things up*); the Linux setup and the weekly
+  `engine-changes` issue to `shuyi-new-game`, which had neither; the
+  stage module's parts (`Own`, `own`, `first`, `screens`,
+  `crash_record`, `Tools`) and `Carry` to `shuyi-new-game`'s *The short
+  path*, which named the rest; *When the game outgrows the short path*
+  was already `shuyi-new-game`'s *When to leave it*
+  (`shuyi-cinematic`'s pointer to it moved); *Releasing* was already
+  `shuyi-ship`'s step 8; git's hooks to `shuyi-worktrees`, which had the
+  seed and the trim; the `scene`, `replay` and `playtest` builder notes
+  were already `shuyi-new-game`'s *Tools of its own*.
+- The rules crate's fence: the base `AGENTS.md`'s layer bullet is one
+  line with its why and a pointer to `crates/rules/AGENTS.md`; the grid
+  stage writes `crates/rules/CLAUDE.md` (`@AGENTS.md`), so Claude Code
+  loads that folder's rules; the rules crate's `AGENTS.md` points to
+  `shuyi-gates` for the table of what to use instead.
+- *When the engine is wrong*: one fix attempt, then a note in
+  `engine-notes.md` (the command, its answer, what was expected, the
+  engine's revision from `Cargo.lock` or the checkout), and the
+  developer is told and decides whether to report it.
+- *Ask the developer first* gathers the approvals the old text held
+  (pushing a tag, never publishing `vX.Y.Z-debug`) with the `github`
+  question's `agent` answer and `cargo shuyi repos`, which lived only in
+  `shuyi-new-game` and the private-files part. The private-files part
+  is unchanged.
+- Tests: `a_new_games_agents_md_keeps_to_its_word_budget_and_its_approvals`
+  (`AGENTS_WORDS = 1_200`, blank and grid, and the lines that must stay),
+  and the grid test reads the rules crate's `AGENTS.md` and its
+  `CLAUDE.md`. `plans.golden` blessed.
+
+Deviations: the ticket names `cargo shuyi --help` for the tool list; it
+answers "unknown command: --help" and then the usage, with exit 2, so
+the file says `cargo shuyi` alone lists the tools (it prints the usage).
+Its `--help` is ticket 3974's.
+
+Book: the *Tools for agents* chapter says what a game's `AGENTS.md`
+holds now and what `engine-notes.md` is for; *Testing* says the fast
+checks are `AGENTS.md`'s and the full list `shuyi-gates`'.
+
+Skills: `shuyi-gates`, `shuyi-input`, `shuyi-worktrees`,
+`shuyi-new-game`, `shuyi-ship` and `shuyi-cinematic` edited as above.
+
+Templates: `docs/templates.md`'s row of the `stage-top-down-grid` part
+names the rules crate's `AGENTS.md` and `CLAUDE.md`.
+
+No guide changes: this adds no direction, module or move.
+
+No break.
+
+Behaviour: shuyi-cli: `shuyi new` writes a shorter `AGENTS.md` (the checks before a push, `engine-notes.md`, the lines that ask the developer first), and a grid game gets `crates/rules/CLAUDE.md`
+
+Coordinated: 3791 (3791 owns the form of every skill description and keeps what 3792 changes in `shuyi-gates`' and `shuyi-worktrees`'; whoever lands second merges the hunks)
+Coordinated: 3795 (both edit `tools-for-agents.md`, in different paragraphs; whoever lands second keeps both)
+Coordinated: 3794 (both edit `tools-for-agents.md`, in different paragraphs; whoever lands second keeps both)
+Coordinated: 3781 (both change `plans.golden`; whoever lands second re-blesses it)
+Coordinated: 3796 (`shuyi-new-game`'s pin bullet keeps 3792's closing clause and gains 3796's `SH3022` sentences; whoever lands second merges them, drops the template `AGENTS.md` sentence and re-blesses `plans.golden`)
+Coordinated: 3513 (its `tools/context-budget.ron` caps a new grid game's `AGENTS.md` and `crates/rules/AGENTS.md`; whoever lands second sets the caps from the sizes after both)
+Coordinated: 3949 (#955 moves every open ticket to the new model pairs; whichever of #949 and #955 merges second moves 3974 and 3975 to `sonnet-5.5 / gpt-6.1-terra`)
+Coordinated: 3783 (#961 and #949 both change `plans.golden`; whoever lands second re-blesses it)
+Coordinated: 3982 (both edit `skills/shuyi-worktrees/SKILL.md`, in different sections; whoever lands second keeps both)
+
+Follow-ups: 3974, 3975

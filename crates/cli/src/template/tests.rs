@@ -1561,17 +1561,21 @@ fn the_engine_template_has_blank_and_grid_and_a_stage_for_grid() {
         assert!(grid.files.contains_key(Path::new(path)), "{path}");
         assert!(!blank.files.contains_key(Path::new(path)), "{path}");
     }
-    // The rules crate's fence came with the grid stage, and the game's
-    // rules say so.
+    // The rules crate's fence came with the grid stage, and the rules
+    // crate's own AGENTS.md says so; Claude Code loads it through the
+    // folder's CLAUDE.md (ticket 3792).
     let rules = text_of(&grid, "crates/rules/src/lib.rs");
     assert!(
         rules.contains("deny(clippy::float_arithmetic)"),
         "the float ban"
     );
-    let agents = text_of(&grid, "AGENTS.md");
+    let agents = text_of(&grid, "crates/rules/AGENTS.md");
     for named in ["crates/rules/clippy.toml", "crates/rules/tests/layers.rs"] {
         assert!(agents.contains(named), "AGENTS.md doesn't name {named}");
     }
+    let claude = text_of(&grid, "crates/rules/CLAUDE.md");
+    assert!(claude.lines().any(|line| line == "@AGENTS.md"), "{claude}");
+    assert!(text_of(&grid, "AGENTS.md").contains("crates/rules/AGENTS.md"));
     let config = crate::project::Config::parse(&text_of(&grid, "shuyi.ron")).unwrap();
     assert_eq!(config.rules, ["moon-garden-rules"]);
     for plan in [&blank, &grid] {
@@ -1588,6 +1592,38 @@ fn the_engine_template_has_blank_and_grid_and_a_stage_for_grid() {
                 let left = text.replace("${{", "");
                 assert!(!left.contains("{{"), "{}", path.display());
             }
+        }
+    }
+}
+
+/// The most words a new game's `AGENTS.md` may hold, its private files'
+/// part left out: Claude Code loads it whole into every session, and a
+/// rule placed late in a long file gets skimmed (ticket 3792). What a task
+/// needs goes in its skill.
+const AGENTS_WORDS: usize = 1_200;
+
+#[test]
+fn a_new_games_agents_md_keeps_to_its_word_budget_and_its_approvals() {
+    for name in ["blank", "grid"] {
+        let agents = text_of(&built_in_plan(name), "AGENTS.md");
+        let words = agents.split_whitespace().count();
+        assert!(
+            words <= AGENTS_WORDS,
+            "{name}: AGENTS.md has {words} words, over its budget of {AGENTS_WORDS}: \
+             move what a task needs into the skill that holds it"
+        );
+        // The checks before a push, and what to do when the engine is
+        // wrong; every line that asks the developer first.
+        for held in [
+            "Before a push",
+            "cargo shuyi verify",
+            "engine-notes.md",
+            "Before pushing a tag",
+            "vX.Y.Z-debug",
+            "`agent` answer",
+            "shuyi repos`",
+        ] {
+            assert!(agents.contains(held), "{name}: AGENTS.md lacks {held:?}");
         }
     }
 }
