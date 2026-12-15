@@ -617,14 +617,20 @@ mod tests {
         let mut b = GlyphBuffer::new(2, 1, Cell::new(' ', text, panel));
         let plain = b.to_snapshot(&p);
         b.set_veil(Some(Veil::new(panel, 128)));
-        assert_eq!(b.to_snapshot(&p), format!("{plain}--- veil: panel 128 ---\n"));
+        assert_eq!(
+            b.to_snapshot(&p),
+            format!("{plain}--- veil: panel 128 ---\n")
+        );
         b.set_veil(Some(Veil::new(Rgb::new(1, 2, 3), 0)));
         b.set_transition_note(Some(TransitionNote::new("fade", 375)));
         let scene = alloc::rc::Rc::new(GlyphBuffer::new(1, 1, Cell::new('s', text, panel)));
         b.set_backdrop(scene, Rect::new(0, 0, 1, 1), (0.0, 0.0), 1);
         let snapshot = b.to_snapshot(&p);
         let lines = "--- veil: #010203 0 ---\n--- transition: fade 375/1000 ---\n--- backdrop:";
-        assert!(snapshot.starts_with(&format!("{plain}{lines}")), "{snapshot}");
+        assert!(
+            snapshot.starts_with(&format!("{plain}{lines}")),
+            "{snapshot}"
+        );
     }
 
     #[test]

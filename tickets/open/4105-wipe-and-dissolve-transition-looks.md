@@ -78,6 +78,10 @@ None.
   cells copied). A see-through cell copied from `from` shows `to`'s
   backdrop; the doc says so (where the backdrop changes with the screen,
   a `Fade` looks right).
+- **Either order with 1120** (world layers, parked): if 1120 is done,
+  `compose` takes the world-layer items over the cells it takes from a
+  frame with them, as it takes the other items, and a test shows it. If
+  not, nothing to do (1120's Scope says world layers take part).
 - **The toy's lobby** (`Lobby::update`, `crates/ui/src/toy.rs`) asks for
   a `Dissolve` of 400 ms when it opens Key bindings.
 - 2339's ADR is amended, not edited: it already says looks are composed

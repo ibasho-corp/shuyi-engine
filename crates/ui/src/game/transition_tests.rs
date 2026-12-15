@@ -62,7 +62,9 @@ fn game(motion: IdleMotion, look: TransitionLook) -> (Game<Toy>, Heard) {
     let heard = Heard::default();
     let first = First(look, Rc::clone(&heard));
     let hooks = GameHooks {
-        debug: Some(ScreenHook::new("tools", |_| Box::new(Second(Heard::default())))),
+        debug: Some(ScreenHook::new("tools", |_| {
+            Box::new(Second(Heard::default()))
+        })),
         ..GameHooks::default()
     };
     (Game::new(ctx, Box::new(first), hooks), heard)
@@ -132,7 +134,10 @@ fn a_look_asked_for_while_one_plays_replaces_it_from_the_same_frame() {
     assert_eq!(game.transition(), Some((white, 0)));
     // Composed from the frame before the first look: the first screen's.
     assert_eq!(corner(&game), 'a');
-    assert_eq!(game.buffer().veil().map(|v| v.color), Some(Rgb::new(255, 255, 255)));
+    assert_eq!(
+        game.buffer().veil().map(|v| v.color),
+        Some(Rgb::new(255, 255, 255))
+    );
     // A cut stops it.
     game.ctx_mut().transition_look(TransitionLook::Cut);
     game.redraw();
@@ -146,7 +151,10 @@ fn a_look_with_no_change_of_screen_plays_between_two_frames() {
     game.frame(&[], 0.25);
     assert_eq!(game.screens(), ["first"]);
     assert!(game.transition().is_some());
-    assert_eq!(game.buffer().transition_note().map(|n| n.look), Some("fade"));
+    assert_eq!(
+        game.buffer().transition_note().map(|n| n.look),
+        Some("fade")
+    );
 }
 
 /// A module that writes `m` in the top-left cell, over the screens.

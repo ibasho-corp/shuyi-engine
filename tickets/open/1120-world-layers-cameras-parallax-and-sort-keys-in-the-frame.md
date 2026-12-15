@@ -130,12 +130,13 @@ None. Our game's frames don't change.
   a stage's world layers under the stage; if not, nothing here (2507
   lists them).
 - Whole-frame effects (fades, game ADR-0060's brightness) include world
-  layers, in every viewport. So do 2339's transition looks (when
-  `compose` takes cells from one frame, it takes the world-layer items
-  over those cells with them), 2339's veil, drawn over them, and
-  2340's shake offset, which moves them with the rest of the frame in
-  every painter. **Either order with 2339 and 2340:** if one isn't
-  done, the PR adds a line to its Scope saying world layers take part.
+  layers, in every viewport. So do the transition looks (2339's `Fade`
+  shows one frame whole; when 4105's `compose` takes cells from one
+  frame, it takes the world-layer items over those cells with them),
+  2339's veil, drawn over them, and 2340's shake offset, which moves
+  them with the rest of the frame in every painter. **Either order with
+  4105 and 2340:** if one isn't done, the PR adds a line to its Scope
+  saying world layers take part.
 - **Either order with 2363:** if 2363 is done, add
   `Camera::listener(&self) -> shuyi_ui::audio::spatial::Listener` for
   the world camera: the centre of the view in whole world pixels and
@@ -226,7 +227,7 @@ None. Our game's frames don't change.
    repeated per viewport, each camera following a different sprite; and
    with a small inset viewport over the full-frame layers.
 5. The `shuyi-stage-field` skill's part (from 1134), and the
-   either-order parts for 2103, 2337, 2339, 2340, 2363 and 2406.
+   either-order parts for 2103, 2337, 4105, 2340, 2363 and 2406.
 
 ## Acceptance criteria
 

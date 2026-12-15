@@ -1134,7 +1134,10 @@ fn a_veil_dithers_alike_in_both_renderers() {
         }
     }
     let full = draw(&veiled(Some(Veil::new(c(Swatch::Black), 255))));
-    assert!(full.chunks(ROW_BYTES).all(|row| row[..50].iter().all(|&b| b == 0)));
+    assert!(
+        full.chunks(ROW_BYTES)
+            .all(|row| row[..50].iter().all(|&b| b == 0))
+    );
 }
 
 /// A frame whose veil changed is drawn again whole.

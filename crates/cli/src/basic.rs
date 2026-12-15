@@ -375,7 +375,10 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         // As on a platform: a screen transition look plays (ADR-0230).
         h.ctx_mut().idle_motion = IdleMotion::On;
         script.try_play(&mut h)?;
-        Ok(Shot::of_game(Self::picture(&h, scale.unwrap_or(1))?, h.game()))
+        Ok(Shot::of_game(
+            Self::picture(&h, scale.unwrap_or(1))?,
+            h.game(),
+        ))
     }
 
     fn lang(&self) -> Result<GameLang, String> {

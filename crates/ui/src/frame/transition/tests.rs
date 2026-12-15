@@ -16,7 +16,12 @@ fn frame(w: u16, h: u16, glyph: char) -> GlyphBuffer {
 }
 
 /// `to` composed from `from` at `permille`.
-fn composed(look: TransitionLook, from: &GlyphBuffer, to: &GlyphBuffer, permille: u16) -> GlyphBuffer {
+fn composed(
+    look: TransitionLook,
+    from: &GlyphBuffer,
+    to: &GlyphBuffer,
+    permille: u16,
+) -> GlyphBuffer {
     let mut out = to.clone();
     compose(look, from, &mut out, permille);
     out
@@ -42,7 +47,10 @@ fn progress_eases_in_and_out_and_ends_at_a_thousand() {
 #[test]
 fn a_look_has_a_name_a_length_and_a_colour() {
     let fade = TransitionLook::fade(400, THROUGH);
-    assert_eq!((fade.name(), fade.ms(), fade.is_cut()), ("fade", 400, false));
+    assert_eq!(
+        (fade.name(), fade.ms(), fade.is_cut()),
+        ("fade", 400, false)
+    );
     assert_eq!(fade.through(INK), TransitionLook::fade(400, INK));
     let cut = TransitionLook::default();
     assert_eq!((cut.name(), cut.ms(), cut.is_cut()), ("cut", 0, true));
@@ -69,7 +77,10 @@ fn a_fade_shows_the_old_frame_then_the_veil_then_the_new_frame() {
     let note = composed(look, &from, &to, 250).transition_note();
     assert_eq!(note, Some(TransitionNote::new("fade", 250)));
     // Past the end counts as the end.
-    assert_eq!(composed(look, &from, &to, 4000), composed(look, &from, &to, 1000));
+    assert_eq!(
+        composed(look, &from, &to, 4000),
+        composed(look, &from, &to, 1000)
+    );
 }
 
 #[test]
@@ -77,7 +88,10 @@ fn a_cut_and_frames_of_two_sizes_leave_the_new_frame_as_drawn() {
     let (from, to) = (frame(5, 3, 'a'), frame(5, 3, 'b'));
     assert_eq!(composed(TransitionLook::Cut, &from, &to, 250), to);
     let fade = TransitionLook::fade(400, THROUGH);
-    assert_eq!(composed(TransitionLook::fade(0, THROUGH), &from, &to, 250), to);
+    assert_eq!(
+        composed(TransitionLook::fade(0, THROUGH), &from, &to, 250),
+        to
+    );
     let other = GlyphBuffer::with_spec(ConsoleSpec::text(4, 3), Cell::new('c', INK, PAPER));
     assert_eq!(composed(fade, &other, &to, 250), to);
 }

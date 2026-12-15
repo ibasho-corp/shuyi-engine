@@ -93,7 +93,7 @@ None.
   &Story) -> VnScene`**, a pure function.
 - **Transitions as data** (cut, fade, dissolve, slide, a game's own,
   from `vn.ron`):
-  - `cut`, `fade` and `dissolve` are 2339's looks by name
+  - `cut`, `fade` and `dissolve` are 2339's and 4105's looks by name
     (`TransitionLook::name()`), the names a cinematic shot's `enter`
     uses too (2364): use those names, and define no others for them.
     2339's `compose` changes a whole frame, and its Out leaves a
