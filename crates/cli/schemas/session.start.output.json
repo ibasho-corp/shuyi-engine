@@ -244,6 +244,15 @@
             "type": "string"
           }
         },
+        "server_seconds": {
+          "description": "When another workspace's own server answered this `start` and the\ncall waited for that server to start: how long it took, from its\nlaunch to its first answer, its own build included, in whole\nseconds rounded up. `build_seconds` doesn't count it. A server\nalready built starts in a second or two; minutes mean its build\nran, cold, as in a fresh worktree. Left out otherwise.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
         "session": {
           "description": "How far the session record played, if it started from one.",
           "anyOf": [

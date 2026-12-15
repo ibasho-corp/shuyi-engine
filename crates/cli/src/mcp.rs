@@ -281,6 +281,14 @@ pub struct StartOutput {
     /// not only what changed since (seconds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cold_build: Option<bool>,
+    /// When another workspace's own server answered this `start` and the
+    /// call waited for that server to start: how long it took, from its
+    /// launch to its first answer, its own build included, in whole
+    /// seconds rounded up. `build_seconds` doesn't count it. A server
+    /// already built starts in a second or two; minutes mean its build
+    /// ran, cold, as in a fresh worktree. Left out otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_seconds: Option<u32>,
 }
 
 /// What `step` plays.
@@ -1230,14 +1238,12 @@ const STEP: &str = "Play on in the session: a script of keys, pad buttons and wa
      and `new_problems`, the log's new warnings and errors.";
 
 /// What `start`'s tool does.
-const START: &str = "Build the game's tool program and start its game headless in the session, as \
-     its start options say (the answer lists them); a game already running is stopped. \
-     `project`: the game's folder. Call it again after changing the game's code. A fresh \
-     worktree's first build takes minutes, later ones seconds. With `link` \
-     (`address` and `token`, from a debug build's log line `shuyi link: listening on ..., token \
-     ...`), attach the session to that build running in its window instead: the session tools \
-     play a player's input on it and read its frame, picture and log (no scene, events or \
-     sounds), `reset` is refused, and `stop` leaves it running.";
+const START: &str = "Build the game's tool program and start it headless, with its start options \
+     (the answer lists them); a running game stops. `project`: the game's folder. Call again \
+     after a code change. A fresh worktree's first build takes minutes; later, seconds. With \
+     `link` (`address`, `token` from a debug build's `shuyi link:` line), attach to that live \
+     build instead: session tools play input, read its frame, picture and log (no scene, events, \
+     sounds), `reset` is refused and `stop` leaves it running.";
 
 /// What `export`'s tool does.
 const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `macos`, `web`), then \

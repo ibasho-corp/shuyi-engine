@@ -14,7 +14,8 @@
 //! - `llms-full.txt`: every twin in one file, under [`FULL_BUDGET_BYTES`],
 //!   warning within [`FULL_MARGIN_BYTES`] of it; a section with
 //!   `extra.lookup` (the problem codes) is its own page and a list of its
-//!   pages' links;
+//!   pages' links; a table's rows whose `New to` cell names only the
+//!   newcomers it leaves out go too (the glossary's, ticket 2886);
 //! - the contract's schemas at `/contract/schemas/v<N>/`, with an index.
 //!
 //! The URL rule is Zola's for names already in slug form, and only that: a
@@ -33,6 +34,7 @@ use pulldown_cmark::{Event, LinkType, Options as Extensions, Parser, Tag, TagEnd
 
 use crate::{api_text, book, tries};
 
+mod new_to;
 #[cfg(test)]
 mod tests;
 
@@ -834,7 +836,8 @@ struct Site<'a> {
 }
 
 /// The twin of `page` without the passages marked for the newcomers
-/// `leave_out`, and every error making it. A page marked whole has its
+/// `leave_out`, nor its tables' rows marked for them in a `New to` column
+/// ([`new_to`]), and every error making it. A page marked whole has its
 /// label under its `Source:` line, and each passage left in is a
 /// blockquote under its label and topic (ADR-0090 §5).
 fn twin(page: &Page, site: &Site, snippets: &Path, leave_out: &[&str]) -> (String, Vec<String>) {
@@ -854,6 +857,12 @@ fn twin(page: &Page, site: &Site, snippets: &Path, leave_out: &[&str]) -> (Strin
         } else {
             let (text, part_errors) = expand_at(&shown, part.text, part.line, snippets, site.base);
             errors.extend(part_errors);
+            // A table's rows marked in its `New to` column, as a passage is
+            // (ticket 2886), before a marked passage is quoted; the errors
+            // come from the twin, whose `leave_out` is empty and which keeps
+            // every row.
+            let (text, row_errors) = new_to::without_rows_for(&shown, &text, leave_out);
+            errors.extend(row_errors);
             text
         };
         let text = match &part.mark {
