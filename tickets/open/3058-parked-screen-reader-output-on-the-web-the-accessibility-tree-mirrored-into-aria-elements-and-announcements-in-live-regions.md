@@ -31,7 +31,7 @@ canvas, and announcements put into ARIA live regions. The canvas's
 pixels tell a screen reader nothing.
 
 Today the web build runs on macroquad's loader, with no `wasm-bindgen`
-(game ADR-0034, `AGENTS.md` *Environment*). Rust reaches the page only
+(game ADR-0034, `crates/cli/web/README.md`). Rust reaches the page only
 through a miniquad JS plugin of our own, as `crates/cli/web/gamepad.js`
 does for controllers (its Rust side is `crates/app/src/pads/web.rs`).
 3034's research (done) plans the move of the web build to

@@ -867,18 +867,22 @@ pub(crate) fn system_git(root: &Path) -> impl Fn(&[&str]) -> Result<String, Stri
 }
 
 /// The files the PR adds to `tickets/done/` (a ticket moved there is one),
-/// read against `base`, else where `HEAD` left `origin/main`, else `main`.
-/// With none of them (a shallow clone), no ticket is new.
+/// read against `base`, else where the working tree left `origin/main`,
+/// else `main`, past a pending merge (ticket 3940). With none of them (a
+/// shallow clone), no ticket is new. A `MERGE_HEAD` that can't be read is
+/// an error, not a clone with no base.
 fn added_tickets(
+    root: &Path,
     base: Option<&str>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<Vec<String>, String> {
     let base = match base {
         Some(base) => base.to_string(),
-        None => match git(&["merge-base", "HEAD", "origin/main"])
-            .or_else(|_| git(&["merge-base", "HEAD", "main"]))
+        None if let Some(e) = crate::pr_base::unreadable_merge_head(root, git) => return Err(e),
+        None => match crate::pr_base::pr_base_via(root, "origin/main", git)
+            .or_else(|_| crate::pr_base::pr_base_via(root, "main", git))
         {
-            Ok(base) => base.trim().to_string(),
+            Ok(base) => base,
             Err(_) => return Ok(Vec::new()),
         },
     };
@@ -950,7 +954,7 @@ pub fn run(
         .map_err(|e| vec![format!("tickets/done: {e}")])?;
     let log = git(LOG_ARGS).map_err(|e| vec![e])?;
     let releases = build(&tickets, &log)?;
-    let added = added_tickets(options.base.as_deref(), git).map_err(|e| vec![e])?;
+    let added = added_tickets(root, options.base.as_deref(), git).map_err(|e| vec![e])?;
     if tickets.iter().any(|(file, _)| added.contains(file)) {
         let manifest = fs::read_to_string(root.join("Cargo.toml"))
             .map_err(|e| vec![format!("Cargo.toml: {e}")])?;
@@ -1370,6 +1374,31 @@ mod tests {
         fs::remove_dir_all(&root).unwrap();
     }
 
+    /// A pending merge whose `MERGE_HEAD` can't be read fails the run, not
+    /// taken for a clone with no base, where nothing is new (ticket 3940).
+    #[test]
+    fn added_tickets_fails_on_a_merge_head_it_cant_read() {
+        let root =
+            std::env::temp_dir().join(format!("xtask-changelog-merge-{}", std::process::id()));
+        // A directory where the file goes: it exists, and can't be read.
+        fs::create_dir_all(root.join("MERGE_HEAD")).unwrap();
+        let git = |args: &[&str]| match args[0] {
+            "rev-parse" => Ok("MERGE_HEAD\n".to_string()),
+            "merge-base" => Ok("abc\n".to_string()),
+            _ => Ok(String::new()),
+        };
+        let error = added_tickets(&root, None, &git).unwrap_err();
+        assert!(error.contains("can't be read"), "{error}");
+        // With no merge pending and no base, nothing is new.
+        fs::remove_dir_all(root.join("MERGE_HEAD")).unwrap();
+        let no_base = |args: &[&str]| match args[0] {
+            "rev-parse" => Ok("MERGE_HEAD\n".to_string()),
+            _ => Err("no merge base".to_string()),
+        };
+        assert_eq!(added_tickets(&root, None, &no_base), Ok(Vec::new()));
+        fs::remove_dir_all(&root).unwrap();
+    }
+
     #[test]
     fn strips_a_posts_front_matter() {
         assert_eq!(
@@ -1426,6 +1455,8 @@ mod tests {
                 assert!(args.contains(&"--first-parent"));
                 Ok("2026-10-20\t\t[2801] The website (#25)\n".to_string())
             }
+            // No merge is pending: `MERGE_HEAD`'s path holds no file.
+            "rev-parse" => Ok("no-merge-head\n".to_string()),
             "merge-base" => Ok("abc\n".to_string()),
             _ => {
                 assert_eq!(

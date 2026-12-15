@@ -30,6 +30,7 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-11-28.32`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): No telemetry of any kind, not even opt-in.
 - [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
 - [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it.
+- [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
 
 ## game
 
@@ -109,6 +110,7 @@ What is parked, and what is unparked.
 - [`D-2026-11-28.29`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Still parked
 - [`D-2026-11-28.37`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): The north star, tier 3, is Shuyi Studio
 - [`D-2026-12-08.2`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): The mod is the starting point; a native app is the aim, if billing allows.
+- [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
 
 ## features
 
@@ -160,11 +162,15 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-11-24.16`](decisions.md#2026-11-24-an-optional-dependency-that-makes-games-bigger-is-a-toggle): The ticket that adds such a dependency says how much bigger a game gets, measured on a stripped release build, and what turning it off costs the game.
 - [`D-2026-11-28.43`](decisions.md#2026-11-28-games-show-a-made-with-shuyi-engine-card-unless-they-turn-it-off): Every game shows the card unless it turns it off.
 - [`D-2026-12-01.2`](decisions.md#2026-12-01-what-10-is-for): Draw order is in 1.0
-- [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait
+- [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait (narrowed by [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished))
 - [`D-2026-12-01.4`](decisions.md#2026-12-01-what-10-is-for): One number type is in 1.0
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
 - [`D-2026-12-01.7`](decisions.md#2026-12-01-what-10-is-for): Tier 2, after 1.0, unchanged
 - [`D-2026-12-02.12`](decisions.md#2026-12-02-better-images-with-machine-learning-failed-no-separate-repository): No separate "better images" repository, and no plugin.
+- [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
+- [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
+- [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
+- [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
 
 ## examples
 
@@ -194,6 +200,8 @@ The examples and demos.
 - [`D-2026-11-28.23`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): A check by address is not airtight.
 - [`D-2026-11-28.24`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): The legal flag stays as it is, for the US.
 - [`D-2026-11-28.25`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): Trails is unchanged.
+- [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
+- [`D-2026-12-14.8`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Overnight runs use Claude Code only for now
 
 ## targets
 
@@ -368,6 +376,7 @@ The book, the tutorial and the website.
 - [`D-2026-11-17.5`](decisions.md#2026-11-17-the-books-codespace-hosts-the-book): It stays within the one free prebuild (the decision above): if the book's site and tools would push it past his included storage, he is asked again.
 - [`D-2026-11-25.8`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): Only tickets and the research reports link that repository.
 - [`D-2026-11-30.3`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The website moves to `shuyi.dev`
+- [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
 
 ## benchmarks
 
@@ -385,6 +394,10 @@ Comparisons with other engines.
 - [`D-2026-11-25.20`](decisions.md#2026-11-25-the-benchmark-is-a-blind-race-against-other-engines): A brief names no existing game
 - [`D-2026-11-28.26`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): A comparison never assumes Shuyi is ahead.
 - [`D-2026-11-28.34`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): 3432 publishes every row, losses included; a lost category is what the next releases focus on.
+- [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
+- [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
+- [`D-2026-12-14.13`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Codex follows, off the critical path
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
 
 ## names
 
@@ -458,6 +471,8 @@ The licenses, and what is never copied.
 - [`D-2026-12-02.11`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Inspiration from others' skills, in our own words
 - [`D-2026-12-03.3`](decisions.md#2026-12-03-which-of-others-agent-habits-the-studios-loop-takes): The studio's words avoid the sources' own.
 - [`D-2026-12-03.15`](decisions.md#2026-12-03-the-orchestrator-and-the-studios-mod-leave-the-engine-as-shuyi-crew-and-shuyi-studio): Ownership and license are the engine's.
+- [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
+- [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
 
 ## releases
 
@@ -502,7 +517,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-11-28.50`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): `shuyi-net` may publish in 0.1
 - [`D-2026-12-01.1`](decisions.md#2026-12-01-what-10-is-for): 1.0 ships soon, and breaks are fine after it.
 - [`D-2026-12-01.2`](decisions.md#2026-12-01-what-10-is-for): Draw order is in 1.0
-- [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait
+- [`D-2026-12-01.3`](decisions.md#2026-12-01-what-10-is-for): Cameras, scrolling and zoom wait (narrowed by [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished))
 - [`D-2026-12-01.4`](decisions.md#2026-12-01-what-10-is-for): One number type is in 1.0
 - [`D-2026-12-01.5`](decisions.md#2026-12-01-what-10-is-for): Animation clips and animated tiles are in 1.0
 - [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
@@ -511,6 +526,8 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
 - [`D-2026-12-14.4`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3916 and 3934–3938 stay in the release
+- [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): The release goes on in parallel
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
 
 ## security
 
@@ -590,6 +607,7 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-13.3`](decisions.md#2026-12-13-the-tickets-model-pairs-move-to-the-current-models): Open and parked tickets' `model` lines are rewritten
 - [`D-2026-12-14.2`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3559 is answered by the decision of 2026-11-28
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
+- [`D-2026-12-14.8`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Overnight runs use Claude Code only for now
 
 ## crew
 
@@ -662,3 +680,5 @@ What costs money, and who pays.
 - [`D-2026-11-28.31`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Shuyi runs no service and pays for nothing on a user's behalf
 - [`D-2026-11-28.41`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): No token budget questions
 - [`D-2026-12-08.1`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.
+- [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule

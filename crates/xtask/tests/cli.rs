@@ -653,3 +653,111 @@ fn a_parsers_refusal_names_the_command_and_its_arguments() {
         assert!(err.len() < 3 * 1024, "{args:?}: {} bytes", err.len());
     }
 }
+
+#[test]
+fn eval_run_outside_ci_exits_2_and_starts_nothing() {
+    let out = std::env::temp_dir().join(format!("xtask-cli-eval-run-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&out);
+    let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .args([
+            "eval-run",
+            "--task",
+            "tic-tac-toe",
+            "--agent",
+            "claude-code",
+            "--runs",
+            "1",
+            "--out",
+        ])
+        .arg(&out)
+        .env_remove("GITHUB_ACTIONS")
+        .current_dir(std::env::temp_dir())
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(2), "{err}");
+    assert!(
+        err.contains("agent runs spend money and run in CI only"),
+        "{err}"
+    );
+    assert!(!out.exists(), "it made {}", out.display());
+}
+
+/// The repository's root.
+fn repo() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+
+/// The "Agent eval" workflow (ticket 2525), as YAML.
+fn agent_eval() -> serde_norway::Value {
+    let path = repo().join(".github/workflows/agent-eval.yml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    serde_norway::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+#[test]
+fn the_agent_eval_runs_only_by_hand() {
+    // Nick's decision of 2026-12-14 (`D-2026-12-14.14`): by hand and before
+    // each release, never on a schedule, as the runs use his subscription.
+    let workflow = agent_eval();
+    let on = workflow["on"].as_mapping().unwrap();
+    let triggers: Vec<&str> = on.keys().filter_map(|k| k.as_str()).collect();
+    assert_eq!(triggers, ["workflow_dispatch"]);
+    let permissions = workflow["permissions"].as_mapping().unwrap();
+    assert!(permissions.is_empty(), "permissions: {{}} at the top");
+}
+
+#[test]
+fn only_the_agents_step_gets_the_token_and_only_record_writes() {
+    let workflow = agent_eval();
+    let jobs = workflow["jobs"].as_mapping().unwrap();
+    let mut token_steps = Vec::new();
+    for (name, job) in jobs {
+        let name = name.as_str().unwrap();
+        let environment = job.get("environment").and_then(|e| e.as_str());
+        assert_eq!(
+            environment == Some("agent-eval"),
+            name == "run",
+            "{name}'s environment"
+        );
+        let writes = job["permissions"]
+            .as_mapping()
+            .is_some_and(|p| p.values().any(|v| v.as_str() == Some("write")));
+        assert_eq!(writes, name == "record", "{name}'s permissions");
+        assert!(
+            job.get("env")
+                .is_none_or(|e| !serde_norway::to_string(e).unwrap().contains("secrets."))
+        );
+        for step in job["steps"].as_sequence().unwrap() {
+            let text = serde_norway::to_string(step).unwrap();
+            if text.contains("secrets.") {
+                assert!(
+                    text.contains("secrets.CLAUDE_CODE_OAUTH_TOKEN"),
+                    "{name}: {text}"
+                );
+                token_steps.push((
+                    name.to_owned(),
+                    step["run"].as_str().unwrap_or("").to_owned(),
+                ));
+            }
+            if step
+                .get("uses")
+                .and_then(|u| u.as_str())
+                .is_some_and(|u| u.starts_with("actions/upload-artifact@"))
+            {
+                let path = step["with"]["path"].as_str().unwrap();
+                assert!(
+                    path.lines()
+                        .all(|l| l.trim().starts_with("${{ env.UPLOAD }}/")),
+                    "{path}"
+                );
+            }
+        }
+    }
+    assert_eq!(token_steps.len(), 1, "{token_steps:?}");
+    assert_eq!(token_steps[0].0, "run");
+    assert!(
+        token_steps[0].1.contains("xtask eval-run"),
+        "{token_steps:?}"
+    );
+}

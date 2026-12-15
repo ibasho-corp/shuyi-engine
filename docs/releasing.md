@@ -82,12 +82,22 @@ its tests pinned to it, and this repository's own CI passed on it.
    skill. A miss it judges a *break* is an MVP ticket in the release's
    `blocked_by`, and **the release waits until every break it filed is
    done**; a *friction* miss doesn't hold it.
+4. **The agent eval runs at the release commit** before the MVP and
+   before each minor or major release (Nick, 2026-12-14: "manual and as
+   a release gate"; not a patch). With `main` at the release commit:
+   Actions, "Agent eval", Run workflow, `runs` 3, no task (every ready
+   task), or `gh workflow run agent-eval.yml --ref main -f runs=3`. It
+   uses Nick's Claude subscription ([`evals/README.md`](../evals/README.md),
+   *The agent runs*). Its records land on the `eval-results` branch. A
+   failed check is read as the smoke test's misses are: one the engine
+   causes becomes a ticket, and a break holds the release as step 3's
+   do.
 
 Until 2005 writes the release workflow, these steps are run by hand:
 nothing enforces them. 2005's `release.yml` then runs step 2's command
-as its first step, before `cargo publish`, and stops on a failure. Step
-3 stays a session's work, not the workflow's: a release ticket's
-`blocked_by` holds its breaks.
+as its first step, before `cargo publish`, and stops on a failure.
+Steps 3 and 4 stay a session's work, not the workflow's: a release
+ticket's `blocked_by` holds their breaks.
 
 ## A publish that stopped part way
 

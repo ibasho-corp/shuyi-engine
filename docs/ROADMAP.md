@@ -295,6 +295,93 @@ These tickets, in order:
 
 ## Phase 3: after the MVP
 
+### The sprint of 2026-12-15
+
+Nick, 2026-12-14 ([`decisions.md`](decisions.md), *a one-week sprint
+toward agent-made games that look finished*): a Reddit post showed
+OpenAI's Codex, left alone for 12 hours, making a third-person 3D
+shooter by scripting Unreal Engine and Blender. It had a title with
+Continue and settings, a HUD, several levels, a boss and voices. Ten
+agents compared that bar with Shuyi. Shuyi's agent loop (`start`,
+`step`, `scene`, `frame_png`, `verify`, `playtest`, replays) is ahead of
+Unreal's. Its games are far behind: an unattended agent can make a grid
+game or snake with shapes for art, nothing with a camera, combat, a
+HUD, a menu shell, music or voices. Most of the Reddit game's polish
+came from the engine and the outside tools, not the agent, so the
+sprint puts that polish in the engine.
+
+**What is true by Monday 2026-12-21.** Given a one-line brief, an
+agent with no one to ask makes a complete 2D action game with Shuyi:
+- free movement, a camera, collision, hits, shots, waves and a boss;
+- a HUD, a title with Continue and settings, credits, a look and juice;
+- tunes and voices.
+
+It checks its work against a done bar (`verify --complete`) and a
+contact sheet of every screen (`shuyi tour`). The sprint ends by
+measuring this. The same brief runs on Tuesday's `main` (the baseline)
+and overnight on Sunday's, and both are graded. Results stay private
+unless Nick says a run is good enough to show. Beside it, a 3D slice
+reaches the window, drawn in software.
+
+**Nick's choices:**
+- the release goes on in parallel, with 2005 unchanged;
+- a 3D slice is in;
+- runs use Claude Code only, and stay private unless good;
+- voices come from Qwen3-TTS;
+- there are no image or music models, so 2922 is parked;
+- Blender is the outside modelling tool;
+- sprites are made by deterministic methods.
+
+**The lanes:**
+
+| Lane | Goal | Tickets, in order |
+| ---- | ---- | ----------------- |
+| A. Real time | Pure, fixed-point kits, each proven by a replay | 1119, 2184, 1122, 2185, 2186, 2143, 2187; then 2123, 2104, 2124 if there is time |
+| B. Frame and look | Sprites turn, a camera follows, the screen feels | 2335, 2336, 2337, 2339, 2340, then 1120; 2103, 2361, 4104, 3237 |
+| C. Game kit | `shuyi new` starts a styled, complete game | 2338, 4102, 3277, 4103, 3201, 3276, 3611, 2787, 3610, 3807 and 1124 for levels |
+| D. Assets, by deterministic methods | Art, meshes, music and voices with no image or music model | 2299, 2300, 4007, 4008, 3802, 2384, 3827, 4006, 2363 |
+| E. The agent's loop and the proof | The agent knows when it is done and can see its game; the gap is measured | 4005 (baseline, day one), 3745, 3761, 2556, 3479, 3481, 3485, 4002, 4003, 4004, 3992, then 2885 and 2863 if Nick signs off |
+| F. 3D slice | A 3D view of Blender-made meshes in the window | 2184, 3101, 3102, 3103, 4101 |
+| G. The release | 2005's ready blockers, unchanged | the *Left before the first release* table above |
+
+**The critical path** runs 1119 → 1122 → 2185 → 2186 → 2187, and
+2335 → 1120 → 3610. Each link is a high-effort ticket, so each must
+merge within a day. 3610 waits on neither 1120 nor 1121: both are
+either-order clauses. Without 1120 its stage is one screen-sized room
+with a cut to the next, so if 1120 is not merged by Thursday night the
+brief's levels are rooms like that, and the camera follows later.
+
+**The days:**
+
+| Day | Starts | Done by evening |
+| --- | ------ | --------------- |
+| Tue 15 | 1119, 2184, 2335, 2337, 2339, 2338, 2787, 2299, 3802, 2384, 2143, 3745, 3761, 2556, 3479, 3101, 4005's baseline run | 1119, 2184, 2337, 2339 |
+| Wed 16 | 1122, 2336, 2340, 1120, 2103, 4102, 4103, 3276, 3277, 2300, 3807, 4002, 4006, 4007, 3102 | 2335, 2338, 2787, 2299, 3802, 2143; baseline graded, misses filed |
+| Thu 17 | 2185, 1121, 2123, 3237, 3201, 3611, 3827, 1124, 3481, 4003, 4008, 3103 | 1120, 1122, 4102, 4103, 2103 |
+| Fri 18 | 2186, 3610, 2361, 4104, 2363, 3485, 3992 (the local runner), 4101 | 2185, 3611 |
+| Sat 19 | 2187 (stacked on 2186's branch), 4004, fixes; features freeze at 16:00, then a 2-hour dry run of the brief; overnight run 1 | 2186, 3610, 2187, 4004 |
+| Sun 20 | Grade run 1, file its misses, fix the engine (never the agent's game); overnight run 2 | the fixes |
+| Mon 21 | Grade run 2; a retro (the `retro` skill); next sprint's tickets | the scores against the baseline |
+
+**Not in the sprint:**
+- 3D on the GPU: 3104, which waits on 3017 (parked), and the rest of
+  3105–3123;
+- the wgpu renderer (3325) and the GPU-only parts of 2326 and 2327;
+- image and music models (Nick's decision);
+- the ARPG chain past 2756's core (2757–2762), the platformer (1127),
+  navmesh (2106), camera feel (2362), and the A/B and blind benchmark
+  (2562, 3432).
+
+**Risks:**
+- 2335, 2336, 2337, 1120, 4102 and 2103 all touch the painters
+  (`crates/app/src/render.rs`, `crates/cli/src/frame_png.rs`, the
+  raster). Merge them in the lane's order, and run `cargo xtask tickets
+  conflicts` before each starts.
+- 1120 breaks the frame's API: write a `Breaking:` line, and the game's
+  pin bump follows.
+- A low overnight score is the measurement, not a failure. Engine fixes
+  go in between runs; the agent's game is never edited by hand.
+
 ### Parity with the other engines, and the tiers (Nick, 2026-11-28)
 
 A comparison with the agentic game engines (Arcane, Wanaka, Vitric,
@@ -600,7 +687,8 @@ tickets above and the amendments to open tickets its PR lists:
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
-| 3364 | The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket |
+| 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
+| 3376 | The in-house sound on Windows costs at most twice quad-snd's CPU |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
 | 3371 (done) | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
 | 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
@@ -964,7 +1052,7 @@ is done.
 | 2524 (done) | An agent eval of the end goal: tasks as data, a grader through the contract, reference solutions in CI |
 | 3421 (done) | The eval's references graded on fresh games: `cargo xtask eval-reference` and an `eval` job in CI |
 | 3422 (done) | The eval's tic-tac-toe reference, graded in CI |
-| 2525 | Scheduled agent runs of the eval, within a budget Nick sets |
+| 2525 (done) | Scheduled agent runs of the eval, within a budget Nick sets |
 | 2527 | `shuyi soak`: random legal commands, save and reload at every step, and a failure shrunk to a short record |
 | 2528 | `shuyi web --serve`: served on localhost or the LAN, rebuilt and reloaded on change |
 

@@ -5,7 +5,12 @@ in the game's repository (its `engine/` folder), with no change in
 behavior: the game's tickets 1102–1118 and 1154 (game ADR-0063). Ticket
 1131 moved the folder here on 2026-10-19 with its history: `git log` on a
 file shows the commits that carved it, and their messages name the game's
-pull requests (`ibasho-corp/visions-of-shuyi#NNN`).
+pull requests (`ibasho-corp/visions-of-shuyi#NNN`). The study behind
+the carve is in the game's repository: `docs/engine/feasibility.md` (the
+report to Nick) and `docs/engine/boundary.md` (every module of the game,
+engine or game). The game's `cargo xtask engine` checks this repository
+out inside the game at its pin, so one working copy edits both while a
+change is made.
 
 Ticket numbers below are the game's (`github.com/ibasho-corp/visions-of-shuyi/tree/main/tickets`),
 and so are the ADRs named "game ADR-NNNN".
