@@ -502,7 +502,23 @@ cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] |
     names no ticket, the titles its PR may take, and never fails (the
     pre-push hook's note). --hook answers a Claude Code PreToolUse hook
     (its JSON on stdin): it refuses a gh pr create or gh pr edit whose
-    --title it can read and CI would fail, and is silent otherwise.
+    --title it can read and CI would fail, or whose --body or --body-file
+    `cargo xtask pr-body` fails, and is silent otherwise.
+
+== pr-body | you
+cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]
+    CI's tickets job runs this, and pr-body.yml on an edit of the body.
+    Check a PR's body (<file>, or stdin) against <head> (by default HEAD)
+    and <rev> (by default origin/main): a contract version it names is the
+    head's `contract::VERSION`; an ADR or ticket it names as the PR's own
+    is one the diff adds or changes; it never says "all gates" but in the
+    ticket's criterion over a complete `gates` block, which lists every
+    gate the command runs; "no break" holds against the completed
+    ticket's `Breaking:` lines, and its own `Breaking:` lines are the
+    notes'; no bare `@word` outside code (AGENTS.md rule 11). Exit 1
+    naming each line. CI skips a Dependabot PR's body, by its author.
+    `pr-title --hook` runs it on a gh pr create or edit's --body or
+    --body-file.
 
 == docs-rules | you
 cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]
