@@ -204,4 +204,7 @@ Game: game#0813 adopts the wipe once the pin moves past this PR.
 Coordinated: no overlap reported by the 8 sessions told (4007, 3990,
 3799, 3376, 3975, 4006, 3942, 3980).
 
+Coordinated: 2338 (both touch `crates/ui/src/toy.rs`: this
+PR only the lobby's Key bindings arm; whichever lands second merges `main` and re-blesses the lobby's fade and dissolve pictures if its panel frames change them)
+
 Follow-ups: none
