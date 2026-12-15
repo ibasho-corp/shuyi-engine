@@ -24,6 +24,11 @@
 //!    `success()`, false once any job before it in the `needs` chain was
 //!    skipped, so the job is skipped silently. An explicit `success()` is
 //!    the same condition, and fails too.
+//! 5. in a workflow whose `reuse` job takes code jobs' results from an
+//!    earlier run of a pull request (ticket 3991, ADR-0226), a
+//!    `concurrency.group` that doesn't name `github.run_id`, and a `reuse`
+//!    job whose `JOBS` isn't exactly the jobs its result job needs that skip
+//!    on a reuse (`workflows/reuse.rs`).
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
@@ -35,6 +40,8 @@ use serde_norway::{Mapping, Value};
 
 use crate::links::display_path;
 use crate::pins::{all_files, is_workflow};
+
+mod reuse;
 
 /// The condition under which a run saves a cache: a run on the
 /// repository's default branch (not `main`: a game's may be named
@@ -84,6 +91,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
         return errors;
     };
     errors.extend(check_needs(display, jobs));
+    errors.extend(reuse::check(display, &yaml, jobs));
     for (job_id, job) in jobs {
         let job_id = text_of(job_id).unwrap_or_default();
         let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {

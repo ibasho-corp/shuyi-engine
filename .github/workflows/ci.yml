@@ -12,8 +12,12 @@ on:
 permissions:
   contents: read
 
+# A push to a branch cancels the branch's older run. A pull request's run is
+# a group of its own: `changes` cancels the older runs it supersedes, and
+# leaves the one it reuses (ticket 3991, ADR-0226; `cargo xtask
+# check-workflows` keeps it so).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -21,8 +25,14 @@ env:
   RUSTFLAGS: -D warnings
 
 jobs:
+  # `actions: read` lists the pull request's earlier runs, and `write`
+  # cancels those this one supersedes, in a job of its own with no checkout
+  # (changes.yml's `supersede`).
   changes:
     name: changes
+    permissions:
+      contents: read
+      actions: write
     uses: ./.github/workflows/changes.yml
 
   # The short checks that build nothing, in one job (ticket 3593,
@@ -1296,9 +1306,12 @@ jobs:
   # template's games stand in (crates/cli/tests/fixtures/templates/
   # perspectives: `a,b`, `a,b,c` and `c,a`, with a declared move and doors).
   # shuyi-cli's `perspectives` test makes them in target/tmp/perspectives/.
-  # It runs on every PR, whatever it changes.
+  # It runs on every PR, whatever it changes, but one that reuses an earlier
+  # run's code jobs (ticket 3991).
   perspectives:
     name: perspectives
+    needs: changes
+    if: needs.changes.outputs.reuse == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -1338,9 +1351,12 @@ jobs:
 
   # Hello, Grid's bots through the reusable playtest workflow (ticket 2021):
   # the test of playtest.yml itself. It plays when the bots, the tools or
-  # the example change; its report is in the job's summary.
+  # the example change, and not on a run that reuses an earlier run's code
+  # jobs (ticket 3991); its report is in the job's summary.
   playtest:
     name: playtest
+    needs: changes
+    if: needs.changes.outputs.reuse == ''
     uses: ./.github/workflows/playtest.yml
     with:
       working-directory: examples/hello-grid
@@ -2083,6 +2099,12 @@ jobs:
       # sound PR or a push (#803 named it in a doc and turned main red).
       - name: Check the sound replacement's footprint
         run: cargo xtask sound-parity give-up
+      # A limit of the sound gates' budget loosens only with a higher
+      # `version` and a `raises` entry naming two sightings and a ticket
+      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
+      # push's parent.
+      - name: Check the sound budget's raises
+        run: cargo xtask sound-parity budget --base HEAD^1
       # Nothing the engine ships names or needs its siblings (tickets 3756
       # and 3771, ADR-0214): no shipped crate, template or pack skill step.
       # The engine's own hooks, workflows and gates may run Shuyi Crew, and
@@ -2321,13 +2343,49 @@ jobs:
       - name: Plan what can run now
         run: '"$CREW" plan --agents 4'
 
+  # The code jobs' results from the earlier run this one reuses (ticket 3991,
+  # ADR-0226): a pull request's push that changes only docs since that run
+  # skips every code job, and this waits for that run to finish, then fails
+  # on any job of JOBS that failed there, was cancelled or timed out. JOBS
+  # is every job `ci-result` needs that skips on a reuse; `tickets`, `site`,
+  # `crew`, `api` and `api-label` read docs (`api` the ticket's `Breaking:`
+  # lines) and run again (`cargo xtask check-workflows` holds the list to
+  # the jobs' `if:`). It holds one runner while that run goes,
+  # in place of the dozens the run's jobs would take again.
+  reuse:
+    name: reuse
+    needs: changes
+    if: needs.changes.outputs.reuse != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci-reuse.sh
+          sparse-checkout-cone-mode: false
+      - name: Wait for the reused run and take its code jobs' results
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REUSE: ${{ needs.changes.outputs.reuse }}
+          JOBS: >-
+            lint clippy test checks wasm export export-web export-linux render
+            web-render sound-parity sound-give-up templates perspectives tutorial
+            tutorial-tries exercises playtest mcp-client skills eval compile-times
+            no-std determinism trails-server bench modules coverage
+        run: bash scripts/ci-reuse.sh wait
+
   # Single required check for this workflow. Matrix jobs skipped by `if:`
   # report one check with an unexpanded name, never the per-leg names, so
   # branch protection requires this job instead (game ADR-0014).
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, lint, clippy, test, checks, wasm, export, export-web, export-linux, render, web-render, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew]
+    needs: [changes, lint, clippy, test, checks, wasm, export, export-web, export-linux, render, web-render, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:
