@@ -281,7 +281,8 @@ title.
 
 **A request from Shuyi Crew** keeps Context items 2, 4 and 5, its
 item 1 the `crew#NNNN` ticket. It has no friction numbers, game pin or
-`Game:` line: Shuyi Crew follows by a pin move (`docs/crew-pins.md`).
+`Game:` line: Shuyi Crew follows by a pin move, made in the engine's PR
+when it breaks a command Shuyi Crew reads (`docs/crew-pins.md`).
 
 ## A ticket-only PR
 
