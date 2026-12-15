@@ -136,6 +136,17 @@ cargo xtask check-docs
     (`adrs --untouched`), and the roadmap's list and marks too
     (`roadmap --untouched`).
 
+== check-context | you
+cargo xtask check-context [--write]
+    CI's tickets job runs this, and the full `gates`.
+    Check the text an agent reads whole before code against its byte
+    budget, tools/context-budget.ron: each file's cap, the total, and a new
+    `grid` game's AGENTS.md files and largest skill (CRLF read as LF). A
+    cap more than 5 % above its file fails where this branch changed the
+    file or the cap, and warns elsewhere. Also checks that the run-gates
+    skill's table of gates is what crates/xtask/src/gates.rs writes;
+    --write writes it first. Prints every row's bytes and cap. ADR-0220.
+
 == adrs | ci
 cargo xtask adrs [--write | --check | --untouched <base-ref>]
     The adr-index bot runs this with --write, on main; check-docs runs its --untouched.
