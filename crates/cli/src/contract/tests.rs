@@ -179,6 +179,35 @@ fn a_validators_problem_carries_its_code_and_help() {
     assert_eq!(json["help"], codes::help_of("SH2008").unwrap());
 }
 
+/// The `const` of every `op` property of `schema`, at any depth (a JSON
+/// Patch's `op`, an `enum` of its own, is another field's).
+fn op_values<'a>(schema: &'a serde_json::Value, out: &mut Vec<&'a str>) {
+    match schema {
+        serde_json::Value::Object(map) => {
+            if let Some(op) = map.get("properties").and_then(|p| p.get("op")) {
+                out.extend(op.get("const").and_then(serde_json::Value::as_str));
+            }
+            map.values().for_each(|value| op_values(value, out));
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| op_values(item, out)),
+        _ => {}
+    }
+}
+
+#[test]
+fn an_op_value_is_found_at_any_depth_and_another_fields_is_not() {
+    let schema = serde_json::json!({
+        "properties": {
+            "op": { "const": "run" },
+            "kind": { "const": "voice" },
+            "inner": { "properties": { "op": { "const": "check" } } },
+        }
+    });
+    let mut values = Vec::new();
+    op_values(&schema, &mut values);
+    assert_eq!(values, ["run", "check"]);
+}
+
 #[test]
 fn each_answers_schema_names_its_own_op_and_no_other() {
     for &op in Op::ALL {
@@ -188,11 +217,18 @@ fn each_answers_schema_names_its_own_op_and_no_other() {
         let schema: serde_json::Value = serde_json::from_str(&file.text).unwrap();
         assert_eq!(schema["properties"]["op"]["const"], op.name(), "{name}");
         // No other op's name is anywhere as an `op` value, and `Op`'s list
-        // isn't in the schema.
+        // isn't in the schema. Read from the `op` properties themselves: an
+        // op's name can be another field's value (an event's `kind` is
+        // `voice`).
         assert!(schema["$defs"].get("Op").is_none(), "{name}");
+        let mut values = Vec::new();
+        op_values(&schema, &mut values);
         for other in Op::ALL.iter().copied().filter(|other| *other != op) {
-            let quoted = format!("\"const\": \"{}\"", other.name());
-            assert!(!file.text.contains(&quoted), "{name} holds {quoted}");
+            assert!(
+                !values.contains(&other.name()),
+                "{name} holds {}",
+                other.name()
+            );
         }
     }
     let texts: Vec<String> = ["run", "session.step"]
