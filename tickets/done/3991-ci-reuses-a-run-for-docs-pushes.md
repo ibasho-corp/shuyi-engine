@@ -235,7 +235,8 @@ Deviations:
   quotes into their new places, and takes `sound-parity` and
   `sound-give-up` off the `reuse` job's list.
 - The first criterion is checked on this PR's own CI by a docs-only push
-  while the first run went; the PR's body links both runs.
+  while the first run went (run 49466649842): this line is that push,
+  and the PR's body links both runs.
 
 Size: 1,446 counted lines, past the estimate of 900. It would split
 cleanly at rule 5 (`workflows/reuse.rs`, about 235 lines) as a guard
