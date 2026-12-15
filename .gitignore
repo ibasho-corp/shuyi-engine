@@ -34,6 +34,9 @@ lcov.info
 # The feature cards' statuses `cargo xtask site-data --site site` makes from
 # the tickets they name (ticket 2815); `pages.yml` and CI make them.
 /site/data/tickets.toml
+# The agent eval's summary, which site/copy-eval.sh copies from the data
+# branch eval-results (ticket 2884).
+/site/data/eval-summary.json
 # The book's guides, which `cargo xtask site-data` copies from docs/guides/
 # (ticket 2004).
 /site/content/learn/book/guides/

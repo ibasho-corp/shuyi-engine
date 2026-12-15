@@ -360,6 +360,7 @@ fn eval_record_adds_a_lost_entry_for_each_planned_run_with_none() {
 fn the_summary_has_pass_rates_and_medians_per_task_and_week() {
     let run = |n: u32, passed: u32, cost: f64, lines: u32| {
         json!({ "task": "t", "agent": "claude-code", "run": n, "date": "2026-12-14",
+            "engine": "abc", "agent_version": format!("2.{}", n % 2), "model": "m",
             "wall_seconds": 600.0 * f64::from(n), "cargo_seconds": 60.0, "cost_usd": cost,
             "tokens": { "input": 1, "output": 2, "cache_read": 3, "cache_write": 4 },
             "grade": { "passed": passed, "total": 3, "lines_added": lines } })
@@ -377,6 +378,10 @@ fn the_summary_has_pass_rates_and_medians_per_task_and_week() {
     assert_eq!(weeks.len(), 2);
     let w = &weeks[0];
     assert_eq!(w["week"], "2026-W51");
+    assert_eq!(w["engines"], json!(["abc"]));
+    assert_eq!(w["agent_versions"], json!(["2.0", "2.1"]));
+    assert_eq!(w["models"], json!(["m"]));
+    assert_eq!(weeks[1]["engines"], json!([]));
     assert_eq!(
         (w["runs"].clone(), w["graded"].clone(), w["passes"].clone()),
         (json!(4), json!(3), json!(2))

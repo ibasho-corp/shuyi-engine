@@ -3,9 +3,10 @@
 //! branch's array (ticket 2525), a `lost` entry for each planned run that
 //! has none (a job that hit its timeout, or a run stopped before its
 //! upload), and `summary.json` beside it: per task, agent and ISO week,
-//! the runs, the passes, the pass rate (`indicative` when one run was
-//! graded), and the medians of minutes, cargo minutes, tokens, cost and
-//! lines added.
+//! the engine commits, agent versions and models that ran, the runs, the
+//! passes, the pass rate (`indicative` when one run was graded), and the
+//! medians of minutes, cargo minutes, tokens, cost and lines added. The
+//! website's agent eval page reads it (ticket 2884).
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -87,7 +88,9 @@ fn passed(run: &Value) -> Option<bool> {
 
 /// The summary of `results`: one entry per task, agent and ISO week, in
 /// that order. A lost or withheld run counts in `runs`, never in the
-/// pass rate or the medians, which are over the graded runs.
+/// pass rate or the medians, which are over the graded runs. `engines`,
+/// `agent_versions` and `models` list, sorted, what every run of the
+/// entry names.
 pub fn summary(results: &[Value]) -> Value {
     let mut groups: BTreeMap<(String, String, String), Vec<&Value>> = BTreeMap::new();
     for run in results {
@@ -136,12 +139,25 @@ pub fn summary(results: &[Value]) -> Value {
                     .filter(|r| r.get(name) == Some(&Value::Bool(true)))
                     .count()
             };
+            let distinct = |name: &str| {
+                let mut values: Vec<&str> = runs
+                    .iter()
+                    .filter_map(|r| r.get(name).and_then(Value::as_str))
+                    .filter(|v| !v.is_empty())
+                    .collect();
+                values.sort_unstable();
+                values.dedup();
+                values
+            };
             let count = |n: usize| f64::from(u32::try_from(n).unwrap_or(u32::MAX));
             let rate = (!graded.is_empty()).then(|| count(passes) / count(graded.len()));
             json!({
                 "task": task,
                 "agent": agent,
                 "week": week,
+                "engines": distinct("engine"),
+                "agent_versions": distinct("agent_version"),
+                "models": distinct("model"),
                 "runs": runs.len(),
                 "graded": graded.len(),
                 "passes": passes,
