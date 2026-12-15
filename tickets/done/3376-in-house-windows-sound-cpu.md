@@ -1,18 +1,18 @@
 ---
 id: "3376"
-title: "The in-house sound on Windows costs at most twice quad-snd's CPU"
+title: "The in-house sound's Windows CPU is read by thread, and its watch asks no default the system moves itself"
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
-# 3376 — The in-house sound on Windows costs at most twice quad-snd's CPU
+# 3376 — The in-house sound's Windows CPU is read by thread, and its watch asks no default the system moves itself
 
 ## Context
 
@@ -142,21 +142,23 @@ and `sound_probe` is an example.
 
 ## Acceptance criteria
 
-- [ ] The completion notes give the Windows profile: each thread's share of
+- [x] The completion notes give the Windows profile: each thread's share of
       the in-house backend's cycles, and quad-snd's total beside it, with the
       CI run.
-- [ ] On one 20-run calibration of the branch, `windows-in-house`
+- [ ] ~~On one 20-run calibration of the branch, `windows-in-house`
       `old-new:cpu_ms` has a median ratio of at most 2.0 on every job, and the
       `old-new:latency_ms`, `old-new:underruns`, device-loss and device-move
-      cells pass on every job (run id in the notes).
-- [ ] Linux's and macOS's `old_new` cells still pass on that calibration's
+      cells pass on every job (run id in the notes).~~ (not done: moved to
+      3377; the ratio was 2.271 to 3.429 over 18 jobs, the rest of the cells
+      passed on each, and two jobs lost their runner to 3958's flake)
+- [x] Linux's and macOS's `old_new` cells still pass on that calibration's
       runs, or on the branch's own CI.
-- [ ] `cargo xtask sound-parity budget --base origin/main` passes with the
+- [x] `cargo xtask sound-parity budget --base origin/main` passes with the
       limits set again.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -166,19 +168,82 @@ and `sound_probe` is an example.
 - The profile: a test that its report names each thread it found, where the
   platform gives none, says so rather than reporting zero.
 
-## Progress
-
-- Step 1: the per-thread split in `capture.py`, with its tests
-  (`capture_test.py`'s `Threads`).
-- Step 1 done: calibration run 49589962956 (5 runs, Windows' 45 old-new pairs):
-  in-house 111.4 M cycles (`sound-feed` 47.1, `cpal_wasapi_out` 40.5, main
-  18.9, `sound-out` 4.8), quad-snd 41.8 (main 18.7, its own threads 23.3).
-- Step 2: the watch asks no default for a stream on Windows' default device
-  (CPAL's notification ends it at a move, as every move of the profile did);
-  next, the 20-run calibration.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**The profile** (step 1). `tools/sound-parity/capture.py` reads each of the
+probe's threads' cycles on Windows (`process_threads`, `thread_split`), at the
+`playing` and `played` lines where it reads the process's for `cpu_ms`; each
+timing row carries them as `threads`, and the log prints each side's medians
+(`thread_table`). Calibration run 49589962956, 5 runs, Windows' 45 old-new
+pairs, medians in millions of cycles over the 3 s window:
+
+| Thread | in-house | quad-snd |
+| --- | --- | --- |
+| `sound-feed` (the streams' decoding) | 47.1 (42 %) | |
+| `cpal_wasapi_out` (the mix, the conversion) | 40.5 (36 %) | |
+| the probe's own (`main`) | 18.9 (17 %) | 18.7 (45 %) |
+| `sound-out` (the default-device watch) | 4.8 (4 %) | |
+| quad-snd's own threads (`unnamed`) | | 23.3 (56 %) |
+| total (`cpu_ms`) | 111.4 | 41.8 |
+
+**What it showed, against the ticket.** The ticket put the Windows extra in what
+only Windows runs. The profile put 78 % of the in-house cycles in the feeder and
+the callback, the same code everywhere, and 4 % in the watch. The probe's own
+measures say what those two do: the feeder decodes 6 s of Ogg in the window
+(the new decoder takes 17.6 ms per 10 s of audio on the runner, quad-snd's
+22.9), and quad-snd decoded its music whole before the window
+(`native_music.rs`), so the window charges that decoding to the in-house side
+alone. Neither the decoders' speed nor the mixer's was in scope, so the 2.0
+target was out of reach here: 3377 charges quad-snd its music's decoding.
+
+**The fix** (step 2). The watch asked `default_output_device()` and both
+devices' ids every 200 ms, five COM calls a look, about 0.3 M cycles each. On
+Windows CPAL registers an `IMMNotificationClient` for every stream on the
+default device, refuses the stream's build where it can't, and ends the stream
+with `StreamInvalidated` at a new default, which the watch builds again from
+(read in cpal 0.18.2's `host/wasapi`); every move of the profile's 5 runs came
+so, never by the poll. So the watch asks only for a stream on an endpoint itself
+(`rules::looks_for_a_move`, `DEFAULT_TOLD`), and macOS and Linux look as they
+did. `tools/platform-facts.ron`'s two Windows facts say so, with Microsoft's
+pages for the notification.
+
+**Calibration** (step 3), run 49612472171, 20 runs dispatched; the 18 Windows
+jobs that finished all passed (the macOS ones were cancelled, the branch's own CI
+is their check). The watch fell from 4.8 to 0.6 M cycles (1 %); the in-house
+total was 99.2 against quad-snd's 34.9. `old-new:cpu_ms`'s median ratio was
+2.271 to 3.429 (median 2.873): the 4 % is inside how far the runners move it
+(2.131 to 4.254 over 2068's 117 jobs), so its limit stays at 5.32, as the
+comment above it in `budget.ron` now says, and `performance`'s, a ratio of
+the in-house side with itself, didn't move. Latency 0.108 to 0.240 of
+quad-snd's (limit 0.35), no underrun, device loss heard after 15 to 32 ms and
+each move after 15 to 32 ms, rebuilt on the system's word. Jobs 11 and 18
+lost their runner in `Move the default endpoint while music streams`, the flake
+3958's ledger lists (it lost runners on `main` and on 3942's branch too).
+
+**Deviations.**
+
+- The per-thread read is in the capture, not a probe mode (Q2): it needs no
+  dependency for the example, and reads CPAL's thread by its name.
+- The fix is in the watch only, the profile's one Windows-only share; the
+  target moved to 3377 with the reason above.
+- `calibrate.yml`'s job is `sound-parity` (Q1).
+- **3942's clause:** 3942 isn't done on `main` (its PR #989 is open), so
+  nothing here; its own text gives 3376 the `own` limit's recalibration after
+  this fix. This calibration has no reference rows (3942's workload isn't on
+  this branch): the fix only takes cycles away from the in-house side, so
+  `own`'s limit holds, and 3377's calibration sets it again with
+  `calibrate_own` if 3942 is done by then.
+
+Linux and macOS: their watch looks as before (`DEFAULT_TOLD` is false
+there); the pull request's own `sound-parity` job holds their `old_new` cells.
+
+Book: none, no public item changed: the backend's watch and the capture's
+script are internal.
+Skills: none, no schema, template, format or problem code changed.
+Game: nothing to adopt, the change is inside `shuyi-sound-out`'s backend, and
+the game plays quad-snd until game#1241.
+Coordinated: 3942 (3942 lands first; this branch merges `main` after it; the
+per-thread split lives in `Metered.play_once`, so its reference rows get it).
+Coordinated: 2884, 4007, 3502, 3799, 3975, 3949, 4006, 2339, 4002, 3980 (told,
+no overlap).
+Follow-ups: 3377
