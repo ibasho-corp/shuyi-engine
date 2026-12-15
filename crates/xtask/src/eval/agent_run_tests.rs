@@ -448,9 +448,9 @@ mod linux {
         task: Task,
     }
 
+    /// A fake program, written so it can run (`test_exe`, ticket 3931).
     fn write(path: &Path, text: &str) {
-        fs::write(path, text).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        crate::test_exe::write_executable(path, text.as_bytes(), 0o755);
     }
 
     fn q(path: &Path) -> String {

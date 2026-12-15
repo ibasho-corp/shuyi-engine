@@ -48,7 +48,9 @@ jobs:
       count: ${{ steps.plan.outputs.count }}
     steps:
       - name: Install git
-        run: apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+        run: |
+          apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          apt-get install -y --no-install-recommends git ca-certificates
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -104,7 +106,8 @@ jobs:
       # may write only its run's game, home and cargo log.
       - name: Install git and procps, and add the agent's user
         run: |
-          apt-get update && apt-get install -y --no-install-recommends git ca-certificates procps
+          apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          apt-get install -y --no-install-recommends git ca-certificates procps
           git config --system --add safe.directory "$GITHUB_WORKSPACE"
           useradd --no-create-home --shell /usr/sbin/nologin eval-agent
           echo "UPLOAD=$RUNNER_TEMP/upload" >> "$GITHUB_ENV"
@@ -171,7 +174,8 @@ jobs:
     steps:
       - name: Install git
         run: |
-          apt-get update && apt-get install -y --no-install-recommends git ca-certificates
+          apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          apt-get install -y --no-install-recommends git ca-certificates
           echo "RECORDS=$RUNNER_TEMP/records" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
