@@ -86,8 +86,13 @@ pub(crate) struct Budget {
     mixer: mixer::MixerLimits,
     /// What a stream may hold decoded.
     mixer_memory: mixer::MixerMemory,
-    /// Each new backend's verdicts against the old one, by metric.
+    /// Each new backend's verdicts against the old one, by metric, while there is an
+    /// old one: a platform with no row is held by `own` alone (ticket 3942).
+    #[serde(default)]
     old_new: BTreeMap<String, BTreeMap<String, Limit>>,
+    /// Each new backend's limits of its own, by metric (ticket 3942): what holds its
+    /// speed whether or not the old one is recorded beside it.
+    own: BTreeMap<String, BTreeMap<String, Own>>,
     /// How long each new backend with a device to lose may take to be heard again,
     /// in milliseconds.
     device_loss_ms: BTreeMap<String, f64>,
@@ -115,13 +120,33 @@ pub(crate) struct Limit {
     pub(crate) slows: bool,
 }
 
+/// A limit of a new backend's own on a metric of its timed workload (ticket 3942),
+/// with the most the interquartile range over the median may be: past it the
+/// verdict is inconclusive, and CI measures it again.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub(crate) enum Own {
+    /// The most its median may be over the same job's reference workload's, from
+    /// each pair's runs: what the runner's speed moves, so held as a ratio.
+    Ratio { max_ratio: f64, max_spread: f64 },
+    /// The most its median may be in the metric's own unit: what no runner's clock
+    /// moves, memory and latency.
+    Absolute { max: f64, max_spread: f64 },
+}
+
+/// The metric `own` holds as a ratio to the reference workload: the others are held
+/// in their own unit.
+const OWN_RATIO: &str = "cpu_ms";
+
 #[derive(Debug, Clone, Deserialize)]
 enum Contract {
     /// Its capture runs in CI: every cell of it is mandatory.
     Captured,
     /// A new backend, captured in CI beside the one it would replace on the same
-    /// platform: every cell is mandatory, and its speed is held to that one's. The
-    /// decoders and the mixer are measured there, as they are the same code.
+    /// platform while that one is there: every cell is mandatory. Its speed is held
+    /// by `own`, and by `old_new` while there is an old backend. The decoders and the
+    /// mixer are measured on the old one's row while it is recorded, as they are the
+    /// same code, and on its own row once there is no old one to divide by.
     NewBackend,
     /// Nothing captures it yet: this ticket has to establish that before
     /// that port's output work starts.
@@ -261,13 +286,26 @@ fn perf_failures(root: &Path, platform: &str, dir: &Path) -> Vec<String> {
     let base = dir.join(platform);
     let mut cells = performance_cells(platform, &base, &budget);
     // Every timing the gate judges of it, so that a noisy one is measured again.
-    if matches!(budget.platforms.get(platform), Some(Contract::NewBackend)) {
-        cells.extend(old_new_cells(platform, &base, &budget));
-    } else {
-        cells.extend(decoder_speed_cells(platform, &base, &budget));
-        cells.extend(mixer_speed_cells(platform, &base, &budget));
-    }
+    cells.extend(speed_cells(platform, &base, &budget));
     failures(&json!({"schema": SCHEMA, "cells": cells}).to_string())
+}
+
+/// A platform's speed beyond its own pairs: a new backend's own limits, and the old
+/// one's while it is recorded beside it; the decoders and the mixer on the old
+/// backend's row, or on the new one's once it has no old one (ticket 3942).
+fn speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+    if !matches!(budget.platforms.get(platform), Some(Contract::NewBackend)) {
+        let mut cells = decoder_speed_cells(platform, base, budget);
+        cells.extend(mixer_speed_cells(platform, base, budget));
+        return cells;
+    }
+    let mut cells = old_new_cells(platform, base, budget);
+    cells.extend(own_cells(platform, base, budget));
+    if !budget.old_new.contains_key(platform) {
+        cells.extend(decoder_speed_cells(platform, base, budget));
+        cells.extend(mixer_speed_cells(platform, base, budget));
+    }
+    cells
 }
 
 /// What `mixer` prints: every cell of it that didn't pass.
@@ -571,15 +609,10 @@ fn platform_cells(
     }
     cells.extend(fault_cells(platform, plan, &runs[0], &oracle, tolerance));
     cells.extend(performance_cells(platform, &base, budget));
-    if matches!(budget.platforms.get(platform), Some(Contract::NewBackend)) {
-        cells.extend(old_new_cells(platform, &base, budget));
-        cells.extend(device_loss_cell(platform, &base, budget));
-        cells.extend(device_move_cell(platform, &base, budget));
-        cells.extend(pulse_latency_cell(platform, &base, budget));
-    } else {
-        cells.extend(decoder_speed_cells(platform, &base, budget));
-        cells.extend(mixer_speed_cells(platform, &base, budget));
-    }
+    cells.extend(speed_cells(platform, &base, budget));
+    cells.extend(device_loss_cell(platform, &base, budget));
+    cells.extend(device_move_cell(platform, &base, budget));
+    cells.extend(pulse_latency_cell(platform, &base, budget));
     cells
 }
 
@@ -714,17 +747,19 @@ fn pulse_latency_cell(platform: &str, base: &Path, budget: &Budget) -> Option<Va
 
 /// A new backend against the old on its platform, from `base/old-new.jsonl`: the same
 /// workload in turn. Nothing here is equal work to the sample, so each metric has a
-/// limit of its own, and a gap in the new one's recording is a failure.
+/// limit of its own, and a gap in the new one's recording is a failure. None for a
+/// platform with no `old_new` row: no old backend to divide by (ticket 3942), and
+/// `own` holds its speed.
 fn old_new_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+    let Some(limits) = budget.old_new.get(platform) else {
+        return Vec::new();
+    };
     let path = base.join("old-new.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
         .unwrap_or_default()
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
-    let Some(limits) = budget.old_new.get(platform) else {
-        return vec![cell(platform, "old-new", true, "failed", "no budget")];
-    };
     if rows.is_empty() {
         let why = format!("no samples in {}", path.display());
         return vec![cell(platform, "old-new", true, "failed", &why)];
@@ -781,7 +816,9 @@ fn mixer_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
     }
 }
 
-/// The verdicts from `base/decoders.jsonl`; no budget for a platform is a failure.
+/// The verdicts from `base/decoders.jsonl`; no budget for a platform is a failure. A
+/// new backend's row, which has no old path to divide by, is judged on its share alone
+/// (ticket 3942).
 fn decoder_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
     let path = base.join("decoders.jsonl");
     let rows: Vec<Value> = fs::read_to_string(&path)
@@ -792,11 +829,17 @@ fn decoder_speed_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Valu
     let Some(limits) = budget.decoders.get(platform) else {
         return vec![cell(platform, "decoder-speed", true, "failed", "no budget")];
     };
+    let new_backend = matches!(budget.platforms.get(platform), Some(Contract::NewBackend));
     if rows.is_empty() {
         let why = format!("no samples in {}", path.display());
-        return vec![cell(platform, "decoder-speed", true, "failed", &why)];
+        let check = if new_backend {
+            "decoder-share"
+        } else {
+            "decoder-speed"
+        };
+        return vec![cell(platform, check, true, "failed", &why)];
     }
-    decoders::speed_cells(platform, &rows, limits)
+    decoders::speed_cells(platform, &rows, limits, !new_backend)
 }
 
 /// A platform's numbered runs, in order.
@@ -1223,6 +1266,138 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
         ));
     }
     cells
+}
+
+/// A new backend's limits of its own (ticket 3942), from `base/perf.jsonl`'s sides
+/// `a` and `b` pooled, the runs `performance_cells` judges against each other: its
+/// memory and latency at most `max` in their own unit, and its CPU at most
+/// `max_ratio` of the reference workload's, run in the same pairs, as a runner's
+/// speed moves both. Past `max_spread` a verdict is inconclusive, and CI measures it
+/// again. No row for the platform, no samples or no reference fails.
+fn own_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
+    let Some(limits) = budget.own.get(platform) else {
+        return vec![cell(platform, "own", true, "failed", "no budget")];
+    };
+    let path = base.join("perf.jsonl");
+    let rows: Vec<Value> = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    if rows.is_empty() {
+        let why = format!("no samples in {}", path.display());
+        return vec![cell(platform, "own", true, "failed", &why)];
+    }
+    limits
+        .iter()
+        .map(|(metric, own)| {
+            let (status, detail) = own_verdict(&rows, metric, *own);
+            cell(platform, &format!("own:{metric}"), true, status, &detail)
+        })
+        .collect()
+}
+
+/// One metric's verdict of [`own_cells`], and what it says.
+fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String) {
+    let runs = |side: &str| -> Vec<(u64, f64)> {
+        rows.iter()
+            .filter(|row| row["side"] == side)
+            .filter_map(|row| Some((row["pair"].as_u64()?, row["metrics"][metric].as_f64()?)))
+            .collect()
+    };
+    let timed: Vec<(u64, f64)> = runs("a").into_iter().chain(runs("b")).collect();
+    if timed.is_empty() {
+        return ("failed", format!("no samples of {metric}"));
+    }
+    match (own, metric == OWN_RATIO) {
+        (
+            Own::Ratio {
+                max_ratio,
+                max_spread,
+            },
+            true,
+        ) => {
+            let reference = runs("reference");
+            if reference.is_empty() {
+                return ("failed", "no reference runs to divide by".to_owned());
+            }
+            // Each run over the reference run of its own pair.
+            let ratios: Vec<f64> = timed
+                .iter()
+                .filter_map(|(pair, value)| {
+                    let (_, against) = reference.iter().find(|(p, _)| p == pair)?;
+                    (*against > 0.0).then(|| value / against)
+                })
+                .collect();
+            let values: Vec<f64> = timed.iter().map(|(_, value)| *value).collect();
+            let against: Vec<f64> = reference.iter().map(|(_, value)| *value).collect();
+            let (middle, spread) = (median(&ratios), relative_spread(&ratios));
+            let detail = format!(
+                "median {middle:.3} of the reference's, spread {spread:.3}, {} runs; \
+                 {:.2} against {:.2}; limits {max_ratio} and {max_spread}",
+                ratios.len(),
+                median(&values),
+                median(&against),
+            );
+            let status = judge_own(ratios.len(), middle, spread, max_ratio, max_spread);
+            (status, detail)
+        }
+        (Own::Absolute { max, max_spread }, false) => {
+            let values: Vec<f64> = timed.iter().map(|(_, value)| *value).collect();
+            let (middle, spread) = (median(&values), relative_spread(&values));
+            let detail = format!(
+                "median {middle:.2}, spread {spread:.3}, {} runs; limits {max} and {max_spread}",
+                values.len(),
+            );
+            (
+                judge_own(values.len(), middle, spread, max, max_spread),
+                detail,
+            )
+        }
+        (Own::Ratio { .. }, false) => (
+            "failed",
+            format!("the budget holds {metric} to `max_ratio`: it is held in its own unit, `max`"),
+        ),
+        (Own::Absolute { .. }, true) => (
+            "failed",
+            format!(
+                "the budget holds {metric} to `max`: it moves with the runner, so `max_ratio` \
+                 over the reference"
+            ),
+        ),
+    }
+}
+
+/// `passed`, `failed` or `inconclusive`, as an `own` median and spread are to their
+/// limits: too few runs or too wide a spread says nothing.
+fn judge_own(runs: usize, median: f64, spread: f64, max: f64, max_spread: f64) -> &'static str {
+    if runs < 2 * MIN_PAIRS || spread > max_spread {
+        "inconclusive"
+    } else if median > max {
+        "failed"
+    } else {
+        "passed"
+    }
+}
+
+/// The interquartile range of `values` over their [`median`], its quartiles taken as
+/// [`ratios`] takes them: how far apart the middle half lies, as a share of the
+/// middle. Infinite with no middle to share.
+fn relative_spread(values: &[f64]) -> f64 {
+    let mut sorted = values.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let at = |numerator: usize| {
+        sorted
+            .get((sorted.len().saturating_sub(1)) * numerator / 4)
+            .copied()
+            .unwrap_or(0.0)
+    };
+    let middle = median(values);
+    if middle > 0.0 {
+        (at(3) - at(1)) / middle
+    } else {
+        f64::INFINITY
+    }
 }
 
 fn median(values: &[f64]) -> f64 {

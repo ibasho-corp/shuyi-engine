@@ -99,9 +99,10 @@ None.
   web it spans frames and the page's `playing` and `played` reach the
   capture around it | settled by agent: Scope, *A same-job reference workload*
 - Q4 [technical] How is `Own` written in RON, `max` or `max_ratio`? |
-  default: one struct with both optional and exactly one given, `cpu_ms`'s
-  `max_ratio`; a budget that gives neither, both or the wrong one fails the
-  metric's cell | settled by agent: Implementation steps, 3
+  default: an untagged enum of the two shapes the Scope gives, which `ron`
+  0.12 reads (a struct of two `Option`s would need `Some(…)` in the file);
+  a limit of the wrong kind for its metric fails the metric's cell |
+  settled by agent: Implementation steps, 3
 
 ## Scope
 
@@ -292,8 +293,8 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    an earlier attempt's.
 3. **`own` in the gate.** In `crates/xtask/src/sound_parity.rs`: the
    `Budget` struct gains `own: BTreeMap<String, BTreeMap<String, Own>>`, with
-   `Own` one struct holding `max` (absolute) or `max_ratio` (over the
-   reference), exactly one, and `max_spread` (Q4); `cpu_ms`
+   `Own` an untagged enum, `{ max_ratio, max_spread }` (over the reference)
+   or `{ max, max_spread }` (absolute) (Q4); `cpu_ms`
    must be the second, and a `perf.jsonl` with no `reference` side fails
    `own:cpu_ms`. `own_cells` reads `perf.jsonl` as
    `performance_cells` does (about line 1119) and judges each metric's
@@ -404,8 +405,14 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 - Step 1: the reference workload (`sound_probe/reference.rs`, the probe's
   `reference` mode, its pin in `xtask`'s tests) and `write_perf`'s
   `reference` side, and the browser's sampled peak, with `capture_test.py`'s
-  tests: done. Next: push, dispatch the 20-run calibration, then steps 3,
-  4 and 6 while it runs.
+  tests: done, pushed at `2c119742`. Calibration run 49484649929 (20 runs)
+  dispatched on it. Next: steps 3, 4 and 6 while it runs.
+- Steps 3, 4 and 6: `own_cells`, `speed_cells` (old-new, own, and the
+  decoders and mixer on the in-house row once it has no `old_new` row),
+  `old_new_cells` empty without a row, the decoders' share alone on an
+  in-house row; tests; `budget.ron`'s `own` provisional, its in-house
+  `decoders` and `mixer` rows: done. Next: step 5 (or its split), then
+  the calibration's numbers.
 
 ## Completion notes
 

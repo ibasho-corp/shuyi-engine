@@ -270,6 +270,25 @@
             "wav": (ratio: Some((max_ratio: 1.05, max_spread: 0.26, slows: true)), max_share: 0.03),
             "ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.18, slows: true)), max_share: 0.03),
         },
+        // The in-house rows (ticket 3942): the same code, so the old rows' shares.
+        // Judged on these rows only once their platform has no `old_new` row, with
+        // nothing old to divide by; while it has one, on the old row above.
+        "linux-in-house": {
+            "wav": (ratio: None, max_share: 0.03),
+            "ogg": (ratio: None, max_share: 0.03),
+        },
+        "browser-in-house": {
+            "wav": (ratio: None, max_share: 0.05),
+            "ogg": (ratio: None, max_share: 0.05),
+        },
+        "windows-in-house": {
+            "wav": (ratio: None, max_share: 0.03),
+            "ogg": (ratio: None, max_share: 0.03),
+        },
+        "macos-in-house": {
+            "wav": (ratio: None, max_share: 0.03),
+            "ogg": (ratio: None, max_share: 0.03),
+        },
     },
     // The mixer (ticket 3030). quad-snd has no offline mix to compare with, so this
     // is a share of the sound's own length: 32 voices, at other rates and looped,
@@ -286,6 +305,12 @@
         // macOS (ticket 3360): at most 0.0143 over the 20 runs of calibration run
         // 47066589433; the doubling read at least 1.97.
         "macos": (max_share: 0.14, min_slowdown: 1.5),
+        // The in-house rows (ticket 3942), as `decoders`' are: the same code, so the
+        // old rows' limits, judged here once there is no `old_new` row.
+        "linux-in-house": (max_share: 0.13, min_slowdown: 1.5),
+        "browser-in-house": (max_share: 0.28, min_slowdown: 1.5),
+        "windows-in-house": (max_share: 0.15, min_slowdown: 1.5),
+        "macos-in-house": (max_share: 0.14, min_slowdown: 1.5),
     },
     // A stream holds a worker's ring of 4096 frames and a voice's 128, however long
     // it is: bounded by construction, measured the same over 1 and 10 seconds.
@@ -332,6 +357,29 @@
             "cpu_ms": (max_ratio: 2.46, max_spread: 0.88, slows: false),
             "peak_kib": (max_ratio: 0.65, max_spread: 0.32, slows: false),
             "latency_ms": (max_ratio: 0.18, max_spread: 0.14, slows: false),
+        },
+    },
+    // PROVISIONAL (ticket 3942): set from calibration run 49484649929 before merge.
+    own: {
+        "windows-in-house": {
+            "cpu_ms": (max_ratio: 3.0, max_spread: 1.0),
+            "peak_kib": (max: 25000, max_spread: 1.0),
+            "latency_ms": (max: 40, max_spread: 3.0),
+        },
+        "linux-in-house": {
+            "cpu_ms": (max_ratio: 3.0, max_spread: 1.0),
+            "peak_kib": (max: 20000, max_spread: 1.0),
+            "latency_ms": (max: 40, max_spread: 3.0),
+        },
+        "browser-in-house": {
+            "cpu_ms": (max_ratio: 3.0, max_spread: 1.0),
+            "peak_kib": (max: 1700000, max_spread: 1.0),
+            "latency_ms": (max: 80, max_spread: 3.0),
+        },
+        "macos-in-house": {
+            "cpu_ms": (max_ratio: 3.0, max_spread: 1.0),
+            "peak_kib": (max: 15000, max_spread: 1.0),
+            "latency_ms": (max: 40, max_spread: 3.0),
         },
     },
     // How long a new backend may take to be heard again after the device it played on
