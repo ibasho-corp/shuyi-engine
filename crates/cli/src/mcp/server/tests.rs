@@ -702,6 +702,8 @@ struct Workspaces {
     answers: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
+    took: Rc<Cell<Option<Duration>>>,
+    ready_on_stop: Rc<Cell<bool>>,
 }
 
 impl Workspaces {
@@ -719,6 +721,8 @@ impl Workspaces {
             answers: Rc::new(Cell::new(true)),
             dropped: Rc::default(),
             asked: Rc::default(),
+            took: Rc::default(),
+            ready_on_stop: Rc::default(),
         }
     }
 }
@@ -746,6 +750,8 @@ impl<'a> Forwarding<'a> for Workspaces {
             answers: Rc::clone(&self.answers),
             dropped: Rc::clone(&self.dropped),
             asked: Rc::clone(&self.asked),
+            took: Rc::clone(&self.took),
+            ready_on_stop: Rc::clone(&self.ready_on_stop),
             sent: None,
         })
     }
@@ -770,6 +776,10 @@ struct Forwarded {
     answers: Rc<Cell<bool>>,
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
+    took: Rc<Cell<Option<Duration>>>,
+    /// When set, a `stop` it is called makes every fake server ready: one
+    /// finishes starting while the session's game elsewhere stops.
+    ready_on_stop: Rc<Cell<bool>>,
     sent: Option<(u64, Value)>,
 }
 
@@ -783,6 +793,9 @@ impl Forwarded {
             .called
             .borrow_mut()
             .push((name.clone(), params["arguments"].clone()));
+        if name == "stop" && self.ready_on_stop.get() {
+            self.ready.set(true);
+        }
         let start = (name == "start").then(|| params["arguments"]["start"].clone());
         let failed = start.as_ref().is_some_and(|s| s == "fail");
         let ok = !failed && start.as_ref().is_none_or(|s| s != "differs");
@@ -854,6 +867,10 @@ impl Forward for Forwarded {
         let (sent, result) = self.sent.take()?;
         assert_eq!(sent, id);
         Some(Ok(json!({ "jsonrpc": "2.0", "id": id, "result": result })))
+    }
+
+    fn took(&self) -> Option<Duration> {
+        self.took.get()
     }
 }
 
@@ -1046,6 +1063,104 @@ fn runs_there_are_counted_here(server: &mut Server<'_>, asked: &Asked, started: 
         );
     }
     assert_eq!(asked.called.borrow().len(), before, "not sent");
+}
+
+/// The `server_seconds` of a `start`'s tool result, if it has one, and
+/// that its text says the same as its answer.
+fn server_seconds(result: &Value) -> Option<u64> {
+    let text: Value = serde_json::from_str(result["content"][0]["text"].as_str().unwrap()).unwrap();
+    assert_eq!(text, result["structuredContent"], "{result}");
+    result["structuredContent"]["result"]
+        .get("server_seconds")
+        .map(|seconds| seconds.as_u64().unwrap())
+}
+
+#[test]
+fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
+    let own = scratch("fw-took-own", GAME);
+    let theirs = scratch(
+        "fw-took-theirs",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    // Still building: 5m 44.2s from its launch to its first answer.
+    workspaces.ready.set(false);
+    workspaces.took.set(Some(
+        Duration::from_secs(5 * 60 + 44) + Duration::from_nanos(1),
+    ));
+    let ready = Rc::clone(&workspaces.ready);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // A tool that isn't `start` waits as long, and says nothing of it.
+    let checked = called(&mut server, "check", &json!({}));
+    assert_eq!(checked["structuredContent"]["by"], "forwarded");
+    assert_eq!(server_seconds(&checked), None, "{checked}");
+    let started = called(&mut server, "start", &json!({}));
+    assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
+    assert_eq!(
+        server_seconds(&started),
+        Some(345),
+        "rounded up from 1 ns: {started}"
+    );
+    // A failed one has no result to carry it.
+    let failed = called(&mut server, "start", &json!({ "start": "fail" }));
+    assert_eq!(
+        failed["structuredContent"]["result"],
+        Value::Null,
+        "{failed}"
+    );
+    // Once it is running, a `start` there waits for no build.
+    ready.set(true);
+    let again = called(&mut server, "start", &json!({}));
+    assert_eq!(server_seconds(&again), None, "{again}");
+    // A list it follows from an older engine's server, whose `start`
+    // allows no `server_seconds`: never added, so the answer fits it.
+    assert!(server.lists_server_seconds(), "its own list's does");
+    for tool in &mut server.tools {
+        if tool["name"] == "start" {
+            tool["outputSchema"] = json!({ "type": "object", "additionalProperties": false });
+        }
+    }
+    ready.set(false);
+    let older = called(&mut server, "start", &json!({}));
+    assert_eq!(older["structuredContent"]["by"], "forwarded", "{older}");
+    assert_eq!(server_seconds(&older), None, "{older}");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
+fn a_forwarded_start_is_timed_as_its_server_was_when_the_call_came() {
+    let own = scratch("fw-took-came-own", GAME);
+    let theirs = scratch(
+        "fw-took-came-theirs",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let third = scratch(
+        "fw-took-came-third",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs"), (&third, "third")]);
+    workspaces.took.set(Some(Duration::from_secs(30)));
+    let ready = Rc::clone(&workspaces.ready);
+    let ready_on_stop = Rc::clone(&workspaces.ready_on_stop);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // The session runs in one worktree's server.
+    let first = called(&mut server, "start", &json!({}));
+    assert_eq!(server_seconds(&first), None, "{first}");
+    assert!(server.session_at.is_some());
+    // Another worktree's server is still building when the next `start`
+    // comes, and finishes while the session's game there stops.
+    ready.set(false);
+    ready_on_stop.set(true);
+    let project = json!({ "project": third.display().to_string() });
+    let started = called(&mut server, "start", &project);
+    assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
+    assert_eq!(server_seconds(&started), Some(30), "{started}");
+    for dir in [own, theirs, third] {
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 #[test]

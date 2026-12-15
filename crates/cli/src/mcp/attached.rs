@@ -94,6 +94,7 @@ impl Attached {
             new_problems,
             build_seconds: None,
             cold_build: None,
+            server_seconds: None,
         };
         let mut limits = vec![format!(
             "attached to the build at {}: it runs in its window with its own options; {NO_SCENE}, \
