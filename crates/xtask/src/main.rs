@@ -1393,6 +1393,11 @@ fn annotation(warning: &str) -> String {
 #[cfg(test)]
 mod pr_title_rerun;
 
+// A docs-only push reusing its pull request's last run (ticket 3991): tests
+// of a script only.
+#[cfg(test)]
+mod ci_reuse;
+
 #[cfg(test)]
 mod tests {
     use super::annotation;

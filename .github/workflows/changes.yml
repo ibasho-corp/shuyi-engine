@@ -64,25 +64,44 @@ name: Changes
 # embed-macros,platform,ui}`, and `examples/trails`), what builds it (the
 # root `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`), or the job,
 # this file or `ci.yml`. Always 'true' on other events.
+#
+# The path rules are `scripts/ci-changes.sh`'s `ci_classify`, one copy that
+# `scripts/ci-reuse.sh` reads too.
+#
+# `reuse` (ticket 3991, ADR-0226): on a pull request, the id of an earlier
+# CI run of the same pull request whose head differs from this one only in
+# docs-only and site-only paths, and that ran its code jobs itself; empty
+# when there is none. On a reuse every other output is 'false', so every job
+# gated on them skips, and ci.yml's `reuse` job takes their results from that
+# run. `scripts/ci-reuse.sh decide` chooses, and says why for each run.
+#
+# `supersede`: the earlier CI runs of the pull request still going, but the
+# one reused, which the `supersede` job cancels. ci.yml's `concurrency`
+# cancels no pull request's run (each run is its own group), so a docs-only
+# push lets the run it reuses finish. A fork's read-only token cancels
+# nothing: it warns.
 
 on:
   workflow_call:
     outputs:
       code:
-        description: "'true' unless the event is a pull request that only changes docs-only paths"
+        description: "'true' unless the event is a pull request that only changes docs-only paths, or reuses an earlier run"
         value: ${{ jobs.detect.outputs.code }}
       crates:
-        description: "'true' unless the event is a pull request that changes no crate, Cargo.toml, Cargo.lock, rust-toolchain.toml, site/data/engine-terms.toml, tools/exhaustive.ron or tools/constructors.ron"
+        description: "'true' unless the event is a pull request that changes no crate, Cargo.toml, Cargo.lock, rust-toolchain.toml, site/data/engine-terms.toml, tools/exhaustive.ron or tools/constructors.ron, or reuses an earlier run"
         value: ${{ jobs.detect.outputs.crates }}
       sound:
-        description: "'true' unless the event is a pull request or a push that changes nothing the sound parity gates cover"
+        description: "'true' unless the event is a pull request or a push that changes nothing the sound parity gates cover, or a pull request that reuses an earlier run"
         value: ${{ jobs.detect.outputs.sound }}
       assets:
-        description: "'true' unless the event is a pull request that changes nothing the fuzz targets build or check"
+        description: "'true' unless the event is a pull request that changes nothing the fuzz targets build or check, or reuses an earlier run"
         value: ${{ jobs.detect.outputs.assets }}
       trails_server:
-        description: "'true' unless the event is a pull request that changes nothing the trails server's binary builds from"
+        description: "'true' unless the event is a pull request that changes nothing the trails server's binary builds from, or reuses an earlier run"
         value: ${{ jobs.detect.outputs.trails_server }}
+      reuse:
+        description: "The id of the earlier CI run of this pull request whose code jobs this run takes, or empty"
+        value: ${{ jobs.detect.outputs.reuse }}
 
 permissions:
   contents: read
@@ -91,12 +110,19 @@ jobs:
   detect:
     name: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # `actions: read` lists the pull request's earlier runs and their jobs.
+    permissions:
+      contents: read
+      actions: read
     outputs:
       code: ${{ steps.classify.outputs.code }}
       crates: ${{ steps.classify.outputs.crates }}
       sound: ${{ steps.classify.outputs.sound }}
       assets: ${{ steps.classify.outputs.assets }}
       trails_server: ${{ steps.classify.outputs.trails_server }}
+      reuse: ${{ steps.classify.outputs.reuse }}
+      supersede: ${{ steps.classify.outputs.supersede }}
     steps:
       # On pull_request, HEAD is the PR merge commit; HEAD^1 is the base tip.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -109,6 +135,11 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           set -euo pipefail
           base=
@@ -118,49 +149,73 @@ jobs:
           esac
           if [ -z "$base" ]; then
             echo "Event $EVENT_NAME: always run everything."
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "crates=true" >> "$GITHUB_OUTPUT"
-            echo "sound=true" >> "$GITHUB_OUTPUT"
-            echo "assets=true" >> "$GITHUB_OUTPUT"
-            echo "trails_server=true" >> "$GITHUB_OUTPUT"
+            {
+              echo "code=true"
+              echo "crates=true"
+              echo "sound=true"
+              echo "assets=true"
+              echo "trails_server=true"
+              echo "reuse="
+              echo "supersede="
+            } >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          code=false
-          crates=false
-          sound=false
-          assets=false
-          trails_server=false
-          while IFS= read -r path; do
-            [ -z "$path" ] && continue
-            case "$path" in
-              crates/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|site/data/engine-terms.toml|tools/exhaustive.ron|tools/constructors.ron) crates=true ;;
-            esac
-            case "$path" in
-              crates/assets/*|crates/core/*|crates/script/*|crates/net/*|fuzz/*|Cargo.lock|deny.toml|.github/workflows/fuzz.yml|.github/workflows/changes.yml|.github/workflows/ci.yml) assets=true ;;
-            esac
-            case "$path" in
-              crates/core/*|crates/net/*|crates/server/*|crates/shuyi/*|crates/assets/*|crates/embed/*|crates/embed-macros/*|crates/platform/*|crates/ui/*|examples/trails/*|Cargo.toml|Cargo.lock|rust-toolchain.toml|.github/workflows/ci.yml|.github/workflows/changes.yml) trails_server=true ;;
-            esac
-            case "$path" in
-              crates/app/src/audio*|crates/app/src/backend.rs|crates/app/src/lib.rs|crates/app/examples/sound_probe.rs|crates/app/Cargo.toml|crates/platform/src/audio*|crates/assets/src/audio*|crates/ui/src/audio*|crates/cli/web/*|crates/xtask/src/sound_parity*|crates/sound/*|crates/sound-out/*|tools/sound-parity/*|tools/web-check/*|.github/workflows/ci.yml|.github/workflows/changes.yml|Cargo.toml|Cargo.lock|rust-toolchain.toml|scripts/setup-linux.sh) sound=true ;;
-            esac
-            case "$path" in
-              crates/*|templates/*|examples/*|skills/*|docs/contract.md|docs/modules.md|docs/modules.ron|docs/guides/*|README.md|site/tutorial/*|site/tutorial-steps/*|site/exercises/*|site/snippets/*|site/static/tutorial-tries/*|site/config.toml) echo "code: $path"; code=true ;;
-              *.md|docs/*|tickets/*|.claude/*) echo "docs: $path" ;;
-              site/*) echo "site: $path" ;;
-              *) echo "code: $path"; code=true ;;
-            esac
-          done < <(git diff --name-only --no-renames "$base" HEAD)
-          if [ "$EVENT_NAME" != "pull_request" ]; then
+          source scripts/ci-changes.sh
+          ci_classify "$base" HEAD
+          reuse=
+          supersede=
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            decision=$(bash scripts/ci-reuse.sh decide)
+            reuse=$(sed -n 's/^reuse=//p' <<< "$decision")
+            supersede=$(sed -n 's/^supersede=//p' <<< "$decision")
+          else
             code=true
             crates=true
             assets=true
             trails_server=true
           fi
+          if [ -n "$reuse" ]; then
+            echo "Reusing run $reuse's code jobs: every code job skips."
+            code=false
+            crates=false
+            sound=false
+            assets=false
+            trails_server=false
+          fi
           echo "code=$code crates=$crates sound=$sound"
           echo "assets=$assets trails_server=$trails_server"
-          echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "crates=$crates" >> "$GITHUB_OUTPUT"
-          echo "sound=$sound" >> "$GITHUB_OUTPUT"
-          echo "assets=$assets" >> "$GITHUB_OUTPUT"
-          echo "trails_server=$trails_server" >> "$GITHUB_OUTPUT"
+          echo "reuse=$reuse supersede=$supersede"
+          {
+            echo "code=$code"
+            echo "crates=$crates"
+            echo "sound=$sound"
+            echo "assets=$assets"
+            echo "trails_server=$trails_server"
+            echo "reuse=$reuse"
+            echo "supersede=$supersede"
+          } >> "$GITHUB_OUTPUT"
+
+  # Cancels the pull request's earlier runs that this one supersedes. Its own
+  # job, so the token that cancels runs never meets the PR's code: no checkout.
+  supersede:
+    name: supersede
+    needs: detect
+    if: needs.detect.outputs.supersede != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the superseded runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUNS: ${{ needs.detect.outputs.supersede }}
+        run: |
+          for run in $RUNS; do
+            if gh run cancel "$run"; then
+              echo "Cancelled run $run."
+            else
+              echo "::warning::Could not cancel run $run (a fork's token is read-only); it runs on."
+            fi
+          done
