@@ -112,7 +112,7 @@ None.
   the budget fails, write that ticket then.
 - The cache's ceiling, the prune of superseded cache generations, and
   merging two jobs' caches under one shared key: 3965.
-- Moving the tutorial's web builds out of `web-render`: 3502 does it.
+- Moving the tutorial's web builds out of `web-render`: 3502 (done) did it.
 - Saving caches from the default branch only, and `check-workflows`'
   cache rules: 3923 (done). **From 3923 (done):** `check-workflows`
   exists with its cache rules (`crates/xtask/src/workflows.rs`, ADR-0207)
@@ -138,9 +138,8 @@ Rust setup step first* replaces the rust-cache steps, carry each
 with the runs' parts only (their header comments say 3965 adds the
 cache's), and nothing else to do.
 
-**Either order with 3502:** if 3502 is done, its `web-tutorial` job gets
-its timeout in step 3 like every other job; if not, nothing to do here
-(`check-workflows` makes 3502's new job carry one).
+**From 3502 (done):** its `web-tutorial` job gets its timeout in step 3
+like every other job.
 
 **From 3593 (done):** `ci.yml`'s short jobs are its `lint` and `checks`
 jobs, and the `tutorial` job is two legs of five steps whose rust-cache
