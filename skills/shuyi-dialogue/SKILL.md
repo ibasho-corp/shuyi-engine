@@ -3,7 +3,7 @@ name: shuyi-dialogue
 description: Use when adding or changing a scene of dialogue, a choice the player answers, the screen that plays a talk, or the checks a game's scenes keep to. Covers `.dlg` files (speakers, narration, replies, `@if`, story variables, music) and the text box. Not for timed shots with no reading (shuyi-cinematic) or a screen with no talk (shuyi-screen).
 license: MIT OR Apache-2.0
 metadata:
-  version: "1.1"
+  version: "1.2"
 ---
 
 # Dialogue
@@ -458,6 +458,12 @@ over the scene), so the game's keymap needs nothing new.
 - `@music` lines play only in a game with music (its own `GameData` and
   audio manifest): the player keeps the last one reached for
   `take_music()`.
+
+## Voices
+
+Qwen3-TTS, run as a separate program, makes a game's voice clips from its
+cast and plan: `shuyi voice setup` once, the tools' `voices`, then `voice
+make`. How, and what fails: [references/voices.md](references/voices.md).
 
 ## When it fails
 
