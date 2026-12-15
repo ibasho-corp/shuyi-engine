@@ -1199,10 +1199,10 @@ const CRASH: &str = "Read a crash report (`crash-<when>.ron`, from the server's 
      without it they are offsets into the program.";
 
 /// What `verify`'s tool does.
-const VERIFY: &str = "Play each scenario of the game's `play.ron` in a fresh headless game and \
-     judge its expectations on the `run` answer: ok only when all hold; a failure names the \
-     expectation, the value found and the frame. `guide`: the play guide as text instead \
-     (controls from the keymap, win, lose, scenarios); read it first.";
+const VERIFY: &str = "Play each scenario of `play.ron` in a fresh headless game and judge its \
+     expectations: ok only when all hold; a failure names the expectation, the value found and \
+     the frame. `guide`: the play guide as text; read it first. `complete`: the ship bar too, \
+     each part missing with its code.";
 
 /// What `attach`'s tool does.
 const ATTACH: &str = "Reach a game's debug build already running in its window, over the live link \
@@ -1248,15 +1248,11 @@ const START: &str = "Build the game's tool program and start it headless, with i
 /// What `export`'s tool does.
 const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `macos`, `web`), then \
      build and package it there: a zip, a tar.gz, a signed .app or a web folder and its zip, \
-     each with NOTICES.txt, and export-report.json and exposure-report.json beside it, in `out` \
-     (dist/export/<target> by default). A package that breaks shuyi.ron's `disclosure` part is \
-     removed. `release` remaps the build's paths and keeps the debug file beside the package; \
-     `run` runs the package after; `without` leaves features of shuyi.ron's `export` part off. \
-     With `plan` (and no target), build nothing: answer what each target of shuyi.ron packages \
-     and where CI builds it, and with `tag` (`v0.1.0`) fail unless it names the game's version. \
+     each with NOTICES.txt and its reports, in `out` (dist/export/<target> by default). A \
+     package that breaks shuyi.ron's `disclosure` part is removed. With `plan` (and no target), \
+     build nothing: answer what each target of shuyi.ron packages and where CI builds it. \
      With `release` and `recipient` (an id), also make a closed build's copy for that recipient \
-     in dist/recipients/<id>/<target>, its program, pack and one picture marked with their code, \
-     written in the ledger beside the reveal kit and signed with `signing_key` (an SSH key). With \
+     in dist/recipients/<id>/<target>, marked with their code and written in the ledger. With \
      `detect_recipient` (a file), build nothing: say which marks a leaked copy holds and whom the \
      ledger gave their code. A mark is circumstantial evidence, never proof.";
 

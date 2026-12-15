@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -29,6 +29,34 @@ second file.
 ## Nick input
 
 `None.`
+
+## Open questions
+
+- Q1 [technical] What does `ship:` hold, when every item's check is fixed by the engine? | default: only the game's own facts: the steps into play (`play`), the pause steps and screen, the settings, rebinding and credits screens' names, the HUD's pointers, the restart steps and where the scene counts the levels with their fewest; each with the engine's default where it has one | settled by agent: *Design* below
+- Q2 [technical] How is each item read through the contract? | default: a fresh `session` (title, menus, pause, HUD, levels, restart), the scenarios' outcomes (win, lose), `controls().listed()` (the settings, rebinding and credits screens), the bundle `bake` gives (`audio.ron`), `lang` and `about` (placeholders), and `export web` (the web build) | settled by agent: *Design* below
+- Q3 [technical] One problem code per item, or one for the bar? | default: one per item, `SH2201`–`SH2213`, a new content block `SH22nn` beside `lint`'s `SH21nn`, so `explain` says how to fix that item | settled by agent: *Design* below
+- Q4 [technical] `--complete` with `--scenario` or `--guide`? | default: refused (`SH0001`): win, lose and restart read every scenario's outcome, and the guide plays nothing | settled by agent: *Design* below
+
+## Design
+
+`play.ron`'s `ship:` (optional; every field has a default) and what
+`verify --complete` checks, item by item, after playing every scenario:
+
+| Item | Code | Checked |
+| ---- | ---- | ------- |
+| `title` | SH2201 | a fresh game's top screen is `ship.title` (`"title"`) |
+| `menus` | SH2202 | `ship.play`, actions only with a Confirm, leaves the title |
+| `pause` | SH2203 | after `play`, `ship.pause` (`[act("Cancel")]`) opens `ship.pause_screen` (`"pause"`) |
+| `settings` | SH2204 | the game's screens include `ship.settings` (`"options"`) and `ship.rebinding` (`"key_bindings"`) |
+| `hud` | SH2205 | after `play`, each of `ship.hud`'s pointers has a value; none listed fails |
+| `win` | SH2206 | `win` is written and a scenario ends won |
+| `lose` | SH2207 | `lose` is written and a scenario ends lost |
+| `restart` | SH2208 | after the first scenario that ends (lost first), `ship.restart` (`[act("Confirm")]`) starts a new run: neither end holds, the title isn't on top |
+| `levels` | SH2209 | after `play`, `ship.levels.at` counts at least `ship.levels.min` (a number, or a list's length) |
+| `audio` | SH2210 | `audio.ron` in the game's files names a music cue and a sound cue |
+| `credits` | SH2211 | the game's screens include `ship.credits` (`"credits"`) |
+| `placeholder` | SH2212 | no text of the game's languages, nor `about`, holds `{{` or `TODO` |
+| `web` | SH2213 | `export web` builds, into `target/shuyi/verify/web` |
 
 ## Scope
 
@@ -67,6 +95,10 @@ second file.
 ## Tests required
 
 Contract tests on fixture games; the problem-code table test.
+
+## Progress
+
+- Steps 1–2 done: `ship:` (verify/ship.rs), `--complete` on the CLI and MCP, SH2201–SH2213 with their pages, the template's bar, fixture tests passing; next: docs (contract.md, the book, shuyi-test), then gates.
 
 ## Completion notes
 

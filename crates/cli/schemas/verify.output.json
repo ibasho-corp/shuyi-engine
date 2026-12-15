@@ -142,6 +142,39 @@
         "passed"
       ]
     },
+    "ShipVerdict": {
+      "description": "How one part of the bar went.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "description": "Its problem code when it doesn't (`SH2203`): `shuyi explain` says\nhow to fix it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "item": {
+          "description": "The part: `title`, `menus`, `pause`, `settings`, `hud`, `win`,\n`lose`, `restart`, `levels`, `audio`, `credits`, `placeholder` or\n`web`.",
+          "type": "string"
+        },
+        "passed": {
+          "description": "Whether it holds.",
+          "type": "boolean"
+        },
+        "why": {
+          "description": "Why it doesn't.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "passed"
+      ]
+    },
     "VerifyOutput": {
       "description": "What `verify` found.",
       "type": "object",
@@ -158,6 +191,13 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/ScenarioVerdict"
+          }
+        },
+        "ship": {
+          "description": "With `complete`, each part of the ship bar, in order; each that\nfails with its problem code.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ShipVerdict"
           }
         }
       },

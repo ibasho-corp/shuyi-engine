@@ -14,8 +14,9 @@
 //! A code is never reused or renumbered: a retired one keeps its row and
 //! its page. A new error gets a new code, its row and its page in the same
 //! change. The content codes of the game's files are
-//! `shuyi_assets::error::codes`; those of its code, `SH21nn` (`lint`), and
-//! the tools' own are here.
+//! `shuyi_assets::error::codes`; those of its code, `SH21nn` (`lint`);
+//! those of its ship bar, `SH22nn` (`verify --complete`); and the tools'
+//! own are here.
 
 use std::fmt::Write as _;
 
@@ -89,6 +90,35 @@ pub const RULES_FENCE: Code = Code("SH2103");
 /// `rules-dependency`: the rules crate depends on a screen, device or
 /// tool crate, or on outside luck (`lint`).
 pub const RULES_DEPENDENCY: Code = Code("SH2104");
+/// `ship-title`: a fresh game doesn't open on its title (`verify
+/// --complete`).
+pub const SHIP_TITLE: Code = Code("SH2201");
+/// `ship-menus`: no way from the title into play by the menus' Confirm.
+pub const SHIP_MENUS: Code = Code("SH2202");
+/// `ship-pause`: in play, the pause steps don't open the pause screen.
+pub const SHIP_PAUSE: Code = Code("SH2203");
+/// `ship-settings`: the game has no settings screen, or none that
+/// rebinds the keys.
+pub const SHIP_SETTINGS: Code = Code("SH2204");
+/// `ship-hud`: the scene in play lacks the values the HUD shows.
+pub const SHIP_HUD: Code = Code("SH2205");
+/// `ship-win`: no scenario ends won.
+pub const SHIP_WIN: Code = Code("SH2206");
+/// `ship-lose`: no scenario ends lost.
+pub const SHIP_LOSE: Code = Code("SH2207");
+/// `ship-restart`: once a run has ended, the restart steps don't start a
+/// new one.
+pub const SHIP_RESTART: Code = Code("SH2208");
+/// `ship-levels`: the scene in play counts fewer levels than the bar's.
+pub const SHIP_LEVELS: Code = Code("SH2209");
+/// `ship-audio`: `audio.ron` names no music cue, or no sound cue.
+pub const SHIP_AUDIO: Code = Code("SH2210");
+/// `ship-credits`: the game has no credits screen.
+pub const SHIP_CREDITS: Code = Code("SH2211");
+/// `ship-placeholder`: a text of the game is still a placeholder.
+pub const SHIP_PLACEHOLDER: Code = Code("SH2212");
+/// `ship-web`: the web export doesn't build.
+pub const SHIP_WEB: Code = Code("SH2213");
 /// `not-offered`: the game's tools don't offer the operation.
 pub const NOT_OFFERED: Code = Code("SH3001");
 /// `game-error`: the game's tools failed.
@@ -533,6 +563,117 @@ pub static TABLE: &[Entry] = &[
         "SH2104",
         "The rules depend on a screen, device or tool crate",
         "remove the dependency from the rules (the command shows the way in) and move the code that needs it to crates/game"
+    ),
+    row!(
+        SHIP_TITLE,
+        "ship-title",
+        Content,
+        "SH2201",
+        "A fresh game doesn't open on its title",
+        "make the title the game's first screen, or name the screen it opens on as ship.title in \
+         play.ron"
+    ),
+    row!(
+        SHIP_MENUS,
+        "ship-menus",
+        Content,
+        "SH2202",
+        "No way from the title into play by the menus",
+        "write ship.play in play.ron: the actions from the title into play, a Confirm on each \
+         menu (act(\"Confirm\"))"
+    ),
+    row!(
+        SHIP_PAUSE,
+        "ship-pause",
+        Content,
+        "SH2203",
+        "In play, the pause steps don't open the pause screen",
+        "open the engine's pause menu in play (on Cancel, say), or write the steps that pause as \
+         ship.pause and its screen as ship.pause_screen"
+    ),
+    row!(
+        SHIP_SETTINGS,
+        "ship-settings",
+        Content,
+        "SH2204",
+        "No settings screen, or none that rebinds the keys",
+        "add the engine's options and key bindings screens to the game's screens, or name the \
+         game's own as ship.settings and ship.rebinding"
+    ),
+    row!(
+        SHIP_HUD,
+        "ship-hud",
+        Content,
+        "SH2205",
+        "The scene in play lacks the values the HUD shows",
+        "list the HUD's values as ship.hud (/scene/data/score), and put each in the scene's data"
+    ),
+    row!(
+        SHIP_WIN,
+        "ship-win",
+        Content,
+        "SH2206",
+        "No scenario ends won",
+        "write play.ron's win, and a scenario that plays to it"
+    ),
+    row!(
+        SHIP_LOSE,
+        "ship-lose",
+        Content,
+        "SH2207",
+        "No scenario ends lost",
+        "write play.ron's lose, and a scenario that plays to it"
+    ),
+    row!(
+        SHIP_RESTART,
+        "ship-restart",
+        Content,
+        "SH2208",
+        "Once a run has ended, the restart steps don't start a new one",
+        "offer Play again where a run ends (the engine's end of a run), or write its steps as \
+         ship.restart"
+    ),
+    row!(
+        SHIP_LEVELS,
+        "ship-levels",
+        Content,
+        "SH2209",
+        "The scene in play counts fewer levels than the bar's",
+        "write ship.levels (where the scene counts the levels, and the fewest), and make the \
+         levels"
+    ),
+    row!(
+        SHIP_AUDIO,
+        "ship-audio",
+        Content,
+        "SH2210",
+        "audio.ron names no music cue, or no sound cue",
+        "add the missing cues to the game's files/audio.ron, and play them"
+    ),
+    row!(
+        SHIP_CREDITS,
+        "ship-credits",
+        Content,
+        "SH2211",
+        "No credits screen",
+        "add a screen named credits that the title reaches, or name the game's own as \
+         ship.credits"
+    ),
+    row!(
+        SHIP_PLACEHOLDER,
+        "ship-placeholder",
+        Content,
+        "SH2212",
+        "A text of the game is still a placeholder",
+        "write the real text in each place the message names, where `{{` or TODO stands now"
+    ),
+    row!(
+        SHIP_WEB,
+        "ship-web",
+        Content,
+        "SH2213",
+        "The web export doesn't build",
+        "fix what the export's error says (`shuyi export web` shows it too), then verify again"
     ),
     row!(
         NOT_OFFERED,
