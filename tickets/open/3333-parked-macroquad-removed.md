@@ -3,7 +3,7 @@ id: "3333"
 title: "Parked: macroquad removed: miniquad, sapp-jsutils and the vendored loader gone, the macroquad backend's code and CI runs deleted, and doctor's Linux table, setup-linux.sh and the libraries' audit changed to what winit and wgpu load"
 type: infra
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3332"]

@@ -3,7 +3,7 @@ id: "3579"
 title: A test that times the machine is listed with its margin, and the flaky ledger takes local sightings
 type: bug
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "The action HUD: pools as bars or orbs, a skill bar with cooldowns, float
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2757", "2758", "2109", "4102", "3277"]

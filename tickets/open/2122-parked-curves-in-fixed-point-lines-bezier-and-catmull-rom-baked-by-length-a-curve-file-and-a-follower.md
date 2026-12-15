@@ -4,7 +4,7 @@ title: "Curves in fixed point: lines, Bézier and Catmull-Rom baked by length, a
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119", "2335", "2139"]

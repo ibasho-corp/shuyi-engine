@@ -3,7 +3,7 @@ id: "2523"
 title: "The shuyi-upgrade skill: a game moved to a newer engine from the plan shuyi changes answers, and a check that every Breaking line has its migration block"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2005", "2804", "1134", "2010", "2012", "3456"]

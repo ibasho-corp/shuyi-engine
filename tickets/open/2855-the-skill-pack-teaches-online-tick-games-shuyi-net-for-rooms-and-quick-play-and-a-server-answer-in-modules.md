@@ -3,7 +3,7 @@ id: "2855"
 title: "The skill pack teaches online tick games: shuyi-net rewritten for rooms and quick play, and modules.ron gains a server answer"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2789", "2787"]

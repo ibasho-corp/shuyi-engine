@@ -4,7 +4,7 @@ title: "Screen transition looks: a cut, and a fade through a colour on a veil ev
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: done
 blocked_by: []

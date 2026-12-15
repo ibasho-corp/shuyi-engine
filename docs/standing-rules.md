@@ -376,6 +376,7 @@ The book, the tutorial and the website.
 - [`D-2026-11-17.5`](decisions.md#2026-11-17-the-books-codespace-hosts-the-book): It stays within the one free prebuild (the decision above): if the book's site and tools would push it past his included storage, he is asked again.
 - [`D-2026-11-25.8`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): Only tickets and the research reports link that repository.
 - [`D-2026-11-30.3`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The website moves to `shuyi.dev`
+- [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
 
 ## benchmarks
 
@@ -393,6 +394,10 @@ Comparisons with other engines.
 - [`D-2026-11-25.20`](decisions.md#2026-11-25-the-benchmark-is-a-blind-race-against-other-engines): A brief names no existing game
 - [`D-2026-11-28.26`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): A comparison never assumes Shuyi is ahead.
 - [`D-2026-11-28.34`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): 3432 publishes every row, losses included; a lost category is what the next releases focus on.
+- [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
+- [`D-2026-12-14.12`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): The numbers go on the website
+- [`D-2026-12-14.13`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Codex follows, off the critical path
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
 
 ## names
 
@@ -522,6 +527,7 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
 - [`D-2026-12-14.4`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3916 and 3934–3938 stay in the release
 - [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): The release goes on in parallel
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
 
 ## security
 
@@ -674,3 +680,5 @@ What costs money, and who pays.
 - [`D-2026-11-28.31`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Shuyi runs no service and pays for nothing on a user's behalf
 - [`D-2026-11-28.41`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): No token budget questions
 - [`D-2026-12-08.1`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.
+- [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
+- [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule

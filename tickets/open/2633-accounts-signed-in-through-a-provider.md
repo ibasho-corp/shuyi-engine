@@ -3,7 +3,7 @@ id: "2633"
 title: "Accounts signed in through a provider, sans-IO: sign-in tickets, accounts keyed by a hash of the provider's id, sessions, bans and deleting an account"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2631"]

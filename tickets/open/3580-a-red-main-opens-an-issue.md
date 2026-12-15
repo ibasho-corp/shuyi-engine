@@ -4,7 +4,7 @@ title: A red main opens an issue, and the next session fixes main before its own
 type: infra
 milestone: MVP
 tier: 1
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
