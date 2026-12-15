@@ -23,7 +23,7 @@ pub const PASSES: u32 = 160;
 /// fails when the workload changes.
 pub const PINNED: u64 = 0x466a_874e_94ea_8964;
 
-/// Each voice's gain, in 256ths.
+/// Each voice's gain, where 256 is unity.
 const GAINS: [i32; VOICES] = [256, 192, 160, 128, 96, 80, 64, 48];
 
 /// The workload's voices and the mix it writes.
