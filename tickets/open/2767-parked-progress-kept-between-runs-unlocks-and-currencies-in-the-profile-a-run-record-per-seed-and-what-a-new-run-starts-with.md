@@ -4,7 +4,7 @@ title: "Progress kept between runs: unlocks and currencies in the profile, a run
 type: feature
 milestone: "Engine: roguelikes"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

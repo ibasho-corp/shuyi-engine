@@ -4,7 +4,7 @@ title: "Floating text for every game: a damage number or a word that rises from 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

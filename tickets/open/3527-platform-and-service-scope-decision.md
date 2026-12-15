@@ -3,7 +3,7 @@ id: "3527"
 title: "Nick decides platform and service scope: signed packages, Steam services, phones' browsers, Epic Online Services, web requests, analytics, cloud saves and the devices to test on"
 type: decision
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

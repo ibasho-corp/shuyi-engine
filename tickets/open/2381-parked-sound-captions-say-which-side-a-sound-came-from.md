@@ -4,7 +4,7 @@ title: "Sound captions say which side a sound came from: a side mark on each cap
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2363", "2366"]

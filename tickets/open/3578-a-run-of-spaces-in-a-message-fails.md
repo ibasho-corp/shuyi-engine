@@ -3,7 +3,7 @@ id: "3578"
 title: A run of spaces inside any message string fails the engine lint
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

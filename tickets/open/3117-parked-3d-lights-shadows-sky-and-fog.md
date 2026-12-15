@@ -4,7 +4,7 @@ title: "More light in 3D views: spot lights, shadows from point and spot lights,
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3103", "3104"]

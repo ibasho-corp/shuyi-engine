@@ -4,7 +4,7 @@ title: "A game pinned to a released engine runs the prebuilt shuyi as its MCP se
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3562", "2005"]

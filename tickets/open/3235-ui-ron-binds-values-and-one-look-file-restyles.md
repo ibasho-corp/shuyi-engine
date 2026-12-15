@@ -3,7 +3,7 @@ id: "3235"
 title: ".ui.ron nodes bind values, visibility and repeated rows, and one look file restyles every engine screen"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2330", "2371", "3230", "4103"]

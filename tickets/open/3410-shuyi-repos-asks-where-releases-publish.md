@@ -3,7 +3,7 @@ id: "3410"
 title: "`shuyi repos` asks where a game's releases publish, nowhere by default, and sets the repository's variables"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3406"]

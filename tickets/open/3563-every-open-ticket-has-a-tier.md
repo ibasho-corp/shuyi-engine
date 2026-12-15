@@ -4,7 +4,7 @@ title: "Every open ticket has a tier: the ticket lint requires `tier: 0` to `3`,
 type: infra
 milestone: MVP
 tier: 1
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

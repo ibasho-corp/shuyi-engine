@@ -3,7 +3,7 @@ id: "3315"
 title: "The Playdate reads its pack file by file through the SDK's seek and read, so a pack larger than its heap fits"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2262", "2263", "3220"]

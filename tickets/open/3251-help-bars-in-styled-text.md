@@ -3,7 +3,7 @@ id: "3251"
 title: "Help bars in styled text: wrap that keeps a key cap whole, joined hints, a HelpBar of shown hints, and a frame's widths from the context"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

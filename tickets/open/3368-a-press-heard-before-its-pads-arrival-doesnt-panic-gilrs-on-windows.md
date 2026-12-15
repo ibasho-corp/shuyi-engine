@@ -3,7 +3,7 @@ id: "3368"
 title: "A press heard before its pad's arrival doesn't panic gilrs on Windows"
 type: bug
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

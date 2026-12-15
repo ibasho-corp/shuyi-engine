@@ -4,7 +4,7 @@ title: "Examples: a top-down 3D yard, and the town-and-battle example drawn in H
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["3106", "3107", "1125", "1129", "2004"]

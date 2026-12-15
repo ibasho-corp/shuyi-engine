@@ -3,7 +3,7 @@ id: "3232"
 title: "Text fields share one editing core: a caret, a selection, undo, and the platform's copy and paste"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2346", "3230"]

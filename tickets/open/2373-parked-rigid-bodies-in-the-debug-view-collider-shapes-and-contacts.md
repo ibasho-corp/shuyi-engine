@@ -4,7 +4,7 @@ title: "Rigid bodies in the debug view: each collider's shape and the last step'
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["1128", "2317"]

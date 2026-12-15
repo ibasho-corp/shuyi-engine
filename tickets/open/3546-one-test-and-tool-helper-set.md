@@ -3,7 +3,7 @@ id: "3546"
 title: "One set of test and tool helpers in shuyi-cli and xtask: scratch folders, argv, git, cargo metadata and the module catalog's types"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

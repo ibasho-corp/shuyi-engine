@@ -3,7 +3,7 @@ id: "2151"
 title: "Reach with tiles that end a move when entered, and the cost of a drawn path with the step it fails at"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

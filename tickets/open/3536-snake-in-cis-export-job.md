@@ -3,7 +3,7 @@ id: "3536"
 title: "Snake in CI's export job: its packed build, and the export check's file lists by program"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2739"]

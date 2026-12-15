@@ -3,7 +3,7 @@ id: "3607"
 title: "delve online: sign in with GitHub or Discord from the title screen, play in the shared world on desktop and the web, chat, mute and block, delete your account, and the privacy page"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3605", "3606", "3356", "3272", "2617", "1142", "2638"]

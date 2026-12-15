@@ -4,7 +4,7 @@ title: "The engine's tracked Claude Code hooks deliver a run's messages through 
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3772", "crew#3731"]
