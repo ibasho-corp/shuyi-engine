@@ -1,6 +1,7 @@
 use super::*;
 use std::fs;
 use std::path::PathBuf;
+use std::process::Command;
 
 /// A scratch repository: `main` with a commit, a `pr` branch off it with
 /// one, then `main` moved on with one more. `pr` is checked out. With
@@ -91,9 +92,23 @@ fn a_merge_waiting_with_no_conflict_counts_from_the_bases_tip() {
     run(&dir, &["merge", "-q", "--no-commit", "--no-ff", "main"]);
     let tip = run(&dir, &["rev-parse", "main"]);
     assert_eq!(pr_base(&dir, "main").unwrap(), tip);
-    // After the commit, the plain merge base says the same.
+    // `gates` and `docs-rules` read the PR's files, not `main.txt`.
+    let ours = ["pr.txt", "shared.txt"];
+    let during = crate::gates::changed(&dir, "main").unwrap();
+    assert_eq!(during.paths, ours);
+    assert!(during.dirty);
+    let mut docs = crate::docs_rules::changed_files(&dir, "main", None).unwrap();
+    docs.sort();
+    assert_eq!(docs, ours);
+    // After the commit, the plain merge base says the same, and so do they.
     commit(&dir, "merge main");
     assert_eq!(pr_base(&dir, "main").unwrap(), tip);
+    let after = crate::gates::changed(&dir, "main").unwrap();
+    assert_eq!(after.paths, ours);
+    assert!(!after.dirty);
+    let mut committed = crate::docs_rules::changed_files(&dir, "main", Some("HEAD")).unwrap();
+    committed.sort();
+    assert_eq!(committed, ours);
     let _ = fs::remove_dir_all(&dir);
 }
 

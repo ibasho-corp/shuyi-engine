@@ -13,23 +13,8 @@
 //! `pr_base/tests.rs` fails on another such call.
 
 use std::path::Path;
-use std::process::Command;
 
-fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(repo_root)
-        .output()
-        .map_err(|e| format!("git did not run ({e})"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "git {}: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ));
-    }
-    Ok(String::from_utf8_lossy(&output.stdout).into_owned())
-}
+use crate::pr_size::git;
 
 /// A way to run git in the repository: its arguments, its stdout.
 pub type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;

@@ -187,6 +187,12 @@ None.
   - `gates::run` also adds the PR's committed paths (`head_base` to
     `HEAD`), as before: a push sends the commits whatever a pending merge
     left in the working tree.
+  - `pr_base` runs git through `pr_size::git`, not a copy of its own
+    (step 1 said a private one): SonarCloud's duplication gate failed on
+    the copy. 3963 makes one runner for all of them.
+  - `gates::run`'s files are `gates::changed`, a function of their own,
+    so the tests read them, and `docs_rules::changed_files` too, during a
+    pending merge and after its commit (the second criterion).
   - `pr_size`'s `Tree::Head` (a commit's count before it, read by the
     hook on `git commit`) counts what the commit `HEAD` holds, so its base
     stays `HEAD`'s own: `pr_base`'s base past a merge would show `main`'s

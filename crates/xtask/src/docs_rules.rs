@@ -356,7 +356,11 @@ fn paths(output: &str) -> Vec<String> {
 /// included, when `None`) left `base`. A rename is its two paths. The
 /// working tree counts from [`pr_base`](crate::pr_base::pr_base), past a
 /// pending merge (ticket 3940).
-fn changed_files(repo_root: &Path, base: &str, head: Option<&str>) -> Result<Vec<String>, String> {
+pub(crate) fn changed_files(
+    repo_root: &Path,
+    base: &str,
+    head: Option<&str>,
+) -> Result<Vec<String>, String> {
     let from = match head {
         Some(head) => git(repo_root, &["merge-base", base, head])?
             .trim()

@@ -432,7 +432,8 @@ pub fn judge(
     }
 }
 
-fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
+/// Runs git in `repo_root`: its stdout, or what failed.
+pub(crate) fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     let output = Command::new("git")
         .args(args)
         .current_dir(repo_root)
