@@ -560,6 +560,49 @@ fn a_forwarded_long_tool_works_while_its_server_builds_then_completes() {
 }
 
 #[test]
+fn a_forwarded_start_task_that_waited_for_its_server_says_how_long_it_took() {
+    let own = scratch("tasks-away-took-own", GAME);
+    let theirs = scratch("tasks-away-took-theirs", THEIRS);
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs")]);
+    workspaces.ready.set(false);
+    workspaces.took.set(Some(Duration::from_secs(240)));
+    let ready = Rc::clone(&workspaces.ready);
+    let (mut server, project) = forwards(&own, &theirs, &Gate::open(), workspaces);
+    tasked_call(&mut server, "start", &project);
+    assert_eq!(got(&mut server, "shuyi-1")["status"], "working");
+    ready.set(true);
+    let completed = got(&mut server, "shuyi-1");
+    assert_eq!(completed["status"], "completed", "{completed}");
+    assert_eq!(
+        server_seconds(&completed["result"]),
+        Some(240),
+        "{completed}"
+    );
+    // The next one finds it running.
+    tasked_call(&mut server, "start", &project);
+    let completed = got(&mut server, "shuyi-2");
+    assert_eq!(completed["status"], "completed", "{completed}");
+    assert_eq!(server_seconds(&completed["result"]), None, "{completed}");
+    // Started while the list shown allows no `server_seconds`, it answers
+    // none, though that list changes before the server is ready.
+    let listed = server.tools.clone();
+    for tool in &mut server.tools {
+        if tool["name"] == "start" {
+            tool["outputSchema"] = json!({ "type": "object", "additionalProperties": false });
+        }
+    }
+    ready.set(false);
+    tasked_call(&mut server, "start", &project);
+    server.tools = listed;
+    ready.set(true);
+    let completed = got(&mut server, "shuyi-3");
+    assert_eq!(completed["status"], "completed", "{completed}");
+    assert_eq!(server_seconds(&completed["result"]), None, "{completed}");
+    fs::remove_dir_all(&own).unwrap();
+    fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
 fn a_forwarded_start_that_completes_makes_the_session_that_servers() {
     let own = scratch("tasks-away-start-own", GAME);
     let theirs = scratch("tasks-away-start-theirs", THEIRS);
@@ -705,6 +748,45 @@ fn a_stale_tasks_restart_sends_its_call_to_the_fresh_server_without_waiting() {
         "{done}"
     );
     assert!(!server.restarted);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_stale_start_tasks_fresh_server_is_timed_as_the_list_shown_at_its_start_allows() {
+    let dir = scratch("tasks-restart-timed", THEIRS);
+    for older in [false, true] {
+        let workspaces = Workspaces::new(&[(&dir, "own")]);
+        workspaces.ready.set(false);
+        workspaces.took.set(Some(Duration::from_secs(90)));
+        let ready = Rc::clone(&workspaces.ready);
+        let speaks = Speaks {
+            contract: VERSION + 1,
+        };
+        let mut server =
+            Server::new(dir.clone(), Box::new(speaks)).forwarding(Box::new(workspaces));
+        let listed = server.tools.clone();
+        if older {
+            for tool in &mut server.tools {
+                if tool["name"] == "start" {
+                    tool["outputSchema"] =
+                        json!({ "type": "object", "additionalProperties": false });
+                }
+            }
+        }
+        tasked_call(&mut server, "start", &json!({}));
+        // The list changes before the restart: the one at its start decides.
+        server.tools = listed;
+        assert_eq!(got(&mut server, "shuyi-1")["status"], "working");
+        ready.set(true);
+        let done = got(&mut server, "shuyi-1");
+        assert_eq!(done["status"], "completed", "{done}");
+        let expected = (!older).then_some(90);
+        assert_eq!(
+            server_seconds(&done["result"]),
+            expected,
+            "older {older}: {done}"
+        );
+    }
     fs::remove_dir_all(&dir).unwrap();
 }
 
