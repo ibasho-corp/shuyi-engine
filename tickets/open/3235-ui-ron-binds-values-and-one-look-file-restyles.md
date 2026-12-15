@@ -6,12 +6,14 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["2330", "2371", "3230"]
+blocked_by: ["2330", "2371", "3230", "4103"]
 nick_input: none
 completed:
 ---
 
 # 3235 — .ui.ron nodes bind values, visibility and repeated rows, and one look file restyles every engine screen
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): 4103 writes the first form of the one look file (`.look.ron`: fonts, panel frame, cursor, sounds, backdrop, transition, over the palette themes). This ticket grows that file; it adds no second one, keeps every field 4103 defined (fonts, menu sounds, backdrop, transition) as it is, and its check of unknown fields accepts them.
 
 ## Context
 

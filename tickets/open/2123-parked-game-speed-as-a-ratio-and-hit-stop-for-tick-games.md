@@ -14,6 +14,8 @@ completed:
 
 # 2123 — Game speed and hit-stop for tick games
 
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **Either order with 4104:** if 4104 is done, its impacts may name a hit-stop; if not, 4104 adds it.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context

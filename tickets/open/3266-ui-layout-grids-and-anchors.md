@@ -6,12 +6,14 @@ milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["2329"]
+blocked_by: ["2329", "4102"]
 nick_input: none
 completed:
 ---
 
 # 3266 — UI layout grids and anchors
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): 4102 places HUD elements by an anchor (a corner or an edge and an offset). This ticket's anchors are those, grown, so there is one anchor system.
 
 ## Context
 
