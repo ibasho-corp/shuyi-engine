@@ -156,12 +156,13 @@ fn target_of(text: &str, triple: &str) -> (Option<Flags>, Option<String>) {
 
 /// Whether the codegen option `option` (after `-C`) is one of the linker
 /// settings an export keeps: gcc's choice of linker (`link-arg=-fuse-ld=`)
-/// or the folder it finds it in (`link-arg=-B`). Any other link-arg could
+/// or the folder it finds it in (`link-arg=-B<folder>`, never a `-B`
+/// alone). Any other link-arg could
 /// add an input to the program that the export's notices don't name.
 fn linker_setting(option: &str) -> bool {
     option
         .strip_prefix("link-arg=")
-        .is_some_and(|arg| arg.starts_with("-fuse-ld=") || arg.starts_with("-B"))
+        .is_some_and(|arg| arg.starts_with("-fuse-ld=") || (arg.starts_with("-B") && arg.len() > 2))
 }
 
 /// The link-args of `flags` if they select lld for gcc: their last
@@ -183,14 +184,33 @@ fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
     if !last.is_some_and(|flag| flag.contains(LLD)) || direct {
         return Vec::new();
     }
-    let mut kept = Vec::new();
+    // Each link-arg's value, in order: `-C link-arg=…` or `-Clink-arg=…`.
+    let mut args = Vec::new();
     let mut flags = flags.into_iter().peekable();
     while let Some(flag) = flags.next() {
-        if flag == "-C" && flags.peek().is_some_and(|next| linker_setting(next)) {
-            kept.push(flag);
-            kept.extend(flags.next());
-        } else if flag.strip_prefix("-C").is_some_and(linker_setting) {
-            kept.push(flag);
+        let option = if flag == "-C" {
+            flags.next_if(|next| next.starts_with("link-arg="))
+        } else {
+            flag.strip_prefix("-C").map(str::to_owned)
+        };
+        if let Some(arg) = option.as_deref().and_then(|o| o.strip_prefix("link-arg=")) {
+            args.push(arg.to_owned());
+        }
+    }
+    // A `-B` with its folder in the next link-arg is one setting, `-B<folder>`.
+    let mut kept = Vec::new();
+    let mut args = args.into_iter().peekable();
+    while let Some(arg) = args.next() {
+        let arg = if arg == "-B" {
+            match args.next() {
+                Some(folder) => format!("-B{folder}"),
+                None => continue,
+            }
+        } else {
+            arg
+        };
+        if linker_setting(&format!("link-arg={arg}")) {
+            kept.extend(["-C".to_owned(), format!("link-arg={arg}")]);
         }
     }
     kept
@@ -567,6 +587,18 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         std::fs::write(game.join(".cargo/config"), "").unwrap();
         assert_eq!(lld_flags(&game, triple), lld_flags(&dir, triple));
         std::fs::remove_file(game.join(".cargo/config")).unwrap();
+        // A `-B` written apart from its folder keeps the folder.
+        let split = "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-Clink-arg=-fuse-ld=lld\", \
+                     \"-Clink-arg=-B\", \"-Clink-arg=C:/msys64/mingw64/bin/\"]\n";
+        assert_eq!(
+            lld_flags_of(split, triple),
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/"
+            ]
+        );
         // A linker the project names that is lld itself takes no gcc flags.
         write(
             &game,
