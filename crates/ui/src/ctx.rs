@@ -31,8 +31,8 @@ use crate::audio::{AudioConfig, AudioQueue, MusicClock, SoundGroups, pick_from_p
 use crate::debug::gizmo::DebugView;
 use crate::frame::color::{ColorSet, EngineColor, Palette, Rgb};
 use crate::frame::console::ConsoleSpec;
-use crate::frame::draw::{FocusRow, PanelKind, PanelLook};
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
+use crate::frame::draw::{FOCUS_FRAME, FocusRow, PANEL_FRAME, PanelFrame, PanelKind, PanelLook};
+use crate::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
 use crate::frame::transition::TransitionLook;
 use crate::frame_cap::{CapRequest, CapStatus, FrameCap, Pacing};
@@ -258,11 +258,28 @@ pub trait GameData: Debug + Sized + 'static {
     /// its skin built (the engine's lines and colours): the same look
     /// with a [`PanelFrame`](crate::frame::draw::PanelFrame) for a picture
     /// frame, a [`TitlePlate`](crate::frame::draw::TitlePlate) behind its
-    /// title, or other colours. By default `look` unchanged, so a game
-    /// that sets nothing draws the engine's lines.
+    /// title, or other colours. By default `look` in the game's named
+    /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s
+    /// `"panel"` or `"focus"`), so a game frames every engine box by
+    /// naming one picture; with no frame named, the engine's lines.
     fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         let _ = kind;
-        look
+        named_look(self, look)
+    }
+
+    /// The picture frame the game calls `name`, if it has one. The engine
+    /// asks for two names: [`PANEL_FRAME`] (`"panel"`) for its
+    /// single-lined boxes (the options, key bindings, layout picker and
+    /// profiles screens' panels, the menu widget and the text box), and
+    /// [`FOCUS_FRAME`] (`"focus"`) for its double-lined ones (a question's
+    /// box, the name boxes, a key's choices, the layout picked, a
+    /// profile's actions), which wear `"panel"` when the game has no
+    /// `"focus"` ([`Ctx::panel_frame`]). The default
+    /// [`panel_look`](Self::panel_look) puts them on the boxes. None by
+    /// default: the engine's lines.
+    fn nine_slice(&self, name: &str) -> Option<PanelFrame> {
+        let _ = name;
+        None
     }
 
     /// Paints the focused `row` of one of the engine's boxes the game's way,
@@ -272,6 +289,27 @@ pub trait GameData: Debug + Sized + 'static {
     /// graphics tier and the clock. By default it paints nothing, so a game
     /// that sets nothing keeps the engine's bar.
     fn focus_row(_ctx: &Ctx<Self>, _buf: &mut GlyphBuffer, _row: &FocusRow) {}
+}
+
+/// The frame `game` names for a box of `style`: [`FOCUS_FRAME`] for a
+/// double-lined one if it has it, else [`PANEL_FRAME`]
+/// ([`GameData::nine_slice`]).
+pub fn named_frame<G: GameData>(game: &G, style: BoxStyle) -> Option<PanelFrame> {
+    let focus = match style {
+        BoxStyle::Double => game.nine_slice(FOCUS_FRAME),
+        _ => None,
+    };
+    focus.or_else(|| game.nine_slice(PANEL_FRAME))
+}
+
+/// `look` in the frame `game` names for its lines ([`named_frame`]), or
+/// as it is when it has a frame already or the game names none: what
+/// [`GameData::panel_look`] gives by default.
+pub fn named_look<G: GameData>(game: &G, look: PanelLook) -> PanelLook {
+    if look.frame.is_some() {
+        return look;
+    }
+    look.with_frame(named_frame(game, look.style))
 }
 
 /// The fonts of a game that has none ([`GameData::fonts`]).
@@ -737,6 +775,21 @@ impl<G: GameData> Ctx<G> {
     /// ```
     pub fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         self.game.panel_look(kind, look)
+    }
+
+    /// The picture frame the game names for a box drawn in `style`
+    /// ([`GameData::nine_slice`]): `"focus"` for
+    /// [`BoxStyle::Double`], falling back to `"panel"`, which every other
+    /// style wears. None when the game names neither.
+    ///
+    /// ```
+    /// use shuyi_ui::frame::BoxStyle;
+    /// let ctx = shuyi_ui::toy::ctx();
+    /// // The toy names no frame.
+    /// assert_eq!(ctx.panel_frame(BoxStyle::Double), None);
+    /// ```
+    pub fn panel_frame(&self, style: BoxStyle) -> Option<PanelFrame> {
+        named_frame(&self.game, style)
     }
 
     /// Hands the focused `row` an engine skin just painted as a bar to the

@@ -471,3 +471,172 @@ fn a_half_step_sprites_clip_is_cut_to_within_and_on_screen_drops_its_base() {
         assert_eq!(part.clip, Rect::new(0, 0, 40, 40));
     }
 }
+
+#[test]
+fn a_slice_a_pixel_wide_keeps_one_column_of_its_left_corner() {
+    // 1 wide: the left keeps min(3, max(1 - 4, 1)) = 1, the right 0.
+    let got = parts(&slice(), Rect::new(7, 0, 1, 30));
+    let r = Rect::new;
+    // Two rows of corners and the left edge; nothing of the right.
+    assert_eq!(
+        shape(&got),
+        [
+            (r(4, 2, 3, 2), r(7, 0, 3, 2), r(7, 0, 1, 2)),
+            (r(4, 4, 3, 6), r(7, 2, 3, 27), r(7, 2, 1, 27)),
+            (r(4, 10, 3, 1), r(7, 29, 3, 1), r(7, 29, 1, 1)),
+        ]
+    );
+}
+
+#[test]
+fn a_slice_with_no_room_for_edges_is_its_four_corners_whole() {
+    // 7 by 3 is the corners' size: they meet, and the edges get nothing.
+    let got = parts(&slice(), Rect::new(0, 0, 7, 3));
+    assert_eq!(got.len(), 4, "{got:?}");
+    assert!(got.iter().all(|s| s.dest == s.clip));
+}
+
+/// A 5×3 picture to tile.
+fn brick() -> Picture {
+    let table = ImageTable::new([("brick.png", ImageInfo::new(16, 16))].into());
+    Picture {
+        image: table.id("brick.png").unwrap(),
+        rect: ImageRect {
+            x: 2,
+            y: 1,
+            w: 5,
+            h: 3,
+        },
+    }
+}
+
+#[test]
+fn nothing_tiles_an_empty_picture_or_area() {
+    let empty = Picture {
+        rect: ImageRect {
+            w: 0,
+            ..brick().rect
+        },
+        ..brick()
+    };
+    let area = Rect::new(0, 0, 10, 10);
+    assert!(tiled_sprites(empty, area, (0, 0), 1, Layer::Under).is_empty());
+    let none = Rect::new(0, 0, 0, 10);
+    assert!(tiled_sprites(brick(), none, (0, 0), 1, Layer::Under).is_empty());
+}
+
+#[test]
+fn a_zoom_of_0_tiles_as_1() {
+    let area = Rect::new(0, 0, 10, 6);
+    assert_eq!(
+        tiled_sprites(brick(), area, (0, 0), 0, Layer::Under),
+        tiled_sprites(brick(), area, (0, 0), 1, Layer::Under)
+    );
+}
+
+fn black_buffer(w: u16, h: u16) -> GlyphBuffer {
+    let black = crate::frame::Rgb::new(0, 0, 0);
+    GlyphBuffer::new(w, h, crate::frame::Cell::new(' ', black, black))
+}
+
+#[test]
+fn a_huge_tiled_area_adds_only_the_tiles_the_buffer_shows() {
+    // 4 × 2 cells of 8 × 16: 32 × 32 pixels. The area is a thousand times
+    // the buffer's on each side, from a far origin.
+    let mut buf = black_buffer(4, 2);
+    let huge = Rect::new(-16_000, -16_000, 32_000, 32_000);
+    buf.tiled(brick(), huge, (-16_003, -16_001), 2, Layer::Under);
+    let sprites = buf.sprites();
+    // Tiles of 10 × 6 on a grid from (-16 003, -16 001): columns at
+    // -3, 7, 17, 27 and rows at -5, 1, 7, 13, 19, 25, 31 touch it.
+    assert_eq!(sprites.len(), 4 * 7);
+    let area: i32 = sprites.iter().map(|s| s.clip.w * s.clip.h).sum();
+    assert_eq!(area, 32 * 32);
+}
+
+#[test]
+fn a_huge_slice_with_a_tiled_middle_adds_only_what_the_buffer_shows() {
+    let mut buf = black_buffer(4, 2);
+    let s = slice().with_center(CenterFill::Tile);
+    buf.nine_slice(
+        &s,
+        Rect::new(-16_000, -16_000, 32_000, 32_000),
+        Layer::Under,
+    );
+    // The middle's tiles are 5 × 6, from (-15 997, -15 998): seven columns
+    // and six rows touch the 32 × 32 pixels.
+    assert_eq!(buf.sprites().len(), 7 * 6);
+}
+
+proptest! {
+    /// The tiles' clips cover the area exactly once, each `dest` a whole
+    /// tile on the origin's grid, one sprite for each tile that touches it.
+    #[test]
+    fn the_tiles_cover_the_area(
+        x in -40i32..40, y in -40i32..40, w in 1i32..90, h in 1i32..70,
+        ox in -200i32..200, oy in -200i32..200, zoom in 0u8..4,
+    ) {
+        let area = Rect::new(x, y, w, h);
+        let got = tiled_sprites(brick(), area, (ox, oy), zoom, Layer::Under);
+        let z = i32::from(zoom.max(1));
+        let (tw, th) = (5 * z, 3 * z);
+        prop_assert!(tiles(&got, area).is_ok(), "{:?}", tiles(&got, area));
+        for s in &got {
+            prop_assert_eq!((s.dest.w, s.dest.h), (tw, th));
+            prop_assert_eq!((s.dest.x - ox).rem_euclid(tw), 0);
+            prop_assert_eq!((s.dest.y - oy).rem_euclid(th), 0);
+            prop_assert_eq!(s.src, Rect::new(2, 1, 5, 3));
+        }
+        // The tiles that touch the area: columns from the one holding its
+        // left edge to the one holding its right, rows likewise.
+        let span = |from: i32, len: i32, o: i32, t: i32| {
+            (from + len - 1 - o).div_euclid(t) - (from - o).div_euclid(t) + 1
+        };
+        let want = span(x, w, ox, tw) * span(y, h, oy, th);
+        prop_assert_eq!(got.len(), usize::try_from(want).unwrap());
+    }
+
+    /// At `i32`'s extremes, nothing panics, and every sprite still fits.
+    #[test]
+    fn extremes_never_panic(
+        ox in prop_oneof![Just(i32::MIN), Just(i32::MAX), any::<i32>()],
+        oy in prop_oneof![Just(i32::MIN), Just(i32::MAX), any::<i32>()],
+        x in prop_oneof![Just(i32::MIN), Just(i32::MAX - 400), -400i32..400],
+        zoom in any::<u8>(),
+    ) {
+        let area = Rect::new(x, x, 400, 240);
+        for s in tiled_sprites(brick(), area, (ox, oy), zoom, Layer::Under) {
+            prop_assert!(area.intersect(&s.clip) == Some(s.clip));
+        }
+        let dest = Rect::new(ox, oy, i32::MAX, i32::MAX);
+        let tiled = slice().with_edges(EdgeFill::Tile).with_center(CenterFill::Tile);
+        for s in nine_slice_sprites(&tiled.with_zoom(zoom), dest, area, Layer::Under) {
+            prop_assert!(area.intersect(&s.clip) == Some(s.clip));
+        }
+    }
+
+    /// With a smaller `within`, the parts are the whole parts' clips cut
+    /// to it, and nothing outside it.
+    #[test]
+    fn within_cuts_the_parts(
+        w in 1i32..80, h in 1i32..60, zoom in 0u8..4,
+        wx in -10i32..70, wy in -10i32..50, ww in 0i32..60, wh in 0i32..50,
+    ) {
+        let s = slice().with_zoom(zoom).with_center(CenterFill::Empty);
+        let dest = Rect::new(0, 0, w, h);
+        let within = Rect::new(wx, wy, ww, wh);
+        let whole = parts(&s, dest);
+        let cut: Vec<_> = whole
+            .iter()
+            .filter_map(|p| p.clip.intersect(&within).map(|clip| (p.src, p.dest, clip)))
+            .collect();
+        let got = shape(&nine_slice_sprites(&s, dest, within, Layer::Under));
+        prop_assert_eq!(got, cut);
+        // No corner is smaller than its picture times the zoom.
+        let z = i32::from(zoom.max(1));
+        // The corners are the parts at most 4 wide and 2 tall.
+        for p in whole.iter().filter(|p| p.src.w <= 4 && p.src.h <= 2) {
+            prop_assert!(p.dest.w >= p.src.w * z && p.dest.h >= p.src.h * z);
+        }
+    }
+}

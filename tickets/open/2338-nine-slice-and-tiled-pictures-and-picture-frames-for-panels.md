@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -414,6 +414,10 @@ None.
 - Snapshot / look: the framed options screen (cells and sprite items,
   and a text snapshot); the thick frame on the menu and the question
   widget; the `frame-png` picture.
+
+## Progress
+
+- Code and tests: tiled_sprites, GlyphBuffer::tiled, src_rect moved, GameData::nine_slice with a default panel_look, Ctx::panel_frame, the toy's frames, the menu text look's frame; shuyi-ui tests pass. Next: ADR, docs, other tickets' lines.
 
 ## Completion notes
 

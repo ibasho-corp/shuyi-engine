@@ -830,6 +830,63 @@ mod tests {
         insta::assert_snapshot!(buf.to_snapshot(&c.palette));
     }
 
+    /// The options panel in the game's `"panel"` frame: 4-pixel borders at
+    /// zoom 2 on 8 by 16 cells.
+    fn in_the_panel_frame() -> (ToyCtx, OptionsView, GlyphBuffer) {
+        let mut c = ctx();
+        let frame = c.game.whole_card_frame(4, 2);
+        c.game.frames.insert("panel".into(), frame);
+        let v = view(vec![
+            row("Speed", words("Fast", true), false),
+            row("Music", words("On", true), true),
+        ]);
+        let black = c.palette.engine(EngineColor::Background);
+        let mut buf = GlyphBuffer::with_spec(SMALL, Cell::new(' ', black, black));
+        paint(&c, &v, &mut buf);
+        (c, v, buf)
+    }
+
+    #[test]
+    fn the_panel_frame_shows_over_the_border_cells_only_and_keeps_the_bar() {
+        let (c, v, buf) = in_the_panel_frame();
+        let p = panel(&v, &buf, None);
+        let bg = c.palette.engine(EngineColor::Panel);
+        // The border cells are blanks on the panel's background, but the
+        // title's.
+        let title_cells = 2..2 + i32::try_from("Options".len()).unwrap() + 2;
+        for x in p.x..p.x + p.w {
+            for y in p.y..p.y + p.h {
+                let border = x == p.x || x == p.x + p.w - 1 || y == p.y || y == p.y + p.h - 1;
+                if !border || (y == p.y && title_cells.contains(&(x - p.x))) {
+                    continue;
+                }
+                let cell = buf.get(x, y).unwrap();
+                assert_eq!((cell.glyph, cell.bg), (' ', bg), "({x}, {y})");
+            }
+        }
+        // The frame's sprites are under the glyphs, and none is over the
+        // inside cells.
+        let frame = crate::toy::card_sprites_over(&buf, p);
+        assert_ne!(frame.len(), 0);
+        assert!(frame.iter().all(|s| s.layer == crate::frame::Layer::Under));
+        let inside = Rect::new(p.x + 1, p.y + 1, p.w - 2, p.h - 2);
+        assert_eq!(crate::toy::card_sprites_over(&buf, inside), []);
+        // The corner is the card's 4 pixels at zoom 2, uncut.
+        let (cw, ch) = (8, 16);
+        let corner = Rect::new(p.x * cw, p.y * ch, 8, 8);
+        assert!(frame.iter().any(|s| s.dest == corner && s.clip == corner));
+        // The focused row's bar still shows.
+        let focus = c.palette.engine(EngineColor::Focus);
+        let on_bar = |y| (p.x..p.x + p.w).any(|x| buf.get(x, y).is_some_and(|c| c.bg == focus));
+        assert!((p.y..p.y + p.h).any(on_bar), "no bar");
+    }
+
+    #[test]
+    fn the_panel_frame_snapshot() {
+        let (c, _, buf) = in_the_panel_frame();
+        insta::assert_snapshot!(buf.to_snapshot(&c.palette));
+    }
+
     #[test]
     fn the_games_hook_frames_the_options_panel_by_its_kind() {
         let c = crate::toy::framed();
