@@ -3,7 +3,7 @@ id: "2271"
 title: "shuyi mv moves an asset with its settings and target copies, and rewrites every reference to it"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2516"]

@@ -4,7 +4,7 @@ title: "Every engine box drawn with a title plate keeps the plate on the screen,
 type: bug
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

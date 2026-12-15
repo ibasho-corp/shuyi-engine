@@ -4,7 +4,7 @@ title: "RTS budgets: a thousand units as bench scenarios in CI, and the module's
 type: infra
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2715", "3008"]

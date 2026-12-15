@@ -3,7 +3,7 @@ id: "3917"
 title: Decisions get ids and topics, a rule a later one replaces says so, and a generated standing-rules page lists the rules in force
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: done
 blocked_by: ["3516"]

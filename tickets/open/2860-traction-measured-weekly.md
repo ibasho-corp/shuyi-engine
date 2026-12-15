@@ -3,7 +3,7 @@ id: "2860"
 title: "Traction as a number: GitHub stars, forks, issues, views and clones and crates.io downloads, collected weekly and kept"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2859"]

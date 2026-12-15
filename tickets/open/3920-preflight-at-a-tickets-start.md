@@ -3,7 +3,7 @@ id: "3920"
 title: A preflight at a ticket's start finds advisories and red jobs on main before the first push
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3919"]

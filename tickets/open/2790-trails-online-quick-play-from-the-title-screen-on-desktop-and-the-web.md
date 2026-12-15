@@ -3,7 +3,7 @@ id: "2790"
 title: "trails online: quick play from the title screen, riding in a server's room, on desktop and the web"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2789", "2617", "1142", "2621"]

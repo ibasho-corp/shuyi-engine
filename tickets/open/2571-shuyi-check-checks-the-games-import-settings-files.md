@@ -3,7 +3,7 @@ id: "2571"
 title: "shuyi check checks the game's import settings files, through the bundle and formats its bake names"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

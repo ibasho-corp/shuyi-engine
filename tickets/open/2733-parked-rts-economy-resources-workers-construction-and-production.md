@@ -4,7 +4,7 @@ title: "RTS economy: resources, workers that gather, construction, production an
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2711"]

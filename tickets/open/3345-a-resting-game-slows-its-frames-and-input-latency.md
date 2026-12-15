@@ -3,7 +3,7 @@ id: "3345"
 title: A resting game slows to a rest rate until its picture or input changes, and each frame's input latency is recorded
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

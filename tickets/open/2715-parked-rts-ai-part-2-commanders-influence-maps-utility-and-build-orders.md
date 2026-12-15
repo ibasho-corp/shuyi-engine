@@ -4,7 +4,7 @@ title: "RTS AI, part 2: commanders with influence maps, utility scores, build or
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2714", "2733"]

@@ -3,7 +3,7 @@ id: "3432"
 title: "The blind benchmark: fresh agents in empty folders get one line and an engine's link, Shuyi against Bevy, Godot and no engine named, scored on minutes, a blind judge's marks of the design, friction and lines"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2562"]

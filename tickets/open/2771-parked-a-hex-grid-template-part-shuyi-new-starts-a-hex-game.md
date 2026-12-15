@@ -4,7 +4,7 @@ title: "A hex-grid template part: shuyi new starts a hex game from Hello, Hex's 
 type: feature
 milestone: "Engine: hex grids"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2740", "2501"]

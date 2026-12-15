@@ -4,7 +4,7 @@ title: "Mesh attachments and deform keys in 2D rigs: vertices weighted to bones,
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2105", "3262"]

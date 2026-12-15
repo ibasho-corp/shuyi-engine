@@ -4,7 +4,7 @@ title: "Painted pictures and atlas sprites carry a sort key, and named bands put
 type: feature
 milestone: MVP
 tier: 1
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3282"]

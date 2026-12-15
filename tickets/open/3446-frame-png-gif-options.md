@@ -3,7 +3,7 @@ id: "3446"
 title: "frame-png --gif for a store or README picture: changed-rectangle frames, a crop, several time spans in one run, a held last frame, past 64 frames"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

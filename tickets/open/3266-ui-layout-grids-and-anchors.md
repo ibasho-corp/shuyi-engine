@@ -3,7 +3,7 @@ id: "3266"
 title: "UI layout grids and anchors: a grid container of tracks and spans, and nodes placed against a corner of their parent with a draw order, in whole units"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2329", "4102"]

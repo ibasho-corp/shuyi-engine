@@ -3,7 +3,7 @@ id: "2603"
 title: "Parked: Deliver preview content only when the visitor reaches it"
 type: feature
 milestone: "Parked: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2602", "2611"]

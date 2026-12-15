@@ -3,7 +3,7 @@ id: "3975"
 title: A game's Linux setup leaves a `core.hooksPath` the clone already sets, as `shuyi repos` does
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

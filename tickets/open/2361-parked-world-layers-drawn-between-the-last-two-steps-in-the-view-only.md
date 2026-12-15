@@ -4,7 +4,7 @@ title: "World layers drawn between the last two steps, in the view only, so tick
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1119", "1120"]

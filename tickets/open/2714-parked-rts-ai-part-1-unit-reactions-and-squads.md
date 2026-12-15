@@ -4,7 +4,7 @@ title: "RTS AI, part 1: unit reactions and squads that judge a fight before it s
 type: feature
 milestone: "Engine: real-time strategy"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2712", "2713", "3009"]

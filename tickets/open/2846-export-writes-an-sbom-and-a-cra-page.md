@@ -3,7 +3,7 @@ id: "2846"
 title: shuyi export writes an SBOM beside each package, and a page says what the engine gives a game for the EU Cyber Resilience Act
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

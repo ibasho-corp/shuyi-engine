@@ -3,7 +3,7 @@ id: "3331"
 title: "Parked: The web plugins moved to wasm-bindgen: controllers through web-sys, sound output's worklet imported by shuyi-sound-out, the pack's chunks, the page's files, the player's files and the lifecycle"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["3330"]
