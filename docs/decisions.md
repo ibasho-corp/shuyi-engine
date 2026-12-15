@@ -2791,7 +2791,7 @@ and, for the rest:
 
 Asked whether Shuyi should help an agent use AI models for art, music
 and voices, Nick: "make a ticket to compare options". **Rule:** 2922
-compares them; nothing generative is built before he decides it.
+compares them; nothing generative is built before he decides it. **Narrowed by:** D-2026-12-14.9.
 
 ### The install and the session's cost join the MVP
 
@@ -3161,7 +3161,7 @@ answer, and he was told so.
   snapshots, but only once the game's watcher of engine changes works
   on released versions, so the game is told of the break (2005's game
   ticket keeps it working). 3343 (culling to the camera) stays tier 2
-  with them.
+  with them. **Narrowed by:** D-2026-12-14.6.
 - **One number type is in 1.0:** `D-2026-12-01.4` (releases, features) 2139 (fixed-point numbers, vectors,
   rects, angles, square roots), tier 1. The real-time work built on it
   (1119, 1122, 2124, 2701) stays tier 2.

@@ -3,6 +3,7 @@ id: "2525"
 title: "Agent runs of the eval: a real coding agent makes each task in CI, by hand and before each release, its minutes, tokens, cost, lines and checks tracked, within a budget Nick sets"
 type: infra
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: done
