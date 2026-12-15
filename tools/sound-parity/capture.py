@@ -6,12 +6,17 @@ PulseAudio null sink of its own, in a temporary home, so nothing else is heard
 and nothing is heard elsewhere, it records the sink's monitor while the probe
 (`crates/app/examples/sound_probe.rs`) plays:
 
-    capture.py native --dir D --probe BIN --revision SHA [--new-probe BIN [--take-device]]
-    capture.py windows --dir D --probe BIN --revision SHA [--set-endpoint]
-    capture.py macos --dir D --probe BIN --recorder BIN --revision SHA [--set-device] [--new-probe BIN [--take-device]]
-    capture.py browser --dir D --page DIR --revision SHA
+    capture.py native --dir D [--probe BIN] [--new-probe BIN [--take-device]] --revision SHA
+    capture.py windows --dir D [--probe BIN] [--new-probe BIN] --revision SHA [--set-endpoint]
+    capture.py macos --dir D [--probe BIN] [--new-probe BIN [--take-device]] --recorder BIN --revision SHA [--set-device]
+    capture.py browser --dir D [--page DIR] [--new-page DIR] --revision SHA
     (either with --perf-only: the timings again, the recordings kept)
     capture.py encode --dir D       (by hand, on Linux) the Ogg fixtures
+
+Each run needs the old probe (`--probe`, quad-snd's), the in-house one
+(`--new-probe`), or both; the browser the same of `--page` and `--new-page`. The
+in-house one alone (ticket 3994) is recorded alone: its runs and timings, and its
+decoders and mixer into its own folder, with no `old-new.jsonl`.
 
 Natively ALSA's default device is routed to the sink, as a player's system
 would. On Windows there is no such sink to make: it records the default render
@@ -815,7 +820,8 @@ class Browser:
         self.version = self.browser.version
 
     def close(self) -> None:
-        self.server.shutdown()
+        if self.server is not None:
+            self.server.shutdown()
         if self.playwright is not None:
             self.browser.close()
             self.playwright.stop()
@@ -1072,10 +1078,12 @@ def recorded(args: argparse.Namespace, platform: str) -> Path:
     return base
 
 
-def write_backends(args: argparse.Namespace, old: Native | Metered, new: Native | Metered | None, platforms: tuple[str, str]) -> None:
+def write_backends(args: argparse.Namespace, old: Native | Metered | None, new: Native | Metered | None, platforms: tuple[str, str]) -> None:
     """quad-snd's recordings, timings, decodes and mixes on one system, then with
     `--new-probe` the in-house backend's recordings and timings and the two in turn
-    (tickets 3031, 3032), as `--only` and `--perf-only` say."""
+    (tickets 3031, 3032), as `--only` and `--perf-only` say. With no old probe (ticket
+    3994) the in-house backend's decodes and mixes are its own folder's, and there is
+    nothing to take turns with."""
     for player, platform, backend, probe in ((old, platforms[0], "quad-snd", args.probe), (new, platforms[1], "in-house", args.new_probe)):
         if player is None or args.only not in (None, platform):
             continue
@@ -1084,20 +1092,21 @@ def write_backends(args: argparse.Namespace, old: Native | Metered, new: Native 
             run = base / f"run-{number}"
             write_run(player, run, backend)
             write_meta(run, args.revision, backend, {"probe_bytes": probe.stat().st_size, "build_seconds": args.build_seconds})
-        write_perf(player, base, reference=player is not old)
-        if player is old:
-            write_decoders(old, base)
-            write_mixer(old, base)
-        else:
+        write_perf(player, base, reference=player is new)
+        if player is new and old is not None:
             write_old_new(old, new, base)
+        else:
+            write_decoders(player, base)
+            write_mixer(player, base)
 
 
 def native(args: argparse.Namespace) -> int:
     """quad-snd on the null sink, and with `--new-probe` the in-house backend beside it
-    (ticket 3032): the same scenarios, its own timings, and the two in turn."""
+    (ticket 3032): the same scenarios, its own timings, and the two in turn. Either may
+    be recorded alone (ticket 3994)."""
     shutil.copy(TOOL / "scenarios.ron", args.dir / "scenarios.ron")
     with sink() as target:
-        old = Native(args.probe.resolve(), args.dir.resolve(), target)
+        old = Native(args.probe.resolve(), args.dir.resolve(), target) if args.probe else None
         new = Native(args.new_probe.resolve(), args.dir.resolve(), target, IN_HOUSE_WITHOUT, IN_HOUSE_WITH) if args.new_probe else None
         write_backends(args, old, new, ("linux-native", "linux-in-house"))
         if new is not None and args.only is None and not args.perf_only:
@@ -1580,7 +1589,7 @@ def windows(args: argparse.Namespace) -> int:
         wasapi.set_endpoint_rate(RATE)
     keeper = wasapi.Endpoint()
     try:
-        old = Windows(args.probe.resolve(), args.dir.resolve())
+        old = Windows(args.probe.resolve(), args.dir.resolve()) if args.probe else None
         new = Windows(args.new_probe.resolve(), args.dir.resolve()) if args.new_probe else None
         write_backends(args, old, new, ("windows", "windows-in-house"))
     finally:
@@ -1599,7 +1608,7 @@ def macos(args: argparse.Namespace) -> int:
     tool = args.recorder.resolve()
     if args.set_device:
         subprocess.run([str(tool), "use", MAC_DEVICE], check=True)
-    old = Mac(args.probe.resolve(), args.dir.resolve(), tool)
+    old = Mac(args.probe.resolve(), args.dir.resolve(), tool) if args.probe else None
     new = Mac(args.new_probe.resolve(), args.dir.resolve(), tool) if args.new_probe else None
     write_backends(args, old, new, ("macos", "macos-in-house"))
     if new is not None and args.only is None and args.take_device:
@@ -1616,14 +1625,16 @@ def browser(args: argparse.Namespace) -> int:
         shutil.copy(TOOL / "scenarios.ron", stage / "scenarios.ron")
         return stage
 
-    stage = staged(args.page, "page")
-    wasm = next(stage.glob("*.wasm"))
     with sink() as target:
-        old = Browser(stage, target)
-        old.open()
-        new = None
+        old = new = None
         try:
-            if args.only in (None, "browser-chromium"):
+            # quad-snd's page only with `--page`: the in-house one may be recorded alone,
+            # in a browser of its own (ticket 3994).
+            if args.page:
+                old = Browser(staged(args.page, "page"), target)
+                old.open()
+                wasm = next(old.stage.glob("*.wasm"))
+            if old is not None and args.only in (None, "browser-chromium"):
                 base = recorded(args, "browser-chromium")
                 for number in range(0 if args.perf_only else RUNS):
                     run = base / f"run-{number}"
@@ -1642,11 +1653,16 @@ def browser(args: argparse.Namespace) -> int:
                     write_run(new, run, "in-house-web")
                     write_meta(run, args.revision, "in-house-web", {"probe_bytes": new_wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": new.version})
                 write_perf(new, base, reference=True)
-                write_old_new(old, new, base)
+                if old is not None:
+                    write_old_new(old, new, base)
+                else:
+                    write_decoders(new, base)
+                    write_mixer(new, base)
         finally:
             if new is not None:
                 new.close()
-            old.close()
+            if old is not None:
+                old.close()
     return 0
 
 
@@ -1674,24 +1690,34 @@ def encode(args: argparse.Namespace) -> int:
     return 0
 
 
+def refuse_without_a_backend(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    """A run with nothing to record is refused before anything starts (ticket 3994):
+    the old probe or page, the in-house one, or both."""
+    if args.mode in ("native", "windows", "macos") and not args.probe and not args.new_probe:
+        parser.error(f"{args.mode} records the old probe (--probe), the in-house one (--new-probe), or both: neither was given")
+    if args.mode == "browser" and not args.page and not args.new_page:
+        parser.error("browser records the old page (--page), the in-house one (--new-page), or both: neither was given")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("mode", choices=["native", "windows", "macos", "browser", "encode"])
     parser.add_argument("--dir", type=Path, default=Path("target/sound-parity"))
-    parser.add_argument("--probe", type=Path, help="the native probe")
-    parser.add_argument("--page", type=Path, help="the web page's folder, with the probe's wasm")
+    parser.add_argument("--probe", type=Path, help="native, windows, macos: the old (quad-snd) probe")
+    parser.add_argument("--page", type=Path, help="browser: the old (quad-snd) web page's folder, with the probe's wasm")
     parser.add_argument("--revision", default="")
     parser.add_argument("--build-seconds", type=float, default=0.0)
     parser.add_argument("--perf-only", action="store_true", help="only the timings, again")
     parser.add_argument("--set-endpoint", action="store_true", help="on a runner: set the virtual endpoint's format first")
     parser.add_argument("--set-device", action="store_true", help="macos, on a runner: make the loopback device the default output first")
     parser.add_argument("--recorder", type=Path, help="macos: mac-record.m, built")
-    parser.add_argument("--new-probe", type=Path, help="native, windows, macos: the probe of the in-house backend, recorded too")
-    parser.add_argument("--new-page", type=Path, help="browser: the page of the in-house backend, recorded too")
+    parser.add_argument("--new-probe", type=Path, help="native, windows, macos: the probe of the in-house backend, beside the old one or alone")
+    parser.add_argument("--new-page", type=Path, help="browser: the page of the in-house backend, beside the old one or alone")
     parser.add_argument("--take-device", action="store_true", help="native, windows, macos, on a runner: take the new backend's device away while it plays (macOS: move the default output to the loopback)")
     parser.add_argument("--only", help="the one platform of this mode to record, when it is measured again")
     parser.add_argument("--move-device", action="store_true", help="windows, on a runner with two render endpoints: only move the default between them while the new backend streams music")
     args = parser.parse_args()
+    refuse_without_a_backend(parser, args)
     return {"native": native, "windows": windows, "macos": macos, "browser": browser, "encode": encode}[args.mode](args)
 
 

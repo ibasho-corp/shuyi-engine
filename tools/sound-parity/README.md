@@ -345,7 +345,12 @@ being the same code. A platform with no `old_new` row has no old backend to divi
 (ticket 3942): it gets no `old-new` cells, and its in-house row judges `decoder-share`,
 `mixer-share` and `mixer-slowdown` from its own folder's `decoders.jsonl` and
 `mixer.jsonl`, with no ratio; a missing file fails them. Its gaps stay `perf:underruns`'.
-`capture.py` still needs the old probe beside the new one until ticket 3994. A new backend with a device to
+To record such a row, give `capture.py` the in-house probe alone (`--new-probe` with no
+`--probe`), or the in-house page alone in the browser (`--new-page` with no `--page`,
+in a browser of its own): it records the in-house row's runs and timings with their
+reference runs, writes `decoders.jsonl` and `mixer.jsonl` from the in-house player into
+its folder, and writes no `old-new.jsonl` (ticket 3994). A run with neither probe, or
+neither page, is refused. CI still passes both until quad-snd is removed. A new backend with a device to
 lose has a `device-loss` cell (`device_loss_ms`), and one that plays through ALSA's
 PulseAudio plugin a `pulse-latency` cell (`pulse_latency_ms`), each described above.
 

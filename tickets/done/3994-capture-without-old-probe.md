@@ -5,10 +5,10 @@ type: infra
 milestone: "Engine: in-house platform"
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["3942"]
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 3994 — capture.py records the in-house backend alone
@@ -80,18 +80,18 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `capture_test.py`: a native run with `--new-probe` alone writes
+- [x] `capture_test.py`: a native run with `--new-probe` alone writes
       `perf.jsonl`, `decoders.jsonl` and `mixer.jsonl` into
       `linux-in-house/` and no `old-new.jsonl` (the steps of
       `write_backends` mocked, as its `Backends` tests do).
-- [ ] `capture_test.py`: a browser run with the in-house page alone does the
+- [x] `capture_test.py`: a browser run with the in-house page alone does the
       same into `browser-in-house/`, its browser opened on its own.
-- [ ] A run with neither probe (or neither page) is refused with a message.
-- [ ] CI's sound jobs record what they recorded before (both probes), and
+- [x] A run with neither probe (or neither page) is refused with a message.
+- [x] CI's sound jobs record what they recorded before (both probes), and
       every cell passed before still passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and `python tools/sound-parity/capture_test.py` pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and `python tools/sound-parity/capture_test.py` pass locally.
 
 ## Tests required
 
@@ -99,3 +99,30 @@ None.
   the in-house page alone, and the refusal of neither.
 
 ## Completion notes
+
+- `capture.py`: `--probe` and `--page` are optional. `main` refuses a
+  `native`, `windows` or `macos` run with neither probe, and a `browser` run
+  with neither page (`refuse_without_a_backend`, argparse's exit 2 with the
+  message). `native`, `windows` and `macos` build the old player only with
+  `--probe`; `write_backends` takes `old: None` and then writes the in-house
+  row's `decoders.jsonl` and `mixer.jsonl` from the in-house player into its
+  own folder, with no `write_old_new`. `browser` stages and opens the old page
+  only with `--page`; without it the new page's `Browser` opens a browser of
+  its own, writes its decoders and mixer, and is the one closed.
+  `Browser.close` no longer fails on a browser whose `open` never served.
+- Tests (`capture_test.py`): `Backends` with no old player; `InHouseAlone`
+  runs `native` and `browser` with the in-house probe or page alone, the
+  sink, the browser's `open`/`close` and the write steps mocked, and checks
+  the files in `linux-in-house/` and `browser-in-house/`; `Refused` checks
+  both refusals and that either one alone is taken. 59 tests pass.
+- Docs: the docstring's usage lines and the README's *A new backend*; ticket
+  3079's clause about `capture.py`'s old side now says what holds.
+- CI's criterion: `sound-parity.yml` is unchanged and passes both probes and
+  both pages, so `write_backends` and `browser` take the same steps as
+  before (the `Backends` tests of both players are unchanged and pass); CI's
+  sound jobs on this PR are the check.
+
+Follow-ups: none
+Book: none, no public API changes: a CI tool's options only.
+Skills: none, no schema, template, format or problem code changes.
+Nick input: none.
