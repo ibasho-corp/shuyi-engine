@@ -3,7 +3,7 @@ id: "3990"
 title: CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: done
 blocked_by: []
