@@ -214,5 +214,6 @@ Nick input: none.
 Coordinated: 3980 (#970 adds a gate and a test in gates.rs and a mod and a dispatch arm in main.rs, apart from this PR's hunks; the second to land merges main and keeps both)
 Coordinated: 3949 (#955 changes tickets.rs's model checks and their tests, apart from `base_rev`; the second to land merges main and keeps both)
 Coordinated: 2525 (adds eval commands to main.rs, apart from this PR's one `mod pr_base;` line; the second to land keeps both)
+Coordinated: 3502 (adds a CI-only gate to gates.rs's GATES, apart from this PR's `run` and `changed`; the second to land keeps both)
 Coordinated: no overlap with 3974, 3975, 3945 (told of the files at the start).
 Follow-ups: none
