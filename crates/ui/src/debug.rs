@@ -49,20 +49,50 @@ use crate::ctx::{Ctx, GameData};
 use crate::frame::color::Palette;
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::GlyphBuffer;
-use crate::input::help_keys::{HelpKeys, cursor_keys_name, help_line, key_name};
+use crate::input::help_keys::{HelpKeys, SEPARATOR, cursor_keys_styled, key_name};
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::text::StyledText;
 use crate::widgets::{Menu, MenuEvent, MenuItem, MenuView};
 
-/// The debug-menu hint, e.g. `F2 debug`: `None` unless debug tools are on
-/// and the game's Debug action has a key (it isn't rebindable, so no
-/// `! not mapped` hint for it).
-pub fn hint<G: GameData>(ctx: &Ctx<G>) -> Option<String> {
+/// The debug-menu hint, e.g. `F2 debug`, the key's name in a key span (a
+/// skin draws it as a key cap, ticket 3299): `None` unless debug tools
+/// are on and the game's Debug action has a key (it isn't rebindable, so
+/// no `! not mapped` hint for it).
+pub fn hint<G: GameData>(ctx: &Ctx<G>) -> Option<StyledText> {
     let debug = G::Action::for_ui(UiAction::Debug)?;
     let bound = ctx.keymap.primary(debug).is_some();
     // The debug key is keyboard-only, so it is named on a controller too.
     let keys = HelpKeys::keyboard(&ctx.keymap);
-    // check-text: not player text (debug tools are English only)
-    (ctx.debug_tools && bound).then(|| format!("{} debug", key_name(keys, debug)))
+    (ctx.debug_tools && bound).then(|| {
+        let mut hint = StyledText::new();
+        // check-text: not player text (debug tools are English only)
+        hint.push_key(&key_name(keys, debug)).push_plain(" debug");
+        hint
+    })
+}
+
+/// A debug screen's help line: each hint's keys, then a space and its
+/// label, joined with [`SEPARATOR`], leaving out hints with no keys. The
+/// keys are spans as [`cursor_keys_styled`] or a key span gives them.
+pub(crate) fn help_line(hints: &[(Option<StyledText>, &str)]) -> StyledText {
+    let mut line = StyledText::new();
+    let shown = hints
+        .iter()
+        .filter_map(|(keys, label)| Some((keys.as_ref()?, label)));
+    for (i, (keys, label)) in shown.enumerate() {
+        if i > 0 {
+            line.push_plain(SEPARATOR);
+        }
+        line.append(keys).push_plain(" ").push_plain(label);
+    }
+    line
+}
+
+/// `name` as one key span, for [`help_line`].
+pub(crate) fn key_span(name: &str) -> StyledText {
+    let mut key = StyledText::new();
+    key.push_key(name);
+    key
 }
 
 /// What choosing a debug tool does, given the context. Its own state (how
@@ -127,8 +157,8 @@ pub struct DebugMenuView {
     pub title: String,
     /// The tools.
     pub menu: MenuView,
-    /// The help line.
-    pub help: String,
+    /// The help line, each key in a key span.
+    pub help: StyledText,
 }
 
 /// The debug menu the Debug key opens: the game's tools, in its order,
@@ -203,10 +233,10 @@ impl<G: GameData> DebugMenuScreen<G> {
     /// the keys of the device used last.
     pub fn view(&self, ctx: &Ctx<G>) -> DebugMenuView {
         let km = ctx.help_keys();
-        let key = |ui| G::Action::for_ui(ui).map(|a| key_name(km, a));
+        let key = |ui| G::Action::for_ui(ui).map(|a| key_span(&key_name(km, a)));
         // check-text: not player text (debug tools are English only)
         let help = help_line(&[
-            (Some(cursor_keys_name(km)), "move"),
+            (Some(cursor_keys_styled(km)), "move"),
             (key(UiAction::Confirm), "choose"),
             (key(UiAction::Cancel), "back"),
         ]);
