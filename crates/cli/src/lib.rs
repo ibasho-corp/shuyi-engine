@@ -209,7 +209,8 @@ the tool contract (each also with --json; a wrong argument prints its usage):
                                      --symbols) and the log (no project needed)
   verify [--scenario NAME] [--guide] play.ron's scenarios, each in a fresh game, judged by
                                      their expectations; --guide: the play guide, its
-                                     controls from the keymap
+                                     controls from the keymap; --complete: and the
+                                     ship bar, each part missing with its code
   playtest [--stage ID] [--entrant NAME] [--tries N]
                                      each named bot's tries, on every core, against the
                                      game's bands (or none), and what they were the last
