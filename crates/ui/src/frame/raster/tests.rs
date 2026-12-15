@@ -886,3 +886,26 @@ fn a_one_and_a_half_frame_draws_each_picture_pixel_the_same_whole_width() {
     // A 34-pixel border at 1.5x: 34, 102, 136 and 204 screen pixels.
     assert_eq!([1, 3, 4, 6].map(|n| 34 * n), [34, 102, 136, 204]);
 }
+
+/// The frame's veil (ADR-0230) is blended over every pixel at
+/// `alpha / 255`, last; at alpha 0 it is no veil.
+#[test]
+fn a_veil_blends_over_every_pixel() {
+    use crate::frame::Veil;
+    let (black, white) = (Rgb::new(0, 0, 0), Rgb::new(255, 255, 255));
+    let (painter, _) = painter(false);
+    let mut buf = GlyphBuffer::new(2, 1, Cell::new(' ', white, white));
+    let pixel = |buf: &GlyphBuffer| painter.render(buf, 1).rgba[..3].to_vec();
+    assert_eq!(pixel(&buf), [255, 255, 255]);
+    buf.set_veil(Some(Veil::new(black, 0)));
+    assert_eq!(painter.render(&buf, 1), {
+        let mut plain = buf.clone();
+        plain.set_veil(None);
+        painter.render(&plain, 1)
+    });
+    buf.set_veil(Some(Veil::new(black, 51)));
+    assert_eq!(pixel(&buf), [204, 204, 204]);
+    buf.set_veil(Some(Veil::new(black, 255)));
+    let all = painter.render(&buf, 1);
+    assert!(all.rgba.chunks(4).all(|p| p == [0, 0, 0, 255]));
+}

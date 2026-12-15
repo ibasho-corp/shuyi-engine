@@ -1,18 +1,18 @@
 ---
 id: "2339"
-title: "Screen transition looks: cut, fade through a colour, wipe and dissolve in a Bayer order, played from the last frame on every painter"
+title: "Screen transition looks: a cut, and a fade through a colour on a veil every painter draws, played from the last frame"
 type: feature
 milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
-# 2339 — Screen transition looks
+# 2339 — Screen transition looks: a cut, and a fade on a veil
 
 ## Context
 
@@ -85,12 +85,21 @@ scene.
 
 None. Which look the game uses stays Nick's choice in game#0813.
 
+## Open questions
+
+- Q1 [fact] Where does `frame-png`'s painter live now? | default: `shuyi_ui::frame::raster::Painter::render` | settled by doc: 2332 (done), `crates/ui/src/frame/raster.rs:175`
+- Q2 [fact] Is 2337 done (`Blend::mix`)? | default: no | settled by doc: `tickets/open/2337-paint-tinted-and-blend-modes-add-and-multiply-on-sprites-and-overlays-with-integer-reference-rules.md`
+- Q3 [fact] Where are the grid and blank templates' frame tools now? | default: the top-down-grid stage's `Tools::frame` and `BasicTools::frame` | settled by doc: `templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs:218`, `crates/cli/src/basic.rs:368`
+- Q4 [technical] Does the PR pass the size clause's 600 lines? | default: yes, so `Wipe`, `Dissolve` and `copy_from` go to 4105 | settled by agent: the **Size** paragraph below
+- Q5 [technical] May `TransitionLook` stay exhaustive? | default: no, `#[non_exhaustive]`, as 4105 adds `Wipe` and `Dissolve` | settled by agent: the scope's `TransitionLook` line
+
 ## Scope
 
 **In:**
 - **`shuyi_ui::frame::transition`** (`crates/ui/src/frame/transition.rs`,
   `no_std`, integers only):
-  - `TransitionLook`, plain data (`Copy`, `Eq`):
+  - `TransitionLook`, plain data (`Copy`, `Eq`), `#[non_exhaustive]`
+    (4105 adds its `Wipe` and `Dissolve`):
     - `Cut`, the default;
     - `Fade { ms: u16, through: Rgb }`;
     - `Wipe { ms: u16, edge: Edge, through: Option<Rgb> }`;
@@ -161,9 +170,10 @@ None. Which look the game uses stays Nick's choice in game#0813.
   - `shuyi-app` (`Renderer::draw`, `crates/app/src/render.rs:117`): one
     rectangle over the console's place in the veil's colour at
     `alpha / 255`;
-  - `frame-png` (`Painter::render`, `crates/cli/src/frame_png.rs:437`):
-    every pixel blended with it through `Image::blend`. **Either order
-    with 2337:** if done, with `Blend::mix` and `Blend::Alpha`;
+  - `frame-png` (`Painter::render`, `crates/ui/src/frame/raster.rs`,
+    since 2332): every pixel blended with it at `alpha / 255` through the
+    raster's `blend`, as the GPU blends. 2337 is not done; it moves this
+    blend onto `Blend::mix` if it wants;
   - the one-bit renderer (`onebit.rs` and `onebit/reference.rs`, kept
     equal): a pixel where `shows(alpha, x, y)` takes the veil colour's
     shade (`shades.shape(color)`, as a rectangle's), so a fade dithers
@@ -231,8 +241,11 @@ None. Which look the game uses stays Nick's choice in game#0813.
     game's frame tool does, so `frame-png --keys … --wait 0.2` shows a
     look half way. The blank template's tools are
     `shuyi_cli::BasicTools` (2511), so its part is in
-    `BasicTools::frame` (`crates/cli/src/basic.rs`). The grid template
-    isn't formatted by `cargo fmt --all`; CI's template job checks it.
+    `BasicTools::frame` (`crates/cli/src/basic.rs`). The grid template's
+    frame tool is now the top-down-grid stage's `Tools::frame`
+    (`templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs`).
+    The templates aren't formatted by `cargo fmt --all`; CI's template
+    job checks them.
   - Each of these `frame`s, when `Game::transition()` is still `Some`
     after the script, adds the look and its progress to `Shot::shows`
     (`options, fade 542/1000`). Without it, `frame-png --keys …` alone
@@ -260,6 +273,11 @@ and the PR adds it to the `blocked_by` of 2340 and of 2364 (parked,
 whose shots enter with a `Dissolve`), and names it beside 2339 in
 1120's either-order clause on transition looks. This PR ships `Cut`
 and `Fade` on the veil.
+
+**Taken** (Q4): `Cut` and `Fade` alone already pass 600 lines, so
+`Wipe`, `Edge`, `Dissolve`, `copy_from`, `BAYER` made `pub(crate)`, their
+tests and the lobby's dissolve on Key bindings go to 4105. What follows
+about them is 4105's.
 
 **Out (do not do):**
 - an iris (a circle that opens or closes): a follow-up if a game asks;
@@ -315,37 +333,38 @@ and `Fade` on the veil.
 
 ## Acceptance criteria
 
-- [ ] With idle motion off, every existing snapshot and test passes
+- [x] With idle motion off, every existing snapshot and test passes
       unchanged, and a look asked for leaves no veil, no note and no
       dropped input.
-- [ ] `compose` at 0 gives `from`'s cells and items, and at 1000 gives
+- [x] `compose` at 0 gives `from`'s cells and items, and at 1000 gives
       `to`'s, for every look. A `Fade` at 500 shows a full veil.
-- [ ] Every cell of a composite is the cell at that place of `from`, of
+- [x] Every cell of a composite is the cell at that place of `from`, of
       `to` or of the `through` frame, and every item's visible part lies
       in cells taken from its own frame (property test over random
       frames, looks and progress).
-- [ ] The cells showing `to` never decrease as the progress grows, for
-      `Wipe` and `Dissolve` (property test).
-- [ ] A Harness test with idle motion on: the toy lobby's fade plays
+- [ ] ~~The cells showing `to` never decrease as the progress grows, for
+      `Wipe` and `Dissolve` (property test).~~ (not done: moved to 4105)
+- [x] A Harness test with idle motion on: the toy lobby's fade plays
       (`Game::transition()` is `Some` and the snapshot has the
       `transition` line), presses during it change nothing, and once it
       ends the frame's snapshot equals the one drawn with idle motion
       off.
-- [ ] A look asked for while one plays restarts from the same outgoing
+- [x] A look asked for while one plays restarts from the same outgoing
       frame (unit test in `Game`).
-- [ ] `frame-png --lobby` with the options picked and no wait reports
+- [x] `frame-png --lobby` with the options picked and no wait reports
       the look in its summary (`options, fade …/1000`); with `--wait
       0.5` after it, it reports `options` alone.
-- [ ] The one-bit renderer and its reference give equal frames with a
+- [x] The one-bit renderer and its reference give equal frames with a
       veil at alphas 0, 64, 128 and 255, and alpha 0 draws as no veil.
-- [ ] Picture snapshots (`insta::assert_binary_snapshot!`, as
+- [x] A picture snapshot (`insta::assert_binary_snapshot!`, as
       `examples/hello-grid/tests/it/snapshot.rs` does) of the toy's
-      lobby half way through its fade and its dissolve are reviewed and
-      committed, and so is an `insta` text snapshot of one-bit pixels
-      (`onebit/tests.rs`'s `text`) under a black and a white veil at
-      alpha 128.
-- [ ] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+      lobby half way through its fade is reviewed and committed, and so
+      is an `insta` text snapshot of one-bit pixels (`onebit/tests.rs`'s
+      `text`) under a black and a white veil at alpha 128.
+- [ ] ~~A picture snapshot of the toy's lobby half way through its
+      dissolve.~~ (not done: moved to 4105)
+- [x] `shuyi-ui` still builds for `thumbv7em-none-eabihf`.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -368,4 +387,113 @@ and `Fade` on the veil.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+
+Done as the size clause's split (Q4): `Cut` and `Fade` on the veil ship
+here; `Wipe`, `Edge`, `Dissolve`, `GlyphBuffer::copy_from`, `BAYER` made
+`pub(crate)`, their tests and the lobby's dissolve are 4105's.
+
+- **The frame:** `Veil` and `TransitionNote`
+  (`crates/ui/src/frame/glyph_buffer/veil.rs`), set and read on
+  `GlyphBuffer`, kept together in one boxed field so a frame without
+  them stays small (clippy's `large_enum_variant` on
+  `shuyi_platform::headless::Presented` holds the buffer's size). A
+  full solid fill removes both. The snapshot prints `--- veil: … ---`
+  and `--- transition: … ---` after the glyph styles, before the
+  backdrop.
+- **The looks:** `shuyi_ui::frame::transition`: `TransitionLook`
+  (`#[non_exhaustive]`, `Cut` and `Fade`, `fade`, `through`, `name`,
+  `ms`, `is_cut`), `progress` (through `Ease::Smooth`) and `compose`;
+  `TransitionLook` is in the short-path prelude.
+- **Playing:** `Ctx::transition_look`; `Game` starts a look in `redraw`
+  from the screens' last drawing (a copy kept only while idle motion is
+  on and something draws over the screens), composes it before the
+  modules draw, drops presses in `step` (and the first-key and Debug
+  hooks), ignores `act`, and gives `Game::transition()`. With idle
+  motion off a look is dropped; a cut stops one.
+- **Painters:** the raster (`frame-png`), `shuyi-app` and both one-bit
+  renderers draw the veil last; `render_changed` redraws all on a
+  changed veil.
+- **Seeing it:** the toy's lobby fades into its options; `ToyTools`,
+  `BasicTools` and the top-down-grid template's frame tools turn idle
+  motion on and name the look through `Shot::of_game`.
+- **ADR-0230**, and the book's *How the change looks*
+  (`games-and-screens.md`).
+
+Deviations:
+
+- The ticket was 55 days old; three names had moved (Q1–Q3): the
+  painter is the raster's (2332), 2337 isn't done (the veil blends
+  through the raster's `blend`), and the grid template's tool is the
+  top-down-grid stage's. Fixed in the scope before the code.
+- `Wipe`, `Dissolve` and `copy_from` moved to 4105 by the size clause,
+  with the clauses of 1120, 2337, 2340, 2364 and 2722 and 2340's and
+  2364's `blocked_by`.
+- The veil and the note share one boxed field (above), not two.
+- `progress` uses `Ease::Smooth` (from 2109), as the ticket's note asked.
+- While a look plays, the frame the screens get keeps `resumed` beside
+  `dt` and `ticks`: a resume is no press, and a tick stage must hear it.
+- The test of `Game::redraw` with a see-through blank cell is a test
+  that a redraw drops the last frame's veil and note
+  (`a_redraw_drops_the_last_frames_veil_and_note`): the toy's blank cell
+  is solid, and `fill_rect`'s test shows a see-through fill keeps them.
+- `insta` was already a dev-dependency of `shuyi-cli`.
+- CI's mutants on the diff missed ten. Tests now catch the one-bit
+  `dither`'s clip and edge masks, the raster's veil alpha, the first-key
+  screen held back during a look, and `Game::keeps_stack_frame` keeping
+  too few copies (with debug tools on and off, and the debug view's
+  gizmos). Its `true` mutant and its `&&` made `||` only keep a copy
+  more often, which shows the same frames: `.cargo/mutants.toml` leaves
+  them out, saying why.
+- The ticket had no `**Estimated size:**` (it was on
+  `tools/unestimated-tickets.txt`, now taken off); its own size clause
+  stood for one, and was taken before the code.
+
+Size: 1,495 counted lines at the last measure, under 1,500; it splits
+cleanly at the painters (the veil drawn by the four painters, about 150
+lines with their tests) had it needed to.
+
+Nothing changes for the game: the change is additive, and a game that
+asks for no look draws as before. Searched: `gh search code --repo
+ibasho-corp/visions-of-shuyi 'idle_motion'` (the game's own screens and
+its frame tool, which already turns idle motion on), `'BasicTools
+path:crates'` (none: the game has its own tools) and `'TransitionLook'`
+(none), at the game's pin `5307ffc5a5e4`. The game's frame tool should
+add the look to its `shows` (`Shot::of_game`) once its screens ask for
+looks.
+
+Coordinated: no overlap reported by the 11 sessions told (2884, 4007,
+3502, 3799, 3376, 3975, 3949, 4006, 3942, 4002, 3980); 7 took the
+message at once, 4 queued it.
+
+Coordinated: 3980 (both PRs move a hash in
+`crates/cli/src/template/plans.golden`, this one the top-down-grid
+stage's `tools.rs`, #970 the template's `export.yml`: whichever lands
+second merges `main` and re-blesses it with `SHUYI_BLESS=1 cargo test -p
+shuyi-cli --lib template`, never by hand, then runs `cargo xtask
+sound-parity give-up`, as `tools/sound-parity/footprint.ron` quotes
+lines of it)
+
+Coordinated: 3799, 3975, 4002 (their #971, #974 and #987 move hashes
+in the same `plans.golden`: the same rule between each of them and
+this PR)
+
+Behaviour: shuyi-cli: `BasicTools::frame` (`frame-png` of a game on the
+engine's tools) turns idle motion on, as a platform does: a screen that
+reads `ctx.idle_motion` draws its idle motion in the picture, and while
+a transition look plays the summary names it (`play, fade 542/1000`).
+
+No break: every change is an addition (`Veil`, `TransitionNote`,
+`GlyphBuffer::{set_veil, veil, set_transition_note, transition_note}`,
+`frame::transition`, `Ctx::transition_look`, `Game::transition`,
+`Shot::of_game`, `TransitionLook` and `IdleMotion` in
+`shuyi_platform::prelude`, so in `shuyi::prelude`: the template names
+`IdleMotion` through it, as `check-imports` asks).
+
+Book: the chapter *Games and screens* gains *How the change looks*.
+
+Skills: none, the template's frame tool only turns idle motion on and
+names a look playing; nothing a skill says about it changes.
+
+Game: game#0813 adopts it once the pin moves past this PR.
+
+Follow-ups: 4105

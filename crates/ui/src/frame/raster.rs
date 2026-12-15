@@ -17,7 +17,9 @@
 //! [`GizmoItem::for_each_run`](crate::frame::GizmoItem::for_each_run)
 //! gives);
 //! and before all that, a backdrop's scene in its window (at half size,
-//! drawn twice as big and every second pixel kept). Textures are
+//! drawn twice as big and every second pixel kept); and after all that,
+//! the frame's [`Veil`](crate::frame::Veil), every pixel blended with its
+//! colour at `alpha / 255`. Textures are
 //! sampled at the nearest pixel and blended over what is beneath with
 //! their alpha, as the GPU does. [`one_bit_picture`] paints a one-bit
 //! frame black and white, and [`test_card`] is a generated test image for
@@ -171,7 +173,8 @@ impl Painter {
 
     /// Draws `buf` with each console pixel `scale` × `scale` pixels big.
     /// With a backdrop: the clear colour, the scene inside its
-    /// window, then the console over it, as in `app`.
+    /// window, then the console over it, as in `app`. Its veil last, over
+    /// everything (a backdrop's scene's own isn't drawn).
     pub fn render(&self, buf: &GlyphBuffer, scale: u32) -> Image {
         let s = i64::from(scale);
         let spec = buf.spec();
@@ -186,6 +189,14 @@ impl Painter {
         // Over a scene, a cell in the clear colour must hide it.
         let all_fills = buf.backdrop().is_some();
         self.draw_layers(&mut out, (buf, pictures), (0, 0), s, all_fills);
+        if let Some(veil) = buf.veil().filter(|veil| veil.alpha > 0) {
+            let alpha = f32::from(veil.alpha) / 255.0;
+            for y in 0..i64::from(out.height) {
+                for x in 0..i64::from(out.width) {
+                    blend(&mut out, x, y, unit(veil.color), alpha);
+                }
+            }
+        }
         out
     }
 

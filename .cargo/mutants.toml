@@ -254,6 +254,13 @@ exclude_re = [
     # The default `Screen::debug_draw` hands in nothing: its only mutant,
     # `()`, is the same function.
     'screen\.rs:\d+:\d+: replace Screen::debug_draw with \(\)',
+    # `Game::keeps_stack_frame` only spares a copy of the screens' drawing
+    # where none is needed (idle motion off, when no look plays): keeping
+    # one more often shows the same frames, so its `true` mutant and its
+    # `&&` made `||` are the same game. Those that keep it less often the
+    # tests of `game/transition_tests.rs` catch.
+    'replace Game<G>::keeps_stack_frame -> bool with true',
+    'replace && with \|\| in Game<G>::keeps_stack_frame',
     # A line one pixel wide picks its major axis by `dx >= dy`. At `dx ==
     # dy` (a diagonal, or one pixel) both axes take the same steps and give
     # one pixel a row, so `>` draws the same runs in the same order.

@@ -64,6 +64,21 @@ pub fn render_marked(
     mark(Phase::Backdrop);
     let look = (font, images, shades, buf.pictures());
     draw_layers(&mut target, buf, place, look, mark);
+    if let Some(veil) = buf.veil() {
+        let shade = shades.shape(veil.color);
+        let pen = if shade.flips {
+            Pen::Flip
+        } else {
+            Pen::Paint(shade)
+        };
+        for y in 0..i64::from(HEIGHT) {
+            for x in 0..i64::from(WIDTH) {
+                if shows(veil.alpha, x, y) {
+                    target.run(y, x, 1 << 63, pen);
+                }
+            }
+        }
+    }
 }
 
 /// The eight pixels of screen row `y` that `shade` paints in a byte.

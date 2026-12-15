@@ -1095,3 +1095,110 @@ fn an_outlined_run_draws_its_glyphs_and_its_outline() {
         .collect();
     assert_eq!(text(&frame, 0, 0, 12, 10), expected);
 }
+
+/// A frame of grey cells, a black `X` on a white one and a black one at
+/// its top-left, and a black rectangle, under `veil`.
+fn veiled(veil: Option<crate::frame::Veil>) -> GlyphBuffer {
+    let mut b = buf(50, 15);
+    b.fill_rect(
+        b.bounds(),
+        Cell::new(' ', c(Swatch::Black), c(Swatch::Grey)),
+    );
+    b.set(0, 0, Cell::new('X', c(Swatch::Black), c(Swatch::White)));
+    b.set(1, 0, Cell::new(' ', c(Swatch::Black), c(Swatch::Black)));
+    b.add_overlay(Overlay::new(
+        Rect::new(9, 3, 5, 4),
+        c(Swatch::Black),
+        Layer::Over,
+    ));
+    b.set_veil(veil);
+    b
+}
+
+/// The frame's veil (ADR-0230) dithers in the Bayer order sprites fade
+/// in, in both renderers alike; at alpha 0 it is no veil.
+#[test]
+fn a_veil_dithers_alike_in_both_renderers() {
+    use crate::frame::Veil;
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let plain = draw(&veiled(None));
+    for swatch in [Swatch::Black, Swatch::White, Swatch::Invert] {
+        for alpha in [0, 64, 128, 255] {
+            let b = veiled(Some(Veil::new(c(swatch), alpha)));
+            let fast = draw(&b);
+            let mut slow = Box::new([0u8; FRAME_BYTES]);
+            reference::render(&b, &font, &(), &test_map(), &mut slow);
+            assert_eq!(*fast, *slow, "{swatch:?} at {alpha}");
+            assert_eq!(*fast == *plain, alpha == 0, "{swatch:?} at {alpha}");
+        }
+    }
+    let full = draw(&veiled(Some(Veil::new(c(Swatch::Black), 255))));
+    assert!(
+        full.chunks(ROW_BYTES)
+            .all(|row| row[..50].iter().all(|&b| b == 0))
+    );
+}
+
+/// A frame whose veil changed is drawn again whole.
+#[test]
+fn a_changed_veil_redraws_the_whole_screen() {
+    use crate::frame::Veil;
+    let (atlas, bits) = test_font();
+    let font = Font::new(&atlas, &bits).unwrap();
+    let old = veiled(None);
+    let new = veiled(Some(Veil::new(c(Swatch::White), 128)));
+    let mut frame = draw(&old);
+    render_changed(&old, &new, &font, &(), &test_map(), &mut frame);
+    assert_eq!(*frame, *draw(&new));
+}
+
+/// The pixels of the frame's top-left under a black and a white veil at
+/// alpha 128.
+#[test]
+fn a_black_and_a_white_veil_at_half() {
+    use crate::frame::Veil;
+    let pixels = |swatch| {
+        let frame = draw(&veiled(Some(Veil::new(c(swatch), 128))));
+        text(&frame, 0, 0, 16, 8).join("\n")
+    };
+    insta::assert_snapshot!(format!(
+        "black\n{}\n\nwhite\n{}",
+        pixels(Swatch::Black),
+        pixels(Swatch::White)
+    ));
+}
+
+/// A veil is dithered inside the clip only, its first and last bytes in
+/// part; an empty clip is left alone, whatever the alpha.
+#[test]
+fn a_veil_dithers_only_inside_its_clip() {
+    let mut frame = Box::new([u8::MAX; FRAME_BYTES]);
+    let black = Pen::Paint(Shade::rows([0; 8]));
+    let mut target = Target {
+        frame: &mut frame,
+        clip: Clip {
+            x0: 3,
+            y0: 1,
+            x1: 13,
+            y1: 2,
+        },
+    };
+    target.dither(black, u8::MAX);
+    assert_eq!(
+        text(&frame, 0, 0, 16, 3),
+        ["................", "...##########...", "................"]
+    );
+    let before = frame.clone();
+    let mut target = Target {
+        frame: &mut frame,
+        clip: Clip {
+            x0: 0,
+            y0: 5,
+            x1: WIDTH,
+            y1: 2,
+        },
+    };
+    target.dither(black, u8::MAX);
+    assert_eq!(frame, before);
+}

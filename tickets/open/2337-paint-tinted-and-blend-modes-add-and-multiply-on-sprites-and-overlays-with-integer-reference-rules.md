@@ -242,9 +242,10 @@ None.
   `Tinted` and `blend` too; `shuyi-app` leaves a `Tinted` paint out of
   that texture and its cache key and draws it as the draw colour. If
   not, nothing to do (2335 does it; its clause with 2337 says how).
-- **Either order with 2339** (the veil): if 2339 is done, its veil's
-  `Image::blend` call takes `Blend::Alpha`. If not, 2339 says so
-  already.
+- **From 2339 (done):** the veil is blended in the raster's
+  `Painter::render` (`crates/ui/src/frame/raster.rs`) at `alpha / 255`
+  through its `blend`: move that call onto `Blend::mix` with
+  `Blend::Alpha`.
 - **Either order with 1120** (world layers, parked): if 1120 is done,
   its world-layer sprite items draw `paint` and `blend` through the code
   here. If not, add a line to 1120 saying its sprite items carry them.

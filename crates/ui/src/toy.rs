@@ -1124,6 +1124,11 @@ impl Screen<Toy> for Lobby {
         }
         match chosen {
             Some(LobbyChoice::Options) => {
+                // A fade through the background (ADR-0230), seen with idle
+                // motion on.
+                let background = ctx.palette.engine(EngineColor::Background);
+                let fade = crate::frame::transition::TransitionLook::fade(400, background);
+                ctx.transition_look(fade);
                 Transition::Push(Box::new(options::OptionsScreen::new(option_rows)))
             }
             Some(LobbyChoice::KeyBindings) => {
