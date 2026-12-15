@@ -428,7 +428,7 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         Replace(
             file: ".github/workflows/changes.yml",
             find: r##"      sound:
-        description: "'true' unless the event is a pull request or a push that changes nothing the sound parity gates cover"
+        description: "'true' unless the event is a pull request or a push that changes nothing the sound parity gates cover, or a pull request that reuses an earlier run"
         value: ${{ jobs.detect.outputs.sound }}
 "##,
             with: "",
@@ -440,18 +440,13 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".github/workflows/changes.yml",
-            find: "            echo \"sound=true\" >> \"$GITHUB_OUTPUT\"\n",
+            find: "              echo \"sound=true\"\n",
             with: "",
         ),
         Replace(
             file: ".github/workflows/changes.yml",
-            find: "          sound=false\n",
+            find: "            sound=false\n",
             with: "",
-        ),
-        Cut(
-            file: ".github/workflows/changes.yml",
-            from: "            case \"$path\" in\n              crates/app/src/audio*",
-            to: "            case \"$path\" in\n              crates/*|templates/*",
         ),
         Replace(
             file: ".github/workflows/changes.yml",
@@ -460,8 +455,35 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".github/workflows/changes.yml",
-            find: "          echo \"sound=$sound\" >> \"$GITHUB_OUTPUT\"\n",
+            find: "            echo \"sound=$sound\"\n",
             with: "",
+        ),
+        // The classifier's path rules, which changes.yml sources (ticket 3991).
+        Replace(
+            file: "scripts/ci-changes.sh",
+            find: "`crates`, `sound`, `assets`",
+            with: "`crates`, `assets`",
+        ),
+        Replace(
+            file: "scripts/ci-changes.sh",
+            find: "  sound=false\n",
+            with: "",
+        ),
+        Cut(
+            file: "scripts/ci-changes.sh",
+            from: "    case \"$path\" in\n      crates/app/src/audio*",
+            to: "    local class\n",
+        ),
+        Replace(
+            file: "scripts/ci-changes.sh",
+            find: " [ \"$sound\" = true ] ||",
+            with: "",
+        ),
+        // The jobs a reuse takes from the run it reuses (ticket 3991).
+        Replace(
+            file: ".github/workflows/ci.yml",
+            find: "web-render sound-parity sound-give-up templates",
+            with: "web-render templates",
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",

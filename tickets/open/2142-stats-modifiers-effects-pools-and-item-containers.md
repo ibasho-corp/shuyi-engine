@@ -3,6 +3,7 @@ id: "2142"
 title: Games get stats with stacking modifiers, timed effects and pools, and item stacks in containers, from shuyi-core
 type: feature
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo

@@ -1,17 +1,27 @@
 ---
 id: "2525"
-title: "Scheduled agent runs of the eval: a real coding agent makes each task in CI on a schedule, its minutes, tokens, cost, lines and checks tracked, within a budget Nick sets"
+title: "Agent runs of the eval: a real coding agent makes each task in CI, by hand and before each release, its minutes, tokens, cost, lines and checks tracked, within a budget Nick sets"
 type: infra
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2524", "1133", "2513"]
-nick_input: decision
-completed:
+nick_input: none
+completed: 2026-12-14
 ---
 
-# 2525 — Scheduled agent runs of the eval
+# 2525 — Agent runs of the eval
+
+> **Sprint of 2026-12-15:** the refusal outside CI (`GITHUB_ACTIONS` not `true`) stays for every mode but `--local`, and an acceptance test checks that `--local` runs outside CI while the others still refuse.
+
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): add a local runner, `cargo xtask eval-run --local`, that launches the vendor's own CLI (Claude Code for now; Codex maybe later) with the person's own login on their machine, never an SDK on a subscription (decision of 2026-12-08), so a 720-minute box past GitHub's 360-minute job limit is possible (4005). Each run's log (tool calls, MCP calls against source reads, failures) is kept outside the checkout. **Results stay private** unless Nick says a run is good enough to show (decision of 2026-12-14).
+
+> **Moved:** the sprint's local runner (`--local`) and its own refusal rule
+> are 3992, a ticket of their own, as 2525 was done when they were
+> added (its completion notes).
 
 ## Context
 
@@ -27,7 +37,7 @@ that the checks can pass. It doesn't show that an agent passes them, in
 how long, at what cost or in how many lines, which is what the end goal
 says ([`docs/decisions.md`](../../docs/decisions.md), 2026-10-19: under
 an hour, in few lines; "Every new API is judged against it"). This
-ticket runs a real coding agent on each task, in CI, on a schedule, and
+ticket runs a real coding agent on each task, in CI, and
 keeps the numbers, so a slide shows up within weeks instead of at
 launch.
 
@@ -117,7 +127,7 @@ the graded references of 2524 and 3421.
 2. In the repository on GitHub, Settings, Environments, New environment:
    name it `agent-eval`. Under "Deployment branches and tags" pick
    "Selected branches and tags" and add `main`. Add an environment
-   secret for the chosen adapter's key (for example `ANTHROPIC_API_KEY` for Claude Code).
+   secret for the chosen adapter's key: `CLAUDE_CODE_OAUTH_TOKEN`, from `claude setup-token`, for Claude Code on Nick's subscription (Q5).
 
 The first adapter is chosen by Nick, not by this ticket's recommendation.
 All Claude Code flags, event names, package names, paths and key variables
@@ -126,6 +136,31 @@ its documented equivalents and preserve the same caps, isolation and tests.
 The budget stores the actual model id for the chosen provider; ticket routing
 continues to use the capability in tickets/README.md.
 
+**Settled 2026-12-14** ([`docs/decisions.md`](../../docs/decisions.md),
+*the agent eval runs Claude Code on Nick's subscription, by hand and before
+each release, and its numbers go on the site*): the money question was answered on 2026-11-28,
+"No token budget questions: the evals run on Nick's subscription"
+(`D-2026-11-28.41`), so the runs use his Claude plan's token, not an API
+key; the session set the caps in `evals/budget.ron` ($25 a run and $400
+a month by Claude Code's own estimate). Nick picked the numbers on the
+site (2884), Claude Code first with Codex off the critical path (3986),
+and no schedule: the runs are started by hand, and before the MVP and
+each minor or major release, each task three times (Q9). The workspace and its spend
+limit of setup step 1 are an API account's, so they fall away; setup step
+2 stays, with the secret `CLAUDE_CODE_OAUTH_TOKEN`.
+
+## Open questions
+
+- Q1 [product] May the results go on the website? | default: the numbers only | settled by nick: 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
+- Q2 [product] Which agents? | default: Claude Code only | settled by nick: 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
+- Q3 [product] How much may it spend a month? | default: an estimate and three choices | settled by doc: D-2026-11-28.41
+- Q4 [technical] (needs Q3) The caps on a subscription | default: $25 a run and $400 a month by the agent's own estimate | settled by agent: evals/budget.ron
+- Q9 [product] How often it runs on the subscription | default: by hand only until a run shows its use | settled by nick: 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
+- Q5 [technical] (needs Q3) The agent's credential on a subscription | default: `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, in an environment cleared of `ANTHROPIC_API_KEY`, which would win | settled by agent: crates/xtask/src/eval/agent.rs
+- Q6 [technical] Where the agent's user writes cargo's caches, as it can't write root's `CARGO_HOME` | default: a `CARGO_HOME` of its own in its home, the toolchain read from the shared `RUSTUP_HOME` | settled by agent: crates/xtask/src/eval/run/process.rs
+- Q7 [fact] `shuyi new`'s arguments | default: `new <dir> --template <t>` | settled by doc: crates/cli/src/contract/new.rs:701
+- Q8 [technical] When the run by hand happens, as `workflow_dispatch` and the environment need the workflow on `main` | default: after the merge, in 3987 | settled by agent: tickets/open/3987-agent-eval-first-run-by-hand.md
+
 ## Scope
 
 **In:**
@@ -133,7 +168,7 @@ continues to use the capability in tickets/README.md.
   `crates/xtask/src/eval/budget.rs` with `serde` and `ron`, as 2524's
   `task.rs` reads tasks (`deny_unknown_fields`): `monthly_usd`,
   `per_run_usd` (the agent's own cap for one run), `runs_per_task` (k),
-  `schedule` (the workflow's cron line, kept equal by a test), `agents`
+  no `schedule` (Q9), `agents`
   (each: an id, the CLI's package and exact version, the model id), and
   `publish`.
 - **`cargo xtask eval-plan --results <results.json> [--task <id>]
@@ -164,11 +199,13 @@ continues to use the capability in tickets/README.md.
     of the run's plan. So a test passes fakes and one-second limits;
   - for each run:
     1. makes a folder under `$RUNNER_TEMP`, outside the checkout, with
-       an empty `HOME`. `CARGO_HOME` and `RUSTUP_HOME` stay where the
-       setup script put them, so the toolchain is still found, and
-       `CARGO_TARGET_DIR` is unset, so the game builds as a user's first
-       build does. From the checkout, `cargo shuyi new <template>
-       <run>/game --name <name> --engine-rev <GITHUB_SHA>`, with the
+       an empty `HOME`. `RUSTUP_HOME` stays where the setup script put
+       it (read only), so the toolchain is still found; the agent gets a
+       `CARGO_HOME` of its own in its home, as its user can't write
+       root's (Q6), and `CARGO_TARGET_DIR` is unset, so the game builds as
+       a user's first build does. From the checkout, the built `shuyi
+       new <run>/game --template <template> --name <name> --engine-rev
+       <GITHUB_SHA>` (Q7), with the
        task's `template` and `name` (2524), so the game depends on the
        engine as a user's does and is named as its reference is; then a
        copy of `game` as the base for the line count;
@@ -211,7 +248,8 @@ continues to use the capability in tickets/README.md.
        `bypassPermissions`: it is refused as root. Not `--bare`: a
        user's run reads the project's `CLAUDE.md` and skills, and the
        eval measures that. Only the agent's process gets the key's
-       variable (`ANTHROPIC_API_KEY`); `shuyi new` and the grader run
+       variable (`CLAUDE_CODE_OAUTH_TOKEN`, Q5), in an environment
+       cleared of every other; `shuyi new` and the grader run
        without it;
     5. at `time_box_minutes`, sends SIGINT to the agent, and two minutes
        later kills its process group if it hasn't exited, so no build it
@@ -325,8 +363,8 @@ continues to use the capability in tickets/README.md.
   the pass rate (`indicative` when there was one run), and the medians
   of minutes, cargo minutes, tokens, cost and lines added.
 - **`.github/workflows/agent-eval.yml`**, named "Agent eval":
-  - `on: schedule` (the cron line in `budget.ron`) and
-    `workflow_dispatch` (inputs: task, runs). Never `push`,
+  - `on: workflow_dispatch` alone (inputs: task, runs; no schedule,
+    Q9). Never `push`,
     `pull_request`, `pull_request_target`, or any event a fork can
     start;
   - `permissions: {}` at the top, and `concurrency: { group: agent-eval,
@@ -360,8 +398,8 @@ continues to use the capability in tickets/README.md.
     4. Node from `actions/setup-node`, pinned by commit SHA, then
        `npm install -g "$PACKAGE@$VERSION"` from the matrix (Claude
        Code example: `@anthropic-ai/claude-code` at the exact version);
-    5. `cargo xtask eval-run`, the only step with the selected adapter's key (Claude Code example: `ANTHROPIC_API_KEY:
-       ${{ secrets.ANTHROPIC_API_KEY }}` in its `env:`);
+    5. `cargo xtask eval-run`, the only step with the selected adapter's key (`CLAUDE_CODE_OAUTH_TOKEN:
+       ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}` in its `env:`);
     6. with `if: always()`, uploads two artifacts kept 30 days, from
        `$RUNNER_TEMP/upload/` only, never a run's own folder (step 8
        builds it once the key search has finished, so a run stopped
@@ -389,7 +427,7 @@ continues to use the capability in tickets/README.md.
   writes it adds them (2849 reads every Actions secret and environment
   with `gh api`). **Either order with 2016:** if it is done, add a row
   each here; if not, 2016 adds them. A row each for the chosen provider's workspace, the `agent-eval` environment
-  and its `ANTHROPIC_API_KEY` secret: where each is kept (never a
+  and its `CLAUDE_CODE_OAUTH_TOKEN` secret: where each is kept (never a
   value), who holds it, how to rotate it, and this ticket.
 
 If the PR grows well past 600 changed lines, not counting fixtures, move
@@ -453,49 +491,52 @@ so in the PR.
 
 ## Acceptance criteria
 
-- [ ] Nick's answers are in `docs/decisions.md` and `evals/budget.ron`,
+- [x] Nick's answers are in `docs/decisions.md` and `evals/budget.ron`,
       and the tickets step 1 calls for exist.
-- [ ] `cargo xtask eval-run` without `GITHUB_ACTIONS` exits with code 2
+- [x] `cargo xtask eval-run` without `GITHUB_ACTIONS` exits with code 2
       and starts nothing (a test runs the binary).
-- [ ] With the fakes, a run writes an `eval-run.json` with every field
+- [x] With the fakes, a run writes an `eval-run.json` with every field
       above; a run past its box is marked `timed_out`, and nothing of
       its process group is left (tests, Linux only).
-- [ ] `cargo_seconds` counts overlapping cargo calls once (a test on a
+- [x] `cargo_seconds` counts overlapping cargo calls once (a test on a
       made-up log).
-- [ ] `eval-plan` leaves out the runs that would pass `monthly_usd`,
+- [x] `eval-plan` leaves out the runs that would pass `monthly_usd`,
       counts a run with no cost and a lost run at `per_run_usd`, and
       refuses a k past 360 minutes (tests on a made-up `results.json`).
-- [ ] A run whose files hold the key's value keeps only an
+- [x] A run whose files hold the key's value keeps only an
       `eval-run.json` the runner writes, that names the file and not the
       value (a file named after the key is named `[key]`), and it reaches the record job through `eval-run-<task>`
       while `eval-project-<task>` has nothing of the run (a test with a
       fake key).
-- [ ] The agent's first message is the task's prompt, the run line
+- [x] The agent's first message is the task's prompt, the run line
       (3951) and the spend cap; `eval-run.json` has `problems` (a fake
       agent that writes `PROBLEMS.md` with `network, tool` records both)
       and `stopped_before_result`; no root `PROBLEMS.md` or `NOTES.md`
       is in the project that is uploaded, and every other file the
       grade saw is (tests with the fakes).
-- [ ] The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
+- [ ] ~~The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
       makes after the agent's process group is gone and the key search
       finished on the runner's own copy, after every process of
       `eval-agent` is gone: a run stopped before its search has none
       there, a descendant that left the agent's process group can't
       change what is uploaded, and the agent can't write into
       `upload/` or `staging/` (tests with the fakes, Linux only, and the
-      workflow's upload step reads only that folder).
-- [ ] A test reads the workflow as YAML: its only triggers are
-      `schedule` and `workflow_dispatch`; `permissions: {}` is at the
+      workflow's upload step reads only that folder).~~ (not done: moved
+      to 3987, which checks in the container that `eval-agent`'s writes
+      into `upload/` and `staging/` are refused; the rest is done and
+      tested, see the notes)
+- [x] A test reads the workflow as YAML: its only trigger is
+      `workflow_dispatch` (no schedule, Q9); `permissions: {}` is at the
       top; only the `run` job names the `agent-eval` environment, and
-      only its `eval-run` step names `secrets.ANTHROPIC_API_KEY`; only
-      `record` has `contents: write`; the cron equals `budget.ron`'s
-      `schedule`.
-- [ ] One run by hand on tic-tac-toe finished with `mcp_connected` true,
+      only its `eval-run` step names `secrets.CLAUDE_CODE_OAUTH_TOKEN`; only
+      `record` has `contents: write`.
+- [ ] ~~One run by hand on tic-tac-toe finished with `mcp_connected` true,
       a `cost_usd` and its tokens, and its result is on the
-      `eval-results` branch and in the PR description.
-- [ ] `AGENTS.md` has the line, and `docs/continuity.md` the rows if
+      `eval-results` branch and in the PR description.~~ (not done: moved
+      to 3987, as the workflow runs by hand only from `main`)
+- [x] `AGENTS.md` has the line, and `docs/continuity.md` the rows if
       `docs/continuity.md` exists (2849 or 2016).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -530,4 +571,91 @@ so in the PR.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done on 2026-12-14. Nick's answers: the money question was his rule of
+2026-11-28 (`D-2026-11-28.41`, the evals run on his subscription); he
+picked the numbers on the site (2884), and Claude Code first with Codex
+off the critical path (3986) (`docs/decisions.md`, 2026-12-14,
+`D-2026-12-14.11` to `.13`).
+
+What was built:
+
+- `evals/budget.ron` and `crates/xtask/src/eval/budget.rs`: $25 a run
+  and $400 a month by Claude Code's own estimate, k = 1 for a run by
+  hand that names none, Claude Code 2.1.347 with `claude-opus-5-5`,
+  `publish: Numbers`. `eval/date.rs` reads the UTC days and ISO weeks.
+- `cargo xtask eval-plan` (`plan.rs`), `eval-run` (`run.rs`, its process
+  part `run/process.rs`, Linux only), `eval-record` (`record.rs`), and
+  the Claude Code adapter (`agent.rs`).
+- `.github/workflows/agent-eval.yml`: `plan`, `run` (in `ubuntu:24.04`,
+  the `agent-eval` environment, one job at a time), `record` (pushes
+  `results.json` and `summary.json` to the orphan branch `eval-results`).
+- `AGENTS.md`'s line, `evals/README.md`'s *The agent runs*, and
+  `docs/releasing.md`'s *Before a release*, step 4 (with a line in
+  2005's sign-off): the eval runs at the release commit, each task three
+  times, before the MVP and each minor or major release.
+- 28 tests in `eval/agent_run_tests.rs` (9 of them whole runs with `sh`
+  fakes, Linux only, run in WSL and CI) and 3 in `tests/cli.rs`.
+
+Deviations:
+
+- **No schedule** (Q9, Nick, 2026-12-14: "manual and as a release
+  gate"): the ticket planned a weekly cron kept equal to the budget's
+  `schedule`. The workflow runs by hand only, the budget has no
+  `schedule`, and `docs/releasing.md` runs it before each release.
+- **The credential is a subscription's token, not an API key:**
+  `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` (Q3, Q5). The
+  agent's environment is cleared of all but what it needs, as an
+  `ANTHROPIC_API_KEY` would win over the token. Setup step 1 (an API
+  workspace and its spend limit) fell away; the caps are
+  `--max-budget-usd` and the plan's month.
+- **The agent's `CARGO_HOME` is its own** (Q6): its user can't write
+  root's. The toolchain is read from the shared `RUSTUP_HOME`, which the
+  workflow makes readable.
+- **`shuyi new`'s arguments** are `new <dir> --template <t>` (Q7), run
+  from the checkout's built `target/debug/shuyi`, as the grader is from
+  `target/debug/xtask`.
+- **The artifacts are named per task and agent**
+  (`eval-run-<task>-<agent>`, `eval-project-<task>-<agent>`), so two
+  agents' jobs of one task don't collide; the project's copy leaves out
+  `.git/` as well as `target/`, and every link.
+- **The signals use `kill -s <signal> -- -<group>`:** the bare image's
+  `sh` is `dash`, whose `kill` reads `-KILL -- -<group>` as a bad
+  number. The time-box test caught it, and now asserts it ends within
+  seconds.
+- **No test refuses the agent's write into `upload/` or `staging/`:**
+  the tests run with no second user, so they hold the folders' mode
+  (700, root's) and that only a finished search is renamed into
+  `upload/`; the refusal itself is checked in the container by 3987.
+- **The run by hand** waits for the merge (Q8): `workflow_dispatch` and
+  the environment need the workflow on `main`. 3987 does it, with
+  Nick's setup (`claude setup-token`, the `agent-eval` environment and
+  its secret).
+- **`docs/continuity.md` doesn't exist yet:** 2869, which writes it,
+  now adds this ticket's line (and 2016's clause says so).
+- **The weekly summary stayed in `eval-record`** though the PR passed
+  600 lines: it was finished and tested (work-ticket §3, a split keeps
+  finished work), and moving it would have saved about 100 lines.
+- **The sprint's local runner is 3992:** the sprint of 2026-12-15
+  amended this ticket with `eval-run --local` (the vendor's CLI on the
+  person's machine, a 720-minute box for 4005) the day it was done. It
+  is a ticket of its own, so this PR stays the CI runs it was.
+- **No size estimate before the code** (the ticket was on
+  `tools/unestimated-tickets.txt`, now off it).
+
+Size: 3,526 counted lines, the planner, the runner, the recorder, the adapter and the workflow are one pipeline that does nothing until all of it lands, and all of it was finished and tested before the size was measured
+
+Notes for Nick:
+
+- Before the first run, the setup of 3987: `claude setup-token` in
+  PowerShell, then the `agent-eval` environment (only `main`) with the
+  secret `CLAUDE_CODE_OAUTH_TOKEN`. The token lasts a year.
+- The runs draw on your Claude plan, and only when started: by hand (k = 1,
+  up to 3 agent-hours on today's three ready tasks) or before a release
+  (k = 3, up to 9). Turn off your account's extra usage to be sure
+  nothing is ever billed.
+
+Book: none, xtask's commands are the repository's tools, not the engine's API.
+Skills: none, no schema, template, format or problem code changed.
+No break.
+
+Follow-ups: 2884, 3986, 3987, 3992
