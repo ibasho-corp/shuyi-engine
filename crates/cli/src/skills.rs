@@ -463,7 +463,9 @@ impl Against {
 ///    the version the game builds with);
 /// 4. its name, description, compatibility and `SKILL.md` are within the
 ///    format's lengths ([`MAX_NAME`], [`MAX_DESCRIPTION`],
-///    [`MAX_COMPATIBILITY`], [`MAX_LINES`]);
+///    [`MAX_COMPATIBILITY`], [`MAX_LINES`]), its `SKILL.md` counted as the
+///    longer of its own and the copy a game made without the worked
+///    examples gets ([`Skill::without_examples`]);
 /// 5. every id in its `waits_for` is an open ticket (when they are
 ///    known), and a skill of the engine's pack ([`Pack::embedded`], by
 ///    name) that waits for nothing has a worked example, unless its
@@ -499,6 +501,31 @@ pub fn check(pack: &Pack, against: &Against) -> Vec<Problem> {
         check_skill(pack, skill, engines, against, &mut problems);
     }
     problems
+}
+
+/// Why `skill`'s `SKILL.md` (`text`) is over [`MAX_LINES`], if it is:
+/// counted as the longer of its own and the copy a game made without the
+/// worked examples gets, which [`Skill::without_examples`] makes longer
+/// (ticket 3995).
+fn too_long(skill: &Skill, text: &str) -> Option<String> {
+    let lines = text.lines().count();
+    let copy = skill
+        .without_examples()
+        .text()
+        .map_or(0, |text| text.lines().count());
+    let over = if lines > MAX_LINES {
+        format!("{lines} lines, over {MAX_LINES}")
+    } else if copy > MAX_LINES {
+        format!(
+            "{lines} lines, and {copy} in the copy a game made without the worked examples gets \
+             (`shuyi new --no-examples`), over {MAX_LINES}"
+        )
+    } else {
+        return None;
+    };
+    Some(format!(
+        "{over}: move the detail into a file it links, which an agent reads when it needs it"
+    ))
 }
 
 /// The problems of one skill of `pack`, into `problems`; `engines` when
@@ -555,16 +582,8 @@ fn check_skill(
             }
         }
     }
-    let lines = text.lines().count();
-    if lines > MAX_LINES {
-        problems.push(problem(
-            &main,
-            None,
-            format!(
-                "{lines} lines, over {MAX_LINES}: move the detail into a file it links, which \
-                 an agent reads when it needs it"
-            ),
-        ));
+    if let Some(message) = too_long(skill, &text) {
+        problems.push(problem(&main, None, message));
     }
     for (path, bytes) in &skill.files {
         let Ok(text) = std::str::from_utf8(bytes) else {
