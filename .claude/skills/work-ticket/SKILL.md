@@ -14,10 +14,27 @@ so discipline here is the whole quality system.
 1. Read `AGENTS.md` and `docs/README.md` (the docs map).
 2. Read the ticket fully, then the docs that the map's *What each task
    reads* names for its block, then every ADR, decision and
-   game-repository page the ticket links. Then run `cargo xtask
-   adrs-for <path>...` on the files and folders the ticket's steps edit,
-   and read each ADR it lists with the ADRs that change it (ticket 3516):
-   an ADR's `Governs:` line says where its rule applies.
+   game-repository page the ticket links. Read Nick's rules in force in
+   [`docs/standing-rules.md`](../../../docs/standing-rules.md), under
+   the topics the ticket touches, and the parts of `docs/decisions.md`
+   they link (ticket 3917); a ticket cites a rule by its id
+   (`D-2026-10-14.2`), which the ticket lint checks. The bot writes the
+   page after each merge, so it can lag the file. This shows every line
+   the file gained since the page was last written; read the rules it
+   shows too, as one may revise a rule the page still lists:
+
+   ```bash
+   git diff $(git log -1 --format=%H -- docs/standing-rules.md) -- docs/decisions.md
+   ```
+
+   In a shallow clone (`git rev-parse --is-shallow-repository` says
+   `true`), `git fetch --unshallow` first: the shallow boundary would
+   pass for the page's commit and hide what came after it.
+
+   Then run `cargo xtask adrs-for <path>...` on the files and folders
+   the ticket's steps edit, and read each ADR it lists with the ADRs
+   that change it (ticket 3516): an ADR's `Governs:` line says where its
+   rule applies.
 3. **Check a ticket older than 7 days against the code.** Its age is the
    date of the commit that added it (`git log --diff-filter=A --format=%ad
    --date=short -- tickets/open/<file>.md`). Re-check every type,
@@ -44,7 +61,8 @@ so discipline here is the whole quality system.
       ibasho-corp/visions-of-shuyi`). `settled by doc:` cites where: a
       file with its line, an ADR, a decision's heading, a ticket.
       Step 3's stale names are facts settled here.
-   2. **A standing decision**, in `docs/decisions.md` or an ADR: cited
+   2. **A standing decision**, in `docs/standing-rules.md` (each rule's
+      id, linked to its part of `docs/decisions.md`) or an ADR: cited
       (`settled by doc:`, a product line too), never asked again.
    3. **Technical questions:** yours to decide (`AGENTS.md`). Write the
       choice into the ticket's text before the code (`settled by agent:`
@@ -162,8 +180,14 @@ its third-party output into this worktree's `target/` and leaves the
 workspace's crates to build fresh with this worktree's paths. The first
 `cargo test --workspace --no-run` then compiles no third-party crate,
 or few: on Nick's machine (24 cores) it took 1 min 46 s against 2 min
-15 s unseeded, after the MCP server's build. Run it once, from this
-worktree:
+15 s unseeded, after the MCP server's build.
+
+On Windows, git's post-checkout hook seeds it as `git worktree add`
+makes it, before any build (ticket 3982), and writes the outcome in
+`target/.shuyi-seed`: `seeded`, or `not seeded: <why>`. Seed by hand
+when that file says `not seeded`, off Windows (Linux included), and in
+a worktree made without the hooks (no `target/.shuyi-seed`). Run it
+once, from this worktree:
 
 ```bash
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
@@ -600,13 +624,14 @@ the PR.
 - Title: `[NNNN] <ticket title>`: CI reads the ticket from it. A PR
   that only writes or edits tickets is `Ticket NNNN: …` instead (the
   `write-ticket` skill). **No bare `@word`** in a title, body, commit
-  message or comment. Use backticks.
+  message or comment (`AGENTS.md` rule 11): use backticks. `cargo xtask
+  pr-body` fails one in the body (ticket 3948).
   The title is checked against the head branch before the PR exists
   (ticket 3918): in Claude Code a hook runs `cargo xtask pr-title
   --hook` on `gh pr create` and `gh pr edit` and refuses a `--title`
   CI's `tickets` job would fail. Codex, Cursor and any harness without
-  that hook run `cargo xtask pr-title "<title>"` before `gh pr create`
-  (exit 1 says why). The pre-push hook notes the forms a title may take
+  that hook run `cargo xtask pr-title "<title>"` and `cargo xtask
+  pr-body <file>` before `gh pr create` (exit 1 says why). The pre-push hook notes the forms a title may take
   when the branch names no ticket.
 - Body: summary bullets, the acceptance criteria (checked), the
   ticket's `Follow-ups:` line (§5, `none` included), a bug's `Guard:`
@@ -630,24 +655,13 @@ the PR.
   force-push, and don't replace a PR for this: before the push,
   `cargo xtask mend-merges` fixes it. Why: ten of the eleven PRs closed
   unmerged from 2026-11-17 to 2026-11-24 were replaced only for this.
-- **After the last merge of `main`** into the branch, re-read the PR
-  body and the completion notes for the contract version
-  (`contract::VERSION`) and the pack version they name. A parallel PR may
-  have taken one first: when this PR breaks the contract, move it to
-  `main`'s plus one (ADR-0151), and edit the PR body to match. The squash
-  message is the PR body (ticket 2052). Ticket ids and ADR numbers need no
-  renumbering: `next-id` reserved them, and the ticket lint fails one
-  that isn't (ticket 3564).
-- **Before the last push, re-read the PR body against the final diff:**
-  - the gates it says ran are the gates that ran, named one by one,
-    never "all gates" over a shorter list;
-  - every number (ADR, ticket, contract version) is the one the diff
-    holds;
-  - each "no break" or "nothing changes" claim still holds.
-
-  Why: #302 ticked "All gates" and listed three, #297 said contract
-  version 38 where the merge took it to 39, and #283 named the wrong
-  ADR.
+- **Paste the `--fast` block; the tickets job checks the body** (`cargo
+  xtask pr-body`, ticket 3948, on each push and each edit of the body,
+  and the hook on a `--body-file`): its contract and pack versions, the
+  ADRs and tickets it names as its own, every gate in the block, "no
+  break", its `Breaking:` lines and mentions. Fix what it names in the
+  body (`gh pr edit --body-file`); a contract break moved past `main`'s
+  plus one by a merge is moved back to it (ADR-0151).
 - **A picture in the PR body links at a commit**
   (`…/blob/<sha>/…?raw=true`), never at the branch. Why: the branch is
   deleted on merge, and the game's #516, #531, #534 and #555 have dead

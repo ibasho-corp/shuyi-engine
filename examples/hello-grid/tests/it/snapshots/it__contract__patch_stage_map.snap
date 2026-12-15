@@ -1,0 +1,33 @@
+---
+source: examples/hello-grid/tests/it/contract.rs
+expression: json
+---
+{
+  "contract": "VERSION",
+  "op": "patch",
+  "ok": true,
+  "result": {
+    "file": "stage.map",
+    "base": "83a5d68bc2288599",
+    "hash": "af8294863043cda6",
+    "changed": true,
+    "written": true,
+    "kinds": [
+      "map"
+    ],
+    "inverse": [
+      {
+        "op": "move",
+        "from": "/features/(x:2,y:8)",
+        "path": "/features/(x:1,y:8)"
+      }
+    ],
+    "text": null,
+    "value": null,
+    "errors": []
+  },
+  "error": null,
+  "code": null,
+  "help": null,
+  "limits": []
+}

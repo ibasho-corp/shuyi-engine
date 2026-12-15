@@ -1116,15 +1116,15 @@ pub(crate) fn not_listed(name: &str, group: Group, listed: Groups) -> String {
 }
 
 /// What `sfx`'s tool does.
-const PATCH: &str = "Edit one of the game's data files (`file`, from the game's folder) the way \
-     to change its data: `ops`, a list of RFC 6902 ops (`replace`, `add`, `remove`, `move`) whose \
-     `path` and `from` are JSON Pointers into the RON file (`/hero/x`, `/items/0`, \
-     `/features/(1,8)`) and whose `value` is RON text (`\"3\"`, `\"\\\"Ana\\\"\"`). First call it \
-     with no `ops`: it writes nothing and answers the file's `hash`. Send that as `base`, and a \
-     file that changed since is refused (SH3021) with nothing written. The new text must still \
-     read as every kind that read the old (a palette, a font...), or it is refused with their \
-     errors. The answer's `inverse` undoes it: send it as `ops` with `base` set to the answer's \
-     `hash`. `dry_run` writes nothing and answers the new `text`.";
+const PATCH: &str = "Edit a game's data file (`file`, from its folder): `ops`, a list of RFC \
+     6902 ops (`replace`, `add`, `remove`, `move`) whose `path` and `from` are JSON Pointers into \
+     the RON file (`/hero/x`, `/items/0`, `/features/(1,8)`) and whose `value` is RON text \
+     (`\"3\"`, `\"\\\"Ana\\\"\"`). First call it with no `ops`: it writes nothing and answers \
+     the file's `hash`. Send it as `base`: a file changed since is refused (SH3021). The new text \
+     must read as every kind that read the old, or is refused with their errors. The answer's \
+     `inverse` undoes it: send it as `ops` with the answer's `hash` as `base`. `dry_run` writes \
+     nothing, answers the new `text`. A `.map` or `.dlg` is edited as its value printed as RON \
+     (`print` answers `value`; a map's feature: `/features/(x:1,y:8)`).";
 
 const SFX: &str = "A sound effect (`.sfx.ron`: a wave, a pitch, how loud it rises, holds and \
      fades) from one of the engine's presets (`source`: `coin`; a `seed` varies it) or from a \
@@ -1681,7 +1681,11 @@ pub fn main(args: &[String], cwd: &Path) -> u8 {
                 .listing_groups(groups);
             if std::env::var_os(forward::FORWARDED).is_none() {
                 forward::hand_on_groups(groups);
-                server = server.forwarding(Box::new(forward::Processes));
+                // What it was built from, read before its checkout moves:
+                // a worktree whose build it is starts its own server at
+                // the first call that needs it (ADR-0223).
+                let origin = forward::Origin::of_this_program();
+                server = server.forwarding(Box::new(forward::Processes::new(origin)));
             }
             let stdout = std::io::stdout();
             let outcome = serve(&mut server, BufReader::new(std::io::stdin()), stdout.lock());

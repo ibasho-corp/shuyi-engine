@@ -197,10 +197,11 @@ PRs' own heads, as step 4 does, and counts a conflict only in a file
 both PRs' squash commits change (A's head also holds the `main` it
 merged).
 
-**Either order with 3513:** if 3513 is done, lower the `work-ticket`
-cap in `tools/context-budget.ron` to the skill's new size times 1.05,
-rounded up to the next 100 (3513's ratchet fails the PR otherwise); if
-not, nothing to do (3513 caps the skill at its size then).
+**From 3513 (done):** when this ticket's edits shrink the `work-ticket`
+skill, lower its cap in `tools/context-budget.ron` to the skill's new
+size times 1.05, rounded up to the next 100, and the `total` to the
+capped files' sizes together times 1.05, rounded up once (`cargo xtask
+check-context` prints both, and fails the PR otherwise).
 
 A report, skill edits and follow-up tickets; no code. It has no size
 estimate (a `research` ticket).

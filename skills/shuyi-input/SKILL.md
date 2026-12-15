@@ -1,6 +1,6 @@
 ---
 name: shuyi-input
-description: Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Covers actions never keys, the keymap, help text, controllers, targets without a keyboard. Not for building a screen (shuyi-screen) or the other pre-commit checks (shuyi-gates).
+description: Use when reading input in a screen, adding or changing an action, editing `files/keymap.ron`, writing text that names a key or button, or when `lint` reports `SH2101`. Covers actions never keys, the keymap, help text, controllers, targets without a keyboard. Not for building a screen (shuyi-screen) or the other checks before a push (shuyi-gates).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -212,15 +212,23 @@ folds actions onto fewer buttons to make a game fit.
   words; `h.point(x, y)` and `h.click(x, y)` take console pixels.
 - A test of rebinding rebinds in the test, then presses the new key.
 
-## Before you commit input work
+## Before you push input work
+
+`cargo shuyi lint`, among the checks before a push (`shuyi-gates`),
+fails the common ways code and text name a key or button (`SH2101`: a
+`Key::` in the game's code outside its tests; "press F", "[F]",
+`Shift+` or `WASD` in player text). It is a partial check: a key type
+used under another name (`use … Key as InputKey;`, then
+`InputKey::Space`) and prose such as "Space to end your turn" pass it.
+What no gate fails:
 
 - [ ] No key or button is named in the game's code outside its tests.
 - [ ] No key name in player text; `{Action}` placeholders name them.
+- [ ] Every new or changed screen declares its actions: `cargo shuyi
+      check --target all` only warns on a screen that declares none, so
+      read its warnings.
 - [ ] It works with a rebound key, and with no key for an optional action.
-- [ ] Every new or changed screen declares its actions, and `cargo shuyi
-      check --target all` passes.
 - [ ] Text that names a key reads right on a controller.
-- [ ] `cargo shuyi lint` passes.
 
 ## When it fails
 

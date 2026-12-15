@@ -154,6 +154,13 @@
             "null"
           ]
         },
+        "value": {
+          "description": "For a file whose text isn't RON (a `.map`, a `.dlg`), the value its\nkind reads, which the ops' pointers address, printed as RON on one\nline (`(name:\"Crossing\",…)`), as the new text reads it: with `print`\nor `dry_run`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "written": {
           "description": "Whether it was written: changed, checked, and not a dry run.",
           "type": "boolean"

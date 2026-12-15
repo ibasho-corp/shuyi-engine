@@ -1,6 +1,6 @@
 ---
 name: shuyi-gates
-description: Use when committing or pushing a game's change, when its CI fails, or when `cargo shuyi lint` or the rules crate's fence reports a problem. Covers the checks a game passes (fmt, clippy, tests, verify, check, lint), what each finding means, and why none is weakened. Not for writing tests (shuyi-test) or a bug found by playing (shuyi-debug-replay).
+description: Use when pushing a game's change, when its CI fails, or when `cargo shuyi lint` or the rules crate's fence reports a problem. Covers the fast checks before a push (fmt, lint, touched crates' clippy and tests, verify), the full list CI runs, and why none is weakened. Not for writing tests (shuyi-test) or a bug found in play (shuyi-debug-replay).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -9,13 +9,15 @@ metadata:
 # The gates
 
 Tests are the review. A game made with `shuyi new` comes with its gates,
-and its CI (`.github/workflows/ci.yml`) runs the same ones on every pull
-request. Run them before every commit, fast to slow, and stop at the
-first failure. A gate is never weakened to pass it: fix the code.
+and its CI (`.github/workflows/ci.yml`) runs every one of them on every
+pull request. Before a push, run the fast ones and the clippy and tests
+of the crates you touched, and stop at the first failure; the rest is
+CI's, and runs here only to reproduce a failure. A gate is never
+weakened to pass it: fix the code.
 
 ## When to use it
 
-- Before every commit you will push.
+- Before every push.
 - When the game's CI fails, to run the failing command here.
 - When `lint`, clippy or a test names a problem you need to understand.
 
@@ -37,39 +39,58 @@ first failure. A gate is never weakened to pass it: fix the code.
    rules crate's fence: clippy's bans (`SH2103`, with the column) and
    the crates under the rules (`SH2104`, with the `cargo tree -i` that
    shows the way in). `cargo shuyi explain <code>` prints each code's
-   page. A part `shuyi.ron` lacks (no `rules` package, say) is a limit,
-   not a pass.
+   page. A part `shuyi.ron` lacks (no `rules` package, or no
+   `check_keys`, say) is a limit, not a pass: `lint` then passes without
+   that scan, which is why CI runs `check-keys` on its own too.
 
-2. **Then the rest, in this order** (the game's `AGENTS.md` lists them):
+2. **Then the fast rest, before a push** (the game's `AGENTS.md` lists
+   them), with `-p` each crate the change touched:
 
    ```bash
    cargo fmt --all --check
-   cargo clippy --workspace --all-targets -- -D warnings
-   cargo test --workspace
+   cargo clippy -p <crate> --all-targets -- -D warnings
+   cargo test -p <crate>
    cargo shuyi verify
-   cargo shuyi check
-   cargo shuyi check --target all
-   cargo shuyi check-keys
    ```
 
    `verify` plays each scenario of the game's `play.ron` in a fresh game
    and fails on the first expectation that doesn't hold, naming it, the
-   value found and the frame (`shuyi-test`).
+   value found and the frame (`shuyi-test`). A change is done when its
+   scenarios pass.
 
-   A game with private files (`shuyi.ron`'s `private_assets`) runs
-   `cargo shuyi check-leaks` too: no public file quotes them, and no
-   job with them keeps a build of them (`shuyi-private-files`, §6).
+   **A game with private files** (`shuyi.ron`'s `private_assets`) also
+   runs `cargo shuyi check-leaks` before every commit, not only before a
+   push: no tracked file quotes them, and no workflow caches or uploads
+   a build of them (`shuyi-private-files`, §6). A push sends every
+   commit, and both CI and a run before the push read only the last one,
+   so a quote a later commit removes is public all the same.
+
+3. **CI runs the full list** on every pull request, and you run one of
+   them here only to reproduce its failure:
+
+   ```bash
+   cargo clippy --workspace --all-targets --locked -- -D warnings
+   cargo test --workspace --locked
+   cargo shuyi verify
+   cargo shuyi check
+   cargo shuyi check --target all
+   cargo shuyi check-keys
+   cargo shuyi lint
+   ```
+
+   A game with private files runs `cargo shuyi check-leaks` there too.
 
    `check` loads every file of the game through every validator: each
    error with its file, line and code. `check --target all` checks that
    the frame, its text and every screen's controls fit each target
-   `shuyi.ron` lists.
+   `shuyi.ron` lists. Some of what it finds is only a warning, which
+   passes: a screen that declares no actions. Read its warnings after a
+   change to a screen.
 
-3. **Fix each failure in the code**, then run that gate again, then the
+4. **Fix each failure in the code**, then run that gate again, then the
    rest.
 
-4. **Commit `Cargo.lock`**, and once it is there add `--locked` to the
-   cargo commands in CI.
+5. **Commit `Cargo.lock`:** CI fails without it.
 
 ## The rules crate's fence
 

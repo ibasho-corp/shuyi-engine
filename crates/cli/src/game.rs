@@ -685,7 +685,10 @@ pub trait GameTools {
     }
 
     /// `import`: the kinds and formats to read a file with. The engine's
-    /// standard ones unless the game adds its own.
+    /// standard ones unless the game adds its own. `patch` checks its
+    /// edits with them too, and edits a file of a kind added with
+    /// [`Importers::map_kind`] or [`Importers::kind_written_back`] through
+    /// its value.
     fn importers(&self) -> Importers {
         Importers::standard()
     }

@@ -519,6 +519,59 @@ fn an_eval_command_refused_its_arguments_exits_ungraded() {
     }
 }
 
+/// `eval-prompt` and `eval-problems` (ticket 3951): what an unattended
+/// agent is sent first, and the kinds its report names; each refuses a
+/// missing file and the wrong number of arguments.
+#[test]
+fn eval_prompt_and_eval_problems_print_the_message_and_the_kinds() {
+    let run = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_xtask"))
+            .args(args)
+            .current_dir(std::env::temp_dir())
+            .output()
+            .unwrap_or_else(|e| panic!("the xtask binary does not run: {e}"));
+        (
+            output.status.success(),
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let task = root.join("evals/tasks/box-pushing.ron");
+    let (ok, out, err) = run(&["eval-prompt", &task.to_string_lossy()]);
+    assert!(ok, "{err}");
+    assert!(out.starts_with("Make me a box-pushing puzzle"), "{out}");
+    assert!(out.contains("\nYou have about 60 minutes."), "{out}");
+    assert!(
+        out.contains("PROBLEMS.md") && out.contains("NOTES.md"),
+        "{out}"
+    );
+
+    let dir = std::env::temp_dir().join(format!("xtask-cli-problems-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let report = dir.join("PROBLEMS.md");
+    std::fs::write(&report, "network, tool\nthe server didn't connect\n").unwrap();
+    let (ok, out, err) = run(&["eval-problems", &report.to_string_lossy()]);
+    assert!(ok, "{err}");
+    assert_eq!(out.trim(), "network, tool");
+    std::fs::write(&report, "\n").unwrap();
+    let (ok, out, _) = run(&["eval-problems", &report.to_string_lossy()]);
+    assert!(ok);
+    assert_eq!(out.trim(), "none");
+
+    let missing = dir.join("no-such-file");
+    for command in ["eval-prompt", "eval-problems"] {
+        let (ok, _, err) = run(&[command, &missing.to_string_lossy()]);
+        assert!(!ok, "{command}");
+        assert!(err.contains(command), "{err}");
+        let (ok, _, _) = run(&[command]);
+        assert!(!ok, "{command} with no file");
+        let (ok, _, _) = run(&[command, "one.ron", "two.ron"]);
+        assert!(!ok, "{command} with two files");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// Ticket 3787's guard, the other half: arguments the pre-check passes but a
 /// command's own parser refuses go through the same message, naming the
 /// command and what it read, then its usage alone.

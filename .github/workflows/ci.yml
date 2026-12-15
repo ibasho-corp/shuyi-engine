@@ -139,6 +139,10 @@ jobs:
           tool: cargo-nextest
       - name: The tests
         id: tests
+        # The workspace's test build exists here: the check that its games
+        # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
+        env:
+          SHUYI_WORKSPACE_TESTS: "1"
         run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
@@ -1416,6 +1420,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The container's user doesn't own the checkout, so git refuses it
+      # ("dubious ownership") and eval-grade, which reads the engine's
+      # commit with `git rev-parse HEAD`, refuses to grade (3951).
+      - name: Mark the checkout safe for git
+        run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
@@ -1983,8 +1992,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: rustup show
+      # pr-body.yml's job builds the same xtask, from this cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
+          shared-key: tickets
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Check shared agent skill loaders
         shell: pwsh
@@ -2019,6 +2030,23 @@ jobs:
           title=$(bash scripts/pr-title.sh)
           bash scripts/pr-title.sh --notice "$title"
           cargo xtask pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+      # The PR's body, its squash message (ticket 3948): its contract version,
+      # its own ADRs and tickets, its gates block and its break claims
+      # against the diff, and no bare `@word`. Read as it is now, so a re-run
+      # after an edit reads the new one; pr-body.yml checks each edit. When
+      # GitHub can't be asked, the event's body is checked, and a warning says
+      # so. Dependabot's text isn't ours: its PRs are skipped by their author.
+      - name: Check the PR's body
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          body="$RUNNER_TEMP/pr-body.md"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$body"; then
+            echo "::warning title=pr-body::GitHub couldn't be asked for the body: this checks the body the run started with, which an edit since may have changed"
+            printf '%s' "$PR_BODY" > "$body"
+          fi
+          cargo xtask pr-body "$body" --base HEAD^1
       # The docs map's rows as rules (ticket 3534, ADR-0149): a change to a
       # schema, the template, a format or a problem code changes its homes
       # (the skill pack, the book, …), or its done ticket's notes say why
@@ -2102,6 +2130,10 @@ jobs:
       # adr-index bot writes it on main (ticket 3565, ADR-0182).
       - name: Check the docs map
         run: cargo xtask check-docs
+      # What an agent reads whole before code, against its byte budget, and
+      # the run-gates skill's table of gates (ticket 3513, ADR-0220).
+      - name: Check the agents' reading budget
+        run: cargo xtask check-context
       # A game's Windows checkout of this repository by Cargo adds about 80
       # characters to every path, and libgit2 stops at 260 (ticket 2071).
       - name: Check no tracked path is too long

@@ -130,8 +130,8 @@ music, jump or loop, and a test can draw any moment.
 that keeps time with it reads `ctx.music_clock`. The engine's short
 path (`BasicData`) has no music: a game on it gives its cinematics a
 `Seconds` length, and its screen counts its own time. A game with music
-of its own writes its `GameData` with its manifest, as the game's
-`AGENTS.md` says under the long form.
+of its own writes its `GameData` with its manifest, as `shuyi-new-game`
+says under the long form.
 
 ## When it fails
 

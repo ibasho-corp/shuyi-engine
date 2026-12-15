@@ -9,18 +9,20 @@
 //! sits between [`START`] and [`END`], and the text around it stays
 //! hand-written.
 //!
-//! - `--write` writes the block from the files, and each ADR's changed-by
-//!   block ([`adrs`], ticket 3516);
-//! - `--check` fails when either differs from what `--write` makes (the
+//! - `--write` writes the block from the files, each ADR's changed-by
+//!   block ([`adrs`], ticket 3516), and the page of the decisions' rules in
+//!   force ([`decisions`], ticket 3917);
+//! - `--check` fails when any differs from what `--write` makes (the
 //!   bot's run's last step);
-//! - `--untouched <base>` fails when either differs from `<base>`'s: a
-//!   PR edited it. `check-docs` runs it, choosing the base from where it
+//! - `--untouched <base>` fails when any differs from `<base>`'s: a PR
+//!   edited it. `check-docs` runs it, choosing the base from where it
 //!   runs ([`guard_base`]).
 
 use std::fs;
 use std::path::Path;
 
 use crate::adrs;
+use crate::decisions;
 use crate::generated;
 use crate::ids::{ADR_DIR, ADR_INDEX, leading_number};
 use crate::merges::git;
@@ -75,7 +77,8 @@ pub fn run(root: &Path, mode: &Mode) -> Vec<String> {
     result.err().unwrap_or_default()
 }
 
-/// Writes the index and every ADR's changed-by block (ticket 3516).
+/// Writes the index, every ADR's changed-by block (ticket 3516) and the
+/// standing rules (ticket 3917).
 fn write(root: &Path) -> Result<(), Vec<String>> {
     let index = read_index(root)?;
     let adrs = adrs::load(root)?;
@@ -83,7 +86,8 @@ fn write(root: &Path) -> Result<(), Vec<String>> {
     if new != index {
         fs::write(root.join(ADR_INDEX), new).map_err(|e| vec![format!("{ADR_INDEX}: {e}")])?;
     }
-    adrs::write_blocks(root, &adrs).map(|_| ())
+    adrs::write_blocks(root, &adrs)?;
+    decisions::write(root).map_err(|e| vec![e])
 }
 
 fn check(root: &Path) -> Result<(), Vec<String>> {
@@ -98,6 +102,7 @@ fn check(root: &Path) -> Result<(), Vec<String>> {
         ));
     }
     errors.extend(adrs::stale_blocks(&adrs));
+    errors.extend(decisions::stale(root));
     if errors.is_empty() {
         Ok(())
     } else {
@@ -113,6 +118,7 @@ fn untouched(root: &Path, base: &str) -> Result<(), Vec<String>> {
     let before = base_index(root, base).map_err(|e| vec![e])?;
     let mut errors: Vec<String> = compare_blocks(&before, &index).err().into_iter().collect();
     errors.extend(adrs::untouched_blocks(root, base));
+    errors.extend(decisions::untouched(root, base));
     if errors.is_empty() {
         Ok(())
     } else {

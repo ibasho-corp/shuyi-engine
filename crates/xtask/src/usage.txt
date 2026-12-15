@@ -136,6 +136,17 @@ cargo xtask check-docs
     (`adrs --untouched`), and the roadmap's list and marks too
     (`roadmap --untouched`).
 
+== check-context | you
+cargo xtask check-context [--write]
+    CI's tickets job runs this, and the full `gates`.
+    Check the text an agent reads whole before code against its byte
+    budget, tools/context-budget.ron: each file's cap, the total, and a new
+    `grid` game's AGENTS.md files and largest skill (CRLF read as LF). A
+    cap more than 5 % above its file fails where this branch changed the
+    file or the cap, and warns elsewhere. Also checks that the run-gates
+    skill's table of gates is what crates/xtask/src/gates.rs writes;
+    --write writes it first. Prints every row's bytes and cap. ADR-0220.
+
 == adrs | ci
 cargo xtask adrs [--write | --check | --untouched <base-ref>]
     The adr-index bot runs this with --write, on main; check-docs runs its --untouched.
@@ -406,6 +417,18 @@ cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]
     eval-result.json). Exits 0 when every check passed, 1 when one failed,
     2 when it couldn't grade.
 
+== eval-prompt | you
+cargo xtask eval-prompt <task.ron>
+    Print what an unattended agent is sent first: the task's prompt,
+    verbatim, then the run line (its time box, that no one answers, and
+    PROBLEMS.md for what blocked it). The release smoke test sends it.
+
+== eval-problems | you
+cargo xtask eval-problems <report>
+    Print the kinds an agent's PROBLEMS.md names on its first line
+    (install, network, tool, credential, docs, other), comma-separated,
+    each once, or `none`. A word the list lacks counts as other.
+
 == eval-reference | ci
 cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>]
     [--template-only | --with-template [--template-out <dir>]]
@@ -512,7 +535,23 @@ cargo xtask pr-title (<title> [--branch <branch>] | --note [--branch <branch>] |
     names no ticket, the titles its PR may take, and never fails (the
     pre-push hook's note). --hook answers a Claude Code PreToolUse hook
     (its JSON on stdin): it refuses a gh pr create or gh pr edit whose
-    --title it can read and CI would fail, and is silent otherwise.
+    --title it can read and CI would fail, or whose --body or --body-file
+    `cargo xtask pr-body` fails, and is silent otherwise.
+
+== pr-body | you
+cargo xtask pr-body (<file> | -) [--base <rev>] [--head <rev>]
+    CI's tickets job runs this, and pr-body.yml on an edit of the body.
+    Check a PR's body (<file>, or stdin) against <head> (by default HEAD)
+    and <rev> (by default origin/main): a contract version it names is the
+    head's `contract::VERSION`; an ADR or ticket it names as the PR's own
+    is one the diff adds or changes; it never says "all gates" but in the
+    ticket's criterion over a complete `gates` block, which lists every
+    gate the command runs; "no break" holds against the completed
+    ticket's `Breaking:` lines, and its own `Breaking:` lines are the
+    notes'; no bare `@word` outside code (AGENTS.md rule 11). Exit 1
+    naming each line. CI skips a Dependabot PR's body, by its author.
+    `pr-title --hook` runs it on a gh pr create or edit's --body or
+    --body-file.
 
 == docs-rules | you
 cargo xtask docs-rules [--base <rev>] [--head <rev>] [--pr-branch <branch>] [--pr-title <title>]
@@ -684,14 +723,16 @@ cargo xtask golden --bless
     or removed row needs a `Breaking:` line in the ticket.
 
 == seed-target | you
-cargo xtask seed-target --into <worktree>
+cargo xtask seed-target [--keep-lock] --into <worktree>
     Run in a warm worktree (usually the main one): start <worktree>'s
     target/ from this one's target/debug. Third-party output
     is hard-linked, what cargo rewrites is copied, what <worktree> already
     built is kept, and the workspace's crates are left to build fresh with
     their own paths. Only the cargo layout this one was last built in is
-    seeded. Refuses while a build runs in either, and across
-    volumes.
+    seeded. Refuses while a build runs in either, across volumes, and
+    when this one's target/ has no third-party units. Never writes this
+    one's Cargo.lock. --keep-lock changes nothing: the post-checkout hook
+    passes it, so a program older than it refuses before running.
 
 == tools-reuse | ci
 cargo xtask tools-reuse <game>
