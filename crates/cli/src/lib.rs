@@ -340,15 +340,70 @@ when it passed, 1 when not, 2 for a wrong command, and 3 for a setup to fix
 /// (`SH1nnn`: no project, a project file that lacks what the command
 /// needs, no game tool program, cargo that doesn't start).
 pub fn main_with(args: impl Iterator<Item = String>, game: Option<&dyn GameTools>) -> u8 {
-    let args: Vec<String> = args.collect();
     let here = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
-    let project = Project::find(&here);
+    main_in(&here, args.collect(), game)
+}
+
+/// The commands that answer `--help` with help of their own, which
+/// `help <command>` runs as `<command> --help`; `help` of any other
+/// prints the usage. Each answers it with 0, and each the usage sends to
+/// its `--help` is here (`every_command_with_help_of_its_own_answers_it`).
+const OWN_HELP: [&str; 8] = [
+    "setup",
+    "frame-png",
+    "bench",
+    "preview",
+    "repos",
+    "reveal",
+    "trim-targets",
+    "seed-target",
+];
+
+/// What the top-level `args` ask of help, if they do.
+#[derive(Debug, PartialEq, Eq)]
+enum Help {
+    /// `--help`, `-h`, `help`, or `help` of a command with no help of its
+    /// own: the usage.
+    Usage,
+    /// `help <command>` of a command in [`OWN_HELP`]: its own.
+    Of(String),
+}
+
+fn help_asked(args: &[String]) -> Option<Help> {
+    match args {
+        [flag] if matches!(flag.as_str(), "--help" | "-h" | "help") => Some(Help::Usage),
+        [help, name, ..] if help == "help" => Some(if OWN_HELP.contains(&name.as_str()) {
+            Help::Of(name.clone())
+        } else {
+            Help::Usage
+        }),
+        _ => None,
+    }
+}
+
+/// [`main_with`] from the folder `here`.
+fn main_in(here: &Path, args: Vec<String>, game: Option<&dyn GameTools>) -> u8 {
+    let project = Project::find(here);
+    let here = here.to_path_buf();
     if let [flag] = args.as_slice()
         && (flag == "--version" || flag == "-V")
     {
         println!("shuyi {}", env!("CARGO_PKG_VERSION"));
         return 0;
     }
+    // Help passes, with a project or without one: before the lookup's
+    // failure, and a command's own after it.
+    let args = match help_asked(&args) {
+        Some(Help::Usage) => {
+            let command = project
+                .as_ref()
+                .map_or("shuyi", |project| project.config.command());
+            println!("{}", usage(command));
+            return 0;
+        }
+        Some(Help::Of(name)) => vec![name, "--help".to_owned()],
+        None => args,
+    };
     if let Some((name, rest)) = args.split_first() {
         let command = project
             .as_ref()
@@ -1429,6 +1484,68 @@ mod tests {
         assert_eq!(text_font(&project, &args[..2]), 2);
         assert!(COMMANDS.contains(&"text-font"));
         assert!(usage("shuyi").contains("text-font <font.ttf> <out-dir> --px <n>"));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A folder of its own for `name`: with a `shuyi.ron` when `project`.
+    fn help_folder(name: &str, project: bool) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("shuyi-help-{name}-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        if project {
+            fs::write(dir.join(project::FILE), "()").unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn every_spelling_of_help_prints_the_usage_and_passes() {
+        for (name, project) in [("project", true), ("none", false)] {
+            let dir = help_folder(name, project);
+            for asked in [&["--help"][..], &["-h"], &["help"], &["help", "no-such"]] {
+                assert_eq!(help_asked(&words(asked)), Some(Help::Usage), "{asked:?}");
+                let game = Fake::default();
+                assert_eq!(
+                    main_in(&dir, words(asked), Some(&game)),
+                    0,
+                    "{name}: {asked:?}"
+                );
+            }
+            // No command stays a wrong command, or a setup to fix.
+            assert_eq!(main_in(&dir, Vec::new(), None), if project { 2 } else { 3 });
+            // An unknown command stays one; `--help` after a command is its.
+            assert_eq!(
+                main_in(&dir, words(&["--helps"]), None),
+                if project { 2 } else { 3 }
+            );
+            assert_eq!(help_asked(&words(&["run", "--help"])), None);
+            fs::remove_dir_all(&dir).unwrap();
+        }
+    }
+
+    #[test]
+    fn every_command_with_help_of_its_own_answers_it() {
+        let dir = help_folder("own", true);
+        let game = Fake::default();
+        for name in OWN_HELP {
+            let asked = words(&["help", name]);
+            assert_eq!(help_asked(&asked), Some(Help::Of(name.to_owned())));
+            assert_eq!(main_in(&dir, asked, Some(&game)), 0, "help {name}");
+        }
+        // Each the usage sends to its `--help` answers it.
+        let text = usage("shuyi");
+        let sent = text
+            .split('(')
+            .skip(1)
+            .filter_map(|part| part.split_once(" --help)").map(|(name, _)| name));
+        let mut count = 0;
+        for name in sent {
+            assert!(
+                OWN_HELP.contains(&name),
+                "the usage sends to `{name} --help`"
+            );
+            count += 1;
+        }
+        assert!(count >= 7, "{count} commands sent to their --help");
         fs::remove_dir_all(&dir).unwrap();
     }
 }
