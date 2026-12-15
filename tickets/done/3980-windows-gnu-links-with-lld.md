@@ -4,7 +4,7 @@ title: "The engine's windows-gnu builds link with lld, locally and in CI's windo
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: done
 blocked_by: []
