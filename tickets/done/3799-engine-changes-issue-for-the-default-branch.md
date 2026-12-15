@@ -128,5 +128,6 @@ Coordinated: 3980 (#970 also moves `plans.golden`; whichever lands second merges
 Coordinated: 3949 (#955 sets this ticket's `model:` line; whichever lands second keeps the move to done/ and #955's line at its merge of main)
 Coordinated: 3974 (it adds a sentence to `tools-for-agents.md`, which this PR changes too; whichever lands second keeps both at its merge of main)
 Coordinated: 3975 (#974 also moves `plans.golden`; whichever lands second merges `main`, re-blesses with `SHUYI_BLESS=1 cargo test -p shuyi-cli --lib template`, never by hand, then runs `cargo xtask sound-parity give-up`, since `tools/sound-parity/footprint.ron` quotes golden lines; this PR's `engine-changes.yml` hash is not among them)
+Coordinated: 4002 (#987 also moves `plans.golden`; same rule as with 3975: whichever lands later merges `main`, re-blesses, then runs `cargo xtask sound-parity give-up`)
 
 Follow-ups: none
