@@ -146,7 +146,8 @@ fn the_view_says_what_the_camera_shows() {
     assert_eq!(&picture, screen.picture().unwrap());
     assert_eq!(frame.zoom, 1);
     assert!(near(frame.origin_px, (-16.0, -16.0)));
-    assert_eq!(view.help, "arrows pan (hold) · f zoom · d back");
+    assert_eq!(view.help.plain(), "arrows pan (hold) · f zoom · d back");
+    assert_eq!(crate::debug::tests::keys(&view.help), ["arrows", "f", "d"]);
 }
 
 #[test]

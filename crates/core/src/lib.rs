@@ -65,6 +65,11 @@
 //! every state it can reach, or answer a shortest line into a dead end
 //! ([`Liveness`]).
 //!
+//! What a stage is built for, named in its type ([`perspective`]: the
+//! [`Perspective`](perspective::Perspective) trait and its markers,
+//! [`TopDownGrid`](perspective::TopDownGrid) and
+//! [`TopDown`](perspective::TopDown), ADR-0009 §3).
+//!
 //! Where a tick stage keeps its things ([`arena`]): plain structs in an
 //! [`Arena`], named by generational [`Id`]s, iterated in id order, saved
 //! and loaded with the same next id, and dumped as text.
@@ -92,6 +97,7 @@ pub mod hash;
 pub mod history;
 pub mod made;
 pub mod path;
+pub mod perspective;
 pub mod quest;
 pub mod rng;
 pub mod save;
