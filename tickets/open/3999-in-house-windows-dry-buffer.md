@@ -1,0 +1,93 @@
+---
+id: "3999"
+title: "The in-house Windows output's buffer still runs dry once in about 700 CI recordings, an 8 ms hole in the sound"
+type: bug
+milestone: "Engine: in-house platform"
+model: opus-5.5 / gpt-6.2-sol
+effort: high
+status: todo
+blocked_by: []
+nick_input: none
+completed:
+---
+
+# 3999 — The in-house Windows output's buffer still runs dry now and then
+
+## Context
+
+Found by ticket 3996 in calibration run 49484649929 (20 runs of commit
+`2c119742`). Run 17's judge failed `windows-in-house scenario:stream_gapless`,
+"loop.wav differs by 8441 at frame 52786 of 66150, over 2 (pass 3)", and its
+`repeat:` cell, 2.244 dB apart. In `windows-in-house/run-1/stream_gapless.pcm`
+the loop is equal to the file sample for sample up to 52,786 frames after the
+marker; then come 353 frames (8 ms) of digital zero, ending on a pass of the
+audio engine (a multiple of 441 frames into the recording); then the loop goes
+on from the very frame it stopped at, 353 frames late to the end. Nothing was
+lost: the output played nothing for 8 ms, then went on.
+
+The probe's lines say whose. The `streams` and `state` lines name no stall
+(`loop.wav` `stalled: 0`, its feeder never under 3,072 frames ahead), no
+rebuild and no error; the `output` line says `dry_callbacks: 1`, and the
+other run's 0. So a callback found the device's buffer empty: CPAL's thread,
+raised to "Pro Audio" since 3089, came too late once. Of all 720
+`windows-in-house` recordings of the 20 runs, this is the only one with a dry
+callback.
+
+It is 3089's gap come back, rarer: 3089 counted dry callbacks, raised the
+thread and kept the system's own buffer (about 20 ms), as `old_new` held the
+in-house latency to 0.35 of quad-snd's. 3942 has since given the in-house
+backend limits of its own (`budget.ron`'s `own`). PR 368's gap was 353 frames
+too. `tools/flaky.ron` lists the cells seen, naming this ticket.
+
+## Nick input
+
+None.
+
+## Scope
+
+**In:**
+
+- Find why the raised thread was late: the job's other load at that
+  moment, what the callback did (its `mix_peak`, the stream's feeder), or the
+  buffer's size against a VM's scheduling. Each output callback's lateness,
+  where it can be counted without a wait on the audio thread, is a way.
+- Fix it in `shuyi-sound-out` or the in-house backend: a larger buffer is
+  allowed only inside the in-house latency limits `budget.ron` holds today,
+  measured.
+- The class is every dry callback of the in-house Windows output, whatever
+  cell it lands in.
+- `tools/flaky.ron`'s entries naming this ticket go with the fix.
+
+**Out (do not do):**
+
+- Raising a latency limit or any tolerance.
+- The stream's first pass (3996 starts every Windows stream with a pass of
+  silence), and quad-snd's onset (3998).
+
+**Estimated size:** about 400 lines (code 150, tests 150, docs 100).
+
+## Implementation steps
+
+1. Read run 49484649929's run-17 artifact (`sound-parity-run-17`, by id
+   16862038441) and the jobs' logs around the recording.
+2. Make the cause countable if it isn't (a callback's lateness in the
+   `output` line), and run a calibration to see it.
+3. Fix it, inside the latency limits.
+4. Dispatch a 20-run calibration (`calibrate.yml`) and name it: no dry
+   callback in any `windows-in-house` recording.
+
+## Acceptance criteria
+
+- [ ] The cause is named from the recordings and the counts.
+- [ ] A 20-run calibration with no `windows-in-house` dry callback.
+- [ ] `tools/flaky.ron` names no done ticket.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+- Unit: what counts a late callback, if one is added.
+- Integration: the 20-run calibration.
+
+## Completion notes

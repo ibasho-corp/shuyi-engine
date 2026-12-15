@@ -1,17 +1,17 @@
 ---
 id: "3996"
-title: "The Windows sound recordings fail 3 calibration runs in 20 on scenarios no change touched"
+title: "Each Windows sound stream starts with a pass of silence, which the system may fade, so an Ogg marker keeps its 0.95"
 type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
 ---
 
-# 3996 — Windows sound scenarios fail 3 runs in 20
+# 3996 — Each Windows sound stream starts with a pass of silence
 
 ## Context
 
@@ -80,18 +80,104 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The cause of each failure is named, from the recordings.
-- [ ] A test reproduces the marker's 0.948 and passes after the fix.
+- [x] The cause of each failure is named, from the recordings.
+- [x] A test reproduces the marker's 0.948 and passes after the fix.
 - [ ] A 20-run calibration with no Windows scenario cell failing, or each
       remaining one with a new open ticket of its own, which its
       `tools/flaky.ron` entry names with its rate; no entry names 3996.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
 - Unit: the marker's correlation on the recorded signal.
 - Integration: the 20-run calibration.
 
+## Progress
+
+- Steps 1–3 done: the three causes named from the recordings; the fix (a
+  stream's lead of silence in `shuyi-sound-out`), its tests, 3998 and 3999
+  with their ledger entries, the platform fact. Fast gates pass. Next: step 4,
+  the 20-run calibration of this branch, then archive.
+
 ## Completion notes
+
+All three failures were read from the recordings of calibration run
+49484649929, every run's artifact fetched by id. Runs 12's, 15's and 17's
+second artifacts (attempts 2 and 3) are byte for byte the first attempt's
+recordings judged again, so the sightings are three, not six.
+
+**`ogg_44k`'s 0.948: Windows' audio engine faded the stream's first pass.**
+In runs 12 and 15, `windows-in-house/run-0/ogg_44k.pcm` is equal, sample for
+sample, to run 15's clean `run-1` everywhere but its first 441 frames: those
+rise from nothing to full, a smooth curve (least squares: -0.0103 + 0.2127 x
++ 0.8047 x², x the frame over 441), exactly one 10 ms pass of the engine. The
+sound began at the stream's first frame, as every scenario's does on this
+backend: the probe asks for it before the stream starts, and CPAL fills the
+whole buffer at its first callback (`first_sound_from_open_ms` equals
+`first_callback_from_open_ms` in every run). Not the resampler (the endpoint
+is 44,100 Hz), nor a block boundary, nor the encoding: the decoded Ogg marker
+correlates at 0.975 and 0.977 whole, and the fade takes 0.027 off. Over all
+720 `windows-in-house` recordings of the 20 runs, 3 had a faded first pass:
+these two, and run 20's `copies`, which passed at 0.973 because its marker is
+a WAV's. So the fade hits any scenario, and only the Vorbis marker falls
+under 0.95. No faded start in any quad-snd Windows recording, whose stream
+runs before the marker. A test on Nick's machine (Windows 11, a real device)
+was inconclusive, its device's own processing changing the level of every
+burst, so the fact is recorded as seen on the runner's virtual endpoint
+(`tools/platform-facts.ron`).
+
+The fix, in `shuyi-sound-out`: every stream the output builds, the first
+and each one built again after a device loss or move, writes `LEAD_MS` of
+silence before its mix (10 ms on Windows, one engine pass; none elsewhere,
+where no recording showed a fade), so whatever the engine does to the first
+pass falls on silence. The mix is delayed by it, never cut. The 0.95 limit
+stays.
+
+**`stream_gapless` at pass 3: the in-house output's buffer ran dry.** Run
+17's `run-1` is the loop sample for sample, then 353 frames (8 ms) of zeros
+ending on a pass boundary, then the loop again from the frame it stopped at.
+The probe's lines: no stall (`loop.wav` `stalled: 0`, never under 3,072 frames
+ahead), no rebuild, and `dry_callbacks: 1`, the only dry callback in the 720
+recordings. 3089's gap, rarer since its raised thread. A larger buffer trades
+the latency limits 3942 set, Out here: ticket 3999, with its ledger entries.
+
+**quad-snd's `wav_48k` onset: its 4,096-frame buffer.** The tone came 103 ms
+late against the marker, whole. Over the 40 Windows quad-snd recordings, a
+second sound is 0, 10, 83, 93 or 103 ms late: 93 ms is quad-snd's
+`BUFFER_FRAMES` of 4,096 at 44,100 Hz, 10 ms an engine pass. quad-snd's
+output, not this ticket's backend: ticket 3998, with its ledger entry.
+
+**Deviations.**
+
+- The fix is in the backend, not the probe: a game's first sound after its
+  output opens, or after a device change, had the same fade.
+- `tools/flaky.ron`'s `Cell` guard reads the Rust sources, where the scenario
+  `ogg_44k` isn't named: the platform fact's guards are its three tests.
+
+Guard: `a_windows_stream_starts_with_one_engine_pass_of_silence` (a compile-time
+assertion that a Windows stream's lead is a whole engine pass) and
+`a_stream_starts_with_silence_and_then_the_whole_mix` hold every stream the
+output builds; `the_ogg_marker_with_its_first_pass_faded_is_ci_s_0_948_and_a_pass_of_silence_keeps_it`
+reproduces CI's 0.948 and 0.951 from the committed Ogg file and the measured
+fade; and the 20-run calibration below.
+
+Calibration: CALIBRATION_PENDING
+
+Behaviour: shuyi-sound-out: on Windows, every stream the output builds (the
+first, and each after a device loss or move) starts with 10 ms of silence
+before the mix, so a sound asked for as the output opens starts 10 ms after
+where it did, and whole.
+
+No break. The game: `gh search code --repo ibasho-corp/visions-of-shuyi
+"LEAD_MS"` and `"first pass"` find nothing of this; the game tests no
+output's first frames.
+
+Book: none, no public API changed; the fact is in `tools/platform-facts.ron`.
+Skills: none, no schema, template, format or problem code changed.
+
+Coordinated: told the sessions of 3987, 4007, 3990, 3994, 3376, 3975, 2338,
+3995, 3980 and 4105 (`[shuyi-intent]`); none answered before the push.
+
+Follow-ups: 3998, 3999

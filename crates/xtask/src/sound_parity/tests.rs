@@ -452,6 +452,63 @@ fn the_marker_head_is_what_alignment_matches() {
     );
 }
 
+/// What the in-house decoder makes of the committed `fmt_44k_s.ogg`: within
+/// `decoded_peak` of the oracle, as every `ogg_44k` cell holds it.
+fn decoded_ogg_44k() -> Vec<i16> {
+    let path =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tools/sound-parity/corpus/fmt_44k_s.ogg");
+    let bytes = fs::read(path).unwrap_or_else(|e| panic!("{e}"));
+    let limits = shuyi_sound::Limits::default();
+    let mut source =
+        shuyi_sound::vorbis::VorbisSource::new(&bytes, &limits).unwrap_or_else(|e| panic!("{e}"));
+    let pcm = shuyi_sound::read_all(&mut source, &limits).unwrap_or_else(|e| panic!("{e}"));
+    pcm.samples().to_vec()
+}
+
+/// What Windows' audio engine did now and then to a stream's first pass (ticket
+/// 3996): its 441 frames at 44,100 Hz faded in from nothing to full. The gain is
+/// least squares' fit to run 12's faded `ogg_44k` against run 15's clean one, in
+/// 1/10,000: -103 + 2,127 x + 8,047 x², x the frame over 441.
+fn fade_first_pass(samples: &mut [i16]) {
+    const PASS: i64 = 441;
+    for (frame, pair) in (0..PASS).zip(samples.as_chunks_mut::<2>().0) {
+        let gain = (-103 * PASS * PASS + 2_127 * PASS * frame + 8_047 * frame * frame).max(0);
+        for sample in pair {
+            let faded = i64::from(*sample) * gain / (10_000 * PASS * PASS);
+            *sample = i16::try_from(faded).unwrap_or(0);
+        }
+    }
+}
+
+/// The 0.948 of CI run 49484649929's runs 12 and 15 (ticket 3996), on the marker as
+/// the in-house backend plays it: the Ogg file's first pass faded, its sound having
+/// started at the stream's first frame. Its Vorbis marker is at 0.975 and 0.977
+/// whole, so a fade that leaves a WAV's marker at 0.973 takes this one under 0.95. A
+/// stream that starts with a pass of silence (`shuyi-sound-out`'s `Lead`) has the
+/// fade fall on that silence, and the marker is whole.
+#[test]
+fn the_ogg_marker_with_its_first_pass_faded_is_ci_s_0_948_and_a_pass_of_silence_keeps_it() {
+    let decoded = decoded_ogg_44k();
+    assert_eq!(
+        align(&recording(10_584, &decoded), &tolerance()),
+        Ok(10_584)
+    );
+    let mut faded = decoded.clone();
+    fade_first_pass(&mut faded);
+    assert_eq!(
+        align(&recording(10_584, &faded), &tolerance()),
+        Err(
+            "missing marker: its best match has correlation 0.948 on the left and 0.951 on \
+             the right, under 0.95"
+                .to_owned()
+        )
+    );
+    let mut led = vec![0; 441 * 2];
+    led.extend_from_slice(&decoded);
+    fade_first_pass(&mut led);
+    assert_eq!(align(&recording(10_143, &led), &tolerance()), Ok(10_584));
+}
+
 // -- the matrix --
 
 const PINS: (&str, &str, &str) = ("rev", "corpus", "scenarios");

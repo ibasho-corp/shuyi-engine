@@ -42,9 +42,9 @@ mod rules;
 #[cfg(not(windows))]
 use rules::Raised;
 use rules::{
-    ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, PASSING_BACKEND_ERRORS, PULSE_LATENCY, Retry, Stall,
-    TellOnce, Verdict, buffer_size, ends_the_stream, first_stream, or_the_endpoint, plays_on,
-    pulse_latency,
+    ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, LEAD_MS, Lead, PASSING_BACKEND_ERRORS, PULSE_LATENCY,
+    Retry, Stall, TellOnce, Verdict, buffer_size, ends_the_stream, first_stream, or_the_endpoint,
+    plays_on, pulse_latency,
 };
 
 /// How often the thread looks at the default device: well under the second a player
@@ -209,6 +209,8 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
     // the callback, which CPAL drops on that thread.
     let mut raised: Option<Raised> = None;
     let mut dry = Dry::default();
+    // This stream's own silence before its mix: the system may fade its first pass.
+    let mut lead = Lead::new(stream.sample_rate, channels, LEAD_MS);
     device
         .build_output_stream::<T, _, _>(
             stream,
@@ -233,11 +235,12 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                 if COUNTS_DRY && dry.ran_dry(out.len()) {
                     stats.dry.fetch_add(1, Ordering::Relaxed);
                 }
+                let mix = lead.write(out, silence);
                 if let Ok(mut callback) = callback.try_lock() {
-                    boundary.fill(out, &mut *callback);
+                    boundary.fill(mix, &mut *callback);
                 } else {
                     stats.silent.fetch_add(1, Ordering::Relaxed);
-                    out.fill(silence);
+                    mix.fill(silence);
                 }
                 stats.firsts.gave(out, &silence, began);
             },

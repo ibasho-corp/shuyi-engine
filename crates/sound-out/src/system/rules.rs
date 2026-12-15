@@ -1,6 +1,6 @@
 //! The rules the system's output keeps a stream by, apart from CPAL so that they are
 //! tested alone: how its first stream is built without the opener waiting, how much
-//! buffer a stream asks for, which errors end one, when one that went quiet counts
+//! buffer a stream asks for, the silence it starts with, which errors end one, when one that went quiet counts
 //! as lost, and the audio thread's priority where it isn't raised.
 
 use std::ffi::OsStr;
@@ -16,6 +16,48 @@ use crate::OutputError;
 /// choice: on Linux, where ALSA's own choice through a sound server's plugin can be
 /// seconds of buffer.
 pub(super) const FIXED_BUFFER: bool = cfg!(target_os = "linux");
+
+/// The milliseconds of silence a stream starts with ([`Lead`]): on Windows, one pass
+/// of the audio engine, which is 10 ms in shared mode. The engine now and then fades a
+/// stream's first pass in, from nothing to full over its 10 ms: in CI run 49484649929,
+/// 3 of 720 in-house recordings had their sound's first 441 frames at 44,100 Hz so
+/// faded, each from the stream's first frame, the rest of the sound equal to a clean
+/// run's sample for sample (`tools/platform-facts.ron`). Nothing the output asks for
+/// says so, and no page of Microsoft's names it. Elsewhere none, as no recording showed
+/// it.
+pub(super) const LEAD_MS: u32 = if cfg!(windows) { 10 } else { 0 };
+
+/// The silence a stream writes before the first frame of its mix: [`LEAD_MS`] of the
+/// device's frames, so that whatever the system does to a stream's first pass falls
+/// on silence and no sound starts at a stream's first frame. Nothing of the mix is
+/// skipped: it starts that much later. Each stream has its own, the first and each
+/// one built again after it.
+#[derive(Debug)]
+pub(super) struct Lead {
+    /// The samples of silence still to write.
+    left: usize,
+}
+
+impl Lead {
+    /// `ms` of silence at `rate`, in whole frames of `channels`.
+    pub(super) fn new(rate: u32, channels: usize, ms: u32) -> Self {
+        let frames = u64::from(rate) * u64::from(ms) / 1000;
+        Self {
+            left: usize::try_from(frames)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(channels),
+        }
+    }
+
+    /// Writes what is left of the silence at the start of `out`, and gives back the
+    /// rest of `out`, for the mix: all of it once the silence is written.
+    pub(super) fn write<'a, T: Copy>(&mut self, out: &'a mut [T], silence: T) -> &'a mut [T] {
+        let (lead, rest) = out.split_at_mut(self.left.min(out.len()));
+        lead.fill(silence);
+        self.left -= lead.len();
+        rest
+    }
+}
 
 /// The variable a player sets to ask `PulseAudio`'s client library, and so ALSA's
 /// plugin for it, for a buffer of so many milliseconds: common advice against
@@ -351,6 +393,58 @@ impl Raised {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stream's first [`LEAD_MS`] are silence, and the mix follows whole: its first
+    /// frame right after the silence, none skipped, whatever the callbacks' sizes.
+    #[test]
+    fn a_stream_starts_with_silence_and_then_the_whole_mix() {
+        let mut lead = Lead::new(44_100, 2, 10);
+        let mut next = 1i32;
+        let mut written = Vec::new();
+        for frames in [300, 100, 200, 441] {
+            let mut out = vec![-1i32; frames * 2];
+            for sample in lead.write(&mut out, 0) {
+                *sample = next;
+                next += 1;
+            }
+            written.extend(out);
+        }
+        let (silence, mix) = written.split_at(441 * 2);
+        assert!(
+            silence.iter().all(|s| *s == 0),
+            "the first 441 frames are silence"
+        );
+        let counted: Vec<i32> = (1..=i32::try_from(mix.len()).unwrap()).collect();
+        assert_eq!(
+            mix, counted,
+            "then the mix from its first sample, nothing skipped"
+        );
+        assert_eq!(
+            lead.write(&mut [5, 5], 0),
+            [5, 5],
+            "once written, the silence is done"
+        );
+    }
+
+    /// On Windows a stream starts with a whole pass of the audio engine, 10 ms, of
+    /// silence: the engine may fade that pass in. Elsewhere none.
+    #[test]
+    fn a_windows_stream_starts_with_one_engine_pass_of_silence() {
+        const {
+            assert!(
+                !cfg!(windows) || LEAD_MS >= 10,
+                "a pass of WASAPI's shared mode is 10 ms"
+            );
+        };
+        const {
+            assert!(cfg!(windows) || LEAD_MS == 0);
+        };
+        let stream = Lead::new(44_100, 2, LEAD_MS);
+        assert_eq!(stream.left, if cfg!(windows) { 441 * 2 } else { 0 });
+        // A whole frame of every channel, at any rate the device may run at.
+        assert_eq!(Lead::new(48_000, 6, 10).left, 480 * 6);
+        assert_eq!(Lead::new(44_100, 1, 0).left, 0);
+    }
 
     /// What the default device refused opens on the endpoint itself where there is one,
     /// on a system whose default is a device of its own; a stream the default opened
