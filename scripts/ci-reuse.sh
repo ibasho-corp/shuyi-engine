@@ -164,7 +164,8 @@ decide() {
       supersede+=("$id")
     fi
   done <<<"$list"
-  say "$reuse" "${supersede[*]}"
+  # `+`: bash 3.2 (macOS) calls an empty array unbound under `set -u`.
+  say "$reuse" "${supersede[*]+${supersede[*]}}"
 }
 
 say() {
@@ -208,7 +209,8 @@ wait_for() {
           sleep "$poll"
           continue
         fi
-        age=$(($(date -u +%s) - $(date -u -d "$ended" +%s)))
+        # jq reads the time: BSD `date` (macOS) has no `-d`.
+        age=$(jq -rn --arg ended "$ended" 'now - ($ended | fromdateiso8601) | floor')
         if [ "$age" -lt 90 ] && ! jq -e --arg ended "$ended" 'any(.workflow_runs[]; .created_at >= $ended)' \
           <<<"$flaky" >/dev/null; then
           note "Run $REUSE failed ${age}s ago; waiting for the flaky re-run to start."
