@@ -1238,13 +1238,12 @@ const STEP: &str = "Play on in the session: a script of keys, pad buttons and wa
      and `new_problems`, the log's new warnings and errors.";
 
 /// What `start`'s tool does.
-const START: &str = "Build the game's tool program and start its game headless, as its start \
-     options say (the answer lists them); any running game is stopped. `project`: the game's \
-     folder. Call it again after a code change. A fresh worktree's first build takes minutes, \
-     later ones seconds. With `link` (`address`, `token` from a debug build's `shuyi link:` log \
-     line), attach to that running build instead: session tools play input on it and read its \
-     frame, picture and log (no scene, events or sounds), `reset` is refused, and `stop` leaves \
-     it running.";
+const START: &str = "Build the game's tool program and start it headless, with its start options \
+     (the answer lists them); a running game stops. `project`: the game's folder. Call again \
+     after a code change. A fresh worktree's first build takes minutes; later, seconds. With \
+     `link` (`address`, `token` from a debug build's `shuyi link:` line), attach to that live \
+     build instead: session tools play input, read its frame, picture and log (no scene, events, \
+     sounds), `reset` is refused and `stop` leaves it running.";
 
 /// What `export`'s tool does.
 const EXPORT: &str = "Check the game against `target` (`windows`, `linux`, `macos`, `web`), then \
