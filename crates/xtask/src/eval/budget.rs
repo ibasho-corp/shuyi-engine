@@ -1,6 +1,6 @@
 //! `evals/budget.ron`: what the agent runs may spend (ticket 2525), Nick's
 //! answers as data. They run by hand and before each release, never on a
-//! schedule (`D-2026-12-14.8`), on his Claude subscription
+//! schedule (`D-2026-12-14.14`), on his Claude subscription
 //! (`D-2026-11-28.41`), so its dollars are the agent's own estimate of a
 //! run's cost, a cap on how much of the plan the eval takes, never a bill.
 

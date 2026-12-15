@@ -575,7 +575,7 @@ Done on 2026-12-14. Nick's answers: the money question was his rule of
 2026-11-28 (`D-2026-11-28.41`, the evals run on his subscription); he
 picked the numbers on the site (2884), and Claude Code first with Codex
 off the critical path (3986) (`docs/decisions.md`, 2026-12-14,
-`D-2026-12-14.11` to `.7`).
+`D-2026-12-14.11` to `.13`).
 
 What was built:
 
@@ -635,6 +635,10 @@ Deviations:
 - **The weekly summary stayed in `eval-record`** though the PR passed
   600 lines: it was finished and tested (work-ticket §3, a split keeps
   finished work), and moving it would have saved about 100 lines.
+- **The sprint's local runner is 3992:** the sprint of 2026-12-15
+  amended this ticket with `eval-run --local` (the vendor's CLI on the
+  person's machine, a 720-minute box for 4005) the day it was done. It
+  is a ticket of its own, so this PR stays the CI runs it was.
 - **No size estimate before the code** (the ticket was on
   `tools/unestimated-tickets.txt`, now off it).
 
@@ -654,4 +658,4 @@ Book: none, xtask's commands are the repository's tools, not the engine's API.
 Skills: none, no schema, template, format or problem code changed.
 No break.
 
-Follow-ups: 2884, 3986, 3987
+Follow-ups: 2884, 3986, 3987, 3992

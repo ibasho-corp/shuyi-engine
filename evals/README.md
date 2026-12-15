@@ -155,7 +155,7 @@ The "Agent eval" workflow (`.github/workflows/agent-eval.yml`, ticket
 times, and keeps the numbers. It has no schedule: it runs when started by
 hand, and at the release commit before the MVP and each minor or major
 release, each task three times (`docs/releasing.md`, *Before a release*,
-step 4; `docs/decisions.md`, `D-2026-12-14.8`). The agent is Claude Code on
+step 4; `docs/decisions.md`, `D-2026-12-14.14`). The agent is Claude Code on
 Nick's subscription (`docs/decisions.md`, 2026-12-14): its token,
 from `claude setup-token`, is the `agent-eval` environment's secret
 `CLAUDE_CODE_OAUTH_TOKEN`, which only `main` may use. It runs on the

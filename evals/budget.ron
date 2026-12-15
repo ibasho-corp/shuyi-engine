@@ -1,7 +1,7 @@
 // What the agent runs may spend (ticket 2525): Nick's answers as data
 // (docs/decisions.md, 2026-12-14, and D-2026-11-28.41). They run by hand
 // and before each release (the MVP, a minor or a major), never on a
-// schedule (D-2026-12-14.8). They use Nick's Claude subscription, not an
+// schedule (D-2026-12-14.14). They use Nick's Claude subscription, not an
 // API key, so the dollars are Claude Code's own estimate of a run's cost
 // (`total_cost_usd`, and its `--max-budget-usd` cap): they cap how much of
 // the plan the eval takes, and are never billed. `crates/xtask/src/eval/
@@ -25,6 +25,6 @@
             model: "claude-opus-5-5",
         ),
     ],
-    // The numbers go on the website (D-2026-12-14.6, 2884); transcripts never.
+    // The numbers go on the website (D-2026-12-14.12, 2884); transcripts never.
     publish: Numbers,
 )

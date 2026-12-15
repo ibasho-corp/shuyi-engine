@@ -19,7 +19,7 @@ completed:
 hand and before each release, within `evals/budget.ron`, and its first agent is Claude Code on
 Nick's subscription. Asked which agents run the eval, Nick said on
 2026-12-14: "claude code now, codex later, but not on critical path"
-([`docs/decisions.md`](../../docs/decisions.md), `D-2026-12-14.7`). So
+([`docs/decisions.md`](../../docs/decisions.md), `D-2026-12-14.13`). So
 this ticket blocks nothing, and nothing waits for it.
 
 Each agent is one small adapter type in `crates/xtask/src/eval/agent.rs`:

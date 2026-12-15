@@ -10,7 +10,7 @@ name: Agent eval
 #
 # By hand only, and before each release (docs/releasing.md): never on a
 # schedule, a push, a pull request or anything a fork can start, as each
-# run uses Nick's subscription (docs/decisions.md, D-2026-12-14.8). Start
+# run uses Nick's subscription (docs/decisions.md, D-2026-12-14.14). Start
 # one from Actions, "Agent eval", Run workflow, on main.
 on:
   workflow_dispatch:

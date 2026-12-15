@@ -24,7 +24,7 @@ the numbers go on the website, and the transcripts never do
 ([`docs/decisions.md`](../../docs/decisions.md), *the agent eval runs Claude
 Code on Nick's subscription, by hand and before each release, and its
 numbers go on the site*,
-`D-2026-12-14.6`). No engine publishes how well an agent makes a game with
+`D-2026-12-14.12`). No engine publishes how well an agent makes a game with
 it (2525's context); this is the page that shows it.
 
 ## Nick input

@@ -697,7 +697,7 @@ fn agent_eval() -> serde_norway::Value {
 
 #[test]
 fn the_agent_eval_runs_only_by_hand() {
-    // Nick's decision of 2026-12-14 (`D-2026-12-14.8`): by hand and before
+    // Nick's decision of 2026-12-14 (`D-2026-12-14.14`): by hand and before
     // each release, never on a schedule, as the runs use his subscription.
     let workflow = agent_eval();
     let on = workflow["on"].as_mapping().unwrap();
