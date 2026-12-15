@@ -104,7 +104,9 @@ OpenAI halves their current equivalents ("I think they're on 6.2 and
   `tickets/README.md` says it is the one home of the pairing rule and
   carries the effort sentence. `AGENTS.md` already points there: 3945
   (#954) landed first, and its paragraph was kept at the merge, so this PR
-  leaves `AGENTS.md` unchanged. `write-ticket` names the section.
+  leaves `AGENTS.md` unchanged. `write-ticket` already sends the reader to
+  `tickets/README.md` for the pair and effort, and keeps that line: a
+  longer one put it over its cap in `tools/context-budget.ron` (3513).
 - Book: none, no public API, no schema or template a game uses
   (`tickets/TEMPLATE.md` is the repository's ticket template).
 - Skills: none, the skill pack in `skills/` names no model pair.
