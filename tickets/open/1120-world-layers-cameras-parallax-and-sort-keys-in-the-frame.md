@@ -158,7 +158,9 @@ None. Our game's frames don't change.
   If not, nothing to do (2103 adds it).
 - Perspective (ADR-0009 §3): `WorldLayer`, `Camera` and a world scene
   are generic over `P: Perspective2d` (in `shuyi_ui::frame::perspective`),
-  and the drawing side reads `P`'s projection (`P::PROJECTION`). The
+  and the drawing side reads `P`'s projection (`P::PROJECTION`; a
+  projection that carries per-map data, as 2740's hex rows do, is read
+  from the map instead, as 2740 changes `Perspective2d` to say). The
   trait, the 2D trait and the markers `TopDownGrid` and `TopDown` are
   2184's (done): `Perspective2d` is behind `shuyi-ui`'s `grid` feature,
   as `Projection` is, so the world layers either sit behind it too or

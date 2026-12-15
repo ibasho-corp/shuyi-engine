@@ -206,8 +206,15 @@ None.
   (ADR-0009 §3; 2184 wrote the module), a unit struct implementing
   `Perspective` with `NAME` its catalog id (`hex-grid`) and listed in
   `tools/exhaustive.ron` beside `TopDownGrid`, and implement
-  `shuyi_ui::frame::perspective::Perspective2d` for it with
-  `Projection::Hex` as its `PROJECTION`.
+  `shuyi_ui::frame::perspective::Perspective2d` for it. Its
+  `PROJECTION` is one constant per marker, but `Projection::Hex`
+  carries the map's `HexProjection` (its layout and row offset, set
+  per map by `Layout::with_hex_rows`), which no constant can hold.
+  So the hex drawing reads its projection from the map
+  (`Layout::grid`), never from `P::PROJECTION`, for every offset
+  `with_hex_rows` accepts; this ticket changes `Perspective2d` to say
+  so (a method that takes the map's layout, or a projection kind in
+  place of the value) and 1120's world layers read it the same way.
 - **`examples/hello-hex`**, a turn game written the short way 2511's
   minimal template writes a game (its prelude and `run_game`), on the
   `shuyi` crate alone, drawn
