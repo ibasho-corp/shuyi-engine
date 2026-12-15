@@ -458,6 +458,12 @@ Coordinated: no overlap reported by the 11 sessions told (2884, 4007,
 3502, 3799, 3376, 3975, 3949, 4006, 3942, 4002, 3980); 7 took the
 message at once, 4 queued it.
 
+Coordinated: 3980 (both PRs move a hash in
+`crates/cli/src/template/plans.golden`, this one the top-down-grid
+stage's `tools.rs`, #970 the template's `export.yml`: whichever lands
+second merges `main` and re-blesses it with `SHUYI_BLESS=1 cargo test -p
+shuyi-cli --lib template`, never by hand)
+
 Behaviour: shuyi-cli: `BasicTools::frame` (`frame-png` of a game on the
 engine's tools) turns idle motion on, as a platform does: a screen that
 reads `ctx.idle_motion` draws its idle motion in the picture, and while
