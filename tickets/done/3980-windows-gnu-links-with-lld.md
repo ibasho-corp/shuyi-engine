@@ -255,8 +255,8 @@ Deviations:
   folder (the project's) and of each folder above it**, the doctor through a
   new `Probe::working_dir` (by default unknown) and the git root's too:
   each folder's as Cargo picks it, the legacy `.cargo/config` over
-  `.cargo/config.toml` (`paths::CONFIG_NAMES`). Neither reads
-  `$CARGO_HOME/config.toml`, which Cargo also reads.
+  `.cargo/config.toml` (`paths::CONFIG_NAMES`). The export reads
+  `$CARGO_HOME`'s too, the farthest, as Cargo does; the doctor doesn't.
 - **Nick's setup was done by this session**: `pacman -S --needed
   mingw-w64-x86_64-lld` (after removing a stale `db.lck` of 2026-12-02,
   with no pacman running).

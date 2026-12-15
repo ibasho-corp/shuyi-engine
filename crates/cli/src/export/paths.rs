@@ -169,6 +169,10 @@ fn linker_setting(arg: &str, linker: Option<&str>) -> bool {
     }
     let folder = |path: &str| {
         path.replace('\\', "/")
+            .split('/')
+            .filter(|part| *part != ".")
+            .collect::<Vec<_>>()
+            .join("/")
             .trim_end_matches('/')
             .to_ascii_lowercase()
     };
@@ -177,7 +181,8 @@ fn linker_setting(arg: &str, linker: Option<&str>) -> bool {
         linker.and_then(|l| Path::new(l).parent()),
     ) {
         (Some(dir), Some(home)) => {
-            !dir.is_empty() && folder(dir) == folder(&home.to_string_lossy())
+            let home = folder(&home.to_string_lossy());
+            !dir.is_empty() && !home.is_empty() && folder(dir) == home
         }
         _ => false,
     }
@@ -268,15 +273,20 @@ pub fn lld_flags_in<T: AsRef<str>>(texts: &[T], triple: &str) -> Vec<String> {
 pub const CONFIG_NAMES: [&str; 2] = ["config", "config.toml"];
 
 /// [`lld_flags_in`] for the project at `root`: the Cargo configuration of
-/// `root` and of each folder above it, the one Cargo reads in each
+/// `root` and of each folder above it, then `CARGO_HOME`'s ([`cargo_home`]),
+/// the farthest, unless it is one of theirs: the one Cargo reads in each
 /// ([`CONFIG_NAMES`]). Empty when they don't select lld.
 pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
-    let mut texts: Vec<String> = root
-        .ancestors()
+    let mut dirs: Vec<PathBuf> = root.ancestors().map(|dir| dir.join(".cargo")).collect();
+    if let Some(home) = cargo_home().filter(|home| !dirs.contains(home)) {
+        dirs.push(home);
+    }
+    let mut texts: Vec<String> = dirs
+        .iter()
         .filter_map(|dir| {
             CONFIG_NAMES
                 .iter()
-                .find_map(|name| std::fs::read_to_string(dir.join(".cargo").join(name)).ok())
+                .find_map(|name| std::fs::read_to_string(dir.join(name)).ok())
         })
         .collect();
     texts.reverse();
@@ -628,6 +638,12 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         let bare = split.replace("linker = \"C:/msys64/mingw64/bin/gcc.exe\"\n", "");
         assert_eq!(lld_flags_of(&bare, triple), ["-C", "link-arg=-fuse-ld=lld"]);
         assert!(!linker_setting("-fuse-ld=lld\x1f--cfg", None));
+        // A `.` in the folder is the same folder; a bare linker name has none.
+        assert!(linker_setting(
+            "-BC:/msys64/mingw64/bin/./",
+            Some("C:/msys64/mingw64/bin/gcc.exe")
+        ));
+        assert!(!linker_setting("-B/", Some("gcc.exe")));
         assert!(linker_setting(
             r"-BC:\msys64\mingw64\bin\",
             Some("C:/msys64/mingw64/bin/gcc.exe")
