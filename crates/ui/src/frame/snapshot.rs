@@ -225,21 +225,25 @@ impl GlyphBuffer {
             let bold = if style.bold { " bold" } else { "" };
             let _ = writeln!(out, "{x},{y}  {:+},{:+}{bold}", style.dx, style.dy);
         }
-        if let Some(veil) = self.veil() {
-            let _ = writeln!(out, "--- veil: {} {} ---", name(veil.color), veil.alpha);
-        }
-        if let Some(note) = self.transition_note() {
-            let _ = writeln!(
-                out,
-                "--- transition: {} {}/1000 ---",
-                note.look, note.permille
-            );
-        }
+        self.whole_frame_lines(&mut out, &name);
         if let Some(backdrop) = self.backdrop() {
             let _ = writeln!(out, "--- backdrop: {} ---", backdrop_line(backdrop));
             out.push_str(&backdrop.scene().snapshot_with(palette, pictures));
         }
         out
+    }
+}
+
+impl GlyphBuffer {
+    /// The veil's line and the transition note's, each if present.
+    fn whole_frame_lines(&self, out: &mut String, name: &dyn Fn(Rgb) -> String) {
+        if let Some(veil) = self.veil() {
+            let _ = writeln!(out, "--- veil: {} {} ---", name(veil.color), veil.alpha);
+        }
+        if let Some(note) = self.transition_note() {
+            let (look, permille) = (note.look, note.permille);
+            let _ = writeln!(out, "--- transition: {look} {permille}/1000 ---");
+        }
     }
 }
 

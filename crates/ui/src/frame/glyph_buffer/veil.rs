@@ -4,6 +4,8 @@
 //! filling the whole frame with a solid cell (how a frame is cleared)
 //! removes both.
 
+use crate::prelude::*;
+
 use super::GlyphBuffer;
 use crate::frame::color::Rgb;
 
@@ -58,29 +60,45 @@ impl TransitionNote {
     }
 }
 
+/// A frame's whole-frame fields, kept boxed by the buffer (`None` when
+/// both are), so a frame without them, nearly every frame, stays small.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
+pub(super) struct WholeFrame {
+    veil: Option<Veil>,
+    note: Option<TransitionNote>,
+}
+
 impl GlyphBuffer {
     /// Draws `veil` over the whole frame, or no veil with `None`
     /// ([`Veil`]). Filling the whole buffer with a solid cell removes it.
     pub fn set_veil(&mut self, veil: Option<Veil>) {
-        self.veil = veil;
+        self.change_whole(|whole| whole.veil = veil);
     }
 
     /// The veil drawn over the whole frame, if any.
     pub fn veil(&self) -> Option<Veil> {
-        self.veil
+        self.whole.as_deref().and_then(|whole| whole.veil)
     }
 
     /// Says which transition look the frame shows and how far it is, or
     /// that none plays with `None`. Filling the whole buffer with a solid
     /// cell removes it.
     pub fn set_transition_note(&mut self, note: Option<TransitionNote>) {
-        self.transition_note = note;
+        self.change_whole(|whole| whole.note = note);
     }
 
     /// The transition look the frame shows, if any
     /// ([`set_transition_note`](Self::set_transition_note)).
     pub fn transition_note(&self) -> Option<TransitionNote> {
-        self.transition_note
+        self.whole.as_deref().and_then(|whole| whole.note)
+    }
+
+    /// Changes the whole-frame fields with `change`, keeping `None` for
+    /// none, so two frames without them are equal.
+    fn change_whole(&mut self, change: impl FnOnce(&mut WholeFrame)) {
+        let mut whole = self.whole.take().map_or_else(WholeFrame::default, |w| *w);
+        change(&mut whole);
+        self.whole = (whole != WholeFrame::default()).then(|| Box::new(whole));
     }
 
     /// Shows all of `other` in place of this frame (its cells, items,

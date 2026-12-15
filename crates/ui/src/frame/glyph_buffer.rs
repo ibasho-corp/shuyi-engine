@@ -696,10 +696,9 @@ pub struct GlyphBuffer {
     /// Boxed, and `None` when there are none: most frames have none, and
     /// every frame is moved about.
     runs: Option<Box<Runs>>,
-    /// The colour over the whole frame, if any ([`Veil`]).
-    veil: Option<Veil>,
-    /// The screen transition look the frame shows, if one plays.
-    transition_note: Option<TransitionNote>,
+    /// The veil and the transition note, if either is set. Boxed: few
+    /// frames have them, and every frame is moved about.
+    whole: Option<Box<veil::WholeFrame>>,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -736,8 +735,7 @@ impl GlyphBuffer {
             hits: Hits::default(),
             text_caret: None,
             runs: None,
-            veil: None,
-            transition_note: None,
+            whole: None,
         }
     }
 
@@ -1453,8 +1451,7 @@ impl GlyphBuffer {
         self.cut_items(rect);
         if !cell.see_through && rect.intersect(&self.bounds()) == Some(self.bounds()) {
             self.backdrop = None;
-            self.veil = None;
-            self.transition_note = None;
+            self.whole = None;
             self.hits.0.clear();
             self.text_caret = None;
         }

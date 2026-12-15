@@ -743,17 +743,7 @@ impl<G: GameData> Game<G> {
         // input hears the events, so what is held is let go cleanly, but
         // the screens get time and steps alone.
         let looking = self.look.is_some();
-        // Until a layout is chosen no key acts: the first one opens the
-        // game's first-key screen over whatever is showing and does nothing
-        // else; that screen then takes the keys. Without a keyboard, never.
-        let first_key = self.hooks.first_key.filter(|hook| {
-            !looking
-                && pace != Pace::Held
-                && self.ctx.platform.keyboard == Keyboard::Present
-                && self.ctx.layout().is_none()
-                && !self.stack.names().contains(&hook.name)
-                && events.iter().any(types)
-        });
+        let first_key = self.first_key_opens(pace != Pace::Held && !looking, events);
         for &event in events {
             // Any key, controller button or pointer press ends the wait
             // for one.
@@ -815,12 +805,7 @@ impl<G: GameData> Game<G> {
         if game_runs {
             self.modules_before_update(dt);
         }
-        let debug = self.hooks.debug.filter(|_| {
-            !looking
-                && self.ctx.debug_tools
-                && actions.iter().any(|a| a.ui() == Some(UiAction::Debug))
-                && !self.debug_on_top()
-        });
+        let debug = self.debug_opens(!looking, &actions);
         if let Some(hook) = first_key {
             self.open(hook);
         }
@@ -854,6 +839,31 @@ impl<G: GameData> Game<G> {
             self.sync_keymap();
         }
         played
+    }
+
+    /// The game's first-key screen, if `events` open it (`may` being
+    /// whether this frame's presses act at all). Until a layout is chosen
+    /// no key acts: the first one opens the screen over whatever is
+    /// showing and does nothing else; that screen then takes the keys.
+    /// Without a keyboard, never.
+    fn first_key_opens(&self, may: bool, events: &[RawInputEvent]) -> Option<ScreenHook<G>> {
+        self.hooks.first_key.filter(|hook| {
+            may && self.ctx.platform.keyboard == Keyboard::Present
+                && self.ctx.layout().is_none()
+                && !self.stack.names().contains(&hook.name)
+                && events.iter().any(types)
+        })
+    }
+
+    /// The debug tools' screen, if `actions` open it (`may` being whether
+    /// this frame's presses act at all): with debug tools on, never over
+    /// one of their screens.
+    fn debug_opens(&self, may: bool, actions: &[G::Action]) -> Option<ScreenHook<G>> {
+        self.hooks.debug.filter(|_| {
+            may && self.ctx.debug_tools
+                && actions.iter().any(|a| a.ui() == Some(UiAction::Debug))
+                && !self.debug_on_top()
+        })
     }
 
     /// What a frame of `pace` updates with: the input events, slow
