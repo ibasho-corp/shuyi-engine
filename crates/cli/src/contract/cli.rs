@@ -903,11 +903,8 @@ mod tests {
     }
 
     #[test]
-    fn the_ops_without_a_project_are_new_doctor_sfx_explain_docs_changes_attach_and_schema() {
-        let dir = std::env::temp_dir().join(format!("shuyi-cli-free-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        assert_eq!(without_project("check", &[], &dir, "shuyi"), None);
+    fn voice_setup_needs_no_project_and_voice_make_runs_the_game() {
+        let dir = std::env::temp_dir();
         // `voice setup` needs none; `voice make` runs the game.
         assert_eq!(
             without_project("voice", &args(&["make"]), &dir, "shuyi"),
@@ -917,6 +914,14 @@ mod tests {
             without_project("voice", &args(&["setup", "--bogus"]), &dir, "shuyi"),
             Some(2)
         );
+    }
+
+    #[test]
+    fn the_ops_without_a_project_are_new_doctor_sfx_explain_docs_changes_attach_and_schema() {
+        let dir = std::env::temp_dir().join(format!("shuyi-cli-free-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        assert_eq!(without_project("check", &[], &dir, "shuyi"), None);
         assert_eq!(without_project("schema", &[], &dir, "shuyi"), Some(0));
         assert_eq!(
             without_project("schema", &args(&["check.input"]), &dir, "shuyi"),
