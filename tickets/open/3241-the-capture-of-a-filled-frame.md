@@ -3,7 +3,7 @@ id: "3241"
 title: "The capture mode compares a frame that fills the window with the raster, read from its render target"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2333"]

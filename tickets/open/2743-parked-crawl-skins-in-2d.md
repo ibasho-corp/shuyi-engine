@@ -4,7 +4,7 @@ title: "Crawl skins in 2D: a wireframe of lines, pictures per slot from a crawls
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2742", "2336", "2109"]

@@ -4,7 +4,7 @@ title: "Hard rule 1 holds per worker: one chat may conduct several tickets throu
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3772", "crew#3708"]

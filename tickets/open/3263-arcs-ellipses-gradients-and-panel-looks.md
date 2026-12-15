@@ -3,7 +3,7 @@ id: "3263"
 title: "More drawn shapes: arcs, sectors, rings, ellipses and rounded rectangles with opacity, and gradient fills, borders and drop shadows for panels without art"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2336", "2335", "3227"]

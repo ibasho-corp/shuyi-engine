@@ -4,7 +4,7 @@ title: "A session that waits on another's PR says so with a Waits on line, waits
 type: feature
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

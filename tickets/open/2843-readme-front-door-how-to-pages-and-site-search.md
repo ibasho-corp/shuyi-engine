@@ -3,7 +3,7 @@ id: "2843"
 title: The README is a front door, and the site has how-to pages and search
 type: infra
 milestone: MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "`cargo shuyi doctor` and `shuyi new` give the command guard's install li
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

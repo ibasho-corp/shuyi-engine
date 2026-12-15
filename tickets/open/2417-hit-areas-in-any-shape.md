@@ -3,7 +3,7 @@ id: "2417"
 title: "Hit areas in any shape: a sprite's opaque pixels or a polygon as a hit, so the pointer picks cut-out pictures and irregular regions, with the point inside the hit"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

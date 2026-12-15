@@ -4,7 +4,7 @@ title: "Example and template: a short visual novel with three endings"
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2724", "2725", "2501", "2004"]

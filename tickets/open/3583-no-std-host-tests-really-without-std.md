@@ -3,7 +3,7 @@ id: "3583"
 title: The no-std gate's host tests run without std
 type: infra
 milestone: MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

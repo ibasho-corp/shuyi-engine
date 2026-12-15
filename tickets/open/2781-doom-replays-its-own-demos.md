@@ -3,7 +3,7 @@ id: "2781"
 title: "DOOM replays its own demos: Freedoom's demo lumps played headless to their end, and a played session's TickRecord replayed equal"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2780"]

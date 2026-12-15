@@ -3,7 +3,7 @@ id: "3270"
 title: "Eased transitions between a widget's states in the look file, and ease::Chase for a value that trails a moving target, both drawn from time"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3235", "2340"]

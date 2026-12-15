@@ -3,7 +3,7 @@ id: "2879"
 title: "check-imports reads the book's project, and its steps name the engine through the preludes"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

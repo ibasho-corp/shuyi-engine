@@ -3,7 +3,7 @@ id: "2867"
 title: "After the launch: one page of what Nick posts where and how often, with a stop rule each, and the material for his technical post"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2864", "2865"]
