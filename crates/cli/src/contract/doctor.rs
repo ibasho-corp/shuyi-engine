@@ -451,6 +451,10 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
 /// `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
 /// configuration from the template doesn't, and is told nothing of lld.
 fn selects_lld(probe: &dyn Probe) -> bool {
+    // A linker the environment chose wins, as in the export.
+    if crate::export::paths::env_chooses_linker(crate::export::paths::WINDOWS_GNU) {
+        return false;
+    }
     let above: Vec<PathBuf> = probe
         .working_dir()
         .map_or_default(|dir| dir.ancestors().map(Path::to_path_buf).collect());

@@ -359,6 +359,17 @@ fn chooses_linker(flag: &str) -> bool {
     flag.contains("-fuse-ld=") || flag.starts_with("linker=") || flag.starts_with("-Clinker=")
 }
 
+/// Whether this process's environment chooses the linker for `triple`
+/// already: by [`linker_var`], or by a flag of `CARGO_ENCODED_RUSTFLAGS` or
+/// `RUSTFLAGS` ([`chooses_linker`]). A configuration's lld flags then never
+/// reach a build.
+pub fn env_chooses_linker(triple: &str) -> bool {
+    linker_overridden(triple)
+        || remapped_flags_here(&[], &[])
+            .split('\x1f')
+            .any(chooses_linker)
+}
+
 /// [`remapped_flags`] with this process's variables.
 pub fn remapped_flags_here(lld: &[String], remaps: &[(PathBuf, String)]) -> String {
     remapped_flags(
