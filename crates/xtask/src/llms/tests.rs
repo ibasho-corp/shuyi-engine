@@ -1476,6 +1476,83 @@ fn the_full_file_leaves_out_the_programming_games_and_rust_passages() {
     }
 }
 
+/// The fixture with a glossary whose rows say in a `New to` column which
+/// newcomer needs each word (ticket 2886): a section for newcomers only, a
+/// section with a row for each, and a cell `extra` names.
+fn with_new_to(name: &str, extra: &str) -> Fixture {
+    let fixture = Fixture::new(name);
+    put(
+        &fixture.root,
+        "site/content/learn/book/words.md",
+        &format!(
+            "+++\ntitle = \"Words\"\n+++\n\nEvery word.\n\n\
+             ## Making games\n\n\
+             | Word | New to | What it means |\n| ---- | ------ | ------------- |\n\
+             | Frame | Making games | One trip round the loop |\n\
+             | Gate | Programming | A check |\n\n\
+             ## Shuyi\n\n\
+             | Word | New to | What it means |\n| ---- | ------ | ------------- |\n\
+             | Screen | Shuyi | One thing the game shows |\n\
+             | Linker | Programming, Rust | Joins code |\n\
+             | `a \\| b` | Rust, Shuyi | Either |\n\
+             | Odd | {extra} | Kept |\n\n\
+             The end.\n"
+        ),
+    );
+    put(&fixture.public, "learn/book/words/index.html", "");
+    fixture
+}
+
+#[test]
+fn the_full_file_leaves_out_the_rows_new_to_programming_games_or_rust() {
+    let fixture = with_new_to("new-to-full", "Shuyi");
+    fixture.passes();
+    let full = fixture.read("llms-full.txt");
+    assert!(
+        full.contains(
+            "Every word.\n\n## Shuyi\n\n\
+             | Word | New to | What it means |\n| ---- | ------ | ------------- |\n\
+             | Screen | Shuyi | One thing the game shows |\n\
+             | `a \\| b` | Rust, Shuyi | Either |\n\
+             | Odd | Shuyi | Kept |\n\nThe end.\n"
+        ),
+        "{full}"
+    );
+    for gone in ["## Making games", "Frame", "Gate", "Linker"] {
+        assert!(!full.contains(gone), "{gone}: {full}");
+    }
+}
+
+#[test]
+fn a_twin_keeps_every_row_new_to_anyone() {
+    let fixture = with_new_to("new-to-twin", "Shuyi");
+    fixture.passes();
+    let twin = fixture.read("learn/book/words/index.md");
+    for kept in [
+        "## Making games",
+        "| Frame |",
+        "| Gate |",
+        "| Linker |",
+        "| Screen |",
+    ] {
+        assert!(twin.contains(kept), "{kept}: {twin}");
+    }
+}
+
+#[test]
+fn a_new_to_cell_naming_no_newcomer_fails() {
+    let fixture = with_new_to("new-to-unknown", "Lua");
+    let outcome = fixture.run();
+    assert!(
+        has(
+            &outcome.errors,
+            "learn/book/words.md: a `New to` cell says \"Lua\", which is none of Programming, Making games, Rust, Shuyi"
+        ),
+        "{:#?}",
+        outcome.errors
+    );
+}
+
 /// The fixture with a page holding a quick check for everyone and one for
 /// a newcomer to Rust (ticket 2827).
 fn with_checks(name: &str) -> Fixture {
