@@ -173,7 +173,8 @@ What was done:
   `--cfg` can turn a feature's code on behind the export's feature check
   and no other link-arg can add an input its notices don't name, when the last
   `-fuse-ld=` is lld and the nearest `linker` isn't a linker itself
-  (`ld.lld`, `lld-link`), and `remapped_flags` keeps those flags after
+  (`ld.lld`, `lld-link`); a `-B` it can't keep drops the lld choice with
+  it, so gcc links with its own as before; and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
   chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
   check of debug and edition features (`live_link::refuse`) and its native
@@ -255,8 +256,8 @@ Deviations:
   folder (the project's) and of each folder above it**, the doctor through a
   new `Probe::working_dir` (by default unknown) and the git root's too:
   each folder's as Cargo picks it, the legacy `.cargo/config` over
-  `.cargo/config.toml` (`paths::CONFIG_NAMES`). The export reads
-  `$CARGO_HOME`'s too, the farthest, as Cargo does; the doctor doesn't.
+  `.cargo/config.toml` (`paths::CONFIG_NAMES`), and `$CARGO_HOME`'s, the
+  farthest, as Cargo does (a relative one from the project's root).
 - **Nick's setup was done by this session**: `pacman -S --needed
   mingw-w64-x86_64-lld` (after removing a stale `db.lck` of 2026-12-02,
   with no pacman running).

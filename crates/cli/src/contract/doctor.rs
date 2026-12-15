@@ -461,13 +461,17 @@ fn selects_lld(probe: &dyn Probe) -> bool {
     // over `config.toml`), the nearest first, then merged the farthest
     // first, as the export merges them: a project's own `-fuse-ld=bfd` wins
     // over a parent's lld.
+    // `CARGO_HOME`'s configuration is the farthest, as the export reads it.
+    let home = crate::export::paths::cargo_home();
     let mut texts: Vec<String> = std::iter::once(PathBuf::new())
         .chain(above)
         .chain(top)
+        .map(|dir| dir.join(".cargo"))
+        .chain(home)
         .filter_map(|dir| {
             crate::export::paths::CONFIG_NAMES
                 .iter()
-                .find_map(|name| probe.read(&dir.join(".cargo").join(name)))
+                .find_map(|name| probe.read(&dir.join(name)))
         })
         .collect();
     texts.reverse();

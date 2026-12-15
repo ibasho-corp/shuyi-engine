@@ -234,6 +234,10 @@ fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
         };
         if linker_setting(&arg, linker) {
             kept.extend(["-C".to_owned(), format!("link-arg={arg}")]);
+        } else if arg.starts_with("-B") {
+            // The lld it chose may be found only there: keep none of the
+            // choice rather than half of it, and gcc links with its own.
+            return Vec::new();
         }
     }
     kept
@@ -278,7 +282,11 @@ pub const CONFIG_NAMES: [&str; 2] = ["config", "config.toml"];
 /// ([`CONFIG_NAMES`]). Empty when they don't select lld.
 pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
     let mut dirs: Vec<PathBuf> = root.ancestors().map(|dir| dir.join(".cargo")).collect();
-    if let Some(home) = cargo_home().filter(|home| !dirs.contains(home)) {
+    // A relative `CARGO_HOME` is the export's Cargo's: it runs in `root`.
+    if let Some(home) = cargo_home()
+        .map(|home| root.join(home))
+        .filter(|home| !dirs.contains(home))
+    {
         dirs.push(home);
     }
     let mut texts: Vec<String> = dirs
@@ -630,13 +638,11 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         );
         // A `-B` to another folder than gcc's own, or without a configured
         // gcc, and a value holding Cargo's separator, are dropped.
+        // Dropping it drops the lld choice too: half of it could fail to link.
         let other = split.replace("-Clink-arg=C:/msys64/mingw64/bin/", "-Clink-arg=D:/tools/");
-        assert_eq!(
-            lld_flags_of(&other, triple),
-            ["-C", "link-arg=-fuse-ld=lld"]
-        );
+        assert_eq!(lld_flags_of(&other, triple), Vec::<String>::new());
         let bare = split.replace("linker = \"C:/msys64/mingw64/bin/gcc.exe\"\n", "");
-        assert_eq!(lld_flags_of(&bare, triple), ["-C", "link-arg=-fuse-ld=lld"]);
+        assert_eq!(lld_flags_of(&bare, triple), Vec::<String>::new());
         assert!(!linker_setting("-fuse-ld=lld\x1f--cfg", None));
         // A `.` in the folder is the same folder; a bare linker name has none.
         assert!(linker_setting(
