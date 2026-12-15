@@ -106,11 +106,9 @@ pub trait Probe {
     }
 
     /// The names of the files in the folder at `path`; none when it can't
-    /// be read. By default, none.
-    fn files(&self, path: &Path) -> Vec<String> {
-        let _ = path;
-        Vec::new()
-    }
+    /// be read. No default: a probe that saw none would offer to set git's
+    /// hooks over the developer's own.
+    fn files(&self, path: &Path) -> Vec<String>;
 
     /// Whether `path` is a folder. By default, never.
     fn is_folder(&self, path: &Path) -> bool {
