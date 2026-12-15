@@ -59,9 +59,10 @@ impl Found {
         // No command to set it: that is only offered where the rule sets
         // it, never where it would lose the developer's hooks.
         Some(format!(
-            "{what}: kept, so the game's hooks in {HOOKS} don't run there. To run them, move \
-             those hooks into {HOOKS} (combining any of the same name with the game's), then \
-             point core.hooksPath at it"
+            "{what}: kept, so the game's hooks in {HOOKS} don't run there. To run them, copy \
+             those hooks into {HOOKS}, combining any of the same name with the game's and \
+             leaving the folder they came from, which other clones may share; then point \
+             core.hooksPath at it"
         ))
     }
 }

@@ -122,7 +122,8 @@ First read what the clone has, with `git config core.hooksPath`:
   as it is. With none, set it.
 
 When you leave it, tell the developer that the game's hooks don't run
-there until they move their own into `scripts/git-hooks` (combining any
+there until they copy their own into `scripts/git-hooks`, leaving the
+folder they came from, which other clones may share (combining any
 of the same name, a `post-checkout` of theirs with the game's) and then
 set the path to it, as below.
 

@@ -174,6 +174,6 @@ else
 fi
 # In the words `shuyi doctor` uses.
 if [ -n "$kept" ]; then
-  echo "setup-linux: git's hooks: $kept: kept, so the game's hooks in scripts/git-hooks don't run there. To run them, move those hooks into scripts/git-hooks (combining any of the same name with the game's), then point core.hooksPath at it"
+  echo "setup-linux: git's hooks: $kept: kept, so the game's hooks in scripts/git-hooks don't run there. To run them, copy those hooks into scripts/git-hooks, combining any of the same name with the game's and leaving the folder they came from, which other clones may share; then point core.hooksPath at it"
 fi
 echo "Next: open a new shell or run \`. \"\$HOME/.cargo/env\"\`, then \`cargo shuyi doctor\`."
