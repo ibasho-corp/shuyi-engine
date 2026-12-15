@@ -290,6 +290,10 @@ pub(crate) fn main(project: &Project, args: &[String]) -> u8 {
         eprint!("{}", codes::said("bench", code.0, &e, None));
         codes::exit_code(Some(code.0))
     };
+    if args.iter().any(|arg| arg == "--help") {
+        println!("{}", usage(command));
+        return 0;
+    }
     let options = match parse_args(args) {
         Ok(options) => options,
         Err(e) => {
