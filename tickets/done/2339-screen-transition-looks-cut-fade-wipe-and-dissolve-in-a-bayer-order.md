@@ -441,7 +441,7 @@ Deviations:
   `tools/unestimated-tickets.txt`, now taken off); its own size clause
   stood for one, and was taken before the code.
 
-Size: 1,306 counted lines at the last measure, under 1,500; it splits
+Size: 1,367 counted lines at the last measure, under 1,500; it splits
 cleanly at the painters (the veil drawn by the four painters, about 150
 lines with their tests) had it needed to.
 
