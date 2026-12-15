@@ -38,7 +38,7 @@ None.
 - The class: the budget broken by PRs that each passed on their own
   base. Look at whether the guard can catch it before the merge (for
   example, failing a PR that leaves less than a set margin, not only one
-  over the budget), and add that guard or say in the notes why not.
+  over the budget), and add that guard.
 
 **Out (do not do):**
 - Removing a Learn page or chapter from `llms-full.txt`.
@@ -59,6 +59,9 @@ None.
 
 - [ ] CI's `site` job passes on the PR's merge with `main`.
 - [ ] The completion notes have a `Guard:` line.
+- [ ] A guard, named on the notes' `Guard:` line, fails a PR whose
+      merge with `main` leaves `llms-full.txt` over `FULL_BUDGET_BYTES`
+      or within the margin the guard sets, and a unit test holds it.
 - [ ] All gates in the `run-gates` skill pass.
 
 ## Tests required
