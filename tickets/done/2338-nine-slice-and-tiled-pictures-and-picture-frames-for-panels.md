@@ -460,4 +460,5 @@ None.
 - Skills: none, no schema, template, format or problem code changed.
 - Game: nothing to adopt, the game frames its boxes in its own
   `panel_look` (game#1380) and sets no named frame.
+- Coordinated: 4105 (both edit `crates/ui/src/toy.rs`, apart: 4105 in `Lobby::update`; whichever lands second merges `main`; the toy names no frame, so 4105's lobby snapshots stand)
 - Follow-ups: none
