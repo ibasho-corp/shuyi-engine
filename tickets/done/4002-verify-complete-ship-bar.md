@@ -127,7 +127,11 @@ Done as the *Design* table says:
 - Deviations: none in scope. To fit `verify`'s new input field under the
   MCP tool list's budget (it only goes down), `verify`'s description and
   inputs were shortened, and `export`'s description no longer repeats
-  what its `release`, `run`, `without` and `tag` fields say.
+  what its `release`, `run`, `without` and `tag` fields say. And
+  `tools/context-budget.ron`'s cap on a new grid game's `AGENTS.md`
+  files goes from 17,800 to 8,500 bytes, as `check-context` asks: 3792
+  (#949) had shrunk them to about 7,800, and this PR's template line
+  brought them to 8,054.
 
 Behaviour: shuyi-cli: a new game's `play.ron` from `shuyi new` has a `ship:` bar, and its `about` starts with `TODO:` (the placeholder `verify --complete` names).
 Behaviour: shuyi-cli: the MCP tools `verify` and `export` have shorter descriptions; `export`'s leaves `release`, `run`, `without` and `tag` to their input fields.
