@@ -132,7 +132,8 @@ pub mod prelude {
     pub use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
     pub use shuyi_ui::settings::Background;
     pub use shuyi_ui::{
-        BasicData, Ctx, FrameInput, Game, GameData, GameHooks, Screen, ScreenResult, Transition,
+        BasicData, Ctx, FrameInput, Game, GameData, GameHooks, IdleMotion, Screen, ScreenResult,
+        Transition,
     };
 
     pub use crate::{AppInfo, BasicGame, Card, Look, Setup, Start, SystemEvent};

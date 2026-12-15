@@ -224,7 +224,7 @@ impl GameTools for Tools {
         let mut h = self.harness(seed_of(options)?)?;
         // As on a platform: a screen transition look plays. The tests'
         // `harness` keeps idle motion off, so a look is a cut there.
-        h.ctx_mut().idle_motion = shuyi::ui::IdleMotion::On;
+        h.ctx_mut().idle_motion = IdleMotion::On;
         script.try_play(&mut h)?;
         let image = BasicTools::<Action, Own>::picture(&h, scale.unwrap_or(1))?;
         Ok(Shot::of_game(image, h.game()))

@@ -466,7 +466,9 @@ a transition look plays the summary names it (`play, fade 542/1000`).
 No break: every change is an addition (`Veil`, `TransitionNote`,
 `GlyphBuffer::{set_veil, veil, set_transition_note, transition_note}`,
 `frame::transition`, `Ctx::transition_look`, `Game::transition`,
-`Shot::of_game`, `TransitionLook` in `shuyi_platform::prelude`).
+`Shot::of_game`, `TransitionLook` and `IdleMotion` in
+`shuyi_platform::prelude`, so in `shuyi::prelude`: the template names
+`IdleMotion` through it, as `check-imports` asks).
 
 Book: the chapter *Games and screens* gains *How the change looks*.
 
