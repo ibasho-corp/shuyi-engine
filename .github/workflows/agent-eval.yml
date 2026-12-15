@@ -86,7 +86,12 @@ jobs:
       max-parallel: 1
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-latest
-    container: ubuntu:24.04
+    # `--init`: a first process that reaps. The image's own, `tail -f
+    # /dev/null`, reaps nothing, so each process of the agent's user
+    # orphaned and killed stays a zombie (ticket 3987).
+    container:
+      image: ubuntu:24.04
+      options: --init
     environment: agent-eval
     permissions:
       contents: read

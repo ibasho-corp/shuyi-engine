@@ -248,6 +248,20 @@ fn the_first_message_is_the_prompt_the_run_line_and_the_cap() {
 }
 
 #[test]
+fn the_agents_container_has_a_first_process_that_reaps() {
+    let workflow = fs::read_to_string(root().join(".github/workflows/agent-eval.yml")).unwrap();
+    let run_job = workflow
+        .split("\n  run:\n")
+        .nth(1)
+        .and_then(|rest| rest.split("\n  record:\n").next())
+        .expect("agent-eval.yml has a run job before its record job");
+    assert!(
+        run_job.contains("\n      options: --init\n"),
+        "the run job's container needs `options: --init`"
+    );
+}
+
+#[test]
 fn eval_run_starts_only_in_ci() {
     assert_eq!(run::refusal(None), Some(run::CI_ONLY));
     assert_eq!(run::refusal(Some("false")), Some(run::CI_ONLY));
@@ -708,7 +722,50 @@ mod linux {
         assert!(tools.as_agent.join(" ").contains("--reuid=eval-agent"));
         assert_eq!(tools.share, ["chgrp", "eval-agent"]);
         assert_eq!(tools.sweep, ["pkill", "-KILL", "-u", "eval-agent"]);
-        assert_eq!(tools.left, ["pgrep", "-u", "eval-agent"]);
+        assert_eq!(tools.left, process::running(&["-u", "eval-agent"]));
+    }
+
+    /// Whether the `running` line, run, says `pid` runs.
+    fn runs(pid: u32) -> bool {
+        let line = process::running(&["-p", &pid.to_string()]);
+        Command::new(&line[0]).args(&line[1..]).status().unwrap().success()
+    }
+
+    #[test]
+    fn a_zombie_of_the_agents_user_is_not_left_running() {
+        let mut sleeper = Command::new("sleep").arg("30").spawn().unwrap();
+        assert!(runs(sleeper.id()));
+        sleeper.kill().unwrap();
+        // Killed and not yet waited for: a zombie, as an orphan is in a
+        // container whose first process reaps nothing.
+        std::thread::sleep(Duration::from_millis(300));
+        let stat = Command::new("ps")
+            .args(["-o", "stat=", "-p", &sleeper.id().to_string()])
+            .output()
+            .unwrap();
+        assert!(String::from_utf8_lossy(&stat.stdout).starts_with('Z'));
+        assert!(!runs(sleeper.id()));
+        sleeper.wait().unwrap();
+        assert!(!runs(sleeper.id()));
+    }
+
+    #[test]
+    fn a_write_of_the_agents_user_into_staging_or_upload_fails_the_run() {
+        let bed = bed("fenced", &works, GRADES);
+        process::prepare(&bed.t).unwrap();
+        let mut tools = tools(&bed);
+        // `env` runs the probe as this user, who owns the folders: the
+        // write lands, as it would for an agent's user the mode let in.
+        tools.as_agent = vec!["env".to_owned()];
+        let why = process::fenced(&bed.t, &tools).unwrap_err();
+        assert!(why.contains("staging/"), "{why}");
+        assert!(!bed.t.join("staging/eval-agent-probe").exists());
+        // A user the folders refuse: nothing is written.
+        tools.as_agent = ["sh", "-c", "exit 1", "sh"].map(str::to_owned).to_vec();
+        assert_eq!(process::fenced(&bed.t, &tools), Ok(()));
+        // No second user: nothing to try.
+        tools.as_agent.clear();
+        assert_eq!(process::fenced(&bed.t, &tools), Ok(()));
     }
 
     #[test]

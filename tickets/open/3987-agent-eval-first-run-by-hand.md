@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: ["2525"]
 nick_input: setup
 completed:
@@ -81,3 +81,14 @@ this ticket.
 ## Completion notes
 
 *(Filled in by the session that completes the ticket.)*
+
+## Progress
+
+- Setup checked: `agent-eval` exists, `main` only, its secret set.
+- Run 1 (run 49643890114): the agent ran 13 minutes and exited; the run
+  was lost, "a process of the agent's user was left after its run":
+  zombies, which `pgrep -u` counts and the container's `tail -f
+  /dev/null` never reaps. Fixed: `running` skips zombies, the run job's
+  container has `--init`; tests for both. The data branch's first push
+  worked (a lost entry). Added `fenced`, the write probe. Next: these on
+  `main`, then run 2.
