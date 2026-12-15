@@ -28,7 +28,10 @@ itself, so a game needs no copy of its own.
   press, click or touch until it runs: browsers keep audio off until the
   player's gesture, and the bundle's own unlock gives up after the first
   key.
-- `mq_js_bundle.js`: macroquad's JS loader, vendored (see below). It already
+- `mq_js_bundle.js`: macroquad's JS loader, vendored (see below). The web
+  build runs on it, not on `wasm-bindgen` (game ADR-0034): a crate that
+  needs `wasm-bindgen` doesn't work in the web build without a JS plugin
+  of our own. It already
   calls `preventDefault` on the sokol-mapped arrow/space/tab keys inside its
   own `canvas.onkeydown` handler; `index.html` adds a small backstop
   `keydown` listener for browser shortcuts it doesn't cover (Page Up/Down,
