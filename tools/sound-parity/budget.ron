@@ -7,9 +7,34 @@
 // in the browser from 59 (ticket 2046), and Linux's new backend's from 20 (ticket
 // 3032), and six more from 100 (ticket 2068, below), and macOS's from 20 (ticket 3360).
 // Change one only with new runs that justify it, written here, and raise `version`:
-// never to pass.
+// never to pass. `cargo xtask sound-parity budget --base <rev>` holds that on every
+// pull request (ticket 3364): a number the gate reads that loosens against the base's
+// (a ceiling up, a floor such as `min_slowdown` or `marker_correlation` down, or a
+// limit gone) fails unless `version` rose and `raises` has its entry, below.
 (
-    version: 11,
+    version: 12,
+    // Each limit that loosened: its path (`section.platform.metric.field`, as the
+    // check names it), its value before and after (`None` for a limit removed), at
+    // least two CI runs that saw it past the old value (`"<run id>"`, or
+    // `"<run id>/<job index>"` for jobs of one calibration run), and the ticket that
+    // raised it. A tightened limit, or a new platform's first ones, needs no entry.
+    // The check reads an entry only for a number its pull request loosens, so those
+    // written after the fact keep what was seen: 2068's raises (#765, before the
+    // check) are below, four of them on one sighting.
+    raises: [
+        (path: "old_new.windows-in-house.cpu_ms.max_ratio", from: 4.0, to: Some(5.32),
+            sightings: ["42507044770/13", "46569272573/13"], ticket: "2068"),
+        (path: "performance.windows-in-house.cpu_ms.max_ratio", from: 1.15, to: Some(1.40),
+            sightings: ["43143877256/10"], ticket: "2068"),
+        (path: "performance.windows-in-house.latency_ms.max_ratio", from: 1.25, to: Some(1.66),
+            sightings: ["45338103265/15"], ticket: "2068"),
+        (path: "performance.browser-chromium.cpu_ms.max_ratio", from: 1.05, to: Some(1.11),
+            sightings: ["42507044770/2"], ticket: "2068"),
+        (path: "performance.linux-native.peak_kib.max_ratio", from: 1.05, to: Some(1.12),
+            sightings: ["43131815627/3", "43131815627/14"], ticket: "2068"),
+        (path: "performance.windows-in-house.decode_ogg_ms.max_spread", from: 0.10, to: Some(0.21),
+            sightings: ["43143877256/10"], ticket: "2068"),
+    ],
     correctness: (
         // quad-snd's native mix goes in blocks of 4,096 frames, 93 ms, so a command
         // can land a block from where the marker's block puts it: the same copy

@@ -687,7 +687,8 @@ tickets above and the amendments to open tickets its PR lists:
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
-| 3364 | The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket |
+| 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
+| 3376 | The in-house sound on Windows costs at most twice quad-snd's CPU |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
 | 3371 (done) | The in-house sound keeps a stop its full command queue refused, and sends it once there is room |
 | 3911 | One reader of ticket ids, PR titles, branches and ticket sections in xtask, and check-docs on the shared Rust lexer |
@@ -1050,7 +1051,7 @@ is done.
 | 2524 (done) | An agent eval of the end goal: tasks as data, a grader through the contract, reference solutions in CI |
 | 3421 (done) | The eval's references graded on fresh games: `cargo xtask eval-reference` and an `eval` job in CI |
 | 3422 (done) | The eval's tic-tac-toe reference, graded in CI |
-| 2525 | Scheduled agent runs of the eval, within a budget Nick sets |
+| 2525 (done) | Scheduled agent runs of the eval, within a budget Nick sets |
 | 2527 | `shuyi soak`: random legal commands, save and reload at every step, and a failure shrunk to a short record |
 | 2528 | `shuyi web --serve`: served on localhost or the LAN, rebuilt and reloaded on change |
 
