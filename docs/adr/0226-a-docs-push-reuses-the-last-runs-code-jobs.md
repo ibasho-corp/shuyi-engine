@@ -38,15 +38,20 @@ because it held a runner beside a run doing all its jobs.
      `crates`, `sound`, `assets` or `trails_server`), or whose head can't
      be fetched, ends the walk;
    - a run that was cancelled or ended otherwise than in success, failure
-     or a timeout is passed over, and so is a run that reused another
-     (its `reuse` job ran): the walk goes on, to the run it reused;
+     or a timeout is passed over, and so is a run whose `changes / detect`
+     didn't succeed (every job after it skipped, so it checked no code)
+     and a run that reused another (its `reuse` job ran): the walk goes
+     on to older runs;
    - the first other run is reused, finished or still going.
 
    On a reuse, `changes` outputs `reuse=<id>` and `'false'` for every
-   flag, so every job gated on a flag skips with no change to its `if:`;
-   `fuzz`, `mutants` and `codeql`, which take a flag as an input, skip
-   inside. `perspectives`, `playtest` and `api-label` skip on
-   `reuse != ''`; `tickets`, `site` and `crew`, which read docs, run.
+   flag but `crates`, so every job gated on them skips with no change to
+   its `if:`; `fuzz`, `mutants` and `codeql`, which take a flag as an
+   input, skip inside. `perspectives` and `playtest` skip on
+   `reuse != ''`. `tickets`, `site` and `crew` read docs and run. So do
+   `api` and `api-label`: `crates` keeps the pull request's value,
+   because `api` reads the ticket's notes, and a `Breaking:` line added
+   after `api` failed for its lack is a docs-only push.
 2. **The `reuse` job takes the results.** It waits for the reused run to
    finish (and, for a failed first attempt, for `flaky-rerun.yml`'s
    decision and the attempt it starts), then fails on each job of its
@@ -64,14 +69,17 @@ because it held a runner beside a run doing all its jobs.
 5. **`cargo xtask check-workflows` rule 5** (`workflows/reuse.rs`): in a
    workflow whose `reuse` job runs `ci-reuse.sh wait`, the concurrency
    group names `github.run_id`, and `JOBS` lists exactly the jobs the
-   result job needs whose `if:` skips on a reuse. A new job that skips
-   unlisted, a listed one that runs, and a stale name fail.
+   result job needs whose `if:` skips on a reuse: each of its `||`
+   branches has a `&&` term false on a reuse (a flag `== 'true'` but
+   `crates`, `reuse == ''`, or an event that is no pull request's). A new
+   job that skips unlisted, a listed one that runs, a stale name, and a
+   wait step with no `JOBS` fail.
 
 ## Consequences
 
 - A docs-only push costs the `changes`, `tickets`, `site`, `crew` and
-  `reuse` jobs, and lets the run before it finish instead of starting it
-  over.
+  `reuse` jobs, and `api` with `api-label` when the PR changes a crate,
+  and lets the run before it finish instead of starting it over.
 - The `reuse` job holds one runner while the reused run goes. Unlike the
   job ADR-0208 took out, it replaces the dozens the run's code jobs
   would take again; once that run is done it takes seconds.

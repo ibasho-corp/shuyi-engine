@@ -71,9 +71,12 @@ name: Changes
 # `reuse` (ticket 3991, ADR-0226): on a pull request, the id of an earlier
 # CI run of the same pull request whose head differs from this one only in
 # docs-only and site-only paths, and that ran its code jobs itself; empty
-# when there is none. On a reuse every other output is 'false', so every job
-# gated on them skips, and ci.yml's `reuse` job takes their results from that
-# run. `scripts/ci-reuse.sh decide` chooses, and says why for each run.
+# when there is none. On a reuse every other output but `crates` is 'false',
+# so every job gated on them skips, and ci.yml's `reuse` job takes their
+# results from that run. `crates` keeps the pull request's own value: the
+# `api` job reads the ticket's notes (its `Breaking:` lines), which a
+# docs-only push may be the fix of, so `api` and `api-label` run again.
+# `scripts/ci-reuse.sh decide` chooses, and says why for each run.
 #
 # `supersede`: the earlier CI runs of the pull request still going, but the
 # one reused, which the `supersede` job cancels. ci.yml's `concurrency`
@@ -88,7 +91,7 @@ on:
         description: "'true' unless the event is a pull request that only changes docs-only paths, or reuses an earlier run"
         value: ${{ jobs.detect.outputs.code }}
       crates:
-        description: "'true' unless the event is a pull request that changes no crate, Cargo.toml, Cargo.lock, rust-toolchain.toml, site/data/engine-terms.toml, tools/exhaustive.ron or tools/constructors.ron, or reuses an earlier run"
+        description: "'true' unless the event is a pull request that changes no crate, Cargo.toml, Cargo.lock, rust-toolchain.toml, site/data/engine-terms.toml, tools/exhaustive.ron or tools/constructors.ron"
         value: ${{ jobs.detect.outputs.crates }}
       sound:
         description: "'true' unless the event is a pull request or a push that changes nothing the sound parity gates cover, or a pull request that reuses an earlier run"
@@ -175,9 +178,8 @@ jobs:
             trails_server=true
           fi
           if [ -n "$reuse" ]; then
-            echo "Reusing run $reuse's code jobs: every code job skips."
+            echo "Reusing run $reuse's code jobs: every code job skips but api."
             code=false
-            crates=false
             sound=false
             assets=false
             trails_server=false

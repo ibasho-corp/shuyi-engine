@@ -171,6 +171,15 @@ fn reused() -> Vec<Value> {
     ]
 }
 
+/// The jobs of a run whose classifier failed: every job after it skipped.
+fn classifier_failed() -> Vec<Value> {
+    vec![
+        job("changes / detect", "completed", "failure"),
+        job("reuse", "completed", "skipped"),
+        job("test (ubuntu-latest)", "completed", "skipped"),
+    ]
+}
+
 impl Api {
     fn run(
         mut self,
@@ -349,6 +358,23 @@ fn a_cancelled_run_and_a_run_that_reused_are_passed_over() {
         .run(12, &history.a, "completed", "failure", ran_itself());
     // A failed run is reused too: its code is this one's, so is its result.
     assert_eq!(api.decide(&history, &history.b2), decision("12", "14"));
+}
+
+#[test]
+fn a_run_whose_classifier_failed_checked_no_code_and_is_passed_over() {
+    if !script_tools() {
+        return;
+    }
+    let dir = scratch();
+    let history = History::new(&dir);
+    // Run 12's code jobs all skipped after its `changes` failed: reusing it
+    // would pass with no code checked.
+    let api = Api::default()
+        .run(12, &history.b, "completed", "failure", classifier_failed())
+        .run(11, &history.a, "completed", "success", ran_itself());
+    assert_eq!(api.decide(&history, &history.b2), decision("11", ""));
+    let api = Api::default().run(12, &history.b, "completed", "failure", classifier_failed());
+    assert_eq!(api.decide(&history, &history.b2), decision("", ""));
 }
 
 #[test]

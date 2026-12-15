@@ -1896,8 +1896,7 @@ jobs:
   # other repositories can't read a job summary, but anyone reads a public
   # PR's labels. The game's watcher (game#1190) reads it to move its pin.
   # A PR that changes nothing under crates/ is `api: none`; a failed api
-  # job sets no label. A run that reuses an earlier run's code jobs (ticket
-  # 3991) leaves the label that run set. A job of its own, so the token that writes labels
+  # job sets no label. A job of its own, so the token that writes labels
   # never meets the PR's code: no checkout, no build. A fork's PR gets a
   # read-only token, so it is left unlabelled and readers fall back to
   # their own test.
@@ -1908,7 +1907,6 @@ jobs:
       always() && github.event_name == 'pull_request'
       && github.event.pull_request.head.repo.full_name == github.repository
       && needs.changes.result == 'success'
-      && needs.changes.outputs.reuse == ''
       && (needs.changes.outputs.crates != 'true' || needs.api.result == 'success')
     runs-on: ubuntu-latest
     # Only this job writes to the PR, and only its labels.
@@ -2339,9 +2337,10 @@ jobs:
   # ADR-0226): a pull request's push that changes only docs since that run
   # skips every code job, and this waits for that run to finish, then fails
   # on any job of JOBS that failed there, was cancelled or timed out. JOBS
-  # is every job `ci-result` needs that skips on a reuse; `tickets`, `site`
-  # and `crew` read docs and run again (`cargo xtask check-workflows` holds
-  # the list to the jobs' `if:`). It holds one runner while that run goes,
+  # is every job `ci-result` needs that skips on a reuse; `tickets`, `site`,
+  # `crew`, `api` and `api-label` read docs (`api` the ticket's `Breaking:`
+  # lines) and run again (`cargo xtask check-workflows` holds the list to
+  # the jobs' `if:`). It holds one runner while that run goes,
   # in place of the dozens the run's jobs would take again.
   reuse:
     name: reuse
@@ -2367,7 +2366,7 @@ jobs:
             lint clippy test checks wasm export export-web export-linux render
             web-render sound-parity sound-give-up templates perspectives tutorial
             tutorial-tries exercises playtest mcp-client skills eval compile-times
-            no-std determinism trails-server bench modules api api-label coverage
+            no-std determinism trails-server bench modules coverage
         run: bash scripts/ci-reuse.sh wait
 
   # Single required check for this workflow. Matrix jobs skipped by `if:`

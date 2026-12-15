@@ -165,7 +165,7 @@ workflows 150; tests 350; docs 200).
 - [x] A push that changes code cancels every earlier in-progress run
       of the PR and runs everything, as before.
 - [x] A push to `main` still cancels `main`'s older run.
-- [x] `api-label` keeps the reused run's label on a reuse.
+- [ ] ~~`api-label` keeps the reused run's label on a reuse.~~ (not done: dropped, `api` and `api-label` run again on a reuse, as `api` reads the ticket's `Breaking:` lines; CodeRabbit's review of #980)
 - [x] `cargo xtask check-workflows` fails a `ci.yml` whose PR runs
       share a concurrency group, a job that skips on a reuse without
       being in `JOBS`, and a `JOBS` entry that runs on a reuse.
@@ -196,9 +196,9 @@ Done as the scope says, in ADR-0226:
 
 - `scripts/ci-reuse.sh decide` (in `changes.yml`'s `detect`) walks the
   PR's earlier runs and picks the one to reuse and those to supersede;
-  on a reuse every flag of `changes` is `false`, so the code jobs skip
-  unchanged, and `perspectives`, `playtest` and `api-label` skip on
-  `reuse`. `changes.yml`'s new `supersede` job, with `actions: write`
+  on a reuse every flag of `changes` but `crates` is `false`, so the
+  code jobs skip unchanged, and `perspectives` and `playtest` skip on
+  `reuse`; `api` and `api-label` run again. `changes.yml`'s new `supersede` job, with `actions: write`
   and no checkout, cancels the superseded runs; `ci.yml`'s concurrency
   group is a run's own on a pull request and the ref's on a push.
 - `ci.yml`'s `reuse` job runs `ci-reuse.sh wait`: it waits for the
@@ -218,6 +218,18 @@ Done as the scope says, in ADR-0226:
 
 Deviations:
 
+- From CodeRabbit's review of #980:
+  - `api` reads the ticket's notes, and the fix of its failure for a
+    missing `Breaking:` line is a docs-only push, so a reuse keeps
+    `crates` at the PR's value: `api` and `api-label` run again, and
+    leave `JOBS` (the scope had `api-label` skip and keep its label).
+  - A run whose `changes / detect` didn't succeed checked no code (every
+    job after it skipped), so the walk passes over it.
+  - Rule 5 reads the `if:`'s structure: each `||` branch needs a `&&`
+    term false on a reuse (or an event no pull request has), `==` is
+    read with or without spaces outside quotes, and a wait step with no
+    `JOBS` fails, the concurrency still checked.
+
 - `wait` reads `JOBS`, the jobs whose results it takes, not `RERUN`, the
   jobs it ignores: a list of what is taken can't take a new job's result
   by default. Rule 5 and the criterion hold `JOBS` to the jobs that skip
@@ -236,12 +248,16 @@ Deviations:
   `sound-give-up` off the `reuse` job's list.
 - The first criterion is checked on this PR's own CI by a docs-only push
   while the first run went (run 49466649842): this line is that push,
-  and the PR's body links both runs.
+  and the PR's body links the runs. The skips, the run left going and
+  the waiting `reuse` job were seen there; the review's fixes, a code
+  push, superseded those runs before the first finished, so that
+  `ci-result` follows the reused run's result rests on `wait`'s tests.
 
-Size: 1,446 counted lines, past the estimate of 900. It would split
-cleanly at rule 5 (`workflows/reuse.rs`, about 235 lines) as a guard
-ticket of its own, but the reuse without its guard would let a new job
-skip on a reuse with its result never read, so they land together.
+Size: 1,619 counted lines, past the estimate of 900. It would split
+cleanly at rule 5 (`workflows/reuse.rs`, about 370 lines with the
+review's fixes) as a guard ticket of its own, but the reuse without its
+guard would let a new job skip on a reuse with its result never read, so
+they land together; the review's fixes close holes in both.
 
 Book: none, CI's workflows are no public item, format or chapter's subject.
 Skills: none, no schema, template, format or problem code changes.

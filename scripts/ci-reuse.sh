@@ -12,8 +12,10 @@
 #             paths (scripts/ci-changes.sh), or whose head can't be fetched,
 #             ends the walk: nothing older is reused;
 #           - a run that was cancelled, or ended otherwise than in success,
-#             failure or a timeout, is passed over, as is a run that reused
-#             another (its `reuse` job ran): the walk goes on to that one;
+#             failure or a timeout, is passed over, as is a run whose
+#             `changes / detect` didn't succeed (every job after it skipped,
+#             so it checked no code) and a run that reused another (its
+#             `reuse` job ran): the walk goes on to older runs;
 #           - the first other run is reused.
 #           Every earlier run still going but the reused one is superseded.
 #           Prints `reuse=<id or nothing>` and `supersede=<ids>`, and writes
@@ -57,14 +59,19 @@ run_jobs() {
 # reusable workflow's ` / …`.
 TOP='(.name | split(" / ")[0] | split(" (")[0])'
 
-# Whether run $1 reused another: 0 yes, 1 no, 2 not known yet (its `changes`
-# hasn't finished) or not readable.
+# Whether run $1 reused another: 0 yes, 1 no, 2 not known yet (its `changes
+# / detect` hasn't finished) or not readable, 3 its `changes / detect` didn't
+# succeed, so every job after it skipped and it ran no code at all.
 reused_another() {
-  local jobs
+  local jobs detect
   jobs=$(run_jobs "$1") || return 2
-  if ! jq -e "any(.[]; $TOP == \"changes\" and .status == \"completed\")" <<<"$jobs" >/dev/null; then
-    return 2
-  fi
+  detect=$(jq -r '[.[] | select(.name == "changes / detect")][0]
+    | if . == null then "" else "\(.status)/\(.conclusion)" end' <<<"$jobs")
+  case "$detect" in
+    completed/success) ;;
+    completed/*) return 3 ;;
+    *) return 2 ;;
+  esac
   jq -e "any(.[]; $TOP == \"reuse\" and .conclusion != \"skipped\")" <<<"$jobs" >/dev/null
 }
 
@@ -131,6 +138,11 @@ decide() {
         case "$verdict" in
           0)
             note "Run $id ($sha) reused another: passed over."
+            [ "$going" = 1 ] && supersede+=("$id")
+            continue
+            ;;
+          3)
+            note "Run $id ($sha): its changes job didn't succeed, so it ran no code: passed over."
             [ "$going" = 1 ] && supersede+=("$id")
             continue
             ;;
