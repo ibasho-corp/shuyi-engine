@@ -155,7 +155,8 @@ The sign-off also:
   2026-11-28, *the first release's guards*): the agent's smoke test
   (3459; `docs/releasing.md`, *Before a release*, step 3, and its log in
   `evals/smoke/`) ran at the release commit, and the breaks it found are
-  fixed;
+  fixed; the agent eval (2525; *Before a release*, step 4) ran there
+  too, each ready task three times, and the breaks it found are fixed;
   and the game's green report at that commit (3551, game#1426), without
   which the tag is refused;
 - asks how often the engine releases: on a fixed rhythm (Bevy ships

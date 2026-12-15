@@ -419,6 +419,35 @@ cargo xtask eval-problems <report>
     (install, network, tool, credential, docs, other), comma-separated,
     each once, or `none`. A word the list lacks counts as other.
 
+== eval-plan | ci
+cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]
+    The "Agent eval" workflow runs this.
+    Plan one run of the agent eval: the ready tasks of
+    evals/tasks/ (or the one named), k runs each (evals/budget.ron's
+    runs_per_task unless --runs), reserving per_run_usd for each run while
+    this UTC month's recorded cost in <results.json> plus what is reserved
+    stays within monthly_usd. Prints `matrix=<json>` and `count=<jobs>` for
+    $GITHUB_OUTPUT, and on stderr the step summary with the runs left out.
+    Refuses a k whose job would pass GitHub's 360-minute limit.
+
+== eval-run | ci
+cargo xtask eval-run --task <id> --agent <id> --runs <k> --out <dir>
+    The "Agent eval" workflow runs this. Never run it on
+    your machine: it spends money, and exits 2 unless GITHUB_ACTIONS is
+    true. Linux only.
+    Run a real coding agent on a task k times: a fresh game from shuyi new
+    at GITHUB_SHA, the agent as the eval-agent user with its token, boxed
+    by the task's time, then graded; each run's game, cargo log and
+    eval-run.json go in <dir>/upload/<task>-<n>/ once the token was
+    searched for in that copy.
+
+== eval-record | ci
+cargo xtask eval-record <results.json> --planned <matrix> [<eval-run.json>...]
+    The "Agent eval" workflow runs this.
+    Append the runs' records to <results.json>, a lost entry for each run
+    the plan's matrix names that has none, and write summary.json beside
+    it: per task, agent and ISO week, the pass rate and the medians.
+
 == eval-reference | ci
 cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>]
     [--template-only | --with-template [--template-out <dir>]]
