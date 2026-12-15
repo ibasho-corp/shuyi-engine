@@ -4,7 +4,7 @@ title: "The overnight eval: a one-line brief for a complete 2D action game, a 72
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
