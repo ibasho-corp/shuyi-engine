@@ -135,11 +135,12 @@ pub trait Probe {
         None
     }
 
-    /// Whether the environment chooses another linker than lld for
-    /// `triple`, so no configuration's lld reaches a build. By default, no.
-    fn linker_chosen(&self, triple: &str) -> bool {
+    /// The linker the environment chooses for `triple`: `Some(true)` for
+    /// lld, `Some(false)` for another, which a configuration's lld then
+    /// never reaches, `None` when it chooses none. By default, none.
+    fn env_linker(&self, triple: &str) -> Option<bool> {
         let _ = triple;
-        false
+        None
     }
 }
 
@@ -159,8 +160,8 @@ impl Probe for ThisMachine {
         std::env::current_dir().ok()
     }
 
-    fn linker_chosen(&self, triple: &str) -> bool {
-        crate::export::paths::env_chooses_other_linker(triple)
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        crate::export::paths::env_linker(triple)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -462,9 +463,10 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
 /// `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
 /// configuration from the template doesn't, and is told nothing of lld.
 fn selects_lld(probe: &dyn Probe) -> bool {
-    // Another linker than lld the environment chose wins, as in the export.
-    if probe.linker_chosen(crate::export::paths::WINDOWS_GNU) {
-        return false;
+    // A linker the environment chose wins, as in the export: lld needs it,
+    // another doesn't, whatever the configuration says.
+    if let Some(lld) = probe.env_linker(crate::export::paths::WINDOWS_GNU) {
+        return lld;
     }
     let above: Vec<PathBuf> = probe
         .working_dir()
@@ -617,8 +619,8 @@ mod tests {
         pub(super) os: &'static str,
         /// The folder it runs in, if known.
         cwd: Option<PathBuf>,
-        /// Whether its environment chooses the linker.
-        linker_chosen: bool,
+        /// The linker its environment chooses, if any.
+        env_linker: Option<bool>,
     }
 
     impl Fake {
@@ -673,8 +675,8 @@ mod tests {
             self.cwd.clone()
         }
 
-        fn linker_chosen(&self, _triple: &str) -> bool {
-            self.linker_chosen
+        fn env_linker(&self, _triple: &str) -> Option<bool> {
+            self.env_linker
         }
     }
 
@@ -1087,8 +1089,12 @@ wasm32-unknown-unknown
         assert_eq!(lld(&checks(&bfd)), None);
         // A linker the environment chose: no lld asked for.
         let mut chosen = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
-        chosen.linker_chosen = true;
+        chosen.env_linker = Some(false);
         assert_eq!(lld(&checks(&chosen)), None);
+        // lld the environment chose, over a configuration without it: asked for.
+        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        env_lld.env_linker = Some(true);
+        assert!(!lld(&checks(&env_lld)).unwrap().ok);
         // A game whose configuration doesn't select it, or that has none.
         let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
         assert_eq!(lld(&checks(&game)), None);

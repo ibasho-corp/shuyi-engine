@@ -197,8 +197,13 @@ What was done:
   them). It fails when `C:/msys64/mingw64/bin/ld.lld.exe --version`
   doesn't run (missing, or left broken by an install cut short), with
   `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed
-  mingw-w64-x86_64-lld` as its install. A game from the template is told
-  nothing new. The `msys2-gcc` install line installs
+  mingw-w64-x86_64-lld` as its install. A linker the environment chooses
+  (the last `-fuse-ld=` or `linker=` of its flags, or
+  `CARGO_TARGET_<TRIPLE>_LINKER`) decides over the configuration: lld asks
+  for the check, another skips it. The check proves lld is installed at
+  MSYS2's place, not that gcc finds it there: the engine's `-B` makes it,
+  and a configuration whose `-B` names another folder links with gcc's own
+  linker in a release. A game from the template is told nothing new. The `msys2-gcc` install line installs
   `mingw-w64-x86_64-lld` with gcc.
 - CI: `export.yml` (and the template's byte-equal copy) installs
   `mingw-w64-x86_64-lld` beside gcc.

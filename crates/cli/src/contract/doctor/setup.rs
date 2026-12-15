@@ -288,8 +288,8 @@ impl Probe for Here {
         ThisMachine.working_dir()
     }
 
-    fn linker_chosen(&self, triple: &str) -> bool {
-        ThisMachine.linker_chosen(triple)
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        ThisMachine.env_linker(triple)
     }
 }
 

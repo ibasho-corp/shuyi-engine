@@ -364,16 +364,26 @@ fn chooses_linker(flag: &str) -> bool {
     flag.contains("-fuse-ld=") || flag.starts_with("linker=") || flag.starts_with("-Clinker=")
 }
 
-/// Whether this process's environment chooses another linker than gcc's
-/// lld for `triple`: by [`linker_var`], or by a flag of
-/// `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` that names one (`-fuse-ld=`,
-/// `linker=`) and isn't `-fuse-ld=lld`. A configuration's lld then never
-/// reaches a build; an environment that picks lld itself still needs it.
-pub fn env_chooses_other_linker(triple: &str) -> bool {
-    linker_overridden(triple)
-        || remapped_flags_here(&[], &[])
-            .split('\x1f')
-            .any(|flag| chooses_linker(flag) && !flag.contains(LLD))
+/// The linker this process's environment chooses for `triple`, if it
+/// chooses one: `Some(true)` for gcc's lld, `Some(false)` for another (a
+/// linker named by [`linker_var`], or a `-fuse-ld=`/`linker=` other than
+/// lld), `None` when it chooses none. Of the flags of
+/// `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS`, the last that chooses one
+/// counts, as gcc and rustc read them.
+pub fn env_linker(triple: &str) -> Option<bool> {
+    if linker_overridden(triple) {
+        return Some(false);
+    }
+    linker_in(&remapped_flags_here(&[], &[]))
+}
+
+/// [`env_linker`] over the flags `encoded`, separated by `\x1f`.
+fn linker_in(encoded: &str) -> Option<bool> {
+    encoded
+        .split('\x1f')
+        .rev()
+        .find(|flag| chooses_linker(flag))
+        .map(|flag| flag.contains(LLD))
 }
 
 /// Whether this process's `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` choose
@@ -604,6 +614,16 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             linker_var("x86_64-pc-windows-gnu"),
             "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
         );
+        // The last flag that chooses a linker is the one that counts.
+        assert_eq!(
+            linker_in("-C\x1flink-arg=-fuse-ld=bfd\x1f-C\x1flink-arg=-fuse-ld=lld"),
+            Some(true)
+        );
+        assert_eq!(
+            linker_in("-C\x1flink-arg=-fuse-ld=lld\x1f-C\x1flink-arg=-fuse-ld=bfd"),
+            Some(false)
+        );
+        assert_eq!(linker_in("-D\x1fwarnings"), None);
         // `link-arg=` names no linker.
         assert!(!chooses_linker("link-arg=-s") && chooses_linker("linker=x"));
         // The engine's own configuration selects it.
