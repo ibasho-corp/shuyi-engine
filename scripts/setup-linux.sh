@@ -135,23 +135,27 @@ kept=
 if [ -d scripts/git-hooks ] && [ -z "${CI:-}" ] && command -v git > /dev/null &&
   git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
   hooks_path=$(git config core.hooksPath || true)
-  case "${hooks_path%/}" in
-    scripts/git-hooks | */scripts/git-hooks) ;;
-    ?*) kept="core.hooksPath is $hooks_path, the developer's" ;;
-    *)
-      own=()
-      for hook in "$(git rev-parse --git-path hooks)"/*; do
-        [ -f "$hook" ] && [ "${hook%.sample}" = "$hook" ] && own+=("$(basename "$hook")")
-      done
-      if [ ${#own[@]} -gt 0 ]; then
-        list=$(printf '%s, ' "${own[@]}")
-        kept="core.hooksPath is unset and git's hooks folder has the developer's hooks (${list%, })"
-      else
-        git config core.hooksPath scripts/git-hooks
-        did+=("set git's hooks to scripts/git-hooks")
-      fi
-      ;;
-  esac
+  hooks_dir=$(git rev-parse --git-path hooks)
+  if [ -n "$hooks_path" ]; then
+    # `/` stays a path of the developer's: only the test strips a slash.
+    case "${hooks_path%/}" in
+      scripts/git-hooks | */scripts/git-hooks) ;;
+      *) kept="core.hooksPath is $hooks_path, the developer's" ;;
+    esac
+  elif [ -d "$hooks_dir" ] && ! { [ -r "$hooks_dir" ] && [ -x "$hooks_dir" ]; }; then
+    kept="core.hooksPath is unset and git's hooks folder can't be read, so it may hold the developer's hooks"
+  else
+    # Hidden files too, sorted by bytes as `shuyi repos` and `doctor` do.
+    own=$(for hook in "$hooks_dir"/* "$hooks_dir"/.[!.]* "$hooks_dir"/..?*; do
+      if [ -f "$hook" ] && [ "${hook%.sample}" = "$hook" ]; then basename "$hook"; fi
+    done | LC_ALL=C sort | paste -sd, - | sed 's/,/, /g')
+    if [ -n "$own" ]; then
+      kept="core.hooksPath is unset and git's hooks folder has the developer's hooks ($own)"
+    else
+      git config core.hooksPath scripts/git-hooks
+      did+=("set git's hooks to scripts/git-hooks")
+    fi
+  fi
 fi
 
 if [ -n "${GITHUB_PATH:-}" ]; then

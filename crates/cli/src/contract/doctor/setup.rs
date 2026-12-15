@@ -280,7 +280,7 @@ impl Probe for Here {
         ThisMachine.is_folder(path)
     }
 
-    fn files(&self, path: &Path) -> Vec<String> {
+    fn files(&self, path: &Path) -> Option<Vec<String>> {
         ThisMachine.files(path)
     }
 
@@ -404,7 +404,7 @@ mod tests {
             self.machine.read(path)
         }
 
-        fn files(&self, path: &Path) -> Vec<String> {
+        fn files(&self, path: &Path) -> Option<Vec<String>> {
             self.machine.files(path)
         }
 

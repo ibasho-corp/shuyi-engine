@@ -105,10 +105,11 @@ pub trait Probe {
         self.output(program, args).is_some()
     }
 
-    /// The names of the files in the folder at `path`; none when it can't
-    /// be read. No default: a probe that saw none would offer to set git's
-    /// hooks over the developer's own.
-    fn files(&self, path: &Path) -> Vec<String>;
+    /// The names of the files in the folder at `path`, hidden ones too:
+    /// none when it isn't there, and `None` when it is but can't be read.
+    /// No default: a probe that saw none would offer to set git's hooks
+    /// over the developer's own.
+    fn files(&self, path: &Path) -> Option<Vec<String>>;
 
     /// Whether `path` is a folder. By default, never.
     fn is_folder(&self, path: &Path) -> bool {
@@ -160,14 +161,8 @@ impl Probe for ThisMachine {
         path.is_dir()
     }
 
-    fn files(&self, path: &Path) -> Vec<String> {
-        fs::read_dir(path)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|entry| entry.path().is_file())
-            .map(|entry| entry.file_name().to_string_lossy().into_owned())
-            .collect()
+    fn files(&self, path: &Path) -> Option<Vec<String>> {
+        git_hooks::list(path)
     }
 
     fn compressed(&self, path: &Path) -> Option<bool> {
@@ -280,7 +275,9 @@ fn worktree_checks(probe: &dyn Probe, windows: bool) -> Vec<Check> {
         let own = || {
             probe
                 .output("git", &["-C", &git_dir, "rev-parse", "--git-path", "hooks"])
-                .map_or_default(|folder| probe.files(&root.join(folder.trim())))
+                .map_or(Some(Vec::new()), |folder| {
+                    probe.files(&root.join(folder.trim()))
+                })
         };
         let why = format!(
             "{ONLY_DISK}: git runs {HOOKS}'s post-checkout, which compresses a new worktree's \
@@ -300,7 +297,7 @@ fn worktree_checks(probe: &dyn Probe, windows: bool) -> Vec<Check> {
                      `git config core.hooksPath {HOOKS}`"
                 ),
             ),
-            found @ (Found::Elsewhere(_) | Found::Own(_)) => fail(
+            found @ (Found::Elsewhere(_) | Found::Own(_) | Found::Unreadable) => fail(
                 "git-hooks",
                 set.filter(|path| !path.is_empty())
                     .map(|path| format!("core.hooksPath is {path}")),
@@ -608,8 +605,8 @@ mod tests {
             self.folders.get(path).copied().flatten()
         }
 
-        fn files(&self, path: &Path) -> Vec<String> {
-            self.listings.get(path).cloned().unwrap_or_default()
+        fn files(&self, path: &Path) -> Option<Vec<String>> {
+            Some(self.listings.get(path).cloned().unwrap_or_default())
         }
 
         fn os(&self) -> &str {

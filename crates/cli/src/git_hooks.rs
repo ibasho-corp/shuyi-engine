@@ -8,11 +8,16 @@
 //! - `core.hooksPath` names `scripts/git-hooks`: set already.
 //! - It names another folder: the developer's own hooks, left as they are.
 //! - It is unset: the folder `git rev-parse --git-path hooks` names (in a
-//!   linked worktree, the main checkout's) is read. A file there not
-//!   ending in `.sample` is a hook of the developer's, and the clone is
-//!   left as it is; with none, the path is set.
+//!   linked worktree, the main checkout's) is read, hidden files too. A
+//!   file there not ending in `.sample` is a hook of the developer's, and
+//!   the clone is left as it is; so it is when the folder is there but
+//!   can't be read. With none (or no folder), the path is set.
 
 // Ticket 3975.
+
+use std::fs;
+use std::io;
+use std::path::Path;
 
 /// The game's folder of git hooks, from its root.
 pub const HOOKS: &str = "scripts/git-hooks";
@@ -27,6 +32,9 @@ pub enum Found {
     /// `core.hooksPath` is unset, and git's own hooks folder holds hooks
     /// of the developer's (these file names): kept.
     Own(Vec<String>),
+    /// `core.hooksPath` is unset, and git's own hooks folder is there but
+    /// can't be read: it may hold the developer's hooks, so kept.
+    Unreadable,
     /// `core.hooksPath` is unset, and nothing would be lost by setting
     /// it: the one case a writer sets it.
     Unset,
@@ -44,6 +52,9 @@ impl Found {
                 "core.hooksPath is unset and git's hooks folder has the developer's hooks ({})",
                 files.join(", ")
             ),
+            Self::Unreadable => "core.hooksPath is unset and git's hooks folder can't be read, \
+                                 so it may hold the developer's hooks"
+                .to_owned(),
         };
         // No command to set it: that is only offered where the rule sets
         // it, never where it would lose the developer's hooks.
@@ -57,13 +68,20 @@ impl Found {
 
 /// The rule, from `core.hooksPath` (`None` or empty when unset) and the
 /// names of the files in the folder `git rev-parse --git-path hooks`
-/// names, which it asks for only when the path is unset.
-pub fn found(hooks_path: Option<&str>, hooks_folder: impl FnOnce() -> Vec<String>) -> Found {
+/// names ([`list`]: `None` when it is there but can't be read), which it
+/// asks for only when the path is unset.
+pub fn found(
+    hooks_path: Option<&str>,
+    hooks_folder: impl FnOnce() -> Option<Vec<String>>,
+) -> Found {
     match hooks_path.map(str::trim).filter(|path| !path.is_empty()) {
         Some(path) if names_hooks(path) => Found::Set,
         Some(path) => Found::Elsewhere(path.to_owned()),
         None => {
-            let mut own: Vec<String> = hooks_folder()
+            let Some(files) = hooks_folder() else {
+                return Found::Unreadable;
+            };
+            let mut own: Vec<String> = files
                 .into_iter()
                 .filter(|name| !name.ends_with(".sample"))
                 .collect();
@@ -75,6 +93,24 @@ pub fn found(hooks_path: Option<&str>, hooks_folder: impl FnOnce() -> Vec<String
             }
         }
     }
+}
+
+/// The names of the files in `folder`, hidden ones too: none when it
+/// isn't there, and `None` when it is but can't be read.
+pub fn list(folder: &Path) -> Option<Vec<String>> {
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let entry = entry.ok()?;
+        if entry.path().is_file() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    Some(names)
 }
 
 /// Whether a `core.hooksPath` names [`HOOKS`]: as it is, or by a path

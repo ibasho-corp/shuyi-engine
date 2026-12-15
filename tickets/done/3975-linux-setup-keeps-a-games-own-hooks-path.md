@@ -98,6 +98,14 @@ None.
 - `doctor`'s help gives `git config core.hooksPath scripts/git-hooks`
   only where the rule sets it; with another folder or hooks of the
   developer's it says they are kept, and why the game's hooks don't run.
+- Beyond the ticket's five cases, from review: a hidden file in git's
+  hooks folder (`.gitkeep`) counts as the developer's; a folder that is
+  there but can't be read keeps the clone (`Found::Unreadable`); and a
+  `core.hooksPath` of `/` is the developer's, never read as unset.
+- `tools/context-budget.ron`: CI's `check-context` measures a new `grid`
+  game when a PR touches `templates/` or `skills/`, and found its cap
+  (17,800) more than 5 % above its size (7,893): lowered to 8,300, as it
+  asked.
 - The dev container's setup is `setup-linux.sh` itself
   (`postCreateCommand`), so it follows the rule with the script.
 - Docs: the template's README, the book's quick start, `docs/contract.md`
@@ -107,7 +115,33 @@ None.
   'core.hooksPath'` finds its own hooks and docs, none of which runs the
   template's script or reads `doctor`'s help.
 
-Guard: `git_hooks::tests::every_writer_of_the_hooks_path_keeps_the_rule` runs the engine's `scripts/setup-linux.sh` (every game's copy is held equal to it by `every_setup_script_is_the_engines_and_installs_doctors_table`), `repos::hooks_state` and `doctor::checks` over five scratch clones (unset, set, `.githooks`, a developer's `pre-commit`, and that in a linked worktree), and fails when any of them sets, or offers to set, the path where the rule keeps it; it failed on the script as it was.
+Guard: `git_hooks::tests::every_writer_of_the_hooks_path_keeps_the_rule` runs the engine's `scripts/setup-linux.sh` (every game's copy is held equal to it by `every_setup_script_is_the_engines_and_installs_doctors_table`), `repos::hooks_state` and `doctor::checks` over scratch clones (unset, set, `.githooks`, `/`, a developer's `pre-commit`, that in a linked worktree, a hidden `.gitkeep`, and on Unix a folder that can't be read), and fails when any of them sets, or offers to set, the path where the rule keeps it; it failed on the script as it was.
+Breaking: shuyi-cli: `contract::doctor::Probe::files`: a `Probe` of a game's own gains the required method `files`, the names of the files in a folder (hidden ones too; `Some(vec![])` when it isn't there, `None` when it is but can't be read). It has no default, so a probe can't miss the developer's git hooks.
+
+```migration
+since: 0.1.0
+what: A doctor Probe lists a folder's files, so doctor can see the developer's own git hooks.
+old: "impl Probe for MyProbe { /* output, exists, read */ }"
+new: "fn files(&self, path: &Path) -> Option<Vec<String>>"
+before: |
+  impl Probe for MyProbe {
+      fn read(&self, path: &Path) -> Option<String> {
+          ThisMachine.read(path)
+      }
+  }
+after: |
+  impl Probe for MyProbe {
+      fn read(&self, path: &Path) -> Option<String> {
+          ThisMachine.read(path)
+      }
+
+      fn files(&self, path: &Path) -> Option<Vec<String>> {
+          ThisMachine.files(path)
+      }
+  }
+find: ["impl Probe for"]
+```
+
 Behaviour: shuyi-cli: `shuyi doctor`'s `git-hooks` help no longer gives the `git config core.hooksPath` line where the clone has hooks of the developer's, and says they are kept; `shuyi repos` leaves `core.hooksPath` unset where git's own hooks folder holds a hook that isn't a `.sample`; a game's `scripts/setup-linux.sh` leaves another `core.hooksPath`, or such hooks, as they are, and says so.
 Book: the quick start's *Repositories* passage says what is kept.
 Skills: `shuyi-worktrees`'s *Git's hooks* says `setup-linux.sh` and `doctor` follow the rule.

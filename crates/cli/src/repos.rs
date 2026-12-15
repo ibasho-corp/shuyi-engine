@@ -433,6 +433,9 @@ pub enum Hooks {
     /// `core.hooksPath` is unset, and git's own hooks folder holds hooks
     /// of the developer's (these): left as it is.
     Own(Vec<String>),
+    /// `core.hooksPath` is unset, and git's own hooks folder is there but
+    /// can't be read: left as it is.
+    Unreadable,
 }
 
 impl Default for State {
@@ -919,24 +922,14 @@ pub(crate) fn hooks_state(host: &mut dyn Host, root: &Path, git: Git) -> Result<
         )?;
         ran.ok.then(|| root.join(ran.stdout.trim()))
     };
-    let files = || folder.as_deref().map_or_default(file_names);
+    let files = || folder.as_deref().map_or(Some(Vec::new()), git_hooks::list);
     Ok(match git_hooks::found(path, files) {
         Found::Set => Hooks::Set,
         Found::Elsewhere(path) => Hooks::Elsewhere(path),
         Found::Own(files) => Hooks::Own(files),
+        Found::Unreadable => Hooks::Unreadable,
         Found::Unset => Hooks::Unset,
     })
-}
-
-/// The names of the files in `folder`; none when it can't be read.
-fn file_names(folder: &Path) -> Vec<String> {
-    fs::read_dir(folder)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter(|entry| entry.path().is_file())
-        .map(|entry| entry.file_name().to_string_lossy().into_owned())
-        .collect()
 }
 
 /// The files of [`HOOKS`], by their path from the game's root with `/`,
@@ -1358,6 +1351,9 @@ fn about(step: &Step, inputs: &Inputs, state: &State, rules: Option<&PrivateAsse
             Hooks::Elsewhere(path) => {
                 format!("git's hooks: core.hooksPath is {path}, left as it is")
             }
+            Hooks::Unreadable => "git's hooks: core.hooksPath is unset and git's hooks folder \
+                                  can't be read, left as it is"
+                .to_owned(),
             Hooks::Own(files) => format!(
                 "git's hooks: core.hooksPath is unset and git's hooks folder has the \
                  developer's ({}), left as it is",

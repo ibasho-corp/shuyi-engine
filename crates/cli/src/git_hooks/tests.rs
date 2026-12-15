@@ -15,7 +15,7 @@ use crate::test_exe::write_executable;
 
 #[test]
 fn the_rule_sets_the_path_only_where_nothing_is_lost() {
-    let none = Vec::new;
+    let none = || Some(Vec::new());
     assert_eq!(found(Some("scripts/git-hooks\n"), none), Found::Set);
     assert_eq!(
         found(Some("/home/you/moon/scripts/git-hooks/"), none),
@@ -25,21 +25,29 @@ fn the_rule_sets_the_path_only_where_nothing_is_lost() {
         found(Some(".githooks"), || panic!("read git's folder")),
         Found::Elsewhere(".githooks".to_owned())
     );
+    // The root is a folder of the developer's, not an empty path.
+    assert_eq!(found(Some("/"), none), Found::Elsewhere("/".to_owned()));
     assert_eq!(found(None, none), Found::Unset);
     assert_eq!(found(Some(""), none), Found::Unset);
-    let samples = || vec!["pre-commit.sample".to_owned(), "pre-push.sample".to_owned()];
+    let samples = || {
+        Some(vec![
+            "pre-commit.sample".to_owned(),
+            "pre-push.sample".to_owned(),
+        ])
+    };
     assert_eq!(found(None, samples), Found::Unset);
     let own = || {
-        vec![
+        Some(vec![
             "pre-push".to_owned(),
             "pre-commit".to_owned(),
             "a.sample".to_owned(),
-        ]
+        ])
     };
     assert_eq!(
         found(None, own),
         Found::Own(vec!["pre-commit".to_owned(), "pre-push".to_owned()])
     );
+    assert_eq!(found(None, || None), Found::Unreadable);
     assert_eq!(Found::Unset.kept(), None);
     assert_eq!(Found::Set.kept(), None);
     let kept = found(None, own).kept().unwrap();
@@ -47,51 +55,90 @@ fn the_rule_sets_the_path_only_where_nothing_is_lost() {
         "core.hooksPath is unset and git's hooks folder has the developer's hooks \
          (pre-commit, pre-push): kept"
     ));
+    assert!(Found::Unreadable.kept().unwrap().contains("can't be read"));
 }
 
-/// One clone, as the five cases leave it before the writers run.
+#[test]
+fn a_hooks_folder_is_listed_hidden_files_too_and_missing_is_empty() {
+    let dir = std::env::temp_dir().join(format!("shuyi-git-hooks-list-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(list(&dir), Some(Vec::new()));
+    fs::create_dir_all(dir.join("sub")).unwrap();
+    fs::write(dir.join(".gitkeep"), "").unwrap();
+    let mut names = list(&dir).unwrap();
+    names.sort();
+    assert_eq!(names, [".gitkeep"]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// One clone, as a case leaves it before the writers run.
 struct Case {
     name: &'static str,
     /// `core.hooksPath`, set before the run.
     path: Option<&'static str>,
-    /// A `pre-commit` of the developer's in git's own hooks folder.
-    own_hook: bool,
+    /// Files of the developer's in git's own hooks folder, beside its
+    /// `pre-commit.sample`.
+    files: &'static [&'static str],
     /// Run in a linked worktree of the repository, not its main checkout.
     worktree: bool,
+    /// Git's own hooks folder can't be read.
+    unreadable: bool,
 }
 
-const CASES: [Case; 5] = [
-    Case {
-        name: "unset",
-        path: None,
-        own_hook: false,
-        worktree: false,
-    },
-    Case {
-        name: "set",
-        path: Some(HOOKS),
-        own_hook: false,
-        worktree: false,
-    },
-    Case {
-        name: "elsewhere",
-        path: Some(".githooks"),
-        own_hook: false,
-        worktree: false,
-    },
-    Case {
-        name: "own",
-        path: None,
-        own_hook: true,
-        worktree: false,
-    },
-    Case {
-        name: "own-worktree",
-        path: None,
-        own_hook: true,
-        worktree: true,
-    },
-];
+impl Case {
+    const fn new(name: &'static str, path: Option<&'static str>) -> Self {
+        Self {
+            name,
+            path,
+            files: &[],
+            worktree: false,
+            unreadable: false,
+        }
+    }
+
+    /// What the rule finds in it.
+    fn expected(&self) -> Found {
+        match self.path {
+            Some(HOOKS) => Found::Set,
+            Some(other) => Found::Elsewhere(other.to_owned()),
+            None if self.unreadable => Found::Unreadable,
+            None if self.files.is_empty() => Found::Unset,
+            None => Found::Own(self.files.iter().map(|&f| f.to_owned()).collect()),
+        }
+    }
+}
+
+/// The cases: the ticket's five, a root path, a hidden file, and (on Unix,
+/// not as root) a folder that can't be read.
+fn cases() -> Vec<Case> {
+    let own = &["pre-commit"];
+    let mut cases = vec![
+        Case::new("unset", None),
+        Case::new("set", Some(HOOKS)),
+        Case::new("elsewhere", Some(".githooks")),
+        Case::new("root", Some("/")),
+        Case {
+            files: own,
+            ..Case::new("own", None)
+        },
+        Case {
+            files: own,
+            worktree: true,
+            ..Case::new("own-worktree", None)
+        },
+        Case {
+            files: &[".gitkeep"],
+            ..Case::new("hidden", None)
+        },
+    ];
+    if cfg!(unix) {
+        cases.push(Case {
+            unreadable: true,
+            ..Case::new("unreadable", None)
+        });
+    }
+    cases
+}
 
 #[test]
 fn every_writer_of_the_hooks_path_keeps_the_rule() {
@@ -109,22 +156,21 @@ fn every_writer_of_the_hooks_path_keeps_the_rule() {
         .unwrap()
         .join("scripts/setup-linux.sh");
     let script = fs::read(&engine).unwrap();
-    for case in &CASES {
+    for case in cases() {
         let scratch = Scratch::new(case.name);
-        let checkout = scratch.clone_of(case, &script);
-        let before = rule_over(&checkout);
-        // What each was expected to find.
-        let expected = match (case.path, case.own_hook) {
-            (Some(HOOKS), _) => Found::Set,
-            (Some(other), _) => Found::Elsewhere(other.to_owned()),
-            (None, true) => Found::Own(vec!["pre-commit".to_owned()]),
-            (None, false) => Found::Unset,
+        let Some(checkout) = scratch.clone_of(&case, &script) else {
+            eprintln!(
+                "skipped {}: a folder without permissions is still read here",
+                case.name
+            );
+            continue;
         };
-        assert_eq!(before, expected, "{}", case.name);
+        let before = rule_over(&checkout);
+        assert_eq!(before, case.expected(), "{}", case.name);
         let sets = before == Found::Unset;
 
         // `shuyi repos` plans setting the path only where the rule does.
-        let hooks = repos::hooks_state(&mut repos::ThisMachine, &checkout, Git::Committed)
+        let hooks = repos::hooks_state(&mut Isolated, &checkout, Git::Committed)
             .unwrap_or_else(|e| panic!("{}: {e:?}", case.name));
         let repos_sets = hooks == Hooks::Unset;
         assert_eq!(repos_sets, sets, "{}: repos found {hooks:?}", case.name);
@@ -153,7 +199,7 @@ fn every_writer_of_the_hooks_path_keeps_the_rule() {
         let want = match &before {
             Found::Set | Found::Unset => Some(HOOKS),
             Found::Elsewhere(path) => Some(path.as_str()),
-            Found::Own(_) => None,
+            Found::Own(_) | Found::Unreadable => None,
         };
         assert_eq!(after, want, "{}: {stdout}", case.name);
         assert_eq!(
@@ -183,17 +229,47 @@ fn rule_over(checkout: &Path) -> Found {
     let path = git(checkout, &["config", "core.hooksPath"]);
     found(path.as_deref(), || {
         let folder = git(checkout, &["rev-parse", "--git-path", "hooks"]).unwrap();
-        ThisMachine.files(&checkout.join(folder.trim()))
+        list(&checkout.join(folder.trim()))
     })
 }
 
-/// `doctor`'s machine, in `self.0`: `git rev-parse --show-toplevel` asks
-/// there, not in the test's own folder.
+/// `repos`'s machine, its git blind to this machine's global and system
+/// configuration, as [`git`] is.
+struct Isolated;
+
+impl repos::Host for Isolated {
+    fn run(
+        &mut self,
+        program: &str,
+        args: &[&str],
+        dir: &Path,
+        stdin: Option<&str>,
+    ) -> std::io::Result<repos::Ran> {
+        assert!(stdin.is_none(), "{program} {args:?} wants stdin");
+        let output = isolated(Command::new(program).args(args).current_dir(dir)).output()?;
+        Ok(repos::Ran {
+            ok: output.status.success(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+
+    fn temp_root(&self) -> PathBuf {
+        std::env::temp_dir()
+    }
+
+    fn fetch_private(&mut self, _: &crate::project::Project) -> Result<String, String> {
+        Err("no private files in this test".to_owned())
+    }
+}
+
+/// `doctor`'s machine, in `self.0`, its git asked there (`git rev-parse
+/// --show-toplevel`) and blind to this machine's configuration.
 struct In(PathBuf);
 
 impl Probe for In {
     fn output(&self, program: &str, args: &[&str]) -> Option<String> {
-        if program == "git" && args == ["rev-parse", "--show-toplevel"] {
+        if program == "git" {
             return git(&self.0, args);
         }
         ThisMachine.output(program, args)
@@ -207,7 +283,7 @@ impl Probe for In {
         ThisMachine.read(path)
     }
 
-    fn files(&self, path: &Path) -> Vec<String> {
+    fn files(&self, path: &Path) -> Option<Vec<String>> {
         ThisMachine.files(path)
     }
 
@@ -254,7 +330,9 @@ impl Scratch {
     /// The case's clone: a repository with the script and
     /// `scripts/git-hooks` committed, its hooks set up as the case says;
     /// the folder the writers run in.
-    fn clone_of(&self, case: &Case, script: &[u8]) -> PathBuf {
+    /// `None` when the case wants a folder that can't be read, and this
+    /// machine (as root) still reads it.
+    fn clone_of(&self, case: &Case, script: &[u8]) -> Option<PathBuf> {
         let main = self.0.join("main");
         must(&main, &["init", "-q", "--initial-branch=main"]);
         fs::create_dir_all(main.join("scripts/git-hooks")).unwrap();
@@ -262,24 +340,30 @@ impl Scratch {
         fs::write(main.join("scripts/git-hooks/README"), "the game's hooks\n").unwrap();
         must(&main, &["add", "."]);
         must(&main, &["commit", "-q", "-m", "a"]);
+        // Git's own folder, asked before the path is set: once it is,
+        // `--git-path hooks` names the path itself (`/`, say).
+        let folder = git(&main, &["rev-parse", "--git-path", "hooks"]).unwrap();
+        let hooks = main.join(folder.trim());
+        assert!(hooks.starts_with(&self.0), "{}", hooks.display());
+        fs::create_dir_all(&hooks).unwrap();
+        fs::write(hooks.join("pre-commit.sample"), "#!/bin/sh\n").unwrap();
+        for file in case.files {
+            fs::write(hooks.join(file), "#!/bin/sh\nexit 0\n").unwrap();
+        }
         if let Some(path) = case.path {
             must(&main, &["config", "core.hooksPath", path]);
         }
-        let folder = git(&main, &["rev-parse", "--git-path", "hooks"]).unwrap();
-        let hooks = main.join(folder.trim());
-        fs::create_dir_all(&hooks).unwrap();
-        fs::write(hooks.join("pre-commit.sample"), "#!/bin/sh\n").unwrap();
-        if case.own_hook {
-            fs::write(hooks.join("pre-commit"), "#!/bin/sh\nexit 0\n").unwrap();
+        if case.unreadable && !lock(&hooks) {
+            return None;
         }
         if case.worktree {
             must(&main, &["worktree", "add", "-q", "-b", "side", "../side"]);
             let side = self.0.join("side");
             // `.git` is a file there: git's hooks are the main checkout's.
             assert!(side.join(".git").is_file());
-            return side;
+            return Some(side);
         }
-        main
+        Some(main)
     }
 
     /// Runs the clone's own `scripts/setup-linux.sh`, off CI.
@@ -290,24 +374,52 @@ impl Scratch {
         ));
         // With `/`, which the script's `dirname` reads on Windows too.
         let script = checkout.join("scripts/setup-linux.sh");
-        Command::new(bash)
-            .arg(script.to_string_lossy().replace('\\', "/"))
-            .env("PATH", std::env::join_paths(path).unwrap())
-            .env("HOME", self.0.join("home"))
-            .env("GIT_CONFIG_NOSYSTEM", "1")
-            .env_remove("CI")
-            .env_remove("GITHUB_PATH")
-            .env_remove("CARGO_HOME")
-            .env_remove("RUSTUP_HOME")
-            .output()
-            .unwrap()
+        isolated(
+            Command::new(bash)
+                .arg(script.to_string_lossy().replace('\\', "/"))
+                .env("PATH", std::env::join_paths(path).unwrap())
+                .env("HOME", self.0.join("home")),
+        )
+        .env_remove("CI")
+        .env_remove("GITHUB_PATH")
+        .env_remove("CARGO_HOME")
+        .env_remove("RUSTUP_HOME")
+        .output()
+        .unwrap()
     }
 }
 
 impl Drop for Scratch {
     fn drop(&mut self) {
+        // A locked hooks folder is opened again, so that it can go.
+        let hooks = self.0.join("main/.git/hooks");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            let _ = fs::set_permissions(&hooks, fs::Permissions::from_mode(0o755));
+        }
+        let _ = hooks;
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+/// Takes every permission off `folder`: whether it then can't be read
+/// (not so for root, nor off Unix).
+fn lock(folder: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        fs::set_permissions(folder, fs::Permissions::from_mode(0o000)).unwrap();
+    }
+    fs::read_dir(folder).is_err()
+}
+
+/// `command`, blind to this machine's global and system git
+/// configuration, so its own `core.hooksPath` never counts.
+fn isolated(command: &mut Command) -> &mut Command {
+    command
+        .env("GIT_CONFIG_GLOBAL", null())
+        .env("GIT_CONFIG_NOSYSTEM", "1")
 }
 
 /// `bash`: on Windows Git's own (never WSL's), found beside git; none
@@ -332,14 +444,12 @@ fn bash() -> Option<PathBuf> {
 /// What git prints in `dir`, if it succeeds; with no global or system
 /// configuration, so the machine's own `core.hooksPath` never counts.
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
-    let out = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
         .args(args)
-        .current_dir(dir)
-        .env("GIT_CONFIG_GLOBAL", null())
-        .env("GIT_CONFIG_NOSYSTEM", "1")
-        .output()
-        .ok()?;
+        .current_dir(dir);
+    let out = isolated(&mut command).output().ok()?;
     out.status
         .success()
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
