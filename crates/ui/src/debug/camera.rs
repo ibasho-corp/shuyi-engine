@@ -14,14 +14,16 @@ use alloc::rc::Rc;
 
 use shuyi_assets::keymap::{ActionSet, UiAction};
 
+use super::{help_line, key_span};
 use crate::audio::MenuSound;
 use crate::cinematic::PanFrame;
 use crate::ctx::{Ctx, GameData};
 use crate::frame::cinema::{self, MAX_ZOOM};
 use crate::frame::console::ConsoleSpec;
 use crate::frame::glyph_buffer::{GlyphBuffer, Rect, pixel_size};
-use crate::input::help_keys::{cursor_keys_name, help_line, key_name};
+use crate::input::help_keys::{cursor_keys_styled, key_name};
 use crate::screen::{FrameInput, Screen, Transition};
+use crate::text::StyledText;
 
 /// How fast a held cursor key pans, in scene pixels a second.
 pub const PAN_SPEED: f32 = 60.0;
@@ -57,8 +59,8 @@ pub struct SceneCameraView {
     /// The line under it: the zoom and where the window starts, or what
     /// is missing.
     pub info: String,
-    /// The help line.
-    pub help: String,
+    /// The help line, each key in a key span.
+    pub help: StyledText,
     /// Where the window and the text box go.
     pub layout: CameraLayout,
     /// The picture behind the window, and where it is; `None` without
@@ -167,10 +169,10 @@ impl SceneCameraScreen {
     /// What the camera shows, naming the keys of the device used last.
     pub fn view<G: GameData>(&self, ctx: &Ctx<G>) -> SceneCameraView {
         let km = ctx.help_keys();
-        let key = |ui| G::Action::for_ui(ui).map(|a| key_name(km, a));
+        let key = |ui| G::Action::for_ui(ui).map(|a| key_span(&key_name(km, a)));
         // check-text: not player text (debug tools are English only)
         let help = help_line(&[
-            (Some(cursor_keys_name(km)), "pan (hold)"),
+            (Some(cursor_keys_styled(km)), "pan (hold)"),
             (key(UiAction::Confirm), "zoom"),
             (key(UiAction::Cancel), "back"),
         ]);
