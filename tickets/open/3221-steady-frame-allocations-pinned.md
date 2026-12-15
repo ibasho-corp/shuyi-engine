@@ -3,7 +3,7 @@ id: "3221"
 title: "A steady frame allocates no more than its tests pin: Hello, Grid with key caps, the toy's sprite map with corners and props, the text fills and the log sink"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

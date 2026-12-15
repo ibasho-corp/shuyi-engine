@@ -4,7 +4,7 @@ title: "Hex grids in the grid kit: axial coordinates, offset storage, distance, 
 type: feature
 milestone: "Engine: hex grids"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2013", "2015", "2117"]

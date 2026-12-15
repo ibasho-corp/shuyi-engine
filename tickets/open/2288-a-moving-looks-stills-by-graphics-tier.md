@@ -3,7 +3,7 @@ id: "2288"
 title: "A moving look's stills by graphics tier: the lowest tier it moves at, a still for each tier below, and a check of every look"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

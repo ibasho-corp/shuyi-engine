@@ -3,7 +3,7 @@ id: "3530"
 title: Every pair of engine systems says how they work together, and a new system lands only with an answer for each one before it
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

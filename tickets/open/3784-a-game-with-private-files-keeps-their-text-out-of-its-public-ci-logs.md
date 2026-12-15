@@ -4,7 +4,7 @@ title: "A game with private files keeps their text out of its public CI logs: a 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3774"]

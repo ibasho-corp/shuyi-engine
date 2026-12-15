@@ -4,7 +4,7 @@ title: "Collision bounds in the debug view: solid tiles, boxes, triggers and wha
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2315", "1122"]

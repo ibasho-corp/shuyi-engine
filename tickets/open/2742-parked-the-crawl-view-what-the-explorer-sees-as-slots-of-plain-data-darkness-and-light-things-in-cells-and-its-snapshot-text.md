@@ -4,7 +4,7 @@ title: "The crawl view: what the explorer sees as slots of plain data, darkness 
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2741"]

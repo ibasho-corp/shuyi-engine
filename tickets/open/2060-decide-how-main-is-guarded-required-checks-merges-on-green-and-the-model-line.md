@@ -3,7 +3,7 @@ id: "2060"
 title: "Decide how `main` is guarded: required checks, merges on green, and the `model` line"
 type: decision
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

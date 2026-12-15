@@ -4,7 +4,7 @@ title: "The party battle screen: enemy groups from the front, a party panel for 
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2748"]

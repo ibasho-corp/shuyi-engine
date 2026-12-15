@@ -3,7 +3,7 @@ id: "3915"
 title: "The ECS research harness builds with `--locked` in CI's `determinism` job, and only when what it builds changed"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

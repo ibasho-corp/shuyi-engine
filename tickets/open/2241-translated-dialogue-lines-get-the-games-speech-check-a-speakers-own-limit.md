@@ -3,7 +3,7 @@ id: "2241"
 title: "Translated dialogue lines get the game's speech check: a speaker's own limit applies to every language"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

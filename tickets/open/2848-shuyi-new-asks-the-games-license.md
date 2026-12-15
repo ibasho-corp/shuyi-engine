@@ -3,7 +3,7 @@ id: "2848"
 title: shuyi new asks for the game's license, and the scaffold is licensed so a game owes nothing for it
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3529"]

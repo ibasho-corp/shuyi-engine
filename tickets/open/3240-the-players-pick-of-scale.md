@@ -3,7 +3,7 @@ id: "3240"
 title: "The player's pick of the picture: sharp pixels or fill the screen, an options row and a saved setting"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2333"]

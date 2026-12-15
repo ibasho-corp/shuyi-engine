@@ -4,7 +4,7 @@ title: "The shuyi-action module: hits and hurts in real time, hitboxes and hurtb
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1119", "1122", "2124", "2185", "2745", "2003"]

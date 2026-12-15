@@ -3,7 +3,7 @@ id: "2156"
 title: "Script systems over a shuyi-ecs world: a .rhai system reads and writes registered components by name inside the schedule, and declares components of its own"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2107", "2108"]

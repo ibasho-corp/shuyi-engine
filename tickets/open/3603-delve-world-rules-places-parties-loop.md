@@ -3,7 +3,7 @@ id: "3603"
 title: "delve's world rules, part one: the town and the floors, moving through the labyrinth, characters, parties of players, what each player sees, and the loop that reshapes the deep floors"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3601", "2631", "2632", "2635", "2741", "2742", "2744", "2745", "2747"]

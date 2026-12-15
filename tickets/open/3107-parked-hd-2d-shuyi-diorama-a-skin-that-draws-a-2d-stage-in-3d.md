@@ -4,7 +4,7 @@ title: "HD-2D: shuyi-diorama, a skin that draws a 2D stage in 3D, with terrain f
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["3104", "1123", "1124", "3017", "2220", "2405"]

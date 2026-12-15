@@ -4,7 +4,7 @@ title: "Networking, step 6: sessions and lobbies — one API over the relay, the
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1141", "2615"]
