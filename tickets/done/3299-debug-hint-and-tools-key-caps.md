@@ -145,8 +145,8 @@ Breaking: shuyi-ui: debug::hint: returns Option<StyledText> instead of Option<St
 ```migration
 since: 0.1.0
 what: The Debug key's hint is styled text, its key in a key span.
-old: shuyi_ui::debug::hint(ctx) -> Option<String>
-new: shuyi_ui::debug::hint(ctx) -> Option<StyledText>
+old: 'shuyi_ui::debug::hint(ctx) -> Option<String>'
+new: 'shuyi_ui::debug::hint(ctx) -> Option<StyledText>'
 before: |
   let hint: Option<String> = shuyi_ui::debug::hint(ctx);
 after: |
@@ -159,8 +159,8 @@ Breaking: shuyi-ui: debug::glyph::paint_hint: takes &StyledText instead of &str
 ```migration
 since: 0.1.0
 what: paint_hint prints the styled hint, its key a key cap where the buffer draws caps.
-old: paint_hint(palette, hint: &str, buf, y)
-new: paint_hint(palette, hint: &StyledText, buf, y)
+old: 'paint_hint(palette, hint: &str, buf, y)'
+new: 'paint_hint(palette, hint: &StyledText, buf, y)'
 before: |
   paint_hint(&ctx.palette, "F2 debug", buf, y);
 after: |
@@ -173,8 +173,8 @@ Breaking: shuyi-ui: DebugMenuView::help, DebugViewView::help and status, SceneCa
 ```migration
 since: 0.1.0
 what: The debug screens' help lines (and the debug view's status) are styled text, each key in a key span.
-old: view.help: String
-new: view.help: StyledText
+old: 'view.help: String'
+new: 'view.help: StyledText'
 before: |
   let help: String = view.help;
 after: |
