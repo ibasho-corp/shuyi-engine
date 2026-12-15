@@ -154,10 +154,14 @@ fn target_of(text: &str, triple: &str) -> (Option<Flags>, Option<String>) {
     (flags, linker)
 }
 
-/// `flags` if they select lld for gcc: their last `-fuse-ld=` is
-/// [`LLD`], and `linker` (the one Cargo runs) isn't a linker itself (`ld`,
-/// `ld.lld`, `lld-link`, `rust-lld`), which refuses gcc's flags. Empty
-/// otherwise.
+/// The link-args of `flags` if they select lld for gcc: their last
+/// `-fuse-ld=` is [`LLD`], and `linker` (the one Cargo runs) isn't a linker
+/// itself (`ld`, `ld.lld`, `lld-link`, `rust-lld`), which refuses gcc's
+/// flags. Empty otherwise. Only the link-args (`-C link-arg=…`, or
+/// `-Clink-arg=…`): they choose how the program links, never what compiles,
+/// so a `--cfg` or any other flag of the configuration (one that could turn
+/// a feature's code on without its Cargo feature, which the export's check
+/// reads) never reaches a release build.
 fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
     let last = flags.iter().rev().find(|flag| flag.contains("-fuse-ld="));
     let direct = linker.is_some_and(|linker| {
@@ -166,11 +170,24 @@ fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
             .map_or_default(|n| n.to_string_lossy().to_ascii_lowercase());
         name.starts_with("ld") || name.starts_with("lld") || name == "rust-lld"
     });
-    if last.is_some_and(|flag| flag.contains(LLD)) && !direct {
-        flags
-    } else {
-        Vec::new()
+    if !last.is_some_and(|flag| flag.contains(LLD)) || direct {
+        return Vec::new();
     }
+    let mut kept = Vec::new();
+    let mut flags = flags.into_iter().peekable();
+    while let Some(flag) = flags.next() {
+        if flag == "-C"
+            && flags
+                .peek()
+                .is_some_and(|next| next.starts_with("link-arg="))
+        {
+            kept.push(flag);
+            kept.extend(flags.next());
+        } else if flag.starts_with("-Clink-arg=") {
+            kept.push(flag);
+        }
+    }
+    kept
 }
 
 /// The `rustflags` of `[target.<triple>]` in the Cargo configuration
@@ -513,14 +530,23 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\"]\n",
         );
         assert_eq!(lld_flags(&game, triple), Vec::<String>::new());
-        // Its other flags join the parent's, which select lld.
+        // Its other link-args join the parent's, which select lld; a `--cfg`
+        // (which could turn a feature's code on) is never kept.
         write(
             &game,
-            "[target.x86_64-pc-windows-gnu]\nrustflags = [\"--cfg\", \"game\"]\n",
+            "[target.x86_64-pc-windows-gnu]\nrustflags = [\"--cfg\", \"feature=\\\"debug\\\"\", \"-Clink-arg=-s\"]\n",
         );
         let merged = lld_flags(&game, triple);
-        assert_eq!(merged.first().map(String::as_str), Some("-C"));
-        assert_eq!(merged.last().map(String::as_str), Some("game"));
+        assert_eq!(
+            merged,
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/",
+                "-Clink-arg=-s"
+            ]
+        );
         // A linker the project names that is lld itself takes no gcc flags.
         write(
             &game,

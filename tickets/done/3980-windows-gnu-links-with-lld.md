@@ -167,8 +167,11 @@ What was done:
   `rustflags` of every `.cargo/config.toml` in the project's folder and
   above, as Cargo does (the farthest first, arrays joined and a string
   replacing, so a project's own `-fuse-ld=` wins), for
-  `x86_64-pc-windows-gnu` only, and keeps them when the last `-fuse-ld=` is lld and the nearest
-  `linker` isn't a linker itself (`ld.lld`, `lld-link`), and `remapped_flags` keeps those flags after
+  `x86_64-pc-windows-gnu` only, and keeps their link-args (`-C
+  link-arg=…`) and nothing else, so no `--cfg` of a configuration can turn
+  a feature's code on behind the export's feature check, when the last
+  `-fuse-ld=` is lld and the nearest `linker` isn't a linker itself
+  (`ld.lld`, `lld-link`), and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
   chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
   check of debug and edition features (`live_link::refuse`) and its native
