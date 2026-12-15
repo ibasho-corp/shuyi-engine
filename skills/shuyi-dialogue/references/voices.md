@@ -1,6 +1,6 @@
 # Voices
 
-The `shuyi-dialogue` skill's *Voices*, worked. A game's lines can be
+The `shuyi-dialogue` skill's voice clips, worked. A game's lines can be
 voiced by Qwen3-TTS, which runs as a separate program on the developer's
 machine; the clips it writes are the game's own sound files, and nothing
 of the model goes into the game.

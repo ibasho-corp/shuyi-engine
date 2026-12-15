@@ -147,9 +147,12 @@ Deviations:
   count was read, and moving it (about 170 lines) would leave this PR
   over 1,500 still, so it lands here (work-ticket §3, *A split keeps
   finished work*).
-- The skill section is in `shuyi-dialogue` (a short section and
-  `references/voices.md`): neither `shuyi-audio` nor a voice skill of
-  2250's exists (Q6).
+- The skill section is in `shuyi-dialogue` (a bullet under *Keys and
+  languages* and `references/voices.md`): neither `shuyi-audio` nor a
+  voice skill of 2250's exists (Q6). A section of its own put the skill
+  at 500 lines, and a game's copy without worked examples gains two, so
+  CI's `templates (grid)` failed it at 502; 3995 makes `check-skills`
+  count the game's copy.
 - A new operation pushed the MCP tool list 2,227 bytes over its budget,
   which only goes down. The compacted output schemas now also leave out
   `format` below their top level (an annotation in JSON Schema 2020-12,
@@ -187,6 +190,6 @@ run of `shuyi-cli`'s tests and passed in four runs after; this change
 doesn't touch the MCP server's program. No ticket: a first sighting
 (`tools/flaky.ron`: a second one gets an entry and a ticket).
 
-Follow-ups: none
+Follow-ups: 3995
 
 Size: 1,877 counted lines, `voice setup`, the split point, was finished and tested before the count, and the PR stays over 1,500 without it.
