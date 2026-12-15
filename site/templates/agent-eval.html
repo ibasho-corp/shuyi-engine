@@ -4,7 +4,9 @@
     copy-eval.sh copies from the data branch eval-results' summary.json
     (crates/xtask/src/eval/record.rs writes it), one entry per task, agent
     and ISO week. Only its numbers and names are shown: the summary holds
-    nothing of a transcript or a report. -#}
+    nothing of a transcript or a report. A summary written before ticket
+    2884 has no `engines`, `agent_versions` or `models`: they default to
+    none. -#}
 
 {%- macro num(value, precision=1) -%}
 {%- if value is number -%}{{ value | round(precision=precision) }}{%- else -%}–{%- endif -%}
@@ -24,7 +26,7 @@
   <section class="eval-week" id="week-{{ week | lower }}">
     <h2>Week {{ week }}{% if loop.first %} (the latest){% endif %}</h2>
     {%- set_global engines = [] %}
-    {%- for e in entries %}{% set_global engines = engines | concat(with=e.engines) %}{% endfor %}
+    {%- for e in entries %}{% set_global engines = engines | concat(with=e.engines | default(value=[])) %}{% endfor %}
     {%- set commits = engines | unique | sort %}
     {%- if commits | length > 0 %}
     <p>The engine at
@@ -48,8 +50,8 @@
         {%- for e in entries %}
         <tr>
           <th scope="row">{{ e.task }}</th>
-          <td>{{ e.agent }}{% if e.agent_versions | length > 0 %} {{ e.agent_versions | join(sep=", ") }}{% endif %}</td>
-          <td>{{ e.models | join(sep=", ") }}</td>
+          <td>{{ e.agent }}{%- set versions = e.agent_versions | default(value=[]) %}{% if versions | length > 0 %} {{ versions | join(sep=", ") }}{% endif %}</td>
+          <td>{{ e.models | default(value=[]) | join(sep=", ") }}</td>
           <td>
             {%- if e.pass_rate is number %}{{ e.passes }} of {{ e.graded }} {% set percent = e.pass_rate * 100 %}({{ percent | round | int }}%){% else %}none graded{% endif %}
             {%- if e.indicative %} <em class="eval-indicative">indicative: one graded run</em>{% endif %}
