@@ -250,7 +250,7 @@ pub(super) struct Mask {
 
 impl Mask {
     /// The cells of `rects` (inside the buffer) of a `spec` buffer.
-    fn new(spec: crate::frame::console::ConsoleSpec, rects: &[Rect]) -> Self {
+    pub(super) fn new(spec: crate::frame::console::ConsoleSpec, rects: &[Rect]) -> Self {
         let size = (i32::from(spec.cols), i32::from(spec.rows));
         let cell = (i32::from(spec.cell_w).max(1), i32::from(spec.cell_h).max(1));
         let mut taken = vec![false; usize::from(spec.cols) * usize::from(spec.rows)];
@@ -271,7 +271,7 @@ impl Mask {
         usize::try_from(y * cols + x).ok().filter(|_| inside)
     }
 
-    fn is_taken(&self, x: i32, y: i32) -> bool {
+    pub(super) fn is_taken(&self, x: i32, y: i32) -> bool {
         Self::index(self.size, x, y).is_some_and(|i| self.taken[i])
     }
 
@@ -286,7 +286,7 @@ impl Mask {
     }
 
     /// Whether `px` covers a taken cell.
-    fn meets(&self, px: PxRect) -> bool {
+    pub(super) fn meets(&self, px: PxRect) -> bool {
         let (xs, ys) = self.span(px);
         ys.into_iter()
             .any(|y| xs.clone().any(|x| self.is_taken(x, y)))
@@ -304,16 +304,13 @@ impl Mask {
         for y in ys {
             let (top, low) = ((y * ch).max(px.y), ((y + 1) * ch).min(bottom));
             let mut reaching = Vec::new();
+            // The first cell of `from..` that is (or isn't) `taken`.
+            let first = |from: i32, is: bool| {
+                (from..xs.end).find(|&x| (self.is_taken(x, y) == taken) == is)
+            };
             let mut x = xs.start;
-            while x < xs.end {
-                if self.is_taken(x, y) != taken {
-                    x += 1;
-                    continue;
-                }
-                let start = x;
-                while x < xs.end && self.is_taken(x, y) == taken {
-                    x += 1;
-                }
+            while let Some(start) = first(x, true) {
+                x = first(start, false).unwrap_or(xs.end);
                 let (left, end) = ((start * cw).max(px.x), (x * cw).min(right));
                 let above = open.iter().copied().find(|&i| {
                     parts

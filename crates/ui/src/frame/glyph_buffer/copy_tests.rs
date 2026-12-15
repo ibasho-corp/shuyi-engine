@@ -244,3 +244,56 @@ fn a_copy_keeps_the_buffers_own_pictures_and_brings_only_those_it_shows() {
     assert_eq!(to.pictures().get(shared).map(Painted::size), Some((2, 2)));
     assert!(to.pictures().get(unseen).is_none());
 }
+
+#[test]
+fn a_copy_cuts_the_buffers_items_as_a_fill_does() {
+    let mut to = frame(4, 2, 'b');
+    to.add_overlay(Overlay::new(to.pixel_bounds(), PAPER, Layer::Under));
+    let mut filled = to.clone();
+    filled.fill_rect(Rect::new(1, 0, 2, 1), Cell::new('a', INK, PAPER));
+    to.copy_from(&frame(4, 2, 'a'), Rect::new(1, 0, 2, 1));
+    assert_eq!(to, filled);
+}
+
+#[test]
+fn a_piece_brought_goes_under_the_buffers_items_drawn_over_it() {
+    let mut from = frame(4, 2, 'a');
+    from.add_overlay(Overlay::new(Rect::new(0, 0, 8, 16), INK, Layer::Over));
+    let mut to = frame(4, 2, 'b');
+    let high =
+        Overlay::new(Rect::new(24, 0, 8, 16), PAPER, Layer::Over).with_sort(SortKey::band(1));
+    to.add_overlay(high);
+    let mut placed = to.clone();
+    placed.add_overlay(from.overlays()[0]);
+    to.copy_from(&from, Rect::new(0, 0, 1, 1));
+    assert_eq!(to.overlays(), [from.overlays()[0], high]);
+    assert_eq!(to.items(), placed.items());
+}
+
+#[test]
+fn the_mask_of_the_cells_copied_ends_at_the_buffers_edges() {
+    let mask = super::copy::Mask::new(
+        ConsoleSpec::text(4, 2),
+        &[Rect::new(3, 0, 1, 1), Rect::new(0, 1, 1, 1)],
+    );
+    assert!(mask.is_taken(3, 0) && mask.is_taken(0, 1));
+    // Past the row's end is no cell of the next row.
+    assert!(!mask.is_taken(4, 0));
+    assert!(!mask.is_taken(-1, 1));
+    assert!(!mask.is_taken(0, 2));
+    assert!(mask.meets(Rect::new(20, 0, 8, 4)) && !mask.meets(Rect::new(8, 0, 8, 32)));
+}
+
+#[test]
+fn cells_copied_away_from_a_run_leave_it_whole() {
+    let style = TextStyle::new(fonts().1);
+    let mut to = frame(8, 4, ' ');
+    to.add_text(&face(), "A", (40, 40), &style);
+    let before = to.clone();
+    to.copy_cells_from(
+        &frame(8, 4, ' '),
+        &[Rect::new(0, 0, 1, 1), Rect::new(2, 0, 1, 1)],
+    );
+    assert!(!to.texts()[0].cut);
+    assert_eq!(to, before);
+}
