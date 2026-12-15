@@ -176,7 +176,7 @@ fn seed_code(error: &seed::Error) -> Code {
     match error {
         seed::Error::NoWorktree(_) => codes::NOT_A_WORKTREE,
         seed::Error::SameWorktree(_) => codes::SAME_WORKTREE,
-        seed::Error::NoDonorBuild(_) => codes::NO_DONOR_BUILD,
+        seed::Error::NoDonorBuild(_) | seed::Error::NothingToSeed => codes::NO_DONOR_BUILD,
         seed::Error::Locked(_) => codes::BUILD_RUNNING,
         seed::Error::OtherVolume { .. } => codes::OTHER_VOLUME,
         _ => codes::FILE,

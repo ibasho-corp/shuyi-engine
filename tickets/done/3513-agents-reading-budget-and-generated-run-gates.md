@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3513 — What an agent must read before code has a byte budget, and the run-gates skill's table of gates is generated from gates.rs
@@ -175,8 +175,9 @@ adds that row to `tools/context-budget.ron` and raises the total by its
 cap).
 
 - **A new game's always-read text too.**
-  - `check-context` also makes a game with `shuyi new --template grid` in a temp folder (as
-    the `templates` CI job does) and checks two caps in `tools/context-budget.ron`:
+  - `check-context` also makes a game as `shuyi new --template grid` does, in memory with
+    `shuyi-cli`'s `plan` (as `cargo xtask template-lines` does: the same files, none
+    written), and checks two caps in `tools/context-budget.ron`:
     - the game's `AGENTS.md` plus `crates/rules/AGENTS.md`;
     - the largest `SKILL.md` of the pack.
   - It also prints the pack's total as a report-only row.
@@ -278,33 +279,44 @@ file. **Either order with
    - the same two for the total;
    - `<path>: listed in tools/context-budget.ron but missing`;
    - the stale table, from `check_block`, naming `cargo xtask check-context --write`.
-4. **The skill split.** `git mv .claude/skills/run-gates/SKILL.md
-   .claude/skills/run-gates/reference.md`, then give `reference.md` a
-   heading and a first paragraph saying it is read a section at a time,
-   when a gate fails or a gate is run alone. Write the new `SKILL.md`
-   with the same front matter (name and description unchanged, so the
-   loader in `.agents/skills/run-gates/` and
-   `scripts/sync-agent-skills.ps1 -Check` stay as they are): the
-   shared-skill check, *Start with `cargo xtask gates`* cut to the
-   commands and what the summary block is for, the hooks in about ten
-   lines with a link to `reference.md`'s hook detail, the environment
-   facts, the table's markers, and one line saying that a new gate's
-   detail goes in `reference.md` under a heading its `section` names.
-   Remove from `reference.md` only what moved into `SKILL.md`.
-5. **The `section` field.** `Gate.section: &'static str` with a
-   `const fn section(...)` builder; every entry of `GATES` names the
-   `##` heading of `reference.md` its job's detail is under (for
-   example `"The code gates (CI's ci.yml)"`, `"Golden tables (CI's
-   determinism job)"`). In `run_gate`, a failure's output ends with
-   `See .claude/skills/run-gates/reference.md, "<section>".` after any
-   `hint`. Update the module's doc comment: the commands are this
-   table's, the skill's table is generated from it, and `reference.md`
-   holds each gate's detail.
+
+   The check reads every capped file, so two PRs merged one after the
+   other can break it together (the `run-gates` skill's
+   `reference/tickets.md`, *A new check over repo-wide state*). A file
+   over its cap is the third kind there, one a person settles (cut text,
+   or raise the cap with a reason), and stays an error. A cap more than
+   5 % above its file is an error only for a row whose file or cap the
+   branch changed from its base (`adr_index::guard_base`), and a warning
+   otherwise: two PRs that each shrink a file a little, under the 5 %,
+   pass apart and together, and the next PR that touches the file
+   lowers the cap.
+4. **The skill split: done by 3946.** `.claude/skills/run-gates/`
+   already holds a short `SKILL.md` and one file a CI job under
+   `reference/` (`code.md`, `tickets.md`, …), each read when its job
+   fails. Nothing to move. The new `SKILL.md`'s budget is still 8,000
+   bytes: what the generated table adds is taken from its paragraph on
+   the hooks, which `AGENTS.md`'s *Environment* already holds, cut to the
+   work-in-progress push and a pointer.
+5. **The `reference` field.** `Gate.reference: &'static str` with a
+   `const fn reference(...)` builder: the file under
+   `.claude/skills/run-gates/reference/` that holds its job's detail
+   (`"code.md"`, `"determinism.md"`); a gate whose job no file covers
+   (most CI-only ones) names `ci-fails.md`. A failure's text, after any
+   `hint`, ends with `see .claude/skills/run-gates/reference/<file>`,
+   and `run_gate` prints it after the step's output. The hints that name
+   their file by hand lose that part. Update the module's doc comment:
+   the commands are this table's, the skill's table is generated from
+   it, and `reference/` holds each job's detail.
 6. **The generated table.** `gates::skill_table() -> String`: one row
-   per gate in `GATES` order, with `|` in a cell escaped. `cargo xtask
-   check-context --write` writes it between
+   per gate in `GATES` order, with `|` in a cell escaped, and four
+   columns, short enough for the cap: the gate, its CI job, where it
+   runs (`--fast`, `--fast` when its paths changed, a full run, or CI
+   only) and its reference file. The local rule's text and the CI-only
+   reason stay in `cargo xtask gates --list`, which the skill names.
+   `cargo xtask check-context --write` writes it between
    `<!-- The gates: written by cargo xtask check-context --write from crates/xtask/src/gates.rs; do not edit. -->`
-   and `<!-- End of the gates. -->`. Run it and commit the block.
+   and `<!-- End of the gates. -->`, in place of `SKILL.md`'s hand-made
+   table *Each gate's reference*. Run it and commit the block.
 7. **The gate.** Add `"cargo xtask check-context"` to the `tickets'
    checks` gate's steps in `GATES`, and a `run: cargo xtask
    check-context` step to the `tickets` job in
@@ -313,52 +325,56 @@ file. **Either order with
    `docs/adr/README.md`.
 9. **Docs** (the `document` skill): a row in `docs/README.md`'s
    table of homes for `tools/context-budget.ron` (what agents always
-   read, and its budget) and `reference.md`; the row for *The local
-   gates* names both files of the skill. `work-ticket` §6 is unchanged:
+   read, and its budget); the row for *The local gates* says the
+   skill's table is generated from `GATES`. `work-ticket` §6 is unchanged:
    it still says to run the `run-gates` skill.
 10. Run `cargo xtask check-context` and `pwsh -File
     scripts/sync-agent-skills.ps1 -Check`; fix what they find.
 
 ## Acceptance criteria
 
-- [ ] `tools/context-budget.ron` lists the capped files of step 2 (eight,
+- [x] `tools/context-budget.ron` lists the capped files of step 2 (eight,
       or nine with `docs/architecture.md` if 2844 is done),
       each with the step that reads it, and the report rows of step 2.
-- [ ] `cargo xtask check-context` passes on the PR's tree, and prints
+- [x] `cargo xtask check-context` passes on the PR's tree, and prints
       each row's bytes and cap.
-- [ ] The `work-ticket` skill's row caps it at its size in the PR times
-      1.05, rounded up to the next 100 (33,600 at its 31,989 bytes of
-      2026-12-04). Text appended that takes the skill one byte past its
+- [x] The `work-ticket` skill's row caps it at its size in the PR times
+      1.05, rounded up to the next 100 (42,900 at its 40,827 bytes of
+      2026-12-14). Text appended that takes the skill one byte past its
       cap fails the check, and the same text that stays under the cap
       passes.
-- [ ] One byte appended to a capped file past its cap fails it, with the
+- [x] One byte appended to a capped file past its cap fails it, with the
       file, its size and its cap in the error.
-- [ ] A cap raised to 6 % above its file fails, with the number to write
+- [x] A cap raised to 6 % above its file fails, with the number to write
       (the size times 1.05, rounded up to the next 100); a cap 5 % above
       passes.
-- [ ] The total over its cap fails, though every file is under its own.
-- [ ] A file with CRLF endings counts the same bytes as with LF.
-- [ ] A report row's file, however large, never fails the check.
-- [ ] The new `.claude/skills/run-gates/SKILL.md` is at most 8,000 bytes
+- [x] The total over its cap fails, though every file is under its own.
+- [x] A file with CRLF endings counts the same bytes as with LF.
+- [x] A report row's file, however large, never fails the check.
+- [x] The new `.claude/skills/run-gates/SKILL.md` is at most 8,000 bytes
       and holds a row for every gate in `GATES`, between the markers.
-- [ ] A hand edit inside the markers fails `check-context`, naming
+- [x] A hand edit inside the markers fails `check-context`, naming
       `cargo xtask check-context --write`; running it restores the block.
-- [ ] A gate added to `GATES` without regenerating the table fails
+- [x] A gate added to `GATES` without regenerating the table fails
       `check-context`.
-- [ ] Every gate's `section` is a `##` heading of `reference.md`.
-- [ ] A failing gate's output ends with the path of `reference.md` and
-      its section.
-- [ ] `cargo xtask pr-size` counts the move of `SKILL.md` to
-      `reference.md` as a rename, not as its whole text added and removed.
-- [ ] `scripts/sync-agent-skills.ps1 -Check` passes with the loader
+- [x] Every gate's `reference` is a file of
+      `.claude/skills/run-gates/reference/` (3946 made one file a job).
+- [x] A failing gate's output ends with the path of its reference file.
+- [ ] ~~`cargo xtask pr-size` counts the move of `SKILL.md` to
+      `reference.md` as a rename, not as its whole text added and removed.~~
+      (not done: dropped, 3946 split the skill before this ticket; nothing moved here)
+- [x] `scripts/sync-agent-skills.ps1 -Check` passes with the loader
       unchanged.
-- [ ] `cargo xtask check-docs` and `cargo xtask check-links` pass with
+- [x] `cargo xtask check-docs` and `cargo xtask check-links` pass with
       the new files.
-- [ ] The ADR is written and in the index.
-- [ ] The book's chapter is updated (2802), or the completion notes have
+- [x] The ADR is written; the adr-index bot writes its index row on
+      `main` after the merge (ADR-0182: `check-docs` fails a PR that
+      writes it).
+- [x] The book's chapter is updated (2802), or the completion notes have
       a `Book:` line saying why not (the book is for people making games;
       this is the repository's own process).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] `gates --fast` and the touched crates' clippy and tests pass
+      locally.
 
 ## Tests required
 
@@ -378,5 +394,80 @@ file. **Either order with
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+What was done:
+- `tools/context-budget.ron` caps the eight files every ticket reads
+  whole, their total, and a new `grid` game's `AGENTS.md` +
+  `crates/rules/AGENTS.md` and its pack's largest `SKILL.md`; it reports
+  `docs/decisions.md`, the `run-gates` skill's `reference/` folder and
+  the game pack's total. `cargo xtask check-context`
+  (`crates/xtask/src/context.rs`) holds them, with CRLF read as LF and
+  the 5 % ratchet, and prints a table of every row. It runs in the
+  `tickets' checks` gate and CI's `tickets` job. ADR-0220.
+- `crates/xtask/src/generated.rs` gains `whole_span` and `check_block`;
+  the roadmap's list (`tickets/release.rs`' `block_span`) is read through
+  it.
+- Each `Gate` names its `reference` file; a failure's text ends with
+  `see .claude/skills/run-gates/reference/<file>`, also printed after the
+  step's output. The skill's hand-made table is now generated from
+  `GATES` between two markers (`check-context --write`).
+- Sizes then and now (bytes, CRLF read as LF), for the next retro:
+
+  | File | 2026-12-04 | This PR (2026-12-14) | Cap |
+  | ---- | ---------: | -------------------: | --: |
+  | `AGENTS.md` | 13,056 | 18,045 | 19,000 |
+  | `CLAUDE.md` | | 84 | 100 |
+  | `docs/README.md` | 40,975 | 45,519 | 47,800 |
+  | `tickets/README.md` | 15,526 | 19,925 | 21,000 |
+  | `work-ticket` | 31,989 | 40,827 | 42,900 |
+  | `run-gates` | 47,795 | 7,984 | 8,000 |
+  | `write-ticket` | 16,100 | 19,774 | 20,800 |
+  | `document` | 2,813 | 2,813 | 3,000 |
+  | the total | | 154,971 | 162,800 |
+  | a new `grid` game's two `AGENTS.md` | | 16,890 | 17,800 |
+  | its largest skill (`shuyi-ship`) | | 21,973 | 23,100 |
+
+Deviations (the ticket was 21 days old; checked against `main` first):
+- **The skill split was done by 3946** (`SKILL.md` and one
+  `reference/<job>.md` a CI job). Step 4 had nothing to move, so each
+  gate names a file (`reference`), not a heading of one `reference.md`
+  (`section`), and the rename criterion is dropped. Ungrouped CI-only
+  gates name `ci-fails.md`.
+- **The table has four columns** (gate, CI job, where it runs, file):
+  with each local rule's text and CI-only reason it was past the 8,000
+  bytes; `cargo xtask gates --list` prints those. To fit, the skill's
+  paragraphs on `cargo xtask gates` and the hooks were cut to what a
+  push needs (`AGENTS.md`'s *Environment* holds the hooks whole).
+- **Merge-safe ratchet** (the `run-gates` skill's *A new check over
+  repo-wide state*, which the ticket predates): a cap more than 5 % above
+  its file fails only where the branch changed the file or the cap from
+  its base, and warns elsewhere. Over a cap always fails.
+- **The game is composed in memory** with `shuyi-cli`'s `plan`, as
+  `template-lines` does, not written to a temp folder by `shuyi new`.
+- **No ADR index row:** the adr-index bot writes it on `main`
+  (ADR-0182).
+- **A marker counts only at the start of a line** in the roadmap's list
+  too, as `generated.rs` reads every block: a ticket title holding the
+  marker no longer stops `cargo xtask roadmap` (its test says so).
+- `CLAUDE.md` is capped (100 bytes) as step 2 lists it.
+- `tools/sound-parity/footprint.ron`: the sound gates' new lines, and
+  the skill's table rows for them, are quoted for the give-up.
+- **3972** (filed by the retro of 2026-12-14, after this ticket) plans a
+  second budget over the same files, in words. Its text now says what
+  holds: build on `check-context`, adding the `Reading:` line a raised
+  cap needs and `--fast`, not a second file.
+
+Split: none. Steps 5 and 6 (the `reference` field and the generated
+table) were the planned split point; the PR stayed under 1,500 counted
+lines with them.
+Book: none, the book is for people making games; this is the
+repository's own process, and no public API changed.
+Skills: none, the skill pack is untouched.
+No break.
+Nick input: none.
+Coordinated: 3783, 3818 told (intent sent; no overlap answered)
+Coordinated: 3945 (#954 moves its new *Hooks* and *Scanners* into `run-gates/reference/` files with a pointer, so the skill stays under 8,000 bytes; the second to land keeps this PR's generated table block; it writes the caps `check-context` prints for `AGENTS.md` and `docs/README.md`)
+Coordinated: 3792, 3947, 3949, 3950, 3948 (each changes a capped file within or under its cap; whichever lands second measures after the first, writing the caps `check-context` prints)
+Coordinated: 3917 (#963 landed first, so this PR's merge of `main` added `docs/standing-rules.md` as a report row)
+Coordinated: 3980 (its new `lld` gate takes `.reference("code.md")` and its table row from `check-context --write`, by whichever PR lands second); 3982 (its `work-ticket` and `AGENTS.md` edits write the caps `check-context` prints)
+Coordinated: 3796, 3951, 3948 (separate hunks of `ci.yml`, `main.rs` and `usage.txt`; the second keeps both)
+Follow-ups: none

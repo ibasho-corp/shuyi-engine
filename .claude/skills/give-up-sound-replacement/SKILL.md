@@ -34,6 +34,11 @@ going back is then a revert of that one commit, and harder.
    If the first says the footprint has drifted it changes nothing: fix what it
    names by hand (it is the same removal), and carry on.
 
+   The removal takes the sound gates' rows out of the `run-gates` skill's
+   table, so the total of `tools/context-budget.ron` is left more than 5 %
+   above what it caps: run `cargo xtask check-context` and write the numbers it
+   prints (ADR-0220).
+
    `shuyi-app` keeps its `in-house-sound` feature, as `in-house-sound = []`
    doing nothing, so a game that turned it on still builds (ADR-0068 §8). It
    is the one line left that names the chain, and no `Breaking:` line is

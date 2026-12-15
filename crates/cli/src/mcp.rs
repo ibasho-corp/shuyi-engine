@@ -1681,7 +1681,11 @@ pub fn main(args: &[String], cwd: &Path) -> u8 {
                 .listing_groups(groups);
             if std::env::var_os(forward::FORWARDED).is_none() {
                 forward::hand_on_groups(groups);
-                server = server.forwarding(Box::new(forward::Processes));
+                // What it was built from, read before its checkout moves:
+                // a worktree whose build it is starts its own server at
+                // the first call that needs it (ADR-0223).
+                let origin = forward::Origin::of_this_program();
+                server = server.forwarding(Box::new(forward::Processes::new(origin)));
             }
             let stdout = std::io::stdout();
             let outcome = serve(&mut server, BufReader::new(std::io::stdin()), stdout.lock());

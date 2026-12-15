@@ -55,9 +55,10 @@ None.
   has no `cargo xtask gates`.
 - **Writing the skill's sections from `gates.rs`.** That is a generated
   block, 3513's job.
-- **Either order with 3513:** if 3513 is done, trim only what its
-  generated block does not already replace. If not, nothing to do
-  (3513 replaces the trimmed blocks with its generated one).
+- **From 3513 (done):** the skill's table of gates is generated from
+  `GATES` (`cargo xtask check-context --write`); the per-job command
+  blocks are in its `reference/` files since 3946. Trim those that copy
+  a `GATES` step.
 
 ## Implementation steps
 

@@ -191,9 +191,18 @@ continues to use the capability in tickets/README.md.
        script that runs the real `cargo` (its path found before `PATH`
        changes) and appends a line `start end args` (`date +%s%N`) to
        `cargo.log`;
-    4. runs the agent in `game` with the task's `prompt` and nothing
-       else, in its own process group (`CommandExt::process_group(0)`).
-       For Claude Code: `claude -p <prompt> --model <model>
+    4. runs the agent in `game` with the task's `prompt`, then the run
+       line (3951: `eval::run_line::first_message`, the time box, that no
+       one answers, `NOTES.md` for what it assumed and `PROBLEMS.md` for
+       what in the environment blocks it) with one sentence more, its spend cap: "You may spend about
+       <per_run_usd> US dollars; the run stops there." Nothing else. In
+       its own process group (`CommandExt::process_group(0)`), as the
+       run's own unprivileged user, `eval-agent` (made in the container
+       with `useradd`, its `HOME` the run's empty one): it may write
+       only `game`, its `HOME` and the run's `bin/` log, never
+       `$RUNNER_TEMP/staging` or `$RUNNER_TEMP/upload`, which the runner
+       (root) makes first, mode 700.
+       For Claude Code: `claude -p <message> --model <model>
        --max-budget-usd <per_run_usd> --output-format stream-json
        --verbose --permission-mode acceptEdits --allowedTools
        "Bash,Edit,Write,WebFetch,WebSearch,mcp__<server>"
@@ -209,10 +218,33 @@ continues to use the capability in tickets/README.md.
        started outlives it; the run is marked `timed_out`. Signals go
        through `sh -c` and the shell's own `kill`: the bare image may
        have no `/bin/kill`, and `libc::kill` needs `unsafe`;
-    6. grades the project with the plain `PATH`: `cargo xtask
-       eval-grade evals/tasks/<id>.ron <run>/game --base <base> --out
-       <run>/eval-result.json` (2524);
-    7. writes `eval-run.json`: the grade, `task`, `run`, `date`,
+    6. kills every process of `eval-agent` (`pkill -KILL -u eval-agent`
+       through `sh -c`, checked gone with `pgrep -u eval-agent`), so
+       nothing of the agent writes any more or runs during the grade;
+       then moves the agent's reports, the two files the run line names
+       in the game's folder (`PROBLEMS.md` and `NOTES.md` at its root,
+       the two paths `eval-grade` leaves out of the lines), out of
+       `game`, into `<run>/reports/` beside `agent.jsonl`. Only those
+       two paths are reports: a file of either name deeper in the
+       project (a `docs/NOTES.md`, a `levels/NOTES.md`) is the game's,
+       counted, graded and uploaded like any other file; then makes a fresh folder for the grade's
+       result, `$RUNNER_TEMP/grade/<run>` (root's create, which fails if
+       it exists, then given to `eval-agent`). Then grades the project
+       with the plain `PATH`, as `eval-agent` too (its checks run the
+       agent's code), from the `xtask` the runner built before the agent
+       started (`cargo build -p xtask`, run as root; `eval-agent` only
+       reads and runs it, as `cargo xtask` would need to write the
+       checkout's `target/`): `target/debug/xtask eval-grade
+       evals/tasks/<id>.ron <run>/game --base <base> --out
+       $RUNNER_TEMP/grade/<run>/eval-result.json`, the game's builds in
+       its own `game/target/`
+       (2524; it leaves both reports out of the lines too, 3951). The
+       game's own code runs in the grade and could still change its own
+       result, as in every grade of an agent's game: isolating the
+       grade from it is 3977;
+    7. writes `eval-run.json`, once step 8's kill has run and moved the
+       grade's result out of `$RUNNER_TEMP/grade/<run>/eval-result.json`
+       into `<run>/`: the grade, `task`, `run`, `date`,
        `engine` (the commit), `agent`, `agent_version` (`claude
        --version`), `model`, `mcp_connected` (the server's `status` in
        `system/init`), `timed_out`, `wall_seconds` (the agent's start to
@@ -220,18 +252,74 @@ continues to use the capability in tickets/README.md.
        a cargo call inside another, as when `cargo shuyi web` runs
        `cargo build`, counts once), `agent_seconds` (wall minus cargo,
        at least 0), `turns`, `tokens` (input, output, cache read and
-       cache write, as the `result` event gives them) and `cost_usd`
-       (none when there is no `result` event);
-    8. deletes `agent.jsonl` (the transcript), then searches every file
-       left (the project, `cargo.log`, `eval-run.json`) for the key's
-       value. If a file holds it, the run's folder is deleted except
-       `eval-run.json`, which then says only that the run was withheld
-       and in which file the key was found: its path, never the value;
+       cache write, as the `result` event gives them), `cost_usd`
+       (none when there is no `result` event), `stopped_before_result`
+       (true when the stream has no final `result` event) and `problems`:
+       the kinds the agent's `PROBLEMS.md` names on its first line,
+       `eval::run_line::kinds` (3951), each one of the fixed list
+       (`install`, `network`, `tool`, `credential`, `docs`, `other`),
+       an empty list when it wrote none. A run that failed because the
+       MCP server didn't connect or a docs URL 404'd then shows it, and
+       the trend doesn't blame the engine. Data, never the report's
+       text;
+    8. after the grade, first kills every process of `eval-agent`
+       (`pkill -KILL -u eval-agent` through `sh -c`, then checked gone
+       with `pgrep -u eval-agent`; if one is left, nothing of the run is
+       staged or uploaded, not even a record, and the record job counts
+       it `lost`, its reason in the job's log), so
+       no descendant that left the agent's process group, and none the
+       grade started, can write any more; then moves the grade's
+       `eval-result.json` to `<run>/eval-result.json`, if it is a regular
+       file (read without following a link: a link or anything else
+       leaves the run ungraded), and step 7 writes the record. If the
+       grade's processes wrote a root `PROBLEMS.md` or `NOTES.md` (the
+       game's code runs in it), the run is withheld as a found key
+       withholds it, its reason `a report path written during the
+       grade`: the project graded had that file, so it is neither
+       uploaded without it nor with it, and the reports step 6 took stay
+       as they were. Nothing more is taken out of `game`: every
+       file left is the game, whatever its kind or name, so the project uploaded is the one graded and
+       counted. Then deletes `agent.jsonl`
+       (the transcript) and `<run>/reports/`. The repository is public,
+       so anyone signed in can download its artifacts (ADR-0111): the
+       transcript and the reports never leave the runner, and keeping
+       them anywhere waits on Nick's word, as the transcripts do. What
+       is uploaded is the game: its code, data and the template's own
+       docs as the agent left them, comments and changed `README.md`
+       included, as before 3951; the key search below is what guards
+       it. Then `game` (less `target/`), `cargo.log` and
+       `eval-run.json` are copied into `$RUNNER_TEMP/staging/<run>`,
+       which only root can write, and the key's value is searched for in
+       that copy, never in `game`. If a file holds it, or the run was
+       withheld above for a report path written during the grade, the
+       copy and the run's folder are deleted, and the runner writes a new
+       `eval-run.json` of its own in their place: `withheld: true`, the
+       reason (`key found`, or `a report path written during the grade`),
+       and, for a found key only, the path of the file that held it,
+       with every occurrence of the key's value in the path replaced by
+       `[key]` (a report path's record has no path); never the value nor
+       any other field read from the agent's files. That record is
+       searched for the value too, and if it still holds it, the path is
+       dropped. That record alone goes into
+       `staging/<run>` and is renamed into `upload/<run>` as below, so
+       the `eval-run-<task>` artifact carries it to the record job (which
+       counts it at `per_run_usd`, as a lost run, and keeps its reason),
+       and `eval-project-<task>` gets nothing of the run. Passing, the
+       copy is renamed
+       whole to `$RUNNER_TEMP/upload/<run>` (one rename on one
+       filesystem, so the upload sees the run complete or not at all; a
+       copy that fails leaves only the staging folder, which nothing
+       uploads). So what is uploaded is the bytes searched, the agent
+       can't write or forge anything in `upload/`, an earlier run's
+       included, and a run stopped before its search finished has
+       nothing there;
   - each agent is one small adapter type: its command line and how its
     stream reads. This ticket writes the first adapter Nick chooses; the Claude Code details above are an example.
 - **`cargo xtask eval-record <results.json> --planned <matrix>
   <eval-run.json>...`** (`crates/xtask/src/eval/record.rs`): appends the
-  runs to the array, and a `lost` entry for each planned run that has no
+  runs to the array (a `withheld` run as such, with its reason and the
+  file's path, counted at `per_run_usd`), and a `lost` entry for each
+  planned run that has no
   `eval-run.json` (a job that hit its timeout), which the plan counts at
   `per_run_usd`. It keeps a summary per task and ISO week: runs, passes,
   the pass rate (`indicative` when there was one run), and the medians
@@ -261,8 +349,12 @@ continues to use the capability in tickets/README.md.
     `$GITHUB_WORKSPACE` and `$RUNNER_TEMP` variables, not the contexts,
     as 2513 says. Its steps:
     1. `apt-get update && apt-get install -y --no-install-recommends
-       git ca-certificates`, so the checkout is a repository and the
-       grader's `git` works;
+       git ca-certificates procps`, so the checkout is a repository, the
+       grader's `git` works and `pkill` and `pgrep` exist for steps 6
+       and 8 of `eval-run`; then `git config --system --add
+       safe.directory "$GITHUB_WORKSPACE"`, as the grade runs as
+       `eval-agent` in a checkout root owns (`eval-grade` refuses to
+       grade when `git rev-parse HEAD` fails, 3951);
     2. checkout with `persist-credentials: false`;
     3. `bash scripts/setup-linux.sh` (2513);
     4. Node from `actions/setup-node`, pinned by commit SHA, then
@@ -270,10 +362,13 @@ continues to use the capability in tickets/README.md.
        Code example: `@anthropic-ai/claude-code` at the exact version);
     5. `cargo xtask eval-run`, the only step with the selected adapter's key (Claude Code example: `ANTHROPIC_API_KEY:
        ${{ secrets.ANTHROPIC_API_KEY }}` in its `env:`);
-    6. with `if: always()`, uploads two artifacts kept 30 days:
-       `eval-run-<task>` (the `eval-run.json` files only) and
-       `eval-project-<task>` (each run's project without `target/`, and
-       its `cargo.log`);
+    6. with `if: always()`, uploads two artifacts kept 30 days, from
+       `$RUNNER_TEMP/upload/` only, never a run's own folder (step 8
+       builds it once the key search has finished, so a run stopped
+       before that publishes nothing): `eval-run-<task>` (the
+       `eval-run.json` files only) and `eval-project-<task>` (each run's
+       project without `target/`, and its `cargo.log`; the agent's
+       reports were taken out at steps 6 and 8 and deleted at step 8);
   - a `record` job: `needs: [plan, run]`, `if: always() &&
     needs.plan.result == 'success'`, `permissions: contents: write`, no
     environment and no secrets, and no code from a run. It checks out
@@ -371,8 +466,24 @@ so in the PR.
       counts a run with no cost and a lost run at `per_run_usd`, and
       refuses a k past 360 minutes (tests on a made-up `results.json`).
 - [ ] A run whose files hold the key's value keeps only an
-      `eval-run.json` that names the file and not the value (a test
-      with a fake key).
+      `eval-run.json` the runner writes, that names the file and not the
+      value (a file named after the key is named `[key]`), and it reaches the record job through `eval-run-<task>`
+      while `eval-project-<task>` has nothing of the run (a test with a
+      fake key).
+- [ ] The agent's first message is the task's prompt, the run line
+      (3951) and the spend cap; `eval-run.json` has `problems` (a fake
+      agent that writes `PROBLEMS.md` with `network, tool` records both)
+      and `stopped_before_result`; no root `PROBLEMS.md` or `NOTES.md`
+      is in the project that is uploaded, and every other file the
+      grade saw is (tests with the fakes).
+- [ ] The upload reads only `$RUNNER_TEMP/upload/`, which `eval-run`
+      makes after the agent's process group is gone and the key search
+      finished on the runner's own copy, after every process of
+      `eval-agent` is gone: a run stopped before its search has none
+      there, a descendant that left the agent's process group can't
+      change what is uploaded, and the agent can't write into
+      `upload/` or `staging/` (tests with the fakes, Linux only, and the
+      workflow's upload step reads only that folder).
 - [ ] A test reads the workflow as YAML: its only triggers are
       `schedule` and `workflow_dispatch`; `permissions: {}` is at the
       top; only the `run` job names the `agent-eval` environment, and
@@ -394,7 +505,24 @@ so in the PR.
   `eval-record`'s entries, lost runs, pass rates and medians; the key
   search.
 - Unit, Linux only: `run.rs` with the fakes in a temporary folder, one
-  run that finishes and one past a one-second box.
+  run that finishes and one past a one-second box; a fake agent that
+  writes a root `PROBLEMS.md` and `NOTES.md` (moved out before the
+  grade and deleted, its kinds kept) and a `levels/NOTES.md`, a
+  `levels/1.txt` and a `levels/1.md` (all three graded and uploaded);
+  a fake game whose check writes a root `NOTES.md` during the grade
+  (the run withheld with that reason, no project uploaded, the agent's
+  report unchanged); one whose
+  stream has no `result` event (`stopped_before_result`); a run stopped
+  before its key search leaves no upload folder; a copy that fails part
+  way leaves nothing in `upload/`; a fake agent that starts a child in a
+  new session (`setsid`) which writes the fake key into `game` after
+  the agent exits: the child is killed by user before the copy, and the
+  key, if written, is found in the copy; a fake agent that tries to
+  write into `$RUNNER_TEMP/upload/` or `staging/` is refused by the
+  file system, and nothing of it is uploaded; a fake agent that names a
+  file after the key (the record's path says `[key]`); a grade result
+  that is a link (the run is ungraded); a process of `eval-agent` left
+  after the kill (nothing of the run is uploaded).
 - Integration (`crates/xtask/tests/cli.rs`): `eval-run` with
   `GITHUB_ACTIONS` removed from the child's environment exits 2; the
   workflow read as YAML.

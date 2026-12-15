@@ -188,7 +188,7 @@ leaves 2005's `blocked_by`, and loses its `release:` line.
   split (§5) says a split's or a follow-up's tickets carry `release:
   follow-up of NNNN` when NNNN is on 2005's list.
   The two skills don't grow: each paragraph is rewritten in place, and
-  3513 is about to cap them.
+  3513 caps them (`tools/context-budget.ron`).
 
 **Out (do not do):**
 - Ranking tracks or deciding what sessions pick before the release:
