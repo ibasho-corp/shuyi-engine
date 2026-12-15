@@ -6,7 +6,7 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -58,6 +58,18 @@ for 3364).
 
 None.
 
+## Open questions
+
+- Q1 [fact] Which `calibrate.yml` job runs the Windows sound jobs? | default:
+  `sound-parity`, which runs every sound-parity job, Windows' among them |
+  settled by doc: `.github/workflows/calibrate.yml`'s `runs` step lists
+  `compile-times sound-parity`; step 1 says so
+- Q2 [technical] Where are each thread's cycles read: a probe mode, or the
+  capture? | default: the capture, beside the process's cycles it reads already,
+  by each thread's description (Rust's thread names and CPAL's
+  `cpal_wasapi_out`), with no change to the probe or a dependency for it |
+  settled by agent: step 1
+
 ## Scope
 
 **In:**
@@ -102,16 +114,16 @@ and `sound_probe` is an example.
 
 ## Implementation steps
 
-1. **Profile on CI.** Add a `--profile` mode to `sound_probe`, or an optional
-   metric, that reports each thread's cycles (`QueryThreadCycleTime` on
-   Windows, beside the process's `QueryProcessCycleTime`, which
-   `tools/sound-parity/capture.py` reads for `cpu_ms` there: the probe's own
-   `cpu_ns` is Linux's `schedstat` only, and process CPU time misreads a
-   capped loop), keyed by the
-   thread's name: `sound-feed`, the output's watch thread, and CPAL's callback
-   thread through the first callback's `GetCurrentThread`. Dispatch
-   `calibrate.yml` once (`-f job=sound-parity-windows -f count=5`) and write
-   the split in the completion notes.
+1. **Profile on CI.** `tools/sound-parity/capture.py` reads each of the
+   probe's threads' cycles on Windows (`QueryThreadCycleTime`), beside the
+   process's `QueryProcessCycleTime`, which it reads for `cpu_ms` there (the
+   probe's own `cpu_ns` is Linux's `schedstat` only, and process CPU time
+   misreads a capped loop), at the same `playing` and `played` lines, keyed by
+   the thread's description: Rust's thread names set it (`sound-feed`, the
+   output's watch thread `sound-out`), and CPAL names its callback thread
+   `cpal_wasapi_out`. Each timing row carries the split, and the log a table of
+   each side's medians. Dispatch `calibrate.yml` once (`-f job=sound-parity
+   -f count=5`) and write the split in the completion notes.
 2. **Fix the largest share.** Candidates, to be confirmed by step 1:
    - the 200 ms `default_output_device()` poll in `system.rs`'s watch loop (a
      COM device enumeration each time), which could become an
@@ -151,8 +163,13 @@ and `sound_probe` is an example.
 - The sound-out tests that exist (`crates/sound-out`, `system/rules.rs`) pass.
 - A watch that moves to notifications keeps a test that a new default device
   still moves the stream, through the rules' pure `Verdict` functions.
-- The probe's profile mode: a test that its report names each thread it
-  found, where the platform gives none, says so rather than reporting zero.
+- The profile: a test that its report names each thread it found, where the
+  platform gives none, says so rather than reporting zero.
+
+## Progress
+
+- Step 1: the per-thread split in `capture.py`, with its tests
+  (`capture_test.py`'s `Threads`); next, the 5-run dispatch.
 
 ## Completion notes
 
