@@ -420,6 +420,135 @@ fn eval_record_appends_and_writes_the_summary() {
     assert_eq!(all.len(), 6);
 }
 
+#[test]
+fn eval_plan_prints_the_matrix_and_its_count_for_the_repository() {
+    let dir = temp("plan-command");
+    let results = dir.join("results.json");
+    fs::write(&results, "[]").unwrap();
+    let args: Vec<String> = vec![
+        "--results".to_owned(),
+        results.to_string_lossy().into_owned(),
+        "--task".to_owned(),
+        "tic-tac-toe".to_owned(),
+        "--runs".to_owned(),
+        "1".to_owned(),
+    ];
+    let out = plan::command(&root(), &args).unwrap();
+    let (matrix, count) = out.split_once('\n').unwrap();
+    let matrix: Value = serde_json::from_str(matrix.strip_prefix("matrix=").unwrap()).unwrap();
+    assert_eq!(matrix["include"][0]["task"], "tic-tac-toe");
+    assert_eq!(count, "count=1");
+    // No results file yet: no runs recorded.
+    let missing: Vec<String> = vec![
+        "--results".to_owned(),
+        dir.join("none.json").to_string_lossy().into_owned(),
+    ];
+    assert!(
+        plan::command(&root(), &missing)
+            .unwrap()
+            .starts_with("matrix=")
+    );
+}
+
+#[test]
+fn the_plans_options_and_results_refuse_what_they_cant_read() {
+    let parse = |args: &[&str]| {
+        plan::Options::parse(&args.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>())
+    };
+    assert!(parse(&[]).unwrap_err().contains("--results"));
+    assert!(parse(&["--results"]).unwrap_err().contains("needs a value"));
+    assert!(
+        parse(&["--results", "r", "--runs", "many"])
+            .unwrap_err()
+            .contains("not a count")
+    );
+    assert!(
+        parse(&["--results", "r", "--what"])
+            .unwrap_err()
+            .contains("unexpected")
+    );
+    assert_eq!(
+        parse(&["--results", "r", "--runs", "2"]).unwrap().runs,
+        Some(2)
+    );
+    assert!(plan::results("{}").unwrap_err().contains("not an array"));
+    assert_eq!(plan::results("  ").unwrap(), Vec::<Value>::new());
+    assert!(plan::plan(&budget(), &ready(), &[], today(), None, Some(0)).is_err());
+}
+
+#[test]
+fn the_plans_summary_names_what_it_left_out() {
+    let p = plan::plan(&budget(), &ready(), &[], today(), None, None).unwrap();
+    let summary = p.summary(&budget());
+    assert!(
+        summary.contains("Planned: 4 run(s), $100.00 reserved"),
+        "{summary}"
+    );
+    assert!(summary.contains("Left out:"), "{summary}");
+    assert!(
+        summary.contains("- a by claude-code: 3 run(s)"),
+        "{summary}"
+    );
+}
+
+#[test]
+fn eval_runs_and_records_options_are_read_or_refused() {
+    let args = |a: &[&str]| a.iter().map(|s| (*s).to_owned()).collect::<Vec<String>>();
+    let ok = run::Options::parse(&args(&[
+        "--task", "t", "--agent", "a", "--runs", "2", "--out", "o",
+    ]))
+    .unwrap();
+    assert_eq!(
+        (ok.task.as_str(), ok.agent.as_str(), ok.runs),
+        ("t", "a", 2)
+    );
+    assert!(
+        run::Options::parse(&args(&["--task", "t"]))
+            .unwrap_err()
+            .contains("--agent")
+    );
+    assert!(
+        run::Options::parse(&args(&["--runs", "0"]))
+            .unwrap_err()
+            .contains("not a count")
+    );
+    assert!(
+        run::Options::parse(&args(&["--out"]))
+            .unwrap_err()
+            .contains("needs a value")
+    );
+    assert!(
+        run::Options::parse(&args(&["--else", "x"]))
+            .unwrap_err()
+            .contains("unexpected")
+    );
+    assert!(
+        record::Options::parse(&args(&["r.json"]))
+            .unwrap_err()
+            .contains("--planned")
+    );
+    assert!(
+        record::Options::parse(&args(&["--planned", "{}"]))
+            .unwrap_err()
+            .contains("results")
+    );
+    assert!(
+        record::Options::parse(&args(&["r", "--x"]))
+            .unwrap_err()
+            .contains("unknown option")
+    );
+    assert_eq!(run::said("t", 2, "lost"), "eval-run: t run 2: lost");
+}
+
+#[test]
+fn a_report_path_of_any_kind_is_seen() {
+    let dir = temp("report-path");
+    assert!(!run::has_report(&dir));
+    fs::create_dir(dir.join("NOTES.md")).unwrap();
+    assert!(run::has_report(&dir));
+    assert_eq!(run::problems_in(&dir), []);
+}
+
 #[cfg(unix)]
 mod linux {
     //! Whole runs with `sh` fakes in a temporary folder, the agent's user
@@ -520,6 +649,7 @@ mod linux {
             cargo: bed.f.join("realcargo"),
             as_agent: Vec::new(),
             give: Vec::new(),
+            share: Vec::new(),
             sweep: vec!["pkill".to_owned(), "-KILL".to_owned(), "-f".to_owned(), f.clone()],
             left: vec!["pgrep".to_owned(), "-f".to_owned(), f],
         }
@@ -562,6 +692,47 @@ mod linux {
             .status()
             .unwrap()
             .success()
+    }
+
+    #[test]
+    fn the_real_tools_run_as_the_agents_user_and_sweep_it() {
+        let tools = Tools::real(Path::new("/w"), &ClaudeCode, PathBuf::from("/c/cargo"));
+        assert_eq!(tools.maker, ["/w/target/debug/shuyi", "new"]);
+        assert_eq!(tools.grader, ["/w/target/debug/xtask", "eval-grade"]);
+        assert_eq!(tools.agent, ["claude"]);
+        assert!(tools.as_agent.join(" ").contains("--reuid=eval-agent"));
+        assert_eq!(tools.share, ["chgrp", "eval-agent"]);
+        assert_eq!(tools.sweep, ["pkill", "-KILL", "-u", "eval-agent"]);
+        assert_eq!(tools.left, ["pgrep", "-u", "eval-agent"]);
+    }
+
+    #[test]
+    fn the_real_cargo_is_the_first_on_path() {
+        let dir = temp("find-cargo");
+        assert_eq!(process::find_cargo(&dir.to_string_lossy()), None);
+        fs::write(dir.join("cargo"), "").unwrap();
+        let path = format!("/nowhere:{}", dir.display());
+        assert_eq!(process::find_cargo(&path), Some(dir.join("cargo")));
+    }
+
+    #[test]
+    fn eval_run_refuses_an_unknown_agent_or_task_and_one_that_waits() {
+        let out = temp("refusals");
+        let options = |task: &str, agent: &str| run::Options {
+            task: task.to_owned(),
+            agent: agent.to_owned(),
+            runs: 1,
+            out: out.clone(),
+        };
+        for (task, agent) in [
+            ("tic-tac-toe", "nobody"),
+            ("no-such-task", "claude-code"),
+            ("platformer", "claude-code"),
+        ] {
+            let (code, why) = process::command(&root(), &options(task, agent)).unwrap_err();
+            assert_eq!(code, run::REFUSED, "{task} {agent}: {why}");
+        }
+        assert!(!out.join("runs").exists());
     }
 
     #[test]

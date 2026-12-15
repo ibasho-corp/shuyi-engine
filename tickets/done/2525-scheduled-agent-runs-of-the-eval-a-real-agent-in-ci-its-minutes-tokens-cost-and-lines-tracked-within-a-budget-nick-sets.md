@@ -628,7 +628,7 @@ Deviations:
 - **No size estimate before the code** (the ticket was on
   `tools/unestimated-tickets.txt`, now off it).
 
-Size: 3,341 counted lines, the planner, the runner, the recorder, the adapter and the workflow are one pipeline that does nothing until all of it lands, and all of it was finished and tested before the size was measured
+Size: 3,526 counted lines, the planner, the runner, the recorder, the adapter and the workflow are one pipeline that does nothing until all of it lands, and all of it was finished and tested before the size was measured
 
 Notes for Nick:
 

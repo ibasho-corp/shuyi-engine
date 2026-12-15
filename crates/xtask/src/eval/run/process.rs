@@ -49,6 +49,10 @@ pub struct Tools {
     /// Gives a path to the agent's user (`chown -R …`); empty gives
     /// nothing.
     pub give: Vec<String>,
+    /// Lets the agent's user run a file the runner keeps (`chgrp …`), as
+    /// the file's group: the `cargo` wrapper, mode 750, which the agent
+    /// may run and never write. Empty: the runner is the agent's user.
+    pub share: Vec<String>,
     /// Kills every process of the agent's user; its exit is not read.
     pub sweep: Vec<String>,
     /// Exits 0 while a process of the agent's user is left.
@@ -90,6 +94,7 @@ impl Tools {
                 "-R".to_owned(),
                 format!("{user}:{user}"),
             ],
+            share: vec!["chgrp".to_owned(), user.clone()],
             sweep: vec![
                 "pkill".to_owned(),
                 "-KILL".to_owned(),
@@ -331,13 +336,13 @@ fn make(setup: &Setup<'_>, tools: &Tools, name: &str) -> Result<Made, String> {
         "--engine-rev".to_owned(),
         setup.engine.clone(),
     ];
-    let status = line_command(tools, &tools.maker, &args, false)?
+    let made_game = line_command(tools, &tools.maker, &args, false)?
         .current_dir(&setup.checkout)
         .env_remove(key_var)
         .status()
         .map_err(|e| format!("the project maker: {e}"))?;
-    if !status.success() {
-        return Err(format!("the project maker failed ({status})"));
+    if !made_game.success() {
+        return Err(format!("the project maker failed ({made_game})"));
     }
     copy_tree(&made.game, &made.base, &["target"])?;
     let out = line_command(tools, &tools.mcp, &[], false)?
@@ -350,7 +355,12 @@ fn make(setup: &Setup<'_>, tools: &Tools, name: &str) -> Result<Made, String> {
     fs::write(&made.mcp_file, mcp).map_err(|e| format!("{}: {e}", made.mcp_file.display()))?;
     let cargo = made.bin.join("cargo");
     fs::write(&cargo, wrapper(&tools.cargo, &made.log)).map_err(|e| e.to_string())?;
-    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+    // Root's, its group the agent's user: run, never written, and
+    // nothing for anyone else.
+    fs::set_permissions(&cargo, fs::Permissions::from_mode(0o750)).map_err(|e| e.to_string())?;
+    if !tools.share.is_empty() && !status(&tools.share, &[&cargo.to_string_lossy()]) {
+        return Err("the cargo wrapper couldn't be shared with the agent's user".to_owned());
+    }
     File::create(&made.log).map_err(|e| e.to_string())?;
     for p in [&made.home, &made.game, &made.log] {
         give(tools, p)?;
