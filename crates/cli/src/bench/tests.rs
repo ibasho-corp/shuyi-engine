@@ -754,7 +754,14 @@ fn help_is_asked_in_an_options_place_never_as_a_value() {
     // `--out --help` names a folder, and runs the bench.
     assert!(!asks_help(&args(&["--out", "--help"])));
     assert!(!asks_help(&args(&["--long"])));
-    // Each option `asks_help` skips the value of takes one.
+    // Each option that takes a value, listed here apart from
+    // `WITH_VALUE`: its value is never the help, and it needs one.
+    for name in ["--target", "--scenario", "--out"] {
+        assert!(!asks_help(&args(&[name, "--help"])), "{name} --help");
+        let error = parse_args(&args(&[name])).unwrap_err();
+        assert!(error.contains("needs a value"), "{name}: {error}");
+    }
+    // And `WITH_VALUE` names no option that takes none.
     for name in WITH_VALUE {
         let error = parse_args(&args(&[name])).unwrap_err();
         assert!(error.contains("needs a value"), "{name}: {error}");

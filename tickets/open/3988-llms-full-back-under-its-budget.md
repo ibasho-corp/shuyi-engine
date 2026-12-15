@@ -45,8 +45,10 @@ None.
 
 ## Implementation steps
 
-1. Measure: `zola build` the site, then `cargo xtask llms --public
-   <out> --base-url https://shuyi.dev/`, as CI's `site` job does.
+1. Measure as CI's `site` job does: `cargo xtask site-data --site
+   site` (it writes the guide pages `llms-full.txt` includes), `zola
+   build` the site into `<out>`, then `cargo xtask llms --public <out>
+   --base-url https://shuyi.dev/ --commit "$(git rev-parse HEAD)"`.
 2. Trim or raise, then the guard.
 
 ## Acceptance criteria
