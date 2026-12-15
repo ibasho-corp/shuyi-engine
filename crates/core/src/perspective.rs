@@ -14,9 +14,9 @@
 //! `shuyi_ui::frame::perspective`, gives each 2D marker its projection.
 //! A 3D marker implements `Perspective` alone.
 //!
-//! Other crates add markers of their own: `Isometric` and `SideView`
-//! (tickets 1126 and 1127), the 3D markers of `shuyi-3d` (3101) and the
-//! dungeon crawler's `FirstPersonGrid` (2741).
+//! More markers are to come: `Isometric` and `SideView` here, and in
+//! crates of their own the 3D markers of `shuyi-3d` and the dungeon
+//! crawler's `FirstPersonGrid`.
 //!
 //! ```
 //! use shuyi_core::perspective::{Perspective, TopDown};
@@ -56,7 +56,7 @@ impl Perspective for TopDownGrid {
 }
 
 /// Free movement seen from above: things move by fractions of a tile, in
-/// any direction on the ground's plane (the top-down controller, 3610).
+/// any direction on the ground's plane (the top-down controller).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct TopDown;
 
