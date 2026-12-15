@@ -93,3 +93,4 @@ Book: `site/content/learn/book/tools-for-agents.md` says how to list the command
 Skills: none, no schema, template, format or problem code changed
 Follow-ups: none
 Coordinated: 3799 (both edit site/content/learn/book/tools-for-agents.md, this one at about line 46 and #971 at about 95; whichever lands second keeps both sentences at its merge of main)
+Coordinated: 3975 (#974 adds `mod git_hooks;` to crates/cli/src/lib.rs, this one changes `main_with` and its tests; whichever lands second keeps both at its merge of main)
