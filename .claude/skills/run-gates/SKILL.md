@@ -133,21 +133,17 @@ still runs them on every code diff. It prints a summary block on stdout:
 CI alone runs. Paste it into the PR's body (the `work-ticket` skill, §6).
 A test fails when `ci.yml` gains a job `gates.rs` doesn't name.
 
-The hooks (`git config core.hooksPath scripts/git-hooks`, once per
-clone; `AGENTS.md`, *Environment*): pre-push runs `gates --fast` and
-`check-merges` and refuses a push that fails one; if it refuses a merge,
-run `cargo xtask mend-merges` and push again, never force-push. On a
-`tNNNN-…` branch it refuses until the ticket is in `tickets/done/`:
-archive it first (`work-ticket` §5), or push a work-in-progress with
-`SHUYI_WIP_PUSH=1 git push` (`$env:SHUYI_WIP_PUSH = '1'; git push` in
-PowerShell), where only the ticket lint's check that it is done is
-skipped (ticket 3741). Never `--no-verify`.
-
 What holds for every game on the engine (its gates, `lint`'s findings,
 snapshots) is the shipped skill
 [`shuyi-gates`](../../../skills/shuyi-gates/SKILL.md); this one holds
 only the engine's own crates, CI's jobs, the game at the next pin, and
 Nick's machine.
+
+## Hooks and scanners
+
+Git's hooks, the work-in-progress push and the command guard:
+[`hooks.md`](reference/hooks.md). The scanners CI runs and where a wrong
+finding is argued: [`coverage.md`](reference/coverage.md), *Scanners*.
 
 ## Environment facts
 
@@ -156,3 +152,4 @@ Nick's machine.
   anything that needs it locally.
 - Put MSYS2's `C:\msys64\mingw64\bin` on `PATH` before building.
 - Install tools with `cargo install --locked <tool>`.
+- Setting a machine up, Linux's included: [`setup.md`](reference/setup.md).

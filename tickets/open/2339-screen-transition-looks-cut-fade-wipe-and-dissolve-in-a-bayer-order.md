@@ -3,6 +3,7 @@ id: "2339"
 title: "Screen transition looks: cut, fade through a colour, wipe and dissolve in a Bayer order, played from the last frame on every painter"
 type: feature
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo

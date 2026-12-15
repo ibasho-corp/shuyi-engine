@@ -217,7 +217,7 @@ ones too").
   id above it.
 - **A block ends at NN99.** 2100 is not a `20xx` id. When a block is
   full, open a continuation block with a row in `tickets/README.md` and
-  one in `docs/README.md`'s *What each task reads*. That is how `35xx`
+  one in `docs/README.md`'s *Where to start*. That is how `35xx`
   was made.
 
 **Write them in parallel.** Give one agent 1–3 related tickets. Its

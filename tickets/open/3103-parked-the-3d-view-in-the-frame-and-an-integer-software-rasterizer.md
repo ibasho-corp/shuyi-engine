@@ -14,6 +14,8 @@ completed:
 
 # 3103 — The 3D view and the software rasterizer
 
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the 3D slice's third ticket; 4101 shows its software raster in the window.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context

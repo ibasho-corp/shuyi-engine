@@ -202,10 +202,10 @@ None.
   steers a path across rows on a hex map with the four directional
   actions alone, the cheapest path coming from `find_path` with
   `PathOptions::default().with_topology(Topology::Hex(layout))`.
-- **The perspective marker.** **Either order with 1120:** if 1120 is
+- **The perspective marker.** **Either order with 2184:** if 2184 is
   done, add `HexGrid` to `shuyi_core::perspective` (ADR-0009 §3), with
   `Projection::Hex` as its projection in `shuyi-ui`. If not, nothing
-  here: 1120 adds it (its clause says so).
+  here: 2184 adds it (its clause says so).
 - **`examples/hello-hex`**, a turn game written the short way 2511's
   minimal template writes a game (its prelude and `run_game`), on the
   `shuyi` crate alone, drawn

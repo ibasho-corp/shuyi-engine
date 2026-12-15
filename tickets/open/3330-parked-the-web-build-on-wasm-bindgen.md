@@ -19,8 +19,8 @@ completed:
 
 wgpu and winit reach the browser through `wasm-bindgen` and `web-sys`.
 So the web build leaves macroquad's loader (`mq_js_bundle.js`), and the
-rule against `wasm-bindgen` (game ADR-0034's web part, `AGENTS.md`
-*Environment*) goes with it.
+rule against `wasm-bindgen` (game ADR-0034's web part,
+`crates/cli/web/README.md`) goes with it.
 
 [ADR-0136](../../docs/adr/0136-replacing-macroquad-winit-wgpu-and-wasm-bindgen.md)
 §13 says how. This ticket builds and runs a game on the web with the

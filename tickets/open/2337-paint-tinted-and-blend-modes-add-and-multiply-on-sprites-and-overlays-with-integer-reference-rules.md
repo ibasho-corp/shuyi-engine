@@ -3,6 +3,7 @@ id: "2337"
 title: "Paint::Tinted and blend modes (add and multiply) on sprites and overlays, with integer reference rules in frame-png"
 type: feature
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo

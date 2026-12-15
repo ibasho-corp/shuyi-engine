@@ -53,11 +53,11 @@ None.
   - The jobs that build programs build them on winit.
   - The `render` and `web-render` jobs keep their macroquad runs until
     3333, now as the second backend.
-- **`AGENTS.md`:**
-  - *Environment*'s line on macroquad's loader becomes the web build on
-    `wasm-bindgen`, with the CLI installed with `cargo install --locked
-    wasm-bindgen-cli --version <the pin>`.
-  - Rule 5's backend list says `shuyi-app` (winit and wgpu).
+- **`AGENTS.md`:** rule 5's backend list says `shuyi-app` (winit and
+  wgpu).
+- **`crates/cli/web/README.md`:** the line on macroquad's loader becomes
+  the web build on `wasm-bindgen`, with the CLI installed with `cargo
+  install --locked wasm-bindgen-cli --version <the pin>`.
 - **The docs:**
   - `docs/platform-backends.md`'s backends table;
   - `crates/cli/web/README.md`;

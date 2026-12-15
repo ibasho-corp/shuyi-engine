@@ -3,6 +3,7 @@ id: "3201"
 title: "A credits screen: the rolling list of a game's credits, grouped, with title, author, license and link"
 type: feature
 milestone: After MVP
+tier: 0
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -12,6 +13,8 @@ completed:
 ---
 
 # 3201 — A credits screen
+> **Sprint of 2026-12-15:** **Either order with 4103:** if 4103 is done, the credits screen takes its look; if not, 4103 does.
+
 
 ## Context
 

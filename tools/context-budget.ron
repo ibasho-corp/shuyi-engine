@@ -24,9 +24,9 @@
 // document 2,813. A new `grid` game: below.
 Budget(
     files: [
-        (path: "AGENTS.md", read_by: "every session (CLAUDE.md imports it)", max_bytes: 19000),
+        (path: "AGENTS.md", read_by: "every session (CLAUDE.md imports it)", max_bytes: 10900),
         (path: "CLAUDE.md", read_by: "every Claude Code session", max_bytes: 100),
-        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 47800),
+        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 43000),
         (path: "tickets/README.md", read_by: "write-ticket; work-ticket §0.4, the open questions", max_bytes: 21000),
         (path: ".claude/skills/work-ticket/SKILL.md", read_by: "every ticket", max_bytes: 42900),
         // At most 8,000 bytes since the table of gates was generated (ticket
@@ -35,7 +35,7 @@ Budget(
         (path: ".claude/skills/write-ticket/SKILL.md", read_by: "any follow-up ticket", max_bytes: 20800),
         (path: ".claude/skills/document/SKILL.md", read_by: "any public change (work-ticket §5)", max_bytes: 3000),
     ],
-    total: 162800,
+    total: 150700,
     report: [
         (path: "docs/decisions.md", read_by: "searched before asking Nick (work-ticket §0.4)"),
         // Read first by work-ticket §0, but written only by the adr-index bot
@@ -44,10 +44,9 @@ Budget(
         (path: ".claude/skills/run-gates/reference", read_by: "a file, when its gate or CI job fails"),
     ],
     // A new `grid` game's AGENTS.md and crates/rules/AGENTS.md together
-    // (7,893 bytes on 2026-12-14; the cap was 17,800, set from a larger
-    // count), and the largest SKILL.md of its pack
-    // (`shuyi-ship`, 21,973). The pack's skills are each read for their own
-    // task, so its total (189,705) is printed, not capped.
+    // (7,893 bytes on 2026-12-15), and the largest SKILL.md of its pack
+    // (`shuyi-ship`, 21,967). The pack's skills are each read for their own
+    // task, so its total (194,330) is printed, not capped.
     game: (
         template: "grid",
         agents: 8300,

@@ -24,7 +24,7 @@ engine (2026-11) found this, and checking confirms it:
 - The docs map's *Engine developers* table (`docs/README.md`) has rows for
   the rules, ADRs, research, skills, tickets, the carve, the layers and
   the budgets. None says how a frame or a command moves through the crates.
-- Its *What each task reads* rows send `21xx`–`35xx` work to the book's
+- Its *Where to start* rows (once *What each task reads*) send `21xx`–`35xx` work to the book's
   chapters, which are written for people making games, and to ADRs whose
   titles are a sentence long.
 - The frame's call order exists only in `docs/platform-backends.md`,
