@@ -1,5 +1,5 @@
-//! `verify --complete`: the bar a game ships at, `play.ron`'s `ship:`
-//! (ticket 4002), each part checked through the game's tools, never its
+//! `verify --complete`: the bar a game ships at, `play.ron`'s `ship:`,
+//! each part checked through the game's tools, never its
 //! code. The engine fixes what each part means; `ship:` gives only the
 //! game's own facts (the steps into play, its screens' names, the HUD's
 //! values, where the scene counts the levels), each with the engine's
