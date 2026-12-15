@@ -263,6 +263,12 @@ Deviations:
 - CI's criterion: the export job's cargo isn't verbose, so its log can't
   show the flag; the local release export above shows the same path.
 
+- **Size:** 1,019 counted lines after five rounds of review fixes (the
+  ticket wasn't estimated). It would split cleanly at the guard:
+  `cargo xtask check-lld` (`crates/xtask/src/lld.rs`, its gate and usage)
+  apart from the config, export and doctor change. Not split: the guard
+  checks what the change sets, and both are finished and tested.
+
 Notes for Nick:
 
 - Every worktree rebuilds all its units once on its next build after this
