@@ -214,8 +214,10 @@ What was done:
   lacks the link-arg, when a job installs MSYS2's gcc without lld, and when
   such a job runs `shuyi export` without `--release`. Its tests cover
   each, and the repository passes.
-- `AGENTS.md`, *Environment*: the pacman line names
-  `mingw-w64-x86_64-lld`.
+- The machine's setup names `mingw-w64-x86_64-lld` on its pacman line:
+  the run-gates skill's `reference/setup.md`, where #954 (3945) moved
+  `AGENTS.md`'s *Environment* setup (a deviation from the scope's
+  `AGENTS.md`, as agreed with 3945).
 
 Measured (Nick's machine, 2026-12-14, shared with other sessions' builds):
 
