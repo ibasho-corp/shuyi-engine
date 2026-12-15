@@ -231,10 +231,12 @@ fn a_dissolve_takes_the_items_with_their_cells_and_cuts_its_list_once() {
         buf
     };
     let (from, to) = (whole('a', INK), whole('b', PAPER));
-    let before = crate::frame::glyph_buffer::ITEM_REBUILDS.with(core::cell::Cell::get);
+    // Counted with `std` only (a thread's count).
+    #[cfg(feature = "std")]
+    let before = crate::frame::glyph_buffer::rebuilds::so_far();
     let out = composed(TransitionLook::dissolve(400), &from, &to, 500);
-    let after = crate::frame::glyph_buffer::ITEM_REBUILDS.with(core::cell::Cell::get);
-    assert_eq!(after - before, 1);
+    #[cfg(feature = "std")]
+    assert_eq!(crate::frame::glyph_buffer::rebuilds::so_far() - before, 1);
     // Every cell is covered by its own frame's item, whole, and by no other.
     for (x, y, cell, _) in out.glyphs() {
         let px = Rect::new(x * 8, y * 16, 8, 16);

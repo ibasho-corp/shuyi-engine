@@ -41,6 +41,8 @@
 mod backdrop;
 mod caps;
 mod copy;
+#[cfg(test)]
+pub(crate) mod rebuilds;
 mod runs;
 mod sort;
 mod veil;
@@ -1193,7 +1195,7 @@ impl GlyphBuffer {
         }
         self.items = items;
         #[cfg(all(test, feature = "std"))]
-        ITEM_REBUILDS.with(|n| n.set(n.get() + 1));
+        rebuilds::count();
         if runs_cut {
             self.drop_bare_runs();
         }
@@ -1646,13 +1648,6 @@ pub fn pixel_size(buf: &GlyphBuffer) -> (u32, u32) {
         u32::try_from(px.w).unwrap_or(0),
         u32::try_from(px.h).unwrap_or(0),
     )
-}
-
-#[cfg(all(test, feature = "std"))]
-std::thread_local! {
-    /// How many times this thread's buffers rebuilt their item lists to
-    /// cut them: for the tests that a cut of many holes rebuilds it once.
-    pub(crate) static ITEM_REBUILDS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
 }
 
 #[cfg(test)]

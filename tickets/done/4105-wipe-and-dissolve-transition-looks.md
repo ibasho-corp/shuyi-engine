@@ -146,7 +146,7 @@ None.
   The crate-private `copy_cells_from` copies many rectangles at once.
 - **One cut for many holes:** `cut_items` is now `cut_holes(&[PxRect])`
   under it, which rebuilds the item list once however many holes; a
-  test-only counter (`ITEM_REBUILDS`) shows an 80 × 30 dissolve rebuilds
+  test-only counter (`glyph_buffer/rebuilds.rs`) shows an 80 × 30 dissolve rebuilds
   it once. One hole cuts exactly as before (every existing test and
   snapshot unchanged).
 - **The looks** (`crates/ui/src/frame/transition.rs`): `Wipe { ms, edge,

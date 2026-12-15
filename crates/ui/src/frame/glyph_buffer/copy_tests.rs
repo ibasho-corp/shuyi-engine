@@ -1,4 +1,4 @@
-//! `copy_from` (ticket 4105): part of one frame shown in another, in
+//! `copy_from`: part of one frame shown in another, in
 //! place, as `blit` brings a whole one.
 
 use shuyi_assets::image::{ImageInfo, ImageTable};
@@ -171,8 +171,11 @@ fn many_rectangles_cut_the_item_list_once_and_copy_as_one_by_one() {
     for rect in rects {
         each.copy_from(&from, rect);
     }
-    let before = ITEM_REBUILDS.with(core::cell::Cell::get);
+    // Counted with `std` only (a thread's count).
+    #[cfg(feature = "std")]
+    let before = rebuilds::so_far();
     to.copy_cells_from(&from, &rects);
-    assert_eq!(ITEM_REBUILDS.with(core::cell::Cell::get) - before, 1);
+    #[cfg(feature = "std")]
+    assert_eq!(rebuilds::so_far() - before, 1);
     assert_eq!(to, each);
 }

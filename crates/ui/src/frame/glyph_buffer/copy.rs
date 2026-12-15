@@ -1,7 +1,7 @@
 //! Part of one frame shown in another, in place
 //! ([`GlyphBuffer::copy_from`]): [`blit`](GlyphBuffer::blit) for a part,
 //! and for many parts at once, as a screen transition look takes each
-//! cell from one frame or the other (ADR-0230, ticket 4105).
+//! cell from one frame or the other (ADR-0230).
 
 use crate::prelude::*;
 
