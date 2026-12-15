@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: xhigh
 status: todo
-blocked_by: ["1119", "1122", "2124", "2745", "2003"]
+blocked_by: ["1119", "1122", "2124", "2185", "2745", "2003"]
 nick_input: none
 completed:
 ---
@@ -30,7 +30,9 @@ beat-'em-ups, platformers with enemies, twin-stick shooters, action
 roguelites, top-down Zelda-likes.
 
 It builds on 1119 (the tick simulation, `Fx`, the arena), 1122 (bodies
-and movers), 2124 (overlap queries and layer filters), 2745 (`Sheet`
+and movers), 2185 (the pure hits and hurts kit: boxes by team, health,
+knockback and invulnerable steps, which this module builds on and does
+not write again), 2124 (overlap queries and layer filters), 2745 (`Sheet`
 and pools, so harm lands on a pool the game named) and 2003 (module
 duties).
 

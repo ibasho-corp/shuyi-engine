@@ -1,0 +1,82 @@
+---
+id: "4102"
+title: "A HUD kit: bars, a boss bar, counters, weapon slots, an objective line, action prompts, edge markers with a distance, and toasts"
+type: feature
+milestone: After MVP
+tier: 2
+model: opus-5.5 / gpt-6.1-sol
+effort: high
+status: todo
+blocked_by: ["2338"]
+nick_input: none
+completed:
+---
+
+# 4102 — A HUD kit
+
+## Context
+
+Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*; [decision of 2026-12-14](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)).
+
+Most of the screen in the Reddit game is HUD. Shuyi's widgets
+(`crates/ui/src/widgets`) are text labels, key caps, menus, lists, asks
+and name entry. The action HUD ticket, 2762, waits on 2757 and 2758 of
+the ARPG chain; its note keeps only its ARPG parts (orbs, skill-bar
+cooldowns, loot labels), on top of this kit.
+
+Floating text is 3277's, not this ticket's. The anchors here are the
+first form of 3266's (its note says so), so there is one anchor
+system. Graphics are a skin (rule 9): each element is plain data
+painted by every painter.
+
+## Nick input
+
+`None.`
+
+## Scope
+
+**In:**
+- `crates/ui/src/widgets/hud/`: `HudBar` (value and max, segments, a
+  delayed drain eased by 2109), `BossBar` (a name plate and a bar),
+  `Counter` (an icon and a number that pulses on change), `SlotStrip`
+  (icons, the selected slot, a cooldown shade), `ObjectiveLine`,
+  `Prompt` (a key cap from the player's keymap and text, never a fixed
+  key, rule 8), `EdgeMarker` (an arrow at the edge toward a point, with
+  a distance; either order with 1120: once 1120 is done the point comes
+  through its camera), and a `Toast` queue.
+- Anchors: a corner or an edge and an offset.
+- Each element's values in the scene, so checks read them.
+- In the glyph and sprite skins, on 2338's nine-slice.
+
+
+**Out (do not do):**
+- Flexbox (2329) and `.ui.ron` (2330). Floating text (3277). ARPG
+  orbs and cooldown sources (2762).
+
+**Estimated size:** about 1,400 lines (code 650, tests 450, docs 300).
+
+**Split:** past 1,000 lines, split off `EdgeMarker` and `Toast` into a new ticket.
+
+## Implementation steps
+
+1. Write each element as plain data and a paint function in shuyi-ui.
+2. Expose them through the short path's prelude.
+3. Write frame-png goldens of a full HUD and snapshot lines per element.
+4. Write the Learn section and the shuyi-screen skill's section.
+
+## Acceptance criteria
+
+- [ ] Every element paints the same in shuyi-app and the raster (CI's comparison).
+- [ ] `Prompt` names its key through the keymap; rebinding the action changes the key cap (test); the engine lint's key check passes.
+- [ ] Each element's values are in `scene`.
+- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+
+## Tests required
+
+Snapshot tests; frame-png goldens; a keymap rebind test.
+
+## Completion notes
+
+*(Filled in by the session that completes the ticket.)*

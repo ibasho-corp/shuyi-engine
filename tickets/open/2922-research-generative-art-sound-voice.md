@@ -1,18 +1,20 @@
 ---
 id: "2922"
-title: "Research: model-made sprites, tiles, music and voices for an agent's game: which models a game may ship output of, local or hosted, cost, determinism, and a plan for an opt-in bridge outside the engine"
+title: "Parked: Research: model-made sprites, tiles, music and voices for an agent's game: which models a game may ship output of, local or hosted, cost, determinism, and a plan for an opt-in bridge outside the engine"
 type: research
 milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: xhigh
-status: todo
+status: blocked
 blocked_by: []
 nick_input: decision
 completed:
 ---
 
 # 2922 — Research: model-made art, music and voices
+
+> **Parked** (Nick, 2026-12-14, [decision](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)): voices come from Qwen3-TTS (4006), which he already uses for Visions of Shuyi; the engine pursues no image or music models. Sprites, meshes and music come from deterministic methods (2299, 4007, 4008, 3827). Until Nick unparks it; whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 ## Context
 

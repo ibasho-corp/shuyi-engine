@@ -13,6 +13,8 @@ completed:
 
 # 2863 — The demo: an agent makes an original grid puzzle, recorded uncut
 
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the demo may be the game an overnight run (4005, 2525) makes, in place of the grid puzzle, if Nick says it is good enough to show (decision of 2026-12-14). The blockers stay: nothing goes public before 2861 and the release.
+
 ## Context
 
 Nick asked for "a Fireship video type thing" (2859). Channels like that

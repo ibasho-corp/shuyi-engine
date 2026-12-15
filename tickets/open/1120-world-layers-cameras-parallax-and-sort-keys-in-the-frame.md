@@ -7,12 +7,14 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["1119", "2335", "2336", "3282"]
+blocked_by: ["1119", "2184", "2335", "2336", "3282"]
 nick_input: none
 completed:
 ---
 
 # 1120 — World layers: cameras, parallax, viewports
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): on the sprint's critical path. The `Perspective` trait and its 2D markers moved to 2184, so 3101 and 3610 start without the frame. Write a `Breaking:` line: the game's next pin bump follows.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -154,22 +156,14 @@ None. Our game's frames don't change.
   `particles::sprite`: each particle of a `ParticlesView` drawn as a
   frame of its clip on a world layer, with its look's tint and blend.
   If not, nothing to do (2103 adds it).
-- Perspective markers (ADR-0009 §3):
-  - `shuyi_core::perspective` has the trait `Perspective` and the
-    markers `TopDownGrid` and `TopDown`;
-  - `WorldLayer`, `Camera` and a world scene are generic over
-    `P: Perspective`, and the drawing side reads `P`'s projection;
-  - keep the 2D projection off `Perspective` itself (a trait of its
-    own for 2D markers), because the parked 3D markers (3101) have no
-    2D projection;
-  - 1126 and 1127 add `Isometric` and `SideView`;
-  - **Either order with 2740:** if 2740 is done, add its `HexGrid`
-    marker, with `Projection::Hex` as its projection; if not, nothing
-    here (2740 adds it);
-  - **Either order with 2741:** if 2741 is done, the trait is already
-    in `shuyi_core::perspective`, with no 2D projection on it and
-    `FirstPersonGrid` in `shuyi-crawl`: add the two markers and the 2D
-    trait to it; if not, write the trait here, and 2741 implements it.
+- Perspective (ADR-0009 §3): `WorldLayer`, `Camera` and a world scene
+  are generic over `P: Perspective2d`, and the drawing side reads `P`'s
+  projection. The trait, the 2D trait and the markers `TopDownGrid` and
+  `TopDown` are 2184's (split out for the sprint of 2026-12-15), and
+  1126 and 1127 add `Isometric` and `SideView`.
+- **Either order with 4102:** if 4102 is done, its `EdgeMarker` takes
+  a world point through this ticket's `Camera` (a function from world
+  pixels to frame pixels, tested at a zoom of 2); if not, 4102 adds it.
 
 **Out (do not do):**
 - a light blended over the time of day on world layers: 2369 gives the

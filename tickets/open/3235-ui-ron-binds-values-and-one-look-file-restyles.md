@@ -13,6 +13,8 @@ completed:
 
 # 3235 — .ui.ron nodes bind values, visibility and repeated rows, and one look file restyles every engine screen
 
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): 4103 writes the first form of the one look file (`.look.ron`: fonts, panel frame, cursor, sounds, backdrop, transition, over the palette themes). This ticket grows that file; it adds no second one.
+
 ## Context
 
 Found by the blind-spot audit of 2026-11-23 (UI area, its proposals 43

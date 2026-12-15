@@ -3,6 +3,7 @@ id: "2525"
 title: "Scheduled agent runs of the eval: a real coding agent makes each task in CI on a schedule, its minutes, tokens, cost, lines and checks tracked, within a budget Nick sets"
 type: infra
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
@@ -12,6 +13,8 @@ completed:
 ---
 
 # 2525 — Scheduled agent runs of the eval
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): add a local runner, `cargo xtask eval-run --local`, that launches the vendor's own CLI (Claude Code for now; Codex maybe later) with the person's own login on their machine, never an SDK on a subscription (decision of 2026-12-08), so a 720-minute box past GitHub's 360-minute job limit is possible (4005). Each run's log (tool calls, MCP calls against source reads, failures) is kept outside the checkout. **Results stay private** unless Nick says a run is good enough to show (decision of 2026-12-14).
 
 ## Context
 
