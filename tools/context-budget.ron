@@ -24,9 +24,9 @@
 // document 2,813. A new `grid` game: below.
 Budget(
     files: [
-        (path: "AGENTS.md", read_by: "every session (CLAUDE.md imports it)", max_bytes: 19000),
+        (path: "AGENTS.md", read_by: "every session (CLAUDE.md imports it)", max_bytes: 10900),
         (path: "CLAUDE.md", read_by: "every Claude Code session", max_bytes: 100),
-        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 47800),
+        (path: "docs/README.md", read_by: "work-ticket §0.1; the document skill", max_bytes: 43000),
         (path: "tickets/README.md", read_by: "write-ticket; work-ticket §0.4, the open questions", max_bytes: 21000),
         (path: ".claude/skills/work-ticket/SKILL.md", read_by: "every ticket", max_bytes: 42900),
         // At most 8,000 bytes since the table of gates was generated (ticket
@@ -35,7 +35,7 @@ Budget(
         (path: ".claude/skills/write-ticket/SKILL.md", read_by: "any follow-up ticket", max_bytes: 20800),
         (path: ".claude/skills/document/SKILL.md", read_by: "any public change (work-ticket §5)", max_bytes: 3000),
     ],
-    total: 162800,
+    total: 150700,
     report: [
         (path: "docs/decisions.md", read_by: "searched before asking Nick (work-ticket §0.4)"),
         // Read first by work-ticket §0, but written only by the adr-index bot

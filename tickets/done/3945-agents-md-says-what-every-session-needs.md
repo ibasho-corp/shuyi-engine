@@ -249,8 +249,8 @@ Coordinated: 3950 (AGENTS.md's pr-size bullet: 3950, done first, reworded it, an
 Coordinated: 3947 (both wrote `write-ticket`'s sibling-id spelling; 3947 landed first, and this PR keeps its bullet, completed)
 Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-ticket` §6: this PR already cites it by number)
 Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)
-Coordinated: 3982 (its seeding detail goes in `run-gates`' `reference/build-folders.md`; if it lands first, this PR's merge of `main` drops its clause from AGENTS.md's post-checkout sentence and adds "and seeds it from the main checkout's (ticket 3982)" to `reference/hooks.md`'s post-checkout bullet)
+Coordinated: 3982 (landed first: its post-checkout clause left `AGENTS.md` at this PR's merge of `main`, and `reference/hooks.md`'s post-checkout bullet says the hook seeds `target/`; the detail is in its `build-folders.md`)
 Coordinated: 3980 (its `mingw-w64-x86_64-lld` and the sentence on linking with lld go in `run-gates`' `reference/setup.md`; if it lands first, this PR's merge of `main` moves them there from AGENTS.md)
-Coordinated: 3513 (it caps `AGENTS.md`, `docs/README.md` and four skills' `SKILL.md`, `run-gates`' at 8,000 bytes, and lands first; this PR keeps the moved hook, setup and scanner text in `run-gates`' reference files, and at its merge of `main` points 3513's hooks line there and lowers the caps of the files it shrank)
+Coordinated: 3513 (landed first: its generated table of gates kept, its short hooks paragraph replaced by this PR's pointer to `reference/hooks.md`; the caps of `AGENTS.md` (10,900), `docs/README.md` (43,000) and the total (150,700) lowered to what `check-context` printed. The `document` skill's sync step was shortened to fit its 3,000-byte cap, the no-symlinks note moving to `scripts/sync-agent-skills.ps1`'s header)
 
 Follow-ups: none

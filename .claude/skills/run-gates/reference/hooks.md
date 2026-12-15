@@ -26,8 +26,9 @@ Git runs them, whatever the harness:
   PR. If the pre-push hook refuses a merge anyway, run `cargo xtask
   mend-merges` and push again; never force-push.
 - **post-checkout**, on Windows, compresses a new worktree's `target/`
-  ([the build folders](build-folders.md), which also say how a
-  passing gates run trims the idle worktrees' caches).
+  and seeds it from the main checkout's (ticket 3982;
+  [the build folders](build-folders.md), which also say how a passing
+  gates run trims the idle worktrees' caches).
 
 On a `tNNNN-…` branch the hook's ticket lint reads the ticket from the
 branch, as CI does: until the ticket is in `tickets/done/`, a push is
