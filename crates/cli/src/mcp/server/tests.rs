@@ -703,6 +703,7 @@ struct Workspaces {
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
     took: Rc<Cell<Option<Duration>>>,
+    ready_on_stop: Rc<Cell<bool>>,
 }
 
 impl Workspaces {
@@ -721,6 +722,7 @@ impl Workspaces {
             dropped: Rc::default(),
             asked: Rc::default(),
             took: Rc::default(),
+            ready_on_stop: Rc::default(),
         }
     }
 }
@@ -749,6 +751,7 @@ impl<'a> Forwarding<'a> for Workspaces {
             dropped: Rc::clone(&self.dropped),
             asked: Rc::clone(&self.asked),
             took: Rc::clone(&self.took),
+            ready_on_stop: Rc::clone(&self.ready_on_stop),
             sent: None,
         })
     }
@@ -774,6 +777,9 @@ struct Forwarded {
     dropped: Rc<Cell<u32>>,
     asked: Rc<Asked>,
     took: Rc<Cell<Option<Duration>>>,
+    /// When set, a `stop` it is called makes every fake server ready: one
+    /// finishes starting while the session's game elsewhere stops.
+    ready_on_stop: Rc<Cell<bool>>,
     sent: Option<(u64, Value)>,
 }
 
@@ -787,6 +793,9 @@ impl Forwarded {
             .called
             .borrow_mut()
             .push((name.clone(), params["arguments"].clone()));
+        if name == "stop" && self.ready_on_stop.get() {
+            self.ready.set(true);
+        }
         let start = (name == "start").then(|| params["arguments"]["start"].clone());
         let failed = start.as_ref().is_some_and(|s| s == "fail");
         let ok = !failed && start.as_ref().is_none_or(|s| s != "differs");
@@ -1118,6 +1127,40 @@ fn a_forwarded_start_that_waited_for_its_server_says_how_long_it_took() {
     assert_eq!(server_seconds(&older), None, "{older}");
     fs::remove_dir_all(&own).unwrap();
     fs::remove_dir_all(&theirs).unwrap();
+}
+
+#[test]
+fn a_forwarded_start_is_timed_as_its_server_was_when_the_call_came() {
+    let own = scratch("fw-took-came-own", GAME);
+    let theirs = scratch(
+        "fw-took-came-theirs",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let third = scratch(
+        "fw-took-came-third",
+        r#"(command: "cargo shuyi", game: (package: "fake"))"#,
+    );
+    let game = Fake::default();
+    let workspaces = Workspaces::new(&[(&own, "own"), (&theirs, "theirs"), (&third, "third")]);
+    workspaces.took.set(Some(Duration::from_secs(30)));
+    let ready = Rc::clone(&workspaces.ready);
+    let ready_on_stop = Rc::clone(&workspaces.ready_on_stop);
+    let (mut server, _) = forwarding(&own, &theirs, &game, workspaces);
+    // The session runs in one worktree's server.
+    let first = called(&mut server, "start", &json!({}));
+    assert_eq!(server_seconds(&first), None, "{first}");
+    assert!(server.session_at.is_some());
+    // Another worktree's server is still building when the next `start`
+    // comes, and finishes while the session's game there stops.
+    ready.set(false);
+    ready_on_stop.set(true);
+    let project = json!({ "project": third.display().to_string() });
+    let started = called(&mut server, "start", &project);
+    assert_eq!(started["structuredContent"]["by"], "forwarded", "{started}");
+    assert_eq!(server_seconds(&started), Some(30), "{started}");
+    for dir in [own, theirs, third] {
+        fs::remove_dir_all(&dir).unwrap();
+    }
 }
 
 #[test]

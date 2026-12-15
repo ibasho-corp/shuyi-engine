@@ -220,23 +220,20 @@ cargo shuyi mcp install
 cargo shuyi mcp --ready
 ```
 
-`install` shows what it would write for each agent it finds (Claude Code's `.mcp.json` always, and
-Cursor's, VS Code's and Gemini CLI's where it finds them) and asks first; `--dry-run` writes nothing.
-`--ready` builds the server and the game's tool program, so the first call doesn't wait for a build.
-The server speaks both generations of MCP: protocol 2026-07-28 to a client that asks for it (Claude
-Code v2), and the older one, started by `initialize`, to the others (Codex, older Claude Code).
+`install` shows what it would write for each agent it finds (Claude Code's `.mcp.json` always;
+Cursor's, VS Code's and Gemini CLI's when found) and asks first; `--dry-run` writes nothing.
+`--ready` builds the server and the game's tool program, so the first call waits for no build.
+The server speaks both MCP generations: 2026-07-28 to a client that asks for it (Claude Code v2),
+and the older one, started by `initialize`, to others (Codex, older Claude Code).
 On 2026-07-28, to a client with MCP tasks, the long tools (`start`, `playtest`, `autobalance`,
-`bake`, `export`) answer a task the agent polls and can stop, so a cold build doesn't run past the
-client's timeout; a client without tasks waits on the call as before. Stopping a task ends the game's
-tool program and everything it started, but what it wrote before it stopped may be there: a stopped
-call's outcome is unknown, and `check` or the files say what is. While a task works, its status
-says what it is doing and for how long (`building: 212 units done, 3m10s`, `tries 120/500`), and a
-call with a `progressToken` hears each step as it comes, with or without tasks. A fresh worktree's
-first `start` builds from cold, for minutes; later ones rebuild what changed, in seconds, and the
-answer's `build_seconds` and `cold_build` say which it was. A `start` passed on to another
-worktree's server that was still starting says how long that server took, its own build included,
-in `server_seconds`. `playtest` and `autobalance` take `time`,
-a limit in seconds, and report their wall time and seconds per try beside their results.
+`bake`, `export`) answer a task the agent polls and can stop, so a cold build doesn't outlast the
+client's timeout; without tasks, the call waits. A stopped task ends the game's tool program and
+what it started, but what it wrote may stay: `check` or the files say. A working task's status says
+its step and time (`building: 212 units done, 3m10s`), and a call with a `progressToken` hears each
+step, with or without tasks. A fresh worktree's first `start` builds for minutes, later ones in
+seconds: `build_seconds` and `cold_build` say which, and `server_seconds` how long another
+worktree's server, still starting, took. `playtest` and `autobalance` take `time`, a limit in
+seconds, and report their wall time and seconds per try.
 
 The server keeps one game running headless between calls, a **session**, so an agent can press a key,
 look, and press another, as you would:
@@ -252,8 +249,8 @@ look, and press another, as you would:
 | `reset` | starts the game again as `start` did |
 | `stop` | stops it |
 
-Call `start` again after changing the game's code. With `link`, `start` attaches the session to a debug
-build running in its window instead, and `frame_png` then gives the real window's picture.
+Call `start` again after changing the game's code. With `link`, `start` attaches to a debug build in
+its window instead, and `frame_png` gives that window's picture.
 
 An agent pays for every word it reads, so it steps with `answer: "new"`: each answer then holds
 only what happened since the last one: the events, sounds and log lines after it, and the scene and
@@ -263,33 +260,29 @@ Every answer says `run`, which goes up at each `start` and `reset`, `frames`, an
 goes up at each `step` that turned debug channels on (no frame passes) or stopped at a step that
 can't play; a `step` with `expect: { "run": 2, "frame": 14, "unframed": 0 }` from the answer the
 agent planned on plays nothing if the game has moved since, and answers `SH0009`. A `step` that
-stopped part way answers `SH0001` with what the steps before it played, so the agent plans on from
-that answer. To wait for the game, not guess a `wait`, a `step` runs
+stopped part way answers `SH0001` with what the steps before it played. To wait for the game, not guess a `wait`, a `step` runs
 `until` a value of the scene: `"until": { "path": "/hero/landed", "equals": true }, "max_frames":
 600` runs whole frames after the script until the scene's data there equals the value, and its
-answer's `until` says whether it was `met` and on which `frame`; still headless, so the same call
-stops on the same frame each time. And every answer counts `new_problems`, the warnings and
-errors the log gained since the last answer that read it, naming the first in its limits, so a
-problem is heard of without reading the log.
+answer's `until` says whether it was `met` and on which `frame`; the same call stops on the same
+frame each time. Every answer counts `new_problems`, the log's new warnings
+and errors since the last answer that read it, naming the first in its limits.
 
 The server tells the agent to call `docs` before it guesses a name.
 
-It also serves what `docs` finds, to read whole without leaving the session, at the engine's version
-the game builds with. Each skill of the pack is served as a skill to a client that speaks MCP's
+It also serves what `docs` finds, to read whole, at the engine version the game builds with. Each skill of the pack is served as a skill to a client that speaks MCP's
 skills extension: Claude Code lists `shuyi-input` as `shuyi:shuyi-input`, and loads it when the work
 needs it. Each page of this book is a **resource**, a document the agent lists and reads by its URI:
 `shuyi://learn/book/actions.md` is the chapter on actions, as its Markdown twin reads. A skill's
 files are resources too (`skill://shuyi-input/SKILL.md`), and so is each schema of the answers
 (`shuyi://schema/run.output`).
 
-The tool list costs the agent too: its client reads every tool's description and schemas into the
-model's context before the first call. So each tool says what it does to the world, in MCP's
+The tool list costs the agent too: its client reads every tool's description and schemas before the
+first call. So each tool says what it does to the world, in MCP's
 `annotations`: `readOnlyHint` for the tools that only read (`docs`, `check`, `scene`, ...),
 `destructiveHint` for those that may lose something (`export` replaces its folder, `start`, `reset`
 and `stop` end the running game, `autobalance` writes over a stage), and a `title`; a client uses
-them to know which calls to ask you about. The answers' schemas keep what checks an answer and leave
-out the words of each field: `cargo shuyi schema session.step.output` prints them. A test keeps the
-whole list under a budget that only goes down. And when an agent needs only some tools, list only
+them to know which calls to ask you about. The answers' schemas leave out each field's words: `cargo shuyi schema session.step.output` prints them. A test holds the list
+under a budget that only falls. And when an agent needs only some tools, list only
 those groups:
 
 ```bash
@@ -299,8 +292,7 @@ cargo shuyi mcp install --tools play,look
 The groups are `play` (the session's tools and `attach`), `look` (`docs`, `explain`, `modules`,
 `check`, `lint`, `changes`), `make` (`new`, `add`, `import`, `patch`, `sfx`, `bake`), `test` (`run`, `replay`,
 `clip`, `compare`, `crash`, `verify`, `playtest`, `autobalance`) and `ship` (`export`, `doctor`); all of them
-without the flag, or what `SHUYI_MCP_TOOLS` names. A call of a tool left out is refused, naming its
-group.
+without the flag, or those `SHUYI_MCP_TOOLS` names. A tool left out is refused, naming its group.
 
 Before it makes a game, an agent asks its person what the game is. `cargo shuyi new <dir> --questions
 --json`, or the `new` tool with `questions`, makes nothing and lists the wizard's questions for the

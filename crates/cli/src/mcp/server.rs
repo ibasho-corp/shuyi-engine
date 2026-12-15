@@ -1168,6 +1168,7 @@ impl<'a> Server<'a> {
         arguments: &Value,
     ) -> Option<State<Work<'a>>> {
         let mut workspace = workspace;
+        let arrived = self.arrival(&workspace);
         if op == Op::Start {
             self.end_session_elsewhere(Some(&workspace));
             // Its game there is replaced by this one.
@@ -1175,8 +1176,9 @@ impl<'a> Server<'a> {
             // A start there that was building was cancelled with its server.
             workspace = self.forward_to(root)?;
         }
+        let waits = self.timed_since(&workspace, arrived);
         let mut away = Away::new(workspace, op, arguments);
-        away.waits = self.times_server(&away.workspace);
+        away.waits = waits;
         let servers = (&mut self.forwarded, &self.instances);
         Some(match poll_away(servers, &mut away, false) {
             Some(reply) => ended_as(self.away_ended(away, reply)),
@@ -1364,6 +1366,28 @@ impl<'a> Server<'a> {
     /// that changes while it works doesn't change its answer's shape.
     fn times_server(&mut self, workspace: &Path) -> bool {
         self.lists_server_seconds() && self.starting(workspace)
+    }
+
+    /// What a call to the server of `workspace` finds as it arrives:
+    /// which of that workspace's servers runs, and whether a `start` sent
+    /// to it now would report `server_seconds` ([`Self::times_server`]).
+    fn arrival(&mut self, workspace: &Path) -> (Option<u64>, bool) {
+        let instance = self.instances.get(workspace).copied();
+        (instance, self.times_server(workspace))
+    }
+
+    /// Whether a call that `arrived` ([`Self::arrival`]) reports
+    /// `server_seconds`, now that it is sent to the server of `workspace`:
+    /// as it arrived, if the same server takes it (stopping the session
+    /// elsewhere first may have given it time to finish starting), or as
+    /// it is now, if a fresh server replaced the one it found.
+    fn timed_since(&mut self, workspace: &Path, arrived: (Option<u64>, bool)) -> bool {
+        let (instance, timed) = arrived;
+        if self.instances.get(workspace).copied() == instance {
+            timed
+        } else {
+            self.times_server(workspace)
+        }
     }
 
     /// Whether the server of `workspace` is still starting: it hasn't
@@ -1584,6 +1608,7 @@ impl<'a> Server<'a> {
         arguments: &Value,
     ) -> Value {
         let mut workspace = workspace;
+        let arrived = self.arrival(&workspace);
         if op == Op::Start {
             self.end_session_elsewhere(Some(&workspace));
             // A start there that was building was cancelled with its server.
@@ -1592,7 +1617,7 @@ impl<'a> Server<'a> {
                 None => return error(id, INTERNAL_ERROR, NOT_RUNNING),
             }
         }
-        let waits = self.times_server(&workspace);
+        let waits = self.timed_since(&workspace, arrived);
         let reply = self.forwarded_call(&workspace, &Value::Null, op.name(), arguments);
         let mut away = Away::new(workspace, op, arguments);
         away.waits = waits;
