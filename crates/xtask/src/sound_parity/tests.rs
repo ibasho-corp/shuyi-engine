@@ -20,6 +20,11 @@ fn job_rows(job: &Path, platform: &str, file: &str) -> Vec<Value> {
         .collect()
 }
 
+/// `value` rounded up to a hundredth: a limit set from a measure is never under it.
+fn up(value: f64) -> f64 {
+    (value * 100.0).ceil() / 100.0
+}
+
 /// The least and the most of `values`.
 fn extremes(values: &[f64]) -> (f64, f64) {
     values.iter().fold(
@@ -103,8 +108,8 @@ fn own_calibration(jobs: &[PathBuf], platform: &str) {
             "  cpu_ms: ratio medians {least:.3} to {most:.3}, spreads at most {widest:.3} \
              -> (max_ratio: {:.2}, max_spread: {:.2}); across the jobs the ratio's spread is \
              {:.3} and its range {:.3}, the absolute median's {:.3} and {:.3} ({low:.2} to {high:.2})",
-            most * 1.25,
-            widest * 2.0,
+            up(most * 1.25),
+            up(widest * 2.0),
             relative_spread(&cpu_ratio.0),
             (most - least) / median(&cpu_ratio.0),
             relative_spread(&cpu_absolute),
@@ -116,8 +121,8 @@ fn own_calibration(jobs: &[PathBuf], platform: &str) {
             eprintln!(
                 "  {metric}: medians {least:.2} to {most:.2}, spreads at most {widest:.3} \
                  -> (max: {:.0}, max_spread: {:.2})",
-                most * 1.25,
-                widest * 2.0,
+                (most * 1.25).ceil(),
+                up(widest * 2.0),
             );
         }
     }
@@ -146,8 +151,8 @@ fn browser_memory_calibration(jobs: &[PathBuf]) {
         eprintln!(
             "{platform} performance peak_kib: medians at most {distance:.3} from 1, spreads at \
              most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-            (1.0 + 2.0 * distance).max(1.05),
-            (2.0 * widest).max(0.05),
+            up(1.0 + 2.0 * distance).max(1.05),
+            up(2.0 * widest).max(0.05),
         );
     }
     let (mut medians, mut widest) = (Vec::new(), 0.0f64);
@@ -169,8 +174,8 @@ fn browser_memory_calibration(jobs: &[PathBuf]) {
     eprintln!(
         "browser-in-house old_new peak_kib: medians {least:.3} to {most:.3}, spreads at most \
          {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
-        most * 1.25,
-        widest * 2.0,
+        up(most * 1.25),
+        up(widest * 2.0),
     );
 }
 

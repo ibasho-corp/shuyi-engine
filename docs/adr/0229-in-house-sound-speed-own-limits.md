@@ -58,9 +58,14 @@ freed before it.
 - Each in-house recording job runs nine more short probe runs (about a second each
   natively, a few in the browser).
 - The reference measures the runner's integer speed, not its memory or its sound
-  stack: a runner much faster at one than the other moves the ratio. The calibration
-  compared the spread across jobs of the ratio and of the absolute CPU, and the
-  ratio's was smaller on every row (`budget.ron`'s comments).
+  stack: a runner much faster at one than the other moves the ratio. Over the
+  calibration's 20 jobs (run 49484649929), from worst to best over the median, which
+  a limit set from the worst median rests on, the ratio moved less than the absolute
+  CPU on every row: 0.256 against 0.645 on Linux, 0.034 against 0.273 in the browser,
+  0.758 against 1.402 on Windows, 0.282 against 0.320 on macOS. By interquartile range
+  Linux's absolute median moved less (0.040 against 0.187), as most of its jobs ran on
+  one kind of runner; the others' ratios moved less by that measure too
+  (`budget.ron`'s comments).
 - A new runner image can still move memory and latency; their limits come from
   calibration and are set again, by the same rule, when one does.
 
