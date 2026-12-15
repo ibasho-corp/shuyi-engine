@@ -327,7 +327,7 @@
                 "shuyi_cli::contract::replay::Difference", "shuyi_cli::contract::replay::Record",
                 "shuyi_cli::export::FileSize", "shuyi_cli::export::playdate::PlaydateExporter",
                 "shuyi_cli::game::GameArg", "shuyi_cli::mcp::NoInput", "shuyi_cli::mcp::child::Cargo",
-                "shuyi_cli::mcp::forward::Processes", "shuyi_cli::prelude::GameArg", "shuyi_cli::prelude::Record",
+                "shuyi_cli::prelude::GameArg", "shuyi_cli::prelude::Record",
                 "shuyi_cli::project::AllowedUpload", "shuyi_cli::project::CopyOut", "shuyi_cli::refs::Created",
                 "shuyi_cli::refs::Ref", "shuyi_cli::template::Answers",
                 "shuyi_cli::toy::ToyTools",
@@ -358,6 +358,11 @@
                 "shuyi_cli::mcp::host::InProcess", "shuyi_cli::mcp::server::Server", "shuyi_cli::prelude::BasicTools",
                 "shuyi_cli::prelude::Headless", "shuyi_cli::prelude::Importers", "shuyi_cli::prelude::Painter",
                 "shuyi_cli::toy::link::LinkHost",
+                // Built only through their functions: what the running server
+                // was built from, recorded at its start, and the forwarding
+                // that carries it (ADR-0223).
+                "shuyi_cli::mcp::forward::Origin", "shuyi_cli::mcp::forward::origin::Origin",
+                "shuyi_cli::mcp::forward::Processes",
             ],
         ),
         "shuyi-sound": (

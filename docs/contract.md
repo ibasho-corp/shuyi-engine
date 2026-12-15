@@ -2289,8 +2289,18 @@ of the workspace's `.mcp.json`, run there; or `shuyi mcp` in the
 project's root. A folder outside any workspace, or with neither a
 project nor an entry, is the server's own. The call goes on with its
 `project` (and `new`'s `dir`) made absolute, and its answer comes back
-as it is. When the session's folder is in another workspace, its server
-starts at the roots' answer, so its build runs while the agent works; a
+as it is. When the session's folder is in another workspace whose
+server could differ from the running one, its server starts at the
+roots' answer, so its build runs while the agent works, and its tools
+and docs are the session's from the start. It could differ unless the
+running server was started by `cargo run` and built clean from a git
+commit, and the workspace's files that build or start a server
+(`Cargo.toml`, `Cargo.lock`, `crates/`, the folders `shuyi` embeds,
+`.mcp.json`, every `shuyi.ron`, …) are that commit's, with none
+untracked but build output ([ADR-0223](adr/0223-a-worktrees-mcp-server-starts-on-first-use.md)).
+Otherwise it starts at the first call that needs it, and the running
+server answers the tools, skills and resources until then; once that
+call has started it, the tool list and the docs follow it as below. A
 call waits for it. One that doesn't build, or stops, answers `SH3005`
 with the last of its output, and the next call starts it again. A
 forwarded server forwards nothing itself (it runs with
