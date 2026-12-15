@@ -92,7 +92,9 @@ if you set it: past the feed's end it is `SH3022` (nothing newer is known until 
 and when GitHub can't answer it is `SH3023`, never a guess. A game made by `shuyi new` runs it each
 Monday in `.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open
 issue labelled `engine-changes` holding the answer, closed once the pin is current, or past the feed's
-end, where the run fails until the site publishes; delete the file to turn it off.
+end, where the run fails until the site publishes. Only a run on the default branch writes the issue:
+one started by hand on another branch prints its answer and leaves the issue as it was. Delete the
+file to turn it off.
 
 A game gives the tools what they need of it in its tool program
 ([chapter 1](@/learn/book/quick-start.md#what-it-is-made-of)). On the short path that is `BasicTools`:

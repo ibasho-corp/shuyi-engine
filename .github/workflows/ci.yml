@@ -1102,8 +1102,53 @@ jobs:
           grep -qF 'PAST_FEED:' <<< "$keep"
           grep -qF 'steps.changes.outputs.past_feed }}' <<< "$keep"
           grep -qF 'if [ "$PAST_FEED" = true ]; then' <<< "$keep"
-          grep -qF '[ "$REF" = "$DEFAULT_REF" ]' <<< "$keep"
           grep -qF 'gh issue close "$issue" --comment' <<< "$keep"
+          # Ticket 3799: the keep step writes the issue (edit, create,
+          # close) only on the default branch, on every path. It runs over
+          # a stand-in gh that logs its calls: on the default branch each
+          # path makes its write, and on another branch none, and prints
+          # its answer.
+          "$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "Keep the engine-changes issue") | .run' \
+            "$workflow" > "$guard/keep.sh"
+          cat > "$guard/bin/gh" <<'EOF'
+          #!/bin/bash
+          echo "$*" >> "$GH_LOG"
+          if [ "$1 $2" = "issue list" ] && [ -n "$OPEN_ISSUE" ]; then
+            echo "$OPEN_ISSUE"
+          fi
+          exit 0
+          EOF
+          chmod +x "$guard/bin/gh"
+          # A path: its name, CURRENT, PAST_FEED, the open issue, and the
+          # write it makes on the default branch.
+          for path in "current true false 7 issue close 7" "past false true 7 issue close 7" \
+            "edit false false 7 issue edit 7" "create false false - issue create"; do
+            read -r name current past open write <<< "$path"
+            [ "$open" = - ] && open=
+            for ref in main other; do
+              dir="$guard/keep-$name-$ref"
+              mkdir -p "$dir"
+              echo "the Cargo.lock pins 670e4f93ee87, 51 commits past the change feed" > "$dir/past.txt"
+              echo "the engine: a1a1a1a1a1a1 to d1d1d1d1d1d1, 1 entry" > "$dir/body.md"
+              : > "$dir/gh.log"
+              PATH="$guard/bin:$PATH" RUNNER_TEMP="$dir" GH_LOG="$dir/gh.log" OPEN_ISSUE="$open" \
+                CURRENT="$current" PAST_FEED="$past" REF="refs/heads/$ref" DEFAULT_REF=refs/heads/main \
+                bash -e "$guard/keep.sh" > "$dir/log" 2>&1
+              echo "== $name on $ref"; cat "$dir/log" "$dir/gh.log"
+            done
+            if ! grep -q "^$write" "$guard/keep-$name-main/gh.log"; then
+              echo "::error::on the default branch, the $name path didn't $write"
+              exit 1
+            fi
+            if grep -qE '^(issue (edit|create|close)|label create)' "$guard/keep-$name-other/gh.log"; then
+              echo "::error::on another branch, the $name path wrote the engine-changes issue"
+              exit 1
+            fi
+            grep -qF 'left as it was' "$guard/keep-$name-other/log"
+          done
+          grep -qF 'the engine pin is current' "$guard/keep-current-other/log"
+          grep -qF '51 commits past the change feed' "$guard/keep-past-other/log"
+          grep -qF 'the engine: a1a1a1a1a1a1' "$guard/keep-edit-other/log"
           last=$("$guard/tools/yq" '.jobs.changes.steps[-1]' "$workflow")
           grep -qF "if: steps.changes.outputs.past_feed == 'true'" <<< "$last"
           grep -qF 'exit 1' <<< "$last"
