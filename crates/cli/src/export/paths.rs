@@ -197,9 +197,13 @@ fn linker_setting(arg: &str, linker: Option<&str>) -> bool {
 /// feature, which the export's check reads) or another link-arg (a library
 /// the notices don't name) never reaches a release build.
 fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
-    let last = flags.iter().rev().find(|flag| flag.contains("-fuse-ld="));
-    let direct = linker.is_some_and(direct_linker);
-    if !last.is_some_and(|flag| flag.contains(LLD)) || direct {
+    // The parsed choice, not text: a `--cfg` that holds `-fuse-ld=lld`
+    // selects nothing.
+    let mut choice = LinkerChoice::of(&flags);
+    if let Some(linker) = linker {
+        choice.driver.get_or_insert_with(|| linker.to_owned());
+    }
+    if choice.lld() != Some(true) {
         return Vec::new();
     }
     // Each link-arg's value, in order: `-C link-arg=…` or `-Clink-arg=…`.
@@ -368,19 +372,31 @@ impl LinkerChoice {
         let mut choice = Self::default();
         let mut flags = flags.iter().map(AsRef::as_ref);
         while let Some(flag) = flags.next() {
-            let option = if flag == "-C" {
+            // `-C <o>`, `-C<o>`, `--codegen <o>`, `--codegen=<o>`.
+            let option = if flag == "-C" || flag == "--codegen" {
                 flags.next()
             } else {
-                flag.strip_prefix("-C")
+                flag.strip_prefix("--codegen=")
+                    .or_else(|| flag.strip_prefix("-C"))
             };
             let Some(option) = option else { continue };
             if let Some(driver) = option.strip_prefix("linker=") {
                 choice.driver = Some(driver.to_owned());
-            } else if let Some(fuse) = option.strip_prefix("link-arg=-fuse-ld=") {
-                choice.fuse = Some(fuse.to_owned());
+            } else if let Some(arg) = option.strip_prefix("link-arg=") {
+                choice.see(arg);
+            } else if let Some(args) = option.strip_prefix("link-args=") {
+                args.split_whitespace().for_each(|arg| choice.see(arg));
             }
         }
         choice
+    }
+
+    /// Takes the link-arg `arg` into the choice: a `-fuse-ld=` replaces the
+    /// one before.
+    fn see(&mut self, arg: &str) {
+        if let Some(fuse) = arg.strip_prefix("-fuse-ld=") {
+            self.fuse = Some(fuse.to_owned());
+        }
     }
 
     /// Whether it chooses anything, which keeps a configuration's lld flags
@@ -425,12 +441,12 @@ fn direct_linker(path: &str) -> bool {
 pub fn env_linker(triple: &str) -> Option<bool> {
     let flags = remapped_flags_here(&[], &[]);
     let mut choice = LinkerChoice::of(&flags.split('\x1f').collect::<Vec<_>>());
-    // `CARGO_TARGET_<TRIPLE>_LINKER` names the driver over a `-C linker=`.
-    if let Some(driver) = std::env::var(linker_var(triple))
-        .ok()
-        .filter(|value| !value.is_empty())
-    {
-        choice.driver = Some(driver);
+    // `CARGO_TARGET_<TRIPLE>_LINKER` names the driver when the flags don't:
+    // a `-C linker=` wins over it, as in rustc.
+    if choice.driver.is_none() {
+        choice.driver = std::env::var(linker_var(triple))
+            .ok()
+            .filter(|value| !value.is_empty());
     }
     choice.lld()
 }
@@ -689,6 +705,17 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             None
         );
         assert!(!LinkerChoice::of(&["-C", "link-arg=-s"]).chooses());
+        // rustc's long forms, and the plural link-args.
+        assert_eq!(lld(&["--codegen", "linker=ld.lld.exe"]), Some(false));
+        assert_eq!(lld(&["--codegen=link-arg=-fuse-ld=lld"]), Some(true));
+        assert_eq!(lld(&["-C", "link-args=-s -fuse-ld=bfd"]), Some(false));
+        // A configuration whose lld is only text in a `--cfg` selects none.
+        let cfg = "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\", \
+                   \"--cfg\", \"mode=\\\"-fuse-ld=lld\\\"\"]\n";
+        assert_eq!(
+            lld_flags_of(cfg, "x86_64-pc-windows-gnu"),
+            Vec::<String>::new()
+        );
         // The engine's own configuration selects it.
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let engine = lld_flags(&root.join("examples/hello-grid"), "x86_64-pc-windows-gnu");
