@@ -106,11 +106,9 @@ of #951 found the same gap in the step's other writes.
   on the default branch writes the issue.
 - Skills: `skills/shuyi-new-game/SKILL.md` says the same.
 - Guides: none, no direction, module or move added.
-- Deviation: `tools/context-budget.ron`'s cap for a new `grid` game's
-  AGENTS.md comes down from 17,800 to 8,300. 3792 (#949) trimmed the
-  template's AGENTS.md to 7,893 bytes after 3513 set the cap, and
-  `check-context` fails a cap more than 5 % above its file on a PR that
-  changes the template.
+- `tools/context-budget.ron`'s cap for a new `grid` game's AGENTS.md
+  had to come down to 8,300 for this PR's `tickets` job; 3993 (#984)
+  made that change on `main` first, so this PR no longer carries it.
 - Deviation: the book's paragraph was tightened so it grows by 23 bytes,
   not about 140. `main`'s `llms-full.txt` is already over its 400,000-byte
   budget (400,396 bytes), so CI's `site` job fails on `main` and here
