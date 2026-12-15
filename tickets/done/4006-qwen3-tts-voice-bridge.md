@@ -164,7 +164,10 @@ Deviations:
 
 Coordinated: the sessions of 4007, 3502, 3799, 3974, 3364, 3975, 3993,
 3949, 2184, 2525, 3942, 4002, 3980 and 3991 were told the files before
-the first edit; none answered with an overlap.
+the first edit.
+Coordinated: 4007 (#986 lands first; 4007 puts Op::Blender after Op::Voice, appends its own versions.json line, and makes its own room under the lowered tools/list budget)
+Coordinated: 4002 (#986 lands first; 4002 regenerates its versions.json fingerprint and keeps its verify text within the ~236 bytes the budget leaves)
+Coordinated: 3975, 3980, 3974 (doctor.rs, lib.rs: separate hunks; the second to land keeps both, and the optional-check test lists gain `voice-model`)
 
 Behaviour: shuyi-cli: `doctor` lists an optional `voice-model` check, which never fails it.
 Behaviour: shuyi-cli: the MCP server's `tools/list` lists `voice`, and its tools' output schemas leave out `format` below their top level.
