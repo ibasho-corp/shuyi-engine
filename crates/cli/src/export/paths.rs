@@ -218,12 +218,22 @@ pub fn lld_flags_in<T: AsRef<str>>(texts: &[T], triple: &str) -> Vec<String> {
     lld_selection(flags, linker.as_deref())
 }
 
-/// [`lld_flags_in`] for the project at `root`: every `.cargo/config.toml`
-/// in `root` and the folders above it. Empty when they don't select lld.
+/// The names a folder's Cargo configuration may have under `.cargo/`, in
+/// the order Cargo picks one when both are there: the legacy `config`
+/// first.
+pub const CONFIG_NAMES: [&str; 2] = ["config", "config.toml"];
+
+/// [`lld_flags_in`] for the project at `root`: the Cargo configuration of
+/// `root` and of each folder above it, the one Cargo reads in each
+/// ([`CONFIG_NAMES`]). Empty when they don't select lld.
 pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
     let mut texts: Vec<String> = root
         .ancestors()
-        .filter_map(|dir| std::fs::read_to_string(dir.join(".cargo").join("config.toml")).ok())
+        .filter_map(|dir| {
+            CONFIG_NAMES
+                .iter()
+                .find_map(|name| std::fs::read_to_string(dir.join(".cargo").join(name)).ok())
+        })
         .collect();
     texts.reverse();
     lld_flags_in(&texts, triple)
@@ -547,6 +557,11 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
                 "-Clink-arg=-s"
             ]
         );
+        // Beside a legacy `.cargo/config`, `config.toml` is not read, as in
+        // Cargo.
+        std::fs::write(game.join(".cargo/config"), "").unwrap();
+        assert_eq!(lld_flags(&game, triple), lld_flags(&dir, triple));
+        std::fs::remove_file(game.join(".cargo/config")).unwrap();
         // A linker the project names that is lld itself takes no gcc flags.
         write(
             &game,

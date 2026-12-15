@@ -249,10 +249,12 @@ Deviations:
   doesn't use yet. `crates/cli/src/template/plans.golden` re-blessed.
 - **`check-lld` runs locally only when its files change**, as the crew
   pin's gate does; CI's tickets job runs it on every PR.
-- **The doctor reads `.cargo/config.toml` in the working folder and each
-  folder above it**, through a new `Probe::working_dir` (by default
-  unknown), and the git root's. It doesn't read the legacy `.cargo/config`
-  or `$CARGO_HOME/config.toml`, which Cargo also reads.
+- **The doctor and the export read the configuration of the working
+  folder (the project's) and of each folder above it**, the doctor through a
+  new `Probe::working_dir` (by default unknown) and the git root's too:
+  each folder's as Cargo picks it, the legacy `.cargo/config` over
+  `.cargo/config.toml` (`paths::CONFIG_NAMES`). Neither reads
+  `$CARGO_HOME/config.toml`, which Cargo also reads.
 - **Nick's setup was done by this session**: `pacman -S --needed
   mingw-w64-x86_64-lld` (after removing a stale `db.lck` of 2026-12-02,
   with no pacman running).

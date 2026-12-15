@@ -451,19 +451,24 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
 /// `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
 /// configuration from the template doesn't, and is told nothing of lld.
 fn selects_lld(probe: &dyn Probe) -> bool {
-    let config = Path::new(".cargo").join("config.toml");
     let above: Vec<PathBuf> = probe
         .working_dir()
-        .map_or_default(|dir| dir.ancestors().map(|d| d.join(&config)).collect());
+        .map_or_default(|dir| dir.ancestors().map(Path::to_path_buf).collect());
     let top = probe
         .output("git", &["rev-parse", "--show-toplevel"])
-        .map(|top| Path::new(top.trim()).join(&config));
-    // The nearest first, then merged the farthest first, as the export
-    // merges them: a project's own `-fuse-ld=bfd` wins over a parent's lld.
-    let mut texts: Vec<String> = std::iter::once(config.clone())
+        .map(|top| PathBuf::from(top.trim()));
+    // Each folder's configuration as Cargo picks it (the legacy `config`
+    // over `config.toml`), the nearest first, then merged the farthest
+    // first, as the export merges them: a project's own `-fuse-ld=bfd` wins
+    // over a parent's lld.
+    let mut texts: Vec<String> = std::iter::once(PathBuf::new())
         .chain(above)
         .chain(top)
-        .filter_map(|path| probe.read(&path))
+        .filter_map(|dir| {
+            crate::export::paths::CONFIG_NAMES
+                .iter()
+                .find_map(|name| probe.read(&dir.join(".cargo").join(name)))
+        })
         .collect();
     texts.reverse();
     !crate::export::paths::lld_flags_in(&texts, crate::export::paths::WINDOWS_GNU).is_empty()
