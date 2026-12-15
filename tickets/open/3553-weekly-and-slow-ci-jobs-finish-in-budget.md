@@ -3,7 +3,7 @@ id: "3553"
 title: "CI's weekly and slow jobs finish and stay in budget: the full mutation run, eval, fast gates' times, and `crash --symbols` off by default"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

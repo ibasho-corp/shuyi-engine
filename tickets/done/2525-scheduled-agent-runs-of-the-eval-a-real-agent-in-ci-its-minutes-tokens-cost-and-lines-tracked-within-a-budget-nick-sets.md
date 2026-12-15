@@ -4,7 +4,7 @@ title: "Agent runs of the eval: a real coding agent makes each task in CI, by ha
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: done
 blocked_by: ["2524", "1133", "2513"]

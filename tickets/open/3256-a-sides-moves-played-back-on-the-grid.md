@@ -3,7 +3,7 @@ id: "3256"
 title: "The grid kit plays back a computer side's move: the camera pans, the piece is marked, it walks its path with a step cue, and a held key hurries it"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

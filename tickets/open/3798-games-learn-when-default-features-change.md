@@ -4,7 +4,7 @@ title: "A game that names the engine's default features by hand learns when they
 type: feature
 milestone: After MVP
 tier: 0
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

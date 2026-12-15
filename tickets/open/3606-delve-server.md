@@ -3,7 +3,7 @@ id: "3606"
 title: "delve-server: delve's world on shuyi-server with sign-in, chat and its files, the operator's command, and Linux builds for x86_64 and Arm from CI"
 type: feature
 milestone: "Engine: examples"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["3604", "2636", "2637"]

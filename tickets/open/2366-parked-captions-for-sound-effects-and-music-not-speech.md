@@ -4,7 +4,7 @@ title: "Captions for sound effects and music, not speech: a caption key on each 
 type: feature
 milestone: "Engine: accessibility"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: []

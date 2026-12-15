@@ -3,7 +3,7 @@ id: "2181"
 title: "An ECS world works with lockstep, the dead-end solver and history, and its hash streams"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

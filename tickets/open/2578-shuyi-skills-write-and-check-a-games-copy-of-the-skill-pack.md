@@ -3,7 +3,7 @@ id: "2578"
 title: "shuyi skills: write a game's copy of the skill pack, and --check that it is this shuyi's"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

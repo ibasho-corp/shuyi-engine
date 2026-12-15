@@ -3,7 +3,7 @@ id: "2859"
 title: "Decide the launch: the channels, the agent-written disclosure, the placeholder crates, the listings, a jam, and what counts as traction"
 type: decision
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

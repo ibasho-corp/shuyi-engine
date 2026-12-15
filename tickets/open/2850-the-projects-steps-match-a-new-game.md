@@ -3,7 +3,7 @@ id: "2850"
 title: "The book's project starts from the game shuyi new makes today, and a check keeps step 1 equal to it"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

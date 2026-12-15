@@ -4,7 +4,7 @@ title: "Layers and blend spaces over bone clips: a bone mask per layer, additive
 type: feature
 milestone: "Engine: animation"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2105", "2134"]

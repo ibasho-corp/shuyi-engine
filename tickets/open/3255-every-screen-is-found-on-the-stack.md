@@ -3,7 +3,7 @@ id: "3255"
 title: "Every screen can be found on the stack: as_any and as_any_mut come from a blanket supertrait, not a copy in each screen"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "A JSON Pointer that Git Bash rewrote into a Windows path is read back, o
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

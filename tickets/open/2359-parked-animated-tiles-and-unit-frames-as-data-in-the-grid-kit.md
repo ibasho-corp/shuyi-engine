@@ -4,7 +4,7 @@ title: "Animated tiles and unit frames as data in the grid kit: terrain pictures
 type: feature
 milestone: MVP
 tier: 0
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2231", "2173"]

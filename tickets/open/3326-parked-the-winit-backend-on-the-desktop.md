@@ -3,7 +3,7 @@ id: "3326"
 title: "Parked: The winit backend on the desktop, behind shuyi-app's winit feature: the window, the loop and its pacing, the frame painted through shuyi-gpu, the window record and the capture mode"
 type: feature
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: ["3325"]

@@ -4,7 +4,7 @@ title: "A light cycle: named lights blended over the game's own clock, for day a
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3228"]

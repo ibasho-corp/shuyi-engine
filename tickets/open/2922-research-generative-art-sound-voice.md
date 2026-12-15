@@ -4,7 +4,7 @@ title: "Parked: Research: model-made sprites, tiles, music and voices for an age
 type: research
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: blocked
 blocked_by: []
