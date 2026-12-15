@@ -122,6 +122,7 @@ None.
   before (the `Backends` tests of both players are unchanged and pass); CI's
   sound jobs on this PR are the check.
 
+Coordinated: 3376 (PR #992 changes capture.py's Metered, one_perf and write_old_new and lands first; this PR touches none of them and merges main after it)
 Follow-ups: none
 Book: none, no public API changes: a CI tool's options only.
 Skills: none, no schema, template, format or problem code changes.
