@@ -108,7 +108,7 @@ pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
 }
 
 /// A layer's place in draw order: `Under` before `Over`.
-const fn layer_rank(layer: Layer) -> u8 {
+pub(super) const fn layer_rank(layer: Layer) -> u8 {
     match layer {
         Layer::Under => 0,
         Layer::Over => 1,

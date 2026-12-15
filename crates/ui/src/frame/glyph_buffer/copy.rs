@@ -5,7 +5,7 @@
 
 use crate::prelude::*;
 
-use super::sort::rank;
+use super::sort::{layer_rank, rank};
 use super::{Cell, GlyphBuffer, Item, Layer, PxRect, Rect, Sprite, cells_to_px, subtract};
 
 impl GlyphBuffer {
@@ -80,10 +80,11 @@ impl GlyphBuffer {
             [one] => self.cut_items(one),
             _ => self.cut_cells(&mask, &rects),
         }
-        let area = |r: &PxRect| i64::from(r.w) * i64::from(r.h);
+        // A clip the copy brings whole is one part: its rows' runs over
+        // taken cells all span it, so they merge into one.
         let runs = self.copy_runs(other, (0, 0), |clip| {
-            let brought: i64 = mask.parts(clip, true).iter().map(area).sum();
-            (brought > 0).then_some(brought != area(&clip))
+            let parts = mask.parts(clip, true);
+            (!parts.is_empty()).then(|| parts != [clip])
         });
         let mut pieces = Vec::new();
         for item in &other.items {
@@ -187,7 +188,7 @@ impl GlyphBuffer {
             return;
         }
         // Each layer's pieces, by index in `pieces`, in order.
-        let layer_of = |layer: Layer| usize::from(layer == Layer::Over);
+        let layer_of = |layer: Layer| usize::from(layer_rank(layer));
         let mut queues: [Vec<usize>; 2] = [Vec::new(), Vec::new()];
         for (i, piece) in pieces.iter().enumerate() {
             queues[layer_of(piece.layer())].push(i);

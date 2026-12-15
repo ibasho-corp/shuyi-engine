@@ -151,7 +151,12 @@ fn a_wide_character_comes_whole_or_as_a_space() {
     assert_eq!(row(&to, 0), "b  b");
     to.copy_from(&from, Rect::new(2, 0, 2, 1));
     assert_eq!(to.get(2, 0).map(|c| c.glyph), Some('い'));
-    assert!(to.get(3, 0).is_some_and(Cell::is_continuation));
+    assert!(to.get(3, 0).is_some_and(Cell::is_continuation)); // A narrow cell after a wide character's second half comes as it is.
+    let mut narrow = frame(5, 1, ' ').with_widths(CellWidths::wide(['あ']));
+    narrow.print(0, 0, "あx", INK, PAPER);
+    let mut copied = frame(5, 1, 'b');
+    copied.copy_from(&narrow, Rect::new(0, 0, 3, 1));
+    assert_eq!(copied.get(2, 0).map(|c| c.glyph), Some('x'));
 }
 
 /// What covers each pixel of `buf`, in draw order: each item's kind and

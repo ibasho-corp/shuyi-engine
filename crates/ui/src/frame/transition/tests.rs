@@ -223,6 +223,26 @@ fn a_dissolve_shows_the_new_frames_cells_in_the_bayer_order() {
 }
 
 #[test]
+fn the_cells_kept_from_the_old_frame_are_whole_rectangles_inside_it() {
+    let r = Rect::new;
+    let wipe = |edge, permille| old_cells(TransitionLook::wipe(400, edge), 4, 4, permille);
+    assert_eq!(wipe(Edge::Left, 250), [r(1, 0, 3, 4)]);
+    assert_eq!(wipe(Edge::Right, 250), [r(0, 0, 3, 4)]);
+    assert_eq!(wipe(Edge::Top, 500), [r(0, 2, 4, 2)]);
+    assert_eq!(wipe(Edge::Bottom, 750), [r(0, 0, 4, 1)]);
+    assert_eq!(wipe(Edge::Left, 1000), []);
+    let dissolve = |permille| old_cells(TransitionLook::dissolve(400), 4, 4, permille);
+    // At 0, one rectangle, the whole frame; at 1000, none.
+    assert_eq!(dissolve(0), [r(0, 0, 4, 4)]);
+    assert_eq!(dissolve(1000), []);
+    // At 750 (ranks 12 to 15 kept), runs of one cell, ending at the edge.
+    assert_eq!(
+        dissolve(750),
+        [r(0, 1, 1, 1), r(2, 1, 1, 1), r(0, 3, 1, 1), r(2, 3, 1, 1)]
+    );
+}
+
+#[test]
 fn a_dissolve_takes_the_items_with_their_cells_and_cuts_its_list_once() {
     // An item over all of each frame.
     let whole = |glyph, color| {
