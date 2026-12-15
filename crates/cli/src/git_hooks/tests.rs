@@ -83,6 +83,9 @@ struct Case {
     worktree: bool,
     /// Git's own hooks folder can't be read.
     unreadable: bool,
+    /// The project has a `pre-push` of its own in `scripts/git-hooks`, as
+    /// the engine does and a template's game doesn't.
+    pre_push: bool,
 }
 
 impl Case {
@@ -93,6 +96,7 @@ impl Case {
             files: &[],
             worktree: false,
             unreadable: false,
+            pre_push: true,
         }
     }
 
@@ -108,8 +112,9 @@ impl Case {
     }
 }
 
-/// The cases: the ticket's five, a path with extra slashes, a root path, a hidden file, and (on Unix,
-/// not as root) a folder that can't be read.
+/// The cases: the ticket's five, a game with no `pre-push` of its own, a
+/// path with extra slashes, a root path, a hidden file, and (on Unix, not
+/// as root) a folder that can't be read.
 fn cases() -> Vec<Case> {
     let own = &["pre-commit"];
     let mut cases = vec![
@@ -121,6 +126,12 @@ fn cases() -> Vec<Case> {
         Case {
             files: own,
             ..Case::new("own", None)
+        },
+        // A template's game: no `pre-push` of its own to lose.
+        Case {
+            files: own,
+            pre_push: false,
+            ..Case::new("own-no-pre-push", None)
         },
         Case {
             files: own,
@@ -218,6 +229,17 @@ fn every_writer_of_the_hooks_path_keeps_the_rule() {
             ),
             None => assert!(!stdout.contains("git's hooks:"), "{}: {stdout}", case.name),
         }
+        // Keeping them loses a project's own pre-push guard: said so.
+        let warned = stdout.contains(
+            "setup-linux: warning: so does scripts/git-hooks/pre-push: a push from this clone is \
+             no longer refused for a forced update or for deleting main",
+        );
+        assert_eq!(
+            warned,
+            before.kept().is_some() && case.pre_push,
+            "{}: {stdout}",
+            case.name
+        );
         // A second run changes nothing.
         let again = scratch.run(&bash, &checkout);
         assert!(again.status.success(), "{}", case.name);
@@ -340,6 +362,13 @@ impl Scratch {
         fs::create_dir_all(main.join("scripts/git-hooks")).unwrap();
         fs::write(main.join("scripts/setup-linux.sh"), script).unwrap();
         fs::write(main.join("scripts/git-hooks/README"), "the game's hooks\n").unwrap();
+        if case.pre_push {
+            fs::write(
+                main.join("scripts/git-hooks/pre-push"),
+                "#!/bin/sh\nexit 0\n",
+            )
+            .unwrap();
+        }
         must(&main, &["add", "."]);
         must(&main, &["commit", "-q", "-m", "a"]);
         // Git's own folder, asked before the path is set: once it is,

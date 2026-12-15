@@ -102,6 +102,11 @@ None.
   hooks folder (`.gitkeep`) counts as the developer's; a folder that is
   there but can't be read keeps the clone (`Found::Unreadable`); and a
   `core.hooksPath` of `/` is the developer's, never read as unset.
+- When it keeps the developer's hooks in a project with a `pre-push` of
+  its own (the engine's refuses a forced update and the deletion of
+  `main`), the script also warns that pushes from that clone lose it
+  (Nick's call in review). A template's game has no `pre-push`, so it
+  sees no warning.
 - `tools/context-budget.ron`: CI's `check-context` measures a new `grid`
   game when a PR touches `templates/` or `skills/`, and found its cap
   (17,800) more than 5 % above its size (7,893): lowered to 8,300, as it
@@ -141,7 +146,7 @@ after: |
   }
 ```
 
-Behaviour: shuyi-cli: `shuyi doctor`'s `git-hooks` help no longer gives the `git config core.hooksPath` line where the clone has hooks of the developer's, and says they are kept; `shuyi repos` leaves `core.hooksPath` unset where git's own hooks folder holds a hook that isn't a `.sample`; a game's `scripts/setup-linux.sh` leaves another `core.hooksPath`, or such hooks, as they are, and says so.
+Behaviour: shuyi-cli: `shuyi doctor`'s `git-hooks` help no longer gives the `git config core.hooksPath` line where the clone has hooks of the developer's, and says they are kept; `shuyi repos` leaves `core.hooksPath` unset where git's own hooks folder holds a hook that isn't a `.sample`; a game's `scripts/setup-linux.sh` leaves another `core.hooksPath`, or such hooks, as they are, and says so (and, where `scripts/git-hooks/pre-push` exists, warns that pushes lose its guard).
 Book: the quick start's *Repositories* passage says what is kept.
 Skills: `shuyi-worktrees`'s *Git's hooks* says `setup-linux.sh` and `doctor` follow the rule.
 Follow-ups: none
