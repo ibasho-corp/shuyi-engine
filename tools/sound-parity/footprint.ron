@@ -413,6 +413,12 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             find: "web-render, sound-parity, sound-give-up, templates,",
             with: "web-render, templates,",
         ),
+        // Ticket 3990: CodeQL leaves the held quad-alsa-sys crate out.
+        Replace(
+            file: ".github/workflows/codeql.yml",
+            find: "              - tools/sound-parity/quad-alsa-sys-held\n",
+            with: "",
+        ),
         // The two jobs' rows of the CI jobs' ledger (ticket 3593): the rows
         // after them start with `templates`.
         Cut(
