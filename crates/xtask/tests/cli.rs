@@ -696,24 +696,15 @@ fn agent_eval() -> serde_norway::Value {
 }
 
 #[test]
-fn the_agent_eval_runs_only_on_its_schedule_or_by_hand() {
-    #[derive(serde::Deserialize)]
-    struct Budget {
-        schedule: String,
-    }
+fn the_agent_eval_runs_only_by_hand() {
+    // Nick's decision of 2026-12-14 (`D-2026-12-14.8`): by hand and before
+    // each release, never on a schedule, as the runs use his subscription.
     let workflow = agent_eval();
     let on = workflow["on"].as_mapping().unwrap();
     let triggers: Vec<&str> = on.keys().filter_map(|k| k.as_str()).collect();
-    assert_eq!(triggers, ["schedule", "workflow_dispatch"]);
+    assert_eq!(triggers, ["workflow_dispatch"]);
     let permissions = workflow["permissions"].as_mapping().unwrap();
     assert!(permissions.is_empty(), "permissions: {{}} at the top");
-
-    let budget: Budget =
-        ron::from_str(&std::fs::read_to_string(repo().join("evals/budget.ron")).unwrap()).unwrap();
-    assert_eq!(
-        on["schedule"][0]["cron"].as_str(),
-        Some(budget.schedule.as_str())
-    );
 }
 
 #[test]

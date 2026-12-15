@@ -66,7 +66,7 @@ says whether even the few words of what each service is for are too much
   Each now says "a line in `docs/continuity.md` (2869) naming the
   service", with no holder, settings page or recovery.
 - **From 2525 (done):** the file didn't exist when 2525 landed, so this
-  ticket adds its line: the scheduled agent eval runs Claude Code on
+  ticket adds its line: the agent eval runs Claude Code on
   Nick's Claude subscription, its token the secret
   `CLAUDE_CODE_OAUTH_TOKEN` of the `agent-eval` environment (only `main`
   may use it), made with `claude setup-token` and renewed the same way

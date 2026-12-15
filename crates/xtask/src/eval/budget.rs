@@ -1,8 +1,8 @@
-//! `evals/budget.ron`: what the scheduled agent runs may spend and how
-//! often they run (ticket 2525), Nick's answers as data. The runs use his
-//! Claude subscription (`D-2026-11-28.41`), so its dollars are the agent's
-//! own estimate of a run's cost, a cap on how much of the plan the eval
-//! takes, never a bill.
+//! `evals/budget.ron`: what the agent runs may spend (ticket 2525), Nick's
+//! answers as data. They run by hand and before each release, never on a
+//! schedule (`D-2026-12-14.8`), on his Claude subscription
+//! (`D-2026-11-28.41`), so its dollars are the agent's own estimate of a
+//! run's cost, a cap on how much of the plan the eval takes, never a bill.
 
 use std::path::Path;
 
@@ -19,11 +19,9 @@ pub struct Budget {
     pub monthly_usd: f64,
     /// The agent's own cap for one run, reserved for each planned run.
     pub per_run_usd: f64,
-    /// How many times each task runs (k): its pass rate is over them.
+    /// How many times each task runs (k) when a run by hand names no
+    /// count: its pass rate is over them.
     pub runs_per_task: u32,
-    /// The workflow's cron line, kept equal to `agent-eval.yml`'s by a
-    /// test.
-    pub schedule: String,
     /// The agents that run, each its own adapter.
     pub agents: Vec<Agent>,
     /// Whether the numbers go on the website.
@@ -84,12 +82,6 @@ impl Budget {
         }
         if self.runs_per_task == 0 {
             return Err("runs_per_task must be at least 1".to_owned());
-        }
-        if self.schedule.split_whitespace().count() != 5 {
-            return Err(format!(
-                "schedule is not a cron line of five fields: {}",
-                self.schedule
-            ));
         }
         if self.agents.is_empty() {
             return Err("no agents".to_owned());

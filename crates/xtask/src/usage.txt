@@ -422,7 +422,7 @@ cargo xtask eval-problems <report>
 == eval-plan | ci
 cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]
     The "Agent eval" workflow runs this.
-    Plan one run of the scheduled agent eval: the ready tasks of
+    Plan one run of the agent eval: the ready tasks of
     evals/tasks/ (or the one named), k runs each (evals/budget.ron's
     runs_per_task unless --runs), reserving per_run_usd for each run while
     this UTC month's recorded cost in <results.json> plus what is reserved

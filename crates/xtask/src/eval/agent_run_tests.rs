@@ -1,4 +1,4 @@
-//! Tests of the scheduled agent runs (ticket 2525): the budget, the plan,
+//! Tests of the agent runs (ticket 2525): the budget, the plan,
 //! Claude Code's stream, the cargo log, the MCP entry, the key search, the
 //! records and the summary; and on Linux, whole runs with fakes for the
 //! project maker, the agent and the grader. No test builds a game or
@@ -35,7 +35,6 @@ const BUDGET: &str = r#"(
     monthly_usd: 100.0,
     per_run_usd: 25.0,
     runs_per_task: 3,
-    schedule: "0 4 * * 1",
     agents: [(id: "claude-code", package: "@anthropic-ai/claude-code", version: "2.1.347", model: "m")],
     publish: Numbers,
 )"#;
@@ -81,8 +80,8 @@ fn a_budget_refuses_unknown_fields_and_wrong_values() {
     assert!(Budget::parse(&loose).unwrap_err().contains("not exact"));
     let short = BUDGET.replace("monthly_usd: 100.0", "monthly_usd: 10.0");
     assert!(Budget::parse(&short).is_err());
-    let cron = BUDGET.replace("0 4 * * 1", "weekly");
-    assert!(Budget::parse(&cron).is_err());
+    let zero = BUDGET.replace("runs_per_task: 3", "runs_per_task: 0");
+    assert!(Budget::parse(&zero).is_err());
 }
 
 #[test]

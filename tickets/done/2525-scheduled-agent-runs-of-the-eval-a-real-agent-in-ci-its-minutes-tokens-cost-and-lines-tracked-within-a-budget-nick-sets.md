@@ -1,6 +1,6 @@
 ---
 id: "2525"
-title: "Scheduled agent runs of the eval: a real coding agent makes each task in CI on a schedule, its minutes, tokens, cost, lines and checks tracked, within a budget Nick sets"
+title: "Agent runs of the eval: a real coding agent makes each task in CI, by hand and before each release, its minutes, tokens, cost, lines and checks tracked, within a budget Nick sets"
 type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,7 +11,7 @@ nick_input: none
 completed: 2026-12-14
 ---
 
-# 2525 — Scheduled agent runs of the eval
+# 2525 — Agent runs of the eval
 
 ## Context
 
@@ -27,7 +27,7 @@ that the checks can pass. It doesn't show that an agent passes them, in
 how long, at what cost or in how many lines, which is what the end goal
 says ([`docs/decisions.md`](../../docs/decisions.md), 2026-10-19: under
 an hour, in few lines; "Every new API is judged against it"). This
-ticket runs a real coding agent on each task, in CI, on a schedule, and
+ticket runs a real coding agent on each task, in CI, and
 keeps the numbers, so a slide shows up within weeks instead of at
 launch.
 
@@ -127,23 +127,25 @@ The budget stores the actual model id for the chosen provider; ticket routing
 continues to use the capability in tickets/README.md.
 
 **Settled 2026-12-14** ([`docs/decisions.md`](../../docs/decisions.md),
-*the scheduled agent eval runs Claude Code on Nick's subscription, and its
-numbers go on the site*): the money question was answered on 2026-11-28,
+*the agent eval runs Claude Code on Nick's subscription, by hand and before
+each release, and its numbers go on the site*): the money question was answered on 2026-11-28,
 "No token budget questions: the evals run on Nick's subscription"
 (`D-2026-11-28.41`), so the runs use his Claude plan's token, not an API
-key, and the session set the cadence and the caps in `evals/budget.ron`
-(weekly, k = 3, $25 a run and $1,000 a month by Claude Code's own
-estimate). Nick picked the numbers on the site (2884) and Claude Code now,
-Codex later off the critical path (3986). The workspace and its spend
+key; the session set the caps in `evals/budget.ron` ($25 a run and $400
+a month by Claude Code's own estimate). Nick picked the numbers on the
+site (2884), Claude Code first with Codex off the critical path (3986),
+and no schedule: the runs are started by hand, and before the MVP and
+each minor or major release, each task three times (Q9). The workspace and its spend
 limit of setup step 1 are an API account's, so they fall away; setup step
 2 stays, with the secret `CLAUDE_CODE_OAUTH_TOKEN`.
 
 ## Open questions
 
-- Q1 [product] May the results go on the website? | default: the numbers only | settled by nick: 2026-12-14: the scheduled agent eval runs Claude Code on Nick's subscription, and its numbers go on the site
-- Q2 [product] Which agents? | default: Claude Code only | settled by nick: 2026-12-14: the scheduled agent eval runs Claude Code on Nick's subscription, and its numbers go on the site
+- Q1 [product] May the results go on the website? | default: the numbers only | settled by nick: 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
+- Q2 [product] Which agents? | default: Claude Code only | settled by nick: 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
 - Q3 [product] How much may it spend a month? | default: an estimate and three choices | settled by doc: D-2026-11-28.41
-- Q4 [technical] (needs Q3) The cadence and the caps on a subscription | default: weekly, k = 3, $25 a run and $1,000 a month by the agent's own estimate | settled by agent: evals/budget.ron
+- Q4 [technical] (needs Q3) The caps on a subscription | default: $25 a run and $400 a month by the agent's own estimate | settled by agent: evals/budget.ron
+- Q9 [product] How often it runs on the subscription | default: by hand only until a run shows its use | settled by nick: 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
 - Q5 [technical] (needs Q3) The agent's credential on a subscription | default: `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token`, in an environment cleared of `ANTHROPIC_API_KEY`, which would win | settled by agent: crates/xtask/src/eval/agent.rs
 - Q6 [technical] Where the agent's user writes cargo's caches, as it can't write root's `CARGO_HOME` | default: a `CARGO_HOME` of its own in its home, the toolchain read from the shared `RUSTUP_HOME` | settled by agent: crates/xtask/src/eval/run/process.rs
 - Q7 [fact] `shuyi new`'s arguments | default: `new <dir> --template <t>` | settled by doc: crates/cli/src/contract/new.rs:701
@@ -156,7 +158,7 @@ limit of setup step 1 are an API account's, so they fall away; setup step
   `crates/xtask/src/eval/budget.rs` with `serde` and `ron`, as 2524's
   `task.rs` reads tasks (`deny_unknown_fields`): `monthly_usd`,
   `per_run_usd` (the agent's own cap for one run), `runs_per_task` (k),
-  `schedule` (the workflow's cron line, kept equal by a test), `agents`
+  no `schedule` (Q9), `agents`
   (each: an id, the CLI's package and exact version, the model id), and
   `publish`.
 - **`cargo xtask eval-plan --results <results.json> [--task <id>]
@@ -351,8 +353,8 @@ limit of setup step 1 are an API account's, so they fall away; setup step
   the pass rate (`indicative` when there was one run), and the medians
   of minutes, cargo minutes, tokens, cost and lines added.
 - **`.github/workflows/agent-eval.yml`**, named "Agent eval":
-  - `on: schedule` (the cron line in `budget.ron`) and
-    `workflow_dispatch` (inputs: task, runs). Never `push`,
+  - `on: workflow_dispatch` alone (inputs: task, runs; no schedule,
+    Q9). Never `push`,
     `pull_request`, `pull_request_target`, or any event a fork can
     start;
   - `permissions: {}` at the top, and `concurrency: { group: agent-eval,
@@ -513,12 +515,11 @@ so in the PR.
       to 3987, which checks in the container that `eval-agent`'s writes
       into `upload/` and `staging/` are refused; the rest is done and
       tested, see the notes)
-- [x] A test reads the workflow as YAML: its only triggers are
-      `schedule` and `workflow_dispatch`; `permissions: {}` is at the
+- [x] A test reads the workflow as YAML: its only trigger is
+      `workflow_dispatch` (no schedule, Q9); `permissions: {}` is at the
       top; only the `run` job names the `agent-eval` environment, and
       only its `eval-run` step names `secrets.CLAUDE_CODE_OAUTH_TOKEN`; only
-      `record` has `contents: write`; the cron equals `budget.ron`'s
-      `schedule`.
+      `record` has `contents: write`.
 - [ ] ~~One run by hand on tic-tac-toe finished with `mcp_connected` true,
       a `cost_usd` and its tokens, and its result is on the
       `eval-results` branch and in the PR description.~~ (not done: moved
@@ -568,9 +569,9 @@ off the critical path (3986) (`docs/decisions.md`, 2026-12-14,
 
 What was built:
 
-- `evals/budget.ron` and `crates/xtask/src/eval/budget.rs`: weekly
-  (Mondays 04:00 UTC), k = 3, $25 a run and $1,000 a month by Claude
-  Code's own estimate, Claude Code 2.1.347 with `claude-opus-5-5`,
+- `evals/budget.ron` and `crates/xtask/src/eval/budget.rs`: $25 a run
+  and $400 a month by Claude Code's own estimate, k = 1 for a run by
+  hand that names none, Claude Code 2.1.347 with `claude-opus-5-5`,
   `publish: Numbers`. `eval/date.rs` reads the UTC days and ISO weeks.
 - `cargo xtask eval-plan` (`plan.rs`), `eval-run` (`run.rs`, its process
   part `run/process.rs`, Linux only), `eval-record` (`record.rs`), and
@@ -578,12 +579,19 @@ What was built:
 - `.github/workflows/agent-eval.yml`: `plan`, `run` (in `ubuntu:24.04`,
   the `agent-eval` environment, one job at a time), `record` (pushes
   `results.json` and `summary.json` to the orphan branch `eval-results`).
-- `AGENTS.md`'s line, `evals/README.md`'s *The scheduled runs*.
-- 28 tests in `eval/scheduled_tests.rs` (9 of them whole runs with `sh`
+- `AGENTS.md`'s line, `evals/README.md`'s *The agent runs*, and
+  `docs/releasing.md`'s *Before a release*, step 4 (with a line in
+  2005's sign-off): the eval runs at the release commit, each task three
+  times, before the MVP and each minor or major release.
+- 28 tests in `eval/agent_run_tests.rs` (9 of them whole runs with `sh`
   fakes, Linux only, run in WSL and CI) and 3 in `tests/cli.rs`.
 
 Deviations:
 
+- **No schedule** (Q9, Nick, 2026-12-14: "manual and as a release
+  gate"): the ticket planned a weekly cron kept equal to the budget's
+  `schedule`. The workflow runs by hand only, the budget has no
+  `schedule`, and `docs/releasing.md` runs it before each release.
 - **The credential is a subscription's token, not an API key:**
   `CLAUDE_CODE_OAUTH_TOKEN` from `claude setup-token` (Q3, Q5). The
   agent's environment is cleared of all but what it needs, as an
@@ -620,16 +628,17 @@ Deviations:
 - **No size estimate before the code** (the ticket was on
   `tools/unestimated-tickets.txt`, now off it).
 
-Size: 3,313 counted lines, the planner, the runner, the recorder, the adapter and the workflow are one pipeline that does nothing until all of it lands, and all of it was finished and tested before the size was measured
+Size: 3,341 counted lines, the planner, the runner, the recorder, the adapter and the workflow are one pipeline that does nothing until all of it lands, and all of it was finished and tested before the size was measured
 
 Notes for Nick:
 
 - Before the first run, the setup of 3987: `claude setup-token` in
   PowerShell, then the `agent-eval` environment (only `main`) with the
   secret `CLAUDE_CODE_OAUTH_TOKEN`. The token lasts a year.
-- The runs draw on your Claude plan: up to 9 agent-hours a week at k = 3
-  on today's three ready tasks. `evals/budget.ron` sets it; lower
-  `runs_per_task` or the caps there to take less.
+- The runs draw on your Claude plan, and only when started: by hand (k = 1,
+  up to 3 agent-hours on today's three ready tasks) or before a release
+  (k = 3, up to 9). Turn off your account's extra usage to be sure
+  nothing is ever billed.
 
 Book: none, xtask's commands are the repository's tools, not the engine's API.
 Skills: none, no schema, template, format or problem code changed.

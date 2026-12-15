@@ -13,8 +13,8 @@ tasks, the words an agent gets and the checks its game must pass, and
 reference solutions, graded the same way. A change to the engine that
 breaks a reference shows. Each reference's lines over its template are
 the first numbers of how few lines a game takes. A real agent runs the
-tasks every week in CI, with its minutes, tokens, cost and lines kept
-(*The scheduled runs*, ticket 2525).
+tasks in CI, by hand and before each release, with its minutes, tokens,
+cost and lines kept (*The agent runs*, ticket 2525).
 
 ## A task
 
@@ -51,7 +51,7 @@ reference, or a `waits_for` naming the ticket that gives it one.
 ## The run line
 
 An agent that runs alone (the release smoke test, the
-`release-smoke-test` skill, and the scheduled runs of 2525) gets the
+`release-smoke-test` skill, and the agent runs of 2525) gets the
 task's `prompt` verbatim, then one line of harness text, the same in every
 run (`crates/xtask/src/eval/run_line.rs`, ticket 3951):
 
@@ -64,7 +64,7 @@ one will answer its questions (decide, and note what it assumed in
 `NOTES.md`), and
 that what in the environment blocks it (an install, the network, a tool,
 a credential, the docs) goes in `PROBLEMS.md` in its folder, the first
-line the kinds that apply, comma-separated. The scheduled runs add its
+line the kinds that apply, comma-separated. The agent runs add its
 spend cap.
 
 Why: an unattended run holds the agent to a time box and a budget and
@@ -80,7 +80,7 @@ out of the game's folder before grading, and `eval-grade` leaves both out
 of the lines anyway. `cargo xtask eval-problems <file>` prints its kinds (`install`,
 `network`, `tool`, `credential`, `docs`, `other`; a word the list lacks
 counts as `other`). The smoke test's log summarizes it under *Reported by
-the agent*; the scheduled runs keep only the kinds, never the text.
+the agent*; the agent runs keep only the kinds, never the text.
 
 ## Grading
 
@@ -148,19 +148,25 @@ so it builds there. A game made with `--engine-path` depends on this
 checkout's crates by path, so its `cargo fmt --all --check` checks
 theirs too.
 
-## The scheduled runs
+## The agent runs
 
 The "Agent eval" workflow (`.github/workflows/agent-eval.yml`, ticket
 2525) has a real coding agent make each ready task (no `waits_for`), k
-times, every Monday, and keeps the numbers. The agent is Claude Code on
+times, and keeps the numbers. It has no schedule: it runs when started by
+hand, and at the release commit before the MVP and each minor or major
+release, each task three times (`docs/releasing.md`, *Before a release*,
+step 4; `docs/decisions.md`, `D-2026-12-14.8`). The agent is Claude Code on
 Nick's subscription (`docs/decisions.md`, 2026-12-14): its token,
 from `claude setup-token`, is the `agent-eval` environment's secret
-`CLAUDE_CODE_OAUTH_TOKEN`, which only `main` may use. Never run
-`cargo xtask eval-run` on your machine: it refuses outside CI.
+`CLAUDE_CODE_OAUTH_TOKEN`, which only `main` may use. It runs on the
+subscription, not API billing, and counts against the same usage limits
+as Nick's own sessions; turn off the account's extra usage to be sure
+nothing is ever billed. Never run `cargo xtask eval-run` on your
+machine: it refuses outside CI.
 
 **The budget** is `budget.ron`: the month's cap (`monthly_usd`), one run's
-cap (`per_run_usd`, the agent's `--max-budget-usd`), k
-(`runs_per_task`), the cron line, the agents with their CLI's exact
+cap (`per_run_usd`, the agent's `--max-budget-usd`), k for a run by hand
+that names none (`runs_per_task`, 1), the agents with their CLI's exact
 version and model, and whether the numbers are published. The dollars are
 Claude Code's own estimate of a run's cost: on a subscription they cap
 how much of the plan the eval takes. `cargo xtask eval-plan` reserves
@@ -201,7 +207,9 @@ data branch `eval-results` (made on the first run, never merged), with a
 
 **Start one by hand:** Actions, "Agent eval", Run workflow, on `main`,
 with a task's id and a number of runs, or neither for every ready task
-at the budget's k.
+once each (`gh workflow run agent-eval.yml --ref main -f
+task=tic-tac-toe -f runs=1`). Each run takes up to the task's hour of
+the agent's work on the subscription.
 
 **Reading `results.json`:** one entry a run. `grade` is `eval-grade`'s
 result (`passed` of `total` checks, `lines_added`); `wall_seconds` runs
@@ -216,5 +224,6 @@ a jump in the numbers can be traced to the model rather than the engine.
 pass rate over the graded runs and the medians.
 
 **A single run is indicative.** Agents are noisy: the same prompt passes
-one week and fails the next. So each task runs k times, the pass rate is
-what counts, and a week with one graded run is marked `indicative`.
+one week and fails the next. So a release's run makes each task three
+times, the pass rate is what counts, and a week with one graded run is
+marked `indicative`.

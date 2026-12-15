@@ -1,5 +1,5 @@
 //! `cargo xtask eval-record <results.json> --planned <matrix>
-//! <eval-run.json>...`: the scheduled runs' records appended to the data
+//! <eval-run.json>...`: the agent runs' records appended to the data
 //! branch's array (ticket 2525), a `lost` entry for each planned run that
 //! has none (a job that hit its timeout, or a run stopped before its
 //! upload), and `summary.json` beside it: per task, agent and ISO week,

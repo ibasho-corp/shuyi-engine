@@ -1,20 +1,18 @@
 name: Agent eval
 
 # A real coding agent makes each ready task of the eval (evals/tasks/), k
-# times, on a schedule, within the budget in evals/budget.ron, and its
+# times, within the budget in evals/budget.ron, and its
 # minutes, tokens, cost, lines and checks are kept on the data branch
 # `eval-results` (ticket 2525, evals/README.md). The agent is Claude Code on
 # Nick's subscription (docs/decisions.md, 2026-12-14): its token is the
 # `agent-eval` environment's secret, which only `main` may use, and only the
 # step that runs the agent gets it.
 #
-# Never a push, a pull request or anything a fork can start: each run uses
-# the subscription. Start one by hand from Actions, "Agent eval", Run
-# workflow, on main.
+# By hand only, and before each release (docs/releasing.md): never on a
+# schedule, a push, a pull request or anything a fork can start, as each
+# run uses Nick's subscription (docs/decisions.md, D-2026-12-14.8). Start
+# one from Actions, "Agent eval", Run workflow, on main.
 on:
-  schedule:
-    # Kept equal to evals/budget.ron's `schedule` by a test of xtask.
-    - cron: "0 4 * * 1"
   workflow_dispatch:
     inputs:
       task:

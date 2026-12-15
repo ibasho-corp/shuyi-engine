@@ -1,21 +1,21 @@
-// What the scheduled agent runs may spend, and how often they run (ticket
-// 2525): Nick's answers as data (docs/decisions.md, 2026-12-14, and
-// D-2026-11-28.41). The runs use Nick's Claude subscription, not an API
-// key, so the dollars are Claude Code's own estimate of a run's cost
+// What the agent runs may spend (ticket 2525): Nick's answers as data
+// (docs/decisions.md, 2026-12-14, and D-2026-11-28.41). They run by hand
+// and before each release (the MVP, a minor or a major), never on a
+// schedule (D-2026-12-14.8). They use Nick's Claude subscription, not an
+// API key, so the dollars are Claude Code's own estimate of a run's cost
 // (`total_cost_usd`, and its `--max-budget-usd` cap): they cap how much of
 // the plan the eval takes, and are never billed. `crates/xtask/src/eval/
 // budget.rs` reads it; `cargo xtask eval-plan` holds the runs to it.
 (
     // A UTC calendar month's runs, by their recorded cost; a run with
     // none (lost, withheld, stopped before its result) counts per_run_usd.
-    // Fits the schedule below: 3 tasks x 3 runs x 4.4 weeks x 25.
-    monthly_usd: 1000.0,
+    // A release's run (3 tasks x 3 runs x 25) and a few by hand.
+    monthly_usd: 400.0,
     // One run's cap, reserved for each planned run.
     per_run_usd: 25.0,
-    // k: each task runs this many times a week, for a pass rate.
-    runs_per_task: 3,
-    // Mondays at 04:00 UTC. Kept equal to agent-eval.yml's cron by a test.
-    schedule: "0 4 * * 1",
+    // k for a run by hand that names no count: one run each, indicative.
+    // A release's run asks for 3 (docs/releasing.md), for a pass rate.
+    runs_per_task: 1,
     agents: [
         (
             id: "claude-code",

@@ -1,4 +1,4 @@
-//! An agent of the scheduled runs (ticket 2525): one small adapter type
+//! An agent of the eval's runs in CI (ticket 2525): one small adapter type
 //! each, its command line and how its stream reads. The first is Claude
 //! Code ([`ClaudeCode`]), on Nick's subscription (`D-2026-12-14.5`); each
 //! other agent is a ticket of its own (3986, Codex).

@@ -240,7 +240,7 @@ pub struct Options {
 
 impl Options {
     /// The options `args` give, or why they are wrong. An empty `--task`
-    /// or `--runs` (a scheduled run's empty input) is none.
+    /// or `--runs` (a run by hand that left it empty) is none.
     pub fn parse(args: &[String]) -> Result<Self, String> {
         let mut options = Self::default();
         let mut results = None;

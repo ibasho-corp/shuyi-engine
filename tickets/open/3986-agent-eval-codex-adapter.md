@@ -1,6 +1,6 @@
 ---
 id: "3986"
-title: "The scheduled agent eval runs OpenAI's Codex CLI too, on Nick's ChatGPT plan, beside Claude Code"
+title: "The agent eval runs OpenAI's Codex CLI too, on Nick's ChatGPT plan, beside Claude Code"
 type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.1-sol
@@ -11,12 +11,12 @@ nick_input: none
 completed:
 ---
 
-# 3986 — The scheduled agent eval runs Codex too
+# 3986 — The agent eval runs Codex too
 
 ## Context
 
-2525 runs a real coding agent on each ready task of the eval every week,
-in CI, within `evals/budget.ron`, and its first agent is Claude Code on
+2525 runs a real coding agent on each ready task of the eval in CI, by
+hand and before each release, within `evals/budget.ron`, and its first agent is Claude Code on
 Nick's subscription. Asked which agents run the eval, Nick said on
 2026-12-14: "claude code now, codex later, but not on critical path"
 ([`docs/decisions.md`](../../docs/decisions.md), `D-2026-12-14.7`). So

@@ -3,7 +3,7 @@
 //! alone ([`grade`]), and the reference solutions CI grades on every pull
 //! request ([`reference`](mod@reference), ticket 3421), and what an
 //! unattended agent is told after a task's words ([`run_line`], ticket
-//! 3951), and the scheduled runs of a real agent in CI within a budget
+//! 3951), and the runs of a real agent in CI within a budget
 //! ([`budget`], [`plan`], [`agent`], [`run`], [`record`], ticket 2525).
 //! `evals/README.md` says what it measures.
 
@@ -23,6 +23,6 @@ pub mod run_line;
 pub mod task;
 
 #[cfg(test)]
-mod scheduled_tests;
+mod agent_run_tests;
 #[cfg(test)]
 mod tests;
