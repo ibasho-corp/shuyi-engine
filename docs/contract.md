@@ -521,7 +521,7 @@ game whose tools don't offer `session_edited`.
 ### `verify`
 
 ```text
-shuyi verify [--scenario <name>]... [--guide]
+shuyi verify [--scenario <name>]... [--guide] [--complete]
 ```
 
 Plays the scenarios of the game's play guide, `play.ron` at its root
@@ -587,6 +587,42 @@ such a link doesn't read. Over MCP, a client with tasks gets a task for
 it, as for `playtest`. Ok only when every scenario
 passed. A game with no `play.ron` passes with a line in `limits`.
 
+`--complete` (`complete`; ticket 4002) plays every scenario, then checks
+the game against its **ship bar**: each part a finished game has, read
+through the game's tools (a fresh `session`, the scenarios' outcomes,
+`controls`' screens, `audio.ron` in the bundle `bake` gives, `lang`,
+`export web`), never its code. `play.ron`'s `ship:` gives only the
+game's own facts, each with a default; a file without it still reads.
+
+```ron
+ship: (
+    title: "title",                  // the screen a fresh game opens on
+    play: [act("Confirm")],          // from the title into play: actions, with a Confirm
+    pause: [act("Cancel")],          // in play, these open...
+    pause_screen: "pause",           // ...this screen (the engine's pause menu)
+    settings: "options",             // the settings screen...
+    rebinding: "key_bindings",       // ...and the one that rebinds the keys
+    hud: ["/scene/data/score"],      // the HUD's values, in play
+    restart: [act("Confirm")],       // once a scenario has ended a run, these start one
+    levels: (at: "/scene/data/levels", min: 3),
+    credits: "credits",              // the credits' screen
+),
+```
+
+Its parts, in the answer's `ship` in this order, each with `item`,
+`passed` and, failed, its `code` and `why`: `title` (`SH2201`), `menus`
+(`SH2202`), `pause` (`SH2203`), `settings` (`SH2204`), `hud` (`SH2205`),
+`win` and `lose` (`SH2206`, `SH2207`: written, and a scenario ends so),
+`restart` (`SH2208`: after the first scenario that ends, lost first,
+neither end holds and the title isn't on top), `levels` (`SH2209`: a
+number, or a list's length), `audio` (`SH2210`: `audio.ron` names a music
+cue and a sound cue), `credits` (`SH2211`), `placeholder` (`SH2212`: no
+text of the game's languages, nor `about`, holds `{{` or `TODO`) and
+`web` (`SH2213`: `export web` into `target/shuyi/verify/web` builds).
+Ok only when every scenario passed and every part held. A failed part is
+no error of the answer: its code is the part's, and `shuyi explain`
+describes it.
+
 Refuses:
 
 - `SH2001`: a `play.ron` that isn't a readable file of text, doesn't
@@ -597,7 +633,10 @@ Refuses:
   line. `check` fails on it too. What only playing finds, a dropped file
   that isn't there or an action the game hasn't, fails that scenario
   instead, and `check` doesn't look.
-- `SH0001`: a `--scenario` that names none of the file's.
+- `SH0001`: a `--scenario` that names none of the file's;
+  `--complete` with `--scenario` or `--guide`.
+- `SH2001` too for a `ship:` whose steps don't check, or whose `hud` or
+  `levels.at` isn't a JSON pointer.
 - `SH3001`: a game whose tools don't offer a game to play
   (`GameTools::session`).
 
