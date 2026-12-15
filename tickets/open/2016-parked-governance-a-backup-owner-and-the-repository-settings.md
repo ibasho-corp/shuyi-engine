@@ -223,9 +223,9 @@ Then tell the session "done". It checks the result, read-only, with
   *the first release's guards*). This ticket keeps that limit, so it
   writes no table of holders, second holders or recovery. The lines
   other tickets add (2525's eval, 2806's sponsors, 2807's domain) follow
-  the same limit, and 2869 rewrites their clauses. **Either order with
-  2525:** if 2525 is done, its line is in the file already; if not, 2525
-  adds it. This ticket adds only:
+  the same limit, and 2869 rewrites their clauses. **From 2525 (done):**
+  the file didn't exist when 2525 landed, so 2869 adds its line. This
+  ticket adds only:
   - a section, "The repository's settings": the expected values (the
     required checks among them, as `REQUIRED_CHECKS` names them), the
     setup steps from this ticket's *Nick input* (so a later ticket can

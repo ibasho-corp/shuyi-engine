@@ -5,6 +5,14 @@ build with MSVC and Nick's machine with GNU, and a red `main` may be
 `main`'s own break: check the latest `main` run before blaming your
 branch.
 
+**A failed `reuse` job** is the run it reused failing (ticket 3991,
+ADR-0226): a pull request's push that changes only docs since an earlier
+run skips every code job and takes that run's results. The job's log
+links the run and names each code job that failed there: fix that, and
+push. If the reused run was re-run green after the `reuse` job failed
+(by hand or by `flaky-rerun.yml`), `gh run rerun <id> --failed` on this
+run takes the new result.
+
 **A flake is written down, never just re-run** (ticket 2064):
 
 - `tools/flaky.ron` lists the cells known to fail now and then, each with

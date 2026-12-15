@@ -61,7 +61,7 @@ Runs use Claude Code only for now (Codex maybe later).
   outside the repository, with no input. Graded; its log kept private.
 
 **Out (do not do):**
-- The local runner (2525, amended). The demo recording (2863).
+- The local runner (3992, from 2525). The demo recording (2863).
   Bevy, Godot and Codex arms.
 
 **Estimated size:** about 600 lines (task and rubric 250, grader changes 200, tests 150).

@@ -30,7 +30,7 @@ What exists, and why it isn't this yet:
   contract. Its prompts are long and Shuyi-only: each says the folder
   holds a game made by `shuyi new`, which actions to use and which scene
   fields to expose.
-- 2525 (open): `cargo xtask eval-run` runs a real agent in CI, in a
+- 2525 (done): `cargo xtask eval-run` runs a real agent in CI, in a
   fresh folder with an empty `HOME`, within a monthly budget, and records
   minutes, tokens, cost and lines. It starts each run *inside* a project
   `shuyi new` made, with the skills copied and the MCP server passed by

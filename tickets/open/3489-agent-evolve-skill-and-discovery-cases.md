@@ -41,7 +41,9 @@ Telemetry from users' agents is question P2.
   `pwsh -File scripts/sync-agent-skills.ps1`. Its procedure:
   1. **Gather** the runs since the last report:
      - `evals/smoke/*.md` (3459);
-     - the eval's results and `agent.jsonl` artifacts (2525), fetched by artifact id;
+     - the eval's results (2525): `results.json` on the `eval-results` branch, and the
+       projects of the `eval-project-*` artifacts, fetched by artifact id (the transcripts
+       never leave the runner, 2525);
      - the benchmark's `evals/bench/results/` (3432, 3433);
      - the rows of the game's `docs/engine/friction.md`.
   2. **Extract** each miss: a wrong guess, a failed command with its code, a read of the
