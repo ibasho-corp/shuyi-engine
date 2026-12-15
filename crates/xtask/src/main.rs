@@ -43,6 +43,8 @@
 //! - `cargo xtask api-text (--out <dir> [--plain <dir>] | --plain <dir> | --check)`
 //! - `cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]`
 //! - `cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]`
+//! - `cargo xtask eval-prompt <task.ron>`
+//! - `cargo xtask eval-problems <report>`
 //! - `cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>] [--template-only | --with-template [--template-out <dir>]]`
 //! - `cargo xtask compile-messages`
 //! - `cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]`
@@ -258,6 +260,8 @@ fn main() -> ExitCode {
         // Their parsers' words go through the one path; they parse again.
         Some("eval-grade") => eval_grade(&root, &args[1..]),
         Some("eval-reference") => eval_reference(&root, &args[1..]),
+        Some("eval-prompt") => eval_prompt(&args[1..]),
+        Some("eval-problems") => eval_problems(&args[1..]),
         Some("compile-messages") if args.len() == 1 => {
             report("compile-messages", &compile_messages::run(&root), &[])
         }
@@ -299,6 +303,54 @@ fn eval_grade(root: &Path, args: &[String]) -> ExitCode {
         return usage_error(&e);
     }
     ExitCode::from(eval::grade::command(root, args, &script::System::default()))
+}
+
+/// `eval-prompt <task.ron>`: what an unattended agent is sent first, the
+/// task's prompt and the run line (ticket 3951).
+fn eval_prompt(args: &[String]) -> ExitCode {
+    let [task] = args else {
+        return usage_error("needs one task file");
+    };
+    match eval::task::Task::read(Path::new(task)) {
+        Ok(task) => {
+            let message = eval::run_line::first_message(&task);
+            match writeln!(std::io::stdout().lock(), "{message}") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
+        }
+        Err(e) => {
+            eprintln!("eval-prompt: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-problems <report>`: the kinds an agent's `PROBLEMS.md` names on
+/// its first line, comma-separated, or `none` (ticket 3951).
+fn eval_problems(args: &[String]) -> ExitCode {
+    let [report] = args else {
+        return usage_error("needs one report file");
+    };
+    match std::fs::read_to_string(report) {
+        Ok(text) => {
+            let kinds = eval::run_line::kinds(&text);
+            let words: Vec<&str> = kinds.iter().map(|k| k.word()).collect();
+            let line = if words.is_empty() {
+                "none".to_owned()
+            } else {
+                words.join(", ")
+            };
+            match writeln!(std::io::stdout().lock(), "{line}") {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
+        }
+        Err(e) => {
+            eprintln!("eval-problems: {report}: {e}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 /// `eval-reference (<id> | --all …)`, as `eval_grade`.
