@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-14
 ---
 
 # 3975 — Linux setup keeps a game's own hooks path
@@ -73,15 +73,43 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A clone with another `core.hooksPath` keeps it after the script,
+- [x] A clone with another `core.hooksPath` keeps it after the script,
       and the script says so; a test holds the five cases.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
 - Integration: the script in a scratch repository, three settings.
 
 ## Completion notes
+
+- The rule is one module, `crates/cli/src/git_hooks.rs` (`found`, and
+  `Found::kept`, the words a writer that leaves the clone says).
+  `shuyi repos` (`hooks_state`, a new `Hooks::Own`) and `shuyi doctor`
+  (its `git-hooks` check, through a new `Probe::files`) call it; the
+  engine's `scripts/setup-linux.sh` and the template's copy, byte for
+  byte, keep it in bash and print `Found::kept`'s words.
+- `repos` had the same gap as the script: unset, it set the path over
+  hooks of the developer's in `.git/hooks`. It now reads git's own
+  hooks folder too, as the class item asked.
+- `doctor`'s help gives `git config core.hooksPath scripts/git-hooks`
+  only where the rule sets it; with another folder or hooks of the
+  developer's it says they are kept, and why the game's hooks don't run.
+- The dev container's setup is `setup-linux.sh` itself
+  (`postCreateCommand`), so it follows the rule with the script.
+- Docs: the template's README, the book's quick start, `docs/contract.md`
+  (`doctor`), `docs/templates.md` and the `shuyi-worktrees` skill.
+- Guides: none, no direction, module or move added.
+- Searched the game: `gh search code --repo ibasho-corp/visions-of-shuyi
+  'core.hooksPath'` finds its own hooks and docs, none of which runs the
+  template's script or reads `doctor`'s help.
+
+Guard: `git_hooks::tests::every_writer_of_the_hooks_path_keeps_the_rule` runs the engine's `scripts/setup-linux.sh` (every game's copy is held equal to it by `every_setup_script_is_the_engines_and_installs_doctors_table`), `repos::hooks_state` and `doctor::checks` over five scratch clones (unset, set, `.githooks`, a developer's `pre-commit`, and that in a linked worktree), and fails when any of them sets, or offers to set, the path where the rule keeps it; it failed on the script as it was.
+Behaviour: shuyi-cli: `shuyi doctor`'s `git-hooks` help no longer gives the `git config core.hooksPath` line where the clone has hooks of the developer's, and says they are kept; `shuyi repos` leaves `core.hooksPath` unset where git's own hooks folder holds a hook that isn't a `.sample`; a game's `scripts/setup-linux.sh` leaves another `core.hooksPath`, or such hooks, as they are, and says so.
+Book: the quick start's *Repositories* passage says what is kept.
+Skills: `shuyi-worktrees`'s *Git's hooks* says `setup-linux.sh` and `doctor` follow the rule.
+Follow-ups: none
+Coordinated: told the sessions of 3799, 3974, 3949, 3940, 2525, 3945 and 3980; none named an overlap before the push

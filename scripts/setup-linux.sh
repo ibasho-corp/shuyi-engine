@@ -4,7 +4,8 @@
 # engine's backend links and opens, then rustup and the Rust that
 # rust-toolchain.toml pins, with the web target. `shuyi doctor` checks the
 # same list. In a git checkout with a scripts/git-hooks folder, it also sets
-# git's hooks to it. Safe to run again: what is there is left alone.
+# git's hooks to it, unless the clone has hooks of the developer's, which it
+# keeps and names. Safe to run again: what is there is left alone.
 #
 # Run it as `bash scripts/setup-linux.sh`, as root or as a user with sudo.
 
@@ -124,12 +125,33 @@ fi
 
 # The project's git hooks (engine ticket 2054; the engine's pre-push hook runs
 # its fast gates): only in a git checkout that has them, and never on CI,
-# which runs every gate itself.
+# which runs every gate itself. The rule `shuyi repos` and `shuyi doctor`
+# keep too (engine ticket 3975): a path already set is left; so is one
+# naming another folder, the developer's; unset, it is set only when git's
+# own hooks folder (`--git-path`: in a linked worktree, the main
+# checkout's) holds no hook of the developer's, a file not ending in
+# `.sample`.
+kept=
 if [ -d scripts/git-hooks ] && [ -z "${CI:-}" ] && command -v git > /dev/null &&
-  git rev-parse --is-inside-work-tree > /dev/null 2>&1 &&
-  [ "$(git config core.hooksPath || true)" != scripts/git-hooks ]; then
-  git config core.hooksPath scripts/git-hooks
-  did+=("set git's hooks to scripts/git-hooks")
+  git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+  hooks_path=$(git config core.hooksPath || true)
+  case "${hooks_path%/}" in
+    scripts/git-hooks | */scripts/git-hooks) ;;
+    ?*) kept="core.hooksPath is $hooks_path, the developer's" ;;
+    *)
+      own=()
+      for hook in "$(git rev-parse --git-path hooks)"/*; do
+        [ -f "$hook" ] && [ "${hook%.sample}" = "$hook" ] && own+=("$(basename "$hook")")
+      done
+      if [ ${#own[@]} -gt 0 ]; then
+        list=$(printf '%s, ' "${own[@]}")
+        kept="core.hooksPath is unset and git's hooks folder has the developer's hooks (${list%, })"
+      else
+        git config core.hooksPath scripts/git-hooks
+        did+=("set git's hooks to scripts/git-hooks")
+      fi
+      ;;
+  esac
 fi
 
 if [ -n "${GITHUB_PATH:-}" ]; then
@@ -142,5 +164,9 @@ if [ ${#did[@]} -eq 0 ]; then
 else
   echo "setup-linux: done."
   printf '  %s\n' "${did[@]}"
+fi
+# In the words `shuyi doctor` uses.
+if [ -n "$kept" ]; then
+  echo "setup-linux: git's hooks: $kept: kept, so the game's hooks in scripts/git-hooks don't run there. To run them, move those hooks into scripts/git-hooks (combining any of the same name with the game's), then point core.hooksPath at it"
 fi
 echo "Next: open a new shell or run \`. \"\$HOME/.cargo/env\"\`, then \`cargo shuyi doctor\`."

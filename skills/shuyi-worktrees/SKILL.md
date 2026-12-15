@@ -109,7 +109,7 @@ git repository, so a game not in git yet is refused (`SH1010`).
 ## Git's hooks
 
 Set git's hooks once per clone, from the game's root (`cargo shuyi
-repos` does it when it makes the repository), in a game that has
+repos` and `scripts/setup-linux.sh` do it, by the rule below), in a game that has
 `scripts/git-hooks` (`shuyi new` writes it; with none, set nothing).
 First read what the clone has, with `git config core.hooksPath`:
 
@@ -134,8 +134,8 @@ Its `post-checkout` hook, on Windows, compresses a new worktree's
 `target/` with NTFS: about half the disk, no slower. `cargo shuyi
 doctor` reports, as optional checks, hooks that aren't set and a
 `target/` without the compression, each with the line that fixes it.
-Its line for the hooks sets the path whatever the clone has: in a clone
-with hooks of the developer's, don't run it until those are moved.
+It gives the line for the hooks only where the rule above sets the path;
+in a clone with hooks of the developer's it says they are kept instead.
 
 ## Where it looks
 

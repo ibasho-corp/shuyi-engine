@@ -14,7 +14,7 @@ cee06c333bba1e49 .github/workflows/engine-changes.yml
 4be6a6f7fe6ad0bb AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
-c73cd6e53b0e6812 README.md
+a43293499c2ee205 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml
 de6d2de156a4288e crates/game/build.rs
@@ -41,7 +41,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-dccf880359af462b scripts/setup-linux.sh
+d0eeee15d83dda34 scripts/setup-linux.sh
 3e6ef653d960af9c shuyi.ron
 
 [grid] base, stage-top-down-grid
@@ -56,7 +56,7 @@ cee06c333bba1e49 .github/workflows/engine-changes.yml
 4be6a6f7fe6ad0bb AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 05ebe663f8e29b66 Cargo.toml
-c73cd6e53b0e6812 README.md
+a43293499c2ee205 README.md
 b7bf83dcce2fb717 clippy.toml
 17abcbb9db382a95 crates/game/Cargo.toml
 de6d2de156a4288e crates/game/build.rs
@@ -94,7 +94,7 @@ e71f6b9b1b8aac5f crates/rules/tests/layers.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-dccf880359af462b scripts/setup-linux.sh
+d0eeee15d83dda34 scripts/setup-linux.sh
 9b8d50fda130b6aa shuyi.ron
 
 [blank+private] base, private-files
@@ -109,7 +109,7 @@ cee06c333bba1e49 .github/workflows/engine-changes.yml
 c96e5b00b7677bcb AGENTS.md
 affd7179f0813dc2 CLAUDE.md
 a23b8c4a55fd6746 Cargo.toml
-ef12aa049b5398f1 README.md
+3fa95f0df0f992b6 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml
 de6d2de156a4288e crates/game/build.rs
@@ -137,5 +137,5 @@ cbf29ce484222325 private.rev
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-dccf880359af462b scripts/setup-linux.sh
+d0eeee15d83dda34 scripts/setup-linux.sh
 0682948a464dbbc9 shuyi.ron

@@ -28,6 +28,7 @@ use serde_json::Value;
 
 use crate::contract::codes::{self, Code};
 use crate::contract::new::crate_name;
+use crate::git_hooks::{self, Found};
 use crate::private_assets::PRIVATE_FILES;
 use crate::project::{PrivateAssets, Project};
 
@@ -50,8 +51,8 @@ pub const DEFAULT_FOLDERS: [&str; 5] = ["text", "sprites", "sounds", "music", "d
 pub const SCOPES: [&str; 2] = ["repo", "workflow"];
 
 /// The game's folder of git hooks, from its root: what `core.hooksPath`
-/// is set to.
-pub const HOOKS: &str = "scripts/git-hooks";
+/// is set to, by the rule of [`crate::git_hooks`].
+pub use crate::git_hooks::HOOKS;
 
 /// The private repository's folder of story and design documents.
 const DOCS: &str = "docs";
@@ -421,13 +422,17 @@ pub enum Hooks {
     /// The game has no such folder.
     #[default]
     Absent,
-    /// It has, and `core.hooksPath` is unset (or the folder isn't a
-    /// repository yet).
+    /// It has, and `core.hooksPath` is unset with no hook of the
+    /// developer's in git's own folder (or the folder isn't a repository
+    /// yet).
     Unset,
     /// `core.hooksPath` names it.
     Set,
     /// `core.hooksPath` names another folder: left as it is.
     Elsewhere(String),
+    /// `core.hooksPath` is unset, and git's own hooks folder holds hooks
+    /// of the developer's (these): left as it is.
+    Own(Vec<String>),
 }
 
 impl Default for State {
@@ -884,9 +889,9 @@ fn local_git(host: &mut dyn Host, root: &Path) -> Result<(Git, String, Option<St
     Ok((git, branch, origin))
 }
 
-/// The game's git hooks: whether it has [`HOOKS`], and whether
-/// `core.hooksPath` names it.
-fn hooks_state(host: &mut dyn Host, root: &Path, git: Git) -> Result<Hooks, Failure> {
+/// The game's git hooks: whether it has [`HOOKS`], and what the rule of
+/// [`crate::git_hooks`] finds of them.
+pub(crate) fn hooks_state(host: &mut dyn Host, root: &Path, git: Git) -> Result<Hooks, Failure> {
     if !root.join(HOOKS).is_dir() {
         return Ok(Hooks::Absent);
     }
@@ -901,12 +906,37 @@ fn hooks_state(host: &mut dyn Host, root: &Path, git: Git) -> Result<Hooks, Fail
         root,
         None,
     )?;
-    let path = ran.stdout.trim().trim_end_matches('/');
-    Ok(match (ran.ok, path) {
-        (false, _) | (true, "") => Hooks::Unset,
-        (true, HOOKS) => Hooks::Set,
-        (true, other) => Hooks::Elsewhere(other.to_owned()),
+    let path = ran.ok.then_some(ran.stdout.as_str());
+    let folder = if path.is_some_and(|p| !p.trim().is_empty()) {
+        None
+    } else {
+        let ran = run(
+            host,
+            "git",
+            &["rev-parse", "--git-path", "hooks"],
+            root,
+            None,
+        )?;
+        ran.ok.then(|| root.join(ran.stdout.trim()))
+    };
+    let files = || folder.as_deref().map_or_default(file_names);
+    Ok(match git_hooks::found(path, files) {
+        Found::Set => Hooks::Set,
+        Found::Elsewhere(path) => Hooks::Elsewhere(path),
+        Found::Own(files) => Hooks::Own(files),
+        Found::Unset => Hooks::Unset,
     })
+}
+
+/// The names of the files in `folder`; none when it can't be read.
+fn file_names(folder: &Path) -> Vec<String> {
+    fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|entry| entry.path().is_file())
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .collect()
 }
 
 /// The files of [`HOOKS`], by their path from the game's root with `/`,
@@ -1328,6 +1358,11 @@ fn about(step: &Step, inputs: &Inputs, state: &State, rules: Option<&PrivateAsse
             Hooks::Elsewhere(path) => {
                 format!("git's hooks: core.hooksPath is {path}, left as it is")
             }
+            Hooks::Own(files) => format!(
+                "git's hooks: core.hooksPath is unset and git's hooks folder has the \
+                 developer's ({}), left as it is",
+                files.join(", ")
+            ),
             _ => format!("git's hooks: core.hooksPath set to {HOOKS}"),
         },
         Thing::GameRepo => match (&state.origin, step.make) {

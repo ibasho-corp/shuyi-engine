@@ -31,6 +31,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Answer, Op, codes};
+use crate::git_hooks::{self, Found, HOOKS};
 
 pub(crate) mod install;
 pub(crate) mod linux;
@@ -104,6 +105,13 @@ pub trait Probe {
         self.output(program, args).is_some()
     }
 
+    /// The names of the files in the folder at `path`; none when it can't
+    /// be read. By default, none.
+    fn files(&self, path: &Path) -> Vec<String> {
+        let _ = path;
+        Vec::new()
+    }
+
     /// Whether `path` is a folder. By default, never.
     fn is_folder(&self, path: &Path) -> bool {
         let _ = path;
@@ -152,6 +160,16 @@ impl Probe for ThisMachine {
 
     fn is_folder(&self, path: &Path) -> bool {
         path.is_dir()
+    }
+
+    fn files(&self, path: &Path) -> Vec<String> {
+        fs::read_dir(path)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|entry| entry.path().is_file())
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect()
     }
 
     fn compressed(&self, path: &Path) -> Option<bool> {
@@ -239,10 +257,6 @@ fn repos_checks(probe: &dyn Probe) -> [Check; 2] {
     [optional(gh), optional(ssh_keygen)]
 }
 
-/// The game's folder of git hooks, from its root (`shuyi repos` sets
-/// `core.hooksPath` to it).
-const HOOKS: &str = "scripts/git-hooks";
-
 /// What a worktree check's help says first.
 const ONLY_DISK: &str = "optional: it only saves disk, in each worktree";
 
@@ -263,18 +277,36 @@ fn worktree_checks(probe: &dyn Probe, windows: bool) -> Vec<Check> {
                 &["-C", &git_dir, "config", "--get", "core.hooksPath"],
             )
             .map(|path| path.trim().to_owned());
-        checks.push(optional(match set {
-            Some(path) if names_hooks(&path) => {
-                pass("git-hooks", format!("core.hooksPath is {path}"))
-            }
-            found => fail(
+        // Git's own hooks folder, read only when the path is unset: in a
+        // linked worktree, the main checkout's.
+        let own = || {
+            probe
+                .output("git", &["-C", &git_dir, "rev-parse", "--git-path", "hooks"])
+                .map_or_default(|folder| probe.files(&root.join(folder.trim())))
+        };
+        let why = format!(
+            "{ONLY_DISK}: git runs {HOOKS}'s post-checkout, which compresses a new worktree's \
+             target/ on Windows, only once core.hooksPath names it"
+        );
+        // The line that sets it only where the rule would (ticket 3975).
+        checks.push(optional(match git_hooks::found(set.as_deref(), own) {
+            Found::Set => pass(
                 "git-hooks",
-                found.map(|path| format!("core.hooksPath is {path}")),
+                format!("core.hooksPath is {}", set.unwrap_or_default()),
+            ),
+            Found::Unset => fail(
+                "git-hooks",
+                None,
                 format!(
-                    "{ONLY_DISK}: git runs {HOOKS}'s post-checkout, which compresses a new \
-                     worktree's target/ on Windows, only once it is set. Set it once per clone, \
-                     from the game's root: `git config core.hooksPath {HOOKS}`"
+                    "{why}. Set it once per clone, from the game's root: \
+                     `git config core.hooksPath {HOOKS}`"
                 ),
+            ),
+            found @ (Found::Elsewhere(_) | Found::Own(_)) => fail(
+                "git-hooks",
+                set.filter(|path| !path.is_empty())
+                    .map(|path| format!("core.hooksPath is {path}")),
+                format!("{why}. {}", found.kept().unwrap_or_default()),
             ),
         }));
     }
@@ -308,15 +340,6 @@ fn worktree_checks(probe: &dyn Probe, windows: bool) -> Vec<Check> {
         checks.extend(check.map(optional));
     }
     checks
-}
-
-/// Whether a `core.hooksPath` names [`HOOKS`]: as it is, or by a path
-/// ending in it (a worktree shares its main checkout's setting, which may
-/// be that checkout's folder in full).
-fn names_hooks(path: &str) -> bool {
-    let path = path.replace('\\', "/");
-    let path = path.trim_end_matches('/');
-    path == HOOKS || path.ends_with(&format!("/{HOOKS}"))
 }
 
 /// The first line of `text`, trimmed.
@@ -522,13 +545,15 @@ mod tests {
 
     /// A machine with these programs' outputs, these files and these
     /// files' texts.
-    #[derive(Default)]
+    #[derive(Default, Clone)]
     pub(super) struct Fake {
         pub(super) programs: BTreeMap<String, String>,
         pub(super) files: Vec<PathBuf>,
         texts: BTreeMap<PathBuf, String>,
         /// Its folders, each compressed or not (`None`: unreadable).
         folders: BTreeMap<PathBuf, Option<bool>>,
+        /// The names of the files in each of its folders that has any.
+        listings: BTreeMap<PathBuf, Vec<String>>,
         /// Its operating system (empty: `linux`).
         pub(super) os: &'static str,
     }
@@ -542,6 +567,14 @@ mod tests {
         /// The machine, with a folder at `path`, `compressed` or not.
         fn folder(mut self, path: &str, compressed: Option<bool>) -> Self {
             self.folders.insert(PathBuf::from(path), compressed);
+            self
+        }
+
+        /// The machine, with files of these `names` in the folder at
+        /// `path`.
+        fn listing(mut self, path: &str, names: &[&str]) -> Self {
+            let names = names.iter().map(|&n| n.to_owned()).collect();
+            self.listings.insert(PathBuf::from(path), names);
             self
         }
 
@@ -575,6 +608,10 @@ mod tests {
 
         fn compressed(&self, path: &Path) -> Option<bool> {
             self.folders.get(path).copied().flatten()
+        }
+
+        fn files(&self, path: &Path) -> Vec<String> {
+            self.listings.get(path).cloned().unwrap_or_default()
         }
 
         fn os(&self) -> &str {
@@ -719,8 +756,8 @@ wasm32-unknown-unknown
             "D:\\games\\moon-main\\scripts\\git-hooks\\\n",
         );
         assert!(worktree(&shared)[0].1);
-        assert!(!names_hooks("scripts/git-hooks-old"));
-        assert!(!names_hooks("myscripts/git-hooks/x"));
+        assert!(!git_hooks::names_hooks("scripts/git-hooks-old"));
+        assert!(!git_hooks::names_hooks("myscripts/git-hooks/x"));
     }
 
     #[test]
@@ -761,16 +798,51 @@ wasm32-unknown-unknown
             ),
             "{said}"
         );
-        // Another hooks path of the developer's own is named.
-        let other = machine.with(
+        // Another hooks path of the developer's own is named, and kept:
+        // no line sets the path over it (ticket 3975).
+        let other = machine.clone().with(
             "git -C D:/games/moon config --get core.hooksPath",
             ".githooks
 ",
         );
-        assert_eq!(
-            worktree(&other)[0].2.as_deref(),
-            Some("core.hooksPath is .githooks")
+        let (_, ok, seen, help) = &worktree(&other)[0];
+        assert!(!ok);
+        assert_eq!(seen.as_deref(), Some("core.hooksPath is .githooks"));
+        let help = help.as_deref().unwrap();
+        assert!(
+            help.contains("core.hooksPath is .githooks, the developer's: kept"),
+            "{help}"
         );
+        assert!(!help.contains("git config"), "{help}");
+        // Unset, with a hook of the developer's in git's own folder (here
+        // a linked worktree's, the main checkout's): kept, and named. Its
+        // samples are no one's.
+        let samples = machine
+            .clone()
+            .with(
+                "git -C D:/games/moon rev-parse --git-path hooks",
+                "D:/games/moon-main/.git/hooks\n",
+            )
+            .listing("D:/games/moon-main/.git/hooks", &["pre-commit.sample"]);
+        assert!(
+            worktree(&samples)[0]
+                .3
+                .as_deref()
+                .unwrap()
+                .ends_with("`git config core.hooksPath scripts/git-hooks`")
+        );
+        let own = samples.listing(
+            "D:/games/moon-main/.git/hooks",
+            &["pre-commit.sample", "pre-commit"],
+        );
+        let (_, ok, seen, help) = &worktree(&own)[0];
+        assert_eq!((*ok, seen), (false, &None));
+        let help = help.as_deref().unwrap();
+        assert!(
+            help.contains("git's hooks folder has the developer's hooks (pre-commit): kept"),
+            "{help}"
+        );
+        assert!(!help.contains("git config"), "{help}");
         // No target/ yet: the help makes one first.
         let bare = in_a_checkout().folder("D:/games/moon/scripts/git-hooks", None);
         let found = worktree(&bare);
