@@ -3,7 +3,7 @@ id: "3964"
 title: The sound give-up footprint quotes no line of a shared file
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

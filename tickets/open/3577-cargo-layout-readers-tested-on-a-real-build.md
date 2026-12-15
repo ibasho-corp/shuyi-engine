@@ -3,7 +3,7 @@ id: "3577"
 title: The code that reads cargo's folders is tested on a real build of the pinned cargo
 type: bug
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

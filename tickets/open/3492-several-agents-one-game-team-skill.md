@@ -4,7 +4,7 @@ title: "Several agents on one game: the shuyi-team skill splits the work by file
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

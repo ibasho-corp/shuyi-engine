@@ -4,7 +4,7 @@ title: "Baked and image-based light in 3D: environment maps and irradiance probe
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3102", "3103", "3104", "3111"]

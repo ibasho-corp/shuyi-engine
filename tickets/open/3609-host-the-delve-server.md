@@ -3,7 +3,7 @@ id: "3609"
 title: "Host the delve server for free: beside trails or on a second always-free VM, Nick's GitHub and Discord OAuth apps, its config and secrets, and the outside watch"
 type: infra
 milestone: "Engine: examples"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3607", "3608", "2618", "2619", "2638"]

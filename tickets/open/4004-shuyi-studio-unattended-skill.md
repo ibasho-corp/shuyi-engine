@@ -4,7 +4,7 @@ title: "The shuyi-studio skill: one brief to a finished game with no one to ask,
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["4002", "4003", "3745", "3481", "3487"]

@@ -3,7 +3,7 @@ id: "3227"
 title: The frame's colour space, blending space and alpha mode are decided in an ADR
 type: research
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3034"]

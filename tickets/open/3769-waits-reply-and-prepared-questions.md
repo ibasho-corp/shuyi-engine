@@ -4,7 +4,7 @@ title: "A session that waits on another says so with a waits reply, and a decisi
 type: feature
 milestone: "Engine: studio"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "3086"
 title: The seed of a desktop launch comes from a clock that starts near zero, so launches share few seeds
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

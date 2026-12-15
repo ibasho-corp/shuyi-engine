@@ -4,7 +4,7 @@ title: "Visual novel conveniences: text speed, auto, skip read text, the backlog
 type: feature
 milestone: "Engine: visual novels"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2722", "2405"]

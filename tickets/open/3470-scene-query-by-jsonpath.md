@@ -4,7 +4,7 @@ title: "scene --query: a JSONPath (RFC 9535) query over the scene's data answers
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

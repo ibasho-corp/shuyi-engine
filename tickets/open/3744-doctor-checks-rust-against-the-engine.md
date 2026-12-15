@@ -4,7 +4,7 @@ title: "shuyi doctor holds the machine's Rust to the engine's rust-version, and 
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

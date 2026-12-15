@@ -4,7 +4,7 @@ title: "Rotated sprites: an angle around a pivot and flip_y on sprite items, wit
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []
