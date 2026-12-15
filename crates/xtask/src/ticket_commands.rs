@@ -515,8 +515,9 @@ pub fn run_check(root: &Path, options: &docs_rules::Options) -> Outcome {
         return failed(errors);
     }
     let base = docs_rules::base_of(root, options.base.as_deref());
-    let from = match docs_rules::git(root, &["merge-base", &base, "HEAD"]) {
-        Ok(from) => from.trim().to_owned(),
+    // The working tree's schemas, past a pending merge (ticket 3940).
+    let from = match crate::pr_base::pr_base(root, &base) {
+        Ok(from) => from,
         Err(e) => return failed(vec![e]),
     };
     let (base_schemas, head_schemas) = match (

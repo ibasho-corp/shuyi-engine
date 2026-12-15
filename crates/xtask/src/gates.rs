@@ -1123,18 +1123,13 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
         None => "main".to_owned(),
     };
     let head = git(root, &["rev-parse", "--short=12", "HEAD"])?;
-    let merge_base = git(root, &["merge-base", &base, "HEAD"])?;
-    let mut paths = lines(&git(
-        root,
-        &["diff", "--name-only", "--no-renames", &merge_base, "HEAD"],
-    )?);
-    let uncommitted = lines(&git(
-        root,
-        &["diff", "--name-only", "--no-renames", "HEAD"],
-    )?);
+    // The working tree against where it left the base, past a pending
+    // merge: what that merge brings is not the PR's (ticket 3940).
+    let from = crate::pr_base::pr_base(root, &base)?;
+    let mut paths = lines(&git(root, &["diff", "--name-only", "--no-renames", &from])?);
+    let uncommitted = git(root, &["diff", "--name-only", "--no-renames", "HEAD"])?;
     let untracked = lines(&git(root, &["ls-files", "--others", "--exclude-standard"])?);
-    let dirty = !uncommitted.is_empty() || !untracked.is_empty();
-    paths.extend(uncommitted);
+    let dirty = !uncommitted.trim().is_empty() || !untracked.is_empty();
     paths.extend(untracked);
     paths.sort();
     paths.dedup();
@@ -1182,7 +1177,7 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
             TrimAfter::No => {}
         }
     }
-    let short_base = merge_base.get(..12).unwrap_or(&merge_base);
+    let short_base = from.get(..12).unwrap_or(&from);
     let header = Header {
         head: &head,
         base: &base,

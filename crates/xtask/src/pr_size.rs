@@ -461,17 +461,20 @@ pub enum Tree {
     Working,
 }
 
-/// The changed files of `repo_root`'s `tree` against `base`'s merge base
-/// with `HEAD` (the working tree's untracked files included), and the short
-/// hash counted from.
+/// The changed files of `repo_root`'s `tree` against where it left `base`
+/// (the working tree's untracked files included), and the short hash
+/// counted from. The index and the working tree count from
+/// [`pr_base`](crate::pr_base::pr_base), which a pending merge moves to the
+/// merge to be; `HEAD` from its own merge base (ticket 3940).
 pub fn files_of(
     repo_root: &Path,
     base: &str,
     tree: Tree,
 ) -> Result<(Vec<(String, usize)>, String), String> {
-    let from = git(repo_root, &["merge-base", base, "HEAD"])?
-        .trim()
-        .to_owned();
+    let from = match tree {
+        Tree::Head => crate::pr_base::head_base(repo_root, base)?,
+        Tree::Index | Tree::Working => crate::pr_base::pr_base(repo_root, base)?,
+    };
     let mut args = vec!["diff", "--numstat", "-z", "-M", "--no-ext-diff"];
     match tree {
         Tree::Head => args.extend([from.as_str(), "HEAD"]),

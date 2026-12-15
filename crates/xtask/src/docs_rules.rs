@@ -353,11 +353,17 @@ fn paths(output: &str) -> Vec<String> {
 }
 
 /// The files changed from where `head` (the working tree, untracked files
-/// included, when `None`) left `base`. A rename is its two paths.
+/// included, when `None`) left `base`. A rename is its two paths. The
+/// working tree counts from [`pr_base`](crate::pr_base::pr_base), past a
+/// pending merge (ticket 3940).
 fn changed_files(repo_root: &Path, base: &str, head: Option<&str>) -> Result<Vec<String>, String> {
-    let from = git(repo_root, &["merge-base", base, head.unwrap_or("HEAD")])?;
-    let from = from.trim();
-    let mut args = vec!["diff", "--name-only", "--no-renames", from];
+    let from = match head {
+        Some(head) => git(repo_root, &["merge-base", base, head])?
+            .trim()
+            .to_owned(),
+        None => crate::pr_base::pr_base(repo_root, base)?,
+    };
+    let mut args = vec!["diff", "--name-only", "--no-renames", from.as_str()];
     args.extend(head);
     let mut changed = paths(&git(repo_root, &args)?);
     if head.is_none() {
