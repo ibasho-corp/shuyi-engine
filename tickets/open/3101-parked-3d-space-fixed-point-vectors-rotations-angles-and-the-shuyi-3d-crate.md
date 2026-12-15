@@ -119,7 +119,9 @@ None.
     `crates/3d/src/space/sin_table.rs`.
 - **The markers** `FirstPerson`, `ThirdPerson` and `Overhead3D` in
   `shuyi_3d::perspective`, implementing
-  `shuyi_core::perspective::Perspective` (2184). 2184 keeps the 2D
+  `shuyi_core::perspective::Perspective` (2184, done), each a unit
+  struct with `NAME` its catalog id (`first-person`, `third-person`,
+  `top-down-3d`, as `docs/modules.ron` has them). 2184 keeps the 2D
   `Projection` on `Perspective2d`, so the 3D markers implement
   `Perspective` alone.
 

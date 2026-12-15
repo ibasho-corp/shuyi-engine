@@ -798,6 +798,14 @@ cargo xtask sound-parity mixer
     CI runs this (sound-parity.yml).
     Fail the mixer's cells (tools/sound-parity/README.md).
 
+== sound-parity budget | ci
+cargo xtask sound-parity budget --base <rev>
+    CI's tickets job runs this, and `gates --fast` with origin/main.
+    Hold tools/sound-parity/budget.ron to the one where HEAD left <rev>:
+    fail a limit loosened (a ceiling up, a floor down, a limit gone)
+    without a higher `version` and a `raises` entry of its path and values
+    naming two sightings and a ticket in tickets/.
+
 == sound-parity give-up | ci
 cargo xtask sound-parity give-up [--apply]
     CI runs this, and --apply in a checkout of its own.

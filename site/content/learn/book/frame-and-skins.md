@@ -78,8 +78,10 @@ picture instead, cut in **nine slices** (its four corners kept, its edges and mi
 stretched or repeated, as every 2D engine's nine-patch does), and `with_plate` puts a
 picture behind the title. The frame may reach a few pixels past the panel
 (`PanelFrame::with_outset`), so a picture with wide corners keeps off the text: the
-text stays on its cells and the frame moves out. `buf.nine_slice` lays the same
-slices over any rectangle of pixels.
+text stays on its cells and the frame moves out. A panel at the buffer's edge keeps its
+corners whole, its outset cut there; a panel that is itself partly off the buffer (a
+window sliding in) keeps its frame's full size, cut by the edge. `buf.nine_slice` lays
+the same slices over any rectangle of pixels.
 
 The engine's own boxes (the options, key bindings, profiles and layout picker
 screens, the dialogue text box, the question and name entry widgets and the menu)

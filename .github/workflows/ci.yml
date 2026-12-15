@@ -2099,6 +2099,12 @@ jobs:
       # sound PR or a push (#803 named it in a doc and turned main red).
       - name: Check the sound replacement's footprint
         run: cargo xtask sound-parity give-up
+      # A limit of the sound gates' budget loosens only with a higher
+      # `version` and a `raises` entry naming two sightings and a ticket
+      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
+      # push's parent.
+      - name: Check the sound budget's raises
+        run: cargo xtask sound-parity budget --base HEAD^1
       # Nothing the engine ships names or needs its siblings (tickets 3756
       # and 3771, ADR-0214): no shipped crate, template or pack skill step.
       # The engine's own hooks, workflows and gates may run Shuyi Crew, and

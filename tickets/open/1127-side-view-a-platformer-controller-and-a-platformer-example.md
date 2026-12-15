@@ -63,7 +63,11 @@ None.
   level 2 from the map's `rooms` object layer (`Rooms::from_map`) with
   a slide between them. **From 2503 (done):** the `stage-side-view`
   part (below) ships the same file.
-- The `SideView` perspective marker (ADR-0009 §3). The platformer
+- The `SideView` perspective marker (ADR-0009 §3). **From 2184
+  (done):** a unit struct in `shuyi_core::perspective` implementing
+  `Perspective` (`NAME` `side-view`, its catalog id), listed in
+  `tools/exhaustive.ron` beside `TopDownGrid`, with its projection as
+  its `Perspective2d` impl in `shuyi_ui::frame::perspective`. The platformer
   controller works with `SideView` only, and a `compile_fail` doc test
   shows that it can't be used in a `TopDown` stage.
   **Either order with 1126:** if 1126 is done, the marker's projection

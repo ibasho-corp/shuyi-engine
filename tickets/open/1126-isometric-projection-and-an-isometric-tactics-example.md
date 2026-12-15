@@ -59,6 +59,11 @@ None.
   bots. It uses CC0 isometric art (for example Kenney's isometric packs).
 - The `Isometric` perspective marker (ADR-0009 §3), whose projection is
   `Projection::Isometric`. The grid kit takes any marker.
+  **From 2184 (done):** the marker is a unit struct in
+  `shuyi_core::perspective` implementing `Perspective` (`NAME`
+  `isometric`, its catalog id), listed in `tools/exhaustive.ron` beside
+  `TopDownGrid`; its projection is its `Perspective2d` impl in
+  `shuyi_ui::frame::perspective`.
 - Guides (ADR-0009 §5): write `docs/guides/isometric.md` in full.
   **From 2004 (done):** it is a planned page now: replace it, with its
   facts under the title (`docs/guides/README.md`, *Each guide*) set to
