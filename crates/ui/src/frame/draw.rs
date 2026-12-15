@@ -380,7 +380,9 @@ impl GlyphBuffer {
     /// `look.bg`, then lays the frame's corners and edges (never its
     /// middle) over the panel's pixels widened by its
     /// [`outset`](PanelFrame::outset), but never past the buffer's edge (a
-    /// panel at the edge keeps its corners whole), in [`Layer::Under`]. No part of it
+    /// panel at the edge keeps its corners whole), in [`Layer::Under`]. A
+    /// panel whose own cells go past the buffer keeps its frame's full
+    /// size, cut by the buffer's edge. No part of it
     /// lies over the inside cells (`rect` less one cell on each side), so
     /// a highlight drawn there as cell backgrounds still shows. Like
     /// `draw_box`, it leaves the inside cells as they are.
@@ -413,10 +415,13 @@ impl GlyphBuffer {
             outer.w.saturating_add(2 * out),
             outer.h.saturating_add(2 * out),
         );
-        // Never past the buffer: a panel at its edge keeps its corners.
-        let on_screen = outer.intersect(&self.pixel_bounds()).is_some();
-        let dest = match widened.intersect(&self.pixel_bounds()) {
-            Some(cut) if on_screen => cut,
+        // A panel inside the buffer whose outset alone would poke past its
+        // edge keeps its corners; one that is itself past the edge (sliding
+        // off the screen) keeps its frame's size, cut by the buffer.
+        let bounds = self.pixel_bounds();
+        let inside_buffer = outer.intersect(&bounds) == Some(outer);
+        let dest = match widened.intersect(&bounds) {
+            Some(cut) if inside_buffer => cut,
             _ => widened,
         };
         let slice = frame.slice.with_center(CenterFill::Empty);

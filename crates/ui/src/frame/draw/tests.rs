@@ -349,6 +349,35 @@ fn a_panel_off_the_buffer_keeps_its_frame_where_it_is() {
 }
 
 #[test]
+fn a_panel_half_past_the_edge_is_cut_not_squeezed() {
+    let (frame, _) = pictures();
+    let look = PanelLook::new(BoxStyle::Single, WHITE, BLUE)
+        .with_frame(Some(PanelFrame::new(frame).with_outset(5)));
+    let mut buf = GlyphBuffer::new(16, 10, BLANK);
+    // Cells 12..20 of a 16-cell buffer: pixels 96..160 across, the buffer
+    // ends at 128.
+    buf.panel_border(Rect::new(12, 2, 8, 4), &look);
+    let sprites = buf.sprites();
+    let corner = |x, y| sprites.iter().any(|s| s.dest == Rect::new(x, y, 10, 10));
+    // The left corners where a whole frame's would be.
+    assert!(corner(96 - 5, 32 - 5), "the top-left corner");
+    assert!(corner(96 - 5, 96 + 5 - 10), "the bottom-left corner");
+    // The right corners lie past the buffer: none squeezed against its
+    // edge, and nothing drawn past it.
+    assert!(!corner(128 - 10, 32 - 5), "a top-right corner at the edge");
+    assert!(
+        !corner(128 - 10, 96 + 5 - 10),
+        "a bottom-right corner at the edge"
+    );
+    assert!(
+        sprites.iter().all(|s| s.clip.x + s.clip.w <= 128),
+        "{sprites:?}"
+    );
+    // The top edge runs on to where a whole frame's would end.
+    assert!(sprites.iter().any(|s| s.dest.x + s.dest.w == 160 + 5 - 10));
+}
+
+#[test]
 fn a_plate_at_a_zoom_scales_its_caps_height_and_text_row() {
     let (_, plate) = pictures();
     let plate = TitlePlate::new(plate.with_zoom(2))
