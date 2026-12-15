@@ -28,7 +28,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
@@ -104,6 +104,12 @@ pub trait Forward {
     /// [`Self::response`] reads, and forgotten once that call's response
     /// is read. None if it sent none (the default).
     fn progress(&self, _token: &str) -> Option<Step> {
+        None
+    }
+
+    /// How long it took from its start to its answer to `initialize`, its
+    /// build included, once it has answered: none before (the default).
+    fn took(&self) -> Option<Duration> {
         None
     }
 }
@@ -291,6 +297,14 @@ pub struct Process {
     copied: Option<Receiver<()>>,
     /// Whether it answered `initialize`, once known.
     state: Option<Result<(), String>>,
+    /// When it started: when it was sent `initialize`, or launched.
+    began: Instant,
+    /// When its answer to `initialize` came, as the thread that reads its
+    /// stdout saw it: none until then, or when nothing reads it so (its
+    /// lines given to [`Self::new`]), and its answer is timed as read.
+    answered: Arc<Mutex<Option<Instant>>>,
+    /// How long it took to answer `initialize`, once it has.
+    took: Option<Duration>,
     /// The id of its next request.
     next: u64,
     /// The responses read while waiting for another, by id: a task's,
@@ -320,6 +334,9 @@ impl Process {
             tail,
             copied: None,
             state: None,
+            began: Instant::now(),
+            answered: Arc::default(),
+            took: None,
             next: INITIALIZE + 1,
             kept: BTreeMap::new(),
             progress: BTreeMap::new(),
@@ -350,6 +367,7 @@ impl Process {
             return Err(format!("{named} has no command"));
         };
         eprintln!("mcp: {} is answered by {named}", root.display());
+        let began = Instant::now();
         let mut command = Command::new(program);
         if let Some(groups) = GROUPS.get() {
             command.env(super::TOOLS_VAR, groups);
@@ -375,9 +393,17 @@ impl Process {
             return Err(format!("{named} started without its pipes"));
         };
         let (sent, lines) = channel();
+        let answered = Arc::new(Mutex::new(None));
+        let heard = Arc::clone(&answered);
         std::thread::spawn(move || {
             for line in BufReader::new(stdout).lines() {
                 let Ok(line) = line else { break };
+                if let Ok(mut heard) = heard.lock()
+                    && heard.is_none()
+                    && answers_initialize(&line)
+                {
+                    *heard = Some(Instant::now());
+                }
                 if sent.send(line).is_err() {
                     break;
                 }
@@ -393,6 +419,8 @@ impl Process {
         let mut process = Self::new(named, Box::new(stdin), lines, tail);
         process.child = Some(child);
         process.copied = Some(copied);
+        process.began = began;
+        process.answered = answered;
         Ok(process)
     }
 
@@ -510,6 +538,13 @@ impl Process {
     }
 }
 
+/// Whether the output `line` is the answer to `initialize` (its id,
+/// with a result or an error).
+fn answers_initialize(line: &str) -> bool {
+    serde_json::from_str::<Value>(line)
+        .is_ok_and(|message| message.get("id").and_then(Value::as_u64) == Some(INITIALIZE))
+}
+
 /// The step a `notifications/progress`'s `params` say: its message, its
 /// progress and its total.
 fn step_of_note(params: &Value) -> Option<Step> {
@@ -529,6 +564,9 @@ impl Forward for Process {
                 Err(why) => Err(why),
                 Ok(Some(answer)) if answer.get("result").is_some() => {
                     self.write(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }));
+                    let heard = self.answered.lock().ok().and_then(|heard| *heard);
+                    let at = heard.unwrap_or_else(Instant::now);
+                    self.took = Some(at.saturating_duration_since(self.began));
                     Ok(())
                 }
                 Ok(Some(answer)) => Err(format!(
@@ -557,6 +595,10 @@ impl Forward for Process {
 
     fn progress(&self, token: &str) -> Option<Step> {
         self.progress.get(token).cloned()
+    }
+
+    fn took(&self) -> Option<Duration> {
+        self.took
     }
 }
 
