@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -85,12 +85,21 @@ scene.
 
 None. Which look the game uses stays Nick's choice in game#0813.
 
+## Open questions
+
+- Q1 [fact] Where does `frame-png`'s painter live now? | default: `shuyi_ui::frame::raster::Painter::render` | settled by doc: 2332 (done), `crates/ui/src/frame/raster.rs:175`
+- Q2 [fact] Is 2337 done (`Blend::mix`)? | default: no | settled by doc: `tickets/open/2337-paint-tinted-and-blend-modes-add-and-multiply-on-sprites-and-overlays-with-integer-reference-rules.md`
+- Q3 [fact] Where are the grid and blank templates' frame tools now? | default: the top-down-grid stage's `Tools::frame` and `BasicTools::frame` | settled by doc: `templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs:218`, `crates/cli/src/basic.rs:368`
+- Q4 [technical] Does the PR pass the size clause's 600 lines? | default: yes, so `Wipe`, `Dissolve` and `copy_from` go to 4105 | settled by agent: the **Size** paragraph below
+- Q5 [technical] May `TransitionLook` stay exhaustive? | default: no, `#[non_exhaustive]`, as 4105 adds `Wipe` and `Dissolve` | settled by agent: the scope's `TransitionLook` line
+
 ## Scope
 
 **In:**
 - **`shuyi_ui::frame::transition`** (`crates/ui/src/frame/transition.rs`,
   `no_std`, integers only):
-  - `TransitionLook`, plain data (`Copy`, `Eq`):
+  - `TransitionLook`, plain data (`Copy`, `Eq`), `#[non_exhaustive]`
+    (4105 adds its `Wipe` and `Dissolve`):
     - `Cut`, the default;
     - `Fade { ms: u16, through: Rgb }`;
     - `Wipe { ms: u16, edge: Edge, through: Option<Rgb> }`;
@@ -161,9 +170,10 @@ None. Which look the game uses stays Nick's choice in game#0813.
   - `shuyi-app` (`Renderer::draw`, `crates/app/src/render.rs:117`): one
     rectangle over the console's place in the veil's colour at
     `alpha / 255`;
-  - `frame-png` (`Painter::render`, `crates/cli/src/frame_png.rs:437`):
-    every pixel blended with it through `Image::blend`. **Either order
-    with 2337:** if done, with `Blend::mix` and `Blend::Alpha`;
+  - `frame-png` (`Painter::render`, `crates/ui/src/frame/raster.rs`,
+    since 2332): every pixel blended with it at `alpha / 255` through the
+    raster's `blend`, as the GPU blends. 2337 is not done; it moves this
+    blend onto `Blend::mix` if it wants;
   - the one-bit renderer (`onebit.rs` and `onebit/reference.rs`, kept
     equal): a pixel where `shows(alpha, x, y)` takes the veil colour's
     shade (`shades.shape(color)`, as a rectangle's), so a fade dithers
@@ -231,8 +241,11 @@ None. Which look the game uses stays Nick's choice in game#0813.
     game's frame tool does, so `frame-png --keys … --wait 0.2` shows a
     look half way. The blank template's tools are
     `shuyi_cli::BasicTools` (2511), so its part is in
-    `BasicTools::frame` (`crates/cli/src/basic.rs`). The grid template
-    isn't formatted by `cargo fmt --all`; CI's template job checks it.
+    `BasicTools::frame` (`crates/cli/src/basic.rs`). The grid template's
+    frame tool is now the top-down-grid stage's `Tools::frame`
+    (`templates/shuyi-default/stages/top-down-grid/crates/game/src/stages/top_down_grid/tools.rs`).
+    The templates aren't formatted by `cargo fmt --all`; CI's template
+    job checks them.
   - Each of these `frame`s, when `Game::transition()` is still `Some`
     after the script, adds the look and its progress to `Shot::shows`
     (`options, fade 542/1000`). Without it, `frame-png --keys …` alone
@@ -260,6 +273,11 @@ and the PR adds it to the `blocked_by` of 2340 and of 2364 (parked,
 whose shots enter with a `Dissolve`), and names it beside 2339 in
 1120's either-order clause on transition looks. This PR ships `Cut`
 and `Fade` on the veil.
+
+**Taken** (Q4): `Cut` and `Fade` alone already pass 600 lines, so
+`Wipe`, `Edge`, `Dissolve`, `copy_from`, `BAYER` made `pub(crate)`, their
+tests and the lobby's dissolve on Key bindings go to 4105. What follows
+about them is 4105's.
 
 **Out (do not do):**
 - an iris (a circle that opens or closes): a follow-up if a game asks;
@@ -365,6 +383,10 @@ and `Fade` on the veil.
   change nothing by reading the stack (`h.screens()`), not cells
   (`AGENTS.md` rule 9: only tests of a look read cells and pixels); the
   one-bit equality and text snapshot; the picture snapshots.
+
+## Progress
+
+- Steps 3–4: `Veil`, `TransitionNote`, the snapshot lines, `transition.rs` (Cut, Fade, progress, compose) and their tests done; 4105 written. Next: step 5, `Ctx` and `Game`.
 
 ## Completion notes
 
