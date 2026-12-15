@@ -7,9 +7,12 @@
 //! off the cells, in a proportional font named by id.
 
 use shuyi::assets::font::FontTable;
+use shuyi::assets::image::Picture;
 use shuyi::core::prelude::{Ease, Family, TurnRules, Tween};
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
+use shuyi::ui::frame::draw::PanelFrame;
+use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
 use shuyi::ui::frame::text::{Shadow, TextAlign, TextStyle};
 use shuyi::ui::frame::{Layer, Painted, PaintedId, PaintedSprite, TextRunId};
 
@@ -130,6 +133,26 @@ pub fn paint_plasma(step: u32, (x, y): (i32, i32), buf: &mut GlyphBuffer) {
     buf.add_painted(PaintedSprite::new(PLASMA, whole, place, Layer::Over));
 }
 // ANCHOR_END: plasma
+
+// ANCHOR: tiles
+/// The game's panel frame: `picture` cut 4 pixels in on each side, its
+/// edges repeated rather than stretched, drawn twice its size. Give it
+/// back for `"panel"` from `GameData::nine_slice`, and every engine box
+/// wears it.
+pub fn panel_frame(picture: Picture) -> PanelFrame {
+    let slice = NineSlice::new(picture, Borders::uniform(4))
+        .with_edges(EdgeFill::Tile)
+        .with_zoom(2);
+    PanelFrame::new(slice)
+}
+
+/// A backdrop of `tile` over the whole frame, scrolled `scroll` pixels to
+/// the left: only the tiles on the screen are drawn.
+pub fn paint_backdrop(tile: Picture, scroll: i32, buf: &mut GlyphBuffer) {
+    let origin = (-scroll, 0);
+    buf.tiled(tile, buf.pixel_bounds(), origin, 1, Layer::Under);
+}
+// ANCHOR_END: tiles
 
 // ANCHOR: text_run
 /// The title's font: its id in the game's font table.
@@ -320,6 +343,30 @@ mod tests {
         assert!(!drawn.cut);
     }
     // ANCHOR_END: test_text_run
+
+    #[test]
+    fn the_backdrop_scrolls_and_the_frame_is_twice_its_picture() {
+        use shuyi::assets::image::{ImageInfo, ImageRect, ImageTable};
+        let table = ImageTable::new([("brick.png", ImageInfo::new(16, 16))].into());
+        let rect = ImageRect {
+            x: 0,
+            y: 0,
+            w: 16,
+            h: 16,
+        };
+        let tile = Picture {
+            image: table.id("brick.png").unwrap(),
+            rect,
+        };
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(4, 1, black);
+        paint_backdrop(tile, 4, &mut buf);
+        // 32 by 16 pixels, scrolled 4: three tiles, the first and last cut.
+        let tiles = buf.sprites();
+        assert_eq!(tiles.len(), 3);
+        assert_eq!(tiles[0].dest, Rect::new(-4, 0, 16, 16));
+        assert_eq!(panel_frame(tile).slice.zoom, 2);
+    }
 
     // ANCHOR: test_plasma
     #[test]

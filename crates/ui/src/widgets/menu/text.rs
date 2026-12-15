@@ -112,7 +112,7 @@ pub fn size<G: GameData>(ctx: &Ctx<G>, view: &MenuView, style: &TextStyle) -> (i
 /// scrolled out above, and along the bottom edge if below; and the focused
 /// item's note in a run under the items. When the game frames its menus
 /// ([`Ctx::panel_look`] of a [`PanelKind::Menu`] from
-/// [`look`](super::glyph::look), the game's `"panel"` frame by default),
+/// [`look`], the game's `"panel"` frame by default),
 /// the frame's nine slices are laid over the rectangle, its outset past
 /// it, in `style`'s layer, before the bars and the runs. Each run is clipped to the box,
 /// and drawn after every rectangle, so no bar covers a run's shadow or

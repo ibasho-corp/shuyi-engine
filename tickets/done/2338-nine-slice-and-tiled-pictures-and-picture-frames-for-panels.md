@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 2338 — Nine-slice and tiled pictures, and picture frames for panels
@@ -125,6 +125,13 @@ the game's named frames, or are dropped for it. A frame drawn at 1.5x is
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [technical] Keep `Ctx::panel_frame`, or drop it for a default `panel_look` (3280's note)? | default: both: the default `panel_look` reads the named frames, and `Ctx::panel_frame` answers for a style | settled by agent: ADR-0231 §2–3
+- Q2 [technical] What does `GameData::nine_slice` give, a `NineSlice` or a `PanelFrame`? | default: a `PanelFrame`, so an outset comes with it (3249's note) | settled by agent: ADR-0231 §2
+- Q3 [fact] Do the painters need a `frame` argument (`paint_framed` beside each)? | default: no: since 3280 every painter asks `ctx.panel_look`, which brings the frame | settled by doc: ADR-0176
+- Q4 [fact] Is the menu's note rule left to do? | default: no, 3249 did it | settled by doc: crates/ui/src/widgets/menu/glyph.rs:188
 
 ## Scope
 
@@ -356,51 +363,51 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With no frame, every existing snapshot and look test is
+- [x] With no frame, every existing snapshot and look test is
       unchanged.
-- [ ] No file under `crates/app/` changes, nor
+- [x] No file under `crates/app/` changes, nor
       `crates/ui/src/frame/onebit.rs`, nor the drawing code of the
       `frame-png` painter.
-- [ ] `tiled_sprites`: the clips cover `area` exactly with no overlap,
+- [x] `tiled_sprites`: the clips cover `area` exactly with no overlap,
       every `dest` is a whole tile on the `origin` grid, and there is
       one sprite per tile that touches `area` (property tests).
-- [ ] `GlyphBuffer::tiled` over an area a thousand times the buffer's,
+- [x] `GlyphBuffer::tiled` over an area a thousand times the buffer's,
       and `GlyphBuffer::nine_slice` with a `Tile` centre over a `dest`
       that big, push only the sprites that touch the buffer (a test of
       the count).
-- [ ] `nine_slice_sprites`, for slices whose edges and centre have
+- [x] `nine_slice_sprites`, for slices whose edges and centre have
       pictures, with `within` equal to `dest`: the clips lie inside
       `dest`, don't overlap, and cover all of it but the centre when the
       centre is `Empty`; no corner's `dest` is smaller than its picture
       times the zoom. With a smaller `within`, the sprites are those
       clips cut to `within` (property tests).
-- [ ] The cut rule gives hand-checked numbers for a `dest` narrower
+- [x] The cut rule gives hand-checked numbers for a `dest` narrower
       than its corners, one with no room for edges, and one a pixel
       wide.
-- [ ] With a `"panel"` frame (4-pixel borders at zoom 2, on 8 × 16
+- [x] With a `"panel"` frame (4-pixel borders at zoom 2, on 8 × 16
       cells), the options screen's border cells are blanks, the frame's
       sprites are on `Layer::Under` and show over the border cells
       only, and the focused row's bar still shows (a look test reading
       cells and sprite items, and a text snapshot).
-- [ ] A frame thicker than a cell (6-pixel borders at zoom 3) shows no
+- [x] A frame thicker than a cell (6-pixel borders at zoom 3) shows no
       part over the inside cells of the menu widget or the question
       widget (a look test).
-- [ ] A double-lined box takes the game's `"focus"` frame, or
+- [x] A double-lined box takes the game's `"focus"` frame, or
       `"panel"` when the game has no `"focus"`, or none (a unit test of
       `Ctx::panel_frame(BoxStyle::Double)`, or of the `panel_look` that
       replaces it).
-- [ ] `panel_border` with a frame keeps a sprite that was already over
+- [x] `panel_border` with a frame keeps a sprite that was already over
       the panel's inside cells (a unit test).
-- [ ] A panel framed with the test card
+- [x] A panel framed with the test card
       (`shuyi_ui::frame::raster::test_card`) shows the card's corner pixels at
       the panel's corners in a `frame-png` picture (hand-checked
       pixels). The test uses
       `shuyi_ui::frame::raster`.
-- [ ] 1127, 2722 and 1123 have their lines (2330 too, if it is not
+- [x] 1127, 2722 and 1123 have their lines (2330 too, if it is not
       done), and 2235 matches the types written here.
-- [ ] `shuyi-assets` and `shuyi-ui` still build for
+- [x] `shuyi-assets` and `shuyi-ui` still build for
       `thumbv7em-none-eabihf`.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -415,10 +422,42 @@ None.
   and a text snapshot); the thick frame on the menu and the question
   widget; the `frame-png` picture.
 
-## Progress
-
-- Code and tests: tiled_sprites, GlyphBuffer::tiled, src_rect moved, GameData::nine_slice with a default panel_look, Ctx::panel_frame, the toy's frames, the menu text look's frame; shuyi-ui tests pass. Next: ADR, docs, other tickets' lines.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- Built what 3249 and 3280 left: `frame::slice::tiled_sprites` and
+  `GlyphBuffer::tiled` (plain sprites, tiles from an origin that may lie
+  outside the area, only the tiles the buffer shows); `src_rect` moved
+  into `frame::slice`, `grid::sprite` re-exporting it;
+  `GameData::nine_slice` (an `Option<PanelFrame>`), `PANEL_FRAME` and
+  `FOCUS_FRAME` in `frame::draw`, `ctx::named_frame`, `ctx::named_look`
+  and `Ctx::panel_frame`; the default `GameData::panel_look` now wears the
+  game's named frame; the toy's `frames` (and `Toy::whole_card_frame`,
+  `toy::card_sprites_over` for tests); the menu's text look lays the
+  menu's frame over its rectangle in its layer, before its bars and
+  runs.
+- Deviations, on top of the 3249 and 3280 notes already in the Context:
+  no `paint_framed` painters beside the old ones: every painter asks
+  `ctx.panel_look` since 3280, so the frame arrives through the look;
+  the menu's text look asks `ctx.panel_look(PanelKind::Menu, …)`, not
+  `ctx.panel_frame(BoxStyle::Single)`, so a game's per-kind hook frames it
+  too (by default the same `"panel"` frame); the menu's note rule was
+  already done by 3249. The test card is
+  `shuyi_ui::frame::raster::test_card`, painted by the raster painter
+  `frame-png` uses (`raster/tests.rs`).
+- ADR-0231 records the tiled sprites and the named frames; ADR-0163
+  (3249) is the one that extends ADR-0003 §5.
+- 2235 now says `GameData::nine_slice` gives a `PanelFrame`; 2330 adds
+  its `frame` field itself, 2371 and 3235 say how a frame reaches their
+  looks; 1127, 2722 and 1123 already had their lines.
+- No break: a trait method with a default, new functions and constants,
+  a field on `Toy` (built only by its constructors), and `src_rect` at
+  its old path. Searched the game (`gh search code --repo
+  ibasho-corp/visions-of-shuyi 'fn panel_look'`): it overrides
+  `panel_look`, so the new default doesn't reach it, and it has no
+  `nine_slice` method of its own.
+- Book: *The frame and skins* gains named frames and tiled pictures, its
+  code in `site/snippets/src/frame.rs` (anchor `tiles`).
+- Skills: none, no schema, template, format or problem code changed.
+- Game: nothing to adopt, the game frames its boxes in its own
+  `panel_look` (game#1380) and sets no named frame.
+- Follow-ups: none

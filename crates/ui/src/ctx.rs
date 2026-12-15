@@ -256,7 +256,7 @@ pub trait GameData: Debug + Sized + 'static {
 
     /// The look the engine's box of `kind` is drawn in, given the `look`
     /// its skin built (the engine's lines and colours): the same look
-    /// with a [`PanelFrame`](crate::frame::draw::PanelFrame) for a picture
+    /// with a [`PanelFrame`] for a picture
     /// frame, a [`TitlePlate`](crate::frame::draw::TitlePlate) behind its
     /// title, or other colours. By default `look` in the game's named
     /// frame for its lines ([`named_look`]: [`nine_slice`](Self::nine_slice)'s

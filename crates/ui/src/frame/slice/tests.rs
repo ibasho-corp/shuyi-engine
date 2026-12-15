@@ -520,9 +520,9 @@ fn nothing_tiles_an_empty_picture_or_area() {
         ..brick()
     };
     let area = Rect::new(0, 0, 10, 10);
-    assert!(tiled_sprites(empty, area, (0, 0), 1, Layer::Under).is_empty());
+    assert_eq!(tiled_sprites(empty, area, (0, 0), 1, Layer::Under), []);
     let none = Rect::new(0, 0, 0, 10);
-    assert!(tiled_sprites(brick(), none, (0, 0), 1, Layer::Under).is_empty());
+    assert_eq!(tiled_sprites(brick(), none, (0, 0), 1, Layer::Under), []);
 }
 
 #[test]
