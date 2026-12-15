@@ -137,8 +137,11 @@ if [ -d scripts/git-hooks ] && [ -z "${CI:-}" ] && command -v git > /dev/null &&
   hooks_path=$(git config core.hooksPath || true)
   hooks_dir=$(git rev-parse --git-path hooks)
   if [ -n "$hooks_path" ]; then
-    # `/` stays a path of the developer's: only the test strips a slash.
-    case "${hooks_path%/}" in
+    # `/` stays a path of the developer's: only the test strips slashes,
+    # every trailing one, as git reads `scripts/git-hooks//` too.
+    bare=$hooks_path
+    while [ "$bare" != "${bare%/}" ]; do bare=${bare%/}; done
+    case "$bare" in
       scripts/git-hooks | */scripts/git-hooks) ;;
       *) kept="core.hooksPath is $hooks_path, the developer's" ;;
     esac

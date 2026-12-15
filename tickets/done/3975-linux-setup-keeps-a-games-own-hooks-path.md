@@ -139,7 +139,6 @@ after: |
           ThisMachine.files(path)
       }
   }
-find: ["impl Probe for"]
 ```
 
 Behaviour: shuyi-cli: `shuyi doctor`'s `git-hooks` help no longer gives the `git config core.hooksPath` line where the clone has hooks of the developer's, and says they are kept; `shuyi repos` leaves `core.hooksPath` unset where git's own hooks folder holds a hook that isn't a `.sample`; a game's `scripts/setup-linux.sh` leaves another `core.hooksPath`, or such hooks, as they are, and says so.

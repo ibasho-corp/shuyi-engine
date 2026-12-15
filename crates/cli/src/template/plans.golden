@@ -41,7 +41,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-035d6283c4586477 scripts/setup-linux.sh
+ac5613bb38fbd059 scripts/setup-linux.sh
 3e6ef653d960af9c shuyi.ron
 
 [grid] base, stage-top-down-grid
@@ -94,7 +94,7 @@ e71f6b9b1b8aac5f crates/rules/tests/layers.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-035d6283c4586477 scripts/setup-linux.sh
+ac5613bb38fbd059 scripts/setup-linux.sh
 9b8d50fda130b6aa shuyi.ron
 
 [blank+private] base, private-files
@@ -137,5 +137,5 @@ cbf29ce484222325 private.rev
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-035d6283c4586477 scripts/setup-linux.sh
+ac5613bb38fbd059 scripts/setup-linux.sh
 0682948a464dbbc9 shuyi.ron

@@ -106,8 +106,15 @@ pub fn list(folder: &Path) -> Option<Vec<String>> {
     let mut names = Vec::new();
     for entry in entries {
         let entry = entry.ok()?;
-        if entry.path().is_file() {
-            names.push(entry.file_name().to_string_lossy().into_owned());
+        // A folder listed but not searchable can't say what each name
+        // is: unreadable. A name gone since (a dangling link) is skipped.
+        match fs::metadata(entry.path()) {
+            Ok(meta) if meta.is_file() => {
+                names.push(entry.file_name().to_string_lossy().into_owned());
+            }
+            Ok(_) => {}
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+            Err(_) => return None,
         }
     }
     Some(names)

@@ -99,7 +99,7 @@ impl Case {
     /// What the rule finds in it.
     fn expected(&self) -> Found {
         match self.path {
-            Some(HOOKS) => Found::Set,
+            Some(path) if names_hooks(path) => Found::Set,
             Some(other) => Found::Elsewhere(other.to_owned()),
             None if self.unreadable => Found::Unreadable,
             None if self.files.is_empty() => Found::Unset,
@@ -108,13 +108,14 @@ impl Case {
     }
 }
 
-/// The cases: the ticket's five, a root path, a hidden file, and (on Unix,
+/// The cases: the ticket's five, a path with extra slashes, a root path, a hidden file, and (on Unix,
 /// not as root) a folder that can't be read.
 fn cases() -> Vec<Case> {
     let own = &["pre-commit"];
     let mut cases = vec![
         Case::new("unset", None),
         Case::new("set", Some(HOOKS)),
+        Case::new("set-slashes", Some("scripts/git-hooks//")),
         Case::new("elsewhere", Some(".githooks")),
         Case::new("root", Some("/")),
         Case {
@@ -197,7 +198,8 @@ fn every_writer_of_the_hooks_path_keeps_the_rule() {
         let after = git(&checkout, &["config", "core.hooksPath"]);
         let after = after.as_deref().map(str::trim);
         let want = match &before {
-            Found::Set | Found::Unset => Some(HOOKS),
+            Found::Set => Some(case.path.unwrap_or(HOOKS)),
+            Found::Unset => Some(HOOKS),
             Found::Elsewhere(path) => Some(path.as_str()),
             Found::Own(_) | Found::Unreadable => None,
         };
