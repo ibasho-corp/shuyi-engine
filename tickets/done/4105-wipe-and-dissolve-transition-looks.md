@@ -181,6 +181,12 @@ Deviations:
   take cells per cell through `copy_from` under the same rules, and its
   Consequences already say a see-through cell shows the new frame's
   backdrop. No rule of it changed, so no new ADR.
+- 2339's fade property (`a_composite_shows_one_frame_whole_at_every_progress`)
+  drew `ms` from 0, and a fade of 0 ms is a cut, so its first end is the
+  new frame, not the old: Windows CI on #992 found it with `main` merged
+  in (reported by 3376's session). Its ends now take a cut's start as
+  the new frame; the unit test of a cut already holds `fade(0, …)` to
+  `to` as drawn, and the new properties draw `ms` from 1.
 - 1120 isn't done: its clause now says what 4105 leaves it (world-layer
   items over a copied cell come with it, with a test beside 4105's).
 

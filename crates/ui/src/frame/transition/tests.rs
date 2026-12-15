@@ -339,8 +339,10 @@ proptest! {
         let out = composed(look, &from, &to, permille);
         let whole = shown(&out);
         prop_assert!(whole == shown(&from) || whole == shown(&to));
-        // At the ends, the frames themselves.
-        prop_assert_eq!(shown(&composed(look, &from, &to, 0)), shown(&from));
+        // At the ends, the frames themselves; a fade of 0 ms is a cut, the
+        // new frame at once (Windows CI found `ms = 0` failing the first end).
+        let start = if look.is_cut() { &to } else { &from };
+        prop_assert_eq!(shown(&composed(look, &from, &to, 0)), shown(start));
         prop_assert_eq!(shown(&composed(look, &from, &to, 1000)), shown(&to));
         // Pure.
         prop_assert_eq!(&out, &composed(look, &from, &to, permille));
