@@ -198,12 +198,7 @@ fn linker_setting(arg: &str, linker: Option<&str>) -> bool {
 /// the notices don't name) never reaches a release build.
 fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
     let last = flags.iter().rev().find(|flag| flag.contains("-fuse-ld="));
-    let direct = linker.is_some_and(|linker| {
-        let name = Path::new(linker)
-            .file_stem()
-            .map_or_default(|n| n.to_string_lossy().to_ascii_lowercase());
-        name.starts_with("ld") || name.starts_with("lld") || name == "rust-lld"
-    });
+    let direct = linker.is_some_and(direct_linker);
     if !last.is_some_and(|flag| flag.contains(LLD)) || direct {
         return Vec::new();
     }
@@ -347,7 +342,7 @@ pub fn remapped_flags(
             .collect(),
         _ => Vec::new(),
     };
-    if !flags.iter().any(|flag| chooses_linker(flag)) {
+    if !LinkerChoice::of(&flags).chooses() {
         flags.extend(lld.iter().cloned());
     }
     for (from, to) in remaps {
@@ -356,12 +351,69 @@ pub fn remapped_flags(
     flags.join("\x1f")
 }
 
-/// Whether the Rust flag `flag` chooses the linker already: gcc's
-/// `-fuse-ld=` in a link-arg, or rustc's `linker=` (after `-C`, or written
-/// `-Clinker=`). A linker named outright may be lld itself, which refuses
-/// gcc's `-fuse-ld=lld`.
-fn chooses_linker(flag: &str) -> bool {
-    flag.contains("-fuse-ld=") || flag.starts_with("linker=") || flag.starts_with("-Clinker=")
+/// What a list of Rust flags chooses of the linker: the driver rustc runs
+/// (the last `-C linker=…`) and the linker gcc runs (the last
+/// `-C link-arg=-fuse-ld=…`), each read from the codegen options alone
+/// (`-C <option>` or `-C<option>`), so a `--cfg` value that holds the same
+/// text chooses nothing.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct LinkerChoice {
+    driver: Option<String>,
+    fuse: Option<String>,
+}
+
+impl LinkerChoice {
+    /// The choice of `flags`, in order.
+    fn of<S: AsRef<str>>(flags: &[S]) -> Self {
+        let mut choice = Self::default();
+        let mut flags = flags.iter().map(AsRef::as_ref);
+        while let Some(flag) = flags.next() {
+            let option = if flag == "-C" {
+                flags.next()
+            } else {
+                flag.strip_prefix("-C")
+            };
+            let Some(option) = option else { continue };
+            if let Some(driver) = option.strip_prefix("linker=") {
+                choice.driver = Some(driver.to_owned());
+            } else if let Some(fuse) = option.strip_prefix("link-arg=-fuse-ld=") {
+                choice.fuse = Some(fuse.to_owned());
+            }
+        }
+        choice
+    }
+
+    /// Whether it chooses anything, which keeps a configuration's lld flags
+    /// out ([`remapped_flags`]).
+    fn chooses(&self) -> bool {
+        self.driver.is_some() || self.fuse.is_some()
+    }
+
+    /// `Some(true)` when the build links with gcc's lld, `Some(false)` with
+    /// another linker, `None` when it chooses nothing: a driver that is a
+    /// linker itself ([`direct_linker`]) is another; else the last
+    /// `-fuse-ld=` decides; else a driver named alone keeps the
+    /// configuration's flags out, so another.
+    fn lld(&self) -> Option<bool> {
+        if self.driver.as_deref().is_some_and(direct_linker) {
+            return Some(false);
+        }
+        match (&self.fuse, &self.driver) {
+            (Some(fuse), _) => Some(fuse == "lld"),
+            (None, Some(_)) => Some(false),
+            (None, None) => None,
+        }
+    }
+}
+
+/// Whether the linker at `path` is a linker itself (`ld`, `ld.lld`,
+/// `lld-link`, `rust-lld`), not a compiler driver: it refuses gcc's
+/// `-fuse-ld=`.
+fn direct_linker(path: &str) -> bool {
+    let name = Path::new(path)
+        .file_stem()
+        .map_or_default(|n| n.to_string_lossy().to_ascii_lowercase());
+    name.starts_with("ld") || name.starts_with("lld") || name == "rust-lld"
 }
 
 /// The linker this process's environment chooses for `triple`, if it
@@ -371,28 +423,24 @@ fn chooses_linker(flag: &str) -> bool {
 /// `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS`, the last that chooses one
 /// counts, as gcc and rustc read them.
 pub fn env_linker(triple: &str) -> Option<bool> {
-    if linker_overridden(triple) {
-        return Some(false);
+    let flags = remapped_flags_here(&[], &[]);
+    let mut choice = LinkerChoice::of(&flags.split('\x1f').collect::<Vec<_>>());
+    // `CARGO_TARGET_<TRIPLE>_LINKER` names the driver over a `-C linker=`.
+    if let Some(driver) = std::env::var(linker_var(triple))
+        .ok()
+        .filter(|value| !value.is_empty())
+    {
+        choice.driver = Some(driver);
     }
-    linker_in(&remapped_flags_here(&[], &[]))
-}
-
-/// [`env_linker`] over the flags `encoded`, separated by `\x1f`.
-fn linker_in(encoded: &str) -> Option<bool> {
-    encoded
-        .split('\x1f')
-        .rev()
-        .find(|flag| chooses_linker(flag))
-        .map(|flag| flag.contains(LLD))
+    choice.lld()
 }
 
 /// Whether this process's `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` choose
 /// the linker, which keeps a configuration's lld flags out of a release
 /// build ([`remapped_flags`]).
 pub fn env_flags_choose_linker() -> bool {
-    remapped_flags_here(&[], &[])
-        .split('\x1f')
-        .any(chooses_linker)
+    let flags = remapped_flags_here(&[], &[]);
+    LinkerChoice::of(&flags.split('\x1f').collect::<Vec<_>>()).chooses()
 }
 
 /// [`remapped_flags`] with this process's variables.
@@ -614,18 +662,33 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             linker_var("x86_64-pc-windows-gnu"),
             "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
         );
-        // The last flag that chooses a linker is the one that counts.
+        // The last `-fuse-ld=` counts; the driver is read apart from it, in
+        // either order; a `--cfg` that holds the text chooses nothing.
+        let lld = |flags: &[&str]| LinkerChoice::of(flags).lld();
         assert_eq!(
-            linker_in("-C\x1flink-arg=-fuse-ld=bfd\x1f-C\x1flink-arg=-fuse-ld=lld"),
+            lld(&["-C", "link-arg=-fuse-ld=bfd", "-C", "link-arg=-fuse-ld=lld"]),
             Some(true)
         );
         assert_eq!(
-            linker_in("-C\x1flink-arg=-fuse-ld=lld\x1f-C\x1flink-arg=-fuse-ld=bfd"),
+            lld(&["-C", "link-arg=-fuse-ld=lld", "-Clink-arg=-fuse-ld=bfd"]),
             Some(false)
         );
-        assert_eq!(linker_in("-D\x1fwarnings"), None);
-        // `link-arg=` names no linker.
-        assert!(!chooses_linker("link-arg=-s") && chooses_linker("linker=x"));
+        for flags in [
+            ["-C", "link-arg=-fuse-ld=lld", "-C", "linker=gcc"],
+            ["-C", "linker=gcc", "-C", "link-arg=-fuse-ld=lld"],
+        ] {
+            assert_eq!(lld(&flags), Some(true), "{flags:?}");
+        }
+        assert_eq!(
+            lld(&["-C", "linker=ld.lld", "-C", "link-arg=-fuse-ld=lld"]),
+            Some(false)
+        );
+        assert_eq!(lld(&["-C", "linker=gcc"]), Some(false));
+        assert_eq!(
+            lld(&["--cfg", "link_mode=\"-fuse-ld=lld\"", "-D", "warnings"]),
+            None
+        );
+        assert!(!LinkerChoice::of(&["-C", "link-arg=-s"]).chooses());
         // The engine's own configuration selects it.
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let engine = lld_flags(&root.join("examples/hello-grid"), "x86_64-pc-windows-gnu");
