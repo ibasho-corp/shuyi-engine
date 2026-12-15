@@ -55,9 +55,9 @@ use crate::text::StyledText;
 use crate::widgets::{Menu, MenuEvent, MenuItem, MenuView};
 
 /// The debug-menu hint, e.g. `F2 debug`, the key's name in a key span (a
-/// skin draws it as a key cap, ticket 3299): `None` unless debug tools
-/// are on and the game's Debug action has a key (it isn't rebindable, so
-/// no `! not mapped` hint for it).
+/// skin draws it as a key cap): `None` unless debug tools are on and the
+/// game's Debug action has a key (it isn't rebindable, so no
+/// `! not mapped` hint for it).
 pub fn hint<G: GameData>(ctx: &Ctx<G>) -> Option<StyledText> {
     let debug = G::Action::for_ui(UiAction::Debug)?;
     let bound = ctx.keymap.primary(debug).is_some();

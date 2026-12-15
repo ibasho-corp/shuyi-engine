@@ -93,7 +93,7 @@ fn the_hint_is_right_aligned_and_skipped_over_text() {
     assert_eq!(row(&buf, 0), "           F2 debugx");
 }
 
-/// Ticket 3299: where the buffer draws key caps, the hint's key is one:
+/// Where the buffer draws key caps, the hint's key is one:
 /// its box in the key's cells, the hint still right-aligned one cell in.
 #[test]
 fn the_hint_s_key_is_a_cap_where_the_buffer_draws_caps() {
