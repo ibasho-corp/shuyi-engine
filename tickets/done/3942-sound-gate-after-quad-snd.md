@@ -524,4 +524,4 @@ the gates' own.
 Skills: none, `budget.ron` is the gates' own file, not a schema, template,
 format or problem code a game reads.
 
-Size: 1,389 counted lines, under 1,500 after the split.
+Size: 1,480 counted lines with the merge of 3364, under 1,500 after the split.
