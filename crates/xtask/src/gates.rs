@@ -1,8 +1,9 @@
 //! `cargo xtask gates` (ticket 2054): the local gates a diff needs, run
 //! fast to slow, and a summary block for the PR's body.
 //!
-//! Which gates a diff needs comes from CI's own rules: the classifier in
-//! `.github/workflows/changes.yml` is read at run time, and its `case`
+//! Which gates a diff needs comes from CI's own rules: the classifier that
+//! `.github/workflows/changes.yml` sources, `scripts/ci-changes.sh`, is
+//! read at run time, and its `case`
 //! arms decide the `code`, `crates` and `sound` outputs for the diff's
 //! paths, as they do on a pull request. Each gate names the CI job it
 //! mirrors and the output that job's `if:` reads; a test holds [`GATES`]
@@ -29,6 +30,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
 use serde_norway::Value;
 
 use crate::{exercises, tries, tutorial_steps};
@@ -221,7 +223,7 @@ fn table_of(gates: &[Gate]) -> String {
 /// that read other jobs' results, and `crew-status`, which reports them to
 /// Shuyi Crew on `main` (ticket 3772).
 #[cfg(test)]
-pub const NOT_GATES: &[&str] = &["changes", "api-label", "ci-result", "crew-status"];
+pub const NOT_GATES: &[&str] = &["changes", "api-label", "ci-result", "crew-status", "reuse"];
 
 /// Whether a changed path can make a tutorial step's lock stale: a
 /// manifest or lock of the engine's crates, the root's, or the steps and
@@ -418,6 +420,17 @@ pub const GATES: &[Gate] = &[
         .fast(Fast::Yes)
         .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
         .steps(&["cargo xtask sound-parity give-up"]),
+    // A limit of the sound gates' budget loosens only with a higher
+    // `version` and a `raises` entry naming two sightings and a ticket
+    // (ticket 3364), whatever the PR touches: a second's read.
+    gate("sound budget", "tickets", Filter::Always)
+        .reference("tickets.md")
+        .fast(Fast::Yes)
+        .hint(
+            "add a `raises` entry to tools/sound-parity/budget.ron (path, from, to, two \
+             sightings, the ticket) and raise its `version`, or keep the limit",
+        )
+        .steps(&["cargo xtask sound-parity budget --base origin/main"]),
     // Nothing the engine ships names or needs its siblings (tickets 3756
     // and 3771, ADR-0214): a mention in a shipped crate, a template or a
     // pack skill's step counts, whatever the PR touches. The engine's own
@@ -775,13 +788,15 @@ pub enum Plan {
 }
 
 /// The value of each of the classifier's outputs for `paths`, from the
-/// `case` arms of its script (`changes.yml`'s `classify` step), as on a
+/// `case` arms of its script ([`CLASSIFIER`]), as on a
 /// pull request: an output is `true` when the first arm a path matches in
 /// some `case` block sets it.
 pub fn classify(script: &str, paths: &[String]) -> Result<BTreeMap<String, bool>, String> {
     let blocks = case_blocks(script);
     if blocks.is_empty() {
-        return Err("changes.yml: the classifier has no `case \"$path\" in` block".into());
+        return Err(format!(
+            "{CLASSIFIER}: the classifier has no `case \"$path\" in` block"
+        ));
     }
     let mut outputs: BTreeMap<String, bool> = script
         .lines()
@@ -792,7 +807,9 @@ pub fn classify(script: &str, paths: &[String]) -> Result<BTreeMap<String, bool>
         .map(|name| (name.to_owned(), false))
         .collect();
     if outputs.is_empty() {
-        return Err("changes.yml: the classifier sets no `<output>=false`".into());
+        return Err(format!(
+            "{CLASSIFIER}: the classifier sets no `<output>=false`"
+        ));
     }
     for path in paths {
         for block in &blocks {
@@ -863,23 +880,13 @@ fn case_match(pattern: &str, text: &str) -> bool {
     pattern[p..].iter().all(|&c| c == '*')
 }
 
-/// The classifier's script in `changes.yml`'s text: the `run` of the
-/// `detect` job's step whose `id` is `classify`.
-pub fn classifier(changes_yml: &str) -> Result<String, String> {
-    let yaml: Value =
-        serde_norway::from_str(changes_yml).map_err(|e| format!("changes.yml: {e}"))?;
-    yaml["jobs"]["detect"]["steps"]
-        .as_sequence()
-        .into_iter()
-        .flatten()
-        .find(|step| step["id"].as_str() == Some("classify"))
-        .and_then(|step| step["run"].as_str())
-        .map(str::to_owned)
-        .ok_or_else(|| "changes.yml: no `classify` step with a `run` in the `detect` job".into())
-}
+/// The classifier's path rules, which `changes.yml`'s `classify` step
+/// sources (ticket 3991).
+pub const CLASSIFIER: &str = "scripts/ci-changes.sh";
 
 /// Each job of `ci.yml`'s text, with the output of `changes.yml` its `if:`
-/// reads, if any.
+/// reads, if any. `reuse` is no path filter (a local run is of a diff,
+/// never a reuse of an earlier run, ticket 3991), so it is passed over.
 #[cfg(test)]
 pub fn ci_jobs(ci_yml: &str) -> Result<BTreeMap<String, Option<String>>, String> {
     let yaml: Value = serde_norway::from_str(ci_yml).map_err(|e| format!("ci.yml: {e}"))?;
@@ -891,12 +898,14 @@ pub fn ci_jobs(ci_yml: &str) -> Result<BTreeMap<String, Option<String>>, String>
         let name = name.as_str().ok_or("ci.yml: a job's name isn't text")?;
         let condition = job["if"].as_str().unwrap_or("");
         let output = condition
-            .split_once("needs.changes.outputs.")
-            .map(|(_, rest)| {
+            .split("needs.changes.outputs.")
+            .skip(1)
+            .map(|rest| {
                 rest.chars()
                     .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
                     .collect::<String>()
-            });
+            })
+            .find(|output| output != "reuse");
         found.insert(name.to_owned(), output);
     }
     Ok(found)
@@ -1125,8 +1134,7 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
     let head = git(root, &["rev-parse", "--short=12", "HEAD"])?;
     let Changed { from, paths, dirty } = changed(root, &base)?;
 
-    let changes_yml = read(root, ".github/workflows/changes.yml")?;
-    let outputs = classify(&classifier(&changes_yml)?, &paths)?;
+    let outputs = classify(&read(root, CLASSIFIER)?, &paths)?;
     let branch = git(root, &["branch", "--show-current"]).unwrap_or_default();
     let mut pr_branch = pr_branch_words(&branch);
     if options.wip && !pr_branch.is_empty() {
@@ -1331,7 +1339,7 @@ mod tests {
     }
 
     fn outputs_for(paths: &[&str]) -> (BTreeMap<String, bool>, Vec<String>) {
-        let script = classifier(&read(&repo(), ".github/workflows/changes.yml").unwrap()).unwrap();
+        let script = read(&repo(), CLASSIFIER).unwrap();
         let paths: Vec<String> = paths.iter().map(|p| (*p).to_owned()).collect();
         (classify(&script, &paths).unwrap(), paths)
     }
@@ -1830,6 +1838,7 @@ mod tests {
                 "imports",
                 "lint copy",
                 "sound footprint",
+                "sound budget",
                 "siblings"
             ]
         );
@@ -1842,12 +1851,19 @@ mod tests {
                 "imports",
                 "lint copy",
                 "sound footprint",
+                "sound budget",
                 "siblings"
             ]
         );
         assert_eq!(
             running(&["docs/x.md"], true),
-            ["typos", "ticket-lint", "sound footprint", "siblings"]
+            [
+                "typos",
+                "ticket-lint",
+                "sound footprint",
+                "sound budget",
+                "siblings"
+            ]
         );
     }
 

@@ -16,9 +16,12 @@
 //!   oracle under `D`, as `gate` does too ([`decoders`]): no capture needed.
 //! - `mixer` holds `shuyi-sound`'s mixer to expected samples worked out from the
 //!   corpus's numbers, as `gate` does too ([`mixer`]): no capture and no oracle.
+//! - `budget --base <rev>` fails a limit of `budget.ron` loosened against the
+//!   base's with no higher `version` and no `raises` entry ([`budget`]).
 //! - `give-up [--apply]` takes the whole replacement out, on Nick's word alone
 //!   ([`give_up`], ADR-0068).
 
+mod budget;
 mod compare;
 mod corpus;
 mod decoders;
@@ -77,6 +80,10 @@ struct OggFile {
 #[derive(Debug, Deserialize)]
 pub(crate) struct Budget {
     version: u64,
+    /// Each limit that loosened, with the runs that saw it and the ticket that
+    /// raised it: what `budget --base` reads (ticket 3364).
+    #[serde(default)]
+    raises: Vec<budget::Raise>,
     correctness: Tolerance,
     /// Each platform's verdicts, by metric.
     performance: BTreeMap<String, BTreeMap<String, Limit>>,
@@ -187,6 +194,7 @@ fn reads(args: &[String]) -> bool {
             | ["port-ready", _, "--matrix", _]
             | ["perf", _, "--dir", _]
             | ["decoders", "--dir", _]
+            | ["budget", "--base", _]
             | ["mixer" | "give-up"]
             | ["give-up", "--apply"]
     )
@@ -222,6 +230,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
         ["perf", platform, "--dir", dir] => perf_failures(root, platform, Path::new(dir)),
         ["decoders", "--dir", dir] => decoder_failures(root, Path::new(dir)),
         ["mixer"] => mixer_failures(root),
+        ["budget", "--base", rev] => budget::run(root, rev),
         ["give-up"] => give_up::run(root, false),
         ["give-up", "--apply"] => give_up::run(root, true),
         _ => vec![format!("sound-parity: don't know {args:?}")],
