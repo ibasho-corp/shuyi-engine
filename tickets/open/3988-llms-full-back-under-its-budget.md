@@ -45,10 +45,14 @@ None.
 
 ## Implementation steps
 
-1. Measure as CI's `site` job does: `cargo xtask site-data --site
-   site` (it writes the guide pages `llms-full.txt` includes), `zola
-   build` the site into `<out>`, then `cargo xtask llms --public <out>
-   --base-url https://shuyi.dev/ --commit "$(git rev-parse HEAD)"`.
+1. Measure as CI's `site` job in `.github/workflows/ci.yml` does, its
+   steps in its order (the job is the source if they move): `bash
+   site/errors.sh` (the problem-code list), `cargo xtask site-data
+   --site site` (the guide pages), `bash site/copy-playground.sh`, `bash
+   site/copy-previews.sh` and `bash site/copy-shots.sh` (files the
+   pages link), `zola build` the site into `<out>`, then `cargo xtask
+   llms --public <out> --base-url https://shuyi.dev/ --commit "$(git
+   rev-parse HEAD)"`.
 2. Trim or raise, then the guard.
 
 ## Acceptance criteria
