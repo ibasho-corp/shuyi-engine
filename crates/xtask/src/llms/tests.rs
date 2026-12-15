@@ -1553,6 +1553,62 @@ fn a_new_to_cell_naming_no_newcomer_fails() {
     );
 }
 
+/// `text` through [`super::new_to::without_rows_for`] for the full file.
+fn for_agents_rows(text: &str) -> (String, Vec<String>) {
+    super::new_to::without_rows_for("w.md", text, &NOT_FOR_AGENTS)
+}
+
+#[test]
+fn a_new_to_table_without_edge_pipes_is_filtered_as_a_table() {
+    let (out, errors) =
+        for_agents_rows("## A\n\nWord | New to\n--- | :---:\nx | Shuyi\ny | Rust\n\nAfter.\n");
+    assert!(errors.is_empty(), "{errors:#?}");
+    assert_eq!(
+        out,
+        "## A\n\nWord | New to\n--- | :---:\nx | Shuyi\n\nAfter.\n"
+    );
+}
+
+#[test]
+fn a_new_to_table_in_code_stays_as_it_is() {
+    let fenced = "````md\n```\n| Word | New to |\n| --- | --- |\n| y | Lua |\n````\n";
+    let indented = "Text.\n\n    | Word | New to |\n    | --- | --- |\n    | y | Rust |\n";
+    for text in [fenced, indented] {
+        let (out, errors) = for_agents_rows(text);
+        assert!(errors.is_empty(), "{errors:#?}");
+        assert_eq!(out, text);
+    }
+}
+
+#[test]
+fn a_new_to_table_written_with_no_rows_stays_with_its_heading() {
+    let text = "## A\n\n| Word | New to |\n| --- | --- |\n\n## B\n\n| Word | New to |\n| --- | --- |\n| y | Rust |\n";
+    let (out, _) = for_agents_rows(text);
+    assert_eq!(out, "## A\n\n| Word | New to |\n| --- | --- |\n\n");
+    let (twin, _) = super::new_to::without_rows_for("w.md", text, &[]);
+    assert_eq!(twin, text);
+}
+
+#[test]
+fn a_new_to_table_in_a_marked_passage_is_filtered_before_it_is_quoted() {
+    let fixture = Fixture::new("new-to-marked");
+    put(
+        &fixture.root,
+        "site/content/learn/book/words.md",
+        "+++\ntitle = \"Words\"\n+++\n\nEvery word.\n\n{% newcomer(to=\"shuyi\", topic=\"words\") %}\n| Word | New to |\n| ---- | ------ |\n| Screen | Shuyi |\n| Linker | Rust |\n{% end %}\n\nThe end.\n",
+    );
+    put(&fixture.public, "learn/book/words/index.html", "");
+    fixture.passes();
+    let full = fixture.read("llms-full.txt");
+    assert!(full.contains("> | Screen | Shuyi |"), "{full}");
+    assert!(!full.contains("Linker"), "{full}");
+    assert!(
+        fixture
+            .read("learn/book/words/index.md")
+            .contains("> | Linker | Rust |")
+    );
+}
+
 /// The fixture with a page holding a quick check for everyone and one for
 /// a newcomer to Rust (ticket 2827).
 fn with_checks(name: &str) -> Fixture {

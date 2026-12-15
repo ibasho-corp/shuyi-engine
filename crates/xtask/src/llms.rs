@@ -857,6 +857,12 @@ fn twin(page: &Page, site: &Site, snippets: &Path, leave_out: &[&str]) -> (Strin
         } else {
             let (text, part_errors) = expand_at(&shown, part.text, part.line, snippets, site.base);
             errors.extend(part_errors);
+            // A table's rows marked in its `New to` column, as a passage is
+            // (ticket 2886), before a marked passage is quoted; the errors
+            // come from the twin, whose `leave_out` is empty and which keeps
+            // every row.
+            let (text, row_errors) = new_to::without_rows_for(&shown, &text, leave_out);
+            errors.extend(row_errors);
             text
         };
         let text = match &part.mark {
@@ -870,11 +876,6 @@ fn twin(page: &Page, site: &Site, snippets: &Path, leave_out: &[&str]) -> (Strin
             expanded.push_str(&text);
         }
     }
-    // A table's rows marked in its `New to` column, as a passage is
-    // (ticket 2886); its errors come from the twin, whose `leave_out` is
-    // empty and which keeps every row.
-    let (expanded, row_errors) = new_to::without_rows_for(&shown, &expanded, leave_out);
-    errors.extend(row_errors);
     let (linked, link_errors) = rewrite_links(&shown, &expanded, &page.url, site);
     errors.extend(link_errors);
     let whole = page

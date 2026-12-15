@@ -37,18 +37,18 @@ pub(super) fn without_rows_for(
     let mut errors = Vec::new();
     let mut done: Vec<Section> = Vec::new();
     let mut section = Section::default();
-    let mut fence: Option<&str> = None;
+    let mut fence: Option<(char, usize)> = None;
     let mut at = 0;
     while at < lines.len() {
         let line = lines[at];
         let trimmed = line.trim_start();
         if let Some(open) = fence {
-            if trimmed.starts_with(open) {
+            if closes(line, open) {
                 fence = None;
             }
-        } else if trimmed.starts_with("```") || trimmed.starts_with("~~~") {
-            fence = trimmed.get(..3);
-        } else if trimmed.starts_with('#') {
+        } else if let Some(open) = opens(line) {
+            fence = Some(open);
+        } else if indent(line) < 4 && trimmed.starts_with('#') {
             done.push(std::mem::replace(
                 &mut section,
                 Section {
@@ -60,15 +60,18 @@ pub(super) fn without_rows_for(
             continue;
         } else if let Some(column) = new_to_column(line, lines.get(at + 1).copied()) {
             let mut end = at + 2;
-            while end < lines.len() && lines[end].trim_start().starts_with('|') {
+            while end < lines.len() && in_table(lines[end]) {
                 end += 1;
             }
-            let kept: Vec<&str> = lines[at + 2..end]
+            let rows = &lines[at + 2..end];
+            let kept: Vec<&str> = rows
                 .iter()
                 .copied()
                 .filter(|row| keeps(shown, row, column, leave_out, &mut errors))
                 .collect();
-            if kept.is_empty() {
+            // A table that had rows and lost them all goes; one written
+            // with none stays as it is.
+            if kept.is_empty() && !rows.is_empty() {
                 section.emptied = true;
             } else {
                 section.body.extend(&lines[at..at + 2]);
@@ -97,17 +100,67 @@ pub(super) fn without_rows_for(
     (out, errors)
 }
 
-/// The index of the `New to` column when `line` is a table's header row
-/// and `next` its delimiter row.
-fn new_to_column(line: &str, next: Option<&str>) -> Option<usize> {
-    let next = next?.trim();
-    let delimiter = next.starts_with('|')
-        && next.contains('-')
-        && next.chars().all(|c| matches!(c, '|' | '-' | ':' | ' '));
-    if !delimiter || !line.trim_start().starts_with('|') {
+/// How many columns `line` is indented by, a tab counting four: four or
+/// more make it indented code, never a table or a heading (`CommonMark`).
+fn indent(line: &str) -> usize {
+    let mut width = 0;
+    for c in line.chars() {
+        match c {
+            ' ' => width += 1,
+            '\t' => width += 4 - width % 4,
+            _ => break,
+        }
+    }
+    width
+}
+
+/// The fence `line` opens, its character and its length, when it is a
+/// code fence: three or more backticks or tildes, indented less than four.
+fn opens(line: &str) -> Option<(char, usize)> {
+    if indent(line) >= 4 {
         return None;
     }
-    cells(line).iter().position(|cell| *cell == COLUMN)
+    let trimmed = line.trim_start();
+    let c = trimmed.chars().next().filter(|c| matches!(c, '`' | '~'))?;
+    let length = trimmed.chars().take_while(|&d| d == c).count();
+    (length >= 3).then_some((c, length))
+}
+
+/// Whether `line` closes the fence `open`: its character only, at least as
+/// many, indented less than four.
+fn closes(line: &str, (c, length): (char, usize)) -> bool {
+    let trimmed = line.trim();
+    indent(line) < 4 && trimmed.chars().count() >= length && trimmed.chars().all(|d| d == c)
+}
+
+/// Whether `line` goes on a table begun above it: the table ends at a
+/// blank line or at the start of another block (GFM, *Tables*).
+fn in_table(line: &str) -> bool {
+    let trimmed = line.trim_start();
+    !trimmed.is_empty()
+        && !(indent(line) < 4
+            && (trimmed.starts_with('#') || trimmed.starts_with('>') || opens(line).is_some()))
+}
+
+/// The index of the `New to` column when `line` is a table's header row
+/// and `next` its delimiter row, with or without pipes at the edges.
+fn new_to_column(line: &str, next: Option<&str>) -> Option<usize> {
+    let next = next?;
+    if indent(line) >= 4 || indent(next) >= 4 || !line.contains('|') {
+        return None;
+    }
+    let header = cells(line);
+    let delimiter = cells(next);
+    let is_delimiter = delimiter.len() == header.len()
+        && delimiter.iter().all(|cell| {
+            let dashes = cell.strip_prefix(':').unwrap_or(cell);
+            let dashes = dashes.strip_suffix(':').unwrap_or(dashes);
+            !dashes.is_empty() && dashes.chars().all(|c| c == '-')
+        });
+    if !is_delimiter {
+        return None;
+    }
+    header.iter().position(|cell| *cell == COLUMN)
 }
 
 /// Whether `row` stays: its `column` cell names an audience not in
