@@ -945,7 +945,7 @@ is done.
 | 2334 (done) | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
 | 3296 (done) | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
 | 3297 (done) | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
-| 2339 | Screen transition looks: cut and fade, on a veil every painter draws |
+| 2339 (done) | Screen transition looks: cut and fade, on a veil every painter draws |
 | 4105 | Wipe and dissolve transition looks, in a Bayer order (after 2339) |
 | 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
 
