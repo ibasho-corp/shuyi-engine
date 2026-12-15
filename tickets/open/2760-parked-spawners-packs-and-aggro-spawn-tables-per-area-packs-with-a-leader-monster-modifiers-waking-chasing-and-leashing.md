@@ -4,7 +4,7 @@ title: "Spawners, packs and aggro: spawn tables per area, packs with a leader, m
 type: feature
 milestone: "Engine: action RPGs"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2756", "2757", "2748", "2106", "2114", "2142"]

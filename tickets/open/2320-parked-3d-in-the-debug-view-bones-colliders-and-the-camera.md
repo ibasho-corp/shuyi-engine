@@ -4,7 +4,7 @@ title: "3D in the debug view: bones, colliders and the camera, drawn as lines in
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2315", "3102", "3103", "3105"]

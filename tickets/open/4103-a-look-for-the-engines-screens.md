@@ -4,7 +4,7 @@ title: "A look for the engine's screens: fonts, a panel frame, a cursor, UI soun
 type: feature
 milestone: After MVP
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2338", "2339"]

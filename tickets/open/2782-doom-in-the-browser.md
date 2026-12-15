@@ -3,7 +3,7 @@ id: "2782"
 title: "DOOM in the browser: doomgeneric built for wasm32 with Clang and a small libc of the port's own, Freedoom in the page, and a card on the engine's examples page"
 type: feature
 milestone: "Engine: demos"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2780"]

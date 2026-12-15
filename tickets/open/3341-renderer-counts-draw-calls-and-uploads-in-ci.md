@@ -3,7 +3,7 @@ id: "3341"
 title: The renderer counts draw calls, texture switches and uploads, and CI gates them on a stress scenario
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

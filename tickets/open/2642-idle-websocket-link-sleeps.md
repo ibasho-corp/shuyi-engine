@@ -4,7 +4,7 @@ title: "An idle native WebSocket link costs no periodic wakeups: its thread wait
 type: bug
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

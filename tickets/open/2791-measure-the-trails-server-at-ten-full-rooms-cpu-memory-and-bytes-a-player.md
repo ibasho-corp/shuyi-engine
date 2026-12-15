@@ -3,7 +3,7 @@ id: "2791"
 title: "Measure the trails server at ten full rooms: CPU, memory and bytes a player, the numbers for the free host"
 type: feature
 milestone: "Engine: examples"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2789"]

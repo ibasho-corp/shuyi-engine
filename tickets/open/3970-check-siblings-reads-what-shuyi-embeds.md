@@ -3,7 +3,7 @@ id: "3970"
 title: "`check-siblings` reads everything the `shuyi` binary and the shipped crates embed, from `build.rs`'s own list, and reads `shuyi_crew` as a name too"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3560"]

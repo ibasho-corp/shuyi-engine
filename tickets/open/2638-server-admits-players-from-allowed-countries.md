@@ -3,7 +3,7 @@ id: "2638"
 title: "shuyi-server admits players from the countries a game allows: a country table from a free file, checked when a connection opens, a refusal the game can show, and nothing kept"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2616", "2640"]

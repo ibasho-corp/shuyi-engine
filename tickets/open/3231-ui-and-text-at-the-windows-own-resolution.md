@@ -3,7 +3,7 @@ id: "3231"
 title: "A game draws its UI and text at the window's own resolution, in a window layer over the scaled game frame"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2333", "2334"]

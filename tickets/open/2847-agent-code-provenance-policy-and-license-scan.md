@@ -3,7 +3,7 @@ id: "2847"
 title: Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails
 type: infra
 milestone: MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["3529"]

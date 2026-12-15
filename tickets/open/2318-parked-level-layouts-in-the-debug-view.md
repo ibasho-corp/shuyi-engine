@@ -4,7 +4,7 @@ title: "Level layouts in the debug view: world layers, the camera's dead zone an
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2315", "1120", "1124"]

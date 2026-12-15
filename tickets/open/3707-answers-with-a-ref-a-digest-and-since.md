@@ -4,7 +4,7 @@ title: "The contract's large answers carry a ref and a digest, take a budget, an
 type: feature
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

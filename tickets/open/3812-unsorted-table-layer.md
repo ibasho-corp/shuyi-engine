@@ -3,7 +3,7 @@ id: "3812"
 title: "A layer of an unsorted table is refused where it is made, not read as missing files"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

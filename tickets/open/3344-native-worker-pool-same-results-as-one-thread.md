@@ -3,7 +3,7 @@ id: "3344"
 title: "Native targets run a game's sliced work on a worker pool, and the result is the same as on one thread"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3009"]

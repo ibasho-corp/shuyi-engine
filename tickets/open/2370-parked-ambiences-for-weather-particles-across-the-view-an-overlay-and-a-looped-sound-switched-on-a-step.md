@@ -4,7 +4,7 @@ title: "Ambiences for weather: particles across the view, a tinted overlay and a
 type: feature
 milestone: "Engine: 2D effects"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2103", "2337", "2344"]

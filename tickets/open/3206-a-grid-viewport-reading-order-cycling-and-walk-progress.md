@@ -3,7 +3,7 @@ id: "3206"
 title: "A grid Viewport (cursor, camera, view and map size kept together), reading-order cycling over tiles, and walk progress beside walk::steps"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
