@@ -157,10 +157,13 @@ None. Our game's frames don't change.
   frame of its clip on a world layer, with its look's tint and blend.
   If not, nothing to do (2103 adds it).
 - Perspective (ADR-0009 §3): `WorldLayer`, `Camera` and a world scene
-  are generic over `P: Perspective2d`, and the drawing side reads `P`'s
-  projection. The trait, the 2D trait and the markers `TopDownGrid` and
-  `TopDown` are 2184's (split out for the sprint of 2026-12-15), and
+  are generic over `P: Perspective2d` (in `shuyi_ui::frame::perspective`),
+  and the drawing side reads `P`'s projection. The trait, the 2D trait
+  and the markers `TopDownGrid` and `TopDown` are 2184's (split out for the sprint of 2026-12-15), and
   1126 and 1127 add `Isometric` and `SideView`.
+- **Either order with 3610:** if 3610 is done, its `stage-top-down`
+  part's camera follows the mover through this ticket's `Camera`; if
+  not, 3610 does.
 - **Either order with 4102:** if 4102 is done, its `EdgeMarker` takes
   a world point through this ticket's `Camera` (a function from world
   pixels to frame pixels, tested at a zoom of 2); if not, 4102 adds it.

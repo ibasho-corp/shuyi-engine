@@ -45,7 +45,7 @@ which this builds on.
 
 ## Implementation steps
 
-1. Add `crates/core/src/waves.rs` (pure) and the asset kind in `crates/assets` with its golden row.
+1. Add `crates/core/src/waves.rs` (pure) and the asset kind in `crates/assets` with its `Format`, fuzz-style test, golden row (`waves: ron`) and fuzz registry entry (ADR-0007, `docs/formats.md`'s *Fuzzing*).
 2. Add the boss phase machine over 2143, with tests of thresholds crossed in either direction.
 3. Put the events in the scene's data.
 4. Document it in the stage-field skill.

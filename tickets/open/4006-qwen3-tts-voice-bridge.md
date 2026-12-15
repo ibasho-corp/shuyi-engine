@@ -46,7 +46,8 @@ the game's own sound files.
   plan, runs Qwen3-TTS as a separate process for each clip to make or
   make again, and writes the files the plan names, with a manifest of
   model revision, settings and a hash of the text, so a clip is made
-  again only when its text or voice changes.
+  again only when its words, direction or voice change (2251's plan
+  names all three).
 - `shuyi voice setup`: installs the pinned model into a cache outside
   the project, only after the person (or an unattended agent's brief)
   says yes, naming the download and its size. `shuyi doctor` reports it.
@@ -73,7 +74,7 @@ the game's own sound files.
 ## Acceptance criteria
 
 - [ ] With a fake voice program, `shuyi voice make` writes exactly the clips the plan names, and a second run makes none.
-- [ ] Changing one line's text makes only that clip again.
+- [ ] Changing one line's words, or only its direction, makes only that clip again.
 - [ ] No engine crate or game depends on the model: `cargo tree` of the template shows nothing new.
 - [ ] The ADR names the license and the pinned revision.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

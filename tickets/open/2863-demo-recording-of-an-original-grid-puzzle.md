@@ -12,6 +12,8 @@ completed:
 ---
 
 # 2863 — The demo: an agent makes an original grid puzzle, recorded uncut
+> **Sprint of 2026-12-15:** the scope then reads: the recording shows either the grid puzzle or that game, whichever Nick picks; its steps and criteria apply to the one picked, and free movement stays out unless he picks the action game.
+
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the demo may be the game an overnight run (4005, 2525) makes, in place of the grid puzzle, if Nick says it is good enough to show (decision of 2026-12-14). The blockers stay: nothing goes public before 2861 and the release.
 

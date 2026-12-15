@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: medium
 status: todo
-blocked_by: ["4002", "4003", "3745"]
+blocked_by: ["4002", "4003", "3745", "3481", "3487"]
 nick_input: none
 completed:
 ---

@@ -82,8 +82,9 @@ None.
   when the room goes in (a follower meets no wall); if not, nothing to
   do (2122 puts its patrol in the room).
 - The `shuyi-stage-field` skill (`skills/shuyi-stage-field/SKILL.md`)
-  gets a section on this kit; its worked example and `waits_for` are
-  3610's.
+  gets a section on this kit, and its `waits_for` (today `"1119 1120
+  1122"`) loses 1122 and names 3610 instead, so `check-skills` still has
+  an open ticket to wait on; its worked example is 3610's.
 - **Either order with 2728** (investigation hotspots, parked): if 2728
   is done, nothing to do: world hotspots on this ticket's `Trigger`s
   are a parked follow-up blocked by this ticket, which 2728's

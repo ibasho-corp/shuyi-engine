@@ -20,8 +20,9 @@ Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*;
 
 An agent working unattended for hours needs a done bar it can check
 itself; the Reddit run's prompt had a 17-point Definition of Done.
-`play.ron` (3475) already names a game's loop, its controls, how it is
-won and lost, and scenarios; the template's `play.ron` has one
+`play.ron` (3475) already names a game's loop, how it is won and lost,
+and scenarios (`verify --guide` reads the controls from the game's
+keymap, not `play.ron`); the template's `play.ron` has one
 scenario, "the title opens". This extends that schema; it adds no
 second file.
 

@@ -42,7 +42,10 @@ sprint's ticket PR added 2185 to 2756's `blocked_by`).
   pure `resolve(hits, hurts) -> Vec<HitEvent>`: each pair at most once
   a step, events in (hurt id, hit id) order.
 - Invulnerable steps counted with `shuyi_core::timer` (2115).
-- Knockback handed to 1122's `Mover` as a velocity change.
+- Knockback as a vector on the `HitEvent`. 1122's `Mover` has no
+  velocity of its own (it moves by what it is given), so the game's
+  controller adds the knockback to its velocity (3610's top-down
+  controller does, and its test shows it).
 - Fixed point only (2139's `Fx`, `FxVec2`); no float (the layers' float
   ban). Plain values, no arena or ECS (ADR-0004 §4's kit rule).
 - New public types follow ADR-0039: `#[non_exhaustive]` with

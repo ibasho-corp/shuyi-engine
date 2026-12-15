@@ -50,6 +50,12 @@ Runs use Claude Code only for now (Codex maybe later).
   through 2524's grader plus scene checks for the title, the HUD values,
   the level count and the boss event.
 - A rubric for a blind vision judge over 4003's sheet (as 3432's `from`).
+  The baseline runs before 4003 lands, so it is graded on the contract
+  checks and on `frame_png` pictures of its title and first level; once
+  4003 is done, its sheet is judged too and the baseline graded again.
+  The baseline runs before 4003 lands, so it is graded on the contract
+  checks and on `frame_png` pictures of its title and first level; once
+  4003 is done, its sheet is judged too and the baseline graded again.
 - The baseline: one run of up to 4 hours on today's `main`, by the
   release smoke test's method, through Claude Code, in a fresh folder
   outside the repository, with no input. Graded; its log kept private.
@@ -70,7 +76,7 @@ Runs use Claude Code only for now (Codex maybe later).
 ## Acceptance criteria
 
 - [ ] The task parses and grades a stub game to a score.
-- [ ] The baseline was run and graded, and its score is in the completion notes as a number.
+- [ ] The baseline was run and graded. The completion notes say so and where the private log is kept, and give the score only if Nick has said the run may be shown.
 - [ ] Each miss is a ticket or names an existing one.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

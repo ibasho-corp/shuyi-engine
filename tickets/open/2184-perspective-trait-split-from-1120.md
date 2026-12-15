@@ -42,12 +42,17 @@ keeps 1120 to the frame.
 
 **In:**
 - `crates/core/src/perspective.rs`: the trait `Perspective` (no 2D
-  projection on it), a trait `Perspective2d: Perspective` with the 2D
-  `Projection`, and the markers `TopDownGrid` and `TopDown`, as
+  projection on it) and the markers `TopDownGrid` and `TopDown`, as
   1120's Scope words them (ADR-0009 §3).
+- `Projection` is `shuyi-ui`'s (`crates/ui/src/grid/layout.rs`), which
+  `shuyi-core` can't reach (`tools/layers.ron`). So the 2D trait,
+  `Perspective2d: Perspective` with its `Projection`, goes in
+  `shuyi_ui::frame::perspective`, implemented there for the two
+  markers.
 - **Either order with 2740:** if 2740 is done, add its `HexGrid`
-  marker, with `Projection::Hex` as its projection; if not, nothing
-  here (2740 adds it).
+  marker in `shuyi_core::perspective`, with `Projection::Hex` as its
+  `Perspective2d` projection in `shuyi-ui`; if not, nothing here (2740
+  adds it).
 - **Either order with 2741:** if 2741 is done, the trait is already in
   `shuyi_core::perspective`, with `FirstPersonGrid` in `shuyi-crawl`:
   add the two markers and the 2D trait to it; if not, write the trait
@@ -66,13 +71,13 @@ keeps 1120 to the frame.
 
 ## Implementation steps
 
-1. Write `crates/core/src/perspective.rs` and export it from `crates/core/src/lib.rs`.
+1. Write `crates/core/src/perspective.rs` and export it from `crates/core/src/lib.rs`; write `Perspective2d` in `shuyi_ui::frame::perspective`.
 2. Add a unit test that each marker implements `Perspective`, and that `TopDownGrid` and `TopDown` implement `Perspective2d`.
 3. Run `cargo xtask api` and add the listing lines.
 
 ## Acceptance criteria
 
-- [ ] `shuyi_core::perspective::{Perspective, Perspective2d, TopDownGrid, TopDown}` exist and are documented.
+- [ ] `shuyi_core::perspective::{Perspective, TopDownGrid, TopDown}` and `shuyi_ui::frame::perspective::Perspective2d` exist and are documented; `cargo xtask check-layers` passes.
 - [ ] `cargo xtask tickets doubt` reports no name created by both 1120 and 2184.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).

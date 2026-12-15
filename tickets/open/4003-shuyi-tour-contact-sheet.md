@@ -39,7 +39,10 @@ It builds on 3479's walk rather than adding a third walker, and shares
   each `play.ron` scenario, in one PNG with a JSON index.
 - Lints with problem codes: a blank or single-colour frame, a sprite
   wholly off the frame, cut text (2353's check, either order), and text
-  contrast under a bound 4103's looks also meet.
+  contrast under 4.5 to 1: the ratio of the relative luminances of the
+  text's colour and the colour behind it, (L1 + 0.05) / (L2 + 0.05),
+  computed in integers from the palette's colours (4103's looks meet
+  the same bound).
 
 **Out (do not do):**
 - A vision model inside the engine. Video capture.

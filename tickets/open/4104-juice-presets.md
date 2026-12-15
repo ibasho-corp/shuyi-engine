@@ -42,7 +42,7 @@ that ignore the player's settings.
 
 ## Implementation steps
 
-1. Add the asset kind and the trigger in shuyi-ui.
+1. Add the asset kind in `crates/assets` with its `Format`, fuzz-style test, golden row (`juice: ron`) and fuzz registry entry (ADR-0007), and the trigger in shuyi-ui.
 2. Ship the five defaults in the template.
 3. Write scene tests that an impact's parts are present, and absent under reduced motion.
 

@@ -37,8 +37,9 @@ our own output, made by code, so they raise no license question.
   each with seeded variations (key, tempo, instruments).
 - A contract operation and MCP tool listing and writing them, beside
   `crates/cli/src/contract/sfx.rs`.
-- The template's `audio.ron` names a title tune and a level tune, and
-  the shell (3611) cues them.
+- The template's `audio.ron` names a title tune and a level tune.
+- **Either order with 3611:** if 3611 is done, its title and levels cue
+  the tunes; if not, 3611 does.
 
 **Out (do not do):**
 - Music from models (not pursued, decision of 2026-12-14). MIDI
@@ -48,7 +49,7 @@ our own output, made by code, so they raise no license question.
 
 1. Write the presets and their tests (the same bytes for the same seed).
 2. Add the operation to the contract and the MCP tool list.
-3. Wire the template and the shell to cue them.
+3. Wire the template (and the shell, if 3611 is done) to cue them.
 
 ## Acceptance criteria
 

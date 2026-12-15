@@ -37,7 +37,9 @@ Nothing yet owns going from one level to the next: this part does.
   with, styled by 4103's look.
 - The title: Continue disabled with no save; a save that fails to read
   starts New and logs a problem, never a crash (3276's slots).
-- Settings persisted through `crates/ui/src/player_files.rs`: volumes,
+- Settings persisted the engine's way: `Ctx::change_settings`, saved
+  under the `Storage` key `SETTINGS_KEY` (`crates/ui/src/settings.rs`):
+  volumes,
   window mode and size where `ctx.platform` allows (ADR-0060, never
   `cfg!`), key bindings, reduced motion.
 - Level to level: an ordered list of levels in RON, a checkpoint at
@@ -46,6 +48,8 @@ Nothing yet owns going from one level to the next: this part does.
 - Loading, death (retry from the checkpoint), victory and credits
   (3201) screens.
 - A `play.ron` scenario for each menu path.
+- **Either order with 3827:** if 3827 is done, the title and each level
+  cue its tunes; if not, 3827 does.
 
 **Out (do not do):**
 - Cloud saves. Achievements. A game's own story screens.
@@ -59,7 +63,7 @@ Nothing yet owns going from one level to the next: this part does.
 1. Write the part under `templates/shuyi-default` and its answer in `template.ron`.
 2. Wire Continue and the checkpoints to 3276's slots, with a corrupt-save test.
 3. Add the level list and level select.
-4. Add `play.ron` scenarios: New starts, Continue resumes, settings persist across a restart, Credits roll, Quit exits.
+4. Add `play.ron` scenarios: New starts, Continue resumes, Credits roll, Quit exits. A scenario runs one session, so settings that survive a restart are tested by an integration test in the template that runs two sessions over one `Storage`.
 5. Update `docs/templates.md` and the shuyi-new-game skill.
 
 ## Acceptance criteria

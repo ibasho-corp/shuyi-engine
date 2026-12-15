@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["4007", "2299"]
+blocked_by: ["4007", "2299", "3801"]
 nick_input: none
 completed:
 ---
@@ -33,8 +33,8 @@ into 2D sprites. This is the second, on 4007's Blender runner.
 - `shuyi sprite render <model> --angles 8 --clip walk --size 32`:
   renders through 4007 (Blender, orthographic, no anti-aliasing) and
   writes a sheet and its `.sprite.ron` clips (2231).
-- The palette cut in integers by `shuyi_assets` (2299's code), with an
-  outline option, so a sheet keeps to the game's palette.
+- The palette fit in integers by 3801's `palette::fit` (nearest colour,
+  optional ordered dither), with 2299's outline, so a sheet keeps to the game's palette.
 - The same input gives the same bytes (cut and sheet; Blender's own
   render is checked by a hash where its version matches).
 
@@ -47,7 +47,7 @@ into 2D sprites. This is the second, on 4007's Blender runner.
 ## Implementation steps
 
 1. Write the sheet layout and the `.sprite.ron` output.
-2. Reuse 2299's palette cut and outline.
+2. Reuse 3801's palette fit and 2299's outline.
 3. Add the CLI command, the MCP tool and the skill section.
 
 ## Acceptance criteria

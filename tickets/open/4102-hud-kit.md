@@ -19,8 +19,8 @@ completed:
 Part of the sprint of 2026-12-15 (`docs/ROADMAP.md`, *The sprint of 2026-12-15*; [decision of 2026-12-14](../../docs/decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished)).
 
 Most of the screen in the Reddit game is HUD. Shuyi's widgets
-(`crates/ui/src/widgets`) are text labels, key caps, menus, lists, asks
-and name entry. The action HUD ticket, 2762, waits on 2757 and 2758 of
+(`crates/ui/src/widgets`) are text labels, menus, lists, asks and name
+entry; key caps are drawn by `crates/ui/src/frame/key_cap.rs`. The action HUD ticket, 2762, waits on 2757 and 2758 of
 the ARPG chain; its note keeps only its ARPG parts (orbs, skill-bar
 cooldowns, loot labels), on top of this kit.
 
@@ -45,6 +45,8 @@ painted by every painter.
   a distance; either order with 1120: once 1120 is done the point comes
   through its camera), and a `Toast` queue.
 - Anchors: a corner or an edge and an offset.
+- **Either order with 4103:** if 4103 is done, the HUD takes its colours
+  from the look's palette theme; if not, 4103 does.
 - Each element's values in the scene, so checks read them.
 - In the glyph and sprite skins, on 2338's nine-slice.
 

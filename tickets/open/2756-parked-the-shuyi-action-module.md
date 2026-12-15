@@ -31,8 +31,9 @@ roguelites, top-down Zelda-likes.
 
 It builds on 1119 (the tick simulation, `Fx`, the arena), 1122 (bodies
 and movers), 2185 (the pure hits and hurts kit: boxes by team, health,
-knockback and invulnerable steps, which this module builds on and does
-not write again), 2124 (overlap queries and layer filters), 2745 (`Sheet`
+knockback and invulnerable steps; `shuyi_action::hit` wraps 2185's
+`Hitbox`, `Hurtbox` and `resolve` with harm kinds and pools, and runs
+no overlap test of its own), 2124 (overlap queries and layer filters), 2745 (`Sheet`
 and pools, so harm lands on a pool the game named) and 2003 (module
 duties).
 

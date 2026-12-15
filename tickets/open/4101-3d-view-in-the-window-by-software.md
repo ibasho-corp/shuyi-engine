@@ -36,8 +36,11 @@ game and is the same pixels in tests and on screen.
 - shuyi-app draws a frame's 3D view by running 3103's rasterizer into
   a picture of the view's size (for example 320 by 180) and drawing
   it, scaled by a whole number, where the view sits in the frame.
-- A per-frame budget: the time it took goes to the perf trace (3063),
-  and a view over its budget halves its size and logs a problem.
+- A size budget in pixels, not in time, so every build behaves alike:
+  a view's picture is at most a set number of pixels (320 by 180 by
+  default), and a larger view is drawn at that size and scaled. Debug
+  builds also time the raster in the perf trace (ADR-0046: timing is in
+  debug builds only).
 - The web build draws it the same way.
 - A test scene: a room of meshes (from 4007 where it is done, else a
   checked-in glTF) with a camera turning; frame-png and the window draw
@@ -51,14 +54,14 @@ game and is the same pixels in tests and on screen.
 ## Implementation steps
 
 1. Draw 3103's raster into a picture in `crates/app/src/render.rs` and upload it each frame.
-2. Add the budget, its trace span and the problem.
+2. Add the size budget, and the trace span in debug builds.
 3. Add the test scene to the render card (2392) and the web build.
 
 ## Acceptance criteria
 
-- [ ] The test scene's window picture matches its frame-png picture (2018's render job).
+- [ ] The test scene's window picture equals its frame-png picture pixel for pixel (an exact comparison in 2018's render job, not the render card's tolerance).
 - [ ] The scene runs on the web build.
-- [ ] A view over its budget halves its size and logs the problem (test with a forced budget).
+- [ ] A view larger than the budget is drawn at the budget's size (unit test).
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.

@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
 status: todo
-blocked_by: ["1120", "1122", "2184", "2787"]
+blocked_by: ["1122", "2184", "2787"]
 nick_input: none
 completed:
 ---
@@ -44,9 +44,16 @@ so the part ships before 1121 if 1121 is late.
   (ADR-0191 §2), for `TopDown`
   only (2184), with a `compile_fail` doc test for another perspective.
 - `templates/shuyi-default/stages/top-down/`: a TickSim stage on 2787's
-  `time: real` answer, a mover in a tile room, 1120's following camera,
+  `time: real` answer, a mover in a tile room,
   a `play.ron` scenario and a pilot. Marked hooks where 2185, 2186 and
   4102 plug in.
+- **Either order with 1120:** if 1120 is done, the stage's camera
+  follows the mover (1120's `Camera`); if not, the stage is one room the
+  size of the screen with a cut to the next room at its edge, and 1120
+  adds the follow (its clause says so). The sprint's fallback, if 1120
+  is late, is this branch.
+- The controller adds a 2185 `HitEvent`'s knockback to its velocity
+  when 2185 is done (either order; 2185 says the controller does).
 - **Either order with 1121:** if 1121 is done, aim from the right
   stick and from the pointer through the camera; if not, aim from
   actions only, and 1121 adds the rest.
@@ -59,17 +66,17 @@ so the part ships before 1121 if 1121 is late.
 
 **Estimated size:** about 1,200 lines (code 500, tests 350, docs 350).
 
-**Split:** past 1,000 lines, split off the skill's worked example into a new ticket.
+**Split:** past 1,000 lines, split off the skill's worked example into a new ticket; the skill's `waits_for` then names that ticket, and the criterion that removes it moves there.
 
 ## Implementation steps
 
 1. Write `crates/core/src/controllers/top_down.rs`, with a property test that friction stops a mover in the same number of steps for +v and -v.
-2. Add `templates/shuyi-default/stages/top-down/` and its `template.ron` answer.
+2. Add `templates/shuyi-default/stages/top-down/`, its `template.ron` answer, and `top-down` in `template.ron`'s `short_names` beside `blank` and `grid` (read by `crates/cli/src/template.rs`), so `--template top-down` resolves.
 3. Write the skill's example and update `docs/templates.md`'s *Stages*.
 
 ## Acceptance criteria
 
-- [ ] `shuyi new --template top-down` builds, and `shuyi verify` passes its scenario on desktop and the web.
+- [ ] `shuyi new <dir> --template top-down` builds, and `shuyi verify` passes its scenario on desktop and the web.
 - [ ] The replay hash of the room walk is stable across runs and builds.
 - [ ] `check-skills` passes with shuyi-stage-field's `waits_for` gone.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.

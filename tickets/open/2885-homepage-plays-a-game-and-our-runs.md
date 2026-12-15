@@ -29,7 +29,7 @@ for users. The public launch's wording still waits on 2859.
 
 ## Nick input
 
-**Sign-off:** a run goes on the page only when Nick says it is good enough to show (decision of 2026-12-14: results stay private unless they are). Nick looks at the run's game and its page in the PR's preview and comments yes or no.
+**Sign-off:** a run goes on the page only when Nick says it is good enough to show (decision of 2026-12-14: results stay private unless they are). The repository is public, so a run is never put in a PR before Nick says yes. He plays the run's game and reads its page in a local build (`zola serve` on his machine, from the run's private output), and says yes or no in the session; only then does a PR add the page.
 
 ## Scope
 
