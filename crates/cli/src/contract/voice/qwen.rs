@@ -8,6 +8,7 @@
 //! and its repository's license). Moving the pin is an ADR's amendment:
 //! read both again at the new revision.
 
+use std::ffi::OsString;
 use std::io::{BufRead as _, IsTerminal as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -43,18 +44,22 @@ pub fn model() -> String {
 /// system's cache folder (`%LOCALAPPDATA%` on Windows, `~/Library/Caches`
 /// on macOS, `$XDG_CACHE_HOME` or `~/.cache` elsewhere).
 pub fn home() -> Option<PathBuf> {
-    let var = |name: &str| std::env::var_os(name).filter(|value| !value.is_empty());
+    home_in(std::env::consts::OS, &|name| std::env::var_os(name))
+}
+
+/// [`home`] on the system `os` (as `std::env::consts::OS` names it), its
+/// environment read through `var`.
+pub(crate) fn home_in(os: &str, var: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let var = |name: &str| var(name).filter(|value| !value.is_empty());
     if let Some(home) = var("SHUYI_VOICE_HOME") {
         return Some(PathBuf::from(home));
     }
-    let cache = if cfg!(windows) {
-        var("LOCALAPPDATA").map(PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        var("HOME").map(|home| Path::new(&home).join("Library/Caches"))
-    } else {
-        var("XDG_CACHE_HOME")
+    let cache = match os {
+        "windows" => var("LOCALAPPDATA").map(PathBuf::from),
+        "macos" => var("HOME").map(|home| Path::new(&home).join("Library/Caches")),
+        _ => var("XDG_CACHE_HOME")
             .map(PathBuf::from)
-            .or_else(|| var("HOME").map(|home| Path::new(&home).join(".cache")))
+            .or_else(|| var("HOME").map(|home| Path::new(&home).join(".cache"))),
     };
     cache.map(|cache| cache.join("shuyi").join("voice").join("qwen3-tts"))
 }
@@ -173,11 +178,53 @@ fn find_python() -> Option<&'static str> {
     })
 }
 
+/// What `voice setup` needs of the machine it runs on: whether a person
+/// can answer at a terminal, their answer, the Python to start from, and
+/// running one step of the install.
+pub(crate) struct Machine<'a> {
+    /// Whether standard input is a terminal.
+    pub interactive: bool,
+    /// The person's yes to the download, asked at the terminal.
+    pub ask: &'a dyn Fn() -> bool,
+    /// The Python to make the environment with.
+    pub python: &'a dyn Fn() -> Option<&'static str>,
+    /// Runs one step (a program and its arguments): whether it passed.
+    pub run: &'a dyn Fn(&[String]) -> bool,
+}
+
 /// `shuyi voice setup [--yes] [--cuda]`: says what it downloads and its
 /// size, asks (or takes `--yes`), then installs. Not an operation of the
 /// contract: it needs a person's yes. Returns the exit code.
 pub fn setup_main(args: &[String], command: &str) -> u8 {
-    let usage = super::usage(command);
+    let ask = || {
+        print!("Install? [y/N] ");
+        let _ = std::io::stdout().flush();
+        let mut answer = String::new();
+        let _ = std::io::stdin().lock().read_line(&mut answer);
+        matches!(answer.trim(), "y" | "Y" | "yes")
+    };
+    let run = |step: &[String]| {
+        Command::new(&step[0])
+            .args(&step[1..])
+            .status()
+            .is_ok_and(|status| status.success())
+    };
+    let machine = Machine {
+        interactive: std::io::stdin().is_terminal(),
+        ask: &ask,
+        python: &find_python,
+        run: &run,
+    };
+    setup(args, command, home(), &machine)
+}
+
+/// `voice setup` with `args` into `home`, on `machine`: the exit code.
+pub(crate) fn setup(
+    args: &[String],
+    command: &str,
+    home: Option<PathBuf>,
+    machine: &Machine<'_>,
+) -> u8 {
     let mut yes = false;
     let mut cuda = false;
     for arg in args {
@@ -185,46 +232,42 @@ pub fn setup_main(args: &[String], command: &str) -> u8 {
             "--yes" => yes = true,
             "--cuda" => cuda = true,
             other => {
-                eprintln!("voice setup: no flag {other}\n{usage}");
+                eprintln!("voice setup: no flag {other}\n{}", super::usage(command));
                 return 2;
             }
         }
     }
-    let Some(home) = home() else {
+    let Some(home) = home else {
         eprintln!("voice setup: no cache folder: set SHUYI_VOICE_HOME to the folder to install in");
         return 3;
     };
     print!("{}", plan_text(&home, cuda));
     if !yes {
-        if !std::io::stdin().is_terminal() {
+        if !machine.interactive {
             eprintln!(
                 "voice setup: nothing installed. Run it again with --yes once the person whose \
                  machine it is has said yes to the download."
             );
             return 2;
         }
-        print!("Install? [y/N] ");
-        let _ = std::io::stdout().flush();
-        let mut answer = String::new();
-        let _ = std::io::stdin().lock().read_line(&mut answer);
-        if !matches!(answer.trim(), "y" | "Y" | "yes") {
+        if !(machine.ask)() {
             println!("nothing installed");
             return 0;
         }
     }
-    let Some(python) = find_python() else {
+    let Some(python) = (machine.python)() else {
         eprintln!("voice setup: no Python found (python3, python): install Python 3.10 or later");
         return 3;
     };
     for step in steps(python, &home, cuda) {
         println!("> {}", step.join(" "));
-        let ran = Command::new(&step[0]).args(&step[1..]).status();
-        if !ran.is_ok_and(|status| status.success()) {
+        if !(machine.run)(&step) {
             eprintln!("voice setup: this step failed; fix it and run voice setup again");
             return 3;
         }
     }
-    let wrote = std::fs::write(home.join("speak.py"), include_str!("speak.py"))
+    let wrote = std::fs::create_dir_all(&home)
+        .and_then(|()| std::fs::write(home.join("speak.py"), include_str!("speak.py")))
         .and_then(|()| std::fs::write(home.join(REVISION_FILE), format!("{MODEL_REVISION}\n")));
     if let Err(e) = wrote {
         eprintln!("voice setup: {}: {e}", home.display());

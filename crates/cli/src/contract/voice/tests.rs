@@ -157,6 +157,9 @@ fn fake_voice_program() {
         eprintln!("the fake voice failed on purpose");
         std::process::exit(1);
     }
+    if words.contains("SILENT") {
+        std::process::exit(0);
+    }
     let said = format!("{words} | {}", request["direction"]);
     fs::write(request["out"].as_str().unwrap(), said).unwrap();
     std::process::exit(0);
@@ -413,29 +416,181 @@ fn the_record_reads_back_as_written_and_none_is_empty() {
     assert!(Made::read(&path).unwrap_err().contains("made.ron"));
 }
 
-#[test]
-fn a_game_without_voices_is_told_so() {
-    struct Silent;
-    impl GameTools for Silent {
-        fn frame_options(&self) -> &[crate::game::GameOption] {
-            &[]
-        }
-        fn frame(
-            &self,
-            _: &[crate::game::GameArg],
-            _: &crate::frame_png::Script,
-            _: Option<u32>,
-        ) -> Result<crate::frame_png::Shot, String> {
-            Err("no frames".to_owned())
-        }
-        fn lang(&self) -> Result<crate::game::GameLang, String> {
-            Err("no text".to_owned())
+/// A game whose tools give `voices`, or (`None`) leave it at its default.
+struct Game(Option<GameVoices>);
+
+impl GameTools for Game {
+    fn frame_options(&self) -> &[crate::game::GameOption] {
+        &[]
+    }
+    fn frame(
+        &self,
+        _: &[crate::game::GameArg],
+        _: &crate::frame_png::Script,
+        _: Option<u32>,
+    ) -> Result<crate::frame_png::Shot, String> {
+        Err("no frames".to_owned())
+    }
+    fn lang(&self) -> Result<crate::game::GameLang, String> {
+        Err("no text".to_owned())
+    }
+    fn voices(&self) -> Result<GameVoices, String> {
+        match &self.0 {
+            Some(voices) => Ok(voices.clone()),
+            None => Err(crate::game::unsupported("voice make", "voices")),
         }
     }
-    let error = Silent.voices().unwrap_err();
-    let answer = Answer::<VoiceOutput>::failed(Op::Voice, code_of(&error), error);
-    assert_eq!(answer.code.as_deref(), Some("SH3001"));
-    assert!(answer.error.unwrap().contains("GameTools::voices"));
+}
+
+#[test]
+fn the_op_needs_the_games_voices_then_the_installed_program() {
+    let root = game_root("op");
+    let input = VoiceInput::default();
+    let none = voice_with(&Game(None), &root, &input, Ok(fake(&root)), "d");
+    assert_eq!(none.code.as_deref(), Some("SH3001"));
+    assert!(none.error.unwrap().contains("GameTools::voices"));
+
+    let game = Game(Some(voices(SCRIPT)));
+    let missing = voice_with(&game, &root, &input, Err("not installed".to_owned()), "d");
+    assert_eq!(missing.code.as_deref(), Some("SH1003"));
+    assert!(missing.help.unwrap().contains("shuyi voice setup"));
+    assert_eq!(calls(&root), 0);
+
+    let made = voice_with(&game, &root, &input, Ok(fake(&root)), "2026-12-15");
+    assert!(made.ok, "{made:?}");
+    assert_eq!(made.result.unwrap().made.len(), 5);
+}
+
+#[test]
+fn a_program_that_doesnt_start_or_writes_nothing_fails_the_clip() {
+    let root = game_root("broken");
+    let voices = voices(SCRIPT);
+    let nowhere = VoiceProgram::new(root.join("no-such-program"), Vec::new(), "m@1");
+    let answer = make(&voices, &root, &VoiceInput::default(), &nowhere, "d");
+    assert_eq!(answer.code.as_deref(), Some("SH1003"));
+    assert!(answer.error.unwrap().contains("no-such-program"));
+
+    let silent = SCRIPT.replace("guide: Good.", "guide: SILENT here.");
+    let answer = run(&voices_of(&silent, "He"), &root, None);
+    assert_eq!(answer.code.as_deref(), Some("SH1003"));
+    assert!(answer.error.unwrap().contains("wrote no file"));
+    // The record and the manifest are written even so, with what was made.
+    assert!(root.join("voice/en/made.ron").is_file());
+}
+
+#[test]
+fn a_record_that_doesnt_read_stops_before_any_clip() {
+    let root = game_root("badrecord");
+    fs::create_dir_all(root.join("voice/en")).unwrap();
+    fs::write(root.join("voice/en/made.ron"), "(clips: 3)").unwrap();
+    let answer = run(&voices(SCRIPT), &root, None);
+    assert_eq!(answer.code.as_deref(), Some("SH3004"));
+    assert_eq!(calls(&root), 0);
+}
+
+#[test]
+fn the_home_is_the_override_else_the_systems_cache_folder() {
+    let env = |pairs: &'static [(&'static str, &'static str)]| {
+        move |name: &str| {
+            pairs
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| std::ffi::OsString::from(value))
+        }
+    };
+    let tail = Path::new("shuyi").join("voice").join("qwen3-tts");
+    let set = env(&[("SHUYI_VOICE_HOME", "/big/disk"), ("HOME", "/h")]);
+    assert_eq!(
+        qwen::home_in("linux", &set),
+        Some(PathBuf::from("/big/disk"))
+    );
+    let windows = env(&[("LOCALAPPDATA", "C:/Users/a/AppData/Local")]);
+    assert_eq!(
+        qwen::home_in("windows", &windows),
+        Some(Path::new("C:/Users/a/AppData/Local").join(&tail))
+    );
+    let home = env(&[("HOME", "/h"), ("SHUYI_VOICE_HOME", "")]);
+    assert_eq!(
+        qwen::home_in("macos", &home),
+        Some(Path::new("/h/Library/Caches").join(&tail))
+    );
+    assert_eq!(
+        qwen::home_in("linux", &home),
+        Some(Path::new("/h/.cache").join(&tail))
+    );
+    let xdg = env(&[("XDG_CACHE_HOME", "/x"), ("HOME", "/h")]);
+    assert_eq!(
+        qwen::home_in("linux", &xdg),
+        Some(Path::new("/x").join(&tail))
+    );
+    assert_eq!(qwen::home_in("windows", &env(&[])), None);
+}
+
+/// `voice setup` with `args` into `home` on a machine that answers
+/// `yes` at a terminal (if `interactive`), has a Python if `python`, and
+/// passes every step but those containing `fails`; the exit code and the
+/// steps run.
+fn setup_on(
+    args: &[&str],
+    home: Option<&Path>,
+    interactive: bool,
+    yes: bool,
+    python: bool,
+    fails: &str,
+) -> (u8, Vec<String>) {
+    let ran = std::cell::RefCell::new(Vec::new());
+    let ask = || yes;
+    let find = || python.then_some("python3");
+    let run = |step: &[String]| {
+        let step = step.join(" ");
+        let passed = fails.is_empty() || !step.contains(fails);
+        ran.borrow_mut().push(step);
+        passed
+    };
+    let machine = qwen::Machine {
+        interactive,
+        ask: &ask,
+        python: &find,
+        run: &run,
+    };
+    let args: Vec<String> = args.iter().map(|&a| a.to_owned()).collect();
+    let code = qwen::setup(&args, "shuyi", home.map(Path::to_path_buf), &machine);
+    (code, ran.into_inner())
+}
+
+#[test]
+fn setup_installs_only_once_a_person_says_yes() {
+    let home = game_root("setup").join("cache");
+    // No terminal and no --yes: nothing runs.
+    assert_eq!(
+        setup_on(&[], Some(&home), false, true, true, ""),
+        (2, Vec::new())
+    );
+    // A person who says no.
+    assert_eq!(
+        setup_on(&[], Some(&home), true, false, true, ""),
+        (0, Vec::new())
+    );
+    // Wrong flags, no folder, no Python.
+    assert_eq!(
+        setup_on(&["--bogus"], Some(&home), true, true, true, "").0,
+        2
+    );
+    assert_eq!(setup_on(&["--yes"], None, true, true, true, "").0, 3);
+    assert_eq!(
+        setup_on(&["--yes"], Some(&home), true, true, false, ""),
+        (3, Vec::new())
+    );
+    // A step that fails stops the rest, and nothing is marked installed.
+    let (code, ran) = setup_on(&["--yes"], Some(&home), false, false, true, "pip");
+    assert_eq!((code, ran.len()), (3, 2));
+    assert!(qwen::installed_in(&home).is_err());
+    // A yes at the terminal installs, CUDA's PyTorch first with --cuda.
+    let (code, ran) = setup_on(&["--cuda"], Some(&home), true, true, true, "");
+    assert_eq!((code, ran.len()), (0, 4));
+    assert!(ran[1].contains("cu128"), "{ran:?}");
+    assert!(home.join("speak.py").is_file());
+    assert_eq!(qwen::installed_in(&home).unwrap().model, qwen::model());
 }
 
 #[test]

@@ -228,26 +228,30 @@ impl VoiceProgram {
 /// `voice` on `project`'s game: its clips made with the installed
 /// Qwen3-TTS ([`qwen::installed`]).
 pub fn voice(game: &dyn GameTools, project: &Project, input: &VoiceInput) -> Answer<VoiceOutput> {
+    let today = crate::reveal::kit::today();
+    voice_with(game, &project.root, input, qwen::installed(), &today)
+}
+
+/// `voice` on `game`, whose root is `root`, with the voice program
+/// `installed` (or why there is none), each clip made dated `date`.
+pub(crate) fn voice_with(
+    game: &dyn GameTools,
+    root: &Path,
+    input: &VoiceInput,
+    installed: Result<VoiceProgram, String>,
+    date: &str,
+) -> Answer<VoiceOutput> {
     let voices = match game.voices() {
         Ok(voices) => voices,
         Err(e) => return Answer::failed(Op::Voice, code_of(&e), e),
     };
-    let program = match qwen::installed() {
-        Ok(program) => program,
-        Err(e) => {
-            return Answer::failed(Op::Voice, codes::TOOLCHAIN, e).with_help(
-                "`shuyi voice setup` installs Qwen3-TTS once a person says yes (doctor's \
-                 `voice-model` line says whether it is)",
-            );
-        }
-    };
-    make(
-        &voices,
-        &project.root,
-        input,
-        &program,
-        &crate::reveal::kit::today(),
-    )
+    match installed {
+        Ok(program) => make(&voices, root, input, &program, date),
+        Err(e) => Answer::failed(Op::Voice, codes::TOOLCHAIN, e).with_help(
+            "`shuyi voice setup` installs Qwen3-TTS once a person says yes (doctor's \
+             `voice-model` line says whether it is)",
+        ),
+    }
 }
 
 /// Why `job` must be made, against its `record` (if any), with the clip's
