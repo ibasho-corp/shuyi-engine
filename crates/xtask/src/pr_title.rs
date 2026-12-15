@@ -13,6 +13,11 @@
 //!   on an error), for a person or a harness without the hook.
 //! - `--note [--branch <b>]` prints, when the branch names no ticket, the
 //!   titles its PR may take: the pre-push hook's note. It never fails.
+//!
+//! The hook also reads the step's `--body` (`-b`) or `--body-file` (`-F`),
+//! and refuses a body `cargo xtask pr-body` fails (ticket 3948), read
+//! against the step's head; a body it can't read (`$`, a backtick, stdin's
+//! `-`) is left to CI's `tickets` job.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -69,6 +74,33 @@ pub fn note(branch: &str) -> Option<String> {
         "pr-title: branch `{branch}` names no ticket, so its PR's title must. {}",
         tickets::title_forms()
     ))
+}
+
+/// The body a `gh` step gives: its text, or the file it is read from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Body {
+    Text(String),
+    File(String),
+}
+
+/// The commit a body is read against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Against {
+    /// `HEAD`: a `gh pr create` from the current branch.
+    Head,
+    /// A `gh pr create --head <branch>`.
+    Branch(String),
+    /// A `gh pr edit`: the head the PR has on GitHub, which may be behind
+    /// the local branch.
+    PullRequest,
+}
+
+/// What one `gh pr create` or `gh pr edit` gives that the hook can read:
+/// its title's step, and its body with the commit it is read against.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Found {
+    title: Option<Step>,
+    body: Option<(Body, Against)>,
 }
 
 /// A `gh` step whose title the hook can read.
@@ -402,7 +434,16 @@ fn steps(command: &str) -> Vec<Step> {
 fn steps_in(command: &str, shell: Shell) -> Vec<Step> {
     located_steps(command, Path::new("."), shell)
         .into_iter()
-        .map(|(step, _)| step)
+        .filter_map(|(found, _)| found.title)
+        .collect()
+}
+
+/// The bodies of a bash `command`'s steps, with their heads, in order.
+#[cfg(test)]
+fn bodies(command: &str) -> Vec<(Body, Against)> {
+    located_steps(command, Path::new("."), Shell::Bash)
+        .into_iter()
+        .filter_map(|(found, _)| found.body)
         .collect()
 }
 
@@ -415,7 +456,7 @@ fn steps_in(command: &str, shell: Shell) -> Vec<Step> {
 /// opened, as `if`'s or a brace's, whose commands may not run), or an earlier `git
 /// switch`, `git checkout`, `git branch -m` or `gh pr checkout`, which moves
 /// the branch even from a subshell.
-fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<PathBuf>)> {
+fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Found, Option<PathBuf>)> {
     let Some(tokens) = tokens(command, shell) else {
         return Vec::new();
     };
@@ -428,6 +469,8 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<P
     let mut guarded = false;
     let mut located = Vec::new();
     let mut words: Vec<Token> = Vec::new();
+    // The words of the commands before, which may write a body's file.
+    let mut earlier: Vec<String> = Vec::new();
     let mut before = Sep::Then;
     for token in tokens.into_iter().chain([Token::Sep(Sep::Then)]) {
         let Token::Sep(after) = token else {
@@ -435,7 +478,15 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<P
             continue;
         };
         guarded |= words.first().is_some_and(opens_a_block);
-        if let Some(step) = step(&words) {
+        if let Some(mut step) = step(&words) {
+            // A file an earlier command names may be written before `gh`
+            // reads it (`printf … > b.md; gh pr create -F b.md`): what is
+            // there now isn't what `gh` sends, so it is left to CI.
+            if let Some((Body::File(file), _)) = &step.body
+                && earlier.iter().any(|word| word.ends_with(file.as_str()))
+            {
+                step.body = None;
+            }
             located.push((step, here.clone().filter(|_| !branch_moved)));
         } else {
             match moves(&words, here.as_deref()) {
@@ -453,7 +504,10 @@ fn located_steps(command: &str, cwd: &Path, shell: Shell) -> Vec<(Step, Option<P
             Sep::Close => here = outer.pop().flatten(),
             Sep::Then | Sep::Apart => {}
         }
-        words.clear();
+        earlier.extend(words.drain(..).filter_map(|word| match word {
+            Token::Word { text, .. } => Some(text),
+            Token::Sep(_) => None,
+        }));
         before = after;
     }
     located
@@ -580,9 +634,9 @@ fn native_path(path: &str) -> PathBuf {
     }
 }
 
-/// The step one command's words make, when it is a `gh pr create` or `gh
-/// pr edit` whose title can be read.
-fn step(words: &[Token]) -> Option<Step> {
+/// What one command's words give, when it is a `gh pr create` or `gh pr
+/// edit` whose title or body can be read.
+fn step(words: &[Token]) -> Option<Found> {
     let text = |token: &Token| match token {
         Token::Word { text, .. } => text.clone(),
         Token::Sep(_) => String::new(),
@@ -596,7 +650,10 @@ fn step(words: &[Token]) -> Option<Step> {
     // A title or head given but unreadable makes the step silent at once.
     let mut title: Option<String> = None;
     let mut head: Option<String> = None;
+    let mut body: Option<Body> = None;
     let mut silent = false;
+    // `--repo` (`-R`): a PR of another repository, whose facts aren't here.
+    let mut elsewhere = false;
     let mut rest = words[start + 3..].iter();
     while let Some(word) = rest.next() {
         let Token::Word {
@@ -610,8 +667,22 @@ fn step(words: &[Token]) -> Option<Step> {
         match word.as_str() {
             "--title" | "-t" => title = Some(readable(rest.next())?.to_owned()),
             "--head" | "-H" => head = Some(readable(rest.next())?.to_owned()),
+            // A body it can't read is left to CI: the title is still read.
+            "--body" | "-b" => body = readable(rest.next()).map(|b| Body::Text(b.to_owned())),
+            "--body-file" | "-F" => {
+                body = readable(rest.next()).map(|f| Body::File(f.to_owned()));
+            }
             flag if flag.starts_with("--title=") => title = Some(value(&flag[8..])?),
             flag if flag.starts_with("--head=") => head = Some(value(&flag[7..])?),
+            flag if flag.starts_with("--body=") => body = value(&flag[7..]).map(Body::Text),
+            flag if flag.starts_with("--body-file=") => {
+                body = value(&flag[12..]).map(Body::File);
+            }
+            "--repo" | "-R" => {
+                elsewhere = true;
+                rest.next();
+            }
+            flag if flag.starts_with("--repo=") => elsewhere = true,
             flag if flag.starts_with("--fill") || flag == "-f" => silent = true,
             flag if SWITCHES.contains(&flag) || (flag.starts_with("--") && flag.contains('=')) => {}
             flag if flag.starts_with('-') => {
@@ -621,19 +692,37 @@ fn step(words: &[Token]) -> Option<Step> {
             _ => silent = true,
         }
     }
-    let title = title?;
-    if silent {
+    // Stdin's `-` (a heredoc's, a pipe's) can't be read before it runs, and
+    // another repository's facts aren't here.
+    let body = body.filter(|body| *body != Body::File("-".to_owned()) && !elsewhere);
+    if silent || (title.is_none() && body.is_none()) {
         return None;
     }
-    if create {
-        let head = head.map(|head| match head.split_once(':') {
-            Some((_owner, branch)) => branch.to_owned(),
-            None => head,
-        });
-        Some(Step::Create { title, head })
-    } else {
-        Some(Step::Edit { title })
-    }
+    let head = head.map(|head| match head.split_once(':') {
+        Some((_owner, branch)) => branch.to_owned(),
+        None => head,
+    });
+    let title = title.map(|title| {
+        if create {
+            Step::Create {
+                title,
+                head: head.clone(),
+            }
+        } else {
+            Step::Edit { title }
+        }
+    });
+    Some(Found {
+        title,
+        body: body.map(|body| {
+            let against = match (create, head) {
+                (false, _) => Against::PullRequest,
+                (true, Some(head)) => Against::Branch(head),
+                (true, None) => Against::Head,
+            };
+            (body, against)
+        }),
+    })
 }
 
 /// A Claude Code `PreToolUse` hook's answer that refuses the command with
@@ -643,7 +732,7 @@ fn deny_json(reason: &str) -> String {
         "hookSpecificOutput": {
             "hookEventName": "PreToolUse",
             "permissionDecision": "deny",
-            "permissionDecisionReason": format!("pr-title: {reason}"),
+            "permissionDecisionReason": reason,
         }
     })
     .to_string()
@@ -653,21 +742,85 @@ fn deny_json(reason: &str) -> String {
 /// `pr_kind`'s message. Branches are read in the session's `cwd`, or where
 /// the command's own `cd` moved.
 pub fn hook_answer(stdin: &str) -> String {
-    answer(stdin, current_branch, pr_head)
+    answer_with(stdin, current_branch, pr_head, check_body)
 }
 
 /// [`hook_answer`], with how to read the current branch and the head of
-/// the current branch's PR given.
+/// the current branch's PR given, and no body checked.
+#[cfg(test)]
 fn answer(
     stdin: &str,
     current: impl Fn(&Path) -> Option<String>,
     pr_head: impl Fn(&Path) -> Option<String>,
 ) -> String {
+    answer_with(stdin, current, pr_head, |_, _, _| Ok(()))
+}
+
+/// `body`'s problems, read in `dir` against the commit `against` names, as
+/// `cargo xtask pr-body` reads them. A file, a PR's head or a commit that
+/// can't be read leaves the body to CI.
+fn check_body(dir: &Path, against: &Against, body: &Body) -> Result<(), String> {
+    let head = match against {
+        Against::Head => "HEAD".to_owned(),
+        Against::Branch(branch) => branch.clone(),
+        Against::PullRequest => {
+            let pushed = first_line(
+                Command::new("gh")
+                    .args(["pr", "view", "--json", "headRefOid", "-q", ".headRefOid"])
+                    .current_dir(dir),
+            );
+            match pushed.filter(|oid| !oid.is_empty()) {
+                Some(oid) => oid,
+                None => return Ok(()),
+            }
+        }
+    };
+    let here = first_line(
+        Command::new("git")
+            .args(["cat-file", "-e", &format!("{head}^{{commit}}")])
+            .current_dir(dir),
+    );
+    if here.is_none() {
+        return Ok(());
+    }
+    let text = match body {
+        Body::Text(text) => text.clone(),
+        Body::File(file) => match std::fs::read_to_string(dir.join(native_path(file))) {
+            Ok(text) => text,
+            Err(_) => return Ok(()),
+        },
+    };
+    let Ok(repo) = crate::pr_size::repo_of(dir) else {
+        return Ok(());
+    };
+    let problems = crate::pr_body::run(&repo, &text, None, Some(&head));
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(problems.join("\n"))
+    }
+}
+
+/// [`hook_answer`], with how to read the branches and check a body given.
+fn answer_with(
+    stdin: &str,
+    current: impl Fn(&Path) -> Option<String>,
+    pr_head: impl Fn(&Path) -> Option<String>,
+    body_check: impl Fn(&Path, &Against, &Body) -> Result<(), String>,
+) -> String {
     let input = hook_input(stdin);
     let dir = input.cwd.unwrap_or_else(|| PathBuf::from("."));
     let tool: serde_json::Value = serde_json::from_str(stdin).unwrap_or_default();
     let shell = Shell::of_tool(tool["tool_name"].as_str().unwrap_or_default());
-    for (step, place) in located_steps(&input.command, &dir, shell) {
+    for (found, place) in located_steps(&input.command, &dir, shell) {
+        if let (Some((body, against)), Some(place)) = (&found.body, &place)
+            && let Err(why) = body_check(place, against, body)
+        {
+            return deny_json(&format!("pr-body: {why}")) + "\n";
+        }
+        let Some(step) = found.title else {
+            continue;
+        };
         let (title, branch) = match step {
             Step::Create {
                 title,
@@ -680,7 +833,7 @@ fn answer(
             continue;
         };
         if let Err(why) = check(&title, &branch) {
-            return deny_json(&why) + "\n";
+            return deny_json(&format!("pr-title: {why}")) + "\n";
         }
     }
     String::new()

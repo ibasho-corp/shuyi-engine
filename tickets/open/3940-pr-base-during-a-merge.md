@@ -37,6 +37,11 @@ merge's second parent, stopped on one conflict), then `cargo xtask pr-size
 --base 5950987e3` printed exactly "this PR is at 3,127 counted lines".
 After the commit, against the same base, the PR is its 69 files.
 
+Seen again on 2026-12-14 in 3792's worktree (PR #949): resolving a merge
+of `origin/main` that stopped on four conflicts, the hook said 2,890
+counted lines and asked for a `Size:` line; `cargo xtask pr-size` after
+the merge's commit said 515.
+
 **The fix.** While a merge waits for its commit, the base a PR is counted
 from is the merge base of the base with the merge to be: `git merge-base
 <base> HEAD <each MERGE_HEAD>` (with three or more commits, git computes

@@ -15,15 +15,20 @@ use std::fs;
 use std::path::Path;
 
 use schemars::JsonSchema;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use shuyi_assets::ContentError;
 use shuyi_assets::anim::{AnimationSet, AnimationSetRon};
 use shuyi_assets::audio::{AudioManifest, MusicTrack, Sound};
 use shuyi_assets::bundle::{Bundle, Layer};
 use shuyi_assets::credits::CreditsFile;
-use shuyi_assets::dialogue::{DialogueFile, NoDirective};
+use shuyi_assets::dialogue::{
+    self, DialogueFile, Directive, NoDirective, ParsedScene, Scene, parse_dlg_file, print_scene,
+    remove_scene, write_scene,
+};
 use shuyi_assets::font::{FontAtlasDef, ProportionalFont};
 use shuyi_assets::format::{AssetKind, AssetPath, DecodeCx, Encode, Formats};
+use shuyi_assets::grid_map::{GridMap, MapFeature, MapFormat, MapText};
 use shuyi_assets::image::ImageInfo;
 use shuyi_assets::lighting::Lighting;
 use shuyi_assets::names::Names;
@@ -114,13 +119,56 @@ trait ImportKind: Send + Sync {
         cx: &DecodeCx<'_>,
         print: bool,
     ) -> Result<Read, Vec<ContentError>>;
+
+    /// `bytes` read as the kind's value and printed as RON, when `patch`
+    /// edits the kind's files through their value (their text isn't RON),
+    /// or why it can't be; none for a kind whose files are edited as RON
+    /// text.
+    fn value(
+        &self,
+        formats: &Formats,
+        file: &AssetPath,
+        bytes: &[u8],
+        cx: &DecodeCx<'_>,
+    ) -> Option<Result<String, String>>;
+
+    /// `source`, the text of a file of the kind shown as `file`, rewritten
+    /// to hold `value`, the kind's value as RON text: none for a kind not
+    /// edited through its value.
+    fn write_value(&self, file: &str, source: &str, value: &str) -> Option<Result<String, String>>;
+
+    /// Whether `a` and `b`, the kind's values as RON text, hold the same
+    /// content: what the text decides aside. None for a kind not edited
+    /// through its value.
+    fn same_value(&self, a: &str, b: &str) -> Option<bool>;
 }
 
-/// Kind `K`, its summary, and its writer in our text format if it has
-/// one.
+/// How `patch` writes a changed value back into its file's text:
+/// `(file, source, value)`, the file's name as shown, its text and the new
+/// value, to the new text or why it isn't written.
+type WriteBack<K> = Box<dyn Fn(&str, &str, &K) -> Result<String, String> + Send + Sync>;
+
+/// How `patch` edits a file of kind `K` through its value: printed as
+/// RON, read back from RON, and written into the file's text.
+struct ByValue<K> {
+    print: fn(&K) -> Result<String, String>,
+    read: fn(&str) -> Result<K, String>,
+    write_back: WriteBack<K>,
+    /// Sets what the text decides (where a scene is, a line's id) as a
+    /// value of the same content has it, to compare two values by what an
+    /// edit sets.
+    derived: fn(&mut K),
+    /// Whether two values are equal (`PartialEq`: a map's entries in any
+    /// order, an enum's variant by its name).
+    eq: fn(&K, &K) -> bool,
+}
+
+/// Kind `K`, its summary, its writer in our text format if it has one,
+/// and how `patch` edits its files through their value if it does.
 struct KindOf<K> {
     summary: fn(&K) -> String,
     text: Option<fn(&K) -> String>,
+    by_value: Option<ByValue<K>>,
 }
 
 impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
@@ -148,6 +196,281 @@ impl<K: AssetKind + Debug> ImportKind for KindOf<K> {
         };
         Ok(((self.summary)(&asset), text, ours))
     }
+
+    fn value(
+        &self,
+        formats: &Formats,
+        file: &AssetPath,
+        bytes: &[u8],
+        cx: &DecodeCx<'_>,
+    ) -> Option<Result<String, String>> {
+        let by_value = self.by_value.as_ref()?;
+        Some(match formats.decode::<K>(file, bytes, cx) {
+            Ok(asset) => (by_value.print)(&asset),
+            Err(errors) => Err(problems(&errors)),
+        })
+    }
+
+    fn write_value(&self, file: &str, source: &str, value: &str) -> Option<Result<String, String>> {
+        let by_value = self.by_value.as_ref()?;
+        Some((by_value.read)(value).and_then(|asset| {
+            // What the value reads as must be the value edited: a field the
+            // kind doesn't have would be dropped, and the answer's value
+            // and undo would name what the file never holds.
+            let read_back = (by_value.print)(&asset)?;
+            if !same_ron(value, &read_back) {
+                return Err(format!(
+                    "it reads as another value than the one edited (a field a {} doesn't \
+                     have, or a value it reads otherwise): {read_back}",
+                    K::NAME
+                ));
+            }
+            (by_value.write_back)(file, source, &asset)
+        }))
+    }
+
+    fn same_value(&self, a: &str, b: &str) -> Option<bool> {
+        let by_value = self.by_value.as_ref()?;
+        Some(match (content(by_value, a), content(by_value, b)) {
+            (Some(a), Some(b)) => (by_value.eq)(&a, &b),
+            _ => false,
+        })
+    }
+}
+
+/// `K` read from RON `text` with what the text decides set as its content
+/// gives it.
+fn content<K>(by_value: &ByValue<K>, text: &str) -> Option<K> {
+    let mut value = (by_value.read)(text).ok()?;
+    (by_value.derived)(&mut value);
+    Some(value)
+}
+
+/// Whether the RON texts `a` and `b` read as the same value.
+fn same_ron(a: &str, b: &str) -> bool {
+    match (
+        ::ron::from_str::<::ron::Value>(a),
+        ::ron::from_str::<::ron::Value>(b),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// `errors`, each on a line of its own.
+fn problems(errors: &[ContentError]) -> String {
+    let lines: Vec<String> = errors.iter().map(ToString::to_string).collect();
+    lines.join("\n")
+}
+
+/// `value`, printed as RON on one line, as `patch` addresses it.
+fn print_ron<K: Serialize>(value: &K) -> Result<String, String> {
+    ::ron::to_string(value).map_err(|e| format!("its value doesn't print as RON: {e}"))
+}
+
+/// `text`, RON, read as a `K`.
+fn read_ron<K: DeserializeOwned>(text: &str) -> Result<K, String> {
+    ::ron::from_str(text).map_err(|e| format!("the edited value doesn't read as one: {e}"))
+}
+
+/// The dialogue `source`, shown as `file`, rewritten to hold `new`, its
+/// scenes in `new`'s order: each scene gone taken out ([`remove_scene`]),
+/// each scene changed rewritten where it is ([`write_scene`]), each scene
+/// renamed (a new id in the place of one gone, [`renames`]) kept where it
+/// is with its comments, its `@scene` line naming the new id, and each new
+/// one written where it stands in `new`, after the scene before it
+/// ([`insert_scene`]). Scenes are not reordered: a move of
+/// one is refused. Only the scenes' contents are written: the file's
+/// variables and where each scene is follow from the text, so an edit of
+/// those alone is refused, and with a scene's content they are taken from
+/// the text written. The text written is read back, and holds the scenes
+/// asked for, in their order.
+fn write_dialogue<D: Directive>(
+    file: &str,
+    source: &str,
+    new: &DialogueFile<D>,
+) -> Result<String, String> {
+    let (old, errors) = parse_dlg_file::<D>(file, source);
+    if !errors.is_empty() {
+        return Err(format!("the source doesn't parse:\n{}", problems(&errors)));
+    }
+    if new.file != old.file || new.story != old.story || new.var_lines != old.var_lines {
+        return Err(
+            "only its scenes are written: its `file`, `story` and `var_lines` follow from its \
+             text (its `@var` lines)"
+                .to_owned(),
+        );
+    }
+    for (at, scene) in new.scenes.iter().enumerate() {
+        if new.scenes[..at]
+            .iter()
+            .any(|s| s.scene.id == scene.scene.id)
+        {
+            return Err(format!(
+                "two scenes have the id \"{}\": a scene's id is unique",
+                scene.scene.id
+            ));
+        }
+    }
+    for scene in &new.scenes {
+        if let Some(was) = old.scenes.iter().find(|s| s.scene.id == scene.scene.id)
+            && was.scene == with_line_ids(&scene.scene)
+            && (scene.file != was.file || scene.line != was.line || scene.lines != was.lines)
+        {
+            return Err(format!(
+                "scene \"{}\": its `file`, `line` and `lines` say where it is, which its text \
+                 decides: edit its `scene`",
+                scene.scene.id
+            ));
+        }
+    }
+    let mut text = source.to_owned();
+    let failed = |e: dialogue::WriteError| e.to_string();
+    // A scene renamed keeps its lines: its `@scene` line names the new id,
+    // and its steps are written below as any changed scene's are.
+    let renamed = renames(&old.scenes, &new.scenes);
+    for (was, id) in &renamed {
+        text = rename_scene(&text, was, id)
+            .ok_or_else(|| format!("scene \"{}\": its `@scene` line wasn't found", was.scene.id))?;
+    }
+    for was in &old.scenes {
+        let gone = !new.scenes.iter().any(|s| s.scene.id == was.scene.id);
+        if gone && !renamed.iter().any(|(r, _)| r.scene.id == was.scene.id) {
+            text = remove_scene::<D>(file, &text, &was.scene.id).map_err(failed)?;
+        }
+    }
+    for (at, scene) in new.scenes.iter().enumerate() {
+        let wanted = with_line_ids(&scene.scene);
+        if old.scenes.iter().any(|s| s.scene == wanted) {
+            continue;
+        }
+        let (held, _) = parse_dlg_file::<D>(file, &text);
+        text = if held.scenes.iter().any(|s| s.scene.id == wanted.id) {
+            write_scene(file, &text, &wanted).map_err(failed)?
+        } else {
+            let before = new.scenes[..at]
+                .iter()
+                .rev()
+                .find_map(|s| held.scenes.iter().find(|h| h.scene.id == s.scene.id));
+            insert_scene(&text, &wanted, before, held.scenes.first())
+                .map_or_else(|| write_scene(file, &text, &wanted).map_err(failed), Ok)?
+        };
+    }
+    let (read, errors) = parse_dlg_file::<D>(file, &text);
+    if !errors.is_empty() {
+        return Err(format!(
+            "the text written doesn't read as dialogue:\n{}",
+            problems(&errors)
+        ));
+    }
+    let written: Vec<Scene<D>> = read.scenes.into_iter().map(|s| s.scene).collect();
+    let wanted: Vec<Scene<D>> = new.scenes.iter().map(|s| with_line_ids(&s.scene)).collect();
+    if written != wanted {
+        let ids = |scenes: &[Scene<D>]| {
+            let ids: Vec<&str> = scenes.iter().map(|s| s.id.as_str()).collect();
+            ids.join(", ")
+        };
+        return Err(format!(
+            "the text written reads as other scenes, in the order {}, not {}: a scene moved \
+             (the scenes keep their order in the file), two scenes with one id, or a step's \
+             text that doesn't write as it reads",
+            ids(&written),
+            ids(&wanted)
+        ));
+    }
+    Ok(text)
+}
+
+/// The scenes of `new` that rename one of `old`, each with the scene it
+/// renames: walking both in order, a scene `old` doesn't hold renames the
+/// scene of `old` next after the last one kept or renamed, when `new`
+/// doesn't hold that one. Scenes renamed side by side pair in order.
+fn renames<'a, D>(
+    old: &'a [ParsedScene<D>],
+    new: &[ParsedScene<D>],
+) -> Vec<(&'a ParsedScene<D>, String)> {
+    let holds = |scenes: &[ParsedScene<D>], id: &str| scenes.iter().any(|s| s.scene.id == id);
+    let mut renamed: Vec<(&ParsedScene<D>, String)> = Vec::new();
+    // The index in `old` after the last scene kept or renamed.
+    let mut next = 0;
+    for scene in new {
+        if let Some(kept) = old.iter().position(|s| s.scene.id == scene.scene.id) {
+            next = kept + 1;
+            continue;
+        }
+        if let Some(was) = old.get(next)
+            && !holds(new, &was.scene.id)
+        {
+            renamed.push((was, scene.scene.id.clone()));
+            next += 1;
+        }
+    }
+    renamed
+}
+
+/// `text` with the `@scene` line of `was` naming `id`, or none if that
+/// line isn't where `was` says.
+fn rename_scene<D>(text: &str, was: &ParsedScene<D>, id: &str) -> Option<String> {
+    let mut lines: Vec<String> = text.split_inclusive('\n').map(str::to_owned).collect();
+    let line = lines.get_mut(usize::try_from(was.line).ok()?.checked_sub(1)?)?;
+    let after = line.find("@scene")? + "@scene".len();
+    let at = after + line[after..].find(was.scene.id.as_str())?;
+    line.replace_range(at..at + was.scene.id.len(), id);
+    Some(lines.concat())
+}
+
+/// `text` with `scene` printed ([`print_scene`]) after the scene `after`
+/// holds (after its `@end`, past a blank line), or, with none, before the
+/// `@scene` line of `first`, the text's first scene; none when the text
+/// holds no scene. Its lines end as the text's first line does.
+fn insert_scene<D: Directive>(
+    text: &str,
+    scene: &Scene<D>,
+    after: Option<&ParsedScene<D>>,
+    first: Option<&ParsedScene<D>>,
+) -> Option<String> {
+    let eol = if text.split('\n').next()?.ends_with('\r') {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    let printed = print_scene(scene).replace('\n', eol);
+    let lines: Vec<&str> = text.split_inclusive('\n').collect();
+    let start = |parsed: &ParsedScene<D>| usize::try_from(parsed.line).ok()?.checked_sub(1);
+    let (at, piece) = if let Some(after) = after {
+        let from = start(after)?;
+        let end = (from..lines.len()).find(|&i| lines[i].trim() == "@end")?;
+        let ended = if lines[end].ends_with('\n') { "" } else { eol };
+        (end + 1, format!("{ended}{eol}{printed}"))
+    } else {
+        (start(first?)?, format!("{printed}{eol}"))
+    };
+    let mut out: String = lines[..at].concat();
+    out.push_str(&piece);
+    out.push_str(&lines[at..].concat());
+    Some(out)
+}
+
+/// `file` with what its text decides as a file of its content would have
+/// it: no file's name, no place for a scene or a variable, and each line's
+/// id as the parser gives it.
+fn dialogue_derived<D: Clone>(file: &mut DialogueFile<D>) {
+    file.file.clear();
+    file.var_lines.clear();
+    for scene in &mut file.scenes {
+        scene.file.clear();
+        scene.line = 0;
+        scene.lines = dialogue::Lines::default();
+        scene.scene.assign_line_ids();
+    }
+}
+
+/// `scene` with the line ids the parser gives its lines: an edited line
+/// keeps the id of its old text until then.
+fn with_line_ids<D: Clone>(scene: &Scene<D>) -> Scene<D> {
+    let mut scene = scene.clone();
+    scene.assign_line_ids();
+    scene
 }
 
 /// The kinds `import` tries and the formats it reads them with.
@@ -237,14 +560,18 @@ impl Importers {
             .kind::<PaletteDef>(|p| count(p.colors.len(), "color", "colors"))
             .kind::<Lighting>(|l| count(l.lights.len(), "light", "lights"))
             .kind::<Names>(|n| count(n.names.len(), "name", "names"))
-            .kind::<DialogueFile<NoDirective>>(|d| {
-                let ids: Vec<&str> = d.scenes.iter().map(|s| s.scene.id.as_str()).collect();
-                format!(
-                    "{}: {}",
-                    count(ids.len(), "scene", "scenes"),
-                    ids.join(", ")
-                )
-            })
+            .written_back_with::<DialogueFile<NoDirective>>(
+                |d| {
+                    let ids: Vec<&str> = d.scenes.iter().map(|s| s.scene.id.as_str()).collect();
+                    format!(
+                        "{}: {}",
+                        count(ids.len(), "scene", "scenes"),
+                        ids.join(", ")
+                    )
+                },
+                write_dialogue::<NoDirective>,
+                dialogue_derived::<NoDirective>,
+            )
             .kind_with_text::<AnimationSet>(
                 |s| {
                     let names: Vec<&str> = s.clips.keys().map(String::as_str).collect();
@@ -275,8 +602,90 @@ impl Importers {
         self.kinds.push(Box::new(KindOf::<K> {
             summary,
             text: None,
+            by_value: None,
         }));
         self
+    }
+
+    /// [`kind`](Self::kind), for a kind whose files aren't RON (a `.map`,
+    /// a `.dlg`): `patch` edits a file of it through its value. The value
+    /// is printed as RON (`ron::to_string`), the ops apply to that text, the
+    /// edited text is read back as `K`, and `write_back(file, source,
+    /// value)` (the file's name as shown, its text, the new value) writes it
+    /// into the file's text, changing only what changed, or says why it
+    /// can't. The text written is then read by the kind's format, as every
+    /// patched file is.
+    #[must_use]
+    pub fn kind_written_back<K>(
+        self,
+        summary: fn(&K) -> String,
+        write_back: impl Fn(&str, &str, &K) -> Result<String, String> + Send + Sync + 'static,
+    ) -> Self
+    where
+        K: AssetKind + Debug + PartialEq + Serialize + DeserializeOwned,
+    {
+        self.written_back_with(summary, write_back, |_| {})
+    }
+
+    /// [`kind_written_back`](Self::kind_written_back), whose values' parts
+    /// that the text decides `derived` sets as a value of the same content
+    /// has them: `patch` checks an undo gives the content back, those
+    /// aside.
+    fn written_back_with<K>(
+        mut self,
+        summary: fn(&K) -> String,
+        write_back: impl Fn(&str, &str, &K) -> Result<String, String> + Send + Sync + 'static,
+        derived: fn(&mut K),
+    ) -> Self
+    where
+        K: AssetKind + Debug + PartialEq + Serialize + DeserializeOwned,
+    {
+        self.kinds.push(Box::new(KindOf::<K> {
+            summary,
+            text: None,
+            by_value: Some(ByValue {
+                print: print_ron::<K>,
+                read: read_ron::<K>,
+                write_back: Box::new(write_back),
+                derived,
+                eq: K::eq,
+            }),
+        }));
+        self
+    }
+
+    /// The `map` kind of a game's maps, of terrains `T` and features `F`:
+    /// their `.map` format ([`MapText`] of `format`, a legend's terrain ids
+    /// resolved by `terrain`) registered, and the kind, summed up by
+    /// `summary`, edited by `patch` through its value and written back by
+    /// [`MapText::write_back`], which keeps the file's comments. A
+    /// registry that has a `map` format already keeps its own, and its maps
+    /// are read by it but not edited through their value: this writer
+    /// might not agree with it.
+    #[must_use]
+    pub fn map_kind<T, F>(
+        mut self,
+        format: MapFormat<'static>,
+        terrain: impl Fn(&str) -> Option<T> + Clone + Send + Sync + 'static,
+        summary: fn(&GridMap<T, F>) -> String,
+    ) -> Self
+    where
+        T: Copy + Default + PartialEq + Debug + Serialize + DeserializeOwned + 'static,
+        F: MapFeature + PartialEq + Clone + Debug + 'static,
+    {
+        // Refused only when the registry has a `map` format already: that
+        // one reads the maps, and this writer may not agree with it (other
+        // terrains), so they aren't edited through their value.
+        let registered = self
+            .formats
+            .register(MapText::<T, F>::new(format, terrain.clone()));
+        if registered.is_err() {
+            return self.kind::<GridMap<T, F>>(summary);
+        }
+        let writer = MapText::<T, F>::new(format, terrain);
+        self.kind_written_back::<GridMap<T, F>>(summary, move |_, source, map| {
+            writer.write_back(source, map).map_err(|e| e.to_string())
+        })
     }
 
     /// [`kind`](Self::kind), with `text` writing the asset in our text
@@ -290,6 +699,7 @@ impl Importers {
         self.kinds.push(Box::new(KindOf::<K> {
             summary,
             text: Some(text),
+            by_value: None,
         }));
         self
     }
@@ -391,6 +801,51 @@ impl Importers {
                 (kind.name(), read.map(drop))
             })
             .collect()
+    }
+
+    /// The first of `kinds` (kinds that read `bytes` as `file`) that
+    /// `patch` edits through its value: its name, and `bytes` as its value
+    /// printed as RON, or why they don't print.
+    pub(crate) fn value_of(
+        &self,
+        file: &FileCx,
+        bytes: &[u8],
+        kinds: &[&str],
+    ) -> Option<(&'static str, Result<String, String>)> {
+        let cx = file.cx();
+        self.kinds
+            .iter()
+            .filter(|kind| kinds.contains(&kind.name()))
+            .find_map(|kind| {
+                let value = kind.value(&self.formats, &file.file, bytes, &cx)?;
+                Some((kind.name(), value))
+            })
+    }
+
+    /// Whether `a` and `b`, values of kind `kind` as RON text, hold the same
+    /// content (what the text decides aside).
+    pub(crate) fn same_value(&self, kind: &str, a: &str, b: &str) -> bool {
+        self.kinds
+            .iter()
+            .filter(|k| k.name() == kind)
+            .find_map(|k| k.same_value(a, b))
+            .unwrap_or(false)
+    }
+
+    /// `source`, the text of `file`, rewritten by kind `kind` to hold
+    /// `value`, its value as RON text, or why it isn't.
+    pub(crate) fn write_value(
+        &self,
+        kind: &str,
+        file: &FileCx,
+        source: &str,
+        value: &str,
+    ) -> Result<String, String> {
+        self.kinds
+            .iter()
+            .filter(|k| k.name() == kind)
+            .find_map(|k| k.write_value(file.file.shown(), source, value))
+            .unwrap_or_else(|| Err(format!("the {kind} kind isn't edited through its value")))
     }
 }
 
