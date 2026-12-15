@@ -29,6 +29,7 @@
 //! | `placeholder` | `SH2212` | no text of the game, nor `about`, holds `{{` or `TODO` |
 //! | `web` | `SH2213` | `export web` builds |
 
+use std::fmt::Write as _;
 use std::path::Path;
 
 use schemars::JsonSchema;
@@ -38,7 +39,7 @@ use shuyi_assets::ContentError;
 use shuyi_assets::error::codes::PARSE;
 use shuyi_assets::ron::parse_ron_implicit_some;
 
-use super::{FILE, PlayFile, ScenarioVerdict, Scenario, leaves_the_game, panicked};
+use super::{FILE, PlayFile, Scenario, ScenarioVerdict, leaves_the_game, panicked};
 use crate::contract::codes::{self, Code};
 use crate::contract::export::{self, ExportInput};
 use crate::contract::replay::caught;
@@ -246,11 +247,23 @@ pub fn bar(
     let mut out = vec![
         ShipVerdict::of("title", codes::SHIP_TITLE, title(ship, &fresh)),
         ShipVerdict::of("menus", codes::SHIP_MENUS, left_the_title),
-        ShipVerdict::of("pause", codes::SHIP_PAUSE, pause(game, root, ship, &in_play)),
+        ShipVerdict::of(
+            "pause",
+            codes::SHIP_PAUSE,
+            pause(game, root, ship, &in_play),
+        ),
         ShipVerdict::of("settings", codes::SHIP_SETTINGS, settings(game, ship)),
         ShipVerdict::of("hud", codes::SHIP_HUD, hud(ship, &in_play)),
-        ShipVerdict::of("win", codes::SHIP_WIN, ends(&file.win, "win", "won", verdicts)),
-        ShipVerdict::of("lose", codes::SHIP_LOSE, ends(&file.lose, "lose", "lost", verdicts)),
+        ShipVerdict::of(
+            "win",
+            codes::SHIP_WIN,
+            ends(&file.win, "win", "won", verdicts),
+        ),
+        ShipVerdict::of(
+            "lose",
+            codes::SHIP_LOSE,
+            ends(&file.lose, "lose", "lost", verdicts),
+        ),
         ShipVerdict::of("restart", codes::SHIP_RESTART, restarted),
         ShipVerdict::of("levels", codes::SHIP_LEVELS, levels(ship, &in_play)),
     ];
@@ -259,7 +272,11 @@ pub fn bar(
     out.extend([
         ShipVerdict::of("audio", codes::SHIP_AUDIO, audio(game)),
         ShipVerdict::of("credits", codes::SHIP_CREDITS, credits),
-        ShipVerdict::of("placeholder", codes::SHIP_PLACEHOLDER, placeholders(game, file)),
+        ShipVerdict::of(
+            "placeholder",
+            codes::SHIP_PLACEHOLDER,
+            placeholders(game, file),
+        ),
     ]);
     step(2, "building the web export");
     out.push(ShipVerdict::of("web", codes::SHIP_WEB, web()));
@@ -319,7 +336,9 @@ fn top(answer: &Value) -> &str {
 
 /// `title`: the fresh game's top screen is the title.
 fn title(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
-    let fresh = fresh.as_ref().map_err(|e| format!("the game didn't start: {e}"))?;
+    let fresh = fresh
+        .as_ref()
+        .map_err(|e| format!("the game didn't start: {e}"))?;
     match top(fresh) {
         shown if shown == ship.title => Ok(()),
         shown => Err(format!(
@@ -348,10 +367,17 @@ fn menus(ship: &Ship, fresh: &Result<Value, String>) -> Result<(), String> {
              (act(\"Confirm\")), never their keys"
         ));
     }
-    if !ship.play.iter().any(|s| matches!(s, Step::Act(a) if a == "Confirm")) {
+    if !ship
+        .play
+        .iter()
+        .any(|s| matches!(s, Step::Act(a) if a == "Confirm"))
+    {
         return Err("ship.play has no act(\"Confirm\"): a menu is chosen by Confirm".to_owned());
     }
-    fresh.as_ref().map(drop).map_err(|e| format!("the game didn't start: {e}"))
+    fresh
+        .as_ref()
+        .map(drop)
+        .map_err(|e| format!("the game didn't start: {e}"))
 }
 
 /// `play`'s answer, or why play wasn't reached: steps that can't play,
@@ -427,14 +453,11 @@ fn listed(names: &[String]) -> String {
 /// `settings`: a settings screen and one that rebinds the keys.
 fn settings(game: &dyn GameTools, ship: &Ship) -> Result<(), String> {
     let screens = screens(game)?;
-    let missing: Vec<String> = [
-        ("settings", &ship.settings),
-        ("rebinding", &ship.rebinding),
-    ]
-    .into_iter()
-    .filter(|(_, name)| !screens.contains(name))
-    .map(|(field, name)| format!("{name:?} (ship.{field})"))
-    .collect();
+    let missing: Vec<String> = [("settings", &ship.settings), ("rebinding", &ship.rebinding)]
+        .into_iter()
+        .filter(|(_, name)| !screens.contains(name))
+        .map(|(field, name)| format!("{name:?} (ship.{field})"))
+        .collect();
     if missing.is_empty() {
         return Ok(());
     }
@@ -554,8 +577,8 @@ fn after(
 fn levels(ship: &Ship, in_play: &Result<Value, String>) -> Result<(), String> {
     let Some(levels) = &ship.levels else {
         return Err(
-            "ship.levels isn't written: say where the scene in play counts the levels, and the \
-             fewest, (at: \"/scene/data/levels\", min: 3)"
+            "ship.levels isn't written: say where the scene in play counts the levels and the \
+             fewest, levels: (at: \"/scene/data/levels\", min: 3)"
                 .to_owned(),
         );
     };
@@ -603,11 +626,14 @@ fn audio(game: &dyn GameTools) -> Result<(), String> {
         ));
     };
     let cues: Cues = parse_ron_implicit_some(file, &text).map_err(|e| e.to_string())?;
-    let missing: Vec<&str> = [("music", cues.music.is_empty()), ("sound", cues.sounds.is_empty())]
-        .into_iter()
-        .filter(|&(_, none)| none)
-        .map(|(kind, _)| kind)
-        .collect();
+    let missing: Vec<&str> = [
+        ("music", cues.music.is_empty()),
+        ("sound", cues.sounds.is_empty()),
+    ]
+    .into_iter()
+    .filter(|&(_, none)| none)
+    .map(|(kind, _)| kind)
+    .collect();
     if missing.is_empty() {
         return Ok(());
     }
@@ -640,7 +666,8 @@ fn placeholders(game: &dyn GameTools, file: &PlayFile) -> Result<(), String> {
     found.truncate(SHOWN);
     let mut places = found.join(", ");
     if more > 0 {
-        places.push_str(&format!(" and {more} more"));
+        // Writing to a `String` can't fail.
+        let _ = write!(places, " and {more} more");
     }
     Err(format!(
         "a placeholder ({}) is still in {places}: write the real text",
@@ -654,9 +681,11 @@ fn placeholders(game: &dyn GameTools, file: &PlayFile) -> Result<(), String> {
 /// The project doesn't load, or the export's error.
 pub fn web(game: &dyn GameTools, root: &Path) -> Result<(), String> {
     let project = Project::load(root)?;
-    let mut input = ExportInput::default();
-    input.target = "web".to_owned();
-    input.out = Some(WEB_OUT.to_owned());
+    let input = ExportInput {
+        target: "web".to_owned(),
+        out: Some(WEB_OUT.to_owned()),
+        ..ExportInput::default()
+    };
     let answer = export::export(&project, &input, Some(game));
     if answer.ok {
         return Ok(());

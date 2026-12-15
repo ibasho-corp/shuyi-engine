@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5 / gpt-6.1-terra
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 4002 — verify --complete
@@ -85,21 +85,60 @@ second file.
 
 ## Acceptance criteria
 
-- [ ] On a fresh `shuyi new` game it lists exactly the missing items.
-- [ ] Each failure has a problem code that `explain` describes (the problem-code table test).
-- [ ] The schema change is additive: an old `play.ron` without `ship:` still verifies.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] On a fresh `shuyi new` game it lists exactly the missing items.
+- [x] Each failure has a problem code that `explain` describes (the problem-code table test).
+- [x] The schema change is additive: an old `play.ron` without `ship:` still verifies.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
 Contract tests on fixture games; the problem-code table test.
 
-## Progress
-
-- Steps 1–2 done: `ship:` (verify/ship.rs), `--complete` on the CLI and MCP, SH2201–SH2213 with their pages, the template's bar, fixture tests passing; next: docs (contract.md, the book, shuyi-test), then gates.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Done as the *Design* table says:
+
+- `play.ron` gains an optional `ship:` (`shuyi_cli::contract::verify::ship`:
+  `Ship`, `Levels`, `ShipVerdict`), every field defaulted, checked as the
+  file reads (`SH2001` for a step that can't play or a pointer that isn't
+  one). `verify --complete` (`complete` over MCP) plays every scenario,
+  then answers the bar's 13 parts in `ship`, each failure with its code
+  `SH2201`–`SH2213` (a new content block beside `lint`'s `SH21nn`), a row
+  in `codes.rs` and a page in `crates/cli/errors/`. Each part is read
+  through `GameTools` (a fresh `session`, the scenarios' outcomes,
+  `controls`' screens, `bake`'s bundle for `audio.ron`, `lang`, and
+  `export web` into `target/shuyi/verify/web`), never the game's source.
+- The template's base `play.ron` writes the bar out with its defaults,
+  commented; the grid stage's part adds its way into play
+  (`act("Confirm")`) and its HUD's value (`/scene/data/turn`). The base's
+  `about` now starts `TODO:`, so a new game's bar names it.
+- Acceptance, on a real game: `shuyi new … --template grid
+  --engine-path <this checkout>` at `2e6ecea8f`, then `cargo shuyi verify
+  --complete` there: its 4 scenarios passed and the bar listed exactly
+  `pause` (SH2203), `settings` (SH2204), `lose` (SH2207), `levels`
+  (SH2209), `audio` (SH2210), `credits` (SH2211) and `placeholder`
+  (SH2212); `title`, `menus`, `hud`, `win`, `restart` and `web` (the web
+  export built) held. The new game's own `cargo test` passed. The test
+  `a_new_games_bar_lists_exactly_the_parts_it_lacks` keeps it: the
+  template's two `play.ron` files merged as `new` merges them, on a
+  fixture game shaped like the grid game.
+- Deviations: none in scope. To fit `verify`'s new input field under the
+  MCP tool list's budget (it only goes down), `verify`'s description and
+  inputs were shortened, and `export`'s description no longer repeats
+  what its `release`, `run`, `without` and `tag` fields say.
+
+Behaviour: shuyi-cli: a new game's `play.ron` from `shuyi new` has a `ship:` bar, and its `about` starts with `TODO:` (the placeholder `verify --complete` names).
+Behaviour: shuyi-cli: the MCP tools `verify` and `export` have shorter descriptions; `export`'s leaves `release`, `run`, `without` and `tag` to their input fields.
+
+No break: every new field is optional, and `PlayFile`, `VerifyInput` and `VerifyOutput` were `#[non_exhaustive]` already (`cargo xtask contract`: no break of a client; the contract stays at 62). The game's `play.ron` has no `ship:` and reads as before (searched `ibasho-corp/visions-of-shuyi` for `verify` in `play.ron` and for `VerifyInput`).
+
+Book: the testing chapter (`site/content/learn/book/testing.md`) has a section, *When is it finished?*
+Skills: `skills/shuyi-test/SKILL.md` has the bar under the game's scenarios.
+
+Size: 1,937 counted lines, the parts can't land apart: the acceptance is the whole list of a new game's missing parts, and the 13 parts share the play helpers; finished and tested as one.
+
+Follow-ups: none
+
+Coordinated: no peer answered an overlap (told 11 sessions, tickets 2184, 2525, 3502, 3799, 3949, 3974, 3975, 3980, 3991, 4006, 4007)

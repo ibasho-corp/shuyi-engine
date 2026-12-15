@@ -43,9 +43,21 @@ struct Shape {
 const SHIPPED: Shape = Shape {
     pauses: true,
     restarts: true,
-    screens: &["title", "stage", "pause", "options", "key_bindings", "credits"],
-    english: &[("title.name", "Three Rights"), ("stage.score", "Score {score}")],
-    audio: Some("(sounds: [(id: \"step\", files: [\"step.wav\"])], music: [(id: \"theme\", files: [\"theme.ogg\"])])"),
+    screens: &[
+        "title",
+        "stage",
+        "pause",
+        "options",
+        "key_bindings",
+        "credits",
+    ],
+    english: &[
+        ("title.name", "Three Rights"),
+        ("stage.score", "Score {score}"),
+    ],
+    audio: Some(
+        "(sounds: [(id: \"step\", files: [\"step.wav\"])], music: [(id: \"theme\", files: [\"theme.ogg\"])])",
+    ),
     levels: 3,
 };
 
@@ -55,8 +67,13 @@ const NEW_GAME: Shape = Shape {
     pauses: false,
     restarts: true,
     screens: &["title", "stage"],
-    english: &[("title.name", "Toy"), ("title.subtitle", "made with Shuyi Engine")],
-    audio: Some("(music_fade_ms: 500, sounds: [(id: \"ui_move\", files: [\"move.sfx.ron\"])], music: [], pools: [], credits: [])"),
+    english: &[
+        ("title.name", "Toy"),
+        ("title.subtitle", "made with Shuyi Engine"),
+    ],
+    audio: Some(
+        "(music_fade_ms: 500, sounds: [(id: \"ui_move\", files: [\"move.sfx.ron\"])], music: [], pools: [], credits: [])",
+    ),
     levels: 1,
 };
 
@@ -243,10 +260,12 @@ fn folder(name: &str, play: &str) -> PathBuf {
 
 /// `verify --complete` of `shape` with `play`, its web export answering
 /// `web`.
-fn complete(name: &str, shape: Shape, play: &str, web: Result<(), String>) -> VerifyOutput {
+fn complete(name: &str, shape: Shape, play: &str, web: &Result<(), String>) -> VerifyOutput {
     let dir = folder(name, play);
-    let mut input = VerifyInput::default();
-    input.complete = true;
+    let input = VerifyInput {
+        complete: true,
+        ..VerifyInput::default()
+    };
     let answer = verify_with(&Game(shape), &dir, &input, &|| web.clone());
     let _ = fs::remove_dir_all(&dir);
     let ok = answer.ok;
@@ -268,13 +287,24 @@ fn failed(output: &VerifyOutput) -> Vec<(&str, &str)> {
 
 #[test]
 fn a_game_with_every_part_passes_the_whole_bar_in_order() {
-    let output = complete("all", SHIPPED, PLAY, Ok(()));
+    let output = complete("all", SHIPPED, PLAY, &Ok(()));
     let items: Vec<&str> = output.ship.iter().map(|v| v.item.as_str()).collect();
     assert_eq!(
         items,
         [
-            "title", "menus", "pause", "settings", "hud", "win", "lose", "restart", "levels",
-            "audio", "credits", "placeholder", "web"
+            "title",
+            "menus",
+            "pause",
+            "settings",
+            "hud",
+            "win",
+            "lose",
+            "restart",
+            "levels",
+            "audio",
+            "credits",
+            "placeholder",
+            "web"
         ]
     );
     assert_eq!(failed(&output), [], "{output:#?}");
@@ -286,11 +316,8 @@ fn a_game_with_every_part_passes_the_whole_bar_in_order() {
 fn new_games_play_ron() -> String {
     let template = concat!(env!("CARGO_MANIFEST_DIR"), "/../../templates/shuyi-default");
     let read = |part: &str| fs::read_to_string(format!("{template}/{part}/play.ron")).unwrap();
-    let merged = crate::template::ron_merge::merge(
-        &read("base"),
-        &read("stages/top-down-grid"),
-    )
-    .unwrap();
+    let merged =
+        crate::template::ron_merge::merge(&read("base"), &read("stages/top-down-grid")).unwrap();
     merged.replace("{{name}}", "Toy")
 }
 
@@ -309,7 +336,7 @@ fn a_new_games_bar_lists_exactly_the_parts_it_lacks() {
         r#"Exists("/scene/data/outcome/Won")"#,
         r#"Is("/scene/data/outcome", "Won")"#,
     );
-    let output = complete("new", NEW_GAME, &play, Ok(()));
+    let output = complete("new", NEW_GAME, &play, &Ok(()));
     assert_eq!(
         failed(&output),
         [
@@ -336,7 +363,10 @@ fn a_new_games_bar_lists_exactly_the_parts_it_lacks() {
         "the game has no screen \"options\" (ship.settings) nor \"key_bindings\" \
          (ship.rebinding); its screens are \"title\", \"stage\""
     );
-    assert_eq!(why("audio"), "audio.ron names no music cue: add one, and play it");
+    assert_eq!(
+        why("audio"),
+        "audio.ron names no music cue: add one, and play it"
+    );
     assert_eq!(
         why("placeholder"),
         "a placeholder ({{ or TODO) is still in play.ron's about: write the real text"
@@ -351,7 +381,7 @@ fn each_failure_has_a_code_explain_describes_for_its_part() {
         audio: None,
         ..NEW_GAME
     };
-    let output = complete("none", shape, empty, Err("no web target".to_owned()));
+    let output = complete("none", shape, empty, &Err("no web target".to_owned()));
     // A game that has nothing but its title.
     assert_eq!(output.ship.iter().filter(|v| v.passed).count(), 1);
     for verdict in output.ship.iter().filter(|v| !v.passed) {
@@ -384,7 +414,7 @@ fn a_play_ron_without_ship_still_verifies_and_complete_takes_the_defaults() {
     assert_eq!(plain.ship, []);
     let json = serde_json::to_value(&plain).unwrap();
     assert!(json.get("ship").is_none(), "{json}");
-    let output = complete("old-complete", SHIPPED, old, Ok(()));
+    let output = complete("old-complete", SHIPPED, old, &Ok(()));
     assert_eq!(
         failed(&output),
         [
@@ -411,7 +441,7 @@ fn a_play_ron_without_ship_still_verifies_and_complete_takes_the_defaults() {
 fn the_menus_are_worked_by_actions_with_a_confirm() {
     let with = |steps: &str| PLAY.replace("play: [act(\"Confirm\")]", &format!("play: [{steps}]"));
     let why = |shape: Shape, steps: &str| {
-        let output = complete("menus", shape, &with(steps), Ok(()));
+        let output = complete("menus", shape, &with(steps), &Ok(()));
         output.ship[1].why.clone().unwrap_or_default()
     };
     assert_eq!(
@@ -437,8 +467,11 @@ fn levels_restart_and_the_hud_say_what_they_found() {
         restarts: false,
         ..SHIPPED
     };
-    let play = PLAY.replace("\"/scene/data/score\"]", "\"/scene/data/score\", \"/scene/data/lives\"]");
-    let output = complete("found", shape, &play, Ok(()));
+    let play = PLAY.replace(
+        "\"/scene/data/score\"]",
+        "\"/scene/data/score\", \"/scene/data/lives\"]",
+    );
+    let output = complete("found", shape, &play, &Ok(()));
     let why = |item: &str| {
         let verdict = output.ship.iter().find(|v| v.item == item).unwrap();
         verdict.why.clone().unwrap_or_default()
@@ -485,10 +518,11 @@ fn a_bar_that_cant_play_is_a_problem_of_the_file() {
 fn complete_plays_every_scenario_and_no_guide() {
     let dir = folder("refused", PLAY);
     for (scenarios, guide) in [(vec!["a left loses".to_owned()], false), (Vec::new(), true)] {
-        let mut input = VerifyInput::default();
-        input.complete = true;
-        input.scenarios = scenarios;
-        input.guide = guide;
+        let input = VerifyInput {
+            scenarios,
+            guide,
+            complete: true,
+        };
         let answer = verify_with(&Game(SHIPPED), &dir, &input, &|| Ok(()));
         assert!(!answer.ok);
         assert_eq!(answer.code.as_deref(), Some("SH0001"));
