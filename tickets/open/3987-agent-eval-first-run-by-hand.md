@@ -90,5 +90,7 @@ this ticket.
   zombies, which `pgrep -u` counts and the container's `tail -f
   /dev/null` never reaps. Fixed: `running` skips zombies, the run job's
   container has `--init`; tests for both. The data branch's first push
-  worked (a lost entry). Added `fenced`, the write probe. Next: these on
-  `main`, then run 2.
+  worked (a lost entry). Added `fenced`, the write probe. Nick merges
+  each fix (2026-12-15): the fixes went to 3997, PR #996. Next: once it
+  merges, merge `main` here (its code replaces this branch's copy), then
+  run 2.
