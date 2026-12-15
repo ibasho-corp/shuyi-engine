@@ -398,6 +398,11 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
   in-house row; tests; `budget.ron`'s `own` provisional, its in-house
   `decoders` and `mixer` rows: done. Next: step 5 (or its split), then
   the calibration's numbers.
+- Step 5 split into 3994 (3079 waits for it) at 1,046 lines; steps 7, 8
+  and 9 (3079's list, footprint, README, ADR-0229) and the calibration
+  helper `calibrate_own` (an ignored test): done; every `xtask` test
+  passes. Next: when run 49484649929 ends, fetch each job's artifacts by
+  id, run `calibrate_own`, write `own` and the browser `peak_kib` limits.
 
 ## Completion notes
 
