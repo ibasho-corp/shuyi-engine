@@ -247,6 +247,8 @@ Coordinated: 3942 (3942 lands first; this branch merges `main` after it; the
 per-thread split lives in `Metered.play_once`, so its reference rows get it).
 Coordinated: 3994 (#992 lands first; 3994's optional old probe writes against
 `capture.py`'s per-thread split, `write_old_new` still printing `thread_table`).
+Coordinated: 3996 (#992 lands first; 3996 merges `main` after it, touching only
+`build`, the `use rules::{…}` line and a new platform fact in the files both change).
 Coordinated: 2884, 4007, 3502, 3799, 3975, 3949, 4006, 2339, 4002, 3980 (told,
 no overlap).
 Follow-ups: 3377
