@@ -3,7 +3,7 @@ id: "3996"
 title: "The Windows sound recordings fail 3 calibration runs in 20 on scenarios no change touched"
 type: bug
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

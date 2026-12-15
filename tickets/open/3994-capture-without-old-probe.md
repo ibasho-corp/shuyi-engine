@@ -3,7 +3,7 @@ id: "3994"
 title: "capture.py records the in-house backend alone, with no old probe or page"
 type: infra
 milestone: "Engine: in-house platform"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3942"]
