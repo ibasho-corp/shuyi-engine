@@ -302,20 +302,15 @@ fn old_cells(look: TransitionLook, cols: u16, rows: u16, permille: u16) -> Vec<R
                 let ranks = &BAYER[at(y)];
                 let keeps = |x: i32| ranks[at(x)] >= shown;
                 let mut reaching = Vec::new();
+                // The first column of `from..` that keeps (or doesn't).
+                let first = |from: i32, is: bool| (from..cols).find(|&x| keeps(x) == is);
                 let mut x = 0;
-                while x < cols {
-                    if !keeps(x) {
-                        x += 1;
-                        continue;
-                    }
-                    let start = x;
-                    while x < cols && keeps(x) {
-                        x += 1;
-                    }
+                while let Some(start) = first(x, true) {
+                    x = first(start, false).unwrap_or(cols);
                     // A run under one just like it lengthens it.
                     let above = open.iter().copied().find(|&i| {
                         old.get(i)
-                            .is_some_and(|r: &Rect| (r.x, r.w) == (start, x - start))
+                            .is_some_and(|r: &Rect| (r.x, r.x + r.w) == (start, x))
                     });
                     if let Some(i) = above
                         && let Some(rect) = old.get_mut(i)

@@ -226,7 +226,7 @@ Skills: none, no schema, template, format or problem code changed.
 
 Game: game#0813 adopts the wipe once the pin moves past this PR.
 
-Split: past 1,000 counted lines (1,302 with the review's changes and the mutants' tests), it
+Split: past 1,000 counted lines (1,324 with the review's changes and the mutants' tests), it
 splits cleanly at `GlyphBuffer::copy_from` (`copy.rs`, its tests and
 `runs.rs`, about 600 lines) landing before the looks.
 

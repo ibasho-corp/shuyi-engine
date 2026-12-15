@@ -292,6 +292,33 @@ fn a_see_through_cell_from_the_old_frame_shows_the_new_frames_backdrop() {
     assert_eq!(out.backdrop(), to.backdrop());
 }
 
+#[test]
+fn a_look_through_a_colour_has_no_backdrop_until_half_way() {
+    let from = frame(4, 2, 'a');
+    let mut to = frame(4, 2, 'b');
+    let scene = GlyphBuffer::new(4, 2, Cell::new('~', INK, PAPER));
+    to.set_backdrop(
+        alloc::rc::Rc::new(scene),
+        Rect::new(0, 0, 4, 2),
+        (0.0, 0.0),
+        1,
+    );
+    for look in [
+        TransitionLook::wipe(400, Edge::Left),
+        TransitionLook::dissolve(400),
+    ] {
+        let look = look.through(THROUGH);
+        // Half way the frame is all blank cells; from there on, the new
+        // frame's backdrop is behind them.
+        for (permille, backdrop) in [(499, false), (500, true), (750, true)] {
+            let out = composed(look, &from, &to, permille);
+            assert_eq!(out.backdrop().is_some(), backdrop, "{look:?} at {permille}");
+        }
+        let half = composed(look, &from, &to, 500);
+        assert_eq!(sources(&half, &from, &to), "..../....");
+    }
+}
+
 /// A random frame: its cells' glyphs, from `glyphs`, and a few
 /// rectangles of `color`.
 fn random_frame(
