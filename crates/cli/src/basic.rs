@@ -35,7 +35,7 @@ use shuyi_platform::harness::Harness;
 use shuyi_platform::session::{SessionRecord, Stamps};
 use shuyi_ui::basic::{BasicData, FONT_PNG, PALETTE_RON};
 use shuyi_ui::input::fit::{Controls, GameControls, ScreenActions};
-use shuyi_ui::{GameData, Screen};
+use shuyi_ui::{GameData, IdleMotion, Screen};
 
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput};
 use crate::contract::replay::{Record, ReplayRun, ticks};
@@ -372,12 +372,10 @@ impl<A: ActionSet, T: Debug + 'static> GameTools for BasicTools<A, T> {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = self.harness_of(options)?;
+        // As on a platform: a screen transition look plays (ADR-0230).
+        h.ctx_mut().idle_motion = IdleMotion::On;
         script.try_play(&mut h)?;
-        Ok(Shot {
-            image: Self::picture(&h, scale.unwrap_or(1))?,
-            shows: h.top_screen().to_owned(),
-            warning: None,
-        })
+        Ok(Shot::of_game(Self::picture(&h, scale.unwrap_or(1))?, h.game()))
     }
 
     fn lang(&self) -> Result<GameLang, String> {
