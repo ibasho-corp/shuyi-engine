@@ -31,10 +31,13 @@ fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
+/// A way to run git in the repository: its arguments, its stdout.
+pub type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
+
 /// The commits a pending merge brings in, one a line of `MERGE_HEAD` (an
 /// octopus merge has several); none when no merge is pending.
-fn merge_heads(repo_root: &Path) -> Result<Vec<String>, String> {
-    let path = git(repo_root, &["rev-parse", "--git-path", "MERGE_HEAD"])?;
+fn merge_heads(repo_root: &Path, git: Git) -> Result<Vec<String>, String> {
+    let path = git(&["rev-parse", "--git-path", "MERGE_HEAD"])?;
     let path = repo_root.join(path.trim());
     match std::fs::read_to_string(&path) {
         Ok(text) => Ok(text
@@ -52,10 +55,16 @@ fn merge_heads(repo_root: &Path) -> Result<Vec<String>, String> {
 /// merge base of `base` with `HEAD`, and with each commit of a pending
 /// merge. The full hash, trimmed.
 pub fn pr_base(repo_root: &Path, base: &str) -> Result<String, String> {
-    let heads = merge_heads(repo_root)?;
+    pr_base_via(repo_root, base, &|args| git(repo_root, args))
+}
+
+/// [`pr_base`], running git through `git` (a caller that tests with a fake
+/// one).
+pub fn pr_base_via(repo_root: &Path, base: &str, git: Git) -> Result<String, String> {
+    let heads = merge_heads(repo_root, git)?;
     let mut args = vec!["merge-base", base, "HEAD"];
     args.extend(heads.iter().map(String::as_str));
-    Ok(git(repo_root, &args)?.trim().to_owned())
+    Ok(git(&args)?.trim().to_owned())
 }
 
 /// Where `HEAD`, the commit, left `base`, a pending merge or not: for a

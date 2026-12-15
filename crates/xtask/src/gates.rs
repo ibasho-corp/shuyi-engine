@@ -1124,9 +1124,21 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
     };
     let head = git(root, &["rev-parse", "--short=12", "HEAD"])?;
     // The working tree against where it left the base, past a pending
-    // merge: what that merge brings is not the PR's (ticket 3940).
+    // merge: what that merge brings is not the PR's (ticket 3940). The PR's
+    // own commits too, which a push sends whatever the working tree holds.
     let from = crate::pr_base::pr_base(root, &base)?;
+    let committed_from = crate::pr_base::head_base(root, &base)?;
     let mut paths = lines(&git(root, &["diff", "--name-only", "--no-renames", &from])?);
+    paths.extend(lines(&git(
+        root,
+        &[
+            "diff",
+            "--name-only",
+            "--no-renames",
+            &committed_from,
+            "HEAD",
+        ],
+    )?));
     let uncommitted = git(root, &["diff", "--name-only", "--no-renames", "HEAD"])?;
     let untracked = lines(&git(root, &["ls-files", "--others", "--exclude-standard"])?);
     let dirty = !uncommitted.trim().is_empty() || !untracked.is_empty();

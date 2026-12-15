@@ -132,16 +132,6 @@ const ALLOWED: &[(&str, &str, &str)] = &[
         "guard_base: committed history only",
     ),
     (
-        "changelog.rs",
-        r#"None => match git(&["merge-base", "HEAD", "origin/main"])"#,
-        "added_tickets: committed history only",
-    ),
-    (
-        "changelog.rs",
-        r#".or_else(|_| git(&["merge-base", "HEAD", "main"]))"#,
-        "added_tickets: committed history only",
-    ),
-    (
         "docs_rules.rs",
         r#"Some(head) => git(repo_root, &["merge-base", base, head])?"#,
         "changed_files with a head: committed trees",

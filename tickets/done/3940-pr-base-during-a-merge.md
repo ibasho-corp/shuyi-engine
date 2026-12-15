@@ -178,6 +178,15 @@ None.
     `ticket_commands::run_check` reads the base's schemas at
     `merge-base <base> HEAD` against the working tree's, so a pending
     merge's schema changes read as the PR's. It counts from `pr_base` too.
+  - `changelog::added_tickets` was a sixth: the ticket placed it in
+    committed history, but its `git diff --diff-filter=A <base> --
+    tickets/done` reads the working tree, so a pending merge's done
+    tickets were checked against this release's version (CodeRabbit on
+    #972). It counts from `pr_base_via`, `pr_base` through the command's
+    own git runner, and its two entries left the guard's allowed list.
+  - `gates::run` also adds the PR's committed paths (`head_base` to
+    `HEAD`), as before: a push sends the commits whatever a pending merge
+    left in the working tree.
   - `pr_size`'s `Tree::Head` (a commit's count before it, read by the
     hook on `git commit`) counts what the commit `HEAD` holds, so its base
     stays `HEAD`'s own: `pr_base`'s base past a merge would show `main`'s

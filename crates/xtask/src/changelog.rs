@@ -867,18 +867,20 @@ pub(crate) fn system_git(root: &Path) -> impl Fn(&[&str]) -> Result<String, Stri
 }
 
 /// The files the PR adds to `tickets/done/` (a ticket moved there is one),
-/// read against `base`, else where `HEAD` left `origin/main`, else `main`.
-/// With none of them (a shallow clone), no ticket is new.
+/// read against `base`, else where the working tree left `origin/main`,
+/// else `main`, past a pending merge (ticket 3940). With none of them (a
+/// shallow clone), no ticket is new.
 fn added_tickets(
+    root: &Path,
     base: Option<&str>,
     git: &dyn Fn(&[&str]) -> Result<String, String>,
 ) -> Result<Vec<String>, String> {
     let base = match base {
         Some(base) => base.to_string(),
-        None => match git(&["merge-base", "HEAD", "origin/main"])
-            .or_else(|_| git(&["merge-base", "HEAD", "main"]))
+        None => match crate::pr_base::pr_base_via(root, "origin/main", git)
+            .or_else(|_| crate::pr_base::pr_base_via(root, "main", git))
         {
-            Ok(base) => base.trim().to_string(),
+            Ok(base) => base,
             Err(_) => return Ok(Vec::new()),
         },
     };
@@ -950,7 +952,7 @@ pub fn run(
         .map_err(|e| vec![format!("tickets/done: {e}")])?;
     let log = git(LOG_ARGS).map_err(|e| vec![e])?;
     let releases = build(&tickets, &log)?;
-    let added = added_tickets(options.base.as_deref(), git).map_err(|e| vec![e])?;
+    let added = added_tickets(root, options.base.as_deref(), git).map_err(|e| vec![e])?;
     if tickets.iter().any(|(file, _)| added.contains(file)) {
         let manifest = fs::read_to_string(root.join("Cargo.toml"))
             .map_err(|e| vec![format!("Cargo.toml: {e}")])?;
@@ -1426,6 +1428,8 @@ mod tests {
                 assert!(args.contains(&"--first-parent"));
                 Ok("2026-10-20\t\t[2801] The website (#25)\n".to_string())
             }
+            // No merge is pending: `MERGE_HEAD`'s path holds no file.
+            "rev-parse" => Ok("no-merge-head\n".to_string()),
             "merge-base" => Ok("abc\n".to_string()),
             _ => {
                 assert_eq!(
