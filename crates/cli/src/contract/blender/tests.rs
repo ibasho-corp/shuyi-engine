@@ -44,10 +44,7 @@ impl Probe for Machine {
 fn windows(versions: &[&str]) -> Machine {
     let foundation = PathBuf::from("C:/Program Files/Blender Foundation");
     Machine {
-        folders: BTreeMap::from([(
-            foundation,
-            versions.iter().map(|&v| v.to_owned()).collect(),
-        )]),
+        folders: BTreeMap::from([(foundation, versions.iter().map(|&v| v.to_owned()).collect())]),
         os: "windows",
         ..Machine::default()
     }
@@ -60,7 +57,11 @@ fn args(words: &[&str]) -> Vec<String> {
 #[test]
 fn shuyi_ron_first_then_path_then_the_newest_install() {
     let mut machine = windows(&["Blender 4.2", "Blender 4.10", "Blender 5.3", "notes"]);
-    let installed = |v: &str| PathBuf::from(format!("C:/Program Files/Blender Foundation/{v}/blender.exe"));
+    let installed = |v: &str| {
+        PathBuf::from(format!(
+            "C:/Program Files/Blender Foundation/{v}/blender.exe"
+        ))
+    };
     machine.files = vec![installed("Blender 4.2"), installed("Blender 4.10")];
     // 5.3's folder holds no program: the next newest, 4.10 before 4.2.
     assert_eq!(find(&machine, None), Ok(installed("Blender 4.10")));
@@ -79,7 +80,7 @@ fn shuyi_ron_first_then_path_then_the_newest_install() {
 fn each_system_has_its_install_folders_and_none_found_says_so() {
     let steam = PathBuf::from("C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe");
     let mut machine = windows(&[]);
-    assert_eq!(install_paths(&machine), [steam.clone()]);
+    assert_eq!(install_paths(&machine), std::slice::from_ref(&steam));
     machine.files.push(steam.clone());
     assert_eq!(find(&machine, None), Ok(steam));
     let mac = Machine {
@@ -88,7 +89,9 @@ fn each_system_has_its_install_folders_and_none_found_says_so() {
     };
     assert_eq!(
         install_paths(&mac),
-        [PathBuf::from("/Applications/Blender.app/Contents/MacOS/Blender")]
+        [PathBuf::from(
+            "/Applications/Blender.app/Contents/MacOS/Blender"
+        )]
     );
     let linux = Machine {
         os: "linux",
@@ -117,10 +120,14 @@ fn the_version_is_the_first_line_it_prints() {
 
 #[test]
 fn a_script_promises_files_under_out() {
-    let script = "# Walls.\n# shuyi-output: walls.glb\nimport sys\n  #   shuyi-output:  parts\\door.gltf \n";
+    let script =
+        "# Walls.\n# shuyi-output: walls.glb\nimport sys\n  #   shuyi-output:  parts\\door.gltf \n";
     assert_eq!(
         promises(script),
-        Ok(vec![(2, "walls.glb".to_owned()), (4, "parts/door.gltf".to_owned())])
+        Ok(vec![
+            (2, "walls.glb".to_owned()),
+            (4, "parts/door.gltf".to_owned())
+        ])
     );
     assert_eq!(promises("print('no promise')\n"), Ok(Vec::new()));
     for bad in ["../up.glb", "/abs.glb", "", "a/../b.glb"] {
@@ -176,7 +183,7 @@ fn the_log_gives_tracebacks_errors_and_warnings() {
 }
 
 /// A `.glb` of `length` bytes whose header says `version` and `said`.
-fn glb(magic: &[u8; 4], version: u32, said: u32, length: usize) -> Vec<u8> {
+fn glb(magic: [u8; 4], version: u32, said: u32, length: usize) -> Vec<u8> {
     let mut bytes = magic.to_vec();
     bytes.extend(version.to_le_bytes());
     bytes.extend(said.to_le_bytes());
@@ -191,17 +198,29 @@ fn the_checked_in_gltf_reads_as_gltf_2() {
     assert_eq!(json["meshes"][0]["name"], "triangle");
     // As a `.glb`, it has no binary header.
     let error = gltf_2(TRIANGLE, true).unwrap_err();
-    assert!(error.starts_with("no glTF 2.0 header: it starts `{"), "{error}");
+    assert!(
+        error.starts_with("no glTF 2.0 header: it starts `{"),
+        "{error}"
+    );
 }
 
 #[test]
 fn a_gltf_that_isnt_2_0_says_why() {
-    assert_eq!(gltf_2(&glb(b"glTF", 2, 20, 20), true), Ok(()));
+    assert_eq!(gltf_2(&glb(*b"glTF", 2, 20, 20), true), Ok(()));
     let cases: [(Vec<u8>, &str); 4] = [
-        (glb(b"glTF", 1, 20, 20), "its header says version 1, not 2"),
-        (glb(b"glTF", 2, 64, 20), "its header says 64 bytes, and the file has 20"),
-        (glb(b"PK\x03\x04", 2, 20, 20), "no glTF 2.0 header: it starts `PK\\u{3}\\u{4}`, not `glTF`"),
-        (b"glTF".to_vec(), "no glTF 2.0 header: 4 bytes, fewer than its 12"),
+        (glb(*b"glTF", 1, 20, 20), "its header says version 1, not 2"),
+        (
+            glb(*b"glTF", 2, 64, 20),
+            "its header says 64 bytes, and the file has 20",
+        ),
+        (
+            glb(*b"PK\x03\x04", 2, 20, 20),
+            "no glTF 2.0 header: it starts `PK\\u{3}\\u{4}`, not `glTF`",
+        ),
+        (
+            b"glTF".to_vec(),
+            "no glTF 2.0 header: 4 bytes, fewer than its 12",
+        ),
     ];
     for (bytes, why) in cases {
         assert_eq!(gltf_2(&bytes, true), Err(why.to_owned()));
@@ -214,7 +233,11 @@ fn a_gltf_that_isnt_2_0_says_why() {
         gltf_2(br#"{"asset":{}}"#, false),
         Err("it has no `asset.version`".to_owned())
     );
-    assert!(gltf_2(b"glTF\x02", false).unwrap_err().starts_with("not glTF's JSON"));
+    assert!(
+        gltf_2(b"glTF\x02", false)
+            .unwrap_err()
+            .starts_with("not glTF's JSON")
+    );
     assert_eq!(gltf_kind("a/B.GLB"), Some(true));
     assert_eq!(gltf_kind("a.gltf"), Some(false));
     assert_eq!(gltf_kind("a.png"), None);
@@ -231,12 +254,21 @@ fn run_then_the_script_then_out_and_seed() {
     assert_eq!((input.out, input.seed), (None, None));
     for (wrong, why) in [
         (&[][..], "blender run <script.py>"),
-        (&["make", "s.py"][..], "no blender command make: the command is `run`"),
+        (
+            &["make", "s.py"][..],
+            "no blender command make: the command is `run`",
+        ),
         (&["run"][..], "a Blender script (.py)"),
         (&["run", "a.py", "b.py"][..], "one script"),
-        (&["run", "s.py", "--seed", "x"][..], "--seed: a whole number, not x"),
+        (
+            &["run", "s.py", "--seed", "x"][..],
+            "--seed: a whole number, not x",
+        ),
         (&["run", "s.py", "--out"][..], "--out needs a value"),
-        (&["run", "s.py", "--out", "a", "--out", "b"][..], "--out given twice"),
+        (
+            &["run", "s.py", "--out", "a", "--out", "b"][..],
+            "--out given twice",
+        ),
         (&["run", "s.py", "--wav", "a"][..], "no flag --wav"),
     ] {
         assert_eq!(parse_args(&args(wrong)), Err(why.to_owned()), "{wrong:?}");

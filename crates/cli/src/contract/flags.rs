@@ -14,8 +14,8 @@
 //! each flag it names, to check that the parser takes it.
 
 use super::{
-    Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor, explain, export,
-    import, lint, modules, new, patch, playtest, replay, run, sfx, verify,
+    Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
+    explain, export, import, lint, modules, new, patch, playtest, replay, run, sfx, verify,
 };
 
 /// Every op's flag that is the CLI's alone: the op (`None` for every op),

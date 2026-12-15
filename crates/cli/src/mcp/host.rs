@@ -34,8 +34,8 @@ use crate::contract::session::{
     Session, SessionInput, SessionPlayed, at_pointer, from_record, measured_start,
 };
 use crate::contract::{
-    Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
+    Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
+    explain, export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
 };
 use crate::frame_png::{self, Capture, Image, MAX_SCALE, Shot, Step, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};

@@ -1856,7 +1856,13 @@ mod tests {
         );
         assert_eq!(
             running(&["docs/x.md"], true),
-            ["typos", "ticket-lint", "sound footprint", "siblings", "no bpy"]
+            [
+                "typos",
+                "ticket-lint",
+                "sound footprint",
+                "siblings",
+                "no bpy"
+            ]
         );
     }
 

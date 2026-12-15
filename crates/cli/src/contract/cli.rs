@@ -18,8 +18,9 @@ use serde::Serialize;
 
 use super::codes::{self, Code};
 use super::{
-    Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor, explain,
-    export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx, verify,
+    Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
+    explain, export, import, lint, modules, new, patch, playtest, replay, run, schemas, sfx,
+    verify,
 };
 use crate::game::GameTools;
 use crate::project::Project;

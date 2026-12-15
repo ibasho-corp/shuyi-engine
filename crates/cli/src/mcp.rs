@@ -1009,7 +1009,9 @@ pub(crate) fn group(op: Op, session: bool) -> Group {
         | Op::Reset
         | Op::Stop => Group::Play,
         Op::Docs | Op::Explain | Op::Modules | Op::Check | Op::Lint | Op::Changes => Group::Look,
-        Op::New | Op::Add | Op::Import | Op::Patch | Op::Sfx | Op::Blender | Op::Bake => Group::Make,
+        Op::New | Op::Add | Op::Import | Op::Patch | Op::Sfx | Op::Blender | Op::Bake => {
+            Group::Make
+        }
         Op::Run
         | Op::Scene
         | Op::Replay

@@ -5,6 +5,7 @@
 //! one is installed: CI's `blender` job installs it and sets
 //! `SHUYI_REQUIRE_BLENDER`, so there it can't be skipped.
 
+use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -39,25 +40,36 @@ const FAKE: &str = if cfg!(windows) {
 /// `script`.
 fn project(name: &str, fake: &Fake, script: &str) -> PathBuf {
     let dir = scratch(&format!("blender-{name}"));
-    fs::write(dir.join("shuyi.ron"), format!("(blender: \"{FAKE}\")\n")).unwrap();
-    fs::create_dir_all(dir.join("art")).unwrap();
-    fs::write(dir.join("art/model.py"), script).unwrap();
+    let write = |path: &Path, bytes: &[u8]| {
+        let made = path.parent().map_or(Ok(()), fs::create_dir_all);
+        made.and_then(|()| fs::write(path, bytes))
+            .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    };
+    write(
+        &dir.join("shuyi.ron"),
+        format!("(blender: \"{FAKE}\")\n").as_bytes(),
+    );
+    write(&dir.join("art/model.py"), script.as_bytes());
     let mut copies = Vec::new();
     for (at, (bytes, to)) in fake.writes.iter().enumerate() {
         let from = dir.join(format!("source-{at}"));
-        fs::write(&from, bytes).unwrap();
+        write(&from, bytes);
         copies.push((from, dir.join(to)));
     }
-    let args = dir.join("args.txt");
-    let program = if cfg!(windows) {
-        let mut cmd = format!(
+    let args = dir.join("args.txt").display().to_string();
+    // Writing to a `String` can't fail.
+    let mut program = String::new();
+    if cfg!(windows) {
+        // The redirections come first: `cmd` reads a digit before `>`
+        // (the seed, `0`) as the handle to redirect.
+        let _ = write!(
+            program,
             "@echo off\r\nif not \"%~1\"==\"--version\" goto run\r\necho Blender 9.9.9 fake\r\n\
-             exit /b 0\r\n:run\r\n>\"{}\" echo %*\r\n>>\"{}\" echo PYTHONHASHSEED=%PYTHONHASHSEED%\r\n",
-            args.display(),
-            args.display()
+             exit /b 0\r\n:run\r\n>\"{args}\" echo %*\r\n>>\"{args}\" echo PYTHONHASHSEED=%PYTHONHASHSEED%\r\n"
         );
         for (from, to) in &copies {
-            cmd += &format!("copy /y \"{}\" \"{}\" >nul\r\n", from.display(), to.display());
+            let (from, to) = (from.display(), to.display());
+            let _ = write!(program, "copy /y \"{from}\" \"{to}\" >nul\r\n");
         }
         for line in &fake.says {
             // `echo(` keeps the line's leading spaces; `^` keeps cmd's
@@ -69,34 +81,33 @@ fn project(name: &str, fake: &Fake, script: &str) -> PathBuf {
                 }
                 escaped.push(c);
             }
-            cmd += &format!("echo({escaped} 1>&2\r\n");
+            let _ = write!(program, "echo({escaped} 1>&2\r\n");
         }
-        cmd += &format!("exit /b {}\r\n", fake.exit);
-        cmd
+        let _ = write!(program, "exit /b {}\r\n", fake.exit);
     } else {
-        let mut sh = format!(
+        let _ = write!(
+            program,
             "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'Blender 9.9.9 fake'; exit 0; fi\n\
-             echo \"$@\" > '{}'\necho \"PYTHONHASHSEED=$PYTHONHASHSEED\" >> '{}'\n",
-            args.display(),
-            args.display()
+             echo \"$@\" > '{args}'\necho \"PYTHONHASHSEED=$PYTHONHASHSEED\" >> '{args}'\n"
         );
         for (from, to) in &copies {
-            sh += &format!("cp '{}' '{}'\n", from.display(), to.display());
+            let (from, to) = (from.display(), to.display());
+            let _ = writeln!(program, "cp '{from}' '{to}'");
         }
         for line in &fake.says {
             let quoted = line.replace('\'', "'\\''");
-            sh += &format!("echo '{quoted}' >&2\n");
+            let _ = writeln!(program, "echo '{quoted}' >&2");
         }
-        sh += &format!("exit {}\n", fake.exit);
-        sh
-    };
+        let _ = writeln!(program, "exit {}", fake.exit);
+    }
     write_executable(&dir.join(FAKE), program.as_bytes(), 0o755);
     dir
 }
 
 /// The arguments the fake was given, as words, and its `PYTHONHASHSEED`.
 fn given(dir: &Path) -> Vec<String> {
-    let text = fs::read_to_string(dir.join("args.txt")).unwrap();
+    let path = dir.join("args.txt");
+    let text = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     text.replace('"', "")
         .split_whitespace()
         .map(str::to_owned)
@@ -106,7 +117,7 @@ fn given(dir: &Path) -> Vec<String> {
 /// `blender run art/model.py` in `dir`, with `seed`.
 fn run(dir: &Path, seed: Option<u64>) -> Answer<BlenderOutput> {
     let mut input = BlenderInput::default();
-    input.script = "art/model.py".to_owned();
+    "art/model.py".clone_into(&mut input.script);
     input.out = Some("art/out".to_owned());
     input.seed = seed;
     blender(&input, dir)
@@ -126,7 +137,10 @@ const SCRIPT: &str = "# shuyi-output: robot.glb\n# shuyi-output: notes.txt\nprin
 fn the_fake_gets_the_script_the_seed_and_out_and_two_runs_agree() {
     let robot = glb();
     let fake = Fake {
-        writes: vec![(&robot, "art/out/robot.glb"), (b"notes\n", "art/out/notes.txt")],
+        writes: vec![
+            (&robot, "art/out/robot.glb"),
+            (b"notes\n", "art/out/notes.txt"),
+        ],
         says: vec!["Warning: a fake warning"],
         exit: 0,
     };
@@ -191,13 +205,26 @@ fn a_failed_script_gives_its_traceback_at_its_line() {
     let answer = run(&dir, None);
     assert!(!answer.ok);
     assert_eq!(answer.code.as_deref(), Some(codes::BLENDER_FAILED.0));
-    assert!(answer.error.as_deref().unwrap().starts_with("Blender exited with"));
+    assert!(
+        answer
+            .error
+            .as_deref()
+            .unwrap()
+            .starts_with("Blender exited with")
+    );
     let result = answer.result.unwrap();
     assert_eq!(result.exit_code, Some(1));
     let problems: Vec<(&str, Option<u32>, &str, Option<&str>)> = result
         .problems
         .iter()
-        .map(|p| (p.file.as_str(), p.line, p.message.as_str(), p.code.as_deref()))
+        .map(|p| {
+            (
+                p.file.as_str(),
+                p.line,
+                p.message.as_str(),
+                p.code.as_deref(),
+            )
+        })
         .collect();
     assert_eq!(
         problems,
@@ -238,7 +265,10 @@ fn a_promised_file_not_written_fails_even_if_an_old_one_was_there() {
     let answer = run(&dir, None);
     assert!(!answer.ok);
     assert_eq!(answer.code.as_deref(), Some(codes::MISSING_OUTPUT.0));
-    assert_eq!(answer.error.as_deref(), Some("1 promised file(s) not written"));
+    assert_eq!(
+        answer.error.as_deref(),
+        Some("1 promised file(s) not written")
+    );
     assert!(!dir.join("art/out/notes.txt").exists());
     let result = answer.result.unwrap();
     assert_eq!(result.outputs.len(), 1);
@@ -249,7 +279,10 @@ fn a_promised_file_not_written_fails_even_if_an_old_one_was_there() {
 #[test]
 fn a_glb_that_isnt_gltf_2_fails() {
     let fake = Fake {
-        writes: vec![(b"PK\x03\x04 a zip", "art/out/robot.glb"), (b"n", "art/out/notes.txt")],
+        writes: vec![
+            (b"PK\x03\x04 a zip", "art/out/robot.glb"),
+            (b"n", "art/out/notes.txt"),
+        ],
         ..Fake::default()
     };
     let dir = project("not-gltf", &fake, SCRIPT);
@@ -285,9 +318,12 @@ fn the_command_runs_it_and_a_missing_blender_is_a_setup_to_fix() {
     assert_eq!(ran.status.code(), Some(0), "{answer}");
     assert_eq!(answer["op"], "blender");
     assert_eq!(answer["result"]["outputs"][0]["file"], "art/robot.glb");
-    let said = String::from_utf8_lossy(&shuyi(&["blender", "run", "art/model.py"]).stdout)
-        .into_owned();
-    assert!(said.contains("wrote art/robot.glb (12 bytes, sha256 "), "{said}");
+    let said =
+        String::from_utf8_lossy(&shuyi(&["blender", "run", "art/model.py"]).stdout).into_owned();
+    assert!(
+        said.contains("wrote art/robot.glb (12 bytes, sha256 "),
+        "{said}"
+    );
     assert_eq!(shuyi(&["blender", "make"]).status.code(), Some(2));
     fs::write(dir.join("shuyi.ron"), "(blender: \"no-such-blender\")\n").unwrap();
     let ran = shuyi(&["blender", "run", "art/model.py", "--json"]);
@@ -316,7 +352,7 @@ fn the_real_blender_gives_the_same_file_twice_and_another_for_another_seed() {
     fs::copy(fixture(), dir.join("triangle.py")).unwrap();
     let run = |seed| {
         let mut input = BlenderInput::default();
-        input.script = "triangle.py".to_owned();
+        "triangle.py".clone_into(&mut input.script);
         input.out = Some("out".to_owned());
         input.seed = Some(seed);
         let answer = blender(&input, &dir);

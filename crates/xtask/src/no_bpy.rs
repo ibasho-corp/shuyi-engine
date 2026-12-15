@@ -111,8 +111,9 @@ pub fn check(file: &str, text: &str) -> Vec<String> {
 /// Whether `file`, from the root, is left out.
 fn left_out(file: &str) -> bool {
     LEFT_OUT.iter().any(|out| {
-        out.strip_suffix('/')
-            .map_or(file == *out, |folder| file.starts_with(&format!("{folder}/")))
+        out.strip_suffix('/').map_or(file == *out, |folder| {
+            file.starts_with(&format!("{folder}/"))
+        })
     })
 }
 
@@ -120,7 +121,13 @@ fn left_out(file: &str) -> bool {
 /// empty means none imports `bpy`.
 pub fn run(root: &Path) -> Vec<String> {
     let listed = Command::new("git")
-        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
         .current_dir(root)
         .output();
     let listed = match listed {

@@ -167,7 +167,7 @@ impl Probe for ThisMachine {
             |_| Vec::new(),
             |entries| {
                 entries
-                    .filter_map(|entry| entry.ok())
+                    .filter_map(Result::ok)
                     .map(|entry| entry.file_name().to_string_lossy().into_owned())
                     .collect()
             },
@@ -669,7 +669,9 @@ mod tests {
         assert!(said.contains("https://cli.github.com"), "{said}");
         assert!(said.contains("openssh-client"), "{said}");
         assert!(
-            said.contains("  --   blender\n       help: optional: only `shuyi blender run` needs it"),
+            said.contains(
+                "  --   blender\n       help: optional: only `shuyi blender run` needs it"
+            ),
             "{said}"
         );
         // Installed, they pass.
@@ -679,7 +681,10 @@ mod tests {
                 "gh version 2.103.0 (2026-10-21)\nhttps://github.com/cli\n",
             )
             .with("ssh-keygen -?", "")
-            .with("blender --version", "Blender 5.3.0\n\tbuild date: 2026-11-02\n");
+            .with(
+                "blender --version",
+                "Blender 5.3.0\n\tbuild date: 2026-11-02\n",
+            );
         let found = checks(&with);
         let blender = found.checks.iter().find(|c| c.name == "blender").unwrap();
         assert_eq!(blender.found.as_deref(), Some("Blender 5.3.0 (blender)"));

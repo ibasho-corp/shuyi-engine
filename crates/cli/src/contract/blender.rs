@@ -15,7 +15,7 @@ use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -117,7 +117,9 @@ fn install_paths(probe: &dyn Probe) -> Vec<PathBuf> {
                 )])
                 .collect()
         }
-        "macos" => vec![PathBuf::from("/Applications/Blender.app/Contents/MacOS/Blender")],
+        "macos" => vec![PathBuf::from(
+            "/Applications/Blender.app/Contents/MacOS/Blender",
+        )],
         _ => vec![
             PathBuf::from("/snap/bin/blender"),
             PathBuf::from("/opt/blender/blender"),
@@ -299,10 +301,7 @@ pub fn gltf_2(bytes: &[u8], glb: bool) -> Result<(), String> {
         }
         let word = |b: &[u8]| u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
         if word(version) != 2 {
-            return Err(format!(
-                "its header says version {}, not 2",
-                word(version)
-            ));
+            return Err(format!("its header says version {}, not 2", word(version)));
         }
         let length = u64::from(word(length));
         let actual = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
@@ -330,6 +329,112 @@ fn gltf_kind(file: &str) -> Option<bool> {
         "glb" => Some(true),
         "gltf" => Some(false),
         _ => None,
+    }
+}
+
+/// What `blender` gives Blender to run `script` into `out` with `seed`:
+/// headless, its factory settings, a Python exception as a failed exit,
+/// and the script's own arguments after `--`.
+fn arguments(script: &Path, out: &Path, seed: u64) -> Vec<String> {
+    let lossy = |path: &Path| path.to_string_lossy().into_owned();
+    [
+        "--background",
+        "--factory-startup",
+        "--python-exit-code",
+        "1",
+        "--python",
+    ]
+    .into_iter()
+    .map(str::to_owned)
+    .chain([
+        lossy(script),
+        "--".to_owned(),
+        "--out".to_owned(),
+        lossy(out),
+    ])
+    .chain(["--seed".to_owned(), seed.to_string()])
+    .collect()
+}
+
+/// Each file `promised` by `script`, under `out_dir` (shown as
+/// `out_shown`): the ones written, and a problem for each not written
+/// ([`codes::MISSING_OUTPUT`]) and each glTF that isn't glTF 2.0
+/// ([`codes::GLTF_OUTPUT`]).
+fn checked(
+    promised: &[(u32, String)],
+    out_shown: &str,
+    out_dir: &Path,
+    script: &str,
+) -> (Vec<BlenderFile>, Vec<Problem>) {
+    let mut outputs = Vec::new();
+    let mut problems = Vec::new();
+    for (at, file) in promised {
+        let file_shown = shown(out_shown, file);
+        let path = out_dir.join(file);
+        let Ok((sha256, bytes)) = crate::sha256::file(&path) else {
+            let message = format!("the script promised it ({script}:{at}) and didn't write it");
+            problems.push(problem(&file_shown, None, message, codes::MISSING_OUTPUT));
+            continue;
+        };
+        if let Some(glb) = gltf_kind(file) {
+            let read = fs::read(&path).map_err(|e| e.to_string());
+            if let Err(why) = read.and_then(|bytes| gltf_2(&bytes, glb)) {
+                problems.push(problem(&file_shown, None, why, codes::GLTF_OUTPUT));
+            }
+        }
+        outputs.push(BlenderFile {
+            file: file_shown,
+            bytes,
+            sha256,
+        });
+    }
+    (outputs, problems)
+}
+
+/// What the answer couldn't check of `promised`.
+fn limits_of(promised: &[(u32, String)]) -> Vec<String> {
+    let mut limits = Vec::new();
+    if promised.is_empty() {
+        limits.push(format!(
+            "the script promises no file (`{PROMISE} <file>`), so none was checked"
+        ));
+    }
+    if promised.iter().any(|(_, file)| gltf_kind(file).is_some()) {
+        limits.push(
+            "a glTF is checked for glTF 2.0 only: the engine loads no meshes yet (3102)".to_owned(),
+        );
+    }
+    limits
+}
+
+/// Why a run that exited with `status` and found `problems` failed, and
+/// its code: Blender's failure or its log's errors first, then a promised
+/// file not written, then a glTF that isn't glTF 2.0; `None` if it passed.
+fn failure(status: ExitStatus, problems: &[Problem]) -> Option<(codes::Code, String)> {
+    let count = |code: codes::Code| {
+        problems
+            .iter()
+            .filter(|p| p.code.as_deref() == Some(code.0))
+            .count()
+    };
+    let (logged, missing) = (count(codes::BLENDER_FAILED), count(codes::MISSING_OUTPUT));
+    let not_gltf = count(codes::GLTF_OUTPUT);
+    if !status.success() {
+        Some((
+            codes::BLENDER_FAILED,
+            format!("Blender exited with {status}"),
+        ))
+    } else if logged > 0 {
+        let error = format!("{logged} error(s) in Blender's log");
+        Some((codes::BLENDER_FAILED, error))
+    } else if missing > 0 {
+        let error = format!("{missing} promised file(s) not written");
+        Some((codes::MISSING_OUTPUT, error))
+    } else if not_gltf > 0 {
+        let error = format!("{not_gltf} glTF file(s) that don't read as glTF 2.0");
+        Some((codes::GLTF_OUTPUT, error))
+    } else {
+        None
     }
 }
 
@@ -371,20 +476,7 @@ pub fn run(
             return failed(codes::FILE, format!("{}: {e}", shown(&out_shown, file)));
         }
     }
-    let seed = input.seed.unwrap_or(0);
-    let args: Vec<String> = [
-        "--background",
-        "--factory-startup",
-        "--python-exit-code",
-        "1",
-        "--python",
-    ]
-    .into_iter()
-    .map(str::to_owned)
-    .chain([script_path.to_string_lossy().into_owned(), "--".to_owned()])
-    .chain(["--out".to_owned(), out_dir.to_string_lossy().into_owned()])
-    .chain(["--seed".to_owned(), seed.to_string()])
-    .collect();
+    let args = arguments(&script_path, &out_dir, input.seed.unwrap_or(0));
     let ran = Command::new(&program)
         .args(&args)
         .current_dir(cwd)
@@ -399,34 +491,9 @@ pub fn run(
     let stderr = String::from_utf8_lossy(&ran.stderr);
     let lines: Vec<&str> = stdout.lines().chain(stderr.lines()).collect();
     let (mut problems, warnings) = read_log(&lines, &input.script);
-    let logged = problems.len();
-    let mut outputs = Vec::new();
-    let (mut missing, mut not_gltf) = (0, 0);
-    for (at, file) in &promised {
-        let file_shown = shown(&out_shown, file);
-        let path = out_dir.join(file);
-        let Ok((sha256, bytes)) = crate::sha256::file(&path) else {
-            missing += 1;
-            let message = format!(
-                "the script promised it ({}:{at}) and didn't write it",
-                input.script
-            );
-            problems.push(problem(&file_shown, None, message, codes::MISSING_OUTPUT));
-            continue;
-        };
-        if let Some(glb) = gltf_kind(file) {
-            let read = fs::read(&path).map_err(|e| e.to_string());
-            if let Err(why) = read.and_then(|bytes| gltf_2(&bytes, glb)) {
-                not_gltf += 1;
-                problems.push(problem(&file_shown, None, why, codes::GLTF_OUTPUT));
-            }
-        }
-        outputs.push(BlenderFile {
-            file: file_shown,
-            bytes,
-            sha256,
-        });
-    }
+    let (outputs, unwritten) = checked(&promised, &out_shown, &out_dir, &input.script);
+    problems.extend(unwritten);
+    let failure = failure(ran.status, &problems);
     let skip = lines.len().saturating_sub(LOG_LINES);
     let output = BlenderOutput {
         blender: program.to_string_lossy().into_owned(),
@@ -438,32 +505,7 @@ pub fn run(
         warnings,
         log: lines[skip..].iter().map(|&line| line.to_owned()).collect(),
     };
-    let mut limits = Vec::new();
-    if promised.is_empty() {
-        limits.push(format!(
-            "the script promises no file (`{PROMISE} <file>`), so none was checked"
-        ));
-    }
-    if promised.iter().any(|(_, file)| gltf_kind(file).is_some()) {
-        limits.push(
-            "a glTF is checked for glTF 2.0 only: the engine loads no meshes yet (3102)"
-                .to_owned(),
-        );
-    }
-    let failure = if !ran.status.success() {
-        Some((codes::BLENDER_FAILED, format!("Blender exited with {}", ran.status)))
-    } else if logged > 0 {
-        let error = format!("{logged} error(s) in Blender's log");
-        Some((codes::BLENDER_FAILED, error))
-    } else if missing > 0 {
-        let error = format!("{missing} promised file(s) not written");
-        Some((codes::MISSING_OUTPUT, error))
-    } else if not_gltf > 0 {
-        let error = format!("{not_gltf} glTF file(s) that don't read as glTF 2.0");
-        Some((codes::GLTF_OUTPUT, error))
-    } else {
-        None
-    };
+    let limits = limits_of(&promised);
     let Some((code, error)) = failure else {
         return Answer::new(Op::Blender, true, output, limits);
     };
