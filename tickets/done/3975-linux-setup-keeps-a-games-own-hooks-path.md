@@ -152,4 +152,4 @@ Behaviour: shuyi-cli: `shuyi doctor`'s `git-hooks` help no longer gives the `git
 Book: the quick start's *Repositories* passage says what is kept.
 Skills: `shuyi-worktrees`'s *Git's hooks* says `setup-linux.sh` and `doctor` follow the rule.
 Follow-ups: none
-Coordinated: told the sessions of 3799, 3974, 3949, 3940, 2525, 3945 and 3980; none named an overlap before the push
+Coordinated: told the sessions of 3799, 3974, 3949, 3940, 2525, 3945 and 3980 before the push; agreed since: 3799 (#971), 4002 (#987) and 2339 (#991) on crates/cli/src/template/plans.golden (the second to land merges main, re-blesses with `SHUYI_BLESS=1`, never by hand, and runs `cargo xtask sound-parity give-up`); 3980 (#970) on that file and on `Probe` in doctor.rs (the second keeps every new method in every impl); 3974 (#973) on crates/cli/src/lib.rs (both kept); 3942 on tools/sound-parity/footprint.ron (both kept); 4007 and 4006 (#986) on doctor.rs, lib.rs and docs/contract.md (both kept; their checks join the doctor tests' optional list); 3945 (#954): this PR rewrote its two run-gates reference lines on the hooks
