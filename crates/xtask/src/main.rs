@@ -77,6 +77,7 @@
 //! - `cargo xtask sound-parity corpus --out <dir> [--oracle]`
 //! - `cargo xtask sound-parity gate --dir <dir> --revision <sha>`
 //! - `cargo xtask sound-parity port-ready <platform> --matrix <file>`
+//! - `cargo xtask sound-parity budget --base <rev>`
 //! - `cargo xtask sound-parity give-up [--apply]`
 
 mod adr_index;

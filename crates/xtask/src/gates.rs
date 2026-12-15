@@ -420,6 +420,17 @@ pub const GATES: &[Gate] = &[
         .fast(Fast::Yes)
         .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
         .steps(&["cargo xtask sound-parity give-up"]),
+    // A limit of the sound gates' budget loosens only with a higher
+    // `version` and a `raises` entry naming two sightings and a ticket
+    // (ticket 3364), whatever the PR touches: a second's read.
+    gate("sound budget", "tickets", Filter::Always)
+        .reference("tickets.md")
+        .fast(Fast::Yes)
+        .hint(
+            "add a `raises` entry to tools/sound-parity/budget.ron (path, from, to, two \
+             sightings, the ticket) and raise its `version`, or keep the limit",
+        )
+        .steps(&["cargo xtask sound-parity budget --base origin/main"]),
     // Nothing the engine ships names or needs its siblings (tickets 3756
     // and 3771, ADR-0214): a mention in a shipped crate, a template or a
     // pack skill's step counts, whatever the PR touches. The engine's own
@@ -1830,6 +1841,7 @@ mod tests {
                 "imports",
                 "lint copy",
                 "sound footprint",
+                "sound budget",
                 "siblings"
             ]
         );
@@ -1842,12 +1854,19 @@ mod tests {
                 "imports",
                 "lint copy",
                 "sound footprint",
+                "sound budget",
                 "siblings"
             ]
         );
         assert_eq!(
             running(&["docs/x.md"], true),
-            ["typos", "ticket-lint", "sound footprint", "siblings"]
+            [
+                "typos",
+                "ticket-lint",
+                "sound footprint",
+                "sound budget",
+                "siblings"
+            ]
         );
     }
 

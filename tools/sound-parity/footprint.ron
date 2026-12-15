@@ -487,8 +487,14 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
-            find: "| sound footprint | tickets | fast | tickets.md |\n",
+            find: "| sound footprint | tickets | fast | tickets.md |\n| sound budget | tickets | fast | tickets.md |\n",
             with: "",
+        ),
+        // Ticket 3364: the budget's `raises` check, a line of the tickets job's.
+        Cut(
+            file: ".claude/skills/run-gates/reference/tickets.md",
+            from: "cargo xtask sound-parity budget --base origin/main",
+            to: "cargo xtask mend-merges",
         ),
         // Ticket 3513: the skill's table of gates is generated from `GATES`,
         // so the sound gates' rows go with the gates.
@@ -1522,6 +1528,12 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
       # sound PR or a push (#803 named it in a doc and turned main red).
       - name: Check the sound replacement's footprint
         run: cargo xtask sound-parity give-up
+      # A limit of the sound gates' budget loosens only with a higher
+      # `version` and a `raises` entry naming two sightings and a ticket
+      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
+      # push's parent.
+      - name: Check the sound budget's raises
+        run: cargo xtask sound-parity budget --base HEAD^1
 "##,
             with: "",
         ),
@@ -1534,6 +1546,17 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         .fast(Fast::Yes)
         .hint("add a `Replace` for the file to tools/sound-parity/footprint.ron (ADR-0068)")
         .steps(&["cargo xtask sound-parity give-up"]),
+    // A limit of the sound gates' budget loosens only with a higher
+    // `version` and a `raises` entry naming two sightings and a ticket
+    // (ticket 3364), whatever the PR touches: a second's read.
+    gate("sound budget", "tickets", Filter::Always)
+        .reference("tickets.md")
+        .fast(Fast::Yes)
+        .hint(
+            "add a `raises` entry to tools/sound-parity/budget.ron (path, from, to, two \
+             sightings, the ticket) and raise its `version`, or keep the limit",
+        )
+        .steps(&["cargo xtask sound-parity budget --base origin/main"]),
 "##,
             with: "",
         ),
@@ -1541,6 +1564,7 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
             file: "crates/xtask/src/gates.rs",
             find: "                \"lint copy\",
                 \"sound footprint\",
+                \"sound budget\",
                 \"siblings\"
             ]
         );
@@ -1553,12 +1577,19 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"imports\",
                 \"lint copy\",
                 \"sound footprint\",
+                \"sound budget\",
                 \"siblings\"
             ]
         );
         assert_eq!(
             running(&[\"docs/x.md\"], true),
-            [\"typos\", \"ticket-lint\", \"sound footprint\", \"siblings\"]
+            [
+                \"typos\",
+                \"ticket-lint\",
+                \"sound footprint\",
+                \"sound budget\",
+                \"siblings\"
+            ]
         );
 ",
             with: "                \"lint copy\",

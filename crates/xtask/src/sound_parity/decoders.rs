@@ -30,9 +30,9 @@ const REGION: [(&str, &str); 2] = [("LOOPSTART", "44100"), ("LOOPLENGTH", "44100
 pub(crate) struct DecoderLimit {
     /// New against old on the same work. `None` where they aren't the same work:
     /// a browser decodes on its own threads, in its own code.
-    ratio: Option<Limit>,
+    pub(super) ratio: Option<Limit>,
     /// The most of the sound's own length that decoding it may take.
-    max_share: f64,
+    pub(super) max_share: f64,
 }
 
 fn whole_wav(bytes: &[u8], limits: &Limits) -> Result<Pcm, Error> {

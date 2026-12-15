@@ -35,16 +35,16 @@ const ROUNDING: i32 = 1;
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub(crate) struct MixerLimit {
     /// The most of the sound's own length that mixing it may take.
-    max_share: f64,
+    pub(super) max_share: f64,
     /// The injected slowdown must show at least this much.
-    min_slowdown: f64,
+    pub(super) min_slowdown: f64,
 }
 
 /// What a stream may hold decoded (`budget.ron`).
 #[derive(Debug, Clone, Copy, Deserialize)]
 pub(crate) struct MixerMemory {
     /// The most frames decoded and not yet mixed, however long the stream.
-    max_held_frames: u64,
+    pub(super) max_held_frames: u64,
 }
 
 fn float(n: usize) -> f64 {
