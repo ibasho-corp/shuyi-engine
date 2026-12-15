@@ -14,6 +14,8 @@ completed:
 
 # 1121 — Pointer and analog input
 
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): twin-stick aim is in scope: the right stick as an aim axis, and the pointer mapped through 1120's camera to world pixels, with a test that both turn a mover. **Either order with 3610:** if 3610 is done, wire both into its `stage-top-down` part; if not, 3610 does.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context

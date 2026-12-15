@@ -7,12 +7,14 @@ tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1122", "2739", "2511"]
+blocked_by: ["1119", "1122", "2186", "2739", "2511"]
 nick_input: none
 completed:
 ---
 
 # 2738 — Examples on the tick path: a brick-breaker and a vertical shooter
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the vertical shooter's bullets and patterns are 2186's shots and emitters, not its own.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): genre packs moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 

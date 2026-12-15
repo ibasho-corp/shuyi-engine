@@ -7,12 +7,14 @@ tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["1119", "2114", "2231", "2335", "2337"]
+blocked_by: ["2114", "2231", "2335", "2337"]
 nick_input: none
 completed:
 ---
 
 # 2103 — Particles: emitters as data, painted by the skin
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): particles are a function of seed and time over 2139's `Fx` (done), so this no longer waits on 1119; its example uses examples/trails if 1119's tick example isn't there yet. World-pixel placement is either order with 1120 (1120's clause says so).
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): visual effects moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 

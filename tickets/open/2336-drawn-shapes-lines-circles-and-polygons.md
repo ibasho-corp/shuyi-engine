@@ -3,6 +3,7 @@ id: "2336"
 title: "Drawn shapes for every game: lines, circles and polygons as frame items, filled or outlined, by one pixel rule in every renderer"
 type: feature
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo

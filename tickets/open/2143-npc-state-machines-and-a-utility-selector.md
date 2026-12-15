@@ -3,6 +3,7 @@ id: "2143"
 title: A game writes NPC and enemy behaviour as a deterministic state machine, and picks among choices with a utility selector over weights from a file
 type: feature
 milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo

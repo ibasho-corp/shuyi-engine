@@ -14,6 +14,10 @@ completed:
 
 # 3102 — Meshes, materials, skeletons and clips from glTF
 
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): **Either order with 4007:** if 4007 is done, `shuyi blender run` checks that each glTF it writes loads as this ticket's meshes; if not, 4007 adds that check once this is done.
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the 3D slice's second ticket. Meshes made by Blender scripts come through 4007.
+
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
 ## Context

@@ -1,18 +1,20 @@
 ---
 id: "1122"
-title: "Collision and movement kit: tile collision, boxes, pixel-stepping movers, triggers, a top-down controller"
+title: "Collision and movement kit: tile collision, boxes, pixel-stepping movers and triggers"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["1119", "1120"]
+blocked_by: ["1119"]
 nick_input: none
 completed:
 ---
 
 # 1122 — Collision and movement kit
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the pure kit only, with no camera, so it starts the day 1119 lands. The top-down controller, the `stage-top-down` part and the stage-field example moved to 3610.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): real-time core moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -52,18 +54,9 @@ None.
   - every box in the broad phase has an id that a mover's hit and a
     trigger's event name, and the broad phase can list the boxes of one
     cell in id order (2124's queries walk its cells).
-- `shuyi_core::controllers::top_down`: 8-way and analog movement with
-  acceleration, top speed and friction, all as data (RON). It works with
-  the `TopDown` perspective marker only (ADR-0009 §3, markers from
-  1120), and a `compile_fail` doc test shows it can't be used with
-  another one.
-- **From 2172 (done):** `Fx`'s `*` and `/` round toward negative
-  infinity (ADR-0191 §2), so a speed of −1 raw slowed by `*` never
-  reaches 0 while +1 raw does. The controller's friction and
-  deceleration slow each speed with `Fixed::mul_toward_zero` or
-  `FxVec2::scale_toward_zero` (ADR-0199), never `*`, and a property test
-  checks that a speed slowed by friction reaches 0 in the same number of
-  steps going left as going right, and going up as going down.
+- The top-down controller, the `stage-top-down` template part and the
+  stage-field skill's worked example are 3610's (split out for the
+  sprint of 2026-12-15, so this kit needs no camera).
 - Property tests:
   - a mover never ends inside a solid tile or box whose layers it
     meets;
@@ -74,15 +67,6 @@ None.
     and hits as with layers ignored;
   - a mover never stops at a box or tile whose layers it doesn't meet,
     and a trigger never reports one.
-- The new-game wizard (ADR-0013 §3–§4). Set the `top-down` answer of
-  the perspective concern in `docs/modules.ron` (2003 wrote it parked,
-  with 1120 and 1122) to ready, with no tickets. **From 2503 (done):**
-  add the part `stage-top-down` to the built-in template: a stage with
-  the top-down controller, generic over `TopDown`, and its test. It
-  writes `crates/game/src/stages/top_down.rs` as `docs/templates.md`'s
-  *Stages* says (its own part is `own.top_down`, its actions
-  `crate::stages::Action`), and CI's `perspectives` job then builds its
-  pair with `top-down-grid` through the flow's door.
 - **Either order with 1124:** if 1124 is done, add a function beside
   its `TileMap` (in `shuyi-assets`, which reaches `shuyi_core`; the core
   can't reach it) that builds a `TileCollision` from a named tile layer
@@ -97,16 +81,10 @@ None.
   room. If 2122 is done, keep that patrol and its snapshot as they are
   when the room goes in (a follower meets no wall); if not, nothing to
   do (2122 puts its patrol in the room).
-- **From 1134 (done):** its `shuyi-stage-field` skill
-  (`skills/shuyi-stage-field/SKILL.md`: a tick stage, movers,
-  collision, camera) has no worked example until 1119, 1120 and this
-  ticket are done, and this ticket lands last of the three. Write that
-  skill's worked example, `skills/shuyi-stage-field/example.ron` (a
-  script of contract operations that CI's `skills` job runs on a fresh
-  `shuyi new` game, as it runs the pack's others), check the skill's
-  text against the kit and the top-down controller as built, and
-  remove its `waits_for` and the note that it waits. `check-skills`
-  passes.
+- The `shuyi-stage-field` skill (`skills/shuyi-stage-field/SKILL.md`)
+  gets a section on this kit, and its `waits_for` (today `"1119 1120
+  1122"`) loses 1122 and names 3610 instead, so `check-skills` still has
+  an open ticket to wait on; its worked example is 3610's.
 - **Either order with 2728** (investigation hotspots, parked): if 2728
   is done, nothing to do: world hotspots on this ticket's `Trigger`s
   are a parked follow-up blocked by this ticket, which 2728's

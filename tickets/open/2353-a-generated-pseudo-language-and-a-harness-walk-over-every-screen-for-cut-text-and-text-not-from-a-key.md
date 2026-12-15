@@ -12,6 +12,8 @@ completed:
 ---
 
 # 2353 — A generated pseudo-language and a walk over every screen
+> **Sprint of 2026-12-15:** **Either order with 4003:** if 4003 is done, `shuyi tour` reports this ticket's cut-text check; if not, 4003 uses its own check, and this ticket replaces it.
+
 
 ## Context
 

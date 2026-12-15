@@ -83,7 +83,7 @@ rules:**
 | `docs_rules.rs:357` | merge-base of `--base`, else `origin/main`, else `main` | both paths | included |
 | `pr_size.rs:438` | the same | `-M`, counted once | included |
 | `tickets.rs:1723` | `--base` as given; else merge-base with `origin/main`, else `main` | both paths | left out |
-| `gates.rs` (`run`) | its own (3940, step 3) | | |
+| `gates.rs` (`run`) | 3940's `pr_base` (the working tree against it) | both paths | included |
 
 In CI, where `--base HEAD^1` is the base's tip and `HEAD` the PR's merge,
 the base rules agree. Locally they don't: `cargo xtask api` and the
@@ -101,9 +101,13 @@ merge-base, with the local `main`.
 `ci_jobs`).
 
 **Related tickets.**
-- 3940 (ready) adds `pr_base`, the one base a PR is counted from while a
-  merge waits for its commit. This ticket's changed-files reader counts
-  from it, so 3940 goes first.
+- **From 3940 (done):** `crates/xtask/src/pr_base.rs` has `pr_base`, the
+  one base a PR's working tree is counted from while a merge waits for
+  its commit, and `head_base` for what the commit `HEAD` holds. This
+  ticket's changed-files reader counts from them. Its guard,
+  `pr_base::tests::no_merge_base_with_head_bypasses_pr_base`, fails on a
+  `"merge-base"` call with `HEAD` outside an allowed list of calls by
+  file and line: moving a call into `git.rs` moves its entry there.
 - 3546 plans one git runner too, in `shuyi_cli::tools`. A light xtask
   can't reach `shuyi-cli`, so xtask's runner is xtask's own (clause
   below), and 3546's *Out* keeps the changed-files readers apart "on

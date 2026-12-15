@@ -94,9 +94,9 @@ None.
     crawl` copies it into a game.
 - **The marker** `FirstPersonGrid` in `shuyi_crawl::perspective`,
   implementing `shuyi_core::perspective::Perspective` (ADR-0009 §3).
-  **Either order with 1120:** if 1120 is done, implement its trait; if
+  **Either order with 2184:** if 2184 is done, implement its trait; if
   not, add the trait with this one marker in `shuyi_core::perspective`,
-  as ADR-0009 §3 describes it but with no 2D projection on it (1120
+  as ADR-0009 §3 describes it but with no 2D projection on it (2184
   keeps that in a trait of its own), and say so in the Completion
   notes.
 - **The map** in `shuyi_crawl::map`:
