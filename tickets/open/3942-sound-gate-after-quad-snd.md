@@ -205,12 +205,10 @@ None.
   `budget.ron`'s `decoders` and `mixer` gain the in-house rows, with the
   old rows' `max_share` and `min_slowdown` (the same code, `NewBackend`'s
   doc comment).
-- **`capture.py` without the old probe.** `native`, `windows`, `macos` and
-  `browser` take the old side as optional: with only the in-house probe (or
-  page) given, the script records it, writes `perf.jsonl`, and writes
-  `decoders.jsonl` and `mixer.jsonl` from it, as `write_backends` does from
-  the old one now. No `old-new.jsonl` is written. CI's workflow keeps
-  passing both probes until 3079, so CI records exactly what it does now.
+- **`capture.py` without the old probe** moved to 3994 at the split
+  (step 5): `native`, `windows`, `macos` and `browser` taking the old side
+  as optional. CI's workflow keeps passing both probes until 3079, so CI
+  records exactly what it does now.
 - **The gate without quad-snd.** A `NewBackend` row with no `old_new` row
   gets no `old-new` cells (today it does: `old_new_cells`, about line 693).
   `own` holds its speed instead. `NewBackend`'s doc comment (about line 122)
@@ -312,21 +310,8 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    and the share stay mandatory, and a file without old samples fails the
    ratio (zero pairs is `inconclusive`, as today). Add the in-house rows to
    `budget.ron`'s `decoders` and `mixer`.
-5. **`capture.py`.** In `tools/sound-parity/capture.py`:
-   - natively, on Windows and on macOS, `--probe` becomes optional when
-     `--new-probe` is given; `write_backends` (about line 1014) writes
-     `decoders.jsonl` and `mixer.jsonl` from the new player when there is
-     no old one, and skips `write_old_new`;
-   - in the browser, whose path is separate (the `browser` command, about
-     lines 1558–1589), the old page becomes optional when the new one is
-     given. With no old page, the new page's `Browser` opens a browser of
-     its own (today it opens beside the old one's, `new.open(old)`), and
-     its row writes `decoders.jsonl` and `mixer.jsonl` from it, with no
-     `write_old_new`.
-
-   Tests in `tools/sound-parity/capture_test.py`: the native in-house
-   probe alone, and the in-house page alone, each writing `perf.jsonl`,
-   `decoders.jsonl` and `mixer.jsonl` and no `old-new.jsonl`.
+5. **`capture.py` without the old probe**: split off into 3994 at the
+   **Split:** point, which 3079 waits for too.
 6. **No `old_new` row.** `old_new_cells` returns no cells when
    `budget.old_new` has no row for the platform.
 7. **3079.** Check its scope's list (Scope, *3079 stays right*).
