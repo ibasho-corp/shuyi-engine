@@ -496,7 +496,10 @@ classifier's sound rule moved to `scripts/ci-changes.sh` with #980 (3991),
 so the probe's folder is named there. `Budget.own` is `#[serde(default)]`, as
 the check reads the base's budget, which has no `own`: a new backend with no
 row still fails its `own` cells. The windows-in-house `own` `cpu_ms`
-recalibration after the CPU fix is 3376's.
+recalibration after the CPU fix was 3376's: its fix (#992) only takes cycles
+from the in-house side, so that limit can only fall, and as its calibration
+ran without the reference workload, #992 hands the recalibration on to a
+ticket of its own.
 
 **Either order with 3908:** 3908 is open. Its clause became "From 3942
 (done)": `own` cells go through `perf_failures`, which the Linux leg's
