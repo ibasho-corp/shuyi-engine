@@ -387,6 +387,7 @@ about them is 4105's.
 ## Progress
 
 - Steps 3–4: `Veil`, `TransitionNote`, the snapshot lines, `transition.rs` (Cut, Fade, progress, compose) and their tests done; 4105 written. Next: step 5, `Ctx` and `Game`.
+- Step 5: `Ctx::transition_look`, `Game` playing a look (`redraw`, `step`, `act`, `transition`) and `game/transition_tests.rs` done. Next: step 6, the painters.
 
 ## Completion notes
 

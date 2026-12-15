@@ -22,13 +22,14 @@ use crate::audio::{
     AudioConfig, AudioRequest, DuckState, Gain, Gains, GroupGains, MusicClock, MusicCommand,
     MusicState, OUTSIDE_THE_STACK, SoundGroups,
 };
-use crate::ctx::{Ctx, GameData, KeyPrompt, Keyboard};
+use crate::ctx::{Ctx, GameData, IdleMotion, KeyPrompt, Keyboard};
 use crate::debug;
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos, READOUT};
 use crate::ease::millis;
 use crate::frame::EngineColor;
 use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::frame::key_cap::KeyCaps;
+use crate::frame::transition::{TransitionLook, compose, progress};
 use crate::frame_cap::{FrameCap, Pacing};
 use crate::input::crank::{Crank, Notches, only_on_the_crank};
 use crate::input::frame_seconds;
@@ -311,6 +312,30 @@ pub struct Game<G: GameData> {
     slow_events: Vec<RawInputEvent>,
     /// Whether the debug pause holds the sounds started with a handle.
     sounds_held: bool,
+    /// The screen transition look playing, if one is (ADR-0230).
+    look: Option<Playing>,
+    /// The screens' drawing of the last frame, without what is drawn over
+    /// them: kept only while idle motion is on and something draws over
+    /// the screens ([`draws_over`](Self::draws_over)), else the frame
+    /// itself is that drawing.
+    stack_frame: Option<GlyphBuffer>,
+}
+
+/// A screen transition look playing: the look, the frame shown before it
+/// (the screens' drawing alone), and the clock's milliseconds when it
+/// started ([`Ctx::clock_ms`]).
+struct Playing {
+    look: TransitionLook,
+    from: GlyphBuffer,
+    start_ms: u64,
+}
+
+impl Playing {
+    /// How far it is at `now_ms`, in thousandths.
+    fn progress(&self, now_ms: u64) -> u16 {
+        let elapsed = u32::try_from(now_ms.saturating_sub(self.start_ms)).unwrap_or(u32::MAX);
+        progress(elapsed, self.look.ms())
+    }
 }
 
 /// The frame time of a step of the paused game (ADR-0153): a frame at 60
@@ -371,6 +396,8 @@ impl<G: GameData> Game<G> {
             installed: Vec::new(),
             slow_events: Vec::new(),
             sounds_held: false,
+            look: None,
+            stack_frame: None,
         };
         game.stack.own_top(&mut game.ctx);
         game.redraw();
@@ -712,11 +739,16 @@ impl<G: GameData> Game<G> {
         // Several pads as one: what the input hears of the pads.
         let events = self.pads.merge(events);
         let events = events.as_slice();
+        // While a screen transition look plays, nothing is pressed: the
+        // input hears the events, so what is held is let go cleanly, but
+        // the screens get time and steps alone.
+        let looking = self.look.is_some();
         // Until a layout is chosen no key acts: the first one opens the
         // game's first-key screen over whatever is showing and does nothing
         // else; that screen then takes the keys. Without a keyboard, never.
         let first_key = self.hooks.first_key.filter(|hook| {
-            pace != Pace::Held
+            !looking
+                && pace != Pace::Held
                 && self.ctx.platform.keyboard == Keyboard::Present
                 && self.ctx.layout().is_none()
                 && !self.stack.names().contains(&hook.name)
@@ -729,7 +761,7 @@ impl<G: GameData> Game<G> {
                 event,
                 RawInputEvent::Down(_) | RawInputEvent::PadDown(..) | RawInputEvent::PointerDown
             );
-            let ends_wait = press && self.ctx.key_prompt == KeyPrompt::Waiting;
+            let ends_wait = press && !looking && self.ctx.key_prompt == KeyPrompt::Waiting;
             if ends_wait {
                 self.ctx.key_prompt = KeyPrompt::Pressed;
             }
@@ -784,7 +816,8 @@ impl<G: GameData> Game<G> {
             self.modules_before_update(dt);
         }
         let debug = self.hooks.debug.filter(|_| {
-            self.ctx.debug_tools
+            !looking
+                && self.ctx.debug_tools
                 && actions.iter().any(|a| a.ui() == Some(UiAction::Debug))
                 && !self.debug_on_top()
         });
@@ -801,15 +834,22 @@ impl<G: GameData> Game<G> {
             // The actions that went down and came up, for the fixed steps.
             let downs = without_pace(self.input.presses());
             let ups = without_pace(self.input.released());
-            let input = FrameInput::new(actions, dt, held)
-                .with_presses(downs, ups)
-                .with_typing(pressed, text)
-                .with_buttons(buttons_down, buttons_up)
-                .with_released_keys(keys_up)
-                .with_pad(from_pad)
-                .with_ticks(ticks)
-                .with_resumed(resumed)
-                .with_pointer(pointer);
+            let input = if looking {
+                // Dropped, not kept for later (game#0813).
+                FrameInput::new(Vec::new(), dt, Vec::new())
+                    .with_ticks(ticks)
+                    .with_resumed(resumed)
+            } else {
+                FrameInput::new(actions, dt, held)
+                    .with_presses(downs, ups)
+                    .with_typing(pressed, text)
+                    .with_buttons(buttons_down, buttons_up)
+                    .with_released_keys(keys_up)
+                    .with_pad(from_pad)
+                    .with_ticks(ticks)
+                    .with_resumed(resumed)
+                    .with_pointer(pointer)
+            };
             self.quit = self.stack.update(&mut self.ctx, &input);
             self.sync_keymap();
         }
@@ -952,8 +992,11 @@ impl<G: GameData> Game<G> {
     /// (ADR-0153); while the game is paused, any other action is dropped
     /// unless a debug tools' screen is on top. The two never reach a
     /// screen.
+    ///
+    /// While a screen transition look plays ([`transition`](Self::transition)),
+    /// nothing: no press reaches a screen then.
     pub fn act(&mut self, action: G::Action) {
-        if self.quit {
+        if self.quit || self.look.is_some() {
             return;
         }
         if self.ctx.debug_tools {
@@ -1066,7 +1109,18 @@ impl<G: GameData> Game<G> {
     /// everything: after a change made from outside the frame loop (a test
     /// changing the context). The buffer takes the widths of the language
     /// text is shown in first ([`Ctx::widths`]).
+    ///
+    /// A screen transition look asked for ([`Ctx::transition_look`],
+    /// ADR-0230) starts here, from the screens' last drawing, at
+    /// [`Ctx::clock_s`]; while it plays, the stack's drawing is composed
+    /// with it ([`compose`]) before the modules draw over it, and once its
+    /// time is up the frame is the stack's alone. With idle motion off
+    /// ([`IdleMotion::Off`]) it is dropped, and a cut stops the look
+    /// playing.
     pub fn redraw(&mut self) {
+        if let Some(look) = self.ctx.take_transition_look() {
+            self.start_look(look);
+        }
         let caps = self.ctx.key_caps();
         let widths = self.frame_widths(caps.as_ref());
         if self.buffer.key_caps() != caps.as_ref() {
@@ -1077,7 +1131,13 @@ impl<G: GameData> Game<G> {
         }
         let blank = self.ctx.game.blank_cell(&self.ctx.palette);
         self.buffer.fill_rect(self.buffer.bounds(), blank);
+        // A see-through blank cell keeps them: they are the last frame's.
+        self.buffer.set_veil(None);
+        self.buffer.set_transition_note(None);
         self.stack.draw(&self.ctx, &mut self.buffer);
+        self.stack_frame = (self.ctx.idle_motion == IdleMotion::On && self.draws_over())
+            .then(|| self.buffer.clone());
+        self.compose_look();
         for (module, installed) in self.modules.iter().zip(&self.installed) {
             if installed.hooks.contains(&Hook::DrawOver) {
                 module.draw_over(&self.ctx, &mut self.buffer);
@@ -1085,6 +1145,65 @@ impl<G: GameData> Game<G> {
         }
         self.draw_crank_hint();
         self.draw_gizmos();
+    }
+
+    /// Starts playing `look` from the screens' last drawing, or from the
+    /// frame the look playing started from: a look replaces the one
+    /// playing. A cut stops it; with idle motion off it is dropped.
+    fn start_look(&mut self, look: TransitionLook) {
+        if self.ctx.idle_motion == IdleMotion::Off {
+            return;
+        }
+        if look.is_cut() {
+            self.look = None;
+            return;
+        }
+        let from = match self.look.take() {
+            Some(playing) => playing.from,
+            None => self
+                .stack_frame
+                .take()
+                .unwrap_or_else(|| self.buffer.clone()),
+        };
+        self.look = Some(Playing {
+            look,
+            from,
+            start_ms: self.ctx.clock_ms(),
+        });
+    }
+
+    /// Composes the stack's drawing with the look playing, at its
+    /// progress; a look whose time is up ends, and the frame is the
+    /// stack's.
+    fn compose_look(&mut self) {
+        let Some(playing) = &self.look else {
+            return;
+        };
+        let permille = playing.progress(self.ctx.clock_ms());
+        if permille >= 1000 {
+            self.look = None;
+        } else {
+            compose(playing.look, &playing.from, &mut self.buffer, permille);
+        }
+    }
+
+    /// Whether anything draws over the screens: a module
+    /// ([`Hook::DrawOver`]), the crank's hint or the debug tools' gizmos.
+    fn draws_over(&self) -> bool {
+        self.ctx.debug_tools
+            || self.ctx.crank_docked
+            || self
+                .installed
+                .iter()
+                .any(|m| m.hooks.contains(&Hook::DrawOver))
+    }
+
+    /// The screen transition look playing and how far it is, in
+    /// thousandths ([`Ctx::transition_look`]): for tests and tools. `None`
+    /// when none plays.
+    pub fn transition(&self) -> Option<(TransitionLook, u16)> {
+        let playing = self.look.as_ref()?;
+        Some((playing.look, playing.progress(self.ctx.clock_ms())))
     }
 
     /// With debug tools on, asks the screens drawn for the debug view's
@@ -1363,3 +1482,5 @@ mod pads;
 mod restart_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod transition_tests;
