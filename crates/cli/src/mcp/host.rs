@@ -446,6 +446,7 @@ impl<'a> Host<'a> {
             new_problems,
             build_seconds: None,
             cold_build: None,
+            server_seconds: None,
         };
         self.live = Some(Live {
             start,
