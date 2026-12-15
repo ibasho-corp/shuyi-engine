@@ -308,6 +308,9 @@ Coordinated: 3940 (#972 rewrites gates::run's changed-paths block and adds `mod 
 Coordinated: 3799, 3975 (`crates/cli/src/template/plans.golden`: the second to land re-blesses it; 3975 adds `Probe::files` beside this PR's `working_dir` and `linker_chosen`, kept in every impl)
 Coordinated: 2525 (separate hunks of `main.rs` and `AGENTS.md`; its new `agent-eval.yml` meets `check-lld` if it ever installs MSYS2's gcc)
 Coordinated: 3502 (`.claude/skills/run-gates/SKILL.md` is at 7,993 of check-context's 8,000 bytes after this PR's `lld` row: whichever lands second moves detail to a reference file for its own row; separate hunks of `gates.rs` and `ci.yml`)
+Coordinated: 3364 (#985's "sound budget" gate and its tickets-job step sit beside this PR's `lld` gate and step: separate hunks of `gates.rs` and `ci.yml`, the second to land keeps both; the run-gates SKILL.md cap as agreed with 3502)
+Coordinated: 4002 (`crates/cli/src/template/plans.golden`: the second to land re-blesses it)
+Coordinated: 4006, 4007 (each adds an optional check to `crates/cli/src/contract/doctor.rs` apart from this PR's `lld` check; any new `Probe` method goes in every impl; 4007's gate row meets the run-gates SKILL.md cap as agreed with 3502; its Blender workflow meets `check-lld` only if it installs MSYS2's gcc)
 
 Breaking: shuyi-cli: `export::paths::remapped_flags`, `export::paths::remapped_flags_here`: take a configuration's lld flags (`&[String]`) before the remaps; pass `&[]` for the old flags
 
