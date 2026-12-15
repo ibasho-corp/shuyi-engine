@@ -180,8 +180,14 @@ its third-party output into this worktree's `target/` and leaves the
 workspace's crates to build fresh with this worktree's paths. The first
 `cargo test --workspace --no-run` then compiles no third-party crate,
 or few: on Nick's machine (24 cores) it took 1 min 46 s against 2 min
-15 s unseeded, after the MCP server's build. Run it once, from this
-worktree:
+15 s unseeded, after the MCP server's build.
+
+On Windows, git's post-checkout hook seeds it as `git worktree add`
+makes it, before any build (ticket 3982), and writes the outcome in
+`target/.shuyi-seed`: `seeded`, or `not seeded: <why>`. Seed by hand
+when that file says `not seeded`, off Windows (Linux included), and in
+a worktree made without the hooks (no `target/.shuyi-seed`). Run it
+once, from this worktree:
 
 ```bash
 main=$(git worktree list --porcelain | sed -n '1s/^worktree //p')

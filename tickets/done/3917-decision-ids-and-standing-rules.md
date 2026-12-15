@@ -85,12 +85,10 @@ the `**Rules:**` bullets), which the agent writes.
 - An MCP tool or a search over the decisions: the docs search is 3412's.
 - A byte budget on the agents' required reading: 3513's
   `tools/context-budget.ron`, where `docs/decisions.md` is a report-only
-  row. **Either order with 3513:** if 3513 is done,
-  `docs/standing-rules.md` is required reading (the `work-ticket` change
-  above), so add it to `tools/context-budget.ron` as a report row, not
-  a capped one: only the bot on `main` writes it, so no PR could keep it
-  under a cap. If not, nothing to do (3513's step 2 adds the report row
-  when the page exists).
+  row. **From 3513 (done):** `docs/standing-rules.md` is required
+  reading (the `work-ticket` change above), so add it to
+  `tools/context-budget.ron` as a report row, not a capped one: only the
+  bot on `main` writes it, so no PR could keep it under a cap.
 - The short list of ADRs to read first, part 5 of
   `docs/architecture.md`, is 2844's. **Either order with 2844:** if 2844
   is done, the header that `adrs --write` puts on

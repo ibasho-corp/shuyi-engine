@@ -22,9 +22,8 @@ A crate the diff touches is one with a changed file under its folder;
 add `-p` once per crate. A diff of Markdown, tickets or skills alone
 needs `--fast` only. Paste the summary block `--fast` prints into the
 PR's body (the `work-ticket` skill, §6): it says the gates CI alone runs.
-A passing `--fast` also starts the trim of the idle worktrees in the
-background, once a day ([the build folders](reference/build-folders.md),
-ticket 3545); the push doesn't wait for it.
+A passing `--fast` also trims the idle worktrees, in the background, once
+a day ([the build folders](reference/build-folders.md)).
 
 The full `cargo xtask gates` is CI's: push, read the jobs, and reproduce
 the one that fails. Run a slow gate locally, alone, with the command its
@@ -36,43 +35,85 @@ reference file gives (the table below), only:
 - for a Rust bump (the `bump-rust` skill): the full run, on the GNU
   host, as CI's Windows leg builds with MSVC.
 
-The wasm32 golden run is CI's `determinism` job, on every code PR, and
-the API check its `api` job, on every PR that changes a crate (the
-`crates` filter): each is read after the push, not run before it
-(ticket 3946).
+The wasm32 golden run (`determinism`) and the API check (`api`) are
+CI's: read them after the push, never run them before it (ticket 3946).
 
 Never weaken a gate to pass it, here or in CI.
 
 ## Each gate's reference
 
-Read a file when its gate or CI job fails, or when a change adds to what
-it checks. Each says what the gate checks and how to run it alone.
+Each gate names the file of `reference/` that holds its job's detail:
+what it checks, how to run it alone, how to fix it. Read it when the
+gate or its CI job fails (a failed gate's output ends with its path), or
+when a change adds to what it checks. *Runs*: `fast` in `--fast` (`if
+touched`: when its paths changed), `full` in a full run only; `cargo
+xtask gates --list` gives each local rule, and why CI alone runs some. A
+new gate names its file in `crates/xtask/src/gates.rs` (`.reference`),
+and `cargo xtask check-context --write` writes this table (ticket 3513).
 
-| Gate or CI job | Reference |
-| --- | --- |
-| fmt, clippy, tests, docs, deny, machete, the web build, the layers, targets, lint copy, publish, the modules, `no-std` (`lint`, `test`, `checks`, `wasm`, `modules`, `no-std`), and what a game is built from | [`code.md`](reference/code.md) |
-| `render` (CI only) | [`render.md`](reference/render.md) |
-| `web-render` (CI only) | [`web-render.md`](reference/web-render.md) |
-| `mcp-client` (CI only) | [`mcp-client.md`](reference/mcp-client.md) |
-| `bench` (CI only) | [`bench.md`](reference/bench.md) |
-| `sound-parity` (CI only) | [`sound-parity.md`](reference/sound-parity.md) |
-| `determinism`: the golden tables, natively and on wasm32 | [`determinism.md`](reference/determinism.md) |
-| `templates`: a new game from each template | [`templates.md`](reference/templates.md) |
-| `tutorial`, the tutorial's steps and locks, `tutorial-tries`, `exercises` | [`tutorial.md`](reference/tutorial.md), [`code.md`](reference/code.md) |
-| `skills`: the skill pack's worked examples | [`skills.md`](reference/skills.md) |
-| `compile-times` | [`compile-times.md`](reference/compile-times.md) |
-| `checks`: what the compiler tells a game | [`compile-messages.md`](reference/compile-messages.md) |
-| `tickets`: the repository's own checks, a new CI job, a check over repo-wide state | [`tickets.md`](reference/tickets.md) |
-| `site` | [`site.md`](reference/site.md) |
-| engine lint (`test`): the engine's own input and text rules | [`engine-lint.md`](reference/engine-lint.md) |
-| `api`: the public API | [`api.md`](reference/api.md) |
-| `checks`: the docs as docs.rs builds them (CI only) | [`docs-rs.md`](reference/docs-rs.md) |
-| The game at the next pin (no CI job) | [`game-pin.md`](reference/game-pin.md) |
-| `coverage` and SonarCloud | [`coverage.md`](reference/coverage.md) |
-| `mutants` | [`mutants.md`](reference/mutants.md) |
-| Snapshots (insta) | [`snapshots.md`](reference/snapshots.md) |
-| When CI fails but local passes; flakes; `calibrate.yml` | [`ci-fails.md`](reference/ci-fails.md) |
-| `target/`'s compression, seeding and trim | [`build-folders.md`](reference/build-folders.md) |
+<!-- The gates: written by cargo xtask check-context --write from crates/xtask/src/gates.rs; do not edit. -->
+| Gate | CI job | Runs | Reference |
+| --- | --- | --- | --- |
+| fmt | lint | fast | code.md |
+| typos | tickets | fast | tickets.md |
+| ticket-lint | tickets | fast | tickets.md |
+| engine lint | test | fast if touched | engine-lint.md |
+| imports | checks | fast | code.md |
+| skill loaders | tickets | fast if touched | tickets.md |
+| tutorial steps | tickets | fast | tutorial.md |
+| lint copy | checks | fast | code.md |
+| sound footprint | tickets | fast | tickets.md |
+| siblings | tickets | fast | tickets.md |
+| crew pin | tickets | fast | tickets.md |
+| tickets' checks | tickets | full | tickets.md |
+| layers | checks | full | code.md |
+| site | site | full | site.md |
+| tutorial locks | tutorial | full | tutorial.md |
+| clippy | clippy | full | code.md |
+| docs | checks | full | code.md |
+| deny | lint | full | code.md |
+| machete | lint | full | code.md |
+| test | test | full | code.md |
+| no-std | no-std | full | code.md |
+| modules | modules | full | code.md |
+| wasm | wasm | full | code.md |
+| templates (grid) | templates | full | templates.md |
+| templates (blank) | templates | full | templates.md |
+| compile-times (crates) | compile-times | full | compile-times.md |
+| compile-messages | checks | full | compile-messages.md |
+| skill examples | skills | full | skills.md |
+| tutorial-tries | tutorial-tries | full | code.md |
+| exercises | exercises | full | code.md |
+| tutorial | tutorial | CI only | tutorial.md |
+| determinism | determinism | CI only | determinism.md |
+| trails server | trails-server | CI only | ci-fails.md |
+| export | export | CI only | ci-fails.md |
+| export web | export-web | CI only | ci-fails.md |
+| export linux | export-linux | CI only | ci-fails.md |
+| eval | eval | CI only | ci-fails.md |
+| render | render | CI only | render.md |
+| web-render | web-render | CI only | web-render.md |
+| mcp-client | mcp-client | CI only | mcp-client.md |
+| bench | bench | CI only | bench.md |
+| crew | crew | CI only | ci-fails.md |
+| coverage | coverage | CI only | coverage.md |
+| zizmor | lint | CI only | ci-fails.md |
+| api | api | CI only | api.md |
+| docs.rs | checks | CI only | docs-rs.md |
+| sound parity | sound-parity | CI only | sound-parity.md |
+| sound give-up | sound-give-up | CI only | ci-fails.md |
+| playtest | playtest | CI only | ci-fails.md |
+| fuzz | fuzz | CI only | ci-fails.md |
+| mutants | mutants | CI only | mutants.md |
+| codeql | codeql | CI only | ci-fails.md |
+| perspectives | perspectives | CI only | ci-fails.md |
+<!-- End of the gates. -->
+
+Beyond the gates: [`game-pin.md`](reference/game-pin.md) (the game at
+the next pin, no CI job), [`snapshots.md`](reference/snapshots.md),
+[`ci-fails.md`](reference/ci-fails.md) (CI fails but local passes,
+flakes, `calibrate.yml`) and [`build-folders.md`](reference/build-folders.md)
+(`target/`'s compression, seeding and trim).
 
 ## `cargo xtask gates`
 
@@ -83,34 +124,20 @@ cargo xtask gates --fast     # the seconds-long ones: what the pre-push hook run
 cargo xtask gates --base <rev>
 ```
 
-The full run mirrors CI: gates fast to slow, stopping at the first
-failure. It decides from the diff (committed, and anything uncommitted) which
-gates apply, with CI's own rules: it reads the classifier in
-`.github/workflows/changes.yml`, and each gate follows its `ci.yml` job's
-filter. A few gates add a narrower local rule, said in their reference
-files: the website, the tutorial's locks, and the five gates that build
-whole games (the two templates, the skill examples, the tutorial's tries
-and the exercises), which run only when the diff touches what a game is
-built from, or the gate's own paths (ticket 3501). CI still runs those
-five on every code diff. `--fast` runs the skill loaders' check
-(`sync-agent-skills.ps1 -Check`) only when a path under `.claude/skills/`,
-`.agents/skills/` or `skills/`, or the script itself, changed; a full run
-always does, as CI's `tickets` job (ticket 3946). A run stops at the first
-failure, and prints on stdout a summary block:
-`HEAD`, a row for each gate that ran or wasn't needed (with why), and
-one line after the table naming the gates CI alone runs; `--list` gives
-each of those its row and its reason. Paste the block into the PR's body
-(the `work-ticket` skill, §6). The table of gates is in
-`crates/xtask/src/gates.rs`; a test fails when `ci.yml` gains a job it
-doesn't name.
+The full run mirrors CI: from the diff (committed or not) it picks the
+gates with CI's own rules (`changes.yml`'s classifier, each `ci.yml`
+job's filter), runs them fast to slow and stops at the first failure. A
+few add a narrower local rule (ticket 3501), which `--list` gives; CI
+still runs them on every code diff. It prints a summary block on stdout:
+`HEAD`, a row a gate that ran or wasn't needed, with why, and the gates
+CI alone runs. Paste it into the PR's body (the `work-ticket` skill, §6).
+A test fails when `ci.yml` gains a job `gates.rs` doesn't name.
 
-What holds for every game on the engine is the shipped skill
-[`shuyi-gates`](../../../skills/shuyi-gates/SKILL.md): the gates a game
-runs, what each finding of `lint` and the rules crate's fence means,
-snapshots, a CI failure this machine doesn't reproduce, and why a gate is
-never weakened to pass it. This skill holds only what is this
-repository's: the engine's own crates and CI's jobs, the game at the next
-pin, and Nick's machine.
+What holds for every game on the engine (its gates, `lint`'s findings,
+snapshots) is the shipped skill
+[`shuyi-gates`](../../../skills/shuyi-gates/SKILL.md); this one holds
+only the engine's own crates, CI's jobs, the game at the next pin, and
+Nick's machine.
 
 ## Hooks and scanners
 

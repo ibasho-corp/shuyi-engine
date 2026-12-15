@@ -139,6 +139,10 @@ jobs:
           tool: cargo-nextest
       - name: The tests
         id: tests
+        # The workspace's test build exists here: the check that its games
+        # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
+        env:
+          SHUYI_WORKSPACE_TESTS: "1"
         run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
@@ -1416,6 +1420,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The container's user doesn't own the checkout, so git refuses it
+      # ("dubious ownership") and eval-grade, which reads the engine's
+      # commit with `git rev-parse HEAD`, refuses to grade (3951).
+      - name: Mark the checkout safe for git
+        run: git config --system --add safe.directory "$GITHUB_WORKSPACE"
       - name: Set up Linux
         run: bash scripts/setup-linux.sh
       - run: echo "CARGO_TARGET_DIR=$GITHUB_WORKSPACE/target" >> "$GITHUB_ENV"
@@ -2117,6 +2126,10 @@ jobs:
       # adr-index bot writes it on main (ticket 3565, ADR-0182).
       - name: Check the docs map
         run: cargo xtask check-docs
+      # What an agent reads whole before code, against its byte budget, and
+      # the run-gates skill's table of gates (ticket 3513, ADR-0220).
+      - name: Check the agents' reading budget
+        run: cargo xtask check-context
       # A game's Windows checkout of this repository by Cargo adds about 80
       # characters to every path, and libgit2 stops at 260 (ticket 2071).
       - name: Check no tracked path is too long

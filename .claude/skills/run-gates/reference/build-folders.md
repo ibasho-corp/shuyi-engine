@@ -21,6 +21,19 @@ with its own worktree's paths. Never share a `target/` between worktrees
 another way (`CARGO_TARGET_DIR`, `build-dir`, a junction): workspace
 crates hash the same in every worktree, so one would test another's code.
 
+On Windows the post-checkout hook seeds a new worktree itself, after the
+compression (ticket 3982): it runs the main checkout's already built
+`target/debug/xtask.exe seed-target --keep-lock --into <the new
+worktree>` (never `cargo xtask`, which could start a build), before the
+session's MCP server starts its first build there. It writes the
+outcome in `target/.shuyi-seed`: `seeded`, or `not seeded: <why>` (the
+seed's first `error: ` line, `exited <code>`, or `no donor program`).
+`--keep-lock` changes nothing but makes a donor program older than it
+refuse before running: the seed's `cargo metadata` runs with `--locked`,
+so it never rewrites the donor's `Cargo.lock`. A donor whose `target/`
+has no third-party units left (cleaned, or trimmed) fails the seed:
+`nothing to seed`.
+
 The gates build in these target folders (ticket 2074):
 
 | Folder | What builds there | Incremental cache |

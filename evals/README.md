@@ -47,6 +47,39 @@ scene's data and its values).
 To add a task, write its file here with its prompt and checks, and a
 reference, or a `waits_for` naming the ticket that gives it one.
 
+## The run line
+
+An agent that runs alone (the release smoke test, the
+`release-smoke-test` skill, and the scheduled runs of 2525) gets the
+task's `prompt` verbatim, then one line of harness text, the same in every
+run (`crates/xtask/src/eval/run_line.rs`, ticket 3951):
+
+```powershell
+cargo xtask eval-prompt evals/tasks/box-pushing.ron
+```
+
+It says how many minutes it has (the task's `time_box_minutes`), that no
+one will answer its questions (decide, and note what it assumed in
+`NOTES.md`), and
+that what in the environment blocks it (an install, the network, a tool,
+a credential, the docs) goes in `PROBLEMS.md` in its folder, the first
+line the kinds that apply, comma-separated. 2525 adds its spend cap.
+
+Why: an unattended run holds the agent to a time box and a budget and
+ends at its first question, so the agent is told them, as it would be
+told by a person, rather than finding them out by being cut off. And a
+run that failed because the MCP server didn't connect, or a docs page
+was gone, must not look like one where the agent failed: its own report
+says which. The task's words are what is measured, so they never change;
+the run line is not part of the task.
+
+The reports are not the game: the run moves `PROBLEMS.md` and `NOTES.md`
+out of the game's folder before grading, and `eval-grade` leaves both out
+of the lines anyway. `cargo xtask eval-problems <file>` prints its kinds (`install`,
+`network`, `tool`, `credential`, `docs`, `other`; a word the list lacks
+counts as `other`). The smoke test's log summarizes it under *Reported by
+the agent*; 2525 keeps only the kinds, never the text.
+
 ## Grading
 
 `eval-reference` grades a task's reference on fresh games, as CI does
@@ -93,7 +126,8 @@ cargo xtask eval-grade evals/tasks/box-pushing.ron <game> --base target/eval/bas
 Both exit 0 when every check passed, 1 when one failed and 2 when one
 couldn't be graded. A result holds each check's verdict, seconds and
 why it failed, the lines added and removed and the files changed over
-the base (builds, `dist/` and `Cargo.lock` left out), and what is
+the base (builds, `dist/`, `Cargo.lock` and the agent's `PROBLEMS.md`
+and `NOTES.md` left out), and what is
 unmeasured. CI puts each task's checks passed, lines added and seconds
 in each leg's summary, and uploads each leg's results as the artifact
 `eval-results-<i>`.

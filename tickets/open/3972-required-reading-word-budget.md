@@ -61,6 +61,19 @@ set on the cut text, so it waits for the three cuts. Whether the
 *Sibling repositories* section moves to `docs/` is 3945's (it keeps
 about 100 words of it in `AGENTS.md`), not this ticket's.
 
+**From 3513 (done):** `tools/context-budget.ron` and `cargo xtask
+check-context` (CI's `tickets` job and the `tickets' checks` gate,
+ADR-0220) already cap these files: `AGENTS.md`, `CLAUDE.md`,
+`docs/README.md`, `tickets/README.md`, and the `SKILL.md` of
+`work-ticket`, `run-gates`, `write-ticket` and `document`, in bytes with
+CRLF read as LF, each at its size times 1.05 rounded up to the next 100,
+with a total. A cap left more than 5 % above its file fails where the PR
+changed the file or the cap. Build on it, not on a second budget: what
+this ticket adds is the `Reading:` line a raised cap needs, and
+`check-context` in `--fast`. Rewrite the scope below for that before the
+code (`work-ticket` §0.3), keeping ADR-0220's unit (bytes), or
+superseding it with an ADR that says why words.
+
 ## Nick input
 
 None.

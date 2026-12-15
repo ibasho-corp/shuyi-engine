@@ -30,6 +30,7 @@ use std::fs;
 use std::path::Path;
 
 use super::{Folder, Report, Ticket, is_sibling_id, marks, parse_ticket, read_ticket_files};
+use crate::generated;
 
 /// The first release's ticket.
 pub const RELEASE: &str = "2005";
@@ -192,18 +193,15 @@ fn block(list: &str) -> String {
 /// end marker, or `None` when a marker is missing.
 /// An error when a marker is missing, repeated or out of order: rewriting
 /// then would leave a stale list beside the new one.
+/// A marker counts only at the start of a line ([`generated::whole_span`]).
 pub(super) fn block_span(text: &str) -> Result<Option<(usize, usize)>, String> {
-    let found = (text.find(START), text.find(END));
-    let once = text.matches(START).count() <= 1 && text.matches(END).count() <= 1;
-    match found {
-        (None, None) => Ok(None),
-        (Some(start), Some(end)) if once && start < end => Ok(Some((start, end + END.len()))),
-        _ => Err(format!(
+    generated::whole_span(text, START, END).map_err(|()| {
+        format!(
             "{ROADMAP}: the markers of the list *Left before the release* are incomplete, \
              repeated or out of order: keep one `{START}` and one `{END}` after it, then \
              run `{COMMAND}`"
-        )),
-    }
+        )
+    })
 }
 
 /// An error when the roadmap's list isn't what [`left`] writes: the markers
@@ -667,11 +665,15 @@ mod tests {
     }
 
     #[test]
-    fn rewrite_refuses_a_title_that_holds_a_marker() {
+    fn a_title_that_holds_a_marker_is_no_marker() {
+        // A marker counts only at the start of a line, and a row starts
+        // with its id: the list is written, and read back as written.
         let mut marked = open("2100", "MVP", &[]);
         marked.fields.title = Some(format!("A title with {END} in it"));
         let tickets = [open("2005", "MVP", &["2100"]), marked];
-        assert!(rewrite(ROADMAP_TEXT, &tickets).is_err());
+        let written = rewrite(ROADMAP_TEXT, &tickets).unwrap();
+        assert_eq!(check_roadmap(&written, &tickets), None);
+        assert_eq!(rewrite(&written, &tickets).unwrap(), written);
     }
 
     #[test]

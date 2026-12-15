@@ -7,14 +7,17 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use hello_grid::Hello;
+use hello_grid::rules::{self, Feature};
 use hello_grid::tools::{HelloTools, StageRecord, Start as HelloStart};
-use shuyi::core::prelude::{ContentHash, Made};
+use shuyi::core::prelude::{ContentHash, Made, TerrainId};
+use shuyi::prelude::grid::{GridMap, grid_map};
 use shuyi::prelude::test::{Harness, SessionRecord};
 use shuyi::ui::RawInputEvent;
 use shuyi::ui::debug::DebugMenuScreen;
 use shuyi_cli::contract;
 use shuyi_cli::contract::doctor::{DoctorInput, ThisMachine, doctor};
 use shuyi_cli::contract::new::{Engine, NewInput, new};
+use shuyi_cli::contract::patch::{PatchInput, PatchOp, hash_of, patch};
 use shuyi_cli::prelude::{
     CheckInput, Event, GameArg, GameTools, ImportInput, PlaytestInput, PlaytestOutput, ReplayInput,
     RunInput, SessionInput, check, import, keys, playtest, replay, run, run_at, scene, scene_at,
@@ -473,6 +476,53 @@ fn import_reads_the_games_files_as_their_kinds() {
         .unwrap();
     assert!(printed.contains("\"floor_fg\""), "{printed}");
     assert!(palette.limits[0].starts_with("no writer of our text format for the palette"));
+}
+
+#[test]
+fn patch_moves_a_piece_on_the_stage_map_through_its_value_and_back() {
+    let dir = scratch("patch");
+    let stage = fs::read_to_string(root().join("files/stage.map")).unwrap();
+    fs::write(dir.join("stage.map"), &stage).unwrap();
+    let importers = HelloTools.importers();
+    let ops = |from: &str, to: &str| vec![PatchOp::move_to(from, to)];
+    let mut input = PatchInput::new(
+        "stage.map",
+        ops("/features/(x:1,y:8)", "/features/(x:2,y:8)"),
+    );
+    input.base = Some(hash_of(stage.as_bytes()));
+    // What `shuyi patch stage.map --base <hash> --ops '…' --json` answers.
+    let answer = patch(&importers, &dir, &input);
+    // The contract's version moves on its own: not this answer's.
+    let version = format!("\"contract\": {},", contract::VERSION);
+    let json = answer
+        .to_json()
+        .replace(&version, "\"contract\": \"VERSION\",");
+    insta::assert_snapshot!("patch_stage_map", json);
+    let moved = fs::read_to_string(dir.join("stage.map")).unwrap();
+    assert_eq!(
+        moved,
+        stage.replace(
+            "{ (1, 8): Hero, (9, 7): Foe }",
+            "{ (9, 7): Foe, (2, 8): Hero }"
+        ),
+    );
+    // Its comments stay, and its undo gives the same bytes back.
+    let output = answer.result.unwrap();
+    let mut undo = PatchInput::new("stage.map", output.inverse);
+    undo.base = Some(output.hash);
+    assert!(patch(&importers, &dir, &undo).ok);
+    let back = fs::read_to_string(dir.join("stage.map")).unwrap();
+    assert!(
+        back.starts_with("// The stage, in the engine's `.map` format"),
+        "{back}"
+    );
+    let read = |text: &str| {
+        let parsed: GridMap<TerrainId, Feature> =
+            grid_map::parse("stage.map", text, &rules::FORMAT, rules::terrain_named).unwrap();
+        parsed
+    };
+    assert_eq!(read(&back), read(&stage));
+    fs::remove_dir_all(&dir).unwrap();
 }
 
 #[test]

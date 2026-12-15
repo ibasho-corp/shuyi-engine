@@ -1,13 +1,27 @@
 #!/bin/sh
-# Compresses a new worktree's `target/` with NTFS (LZNT1) on Windows
-# (ticket 2075). Set on the folder, the attribute is inherited by every file
-# cargo, rustc and the linker write there, rebuilt ones too: a `target/`
-# takes about half the disk, at no measured cost in build time.
+# On Windows, prepares a new worktree's `target/`:
+#
+# - Compresses it with NTFS (LZNT1) (ticket 2075). Set on the folder, the
+#   attribute is inherited by every file cargo, rustc and the linker write
+#   there, rebuilt ones too: a `target/` takes about half the disk, at no
+#   measured cost in build time. `cargo xtask gates` compresses a `target/`
+#   made without it.
+# - Seeds it from the main checkout's (ticket 3982, ADR-0121), before the
+#   session's MCP server starts its first build there: the main checkout's
+#   already built `target/debug/xtask.exe seed-target` hard-links its
+#   third-party units in, in about 4 s. Measured on a fresh worktree's first
+#   build: 203 s to 93 s, and 2.5 GB·min of memory to 1.4 GB·min, as the
+#   dependency phase (up to 24 rustc at once for about 70 s) is gone; the
+#   peak is the same. Never `cargo xtask`, which could start a build. The
+#   outcome is one line in `target/.shuyi-seed`: `seeded`, or `not seeded:
+#   <why>`, and a session seeds by hand after the latter (the `work-ticket`
+#   skill, §2).
 #
 # Git runs it after a checkout with `<old HEAD> <new HEAD> <branch flag>`;
 # on `git worktree add` and a clone the old HEAD is all zeros, so a branch
-# switch does nothing. Off Windows it does nothing. It never fails the
-# checkout. `cargo xtask gates` compresses a `target/` made without it.
+# switch does nothing. Off Windows it does nothing: the seed works there,
+# but keeping the hook Windows-only was the smallest change. It never fails
+# the checkout, and prints nothing.
 #
 # Set it up once per clone, from the repository's root:
 #
@@ -30,4 +44,30 @@ esac
 # `/s /i target` does not.
 mkdir -p target 2>/dev/null &&
   MSYS2_ARG_CONV_EXCL='*' compact.exe /c /s:target /i /q >/dev/null 2>&1
+
+# The seed. The main checkout is the first worktree git lists; a clone is
+# its own, and is not seeded.
+main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+here=$(pwd -W 2>/dev/null || pwd)
+[ -n "$main" ] && [ -d "$main" ] || exit 0
+[ "$(cd "$main" && pwd -W 2>/dev/null)" = "$here" ] && exit 0
+donor="$main/target/debug/xtask.exe"
+if [ ! -f "$donor" ]; then
+  outcome="not seeded: no donor program"
+else
+  # `--keep-lock`: a donor program older than ticket 3982 refuses it before
+  # running, so it never asks `cargo metadata` without `--locked`. Git's
+  # variables name this worktree's repository: the donor's is its own.
+  errors=$(cd "$main" &&
+    unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX &&
+    "$donor" seed-target --keep-lock --into "$here" 2>&1 >/dev/null </dev/null)
+  code=$?
+  if [ "$code" -eq 0 ]; then
+    outcome="seeded"
+  else
+    why=$(printf '%s\n' "$errors" | tr -d '\r' | sed -n 's/^error: //p' | sed -n 1p)
+    outcome="not seeded: ${why:-exited $code}"
+  fi
+fi
+printf '%s\n' "$outcome" >target/.shuyi-seed 2>/dev/null
 exit 0
