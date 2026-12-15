@@ -1,0 +1,69 @@
+name: PR body
+
+# A PR's body is its squash message, which the game's watcher reads (ticket
+# 2052), and ci.yml's `tickets` job checks it with `cargo xtask pr-body`
+# (ticket 3948). An edit of the body starts no ci.yml run (an `edited`
+# trigger there would re-run every job), so this checks the edited body.
+# The `tickets` job reads the body as it is now when it runs: re-run it once
+# this passes, if it failed on the old body.
+#
+# One group per PR, `cancel-in-progress`: a newer edit cancels the check of
+# an older one. Runs may enter the group out of order, so the body is read
+# from GitHub when the check runs, never from the event: the run that
+# survives checks the body the PR has then, and fails when it can't be read.
+# An edit of the title alone, whose job skips, has a group of its own, so it
+# cancels no check. Dependabot's text isn't ours: its PRs are skipped.
+
+on:
+  pull_request:
+    types: [edited]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.event.changes.body == null && format('pr-body-skip-{0}', github.run_id) || format('pr-body-{0}', github.event.pull_request.number) }}
+  cancel-in-progress: true
+
+jobs:
+  body:
+    name: body
+    if: github.event.changes.body != null && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      # The PR's merge ref as it is when the run starts, not the event's
+      # commit (a push may have come since), whole: HEAD^1 is the base tip
+      # the diff is read against, as in the `tickets` job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/pull/${{ github.event.pull_request.number }}/merge
+          persist-credentials: false
+          fetch-depth: 0
+      - run: rustup show
+      # The `tickets` job's cache: the same xtask.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: tickets
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Check the PR's body
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          body="$RUNNER_TEMP/pr-body.md"
+          pr="$RUNNER_TEMP/pr.json"
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" > "$pr"; then
+            echo "::error title=pr-body::GitHub couldn't be asked for the PR's body: re-run this job"
+            exit 1
+          fi
+          # The body is read against the head checked out: a push between the
+          # two would pair a body with the wrong commit.
+          if [ "$(jq -r .head.sha "$pr")" != "$(git rev-parse HEAD^2)" ]; then
+            echo "::error title=pr-body::the PR's head moved while this ran: re-run this job"
+            exit 1
+          fi
+          jq -r '.body // ""' "$pr" > "$body"
+          cargo xtask pr-body "$body" --base HEAD^1

@@ -34,7 +34,8 @@ them without asking questions.
    taking the number. It warns too of a PR with more files than `gh`
    lists (100): check that PR's tickets and ADRs by hand.
 3. Copy `tickets/TEMPLATE.md` to `tickets/open/NNNN-short-kebab-title.md`.
-   Keep the title to `AGENTS.md` rule 11. **The file name is a few words,
+   Keep the title to `AGENTS.md` rule 11 (`cargo xtask pr-body` checks
+   a PR's body). **The file name is a few words,
    not the title:** the path from the repository's root stays at 150
    characters or fewer, so the name at about 60. A game's Cargo checks
    this repository out on Windows under about 80 characters of its own,

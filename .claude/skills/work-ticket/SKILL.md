@@ -618,13 +618,14 @@ the PR.
 - Title: `[NNNN] <ticket title>`: CI reads the ticket from it. A PR
   that only writes or edits tickets is `Ticket NNNN: …` instead (the
   `write-ticket` skill). `AGENTS.md` rule 11 holds in the title, the
-  body, commit messages and comments.
+  body, commit messages and comments; `cargo xtask pr-body` checks the
+  body (ticket 3948).
   The title is checked against the head branch before the PR exists
   (ticket 3918): in Claude Code a hook runs `cargo xtask pr-title
   --hook` on `gh pr create` and `gh pr edit` and refuses a `--title`
   CI's `tickets` job would fail. Codex, Cursor and any harness without
-  that hook run `cargo xtask pr-title "<title>"` before `gh pr create`
-  (exit 1 says why). The pre-push hook notes the forms a title may take
+  that hook run `cargo xtask pr-title "<title>"` and `cargo xtask
+  pr-body <file>` before `gh pr create` (exit 1 says why). The pre-push hook notes the forms a title may take
   when the branch names no ticket.
 - Body: summary bullets, the acceptance criteria (checked), the
   ticket's `Follow-ups:` line (§5, `none` included), a bug's `Guard:`
@@ -648,24 +649,13 @@ the PR.
   force-push, and don't replace a PR for this: before the push,
   `cargo xtask mend-merges` fixes it. Why: ten of the eleven PRs closed
   unmerged from 2026-11-17 to 2026-11-24 were replaced only for this.
-- **After the last merge of `main`** into the branch, re-read the PR
-  body and the completion notes for the contract version
-  (`contract::VERSION`) and the pack version they name. A parallel PR may
-  have taken one first: when this PR breaks the contract, move it to
-  `main`'s plus one (ADR-0151), and edit the PR body to match. The squash
-  message is the PR body (ticket 2052). Ticket ids and ADR numbers need no
-  renumbering: `next-id` reserved them, and the ticket lint fails one
-  that isn't (ticket 3564).
-- **Before the last push, re-read the PR body against the final diff:**
-  - the gates it says ran are the gates that ran, named one by one,
-    never "all gates" over a shorter list;
-  - every number (ADR, ticket, contract version) is the one the diff
-    holds;
-  - each "no break" or "nothing changes" claim still holds.
-
-  Why: #302 ticked "All gates" and listed three, #297 said contract
-  version 38 where the merge took it to 39, and #283 named the wrong
-  ADR.
+- **Paste the `--fast` block; the tickets job checks the body** (`cargo
+  xtask pr-body`, ticket 3948, on each push and each edit of the body,
+  and the hook on a `--body-file`): its contract and pack versions, the
+  ADRs and tickets it names as its own, every gate in the block, "no
+  break", its `Breaking:` lines and mentions. Fix what it names in the
+  body (`gh pr edit --body-file`); a contract break moved past `main`'s
+  plus one by a merge is moved back to it (ADR-0151).
 - **A picture in the PR body links at a commit**
   (`…/blob/<sha>/…?raw=true`), never at the branch. Why: the branch is
   deleted on merge, and the game's #516, #531, #534 and #555 have dead

@@ -211,7 +211,7 @@ newer ADR's forward line.
 | [0179](0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md) | macOS's sound evidence: a loopback device of our own on the runner, recorded through its input | Accepted |
 | [0180](0180-a-games-own-tables-in-json-and-csv.md) | A game's own tables in JSON and CSV: `Json<T>` and `Csv<T, R>` beside `Ron<T>`, behind features, never for the engine's kinds | Accepted |
 | [0181](0181-lossless-where-pixels-must-be-exact.md) | Lossless where pixels must be exact | Accepted |
-| [0182](0182-the-adr-index-written-by-a-bot-on-main.md) | The ADR index is written by a bot on main from the ADR files, and no PR edits its table | Accepted; amended by ADR-0200 §3 and §5 (the bot writes a second file, guarded the same way; the bot writes the roadmap's done marks and list too); amended by ADR-0205 §1 (a row also lists the ADRs that change it), §3 (the bot also writes each older ADR's changed-by block), §5 (the guard holds the blocks to the base too) |
+| [0182](0182-the-adr-index-written-by-a-bot-on-main.md) | The ADR index is written by a bot on main from the ADR files, and no PR edits its table | Accepted; amended by ADR-0200 §3 and §5 (the bot writes a second file, guarded the same way; the bot writes the roadmap's done marks and list too); amended by ADR-0205 §1 (a row also lists the ADRs that change it), §3 (the bot also writes each older ADR's changed-by block), §5 (the guard holds the blocks to the base too); amended by ADR-0221 §3 and §5 (the bot writes a third file, `docs/standing-rules.md`, guarded the same way) |
 | [0183](0183-pilots-for-tick-games.md) | Pilots for tick games, one a seat, planning on clones | Accepted |
 | [0184](0184-story-variables-a-typed-state-in-the-save.md) | Story variables: a typed state the game keeps in its save, declared, set and tested in `.dlg` | Accepted; extended by ADR-0201 §1 (`StoryState::reconcile` beside `complete`; `StoryState::reconcile` after a load: a retyped value reset, an undeclared one dropped, what changed returned) |
 | [0185](0185-shuyi-procgen-roguelikes-and-noise-in-integers.md) | Roguelikes are served by shuyi-procgen, a module whose noise is in integers and whose seeds are frozen | Accepted; amended by ADR-0198 §3 (a sample's type, its bits unchanged; a sample is a `Fixed<16>`, and `noise::ONE` is gone; its bits are the same) |
@@ -248,6 +248,7 @@ newer ADR's forward line.
 | [0217](0217-the-key-bindings-screen-takes-a-bare-modifier-on-its-release.md) | The key bindings screen takes a bare modifier on its release | Accepted |
 | [0218](0218-lockstep-messages-in-a-binary-form.md) | Lockstep's messages in a binary form of the engine's own | Accepted |
 | [0219](0219-a-sha-outside-the-feed-is-placed-by-ancestry.md) | A sha in no entry of the change feed is placed by GitHub's ancestry, never guessed older | Accepted |
+| [0221](0221-decision-ids-and-the-standing-rules.md) | Each of Nick's rules has an id and topics, a later rule says what it replaces on the older one, and the bot writes the rules in force | Accepted |
 
 <!-- /adr-index -->
 

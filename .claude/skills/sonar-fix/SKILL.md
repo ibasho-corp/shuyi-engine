@@ -87,7 +87,8 @@ then stop.
    #656 had no
    `Closes #648`, so #648 stayed open though fixed, and the parent #124
    was closed while two parts were open (ticket 3554). `AGENTS.md`
-   rule 11 holds in the PR and its comments. A Sonar PR never breaks
+   rule 11 holds in the PR and its comments (`cargo xtask pr-body`
+   checks the body). A Sonar PR never breaks
    the public API: CI's `api` job fails one that does (ADR-0038 §5).
    Revert that part and write a ticket for it (`write-ticket`). Then
    stop: don't pick up the next batch, or a sibling part, in the same
