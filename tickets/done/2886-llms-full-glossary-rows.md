@@ -163,3 +163,4 @@ Guard: `the_full_file_leaves_out_the_rows_new_to_programming_games_or_rust` and 
 Book: none, the glossary page is unchanged; only what `llms-full.txt` copies of it changed, which `site/README.md` says.
 Skills: none, no schema, template, format or problem code changed.
 Follow-ups: 3989
+Coordinated: 3502 (both edit `site/README.md`: 3502 at about lines 148 and 360, this ticket the `llms-full.txt` bullet; no overlap, neither waits)
