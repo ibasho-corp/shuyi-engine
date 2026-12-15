@@ -95,7 +95,7 @@ bash "$site_dir/copy-shots.sh"
 out="$(mktemp -d)"
 eval_data="$site_dir/data/eval-summary.json"
 # Puts back a summary the agent eval's check below set aside (a local
-# copy-eval.sh's), or removes its made-up one, also when a build fails.
+# fetch-eval.sh's), or removes its made-up one, also when a build fails.
 restore_eval_data() {
   if [ -f "$out/eval-summary.kept" ]; then
     mv -f "$out/eval-summary.kept" "$eval_data"
@@ -347,7 +347,7 @@ fi
 # (tests/eval-summary.json), showing each week's runs, newest first: each
 # task's pass rate, minutes, cost and lines, the agent and its version, the
 # model and the engine's commit, a single graded run marked indicative. A
-# summary already in data/ (a local copy-eval.sh) is put back afterwards.
+# summary already in data/ (a local fetch-eval.sh) is put back afterwards.
 # The week 2026-W50 entry is one written before the summary named its
 # engines, agent versions and models, which the page shows as none.
 if [ -f "$eval_data" ]; then mv "$eval_data" "$out/eval-summary.kept"; else touch "$out/eval-summary.ours"; fi
@@ -355,7 +355,7 @@ if [ -f "$eval_data" ]; then mv "$eval_data" "$out/eval-summary.kept"; else touc
 grep -qF 'id="eval-none"' "$out/eval-none/agent-eval/index.html" 2>/dev/null ||
   fail "with no eval summary, agent-eval/ doesn't say there are no runs yet"
 grep -qF "${one}agent-eval/" "$out/one/examples/index.html" || fail "the Examples page doesn't link agent-eval/"
-bash "$site_dir/copy-eval.sh" "$site_dir/tests/eval-summary.json"
+bash "$site_dir/fetch-eval.sh" "$site_dir/tests/eval-summary.json"
 (cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/eval" --force) >/dev/null
 restore_eval_data
 eval_page="$(tr '\n' ' ' <"$out/eval/agent-eval/index.html" 2>/dev/null | sed -E 's/>[[:space:]]+</></g')"

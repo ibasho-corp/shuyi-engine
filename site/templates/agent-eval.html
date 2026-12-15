@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {#- The agent eval's numbers (ticket 2884): data/eval-summary.json, which
-    copy-eval.sh copies from the data branch eval-results' summary.json
+    fetch-eval.sh copies from the data branch eval-results' summary.json
     (crates/xtask/src/eval/record.rs writes it), one entry per task, agent
     and ISO week. Only its numbers and names are shown: the summary holds
     nothing of a transcript or a report. A summary written before ticket

@@ -96,7 +96,7 @@ jobs:
       # and the page says there are no runs yet. Never a transcript or a
       # report: the branch holds none, and only the summary is copied.
       - name: Copy the agent eval's summary
-        run: bash site/copy-eval.sh
+        run: bash site/fetch-eval.sh
       - name: Build the site
         working-directory: site
         env:

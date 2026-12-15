@@ -5,10 +5,13 @@
 # templates/agent-eval.html reads. Only the summary is copied: never
 # results.json, a transcript or a report.
 #
-#   site/copy-eval.sh         fetches the branch from `origin`; while it
+# It reads the network, as fetch-changes.sh does, so it is no copy-*.sh,
+# which the site gate runs before `zola check`: the page builds without it.
+#
+#   site/fetch-eval.sh        fetches the branch from `origin`; while it
 #                             doesn't exist, copies nothing, and the page
 #                             says there are no runs yet
-#   site/copy-eval.sh FILE    copies FILE instead (a made-up summary, as
+#   site/fetch-eval.sh FILE   copies FILE instead (a made-up summary, as
 #                             check-build.sh's)
 set -euo pipefail
 

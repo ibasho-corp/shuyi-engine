@@ -56,7 +56,7 @@ None.
 **In:**
 - `pages.yml` copies `summary.json` (never `results.json`) from
   `eval-results` into the site's data before `zola build`
-  (`site/copy-eval.sh`; nothing, and the page says "no runs yet", while
+  (`site/fetch-eval.sh`; nothing, and the page says "no runs yet", while
   the branch doesn't exist).
 - `eval-record`'s summary names, per entry, the engine commits, agent
   versions and models its runs name (`engines`, `agent_versions`,
@@ -101,10 +101,10 @@ None.
 
 ## Completion notes
 
-- `site/copy-eval.sh` copies `summary.json` from `eval-results` to
+- `site/fetch-eval.sh` copies `summary.json` from `eval-results` to
   `site/data/eval-summary.json` (git-ignored); `pages.yml` runs it before
   `zola build`. A missing branch (`git ls-remote --exit-code` answers 2)
-  copies nothing; any other failure fails the build. `copy-eval.sh FILE`
+  copies nothing; any other failure fails the build. `fetch-eval.sh FILE`
   copies a summary of one's own.
 - `site/content/agent-eval.md` and `templates/agent-eval.html`: what the
   numbers are, linking `evals/README.md`, then a table a week, newest
