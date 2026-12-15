@@ -388,6 +388,7 @@ about them is 4105's.
 
 - Steps 3–4: `Veil`, `TransitionNote`, the snapshot lines, `transition.rs` (Cut, Fade, progress, compose) and their tests done; 4105 written. Next: step 5, `Ctx` and `Game`.
 - Step 5: `Ctx::transition_look`, `Game` playing a look (`redraw`, `step`, `act`, `transition`) and `game/transition_tests.rs` done. Next: step 6, the painters.
+- Step 6: the veil in `raster.rs`, `shuyi-app`'s `render.rs` and both one-bit renderers (with `render_changed`), and the one-bit veil tests and text snapshot done. Next: step 7, the lobby and the frame tools.
 
 ## Completion notes
 
