@@ -328,11 +328,11 @@ order* clause with 3376 for its Windows `own` `cpu_ms`. 3079 (parked) now
 says its removal commit writes a `to: None` entry for each number it
 removes.
 
-Coordinated: local_4baad52e-b1e2-44e7-863f-d83421da9df1 (3942: told of the
-`flatten` directions its `own` section needs; no answer yet), and
-[shuyi-intent] sent to the sessions of 4007, 3502, 3799, 3974, 3975, 3949,
-2184, 4006, 2525, 4002, 3980 and 3991, none of which answered with an
-overlap.
+Coordinated: 3942 (#985 lands first; 3942 gives its `own` section directions in `flatten`, raises `version` past 12, and writes a `raises` entry for any browser `peak_kib` limit it raises)
+Coordinated: 4007 (#985 lands first; 4007's "no bpy" gate updates footprint.ron's quoted fast-set test lists at its merge of main)
+Coordinated: 3980, 3502 (gates.rs, ci.yml and the run-gates table in separate hunks; the second to land keeps both, and whoever passes SKILL.md's 8,000-byte cap moves prose to a reference file, no cap raise)
+Coordinated: 3799, 3991 (ci.yml, gates.rs and footprint.ron in separate hunks; the second to land keeps both)
+Coordinated: 3974, 3975, 3949, 2184, 4006, 2525, 4002 (told; no overlap answered)
 
 Game: nothing to adopt, the check is the engine's own gate over its sound
 budget; game#1241's concern, the Windows CPU, is 3376's.
