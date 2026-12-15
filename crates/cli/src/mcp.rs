@@ -1522,8 +1522,7 @@ fn headless(schema: &mut Value) {
 /// named `description`, `title` or `default` is kept: only a schema's own
 /// go. The top's `description` goes too: every answer's is "What an
 /// operation answers.", and the tool's own description says what it
-/// answers (ticket 4007 made room for its tool here, under
-/// [`TOOLS_LIST_BUDGET`]).
+/// answers, while [`TOOLS_LIST_BUDGET`] counts every byte.
 pub(crate) fn compact(schema: &mut Value) {
     headless(schema);
     if let Some(object) = schema.as_object_mut() {
