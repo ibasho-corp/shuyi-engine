@@ -38,8 +38,11 @@ pub type Git<'a> = &'a dyn Fn(&[&str]) -> Result<String, String>;
 /// octopus merge has several); none when no merge is pending.
 fn merge_heads(repo_root: &Path, git: Git) -> Result<Vec<String>, String> {
     let path = git(&["rev-parse", "--git-path", "MERGE_HEAD"])?;
-    let path = repo_root.join(path.trim());
-    match std::fs::read_to_string(&path) {
+    read_merge_head(&repo_root.join(path.trim()))
+}
+
+fn read_merge_head(path: &Path) -> Result<Vec<String>, String> {
+    match std::fs::read_to_string(path) {
         Ok(text) => Ok(text
             .lines()
             .map(str::trim)
@@ -49,6 +52,14 @@ fn merge_heads(repo_root: &Path, git: Git) -> Result<Vec<String>, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
         Err(e) => Err(format!("{} can't be read: {e}", path.display())),
     }
+}
+
+/// The error of a `MERGE_HEAD` that exists and can't be read: a caller
+/// that takes a failed [`pr_base`] for "no base to compare with" checks
+/// this first, so a pending merge it can't read is not taken for none.
+pub fn unreadable_merge_head(repo_root: &Path, git: Git) -> Option<String> {
+    let path = git(&["rev-parse", "--git-path", "MERGE_HEAD"]).ok()?;
+    read_merge_head(&repo_root.join(path.trim())).err()
 }
 
 /// Where the working tree (and the index) of `repo_root` left `base`: the

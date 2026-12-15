@@ -281,3 +281,17 @@ fn the_scan_catches_a_planted_call_in_any_file() {
         Vec::<String>::new()
     );
 }
+
+#[test]
+fn a_merge_head_that_cant_be_read_is_an_error_not_no_merge() {
+    let dir = scratch("unreadable", false);
+    // A directory where the file goes: it exists, and can't be read.
+    fs::create_dir_all(dir.join(".git").join("MERGE_HEAD")).unwrap();
+    let git = |args: &[&str]| Ok(run(&dir, args) + "\n");
+    let error = pr_base(&dir, "main").unwrap_err();
+    assert!(error.contains("can't be read"), "{error}");
+    assert!(unreadable_merge_head(&dir, &git).is_some());
+    fs::remove_dir_all(dir.join(".git").join("MERGE_HEAD")).unwrap();
+    assert_eq!(unreadable_merge_head(&dir, &git), None);
+    let _ = fs::remove_dir_all(&dir);
+}

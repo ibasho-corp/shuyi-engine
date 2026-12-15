@@ -869,7 +869,8 @@ pub(crate) fn system_git(root: &Path) -> impl Fn(&[&str]) -> Result<String, Stri
 /// The files the PR adds to `tickets/done/` (a ticket moved there is one),
 /// read against `base`, else where the working tree left `origin/main`,
 /// else `main`, past a pending merge (ticket 3940). With none of them (a
-/// shallow clone), no ticket is new.
+/// shallow clone), no ticket is new. A `MERGE_HEAD` that can't be read is
+/// an error, not a clone with no base.
 fn added_tickets(
     root: &Path,
     base: Option<&str>,
@@ -877,6 +878,7 @@ fn added_tickets(
 ) -> Result<Vec<String>, String> {
     let base = match base {
         Some(base) => base.to_string(),
+        None if let Some(e) = crate::pr_base::unreadable_merge_head(root, git) => return Err(e),
         None => match crate::pr_base::pr_base_via(root, "origin/main", git)
             .or_else(|_| crate::pr_base::pr_base_via(root, "main", git))
         {
