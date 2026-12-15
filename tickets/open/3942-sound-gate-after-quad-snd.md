@@ -323,53 +323,54 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 
 ## Acceptance criteria
 
-- [ ] `budget.ron` has an `own` row for each in-house platform, each limit
+- [x] `budget.ron` has an `own` row for each in-house platform, each limit
       set from a named 20-run calibration by `old_new`'s rule, and `version`
       raised.
 - [ ] A matrix from CI on this branch shows `own:cpu_ms`, `own:peak_kib` and
       `own:latency_ms` passed on every in-house row, and `decoder-share`,
       `mixer-share` and `mixer-slowdown` on every in-house row that recorded
-      them.
-- [ ] A test: a matrix folder holding only the in-house rows' recordings
+      them. (not done: waits for this PR's CI)
+- [x] A test: a matrix folder holding only the in-house rows' recordings
       (no old row, no `old-new.jsonl`), with a budget holding no old rows and
       no `old_new`, passes the gate; the same with `own` missing for one row
       fails it; the same with a doubled `cpu_ms` fails `own:cpu_ms`.
-- [ ] `own:cpu_ms` is a ratio to the same job's `reference` runs, and each
+- [x] `own:cpu_ms` is a ratio to the same job's `reference` runs, and each
       `cpu_ms` row's comment compares the spread across jobs of the ratio
       and of the absolute median.
-- [ ] The probe's `reference` mode says a `cpu_ms` metric of its own
+- [x] The probe's `reference` mode says a `cpu_ms` metric of its own
       where `cpu_ns()` reads one (Linux), and `capture_test.py` shows a
       native `reference` row of `perf.jsonl` holding it.
-- [ ] A test pins the reference workload's result; a test: `own:cpu_ms`
+- [x] A test pins the reference workload's result; a test: `own:cpu_ms`
       fails on a `perf.jsonl` with no `reference` side, and on one whose
       in-house runs doubled against an unchanged reference, and passes when
       both doubled (a slower runner).
-- [ ] A test: `perf:underruns` of an in-house row with no `old_new` row
+- [x] A test: `perf:underruns` of an in-house row with no `old_new` row
       fails on a `perf.jsonl` with one gap or one stalled frame on side `a`
       or `b`, and passes on none (Q1).
-- [ ] A test: an in-house row whose platform has an `old_new` row gets no
+- [x] A test: an in-house row whose platform has an `old_new` row gets no
       decoder or mixer cell, and its old row's `decoder-speed` ratio fails
       on a `decoders.jsonl` with no old samples; an in-house row with no
       `old_new` row judges `decoder-share`, `mixer-share` and
       `mixer-slowdown` from its own folder, fails them when a file is
       missing, and gets no ratio.
-- [ ] The browser `peak_kib` limits of `performance` and `old_new` are set
+- [x] The browser `peak_kib` limits of `performance` and `old_new` are set
       again from step 2's runs, each with its comment.
-- [ ] The browser's `peak_kib` is the largest of its samples during
+- [x] The browser's `peak_kib` is the largest of its samples during
       playback, and `capture_test.py` shows it.
-- [ ] A test: an `own` metric whose spread is over `max_spread` is
+- [x] A test: an `own` metric whose spread is over `max_spread` is
       `inconclusive` and listed by `perf_failures`.
-- [ ] `capture_test.py` covers a native run with `--new-probe` alone and a
+- [ ] ~~`capture_test.py` covers a native run with `--new-probe` alone and a
       browser run with the in-house page alone: each writes `perf.jsonl`,
-      `decoders.jsonl` and `mixer.jsonl`, and no `old-new.jsonl`.
+      `decoders.jsonl` and `mixer.jsonl`, and no `old-new.jsonl`.~~
+      (not done: moved to 3994)
 - [ ] CI's sound jobs record what they recorded before (both probes), and
-      every cell passed before still passes.
+      every cell passed before still passes. (not done: waits for this PR's CI)
 - [ ] `cargo xtask sound-parity give-up --apply` in CI's `sound-give-up`
-      job still passes, and `cargo test -p xtask` passes.
-- [ ] The ADR extending ADR-0067 and the README's sections are written.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+      job still passes, and `cargo test -p xtask` passes. (not done: waits for this PR's CI)
+- [x] The ADR extending ADR-0067 and the README's sections are written.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [ ] All gates in the `run-gates` skill pass. (not done: waits for this PR's CI)
 
 ## Tests required
 
@@ -385,31 +386,106 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
 - Integration: one CI run of the sound jobs on this branch, and the 20-run
   calibration, both named in the completion notes.
 
-## Progress
-
-- Step 1: the reference workload (`sound_probe/reference.rs`, the probe's
-  `reference` mode, its pin in `xtask`'s tests) and `write_perf`'s
-  `reference` side, and the browser's sampled peak, with `capture_test.py`'s
-  tests: done, pushed at `2c119742`. Calibration run 49484649929 (20 runs)
-  dispatched on it. Next: steps 3, 4 and 6 while it runs.
-- Steps 3, 4 and 6: `own_cells`, `speed_cells` (old-new, own, and the
-  decoders and mixer on the in-house row once it has no `old_new` row),
-  `old_new_cells` empty without a row, the decoders' share alone on an
-  in-house row; tests; `budget.ron`'s `own` provisional, its in-house
-  `decoders` and `mixer` rows: done. Next: step 5 (or its split), then
-  the calibration's numbers.
-- Step 5 split into 3994 (3079 waits for it) at 1,046 lines; steps 7, 8
-  and 9 (3079's list, footprint, README, ADR-0229) and the calibration
-  helper `calibrate_own` (an ignored test): done; every `xtask` test
-  passes. Next: when run 49484649929 ends, fetch each job's artifacts by
-  id, run `calibrate_own`, write `own` and the browser `peak_kib` limits.
-- Coordinated with 3364 (#985): it lands first. At the merge of main:
-  `version` 13, `own` in its `budget.rs` flatten (every `Own` number a
-  Ceiling) with `loosenings()` cases, a `raises` entry for each browser
-  `peak_kib` limit that rises, and keep its From-3364 note and 3376
-  clause here. 3502 (#978, #979), 3975 (#974) and 3991 (#980) edit other
-  entries of `footprint.ron`: keep both, rerun `cargo test -p xtask`.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+**Done.** The in-house sound rows have limits of their own, `own` in
+`budget.ron`, judged by `own_cells` from their own `perf.jsonl`. Memory and
+latency are held in their own units. CPU is held as a ratio to a reference
+workload run in each pair of the same job. That workload is a fixed integer
+mix (`crates/app/examples/sound_probe/reference.rs`, the probe's `reference`
+mode). `xtask`'s tests pin its result, and the probe fails a run that
+doesn't make it.
+
+A platform with no `old_new` row gets no `old-new` cells. Its in-house row
+then judges `decoder-share`, `mixer-share` and `mixer-slowdown` from its own
+folder, with no ratio. While the old backend is recorded, the decoders and
+mixer stay on the old row.
+
+The browser's memory is now the largest of readings every 20 ms while it
+plays (`PeakSampler`). The README's *Performance*, *A new backend*, matrix
+and stages are updated, and ADR-0229 extends ADR-0067.
+
+**Calibration:** run 49484649929, 20 runs of commit `2c119742`, worked out by
+`calibrate_own` (an ignored test in `crates/xtask/src/sound_parity/tests.rs`,
+`SHUYI_OWN_CALIBRATION=<dir>`), from artifacts fetched by id. In its first
+attempt four recording jobs lost their runners: Windows 7 and 8 both lost
+communication at about 72 minutes, where the others took 21–32, and macOS 4
+and 11 had the VM's lost frames in every retry. Attempt 3 ran them again, so
+every in-house row has 20 jobs.
+
+Each `cpu_ms` row compares how far the ratio and the absolute median moved
+across the jobs. Worst to best over the median, which a limit set from the
+worst median rests on, the ratio moved less on every row:
+
+| Row | Ratio | Absolute |
+|---|---|---|
+| Linux | 0.256 | 0.645 |
+| Browser | 0.034 | 0.273 |
+| Windows | 0.758 | 1.402 |
+| macOS | 0.282 | 0.320 |
+
+By interquartile range, Linux's absolute median moved less (0.040 against
+0.187): most of its jobs ran on one kind of runner. Its reference took 77 to
+173 ms as the runner changed, and the backend 35 to 67 ms. No other shape of
+reference was tried, as the ratio is the tighter on the measure the limit
+uses.
+
+Every `own` and `peak_kib` cell of the 20 jobs passes the new limits
+(`cargo xtask sound-parity perf <row> --dir <job>`), and a doubled CPU fails
+`own:cpu_ms`.
+
+**Deviations:**
+
+- No `own:underruns` (Q1): `perf:underruns` already judges sides `a` and `b`
+  of every row, the in-house ones included. A test holds it with no old
+  backend.
+- `Own` is an untagged enum (Q4), not a struct of two `Option`s.
+- The gate test with no old row judges the speed cells (`performance`,
+  `speed_cells`, device loss) of a folder of timings. It doesn't judge the
+  scenario cells, which need real recordings and don't depend on the old
+  backend.
+- The browser `peak_kib` limits set again by their rules:
+  - `performance` (both pages) stay at the rule's floors, 1.05 and 0.05.
+  - `old_new` `browser-in-house`'s spread becomes 0.02, twice the worst
+    0.007.
+  - Its `max_ratio` stays 1.05, where a quarter past the worst would be
+    1.27. Every job's median kept under 1.010, so nothing measured asks for
+    a looser limit, and raising it would loosen the gate with no cause.
+- Step 5 (`capture.py` without the old probe) was split into 3994 at the
+  ticket's **Split:** point (900 lines; 1,046 at the time). 3079 waits for
+  it too, and its list says so.
+
+**Either order with 3364:** 3364 (#985) is still open; it lands first by
+agreement with its session. At the merge of `main`: `version` 13, `own` in
+its `budget.rs` flatten with every `Own` number a Ceiling, and its
+`loosenings()` cases. No `raises` entry is needed, as no browser `peak_kib`
+limit rose. The windows-in-house `own` `cpu_ms` recalibration after the CPU
+fix is 3376's, from #985.
+
+**Either order with 3908:** 3908 is open. Its clause became "From 3942
+(done)": `own` cells go through `perf_failures`, which the Linux leg's
+re-measure reads.
+
+Follow-ups: 3994, 3996
+
+3996 is three Windows scenario failures in the calibration, recorded before
+any of this ticket's runs (`windows-in-house ogg_44k`'s marker at 0.948
+twice, `stream_gapless`, and quad-snd's `wav_48k`). Two slowdown cells failed
+once each (`browser-chromium` and `macos` `slowdown:decode_ogg_ms`), as they
+do on `main`.
+
+Coordinated: 3364 (3364's #985 lands first and adds `Budget.raises` and
+`budget.rs`; this ticket merges `main` after it, takes `version` 13 and adds
+`own` to its flatten)
+
+Coordinated: 3502 (#978, #979), 3975 (#974), 3991 (#980), 4007 (#988)
+(each edits other entries of `footprint.ron`; the second to land keeps both
+and runs `cargo xtask sound-parity give-up`)
+
+Book: none, nothing public changed: `xtask`, the probe and `capture.py` are
+the gates' own.
+
+Skills: none, `budget.ron` is the gates' own file, not a schema, template,
+format or problem code a game reads.
+
+Size: 1,389 counted lines, under 1,500 after the split.
