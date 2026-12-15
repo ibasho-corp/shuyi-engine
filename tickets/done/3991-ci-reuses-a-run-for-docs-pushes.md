@@ -227,10 +227,17 @@ Deviations:
 - No `DRY_RUN`: `decide` cancels nothing itself (the `supersede` job
   does), so it is a dry run already.
 - Rule 5 lives in a module of its own, `workflows/reuse.rs`.
+- Not in the steps: `cargo xtask gates` read the path rules from
+  `changes.yml`'s `classify` step, so it reads `scripts/ci-changes.sh`
+  now (`gates::CLASSIFIER`), and passes over `reuse`, which is no path
+  filter, when it matches a job's `if:` to its gate. The sound give-up's
+  footprint (`tools/sound-parity/footprint.ron`) follows the lines it
+  quotes into their new places, and takes `sound-parity` and
+  `sound-give-up` off the `reuse` job's list.
 - The first criterion is checked on this PR's own CI by a docs-only push
   while the first run went; the PR's body links both runs.
 
-Size: 1,325 counted lines, past the estimate of 900. It would split
+Size: 1,446 counted lines, past the estimate of 900. It would split
 cleanly at rule 5 (`workflows/reuse.rs`, about 235 lines) as a guard
 ticket of its own, but the reuse without its guard would let a new job
 skip on a reuse with its result never read, so they land together.
