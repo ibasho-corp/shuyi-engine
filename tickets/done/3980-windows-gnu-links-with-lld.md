@@ -167,9 +167,10 @@ What was done:
   `rustflags` of every `.cargo/config.toml` in the project's folder and
   above, as Cargo does (the farthest first, arrays joined and a string
   replacing, so a project's own `-fuse-ld=` wins), for
-  `x86_64-pc-windows-gnu` only, and keeps their link-args (`-C
-  link-arg=…`) and nothing else, so no `--cfg` of a configuration can turn
-  a feature's code on behind the export's feature check, when the last
+  `x86_64-pc-windows-gnu` only, and keeps only gcc's linker settings
+  (`-C link-arg=-fuse-ld=…` and `-C link-arg=-B…`) and nothing else, so no
+  `--cfg` can turn a feature's code on behind the export's feature check
+  and no other link-arg can add an input its notices don't name, when the last
   `-fuse-ld=` is lld and the nearest `linker` isn't a linker itself
   (`ld.lld`, `lld-link`), and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
@@ -187,13 +188,13 @@ What was done:
   `the_flags_go_after_the_ones_already_set_and_never_replace_them`: one
   that selects lld, one without it (the template's config among them).
 - `shuyi doctor`: a check `lld`, after `msys2-gcc`, on a windows-gnu host
-  when the working folder's or its git root's `.cargo/config.toml` selects
-  lld (the `.cargo/config.toml`s of the working folder, the folders above
-  it and the git root, merged as the export merges them); it
-  fails, with `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm
-  --needed mingw-w64-x86_64-lld` as its install, when
-  `C:/msys64/mingw64/bin/ld.lld.exe` is missing. A game from the template
-  is told nothing new. The `msys2-gcc` install line installs
+  when the project's Cargo configuration selects lld (each folder's, from
+  the working folder up and the git root's, merged as the export merges
+  them). It fails when `C:/msys64/mingw64/bin/ld.lld.exe --version`
+  doesn't run (missing, or left broken by an install cut short), with
+  `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed
+  mingw-w64-x86_64-lld` as its install. A game from the template is told
+  nothing new. The `msys2-gcc` install line installs
   `mingw-w64-x86_64-lld` with gcc.
 - CI: `export.yml` (and the template's byte-equal copy) installs
   `mingw-w64-x86_64-lld` beside gcc.

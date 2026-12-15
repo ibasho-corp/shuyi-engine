@@ -154,14 +154,24 @@ fn target_of(text: &str, triple: &str) -> (Option<Flags>, Option<String>) {
     (flags, linker)
 }
 
+/// Whether the codegen option `option` (after `-C`) is one of the linker
+/// settings an export keeps: gcc's choice of linker (`link-arg=-fuse-ld=`)
+/// or the folder it finds it in (`link-arg=-B`). Any other link-arg could
+/// add an input to the program that the export's notices don't name.
+fn linker_setting(option: &str) -> bool {
+    option
+        .strip_prefix("link-arg=")
+        .is_some_and(|arg| arg.starts_with("-fuse-ld=") || arg.starts_with("-B"))
+}
+
 /// The link-args of `flags` if they select lld for gcc: their last
 /// `-fuse-ld=` is [`LLD`], and `linker` (the one Cargo runs) isn't a linker
 /// itself (`ld`, `ld.lld`, `lld-link`, `rust-lld`), which refuses gcc's
-/// flags. Empty otherwise. Only the link-args (`-C link-arg=…`, or
-/// `-Clink-arg=…`): they choose how the program links, never what compiles,
-/// so a `--cfg` or any other flag of the configuration (one that could turn
-/// a feature's code on without its Cargo feature, which the export's check
-/// reads) never reaches a release build.
+/// flags. Empty otherwise. Only the linker settings ([`linker_setting`]):
+/// they choose how the program links, never what compiles or what goes in
+/// it, so a `--cfg` (which could turn a feature's code on without its Cargo
+/// feature, which the export's check reads) or another link-arg (a library
+/// the notices don't name) never reaches a release build.
 fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
     let last = flags.iter().rev().find(|flag| flag.contains("-fuse-ld="));
     let direct = linker.is_some_and(|linker| {
@@ -176,14 +186,10 @@ fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
     let mut kept = Vec::new();
     let mut flags = flags.into_iter().peekable();
     while let Some(flag) = flags.next() {
-        if flag == "-C"
-            && flags
-                .peek()
-                .is_some_and(|next| next.starts_with("link-arg="))
-        {
+        if flag == "-C" && flags.peek().is_some_and(|next| linker_setting(next)) {
             kept.push(flag);
             kept.extend(flags.next());
-        } else if flag.starts_with("-Clink-arg=") {
+        } else if flag.strip_prefix("-C").is_some_and(linker_setting) {
             kept.push(flag);
         }
     }
@@ -553,8 +559,7 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
                 "-C",
                 "link-arg=-fuse-ld=lld",
                 "-C",
-                "link-arg=-BC:/msys64/mingw64/bin/",
-                "-Clink-arg=-s"
+                "link-arg=-BC:/msys64/mingw64/bin/"
             ]
         );
         // Beside a legacy `.cargo/config`, `config.toml` is not read, as in

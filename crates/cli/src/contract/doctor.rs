@@ -478,8 +478,9 @@ fn selects_lld(probe: &dyn Probe) -> bool {
 /// that selects it ([`selects_lld`]): gcc finds it there by the `-B` of
 /// the engine's configuration, not on PATH.
 fn lld_check(probe: &dyn Probe) -> Check {
-    if probe.exists(Path::new(MSYS2_LLD)) {
-        pass("lld", MSYS2_LLD)
+    // It runs, not only is there: an install cut short can leave a file.
+    if let Some(text) = probe.output(MSYS2_LLD, &["--version"]) {
+        pass("lld", format!("{MSYS2_LLD}: {}", first_line(&text)))
     } else {
         fail(
             "lld",
@@ -1029,9 +1030,22 @@ wasm32-unknown-unknown
         let mut installed = rust("x86_64-pc-windows-gnu")
             .with("git rev-parse --show-toplevel", "D:/engine\n")
             .reading("D:/engine/.cargo/config.toml", selects);
-        installed.files.push(PathBuf::from(MSYS2_LLD));
+        installed = installed.with(
+            &format!("{MSYS2_LLD} --version"),
+            "LLD 22.1.8 (compatible with GNU linkers)\n",
+        );
         let check = lld(&checks(&installed)).unwrap();
-        assert_eq!((check.ok, check.found.as_deref()), (true, Some(MSYS2_LLD)));
+        assert_eq!(
+            (check.ok, check.found.as_deref()),
+            (
+                true,
+                Some("C:/msys64/mingw64/bin/ld.lld.exe: LLD 22.1.8 (compatible with GNU linkers)")
+            )
+        );
+        // A file left by an install cut short, which doesn't run, fails.
+        let mut broken = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        broken.files.push(PathBuf::from(MSYS2_LLD));
+        assert!(!lld(&checks(&broken)).unwrap().ok);
         // From a folder below the project's root, outside git: the root's
         // configuration counts, as Cargo reads it there.
         let mut nested = rust("x86_64-pc-windows-gnu").reading("/game/.cargo/config.toml", selects);
