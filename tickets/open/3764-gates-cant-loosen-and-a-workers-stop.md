@@ -4,7 +4,7 @@ title: "A PR can't loosen the engine's own gates without its ticket saying so, a
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

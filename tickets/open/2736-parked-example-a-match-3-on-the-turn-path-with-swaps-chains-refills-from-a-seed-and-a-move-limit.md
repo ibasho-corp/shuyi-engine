@@ -4,7 +4,7 @@ title: "Example: a match-3 on the turn path, with swaps, chains, refills from a 
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2114"]

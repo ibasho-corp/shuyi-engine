@@ -4,7 +4,7 @@ title: "The bake shrinks a game's pictures with the same pixels: each PNG it kee
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

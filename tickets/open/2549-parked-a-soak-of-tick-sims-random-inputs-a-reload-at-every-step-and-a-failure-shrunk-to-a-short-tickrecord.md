@@ -4,7 +4,7 @@ title: "A soak of tick sims: random inputs into a TickSim, a reload at every ste
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2137", "2527"]

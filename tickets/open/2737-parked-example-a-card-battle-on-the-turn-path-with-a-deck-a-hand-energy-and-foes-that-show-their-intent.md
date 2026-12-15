@@ -4,7 +4,7 @@ title: "Example: a card battle on the turn path, with a deck, a hand, energy and
 type: feature
 milestone: "Engine: examples"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2511", "2114"]

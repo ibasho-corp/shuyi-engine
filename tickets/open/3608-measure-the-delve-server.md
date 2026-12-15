@@ -3,7 +3,7 @@ id: "3608"
 title: "Measure the delve server at sixty players: CPU, memory, disk writes and bytes a player, and whether it fits beside trails on trails' free VM"
 type: research
 milestone: "Engine: examples"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3606", "2791"]

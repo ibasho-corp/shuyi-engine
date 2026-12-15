@@ -4,7 +4,7 @@ title: "Example and template: a small dungeon crawler with an opening scene, a t
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["2743", "2744", "2747", "2749", "2750", "2751", "2752", "2501", "2511", "2004"]

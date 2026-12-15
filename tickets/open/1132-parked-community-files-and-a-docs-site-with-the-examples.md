@@ -3,7 +3,7 @@ id: "1132"
 title: "Parked: The engine's community files and contribution policy"
 type: infra
 milestone: "Parked: community"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: blocked
 blocked_by: ["game#1131"]

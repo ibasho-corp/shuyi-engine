@@ -3,7 +3,7 @@ id: "2861"
 title: "One honest page: what Shuyi does today, what it doesn't yet, how it is built, where it came from, and how to contribute"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2859"]

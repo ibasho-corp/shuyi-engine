@@ -3,7 +3,7 @@ id: "3511"
 title: "The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it"
 type: infra
 milestone: MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "2636"
 title: "shuyi-server hosts a shared world: signed-in players over WebSocket, the world's clock, chat beside it, and an operator's command to ban, delete and save"
 type: feature
 milestone: "Engine: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2632", "2634", "2635"]

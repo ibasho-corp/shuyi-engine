@@ -3,7 +3,7 @@ id: "3605"
 title: "delve's screens, offline: the title, the hall, the town, the corridor in pictures with the automap and the party, battles, and a world of bots in the same process, on desktop and the web"
 type: feature
 milestone: "Engine: examples"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3604", "3602", "2743", "2744", "2749", "3272"]
