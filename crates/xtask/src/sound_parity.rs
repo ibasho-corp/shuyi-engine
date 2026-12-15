@@ -1299,12 +1299,7 @@ fn own_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
 
 /// One metric's verdict of [`own_cells`], and what it says.
 fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String) {
-    let runs = |side: &str| -> Vec<(u64, f64)> {
-        rows.iter()
-            .filter(|row| row["side"] == side)
-            .filter_map(|row| Some((row["pair"].as_u64()?, row["metrics"][metric].as_f64()?)))
-            .collect()
-    };
+    let runs = |side: &str| own_runs(rows, side, metric);
     let timed: Vec<(u64, f64)> = runs("a").into_iter().chain(runs("b")).collect();
     if timed.is_empty() {
         return ("failed", format!("no samples of {metric}"));
@@ -1321,14 +1316,7 @@ fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String)
             if reference.is_empty() {
                 return ("failed", "no reference runs to divide by".to_owned());
             }
-            // Each run over the reference run of its own pair.
-            let ratios: Vec<f64> = timed
-                .iter()
-                .filter_map(|(pair, value)| {
-                    let (_, against) = reference.iter().find(|(p, _)| p == pair)?;
-                    (*against > 0.0).then(|| value / against)
-                })
-                .collect();
+            let ratios = over_reference(&timed, &reference);
             let values: Vec<f64> = timed.iter().map(|(_, value)| *value).collect();
             let against: Vec<f64> = reference.iter().map(|(_, value)| *value).collect();
             let (middle, spread) = (median(&ratios), relative_spread(&ratios));
@@ -1366,6 +1354,26 @@ fn own_verdict(rows: &[Value], metric: &str, own: Own) -> (&'static str, String)
             ),
         ),
     }
+}
+
+/// The runs of `side` in `perf.jsonl`'s `rows` that hold `metric`: each its pair and
+/// its value.
+fn own_runs(rows: &[Value], side: &str, metric: &str) -> Vec<(u64, f64)> {
+    rows.iter()
+        .filter(|row| row["side"] == side)
+        .filter_map(|row| Some((row["pair"].as_u64()?, row["metrics"][metric].as_f64()?)))
+        .collect()
+}
+
+/// Each of the `timed` runs over the `reference` run of its own pair.
+fn over_reference(timed: &[(u64, f64)], reference: &[(u64, f64)]) -> Vec<f64> {
+    timed
+        .iter()
+        .filter_map(|(pair, value)| {
+            let (_, against) = reference.iter().find(|(p, _)| p == pair)?;
+            (*against > 0.0).then(|| value / against)
+        })
+        .collect()
 }
 
 /// `passed`, `failed` or `inconclusive`, as an `own` median and spread are to their

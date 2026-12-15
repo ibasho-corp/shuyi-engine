@@ -11,6 +11,169 @@ use super::*;
 #[path = "../../../app/examples/sound_probe/reference.rs"]
 mod reference;
 
+/// `perf.jsonl`'s rows of `platform` in one calibration job's folder.
+fn job_rows(job: &Path, platform: &str, file: &str) -> Vec<Value> {
+    fs::read_to_string(job.join(platform).join(file))
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect()
+}
+
+/// The least and the most of `values`.
+fn extremes(values: &[f64]) -> (f64, f64) {
+    values.iter().fold(
+        (f64::INFINITY, f64::NEG_INFINITY),
+        |(least, most), value| (least.min(*value), most.max(*value)),
+    )
+}
+
+/// Works `budget.ron`'s `own` limits out of a calibration (ticket 3942), with the
+/// gate's own median and spread, never by hand: `SHUYI_OWN_CALIBRATION` names a folder
+/// with a folder per job, each holding the job's artifacts as CI uploads them
+/// (`<job>/<platform>/perf.jsonl`). It prints each in-house row's medians and spreads
+/// across the jobs, the limits `old_new`'s rule gives (a quarter past the worst
+/// median, twice the worst spread), how far the CPU's absolute median and its ratio
+/// to the reference moved across the jobs, and the browser's `peak_kib` limits of
+/// `performance` and `old_new` by their own rules.
+#[test]
+#[ignore = "run by hand over a calibration's artifacts"]
+fn calibrate_own() {
+    let Ok(dir) = std::env::var("SHUYI_OWN_CALIBRATION") else {
+        return;
+    };
+    let mut jobs: Vec<PathBuf> = fs::read_dir(&dir)
+        .unwrap_or_else(|e| panic!("{dir}: {e}"))
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| path.is_dir())
+        .collect();
+    jobs.sort();
+    for platform in [
+        "linux-in-house",
+        "browser-in-house",
+        "windows-in-house",
+        "macos-in-house",
+    ] {
+        own_calibration(&jobs, platform);
+    }
+    browser_memory_calibration(&jobs);
+}
+
+/// [`calibrate_own`]'s report of one in-house row.
+fn own_calibration(jobs: &[PathBuf], platform: &str) {
+    {
+        let mut cpu_ratio = (Vec::new(), Vec::new());
+        let mut cpu_absolute = Vec::new();
+        let mut absolute: BTreeMap<&str, (Vec<f64>, Vec<f64>)> = BTreeMap::new();
+        let mut named = Vec::new();
+        for job in jobs {
+            let rows = job_rows(job, platform, "perf.jsonl");
+            let timed = |metric: &str| -> Vec<(u64, f64)> {
+                ["a", "b"]
+                    .iter()
+                    .flat_map(|side| own_runs(&rows, side, metric))
+                    .collect()
+            };
+            let reference = own_runs(&rows, "reference", "cpu_ms");
+            if reference.is_empty() {
+                continue;
+            }
+            named.push(
+                job.file_name()
+                    .map_or_else(String::new, |n| n.to_string_lossy().into_owned()),
+            );
+            let over = over_reference(&timed("cpu_ms"), &reference);
+            cpu_ratio.0.push(median(&over));
+            cpu_ratio.1.push(relative_spread(&over));
+            let values: Vec<f64> = timed("cpu_ms").iter().map(|(_, v)| *v).collect();
+            cpu_absolute.push(median(&values));
+            for metric in ["peak_kib", "latency_ms"] {
+                let values: Vec<f64> = timed(metric).iter().map(|(_, v)| *v).collect();
+                let entry = absolute.entry(metric).or_default();
+                entry.0.push(median(&values));
+                entry.1.push(relative_spread(&values));
+            }
+        }
+        eprintln!("{platform}: {} jobs ({})", named.len(), named.join(", "));
+        let (least, most) = extremes(&cpu_ratio.0);
+        let (_, widest) = extremes(&cpu_ratio.1);
+        let (low, high) = extremes(&cpu_absolute);
+        eprintln!(
+            "  cpu_ms: ratio medians {least:.3} to {most:.3}, spreads at most {widest:.3} \
+             -> (max_ratio: {:.2}, max_spread: {:.2}); across the jobs the ratio's spread is \
+             {:.3} and its range {:.3}, the absolute median's {:.3} and {:.3} ({low:.2} to {high:.2})",
+            most * 1.25,
+            widest * 2.0,
+            relative_spread(&cpu_ratio.0),
+            (most - least) / median(&cpu_ratio.0),
+            relative_spread(&cpu_absolute),
+            (high - low) / median(&cpu_absolute),
+        );
+        for (metric, (medians, spreads)) in &absolute {
+            let (least, most) = extremes(medians);
+            let (_, widest) = extremes(spreads);
+            eprintln!(
+                "  {metric}: medians {least:.2} to {most:.2}, spreads at most {widest:.3} \
+                 -> (max: {:.0}, max_spread: {:.2})",
+                most * 1.25,
+                widest * 2.0,
+            );
+        }
+    }
+}
+
+/// [`calibrate_own`]'s report of the browser's memory, now a sampled peak:
+/// `performance`'s rule for each side against the other, and `old_new`'s for the
+/// in-house page against quad-snd's.
+fn browser_memory_calibration(jobs: &[PathBuf]) {
+    for platform in ["browser-chromium", "browser-in-house"] {
+        let (mut distance, mut widest) = (0.0f64, 0.0f64);
+        for job in jobs {
+            let rows = job_rows(job, platform, "perf.jsonl");
+            let side = |name: &str| -> Vec<f64> {
+                own_runs(&rows, name, "peak_kib")
+                    .iter()
+                    .map(|(_, v)| *v)
+                    .collect()
+            };
+            let same = ratios(&side("a"), &side("b"));
+            if same.pairs > 0 {
+                distance = distance.max((same.median - 1.0).abs());
+                widest = widest.max(same.spread);
+            }
+        }
+        eprintln!(
+            "{platform} performance peak_kib: medians at most {distance:.3} from 1, spreads at \
+             most {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
+            (1.0 + 2.0 * distance).max(1.05),
+            (2.0 * widest).max(0.05),
+        );
+    }
+    let (mut medians, mut widest) = (Vec::new(), 0.0f64);
+    for job in jobs {
+        let rows = job_rows(job, "browser-in-house", "old-new.jsonl");
+        let side = |name: &str| -> Vec<f64> {
+            own_runs(&rows, name, "peak_kib")
+                .iter()
+                .map(|(_, v)| *v)
+                .collect()
+        };
+        let against = ratios(&side("old"), &side("new"));
+        if against.pairs > 0 {
+            medians.push(against.median);
+            widest = widest.max(against.spread);
+        }
+    }
+    let (least, most) = extremes(&medians);
+    eprintln!(
+        "browser-in-house old_new peak_kib: medians {least:.3} to {most:.3}, spreads at most \
+         {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2})",
+        most * 1.25,
+        widest * 2.0,
+    );
+}
+
 /// The reference workload's last mix is pinned: a change to it changes what
 /// `own:cpu_ms` is a ratio to, so `budget.ron`'s `own` is calibrated again with it.
 /// Each pass's mix depends only on its number, so the last alone is the run's.
