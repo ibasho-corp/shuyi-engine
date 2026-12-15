@@ -112,13 +112,10 @@ None.
   (`git_hooks.rs`, its unit tests, the `Probe::files` break) and then the
   script with the parity test over all three; it stays one PR, as the
   parity test is the ticket's guard and needs both halves.
-- `tools/context-budget.ron`: CI's `check-context` measures a new `grid`
-  game when a PR touches `templates/` or `skills/`, and found its cap
-  (17,800) more than 5 % above its size (7,893): lowered to 8,300, as it
-  asked.
 - The dev container's setup is `setup-linux.sh` itself
   (`postCreateCommand`), so it follows the rule with the script.
-- Docs: the template's README, the book's quick start, `docs/contract.md`
+- Docs: the run-gates skill's `reference/setup.md` and `reference/hooks.md`
+  (3945's lines, as agreed with its session), the template's README, the book's quick start, `docs/contract.md`
   (`doctor`), `docs/templates.md` and the `shuyi-worktrees` skill.
 - Guides: none, no direction, module or move added.
 - Searched the game: `gh search code --repo ibasho-corp/visions-of-shuyi
