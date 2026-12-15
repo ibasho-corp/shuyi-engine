@@ -3,7 +3,7 @@ id: "3377"
 title: "The old-new CPU cell charges both backends their music's decoding"
 type: infra
 milestone: "Engine: in-house platform"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

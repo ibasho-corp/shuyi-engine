@@ -4,7 +4,7 @@ title: "The in-house sound's Windows CPU is read by thread, and its watch asks n
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: done
 blocked_by: []
