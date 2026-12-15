@@ -14,6 +14,15 @@ completed: 2026-12-14
 
 # 2525 — Agent runs of the eval
 
+> **Sprint of 2026-12-15:** the refusal outside CI (`GITHUB_ACTIONS` not `true`) stays for every mode but `--local`, and an acceptance test checks that `--local` runs outside CI while the others still refuse.
+
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): add a local runner, `cargo xtask eval-run --local`, that launches the vendor's own CLI (Claude Code for now; Codex maybe later) with the person's own login on their machine, never an SDK on a subscription (decision of 2026-12-08), so a 720-minute box past GitHub's 360-minute job limit is possible (4005). Each run's log (tool calls, MCP calls against source reads, failures) is kept outside the checkout. **Results stay private** unless Nick says a run is good enough to show (decision of 2026-12-14).
+
+> **Moved:** the sprint's local runner (`--local`) and its own refusal rule
+> are 3992, a ticket of their own, as 2525 was done when they were
+> added (its completion notes).
+
 ## Context
 
 Found by the 2026-10-20 comparison with Bevy 0.20, Godot 4.7, Unity 6
@@ -566,7 +575,7 @@ Done on 2026-12-14. Nick's answers: the money question was his rule of
 2026-11-28 (`D-2026-11-28.41`, the evals run on his subscription); he
 picked the numbers on the site (2884), and Claude Code first with Codex
 off the critical path (3986) (`docs/decisions.md`, 2026-12-14,
-`D-2026-12-14.5` to `.7`).
+`D-2026-12-14.11` to `.7`).
 
 What was built:
 

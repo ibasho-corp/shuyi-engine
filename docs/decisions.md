@@ -3917,6 +3917,70 @@ that agents added 8 of the 9 tickets that joined it in the window
 - **3916 and 3934–3938 stay in the release** `D-2026-12-14.4` (releases) as follow-ups of 3906 and
   3933, which 2005 named.
 
+## 2026-12-14: a one-week sprint toward agent-made games that look finished
+
+Source: Nick, in a Claude Code session on 2026-12-14, after a Reddit
+post showed OpenAI's Codex, left alone for 12 hours, making a
+third-person 3D shooter by scripting Unreal Engine and Blender:
+
+> "use about 10 agents and figure out a plan to drastically overhaul
+> our offering in a streamlined path. Identify critical path tickets
+> and any gaps and make or amend tickets to close the gaps. I want a
+> solid one week sprint for us dedicated to closing our offering in on
+> the state of the art."
+
+> "we need to make our engine compelling quickly without delay"
+
+Ten agents compared the post's bar with the repository and planned the
+sprint (`docs/ROADMAP.md`, *The sprint of 2026-12-15*). Asked whether
+the sprint goes before the first release, Nick picked both in
+parallel. Asked whether it stays 2D, he picked including a 3D slice.
+Asked about the overnight runs that measure it:
+
+> "CC only for now, Codex potentially later, keep results private
+> unless they are good enough to show off"
+
+Asked whether generative models make the art, music and voices:
+
+> "qwen3-tts is good enough for tts I already use it for visions of
+> shuyi but the image / music models I don't think we should pursue,
+> the demo used deterministic methods like Blender scripts, I don't see
+> why we'd pursue generative here"
+
+> "so imo, I think we can also lean on Blender a bit rn, I think it has
+> its use in the industry, artists usually use Blender or Maya so no big
+> deal to make that stuff fall outside our engine rn as long as we have
+> compat, and for sprites we find some other deterministic method"
+
+**Rules:**
+
+- **A one-week sprint, 2026-12-15 to 2026-12-21,** `D-2026-12-14.5` (scope, features, examples) makes an
+  unattended agent able to turn a one-line brief into a complete 2D
+  action game that looks finished: real time on fixed point, a camera,
+  collision, hits, shots, waves and a boss, a HUD, a game shell, a
+  look, juice, tunes, voices, and a done bar and a contact sheet the
+  agent checks itself against. Its tickets are in the roadmap's
+  section; they stay tier 2.
+- **The release goes on in parallel:** `D-2026-12-14.6` (releases) 2005 and its blockers are
+  unchanged, and a lane keeps working them. 1.0 is still for turn-based
+  and grid games (D-2026-12-01.6). 1120's camera may land on `main`
+  before the release, with a `Breaking:` line, and the game's pin bump
+  follows it.
+- **A 3D slice joins the sprint:** `D-2026-12-14.7` (features, parking) 3101, 3102 and 3103, then 4101,
+  which draws 3103's software raster in the window. 3104 and 3017 stay
+  where they are.
+- **Overnight runs use Claude Code only for now,** `D-2026-12-14.8` (process, examples) Codex maybe later,
+  through the vendor's own CLI on Nick's machine. A run's log, score
+  and game stay private unless Nick says a run is good enough to show.
+- **Voices come from Qwen3-TTS;** `D-2026-12-14.9` (features, licenses) the engine pursues no image or
+  music models. 2922 is parked. Voices come through an opt-in tool
+  outside the engine (4006).
+- **Blender is the outside modelling tool:** `D-2026-12-14.10` (features, licenses) the engine reads what it
+  makes (glTF, 3102) and runs it as an outside program (4007), never
+  linked and with no `bpy` script shipped, because Blender is GPL.
+  Sprites come from deterministic methods: shape recipes (2299) and
+  renders of models (4008).
+
 ## 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
 
 Source: Nick, in the Claude Code session working 2525 (the scheduled
@@ -3952,18 +4016,20 @@ and asked how often it should run, he answered:
 
 **Rules:**
 
-- **Claude Code runs the eval, on Nick's subscription:** `D-2026-12-14.5` (benchmarks, money) its
+- **Claude Code runs the eval, on Nick's subscription:** `D-2026-12-14.11` (benchmarks, money) its
   token, made with `claude setup-token`, is the `agent-eval`
   environment's only secret, and no API key is bought for it. The
   budget in `evals/budget.ron` caps the runs by Claude Code's own
   estimate of their cost, so they stay a small share of the plan.
-- **The numbers go on the website:** `D-2026-12-14.6` (benchmarks, docs) a results page shows each task's
+- **The numbers go on the website:** `D-2026-12-14.12` (benchmarks, docs) a results page shows each task's
   pass rate, minutes, cost and lines by week (2884). The agents'
-  transcripts and reports are never published.
-- **Codex follows, off the critical path:** `D-2026-12-14.7` (benchmarks) a second adapter, OpenAI's
+  transcripts and reports are never published. The overnight runs of
+  the sprint (4005, 3992) are another matter: they stay private unless
+  Nick says one is good enough to show (`D-2026-12-14.8`).
+- **Codex follows, off the critical path:** `D-2026-12-14.13` (benchmarks) a second adapter, OpenAI's
   Codex CLI on Nick's ChatGPT plan (3986), comes after 2525 and blocks
   nothing.
-- **By hand and before each release, never on a schedule:** `D-2026-12-14.8` (benchmarks, money, releases) the
+- **By hand and before each release, never on a schedule:** `D-2026-12-14.14` (benchmarks, money, releases) the
   "Agent eval" workflow has no schedule: it runs when started by hand, and
   at the release commit before the MVP and before each minor or major
   release (`docs/releasing.md`, *Before a release*), each task three
