@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -207,6 +207,10 @@ ADR amendments and docs 150).
   `site/tutorial/`) fails `web-tutorial`, naming the
   step. Drop the commit, and name its run in the notes.
 - Measured: the 10-run medians above.
+
+## Progress
+
+- Steps 1–4 written together: `web-tutorial` (two legs, one folder a leg, the last build of `box-pusher` cleaned before each step), the CI-only gate, ADR-0224 amending ADR-0053 §5 and ADR-0117, the docs. Next: the fast gates and xtask's gates and ci_jobs tests, then push and measure.
 
 ## Completion notes
 

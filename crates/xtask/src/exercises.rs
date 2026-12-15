@@ -17,7 +17,7 @@
 //! so the workspace's `cargo fmt` never sees them), Clippy passes and the
 //! tests do (each check passes with its exercise's edit and fails without). With
 //! `--copy` it only makes the copies, for the site's web builds of the steps
-//! (`pages.yml`, CI's `web-render` job).
+//! (`pages.yml`, CI's `web-tutorial` job).
 
 use std::fs;
 use std::path::{Path, PathBuf};

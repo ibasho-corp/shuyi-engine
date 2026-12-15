@@ -145,7 +145,7 @@ no author, and the `release` tag).
   written in the page are `bash`, the commands to type, and the build
   checks fail any other. A step's page links its web build at `play/`,
   which `pages.yml` puts there (`templates/chapter.html`), and CI's
-  `web-render` job boots each.
+  `web-tutorial` job boots each.
 - The book is for a reader new to programming: each word of Rust or of the
   engine is explained the first time a page uses it, or links the page that
   did, and its row goes in the one glossary, `book/glossary.md`, with the
@@ -357,7 +357,7 @@ with `main.rs` in place of the step's and the folder's files in
 each page's exercises and its step's `CHECKS` name the same checks, and
 in each copy `cargo fmt --check`, Clippy and the tests. `--copy` only makes
 the copies: `pages.yml` builds each step's `play/` from its copy, and CI's
-`web-render` job boots them.
+`web-tutorial` job boots them.
 
 In the page, `static/playground.js` shows each exercise's two buttons once
 the game's files are fetched: **Open `files/<file>`**, which opens the

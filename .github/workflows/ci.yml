@@ -519,7 +519,8 @@ jobs:
   # the checker's own fixtures, which must fail; then the shell's JS tests
   # (3598), whose coverage, with the examples' boots', goes to the
   # `coverage` job's SonarCloud scan; then every example
-  # pages.yml publishes, booted; then a copy of Hello, Grid's page without
+  # pages.yml publishes, booted (the tutorial's steps boot in
+  # `web-tutorial`, ticket 3502); then a copy of Hello, Grid's page without
   # `var register_plugin;` (game ticket 0225), which must fail; then
   # Hello, Grid's page in another site's frame, which must take the keys
   # with no click, and a copy that doesn't, which must fail (3505); then
@@ -571,21 +572,6 @@ jobs:
             cp -r "$dir/dist/web/." "target/web/$name/"
             "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "target/web/$name" \
               --out "target/web-check/boot-$name" --coverage target/web-check/js-coverage.lcov
-          done
-      # As pages.yml builds them: every step of the book's project (ticket
-      # 2803), its code in site/tutorial/, from its copy with its exercises'
-      # checks compiled in (ticket 2828, ADR-0117).
-      - name: Copy the tutorial's steps with their exercises' checks
-        run: cargo xtask exercises --copy
-      - name: Every tutorial step's web build boots
-        env:
-          CARGO_TARGET_DIR: ${{ github.workspace }}/target/tutorial
-        run: |
-          for dir in target/exercises/*/; do
-            name="$(basename "$dir")"
-            (cd "$dir" && cargo update -p shuyi -p shuyi-cli -p shuyi-app && cargo shuyi web --release)
-            "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "$dir/dist/web" \
-              --out "target/web-check/boot-tutorial-$name"
           done
       - name: A page without `var register_plugin;` fails
         run: |
@@ -679,6 +665,113 @@ jobs:
         with:
           name: js-coverage
           path: target/web-check/js-coverage.lcov
+          if-no-files-found: ignore
+
+  # The tutorial's web builds (ticket 3502, ADR-0053 §5): as pages.yml
+  # builds them, every step of the book's project (2803), from its copy
+  # with its exercises' checks compiled in (2828, ADR-0117), built with
+  # `--release` and booted by check.py as `web-render` boots the examples.
+  # In `web-render` these ten builds took 12 of its 22 minutes, and
+  # `coverage` waited for them.
+  # A release web build remaps the workspace's root to the package's name
+  # (crates/cli/src/export/paths.rs), and the flags are part of every
+  # unit's hash: built in ten folders, the steps built every dependency
+  # ten times. A leg builds each of its steps in one folder, so they build
+  # once. A leg takes every other step, so a new step joins one with no
+  # list to keep; each step's boot runs after another's failed, and the
+  # leg fails if any did.
+  web-tutorial:
+    name: web-tutorial (${{ matrix.leg }}/2)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        leg: [1, 2]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Install the checker and Chromium
+        run: |
+          python3 -m venv "$RUNNER_TEMP/web-check"
+          "$RUNNER_TEMP/web-check/bin/pip" install --require-hashes -r tools/web-check/requirements.txt
+          bash tools/web-check/install-browser.sh "$RUNNER_TEMP/web-check/bin/python"
+      - name: Copy the tutorial's steps with their exercises' checks
+        run: cargo xtask exercises --copy
+      # The one folder is three folders down, as a step is, so its path
+      # dependencies on the engine resolve. Every step is the package
+      # `box-pusher` at that one path, so cargo could take one step's build
+      # for another's when their files carry the same times (2822, 2836):
+      # each step is a fresh copy, every file newer than the last build,
+      # and the last step's build of the package is cleaned before it.
+      - name: Every tutorial step's web build boots
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/tutorial
+          LEG: ${{ matrix.leg }}
+        run: |
+          folder=target/web-tutorial/box-pusher
+          mapfile -t dirs < <(ls -d target/exercises/*/ | sort | sed -n "${LEG}~2p")
+          if [ "${#dirs[@]}" -eq 0 ]; then
+            echo "::error::no tutorial step in target/exercises/ for leg $LEG"
+            exit 1
+          fi
+          failed=()
+          for dir in "${dirs[@]}"; do
+            name="$(basename "$dir")"
+            echo "::group::$name"
+            start=$SECONDS
+            page="target/web/tutorial-$name"
+            rm -rf "$folder" "$page"
+            mkdir -p "$(dirname "$folder")" target/web
+            # `&&`, not `set -e`: errexit is off in an `if`'s condition,
+            # subshells included, so only a chain fails on each command.
+            if cp -r "$dir" "$folder" &&
+              (
+                cd "$folder" &&
+                  cargo clean -p box-pusher --release --target wasm32-unknown-unknown &&
+                  cargo update -p shuyi -p shuyi-cli -p shuyi-app &&
+                  cargo shuyi web --release
+              ) &&
+              mv "$folder/dist/web" "$page" &&
+              "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py boot "$page" \
+                --out "target/web-check/boot-tutorial-$name"; then
+              echo "::endgroup::"
+            else
+              echo "::endgroup::"
+              echo "::error::tutorial step $name's web build didn't build or boot"
+              failed+=("$name")
+            fi
+            echo "$name: $((SECONDS - start)) seconds"
+          done
+          if [ "${#failed[@]}" -ne 0 ]; then
+            echo "::error::failed steps: ${failed[*]}"
+            exit 1
+          fi
+      - name: The consoles in the summary
+        if: always()
+        run: |
+          for file in target/web-check/*/console.txt; do
+            [ -f "$file" ] || continue
+            {
+              echo "### ${file#target/web-check/}"
+              echo '```text'
+              cat "$file"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: web-tutorial-${{ matrix.leg }}
+          path: target/web-check/
           if-no-files-found: ignore
 
   # A real MCP client checks `shuyi mcp` (ticket 3462): the official Python
@@ -2323,7 +2416,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, lint, clippy, test, checks, wasm, export, export-web, export-linux, render, web-render, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew]
+    needs: [changes, lint, clippy, test, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:

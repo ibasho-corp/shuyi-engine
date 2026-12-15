@@ -674,6 +674,9 @@ pub const GATES: &[Gate] = &[
     gate("web-render", "web-render", CODE)
         .reference("web-render.md")
         .ci_only("needs headless Chromium and Playwright"),
+    gate("web-tutorial", "web-tutorial", CODE)
+        .reference("web-render.md")
+        .ci_only("needs headless Chromium and Playwright"),
     gate("mcp-client", "mcp-client", CODE).reference("mcp-client.md").ci_only(
         "needs the MCP Python SDK in a venv: `python tools/mcp-check/check.py --shuyi target/debug/shuyi --project examples/hello-grid` runs it here",
     ),
