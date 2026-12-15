@@ -437,6 +437,13 @@ Deviations:
   (`a_redraw_drops_the_last_frames_veil_and_note`): the toy's blank cell
   is solid, and `fill_rect`'s test shows a see-through fill keeps them.
 - `insta` was already a dev-dependency of `shuyi-cli`.
+- CI's mutants on the diff missed ten. Tests now catch the one-bit
+  `dither`'s clip and edge masks, the raster's veil alpha, the first-key
+  screen held back during a look, and `Game::keeps_stack_frame` keeping
+  too few copies (with debug tools on and off, and the debug view's
+  gizmos). Its `true` mutant and its `&&` made `||` only keep a copy
+  more often, which shows the same frames: `.cargo/mutants.toml` leaves
+  them out, saying why.
 - The ticket had no `**Estimated size:**` (it was on
   `tools/unestimated-tickets.txt`, now taken off); its own size clause
   stood for one, and was taken before the code.

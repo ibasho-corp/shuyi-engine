@@ -1168,3 +1168,37 @@ fn a_black_and_a_white_veil_at_half() {
         pixels(Swatch::White)
     ));
 }
+
+/// A veil is dithered inside the clip only, its first and last bytes in
+/// part; an empty clip is left alone, whatever the alpha.
+#[test]
+fn a_veil_dithers_only_inside_its_clip() {
+    let mut frame = Box::new([u8::MAX; FRAME_BYTES]);
+    let black = Pen::Paint(Shade::rows([0; 8]));
+    let mut target = Target {
+        frame: &mut frame,
+        clip: Clip {
+            x0: 3,
+            y0: 1,
+            x1: 13,
+            y1: 2,
+        },
+    };
+    target.dither(black, u8::MAX);
+    assert_eq!(
+        text(&frame, 0, 0, 16, 3),
+        ["................", "...##########...", "................"]
+    );
+    let before = frame.clone();
+    let mut target = Target {
+        frame: &mut frame,
+        clip: Clip {
+            x0: 0,
+            y0: 5,
+            x1: WIDTH,
+            y1: 2,
+        },
+    };
+    target.dither(black, u8::MAX);
+    assert_eq!(frame, before);
+}

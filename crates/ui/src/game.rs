@@ -316,8 +316,8 @@ pub struct Game<G: GameData> {
     look: Option<Playing>,
     /// The screens' drawing of the last frame, without what is drawn over
     /// them: kept only while idle motion is on and something draws over
-    /// the screens ([`draws_over`](Self::draws_over)), else the frame
-    /// itself is that drawing.
+    /// the screens ([`keeps_stack_frame`](Self::keeps_stack_frame)), else
+    /// the frame itself is that drawing.
     stack_frame: Option<GlyphBuffer>,
 }
 
@@ -1145,8 +1145,7 @@ impl<G: GameData> Game<G> {
         self.buffer.set_veil(None);
         self.buffer.set_transition_note(None);
         self.stack.draw(&self.ctx, &mut self.buffer);
-        self.stack_frame = (self.ctx.idle_motion == IdleMotion::On && self.draws_over())
-            .then(|| self.buffer.clone());
+        self.stack_frame = self.keeps_stack_frame().then(|| self.buffer.clone());
         self.compose_look();
         for (module, installed) in self.modules.iter().zip(&self.installed) {
             if installed.hooks.contains(&Hook::DrawOver) {
@@ -1197,15 +1196,19 @@ impl<G: GameData> Game<G> {
         }
     }
 
-    /// Whether anything draws over the screens: a module
-    /// ([`Hook::DrawOver`]), the crank's hint or the debug tools' gizmos.
-    fn draws_over(&self) -> bool {
-        self.ctx.debug_tools
+    /// Whether to keep a copy of the screens' drawing for a look that may
+    /// start: while idle motion is on (else no look plays) and something
+    /// draws over the screens, a module ([`Hook::DrawOver`]), the crank's
+    /// hint or the debug tools' gizmos (else the frame itself is that
+    /// drawing). Only a saving: keeping one always shows the same frames.
+    fn keeps_stack_frame(&self) -> bool {
+        let draws_over = self.ctx.debug_tools
             || self.ctx.crank_docked
             || self
                 .installed
                 .iter()
-                .any(|m| m.hooks.contains(&Hook::DrawOver))
+                .any(|m| m.hooks.contains(&Hook::DrawOver));
+        self.ctx.idle_motion == IdleMotion::On && draws_over
     }
 
     /// The screen transition look playing and how far it is, in

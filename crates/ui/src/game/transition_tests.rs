@@ -6,6 +6,7 @@ use super::*;
 use alloc::rc::Rc;
 use core::cell::RefCell;
 
+use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos};
 use crate::frame::{Rgb, Veil};
 use crate::toy::{Action, Toy, ToyCtx, ctx};
 
@@ -175,17 +176,77 @@ impl Module<Toy> for Marker {
 
 #[test]
 fn a_module_draws_over_a_look_and_the_old_frame_holds_none_of_it() {
-    let (game, _) = game(IdleMotion::On, FADE);
-    let mut game = game.with_module(Marker).unwrap();
-    assert_eq!(corner(&game), 'm');
-    game.frame(&[RawInputEvent::Down(Chord::plain(Key::F))], 0.0);
-    for _ in 0..8 {
+    for debug_tools in [true, false] {
+        let (game, _) = game(IdleMotion::On, FADE);
+        let game = game.with_debug_screens(debug_tools);
+        let mut game = game.with_module(Marker).unwrap();
         assert_eq!(corner(&game), 'm');
-        // The old frame is the stack's drawing alone: `a`s.
-        let from = &game.look.as_ref().unwrap().from;
-        assert_eq!(from.get(0, 0).map(|c| c.glyph), Some('a'));
-        game.frame(&[], 0.04);
+        game.frame(&[RawInputEvent::Down(Chord::plain(Key::F))], 0.0);
+        for _ in 0..8 {
+            assert_eq!(corner(&game), 'm');
+            // The old frame is the stack's drawing alone: `a`s.
+            let from = &game.look.as_ref().unwrap().from;
+            assert_eq!(from.get(0, 0).map(|c| c.glyph), Some('a'), "{debug_tools}");
+            game.frame(&[], 0.04);
+        }
     }
+}
+
+/// The channel [`Gizmoed`] draws on.
+const MARKS: crate::debug::gizmo::Channel = crate::debug::gizmo::Channel::new("marks", "Marks");
+
+/// A [`First`] that draws a rectangle of the debug view over itself.
+struct Gizmoed(First);
+
+impl Screen<Toy> for Gizmoed {
+    fn name(&self) -> &'static str {
+        "gizmoed"
+    }
+    fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
+        self.0.update(ctx, input)
+    }
+    fn draw(&self, ctx: &ToyCtx, buf: &mut GlyphBuffer) {
+        self.0.draw(ctx, buf);
+    }
+    fn debug_draw(&self, _: &ToyCtx, out: &mut Gizmos) {
+        let rect = Rect::new(0, 0, 8, 8);
+        out.push(MARKS, GizmoRole::Note, Gizmo::Rect { rect });
+    }
+}
+
+#[test]
+fn the_debug_views_gizmos_are_drawn_over_a_look_and_not_kept_in_the_old_frame() {
+    let mut ctx = ctx();
+    ctx.idle_motion = IdleMotion::On;
+    ctx.debug_view.set(MARKS.id(), true);
+    let first = Gizmoed(First(FADE, Heard::default()));
+    let mut game = Game::new(ctx, Box::new(first), GameHooks::default()).with_debug_screens(true);
+    assert_eq!(game.buffer().gizmos().len(), 1);
+    game.frame(&[RawInputEvent::Down(Chord::plain(Key::F))], 0.0);
+    let from = &game.look.as_ref().unwrap().from;
+    assert_eq!(from.gizmos(), []);
+}
+
+#[test]
+fn no_first_key_screen_opens_while_a_look_plays() {
+    let mut ctx = crate::toy::first_launch();
+    ctx.idle_motion = IdleMotion::On;
+    let hooks = GameHooks {
+        first_key: Some(ScreenHook::new("picker", |_| {
+            Box::new(Second(Heard::default()))
+        })),
+        ..GameHooks::default()
+    };
+    let mut game = Game::new(ctx, Box::new(First(FADE, Heard::default())), hooks);
+    game.ctx_mut().transition_look(FADE);
+    game.redraw();
+    assert!(game.transition().is_some());
+    press(&mut game, Key::Z, 0.05);
+    assert_eq!(game.screens(), ["first"]);
+    // Once it ends, the first key opens it (a `Second`).
+    game.frame(&[], 0.5);
+    press(&mut game, Key::Z, 0.0);
+    assert_eq!(game.screens(), ["first", "second"]);
 }
 
 #[test]
