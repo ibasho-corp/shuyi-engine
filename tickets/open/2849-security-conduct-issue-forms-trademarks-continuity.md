@@ -3,7 +3,7 @@ id: "2849"
 title: "The public repository has SECURITY.md, a code of conduct, issue forms and a trademark policy"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3528", "3529"]

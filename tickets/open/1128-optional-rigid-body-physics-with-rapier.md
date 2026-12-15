@@ -4,7 +4,7 @@ title: "Optional rigid-body physics: a shuyi-physics crate over rapier2d with cr
 type: feature
 milestone: "Engine: more styles"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["1122", "2116"]

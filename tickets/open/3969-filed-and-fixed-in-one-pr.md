@@ -3,7 +3,7 @@ id: "3969"
 title: "A ticket its own session works next is filed in the PR that works it, and a failure the notes leave unexplained becomes a ticket"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

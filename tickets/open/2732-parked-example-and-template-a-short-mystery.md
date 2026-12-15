@@ -4,7 +4,7 @@ title: "Example and template: a short mystery"
 type: feature
 milestone: "Engine: detective games"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2731", "2726"]

@@ -3,7 +3,7 @@ id: "3250"
 title: "A sprite piece painter in the grid kit: pictures taller than their tile, standing on its foot, drawn by row and never over the piece above"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

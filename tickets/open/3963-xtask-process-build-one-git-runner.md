@@ -3,7 +3,7 @@ id: "3963"
 title: "xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3940"]

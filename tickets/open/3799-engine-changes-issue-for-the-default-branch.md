@@ -4,7 +4,7 @@ title: "A new game's engine-changes workflow writes its issue only from the defa
 type: bug
 milestone: After MVP
 tier: 0
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: ["3796"]

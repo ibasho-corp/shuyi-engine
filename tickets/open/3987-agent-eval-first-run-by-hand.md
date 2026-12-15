@@ -3,7 +3,7 @@ id: "3987"
 title: "The agent eval's first run by hand: tic-tac-toe once on main, its record on eval-results, and what it shows fixed or ticketed"
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2525"]

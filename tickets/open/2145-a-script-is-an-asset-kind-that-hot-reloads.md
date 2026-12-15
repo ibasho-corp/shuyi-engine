@@ -3,7 +3,7 @@ id: "2145"
 title: "A script is an asset kind: a .rhai file loads through the registry, and an edited script reloads in the running game"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

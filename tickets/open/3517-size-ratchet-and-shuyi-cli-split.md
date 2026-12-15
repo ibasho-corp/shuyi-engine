@@ -3,7 +3,7 @@ id: "3517"
 title: File and crate sizes have a ratchet, and shuyi-cli's tool contract becomes a crate of its own
 type: infra
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "3242"
 title: "check --target compares each target's scale with the game's DEFAULT_SCALE"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: ["2333"]

@@ -4,7 +4,7 @@ title: "`gates --fast` builds no engine crate on a push that changes no file the
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3963"]

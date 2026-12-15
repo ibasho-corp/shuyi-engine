@@ -4,7 +4,7 @@ title: "The GPU 3D painter, shuyi-app-3d, over miniquad: depth, textures, skinni
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["3103", "3003", "3017", "2018"]

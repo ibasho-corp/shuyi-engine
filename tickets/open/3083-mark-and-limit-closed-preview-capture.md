@@ -3,7 +3,7 @@ id: "3083"
 title: "Parked: Mark each closed preview and limit supported software capture"
 type: feature
 milestone: "Parked: networking"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: blocked
 blocked_by: ["2602", "2611", "2915"]

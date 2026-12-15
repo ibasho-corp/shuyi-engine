@@ -4,7 +4,7 @@ title: "The long-horizon eval: a 30-item brief with planted traps and forced com
 type: infra
 milestone: "Engine: studio"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

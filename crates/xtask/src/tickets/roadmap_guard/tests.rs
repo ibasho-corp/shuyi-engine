@@ -140,7 +140,7 @@ fn ticket(id: &str, status: &str, blocked_by: &str) -> String {
     let completed = if status == "done" { " 2026-12-04" } else { "" };
     format!(
         "---\nid: \"{id}\"\ntitle: \"Ticket {id}\"\ntype: infra\nmilestone: MVP\n\
-         model: sonnet-5 / gpt-6.1-terra\neffort: medium\nstatus: {status}\n\
+         model: sonnet-5.5 / gpt-6.1-terra\neffort: medium\nstatus: {status}\n\
          blocked_by: {blocked_by}\nnick_input: none\ncompleted:{completed}\n---\n\n# body\n"
     )
 }

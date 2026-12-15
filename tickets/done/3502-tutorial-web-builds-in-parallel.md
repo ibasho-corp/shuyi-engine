@@ -3,7 +3,7 @@ id: "3502"
 title: The tutorial's web builds boot in a job of their own, each step built from one folder so the engine builds once
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: done
 blocked_by: []

@@ -4,7 +4,7 @@ title: "The agent-evolve skill: agent runs mined for what the engine or its docs
 type: infra
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

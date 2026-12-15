@@ -3,7 +3,7 @@ id: "3967"
 title: "A guard that enforces a product rule waits for Nick's answer when the rule goes past his words: an ADR quotes his words on a `Product rule:` line, and check-docs holds the quote"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
