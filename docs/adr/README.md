@@ -235,7 +235,7 @@ newer ADR's forward line.
 | [0203](0203-the-in-house-sound-is-the-default-by-either-door-quad-snd-a-plain-dependency-and-every-game-patches-its-alsa-bindings.md) | The in-house sound is the default by either door, quad-snd stays a plain dependency, and every game patches its ALSA bindings | Accepted |
 | [0205](0205-adrs-say-what-they-change-and-govern.md) | ADRs say what they change on the newer ADR, and where they apply on a Governs line; the older ADR's changed-by lines and the index are generated | Accepted |
 | [0206](0206-ci-tests-on-nextest-doctests-on-cargo.md) | CI's `test` job runs the tests on nextest and the doctests on cargo | Accepted |
-| [0207](0207-ci-caches-saved-from-the-default-branch-only.md) | CI's caches are saved from the default branch only, and `check-workflows` keeps it so | Accepted |
+| [0207](0207-ci-caches-saved-from-the-default-branch-only.md) | CI's caches are saved from the default branch only, and `check-workflows` keeps it so | Accepted; extended by ADR-0226 (`check-workflows` gains a rule 5, on the reuse) |
 | [0208](0208-a-retitle-re-runs-ci-from-its-completion.md) | A retitle re-runs CI's ticket checks from CI's completion, by the title each job recorded | Accepted |
 | [0209](0209-argued-types-reason-checked.md) | An argued exhaustive type's reason is checked: a comment covers its group, and the types argued before ADR-0195 are marked in a group that only shrinks | Accepted |
 | [0210](0210-shuyi-crew-lives-outside-the-engine.md) | Shuyi Crew and Shuyi Studio live outside the engine, which never waits on them | Accepted; amended by ADR-0211 §3 (the commands' JSON is versioned, each with a schema, and a break is announced); amended by ADR-0214 §2 (the engine's development may run Shuyi Crew, and only what the engine ships never names or needs it); §6 (a `crew#` id may be a blocker, read from Shuyi Crew's tickets as a `game#` id is from the game's); §7 (the guard holds what the engine ships) |
@@ -251,6 +251,7 @@ newer ADR's forward line.
 | [0220](0220-a-byte-budget-on-what-agents-read-whole.md) | A byte budget on what every session reads whole, and the run-gates skill's table of gates generated from `GATES` | Accepted |
 | [0221](0221-decision-ids-and-the-standing-rules.md) | Each of Nick's rules has an id and topics, a later rule says what it replaces on the older one, and the bot writes the rules in force | Accepted |
 | [0223](0223-a-worktrees-mcp-server-starts-on-first-use.md) | A worktree's own MCP server starts at the first call that needs it, unless its build could differ from the running server's | Accepted |
+| [0226](0226-a-docs-push-reuses-the-last-runs-code-jobs.md) | A pull request's docs-only push reuses the last run's code jobs, and cancels no run it reuses | Accepted |
 
 <!-- /adr-index -->
 

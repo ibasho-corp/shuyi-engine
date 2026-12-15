@@ -1,18 +1,18 @@
 ---
 id: "3364"
-title: "The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket, checked on every PR"
+title: "A sound gate limit rises only with two sightings and a ticket, checked on every PR"
 type: infra
 milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
-# 3364 — The in-house sound on Windows costs at most twice quad-snd's CPU, and a sound gate limit rises only with two sightings and a ticket
+# 3364 — A sound gate limit rises only with two sightings and a ticket, checked on every PR
 
 ## Context
 
@@ -154,10 +154,10 @@ None.
   (3239).
 - The game's backend switch (game#1241).
 
-**Either order with 3942:** if 3942 is done, the `raises` check covers its
-`own` section too, and `windows-in-house`'s `own` `cpu_ms` limit is set
-again from the calibration after the CPU fix, by 3942's rule; if not,
-nothing to do (3942 calibrates `own` after this fix).
+**3942 (open):** its `own` section is a new field of `Budget`, which the
+`raises` check's flattening must give a direction before it compiles; 3942
+says so. Its `windows-in-house` `own` `cpu_ms` limit after the CPU fix is
+3376's and 3942's (their clause).
 
 **Estimated size:** about 1,400 lines: code 600 (the `budget` check and
 its diff of two `Budget`s 300, the CPU fix 200, CI and gate wiring 100),
@@ -211,16 +211,16 @@ holds.
 
 ## Acceptance criteria
 
-- [ ] The completion notes give the Windows profile: each thread's share
+- [ ] ~~The completion notes give the Windows profile: each thread's share
       of the in-house backend's cycles, and quad-snd's total beside it,
-      with the CI run.
-- [ ] On one 20-run calibration of the branch, `windows-in-house`
+      with the CI run.~~ (not done: moved to 3376)
+- [ ] ~~On one 20-run calibration of the branch, `windows-in-house`
       `old-new:cpu_ms` has a median ratio of at most 2.0 on every job, and
       the `old-new:latency_ms`, `old-new:underruns` and device-loss cells
-      pass on every job (run id in the notes).
-- [ ] Linux's and macOS's `old_new` cells still pass on that calibration's
-      runs, or on the branch's own CI.
-- [ ] `cargo xtask sound-parity budget --base <rev>` fails a copy of
+      pass on every job (run id in the notes).~~ (not done: moved to 3376)
+- [ ] ~~Linux's and macOS's `old_new` cells still pass on that calibration's
+      runs, or on the branch's own CI.~~ (not done: moved to 3376)
+- [x] `cargo xtask sound-parity budget --base <rev>` fails a copy of
       `budget.ron` that:
       - raises any one ceiling (one case for each section: `performance`,
         `decoders`, `mixer`, `mixer_memory`, `old_new`, `device_loss_ms`,
@@ -231,18 +231,18 @@ holds.
       each with no matching `raises` entry. It also fails an entry with
       one sighting, one naming a ticket that isn't in `tickets/`, and a
       raise without a higher `version`.
-- [ ] It passes a tightened limit, a new platform's first limits, and a
+- [x] It passes a tightened limit, a new platform's first limits, and a
       raise with a matching entry of two sightings, a known ticket and a
       higher `version`. The same goes for a removed limit whose entry has
       `to: None`.
-- [ ] `main`'s `budget.ron`, with this window's raises written in
+- [x] `main`'s `budget.ron`, with this window's raises written in
       `raises`, passes against its parent.
-- [ ] The check runs in CI's `tickets` job on every PR, and as a `--fast`
+- [x] The check runs in CI's `tickets` job on every PR, and as a `--fast`
       gate.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -263,10 +263,86 @@ holds.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+**Split at the ticket's own valve.** The `raises` check alone measured 764
+counted lines (`cargo xtask pr-size`, before the ticket moves), and the CPU
+half (the probe's per-thread cycles, the fix, two Windows calibrations) is
+about 500 more, past the **Split** line's 900. No CPU code was written: steps
+1–3 and their three acceptance boxes moved, as text, to **3376** ("The
+in-house sound on Windows costs at most twice quad-snd's CPU"), whose limits
+this check now holds. The title and heading dropped the CPU half.
+
+What was done:
+
+- `crates/xtask/src/sound_parity/budget.rs`: `cargo xtask sound-parity
+  budget --base <rev>` reads the working tree's `budget.ron` and the one
+  where `HEAD` left `<rev>` (`pr_base::pr_base`, so a branch behind
+  `origin/main` isn't failed for `main`'s own changes), flattens both into
+  `path → (value, direction)` and fails each number that loosens without a
+  `raises` entry of its path, `from` and `to`, with two sightings and a
+  ticket in `tickets/open` or `tickets/done`, and a loosening with no higher
+  `version`. `flatten` takes every struct apart with no `..`, so a field
+  added to `Budget`, `Tolerance`, `Limit`, `DecoderLimit`, `MixerLimit` or
+  `MixerMemory` doesn't compile until it has a direction.
+- `Budget` gains `raises: Vec<Raise>` (`#[serde(default)]`), and
+  `budget.ron` its six entries for 2068's raises (#765), `version` 12, and a
+  header saying what the check reads. `tools/sound-parity/README.md` says it
+  too, and `crates/xtask/src/usage.txt` has the command.
+- Wired in: a step of CI's `tickets` job (`--base HEAD^1`, after the sound
+  footprint step), and the `--fast` gate `sound budget` (`Filter::Always`,
+  `--base origin/main`) with its row in the `run-gates` skill and its line
+  in `reference/tickets.md`. `footprint.ron` takes all of it out on giving
+  up (ADR-0068).
+- Tests (`budget/tests.rs`): one loosening per flattened path (25, every
+  section, ceiling, floor and removal), each failing without its entry and
+  passing with it and a higher `version`; the matching of path and values;
+  one sighting, the same run twice, a run and one of its jobs, a malformed
+  sighting, an unknown ticket; no higher `version`; tightening, a new
+  platform and a new `pulse_latency_ms` value passing; no base; and
+  `the_real_budget_passes_against_its_parent`. The flattening test lists the
+  fixture's 25 paths and requires a loosening case for each.
+
+Deviations:
+
+- **Directions for fields the ticket didn't list** (settled by agent, in
+  `budget.rs`): `device_move_ms` (3365, added after the ticket was written)
+  is a ceiling like `device_loss_ms`; a `slows: true` going `false` loosens
+  (a floor: the injected slowdown stops being held); a `pulse_latency_ms`
+  value removed loosens and one added doesn't; a platform's `Captured` or
+  `NewBackend` turned `Blocked` loosens (`platforms.<p>.mandatory`, a floor).
+- **Historical entries stay as seen.** The check reads an entry only for a
+  number its PR loosens, so the six written after the fact keep their real
+  sightings: four of 2068's raises had one (`performance`'s
+  `windows-in-house` `cpu_ms`, `latency_ms` and `decode_ogg_ms` spread, and
+  `browser-chromium` `cpu_ms`). They would fail today's rule.
+- **Two sightings** count as two run ids, or two job indexes of one run; a
+  run named alone and a job of it are one.
+- The ticket named `gates.rs` "about line 329" and `ci.yml` "about line
+  1884": they had moved to about 416 and 2084; same places.
+
+Notes for Nick: none needed; a sound gate limit can no longer be raised in
+a PR without the runs that saw it and a ticket that says why.
+
+Handoffs: 3942 (open) now says its `own` section must get directions in
+`flatten` and that its first limits need no entry, and has an *Either
+order* clause with 3376 for its Windows `own` `cpu_ms`. 3079 (parked) now
+says its removal commit writes a `to: None` entry for each number it
+removes.
+
+Coordinated: 3942 (whichever merges second takes `version` 13 and merges the other's `Budget` fields; if #985 is first, 3942 gives its `own` section directions in `flatten`, all ceilings, and writes a `raises` entry for any browser `peak_kib` limit it raises; Windows' `own` `cpu_ms` after the CPU fix is 3376's clause)
+Coordinated: 4007 (#985 lands first; 4007's "no bpy" gate updates footprint.ron's quoted fast-set test lists at its merge of main)
+Coordinated: 3980, 3502 (gates.rs, ci.yml and the run-gates table in separate hunks; the second to land keeps both, and whoever passes SKILL.md's 8,000-byte cap moves prose to a reference file, no cap raise)
+Coordinated: 3799, 3991 (ci.yml, gates.rs and footprint.ron in separate hunks; the second to land keeps both)
+Coordinated: 3974, 3975, 3949, 2184, 4006, 2525, 4002 (told; no overlap answered)
+
+Game: nothing to adopt, the check is the engine's own gate over its sound
+budget; game#1241's concern, the Windows CPU, is 3376's.
+
+Book: none, `xtask` and `budget.ron` are not public: no item a game uses
+changed.
+
+Skills: none, no schema, template, format or problem code of the pack
+changed.
+
+No break: `xtask` is not published, and no public item changed.
+
+Follow-ups: 3376
