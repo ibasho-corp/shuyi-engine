@@ -244,6 +244,24 @@ pub(crate) fn usage(command: &str) -> String {
     )
 }
 
+/// `bench`'s options that take a value, which is never itself an option.
+const WITH_VALUE: [&str; 3] = ["--target", "--scenario", "--out"];
+
+/// Whether `args` ask for `bench`'s help: `--help` or `-h` in an option's
+/// place, not as the value of one (`--out --help` names a folder).
+pub(crate) fn asks_help(args: &[String]) -> bool {
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if matches!(arg.as_str(), "--help" | "-h") {
+            return true;
+        }
+        if WITH_VALUE.contains(&arg.as_str()) {
+            rest.next();
+        }
+    }
+    false
+}
+
 /// Parses `bench`'s arguments.
 pub(crate) fn parse_args(args: &[String]) -> Result<Options, String> {
     let mut options = Options {
@@ -290,6 +308,10 @@ pub(crate) fn main(project: &Project, args: &[String]) -> u8 {
         eprint!("{}", codes::said("bench", code.0, &e, None));
         codes::exit_code(Some(code.0))
     };
+    if asks_help(args) {
+        println!("{}", usage(command));
+        return 0;
+    }
     let options = match parse_args(args) {
         Ok(options) => options,
         Err(e) => {

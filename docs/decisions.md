@@ -2791,7 +2791,7 @@ and, for the rest:
 
 Asked whether Shuyi should help an agent use AI models for art, music
 and voices, Nick: "make a ticket to compare options". **Rule:** 2922
-compares them; nothing generative is built before he decides it.
+compares them; nothing generative is built before he decides it. **Narrowed by:** D-2026-12-14.9.
 
 ### The install and the session's cost join the MVP
 
@@ -3161,7 +3161,7 @@ answer, and he was told so.
   snapshots, but only once the game's watcher of engine changes works
   on released versions, so the game is told of the break (2005's game
   ticket keeps it working). 3343 (culling to the camera) stays tier 2
-  with them.
+  with them. **Narrowed by:** D-2026-12-14.6.
 - **One number type is in 1.0:** `D-2026-12-01.4` (releases, features) 2139 (fixed-point numbers, vectors,
   rects, angles, square roots), tier 1. The real-time work built on it
   (1119, 1122, 2124, 2701) stays tier 2.
@@ -3916,3 +3916,67 @@ that agents added 8 of the 9 tickets that joined it in the window
   decision. 3913 checks it.
 - **3916 and 3934–3938 stay in the release** `D-2026-12-14.4` (releases) as follow-ups of 3906 and
   3933, which 2005 named.
+
+## 2026-12-14: a one-week sprint toward agent-made games that look finished
+
+Source: Nick, in a Claude Code session on 2026-12-14, after a Reddit
+post showed OpenAI's Codex, left alone for 12 hours, making a
+third-person 3D shooter by scripting Unreal Engine and Blender:
+
+> "use about 10 agents and figure out a plan to drastically overhaul
+> our offering in a streamlined path. Identify critical path tickets
+> and any gaps and make or amend tickets to close the gaps. I want a
+> solid one week sprint for us dedicated to closing our offering in on
+> the state of the art."
+
+> "we need to make our engine compelling quickly without delay"
+
+Ten agents compared the post's bar with the repository and planned the
+sprint (`docs/ROADMAP.md`, *The sprint of 2026-12-15*). Asked whether
+the sprint goes before the first release, Nick picked both in
+parallel. Asked whether it stays 2D, he picked including a 3D slice.
+Asked about the overnight runs that measure it:
+
+> "CC only for now, Codex potentially later, keep results private
+> unless they are good enough to show off"
+
+Asked whether generative models make the art, music and voices:
+
+> "qwen3-tts is good enough for tts I already use it for visions of
+> shuyi but the image / music models I don't think we should pursue,
+> the demo used deterministic methods like Blender scripts, I don't see
+> why we'd pursue generative here"
+
+> "so imo, I think we can also lean on Blender a bit rn, I think it has
+> its use in the industry, artists usually use Blender or Maya so no big
+> deal to make that stuff fall outside our engine rn as long as we have
+> compat, and for sprites we find some other deterministic method"
+
+**Rules:**
+
+- **A one-week sprint, 2026-12-15 to 2026-12-21,** `D-2026-12-14.5` (scope, features, examples) makes an
+  unattended agent able to turn a one-line brief into a complete 2D
+  action game that looks finished: real time on fixed point, a camera,
+  collision, hits, shots, waves and a boss, a HUD, a game shell, a
+  look, juice, tunes, voices, and a done bar and a contact sheet the
+  agent checks itself against. Its tickets are in the roadmap's
+  section; they stay tier 2.
+- **The release goes on in parallel:** `D-2026-12-14.6` (releases) 2005 and its blockers are
+  unchanged, and a lane keeps working them. 1.0 is still for turn-based
+  and grid games (D-2026-12-01.6). 1120's camera may land on `main`
+  before the release, with a `Breaking:` line, and the game's pin bump
+  follows it.
+- **A 3D slice joins the sprint:** `D-2026-12-14.7` (features, parking) 3101, 3102 and 3103, then 4101,
+  which draws 3103's software raster in the window. 3104 and 3017 stay
+  where they are.
+- **Overnight runs use Claude Code only for now,** `D-2026-12-14.8` (process, examples) Codex maybe later,
+  through the vendor's own CLI on Nick's machine. A run's log, score
+  and game stay private unless Nick says a run is good enough to show.
+- **Voices come from Qwen3-TTS;** `D-2026-12-14.9` (features, licenses) the engine pursues no image or
+  music models. 2922 is parked. Voices come through an opt-in tool
+  outside the engine (4006).
+- **Blender is the outside modelling tool:** `D-2026-12-14.10` (features, licenses) the engine reads what it
+  makes (glTF, 3102) and runs it as an outside program (4007), never
+  linked and with no `bpy` script shipped, because Blender is GPL.
+  Sprites come from deterministic methods: shape recipes (2299) and
+  renders of models (4008).

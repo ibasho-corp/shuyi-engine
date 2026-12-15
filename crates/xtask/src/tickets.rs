@@ -1708,14 +1708,13 @@ fn git(repo_root: &Path, args: &[&str]) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// `base`, or where the head left `origin/main`, else `main`.
+/// `base`, or where the working tree left `origin/main`, else `main`, a
+/// pending merge's included (ticket 3940).
 fn base_rev(repo_root: &Path, base: Option<&str>) -> Result<String, String> {
     match base {
         Some(base) => Ok(base.to_string()),
-        None => Ok(git(repo_root, &["merge-base", "HEAD", "origin/main"])
-            .or_else(|_| git(repo_root, &["merge-base", "HEAD", "main"]))?
-            .trim()
-            .to_string()),
+        None => crate::pr_base::pr_base(repo_root, "origin/main")
+            .or_else(|_| crate::pr_base::pr_base(repo_root, "main")),
     }
 }
 

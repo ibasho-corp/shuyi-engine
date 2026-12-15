@@ -123,6 +123,7 @@ mod no_std;
 mod paths;
 mod pins;
 mod platform_facts;
+mod pr_base;
 mod pr_body;
 mod pr_size;
 mod pr_title;

@@ -7,12 +7,14 @@ tier: 2
 model: opus-5.5 / gpt-6.1-sol
 effort: xhigh
 status: todo
-blocked_by: ["2139", "1120", "2003"]
+blocked_by: ["2139", "2184", "2003"]
 nick_input: none
 completed:
 ---
 
 # 3101 — 3D space: fixed-point vectors, rotations and the `shuyi-3d` crate
+
+> **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the first ticket of the sprint's 3D slice (3101, 3102, 3103, then 4101 puts it in the window). It needs 2184's trait, not 1120's frame, so it starts on day one.
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): 3D moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
@@ -28,8 +30,8 @@ like the 2D one (ADR-0003 §3). This ticket lays the ground every other
 - the crate, its metadata, its feature in `shuyi`, and the three 3D
   perspective markers (ADR-0011 §2, ADR-0009 §3).
 
-It builds on 2139 (the numeric core, below), 1120 (the `Perspective`
-trait) and 2003 (the `shuyi` crate, module metadata, the catalog and
+It builds on 2139 (the numeric core, below), 2184 (the `Perspective`
+trait, split out of 1120) and 2003 (the `shuyi` crate, module metadata, the catalog and
 `cargo xtask check-modules`).
 
 - **From 2139:** `Fixed<F>`, `Fx = Fixed<8>`, `fx::int` and
@@ -117,11 +119,9 @@ None.
     `crates/3d/src/space/sin_table.rs`.
 - **The markers** `FirstPerson`, `ThirdPerson` and `Overhead3D` in
   `shuyi_3d::perspective`, implementing
-  `shuyi_core::perspective::Perspective` (1120). If 1120's trait asks
-  every marker for a 2D `Projection`, split it: `Perspective` stays the
-  common trait, and a `Perspective2d: Perspective` carries the
-  projection. Kits that take any 2D `P` then take `P: Perspective2d`.
-  Record the split in the Completion notes.
+  `shuyi_core::perspective::Perspective` (2184). 2184 keeps the 2D
+  `Projection` on `Perspective2d`, so the 3D markers implement
+  `Perspective` alone.
 
 **Out (do not do):**
 - `Fixed<F>`, `Fx`, `fx::int`, the generic `sqrt` and `Angle::atan2`
