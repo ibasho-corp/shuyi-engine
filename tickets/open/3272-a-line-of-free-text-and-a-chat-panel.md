@@ -3,7 +3,7 @@ id: "3272"
 title: "A line of free text and a chat panel: a one-line entry for sentences with a length cap and the system keyboard, and chat lines over the message log with a channel per line"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
 blocked_by: ["2766"]

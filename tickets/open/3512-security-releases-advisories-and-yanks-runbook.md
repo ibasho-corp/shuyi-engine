@@ -3,7 +3,7 @@ id: "3512"
 title: Security releases, advisories and yanks follow a written runbook
 type: infra
 milestone: MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
 blocked_by: []

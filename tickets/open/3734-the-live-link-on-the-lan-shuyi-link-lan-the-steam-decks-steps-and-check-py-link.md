@@ -3,7 +3,7 @@ id: "3734"
 title: "The live link on the LAN: SHUYI_LINK_LAN for a Steam Deck or a second machine, its steps, and check.py's link mode for the web build"
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2522"]

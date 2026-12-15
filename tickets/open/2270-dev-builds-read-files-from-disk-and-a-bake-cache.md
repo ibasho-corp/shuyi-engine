@@ -3,7 +3,7 @@ id: "2270"
 title: A desktop development build reads the game's files from disk, and shuyi bake skips unchanged files
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

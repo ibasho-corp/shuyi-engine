@@ -3,7 +3,7 @@ id: "2287"
 title: "Pixel edits on an Image: crop, a grid cell, blit and alpha over, flip, key out a colour, recolour, tint by brightness, HSV and halve"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

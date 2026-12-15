@@ -4,7 +4,7 @@ title: "`shuyi monkey`: random actions through every screen of any game, crashes
 type: feature
 milestone: After MVP
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: []

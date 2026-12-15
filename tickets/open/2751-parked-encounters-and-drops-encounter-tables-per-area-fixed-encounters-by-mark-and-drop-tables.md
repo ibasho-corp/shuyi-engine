@@ -4,7 +4,7 @@ title: "Encounters and drops: encounter tables per area, fixed encounters by mar
 type: feature
 milestone: "Engine: dungeon crawlers"
 tier: 2
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["2748", "2746", "2114"]

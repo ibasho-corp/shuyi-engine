@@ -4,7 +4,7 @@ title: "Every push to `main` gets a CI verdict: runs on `main` are never cancell
 type: bug
 milestone: MVP
 tier: 1
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

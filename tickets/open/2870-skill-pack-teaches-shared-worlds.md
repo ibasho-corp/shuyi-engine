@@ -3,7 +3,7 @@ id: "2870"
 title: "The skill pack teaches shared worlds: shuyi-net's world, views, accounts and chat, run_world on shuyi-server, and a world answer in modules.ron"
 type: feature
 milestone: "Engine: networking"
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: ["3606", "2855", "2638"]

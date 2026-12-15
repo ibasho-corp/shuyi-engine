@@ -3,7 +3,7 @@ id: "2272"
 title: Sounds at 22.05, 32 and 48 kHz pass the manifest check and play, resampled in integers where the backend can't
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

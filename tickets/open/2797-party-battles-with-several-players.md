@@ -3,7 +3,7 @@ id: "2797"
 title: "Party battles with several players: members choose at the same time, a time to choose in steps, a member who doesn't choose defends, and members who join or leave mid-battle"
 type: feature
 milestone: "Engine: dungeon crawlers"
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2748"]

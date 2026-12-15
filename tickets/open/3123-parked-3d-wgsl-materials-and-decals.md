@@ -4,7 +4,7 @@ title: "A game's own 3D materials and decals: WGSL material functions over the s
 type: feature
 milestone: "Engine: 3D"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3116", "2327"]

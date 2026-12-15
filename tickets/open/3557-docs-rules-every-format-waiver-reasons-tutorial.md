@@ -3,7 +3,7 @@ id: "3557"
 title: "The docs rules fire on every format's source, a waiver names its rule and its reason, and a change to the template's base reaches the book's project"
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -3,7 +3,7 @@ id: "3919"
 title: An advisory CI finds before the weekly check gets its issue first, and the dependency-upkeep skill says how
 type: infra
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []

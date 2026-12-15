@@ -3,7 +3,7 @@ id: "3418"
 title: Games add inspector hints to their types and their own tool panels as data, through the contract
 type: feature
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["3417", "3773"]

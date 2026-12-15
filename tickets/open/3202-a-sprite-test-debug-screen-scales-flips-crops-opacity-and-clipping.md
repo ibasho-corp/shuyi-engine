@@ -3,7 +3,7 @@ id: "3202"
 title: "A sprite-test debug screen: one picture drawn scaled, flipped, cropped, under the glyphs, see-through and cut by a box"
 type: feature
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []
@@ -79,8 +79,10 @@ None.
    `ui_actions(&[UiAction::Cancel])`; Cancel plays `MenuSound::Cancel`
    and pops; `view(&self, spec: ConsoleSpec) -> SpriteTestView`; `draw`
    calls `view` with `buf.spec()` and paints it.
-3. **The view:** title (`Sprite test (debug)`), help (Cancel's key via
-   `help_line`/`key_name`), `missing` when there's no card, and the
+3. **The view:** title (`Sprite test (debug)`), help (a `StyledText`,
+   Cancel's key in a key span: the debug tools' `help_line` and
+   `key_span`, as engine#3299 builds the debug menu's; the game's copy
+   has done so since game#0266, 2026-12-15), `missing` when there's no card, and the
    shots in order, each a label, its cell and its `Sprite` with `dest`
    in console pixels: 1×, 3×, 5×, flipped, the top-right quarter, under
    the glyphs (with the lines printed over it), half opacity over a

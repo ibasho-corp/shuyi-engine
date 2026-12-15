@@ -4,7 +4,7 @@ title: "MIDI: the synth, cues that play a sequence with a bank, playback in shuy
 type: feature
 milestone: "Engine: MIDI music"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
 blocked_by: ["2205", "2342", "2344"]

@@ -3,7 +3,7 @@ id: "2882"
 title: "`docs/platform-backends.md` says how a backend sends the other mouse buttons and the modifiers, and MCP clients are told `verify --guide`, `patch` and playtest's `time`"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
 blocked_by: []

@@ -4,7 +4,7 @@ title: "Split screen per seat: a view for each player, cameras that follow, a HU
 type: feature
 milestone: "Engine: real time"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1120", "2385", "2406", "2339", "2340", "2018", "2392"]

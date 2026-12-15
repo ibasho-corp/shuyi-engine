@@ -4,7 +4,7 @@ title: "Networking, step 7: a referee server for turn-based games — hidden see
 type: feature
 milestone: "Engine: networking"
 tier: 2
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
 status: todo
 blocked_by: ["1145", "2616"]
