@@ -220,8 +220,11 @@ rest; `tokens`, `cost_usd` and `turns` are the agent's own result's, and
 (the kinds its `PROBLEMS.md` named) tell a run the environment failed
 from one the agent failed. `agent_version` and `model` name what ran, so
 a jump in the numbers can be traced to the model rather than the engine.
-`summary.json` has per task, agent and ISO week the runs, the passes, the
-pass rate over the graded runs and the medians.
+`summary.json` has per task, agent and ISO week the engine commits, agent
+versions and models that ran, the runs, the passes, the pass rate over the
+graded runs and the medians. The website's agent eval page shows it, a week
+to a table, newest first (`site/fetch-eval.sh`, ticket 2884); `results.json`,
+the transcripts and the reports are never published.
 
 **A single run is indicative.** Agents are noisy: the same prompt passes
 one week and fails the next. So a release's run makes each task three

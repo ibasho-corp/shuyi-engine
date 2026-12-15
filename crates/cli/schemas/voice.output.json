@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Answer",
+  "description": "What an operation answers.",
+  "type": "object",
+  "properties": {
+    "code": {
+      "description": "The problem code of its error (`SH1002`), or of its failure when\nit ran and failed on the setup (`doctor`); `shuyi explain <code>`\nprints its page.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "contract": {
+      "description": "The contract's version ([`VERSION`]).",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "error": {
+      "description": "Why it could not run, if it could not.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "help": {
+      "description": "How to fix it, with the code.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "limits": {
+      "description": "What it could not determine, in plain words.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ok": {
+      "description": "Whether it passed: nothing found by a check, runs that agree, a\ngame made, a toolchain complete. False too when it could not run.",
+      "type": "boolean"
+    },
+    "op": {
+      "description": "The operation.",
+      "type": "string",
+      "const": "voice"
+    },
+    "result": {
+      "description": "What it found or made; absent when it could not run.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VoiceOutput"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "op",
+    "ok",
+    "limits"
+  ],
+  "$defs": {
+    "MadeClip": {
+      "description": "A clip `voice` made.",
+      "type": "object",
+      "properties": {
+        "file": {
+          "description": "Its file, from the clips' folder.",
+          "type": "string"
+        },
+        "why": {
+          "description": "Why it was made: `new` (no clip yet), `asked` (`only`), `words`\n(its words or direction changed), `voice` (its voice, settings or\nsample), `model` (another revision) or `gone` (its file was\nmissing).",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "why"
+      ]
+    },
+    "VoiceOutput": {
+      "description": "What `voice` made.",
+      "type": "object",
+      "properties": {
+        "folder": {
+          "description": "The clips' folder, from the game's root.",
+          "type": "string"
+        },
+        "kept": {
+          "description": "How many clips were up to date.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "made": {
+          "description": "The clips made, in the plan's order; with an error, those made\nbefore it.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MadeClip"
+          }
+        },
+        "model": {
+          "description": "The model and its pinned revision (`Qwen/...@<revision>`).",
+          "type": "string"
+        },
+        "removed": {
+          "description": "The files removed: clips this tool made that the plan no longer\nwants.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "written": {
+          "description": "The files written beside the clips: the record ([`MADE`]) and the\nvoice manifest, from the game's root.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "folder",
+        "made",
+        "kept",
+        "removed",
+        "written"
+      ]
+    }
+  }
+}

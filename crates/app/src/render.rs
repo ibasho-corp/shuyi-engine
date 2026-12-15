@@ -245,7 +245,9 @@ impl Renderer {
     }
 
     /// Draws `buf` with its top-left corner and scale `fit` (in physical
-    /// pixels), on `surface`: the clear colour, the backdrop, the layers.
+    /// pixels), on `surface`: the clear colour, the backdrop, the layers,
+    /// and last the frame's veil, one rectangle over the console in its
+    /// colour at `alpha / 255` (ADR-0230).
     /// `dpi` turns physical pixels into the camera's units.
     fn draw_frame(&mut self, buf: &GlyphBuffer, fit: &Layout, dpi: f32, surface: Surface<'_>) {
         #[allow(clippy::cast_precision_loss)] // scale is small
@@ -269,6 +271,16 @@ impl Renderer {
             Fills::NotClear
         };
         self.draw_layers((buf, pictures), (offset_x, offset_y), (scale, dpi), fills);
+        if let Some(veil) = buf.veil().filter(|veil| veil.alpha > 0) {
+            let c = veil.color;
+            draw_rectangle(
+                offset_x,
+                offset_y,
+                f32::from(buf.width()) * f32::from(buf.spec().cell_w) * scale,
+                f32::from(buf.height()) * f32::from(buf.spec().cell_h) * scale,
+                Color::from_rgba(c.r, c.g, c.b, veil.alpha),
+            );
+        }
     }
 
     /// Draws `backdrop`'s scene in its window: every scene pixel

@@ -84,6 +84,18 @@
 //! 2,0  +3,+1 bold
 //! ```
 //!
+//! A frame with a [`Veil`](crate::frame::Veil) has a line
+//! `--- veil: colour alpha ---` (the colour as the legend prints it), and
+//! one showing a screen transition look a line
+//! `--- transition: fade 375/1000 ---` (the look's name and how far it is,
+//! [`TransitionNote`](crate::frame::TransitionNote)), in that order, after
+//! the glyph styles and before the backdrop, each only when present:
+//!
+//! ```text
+//! --- veil: black 128 ---
+//! --- transition: fade 375/1000 ---
+//! ```
+//!
 //! A see-through cell gets a key of its own, whose legend line
 //! says `bg:see-through`: in the colour rows a hole can't be taken for a
 //! blank cell. When the buffer has a backdrop, a line
@@ -213,11 +225,25 @@ impl GlyphBuffer {
             let bold = if style.bold { " bold" } else { "" };
             let _ = writeln!(out, "{x},{y}  {:+},{:+}{bold}", style.dx, style.dy);
         }
+        self.whole_frame_lines(&mut out, &name);
         if let Some(backdrop) = self.backdrop() {
             let _ = writeln!(out, "--- backdrop: {} ---", backdrop_line(backdrop));
             out.push_str(&backdrop.scene().snapshot_with(palette, pictures));
         }
         out
+    }
+}
+
+impl GlyphBuffer {
+    /// The veil's line and the transition note's, each if present.
+    fn whole_frame_lines(&self, out: &mut String, name: &dyn Fn(Rgb) -> String) {
+        if let Some(veil) = self.veil() {
+            let _ = writeln!(out, "--- veil: {} {} ---", name(veil.color), veil.alpha);
+        }
+        if let Some(note) = self.transition_note() {
+            let (look, permille) = (note.look, note.permille);
+            let _ = writeln!(out, "--- transition: {look} {permille}/1000 ---");
+        }
     }
 }
 
@@ -583,6 +609,31 @@ mod tests {
              --- legend ---\n\
              a = fg:text bg:panel\n\
              b = fg:text bg:see-through\n"
+        );
+    }
+
+    #[test]
+    fn a_veil_and_a_transition_note_are_a_line_each_before_the_backdrop() {
+        use crate::frame::{TransitionNote, Veil};
+        let p = engine_palette();
+        let text = p.get(EngineColor::Text);
+        let panel = p.get(EngineColor::Panel);
+        let mut b = GlyphBuffer::new(2, 1, Cell::new(' ', text, panel));
+        let plain = b.to_snapshot(&p);
+        b.set_veil(Some(Veil::new(panel, 128)));
+        assert_eq!(
+            b.to_snapshot(&p),
+            format!("{plain}--- veil: panel 128 ---\n")
+        );
+        b.set_veil(Some(Veil::new(Rgb::new(1, 2, 3), 0)));
+        b.set_transition_note(Some(TransitionNote::new("fade", 375)));
+        let scene = alloc::rc::Rc::new(GlyphBuffer::new(1, 1, Cell::new('s', text, panel)));
+        b.set_backdrop(scene, Rect::new(0, 0, 1, 1), (0.0, 0.0), 1);
+        let snapshot = b.to_snapshot(&p);
+        let lines = "--- veil: #010203 0 ---\n--- transition: fade 375/1000 ---\n--- backdrop:";
+        assert!(
+            snapshot.starts_with(&format!("{plain}{lines}")),
+            "{snapshot}"
         );
     }
 

@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{#- The agent eval's numbers (ticket 2884): data/eval-summary.json, which
+    fetch-eval.sh copies from the data branch eval-results' summary.json
+    (crates/xtask/src/eval/record.rs writes it), one entry per task, agent
+    and ISO week. Only its numbers and names are shown: the summary holds
+    nothing of a transcript or a report. A summary written before ticket
+    2884 has no `engines`, `agent_versions` or `models`: they default to
+    none. -#}
+
+{%- macro num(value, precision=1) -%}
+{%- if value is number -%}{{ value | round(precision=precision) }}{%- else -%}–{%- endif -%}
+{%- endmacro num -%}
+
+{% block content %}
+<article class="prose">
+  <h1>{{ page.title }}</h1>
+  {{ page.content | safe }}
+  {%- set summary = load_data(path="data/eval-summary.json", required=false) %}
+  {%- if not summary or summary | length == 0 %}
+  <p class="eval-none" id="eval-none">No runs yet: the eval's first runs come with the first release.</p>
+  {%- else %}
+  {%- set weeks = summary | map(attribute="week") | unique | sort | reverse %}
+  {%- for week in weeks %}
+  {%- set entries = summary | filter(attribute="week", value=week) %}
+  <section class="eval-week" id="week-{{ week | lower }}">
+    <h2>Week {{ week }}{% if loop.first %} (the latest){% endif %}</h2>
+    {%- set_global engines = [] %}
+    {%- for e in entries %}{% set_global engines = engines | concat(with=e.engines | default(value=[])) %}{% endfor %}
+    {%- set commits = engines | unique | sort %}
+    {%- if commits | length > 0 %}
+    <p>The engine at
+      {%- for engine in commits %} <a href="{{ config.extra.repo | safe }}/commit/{{ engine }}"><code>{{ engine | truncate(length=7, end="") }}</code></a>{% if not loop.last %},{% endif %}
+      {%- endfor %}.</p>
+    {%- endif %}
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Task</th>
+          <th scope="col">Agent</th>
+          <th scope="col">Model</th>
+          <th scope="col">Passed</th>
+          <th scope="col">Minutes</th>
+          <th scope="col">Cargo minutes</th>
+          <th scope="col">Cost (USD)</th>
+          <th scope="col">Lines added</th>
+        </tr>
+      </thead>
+      <tbody>
+        {%- for e in entries %}
+        <tr>
+          <th scope="row">{{ e.task }}</th>
+          <td>{{ e.agent }}{%- set versions = e.agent_versions | default(value=[]) %}{% if versions | length > 0 %} {{ versions | join(sep=", ") }}{% endif %}</td>
+          <td>{{ e.models | default(value=[]) | join(sep=", ") }}</td>
+          <td>
+            {%- if e.pass_rate is number %}{{ e.passes }} of {{ e.graded }} {% set percent = e.pass_rate * 100 %}({{ percent | round | int }}%){% else %}none graded{% endif %}
+            {%- if e.indicative %} <em class="eval-indicative">indicative: one graded run</em>{% endif %}
+            {%- if e.lost > 0 %} <span class="eval-note">{{ e.lost }} lost</span>{% endif %}
+            {%- if e.withheld > 0 %} <span class="eval-note">{{ e.withheld }} withheld</span>{% endif %}
+          </td>
+          <td>{{ self::num(value=e.median_minutes) }}</td>
+          <td>{{ self::num(value=e.median_cargo_minutes) }}</td>
+          <td>{{ self::num(value=e.median_cost_usd, precision=2) }}</td>
+          <td>{% if e.median_lines_added is number %}{{ e.median_lines_added | round | int }}{% else %}–{% endif %}</td>
+        </tr>
+        {%- endfor %}
+      </tbody>
+    </table>
+  </section>
+  {%- endfor %}
+  {%- endif %}
+</article>
+{% endblock content %}

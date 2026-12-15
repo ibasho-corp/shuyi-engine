@@ -107,6 +107,20 @@ on the stack, and you see two of them:
 
 {{ shot(example="hello-grid", name="dialogue", alt="Hello, Grid's stage with a text box over its bottom: the box says it is a small grid, twelve tiles by ten, with walls and a goal in the top right, and names the key that goes on. The stage shows above it") }}
 
+### How the change looks
+
+A change of screen is a cut: the next frame shows the new screen. For a fade, ask for a
+look in the same `update` that answers with the `Transition`, as you ask for a sound:
+`ctx.transition_look(TransitionLook::fade(400, background))`, where `background` is a
+colour such as `ctx.palette.engine(EngineColor::Background)`.
+
+The stack changes at once, so the new screen runs from the next frame. What you see
+fades from the last frame into `background`, then out of it into the new screen, over
+400 milliseconds, and the presses made meanwhile are dropped. In a test nothing moves by
+time alone, so a look is a cut there and the test reads the new screen as before.
+`frame-png --keys … --wait 0.2` shows it half way, and its summary names it:
+`play, fade 542/1000`.
+
 ## Asking the screen below
 
 Often a screen wants to ask something and act on the answer: "Leave the garden?". You

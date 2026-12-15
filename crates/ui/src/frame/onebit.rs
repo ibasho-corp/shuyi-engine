@@ -19,8 +19,10 @@
 //! items, the white edges of [edged](Shade::edged) glyphs, the glyphs (each
 //! half of a wide one in its own cell: the font's one-bit atlas keeps the
 //! halves as two cells),
-//! `Over` items, and last the [flipping](Shade::flips) rectangles, which flip what
-//! is under them. Pictures are one-bit [`Image`]s (ADR-0026). A painted picture (ADR-0078) is looked up in the
+//! `Over` items, the [flipping](Shade::flips) rectangles, which flip what
+//! is under them, and last the frame's [`Veil`](crate::frame::Veil): its
+//! colour's shade, as a rectangle's, where a sprite of opacity `alpha`
+//! would show a pixel, so a fade dithers in the order sprites fade in. Pictures are one-bit [`Image`]s (ADR-0026). A painted picture (ADR-0078) is looked up in the
 //! frame's table: a one-bit one is drawn as a one-bit sprite, an RGBA or
 //! indexed one dithered as it is drawn ([`dither_row`]). Nothing here
 //! allocates.
@@ -471,8 +473,8 @@ pub fn render_marked(
 /// screen where they may differ: around a changed cell (one pixel more
 /// for a glyph's edge), under a changed item (the old and the new one),
 /// the window of a changed backdrop, and a painted item whose picture
-/// changed. The colours are drawn as `shades` says (as they were for
-/// `old`).
+/// changed; the whole screen when the veil changed. The colours are
+/// drawn as `shades` says (as they were for `old`).
 pub fn render_changed(
     old: &GlyphBuffer,
     new: &GlyphBuffer,
@@ -481,7 +483,7 @@ pub fn render_changed(
     shades: &impl Shades,
     out: &mut Frame,
 ) {
-    if old.spec() != new.spec() {
+    if old.spec() != new.spec() || old.veil() != new.veil() {
         render(new, font, images, shades, out);
         return;
     }
@@ -598,7 +600,7 @@ impl Tiles {
 }
 
 /// Draws `buf` over the white ground of `region` of `out`: its backdrop's
-/// scene, then its own layers.
+/// scene, then its own layers, then its veil.
 fn draw<I: Images, S: Shades>(
     buf: &GlyphBuffer,
     look: &Look<'_, I, S>,
@@ -631,6 +633,15 @@ fn draw<I: Images, S: Shades>(
         clip: region,
     };
     draw_layers(&mut target, buf, place, look, mark);
+    if let Some(veil) = buf.veil() {
+        let shade = look.shades.shape(veil.color);
+        let pen = if shade.flips {
+            Pen::Flip
+        } else {
+            Pen::Paint(shade)
+        };
+        target.dither(pen, veil.alpha);
+    }
 }
 
 /// A scene's pixel offset, held within ±2³⁰: a scene that far out is off
@@ -864,6 +875,36 @@ impl Target<'_> {
                 Pen::Flip => whole.iter_mut().for_each(|byte| *byte = !*byte),
             }
             row[last] = pen.apply(row[last], right, y);
+        }
+    }
+}
+
+impl Target<'_> {
+    /// Applies `pen` to the pixels of the clip a sprite of opacity `alpha`
+    /// shows ([`shows`]): a veil, dithered in the Bayer order. None at
+    /// alpha 0, all at 255.
+    #[allow(clippy::cast_sign_loss)] // screen bytes
+    fn dither(&mut self, pen: Pen, alpha: u8) {
+        let r = self.clip;
+        if r.is_empty() || alpha == 0 {
+            return;
+        }
+        let (first, last) = ((r.x0 >> 3) as usize, ((r.x1 - 1) >> 3) as usize);
+        let left = u8::MAX >> (r.x0 & 7);
+        let right = u8::MAX << (7 - ((r.x1 - 1) & 7));
+        let rows = &mut self.frame[r.y0 as usize * ROW_BYTES..r.y1 as usize * ROW_BYTES];
+        for (y, row) in (r.y0..).zip(rows.as_chunks_mut::<ROW_BYTES>().0) {
+            let shown = shows_byte(alpha, y);
+            for (column, byte) in row.iter_mut().enumerate().take(last + 1).skip(first) {
+                let mut mask = shown;
+                if column == first {
+                    mask &= left;
+                }
+                if column == last {
+                    mask &= right;
+                }
+                *byte = pen.apply(*byte, mask, y);
+            }
         }
     }
 }

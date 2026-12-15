@@ -48,6 +48,7 @@ pub use shuyi_platform::script::{Script, Step};
 use shuyi_ui::frame::raster;
 pub use shuyi_ui::frame::raster::{Image, one_bit_picture};
 use shuyi_ui::frame::{GlyphBuffer, Rgb};
+use shuyi_ui::{Game, GameData};
 
 use crate::codec::{decode_png, encode_apng, encode_gif, encode_png, gif_delay};
 use crate::game::{GameArg, GameOption, GameTools, game_arg};
@@ -562,6 +563,18 @@ impl Shot {
             shows: shows.into(),
             warning: None,
         }
+    }
+    /// A shot of `image`, drawn from `game`: it shows the top screen's
+    /// name, and while a screen transition look plays (ADR-0230) the look
+    /// and how far it is, `options, fade 542/1000`: the picture may still
+    /// show the screen before.
+    pub fn of_game<G: GameData>(image: Image, game: &Game<G>) -> Self {
+        let top = game.top_screen().unwrap_or_default();
+        let shows = match game.transition() {
+            Some((look, permille)) => format!("{top}, {} {permille}/1000", look.name()),
+            None => top.to_owned(),
+        };
+        Self::new(image, shows)
     }
 }
 

@@ -13,7 +13,9 @@
 //! ([`raster`]); with the `parts` feature, a part set's look painted
 //! into a painted picture (`parts`); and text placed in pixels in a
 //! proportional font ([`text`], drawn as a [`TextRun`] by
-//! [`GlyphBuffer::add_text`]).
+//! [`GlyphBuffer::add_text`]); and the screen transition looks a game
+//! changes screens with, composed from the last frame ([`transition`],
+//! ADR-0230), over a [`Veil`].
 //!
 //! The drawing helpers skins share ([`draw`]): [`GlyphBuffer::panel`] (a
 //! box with a title in its border), [`GlyphBuffer::meter`] (a bar that
@@ -50,13 +52,14 @@ pub mod shape;
 pub mod slice;
 pub mod snapshot;
 pub mod text;
+pub mod transition;
 
 pub use color::{ColorSet, EngineColor, Palette, Rgb};
 pub use console::ConsoleSpec;
 pub use gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
 pub use glyph_buffer::{
     Backdrop, BackdropScale, BoxStyle, Cell, GlyphBuffer, GlyphStyle, Item, Layer, Overlay, Paint,
-    PxRect, Rect, SortKey, Sprite, TextRun, TextRunId,
+    PxRect, Rect, SortKey, Sprite, TextRun, TextRunId, TransitionNote, Veil,
 };
 pub use hit::{Hit, WidgetKey, grid_cell, grid_item};
 pub use key_cap::{KeyCapStyle, KeyCaps};

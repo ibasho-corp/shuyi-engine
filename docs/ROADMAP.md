@@ -912,7 +912,7 @@ expect is below, after the MVP and not parked. The rest is parked
 launches.
 
 Some of these close the engine part of a game ticket, so they come when
-the game reaches it, whatever their place below: 2339 (game#0813,
+the game reaches it, whatever their place below: 2339 and 4105 (game#0813,
 screen transitions), 2347 and 3215–3217 (game#0250, key names that stand out), 2228
 (game#1013, mod tables merged by id; done), 2226, 2253 and 2349
 (game#0825, the language option; 2349 done), and 2278 (game#0831, a
@@ -945,7 +945,8 @@ is done.
 | 2334 (done) | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
 | 3296 (done) | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
 | 3297 (done) | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
-| 2339 | Screen transition looks: fade, wipe and dissolve, on every painter |
+| 2339 (done) | Screen transition looks: cut and fade, on a veil every painter draws |
+| 4105 | Wipe and dissolve transition looks, in a Bayer order (after 2339) |
 | 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
 
 **Sound:**

@@ -27,6 +27,7 @@ mod scripts;
 mod sessions;
 mod sprites;
 mod tick;
+mod transitions;
 
 use std::cell::RefCell;
 use std::rc::Rc;

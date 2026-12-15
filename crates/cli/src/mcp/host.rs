@@ -35,7 +35,7 @@ use crate::contract::session::{
 };
 use crate::contract::{
     Answer, Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
-    explain, export, import, lint, modules, new, patch, playtest, replay, sfx, verify,
+    explain, export, import, lint, modules, new, patch, playtest, replay, sfx, verify, voice,
 };
 use crate::frame_png::{self, Capture, Image, MAX_SCALE, Shot, Step, every_frames, sheet};
 use crate::game::{GameArg, GameTools, check_start, code_of};
@@ -233,6 +233,7 @@ pub fn one_off(
             needs(&|game, _| answered(op, input.clone(), |i| autobalance::autobalance(game, &i)))
         }
         Op::Bake => needs(&|game, p| answered(op, input.clone(), |i| bake::bake(game, p, &i))),
+        Op::Voice => needs(&|game, p| answered(op, input.clone(), |i| voice::voice(game, p, &i))),
         Op::Start | Op::Step | Op::FramePng | Op::Events | Op::Perf | Op::Reset | Op::Stop => {
             failed(
                 op,

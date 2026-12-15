@@ -93,7 +93,17 @@ bash "$site_dir/copy-previews.sh"
 bash "$site_dir/copy-shots.sh"
 
 out="$(mktemp -d)"
-trap 'rm -rf "$out"' EXIT
+eval_data="$site_dir/data/eval-summary.json"
+# Puts back a summary the agent eval's check below set aside (a local
+# fetch-eval.sh's), or removes its made-up one, also when a build fails.
+restore_eval_data() {
+  if [ -f "$out/eval-summary.kept" ]; then
+    mv -f "$out/eval-summary.kept" "$eval_data"
+  elif [ -f "$out/eval-summary.ours" ]; then
+    rm -f "$eval_data" "$out/eval-summary.ours"
+  fi
+}
+trap 'restore_eval_data; rm -rf "$out"' EXIT
 one="https://one.invalid/first/"
 two="https://two.invalid/second/"
 (cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/one" --force) 2>&1 | tee "$out/build.log"
@@ -331,6 +341,33 @@ if [ -f "$made" ]; then
       fail "the home page doesn't show the card $title as $status, the status its tickets make"
   done < <(sed -nE -e 's/^\["(.*)"\]$/\1/p' -e 's/^status = "(.*)"$/|\1/p' "$made" | paste -d '' - -)
 fi
+
+# The agent eval's page (ticket 2884) builds with no summary, saying there
+# are no runs yet, as before eval-results exists, and with a made-up one
+# (tests/eval-summary.json), showing each week's runs, newest first: each
+# task's pass rate, minutes, cost and lines, the agent and its version, the
+# model and the engine's commit, a single graded run marked indicative. A
+# summary already in data/ (a local fetch-eval.sh) is put back afterwards.
+# The week 2026-W50 entry is one written before the summary named its
+# engines, agent versions and models, which the page shows as none.
+if [ -f "$eval_data" ]; then mv "$eval_data" "$out/eval-summary.kept"; else touch "$out/eval-summary.ours"; fi
+(cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/eval-none" --force) >/dev/null
+grep -qF 'id="eval-none"' "$out/eval-none/agent-eval/index.html" 2>/dev/null ||
+  fail "with no eval summary, agent-eval/ doesn't say there are no runs yet"
+grep -qF "${one}agent-eval/" "$out/one/examples/index.html" || fail "the Examples page doesn't link agent-eval/"
+bash "$site_dir/fetch-eval.sh" "$site_dir/tests/eval-summary.json"
+(cd "$site_dir" && zola build --base-url "$one" --output-dir "$out/eval" --force) >/dev/null
+restore_eval_data
+eval_page="$(tr '\n' ' ' <"$out/eval/agent-eval/index.html" 2>/dev/null | sed -E 's/>[[:space:]]+</></g')"
+for want in \
+  '<h2>Week 2026-W51 \(the latest\)</h2>.*<h2>Week 2026-W50</h2>' \
+  '/commit/0ab66679e1111111111111111111111111111111"><code>0ab6667</code>' \
+  '<th scope="row">box-pusher</th><td>claude-code 2.3.1</td><td>claude-sonnet-5-5</td><td>2 of 3 \(67%\) <span class="eval-note">1 lost</span></td><td>21.5</td><td>6.3</td><td>3.13</td><td>412</td>' \
+  '<th scope="row">tic-tac-toe</th><td>claude-code 2.3.1</td><td>claude-sonnet-5-5</td><td>1 of 1 \(100%\) <em class="eval-indicative">indicative: one graded run</em></td>' \
+  '<th scope="row">tic-tac-toe</th><td>claude-code</td><td></td><td>none graded <span class="eval-note">1 withheld</span></td><td>–</td>'; do
+  grep -qE "$want" <<<"$eval_page" || fail "agent-eval/, built from tests/eval-summary.json, doesn't show $want"
+done
+grep -qF 'id="eval-none"' <<<"$eval_page" && fail "agent-eval/, built from tests/eval-summary.json, says there are no runs"
 
 [ "$failed" = 0 ] && echo "The site's build checks passed."
 exit "$failed"

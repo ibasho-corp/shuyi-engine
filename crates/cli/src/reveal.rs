@@ -27,7 +27,7 @@ use crate::contract::codes::{self, Code, help_of};
 use crate::project::Project;
 
 mod commitment;
-mod kit;
+pub(crate) mod kit;
 mod text;
 
 pub use commitment::{Salts, open, opens};

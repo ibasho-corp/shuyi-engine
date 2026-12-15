@@ -15,12 +15,22 @@
 
 use super::{
     Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
-    explain, export, import, lint, modules, new, patch, playtest, replay, run, sfx, verify,
+    explain, export, import, lint, modules, new, patch, playtest, replay, run, sfx, verify, voice,
 };
 
 /// Every op's flag that is the CLI's alone: the op (`None` for every op),
 /// the flag, and why it is not a field of the input.
 pub(crate) const CLI_ONLY: &[(Option<Op>, &str, &str)] = &[
+    (
+        Some(Op::Voice),
+        "--yes",
+        "`voice setup`'s, a person's yes to a download: MCP never installs",
+    ),
+    (
+        Some(Op::Voice),
+        "--cuda",
+        "`voice setup`'s, which MCP never runs",
+    ),
     (
         None,
         "--json",
@@ -150,8 +160,12 @@ pub(crate) const RENAMED: &[(Op, &str, &str)] = &[
 ];
 
 /// A flag the CLI reads before the op's parser, which never sees it.
-pub(crate) const BEFORE_THE_PARSER: &[(Op, &str)] =
-    &[(Op::Run, "--watch"), (Op::Attach, "--serve")];
+pub(crate) const BEFORE_THE_PARSER: &[(Op, &str)] = &[
+    (Op::Run, "--watch"),
+    (Op::Attach, "--serve"),
+    (Op::Voice, "--yes"),
+    (Op::Voice, "--cuda"),
+];
 
 /// The field of `op`'s input that `flag` sets: [`RENAMED`]'s, or the flag's
 /// name with `-` read as `_` (`--any-stamp`, `any_stamp`).
@@ -196,6 +210,7 @@ pub(crate) fn usage(op: Op) -> String {
         Op::Doctor => doctor::usage(command),
         Op::Blender => blender::usage(command),
         Op::Sfx => sfx::usage(command),
+        Op::Voice => voice::usage(command),
         Op::Explain => explain::usage(command),
         Op::Docs => docs::usage(command),
         Op::Changes => changes::usage(command),

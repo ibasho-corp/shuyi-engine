@@ -7,8 +7,8 @@ description: Run the quality gates before pushing — locally `cargo xtask gates
 
 ## Before a push: the fast gates and the crates you touched
 
-On Nick's machine a full `cargo xtask gates` takes about two hours for one
-change; CI runs the same gates as parallel jobs on every PR. So before a
+On Nick's machine a full `cargo xtask gates` takes about two hours; CI
+runs the same gates as parallel jobs on every PR. So before a
 push, run only (ticket 3544,
 [ADR-0166](../../../docs/adr/0166-fast-gates-locally-the-full-gates-in-ci.md)):
 
@@ -18,12 +18,12 @@ cargo clippy -p <crate> --all-targets --locked -- -D warnings   # each crate the
 cargo test -p <crate> --locked
 ```
 
-A crate the diff touches is one with a changed file under its folder;
-add `-p` once per crate. A diff of Markdown, tickets or skills alone
+A crate the diff touches has a changed file under its folder; add `-p`
+once per crate. A diff of Markdown, tickets or skills alone
 needs `--fast` only. Paste the summary block `--fast` prints into the
 PR's body (the `work-ticket` skill, §6): it says the gates CI alone runs.
-A passing `--fast` also trims the idle worktrees, in the background, once
-a day ([the build folders](reference/build-folders.md)).
+A passing `--fast` also trims idle worktrees, in the background, daily
+([the build folders](reference/build-folders.md)).
 
 The full `cargo xtask gates` is CI's: push, read the jobs, and reproduce
 the one that fails. Run a slow gate locally, alone, with the command its
@@ -95,6 +95,7 @@ and `cargo xtask check-context --write` writes this table (ticket 3513).
 | eval | eval | CI only | ci-fails.md |
 | render | render | CI only | render.md |
 | web-render | web-render | CI only | web-render.md |
+| web-tutorial | web-tutorial | CI only | web-render.md |
 | mcp-client | mcp-client | CI only | mcp-client.md |
 | bench | bench | CI only | bench.md |
 | crew | crew | CI only | ci-fails.md |
@@ -135,11 +136,10 @@ still runs them on every code diff. It prints a summary block on stdout:
 CI alone runs. Paste it into the PR's body (the `work-ticket` skill, §6).
 A test fails when `ci.yml` gains a job `gates.rs` doesn't name.
 
-What holds for every game on the engine (its gates, `lint`'s findings,
-snapshots) is the shipped skill
-[`shuyi-gates`](../../../skills/shuyi-gates/SKILL.md); this one holds
-only the engine's own crates, CI's jobs, the game at the next pin, and
-Nick's machine.
+What holds for every game (its gates, `lint`'s findings, snapshots) is
+the shipped skill [`shuyi-gates`](../../../skills/shuyi-gates/SKILL.md);
+this one holds the engine's crates, CI's jobs, the game at the next pin,
+and Nick's machine.
 
 ## Hooks and scanners
 
