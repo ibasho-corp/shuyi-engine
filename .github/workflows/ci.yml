@@ -2457,8 +2457,8 @@ jobs:
           REUSE: ${{ needs.changes.outputs.reuse }}
           JOBS: >-
             lint clippy test checks wasm export export-web export-linux render
-            web-render sound-parity sound-give-up templates perspectives tutorial
-            tutorial-tries exercises playtest mcp-client skills eval compile-times
+            web-render web-tutorial sound-parity sound-give-up templates perspectives
+            tutorial tutorial-tries exercises playtest mcp-client skills eval compile-times
             no-std determinism trails-server bench modules coverage
         run: bash scripts/ci-reuse.sh wait
 

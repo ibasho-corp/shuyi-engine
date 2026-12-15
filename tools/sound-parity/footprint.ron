@@ -482,8 +482,8 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         // The jobs a reuse takes from the run it reuses (ticket 3991).
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "web-render sound-parity sound-give-up templates",
-            with: "web-render templates",
+            find: "web-render web-tutorial sound-parity sound-give-up templates",
+            with: "web-render web-tutorial templates",
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
