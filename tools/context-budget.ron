@@ -44,12 +44,13 @@ Budget(
         (path: ".claude/skills/run-gates/reference", read_by: "a file, when its gate or CI job fails"),
     ],
     // A new `grid` game's AGENTS.md and crates/rules/AGENTS.md together
-    // (16,890 bytes on 2026-12-14), and the largest SKILL.md of its pack
+    // (16,890 bytes on 2026-12-14, 7,893 on 2026-12-15 after the template's
+    // AGENTS.md was cut), and the largest SKILL.md of its pack
     // (`shuyi-ship`, 21,973). The pack's skills are each read for their own
     // task, so its total (189,705) is printed, not capped.
     game: (
         template: "grid",
-        agents: 17800,
+        agents: 8300,
         largest_skill: 23100,
     ),
 )

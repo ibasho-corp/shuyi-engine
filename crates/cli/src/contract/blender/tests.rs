@@ -276,6 +276,17 @@ fn run_then_the_script_then_out_and_seed() {
 }
 
 #[test]
+fn a_scripts_name_is_read_at_either_slash_on_any_system() {
+    assert_eq!(file_name("C:\\game\\art\\robot.py"), "robot.py");
+    assert_eq!(file_name("/home/you/game/art/robot.py"), "robot.py");
+    assert_eq!(file_name("art/robot.py"), "robot.py");
+    assert_eq!(file_name("robot.py"), "robot.py");
+    let frame = "  File \"/tmp/x/robot.py\", line 9, in <module>";
+    assert_eq!(frame_line(frame, "robot.py"), Some(9));
+    assert_eq!(frame_line(frame, "other.py"), None);
+}
+
+#[test]
 fn paths_are_shown_from_the_working_folder_with_slashes() {
     assert_eq!(shown("", "a.glb"), "a.glb");
     assert_eq!(shown(".", "a.glb"), "a.glb");

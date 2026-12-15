@@ -139,6 +139,10 @@ Deviations:
 - The CI job is a workflow of its own, run when the runner or its
   fixtures change, not a `ci.yml` job: it installs Blender, which no
   other job needs, and stays out of `tools/ci-jobs.ron`.
+- CI's `check-context` failed on `main`'s own numbers: a new `grid`
+  game's two `AGENTS.md` came to 7,893 bytes after the template's was
+  cut, and its cap of 17,800 is more than 5 % above that. This PR lowers
+  the cap to 8,300 in `tools/context-budget.ron`, as the check asks.
 - The title says the glTF is checked for glTF 2.0, not that it loads as
   3102's meshes, which is 3102's.
 

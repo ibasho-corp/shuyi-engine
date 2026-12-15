@@ -11,7 +11,6 @@
 //! Until the engine loads meshes (3102), a promised `.gltf` or `.glb` is
 //! checked for glTF 2.0 only.
 
-use std::ffi::OsStr;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -228,14 +227,21 @@ fn starts_with_word(line: &str, word: &str) -> bool {
         .is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric()))
 }
 
+/// The last part of `path`, split at either slash: a traceback names the
+/// script as the system Blender ran on writes it, which needn't be this
+/// one's (`C:\game\art\robot.py` read on Linux).
+fn file_name(path: &str) -> &str {
+    path.rsplit(['/', '\\']).next().unwrap_or(path)
+}
+
 /// The line of `script_name` a traceback's frame line (`File "...", line
 /// 14, in <module>`) names, if it names that file.
-fn frame_line(frame: &str, script_name: &OsStr) -> Option<u32> {
+fn frame_line(frame: &str, script_name: &str) -> Option<u32> {
     let rest = frame.trim().strip_prefix("File \"")?;
     let (path, rest) = rest.split_once('"')?;
     let number = rest.strip_prefix(", line ")?;
     let digits = number.split(|c: char| !c.is_ascii_digit()).next()?;
-    let named = Path::new(path).file_name() == Some(script_name);
+    let named = file_name(path) == script_name;
     named.then(|| digits.parse().ok()).flatten()
 }
 
@@ -245,7 +251,7 @@ fn frame_line(frame: &str, script_name: &OsStr) -> Option<u32> {
 /// ([`codes::BLENDER_FAILED`]); each starting with `Warning` or `Warn` a
 /// warning.
 pub fn read_log(lines: &[&str], script: &str) -> (Vec<Problem>, Vec<String>) {
-    let script_name = Path::new(script).file_name().unwrap_or_default();
+    let script_name = file_name(script);
     let mut problems = Vec::new();
     let mut warnings = Vec::new();
     let mut at = 0;
