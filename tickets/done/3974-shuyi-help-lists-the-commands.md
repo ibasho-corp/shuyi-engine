@@ -92,3 +92,4 @@ Behaviour: shuyi-cli: `shuyi --help`, `-h` and `help` print the usage to stdout 
 Book: `site/content/learn/book/tools-for-agents.md` says how to list the commands
 Skills: none, no schema, template, format or problem code changed
 Follow-ups: none
+Coordinated: 3799 (both edit site/content/learn/book/tools-for-agents.md, this one at about line 46 and #971 at about 95; whichever lands second keeps both sentences at its merge of main)
