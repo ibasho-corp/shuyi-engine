@@ -505,8 +505,7 @@ pub fn check(pack: &Pack, against: &Against) -> Vec<Problem> {
 
 /// Why `skill`'s `SKILL.md` (`text`) is over [`MAX_LINES`], if it is:
 /// counted as the longer of its own and the copy a game made without the
-/// worked examples gets, which [`Skill::without_examples`] makes longer
-/// (ticket 3995).
+/// worked examples gets, which [`Skill::without_examples`] makes longer.
 fn too_long(skill: &Skill, text: &str) -> Option<String> {
     let lines = text.lines().count();
     let copy = skill
