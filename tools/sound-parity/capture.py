@@ -649,15 +649,16 @@ NO_THREADS = "each thread's cycles are read on Windows alone"
 # client side) and quad-snd's, summed.
 MAIN_THREAD = "main"
 UNNAMED_THREADS = "unnamed"
-# The cycles of the threads that ended inside the window: the process's less every
-# thread's that was there at its end.
-ENDED_THREADS = "ended"
+# The cycles no thread read at the window's end accounts for: the process's less every
+# such thread's. Those of threads that ended inside the window, and what ran between
+# the reads of the process and of its threads.
+UNATTRIBUTED = "unattributed"
 
 
 def thread_split(before: dict[int, Thread], after: dict[int, Thread], total: float) -> dict[str, float]:
     """Each thread's millions of cycles between two reads of `process_threads`, by its
-    name, threads of one name summed, and those that ended between them as
-    [`ENDED_THREADS`]: `total`, the process's, less the rest (ticket 3376)."""
+    name, threads of one name summed, and what none of them accounts for as
+    [`UNATTRIBUTED`]: `total`, the process's, less the rest (ticket 3376)."""
     main = min((tid for tid, thread in after.items() if not thread.name), key=lambda tid: after[tid].created, default=None)
     split: dict[str, float] = {}
     for tid, thread in after.items():
@@ -666,7 +667,7 @@ def thread_split(before: dict[int, Thread], after: dict[int, Thread], total: flo
         ran = thread.cycles - (was.cycles if was is not None and was.created == thread.created else 0)
         name = thread.name or (MAIN_THREAD if tid == main else UNNAMED_THREADS)
         split[name] = split.get(name, 0.0) + ran / 1e6
-    split[ENDED_THREADS] = max(0.0, total - sum(split.values()))
+    split[UNATTRIBUTED] = max(0.0, total - sum(split.values()))
     return split
 
 

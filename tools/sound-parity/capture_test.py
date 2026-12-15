@@ -278,7 +278,7 @@ class Streams(unittest.TestCase):
 class Threads(unittest.TestCase):
     """Each thread's cycles in a timing's window, by its name (ticket 3376)."""
 
-    def test_each_thread_found_is_named_and_what_ended_is_the_rest(self):
+    def test_each_thread_found_is_named_and_the_rest_is_unattributed(self):
         T = capture.Thread
         before = {
             1: T("", 10, 5_000_000),
@@ -305,10 +305,10 @@ class Threads(unittest.TestCase):
                 "cpal_wasapi_out": 8.0,
                 "sound-out": 0.5,
                 capture.UNNAMED_THREADS: 2.5,
-                capture.ENDED_THREADS: 6.0,
+                capture.UNATTRIBUTED: 6.0,
             },
         )
-        self.assertEqual(capture.thread_split(before, after, total=20.0)[capture.ENDED_THREADS], 0.0, "never below none")
+        self.assertEqual(capture.thread_split(before, after, total=20.0)[capture.UNATTRIBUTED], 0.0, "never below none")
 
     def test_the_table_names_each_thread_and_says_why_a_side_has_none(self):
         rows = [

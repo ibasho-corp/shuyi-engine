@@ -299,8 +299,9 @@ capture also reads each of its threads' cycles at the same two moments
 `old-new.jsonl` carries them as `threads`, in millions of cycles by each thread's
 name: the names Rust's threads were given (`sound-feed`, `sound-out`), CPAL's
 callback thread (`cpal_wasapi_out`), `main` for the probe's own, `unnamed` for the
-rest summed (the system's, quad-snd's), and `ended` for those that ended inside the
-window. After the old-new pairs the log prints each side's median of each, with its
+rest summed (the system's, quad-snd's), and `unattributed` for the process's cycles
+none of the threads there at the window's end accounts for (those that ended inside
+it, and what ran between the two reads). After the old-new pairs the log prints each side's median of each, with its
 share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. The
 gate reads none of it: it says where a cost is, not whether it passes.
 

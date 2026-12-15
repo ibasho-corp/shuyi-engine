@@ -74,12 +74,18 @@ None.
   count=20`), each by `budget.ron`'s `old_new` rule (a quarter past the worst
   measured median ratio): a lowered limit needs no `raises` entry, a raised
   one does (3364's check, `tools/sound-parity/README.md`).
-- **From 3376 (done):** where `budget.ron` has 3942's `own` section, its
-  `windows-in-house` `cpu_ms` limit set again from the same calibration with
-  `calibrate_own` (3942's rule; an ignored test in
+- **From 3376 (done):** 3942 calibrates an `own` section of `budget.ron`
+  (its PR #989). If that section is on `main` when this ticket starts, its
+  `windows-in-house` `cpu_ms` limit is set again from this ticket's
+  calibration by 3942's rule (#989's `calibrate_own`, an ignored test in
   `crates/xtask/src/sound_parity/tests.rs`): 3376's fix took the watch's
   cycles from the in-house side after `own` was calibrated, and 3376's runs
-  had no reference workload to set it from.
+  had no reference workload to set it from. If it isn't, nothing to do: 3942
+  calibrates `own` on code that has 3376's fix.
+- **From 3376 (done):** 3376's target, the `windows-in-house` `old_new`
+  `cpu_ms` median ratio at most 2.0 on every job of one 20-run calibration
+  (macOS's worst is 1.970), judged with quad-snd charged its music's
+  decoding.
 
 **Out (do not do):**
 
@@ -102,9 +108,12 @@ None.
 
 - [ ] quad-snd's `old_new` `cpu_ms` includes its music's decoding for the
       window's seconds of each track, on each platform the cell runs on.
-- [ ] `old_new`'s `cpu_ms` limits are set from one 20-run calibration of the
-      branch (run id in the notes), and
-      `cargo xtask sound-parity budget --base origin/main` passes.
+- [ ] On one 20-run calibration of the branch, `windows-in-house`
+      `old-new:cpu_ms` has a median ratio of at most 2.0 on every job (3376's
+      target), or the notes give the measured ratios and say what is left and
+      which ticket does it.
+- [ ] `old_new`'s `cpu_ms` limits are set from that calibration (run id in the
+      notes), and `cargo xtask sound-parity budget --base origin/main` passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).

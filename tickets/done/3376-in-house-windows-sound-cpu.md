@@ -231,8 +231,9 @@ lost their runner in `Move the default endpoint while music streams`, the flake
   nothing here; its own text gives 3376 the `own` limit's recalibration after
   this fix. This calibration has no reference rows (3942's workload isn't on
   this branch): the fix only takes cycles away from the in-house side, so
-  `own`'s limit holds, and 3377's calibration sets it again with
-  `calibrate_own` if 3942 is done by then.
+  `own`'s limit holds, and 3377's calibration sets it again by 3942's rule
+  if 3942 is done by then (#989 adds `calibrate_own`, an ignored test that
+  works it out over a calibration's artifacts; it isn't on `main` yet).
 
 Linux and macOS: their watch looks as before (`DEFAULT_TOLD` is false
 there); the pull request's own `sound-parity` job holds their `old_new` cells.
