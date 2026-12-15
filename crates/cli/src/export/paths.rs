@@ -154,15 +154,33 @@ fn target_of(text: &str, triple: &str) -> (Option<Flags>, Option<String>) {
     (flags, linker)
 }
 
-/// Whether the codegen option `option` (after `-C`) is one of the linker
-/// settings an export keeps: gcc's choice of linker (`link-arg=-fuse-ld=`)
-/// or the folder it finds it in (`link-arg=-B<folder>`, never a `-B`
-/// alone). Any other link-arg could
-/// add an input to the program that the export's notices don't name.
-fn linker_setting(option: &str) -> bool {
-    option
-        .strip_prefix("link-arg=")
-        .is_some_and(|arg| arg.starts_with("-fuse-ld=") || (arg.starts_with("-B") && arg.len() > 2))
+/// Whether the link-arg `arg` is one of the linker settings an export keeps
+/// for gcc at `linker`: its choice of linker (`-fuse-ld=…`), or `-B` naming
+/// the folder that holds `linker` itself, where MSYS2 puts `ld.lld`. Any
+/// other link-arg, or a `-B` to another folder (whose tools and libraries
+/// gcc would use), could add an input the export's notices don't name; and
+/// a value holding Cargo's separator (`\x1f`) would become two flags.
+fn linker_setting(arg: &str, linker: Option<&str>) -> bool {
+    if arg.contains('\x1f') {
+        return false;
+    }
+    if arg.starts_with("-fuse-ld=") {
+        return true;
+    }
+    let folder = |path: &str| {
+        path.replace('\\', "/")
+            .trim_end_matches('/')
+            .to_ascii_lowercase()
+    };
+    match (
+        arg.strip_prefix("-B"),
+        linker.and_then(|l| Path::new(l).parent()),
+    ) {
+        (Some(dir), Some(home)) => {
+            !dir.is_empty() && folder(dir) == folder(&home.to_string_lossy())
+        }
+        _ => false,
+    }
 }
 
 /// The link-args of `flags` if they select lld for gcc: their last
@@ -209,7 +227,7 @@ fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
         } else {
             arg
         };
-        if linker_setting(&format!("link-arg={arg}")) {
+        if linker_setting(&arg, linker) {
             kept.extend(["-C".to_owned(), format!("link-arg={arg}")]);
         }
     }
@@ -588,8 +606,9 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
         assert_eq!(lld_flags(&game, triple), lld_flags(&dir, triple));
         std::fs::remove_file(game.join(".cargo/config")).unwrap();
         // A `-B` written apart from its folder keeps the folder.
-        let split = "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-Clink-arg=-fuse-ld=lld\", \
-                     \"-Clink-arg=-B\", \"-Clink-arg=C:/msys64/mingw64/bin/\"]\n";
+        let split = "[target.x86_64-pc-windows-gnu]\nlinker = \"C:/msys64/mingw64/bin/gcc.exe\"\n\
+                     rustflags = [\"-Clink-arg=-fuse-ld=lld\", \"-Clink-arg=-B\", \
+                     \"-Clink-arg=C:/msys64/mingw64/bin/\"]\n";
         assert_eq!(
             lld_flags_of(split, triple),
             [
@@ -599,6 +618,20 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
                 "link-arg=-BC:/msys64/mingw64/bin/"
             ]
         );
+        // A `-B` to another folder than gcc's own, or without a configured
+        // gcc, and a value holding Cargo's separator, are dropped.
+        let other = split.replace("-Clink-arg=C:/msys64/mingw64/bin/", "-Clink-arg=D:/tools/");
+        assert_eq!(
+            lld_flags_of(&other, triple),
+            ["-C", "link-arg=-fuse-ld=lld"]
+        );
+        let bare = split.replace("linker = \"C:/msys64/mingw64/bin/gcc.exe\"\n", "");
+        assert_eq!(lld_flags_of(&bare, triple), ["-C", "link-arg=-fuse-ld=lld"]);
+        assert!(!linker_setting("-fuse-ld=lld\x1f--cfg", None));
+        assert!(linker_setting(
+            r"-BC:\msys64\mingw64\bin\",
+            Some("C:/msys64/mingw64/bin/gcc.exe")
+        ));
         // A linker the project names that is lld itself takes no gcc flags.
         write(
             &game,

@@ -168,7 +168,8 @@ What was done:
   above, as Cargo does (the farthest first, arrays joined and a string
   replacing, so a project's own `-fuse-ld=` wins), for
   `x86_64-pc-windows-gnu` only, and keeps only gcc's linker settings
-  (`-C link-arg=-fuse-ld=…` and `-C link-arg=-B…`) and nothing else, so no
+  (`-C link-arg=-fuse-ld=…`, and `-C link-arg=-B<folder>` only for the
+  folder that holds the configured gcc) and nothing else, so no
   `--cfg` can turn a feature's code on behind the export's feature check
   and no other link-arg can add an input its notices don't name, when the last
   `-fuse-ld=` is lld and the nearest `linker` isn't a linker itself
