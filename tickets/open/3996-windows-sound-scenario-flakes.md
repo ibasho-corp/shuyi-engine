@@ -30,7 +30,9 @@ change runs after the scenarios are recorded (`write_perf`, after
   and quad-snd's `windows scenario:wav_48k` ("no sound starts within 100 ms
   of 500 ms").
 
-None is in `tools/flaky.ron`. The artifacts are `sound-parity-run-12`,
+`ogg_44k`'s two cells, seen twice, are in `tools/flaky.ron` naming this
+ticket (the ledger's rule: a second sighting gets an entry), so CI runs a
+run they fail again; the run-17 cells, seen once, are not. The artifacts are `sound-parity-run-12`,
 `-15` and `-17` of that run (fetch them by artifact id: `gh run download`
 can return an earlier attempt's).
 
@@ -49,8 +51,12 @@ None.
   shown on the recordings.
 - Find whose the `stream_gapless` difference at the loop's third pass is
   (the probe's `state` and `streams` lines say whether a stream stalled),
-  and the quad-snd onset miss, and fix them or list them in
-  `tools/flaky.ron` with their measured rate and their reason.
+  and the quad-snd onset miss, and fix them. One that can't be fixed here
+  gets a new open ticket of its own (`write-ticket`), and its
+  `tools/flaky.ron` entry, with its measured rate, names that ticket: the
+  ledger fails an entry whose ticket is done, so none may name this one
+  once it is.
+- `ogg_44k`'s entries in `tools/flaky.ron` go when its cause is fixed.
 - A guard over the class: a calibration of 20 runs with no Windows scenario
   cell failing, named in the completion notes.
 
@@ -77,7 +83,8 @@ None.
 - [ ] The cause of each failure is named, from the recordings.
 - [ ] A test reproduces the marker's 0.948 and passes after the fix.
 - [ ] A 20-run calibration with no Windows scenario cell failing, or each
-      remaining one in `tools/flaky.ron` with its rate and reason.
+      remaining one with a new open ticket of its own, which its
+      `tools/flaky.ron` entry names with its rate; no entry names 3996.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.

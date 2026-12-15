@@ -293,7 +293,7 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
    `Budget` struct gains `own: BTreeMap<String, BTreeMap<String, Own>>`, with
    `Own` an untagged enum, `{ max_ratio, max_spread }` (over the reference)
    or `{ max, max_spread }` (absolute) (Q4); `cpu_ms`
-   must be the second, and a `perf.jsonl` with no `reference` side fails
+   must be the first, and a `perf.jsonl` with no `reference` side fails
    `own:cpu_ms`. `own_cells` reads `perf.jsonl` as
    `performance_cells` does (about line 1119) and judges each metric's
    median. `platform_cells` calls it for a
@@ -330,10 +330,16 @@ probe, and its tests) into a new ticket, which 3079 also waits for.
       `own:latency_ms` passed on every in-house row, and `decoder-share`,
       `mixer-share` and `mixer-slowdown` on every in-house row that recorded
       them. (not done: waits for this PR's CI)
-- [x] A test: a matrix folder holding only the in-house rows' recordings
+- [ ] ~~A test: a matrix folder holding only the in-house rows' recordings
       (no old row, no `old-new.jsonl`), with a budget holding no old rows and
       no `old_new`, passes the gate; the same with `own` missing for one row
-      fails it; the same with a doubled `cpu_ms` fails `own:cpu_ms`.
+      fails it; the same with a doubled `cpu_ms` fails `own:cpu_ms`.~~
+      (not done: dropped, `gate` also judges every scenario and fault on real
+      recordings, tens of megabytes a platform, which no test can make; the
+      test `a_new_backend_alone_is_held_by_its_own_limits` holds every cell
+      that depends on the old backend instead: with no old row and no
+      `old_new` they pass, without `own` they fail, and a doubled `cpu_ms`
+      fails `own:cpu_ms`)
 - [x] `own:cpu_ms` is a ratio to the same job's `reference` runs, and each
       `cpu_ms` row's comment compares the spread across jobs of the ratio
       and of the absolute median.
@@ -440,10 +446,18 @@ Every `own` and `peak_kib` cell of the 20 jobs passes the new limits
   of every row, the in-house ones included. A test holds it with no old
   backend.
 - `Own` is an untagged enum (Q4), not a struct of two `Option`s.
-- The gate test with no old row judges the speed cells (`performance`,
-  `speed_cells`, device loss) of a folder of timings. It doesn't judge the
-  scenario cells, which need real recordings and don't depend on the old
-  backend.
+- The gate test with no old row is dropped as a gate-level test (its
+  criterion says why). `a_new_backend_alone_is_held_by_its_own_limits`
+  judges the speed cells (`performance`, `speed_cells`, device loss) of a
+  folder of timings instead. The scenario cells need real recordings and
+  don't depend on the old backend.
+- `changes.yml`'s sound filter gains `crates/app/examples/sound_probe/*`
+  (CodeRabbit on #989): a PR changing only the reference workload would
+  otherwise skip the sound jobs. The line is inside the footprint's `Cut`
+  of the classifier.
+- `tools/flaky.ron` gains `windows-in-house` `scenario:ogg_44k` and
+  `repeat:ogg_44k`, naming 3996: seen in two calibration runs, which is the
+  ledger's rule for an entry.
 - The browser `peak_kib` limits set again by their rules:
   - `performance` (both pages) stay at the rule's floors, 1.05 and 0.05.
   - `old_new` `browser-in-house`'s spread becomes 0.02, twice the worst

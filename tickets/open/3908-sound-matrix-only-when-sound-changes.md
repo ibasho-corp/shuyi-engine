@@ -163,7 +163,7 @@ None.
   when its diff matches, as now.
 
 **From 3942 (done):** `sound-parity-linux` re-measures the Linux and browser
-rows' failed or inconclusive `own` cells with their other timings:
+rows' inconclusive `own` cells with their other timings:
 `perf_failures` lists them, and `retry.py` names their platforms.
 
 **Estimated size:** about 1,000 lines (CI and scripts 450, tests 250,

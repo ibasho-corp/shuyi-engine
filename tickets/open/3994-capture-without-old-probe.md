@@ -91,7 +91,7 @@ None.
       every cell passed before still passes.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and `python -m unittest capture_test` pass locally.
+- [ ] `gates --fast` and `python tools/sound-parity/capture_test.py` pass locally.
 
 ## Tests required
 
