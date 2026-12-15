@@ -98,7 +98,10 @@ pub(crate) struct Budget {
     #[serde(default)]
     old_new: BTreeMap<String, BTreeMap<String, Limit>>,
     /// Each new backend's limits of its own, by metric (ticket 3942): what holds its
-    /// speed whether or not the old one is recorded beside it.
+    /// speed whether or not the old one is recorded beside it. Missing reads as
+    /// empty, so that a budget from before it still reads (the `budget` check reads
+    /// the base's): a new backend with no row fails its `own` cells all the same.
+    #[serde(default)]
     own: BTreeMap<String, BTreeMap<String, Own>>,
     /// How long each new backend with a device to lose may take to be heard again,
     /// in milliseconds.

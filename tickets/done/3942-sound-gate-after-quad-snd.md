@@ -485,12 +485,18 @@ passed when run again.
   ticket's **Split:** point (900 lines; 1,046 at the time). 3079 waits for
   it too, and its list says so.
 
-**Either order with 3364:** 3364 (#985) is still open; it lands first by
-agreement with its session. At the merge of `main`: `version` 13, `own` in
-its `budget.rs` flatten with every `Own` number a Ceiling, and its
-`loosenings()` cases. No `raises` entry is needed, as no browser `peak_kib`
-limit rose. The windows-in-house `own` `cpu_ms` recalibration after the CPU
-fix is 3376's, from #985.
+**3364 (#985) landed first**, by agreement with its session. At the merge
+of `main`, `budget.ron` became version 13, and `own` joined its `budget.rs`
+`flatten` (in `own_limits`, every `Own` number a ceiling). Its `FULL`
+fixture, its flattening list and its `loosenings()` hold the four `own`
+paths of each kind. No `raises` entry is needed: nothing this PR changes
+loosens (the `own` rows and the in-house `decoders` and `mixer` rows are
+new, and `old_new` `browser-in-house` `peak_kib`'s spread went down). The
+classifier's sound rule moved to `scripts/ci-changes.sh` with #980 (3991),
+so the probe's folder is named there. `Budget.own` is `#[serde(default)]`, as
+the check reads the base's budget, which has no `own`: a new backend with no
+row still fails its `own` cells. The windows-in-house `own` `cpu_ms`
+recalibration after the CPU fix is 3376's.
 
 **Either order with 3908:** 3908 is open. Its clause became "From 3942
 (done)": `own` cells go through `perf_failures`, which the Linux leg's
