@@ -169,7 +169,13 @@ and `sound_probe` is an example.
 ## Progress
 
 - Step 1: the per-thread split in `capture.py`, with its tests
-  (`capture_test.py`'s `Threads`); next, the 5-run dispatch.
+  (`capture_test.py`'s `Threads`).
+- Step 1 done: calibration run 49589962956 (5 runs, Windows' 45 old-new pairs):
+  in-house 111.4 M cycles (`sound-feed` 47.1, `cpal_wasapi_out` 40.5, main
+  18.9, `sound-out` 4.8), quad-snd 41.8 (main 18.7, its own threads 23.3).
+- Step 2: the watch asks no default for a stream on Windows' default device
+  (CPAL's notification ends it at a move, as every move of the profile did);
+  next, the 20-run calibration.
 
 ## Completion notes
 

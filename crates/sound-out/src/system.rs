@@ -21,6 +21,7 @@
 //! that doesn't open leaves the thread as a stream lost later does, and the owner is
 //! told why once ([`SystemOutput::take_problem`]).
 
+use std::cell::Cell;
 use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender, TryRecvError};
@@ -42,13 +43,14 @@ mod rules;
 #[cfg(not(windows))]
 use rules::Raised;
 use rules::{
-    ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, PASSING_BACKEND_ERRORS, PULSE_LATENCY, Retry, Stall,
-    TellOnce, Verdict, buffer_size, ends_the_stream, first_stream, or_the_endpoint, plays_on,
-    pulse_latency,
+    DEFAULT_TOLD, ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, PASSING_BACKEND_ERRORS, PULSE_LATENCY,
+    Retry, Stall, TellOnce, Verdict, buffer_size, ends_the_stream, first_stream, looks_for_a_move,
+    or_the_endpoint, plays_on, pulse_latency,
 };
 
-/// How often the thread looks at the default device: well under the second a player
-/// has to be heard on the speakers again.
+/// How often the thread looks at the default device, where it looks
+/// ([`looks_for_a_move`]): well under the second a player has to be heard on the
+/// speakers again.
 const WATCH: Duration = Duration::from_millis(200);
 /// The most a stream may take to open.
 const OPEN: Duration = Duration::from_secs(5);
@@ -259,14 +261,15 @@ fn same_endpoint(a: &cpal::Device, b: &cpal::Device) -> bool {
 
 /// A stream on the default device, in the device's own format, paused,
 /// or on the endpoint that is the default now where the system's own default device
-/// refused one ([`or_the_endpoint`]). Which it was, and why, is in the device's name.
+/// refused one ([`or_the_endpoint`]). Which it was, and why, is in the device's name,
+/// and whether it was the default device comes with the stream.
 fn open_stream(
     host: &cpal::Host,
     config: OutputConfig,
     callback: &Callback,
     lost: &Arc<AtomicBool>,
     stats: &Arc<Stats>,
-) -> Result<(Stream, cpal::Device), OutputError> {
+) -> Result<(Playing, bool), OutputError> {
     let device = host.default_output_device().ok_or(OutputError::NoDevice)?;
     let first = open_on(device, config, callback, lost, stats);
     let endpoint = || {
@@ -275,6 +278,7 @@ fn open_stream(
         Some(open_on(endpoint, config, callback, lost, stats))
     };
     let (playing, refused) = or_the_endpoint(first, ENDPOINT_ITSELF, endpoint)?;
+    let on_the_default = refused.is_none();
     if let Some(refused) = refused {
         let mut device = stats.device.lock().unwrap_or_else(PoisonError::into_inner);
         let _ = write!(
@@ -282,7 +286,7 @@ fn open_stream(
             ", the endpoint itself as the default refused: {refused}"
         );
     }
-    Ok(playing)
+    Ok((playing, on_the_default))
 }
 
 /// A stream on `device`, in its own format, paused: it plays when told.
@@ -457,6 +461,9 @@ struct Opener<'a> {
     callback: &'a Callback,
     lost: Arc<AtomicBool>,
     stats: &'a Arc<Stats>,
+    /// Whether the last stream that opened is on the system's default device, not on
+    /// an endpoint itself.
+    on_the_default: Cell<bool>,
 }
 
 impl Opener<'_> {
@@ -467,8 +474,17 @@ impl Opener<'_> {
             callback,
             lost,
             stats,
+            on_the_default,
         } = self;
-        open_stream(host, *config, callback, lost, stats)
+        let (playing, default) = open_stream(host, *config, callback, lost, stats)?;
+        on_the_default.set(default);
+        Ok(playing)
+    }
+
+    /// Whether the watch asks the system for its default device to find the
+    /// current stream moved: not where the system tells of a new default itself.
+    fn looks_for_a_move(&self) -> bool {
+        looks_for_a_move(self.on_the_default.get(), DEFAULT_TOLD)
     }
 
     /// Builds a stream again on the default device, `current`'s dropped first as only
@@ -598,6 +614,7 @@ fn run(
         callback,
         lost: Arc::new(AtomicBool::new(false)),
         stats,
+        on_the_default: Cell::new(false),
     };
     let host = &streams.host;
     // Every stream is built paused: what the owner asked while it built, a hold or a
@@ -633,9 +650,10 @@ fn run(
             Err(RecvTimeoutError::Timeout) => {}
         }
         let had_stream = current.is_some();
+        // Where the system tells of a new default, what it says ends the stream.
         let moved = current
             .as_ref()
-            .is_some_and(|(_, device)| !is_default(host, device));
+            .is_some_and(|(_, device)| streams.looks_for_a_move() && !is_default(host, device));
         moved_looks = if moved { moved_looks + 1 } else { 0 };
         let calls = stats.callbacks.load(Ordering::Relaxed);
         let verdict = if current.is_some() {
