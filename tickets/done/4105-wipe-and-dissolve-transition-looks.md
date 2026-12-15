@@ -144,11 +144,14 @@ None.
   of each sprite, so `blit` and `copy_from` share it) and the pictures
   its painted items show. A wide character comes whole or as a space.
   The crate-private `copy_cells_from` copies many rectangles at once.
-- **One cut for many holes:** `cut_items` is now `cut_holes(&[PxRect])`
-  under it, which rebuilds the item list once however many holes; a
-  test-only counter (`glyph_buffer/rebuilds.rs`) shows an 80 × 30 dissolve rebuilds
-  it once. One hole cuts exactly as before (every existing test and
-  snapshot unchanged).
+- **One cut for many cells:** `copy_cells_from` cuts this buffer's
+  items against a mask of the cells copied (`Mask` in `copy.rs`): each
+  item is cut by the cells it spans, in runs along each row lengthened
+  down the rows, and the item list is rebuilt once; the pieces brought
+  are placed in one merge (`place_all`), as one `place` after another
+  would. A test-only counter (`glyph_buffer/rebuilds.rs`) shows an
+  80 × 30 dissolve rebuilds the list once. A single rectangle cuts with
+  `cut_items`, as a fill does, unchanged.
 - **The looks** (`crates/ui/src/frame/transition.rs`): `Wipe { ms, edge,
   through }`, `Dissolve { ms, through }`, `Edge` (listed `closed` in
   `tools/exhaustive.ron`), `wipe`, `dissolve`, and `through`, `name` and
@@ -187,6 +190,22 @@ Deviations:
   in (reported by 3376's session). Its ends now take a cut's start as
   the new frame; the unit test of a cut already holds `fade(0, …)` to
   `to` as drawn, and the new properties draw `ms` from 1.
+- CodeRabbit measured the first cut (each hole against every piece so
+  far) as quadratic in the cells: 17 ms a frame for an 80 × 30 dissolve
+  in a release build, 300 ms at 160 × 60. The mask cut takes 0.75 ms and
+  3 ms. Its pieces are other rectangles than one `copy_from` per
+  rectangle gives; the test compares the cells and what covers each
+  pixel, in order.
+- A copy brings only the pictures of the painted pieces it brings, and
+  only those this buffer has none of under that name: a picture it holds
+  is its own (in a transition, the newer one; a skin writes it again
+  every frame). Two versions of one picture can't both show while a look
+  plays: the old frame's cells show the new version. No ticket: it lasts
+  a look, and a frame has one picture per name (ADR-0078).
+- A wipe or a dissolve through a colour keeps the ticket's blank frame,
+  no backdrop: in its first half a see-through cell of the old frame
+  shows none (CodeRabbit asked for the new frame's; the doc of `compose`
+  now says so).
 - 1120 isn't done: its clause now says what 4105 leaves it (world-layer
   items over a copied cell come with it, with a test beside 4105's).
 
@@ -206,6 +225,10 @@ wipe and the dissolve.
 Skills: none, no schema, template, format or problem code changed.
 
 Game: game#0813 adopts the wipe once the pin moves past this PR.
+
+Split: past 1,000 counted lines (1,224 with the review's changes), it
+splits cleanly at `GlyphBuffer::copy_from` (`copy.rs`, its tests and
+`runs.rs`, about 600 lines) landing before the looks.
 
 Coordinated: no overlap reported by the 8 sessions told (4007, 3990,
 3799, 3376, 3975, 4006, 3942, 3980).

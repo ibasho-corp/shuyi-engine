@@ -81,7 +81,7 @@ impl SortKey {
 
 /// How an item compares with the others of its layer: its key, or `None`
 /// for a gizmo, drawn over every keyed item.
-fn rank(item: &Item) -> (bool, SortKey) {
+pub(super) fn rank(item: &Item) -> (bool, SortKey) {
     item.sort()
         .map_or((true, SortKey::DEFAULT), |key| (false, key))
 }

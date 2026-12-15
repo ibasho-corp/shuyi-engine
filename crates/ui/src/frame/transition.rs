@@ -219,7 +219,8 @@ pub fn progress(elapsed_ms: u32, ms: u16) -> u16 {
 ///   from `from`, all in one copy.
 /// - `through` a colour, a wipe or a dissolve plays in two halves: below
 ///   500 it runs at `permille × 2` from `from` to a frame of blank cells
-///   of that colour (no items, no backdrop), and from 500 at
+///   of that colour (no items, no backdrop, so a see-through cell of
+///   `from` shows none in that half), and from 500 at
 ///   `(permille − 500) × 2` from that frame to `to`.
 ///
 /// A cell copied from `from` comes with the parts of `from`'s items over

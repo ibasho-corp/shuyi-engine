@@ -154,6 +154,25 @@ fn a_wide_character_comes_whole_or_as_a_space() {
     assert!(to.get(3, 0).is_some_and(Cell::is_continuation));
 }
 
+/// What covers each pixel of `buf`, in draw order: each item's kind and
+/// colour (a sprite is `sprite`), row by row.
+fn coverage(buf: &GlyphBuffer) -> Vec<Vec<String>> {
+    let (w, h) = (buf.pixel_bounds().w, buf.pixel_bounds().h);
+    (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .map(|(x, y)| {
+            buf.items()
+                .iter()
+                .filter(|item| item.visible().contains(x, y))
+                .map(|item| match item {
+                    Item::Rect(o) => format!("{:?} {:?}", o.layer, o.color),
+                    _ => format!("{:?} sprite", item.layer()),
+                })
+                .collect()
+        })
+        .collect()
+}
+
 #[test]
 fn many_rectangles_cut_the_item_list_once_and_copy_as_one_by_one() {
     let mut from = frame(8, 3, 'a');
@@ -165,6 +184,7 @@ fn many_rectangles_cut_the_item_list_once_and_copy_as_one_by_one() {
         Rect::new(0, 0, 1, 1),
         Rect::new(2, 0, 3, 1),
         Rect::new(1, 1, 1, 1),
+        Rect::new(2, 2, 3, 1),
         Rect::new(6, 2, 2, 1),
     ];
     let mut each = to.clone();
@@ -177,5 +197,50 @@ fn many_rectangles_cut_the_item_list_once_and_copy_as_one_by_one() {
     to.copy_cells_from(&from, &rects);
     #[cfg(feature = "std")]
     assert_eq!(rebuilds::so_far() - before, 1);
-    assert_eq!(to, each);
+    // The same cells, and the same items over each pixel in the same order,
+    // cut into other rectangles.
+    let rows = |b: &GlyphBuffer| (0..3).map(|y| row(b, y)).collect::<Vec<_>>();
+    assert_eq!(rows(&to), rows(&each));
+    assert_eq!(coverage(&to), coverage(&each));
+}
+
+#[test]
+fn many_rectangles_take_a_based_sprites_head_with_its_base() {
+    let unit = Sprite {
+        base: Some(Rect::new(16, 16, 16, 16)),
+        ..sprite(Rect::new(16, 10, 16, 20))
+    };
+    let mut to = frame(8, 4, 'b');
+    to.add_sprite(unit);
+    let blank = frame(8, 4, ' ');
+    to.copy_cells_from(&blank, &[Rect::new(2, 1, 2, 1), Rect::new(6, 3, 1, 1)]);
+    assert_eq!(to.sprites(), []);
+}
+
+#[test]
+fn a_copy_keeps_the_buffers_own_pictures_and_brings_only_those_it_shows() {
+    use crate::frame::{Painted, PaintedId, PaintedSprite};
+    let (shared, unseen) = (PaintedId::new("shared"), PaintedId::new("unseen"));
+    let src = Rect::new(0, 0, 1, 1);
+    let mut from = frame(4, 2, 'a');
+    from.pictures_mut().insert(shared, Painted::rgba(1, 1));
+    from.pictures_mut().insert(unseen, Painted::rgba(1, 1));
+    from.add_painted(PaintedSprite::new(
+        shared,
+        src,
+        Rect::new(0, 0, 8, 16),
+        Layer::Over,
+    ));
+    from.add_painted(PaintedSprite::new(
+        unseen,
+        src,
+        Rect::new(24, 16, 8, 16),
+        Layer::Over,
+    ));
+    let mut to = frame(4, 2, 'b');
+    to.pictures_mut().insert(shared, Painted::rgba(2, 2));
+    to.copy_from(&from, Rect::new(0, 0, 1, 1));
+    assert_eq!(to.painted_sprites().len(), 1);
+    assert_eq!(to.pictures().get(shared).map(Painted::size), Some((2, 2)));
+    assert!(to.pictures().get(unseen).is_none());
 }
