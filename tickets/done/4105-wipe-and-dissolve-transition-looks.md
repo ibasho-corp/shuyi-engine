@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["2339"]
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 4105 — Wipe and dissolve transition looks
@@ -111,21 +111,21 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `compose` at 0 gives `from`'s cells and items, and at 1000 gives
+- [x] `compose` at 0 gives `from`'s cells and items, and at 1000 gives
       `to`'s, for `Wipe` and `Dissolve`, with and without `through`.
-- [ ] Every cell of a composite is the cell at that place of `from`, of
+- [x] Every cell of a composite is the cell at that place of `from`, of
       `to` or of the `through` frame, and every item's visible part lies
       in cells taken from its own frame (property test over random
       frames, looks and progress).
-- [ ] The cells showing `to` never decrease as the progress grows, for
+- [x] The cells showing `to` never decrease as the progress grows, for
       `Wipe` and `Dissolve` (property test).
-- [ ] A module that draws over (2358) keeps its cells and items whole at
+- [x] A module that draws over (2358) keeps its cells and items whole at
       every progress of a `Dissolve`.
-- [ ] A picture snapshot of the toy's lobby half way through its
+- [x] A picture snapshot of the toy's lobby half way through its
       dissolve is reviewed and committed.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -137,4 +137,71 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- **`GlyphBuffer::copy_from`** (`crates/ui/src/frame/glyph_buffer/copy.rs`):
+  another buffer's cells of a rectangle, in place, with its items
+  clipped to them (a sprite keeps `src`, `dest`, `base` and `band`), its
+  glyph styles, its text runs (`copy_runs` now takes what a copy brings
+  of each sprite, so `blit` and `copy_from` share it) and the pictures
+  its painted items show. A wide character comes whole or as a space.
+  The crate-private `copy_cells_from` copies many rectangles at once.
+- **One cut for many holes:** `cut_items` is now `cut_holes(&[PxRect])`
+  under it, which rebuilds the item list once however many holes; a
+  test-only counter (`ITEM_REBUILDS`) shows an 80 × 30 dissolve rebuilds
+  it once. One hole cuts exactly as before (every existing test and
+  snapshot unchanged).
+- **The looks** (`crates/ui/src/frame/transition.rs`): `Wipe { ms, edge,
+  through }`, `Dissolve { ms, through }`, `Edge` (listed `closed` in
+  `tools/exhaustive.ron`), `wipe`, `dissolve`, and `through`, `name` and
+  `ms` for them; `compose` takes each cell from one frame in one copy,
+  in two halves through a frame of blank cells when `through` is set.
+  `onebit.rs`'s `BAYER` is `pub(crate)` and the dissolve's order;
+  `onebit/reference.rs` keeps its own.
+- **The toy's lobby** dissolves into Key bindings (400 ms), and
+  `crates/cli/tests/it/toy.rs` keeps its picture half way
+  (`lobby_dissolve_half_way.png`), reviewed: a 4 × 4 checker of the
+  lobby's cells and the Key bindings' cells.
+- **Tests:** each look's cells at 0, 250, 500, 750 and 1000 with and
+  without `through`, all four edges; `copy_from` with a rectangle, a
+  sprite, a sprite with a base, text runs and wide characters; property
+  tests that each cell and item of a composite is one frame's, that the
+  ends are the frames, that `compose` is pure and that the new frame's
+  cells never go; a module's bar and rectangle whole through a dissolve
+  played by `Game` (`a_module_keeps_its_cells_and_items_whole_through_a_dissolve`).
+
+Deviations:
+
+- A dissolve's cells kept from the old frame are runs along each row,
+  a run lengthened down the rows below while they have the same run: at
+  0 the whole frame is one rectangle, so the old frame's items come
+  whole, not split at every row (the property test's first failure,
+  kept in `crates/ui/proptest-regressions/frame/transition/tests.txt`).
+- `copy_from` copies nothing between buffers whose cells differ in size,
+  and clips the rectangle to both buffers (the ticket said neither).
+- ADR-0230 is not superseded: its §6 already says `Wipe` and `Dissolve`
+  take cells per cell through `copy_from` under the same rules, and its
+  Consequences already say a see-through cell shows the new frame's
+  backdrop. No rule of it changed, so no new ADR.
+- 1120 isn't done: its clause now says what 4105 leaves it (world-layer
+  items over a copied cell come with it, with a test beside 4105's).
+
+Nothing changes for the game: every change is an addition, and
+`TransitionLook` was `#[non_exhaustive]`. Searched: `gh search code
+--repo ibasho-corp/visions-of-shuyi 'TransitionLook'` and `'copy_runs OR
+cut_items'` (none).
+
+No break: `Edge`, `TransitionLook::{Wipe, Dissolve, wipe, dissolve}` and
+`GlyphBuffer::copy_from` are additions. `Edge` joins `TransitionLook` in
+`shuyi_platform::prelude` (so in `shuyi::prelude`): a game that wipes
+names it, and `check-imports` keeps a game's names in the preludes.
+
+Book: the chapter *Games and screens*' *How the change looks* gains the
+wipe and the dissolve.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Game: game#0813 adopts the wipe once the pin moves past this PR.
+
+Coordinated: no overlap reported by the 8 sessions told (4007, 3990,
+3799, 3376, 3975, 4006, 3942, 3980).
+
+Follow-ups: none

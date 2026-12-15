@@ -13,27 +13,48 @@
 //! - [`TransitionLook::Cut`], the default: the new frame at once.
 //! - [`TransitionLook::Fade`]: the old frame goes under a [`Veil`] of one
 //!   colour, then the new one comes out from under it.
+//! - [`TransitionLook::Wipe`]: the new frame comes in from an [`Edge`],
+//!   a column (or a row) of cells at a time.
+//! - [`TransitionLook::Dissolve`]: the new frame's cells show one by one
+//!   in a 4 × 4 Bayer order, the one-bit screen's way of changing a
+//!   picture.
+//!
+//! A wipe and a dissolve take each cell, and the items over it, from one
+//! frame or the other ([`GlyphBuffer::copy_from`]), or, `through` a
+//! colour, from a frame of blank cells of that colour half way. The
+//! backdrop is the new frame's throughout: where it changes with the
+//! screen, a fade looks right.
 //!
 //! ```
-//! use shuyi_ui::frame::transition::{TransitionLook, compose, progress};
+//! use shuyi_ui::frame::transition::{Edge, TransitionLook, compose, progress};
 //! use shuyi_ui::frame::{Cell, GlyphBuffer, Rgb};
 //! let (black, white) = (Rgb::new(0, 0, 0), Rgb::new(255, 255, 255));
 //! let from = GlyphBuffer::new(4, 2, Cell::new('a', white, black));
-//! let mut to = GlyphBuffer::new(4, 2, Cell::new('b', white, black));
-//! let look = TransitionLook::fade(400, black);
-//! // Half way, the frame is all veil.
-//! assert_eq!(progress(200, look.ms()), 500);
-//! compose(look, &from, &mut to, 500);
-//! assert_eq!(to.veil().map(|v| v.alpha), Some(255));
+//! let to = GlyphBuffer::new(4, 2, Cell::new('b', white, black));
+//! // Half way through a fade, the frame is all veil.
+//! let fade = TransitionLook::fade(400, black);
+//! assert_eq!(progress(200, fade.ms()), 500);
+//! let mut shown = to.clone();
+//! compose(fade, &from, &mut shown, 500);
+//! assert_eq!(shown.veil().map(|v| v.alpha), Some(255));
+//! // A quarter into a wipe from the left, its first column is the new frame's.
+//! let mut shown = to.clone();
+//! compose(TransitionLook::wipe(400, Edge::Left), &from, &mut shown, 250);
+//! let row: String = (0..4).map(|x| shown.get(x, 0).unwrap().glyph).collect();
+//! assert_eq!(row, "baaa");
 //! ```
+
+use crate::prelude::*;
 
 use shuyi_core::ease::{Ease, Easing, ONE};
 
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{GlyphBuffer, TransitionNote, Veil};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect, TransitionNote, Veil};
+use crate::frame::onebit::BAYER;
 
 /// How a change of screen is painted. Plain data: a screen builds one
-/// with [`fade`](Self::fade) and hands it to
+/// with [`fade`](Self::fade), [`wipe`](Self::wipe) or
+/// [`dissolve`](Self::dissolve) and hands it to
 /// [`Ctx::transition_look`](crate::Ctx::transition_look). A look of 0 ms
 /// is a cut.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
@@ -50,6 +71,40 @@ pub enum TransitionLook {
         /// The colour it fades through.
         through: Rgb,
     },
+    /// The new frame comes in from `edge` over `ms` milliseconds, a
+    /// column of cells at a time (a row, from the top or the bottom).
+    Wipe {
+        /// How long it plays, in milliseconds.
+        ms: u16,
+        /// The edge the new frame comes in from.
+        edge: Edge,
+        /// A colour to wipe through: blank cells of it wipe over the old
+        /// frame in the first half, and the new frame over them in the
+        /// second. `None` wipes straight to the new frame.
+        through: Option<Rgb>,
+    },
+    /// The new frame's cells show one by one over `ms` milliseconds, in
+    /// the 4 × 4 Bayer order the one-bit screen dithers in.
+    Dissolve {
+        /// How long it plays, in milliseconds.
+        ms: u16,
+        /// A colour to dissolve through, as a [`Wipe`](Self::Wipe)'s.
+        through: Option<Rgb>,
+    },
+}
+
+/// The edge of the screen a [wipe](TransitionLook::Wipe)'s new frame
+/// comes in from.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+pub enum Edge {
+    /// From the left: the first columns change first.
+    Left,
+    /// From the right.
+    Right,
+    /// From the top: the first rows change first.
+    Top,
+    /// From the bottom.
+    Bottom,
 }
 
 impl TransitionLook {
@@ -58,21 +113,49 @@ impl TransitionLook {
         Self::Fade { ms, through }
     }
 
-    /// This look through `color`: a fade's colour. A cut stays a cut.
+    /// A wipe from `edge` over `ms` milliseconds, straight to the new
+    /// frame ([`through`](Self::through) to wipe through a colour).
+    pub const fn wipe(ms: u16, edge: Edge) -> Self {
+        Self::Wipe {
+            ms,
+            edge,
+            through: None,
+        }
+    }
+
+    /// A dissolve over `ms` milliseconds, straight to the new frame
+    /// ([`through`](Self::through) to dissolve through a colour).
+    pub const fn dissolve(ms: u16) -> Self {
+        Self::Dissolve { ms, through: None }
+    }
+
+    /// This look through `color`: a fade's colour, or the blank cells a
+    /// wipe or a dissolve goes through half way. A cut stays a cut.
     #[must_use]
     pub const fn through(self, color: Rgb) -> Self {
         match self {
             Self::Fade { ms, .. } => Self::Fade { ms, through: color },
+            Self::Wipe { ms, edge, .. } => Self::Wipe {
+                ms,
+                edge,
+                through: Some(color),
+            },
+            Self::Dissolve { ms, .. } => Self::Dissolve {
+                ms,
+                through: Some(color),
+            },
             Self::Cut => Self::Cut,
         }
     }
 
-    /// Its name, as a frame's snapshot and `frame-png` print it: `cut`
-    /// or `fade`.
+    /// Its name, as a frame's snapshot and `frame-png` print it: `cut`,
+    /// `fade`, `wipe` or `dissolve`.
     pub const fn name(self) -> &'static str {
         match self {
             Self::Cut => "cut",
             Self::Fade { .. } => "fade",
+            Self::Wipe { .. } => "wipe",
+            Self::Dissolve { .. } => "dissolve",
         }
     }
 
@@ -80,7 +163,7 @@ impl TransitionLook {
     pub const fn ms(self) -> u16 {
         match self {
             Self::Cut => 0,
-            Self::Fade { ms, .. } => ms,
+            Self::Fade { ms, .. } | Self::Wipe { ms, .. } | Self::Dissolve { ms, .. } => ms,
         }
     }
 
@@ -126,9 +209,24 @@ pub fn progress(elapsed_ms: u32, ms: u16) -> u16 {
 /// - A [`Fade`](TransitionLook::Fade): below 500, `to` becomes a copy of
 ///   `from` under a [`Veil`] of `through` whose alpha rises from 0 to
 ///   255; from 500, `to` as drawn, under a veil falling from 255 to 0.
+/// - A [`Wipe`](TransitionLook::Wipe): the first `permille × cols / 1000`
+///   columns from its edge show `to` (rows, `permille × rows / 1000`, for
+///   [`Top`](Edge::Top) and [`Bottom`](Edge::Bottom)), and the rest are
+///   copied from `from` ([`GlyphBuffer::copy_from`]).
+/// - A [`Dissolve`](TransitionLook::Dissolve): cell `(x, y)` shows `to`
+///   where its rank in the 4 × 4 Bayer order is below `permille × 16 /
+///   1000`, so none of it at 0 and all at 1000; the others are copied
+///   from `from`, all in one copy.
+/// - `through` a colour, a wipe or a dissolve plays in two halves: below
+///   500 it runs at `permille × 2` from `from` to a frame of blank cells
+///   of that colour (no items, no backdrop), and from 500 at
+///   `(permille − 500) × 2` from that frame to `to`.
 ///
-/// `to` keeps its own painted pictures (with those `from` shows), widths
-/// and key caps: it is the buffer the screens draw into again.
+/// A cell copied from `from` comes with the parts of `from`'s items over
+/// it, and `to`'s items there are cut. A see-through cell copied from
+/// `from` shows `to`'s backdrop. `to` keeps its own painted pictures
+/// (with those `from` shows), widths and key caps: it is the buffer the
+/// screens draw into again.
 pub fn compose(look: TransitionLook, from: &GlyphBuffer, to: &mut GlyphBuffer, permille: u16) {
     if look.is_cut() || from.spec() != to.spec() {
         return;
@@ -146,8 +244,95 @@ pub fn compose(look: TransitionLook, from: &GlyphBuffer, to: &mut GlyphBuffer, p
             let alpha = u8::try_from(alpha).unwrap_or(u8::MAX);
             to.set_veil(Some(Veil::new(through, alpha)));
         }
+        TransitionLook::Wipe { through, .. } | TransitionLook::Dissolve { through, .. } => {
+            match through {
+                None => keep_old(look, from, to, permille),
+                Some(color) => {
+                    let blank = Cell::new(' ', color, color);
+                    if permille < 500 {
+                        // The new frame is the blank one, in this half.
+                        to.fill_rect(to.bounds(), blank);
+                        keep_old(look, from, to, permille * 2);
+                    } else {
+                        let blank = GlyphBuffer::with_spec(to.spec(), blank);
+                        keep_old(look, &blank, to, (permille - 500) * 2);
+                    }
+                }
+            }
+        }
     }
     to.set_transition_note(Some(TransitionNote::new(look.name(), permille)));
+}
+
+/// Copies into `new` the cells of `old` a wipe or a dissolve still shows
+/// `permille` thousandths of the way through it, in one copy.
+fn keep_old(look: TransitionLook, old: &GlyphBuffer, new: &mut GlyphBuffer, permille: u16) {
+    let kept = old_cells(look, new.width(), new.height(), permille);
+    new.copy_cells_from(old, &kept);
+}
+
+/// The cells of a `cols × rows` frame that still show the old frame
+/// `permille` thousandths of the way through `look`, a wipe or a
+/// dissolve, as rectangles that neither overlap nor touch side by side
+/// (a dissolve's are runs of cells along a row, a run lengthened down
+/// the rows below it while they have the same: so at 0, the whole frame).
+fn old_cells(look: TransitionLook, cols: u16, rows: u16, permille: u16) -> Vec<Rect> {
+    let (cols, rows) = (i32::from(cols), i32::from(rows));
+    // At most `cols` or `rows`, so in `i32`.
+    let part = |of: i32| of * i32::from(permille) / 1000;
+    let mut old = Vec::new();
+    match look {
+        TransitionLook::Wipe { edge, .. } => {
+            let rect = match edge {
+                Edge::Left => Rect::new(part(cols), 0, cols - part(cols), rows),
+                Edge::Right => Rect::new(0, 0, cols - part(cols), rows),
+                Edge::Top => Rect::new(0, part(rows), cols, rows - part(rows)),
+                Edge::Bottom => Rect::new(0, 0, cols, rows - part(rows)),
+            };
+            old.push(rect);
+        }
+        TransitionLook::Dissolve { .. } => {
+            let shown = u32::from(permille) * 16 / 1000;
+            // A place in the 4 × 4 order: 0 to 3.
+            let at = |v: i32| usize::try_from(v & 3).unwrap_or_default();
+            // The rectangles that reach the row before, by index in `old`.
+            let mut open: Vec<usize> = Vec::new();
+            for y in 0..rows {
+                let ranks = &BAYER[at(y)];
+                let keeps = |x: i32| ranks[at(x)] >= shown;
+                let mut reaching = Vec::new();
+                let mut x = 0;
+                while x < cols {
+                    if !keeps(x) {
+                        x += 1;
+                        continue;
+                    }
+                    let start = x;
+                    while x < cols && keeps(x) {
+                        x += 1;
+                    }
+                    // A run under one just like it lengthens it.
+                    let above = open.iter().copied().find(|&i| {
+                        old.get(i)
+                            .is_some_and(|r: &Rect| (r.x, r.w) == (start, x - start))
+                    });
+                    if let Some(i) = above
+                        && let Some(rect) = old.get_mut(i)
+                    {
+                        rect.h += 1;
+                        reaching.push(i);
+                    } else {
+                        reaching.push(old.len());
+                        old.push(Rect::new(start, y, x - start, 1));
+                    }
+                }
+                open = reaching;
+            }
+        }
+        TransitionLook::Cut | TransitionLook::Fade { .. } => {}
+    }
+    old.retain(|r| !r.is_empty());
+    old
 }
 
 #[cfg(test)]

@@ -121,6 +121,15 @@ time alone, so a look is a cut there and the test reads the new screen as before
 `frame-png --keys … --wait 0.2` shows it half way, and its summary names it:
 `play, fade 542/1000`.
 
+Two more looks change the picture a cell at a time. `TransitionLook::wipe(300,
+Edge::Left)` brings the new screen in from the left edge, a column at a time (`Edge` is in the
+prelude, beside `TransitionLook`; `Top` and `Bottom` go a row at a time).
+`TransitionLook::dissolve(400)` shows the new screen's cells scattered across the frame,
+in the order the one-bit screen dithers in, until all of them show. Each cell brings the
+pictures drawn over it, cut at the cell's edge. Add `.through(color)` to either one to
+go through blank cells of that colour half way, as a fade goes through its colour. The
+new screen's backdrop shows the whole time, so when the backdrop changes too, use a fade.
+
 ## Asking the screen below
 
 Often a screen wants to ask something and act on the answer: "Leave the garden?". You

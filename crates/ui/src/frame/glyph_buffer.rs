@@ -13,7 +13,9 @@
 //! keys in the order they were added; the buffer keeps them in that order
 //! ([`GlyphBuffer::items`]). They belong to the cells they were drawn with: replacing cells
 //! ([`GlyphBuffer::fill_rect`], [`GlyphBuffer::blit`]) removes the parts of
-//! items over them.
+//! items over them, and copying cells from another buffer
+//! ([`GlyphBuffer::blit`], [`GlyphBuffer::copy_from`]) brings the parts of
+//! its items over those cells.
 //!
 //! Text placed in pixels, in a proportional font, is a *text run*
 //! ([`GlyphBuffer::add_text`], ADR-0178 §6): ordinary sprites, each tagged
@@ -38,6 +40,7 @@
 
 mod backdrop;
 mod caps;
+mod copy;
 mod runs;
 mod sort;
 mod veil;
@@ -1125,21 +1128,30 @@ impl GlyphBuffer {
     /// is [cut](TextRun::cut), and one left with none is dropped
     /// ([`texts`](Self::texts)).
     fn cut_items(&mut self, rect: Rect) {
-        let Some(hole) = rect
+        if let Some(hole) = rect
             .intersect(&self.bounds())
             .and_then(|r| cells_to_px(self.spec, r.x.into(), r.y.into(), r.w.into(), r.h.into()))
-        else {
-            return;
-        };
-        // An item the hole and its overhang miss stays as it is: most
-        // fills (a menu's rows over a map) meet few of the items drawn.
-        let meets = |item: &Item| {
+        {
+            self.cut_holes(&[hole]);
+        }
+    }
+
+    /// [`cut_items`](Self::cut_items) for the console pixels of every one
+    /// of `holes` at once: the item list is rebuilt once, however many
+    /// holes, so a dissolve's hundreds of cells cost one pass.
+    fn cut_holes(&mut self, holes: &[PxRect]) {
+        // What goes of `item` with `hole`, if anything: the hole, and its
+        // overhang.
+        let reach = |item: &Item, hole: PxRect| {
             let seen = item.visible();
-            seen.intersect(&hole).is_some()
-                || item
-                    .overhang(hole)
-                    .is_some_and(|o| seen.intersect(&o).is_some())
+            let overhang = item.overhang(hole);
+            let meets = seen.intersect(&hole).is_some()
+                || overhang.is_some_and(|o| seen.intersect(&o).is_some());
+            meets.then_some(overhang)
         };
+        // An item the holes and their overhangs miss stays as it is: most
+        // fills (a menu's rows over a map) meet few of the items drawn.
+        let meets = |item: &Item| holes.iter().any(|&hole| reach(item, hole).is_some());
         let Some(first) = self.items.iter().position(meets) else {
             return;
         };
@@ -1156,7 +1168,7 @@ impl GlyphBuffer {
                 clip,
                 ..
             }) = item
-                && clip.intersect(&hole).is_some()
+                && holes.iter().any(|hole| clip.intersect(hole).is_some())
                 && let Some(run) = self
                     .runs
                     .as_deref_mut()
@@ -1165,19 +1177,23 @@ impl GlyphBuffer {
                 run.cut = true;
                 runs_cut = true;
             }
-            let overhang = item.overhang(hole);
-            for part in subtract(item.visible(), hole) {
-                match overhang {
-                    Some(overhang) => items.extend(
-                        subtract(part, overhang)
-                            .into_iter()
-                            .map(|visible| item.with_visible(visible)),
-                    ),
-                    None => items.push(item.with_visible(part)),
+            let mut parts = vec![item.visible()];
+            for &hole in holes {
+                let Some(overhang) = reach(item, hole) else {
+                    continue;
+                };
+                for gone in core::iter::once(hole).chain(overhang) {
+                    parts = parts
+                        .into_iter()
+                        .flat_map(|part| subtract(part, gone))
+                        .collect();
                 }
             }
+            items.extend(parts.into_iter().map(|part| item.with_visible(part)));
         }
         self.items = items;
+        #[cfg(all(test, feature = "std"))]
+        ITEM_REBUILDS.with(|n| n.set(n.get() + 1));
         if runs_cut {
             self.drop_bare_runs();
         }
@@ -1573,7 +1589,10 @@ impl GlyphBuffer {
             i64::from(dest_x) * i64::from(self.spec.cell_w),
             i64::from(dest_y) * i64::from(self.spec.cell_h),
         );
-        let runs = self.copy_runs(other, (dx, dy), bounds);
+        let runs = self.copy_runs(other, (dx, dy), |clip| {
+            offset_clipped(clip, dx, dy, bounds)
+                .map(|visible| visible.w != clip.w || visible.h != clip.h)
+        });
         for item in &other.items {
             let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
                 continue;
@@ -1629,10 +1648,19 @@ pub fn pixel_size(buf: &GlyphBuffer) -> (u32, u32) {
     )
 }
 
+#[cfg(all(test, feature = "std"))]
+std::thread_local! {
+    /// How many times this thread's buffers rebuilt their item lists to
+    /// cut them: for the tests that a cut of many holes rebuilds it once.
+    pub(crate) static ITEM_REBUILDS: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+}
+
 #[cfg(test)]
 mod backdrop_tests;
 #[cfg(test)]
 mod caps_tests;
+#[cfg(test)]
+mod copy_tests;
 #[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]
