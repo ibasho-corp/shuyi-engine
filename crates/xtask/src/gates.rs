@@ -1123,21 +1123,7 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
         None => "main".to_owned(),
     };
     let head = git(root, &["rev-parse", "--short=12", "HEAD"])?;
-    let merge_base = git(root, &["merge-base", &base, "HEAD"])?;
-    let mut paths = lines(&git(
-        root,
-        &["diff", "--name-only", "--no-renames", &merge_base, "HEAD"],
-    )?);
-    let uncommitted = lines(&git(
-        root,
-        &["diff", "--name-only", "--no-renames", "HEAD"],
-    )?);
-    let untracked = lines(&git(root, &["ls-files", "--others", "--exclude-standard"])?);
-    let dirty = !uncommitted.is_empty() || !untracked.is_empty();
-    paths.extend(uncommitted);
-    paths.extend(untracked);
-    paths.sort();
-    paths.dedup();
+    let Changed { from, paths, dirty } = changed(root, &base)?;
 
     let changes_yml = read(root, ".github/workflows/changes.yml")?;
     let outputs = classify(&classifier(&changes_yml)?, &paths)?;
@@ -1182,7 +1168,7 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
             TrimAfter::No => {}
         }
     }
-    let short_base = merge_base.get(..12).unwrap_or(&merge_base);
+    let short_base = from.get(..12).unwrap_or(&from);
     let header = Header {
         head: &head,
         base: &base,
@@ -1289,6 +1275,40 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
             String::from_utf8_lossy(&output.stderr).trim()
         ))
     }
+}
+
+/// What [`run`] plans from: the files the PR changes and the commit it
+/// counts from.
+pub(crate) struct Changed {
+    /// Where the working tree left the base ([`crate::pr_base::pr_base`]).
+    pub from: String,
+    /// Sorted, each once.
+    pub paths: Vec<String>,
+    /// Whether the working tree differs from `HEAD` or has untracked files.
+    pub dirty: bool,
+}
+
+/// The working tree against where it left `base`, past a pending merge:
+/// what that merge brings is not the PR's (ticket 3940). The PR's own
+/// commits too, which a push sends whatever the working tree holds, and
+/// the untracked files.
+pub(crate) fn changed(root: &Path, base: &str) -> Result<Changed, String> {
+    let from = crate::pr_base::pr_base(root, base)?;
+    let committed_from = crate::pr_base::head_base(root, base)?;
+    let diff = |args: &[&str]| -> Result<Vec<String>, String> {
+        let mut full = vec!["diff", "--name-only", "--no-renames"];
+        full.extend(args);
+        Ok(lines(&git(root, &full)?))
+    };
+    let mut paths = diff(&[&from])?;
+    paths.extend(diff(&[&committed_from, "HEAD"])?);
+    let uncommitted = diff(&["HEAD"])?;
+    let untracked = lines(&git(root, &["ls-files", "--others", "--exclude-standard"])?);
+    let dirty = !uncommitted.is_empty() || !untracked.is_empty();
+    paths.extend(untracked);
+    paths.sort();
+    paths.dedup();
+    Ok(Changed { from, paths, dirty })
 }
 
 fn lines(text: &str) -> Vec<String> {
