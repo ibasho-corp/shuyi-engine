@@ -46,6 +46,9 @@
 //! - `cargo xtask eval-prompt <task.ron>`
 //! - `cargo xtask eval-problems <report>`
 //! - `cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>] [--template-only | --with-template [--template-out <dir>]]`
+//! - `cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]`
+//! - `cargo xtask eval-run --task <id> --agent <id> --runs <k> --out <dir>`
+//! - `cargo xtask eval-record <results.json> --planned <matrix> [<eval-run.json>...]`
 //! - `cargo xtask compile-messages`
 //! - `cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]`
 //! - `cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]`
@@ -74,6 +77,7 @@
 //! - `cargo xtask sound-parity corpus --out <dir> [--oracle]`
 //! - `cargo xtask sound-parity gate --dir <dir> --revision <sha>`
 //! - `cargo xtask sound-parity port-ready <platform> --matrix <file>`
+//! - `cargo xtask sound-parity budget --base <rev>`
 //! - `cargo xtask sound-parity give-up [--apply]`
 
 mod adr_index;
@@ -175,6 +179,7 @@ fn usage_error(what: &str) -> ExitCode {
 fn refused(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
         Some("eval-grade" | "eval-reference") => ExitCode::from(eval::grade::UNGRADED),
+        Some("eval-run") => ExitCode::from(eval::run::REFUSED),
         _ => ExitCode::FAILURE,
     }
 }
@@ -263,6 +268,9 @@ fn main() -> ExitCode {
         Some("eval-reference") => eval_reference(&root, &args[1..]),
         Some("eval-prompt") => eval_prompt(&args[1..]),
         Some("eval-problems") => eval_problems(&args[1..]),
+        Some("eval-plan") => eval_plan(&root, &args[1..]),
+        Some("eval-run") => eval_run(&root, &args[1..]),
+        Some("eval-record") => eval_record(&args[1..]),
         Some("compile-messages") if args.len() == 1 => {
             report("compile-messages", &compile_messages::run(&root), &[])
         }
@@ -349,6 +357,70 @@ fn eval_problems(args: &[String]) -> ExitCode {
         }
         Err(e) => {
             eprintln!("eval-problems: {report}: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-plan --results <file> [--task <id>] [--runs <k>]`: the agent
+/// runs one workflow run may spend (ticket 2525), its matrix on stdout.
+fn eval_plan(root: &Path, args: &[String]) -> ExitCode {
+    match eval::plan::command(root, args) {
+        Ok(out) => match writeln!(std::io::stdout().lock(), "{out}") {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        },
+        Err(e) => {
+            eprintln!("eval-plan: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// `eval-run --task <id> --agent <id> --runs <k> --out <dir>`: a real
+/// agent's runs of a task (ticket 2525). Refused, with exit code 2,
+/// unless `GITHUB_ACTIONS` is `true`, before anything starts, and off
+/// Linux.
+fn eval_run(root: &Path, args: &[String]) -> ExitCode {
+    if let Some(why) = eval::run::refusal(std::env::var("GITHUB_ACTIONS").ok().as_deref()) {
+        eprintln!("eval-run: {why}");
+        return ExitCode::from(eval::run::REFUSED);
+    }
+    let options = match eval::run::Options::parse(args) {
+        Ok(options) => options,
+        Err(e) => {
+            eprintln!("eval-run: {e}");
+            return ExitCode::from(eval::run::REFUSED);
+        }
+    };
+    #[cfg(unix)]
+    {
+        match eval::run::process::command(root, &options) {
+            Ok(code) => ExitCode::from(code),
+            Err((code, e)) => {
+                eprintln!("eval-run: {e}");
+                ExitCode::from(code)
+            }
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (root, options);
+        eprintln!("eval-run: runs on Linux only (CI's container)");
+        ExitCode::from(eval::run::REFUSED)
+    }
+}
+
+/// `eval-record <results.json> --planned <matrix> <eval-run.json>...`: the
+/// runs appended to the data branch's results (ticket 2525).
+fn eval_record(args: &[String]) -> ExitCode {
+    match eval::record::command(args) {
+        Ok(out) => {
+            eprintln!("{out}");
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("eval-record: {e}");
             ExitCode::FAILURE
         }
     }
@@ -1393,6 +1465,11 @@ fn annotation(warning: &str) -> String {
 // The retitle's re-run (ticket 3927): tests of a script and workflows only.
 #[cfg(test)]
 mod pr_title_rerun;
+
+// A docs-only push reusing its pull request's last run (ticket 3991): tests
+// of a script only.
+#[cfg(test)]
+mod ci_reuse;
 
 #[cfg(test)]
 mod tests {

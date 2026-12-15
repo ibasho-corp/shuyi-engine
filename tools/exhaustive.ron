@@ -55,6 +55,9 @@
                 "shuyi_core::prelude::ActionId", "shuyi_core::prelude::ContentHash", "shuyi_core::prelude::Pos",
                 "shuyi_core::prelude::StateHash", "shuyi_core::prelude::TerrainId", "shuyi_core::prelude::Unordered",
                 "shuyi_core::prelude::tick::ActionId", "shuyi_core::tick::ActionId",
+                // A perspective marker is a unit struct with no field: it names a kind of
+                // stage in a type and holds nothing, so it has nothing to grow (ADR-0009 §3).
+                "shuyi_core::perspective::TopDown", "shuyi_core::perspective::TopDownGrid",
             ],
             closed: [
                 // Not argued yet (ADR-0209): 3934 gives each a reason, or moves it.

@@ -239,13 +239,20 @@ None.
 - A `browser-firefox` row (3507): its own ticket.
 - Lowering or raising any existing limit, except the browser `peak_kib`
   limits step 2 sets again (Scope, *The browser's `peak_kib` is a peak*).
-  If 3364 is done by then, each of those that rises gets its `raises`
-  entry.
+  Each of those that rises gets its `raises` entry in `budget.ron`.
 
-**Either order with 3364:** if 3364 is done, the `own` limits are under its
-`raises` list (a raise needs two sightings and a ticket), and
-`windows-in-house`'s `own` `cpu_ms` is calibrated after its fix; if not,
-nothing to do (3364 covers `own` too).
+**From 3364 (done):** `cargo xtask sound-parity budget --base <rev>` (CI's
+`tickets` job, `gates --fast`) fails a number of `budget.ron` that loosens
+without a higher `version` and a `raises` entry naming two sightings and a
+ticket. The new `own` section is a field of `Budget`, so
+`crates/xtask/src/sound_parity/budget.rs`'s `flatten` doesn't compile until
+each of its numbers gets a direction (its `max_*` ceilings, a floor for a
+least), with a case in `budget/tests.rs`'s `loosenings`. A new section's
+first limits need no entry.
+
+**Either order with 3376:** if 3376 is done, `windows-in-house`'s `own`
+`cpu_ms` is calibrated from runs after its CPU fix; if not, nothing to do
+(3376 sets that limit again by this ticket's rule after its fix).
 
 **Either order with 3908:** if 3908 is done, the Linux leg is
 `sound-parity-linux` and the judge is `sound-parity`; `own` cells re-measured

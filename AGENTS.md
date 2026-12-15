@@ -164,5 +164,6 @@ Shuyi Crew's.
   an open PR's branch, no `--no-verify`, no change to `core.hooksPath`,
   no `git worktree remove` or `move` of a relative path, and no `git
   reset --hard` or `git clean -f` outside a scratch folder.
-- Never run mutation testing on Nick's machine (CI runs it).
+- Never run mutation testing or `cargo xtask eval-run` on Nick's machine
+  (CI runs them).
 - The pinned Rust (`rust-toolchain.toml`) moves with the `bump-rust` skill.

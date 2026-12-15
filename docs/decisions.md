@@ -3980,3 +3980,58 @@ Asked whether generative models make the art, music and voices:
   linked and with no `bpy` script shipped, because Blender is GPL.
   Sprites come from deterministic methods: shape recipes (2299) and
   renders of models (4008).
+
+## 2026-12-14: the agent eval runs Claude Code on Nick's subscription, by hand and before each release, and its numbers go on the site
+
+Source: Nick, in the Claude Code session working 2525 (the scheduled
+agent runs of the eval). The money question 2525 asked first ("how much
+may it spend a month?") was already answered on 2026-11-28: "No token
+budget questions: the evals run on Nick's subscription"
+(`D-2026-11-28.41`). So the runs use a token of his Claude plan (`claude
+setup-token`), not an API key. Two questions were left.
+
+Asked whether the numbers (tasks, pass rate, minutes, cost, lines) get a
+page on the website, the transcripts never published, he picked
+"Numbers on the site".
+
+Asked which agents run the eval, the first being Claude Code on his
+subscription:
+
+> "claude code now, codex later, but not on critical path"
+
+The session first set the runs weekly, each task three times (up to
+about nine agent-hours a week of his plan). Asked whether it would run
+always and use up his plan, and whether a subscription is charged:
+
+> "I want to make sure this doesn't run always since otherwise it will
+> destroy my usage... also, does it even work on a subscription or will
+> it charge me usage $$"
+
+Told that a `setup-token` token runs on the subscription, not API
+billing (Claude Code's docs), unless his account's extra usage is on,
+and asked how often it should run, he answered:
+
+> "manual and as a release gate (i.e. before we release mvp, before we
+> release a major / minor ver bump)"
+
+**Rules:**
+
+- **Claude Code runs the eval, on Nick's subscription:** `D-2026-12-14.11` (benchmarks, money) its
+  token, made with `claude setup-token`, is the `agent-eval`
+  environment's only secret, and no API key is bought for it. The
+  budget in `evals/budget.ron` caps the runs by Claude Code's own
+  estimate of their cost, so they stay a small share of the plan.
+- **The numbers go on the website:** `D-2026-12-14.12` (benchmarks, docs) a results page shows each task's
+  pass rate, minutes, cost and lines by week (2884). The agents'
+  transcripts and reports are never published. The overnight runs of
+  the sprint (4005, 3992) are another matter: they stay private unless
+  Nick says one is good enough to show (`D-2026-12-14.8`).
+- **Codex follows, off the critical path:** `D-2026-12-14.13` (benchmarks) a second adapter, OpenAI's
+  Codex CLI on Nick's ChatGPT plan (3986), comes after 2525 and blocks
+  nothing.
+- **By hand and before each release, never on a schedule:** `D-2026-12-14.14` (benchmarks, money, releases) the
+  "Agent eval" workflow has no schedule: it runs when started by hand, and
+  at the release commit before the MVP and before each minor or major
+  release (`docs/releasing.md`, *Before a release*), each task three
+  times. Its misses are filed as the smoke test's are, and the release
+  waits for the breaks.

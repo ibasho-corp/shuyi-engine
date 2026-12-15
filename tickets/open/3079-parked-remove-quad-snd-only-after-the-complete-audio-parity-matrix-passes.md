@@ -109,6 +109,13 @@ Missing mandatory automated evidence still blocks removal.
   `pulse_latency_ms`, every cell mandatory. The rehearsed revert brings
   quad-snd's half back with it.
 
+- **From 3364 (done):** `cargo xtask sound-parity budget --base <rev>`
+  (CI's `tickets` job) reads a removed limit as a loosened one. So the
+  removal commit raises `budget.ron`'s `version` and writes a `raises`
+  entry for each number it removes (its path as the check names it, its old
+  value as `from`, `to: None`), with two sightings (the final comparative
+  matrix's runs, step 1) and this ticket.
+
 **Out (do not do):** weakening parity budgets, silently abandoning a port,
 new codecs/mixers/DSP, future GBA implementation, replacing SDK audio.
 

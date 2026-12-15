@@ -293,6 +293,23 @@ read or a decode ends only at a frame, so the probe times 16 reads of each file 
 whole decodes, and a frame is a few percent of each. Raise a limit only with new
 calibration runs that justify it, written in `budget.ron`, never to pass.
 
+`cargo xtask sound-parity budget --base <rev>` holds that on every pull request
+(CI's `tickets` job with the PR's base, `gates --fast` with `origin/main`; ticket
+3364). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
+number the gate reads by its path (`old_new.windows-in-house.cpu_ms.max_ratio`). A
+number loosens when a ceiling goes up (every `max_ratio`, `max_spread`, `max_share`,
+`max_held_frames`, `device_loss_ms` and `device_move_ms`, and the correctness
+tolerances but `marker_correlation`), a floor goes down (`min_slowdown`,
+`marker_correlation`, a `slows: true`, a platform's mandatory cells), or it goes
+away (a limit, a `pulse_latency_ms` value). Each that loosens fails unless
+`version` rose and `raises` has an entry of its path, its old value as `from`, its
+new one as `to` (`None` for one gone), at least two `sightings` (two CI run ids, or
+two jobs of one calibration run, `"<run id>/<job index>"`) and the `ticket` that
+raised it, in `tickets/`. A tightened limit, or a new platform's first limits,
+needs no entry, and a base with no `budget.ron` passes. A field added to the
+budget's types has to be given its direction in `sound_parity/budget.rs` before
+it compiles.
+
 Those pairs say how much a backend's speed moves, never how fast it is. A new
 backend's rows also have limits of their own, `own` in the budget (ticket 3942), read
 from the same `perf.jsonl`, sides `a` and `b` pooled: `own:peak_kib` and
