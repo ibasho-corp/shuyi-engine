@@ -48,6 +48,11 @@ with `cargo install --locked cargo-nextest` once, then:
 cargo nextest run -p <crate> --profile ci
 ```
 
+The check that the workspace's games reuse its test build
+(`crates/cli/tests/it/builds.rs`) runs in CI's test job alone, where that
+build exists; elsewhere it prints `skipped` and passes (ticket 3978). To
+run it locally: `SHUYI_WORKSPACE_TESTS=1 cargo nextest run --workspace`.
+
 `cargo test` also checks the skill pack (`crates/cli/tests/it/skills.rs`).
 To see its problems alone:
 
