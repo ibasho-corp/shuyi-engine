@@ -107,6 +107,11 @@ None.
   `main`), the script also warns that pushes from that clone lose it
   (Nick's call in review). A template's game has no `pre-push`, so it
   sees no warning.
+- Size: about 1,010 counted lines, past 1,000 after review's cases. It
+  would split cleanly into the shared rule with `repos` and `doctor`
+  (`git_hooks.rs`, its unit tests, the `Probe::files` break) and then the
+  script with the parity test over all three; it stays one PR, as the
+  parity test is the ticket's guard and needs both halves.
 - `tools/context-budget.ron`: CI's `check-context` measures a new `grid`
   game when a PR touches `templates/` or `skills/`, and found its cap
   (17,800) more than 5 % above its size (7,893): lowered to 8,300, as it
