@@ -3,7 +3,7 @@ id: "3974"
 title: "`shuyi --help` and `shuyi help` print the usage and pass, as `shuyi` alone does, not an unknown command"
 type: bug
 milestone: After MVP
-model: sonnet-5 / gpt-6.1-terra
+model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
 blocked_by: []
