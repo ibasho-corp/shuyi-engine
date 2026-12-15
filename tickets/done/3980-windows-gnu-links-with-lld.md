@@ -297,6 +297,9 @@ re-blesses it, never by hand)
 Coordinated: 3917, 3948, 3951, 3978, 3982 (separate hunks of
 `crates/xtask/src/main.rs`, `usage.txt`, `ci.yml` and `AGENTS.md`: the
 second to land keeps both)
+Coordinated: 3940 (#972 rewrites gates::run's changed-paths block and adds `mod pr_base;`: separate hunks of `gates.rs` and `main.rs`, the second to land keeps both)
+Coordinated: 3799, 3975 (`crates/cli/src/template/plans.golden`: the second to land re-blesses it; 3975 adds `Probe::files` beside this PR's `working_dir` and `linker_chosen`, kept in every impl)
+Coordinated: 2525 (separate hunks of `main.rs` and `AGENTS.md`; its new `agent-eval.yml` meets `check-lld` if it ever installs MSYS2's gcc)
 
 Breaking: shuyi-cli: `export::paths::remapped_flags`, `export::paths::remapped_flags_here`: take a configuration's lld flags (`&[String]`) before the remaps; pass `&[]` for the old flags
 
