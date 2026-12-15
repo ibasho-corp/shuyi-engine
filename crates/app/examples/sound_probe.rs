@@ -10,7 +10,8 @@
 //! It runs in a folder holding `scenarios.ron`, `corpus/` and `probe.txt`,
 //! whose one line says what to do: `scenario <name>`, `perf <burn>` for
 //! the timed workload, `<burn>` being the slowdown it injects in percent (0
-//! for none), or `decoders <pair>` for the old path's whole decodes against
+//! for none), `reference` for the fixed workload its CPU is a ratio to
+//! ([`reference`], ticket 3942), or `decoders <pair>` for the old path's whole decodes against
 //! `shuyi-sound`'s, the side first going by `<pair>`, or `mixer <pair>` for the
 //! mixer's offline render, or, on the in-house backend natively, `latency` for how
 //! long a play takes to reach the device's buffer. Every line it says starts
@@ -19,6 +20,9 @@
 //!
 //! On the web it waits for a click, the gesture a browser asks for before it
 //! sounds anything. Natively it opens no window: the backend needs none.
+
+#[path = "sound_probe/reference.rs"]
+mod reference;
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -161,6 +165,7 @@ async fn run() -> Result<(), String> {
             let burn = burn.parse().map_err(|e| format!("burn {burn}: {e}"))?;
             perf(&plan, burn).await
         }
+        ["reference"] => run_reference().await,
         ["decoders", pair] => {
             let pair = pair.parse().map_err(|e| format!("pair {pair}: {e}"))?;
             decoders(pair).await
@@ -623,6 +628,36 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
     perf_decodes_old(&ctx, &wav, &ogg, burn).await;
     #[cfg(feature = "in-house-sound")]
     perf_decodes_new(&wav, &ogg, burn)?;
+    Ok(())
+}
+
+/// The reference workload ([`reference`]): its passes, one a tick of the loop as the
+/// timed workload's playing is, between `playing` and `played`, which `capture.py`
+/// reads the process's CPU at where the probe can't (Windows, macOS, the browser).
+/// Where it can ([`cpu_ns`], Linux), it says its own `cpu_ms`. It plays nothing, and
+/// fails if its mix isn't [`reference::PINNED`]: a build that computes it otherwise
+/// measures other work.
+async fn run_reference() -> Result<(), String> {
+    let mut work = reference::Reference::new();
+    wait_for_gesture().await;
+    let cpu = cpu_ns();
+    say(r#"{"event":"playing"}"#);
+    for pass in 0..reference::PASSES {
+        work.pass(pass);
+        tick().await;
+    }
+    if let (Some(before), Some(after)) = (cpu, cpu_ns()) {
+        #[allow(clippy::cast_precision_loss)]
+        say_measure("cpu_ms", (after - before) as f64 / 1e6);
+    }
+    say(r#"{"event":"played"}"#);
+    let hash = work.hash();
+    if hash != reference::PINNED {
+        return Err(format!(
+            "the reference's mix hashed to {hash:016x}, not {:016x}",
+            reference::PINNED
+        ));
+    }
     Ok(())
 }
 

@@ -310,14 +310,42 @@ needs no entry, and a base with no `budget.ron` passes. A field added to the
 budget's types has to be given its direction in `sound_parity/budget.rs` before
 it compiles.
 
+Those pairs say how much a backend's speed moves, never how fast it is. A new
+backend's rows also have limits of their own, `own` in the budget (ticket 3942), read
+from the same `perf.jsonl`, sides `a` and `b` pooled: `own:peak_kib` and
+`own:latency_ms` hold the median to `max` in the metric's own unit, and `own:cpu_ms`
+holds it to `max_ratio` of the **reference workload**'s. A runner's clock moves CPU
+(Windows counts its cycles), so a fixed number would move with the runner model: the
+reference is a fixed integer mix (`crates/app/examples/sound_probe/reference.rs`, the
+probe's `reference` mode) that no sound ticket changes, which `capture.py` runs once in
+each pair between its two sides, as side `reference`, so that a slower runner slows
+both. Each in-house run over its pair's reference run is a ratio, and their median is
+held. An `own` cell's interquartile range over its median past `max_spread` is
+`inconclusive` and measured again, as a pair's is. `xtask`'s tests pin the reference's
+result, and the probe fails a run that doesn't make it: **changing the reference means
+calibrating `own` again in the same PR**. Each limit is `old_new`'s rule over a 20-run
+calibration on the pinned runner images: a quarter past the worst median, the spread
+twice the worst.
+
+In the browser the memory is the browser's processes' summed resident size, which no
+system keeps a peak of: `capture.py` samples it every 20 ms from `playing` to `played`
+and records the largest (ticket 3942), so a spike freed before playback ends still
+counts.
+
 ## A new backend
 
 `windows-in-house`, `linux-in-house`, `browser-in-house` and `macos-in-house` are `NewBackend`s in `budget.ron`. Their
 recordings are held to the same expected signals, and their own timings to the same
-kind of limits, every cell mandatory. `old-new.jsonl` holds the same workload on the
-old backend and the new in turn, and each `old-new:<metric>` is judged by the median of
-the paired ratios against `old_new` in the budget. The decoders and the mixer stay
-measured on the old platform's row, being the same code. A new backend with a device to
+kind of limits, every cell mandatory. Their speed is held by `own` (*Performance*
+above): a new backend with no `own` row fails. While quad-snd is recorded beside one,
+`old-new.jsonl` holds the same workload on the old backend and the new in turn, and
+each `old-new:<metric>` is judged by the median of the paired ratios against `old_new`
+in the budget; the decoders and the mixer are measured on the old platform's row,
+being the same code. A platform with no `old_new` row has no old backend to divide by
+(ticket 3942): it gets no `old-new` cells, and its in-house row judges `decoder-share`,
+`mixer-share` and `mixer-slowdown` from its own folder's `decoders.jsonl` and
+`mixer.jsonl`, with no ratio; a missing file fails them. Its gaps stay `perf:underruns`'.
+`capture.py` still needs the old probe beside the new one until ticket 3994. A new backend with a device to
 lose has a `device-loss` cell (`device_loss_ms`), and one that plays through ALSA's
 PulseAudio plugin a `pulse-latency` cell (`pulse_latency_ms`), each described above.
 
@@ -427,7 +455,7 @@ another corpus fails: it is never a skip.
 | Linux, native | Actual output on a null sink, ALSA routed to it | This gate |
 | Chromium, the real loader | Actual output on the same sink, with a real click | This gate |
 | Windows | Actual output on a virtual render endpoint through WASAPI loopback, on the pinned image | This gate (3031) |
-| Each of those, on the new backend | The same scenarios, as `windows-in-house`, `linux-in-house` and `browser-in-house`, with `old-new` cells against quad-snd on that platform | This gate (3031, 3032) |
+| Each of those, on the new backend | The same scenarios, as `windows-in-house`, `linux-in-house` and `browser-in-house`, with `own` cells (3942) and `old-new` cells against quad-snd on that platform | This gate (3031, 3032, 3942) |
 | macOS | Actual output on Shuyi Loopback, a device of our own whose input is what its output played, as `macos` and `macos-in-house`; CI also builds and tests the in-house backend on both architectures and checks its floor (`sound-macos`) | This gate (3348, 3360) |
 | Playdate | Its SDK regressions, unchanged | Not part of this harness |
 | GBA | Not required | Its future ticket |
@@ -455,7 +483,9 @@ of it mandatory.
 | 3348, 3360 macOS | 3032 | Shuyi Loopback; `macos` and `macos-in-house`, with `device-loss` timed on a move of the default output |
 | 2397 regions | 3031 | `future_region` on the in-house backends, from the file's tags; `mixer:region-from-the-file` |
 | 3084 new default | 3032, 2397, 2234, 2378 | The complete matrix on both backends, then one line flipped |
-| 3079 removal | 3084, and the game having run on it | A fresh, complete matrix, the removal, and its revert rehearsed |
+| 3942 own limits | 3084 | `own` on every in-house row, its CPU over the same job's reference workload; the browser's sampled peak memory; the gate judging an in-house row with no `old_new` row |
+| 3994 recording alone | 3942 | `capture.py` recording the in-house probe or page with no old one |
+| 3079 removal | 3084, 3942, 3994, and the game having run on it | A fresh, complete matrix, the removal of quad-snd's half, and its revert rehearsed |
 
 ## Giving up
 
