@@ -125,6 +125,7 @@ None.
   scheduled runs*), `docs/README.md`'s eval row.
 
 Follow-ups: none
-Coordinated: no overlap answered; told 4007, 3502, 3799, 3376, 3975, 3949, 4006, 2339, 3942, 4002, 3980
+Coordinated: 3502 (both edit site/README.md, in different places; git merges both)
+Coordinated: told 4007, 3799, 3376, 3975, 3949, 4006, 2339, 3942, 4002, 3980; no overlap
 No break: xtask is no published crate, and the summary only gains fields.
 Book: none, no public API changed
