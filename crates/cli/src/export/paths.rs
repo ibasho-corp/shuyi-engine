@@ -114,28 +114,39 @@ fn rustup_home() -> Option<PathBuf> {
 /// configuration's `rustflags` (`-C link-arg=-fuse-ld=lld`).
 pub const LLD: &str = "-fuse-ld=lld";
 
+/// The one target whose configuration's lld flags an export keeps: the
+/// Windows GNU target, whose `linker` is MSYS2's gcc.
+pub const WINDOWS_GNU: &str = "x86_64-pc-windows-gnu";
+
+/// A configuration's `rustflags` for a target: an array, which Cargo joins
+/// to a farther file's, or one string, which replaces it.
+enum Flags {
+    Array(Vec<String>),
+    Text(Vec<String>),
+}
+
 /// The `rustflags` and the `linker` of `[target.<triple>]` in the Cargo
-/// configuration `text`: the flags as an array or as one string split on
-/// white space. Nothing when `text` isn't TOML.
-fn target_of(text: &str, triple: &str) -> (Vec<String>, Option<String>) {
+/// configuration `text`. Nothing when `text` isn't TOML.
+fn target_of(text: &str, triple: &str) -> (Option<Flags>, Option<String>) {
     let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
-        return (Vec::new(), None);
+        return (None, None);
     };
     let Some(table) = doc.get("target").and_then(|t| t.get(triple)) else {
-        return (Vec::new(), None);
+        return (None, None);
     };
-    let flags = match table.get("rustflags") {
-        Some(item) if item.is_array() => item
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|v| v.as_str().map(str::to_owned))
-            .collect(),
-        Some(item) => item
-            .as_str()
-            .map_or_default(|text| text.split_whitespace().map(str::to_owned).collect()),
-        None => Vec::new(),
-    };
+    let flags = table.get("rustflags").and_then(|item| {
+        if let Some(array) = item.as_array() {
+            Some(Flags::Array(
+                array
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect(),
+            ))
+        } else {
+            item.as_str()
+                .map(|text| Flags::Text(text.split_whitespace().map(str::to_owned).collect()))
+        }
+    });
     let linker = table
         .get("linker")
         .and_then(|l| l.as_str())
@@ -163,33 +174,42 @@ fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
 }
 
 /// The `rustflags` of `[target.<triple>]` in the Cargo configuration
-/// `text`, if they select lld ([`lld_selection`]). Empty otherwise, and
-/// when `text` isn't TOML.
+/// `text`, if they select lld: their last `-fuse-ld=` is [`LLD`], and its
+/// `linker` isn't lld or ld itself, which refuses gcc's flags. Empty
+/// otherwise, and when `text` isn't TOML.
 pub fn lld_flags_of(text: &str, triple: &str) -> Vec<String> {
-    let (flags, linker) = target_of(text, triple);
-    lld_selection(flags, linker.as_deref())
+    lld_flags_in(&[text], triple)
 }
 
-/// [`lld_flags_of`] for the project at `root`, over every
-/// `.cargo/config.toml` in `root` and the folders above it, as Cargo merges
-/// them: the target's `rustflags` joined, the farthest file's first, and
-/// the nearest file's `linker`. Empty when the merged flags don't select
-/// lld.
-pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
-    let texts: Vec<String> = root
-        .ancestors()
-        .filter_map(|dir| std::fs::read_to_string(dir.join(".cargo").join("config.toml")).ok())
-        .collect();
+/// [`lld_flags_of`] over the Cargo configurations `texts`, the farthest
+/// first, merged as Cargo merges them: an array of `rustflags` joins the
+/// flags before it, a string replaces them, and the nearest `linker` wins.
+pub fn lld_flags_in<T: AsRef<str>>(texts: &[T], triple: &str) -> Vec<String> {
     let mut flags = Vec::new();
     let mut linker = None;
-    for text in texts.iter().rev() {
-        let (more, named) = target_of(text, triple);
-        flags.extend(more);
+    for text in texts {
+        let (more, named) = target_of(text.as_ref(), triple);
+        match more {
+            Some(Flags::Array(more)) => flags.extend(more),
+            Some(Flags::Text(more)) => flags = more,
+            None => {}
+        }
         if named.is_some() {
             linker = named;
         }
     }
     lld_selection(flags, linker.as_deref())
+}
+
+/// [`lld_flags_in`] for the project at `root`: every `.cargo/config.toml`
+/// in `root` and the folders above it. Empty when they don't select lld.
+pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
+    let mut texts: Vec<String> = root
+        .ancestors()
+        .filter_map(|dir| std::fs::read_to_string(dir.join(".cargo").join("config.toml")).ok())
+        .collect();
+    texts.reverse();
+    lld_flags_in(&texts, triple)
 }
 
 /// Cargo's variable naming the linker for `triple`:
@@ -507,6 +527,13 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             "[target.x86_64-pc-windows-gnu]\nlinker = \"C:/llvm/bin/ld.lld.exe\"\n",
         );
         assert_eq!(lld_flags(&game, triple), Vec::<String>::new());
+        // A string replaces the flags of a farther file, as Cargo does.
+        let parent = "[target.x86_64-pc-windows-gnu]\nrustflags = \"--cfg parent_only\"\n";
+        let project = "[target.x86_64-pc-windows-gnu]\nrustflags = \"-C link-arg=-fuse-ld=lld\"\n";
+        assert_eq!(
+            lld_flags_in(&[parent, project], triple),
+            ["-C", "link-arg=-fuse-ld=lld"]
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

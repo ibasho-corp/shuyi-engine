@@ -707,11 +707,13 @@ impl ExportCx {
     /// of debug and edition features and its notices all keep them, so the
     /// three see one dependency graph. None in a debug build, where Cargo
     /// reads the configuration itself.
-    /// None either when the environment names the target's linker
+    /// None for another target than [`paths::WINDOWS_GNU`], whose
+    /// `linker` the engine's configuration makes gcc. None either when the
+    /// environment names the target's linker
     /// ([`paths::linker_overridden`]): the flags are gcc's, and the linker
     /// named may be lld itself, which refuses them.
     pub fn lld_flags(&self, triple: &str) -> Vec<String> {
-        if self.release && !paths::linker_overridden(triple) {
+        if self.release && triple == paths::WINDOWS_GNU && !paths::linker_overridden(triple) {
             paths::lld_flags(&self.root, triple)
         } else {
             Vec::new()

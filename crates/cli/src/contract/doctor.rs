@@ -47,9 +47,6 @@ pub const MSYS2_GCC: &str = "C:/msys64/mingw64/bin/gcc.exe";
 /// for `-fuse-ld=lld`.
 pub(crate) const MSYS2_LLD: &str = "C:/msys64/mingw64/bin/ld.lld.exe";
 
-/// The Windows GNU target, whose `.cargo/config.toml` table may select lld.
-const WINDOWS_GNU: &str = "x86_64-pc-windows-gnu";
-
 /// What `doctor` checks: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -461,11 +458,15 @@ fn selects_lld(probe: &dyn Probe) -> bool {
     let top = probe
         .output("git", &["rev-parse", "--show-toplevel"])
         .map(|top| Path::new(top.trim()).join(&config));
-    std::iter::once(config.clone())
+    // The nearest first, then merged the farthest first, as the export
+    // merges them: a project's own `-fuse-ld=bfd` wins over a parent's lld.
+    let mut texts: Vec<String> = std::iter::once(config.clone())
         .chain(above)
         .chain(top)
         .filter_map(|path| probe.read(&path))
-        .any(|text| !crate::export::paths::lld_flags_of(&text, WINDOWS_GNU).is_empty())
+        .collect();
+    texts.reverse();
+    !crate::export::paths::lld_flags_in(&texts, crate::export::paths::WINDOWS_GNU).is_empty()
 }
 
 /// The check of LLVM's lld at MSYS2's place ([`MSYS2_LLD`]), for a project
@@ -1031,6 +1032,15 @@ wasm32-unknown-unknown
         let mut nested = rust("x86_64-pc-windows-gnu").reading("/game/.cargo/config.toml", selects);
         nested.cwd = Some(PathBuf::from("/game/crates/rules"));
         assert!(!lld(&checks(&nested)).unwrap().ok);
+        // A project whose own configuration picks bfd over its parent's lld.
+        let mut bfd = rust("x86_64-pc-windows-gnu")
+            .reading("/game/.cargo/config.toml", selects)
+            .reading(
+                "/game/crates/rules/.cargo/config.toml",
+                "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\"]\n",
+            );
+        bfd.cwd = Some(PathBuf::from("/game/crates/rules"));
+        assert_eq!(lld(&checks(&bfd)), None);
         // A game whose configuration doesn't select it, or that has none.
         let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
         assert_eq!(lld(&checks(&game)), None);

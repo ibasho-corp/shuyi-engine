@@ -165,8 +165,9 @@ What was done:
   measured numbers.
 - A release `shuyi export`: `paths::lld_flags` merges the target's
   `rustflags` of every `.cargo/config.toml` in the project's folder and
-  above, as Cargo does (the farthest first, so a project's own `-fuse-ld=`
-  wins), and keeps them when the last `-fuse-ld=` is lld and the nearest
+  above, as Cargo does (the farthest first, arrays joined and a string
+  replacing, so a project's own `-fuse-ld=` wins), for
+  `x86_64-pc-windows-gnu` only, and keeps them when the last `-fuse-ld=` is lld and the nearest
   `linker` isn't a linker itself (`ld.lld`, `lld-link`), and `remapped_flags` keeps those flags after
   the environment's and before the remaps (unless the environment already
   chooses a linker: a `-fuse-ld=`, or rustc's `linker=`). The export's
@@ -184,8 +185,8 @@ What was done:
   that selects lld, one without it (the template's config among them).
 - `shuyi doctor`: a check `lld`, after `msys2-gcc`, on a windows-gnu host
   when the working folder's or its git root's `.cargo/config.toml` selects
-  lld (a `.cargo/config.toml` in the working folder, a folder above it, or
-  the git root); it
+  lld (the `.cargo/config.toml`s of the working folder, the folders above
+  it and the git root, merged as the export merges them); it
   fails, with `& C:/msys64/usr/bin/pacman.exe -Sy --noconfirm
   --needed mingw-w64-x86_64-lld` as its install, when
   `C:/msys64/mingw64/bin/ld.lld.exe` is missing. A game from the template
