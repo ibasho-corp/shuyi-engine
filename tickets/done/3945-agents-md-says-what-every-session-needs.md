@@ -251,6 +251,7 @@ Coordinated: 3948 (rule 11's copies in `write-ticket`, `sonar-fix` and `work-tic
 Coordinated: 3949 (`AGENTS.md`'s model-pair lines are one pointer to `tickets/README.md` in both PRs; on a conflict keep the pointer. 3949 settles its own clause naming 3945)
 Coordinated: 3982 (landed first: its post-checkout clause left `AGENTS.md` at this PR's merge of `main`, and `reference/hooks.md`'s post-checkout bullet says the hook seeds `target/`; the detail is in its `build-folders.md`)
 Coordinated: 3980 (its `mingw-w64-x86_64-lld` and the sentence on linking with lld go in `run-gates`' `reference/setup.md`; if it lands first, this PR's merge of `main` moves them there from AGENTS.md)
+Coordinated: 3975 (#974 changes when `setup-linux.sh` sets the hooks; if it lands first, this PR's merge of `main` words `reference/setup.md`'s and `reference/hooks.md`'s lines as "sets the hooks, unless the clone has its own, which it keeps and names"; if this lands first, 3975 fixes them)
 Coordinated: 3513 (landed first: its generated table of gates kept, its short hooks paragraph replaced by this PR's pointer to `reference/hooks.md`; the caps of `AGENTS.md` (10,900), `docs/README.md` (43,000) and the total (150,700) lowered to what `check-context` printed. The `document` skill's sync step was shortened to fit its 3,000-byte cap, the no-symlinks note moving to `scripts/sync-agent-skills.ps1`'s header)
 
 Follow-ups: none
