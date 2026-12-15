@@ -461,10 +461,19 @@ fn repo_root() -> PathBuf {
         .to_path_buf()
 }
 
-/// `seed-target --into <worktree>`: seeds `<worktree>`'s `target/` from
-/// this one's (`shuyi_cli::worktrees::seed`).
+/// `seed-target [--keep-lock] --into <worktree>`: seeds `<worktree>`'s
+/// `target/` from this one's (`shuyi_cli::worktrees::seed`).
+///
+/// `--keep-lock` changes nothing: `cargo metadata` always runs with
+/// `--locked`. The post-checkout hook passes it so that an older program,
+/// which could rewrite the donor's `Cargo.lock`, refuses the flag before it
+/// runs (ticket 3982).
 fn seed_target(root: &Path, args: &[String]) -> ExitCode {
     use shuyi_cli::worktrees::seed;
+    let args = match args {
+        [keep, rest @ ..] if keep == "--keep-lock" => rest,
+        all => all,
+    };
     let [flag, into] = args else {
         return usage_error("needs --into <worktree>");
     };
