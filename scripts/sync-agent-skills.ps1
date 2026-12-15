@@ -2,6 +2,9 @@ param([switch]$Check)
 
 # .claude/skills stays the shared source so existing links and the game's
 # pinned engine skill-pack updater keep working. Codex discovers these loaders.
+# They are regular tracked files: no symlinks or Windows administrator rights
+# are needed. -Check verifies that every loader is current (gates --fast runs
+# it when a skill changes). A harness may need a new chat to find a new skill.
 $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $sourceRoot = Join-Path $repoRoot '.claude/skills'

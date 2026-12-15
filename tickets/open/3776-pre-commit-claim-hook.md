@@ -45,7 +45,7 @@ None.
   command that installs it (`cargo xtask crew`), as the pre-push hook
   refuses a gate that fails: Shuyi Crew is part of the setup
   (ADR-0214 §1).
-- `AGENTS.md`'s *Environment*: the hook among git's hooks.
+- The `run-gates` skill's `reference/hooks.md`: the hook among git's hooks.
 
 **Out (do not do):**
 - The engine's `resources` command for `shuyi-crew.ron`: a ticket of its

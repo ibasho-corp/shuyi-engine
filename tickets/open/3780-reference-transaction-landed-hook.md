@@ -42,7 +42,7 @@ None.
 - It stays fast: one call per transaction, none when no remote ref
   moved, and none while the pinned program isn't installed (it says so
   once, at most once a day).
-- `AGENTS.md`'s *Environment*: the hook among git's hooks.
+- The `run-gates` skill's `reference/hooks.md`: the hook among git's hooks.
 
 **Out (do not do):**
 - The `Waits on: #N` line and the `waits` reply: 3760, 3769.

@@ -19,8 +19,8 @@ completed:
 The command guard, `shuyi-guard` (`crates/guard`, ticket 3741), reads
 every shell command an agent runs and refuses a forced push, a bare
 `git stash pop`/`drop`/`clear`, `git reset --hard` or `git clean -f`
-outside a scratch folder, and the rest of `AGENTS.md`'s *Environment*
-list. It reads the command with its own splitters,
+outside a scratch folder, and the rest of the list in its crate doc
+(`crates/guard/src/lib.rs`). It reads the command with its own splitters,
 `crates/guard/src/bash.rs` and `crates/guard/src/powershell.rs`, and
 "what it can't read is an error: the guard then refuses, never passes"
 (`bash.rs`'s module doc). Where a splitter reads a command differently

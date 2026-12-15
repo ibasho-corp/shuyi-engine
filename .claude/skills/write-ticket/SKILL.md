@@ -34,8 +34,8 @@ them without asking questions.
    taking the number. It warns too of a PR with more files than `gh`
    lists (100): check that PR's tickets and ADRs by hand.
 3. Copy `tickets/TEMPLATE.md` to `tickets/open/NNNN-short-kebab-title.md`.
-   Keep a bare `@word` out of the title (`AGENTS.md` rule 11; `cargo
-   xtask pr-body` fails one in a PR's body). **The file name is a few words,
+   Keep the title to `AGENTS.md` rule 11 (`cargo xtask pr-body` checks
+   a PR's body). **The file name is a few words,
    not the title:** the path from the repository's root stays at 150
    characters or fewer, so the name at about 60. A game's Cargo checks
    this repository out on Windows under about 80 characters of its own,
@@ -279,6 +279,11 @@ game's PR moving the pin follows it. Such a change never breaks the
 API nor adds to it: the `api` job fails either under a `Game NNNN:`
 title.
 
+**A request from Shuyi Crew** keeps Context items 2, 4 and 5, its
+item 1 the `crew#NNNN` ticket. It has no friction numbers, game pin or
+`Game:` line: Shuyi Crew follows by a pin move, made in the engine's PR
+when it breaks a command Shuyi Crew reads (`docs/crew-pins.md`).
+
 ## A ticket-only PR
 
 A PR that only writes or edits tickets (new tickets, a retro's batch, a
@@ -310,10 +315,6 @@ missing id means a session starts work it can't finish.
   "Waits for NNNN", "until NNNN" and "once NNNN lands" are one of the
   first two: write a clause with both branches, or a blocker. Never
   leave them as prose.
-- **A `crew#NNNN` id is never a blocker** (ADR-0210): the engine never
-  waits on a sibling repository, so what the engine needs from one is
-  its own ticket here, and a moved ticket is named `crew#NNNN`, never
-  bare.
 - **Write every handoff on both sides, in the same PR.** When this
   ticket leaves a piece of work to another open ticket, that ticket must
   name this one and say what it does if this one lands first. A piece is
@@ -351,9 +352,12 @@ missing id means a session starts work it can't finish.
   unblocks or makes wrong, and update them in the same PR.
 - **Another repository's ids.** A game ticket is `game#NNNN`, in the
   text and in `blocked_by` (`"game#NNNN"`); the game writes ours
-  `engine#NNNN`. A Shuyi Crew ticket is `crew#NNNN`: the tickets that
-  moved there kept their numbers (`tools/moved-tickets.ron`), and the
-  lint fails one written bare in an open ticket. If the engine change
+  `engine#NNNN`. A Shuyi Crew ticket is `crew#NNNN`, in `blocked_by` too
+  ([ADR-0214](../../../docs/adr/0214-crew-develops-the-engine.md) §4);
+  each is done when its repository's `main` has it in `tickets/done/`,
+  read with `gh`. The tickets that moved to Shuyi Crew kept their numbers
+  (`tools/moved-tickets.ron`), and the lint fails one written bare in an
+  open ticket. If the engine change
   needs a game change, write that ticket in the game repository too,
   and link both ways.
 - **A follow-up you can name now, write now**, instead of promising one
