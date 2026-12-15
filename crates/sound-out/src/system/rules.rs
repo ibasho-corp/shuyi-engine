@@ -305,13 +305,13 @@ pub(super) fn or_the_endpoint<T>(
 }
 
 /// Whether the system tells a stream on its default device that another endpoint
-/// is the default, so that the output's watch needn't ask (ticket 3376). On Windows
+/// is the default, so that the output's watch needn't ask. On Windows
 /// CPAL registers an `IMMNotificationClient` for every stream on the default
 /// device, refuses to build the stream where it can't, and ends the stream with
 /// `StreamInvalidated` at `OnDefaultDeviceChanged`, or `DeviceNotAvailable` when no
 /// default is left: each one [`ends_the_stream`], and the watch builds the next on
-/// the new default. Every move of 3376's profile came so; asking the default each
-/// 200 ms besides cost the watch 4 % of the in-house backend's cycles there. On
+/// the new default. Every move measured on Windows came so; asking the default each
+/// 200 ms besides cost the watch 4 % of the in-house backend's cycles. On
 /// macOS CPAL says `DeviceChanged` and the stream plays on ([`plays_on`]), so the
 /// watch looks; on Linux there is one id, and looking finds no move.
 pub(super) const DEFAULT_TOLD: bool = cfg!(windows);
