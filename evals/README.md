@@ -12,8 +12,9 @@ measures turn-based games. This folder holds what it measures with:
 tasks, the words an agent gets and the checks its game must pass, and
 reference solutions, graded the same way. A change to the engine that
 breaks a reference shows. Each reference's lines over its template are
-the first numbers of how few lines a game takes. Running a real agent
-on the tasks, with its minutes and tokens, is ticket 2525.
+the first numbers of how few lines a game takes. A real agent runs the
+tasks in CI, by hand and before each release, with its minutes, tokens,
+cost and lines kept (*The agent runs*, ticket 2525).
 
 ## A task
 
@@ -50,7 +51,7 @@ reference, or a `waits_for` naming the ticket that gives it one.
 ## The run line
 
 An agent that runs alone (the release smoke test, the
-`release-smoke-test` skill, and the scheduled runs of 2525) gets the
+`release-smoke-test` skill, and the agent runs of 2525) gets the
 task's `prompt` verbatim, then one line of harness text, the same in every
 run (`crates/xtask/src/eval/run_line.rs`, ticket 3951):
 
@@ -63,7 +64,8 @@ one will answer its questions (decide, and note what it assumed in
 `NOTES.md`), and
 that what in the environment blocks it (an install, the network, a tool,
 a credential, the docs) goes in `PROBLEMS.md` in its folder, the first
-line the kinds that apply, comma-separated. 2525 adds its spend cap.
+line the kinds that apply, comma-separated. The agent runs add its
+spend cap.
 
 Why: an unattended run holds the agent to a time box and a budget and
 ends at its first question, so the agent is told them, as it would be
@@ -78,7 +80,7 @@ out of the game's folder before grading, and `eval-grade` leaves both out
 of the lines anyway. `cargo xtask eval-problems <file>` prints its kinds (`install`,
 `network`, `tool`, `credential`, `docs`, `other`; a word the list lacks
 counts as `other`). The smoke test's log summarizes it under *Reported by
-the agent*; 2525 keeps only the kinds, never the text.
+the agent*; the agent runs keep only the kinds, never the text.
 
 ## Grading
 
@@ -145,3 +147,83 @@ contract's `SH1003`. CI grades in the image the Linux export builds in,
 so it builds there. A game made with `--engine-path` depends on this
 checkout's crates by path, so its `cargo fmt --all --check` checks
 theirs too.
+
+## The agent runs
+
+The "Agent eval" workflow (`.github/workflows/agent-eval.yml`, ticket
+2525) has a real coding agent make each ready task (no `waits_for`), k
+times, and keeps the numbers. It has no schedule: it runs when started by
+hand, and at the release commit before the MVP and each minor or major
+release, each task three times (`docs/releasing.md`, *Before a release*,
+step 4; `docs/decisions.md`, `D-2026-12-14.14`). The agent is Claude Code on
+Nick's subscription (`docs/decisions.md`, 2026-12-14): its token,
+from `claude setup-token`, is the `agent-eval` environment's secret
+`CLAUDE_CODE_OAUTH_TOKEN`, which only `main` may use. It runs on the
+subscription, not API billing, and counts against the same usage limits
+as Nick's own sessions; turn off the account's extra usage to be sure
+nothing is ever billed. Never run `cargo xtask eval-run` on your
+machine: it refuses outside CI.
+
+**The budget** is `budget.ron`: the month's cap (`monthly_usd`), one run's
+cap (`per_run_usd`, the agent's `--max-budget-usd`), k for a run by hand
+that names none (`runs_per_task`, 1), the agents with their CLI's exact
+version and model, and whether the numbers are published. The dollars are
+Claude Code's own estimate of a run's cost: on a subscription they cap
+how much of the plan the eval takes. `cargo xtask eval-plan` reserves
+`per_run_usd` for each run while this UTC month's recorded cost plus what
+is reserved stays within `monthly_usd`; a run with no cost (lost,
+withheld, stopped before its result) counts `per_run_usd`. What it left
+out is in the plan job's summary.
+
+**A run**, `cargo xtask eval-run` in a bare `ubuntu:24.04` container:
+
+1. `shuyi new` makes the game at the commit under test, under
+   `$RUNNER_TEMP/runs/<task>-<n>/`, with an empty home and its own
+   `CARGO_HOME`, as a user's first build; a copy of it is the base its
+   lines are counted over.
+2. The agent gets the task's prompt, the run line and its spend cap,
+   the MCP server's entry (`shuyi mcp install --dry-run`'s `.mcp.json`)
+   and the project's own `CLAUDE.md` and skills, and runs as its own user,
+   `eval-agent`, which may write only the game, its home and the cargo
+   log. A `cargo` first on its `PATH` logs each call's start and end.
+3. At the task's time box it gets SIGINT, and two minutes later its
+   process group is killed; the run is `timed_out`.
+4. Every process of `eval-agent` is killed, its `PROBLEMS.md` and
+   `NOTES.md` leave the game, and `eval-grade` grades it as `eval-agent`.
+   Every process of the user is killed again. A grade that wrote either
+   report back withholds the run.
+5. `eval-run.json` is written. The game (less `target/` and `.git/`), the
+   cargo log and the record are copied to `staging/`, which only the
+   runner can write; the token is searched for in that copy, and the copy
+   is renamed whole into `upload/`. A run whose copy holds the token keeps
+   only a record the runner writes: `withheld`, its reason, and the file's
+   path with the token marked `[key]`. The transcript and the reports
+   never leave the runner.
+
+The `record` job appends each `eval-run.json` to `results.json` on the
+data branch `eval-results` (made on the first run, never merged), with a
+`lost` entry for each planned run that has none, and writes
+`summary.json` beside it.
+
+**Start one by hand:** Actions, "Agent eval", Run workflow, on `main`,
+with a task's id and a number of runs, or neither for every ready task
+once each (`gh workflow run agent-eval.yml --ref main -f
+task=tic-tac-toe -f runs=1`). Each run takes up to the task's hour of
+the agent's work on the subscription.
+
+**Reading `results.json`:** one entry a run. `grade` is `eval-grade`'s
+result (`passed` of `total` checks, `lines_added`); `wall_seconds` runs
+from the agent's start to its exit, `cargo_seconds` is the union of its
+cargo calls (builds, tests and the engine's tools), `agent_seconds` the
+rest; `tokens`, `cost_usd` and `turns` are the agent's own result's, and
+`stopped_before_result` says it had none. `mcp_connected` and `problems`
+(the kinds its `PROBLEMS.md` named) tell a run the environment failed
+from one the agent failed. `agent_version` and `model` name what ran, so
+a jump in the numbers can be traced to the model rather than the engine.
+`summary.json` has per task, agent and ISO week the runs, the passes, the
+pass rate over the graded runs and the medians.
+
+**A single run is indicative.** Agents are noisy: the same prompt passes
+one week and fails the next. So a release's run makes each task three
+times, the pass rate is what counts, and a week with one graded run is
+marked `indicative`.

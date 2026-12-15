@@ -490,6 +490,7 @@ fn too_few_pairs_is_inconclusive() {
 fn a_gate_without_budget_or_samples_fails_closed() {
     let budget = Budget {
         version: 1,
+        raises: Vec::new(),
         correctness: tolerance(),
         performance: BTreeMap::new(),
         decoders: BTreeMap::new(),
@@ -751,6 +752,7 @@ fn a_platform_without_decoder_evidence_fails_closed() {
     let dir = std::env::temp_dir();
     let budget = Budget {
         version: 1,
+        raises: Vec::new(),
         correctness: tolerance(),
         performance: BTreeMap::new(),
         decoders: BTreeMap::new(),
@@ -777,6 +779,7 @@ fn new_backend_budget() -> Budget {
     let metrics = BTreeMap::from([("cpu_ms".to_owned(), limit)]);
     Budget {
         version: 1,
+        raises: Vec::new(),
         correctness: tolerance(),
         performance: BTreeMap::new(),
         decoders: BTreeMap::new(),

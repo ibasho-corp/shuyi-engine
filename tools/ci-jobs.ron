@@ -41,6 +41,7 @@
         "perspectives": (seconds: 295),
         "playtest": (seconds: 60, alone: Some("playtest.yml, the reusable workflow games call: its own detect decides, and a play takes minutes")),
         "render": (seconds: 234),
+        "reuse": (seconds: 60, alone: Some("waits for the earlier run it reuses, on a pull request's docs-only push (ticket 3991): it runs where the code jobs don't")),
         "site": (seconds: 148),
         "skills": (seconds: 510),
         "sound-give-up": (seconds: 281),
