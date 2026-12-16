@@ -178,13 +178,13 @@ Shuyi Crew 0.1.0 (crew#0005) is on crates.io as `shuyi-crew` and
   dependency lines in `Cargo.lock`, which now hold `shuyi-crew`. The
   quote follows, as `giving_up_covers_all_the_chain_added` asked.
 
-- **Size:** 1,428 counted lines (`pr-size`), past the 1,000 of the
-  ticket's *Split:* point, which would split off the watcher and the
-  ledger's move to versions. It wouldn't split cleanly. Both read
-  `shuyi-crew.rev` today, which this PR deletes, and `crew-pin --check`
-  reads the pin from the manifest and the lock. So the watcher and the
-  ledger move in the same PR as the pin. About 400 of the lines are
-  `crew.rs`, rewritten from the install to the build.
+Size: 1,524 counted lines, past the ticket's *Split:* point (the watcher
+and the ledger's move to versions), which wouldn't split cleanly. Both
+read `shuyi-crew.rev`, which this PR deletes, and `crew-pin --check`
+reads the pin from the manifest and the lock, so they move in the same
+PR as the pin. About 400 lines are `crew.rs`, rewritten from the install
+to the build. Its tests, about 380 lines, include the ones Sonar's
+coverage gate asked for.
 
 Breaking: xtask: the Shuyi Crew pin, `shuyi-crew.rev`: gone; a project that runs the Shuyi Crew its engine pins reads the version of the `[[package]]` named `shuyi-crew` in the engine's `Cargo.lock` at its pin (which `crates/xtask/Cargo.toml` requires exactly, `=X.Y.Z`), and runs `cargo xtask crew` in the engine's checkout or `cargo install --locked shuyi-crew --version =X.Y.Z`.
 
