@@ -119,7 +119,7 @@ What was done:
   header, the version, the stamp, the index and the files' layout, and
   hashes nothing but the header and the index. `LazyPack` keeps one
   `OnceBox<Result<Cow<'a, [u8]>, PackError>>` a file: the first read
-  checks and unpacks into it, later reads lend it. Its layer is a new
+  checks and unpacks into it, each read after it lends it. Its layer is a new
   `Files::Pack` variant, which lends every file it reads, and
   `Layer::problems` lists each refused file once, from its slot.
 - `shuyi-app`'s native `open_beside` opens with `open_lazy`.
