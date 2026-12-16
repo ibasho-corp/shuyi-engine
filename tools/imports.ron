@@ -34,6 +34,10 @@
             why: "the macro that embeds a game's files, at the facade's root: a game's `lib.rs` names it once",
         ),
         (
+            path: "shuyi::action_set",
+            why: "the macro that writes a game's action set, at the facade's root (`#[macro_export]`): a game's `action.rs` names it once, by its full path, with no `use` (ADR-0237)",
+        ),
+        (
             path: "shuyi::enabled_modules",
             why: "the modules a game turned on, at the facade's root: a game's start names it once",
         ),

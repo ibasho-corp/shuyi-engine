@@ -194,6 +194,19 @@ Deviations:
 - `actions.md`'s new snippet lives in `site/snippets/src/actions.rs`,
   which the ticket didn't name.
 - 3464's clause on this ticket is rewritten as what now holds.
+- Two lists the ticket didn't name: the root `shuyi.ron`'s `key_files`
+  takes `crates/shuyi/src/action_set_macro.rs` (the fixed `Escape` of the
+  sets it writes, as `UiAction`'s file is listed), and `tools/imports.ron`
+  allows `shuyi::action_set` at the facade's root, as it does
+  `shuyi::files`, so a game writes `shuyi::action_set! { … }` with no
+  `use`.
+
+Size: 1,224 counted lines, past the ticket's 1,000-line split point:
+the book's steps 05 to 10 and chapter 05, its **Split:** part, were
+finished and tested (each step's fmt, clippy and tests, and
+`tutorial-steps --check`) before the count passed 1,000, so they land
+here rather than in a stacked PR. It would split cleanly there: the
+macro, `label_key`, `all`, the door part and the ADR, then the book.
 
 Book: chapters `box-pusher/05-undo.md`, `box-pusher/08-polish.md` and
 `actions.md` updated.
