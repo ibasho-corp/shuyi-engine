@@ -157,6 +157,10 @@ which allocates gets a ticket of its own. This ticket is the first such,
 on the desktop, and its test is how the count is kept from rising
 before 3020 exists.
 
+**Either order with 4118:** if 4118 is done, `shuyi-ui` already dev-depends on `shuyi-alloc-count`; if not, add it here and 4118 reuses it.
+
+**Either order with 4119:** if 4119 is done, run the `frame_alloc` test also with `IdleMotion::On`; if not, 4119 adds that case.
+
 ## Nick input
 
 None.

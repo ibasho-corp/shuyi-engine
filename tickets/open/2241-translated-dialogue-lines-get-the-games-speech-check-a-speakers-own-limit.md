@@ -101,6 +101,11 @@ None.
   no expression or music of its own to check.
 - The box's own limits on pack lines: 2239.
 
+**Either order with 3829:** if 3829 is done, keep its box oracle green
+with a speaker's own limit (generate the per-speaker width there); if
+not, nothing to do (3829 runs its oracle with a speaker's limit if this
+is done).
+
 ## Implementation steps
 
 1. Read `Checker::step`'s `Step::Say` arm in `dialogue/check.rs`,

@@ -38,6 +38,8 @@ each. Its game events, though, come as strings with no frame
 (`session::Event::Game { text }`, from `Headless::with_events`), so an
 agent can't tell when each happened.
 
+**Either order with 4018:** if 4018 is done, `until` and the checks read its session cursors; if not, 4018 adds the cursors under `run_output`'s signature.
+
 ## Nick input
 
 None.
@@ -112,6 +114,12 @@ None.
   `shuyi-test` and `shuyi-debug-replay` skills (wait for a state, never
   guess frames; watch the value that jitters), the book's *Tools for
   agents*.
+- **Either order with 4029:** if 4029 is done, add `until`, `checks` and
+  `watch` steps to its MCP session state machine's generator; if not,
+  nothing to do (4029 generates them when it lands).
+- **Either order with 4031:** if 4031 is done, add this ticket's steps
+  to its `Step` strategy (its exhaustive `match` fails to compile until
+  you do); if not, nothing to do (4031 generates them when it lands).
 
 **Out (do not do):**
 - Conditions on pixels or sounds.

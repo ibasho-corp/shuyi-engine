@@ -41,6 +41,8 @@ What we build still has an Intel half, from 3004 and 3032:
 An Intel slice doubles the macOS build's time and roughly doubles the program's size,
 for Macs no player of ours is to have.
 
+**Either order with 4202:** if 4202 is done, the ports matrix is already off on pull requests, and removing the Intel leg leaves one leg for pushes; if not, 4202 turns the ports off on pull requests later.
+
 ## Nick input
 
 None: the decision of 2026-11-29 settles it.

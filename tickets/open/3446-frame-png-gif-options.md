@@ -51,6 +51,8 @@ completed:
   GIF showing the first jump and the boss intro, without the debug
   overlay's row.
 
+**Either order with 4016:** if 4016 is done, reuse its changed-rectangle encoder in `codec.rs` behind this ticket's flags; if not, write the encoder here and 4016 reuses it for `clip`.
+
 ## Nick input
 
 None.

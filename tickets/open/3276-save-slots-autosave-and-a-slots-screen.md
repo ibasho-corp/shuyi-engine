@@ -80,6 +80,9 @@ None.
   chain can migrate as `Migratable(v)`, and loading it runs the chain; if
   not, nothing to do (2110 adds that when it lands, its Scope names this
   ticket).
+- **Either order with 4110:** if 4110 is done, add a slot write and an
+  autosave as operations in its `power_cut_sequences`; if not, nothing
+  to do (4110 adds them when it lands).
 - New public types are `#[non_exhaustive]` with constructors (ADR-0039).
 
 **Out (do not do):**

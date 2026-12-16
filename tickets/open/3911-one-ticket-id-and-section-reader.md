@@ -142,6 +142,14 @@ None.
   `tickets/guard.rs` is one more scan this ticket moves onto
   `section_lines`; if not, nothing to do (3912 reads the Context through
   `section_lines`).
+- **Either order with 4022:** if 4022 is done, `rust_lines::lex` is
+  held by its differential property, and `docs.rs` moves onto it as
+  planned; if not, nothing to do (4022 moves `workspace_builds` and
+  `no_std` onto `rust_lines` and covers `docs.rs` once it is there).
+- **Either order with 4024:** if 4024 is done, keep its title property
+  in `peers/tests.rs` green, comparing `title_ids` with the one title
+  reader; if not, nothing to do (4024 compares `title_ids` with
+  whichever title reader exists when it lands).
 
 **Out (do not do):**
 - `git` and `gh` runners, peers' PR reading, scratch folders, the

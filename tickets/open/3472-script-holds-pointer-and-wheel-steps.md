@@ -91,6 +91,12 @@ None.
   tool list's budget: a new step's keeps to a line too.
 - **Either order with 3476** (`shuyi solve`; written 2026-11-28 from the analysis of other engines): 3476 builds beside this ticket and its scope says what it takes from here. If 3476 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3476 does its part when it lands).
 - **Either order with 3477** (Wins; written 2026-11-28 from the analysis of other engines): 3477 builds beside this ticket and its scope says what it takes from here. If 3477 is done, build on what it added where the two touch the same code, and don't make a second copy of it; if not, nothing to do (3477 does its part when it lands).
+- **Either order with 4029:** if 4029 is done, add this ticket's step
+  kinds to its MCP session state machine's generator; if not, nothing to
+  do (4029 generates them when it lands).
+- **Either order with 4031:** if 4031 is done, add this ticket's steps
+  to its `Step` strategy (its exhaustive `match` fails to compile until
+  you do); if not, nothing to do (4031 generates them when it lands).
 
 **Out (do not do):**
 - Touch gestures beyond one pointer (swipes, pinches: 2407, parked).

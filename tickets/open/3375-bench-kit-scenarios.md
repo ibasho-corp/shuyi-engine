@@ -55,6 +55,10 @@ toy's frame costs without the kit.
 The game is not touched: its pin (`shuyi-engine.rev`, `670e4f93`, of
 2026-12-12) predates all four kits.
 
+**Either order with 2196:** if 2196 is done, add a dead-end search scenario to the bench list; if not, 2196 gives its own before/after and this ticket may add the scenario.
+
+**Either order with 2198:** if 2198 is done, add a flow-field scenario to the bench list; if not, 2198 gives its own before/after and this ticket may add the scenario.
+
 ## Nick input
 
 None.

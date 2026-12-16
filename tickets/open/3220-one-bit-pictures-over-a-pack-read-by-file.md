@@ -52,6 +52,8 @@ completed:
   where a layer would read the file on demand"), the same as this
   ticket's `Bundle::lent`.
 
+**Either order with 3842:** if 3842 is done, a pack read whole opens lazily, which doesn't change the file-by-file path here; if not, nothing to do.
+
 ## Nick input
 
 None.

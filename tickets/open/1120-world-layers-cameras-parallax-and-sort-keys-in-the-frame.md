@@ -56,6 +56,8 @@ pixels in one function in `shuyi-ui` that both painters call, as
 `Backdrop::scene_offset` (`crates/ui/src/frame/glyph_buffer/backdrop.rs`)
 does for the backdrop.
 
+**Either order with 4120:** if 4120 is done, the world layers' sort seals through its once-per-frame sort; if not, 4120 seals world layers when it lands.
+
 ## Nick input
 
 None. Our game's frames don't change.

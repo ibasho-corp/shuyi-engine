@@ -65,6 +65,8 @@ from git (3765 gives its install line; crew#3719 writes the template's
 hook), and that mode keeps working unchanged: neither needs anything
 from this ticket, in either order.
 
+**Either order with 4015:** if 4015 is done, reuse its direct exec of a fresh recorded executable (`run_in_game_program`); if not, 4015 may reuse this ticket's prebuilt-binary pattern.
+
 ## Nick input
 
 None.

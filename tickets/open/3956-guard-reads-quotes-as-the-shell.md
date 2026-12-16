@@ -185,6 +185,11 @@ typographic quote (`crates/xtask/src/pr_title.rs`, added by 3971 to
 wait for this ticket) and run `cargo test -p xtask pr_title`; if not,
 nothing to do (3971 reads this ticket's state when it lands).
 
+**Either order with 4037:** if 4037 is done, add this ticket's quoting
+forms (`$"…"`, `$'…'`) as spellings of the path in its worktree
+property's generator; if not, nothing to do (4037 generates them when
+it lands).
+
 **Out (do not do):**
 - New rules, or a change to what the rules refuse: only how a command
   is read changes.

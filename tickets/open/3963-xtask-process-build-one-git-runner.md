@@ -242,7 +242,9 @@ None.
   `pr-size` and the gates runner: 3449.
 - `crates/cli`'s own git, gh and process runners: 3546.
 - Making `gates --fast` light: it runs the engine lint and
-  `check-imports`, which build the engine anyway.
+  `check-imports`, which build the engine anyway (4203 moves them to a
+  light crate after this ticket; 4208 does `seed-target` and
+  `trim-targets`).
 - Changing what any command checks or prints, beyond the refusal line
   and the *Behaviour* above.
 - The `gh` runners (3546 lists them): they stay as they are unless a

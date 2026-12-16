@@ -115,6 +115,7 @@ None.
   findings as today, and the under-the-cap note becomes one of the
   answer's `limits`.
 - `docs/contract.md`'s `lint` row if what it says changes.
+- **Either order with 4028:** if 4028 is done, the fence this ticket proves reads 4028's shared list of disallowed types and methods; if not, prove the template's own file (4028 then points the template and this proof at its shared list).
 
 **Out (do not do):**
 - a rules crate or a fence in a `blank` game, which has none (`lint`

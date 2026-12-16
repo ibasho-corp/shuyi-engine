@@ -36,6 +36,8 @@ lacks: the moved-marker warnings (`changed_lines`, `touches`,
 keeps its own list of gates, read from its own `ci.yml` and
 `changes.yml`.
 
+**Either order with 4209:** if 4209 is done, move its concurrent fast-gates pool with the gates runner; if not, 4209 puts the pool where the runner then is.
+
 ## Nick input
 
 None. 3448 asks Nick whether games get these tools.

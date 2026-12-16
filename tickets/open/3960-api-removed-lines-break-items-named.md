@@ -70,6 +70,8 @@ ibasho-corp/visions-of-shuyi 'api: added'` finds
 `670e4f93`). A PR like #935 then lands under its *Breaking* heading,
 which is the point. Nothing in the game has to change.
 
+**Either order with 4204:** if 4204 is done, the removed-line check runs over the crates `api` lists (a crate not in the diff's closure has no removed lines); if not, 4204 keeps this check over the crates it lists.
+
 ## Nick input
 
 None.
