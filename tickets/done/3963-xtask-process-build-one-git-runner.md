@@ -1,17 +1,17 @@
 ---
 id: "3963"
-title: "xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed"
+title: "xtask's process commands build without the engine's crates, and the hooks, the ticket commands, the adr-index bot and CI's `tickets` job run that light build"
 type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: done
 blocked_by: ["3940"]
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
-# 3963 — xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed
+# 3963 — xtask's process commands build without the engine's crates, and the hooks, the ticket commands, the adr-index bot and CI's `tickets` job run that light build
 
 ## Context
 
@@ -307,32 +307,33 @@ the light build and its callers here.
 
 ## Acceptance criteria
 
-- [ ] `cargo build --bin xtask --no-default-features --locked` compiles
+- [x] `cargo build --bin xtask --no-default-features --locked` compiles
       no engine crate: `cargo tree -p xtask --no-default-features -e
       normal` lists no `shuyi-*` crate but those of `layers::TOOLS`.
-- [ ] CI's `tickets` job builds xtask only that way, so a light command
+- [x] CI's `tickets` job builds xtask only that way, so a light command
       that starts to need an engine crate fails there (the guard).
-- [ ] `adr-index.yml` builds with the same command and features its
+- [x] `adr-index.yml` builds with the same command and features its
       next step runs, so it builds once; the completion notes give that
       build's cold time, measured locally as in step 1, beside run
       49216320100's 1 min 27 s plus 80 s. (The first bot run after the
       merge is not a box: it can't be read before the merge.)
-- [ ] The completion notes give the cold build of the light and the full
+- [x] The completion notes give the cold build of the light and the full
       xtask (time and units), measured as in step 1.
-- [ ] A light build refuses each `| engine` command with the one line,
+- [x] A light build refuses each `| engine` command with the one line,
       and runs every other; a test holds both.
-- [ ] `grep -rn 'fn git(' crates/xtask/src` finds one definition, in
-      `git.rs`, and the guard test fails a planted copy.
-- [ ] `pr-size`, `docs-rules`, the ticket lint, `api`'s book and skills
+- [ ] ~~`grep -rn 'fn git(' crates/xtask/src` finds one definition, in
+      `git.rs`, and the guard test fails a planted copy.~~ (not done: moved to 4213)
+- [ ] ~~`pr-size`, `docs-rules`, the ticket lint, `api`'s book and skills
       rules and `gates --fast` read the same files on one branch, through
       `changed` (a test on a scratch repository: a rename, an untracked
-      file, and a branch behind `main` given `--base main`).
-- [ ] `grep -rn 'struct Dependabot' crates/xtask/src` finds one.
-- [ ] The completion notes have the `Breaking:` line for
-      `shuyi_cli::refs`, and a `Behaviour:` line for the base rules.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally, for xtask with and without `--no-default-features`.
+      file, and a branch behind `main` given `--base main`).~~ (not done: moved to 4213)
+- [ ] ~~`grep -rn 'struct Dependabot' crates/xtask/src` finds one.~~ (not done: moved to 4213)
+- [x] The completion notes have the `Breaking:` line for
+      `shuyi_cli::refs`. The `Behaviour:` line for the base rules moved
+      to 4213 with them.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally, for xtask with and without `--no-default-features`.
 
 ## Tests required
 
@@ -347,6 +348,137 @@ the light build and its callers here.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**Split at the ticket's `**Split:**` line.** With the ADR and docs, the
+light build and its callers came to about 1,100 counted lines, past the
+900 the line names, so steps 7–10 (the one git runner, `changed`, the
+`Dependabot` and `ci.yml` readers, the guard) moved to **4213**,
+unwritten: none of their code had been started. The title says only
+what shipped. 3448's and 3546's clauses about the git runner now name
+4213.
+
+**What was done** (ADR-0236):
+- `crates/xtask/Cargo.toml`: a default `engine` feature over
+  `shuyi-cli`, `shuyi-sound` and `shuyi-embed`, each optional.
+- `refs` moved from `shuyi-cli` to `crates/xtask/src/refs.rs` (and its
+  tests), by `git mv`; ADR-0187's `Governs:` line follows it.
+- `main.rs`'s dispatch is a table: `command` (the light commands, then
+  `engine_command`, compiled with the feature) and `check`, the checks
+  that take no arguments. A light build refuses an engine command,
+  whatever its arguments but `--help`, with exit 2 and ``this command
+  needs the engine: run `cargo xtask <command>` ``.
+- `usage.txt` marks each engine command `| engine`; `usage.rs` reads it,
+  `cargo xtask help` prints `(engine)` after it. Tests:
+  `the_build_refuses_exactly_the_marked_commands_and_runs_every_other`
+  (both builds), `help_marks_the_engine_commands`,
+  `the_light_build_depends_on_no_engine_crate` (`cargo tree` on the
+  light build's features: no path package but xtask and
+  `layers::TOOLS`'), and the CLI tests in both builds.
+- The alias `cargo xtask-process` (`.cargo/config.toml`), and its
+  callers: the adr-index bot (one build, with the alias's own command),
+  every xtask step of CI's `tickets` job and `pr-body.yml`, the
+  post-commit and pre-push hooks (`mend-merges`, `check-merges`,
+  `pr-title --note`), Claude Code's `pr-size --hook` and `pr-title
+  --hook`, and `shuyi-crew.ron`'s ticket commands, `new_id` and
+  `decisions`.
+- The engine steps of the `tickets` job moved to `checks`:
+  `template-lines --check`, `tutorial-steps --check`, `sound-parity
+  budget --base HEAD^1` (its checkout now fetches 2 commits) and the
+  full `check-context`. `gates.rs`'s `tutorial steps` and `sound
+  budget` gates are `checks`' now, `CODE`-filtered, as CI is.
+- The sound give-up footprint quotes the lines that changed (3964 is
+  open), and the whole `cargo test -p xtask` ran in both builds.
+
+**Measured** (step 1, a cold scratch `CARGO_TARGET_DIR`, Nick's
+machine, 24 cores):
+- full `cargo build --bin xtask`: 142 units, 135 s;
+- light `cargo build --bin xtask --no-default-features`: 67 units,
+  105 s. Most of it is xtask itself (about 96,000 lines);
+- `cargo build -p xtask` (138 units, 99 s) then `cargo run --bin xtask
+  -- adrs --check`: the second compiled 56 units again, which explains
+  run 49216320100's 80 s after its 1 min 27 s build. The bot now builds
+  once, light: 67 units, 105 s cold locally, against that run's 1 min
+  27 s plus 80 s on a runner.
+
+**Deviations:**
+- **More engine commands than the ticket listed** (its own rule: "any
+  other command a light build can't compile joins the list"):
+  `skill-examples`, `compile-times` and every `eval-*` (they use
+  `script`, which re-exports `shuyi_cli::expect`), `update-locks` (it
+  runs `tutorial-steps --locks`), and `sound-parity budget` (the budget's
+  types live in the modules that read `shuyi-sound`). `sound-parity` in
+  the light build is `sound_parity/light.rs`, `give-up` alone.
+- **`check-context` is light, but for a new game's rows**, which `shuyi
+  new`'s plan makes: the light build prints a row saying `cargo xtask
+  check-context` counts them, and `checks` runs that. Moving the whole
+  check to `checks` would have lost its other rows on a docs-only PR
+  (`AGENTS.md` and `.claude/skills/` are docs paths). The `tickets` job
+  ran two more engine commands than the ticket counted
+  (`check-context`, `sound-parity budget`).
+- **`gates` is marked but built light:** its table (`GATES`) is read by
+  `pr-body` and `check-context`, so the runner compiles in both builds
+  and only its trim is gated; the light build refuses `gates` by its
+  mark before it runs.
+- **The alias builds in `target/process`** (the ticket's step 5
+  fallback, for another reason than a rebuild): switching between the
+  two builds in `target/` built nothing again, but each switch replaced
+  `target/debug/xtask.exe`, which Windows refuses while the other runs,
+  and the post-checkout hook seeds from the main checkout's copy, which
+  must be the full build. CI's `tickets` job and `pr-body.yml` cache
+  `target/process`. The seed and the trim don't reach it yet: 4214.
+- **`changes.yml` is unchanged:** `scripts/ci-changes.sh` already counts
+  `tools/line-budget.ron` as code (any path outside `*.md`, `docs/`,
+  `tickets/`, `.claude/` and the site), so the ticket's claim that
+  `code` didn't cover it was wrong.
+- `tools/ci-jobs.ron`'s `tickets` row keeps its 105 s: the light job's
+  time is read from CI runs (`cargo xtask ci-jobs --measure`), and this
+  PR had none when the notes were written. The next `--measure` after
+  the merge picks it up.
+- `pr-body.yml` moved to the light build too: it shares the `tickets`
+  job's cache.
+
+Breaking: shuyi-cli: `shuyi_cli::refs`: removed; it was the repository's
+tools' (`cargo xtask next-id`), now `crates/xtask/src/refs.rs`, never
+shipped again. A game that reserves numbers runs Shuyi Crew's `id`
+(3973) or keeps its own copy.
+
+```migration
+since: 0.1.0
+what: shuyi_cli::refs, the repository's compare-and-swap refs, leaves shuyi-cli.
+old: shuyi_cli::refs
+new: none; Shuyi Crew's `id` reserves numbers (3973), or a copy of crates/xtask/src/refs.rs
+before: |
+  let created = shuyi_cli::refs::create(root, "refs/shuyi/ids/ticket/1500", owner);
+after: |
+  // Run `shuyi-crew id` (3973), or keep a copy of the engine's xtask's refs.rs.
+find: ["shuyi_cli::refs"]
+```
+
+Game: nothing to adopt, the game names `shuyi_cli::refs` in no code: `gh
+search code --repo ibasho-corp/visions-of-shuyi 'shuyi_cli::refs'`
+(2026-12-16) finds game#1423's text (it lists `refs` as one way its
+`next-id` could reserve numbers) and `docs/engine/pins.md`; the game
+pins `4122957e`.
+
+Book: none, `shuyi_cli::refs` was the repository's tools', which no
+Learn page teaches.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Coordinated: told 3292, 3999, 3905, 3842, 3998, 2197 and 4009
+(`tickets peers`) of the files.
+Coordinated: 3905 (#1008 lands first; this PR merges after it, in
+`ci.yml` and the run-gates skill's `reference/tickets.md`; `ci_jobs.rs`
+keeps 3905's concurrency check in `--check`, untouched here)
+Coordinated: 3999 (each changes its own quotes of
+`tools/sound-parity/footprint.ron`; whichever lands second merges)
+Coordinated: 4009 (each changes its own quotes of
+`tools/sound-parity/footprint.ron`, 4009 the `tools/flaky.ron` block;
+whichever lands second merges)
+
+CI: run 49744629360's sound gate failed on macOS's
+`slowdown:decode_ogg_ms` (a ratio of 1.440, spread 0.379), a cell whose
+code this PR doesn't change. Its second sighting (the first: calibration
+run 49663325364, run 2) gets 4218 and a `tools/flaky.ron` entry; the
+macOS recording job was re-run by hand once, as the gate's message says.
+
+Follow-ups: 4213, 4214, 4218

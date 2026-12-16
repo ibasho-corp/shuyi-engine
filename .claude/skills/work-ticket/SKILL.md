@@ -627,7 +627,7 @@ the PR.
   body, commit messages and comments; `cargo xtask pr-body` checks the
   body (ticket 3948).
   The title is checked against the head branch before the PR exists
-  (ticket 3918): in Claude Code a hook runs `cargo xtask pr-title
+  (ticket 3918): in Claude Code a hook runs `cargo xtask-process pr-title
   --hook` on `gh pr create` and `gh pr edit` and refuses a `--title`
   CI's `tickets` job would fail. Codex, Cursor and any harness without
   that hook run `cargo xtask pr-title "<title>"` and `cargo xtask

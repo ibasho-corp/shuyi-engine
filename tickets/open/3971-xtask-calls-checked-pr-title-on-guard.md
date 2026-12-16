@@ -183,13 +183,12 @@ title's, and its tests (`steps_read_the_body_and_its_file`,
 `the_hook_refuses_a_body_the_check_fails`,
 `the_hook_checks_a_body_file_in_its_repository`) keep passing.
 
-**Either order with 3963:** if 3963 is done, xtask has a light build
-(no `engine` feature) whose check is that `cargo tree -p xtask
---no-default-features -e normal` lists no `shuyi-*` crate: the
-`shuyi-guard` edge stays outside the `engine` feature (`pr-title` is a
-light command), and that check allows the crates of `layers::TOOLS`,
-which build with `serde_json` alone; if not, nothing to do (3963 allows
-them).
+**From 3963 (done):** xtask has a light build (no `engine` feature,
+ADR-0236), and `usage::tests::the_light_build_depends_on_no_engine_crate`
+fails any workspace crate in its `cargo tree` but xtask and those of
+`layers::TOOLS`: the `shuyi-guard` edge stays outside the `engine`
+feature (`pr-title` is a light command), and that test already allows
+it.
 
 **Out (do not do):**
 - `pr_size::runs_a_pr_step`: it only filters calls the harness has

@@ -16,6 +16,8 @@
 //!
 //! These are commands of the repository's tools (`cargo xtask next-id`), not
 //! operations of the tool contract: they push to the developer's remote.
+//! They moved here from `shuyi-cli` so the light xtask builds without the
+//! engine (ticket 3963).
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};

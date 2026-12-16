@@ -172,7 +172,7 @@ None.
   `ticket_file(dir, id)`. `guides.rs`, `site_data.rs` and `api.rs` use
   them.
 - **The window's copies (the retro of 2026-12-04):**
-  - The git calls of `peers.rs`, `ids.rs` and `doubt.rs` are 3963's:
+  - The git calls of `peers.rs`, `ids.rs` and `doubt.rs` are 4213's:
     its `crates/xtask/src/git.rs` takes them.
   - One `gh` runner in xtask, `crates/xtask/src/gh.rs`: `gh(runner,
     dir, args)` over `api::Runner`, for `game_green::gh_api`,
@@ -210,16 +210,17 @@ None.
   argv alone (4025 builds `Scratch`).
 - **Behaviour:** none for a game. Only test and tool internals change.
 
-**xtask's side, in either order with 3963:** 3963's light build of
-xtask can't reach `shuyi-cli`, and its `crates/xtask/src/git.rs` (or
-`shuyi-process`'s, if 3448 moved it) is xtask's one git runner. So
-`shuyi_cli::tools`'s git and process runner serve `crates/cli` only.
-xtask's git copies are 3963's to merge, whichever lands first; xtask's
+**xtask's side, in either order with 4213:** 3963's light build of
+xtask (done, ADR-0236) can't reach `shuyi-cli`, and 4213's
+`crates/xtask/src/git.rs` (or `shuyi-process`'s, if 3448 moved it) is
+xtask's one git runner. So `shuyi_cli::tools`'s git and process runner
+serve `crates/cli` only. xtask's git copies are 4213's to merge,
+whichever lands first; xtask's
 `api::Runner` and `script::Runner` stay in xtask; and xtask's `gh`
 runner is xtask's own (above).
 
 **Out (do not do):**
-- **The changed-files listings:** 3963 makes them one reader, each
+- **The changed-files listings:** 4213 makes them one reader, each
   caller taking what it needs (pr-size `numstat -z -M` with untracked
   files, docs-rules `--name-only --no-renames`, the tickets lint without
   untracked files).
@@ -272,7 +273,7 @@ Keep the scratch folders and argv here.
 - [ ] `grep -rnE "^(pub(\(crate\))? )?fn git\(" crates/cli/src` finds
       one git runner, `shuyi_cli::tools::git` (`pub fn git`); a test
       helper that only builds a string, as `contract/changes/tests.rs`'s,
-      doesn't count. xtask's runners are 3963's, in either order.
+      doesn't count. xtask's runners are 4213's, in either order.
 - [ ] Every cli and xtask test passes, and no test leaves a
       `shuyi-*` folder in the system temp folder after it passes.
 - [ ] `cargo xtask check-modules` gives the same result on

@@ -135,10 +135,11 @@ footprint is written, not what giving up does.
   paths, fences, `regenerate` and the pending edits. The
   `give-up-sound-replacement` skill's steps say the same, and that a new
   chain line in a shared file is fenced, never quoted.
-- **Either order with 3963:** if 3963 is done, xtask's `engine` feature
-  lists `dep:shuyi-sound` and `usage.txt` marks the sound commands
-  `| engine`: fence those too; if not, nothing to do (3963 updates the
-  footprint's quotes of those lines).
+- **From 3963 (done):** xtask's `engine` feature lists
+  `dep:shuyi-sound`, `usage.txt` marks the sound commands `| engine`,
+  and `main.rs`'s `mod sound_parity;` has a `cfg_attr` line naming
+  `sound_parity/light.rs` (the light build's `give-up`); the footprint
+  quotes each: fence those too.
 
 **Out (do not do):**
 - Converting the `PENDING` files (`crates/app`, `crates/shuyi`,

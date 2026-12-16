@@ -150,12 +150,14 @@ the engine's own, and the game keeps porting.
   the engine's reservation hook is its call of `shuyi-crew id check`, and
   `tickets/reserved.rs` is gone; if not, the hook is
   `tickets/reserved.rs`, and the follow-up replaces the hook's body.
-- xtask's light build and its one git runner: 3963's. **Either order
-  with 3963:** if 3963 is done, its one git runner and `changed` sit in
-  `crates/xtask/src/git.rs` and `refs` in `crates/xtask/src/refs.rs`:
-  move the git runner and `changed` into `shuyi-process` with the lint
-  (behind the crate's git trait), and leave `refs` in xtask; if not,
-  nothing to do (3963 puts them beside the lint in `shuyi-process`).
+- **From 3963 (done):** xtask has a light build (`cargo xtask-process`,
+  ADR-0236), which the lint's new crate joins, and `refs` is in
+  `crates/xtask/src/refs.rs`: leave it in xtask. xtask's one git runner
+  and `changed` are 4213's. **Either order with 4213:** if 4213 is done,
+  its one git runner and `changed` sit in `crates/xtask/src/git.rs`:
+  move them into `shuyi-process` with the lint (behind the crate's git
+  trait); if not, nothing to do (4213 puts them beside the lint in
+  `shuyi-process`).
 
 ## Implementation steps
 
