@@ -23,7 +23,7 @@ pub(super) const ENGINE_PASS_MS: u32 = 10;
 
 /// The milliseconds of the whole buffer a Windows stream asks WASAPI to keep
 /// ([`whole_buffer`]), where the system's least is about 22 ms: three of the
-/// engine's passes and 2 ms (decision `D-2026-12-16.1`). The engine now and then
+/// engine's passes and 2 ms (decision `D-2026-12-16.7`). The engine now and then
 /// takes a stream's periods early, into its own pipeline, and gives the time back by
 /// skipping a pass: on one or two runners in seventeen, 40 to 105 times a minute it
 /// took two periods between two callbacks that came on time (CI runs 49726412012 and

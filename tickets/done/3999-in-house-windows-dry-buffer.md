@@ -82,7 +82,7 @@ None.
 - Fix it in `shuyi-sound-out` or the in-house backend. The cause is the
   audio engine pulling periods early (Q4), which only a larger buffer rides
   out: the Windows stream keeps 32 ms, and the in-house Windows latency limits
-  rise by what that measures (`D-2026-12-16.1`).
+  rise by what that measures (`D-2026-12-16.7`).
 - The class is every dry callback of the in-house Windows output, whatever
   cell it lands in.
 - `tools/flaky.ron`'s entries naming this ticket go with the fix.
@@ -90,7 +90,7 @@ None.
 **Out (do not do):**
 
 - Raising a latency limit or any tolerance, but the in-house Windows latency
-  limits, by what the 32 ms buffer measures and no further (`D-2026-12-16.1`).
+  limits, by what the 32 ms buffer measures and no further (`D-2026-12-16.7`).
 - The stream's first pass (3996 starts every Windows stream with a pass of
   silence), and quad-snd's onset (3998).
 
@@ -148,7 +148,7 @@ whole at each callback, and 970 + 353 = 1,323 frames, three of the engine's
   so 40 to 105 times a minute there, and never elsewhere. Three periods at once
   emptied the buffer. Only what is in the buffer when the engine pulls rides it
   out.
-- **The decision** (`D-2026-12-16.1`): a buffer of 32 ms costs every Windows sound
+- **The decision** (`D-2026-12-16.7`): a buffer of 32 ms costs every Windows sound
   about 7 ms of latency, past the limits this ticket's **Out** kept. Asked, Nick
   chose it, a rhythm game's offset calibrating a steady latency away while a
   dropout leaves the music 8 ms late for the rest of the song.

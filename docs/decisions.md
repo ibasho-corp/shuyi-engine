@@ -4207,7 +4207,7 @@ Told that a rhythm game's offset setting calibrates a steady latency away,
 while the dropout leaves the music 8 ms late for the rest of the song, he chose
 the 32 ms buffer.
 
-**Rule:** `D-2026-12-16.1` (sound) The in-house Windows output asks for a
+**Rule:** `D-2026-12-16.7` (sound) The in-house Windows output asks for a
 buffer of about 32 ms, enough for the audio engine to take three periods of
 10 ms at once, rather than the system's least (about 22 ms). Every Windows
 sound is that much later, still about a third of quad-snd's; the in-house

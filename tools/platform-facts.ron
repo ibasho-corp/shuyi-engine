@@ -98,7 +98,7 @@
                         "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getdeviceperiod",
                         "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer",
                     ],
-                    relied_on: "A Windows stream asks for a whole buffer of 32 ms, three passes and 2 ms, without reading CPAL's range (decision D-2026-12-16.1), so the engine can take three periods at once and find them; the probe's `output` line says the least the buffer held as a callback came, and the callbacks that led to it.",
+                    relied_on: "A Windows stream asks for a whole buffer of 32 ms, three passes and 2 ms, without reading CPAL's range (decision D-2026-12-16.7), so the engine can take three periods at once and find them; the probe's `output` line says the least the buffer held as a callback came, and the callbacks that led to it.",
                     guards: [
                         Test("a_windows_buffer_holds_three_engine_passes"),
                         Test("only_a_callback_given_the_whole_buffer_after_the_first_ran_dry"),
