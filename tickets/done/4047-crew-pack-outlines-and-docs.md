@@ -161,7 +161,7 @@ None.
 - Ticket commands: none, two new text commands, no JSON answer changed
   (`ticket-commands --check`: no break).
 - No break.
-- Size: 1,075 counted lines, past 1,000; it would split cleanly between
+- Size: 1,094 counted lines, past 1,000; it would split cleanly between
   `outline` and `tickets docs`, each with its own profile line.
 - `main` (at 2ca869c and 4544d53) fails the ticket lint and its tests:
   `tools/flaky.ron` lists the cell `macos slowdown:decode_ogg_ms` twice,
