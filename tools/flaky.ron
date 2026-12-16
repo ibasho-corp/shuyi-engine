@@ -38,6 +38,20 @@
             ticket: "3998", seen: "2026-12-15", rate: (failed: 1, runs: 20),
             runs: ["calibration run 49484649929, run 17"],
         ),
+        // quad-snd's macOS Ogg decode read the injected doubling as 1.41 to 1.46,
+        // under the gate's 1.5 (4044).
+        (
+            cell: Matrix(platform: "macos", check: "slowdown:decode_ogg_ms"),
+            ticket: "4044", seen: "2026-12-16", rate: (failed: 2, runs: 20),
+            runs: ["calibration run 49724715213, runs 2 and 7", "calibration run 49663325364, run 2"],
+        ),
+        // The macOS runner's machine stopped in each of a play's six recordings,
+        // and the recording job failed (4045). The job, as it uploads nothing to judge.
+        (
+            cell: Job("sound-parity / sound-parity-macos"),
+            ticket: "4045", seen: "2026-12-16", rate: (failed: 2, runs: 20),
+            runs: ["calibration run 49724715213, runs 11 and 16"],
+        ),
         // The in-house Windows output's buffer ran dry once, an 8 ms hole in the
         // loop's third pass (3999).
         (
