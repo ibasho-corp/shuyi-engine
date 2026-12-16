@@ -22,6 +22,7 @@ type Slot<'a> = OnceBox<Result<Cow<'a, [u8]>, PackError>>;
 /// unpacked into memory of its own on its first read, and kept. A file whose
 /// bytes are refused (changed since the bake, or broken) reads as missing,
 /// every time, and the layer's [`problems`](Layer::problems) list it once.
+#[non_exhaustive]
 pub struct LazyPack<'a> {
     info: PackInfo,
     /// Its files, in path order.
