@@ -7,7 +7,7 @@ use alloc::rc::Rc;
 use core::cell::RefCell;
 
 use crate::debug::gizmo::{Gizmo, GizmoRole, Gizmos};
-use crate::frame::{Rgb, Veil};
+use crate::frame::{Layer, Overlay, Rgb, Veil};
 use crate::toy::{Action, Toy, ToyCtx, ctx};
 
 /// How many actions the second screen was handed.
@@ -190,6 +190,56 @@ fn a_module_draws_over_a_look_and_the_old_frame_holds_none_of_it() {
             game.frame(&[], 0.04);
         }
     }
+}
+
+/// A module that draws a bar of `m`s over the top row, with a rectangle
+/// over the bar, over the screens.
+struct Banner;
+
+impl Module<Toy> for Banner {
+    fn name(&self) -> &'static str {
+        "banner"
+    }
+    fn install(&mut self, install: &mut Install<'_, Toy>) {
+        install.hook(Hook::DrawOver);
+    }
+    fn draw_over(&self, _: &ToyCtx, buf: &mut GlyphBuffer) {
+        let red = Rgb::new(255, 0, 0);
+        buf.fill_rect(Rect::new(0, 0, 6, 1), Cell::new('m', red, red));
+        buf.add_overlay(Overlay::new(Rect::new(0, 0, 48, 16), red, Layer::Over));
+    }
+}
+
+#[test]
+fn a_module_keeps_its_cells_and_items_whole_through_a_dissolve() {
+    let dissolve = TransitionLook::dissolve(400);
+    let (game, _) = game(IdleMotion::On, dissolve);
+    let mut game = game.with_module(Banner).unwrap();
+    game.frame(&[RawInputEvent::Down(Chord::plain(Key::F))], 0.0);
+    let mut seen = Vec::new();
+    while let Some((_, permille)) = game.transition() {
+        seen.push(permille);
+        let buf = game.buffer();
+        let bar: String = (0..6)
+            .map(|x| buf.get(x, 0).map_or('?', |c| c.glyph))
+            .collect();
+        assert_eq!(bar, "mmmmmm", "{permille}");
+        let red = Rgb::new(255, 0, 0);
+        let bars: Vec<Rect> = buf
+            .overlays()
+            .iter()
+            .filter(|o| o.color == red)
+            .map(|o| o.rect)
+            .collect();
+        assert_eq!(bars, [Rect::new(0, 0, 48, 16)], "{permille}");
+        // Under the bar, the screens' frames are dissolving.
+        assert_eq!(buf.transition_note().map(|n| n.look), Some("dissolve"));
+        game.frame(&[], 0.02);
+    }
+    assert!(
+        seen.len() > 10 && seen.iter().any(|&p| p > 400 && p < 600),
+        "{seen:?}"
+    );
 }
 
 /// The channel [`Gizmoed`] draws on.

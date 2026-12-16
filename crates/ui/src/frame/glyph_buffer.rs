@@ -13,7 +13,9 @@
 //! keys in the order they were added; the buffer keeps them in that order
 //! ([`GlyphBuffer::items`]). They belong to the cells they were drawn with: replacing cells
 //! ([`GlyphBuffer::fill_rect`], [`GlyphBuffer::blit`]) removes the parts of
-//! items over them.
+//! items over them, and copying cells from another buffer
+//! ([`GlyphBuffer::blit`], [`GlyphBuffer::copy_from`]) brings the parts of
+//! its items over those cells.
 //!
 //! Text placed in pixels, in a proportional font, is a *text run*
 //! ([`GlyphBuffer::add_text`], ADR-0178 §6): ordinary sprites, each tagged
@@ -38,6 +40,9 @@
 
 mod backdrop;
 mod caps;
+mod copy;
+#[cfg(test)]
+pub(crate) mod rebuilds;
 mod runs;
 mod sort;
 mod veil;
@@ -1178,6 +1183,8 @@ impl GlyphBuffer {
             }
         }
         self.items = items;
+        #[cfg(all(test, feature = "std"))]
+        rebuilds::count();
         if runs_cut {
             self.drop_bare_runs();
         }
@@ -1573,7 +1580,10 @@ impl GlyphBuffer {
             i64::from(dest_x) * i64::from(self.spec.cell_w),
             i64::from(dest_y) * i64::from(self.spec.cell_h),
         );
-        let runs = self.copy_runs(other, (dx, dy), bounds);
+        let runs = self.copy_runs(other, (dx, dy), |clip| {
+            offset_clipped(clip, dx, dy, bounds)
+                .map(|visible| visible.w != clip.w || visible.h != clip.h)
+        });
         for item in &other.items {
             let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
                 continue;
@@ -1633,6 +1643,8 @@ pub fn pixel_size(buf: &GlyphBuffer) -> (u32, u32) {
 mod backdrop_tests;
 #[cfg(test)]
 mod caps_tests;
+#[cfg(test)]
+mod copy_tests;
 #[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]

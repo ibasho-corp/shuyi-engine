@@ -99,8 +99,9 @@ pub(crate) fn command(
         "msys2-gcc" => format!(
             "winget install -e --id MSYS2.MSYS2 --accept-source-agreements \
              --accept-package-agreements; & {PACMAN} -Sy --noconfirm --needed \
-             mingw-w64-x86_64-gcc; {user_path}"
+             mingw-w64-x86_64-gcc mingw-w64-x86_64-lld; {user_path}"
         ),
+        "lld" => format!("& {PACMAN} -Sy --noconfirm --needed mingw-w64-x86_64-lld"),
         "windres" | "objcopy" => format!(
             "& {PACMAN} -Sy --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-binutils; \
              {user_path}"
@@ -188,15 +189,20 @@ mod tests {
             "{msys}"
         );
         assert!(
-            msys.contains("-Sy --noconfirm --needed mingw-w64-x86_64-gcc;"),
+            msys.contains("-Sy --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-lld;"),
             "{msys}"
+        );
+        // lld's own step, for a project that selects it (ticket 3980).
+        assert_eq!(
+            command("lld", "windows", "stable", None).as_deref(),
+            Some(r"& C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-lld")
         );
         // gcc's step puts MSYS2's folder on the user's PATH too: its
         // binutils pass the windres and objcopy checks, whose step then
         // never runs. Only when gcc is there, and a failed pacman fails
         // the step.
         assert!(
-            msys.contains("mingw-w64-x86_64-gcc; $ok = $LASTEXITCODE -eq 0; $d = "),
+            msys.contains("mingw-w64-x86_64-lld; $ok = $LASTEXITCODE -eq 0; $d = "),
             "{msys}"
         );
         assert!(

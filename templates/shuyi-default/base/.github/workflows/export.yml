@@ -104,7 +104,7 @@ jobs:
       - name: Set up the Windows GNU target
         if: inputs.target == 'windows'
         run: |
-          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-gcc
+          /c/msys64/usr/bin/pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-gcc mingw-w64-x86_64-lld
           echo 'C:\msys64\mingw64\bin' >> "$GITHUB_PATH"
           rustup target add x86_64-pc-windows-gnu
       - name: Set up both Mac targets

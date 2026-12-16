@@ -1227,7 +1227,10 @@ which it and `export --recipient` need, `blender`, which only `blender
 run` needs (found as `blender run` finds it, without `shuyi.ron`, with
 its version), and, in a git checkout, the disk
 its worktrees take: `git-hooks`, whether `core.hooksPath` names the
-checkout's `scripts/git-hooks` when it has one, and on Windows
+checkout's `scripts/git-hooks` when it has one (its help gives the
+`git config` line only where the rule of `crates/cli/src/git_hooks.rs`
+would set it, and else says the developer's hooks are kept, ticket
+3975), and on Windows
 `target-compression`, whether its `target/` carries NTFS compression (it
 reads the attribute and compresses nothing; the help is the `compact`
 line the template's `post-checkout` hook runs).

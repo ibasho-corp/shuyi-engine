@@ -38,7 +38,11 @@ cargo machete
 CI's `test` job runs the tests on nextest (`cargo nextest run --workspace
 --locked --no-fail-fast --profile ci`), each test in its own process,
 then the doctests with `cargo test --workspace --locked --doc
---no-fail-fast` (ADR-0206). Locally `cargo test` stays the command: it
+--no-fail-fast` (ADR-0206). On Windows the tests run in two legs, `test
+(windows-latest, 1/2)` and `(2/2)`, each with `--partition hash:M/2`,
+and the doctests in the first (ADR-0225); `cargo nextest list
+--partition hash:M/2` says which leg runs a test. Locally `cargo test`
+stays the command: it
 runs the same tests, and a person needs no nextest. A test that fails
 only in CI may rely on sharing a process with other tests (a global, the
 working directory, a fixed temporary path): reproduce it as CI runs it,

@@ -238,6 +238,15 @@ impl PanelLook {
     }
 }
 
+/// The name of the frame the engine's single-lined boxes wear
+/// ([`GameData::nine_slice`](crate::ctx::GameData::nine_slice)).
+pub const PANEL_FRAME: &str = "panel";
+
+/// The name of the frame the engine's double-lined boxes wear, or
+/// [`PANEL_FRAME`]'s when the game has none
+/// ([`GameData::nine_slice`](crate::ctx::GameData::nine_slice)).
+pub const FOCUS_FRAME: &str = "focus";
+
 /// Which of the engine's boxes a [`PanelLook`] is for, so a game gives
 /// each its own look ([`GameData::panel_look`](crate::ctx::GameData::panel_look),
 /// asked through [`Ctx::panel_look`](crate::ctx::Ctx::panel_look)): a

@@ -711,7 +711,7 @@ fn hello_grids_exports_pass_though_the_engines_tests_turn_its_link_on() {
     let mut build = desktop::WINDOWS.cargo_args(&cx).remove(0);
     let at = build.iter().position(|a| a == "window").unwrap();
     build[at] = "link".to_owned();
-    let nodes = resolve(&cx, &build, &[]).unwrap();
+    let nodes = resolve(&cx, &build, &[], &[]).unwrap();
     let found = violations(&nodes);
     let packages: Vec<&str> = found.iter().map(|v| v.package.as_str()).collect();
     assert_eq!(packages, ["hello-grid", "shuyi-app", "shuyi-platform"]);
@@ -801,4 +801,49 @@ fn without_passes_only_when_no_other_way_turns_the_link_on() {
         assert!(refuses(&refuse(&cx, &desktop::WINDOWS), "game"), "{name}");
         fs::remove_dir_all(&root).unwrap();
     }
+}
+
+/// A release build's resolution keeps the configuration's lld flags, as its
+/// build does, before the exporter's: a `cfg` among them chooses the same
+/// dependencies for the check and the notices as for the program.
+#[test]
+fn a_release_resolution_keeps_the_lld_flags_before_the_exporters() {
+    let lld = args(&["-C", "link-arg=-fuse-ld=lld", "--cfg", "with_lld"]);
+    let flags = encoded_flags(true, &lld, &["--cfg", "exporter"]).unwrap();
+    // The machine's flags (this process's `RUSTFLAGS`, which may choose a
+    // linker and so keep the lld flags out) with the lld flags, then the
+    // exporter's: `remapped_flags`' own tests cover the choice.
+    let machine = paths::remapped_flags_here(&lld, &[]);
+    let expected = [machine.as_str(), "--cfg", "exporter"]
+        .into_iter()
+        .filter(|flag| !flag.is_empty())
+        .collect::<Vec<_>>()
+        .join("\x1f");
+    assert_eq!(flags, expected);
+    // Playdate's builds keep none of the configuration's flags, so its
+    // check resolves without them, as its builds do.
+    // A release of Hello, Grid, whose configuration (the engine's)
+    // selects lld: the Windows build, through `ExportCx::build`, keeps the
+    // flags (unless this process's environment names the linker); Playdate's
+    // and the web's, which hand Cargo their own, keep none.
+    let mut cx = crate::export::tests::cx("lld-flags", "windows");
+    cx.release = true;
+    let windows = desktop::WINDOWS.lld_flags(&cx, playdate::SIMULATOR);
+    assert_eq!(windows, cx.lld_flags(playdate::SIMULATOR));
+    if !paths::linker_overridden(playdate::SIMULATOR) {
+        assert!(
+            windows.iter().any(|f| f.contains(paths::LLD)),
+            "{windows:?}"
+        );
+    }
+    assert_eq!(
+        playdate::PLAYDATE.lld_flags(&cx, playdate::SIMULATOR),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        web::WEB.lld_flags(&cx, "wasm32-unknown-unknown"),
+        Vec::<String>::new()
+    );
+    // A debug build hands Cargo nothing: it reads the configuration itself.
+    assert_eq!(encoded_flags(false, &[], &[]), None);
 }

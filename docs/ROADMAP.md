@@ -625,7 +625,7 @@ tickets above and 2267 and 3220 under *Asset memory*:
 | Ticket | What |
 | ------ | ---- |
 | 3501 (done) | Local gates run the slow game-building gates only when the diff touches what they build, and a website-only change runs only the site's gates |
-| 3502 | The tutorial's web builds boot in parallel, built from one folder |
+| 3502 (done) | The tutorial's web builds boot in parallel, built from one folder |
 | 3319 | The bench job compares each frame's instructions with `main`'s and fails a rise past a margin unless the PR says why |
 | 2266 (done) | A language's texts are parsed once, when they load, and a fill reuses what the load learned |
 | 2268 (done) | A message's walk borrows its values: a select and a fill copy no value into a String |
@@ -773,6 +773,7 @@ and the amendments to open tickets its PR lists:
 | 3958 | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
 | 3965 | `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week |
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
+| 3990 | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |
 | 3959 | No tracked file is binary to git unless `.gitattributes` says so |
 | 3963 | xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed |
 | 3964 | The sound give-up footprint quotes no line of a shared file |

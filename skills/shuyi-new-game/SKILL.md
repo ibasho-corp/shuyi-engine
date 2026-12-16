@@ -39,7 +39,8 @@ game one part at a time.
   closed once `changes` finds nothing left for the game to adopt. When
   the engine's change feed ends before the pin (`SH3022`), it closes the
   issue and its run fails until the engine's site publishes past the
-  pin.
+  pin. Only a run on the default branch writes the issue; a run started
+  by hand on another branch prints its answer in the log instead.
 
 ## Steps
 

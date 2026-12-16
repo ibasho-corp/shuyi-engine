@@ -22,7 +22,7 @@ mod ground;
 use crate::prelude::*;
 use alloc::rc::Rc;
 
-use shuyi_assets::image::{ImageRect, Picture};
+use shuyi_assets::image::Picture;
 use shuyi_assets::tileset::TerrainTiles;
 
 use super::glyph::{self, GlyphSkin};
@@ -305,11 +305,7 @@ pub fn side(px: u32) -> i32 {
     i32::try_from(px).unwrap_or(i32::MAX)
 }
 
-/// `rect` of an image as a sprite's `src`: [`PxRect::from`] it (the
-/// conversion a screen uses with no grid kit).
-pub fn src_rect(rect: ImageRect) -> PxRect {
-    PxRect::from(rect)
-}
+pub use crate::frame::slice::src_rect;
 
 /// A solid sprite of the tile `picture` on the pixels `dest`.
 pub fn tile_sprite(picture: Picture, dest: PxRect) -> Sprite {

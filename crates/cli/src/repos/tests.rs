@@ -338,6 +338,9 @@ fn a_game_with_hooks_plans_setting_them_after_git_unless_they_are_set() {
     // A hooks path of the developer's own is left alone.
     state.hooks = Hooks::Elsewhere(".githooks".to_owned());
     assert_eq!(ids(&state)[..2], [("git", false), ("hooks", false)]);
+    // So are hooks of the developer's in git's own folder (ticket 3975).
+    state.hooks = Hooks::Own(vec!["pre-commit".to_owned()]);
+    assert_eq!(ids(&state)[..2], [("git", false), ("hooks", false)]);
 }
 
 // The inputs.
@@ -1027,6 +1030,24 @@ fn a_rerun_sets_hooks_a_checkout_lacks_and_leaves_its_own_path() {
     );
     assert_eq!(fake.changes(), Vec::<String>::new());
     assert_eq!(fake.hooks_path.as_deref(), Some(".githooks"));
+    // Unset, with a hook of the developer's in git's own folder: left too
+    // (ticket 3975), while a sample there is no one's.
+    fake.hooks_path = None;
+    let own = scratch.root().join(".git").join("hooks");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("pre-commit.sample"), "#!/bin/sh\n").unwrap();
+    fs::write(own.join("pre-commit"), "#!/bin/sh\n").unwrap();
+    fake.calls.clear();
+    let report = repos(&project, &Args::default(), &mut fake);
+    assert!(report.ok, "{report:?}");
+    assert_eq!(report.steps[1].status, Status::There);
+    assert_eq!(
+        report.steps[1].about,
+        "git's hooks: core.hooksPath is unset and git's hooks folder has the developer's \
+         (pre-commit), left as it is"
+    );
+    assert_eq!(fake.changes(), Vec::<String>::new());
+    assert_eq!(fake.hooks_path, None);
 }
 
 #[test]

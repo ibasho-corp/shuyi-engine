@@ -438,6 +438,34 @@ mod tests {
     }
 
     #[test]
+    fn a_frame_thicker_than_a_cell_shows_nothing_over_the_inside() {
+        // 6-pixel borders at zoom 3: 18 console pixels, past an 8 by 16
+        // cell.
+        let mut c = ctx();
+        let thick = c.game.whole_card_frame(6, 3);
+        c.game.frames.insert("panel".into(), thick);
+        let mut view = MenuView::new(vec![
+            item("Continue", true, true),
+            item("Quit", true, false),
+        ]);
+        view.items[0].note = Some("Back to the game".into());
+        let (w, h) = size(&view);
+        let blank = Cell::new(
+            ' ',
+            c.palette.engine(EngineColor::Text),
+            c.palette.engine(EngineColor::Background),
+        );
+        let mut buf = GlyphBuffer::new(40, 12, blank);
+        paint(&c, &view, &mut buf, 2, 2);
+        let r = Rect::new(2, 2, w, h);
+        assert_ne!(crate::toy::card_sprites_over(&buf, r).len(), 0);
+        let inside = Rect::new(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+        assert_eq!(crate::toy::card_sprites_over(&buf, inside), []);
+        // With a frame, the note's rule has no joins.
+        assert!(!row(&buf, 2 + 3).contains('├'));
+    }
+
+    #[test]
     fn a_framed_menu_and_paint_with() {
         let c = crate::toy::framed();
         let view = MenuView::new(vec![item("Go", true, true)]);

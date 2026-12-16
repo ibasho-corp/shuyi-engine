@@ -116,14 +116,23 @@ jobs:
       # The capture mode and Hello, Grid's are behind features (ADR-0052).
       - run: cargo clippy --workspace --all-targets --features shuyi-app/capture,hello-grid/capture --locked -- -D warnings
 
+  # Windows runs its tests in two legs (ticket 3990): its runner's four
+  # cores held the test phase to the tests' total over them, about 4 of
+  # its 9 to 12 minutes. nextest's `--partition hash:M/N` splits the tests
+  # by their names; each leg builds every test binary, under the same
+  # cache key, and runs its part.
   test:
-    name: test
+    name: test (${{ matrix.partition == '1/1' && matrix.os || format('{0}, {1}', matrix.os, matrix.partition) }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest, macos-latest]
+        include:
+          - { os: windows-latest, partition: 1/2 }
+          - { os: windows-latest, partition: 2/2 }
+          - { os: ubuntu-latest, partition: 1/1 }
+          - { os: macos-latest, partition: 1/1 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,9 +150,9 @@ jobs:
       # (ADR-0206, ticket 3925). The doctests run after a failing test, as
       # `cargo test --no-fail-fast` ran them, and either fails the leg; not
       # when the tests never ran (a setup step failed), where they would
-      # only fail again for the same reason. The `ci` profile
-      # (.config/nextest.toml) retries nothing, so a flake still reaches
-      # the ledger.
+      # only fail again for the same reason, and only in a system's first
+      # leg. The `ci` profile (.config/nextest.toml) retries nothing, so a
+      # flake still reaches the ledger.
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: cargo-nextest
@@ -153,9 +162,9 @@ jobs:
         # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
         env:
           SHUYI_WORKSPACE_TESTS: "1"
-        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci
+        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --partition hash:${{ matrix.partition }}
       - name: The doctests
-        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
         run: cargo test --workspace --locked --doc --no-fail-fast
       # The engine's own code keeps the input and text rules (ticket 2006,
       # the root `shuyi.ron`): `check-keys` and `check-text` in one answer.
@@ -1205,8 +1214,53 @@ jobs:
           grep -qF 'PAST_FEED:' <<< "$keep"
           grep -qF 'steps.changes.outputs.past_feed }}' <<< "$keep"
           grep -qF 'if [ "$PAST_FEED" = true ]; then' <<< "$keep"
-          grep -qF '[ "$REF" = "$DEFAULT_REF" ]' <<< "$keep"
           grep -qF 'gh issue close "$issue" --comment' <<< "$keep"
+          # Ticket 3799: the keep step writes the issue (edit, create,
+          # close) only on the default branch, on every path. It runs over
+          # a stand-in gh that logs its calls: on the default branch each
+          # path makes its write, and on another branch none, and prints
+          # its answer.
+          "$guard/tools/yq" '.jobs.changes.steps[] | select(.name == "Keep the engine-changes issue") | .run' \
+            "$workflow" > "$guard/keep.sh"
+          cat > "$guard/bin/gh" <<'EOF'
+          #!/bin/bash
+          echo "$*" >> "$GH_LOG"
+          if [ "$1 $2" = "issue list" ] && [ -n "$OPEN_ISSUE" ]; then
+            echo "$OPEN_ISSUE"
+          fi
+          exit 0
+          EOF
+          chmod +x "$guard/bin/gh"
+          # A path: its name, CURRENT, PAST_FEED, the open issue, and the
+          # write it makes on the default branch.
+          for path in "current true false 7 issue close 7" "past false true 7 issue close 7" \
+            "edit false false 7 issue edit 7" "create false false - issue create"; do
+            read -r name current past open write <<< "$path"
+            [ "$open" = - ] && open=
+            for ref in main other; do
+              dir="$guard/keep-$name-$ref"
+              mkdir -p "$dir"
+              echo "the Cargo.lock pins 670e4f93ee87, 51 commits past the change feed" > "$dir/past.txt"
+              echo "the engine: a1a1a1a1a1a1 to d1d1d1d1d1d1, 1 entry" > "$dir/body.md"
+              : > "$dir/gh.log"
+              PATH="$guard/bin:$PATH" RUNNER_TEMP="$dir" GH_LOG="$dir/gh.log" OPEN_ISSUE="$open" \
+                CURRENT="$current" PAST_FEED="$past" REF="refs/heads/$ref" DEFAULT_REF=refs/heads/main \
+                bash -e "$guard/keep.sh" > "$dir/log" 2>&1
+              echo "== $name on $ref"; cat "$dir/log" "$dir/gh.log"
+            done
+            if ! grep -q "^$write" "$guard/keep-$name-main/gh.log"; then
+              echo "::error::on the default branch, the $name path didn't $write"
+              exit 1
+            fi
+            if grep -qE '^(issue (edit|create|close)|label create)' "$guard/keep-$name-other/gh.log"; then
+              echo "::error::on another branch, the $name path wrote the engine-changes issue"
+              exit 1
+            fi
+            grep -qF 'left as it was' "$guard/keep-$name-other/log"
+          done
+          grep -qF 'the engine pin is current' "$guard/keep-current-other/log"
+          grep -qF '51 commits past the change feed' "$guard/keep-past-other/log"
+          grep -qF 'the engine: a1a1a1a1a1a1' "$guard/keep-edit-other/log"
           last=$("$guard/tools/yq" '.jobs.changes.steps[-1]' "$workflow")
           grep -qF "if: steps.changes.outputs.past_feed == 'true'" <<< "$last"
           grep -qF 'exit 1' <<< "$last"
@@ -2204,6 +2258,10 @@ jobs:
       # this step doesn't read them.
       - name: Check nothing the engine ships needs the siblings
         run: cargo xtask check-siblings
+      # The engine's Windows GNU builds link with lld (ticket 3980): the
+      # configuration's flags, and each job that builds for the target.
+      - name: Check the Windows GNU builds link with lld
+        run: cargo xtask check-lld
       # The lines a game's author owns (ticket 2512): the table in the run's
       # summary, and a failure when a new `blank` game's code is over
       # tools/line-budget.ron's cap, or 10 or more under it.
