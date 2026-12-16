@@ -79,9 +79,10 @@ None.
   moment, what the callback did (its `mix_peak`, the stream's feeder), or the
   buffer's size against a VM's scheduling. Each output callback's lateness,
   where it can be counted without a wait on the audio thread, is a way.
-- Fix it in `shuyi-sound-out` or the in-house backend: a larger buffer is
-  allowed only inside the in-house latency limits `budget.ron` holds today,
-  measured.
+- Fix it in `shuyi-sound-out` or the in-house backend. The cause is the
+  audio engine pulling periods early (Q4), which only a larger buffer rides
+  out: the Windows stream keeps 32 ms, and the in-house Windows latency limits
+  rise by what that measures (`D-2026-12-16.1`).
 - The class is every dry callback of the in-house Windows output, whatever
   cell it lands in.
 - `tools/flaky.ron`'s entries naming this ticket go with the fix.
@@ -136,3 +137,8 @@ None.
   pulls periods early. Nick chose a 32 ms buffer (D-2026-12-16.1); the Windows
   stream asks `Fixed(1411)` (`WHOLE_BUFFER_MS`), flaky.ron's entries gone. Next:
   the fix's calibration, then the latency limits from it.
+- Fix calibrations 49859477896 (20 Windows jobs) and 49887536267 (17): no dry
+  callback in 1,332 recordings, least margin 12 ms; own latency medians 18.96 to
+  29.64 ms (`own` max 27 -> 38 by the rule, two+ sightings), `old_new` ratio up
+  to 0.352 in one job (0.35): a third calibration, 49903014039, for its second
+  sighting. Next: the budget's `old_new` raise, notes, PR.

@@ -13,7 +13,7 @@
 // (a ceiling up, a floor such as `min_slowdown` or `marker_correlation` down, or a
 // limit gone) fails unless `version` rose and `raises` has its entry, below.
 (
-    version: 13,
+    version: 14,
     // Each limit that loosened: its path (`section.platform.metric.field`, as the
     // check names it), its value before and after (`None` for a limit removed), at
     // least two CI runs that saw it past the old value (`"<run id>"`, or
@@ -35,6 +35,10 @@
             sightings: ["43131815627/3", "43131815627/14"], ticket: "2068"),
         (path: "performance.windows-in-house.decode_ogg_ms.max_spread", from: 0.10, to: Some(0.21),
             sightings: ["43143877256/10"], ticket: "2068"),
+        // The Windows stream's buffer of 32 ms (decision D-2026-12-16.1, ticket 3999):
+        // 12 of the 20 jobs of calibration run 49859477896 over 27.
+        (path: "own.windows-in-house.latency_ms.max", from: 27.0, to: Some(38.0),
+            sightings: ["49859477896/17", "49859477896/20"], ticket: "3999"),
     ],
     correctness: (
         // quad-snd's native mix goes in blocks of 4,096 frames, 93 ms, so a command
@@ -416,11 +420,14 @@
         // the ratio moved 0.758 and the absolute median 1.402 (51.7 to 194.0 million
         // cycles), interquartile 0.139 and 0.289. Memory 18,140 to 18,564 KiB (0.015);
         // latency 11.0 to 21.1 ms (0.756: samples anywhere in a period of the endpoint's
-        // buffer, as `performance` says).
+        // buffer, as `performance` says). Its latency then by the same rule (ticket 3999)
+        // over the 20 jobs of calibration run 49859477896, once the stream kept a buffer
+        // of 32 ms rather than the system's least, about 22 (decision D-2026-12-16.1):
+        // medians 18.96 to 29.64 ms, spreads at most 0.371, so the spread stays.
         "windows-in-house": {
             "cpu_ms": (max_ratio: 0.67, max_spread: 0.31),
             "peak_kib": (max: 23205, max_spread: 0.04),
-            "latency_ms": (max: 27, max_spread: 1.52),
+            "latency_ms": (max: 38, max_spread: 1.52),
         },
         // CPU 0.390 to 0.517 of the reference's (spread at most 0.080): across the jobs
         // the ratio moved 0.256 and the absolute median 0.645 (34.9 to 67.2 ms, the

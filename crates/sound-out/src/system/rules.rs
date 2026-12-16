@@ -91,7 +91,8 @@ pub(super) fn pulse_latency(value: Option<&OsStr>) -> Option<u32> {
 }
 
 /// The frames a stream asks to be called for: about 20 ms when `fixed`, inside what
-/// the device allows; otherwise the system's own choice, as on Windows and macOS.
+/// the device allows; otherwise the system's own choice, as on macOS. Windows asks
+/// for its whole buffer instead ([`whole_buffer`]).
 ///
 /// Under [`PULSE_LATENCY`]'s `latency_ms`, at most half that: ALSA's plugin for
 /// `PulseAudio` calls a stream whose blocks are about as long as the buffer the

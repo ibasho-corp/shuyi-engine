@@ -92,6 +92,21 @@
                 ),
                 (
                     system: "windows",
+                    calls: "In shared mode CPAL asks IAudioClient::Initialize for the duration of `BufferSize::Fixed`'s frames, the whole buffer, and none (the system's least, about 22 ms: 970 frames at 44,100 Hz on the runner's endpoint) for `Default`; the engine still signals the stream's event once a pass, each 10 ms (GetDevicePeriod), and CPAL fills the whole room at each callback and hands it over only when the callback returns (IAudioRenderClient::ReleaseBuffer). For a software stack CPAL reports one period as the buffer's range, its stand-in for a range it can't read. The engine now and then takes a stream's periods early, into its own pipeline, and gives the time back by skipping a pass: on one or two runners in seventeen, two periods between callbacks that came on time 40 to 105 times a minute, the playback ahead unchanged (CI runs 49726412012 and 49738004272), and once three, which emptied the 22 ms and left 8 ms of silence (49484649929). The documentation names no such pull: it is what was seen (ticket 3999).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-initialize",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getdeviceperiod",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudiorenderclient-releasebuffer",
+                    ],
+                    relied_on: "A Windows stream asks for a whole buffer of 32 ms, three passes and 2 ms, without reading CPAL's range (decision D-2026-12-16.1), so the engine can take three periods at once and find them; the probe's `output` line says the least the buffer held as a callback came, and the callbacks that led to it.",
+                    guards: [
+                        Test("a_windows_buffer_holds_three_engine_passes"),
+                        Test("only_a_callback_given_the_whole_buffer_after_the_first_ran_dry"),
+                        Test("the_least_margin_is_kept_with_its_gap_and_the_run_before_it"),
+                    ],
+                ),
+                (
+                    system: "windows",
                     calls: "A stream opened on an endpoint itself isn't moved by Windows when the default changes, and CPAL watches no default for it: the system tells a client of a new default through IMMNotificationClient::OnDefaultDeviceChanged.",
                     documented: [
                         "https://learn.microsoft.com/en-us/windows/win32/coreaudio/device-events",
