@@ -773,7 +773,7 @@ and the amendments to open tickets its PR lists:
 | 3958 | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
 | 3965 | `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week |
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
-| 3990 | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |
+| 3990 (done) | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |
 | 3959 | No tracked file is binary to git unless `.gitattributes` says so |
 | 3963 | xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed |
 | 3964 | The sound give-up footprint quotes no line of a shared file |
@@ -940,14 +940,14 @@ is done.
 | 2335 | Rotated sprites: an angle around a pivot and `flip_y`, with an integer `Angle` in `shuyi-core` |
 | 2336 | Drawn shapes for every game: lines, circles and polygons |
 | 2337 | Tints and blend modes on sprites and overlays |
-| 2338 | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
+| 2338 (done) | Nine-slice and tiled pictures, and a picture frame for the engine's panels and text boxes |
 | 2224 (done) | Proportional fonts: an ADR for text off the cell grid, a font kind of its own, and BMFont read directly |
 | 3804 (done) | TTF and OTF baked by the font tools: `font-atlas --px` for cells, and `text-font` for proportional fonts (after 2224) |
 | 2334 (done) | Text runs: proportional text placed in pixels with an outline and a shadow, and fonts by id |
 | 3296 (done) | Text runs on screen: a text label, a run on the render card, reference pictures, and the book (after 2334) |
 | 3297 (done) | The menu's text look: a menu drawn in text runs, off the cell grid (after 2334) |
 | 2339 (done) | Screen transition looks: cut and fade, on a veil every painter draws |
-| 4105 | Wipe and dissolve transition looks, in a Bayer order (after 2339) |
+| 4105 (done) | Wipe and dissolve transition looks, in a Bayer order (after 2339) |
 | 2340 | Frame shake and flash, and the player's settings for reduced motion and flashing |
 
 **Sound:**
