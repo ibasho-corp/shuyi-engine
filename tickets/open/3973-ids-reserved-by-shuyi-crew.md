@@ -22,8 +22,8 @@ its own way:
 - **The engine's `cargo xtask next-id`** (`crates/xtask/src/ids.rs`,
   1,342 lines, and `ids/git_tests.rs`, 535; tickets 2052 and 3564). It
   reads `origin/main`'s tree, the checkout, the open PRs (`gh`) and the
-  reservations, and reserves with `shuyi_cli::refs` (`crates/cli/src/refs.rs`,
-  323 lines, and its tests, 270) as refs `refs/shuyi/ids/<kind>/<n>` on
+  reservations, and reserves with `refs` (`crates/xtask/src/refs.rs`,
+  323 lines, and its tests, 270; moved from `shuyi-cli` by 3963) as refs `refs/shuyi/ids/<kind>/<n>` on
   `origin`. The ticket lint's guard, `crates/xtask/src/tickets/reserved.rs`
   (440 lines), fails a new ticket or ADR not reserved for the PR.
 - **Shuyi Crew's `shuyi-crew id new|reserve|check`** (crew#0034, done;
@@ -171,13 +171,9 @@ None.
   `refs/shuyi/ids/`, saying to merge `main` and run `cargo xtask
   next-id reserve` (a test): such a branch migrates before it lands. It
   carries the two clauses below:
-  - **Either order with 3963:** if 3963 is done, `refs` is
-    `crates/xtask/src/refs.rs`: delete it and its tests. If not, delete
-    `crates/cli/src/refs.rs` and `crates/cli/src/refs/`, with a
-    `Breaking: shuyi-cli: refs: removed; nothing outside the engine's
-    xtask called it` line (3963's own search: `gh search code --repo
-    ibasho-corp/visions-of-shuyi 'shuyi_cli::refs'` finds only
-    game#1423's text and `docs/engine/pins.md`).
+  - **From 3963 (done):** `refs` is `crates/xtask/src/refs.rs`:
+    delete it and its tests. No `Breaking:` line: 3963 took it out of
+    `shuyi-cli` already.
   - **Either order with 3448:** if 3448 is done, the engine's
     reservation check is a hook it passes to `shuyi-process`'s lint:
     replace that hook's body with the `id check` call above. If not,
