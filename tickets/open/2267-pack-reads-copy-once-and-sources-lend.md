@@ -54,7 +54,7 @@ item T21). Checked in the code on 2026-11-17:
   entries and the layer's table live at once). This ticket records the
   peak before and after; it doesn't promise to close that gap.
 
-**Either order with 3842:** if 3842 is done, `Pack::open_lazy` borrows a pack read whole and this ticket's single copy applies to the file-by-file path only; if not, 3842 reuses the single-copy source when it lands.
+**From 3842 (done):** a pack read whole opens by its index (`Pack::open_lazy`, `LazyPack`, its layer `Files::Pack`, ADR-0234) and lends every file from the pack's bytes or its once-set slot, with no `Source`: this ticket's single copy applies to the file-by-file path only (`SourceFiles`).
 
 **Either order with 3845:** if 3845 is done, keep its `Bundle::head` working over the single-copy `SourceFiles`; if not, 3845 adds `head` to the `SourceFiles` this ticket leaves.
 

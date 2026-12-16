@@ -23,5 +23,10 @@
         // The ticket as Shuyi Crew's item (ticket 4046).
         item: Some("cargo xtask-process tickets show {id} --json"),
         decisions: Some("cargo xtask-process adrs-for {paths}"),
+        // The paths' items and headings with their lines, the paths on
+        // stdin (ticket 4047).
+        outlines: Some("cargo xtask-process outline"),
+        // The docs search's hits for the ticket's title (ticket 4047).
+        docs: Some("cargo xtask-process tickets docs {id}"),
     )),
 )

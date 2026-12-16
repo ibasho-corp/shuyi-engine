@@ -1322,7 +1322,7 @@ repositories*). Each names its `crew#` ticket, which waits for it.
 | Ticket | What |
 | --- | --- |
 | 4046 (done) | Shuyi Crew's context packs get the ticket and a short charter: `cargo xtask tickets show <NNNN> --json` and `cargo xtask charter` |
-| 4047 | Shuyi Crew's context packs get outlines and docs hits: `cargo xtask outline {paths}` and `cargo xtask tickets docs <NNNN>` |
+| 4047 (done) | Shuyi Crew's context packs get outlines and docs hits: `cargo xtask outline {paths}` and `cargo xtask tickets docs <NNNN>` |
 
 ### Requests from the game
 

@@ -374,7 +374,8 @@ fn opened(registry: &Formats, bytes: &[u8]) -> usize {
 }
 
 /// `input` as a pack (its header, version, checksum and index: read whole
-/// with [`Pack::open`], and as [`pack::info`], [`Index::read`] and
+/// with [`Pack::open`] and by its index with [`Pack::open_lazy`], every
+/// file of both read and compared, and as [`pack::info`], [`Index::read`] and
 /// [`Raw::read`] read it), then as a plan for one (`planned`: written,
 /// changed and opened), the stamp [`STAMP`]. Each file of a pack that opens
 /// goes through every format of [`registry`], alone at its own path, twice.
@@ -397,7 +398,38 @@ pub(crate) fn pack_in(registry: &Formats, input: &[u8]) -> usize {
     let _ = Index::read(input, STAMP);
     let _ = Raw::read(input);
     let (_, changed) = planned(input);
+    opened_lazily(input, STAMP);
+    opened_lazily(&changed, STAMP);
     opened(registry, input) + opened(registry, &changed)
+}
+
+/// Opens `bytes` with `stamp` by its index ([`Pack::open_lazy`]) and reads
+/// every file twice: each read the same both times and the same as
+/// [`Pack::open`] gives. The pack opens whole when, and only when, it opens
+/// by its index and every file reads. Returns how many files read by the
+/// index (none when it doesn't open).
+///
+/// # Panics
+///
+/// When opening or reading panics, or the two opens disagree.
+pub(crate) fn opened_lazily(bytes: &[u8], stamp: &str) -> usize {
+    let whole = Pack::open(bytes, stamp).ok();
+    let Ok(lazy) = Pack::open_lazy(bytes, stamp) else {
+        assert!(whole.is_none(), "a pack opened whole and not by its index");
+        return 0;
+    };
+    let mut read = 0;
+    for path in lazy.paths() {
+        let first = lazy.get(path);
+        assert_eq!(first, lazy.get(path), "pack file {path} read twice");
+        read += usize::from(first.is_some());
+        if let Some(whole) = &whole {
+            assert_eq!(first, whole.get(path), "pack file {path} opened two ways");
+        }
+    }
+    let every = read == lazy.paths().count();
+    assert_eq!(every, whole.is_some(), "a pack's files read by its index");
+    read
 }
 
 #[cfg(test)]

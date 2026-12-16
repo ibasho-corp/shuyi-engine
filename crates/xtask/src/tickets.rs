@@ -58,10 +58,11 @@ use serde_norway::Value;
 
 pub mod conflicts;
 mod criteria;
+pub mod docs;
 pub mod doubt;
 pub mod footprint;
 mod guard;
-mod marks;
+pub(crate) mod marks;
 mod moved;
 pub mod peers;
 mod pr;
