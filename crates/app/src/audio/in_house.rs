@@ -1193,6 +1193,16 @@ impl InHouse {
             .and_then(Output::least_margin)
     }
 
+    /// The callbacks that led to the least margin, oldest first
+    /// (`Output::margin_trail`). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_trail(&self) -> Vec<(std::time::Duration, u32, std::time::Duration)> {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(Vec::new, Output::margin_trail)
+    }
+
     /// Each track since the last ask, those done with included: its file's name, the
     /// frames a mix waited on its ring, and the fewest frames its ring held when the
     /// worker came round, its margin. For the probe's log.

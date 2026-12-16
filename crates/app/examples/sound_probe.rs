@@ -410,8 +410,15 @@ fn say_output(backend: &SoundProbeBackend) {
             },
         );
         let (gap_most, took_most) = (ms(gap_most), ms(took_most));
+        // The callbacks that led to it: gap, frames of room, ahead.
+        let trail = backend
+            .output_trail()
+            .iter()
+            .map(|(gap, room, ahead)| format!("[{:.2},{room},{:.2}]", ms(*gap), ms(*ahead)))
+            .collect::<Vec<_>>()
+            .join(",");
         say(&format!(
-            r#"{{"event":"output","rebuilds":{rebuilds},"silent_callbacks":{silent},"dry_callbacks":{dry},"raised":{raised},"silent_because":{problem},"device":"{device}","ahead_ms":{ahead:.1},"callbacks":{calls},"frames":{frames},"xruns":{xruns},"stalls":{stalls},"errors":{errors},"rebuilt_because":"{rebuilt}","kept":{kept},"kept_most":{kept_most},"gap_most_ms":{gap_most:.2},"took_most_ms":{took_most:.2},"margin_least_ms":{margin},"margin_gap_ms":{margin_gap},"margin_took_ms":{margin_took}}}"#
+            r#"{{"event":"output","rebuilds":{rebuilds},"silent_callbacks":{silent},"dry_callbacks":{dry},"raised":{raised},"silent_because":{problem},"device":"{device}","ahead_ms":{ahead:.1},"callbacks":{calls},"frames":{frames},"xruns":{xruns},"stalls":{stalls},"errors":{errors},"rebuilt_because":"{rebuilt}","kept":{kept},"kept_most":{kept_most},"gap_most_ms":{gap_most:.2},"took_most_ms":{took_most:.2},"margin_least_ms":{margin},"margin_gap_ms":{margin_gap},"margin_took_ms":{margin_took},"margin_trail":[{trail}]}}"#
         ));
         say(&streams_line(
             backend.feeder_raised(),

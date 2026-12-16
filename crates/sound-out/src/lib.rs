@@ -296,6 +296,25 @@ impl Output {
         None
     }
 
+    /// The callbacks that led to the [`least_margin`](Self::least_margin), oldest
+    /// first and it last, at most sixteen: each one's time since the one before it
+    /// began, the frames of room it was given, and how far ahead of their playing its
+    /// samples were, as the system predicts it. Nothing asks this but a probe, to see
+    /// a pass come late and the passes after it; empty where there is no margin.
+    #[cfg_attr(
+        not(any(windows, target_os = "linux", target_os = "macos")),
+        allow(clippy::unused_self)
+    )]
+    pub fn margin_trail(&self) -> Vec<(std::time::Duration, u32, std::time::Duration)> {
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        if let Inner::System(output) = &self.inner {
+            return output.closest().map_or_else(Vec::new, |c| {
+                c.trail.steps().map(|s| (s.gap, s.room, s.ahead)).collect()
+            });
+        }
+        Vec::new()
+    }
+
     /// Whether the system's audio thread runs above the game's, as a buffer of a
     /// few tens of milliseconds needs on a busy machine: false where there is no
     /// such thread, or the system refused.
@@ -479,6 +498,10 @@ mod tests {
         assert_eq!(output.stats(), (0, 0), "it has no stream to build or lose");
         assert_eq!(output.dry_callbacks(), 0, "nor a buffer to run dry");
         assert_eq!(output.least_margin(), None, "nor a margin left in one");
+        assert!(
+            output.margin_trail().is_empty(),
+            "nor callbacks leading to one"
+        );
         assert_eq!(
             output.callback_pace(),
             (Duration::ZERO, Duration::ZERO),

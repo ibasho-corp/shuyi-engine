@@ -204,12 +204,52 @@ impl Pace {
 }
 
 /// The least the device's buffer held as a callback came, and what came before
-/// that callback ([`Pace`]): how close the output came to a gap, and why.
+/// that callback ([`Pace`]): how close the output came to a gap, and why, with the
+/// [`TRAIL`] callbacks that led to it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Closest {
     pub(crate) margin: Duration,
     pub(crate) gap: Duration,
     pub(crate) took: Duration,
+    pub(crate) trail: Trail,
+}
+
+/// How many callbacks a [`Trail`] keeps: about a sixth of a second at WASAPI's
+/// 10 ms, enough to see a pass come late and the passes that followed it.
+pub(crate) const TRAIL: usize = 16;
+
+/// One callback as a [`Trail`] keeps it: the time since the one before began
+/// (zero for a stream's first), the frames of room it was given, and how far ahead
+/// of their playing its samples were, as the system predicts it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Step {
+    pub(crate) gap: Duration,
+    pub(crate) room: u32,
+    pub(crate) ahead: Duration,
+}
+
+/// A stream's last [`TRAIL`] callbacks, oldest first once read: what the device's
+/// buffer went through before its least margin (ticket 3999).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Trail {
+    steps: [Step; TRAIL],
+    /// Where the next step goes, and how many were ever kept.
+    next: usize,
+    kept: usize,
+}
+
+impl Trail {
+    fn push(&mut self, step: Step) {
+        self.steps[self.next] = step;
+        self.next = (self.next + 1) % TRAIL;
+        self.kept = self.kept.saturating_add(1);
+    }
+
+    /// The steps kept, oldest first.
+    pub(crate) fn steps(&self) -> impl Iterator<Item = Step> + '_ {
+        let start = if self.kept < TRAIL { 0 } else { self.next };
+        (0..self.kept.min(TRAIL)).map(move |i| self.steps[(start + i) % TRAIL])
+    }
 }
 
 /// Microseconds as an atomic counter keeps them, the most it holds past about 71
@@ -227,7 +267,7 @@ fn playing(samples: usize, channels: usize, rate: u32) -> Duration {
 impl Stats {
     /// One callback's pace, and, where the buffer's margin is known, the margin it
     /// came with: kept if it is the least yet. Never waits: this is the audio thread.
-    fn paced(&self, beat: Beat, margin: Option<Duration>) {
+    fn paced(&self, beat: Beat, margin: Option<Duration>, trail: &Trail) {
         self.gap_most_us
             .fetch_max(micros(beat.gap), Ordering::Relaxed);
         let Some(margin) = margin else { return };
@@ -238,6 +278,7 @@ impl Stats {
                 margin,
                 gap: beat.gap,
                 took: beat.took,
+                trail: *trail,
             });
         }
     }
@@ -300,6 +341,7 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
     let mut raised: Option<Raised> = None;
     let mut dry = Dry::default();
     let mut pace = Pace::default();
+    let mut trail = Trail::default();
     let rate = stream.sample_rate;
     // This stream's own silence before its mix: the system may fade its first pass.
     let mut lead = Lead::new(stream.sample_rate, channels, LEAD_MS);
@@ -333,8 +375,15 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                     stats.dry.fetch_add(1, Ordering::Relaxed);
                 }
                 let holds = stats.holds.load(Ordering::Relaxed);
-                if let Some(beat) = pace.began(began, holds) {
-                    stats.paced(beat, left.map(|left| playing(left, channels, rate)));
+                let beat = pace.began(began, holds);
+                trail.push(Step {
+                    gap: beat.map_or(Duration::ZERO, |beat| beat.gap),
+                    room: u32::try_from(out.len() / channels).unwrap_or(u32::MAX),
+                    ahead: Duration::from_micros(u64::try_from(ahead).unwrap_or(u64::MAX)),
+                });
+                if let Some(beat) = beat {
+                    let margin = left.map(|left| playing(left, channels, rate));
+                    stats.paced(beat, margin, &trail);
                 }
                 let mix = lead.write(out, silence);
                 if let Ok(mut callback) = callback.try_lock() {
@@ -1057,10 +1106,19 @@ mod tests {
             gap: ms(gap),
             took: ms(took),
         };
-        stats.paced(beat(10, 1), Some(ms(12)));
-        stats.paced(beat(30, 2), Some(ms(1)));
-        stats.paced(beat(10, 1), Some(ms(11)));
-        stats.paced(beat(45, 1), None);
+        let mut trail = Trail::default();
+        let step = |gap, room| Step {
+            gap: ms(gap),
+            room,
+            ahead: ms(40),
+        };
+        trail.push(step(10, 441));
+        stats.paced(beat(10, 1), Some(ms(12)), &trail);
+        trail.push(step(30, 882));
+        stats.paced(beat(30, 2), Some(ms(1)), &trail);
+        trail.push(step(10, 441));
+        stats.paced(beat(10, 1), Some(ms(11)), &trail);
+        stats.paced(beat(45, 1), None, &trail);
         let output = SystemOutput {
             orders: mpsc::channel().0,
             thread: None,
@@ -1073,8 +1131,35 @@ mod tests {
                 margin: ms(1),
                 gap: ms(30),
                 took: ms(2),
+                trail: {
+                    let mut kept = Trail::default();
+                    kept.push(step(10, 441));
+                    kept.push(step(30, 882));
+                    kept
+                },
             })
         );
+    }
+
+    /// A trail keeps the last [`TRAIL`] callbacks, oldest first, and fewer before it
+    /// has seen that many.
+    #[test]
+    fn a_trail_keeps_the_last_callbacks_oldest_first() {
+        let step = |room| Step {
+            room,
+            ..Step::default()
+        };
+        let mut trail = Trail::default();
+        assert_eq!(trail.steps().count(), 0);
+        trail.push(step(1));
+        trail.push(step(2));
+        let rooms = |trail: &Trail| trail.steps().map(|s| s.room).collect::<Vec<_>>();
+        assert_eq!(rooms(&trail), [1, 2]);
+        for room in 3..=40 {
+            trail.push(step(room));
+        }
+        let last: Vec<u32> = (41 - u32::try_from(TRAIL).unwrap()..=40).collect();
+        assert_eq!(rooms(&trail), last);
     }
 
     /// Samples left in the buffer as the time they take to play.

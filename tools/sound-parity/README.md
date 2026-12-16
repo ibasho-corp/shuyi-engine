@@ -127,6 +127,15 @@ add that the output's buffer ran dry so many times, or that it never did, so the
 isn't the output's. A gap the output made delays what follows by its own length,
 and nothing of the sound is lost; one the loopback made loses the sound instead.
 
+How near the output came to a gap, and why, is in the same line (ticket 3999):
+`gap_most_ms`, the longest from one callback beginning to the next, and
+`took_most_ms`, the longest one ran (CPAL gives the system a callback's samples
+only once it returns, so the buffer drains through both). On Windows,
+`margin_least_ms` is the least sound the device's buffer still held as a callback
+came, 0 for a dry one, with `margin_gap_ms` and `margin_took_ms`, the gap before
+that callback and how long the one before it ran: a long gap after a short run is
+the thread coming late, a long run the mix. Elsewhere the three are `null`.
+
 The same line's `kept` counts the commands the mixer's queue refused, full while no
 callback drained it, and that the backend kept to send once it had room, and
 `kept_most` the most kept at once (ticket 3371). A stop, a pause, a resume or a

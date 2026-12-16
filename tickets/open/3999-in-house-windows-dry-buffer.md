@@ -116,3 +116,8 @@ None.
 - Step 2 (countable): the `output` line gains `gap_most_ms`, `took_most_ms`,
   `margin_least_ms`, `margin_gap_ms`, `margin_took_ms`; tests pass. Next: the
   calibration that reads them on CI's runners.
+- Calibration 49726412012 (17 Windows jobs): no dry callback; the longest callback
+  ran 0.52 ms (not the mix); runners 1 and 18 had a margin of 1.99 ms (88 frames,
+  two passes gone between callbacks ~10.6 ms apart) in 57 of 72 recordings, the
+  others never under 12.00 ms. Added `margin_trail` (the 16 callbacks before the
+  least margin). Next: calibration 2, to read whose lateness it is.

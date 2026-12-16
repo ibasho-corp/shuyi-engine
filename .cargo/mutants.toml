@@ -82,7 +82,7 @@ exclude_re = [
     # sound parity gates read these from real streams.
     # So is a device given up (`take_problem`, ticket 3350): the null output's `None`
     # is all a test sees, and the `pulse-latency` cell reads it from a real stream.
-    "replace Output::(preferred_rate|stats|dry_callbacks|callback_pace|least_margin|raised_priority|calls|glitches|ahead|device|rebuilt_because|take_problem) ->",
+    "replace Output::(preferred_rate|stats|dry_callbacks|callback_pace|least_margin|margin_trail|raised_priority|calls|glitches|ahead|device|rebuilt_because|take_problem) ->",
     # Off Windows nothing raises the audio thread: `is_raised` is `false`, its only
     # viable mutant of that kind.
     "sound-out/src/system/rules.rs.*replace Raised::is_raised -> bool with false",
