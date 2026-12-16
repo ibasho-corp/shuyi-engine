@@ -99,7 +99,7 @@ changes no decision.
 - **The prose.** Every status claim the block now states leaves
   `README.md`. The design sentences and their ADR links stay:
   - the status note: "and so do two examples" becomes "and so do the
-    examples in [`examples/`](examples/)";
+    examples in `examples/`", that folder name a link to it;
   - *Game styles*: "come after Visions of Shuyi launches, unless the
     game needs them sooner" becomes a pointer to *What it makes today*;
   - *3D, later*: drop "All of it is parked until the engine reaches
