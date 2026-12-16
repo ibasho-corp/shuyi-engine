@@ -4,9 +4,9 @@
 //! flow has such a move; its README lists them. `files/keymap.ron` binds
 //! `Travel` like every other action, and the player rebinds it.
 //!
-//! The menus take the six moves for their own ([`ActionSet::ui`](shuyi::prelude::ActionSet::ui));
-//! `Travel` is no menu's. `shuyi::action_set!` writes the enum and its
-//! `ActionSet` impl.
+//! The menus take the six moves for their own
+//! ([`ActionSet::ui`](shuyi::prelude::ActionSet::ui)); `Travel` is no
+//! menu's. `shuyi::action_set!` writes the enum and its `ActionSet` impl.
 
 #[cfg(test)]
 use shuyi::prelude::{ActionSet, UiAction};

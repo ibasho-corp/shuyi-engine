@@ -184,22 +184,21 @@ fn holds_for_every_action<A: ActionSet>(own: &[(&str, bool, &str)]) {
     for &a in A::ALL {
         assert_eq!(A::from_name(a.name()), Some(a));
         assert!(a.is_required() && a.is_rebindable());
-        match a.ui() {
-            Some(ui) => {
-                assert_eq!(A::for_ui(ui), Some(a));
-                assert_eq!(a.name(), ui.name());
-                assert_eq!(a.is_repeatable(), ui.is_repeatable());
-                assert_eq!(
-                    a.label_key().map(str::to_owned),
-                    Some(format!("key_bindings.action.{}", a.name().to_lowercase()))
-                );
-            }
-            None => {
-                let &(_, repeat, label) = own.iter().find(|(name, ..)| *name == a.name()).unwrap();
-                assert_eq!(a.is_repeatable(), repeat, "{a:?}");
-                assert_eq!(a.label_key(), Some(label));
-            }
-        }
+    }
+    let (six_actions, own_actions) = A::ALL.split_at(UiAction::ALL.len());
+    for (&a, &ui) in six_actions.iter().zip(UiAction::ALL) {
+        assert_eq!(a.ui(), Some(ui));
+        assert_eq!(A::for_ui(ui), Some(a));
+        assert_eq!(a.is_repeatable(), ui.is_repeatable());
+        assert_eq!(
+            a.label_key().map(str::to_owned),
+            Some(format!("key_bindings.action.{}", a.name().to_lowercase()))
+        );
+    }
+    for (&a, &(_, repeat, label)) in own_actions.iter().zip(own) {
+        assert_eq!(a.ui(), None);
+        assert_eq!(a.is_repeatable(), repeat, "{a:?}");
+        assert_eq!(a.label_key(), Some(label));
     }
     assert_eq!(fixed::<A>(), fixed::<UiAction>());
 }

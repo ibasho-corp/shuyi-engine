@@ -144,16 +144,16 @@ perfect for an engine. You only say what you want.
 
 {{ try_it(name="options") }}
 
-Make `crates/game/src/options.rs`, which lists the rows you want, and every action a player can rebind:
+Make `crates/game/src/options.rs`, which lists the rows you want:
 
 {{ snippet(step="08-polish", file="crates/game/src/options.rs", anchor="uses") }}
 
 {{ snippet(step="08-polish", file="crates/game/src/options.rs", anchor="rows") }}
 
-`KEY_ROWS` lists each action once, with the text key of its name. `RowGroup::Required` says it must keep a key.
-
 `option_rows` builds the rows of the options screen. There's a frame rate, then a row that opens the Key
-bindings screen, then Restore defaults. The engine makes the common ones for you (`OptionRow::frame_cap()`).
+bindings screen, then Restore defaults. `KeyBindingsScreen::all(ctx)` lists every action of
+`action.rs`, each labelled with its text key in `en.ron` (`key_bindings.action.undo`), under a heading
+saying it must keep a key. The engine makes the common ones for you (`OptionRow::frame_cap()`).
 The engine has more that you could add, like text speed and volume, when your game has those things.
 
 The two `|ctx| ...` and `|_| ...` say what the row shows and what it does when chosen. And

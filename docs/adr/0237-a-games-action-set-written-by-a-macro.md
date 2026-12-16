@@ -4,7 +4,7 @@
 - **Date:** 2026-12-16
 - **Related tickets:** 4124
 - **Extends:** ADR-0036 §3 (a game's own actions beside the six, written by a macro)
-- **Governs:** `crates/shuyi/src/action_set.rs`, `crates/assets/src/keymap/action_set.rs`, `crates/ui/src/screens/key_bindings.rs`, `templates/shuyi-default/door/`, `site/tutorial/`
+- **Governs:** `crates/shuyi/src/action_set_macro.rs`, `crates/assets/src/keymap/action_set.rs`, `crates/ui/src/screens/key_bindings.rs`, `templates/shuyi-default/door/`, `site/tutorial/`
 
 ## Context
 
@@ -28,7 +28,7 @@ game's actions: whether it repeats while held.
 ## Decision
 
 1. **`shuyi::action_set!`**, a `macro_rules!` exported by the `shuyi`
-   facade (`crates/shuyi/src/action_set.rs`) and named by
+   facade (`crates/shuyi/src/action_set_macro.rs`) and named by
    `shuyi::prelude`:
 
    ```rust

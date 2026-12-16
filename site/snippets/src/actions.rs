@@ -1,6 +1,7 @@
 //! Chapter 4, actions, never keys: the help line that names the player's
 //! own keys, and an action set of a game's own, for a game that needs
-//! more than the six moves of `UiAction`.
+//! more than the six moves of `UiAction`: written by `action_set!`, and
+//! by hand, the long form.
 
 use shuyi::assets::keymap::Chord;
 use shuyi::prelude::*;
@@ -28,6 +29,18 @@ pub fn paint_help(ctx: &Ctx<Data>, buf: &mut GlyphBuffer, y: i32) {
     buf.print_styled(1, y, &help, ctx.palette.text_colors_on(dim, panel));
 }
 // ANCHOR_END: styled
+
+// ANCHOR: action_set_macro
+shuyi::action_set! {
+    /// The six moves, and a watering can on top.
+    pub enum FarmAction: UiAction + {
+        /// Water the plot, again and again while the key is held.
+        Water: repeat,
+        /// Look at the whole garden.
+        Overview,
+    }
+}
+// ANCHOR_END: action_set_macro
 
 // ANCHOR: action_set
 /// The actions of a garden game that needs more than the six moves: a
@@ -142,6 +155,27 @@ mod tests {
         assert_eq!(
             *buf.get(1, 1).unwrap(),
             Cell::new(row.chars().next().unwrap(), dim, panel)
+        );
+    }
+
+    #[test]
+    fn the_macros_action_set_is_the_six_then_the_games_own() {
+        let names: Vec<_> = FarmAction::ALL.iter().map(|a| a.name()).collect();
+        assert_eq!(
+            names,
+            [
+                "Up", "Down", "Left", "Right", "Confirm", "Cancel", "Water", "Overview"
+            ]
+        );
+        assert!(FarmAction::Water.is_repeatable() && !FarmAction::Overview.is_repeatable());
+        assert_eq!(
+            FarmAction::for_ui(UiAction::Cancel),
+            Some(FarmAction::Cancel)
+        );
+        assert_eq!(FarmAction::Water.ui(), None);
+        assert_eq!(
+            FarmAction::Overview.label_key(),
+            Some("key_bindings.action.overview")
         );
     }
 

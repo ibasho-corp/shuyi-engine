@@ -72,21 +72,20 @@ diff --git 08-polish/crates/game/src/lib.rs 09-test/crates/game/src/lib.rs
 diff --git 08-polish/crates/game/src/options.rs 09-test/crates/game/src/options.rs
 --- 08-polish/crates/game/src/options.rs
 +++ 09-test/crates/game/src/options.rs
-@@ -1,14 +1,12 @@
+@@ -1,13 +1,11 @@
  //! The options: the engine's screen, with the rows the game wants, and the
  //! engine's Key bindings screen, where the player rebinds every action.
  
 -// ANCHOR: uses
  use shuyi::prelude::*;
- use shuyi::ui::screens::key_bindings::{KeyBindingsScreen, KeyRow, RowGroup};
+ use shuyi::ui::screens::key_bindings::KeyBindingsScreen;
  use shuyi::ui::screens::options::{self, OptionRow, RowAction, RowValue};
  
  use crate::Data;
- use crate::action::Action;
 -// ANCHOR_END: uses
  
  // ANCHOR: rows
- /// The Key bindings screen's rows: every action must keep a key.
+ /// The options' rows: the frame rate, the keys, and Restore defaults.
 diff --git 08-polish/crates/game/src/rules.rs 09-test/crates/game/src/rules.rs
 --- 08-polish/crates/game/src/rules.rs
 +++ 09-test/crates/game/src/rules.rs
@@ -167,7 +166,7 @@ diff --git 08-polish/crates/game/src/stages.rs 09-test/crates/game/src/stages.rs
  /// controls fit each target.
  pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
 @@ -53,10 +52,11 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
-         Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS)),
+         Box::new(KeyBindingsScreen::all(ctx)),
      ]
  }
 -// ANCHOR_END: screens

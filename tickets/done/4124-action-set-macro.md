@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 4124 — A game's actions in a few lines
@@ -47,7 +47,7 @@ None.
 
 ## Open questions
 
-- Q1 [technical] A `macro_rules!` or a derive in a proc-macro crate? | default: `macro_rules!` in the `shuyi` facade: no new crate or dependency, and 4113's `with_fields!` is the precedent | settled by agent: `macro_rules!` in `crates/shuyi/src/action_set.rs`, ADR-0237
+- Q1 [technical] A `macro_rules!` or a derive in a proc-macro crate? | default: `macro_rules!` in the `shuyi` facade: no new crate or dependency, and 4113's `with_fields!` is the precedent | settled by agent: `macro_rules!` in `crates/shuyi/src/action_set_macro.rs`, ADR-0237
 - Q2 [technical] How does the Key bindings screen get a row's label? | default: a defaulted `ActionSet::label_key(self) -> Option<&'static str>`, which the macro writes as `key_bindings.action.<name in lower case>` (the keys the tutorial and hello-grid already use), and `KeyBindingsScreen::all(ctx)` builds the rows from `ALL` with it | settled by agent: as the default, the name in snake case (`NextUnit` is `key_bindings.action.next_unit`, as the toy's `en.ron` writes its keys; one word is its lower case), made by a `const fn` at compile time; ADR-0237
 - Q3 [technical] Do actions the game adds repeat while held? | default: only when the macro line says `repeat`. The six keep `UiAction`'s answers | settled by agent: as the default; `repeat` is the one flag, and a misspelled one is a `compile_error!` naming it
 - Q4 [technical] Does the macro derive serde's traits, through a hidden re-export? | default: yes, as the scope says | settled by agent: no. Nothing in the engine or the tutorial serializes an action (`grep` of `crates/` and `site/tutorial/`), and the facade would take `serde` and name itself as `::shuyi` in `#[serde(crate)]`. The macro passes the enum's own attributes through, so a game that saves actions writes `#[derive(Serialize, Deserialize)]` above it; ADR-0237
@@ -56,8 +56,8 @@ None.
 ## Scope
 
 **In:**
-- `shuyi::action_set!`, `#[macro_export]` in `crates/shuyi/src/lib.rs`
-  (or a module of it), and in the prelude:
+- `shuyi::action_set!`, `#[macro_export]` in `crates/shuyi/src/action_set_macro.rs`,
+  and in the prelude:
   ```text
   shuyi::action_set! {
       /// Everything a player can ask for.
@@ -68,15 +68,16 @@ None.
   }
   ```
   It writes the enum (the six, then the game's, with their docs and the
-  derives an action needs, serde's through a hidden re-export) and
+  derives an action needs; no serde derive, the enum's own attributes
+  passed through instead, Q4) and
   `impl ActionSet`: `ALL`, `name` from the variant's name, the six's
   `is_repeatable`, `ui` and fixed keys as `UiAction` has them, the
   game's from their flags, `is_required` and `is_rebindable` true,
-  `group` `()`, and `label_key`.
+  `group` `()`, and `label_key` (snake case, Q2).
 - `ActionSet::label_key`, defaulted to `None`, so the change breaks no
-  impl. `KeyBindingsScreen::all(ctx)` builds every action's row
-  (Required or Optional by `is_required`), leaking nothing: the rows
-  are built once and kept in the screen.
+  impl. `KeyBindingsScreen::all(ctx)` builds a row for every rebindable
+  action with a label key (Required, then Optional, by `is_required`,
+  Q5), leaking nothing: the rows are built once and kept in the screen.
 - An ADR (`write-adr`): a game's action set written by a macro beside
   the hand-written impl, which stays the long form (ADR-0036).
 - The `door` part, and the book's steps 05 to 10 (`action.rs`, and
@@ -118,25 +119,25 @@ chapter 05 (step 5) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] For every action, the tutorial's `Action` written by the macro
+- [x] For every action, the tutorial's `Action` written by the macro
       answers `name`, `from_name`, `is_repeatable`, `is_required`,
       `is_rebindable`, `ui` and `fixed_keys` as the hand-written one
       did (a test over `ALL`).
-- [ ] `site/tutorial/10-ship` has no `impl ActionSet` and no
+- [x] `site/tutorial/10-ship` has no `impl ActionSet` and no
       `KEY_ROWS`, and its code lines are at least 60 fewer than 975.
-- [ ] A fresh game with the `door` answer passes `cargo shuyi
+- [x] A fresh game with the `door` answer passes `cargo shuyi
       check-keys` and `cargo shuyi lint` with no `SH2101` or `SH2102`.
-- [ ] `KeyBindingsScreen::all` shows the same rows, in the same order
+- [x] `KeyBindingsScreen::all` shows the same rows, in the same order
       and groups, as the tutorial's `KEY_ROWS` (a snapshot of the
       screen's view).
-- [ ] `cargo xtask api` reports no break: `label_key` is defaulted.
-- [ ] `cargo xtask tutorial-steps --check` and `cargo xtask
+- [x] `cargo xtask api` reports no break: `label_key` is defaulted.
+- [x] `cargo xtask tutorial-steps --check` and `cargo xtask
       template-lines --check` pass. If 3464 is done, box-pushing's row
       is lowered.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -147,13 +148,65 @@ chapter 05 (step 5) into a new ticket.
 - Snapshot / integration: the Key bindings screen's view for the
   tutorial's set, and the compile-message fixture.
 
-## Progress
-
-- Steps 2–3: `label_key`, `KeyBindingsScreen::all` (rows a `Cow`), `shuyi::action_set!`, its tests (`crates/shuyi/tests/action_set.rs`) and ADR-0237 done; tests pass. Next: the door part, then the book's steps.
-- Step 4: the door part on the macro, its `shuyi.ron` (`key_files`) removed. Next: a fresh `shuyi new` with the door, then the book's steps 05–10.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+What was done:
+
+- `shuyi::action_set!` (`crates/shuyi/src/action_set_macro.rs`, in
+  `shuyi::prelude`), a `macro_rules!` that writes the six and the game's
+  own actions and their `ActionSet` impl; its label keys are made by
+  `const fn`s in the hidden `shuyi::__action_set`. A word other than
+  `repeat` after an action is a `compile_error!` naming it, held by the
+  fixture `crates/xtask/compile-messages/action_set_macro.rs`.
+- `ActionSet::label_key`, defaulted to `None`; `KeyBindingsScreen::all`,
+  whose rows the screen now keeps as a `Cow<'static, [KeyRow]>`
+  (`new` still borrows a game's table).
+- `crates/shuyi/tests/action_set.rs`: the box pusher's `Action` by the
+  macro against its hand-written impl and `KEY_ROWS` (every method over
+  `ALL`, and the Key bindings screen's whole view from `all` equal to the
+  one from `new(&KEY_ROWS)`, with its labels and heading spelled out),
+  and sets of none, one and three of a game's own.
+- ADR-0237. The `door` part and the book's steps 05 to 10 use the macro
+  and `KeyBindingsScreen::all`; neither names a key any more, so their
+  `shuyi.ron`'s `key_files` lines are gone (the door part's `shuyi.ron`
+  held nothing else, and is removed). `site/tutorial/10-ship`'s code
+  lines went from 975 to 898 (`cargo xtask template-lines`).
+- The book: chapter 05 teaches the macro, chapter 08 `all`, and
+  *Actions, never keys* the macro first (a new snippet, `FarmAction`,
+  in `site/snippets/src/actions.rs`) and the garden's impl as the long
+  form. The `shuyi-input` and `input-actions` skills say the same.
+
+Checked: a fresh door game (the `perspectives` fixture's
+`fixture-a-and-fixture-b`) passes fmt, clippy with `-D warnings`, its
+tests, `cargo shuyi check-keys` and `cargo shuyi lint` with no finding;
+so do the book's steps 05, 08 and 10 (CI's `tutorial` job runs all ten).
+
+Deviations:
+
+- No serde derive and no hidden serde re-export (Q4): nothing serializes
+  an action, and the path `#[serde(crate)]` needs would assume the game
+  names its dependency `shuyi`. The tutorial's `Action` derived serde's
+  traits and used neither.
+- Label keys in snake case, not lower case (Q2): the same for one word,
+  and `next_unit` for `NextUnit`, as the toy's keys are written.
+- `KeyBindingsScreen::all` leaves out an action the player can't rebind
+  or one with no label key, and lists the required ones first (Q5).
+- `actions.md`'s new snippet lives in `site/snippets/src/actions.rs`,
+  which the ticket didn't name.
+- 3464's clause on this ticket is rewritten as what now holds.
+
+Book: chapters `box-pusher/05-undo.md`, `box-pusher/08-polish.md` and
+`actions.md` updated.
+
+Skills: `skills/shuyi-input/SKILL.md` teaches the macro and
+`KeyBindingsScreen::all`; no schema, format or problem code changed.
+
+No break: `label_key` has a default body, `KeyBindingsScreen::new` is
+unchanged, and the screen's rows field is private. The game's code has no
+`label_key` and no macro named `action_set` (`gh search code --repo
+ibasho-corp/visions-of-shuyi 'label_key'` and `'action_set'`: its
+`keymap::action_set` is the engine's module, re-exported).
+
+Nick input: none.
+
+Follow-ups: none

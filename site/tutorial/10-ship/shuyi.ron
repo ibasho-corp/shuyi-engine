@@ -50,7 +50,6 @@
 
     // `cargo shuyi check-keys`: no key named in the game's code or text.
     check_keys: (
-        key_files: ["crates/game/src/action.rs"],
         rust: ["crates/game/src"],
         assets: ["crates/game/files"],
         not_text: ["crates/game/files/keymap.ron"],

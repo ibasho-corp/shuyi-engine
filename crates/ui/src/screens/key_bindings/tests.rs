@@ -1772,5 +1772,5 @@ fn all_lists_the_labelled_rebindable_actions_the_required_first() {
     // A set written by hand labels nothing, so `all` lists none of it.
     assert_eq!(all_rows::<Action>(), []);
     let c = ctx();
-    assert!(KeyBindingsScreen::all(&c).view(&c).groups.is_empty());
+    assert_eq!(KeyBindingsScreen::all(&c).view(&c).groups, []);
 }

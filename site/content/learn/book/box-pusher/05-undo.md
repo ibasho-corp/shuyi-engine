@@ -25,7 +25,6 @@ remember what happened, which is where commands pay off again.
 | `crates/game/files/keymap.ron` | A key and a button for Undo |
 | `crates/game/src/board.rs` | Keeps a history, and takes back moves |
 | `lib.rs`, `title.rs`, `stages.rs`, `tests/it/main.rs` | `UiAction` becomes `Action` |
-| `shuyi.ron` | Says `action.rs` is allowed to name a key |
 | `crates/game/files/en.ron` | The help line mentions undo |
 | `crates/game/tests/board.rs` | A test of undo |
 
@@ -36,28 +35,27 @@ writes its own list. Make `crates/game/src/action.rs`:
 
 {{ snippet(step="05-undo", file="crates/game/src/action.rs") }}
 
-This looks long, but it's nearly all a list of facts about seven things. The enum lists the
-actions, keeping the same six names, so the keymap and the title still read the same. Then
-`ActionSet` is the trait the engine uses to learn about them:
+That's the whole list. `shuyi::action_set!` writes an enum of the engine's six moves, then
+yours, and teaches the engine about them:
 
-- `ALL` is every action, in order, and `name` gives each one's name in the keymap file.
-- `is_repeatable` says whether it repeats while held. `!matches!(self, Self::Confirm | Self::Cancel)`
-  reads as "this is not Confirm or Cancel": you wouldn't want a held key to confirm ten times.
-- `is_required` and `is_rebindable` say the player can change each key, but can't leave one without
-  a key at all.
-- `group` is for actions allowed to share a key. There are none, so it's `()`.
-- `ui` says what each means to the engine's own menus. That's how menus keep working with your own
-  actions: your `Confirm` is their `Confirm`, and `Undo` means nothing to them.
-- `fixed_keys` gives keys no player can move: Escape always cancels.
+- The six keep their names (`Up`, `Down`, `Left`, `Right`, `Confirm`, `Cancel`), so the
+  keymap and the title still read the same. The engine's own menus take them for theirs,
+  the four directions repeat while held, and Escape always cancels.
+- `Undo` is yours. It means nothing to the menus, and `: repeat` says it repeats while
+  held: hold the key, and moves come off one after another. Leave `: repeat` off for an
+  action that should fire once, as you wouldn't want a held key to confirm ten times.
+- Every action must keep a key, and the player can change each one.
 
-{% newcomer(to="rust", topic="`Self` and `&'static`") %}
-In an `impl`, `Self` is the type it's for, so `Self::Up` is `Action::Up`. `&'static
-[Self]` is a borrowed list of `Action` that lasts for the whole program.
+{% newcomer(to="rust", topic="a macro") %}
+A **macro** is code that writes code. `action_set!` is called with `!`, takes the lines in
+its braces, and writes the enum and an `impl ActionSet` in their place, the trait the
+engine uses to learn about actions: their names in the keymap file, which repeat, what the
+menus take each for. The `///` lines are doc comments, kept on what it writes.
 {% end %}
 
-The one file that may name a key by hand is this one, for that fixed Escape. In
-`shuyi.ron`, tell the key check about it, with this line in `check_keys`:
-`key_files: ["crates/game/src/action.rs"],`
+Behind the macro there's a long form: a game whose actions don't fit it (two that share a
+key, one the player can leave without one) writes the `impl` by hand. [Actions, never
+keys](@/learn/book/actions.md#actions-of-a-game-s-own) shows it.
 
 Now, swap the type everywhere. Add `pub mod action;` to `lib.rs`, with
 `use crate::action::Action;` below its other `use` lines.
@@ -175,7 +173,7 @@ In Rust: ownership and `clone`, `crate::`, and `checked_sub`.
 In making games: determinism, and how replaying commands can rebuild any moment.
 {% end %}
 
-In Shuyi: `ActionSet`, and `History`.
+In Shuyi: `ActionSet` and `action_set!`, and `History`.
 
 [Chapter 4](@/learn/book/actions.md#actions-of-a-game-s-own) has more on a game's own actions, and
 [chapter 5](@/learn/book/rules-as-commands.md#history-and-undo) on history. Next: one level isn't a
@@ -201,12 +199,11 @@ step, bumps into a wall, then presses Undo. What does Undo take back?
 {% end %}
 
 {% check() %}
-`is_repeatable` is `!matches!(self, Self::Confirm | Self::Cancel)`. Which actions repeat
-while their key is held?
+`action.rs` says `Undo: repeat`. Which actions repeat while their key is held?
 
-- [ ] Only Confirm and Cancel. — `matches!` asks whether it is Confirm or Cancel, and the `!` in front means not ([the game's own actions](#the-game-s-own-actions)).
-- [ ] None, since a game's own actions don't repeat. — `is_repeatable` decides for each action of the game's own enum ([the game's own actions](#the-game-s-own-actions)).
-- [x] Every action but Confirm and Cancel, Undo included. — The `!` turns "is Confirm or Cancel" around, so that a held key never confirms ten times ([the game's own actions](#the-game-s-own-actions)).
+- [ ] Only Undo. — The macro gives the six what `UiAction` has too, and the four directions repeat ([the game's own actions](#the-game-s-own-actions)).
+- [ ] None but the four directions, since a game's own actions don't repeat. — `: repeat` makes one of yours repeat ([the game's own actions](#the-game-s-own-actions)).
+- [x] The four directions and Undo, never Confirm or Cancel. — The six repeat as `UiAction`'s do, and Undo's `: repeat` adds it, so a held key never confirms ten times ([the game's own actions](#the-game-s-own-actions)).
 {% end %}
 
 {% exercise(check="undo-two-keys", file="keymap.ron") %}

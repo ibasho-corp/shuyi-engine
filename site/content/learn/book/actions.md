@@ -196,14 +196,38 @@ right click over the game, and stays put when the back button goes up over it.
 ## Actions of a game's own
 
 The short path plays with `UiAction`'s six moves, which the engine's menus and screens
-react to too. A game that needs more (a watering can, a debug key) writes its own action
-enum, and implements `ActionSet` for it. The engine may add moves to `UiAction`, so a
-`match` on it ends with a `_` arm.
+react to too. A game that needs more (a watering can, a key to look around) writes its own
+action enum, an `ActionSet`. The engine may add moves to `UiAction`, so a `match` on it
+ends with a `_` arm.
 
 {% newcomer(to="rust", topic="an enum and a trait") %}
 An **enum** is a type that is one of a fixed list. A
 **trait** like `ActionSet` is a list of functions that a type promises to have.
 {% end %}
+
+The six moves and a few of the game's own are one macro:
+
+{{ snippet(file="src/actions.rs", anchor="action_set_macro") }}
+
+`shuyi::action_set!` writes the enum, the six first (`Up`, `Down`, `Left`, `Right`,
+`Confirm`, `Cancel`) and then yours, and its `ActionSet`. The six do what `UiAction`'s do:
+the engine's menus take them for their own, the four directions repeat while held, and
+plain Escape cancels. Each of yours means nothing to the menus, and repeats while held when
+its line says `: repeat`. Every action must keep a key and a button, and the player can
+rebind each. Its name in the keymap file is the variant's (`Water`), and its label on the
+Key bindings screen is the text key `key_bindings.action.water` (`NextUnit` is
+`key_bindings.action.next_unit`), so the language file gives each its words, and
+`KeyBindingsScreen::all(ctx)` lists every action with no table of rows to write. A game that
+saves its actions puts `#[derive(Serialize, Deserialize)]` above the enum.
+
+{% newcomer(to="rust", topic="a macro") %}
+A **macro** is code that writes code: `action_set!` is called with `!`, takes the lines in
+its braces, and puts the enum and its `impl` in their place as if you had typed them.
+{% end %}
+
+The macro writes the common set. A game whose actions don't fit it (one the player can
+leave without a key, two that share one, a Plant the menus take for Confirm) writes the
+long form, the `impl` by hand:
 
 {{ snippet(file="src/actions.rs", anchor="action_set") }}
 
@@ -214,7 +238,10 @@ An **enum** is a type that is one of a fixed list. A
 - `group` says which actions may share a key (`()` when none may);
 - `ui` says what the engine's widgets take each for, so menus keep working;
 - `fixed_keys` gives keys no player can move. `UiAction` has one, plain Escape for Cancel;
-  this game has none.
+  this game has none;
+- `label_key`, which it leaves out, would give each action's label on the Key bindings
+  screen; without it the game gives that screen its rows itself, with
+  `KeyBindingsScreen::new(ctx, &ROWS)`.
 
 {% newcomer(to="rust", topic="`Self`, `&'static` and `Copy`") %}
 `Self` is the type this `impl` is for, so `Self::Left` is `GardenAction::Left`.

@@ -161,9 +161,9 @@
 
 extern crate alloc;
 
-mod action_set;
+mod action_set_macro;
 #[doc(hidden)]
-pub use action_set::__action_set;
+pub use action_set_macro::__action_set;
 #[cfg(all(feature = "app", not(target_os = "wasi")))]
 pub use shuyi_app as app;
 pub use shuyi_assets as assets;
