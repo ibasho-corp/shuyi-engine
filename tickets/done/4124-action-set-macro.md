@@ -208,7 +208,7 @@ only its rows' actions were checked, so a table that left a required
 action out could save it unbound (CodeRabbit's review of #1020, on
 `KeyBindingsScreen::all`, which leaves out an action with no label).
 
-Size: 1,232 counted lines, past the ticket's 1,000-line split point:
+Size: 1,281 counted lines, past the ticket's 1,000-line split point:
 the book's steps 05 to 10 and chapter 05, its **Split:** part, were
 finished and tested (each step's fmt, clippy and tests, and
 `tutorial-steps --check`) before the count passed 1,000, so they land
