@@ -101,9 +101,24 @@ impl Tools {
                 "-u".to_owned(),
                 user.clone(),
             ],
-            left: vec!["pgrep".to_owned(), "-u".to_owned(), user],
+            left: running(&["-u", &user]),
         }
     }
+}
+
+/// Exits 0 while a process `ps` selects (`-u <user>`, `-p <pid>`) runs,
+/// a zombie not counted (ticket 3987): a killed process whose parent died
+/// waits for the container's first process to reap it, and the first
+/// real run found zombies `pgrep` counted as left.
+pub fn running(select: &[&str]) -> Vec<String> {
+    let mut line = vec![
+        "sh".to_owned(),
+        "-c".to_owned(),
+        "ps -o stat= \"$@\" | grep -qv '^Z'".to_owned(),
+        "sh".to_owned(),
+    ];
+    line.extend(select.iter().map(|s| (*s).to_owned()));
+    line
 }
 
 /// What a run is: the task, the agent, the limits, and where.
@@ -165,6 +180,34 @@ pub fn prepare(temp: &Path) -> Result<(), String> {
         let dir = temp.join(name);
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))
             .map_err(|e| format!("{}: {e}", dir.display()))?;
+    }
+    Ok(())
+}
+
+/// The file the agent's user tries to write in `staging/` and `upload/`.
+const PROBE: &str = "eval-agent-probe";
+
+/// Tries, as the agent's user, to write a file into `staging/` and
+/// `upload/`, before any agent starts, and fails if either write left a
+/// file (ticket 3987): the folders' mode alone is not the refusal, which
+/// only a second user shows. With no `as_agent` the runner is the agent's
+/// user, and nothing is tried.
+pub fn fenced(temp: &Path, tools: &Tools) -> Result<(), String> {
+    if tools.as_agent.is_empty() {
+        return Ok(());
+    }
+    for name in ["staging", "upload"] {
+        let probe = temp.join(name).join(PROBE);
+        let mut line = tools.as_agent.clone();
+        line.extend(["sh", "-c", "echo x > \"$1\"", "sh"].map(str::to_owned));
+        status(&line, &[&probe.to_string_lossy()]);
+        if fs::symlink_metadata(&probe).is_ok() {
+            let _ = fs::remove_file(&probe);
+            return Err(format!(
+                "the agent's user could write into {name}/: {} isn't fenced",
+                temp.join(name).display()
+            ));
+        }
     }
     Ok(())
 }
@@ -622,6 +665,8 @@ pub fn command(root: &Path, options: &super::Options) -> Result<u8, (u8, String)
     let rustup_home =
         std::env::var("RUSTUP_HOME").unwrap_or_else(|_| format!("{}/.rustup", var("HOME")));
     prepare(&options.out).map_err(fail)?;
+    let tools = Tools::real(root, adapter, cargo);
+    fenced(&options.out, &tools).map_err(fail)?;
     let setup = Setup {
         task: &task,
         task_file,
@@ -643,7 +688,6 @@ pub fn command(root: &Path, options: &super::Options) -> Result<u8, (u8, String)
             ("DISABLE_AUTOUPDATER".to_owned(), "1".to_owned()),
         ],
     };
-    let tools = Tools::real(root, adapter, cargo);
     let mut lost = 0;
     for n in 1..=options.runs {
         let ended = run(&setup, &tools, n);
