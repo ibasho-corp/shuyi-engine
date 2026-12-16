@@ -106,6 +106,12 @@ finds nothing):
   (`shuyi-cli` depends on it), and `cargo xtask check-publish` holds it.
   CI's `check-publish --index` fails until its name is on crates.io.
 
+**Either order with 4203:** if 4203 is done, `check_keys`, `check_text` and `rust_lines` live in `shuyi-lint` and `shuyi-cli` only re-exports them; keep the re-exports where `project` goes; if not, 4203 moves them after this split.
+
+**Either order with 4208:** if 4208 is done, step 10's `shuyi_cli::worktrees` is a re-export of `shuyi-worktrees` and stays one; if not, step 10 keeps the module in `shuyi-cli` and 4208 moves it later.
+
+**Either order with 4210:** if 4210 is done, the split's effect shows in the compile-times critical path; give it in the completion notes; if not, nothing to do.
+
 ## Nick input
 
 None.
@@ -188,6 +194,12 @@ puts them in `shuyi-contract` and forwards them from `shuyi-cli`).
 crates.io metadata and a place in the release workflow's publish order
 before `shuyi-cli`; if not, nothing to do here (2005 publishes
 `shuyi-contract` with the others, before `shuyi-cli`).
+
+**Either order with 4010:** 4010 makes `contract::dispatch` the one
+router of contract ops and deletes most of `contract/cli.rs`'s routing.
+If 4010 is done, move the smaller `contract/cli.rs` and `dispatch` with
+the rest; if not, move `contract/cli.rs` as it is, and 4010 does its
+work in the new crate.
 
 **Estimated size:** about 1,700 lines (code 850, tests 450, docs 400).
 The moved files count only their edited lines.

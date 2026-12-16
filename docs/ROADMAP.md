@@ -798,6 +798,138 @@ and the amendments to open tickets its PR lists:
 3914 (the coordination tools' worth) now comes before 3569 and 3572,
 and before any more conflict-check work.
 
+### Lauren Tan's four prompts (2026-12-16)
+
+Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. Thirty agents found leads, verified them against the code and wrote one ticket for each lead that held.
+
+**100x faster.** Make it 100x faster: the developer loop, CI, the tools and the hot paths, each with a measured factor.
+
+| Ticket | What |
+| ------ | ---- |
+| 2196 | The dead-end solver buckets states with a fast word-mixing hash, not the byte-wise state_hash |
+| 2197 | TileSet works word by word: union by OR, iterate by trailing_zeros, strike rows as bit spans |
+| 2198 | The grid Dijkstra runs on a bucket queue, and flow fields keep no predecessor grid |
+| 2199 | A reusable PathScratch makes small reachable/find_path calls cost the tiles they touch, not the map |
+| 3383 | A new game compiles the engine once, not once for `cargo run` and again for `cargo shuyi` |
+| 3384 | Measure opt-level 1 for the engine crates in a game's dev profile, keeping the hot paths at 2 |
+| 3842 | A pack read whole opens by its index and checks each file on its first read |
+| 3844 | Start-up stops hashing every embedded byte: the bundle fingerprint is computed at build time or on demand |
+| 3845 | A packed start reads no media bytes: bake the audio manifest and read picture sizes from their heads |
+| 4015 | The MCP server answers one-off game calls from a warm host instead of a `cargo run` per call |
+| 4016 | Clips and GIF/APNG encode in time proportional to what changed: no SipHash per pixel, changed-rectangle frames by default, fast deflate |
+| 4017 | The frame painter is built once per game, and tool-time PNG files encode at a fast level |
+| 4018 | A session's step costs what is new, not the session's history; a scene builds its schema only when asked |
+| 4118 | fill_rect cuts sprites in place: no new item list per fill and no Vec per edge sprite |
+| 4119 | A debug or bench frame stops deep-cloning the whole frame: GlyphBuffer::clone_from reuses memory |
+| 4120 | Out-of-order keyed sprites are sorted once per frame, not inserted with a memmove each |
+| 4121 | An outlined text run draws 3 sprites a glyph, not 10, and looks each glyph up once |
+| 4122 | Shrink Item from 160 bytes by moving rare fields out of line |
+| 4201 | CI runs only the code jobs a diff's crates can reach (reverse-dependency closure), starting with xtask-only PRs |
+| 4202 | At most one macOS job per PR run: the macOS queue is the tail of slow PR runs |
+| 4203 | `gates --fast` builds no engine: the engine lint and rust_lines move to a light shuyi-lint crate run by the light xtask |
+| 4204 | `cargo xtask api` lists and semver-checks only the API crates in the diff's closure, and caches the base's listings |
+| 4205 | The golden-table helper moves to a leaf crate, and sound-out drops an unused dev-dependency on shuyi-assets |
+| 4206 | bench stops waiting for the exports before it builds, and ci-jobs holds the run's critical path |
+| 4207 | The examples' web releases are built once: drop the wasm job's duplicate build loop and its unread artifact |
+| 4208 | worktrees and expect move to a std-only crate so seed-target, trim-targets and the gates' trim need no engine |
+| 4209 | `gates --fast` runs its read-only gates concurrently and the sibling ticket listings in parallel |
+| 4210 | compile-times records cargo's --timings and budgets a clean build's critical path |
+| 4211 | Count and cut the engine crates' feature variants built in the engine workspace |
+
+**Delete half the codebase: the fluff.** The same behaviour in far fewer lines: boilerplate, abstractions with one user, logic written twice, dead code and copy-paste tests.
+
+| Ticket | What |
+| ------ | ---- |
+| 2426 | shuyi-app's KeyCode-to-Key map and its test inverse come from one key_table! macro |
+| 2652 | ServerConfig, DirectorConfig and Proxy derive Deserialize, and the server's three RON mirror structs go |
+| 3830 | The trivial with_<field> setters of shuyi-assets, core, net, server, app, platform, sound and alloc-count come from with_fields! |
+| 3832 | shuyi-assets' format ceremony comes from macros: binary formats through one macro (PNG into codec_formats!), one-line TextFormats, shared impls for phantom-typed formats |
+| 3834 | One decoder conformance matrix in shuyi-sound: every Source contract check runs on WAV, Ogg, FLAC and MP3 |
+| 3835 | The sound-out probe counters are one OutputReport snapshot, not three layers of forwarding getters |
+| 3838 | shuyi-assets puts a problem at its line in one call everywhere: ContentError::near at the 8 sites 2247 doesn't list, one line_u32, one credit check |
+| 3840 | shuyi-assets writes each named enum's variant list once: one named_enum! for onebit's Base and Spelled, plural::Category, GraphicsTier, CreditGroup, Key and Button |
+| 4010 | One contract dispatcher: the CLI parses flags into the op's input and calls the same function the MCP host calls |
+| 4011 | Each problem code is declared once: a codes! row gives the const, its doc, its class from the digit, and its page |
+| 4012 | One workflow leak checker: the template test calls check_leaks, and shuyi check-leaks gains the test copy's stricter rules |
+| 4013 | shuyi-cli's hand-written SHA-256 goes: its sha256 module wraps sha2, which the same crate already depends on |
+| 4014 | One op table in shuyi-cli: a row per contract op instead of nine parallel per-Op matches |
+| 4021 | xtask reads every command's flags once, from usage.txt: main passes parsed Args, and the commands A to F lose their hand-written Options::parse |
+| 4023 | xtask's remaining commands (gates to update_locks, eval, ids, llms, site_data) read usage::Args, and xtask has no hand-written flag loop |
+| 4025 | One self-removing Scratch folder and a tree writer replace about 776 hand-written test teardowns in shuyi-cli and xtask |
+| 4027 | xtask's rule-check tests become one table per check: about 1,550 near-twin test lines become about 650 |
+| 4030 | xtask's CLI tests: one table for 'takes no arguments', and no whole-repository runs that a unit real-repo test already makes |
+| 4032 | xtask reads Markdown fences one CommonMark way: one line iterator replaces about 10 naive ``` toggles that skip real ticket lines |
+| 4034 | No hand-written recursive file walker comes back after 3450: a guard, and the copy_tree helpers 3450 missed |
+| 4035 | The command guard's bash and PowerShell lexers share one Cursor: the fuel, peek and spent logic written once |
+| 4113 | The trivial with_<field> setters come from one with_fields! macro: the macro, its ADR-0039 amendment, and shuyi-ui's 65 setters |
+| 4114 | Every screen is found on the stack through trait upcasting, and all 52 as_any and as_any_mut copies go |
+| 4115 | shuyi-ui's tests share their probes: PointerInput hovering, resting and clicking constructors and AudioQueue::take_cues replace 8 sounds() and 9 pointer-helper copies |
+| 4116 | Each PanelKind has one engine look in shuyi-ui: the palette-only painters and the 14 hand-built PanelLook copies go |
+
+**Every fixed bug a property test.** Each class of bug fixed so far gets a property over generated inputs, with the bug's own input kept as a fixed case.
+
+| Ticket | What |
+| ------ | ---- |
+| 2195 | Every shuyi-core serde type whose JSON shape is hand-written or set by attributes conforms to its own schema |
+| 2423 | Model-test every held-input store across suspend, resume, focus loss and a keymap change, at InputState and through the Harness |
+| 2424 | A skipped web frame never turns a press cut short by a focus loss into a click: a property over Held::take_input and every order of skipped and run polls |
+| 2425 | A model-based property of Ctx's keyboard layout across profiles, keymap reloads and a relaunch |
+| 2926 | Research: bound the sound gate's false-fail rate per cell with a seeded Monte Carlo test of judge() against each cell's recorded noise |
+| 3378 | Property and state-machine tests for shuyi-sound-out's stream rules: Quiet's pacing, the Lead of silence, the Stall watch, TellOnce, Retry and buffer_size |
+| 3379 | A model test of the in-house sound's hand-offs: nothing kept is lost or overtaken with at most VOICES voices waiting, and no bank or stream place is lost while callbacks are withheld |
+| 3380 | Model properties for shuyi-sound: the command ring's hold and publish, a frame's commands reaching the mix together, and stream stalls losing nothing |
+| 3381 | Model-check the sound player's clocks against an output that reaches each play late |
+| 3382 | Every string the web shims hand to wasm is sized in UTF-8 bytes: a scan over the JS files, the glGetString fix, and a property over dropped files' names |
+| 3828 | Cap the nesting of a .dlg file so a deeply nested one is refused instead of aborting the CLI and the MCP server, guarded by a small-stack depth property |
+| 3829 | lines_at_longest is a true upper bound, so a line the dialogue check passes fits the box with any player's name, held with oracle properties over the check and the player |
+| 4019 | check-keys flags a key name after a press verb in any wrapping or chord, held by a generated-sentence property, fixing four live ways round rule 8 |
+| 4020 | Replay two generated parallel PRs over every repo-wide xtask check, turning run-gates' prose rule into a guard and fixing the two races it finds |
+| 4022 | Prove rust_lines against proc_macro2 with a differential property, fix its misreads, and move workspace_builds' and no_std's lexers onto it |
+| 4024 | title_ids never reads a year as a ticket: a generated-title property against the references put in, and agreement with pr_kind and the branch reader |
+| 4026 | A skill pack that passes check-skills passes on every no-examples copy shuyi new makes: a metamorphic property, fixing two latent broken links |
+| 4029 | Model-check the MCP session's expect, frames and unframed refusal over generated sequences of operations |
+| 4031 | Script::try_play never panics on any generated script, and fails at step k after exactly the frames of the steps before it |
+| 4033 | check-pins' matrix rule matches a model of GitHub's matrix expansion: an include that brings back a dropped leg is refused, and one string masker goes |
+| 4036 | xtask's local pre-push lint is never stricter than CI's, and check_needs matches a model of GitHub's skip propagation |
+| 4037 | A metamorphic property for the guard's worktree rule: a refusal survives every equivalent spelling of the arguments |
+| 4038 | The engine lint refuses a message string that tells the reader to run a command the guard forbids, fixing mend-merges' git reset --hard hint |
+| 4039 | The worktrees tests read a real cargo build's target folder, so the next change of cargo's layout fails the bump-rust PR |
+| 4040 | A model property for shuyi changes: placing a pin against a generated first-parent history and feed |
+| 4107 | A storage read that fails never lets the next write shrink the save: a model property over settings, key bindings, seen tips and the offered-crash marker, with the four losses it finds fixed |
+| 4108 | Every ready-made screen's layout holds as a property over console sizes and row counts, and Profiles no longer overflows on a 50 by 15 console |
+| 4109 | The options skin paints every label whole with its arrows inside the panel, held by a property over generated views, fixing the overflow at labels of 38 cells or more |
+| 4110 | The power-cut suite cuts inside recover() and inside the sweep after a restart, and runs every pair of operations on two keys |
+| 4111 | A framed panel anywhere draws exactly the unbounded panel cut at the buffer's edge: an oracle property for panel_border, title_plate and nine_slice |
+| 4112 | A glyph-buffer fill that misses every item leaves the item list untouched: a property for cut_items |
+
+**Implicit invariants, proved or broken.** Invariants the code relies on but never states, stated as properties, proved where they can be, and fixed where a counterexample was found.
+
+| Ticket | What |
+| ------ | ---- |
+| 2188 | state_hash marks a skipped field, so SeatInput's pressed, held and released stop sharing one hash |
+| 2189 | Bound every recursion a script can drive: refuse deep returned values and cap call_depth and expression_depth |
+| 2190 | Make Pos arithmetic total, lint core's unguarded arithmetic, and test atan2_turn16's bound off one radius |
+| 2191 | Check core's stated invariants when saved types load: SimRng's odd increment, Run and Move steps, merged TickRecord runs, SeatInput lists |
+| 2192 | State and check the ECS's tick and schedule invariants: a load refuses future ticks, a self-loop gets its own error, a model proptest covers is_new and clamp |
+| 2193 | Make the script boundary exact: refuse view integers Rhai truncates, and make Value's Display re-parse as Rhai |
+| 2194 | Make an ECS world's dump and hash independent of a component's map iteration order |
+| 2427 | Make a keymap consistent and complete: fixed keys leave other actions' lists, and every required action has a key in each layout |
+| 2646 | Stop idle_close_s = 0 closing occupied rooms, and refuse server configs that lock everyone out |
+| 2647 | Make room ids never run out: after 65,536 rooms in a director's life, Play answers Busy forever |
+| 2648 | Fuzz the internet-facing room wire and director, with a canonical-bytes property and a MAX_SEATS const assert |
+| 2649 | Prove room and client agreement against hostile inputs: every Step decodes to what the room stepped with, and every client's hash matches |
+| 2650 | Turn lockstep's one-message fuzz into a scripted fuzz of the Exchange, assert its invariants after every event, and fix heard never going down |
+| 2651 | Stop the room wire's 255-byte stamp cut from making the server refuse clients of its own build |
+| 3831 | Validate baked assets when Packed<K> decodes them: a baked FontAtlasDef with columns 0 decodes, then panics on use |
+| 3833 | Fix the atlas padding overflow panic, prove the packer's invariants with a proptest, and give the formats fuzzer a dictionary |
+| 3836 | Make Bakeable mean it bakes: SfxDef and TerrainTilesDef have no binary form, 7 kinds are unpinned, and same_in misreports NaN |
+| 3837 | Make the fuzz drivers check ADR-0007's 'derived equals source' on every input, not only on fixtures |
+| 3839 | Pin each baked kind's whole shape to the pack VERSION, not one sparse fixture's bytes |
+| 3841 | Refuse embedded paths that are one file, or no file, on another OS: NFC/NFD twins, Windows reserved names, trailing dots and reserved characters |
+| 3843 | Check pack paths with the bundle's path rules when a pack opens |
+| 4028 | Close the float ban's holes: give each floats:false engine crate the disallowed-types the template's rules crate already has |
+| 4117 | Make UI text fit its width: cut overflows by one cell when the ellipsis is wide, and wrap makes an empty first line on leading spaces |
+
 ### The change feed stopped (2026-12-14)
 
 The game found the change feed nine days old. `pages.yml` had failed on

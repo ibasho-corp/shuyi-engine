@@ -167,6 +167,12 @@ mark from `budget.ron`'s `device_check` section, so its real-device
 check fails on the track changes again; if not, nothing to do (3374
 judges them in full).
 
+**Either order with 3379:** if 3379 is done, its model proptests over
+the kept commands and `Engine`'s places stay green over the outbox, and
+they are the class guard that replaces the two `include_str!` scans;
+if not, nothing to do (3379 writes them against the outbox's send and
+flush surface).
+
 **Estimated size:** about 1,200 lines (code 500, tests 600, docs 100).
 
 **Split:** past 1,000 lines, split off step 5 (a track start that waits

@@ -77,6 +77,10 @@ Nick's decision of 2026-11-28: `main` gets no required checks day to
 day. Nothing here changes that, or the workflows' `concurrency`: 3905
 (the retro of 2026-12-04) makes every push to `main` finish its run.
 
+**Either order with 4201:** if 4201 is done, this ticket's `eval` scoping becomes the `eval` row's path roots in `tools/ci-jobs.ron`; if not, 4201 gives `eval` a `builds:` row and keeps these paths.
+
+**Either order with 4206:** if 4206 is done, the weekly jobs here are left out of its critical-path ceiling (they run on schedule); if not, nothing to do.
+
 ## Nick input
 
 None.

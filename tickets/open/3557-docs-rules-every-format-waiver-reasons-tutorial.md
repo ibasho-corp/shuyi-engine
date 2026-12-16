@@ -89,6 +89,11 @@ None.
     an `impl AssetKind for` is matched too (a scan of the files, for the
     formats `standard()` leaves to the game: dialogue, grid maps,
     keymaps, …), by each of the three rules.
+    **Either order with 3832:** if 3832 is done, formats are also
+    written through `binary_format!`, `text_format!`, `phantom_format!`
+    and `codec_formats!`: the scan matches those invocations as it
+    matches an `impl … Format for`; if not, nothing to do here (3832
+    teaches the scan the macro names).
 - `docs/formats.md`'s audio manifest section names `volume_curve`
   (`Decibels`, the default, or `Linear`; one curve for every group;
   ADR-0158), with the manifest's other top-level fields.

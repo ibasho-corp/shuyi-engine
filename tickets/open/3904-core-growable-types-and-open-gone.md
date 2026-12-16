@@ -97,6 +97,10 @@ breaking versions; how the types meet it is technical.
 - Pruning duplicate re-export paths: each path is moved or argued as it
   is.
 
+**Either order with 4113:** if 4113 is done, write each new setter whose
+whole body sets one field as a `with_fields!` row; if not, write them by
+hand, and 4113 converts them.
+
 **Estimated size:** about 1,100 lines (code 450, tests 350, data 150, docs 150), counted from the steps and doubled.
 
 **Split:** past 1,500 lines, finish the crate in progress and open the PR; split the crates not yet done into a new ticket, `blocked_by` this one, milestone MVP, added to 2005's `blocked_by`, that takes over step 6 and the acceptance criterion on the `open` kind word for word.

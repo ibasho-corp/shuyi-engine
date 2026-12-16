@@ -62,6 +62,10 @@ ungated.
 The game is not touched: its pin (`shuyi-engine.rev`, `670e4f93`, of
 2026-12-12) predates all four kits.
 
+**Either order with 2196:** if 2196 is done, `Store` buckets with its fast hash; keep `Store::keep`'s bound on refused states over it; if not, 2196 swaps the hash under this ticket's bound.
+
+**Either order with 2198:** if 2198 is done, `dijkstra` runs on its bucket queue, beside the dense A* here; if not, 2198 leaves A* alone.
+
 ## Nick input
 
 None.
@@ -125,7 +129,8 @@ None.
   number before and after.
 
 **Out (do not do):**
-- a scratch kept between `find_path` calls, and a dense form of the
+- a scratch kept between `find_path` calls (2199, after this one), and
+  a dense form of the
   generic `search`: one dense pass per call is this ticket's;
 - the glyph look of the menu (`menu/glyph.rs`), and caching a box's
   width between frames;

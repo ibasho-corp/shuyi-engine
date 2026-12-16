@@ -80,6 +80,8 @@ measure start-up on their devices.
 A ticket of the export-targets block: it guards the targets' budgets
 (ADR-0008 §6).
 
+**Either order with 3384:** if 3384 is done, its opt-level findings set the profiles `shuyi run --perf` compares; if not, 3384 may use this ticket's measurement.
+
 ## Nick input
 
 None.

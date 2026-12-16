@@ -44,6 +44,8 @@ completed:
    and tools `Over`, a tooltip's box `Under` again) draws the same
    interleaved frame every step.
 
+**Either order with 4118:** if 4118 is done, keep its in-place cut when changing how items are added; if not, 4118 keeps this ticket's append order.
+
 ## Nick input
 
 None (his choice to fix after is recorded above).
