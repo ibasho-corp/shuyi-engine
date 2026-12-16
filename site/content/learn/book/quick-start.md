@@ -463,7 +463,7 @@ It also sets git's hooks to the game's `scripts/git-hooks`: on Windows, its
 `post-checkout` hook compresses the build folder (`target/`) of each new worktree,
 which takes about half the disk, no slower. In a clone of the game, set them once
 with `git config core.hooksPath scripts/git-hooks`; `shuyi doctor` says when they
-aren't set.
+aren't set. A clone with hooks of your own keeps them, and they say so.
 
 A coding agent that works in many worktrees makes many build folders, and each one's
 first build compiles every dependency. Two commands of the game's tools help, and the

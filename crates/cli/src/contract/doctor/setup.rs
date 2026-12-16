@@ -280,6 +280,10 @@ impl Probe for Here {
         ThisMachine.is_folder(path)
     }
 
+    fn files(&self, path: &Path) -> Option<Vec<String>> {
+        ThisMachine.files(path)
+    }
+
     fn compressed(&self, path: &Path) -> Option<bool> {
         ThisMachine.compressed(path)
     }
@@ -398,6 +402,10 @@ mod tests {
 
         fn read(&self, path: &Path) -> Option<String> {
             self.machine.read(path)
+        }
+
+        fn files(&self, path: &Path) -> Option<Vec<String>> {
+            self.machine.files(path)
         }
 
         fn os(&self) -> &str {

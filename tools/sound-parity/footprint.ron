@@ -716,8 +716,8 @@ in-house-sound = []
         // The template's plans: its root manifest, without the patch.
         Replace(
             file: "crates/cli/src/template/plans.golden",
-            find: "a23b8c4a55fd6746 Cargo.toml\nc73cd6e53b0e6812 README.md\n",
-            with: "8d734404fcd59bd9 Cargo.toml\nc73cd6e53b0e6812 README.md\n",
+            find: "a23b8c4a55fd6746 Cargo.toml\na43293499c2ee205 README.md\n",
+            with: "8d734404fcd59bd9 Cargo.toml\na43293499c2ee205 README.md\n",
         ),
         Replace(
             file: "crates/cli/src/template/plans.golden",
@@ -726,8 +726,8 @@ in-house-sound = []
         ),
         Replace(
             file: "crates/cli/src/template/plans.golden",
-            find: "a23b8c4a55fd6746 Cargo.toml\nef12aa049b5398f1 README.md\n",
-            with: "8d734404fcd59bd9 Cargo.toml\nef12aa049b5398f1 README.md\n",
+            find: "a23b8c4a55fd6746 Cargo.toml\n3fa95f0df0f992b6 README.md\n",
+            with: "8d734404fcd59bd9 Cargo.toml\n3fa95f0df0f992b6 README.md\n",
         ),
         // The new game's crates, without the in-house sound's 40.
         Replace(

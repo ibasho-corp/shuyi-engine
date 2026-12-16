@@ -332,6 +332,14 @@ impl Fake {
                     self.root.to_string_lossy().replace('\\', "/")
                 ))
             }
+            // Git's own hooks folder: the scratch game's `.git/hooks`,
+            // which a test fills with hooks of the developer's.
+            ["rev-parse", "--git-path", "hooks"] => {
+                if self.git == Git::None {
+                    return not_a_repo();
+                }
+                ok(".git/hooks\n")
+            }
             ["rev-parse", "--verify", "--quiet", "HEAD"] => {
                 if self.git == Git::Committed {
                     ok("0123\n")
