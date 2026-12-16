@@ -16,10 +16,31 @@ xtask = "run -q --bin xtask --"
 # mingw-w64 import library set (e.g. no libimm32.a, which macroquad needs for
 # IME support). Use a full MSYS2 mingw-w64 toolchain instead. Install with:
 #   winget install -e --id MSYS2.MSYS2
-#   C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc
+#   C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc mingw-w64-x86_64-lld
+#
+# gcc links with LLVM's lld (`ld.lld.exe`, MSYS2's mingw-w64-x86_64-lld), not
+# GNU ld (ticket 3980). Measured: a test or example program's link holds
+# 33 MB on average against bfd's 267 MB (91 MB against 570 at most), a test
+# rebuild's link phase at `-j 8` peaks at 0.2–0.3 GB against 2.5–3.8 GB, and
+# each link is 2–4 times faster. The tests and the crash tests' DWARF
+# backtraces pass with it. `-B` has gcc look for `ld.lld` in MSYS2's folder
+# whether or not that folder is on PATH (gcc finds its own `ld` without it,
+# but not `ld.lld`). A `RUSTFLAGS` in the environment replaces these flags:
+# a release `shuyi export` keeps them from this table
+# (`crates/cli/src/export/paths.rs`), and a CI job that builds for this
+# target with cargo says them again in its `RUSTFLAGS` (`cargo xtask
+# check-lld`, in `gates --fast`, holds both). `shuyi doctor` checks that
+# `ld.lld.exe` is installed when this table names it.
 [target.x86_64-pc-windows-gnu]
 linker = "C:/msys64/mingw64/bin/gcc.exe"
 ar = "C:/msys64/mingw64/bin/ar.exe"
+rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/bin/"]
+
+# winapi's bundled import libraries (`libwinapi_*.a`) hold GNU ld scripts,
+# which lld refuses: with this set, winapi links the system's import
+# libraries instead, which bfd links as well (ticket 3980).
+[env]
+WINAPI_NO_BUNDLED_LIBRARIES = "1"
 
 # The wasm32 `--allow-undefined` linker flag a game's binary needs for the
 # web shell's JS plugins lives in its `build.rs` (`examples/hello-grid`,

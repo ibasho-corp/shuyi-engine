@@ -126,14 +126,15 @@ colours. `WidgetLook` builds on it: its box style and frame roles are
 what make the painter's `PanelLook`, and it adds only the focus bar,
 disabled text and the note rule.
 
-**Either order with 2338:** if 2338 is done, `PanelLook` has a
-`frame: Option<NineSlice>`, and the question and name box painters take
-it as an extra argument: move that frame into `WidgetLook` (a `framed`
-method, passed on to the `PanelLook` it makes) so each painter takes
-one look, and the engine's callers set it from `ctx.panel_frame(style)`
-as 2338's do; the menu's note rule still leaves out its joins when the
-look has a frame. If not, nothing to do (2338 puts its frame in
-`WidgetLook`, its clause says so).
+**From 2338 (done):** `PanelLook` has a `frame: Option<PanelFrame>`,
+and no painter takes a frame argument: each asks
+`ctx.panel_look(kind, look)` (3280), whose default puts on the game's
+named frame (`GameData::nine_slice`'s `"panel"` or `"focus"`, through
+`ctx::named_look`). Give `WidgetLook` a `framed` method passed on to the
+`PanelLook` it makes, for a caller's own frame; `WidgetLook::ONE_BIT`
+has none, and its painters keep the game's named frames off it (a
+one-bit box draws its lines). The menu's note rule still leaves out its
+joins when the look has a frame.
 
 **Either order with 2355:** if 2355 is done, `MenuView` has `active`:
 `WidgetLook::ONE_BIT` paints an inactive menu's focused item as an

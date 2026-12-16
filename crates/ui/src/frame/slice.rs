@@ -1,6 +1,8 @@
 //! A [`NineSlice`] as sprites: [`nine_slice_sprites`] lays
 //! its corners, edges and middle over a rectangle of console pixels, and
-//! [`GlyphBuffer::nine_slice`] adds them to a buffer. They are plain
+//! [`GlyphBuffer::nine_slice`] adds them to a buffer. A picture repeated
+//! over an area is [`tiled_sprites`] and [`GlyphBuffer::tiled`]: a tiled
+//! backdrop, from an origin that may scroll. They are plain
 //! [`Sprite`]s, so every backend draws them as it draws any other: a cut
 //! corner or a cut last tile is a whole-size `dest` with a smaller
 //! `clip`, never a squeezed picture.
@@ -15,6 +17,8 @@
 use crate::prelude::*;
 
 pub use shuyi_assets::nine_slice::{Borders, CenterFill, EdgeFill, NineSlice, half_step_zoom};
+
+use shuyi_assets::image::{ImageRect, Picture};
 
 use crate::frame::glyph_buffer::{GlyphBuffer, Layer, PxRect, Rect, Sprite};
 
@@ -454,11 +458,100 @@ impl Axis {
     }
 }
 
+/// `rect` of an image as a sprite's `src`: [`PxRect::from`] it (the
+/// conversion a screen uses with no grid kit). The grid kit's
+/// `grid::sprite::src_rect` is this one.
+pub fn src_rect(rect: ImageRect) -> PxRect {
+    PxRect::from(rect)
+}
+
+/// The sprites that repeat `picture` over the console pixels `area`, in
+/// `layer`: one a tile that touches `area`. A tile is the picture times
+/// `zoom` (0 counts as 1), and the tiles are laid from `origin`, which
+/// may lie outside `area`: a backdrop that scrolls moves its origin. Each
+/// sprite's `dest` is a whole tile and its `clip` the tile's part inside
+/// `area`, so a tile at the edge is cut, never squeezed. None for an
+/// empty picture or `area`, and none for a tile whose `dest` doesn't fit
+/// in `i32`.
+///
+/// They are plain [`Sprite`]s: a caller may set their `paint`,
+/// `opacity` or `brightness` before adding them.
+///
+/// ```
+/// use shuyi_assets::image::{ImageInfo, ImageRect, ImageTable, Picture};
+/// use shuyi_ui::frame::slice::tiled_sprites;
+/// use shuyi_ui::frame::{Layer, Rect};
+/// let table = ImageTable::new([("brick.png", ImageInfo::new(8, 8))].into());
+/// let rect = ImageRect { x: 0, y: 0, w: 8, h: 8 };
+/// let picture = Picture { image: table.id("brick.png").unwrap(), rect };
+/// // 20 by 8 pixels from an origin 4 pixels to the left: three tiles
+/// // across, the first and the last cut.
+/// let tiles = tiled_sprites(picture, Rect::new(0, 0, 20, 8), (-4, 0), 1, Layer::Under);
+/// assert_eq!(tiles.len(), 3);
+/// assert_eq!(tiles[0].dest, Rect::new(-4, 0, 8, 8));
+/// assert_eq!(tiles[0].clip, Rect::new(0, 0, 4, 8));
+/// assert_eq!(tiles[2].clip, Rect::new(12, 0, 8, 8));
+/// ```
+pub fn tiled_sprites(
+    picture: Picture,
+    area: PxRect,
+    origin: (i32, i32),
+    zoom: u8,
+    layer: Layer,
+) -> Vec<Sprite> {
+    let mut out = Vec::new();
+    let src = src_rect(picture.rect);
+    if src.is_empty() || area.is_empty() {
+        return out;
+    }
+    let z = i64::from(zoom.max(1));
+    let (tw, th) = (i64::from(src.w) * z, i64::from(src.h) * z);
+    // The first tile's corner on the origin's grid, at or before the area's.
+    let start = |at: i32, from: i32, step: i64| {
+        let (at, from) = (i64::from(at), i64::from(from));
+        from + (at - from).div_euclid(step) * step
+    };
+    let (x, y) = (start(area.x, origin.0, tw), start(area.y, origin.1, th));
+    let (right, bottom) = (
+        i64::from(area.x) + i64::from(area.w),
+        i64::from(area.y) + i64::from(area.h),
+    );
+    let base = Sprite::new(picture.image, src, Rect::new(0, 0, 0, 0), layer);
+    fill(
+        &mut out,
+        base,
+        (x, y, right - x, bottom - y),
+        Some((tw, th)),
+        area,
+    );
+    out
+}
+
 impl GlyphBuffer {
     /// Adds the sprites of `slice` laid over the console pixels `dest`, in
     /// `layer` ([`nine_slice_sprites`], cut to the buffer).
     pub fn nine_slice(&mut self, slice: &NineSlice, dest: PxRect, layer: Layer) {
         for sprite in nine_slice_sprites(slice, dest, self.pixel_bounds(), layer) {
+            self.add_sprite(sprite);
+        }
+    }
+
+    /// Adds the sprites that repeat `picture` over the console pixels
+    /// `area` from `origin`, each tile `zoom` times the picture, in
+    /// `layer` ([`tiled_sprites`], over the part of `area` the buffer
+    /// shows): a tiled backdrop, however big, adds only the tiles seen.
+    pub fn tiled(
+        &mut self,
+        picture: Picture,
+        area: PxRect,
+        origin: (i32, i32),
+        zoom: u8,
+        layer: Layer,
+    ) {
+        let Some(seen) = area.intersect(&self.pixel_bounds()) else {
+            return;
+        };
+        for sprite in tiled_sprites(picture, seen, origin, zoom, layer) {
             self.add_sprite(sprite);
         }
     }

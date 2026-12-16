@@ -205,6 +205,9 @@
                 "shuyi_ui::toy::Menu", "shuyi_ui::toy::grid::Letters", "shuyi_ui::toy::grid::Terrain",
             ],
             closed: [
+                // The four edges of a rectangular screen: a set that can't grow.
+                "shuyi_ui::frame::transition::Edge",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::FileDrops", "shuyi_ui::FilePicker", "shuyi_ui::IdleMotion", "shuyi_ui::KeyPrompt",
                 "shuyi_ui::Keyboard", "shuyi_ui::ctx::IdleMotion", "shuyi_ui::ctx::KeyPrompt",

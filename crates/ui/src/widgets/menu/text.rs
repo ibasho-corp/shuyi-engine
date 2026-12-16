@@ -11,10 +11,11 @@
 //! The [`TextStyle`] given says the font, the outline, the shadow and the
 //! layer; the look sets each run's colour, width and alignment.
 
-use super::glyph::suffix_color;
+use super::glyph::{look, suffix_color};
 use super::view::{MenuItemView, MenuView};
 use crate::ctx::{Ctx, GameData};
 use crate::frame::color::{EngineColor, Rgb};
+use crate::frame::draw::PanelKind;
 use crate::frame::glyph_buffer::{GlyphBuffer, Overlay, PxRect, Rect};
 use crate::frame::hit::Hit;
 use crate::frame::text::{TextAlign, TextStyle, measure};
@@ -109,7 +110,11 @@ pub fn size<G: GameData>(ctx: &Ctx<G>, view: &MenuView, style: &TextStyle) -> (i
 /// with its runs in the panel's colour; a two-pixel
 /// [`Text`](EngineColor::Text) bar along the top edge if items are
 /// scrolled out above, and along the bottom edge if below; and the focused
-/// item's note in a run under the items. Each run is clipped to the box,
+/// item's note in a run under the items. When the game frames its menus
+/// ([`Ctx::panel_look`] of a [`PanelKind::Menu`] from
+/// [`look`], the game's `"panel"` frame by default),
+/// the frame's nine slices are laid over the rectangle, its outset past
+/// it, in `style`'s layer, before the bars and the runs. Each run is clipped to the box,
 /// and drawn after every rectangle, so no bar covers a run's shadow or
 /// outline.
 /// It records the box as a hit area of the view's widget ([`Hit::AREA`]),
@@ -143,6 +148,16 @@ pub fn paint<G: GameData>(
     // Every rectangle first, then every run: a later bar never covers an
     // earlier run's shadow or outline.
     overlay(buf, rect, EngineColor::Panel);
+    if let Some(frame) = ctx.panel_look(PanelKind::Menu, look(ctx)).frame {
+        let out = i32::from(frame.outset);
+        let around = Rect::new(
+            x.saturating_sub(out),
+            y.saturating_sub(out),
+            w.saturating_add(out.saturating_mul(2)),
+            h.saturating_add(out.saturating_mul(2)),
+        );
+        buf.nine_slice(&frame.slice, around, style.layer);
+    }
     buf.hit(rect, view.widget, Hit::AREA);
     for (row, ((index, item), _)) in (0..).zip(shown()) {
         let bar = Rect::new(x, top_of(row), w, line);

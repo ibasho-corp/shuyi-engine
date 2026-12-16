@@ -3,7 +3,7 @@
 use super::*;
 use crate::frame::color::EngineColor;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer};
+use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Rect};
 use crate::text::StyledText;
 use crate::toy::{Action, Voice, ctx};
 use Action::{Cancel, Confirm, CursorDown, CursorLeft, CursorRight, CursorUp, Info};
@@ -228,4 +228,20 @@ fn the_games_hook_frames_the_question_by_its_kind() {
     let mut plain = GlyphBuffer::with_spec(ConsoleSpec::text(60, 20), Cell::new('x', black, black));
     glyph::paint(&c.palette, &view, &mut plain);
     assert!(crate::toy::framed_tiles(&plain).is_empty());
+}
+
+#[test]
+fn a_frame_thicker_than_a_cell_shows_nothing_over_the_inside() {
+    // 6-pixel borders at zoom 3: 18 console pixels, past an 8 by 16 cell.
+    let mut c = crate::toy::ctx();
+    let thick = c.game.whole_card_frame(6, 3);
+    c.game.frames.insert("focus".into(), thick);
+    let view = Ask::yes_no("options.question.restore", "options.question.answers").view(&c);
+    let black = c.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::with_spec(ConsoleSpec::text(60, 20), Cell::new('x', black, black));
+    glyph::paint_in(&c, &view, &mut buf);
+    let r = glyph::rect(&view, &buf);
+    assert_ne!(crate::toy::card_sprites_over(&buf, r).len(), 0);
+    let inside = Rect::new(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    assert_eq!(crate::toy::card_sprites_over(&buf, inside), []);
 }

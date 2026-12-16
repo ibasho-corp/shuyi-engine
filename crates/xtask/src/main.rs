@@ -30,6 +30,7 @@
 //! - `cargo xtask crew [--check]`
 //! - `cargo xtask crew-pin --check`
 //! - `cargo xtask check-targets`
+//! - `cargo xtask check-lld`
 //! - `cargo xtask check-publish [--order | --index]`
 //! - `cargo xtask check-modules`
 //! - `cargo xtask check-pins`
@@ -119,6 +120,7 @@ mod install_lines;
 mod layers;
 mod links;
 mod lint_copy;
+mod lld;
 mod llms;
 mod locks;
 mod merges;
@@ -237,6 +239,7 @@ fn main() -> ExitCode {
         Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
         Some(c @ ("crew" | "crew-pin")) => crew(&root, c, &args[1..]),
         Some(c @ "check-targets") if args.len() == 1 => report(c, &targets::run(&root), &[]),
+        Some(c @ "check-lld") if args.len() == 1 => report(c, &lld::run(&root), &[]),
         Some("check-publish") => check_publish(&root, &args[1..]),
         Some("check-modules") if args.len() == 1 => {
             // The modules, then the guides against the same concerns
