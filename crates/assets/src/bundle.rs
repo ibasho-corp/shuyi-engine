@@ -59,7 +59,7 @@ use alloc::collections::BTreeSet;
 use shuyi_core::ContentHash;
 
 use crate::error::ContentError;
-use crate::pack::{Problem, SourceFiles};
+use crate::pack::{LazyPack, Problem, SourceFiles};
 use crate::prelude::*;
 
 mod fingerprint;
@@ -149,6 +149,10 @@ pub enum Files {
     /// ([`Index::into_layer`](crate::pack::Index::into_layer)): each read
     /// is handed out owned.
     Source(&'static SourceFiles),
+    /// A pack read whole, opened by its index
+    /// ([`LazyPack::into_layer`](crate::pack::LazyPack::into_layer)): each
+    /// file is checked on its first read, and lent from then on.
+    Pack(&'static LazyPack<'static>),
 }
 
 /// One file of a layer's table: its path and its contents.
@@ -221,6 +225,7 @@ impl Files {
             Self::Table(files) => table_get(files, path).map(Ok),
             Self::Owned(files) => files.with(|table| table_get(table, path)).map(Ok),
             Self::Source(files) => files.read(path),
+            Self::Pack(files) => files.read(path),
         }
     }
 
@@ -229,6 +234,7 @@ impl Files {
     fn has(self, path: &str) -> bool {
         match self {
             Self::Source(files) => files.has(path),
+            Self::Pack(files) => files.has(path),
             _ => self.get(path).is_some(),
         }
     }
@@ -251,6 +257,7 @@ impl Files {
                 table_list(table.iter().map(|(p, _)| *p), dir, deep, paths);
             }),
             Self::Source(files) => table_list(files.paths(), dir, deep, paths),
+            Self::Pack(files) => table_list(files.listed(), dir, deep, paths),
         }
     }
 }
@@ -503,11 +510,13 @@ impl Layer {
     }
 
     /// The files this layer couldn't read, once each, for the backend to
-    /// log: only a layer that reads a pack file by file has any
-    /// ([`SourceFiles::problems`]).
+    /// log: only a layer over a pack has any, one read file by file
+    /// ([`SourceFiles::problems`]) or one opened by its index, whose files
+    /// read so far that were refused are listed in path order.
     pub fn problems(&self) -> Vec<Problem> {
         match self.files {
             Files::Source(files) => files.problems(),
+            Files::Pack(files) => files.problems(),
             _ => Vec::new(),
         }
     }
