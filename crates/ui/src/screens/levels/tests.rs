@@ -262,6 +262,22 @@ fn a_select_kept_under_another_key_keeps_its_own_progress() {
 }
 
 #[test]
+fn its_debug_names_its_options_key_and_place() {
+    let mut c = ctx();
+    let mut select = select().with_options(option_rows).kept_as("bonus");
+    assert_eq!(
+        format!("{select:?}"),
+        r#"LevelSelect { options: true, key: "bonus", place: None, .. }"#
+    );
+    won(&mut select, &mut c, 0);
+    let shown = format!("{select:?}");
+    assert!(
+        shown.contains("place: Some(Place { focus: 1, furthest: 1 })"),
+        "{shown}"
+    );
+}
+
+#[test]
 fn a_game_with_no_levels_lists_none() {
     let c = ctx();
     let select = LevelSelect::new(|_| 0, open);

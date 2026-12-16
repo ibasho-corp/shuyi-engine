@@ -48,16 +48,14 @@ pub fn paint<G: GameData>(ctx: &Ctx<G>, view: &LevelSelectView, buf: &mut GlyphB
     print_centered_styled(buf, last, &view.help, dim);
 }
 
-/// `menu` showing at most `room` items, the focused one among them: as it
-/// is if it fits.
+/// `menu` showing at most `room` items, the focused one among them: all of
+/// them if they fit ([`window_for`] gives the whole list then).
 fn fit(menu: &MenuView, room: usize) -> MenuView {
+    let focus = menu.items.iter().position(|i| i.focused).unwrap_or(0);
+    let rows = vec![1; menu.items.len()];
+    let window = window_for(&rows, focus, room, Scroll::KeepInView, 0);
     let mut shown = menu.clone();
-    if menu.items.len() > room {
-        let focus = menu.items.iter().position(|i| i.focused).unwrap_or(0);
-        let rows = vec![1; menu.items.len()];
-        let window = window_for(&rows, focus, room, Scroll::KeepInView, 0);
-        shown.first_shown = window.start;
-        shown.shown = window.len();
-    }
+    shown.first_shown = window.start;
+    shown.shown = window.len();
     shown
 }

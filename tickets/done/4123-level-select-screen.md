@@ -152,13 +152,13 @@ What was done:
   help on the last row; a menu taller than the rows between scrolls
   around the focus (`window_for`), so a Playdate's 15 rows show twelve
   levels with a `▼`.
-- Tests (`crates/ui/src/screens/levels/tests.rs`, 20): the rows and
+- Tests (`crates/ui/src/screens/levels/tests.rs`, 21): the rows and
   their state, Down skipping the levels not reached, Confirm, Cancel,
   Options and its rows, the criterion's win and new select, a later
   launch over a `FaultyStorage`, an earlier win, other results, four
   damaged or other-version saves, a save past the last level, a failed
   write's warning, a failed read not written over, `kept_as`, no levels,
-  the name and actions, the view's debug snapshot and two frames.
+  the name and actions, the `Debug`, the view's debug snapshot and two frames.
   `screens/tests.rs`' check that logic names no cells covers
   `levels.rs`.
 - Docs: the book's *Games and screens* (the engine's own screens) and
