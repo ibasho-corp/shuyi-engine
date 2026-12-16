@@ -66,6 +66,7 @@ pub mod export;
 pub mod font_atlas;
 pub mod frame_png;
 pub mod game;
+mod git_hooks;
 pub mod glyph_tiles;
 pub mod lang_status;
 pub mod mcp;

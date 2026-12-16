@@ -4,7 +4,7 @@ Read this when a hook or the guard refuses something, or when a change
 adds a hook.
 
 Set git's hooks up once per clone (`scripts/setup-linux.sh` does it on
-Linux):
+Linux, unless the clone has hooks of its own, which it keeps and names):
 
 ```bash
 git config core.hooksPath scripts/git-hooks

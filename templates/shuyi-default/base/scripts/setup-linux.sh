@@ -4,7 +4,8 @@
 # engine's backend links and opens, then rustup and the Rust that
 # rust-toolchain.toml pins, with the web target. `shuyi doctor` checks the
 # same list. In a git checkout with a scripts/git-hooks folder, it also sets
-# git's hooks to it. Safe to run again: what is there is left alone.
+# git's hooks to it, unless the clone has hooks of the developer's, which it
+# keeps and names. Safe to run again: what is there is left alone.
 #
 # Run it as `bash scripts/setup-linux.sh`, as root or as a user with sudo.
 
@@ -124,12 +125,40 @@ fi
 
 # The project's git hooks (engine ticket 2054; the engine's pre-push hook runs
 # its fast gates): only in a git checkout that has them, and never on CI,
-# which runs every gate itself.
+# which runs every gate itself. The rule `shuyi repos` and `shuyi doctor`
+# keep too (engine ticket 3975): a path already set is left; so is one
+# naming another folder, the developer's; unset, it is set only when git's
+# own hooks folder (`--git-path`: in a linked worktree, the main
+# checkout's) holds no hook of the developer's, a file not ending in
+# `.sample`.
+kept=
 if [ -d scripts/git-hooks ] && [ -z "${CI:-}" ] && command -v git > /dev/null &&
-  git rev-parse --is-inside-work-tree > /dev/null 2>&1 &&
-  [ "$(git config core.hooksPath || true)" != scripts/git-hooks ]; then
-  git config core.hooksPath scripts/git-hooks
-  did+=("set git's hooks to scripts/git-hooks")
+  git rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+  hooks_path=$(git config core.hooksPath || true)
+  hooks_dir=$(git rev-parse --git-path hooks)
+  if [ -n "$hooks_path" ]; then
+    # `/` stays a path of the developer's: only the test strips slashes,
+    # every trailing one, as git reads `scripts/git-hooks//` too.
+    bare=$hooks_path
+    while [ "$bare" != "${bare%/}" ]; do bare=${bare%/}; done
+    case "$bare" in
+      scripts/git-hooks | */scripts/git-hooks) ;;
+      *) kept="core.hooksPath is $hooks_path, the developer's" ;;
+    esac
+  elif [ -d "$hooks_dir" ] && ! { [ -r "$hooks_dir" ] && [ -x "$hooks_dir" ]; }; then
+    kept="core.hooksPath is unset and git's hooks folder can't be read, so it may hold the developer's hooks"
+  else
+    # Hidden files too, sorted by bytes as `shuyi repos` and `doctor` do.
+    own=$(for hook in "$hooks_dir"/* "$hooks_dir"/.[!.]* "$hooks_dir"/..?*; do
+      if [ -f "$hook" ] && [ "${hook%.sample}" = "$hook" ]; then basename "$hook"; fi
+    done | LC_ALL=C sort | paste -sd, - | sed 's/,/, /g')
+    if [ -n "$own" ]; then
+      kept="core.hooksPath is unset and git's hooks folder has the developer's hooks ($own)"
+    else
+      git config core.hooksPath scripts/git-hooks
+      did+=("set git's hooks to scripts/git-hooks")
+    fi
+  fi
 fi
 
 if [ -n "${GITHUB_PATH:-}" ]; then
@@ -142,5 +171,14 @@ if [ ${#did[@]} -eq 0 ]; then
 else
   echo "setup-linux: done."
   printf '  %s\n' "${did[@]}"
+fi
+# In the words `shuyi doctor` uses.
+if [ -n "$kept" ]; then
+  echo "setup-linux: git's hooks: $kept: kept, so the game's hooks in scripts/git-hooks don't run there. To run them, copy those hooks into scripts/git-hooks, combining any of the same name with the game's and leaving the folder they came from, which other clones may share; then point core.hooksPath at it"
+  # A project whose own pre-push guards the remote (the engine's refuses a
+  # forced update and the deletion of main) loses that guard too.
+  if [ -f scripts/git-hooks/pre-push ]; then
+    echo "setup-linux: warning: so does scripts/git-hooks/pre-push: a push from this clone is no longer refused for a forced update or for deleting main, unless your own pre-push does so."
+  fi
 fi
 echo "Next: open a new shell or run \`. \"\$HOME/.cargo/env\"\`, then \`cargo shuyi doctor\`."

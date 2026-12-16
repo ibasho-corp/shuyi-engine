@@ -304,6 +304,26 @@ pub(super) fn or_the_endpoint<T>(
     }
 }
 
+/// Whether the system tells a stream on its default device that another endpoint
+/// is the default, so that the output's watch needn't ask. On Windows
+/// CPAL registers an `IMMNotificationClient` for every stream on the default
+/// device, refuses to build the stream where it can't, and ends the stream with
+/// `StreamInvalidated` at `OnDefaultDeviceChanged`, or `DeviceNotAvailable` when no
+/// default is left: each one [`ends_the_stream`], and the watch builds the next on
+/// the new default. Every move measured on Windows came so; asking the default each
+/// 200 ms besides cost the watch 4 % of the in-house backend's cycles. On
+/// macOS CPAL says `DeviceChanged` and the stream plays on ([`plays_on`]), so the
+/// watch looks; on Linux there is one id, and looking finds no move.
+pub(super) const DEFAULT_TOLD: bool = cfg!(windows);
+
+/// Whether the output's watch asks the system for its default device, to find it
+/// moved: not for a stream `on_the_default`, the system's default device rather than
+/// an endpoint itself as [`or_the_endpoint`] opens one, where the system tells of a
+/// new default (`told`, as [`DEFAULT_TOLD`]).
+pub(super) const fn looks_for_a_move(on_the_default: bool, told: bool) -> bool {
+    !(on_the_default && told)
+}
+
 /// How long after a stream that didn't open the next is tried: an endpoint coming up
 /// as a jack goes in was asked thirty times a second, and refused each for seconds.
 /// Well under the second a player has to be heard again.
@@ -451,6 +471,23 @@ mod tests {
         ] {
             assert!(!plays_on(kind), "{kind:?}");
         }
+    }
+
+    /// A new default moves a stream either way: one on the default device where the
+    /// system tells of a new default isn't looked for, as what the system says ends it
+    /// and the next is built on the new default; one on an endpoint itself, or where
+    /// the system doesn't tell, is looked for at each look.
+    #[test]
+    fn a_new_default_moves_a_stream_whether_told_or_looked_for() {
+        assert!(!looks_for_a_move(true, true), "told");
+        for kind in [ErrorKind::StreamInvalidated, ErrorKind::DeviceNotAvailable] {
+            assert!(!plays_on(kind), "{kind:?}");
+            assert!(ends_the_stream(kind, PASSING_BACKEND_ERRORS), "{kind:?}");
+        }
+        assert!(looks_for_a_move(false, true), "an endpoint itself");
+        assert!(looks_for_a_move(true, false), "a system that doesn't tell");
+        assert!(looks_for_a_move(false, false));
+        assert_eq!(DEFAULT_TOLD, cfg!(windows));
     }
 
     /// Every error ends a stream on Windows and macOS; on Linux an unnamed one passes.

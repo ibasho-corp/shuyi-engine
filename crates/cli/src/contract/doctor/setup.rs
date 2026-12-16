@@ -280,8 +280,20 @@ impl Probe for Here {
         ThisMachine.is_folder(path)
     }
 
+    fn files(&self, path: &Path) -> Option<Vec<String>> {
+        ThisMachine.files(path)
+    }
+
     fn compressed(&self, path: &Path) -> Option<bool> {
         ThisMachine.compressed(path)
+    }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        ThisMachine.working_dir()
+    }
+
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        ThisMachine.env_linker(triple)
     }
 }
 
@@ -398,6 +410,10 @@ mod tests {
 
         fn read(&self, path: &Path) -> Option<String> {
             self.machine.read(path)
+        }
+
+        fn files(&self, path: &Path) -> Option<Vec<String>> {
+            self.machine.files(path)
         }
 
         fn os(&self) -> &str {

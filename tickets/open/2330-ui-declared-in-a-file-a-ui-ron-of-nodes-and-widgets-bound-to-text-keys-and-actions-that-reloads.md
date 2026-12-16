@@ -54,9 +54,8 @@ None.
     `frame: "name"`: a nine-slice that the game's `GameData::nine_slice`
     resolves (2338), drawn in place of the `"panel"` or `"focus"` frame
     (`Ctx::panel_frame`) the widget wears with no `frame`. It names a
-    picture, so it is not text and not a text key. **Either order with
-    2338:** if 2338 isn't done, leave the field out, and 2235
-    (nine-slices in a data file, after 2338) adds it;
+    picture, so it is not text and not a text key. **From 2338
+    (done):** add the field here; 2235 leaves it to this ticket;
   - **From 3296 (done):** `Text` takes an optional `font` (an id in
     `GameData::fonts`, 2334). A `Text` that names one is drawn as
     `widgets::TextLabel` in a layout in pixels, its text plain

@@ -6,7 +6,7 @@ use crate::prelude::*;
 
 use shuyi_assets::font::Face;
 
-use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite, offset_clipped};
+use super::{GlyphBuffer, Item, Paint, PxRect, Rect, Sprite};
 use crate::frame::text::{TextStyle, layout};
 
 /// A text run of a frame: its place in [`GlyphBuffer::texts`]. Cutting
@@ -255,15 +255,18 @@ impl GlyphBuffer {
         }
     }
 
-    /// Copies `other`'s runs whose sprites a blit brings, moved by
-    /// `(dx, dy)` console pixels onto a buffer of `bounds`, after this
-    /// buffer's runs; each is cut if the copy clipped or dropped any of its
-    /// sprites. Gives each of `other`'s runs its id here, or `None`.
+    /// Copies `other`'s runs whose sprites a copy brings
+    /// ([`blit`](Self::blit), [`copy_from`](Self::copy_from)), moved by
+    /// `(dx, dy)` console pixels, after this buffer's runs; each is cut if
+    /// the copy clipped or dropped any of its sprites. `brings` says of a
+    /// sprite's `clip` whether the copy brings some of it, and then
+    /// whether it leaves some out: `None` when it brings none. Gives each
+    /// of `other`'s runs its id here, or `None`.
     pub(super) fn copy_runs(
         &mut self,
         other: &GlyphBuffer,
         (dx, dy): (i64, i64),
-        bounds: PxRect,
+        brings: impl Fn(PxRect) -> Option<bool>,
     ) -> Vec<Option<TextRunId>> {
         let theirs = other.texts();
         if theirs.is_empty() {
@@ -280,10 +283,10 @@ impl GlyphBuffer {
             }) = item
                 && let Some((shows, clipped)) = seen.get_mut(run.index())
             {
-                match offset_clipped(*clip, dx, dy, bounds) {
-                    Some(visible) => {
+                match brings(*clip) {
+                    Some(left_out) => {
                         *shows = true;
-                        *clipped |= visible.w != clip.w || visible.h != clip.h;
+                        *clipped |= left_out;
                     }
                     None => *clipped = true,
                 }
