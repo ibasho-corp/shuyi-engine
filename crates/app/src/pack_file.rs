@@ -21,10 +21,13 @@
 #[cfg(any(test, target_arch = "wasm32"))]
 mod stream;
 
+use std::collections::BTreeSet;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
 use shuyi_assets::bundle::Layer;
 #[cfg(not(target_arch = "wasm32"))]
 use shuyi_assets::pack::{LazyPack, Pack};
-use shuyi_assets::pack::{PackError, PackInfo};
+use shuyi_assets::pack::{FileError, PackError, PackInfo};
 
 /// The plugin's version, which the JS loader compares with the `version`
 /// in `crates/cli/web/pack-file.js` (a `shuyi-cli` test keeps them equal).
@@ -190,13 +193,78 @@ impl OpenedPack {
     /// the bytes arrived when the bundle asks for it (`Index::into_layer`),
     /// missing for now until they have. A game whose load needs a folder
     /// waits for it with `Bundle::arrived`.
+    ///
+    /// `shuyi-app` logs each file the layer refused, once, after the frame
+    /// that read it, at `warn`, saying to bake it again.
     pub fn into_layer(self, name: &'static str) -> Layer {
-        match self.0 {
+        let layer = match self.0 {
             #[cfg(not(target_arch = "wasm32"))]
             Opened::Whole(pack) => pack.into_layer(name),
             #[cfg(target_arch = "wasm32")]
             Opened::Streamed(index, stream) => index.into_layer(name, stream),
+        };
+        watch().layers.push(layer);
+        layer
+    }
+}
+
+/// The layers of the packs the game laid in its bundle, and the files of
+/// them already logged ([`log_problems`]).
+#[derive(Default)]
+struct Watch {
+    /// Each layer [`OpenedPack::into_layer`] made.
+    layers: Vec<Layer>,
+    /// The paths whose problem was logged. By path, not by count: a pack
+    /// read whole lists its problems in path order, not in the order they
+    /// were found.
+    logged: BTreeSet<&'static str>,
+}
+
+impl Watch {
+    /// A line for each problem of the layers not logged yet: a file whose
+    /// bytes are refused says to bake the pack again; one the page's fetch
+    /// broke before says what the page said.
+    fn new_lines(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        for layer in &self.layers {
+            for problem in layer.problems() {
+                if self.logged.insert(problem.path) {
+                    lines.push(match problem.error {
+                        FileError::Pack(_) => {
+                            format!("{problem}: bake it again with the game's export")
+                        }
+                        _ => problem.to_string(),
+                    });
+                }
+            }
         }
+        lines
+    }
+}
+
+/// The game's packs, whichever thread laid them.
+static WATCH: Mutex<Watch> = Mutex::new(Watch {
+    layers: Vec::new(),
+    logged: BTreeSet::new(),
+});
+
+/// The game's packs, locked: a panic while it was held leaves nothing half
+/// done worth refusing.
+fn watch() -> MutexGuard<'static, Watch> {
+    WATCH.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The lines [`log_problems`] logs now.
+fn new_problem_lines() -> Vec<String> {
+    watch().new_lines()
+}
+
+/// Logs at `warn` each file of the game's pack refused since the last
+/// call (changed since the bake, or past where the page's fetch broke),
+/// once: what `shuyi-app` does after each frame.
+pub(crate) fn log_problems() {
+    for line in new_problem_lines() {
+        log::warn!(target: "assets", "{line}");
     }
 }
 
@@ -370,6 +438,71 @@ mod tests {
         let problems = layer.problems();
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert_eq!(problems[0].path, "a.ron");
+    }
+
+    /// A pack of `<dir>/a.ron` and `<dir>/b.ron`, stamped `demo 1`.
+    fn a_and_b(dir: &str) -> Vec<u8> {
+        let mut info = PackInfo::default();
+        info.stamp = String::from("demo 1");
+        let files = BTreeMap::from([
+            (format!("{dir}/a.ron"), Content::Raw(b"(a)".to_vec())),
+            (format!("{dir}/b.ron"), Content::Raw(b"(b)".to_vec())),
+        ]);
+        write(&info, &files)
+    }
+
+    /// The pack `bytes` opened and laid as the game lays the pack beside
+    /// the program.
+    fn laid(bytes: Vec<u8>) -> Result<Layer, PackFileError> {
+        let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
+        let pack = opened(bytes, "demo.pack", "demo 1")?;
+        Ok(OpenedPack(Opened::Whole(pack)).into_layer("files"))
+    }
+
+    /// Held by each test that reads `WATCH`, the process's: one test's
+    /// read would take the lines of another's.
+    static WATCHING: Mutex<()> = Mutex::new(());
+
+    /// The lines logged now about the files under `dir`: the packs of the
+    /// tests before are still watched.
+    fn new_lines_of(dir: &str) -> Vec<String> {
+        let mut lines = new_problem_lines();
+        lines.retain(|line| line.starts_with(&format!("{dir}/")));
+        lines
+    }
+
+    #[test]
+    fn a_refused_file_is_logged_once_however_often_it_is_read() {
+        let _watching = WATCHING.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut bytes = a_and_b("flipped");
+        let index = shuyi_assets::pack::Index::read(&bytes, "demo 1").unwrap();
+        let range = index.file_range("flipped/a.ron").unwrap();
+        bytes[usize::try_from(range.start).unwrap()] ^= 1;
+        let bundle = shuyi_assets::bundle::Bundle::new(vec![laid(bytes).unwrap()]);
+        assert_eq!(new_lines_of("flipped"), Vec::<String>::new());
+        let mut lines = Vec::new();
+        for _ in 0..3 {
+            assert_eq!(bundle.bytes("flipped/a.ron"), None);
+            assert_eq!(bundle.file("flipped/b.ron").as_deref(), Some("(b)"));
+            lines.extend(new_lines_of("flipped"));
+        }
+        assert_eq!(lines.len(), 1, "{lines:?}");
+        assert!(lines[0].starts_with("flipped/a.ron: "), "{lines:?}");
+        assert!(
+            lines[0].ends_with(": bake it again with the game's export"),
+            "{lines:?}"
+        );
+    }
+
+    #[test]
+    fn a_pack_with_no_problem_logs_nothing() {
+        let _watching = WATCHING.lock().unwrap_or_else(PoisonError::into_inner);
+        let layer = laid(a_and_b("whole")).unwrap();
+        let bundle = shuyi_assets::bundle::Bundle::new(vec![layer]);
+        for _ in 0..3 {
+            assert_eq!(bundle.file("whole/a.ron").as_deref(), Some("(a)"));
+            assert_eq!(new_lines_of("whole"), Vec::<String>::new());
+        }
     }
 
     #[test]

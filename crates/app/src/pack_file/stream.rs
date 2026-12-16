@@ -416,6 +416,9 @@ mod tests {
             page.receive(&pack[..half]);
             let (index, stream) = open(&page, "demo.pack", STAMP).unwrap();
             let (bundle, layer, source) = bundle(index, stream);
+            // What `shuyi-app` logs after each frame.
+            let mut watch = crate::pack_file::Watch::default();
+            watch.layers.push(layer);
             assert!(!bundle.arrived(""));
             source.pump(&page);
             assert!(!bundle.arrived(""), "nothing more, and nothing wrong");
@@ -428,8 +431,14 @@ mod tests {
             // Whatever waited on the rest goes on, and reads it as missing.
             assert!(bundle.arrived(""));
             assert_eq!(bundle.file("title/logo.txt").as_deref(), Some("logo"));
-            assert_eq!(bundle.bytes("a.ron"), None);
-            assert_eq!(bundle.bytes("a.ron"), None);
+            let mut lines = watch.new_lines();
+            for _ in 0..3 {
+                assert_eq!(bundle.bytes("a.ron"), None);
+                lines.extend(watch.new_lines());
+            }
+            assert_eq!(lines.len(), 1, "logged once: {lines:?}");
+            assert!(lines[0].starts_with("a.ron: its source failed: "));
+            assert!(!lines[0].contains("bake it again"), "{lines:?}");
             let problems = layer.problems();
             assert_eq!(problems.len(), 1, "{problems:?}");
             let problem = problems[0].to_string();
@@ -443,6 +452,32 @@ mod tests {
             };
             assert_eq!(problem, format!("a.ron: its source failed: {why}"));
         }
+    }
+
+    #[test]
+    fn a_streamed_file_changed_since_the_bake_is_logged_once_with_bake_it_again() {
+        let mut pack = pack();
+        let at = range(&pack, "title/logo.txt").start;
+        pack[at] ^= 1;
+        let page = FakePage::default();
+        page.receive(&pack);
+        let (index, stream) = open(&page, "demo.pack", STAMP).unwrap();
+        let (bundle, layer, source) = bundle(index, stream);
+        source.pump(&page);
+        let mut watch = crate::pack_file::Watch::default();
+        watch.layers.push(layer);
+        let mut lines = Vec::new();
+        for _ in 0..3 {
+            assert_eq!(bundle.bytes("title/logo.txt"), None);
+            assert_eq!(bundle.bytes("a.ron").as_deref(), Some(&big()[..]));
+            lines.extend(watch.new_lines());
+        }
+        assert_eq!(lines.len(), 1, "logged once: {lines:?}");
+        assert!(lines[0].starts_with("title/logo.txt: "), "{lines:?}");
+        assert!(
+            lines[0].ends_with(": bake it again with the game's export"),
+            "{lines:?}"
+        );
     }
 
     #[test]
