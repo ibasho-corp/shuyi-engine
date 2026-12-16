@@ -36,7 +36,10 @@ document every field; an unknown field is refused):
 - `waits_for`: tickets it waits for. A task with any is listed, never
   graded;
 - `unmeasured`: what of the end goal no check covers yet, with the
-  tickets that would.
+  tickets that would. An agent's own time against the hour isn't one:
+  each run's record holds it (`agent_seconds`, and `timed_out` at the
+  task's `time_box_minutes`). A ticket named here or in `waits_for` that
+  is done fails xtask's tests.
 
 **A check reads only the contract.** Each verdict comes from a contract
 answer or a cargo command's exit, and from what the prompt asks the game

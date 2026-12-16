@@ -73,6 +73,5 @@
         // The grid template lists no Playdate target (its frame is taller
         // than the Playdate's screen); 2504 gives new games one.
         ("a Playdate build", ["2504"]),
-        ("an agent's own time against the hour", ["2525"]),
     ],
 )

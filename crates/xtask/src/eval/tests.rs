@@ -765,6 +765,15 @@ fn with_template_grades_the_template_on_check_and_scenes_alone_and_holds_it_to_f
 }
 
 #[test]
+fn no_task_of_the_repository_waits_for_a_ticket_that_is_done() {
+    let root = root();
+    let all = reference::tasks(&root).unwrap();
+    assert!(!all.is_empty());
+    let stale: Vec<String> = all.iter().flat_map(|t| done_waits(&root, t)).collect();
+    assert_eq!(stale, Vec::<String>::new());
+}
+
+#[test]
 fn the_waiting_warning_names_a_waits_for_ticket_that_is_done() {
     let root = temp("waits");
     fs::create_dir_all(root.join("tickets/done")).unwrap();
@@ -781,6 +790,20 @@ fn the_waiting_warning_names_a_waits_for_ticket_that_is_done() {
         ["1127 is done: give `platformer` a reference and empty its `waits_for`"]
     );
     assert_eq!(done_waits(&root, &self::task()), Vec::<String>::new());
+    let measured = Task {
+        unmeasured: vec![
+            ("a Playdate build".to_owned(), vec!["2739".to_owned()]),
+            ("an hour".to_owned(), vec!["1127".to_owned()]),
+        ],
+        ..self::task()
+    };
+    assert_eq!(
+        done_waits(&root, &measured),
+        [format!(
+            "1127 is done: `{}`'s unmeasured \"an hour\" is measured now, or waits for another ticket",
+            measured.id
+        )]
+    );
     let all = [task, self::task()];
     assert_eq!(
         reference::waiting(&all),

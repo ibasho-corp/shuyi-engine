@@ -40,6 +40,5 @@
     reference: Project("site/tutorial/10-ship"),
     unmeasured: [
         ("a Playdate build", ["2504"]),
-        ("an agent's own time against the hour", ["2525"]),
     ],
 )
