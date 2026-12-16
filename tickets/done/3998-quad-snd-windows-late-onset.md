@@ -5,10 +5,10 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 3998 — quad-snd's Windows recordings start a sound up to 103 ms late
@@ -112,13 +112,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] Q1 is answered from the recordings, in the completion notes.
-- [ ] A 20-run calibration with no `windows` scenario cell failing on a
+- [x] Q1 is answered from the recordings, in the completion notes.
+- [x] A 20-run calibration with no `windows` scenario cell failing on a
       timing, and no second sound more than 10 ms late against its marker.
-- [ ] `tools/flaky.ron` names no done ticket.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `tools/flaky.ron` names no done ticket.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -127,6 +127,70 @@ None.
 
 ## Completion notes
 
-## Progress
+**Q1, from the recordings: the marker played early.** Run 49484649929's 20
+`sound-parity-windows-run-N` artifacts (first attempts, fetched by id), each
+Windows quad-snd recording of `wav_48k`, `wav_22k`, `ogg_48k`, `ogg_22k`
+and `onset`, twice a run (200), the first sample above 300 of 32,767 placed
+on the wall clock by the recording's `start` and set against its step's
+`wall`:
 
-- Steps 1–3: Q1 answered from the recordings (the marker early); the probe settles 500 ms on quad-snd natively; `a_scenarios_clock_starts_once_quad_snds_output_is_steady` fails with the floor taken out. Next: gates, push, the 20-run calibration (step 4).
+| | Recordings | Marker after its step | Second sound after its step | Second against the marker |
+| - | - | - | - | - |
+| On time | 181 | 70 to 99 ms | 75 to 92 ms | 0 or 10 ms |
+| Late | 19 | −11 to +1 ms | 75 to 92 ms | 83, 93 or 103 ms |
+
+The second sound waited as always; the marker of the 19 was heard at once,
+with nothing queued ahead of it in quad-snd's 4,096-frame buffer. It came
+only in scenarios whose clock starts the moment the loads end: across every
+Windows quad-snd scenario with a marker, 3 to 6 of 40 in each without a
+`settle`, none of 40 in `crossfade`, settled 1.5 s. Each early marker played
+within 12 ms of its step, never 20 to 70 ms after it: so not a stream that
+merely started late (that would spread), but quad-snd's output steady only
+just after the loads ended, which the recordings can't tell apart from a
+stream that stalled during them.
+
+**The fix.** The old probe, natively on quad-snd, starts a scenario's clock
+no sooner than `OLD_SETTLE_MS`, 500 ms, after its loads (`settle_ms` in
+`crates/app/examples/sound_probe.rs`); the in-house backend and the web are
+unchanged. The class is every quad-snd scenario timed against its marker,
+on every system: the floor holds for each, Linux's and macOS's too, where
+the marker waited about 35 ms longer than the sound after it in every
+recording (54 against 17 ms on Linux), and settled `crossfade` less so (36
+ms). Not quad-snd's WASAPI start (Q2): filling its buffer before `Start`,
+as Microsoft's `IAudioClient::Start` page asks, needs the crate copied
+whole, about 2,400 lines, for a backend that is no game's default, and
+would not hold if the output stalled through the loads.
+
+**The calibration: run 49726605776**, 20 runs of `92e9a78` (the fix), its
+20 `sound-parity-windows-run-N` artifacts fetched by id. The same 200
+recordings: the second sound −10 ms (1), 0 (155) or +10 ms (44) against its
+marker, none later; no marker of the 480 in every Windows quad-snd scenario
+with one was heard less than 73 ms after its step (19 of 200 at −11 to +1
+ms before). Each run's Windows recordings judged by `cargo xtask
+sound-parity gate` here, beside a corpus made here: every `windows`
+scenario and repeat cell passed in all 20 runs, `ogg_44k` apart, which
+needs `oggdec`'s oracle this machine lacks (it judged nothing). Run 8's
+`windows perf:decode_wav_ms` failed, ratio 1.053 against 1.05: the `perf`
+workload's whole decodes, which this change doesn't run; run 49484649929
+didn't see it. No ticket: a first sighting (the run-gates skill's rule
+asks a second).
+
+Deviation: none in what ships; Q2 was added and settled before the code.
+
+Guard: `a_scenarios_clock_starts_once_quad_snds_output_is_steady` holds every scenario of `scenarios.ron` to the floor on a quad-snd build, and fails with it taken out; `sound-parity.yml`'s quad-snd step now runs it (`--features sound-probe`, the example's `test = true`). The calibration below is the integration guard.
+
+Follow-ups: none
+
+- macOS's quad-snd had 2 of 200 second sounds 57 ms late against the
+  marker (the second sound late, its marker on time: CoreAudio's queue, not
+  this start). No ticket: inside `timing_ms` by 43 ms, never failed a cell,
+  and quad-snd's macOS output is no game's default and leaves with 3079.
+
+Book: none, no public API changed: the probe is an example.
+Skills: none, no schema, template, format or problem code changed.
+
+Coordinated: 3994 (#997 lands first; in `tools/sound-parity/README.md` it replaces a sentence of *A new backend*, this ticket appends one to *One alignment*: no meeting)
+Coordinated: 3999 (both edit `sound_probe.rs`, 3999 its `output` line, this ticket the settle and a test module, and `tools/flaky.ron`, each its own entries: whichever lands second merges)
+Coordinated: 4009 (both remove neighbouring entries of `tools/flaky.ron`: whoever merges second keeps both removals; `sound-parity.yml` and the README in different places)
+
+Nick input: none.
