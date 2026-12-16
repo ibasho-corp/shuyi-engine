@@ -50,7 +50,16 @@ the sentence that is wrong. No technical questions.
     decides the product and doesn't review code line by line; the gates
     are the review, each named (tests, clippy pedantic, coverage,
     SonarCloud, CodeQL, zizmor, the public API and semver checks, mutation
-    testing in CI), with a link to a green CI run and to the ADRs.
+    testing in CI), with a link to a green CI run and to the ADRs. It
+    also says what has not been done, each item with its ticket or
+    decision: no person has read any crate as a whole (4216's answer
+    says whether and when one will); the weekly full mutation run has
+    not yet finished (3553); and the legal stance on agent-written code
+    (3529's answer, or "not decided yet").
+  - **Either order with 2889:** if 2889 is done, *How it is built*
+    links the README's section and says the same about the gates and
+    the limits; if not, nothing to do (2889 links this page once it
+    exists).
   - **Where it came from:** carved out of a commercial, closed tactics
     game that is its first user; the engine is MIT OR Apache-2.0, no paid
     tier, no telemetry. No store link.
@@ -83,6 +92,7 @@ the sentence that is wrong. No technical questions.
 - [ ] The page builds on the site with exactly the five section headings above.
 - [ ] `README.md` links the page above its first `##` heading, and the home page links it.
 - [ ] The page names every gate listed under *How it is built* and links one CI run.
+- [ ] *How it is built* names what has not been done (a person's read, the full mutation run, the legal stance), each with its ticket or decision.
 - [ ] A grep of the page finds none of the words to keep out.
 - [ ] *Not yet* lists free movement, side-scrollers, 3D and networking, each with a ROADMAP status.
 - [ ] Nick's yes is quoted in the PR.

@@ -66,6 +66,12 @@ urgent today. Each one, once answered, lets a ticket start.
      `docs/decisions.md`. Nothing says so yet.
    - 2847 writes the policy and a cheap check for licence text pasted
      into a PR. It waits for this answer.
+   - An outside review of the repository (2026-12-16, a code read with
+     no build) named this the trust question for anyone adopting the
+     engine. At `91ee7e46e`, 924 of the 1,002 commits carry a Claude
+     `Co-Authored-By:` trailer, and no person has read any crate as a
+     whole. Whether a person reviews the code is a separate question,
+     4216. Ask both in one `ask-nick` session if both are open.
 3. **The starter code `shuyi new` writes.**
    - `templates/shuyi-default/template.ron` line 9 says
      `license: "MIT OR Apache-2.0"`, and so does the skill pack
@@ -270,7 +276,11 @@ what it costs and what it lets start.
    *Still open* of 2026-10-14, and 2026-11-01), and the tickets each
    question lets start, so the options still match them.
 2. Ask with `ask-nick`, one question at a time, in the words above.
-   Correct a fact that has changed since 2026-11-23 before asking.
+   Correct a fact that has changed since 2026-11-23 before asking. If
+   4216 is open, ask its questions in the same session, after question 2.
+   **Either order with 2889:** if 2889 is done, change its README
+   section's line on the legal stance to Nick's answer, with a link; if
+   not, nothing to do (2889 writes the line from this ticket's answer).
 3. Record each answer verbatim in `docs/decisions.md`, with its rules.
 4. Update the tickets the answers change: set the Scope of 2846–2849,
    1132 and 2005 to what Nick chose. A "no" turns the ticket

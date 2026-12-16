@@ -7,7 +7,7 @@ tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: []
+blocked_by: ["4215"]
 nick_input: decision
 completed:
 ---
@@ -140,6 +140,22 @@ transcribes from his earlier decisions, so he confirms them too. Record
 the answer in `docs/decisions.md` as one dated section whose `2005 waits
 for` sentence lists each ticket that stays. A ticket he drops gets the milestone `After MVP`,
 leaves 2005's `blocked_by`, and loses its `release:` line.
+
+**4215 comes first** (`blocked_by`). It asks Nick about all 15 process
+blockers of 2005, the four above among them, and whether follow-ups
+keep joining the release on their own (its Q2, revising
+D-2026-12-14.3), after an outside review of 2026-12-16 found the
+process outgrowing the product. Work this ticket as his answers say:
+- **Q2 yes** (only his word adds to 2005): drop the `release:` field
+  and its `follow-up of NNNN` form. The scope becomes one ticket-lint
+  error in `crates/xtask/src/tickets/release.rs`: an id that 2005's
+  `blocked_by` gains against the PR's base fails unless the same diff
+  adds, under a dated `## YYYY-MM-DD:` section of `docs/decisions.md`, a
+  `2005 waits for` sentence that names it. Keep 2099's reworded first
+  error. This section is then settled by 4215's Q1: `nick_input` becomes
+  `none`, and effort drops to medium.
+- **Q2 no:** keep the ticket as written, minus the tickets 4215's Q1
+  already settled.
 
 ## Scope
 

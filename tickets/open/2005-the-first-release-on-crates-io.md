@@ -433,6 +433,18 @@ The sign-off also:
   install --locked shuyi-cli` from crates.io (the `--git` form goes),
   and Learn adds each crate's docs.rs link beside its `/api/` link
   (`site/templates/learn.html`, over `site/data/api.toml`).
+  - **What 0.1 promises, for game makers.** The README's status block
+    (above its first `##`) and the release's News post introduction say
+    in plain words, in under 120 words: the engine follows semver at
+    0.x, so a minor release may break a game; each break comes with a
+    migration entry that `shuyi changes` lists (2523 then applies it);
+    the sound and window backends change inside the engine without a
+    game's code changing (D-2026-11-14.2); the oldest Rust a game needs
+    (3511); fixes go to the latest release only. It links the version
+    ADR and does not restate it. Why: an outside review of 2026-12-16
+    found "the API still changes" and an unreleased engine's churn (an
+    exact macroquad pin, sound and platform being replaced), and no
+    page tells a game maker which of that reaches them.
 - **From 3050 (done)** (release a game from a tag): the tag workflow
   also exports Hello, Grid through the engine's
   `.github/workflows/export.yml` (a byte-equal copy of the template's;
@@ -531,6 +543,7 @@ game's ticket for the move waits for.
       crates.io at the first version, with their README, licenses and
       docs: 3510's publish list on the day.
 - [ ] A tag publishes a release through CI.
+- [ ] The README's status block says what 0.1 promises a game and what may still change, linking the version ADR.
 - [ ] The game's follow-up ticket exists.
 - [ ] `SECURITY.md` exists, private vulnerability reporting is on, and
       `cargo xtask game-green` passes on the release commit (the game's

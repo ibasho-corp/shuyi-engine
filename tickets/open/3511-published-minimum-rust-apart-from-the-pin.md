@@ -88,8 +88,9 @@ itself (the `bump-rust` skill, *Who and when*).
      `Behaviour:` line (ADR-0108), not a `Breaking:` line. The ADR says
      why: resolver 3 picks an older engine release for an older Rust, so
      a raise refuses no game's build;
-  5. the templates' `rust-version` stays equal to the pin, because a game
-     from `shuyi new` builds on the pin its `rust-toolchain.toml` names.
+  5. the templates' `rust-version` stays equal to the pin in this
+     ticket; 4217 then sets it to the root's, so a game needs only the
+     engine's minimum Rust.
 - **The value.** Find the oldest Rust from pin minus 4 (today 1.96) up to
   the pin on which the `msrv` job's command passes. Set the root
   `rust-version` to it. Fix the engine's code where it uses something
@@ -133,7 +134,8 @@ itself (the `bump-rust` skill, *Who and when*).
 
 **Out (do not do):**
 - Moving the pin, or changing how Dependabot proposes Rust releases.
-- An MSRV build for wasm32, the no-std targets or the templates' games.
+- An MSRV build for wasm32 or the no-std targets. The templates' games
+  on the minimum Rust: 4217.
   The `msrv` job checks the host build. The other targets keep building
   on the pin in their own jobs.
 - `cargo hack` or a check of every feature combination.
