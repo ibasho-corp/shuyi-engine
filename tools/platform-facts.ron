@@ -19,13 +19,20 @@
             facts: [
                 (
                     system: "windows",
-                    calls: "`default_output_device()` is DEVINTERFACE_AUDIO_RENDER, activated through ActivateAudioInterfaceAsync: the default as a device of its own, which Windows routes to whichever endpoint is the default (automatic stream routing, Windows 10 1607 on). CPAL ends its stream on a default change with StreamInvalidated, and with DeviceNotAvailable when there is none.",
+                    calls: "`default_output_device()` is DEVINTERFACE_AUDIO_RENDER, activated through ActivateAudioInterfaceAsync: the default as a device of its own, which Windows routes to whichever endpoint is the default (automatic stream routing, Windows 10 1607 on). CPAL ends its stream on a default change with StreamInvalidated, and with DeviceNotAvailable when there is none: for every stream on the default device it registers an IMMNotificationClient (IMMDeviceEnumerator::RegisterEndpointNotificationCallback), refuses the stream's build where that fails, and wakes the stream's thread at OnDefaultDeviceChanged (eConsole), or at OnDeviceStateChanged and OnDeviceRemoved when no default is left, which Microsoft's page says OnDefaultDeviceChanged doesn't report. Read in cpal 0.18.2's host/wasapi/stream.rs and device.rs (ticket 3376).",
                     documented: [
                         "https://learn.microsoft.com/en-us/windows/win32/coreaudio/automatic-stream-routing",
                         "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-activateaudiointerfaceasync",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immnotificationclient-ondefaultdevicechanged",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/mmdeviceapi/nf-mmdeviceapi-immdeviceenumerator-registerendpointnotificationcallback",
                     ],
-                    relied_on: "A stream the system ended is built again on the default, and heard within a second. Microsoft's own test of routing is the sign-off's: play on speakers, plug headphones in, unplug them.",
-                    guards: [Cell("device-loss"), Cell("device-move"), SignOff("3365")],
+                    relied_on: "A stream the system ended is built again on the default, and heard within a second. The output's watch doesn't ask for the default for a stream on the default device: the system's word is what moves it (every move of 3376's profile came so). Microsoft's own test of routing is the sign-off's: play on speakers, plug headphones in, unplug them.",
+                    guards: [
+                        Test("a_new_default_moves_a_stream_whether_told_or_looked_for"),
+                        Cell("device-loss"),
+                        Cell("device-move"),
+                        SignOff("3365"),
+                    ],
                 ),
                 (
                     system: "windows",
@@ -90,8 +97,12 @@
                         "https://learn.microsoft.com/en-us/windows/win32/coreaudio/device-events",
                         "https://learn.microsoft.com/en-us/windows/win32/coreaudio/automatic-stream-routing",
                     ],
-                    relied_on: "The output's watch compares the default endpoint's id with its stream's each 200 ms, and builds a stream on the new default after two looks that differ.",
-                    guards: [Cell("device-move"), SignOff("3365")],
+                    relied_on: "For a stream on an endpoint itself, the output's watch compares the default endpoint's id with its stream's each 200 ms, and builds a stream on the new default after two looks that differ.",
+                    guards: [
+                        Test("a_new_default_moves_a_stream_whether_told_or_looked_for"),
+                        Cell("device-move"),
+                        SignOff("3365"),
+                    ],
                 ),
                 (
                     system: "linux",
