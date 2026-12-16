@@ -295,16 +295,12 @@ None.
   (`onebit.rs`, about line 1007) draw through `each_on_screen`. The
   reference raster may too. Additive: no break (grep `tickets/open`:
   no ticket plans the name).
-- **Either order with 3292:** 3292 makes `GlyphBuffer::place` append
-  without walking when an item ranks no lower than its layer's last.
-  The debug view's gizmos rank above every keyed item
-  (`GlyphBuffer::sort` gives a gizmo `None`), so a keyed `Over` item
-  placed after them still walks every gizmo (found by the retro of
-  2026-12-04). If 3292 is done and that walk is still there, start it
-  at the first gizmo, with a test counting the items compared (at most
-  one per placement for 1,000 keyed `Over` items after 100 gizmos) and
-  the order unchanged; if 3292 is done and the walk is gone, nothing to
-  do. If 3292 isn't done, nothing to do here (3292 covers it).
+- **From 3292 (done):** `GlyphBuffer::place` puts an item that ranks no
+  lower than every keyed item of its layer without walking, and a keyed
+  `Over` item placed after the debug view's gizmos goes before the first
+  gizmo without comparing any (`sort::Tails`; the test
+  `keyed_items_after_the_gizmos_compare_with_none_of_them` counts it for
+  1,000 items after 100 gizmos). Nothing to do here for the walk.
 - **The log sink: no allocation a record, one write a frame:** the sink
   keeps one line buffer under its `Mutex`, cleared and written into
   with `write!` for each record (the message, the line and its end),
@@ -359,7 +355,7 @@ move needs nothing for it.
 - The native crash report's log lines: 3337 reads the faulted run's
   file as written, and a fault loses at most what the last frame
   buffered below an error.
-- `GlyphBuffer::place`'s walk past the other layer's items: 3292.
+- `GlyphBuffer::place`'s walk past the other layer's items: done by 3292.
 - The parked 2360 (a tile-layer painter culled to the camera) rewrites
   the ground's painting; if it is unparked first, this ticket's pins are
   taken on its painter.
