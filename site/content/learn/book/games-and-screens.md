@@ -313,8 +313,8 @@ lends an empty list, for a line with only actions to fill in.
 
 ## Every screen, on a list
 
-`game()` names every screen the game can show (its `.screens(…)`, in
-[chapter 1](@/learn/book/quick-start.md#what-it-is-made-of)). `cargo shuyi check
+`game()` names every screen the game can show (its `.screens(…)`, as [A new
+game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows). `cargo shuyi check
 --target` checks the controls of each screen on that list, so a new screen goes on it.
 
 ## The engine's own screens and widgets

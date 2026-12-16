@@ -458,6 +458,59 @@ the same step again in the next frame. Without it a step on the web, where every
 would wait forever. A run recorded while its load waited plays back in a test, where nothing waits: the
 record counts the frames the load waited in as one.
 
+## On GitHub
+
+When you want your game on GitHub, with its CI running the gates on every change,
+the tools set it up with [`gh`](https://cli.github.com), GitHub's own command-line
+tool, signed in to your account (`gh auth login`):
+
+```bash
+cargo shuyi repos --dry-run
+cargo shuyi repos
+```
+
+The first says what it would make and changes nothing. The second makes it: a
+repository on your account named from the game (Moon Garden's is `moon-garden`),
+public unless you say `--visibility private`, since GitHub's CI is free for a public
+one, and it pushes the game there. A game with private files also gets their
+private repository, with a README and a folder for each kind of file, the game
+pinned to it, and the read-only key and secret its CI reads them with. Anyone you
+give write access to the game's repository can read the private one too, since a
+workflow they push runs with that key. It creates these on your account, so a coding agent should ask you before running it. Run it
+again if a step fails: it makes only what isn't there. `shuyi doctor` lists `gh`
+and `ssh-keygen` as optional, since only this command needs them.
+
+It also sets git's hooks to the game's `scripts/git-hooks`, which [Fast
+compiles](@/learn/book/fast-compiles.md#many-worktrees) says more of.
+
+`shuyi new` asks the same when you make the game, and runs it for you: whether to
+put the game on GitHub, whether its repository is public, and which kinds of files
+(writing, sprites, sounds, music, data, or folders you name) go in a second, private
+repository, `<you>/moon-garden-assets`. Each answer has its flag (`--github`,
+`--no-github`, `--visibility`, `--private sprites,music` or `--private none`,
+`--private-folder files/levels`), and `--no-github` asks none of these. If a step fails, the
+game is still written: fix what it says, and run `cargo shuyi repos` in its folder.
+
+{% newcomer(to="programming", topic="a repository") %}
+A **repository** is a project's folder with the history of every change, kept by
+git. On GitHub, others can read it, and its CI runs on each change you push.
+{% end %}
+
+
+A game whose writing, art or sounds must not be copied from its public code (a
+story not out yet, art you bought) keeps them in a second, private repository.
+`--set private-files=yes --private-url https://github.com/<you>/<repo>.git` adds
+that part: `cargo shuyi private-assets` checks the private files out into
+`private/files/`, and the build lays them over the game's own files, a private
+file in place of the public one at its path. Without access, the game still builds
+and runs on its public files. The game's `AGENTS.md` says the rest, and its
+`shuyi-private-files` skill the steps of a change to them: a pull request in the
+private repository first, then one in the game's moving the commit it builds with.
+`cargo shuyi check-leaks`, which the game's CI runs, fails on a public file that
+quotes a line of the private scripts or a row of the private maps, naming the
+places but never the text, and on a CI job with the private files that caches its
+build or uploads it.
+
 ## Releasing
 
 Your machine builds the packages its own system can. The others come from CI: a game made with

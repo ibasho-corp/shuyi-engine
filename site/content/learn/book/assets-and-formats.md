@@ -117,8 +117,8 @@ error, made by hand, and `Ok(plan)` is the good answer.
 `&Bundle` means this function borrows the bundle, only to look.
 {% end %}
 
-`read_plan` is the function `BasicGame::with_own` takes in
-[chapter 1](@/learn/book/quick-start.md#what-it-is-made-of): it reads the game's own
+`read_plan` is the function `BasicGame::with_own` takes, as [A new
+game](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) shows: it reads the game's own
 part when the game starts. A check the format can't make (a percent over 100) comes
 after loading, and names the file as the bundle shows it.
 

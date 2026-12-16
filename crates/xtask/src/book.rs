@@ -46,6 +46,10 @@
 //! And the book's terms (ticket 2852, [`terms`]): each bold in a page of the
 //! book that isn't a run-in heading is a word of a row of its glossary.
 //!
+//! And the book's word budget (ticket 2890, [`budget`]): each chapter and
+//! step holds at most its cap of words in `tools/book-budget.ron`, and the
+//! first chapter links the chapters that teach the engine's one idea.
+//!
 //! [`parts`] splits a page at its marks, checks and exercises for
 //! `llms.rs`, which writes each passage in the twins as a blockquote under
 //! its label, and each check and exercise as text.
@@ -53,8 +57,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::llms;
+use crate::{adr_index, llms};
 
+pub mod budget;
 pub mod terms;
 #[cfg(test)]
 mod tests;
@@ -187,7 +192,24 @@ pub fn run(root: &Path) -> Vec<String> {
         }
     }
     errors.extend(check_pages(&pages));
+    errors.extend(budget_problems(root, &pages));
     errors
+}
+
+/// What is wrong with the book's pages against [`budget::BUDGET`], read
+/// from `root`, and its base branch's copy: none read on `main`, or when
+/// the base can't be read.
+fn budget_problems(root: &Path, pages: &[(String, String)]) -> Vec<String> {
+    let text = match fs::read_to_string(root.join(budget::BUDGET)) {
+        Ok(text) => text,
+        Err(e) => return vec![format!("{}: {e}", budget::BUDGET)],
+    };
+    let base = adr_index::guard_base(root)
+        .ok()
+        .flatten()
+        .and_then(|base| adr_index::base_file(root, &base, budget::BUDGET).ok())
+        .filter(|text| !text.is_empty());
+    budget::check(&text, base.as_deref(), pages)
 }
 
 /// What is wrong with `pages`, each its shown path and its whole text: each
@@ -344,6 +366,8 @@ struct Front<'a> {
     errors: Vec<String>,
     /// What the page is.
     kind: PageKind,
+    /// Its chapter's number (`chapter = 1`), if it is a chapter.
+    chapter: Option<u32>,
     /// Its playground's files (`files = [...]`, ticket 2820), in order.
     files: Vec<String>,
     /// Its playground's Rust files in the Codespace (`rust = [...]`, ticket
@@ -363,6 +387,7 @@ fn front_matter<'a>(shown: &str, text: &'a str) -> Result<Front<'a>, String> {
     }
     let mut errors = Vec::new();
     let mut kind = PageKind::Other;
+    let mut chapter = None;
     let mut files = Vec::new();
     let mut rust = Vec::new();
     let mut rust_line = 0;
@@ -377,13 +402,19 @@ fn front_matter<'a>(shown: &str, text: &'a str) -> Result<Front<'a>, String> {
                 first_line: number + 1,
                 errors,
                 kind,
+                chapter,
                 files,
                 rust,
                 rust_line,
             });
         }
         match bare.split('=').next().map(str::trim) {
-            Some("chapter") => kind = PageKind::Chapter,
+            Some("chapter") => {
+                kind = PageKind::Chapter;
+                chapter = bare
+                    .split_once('=')
+                    .and_then(|(_, n)| n.trim().parse().ok());
+            }
             Some("step") => kind = PageKind::Step,
             Some("files") => files = listed(bare),
             Some("rust") => {

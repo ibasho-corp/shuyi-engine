@@ -42,8 +42,10 @@ once it has the idea. They take about 1,300 words, and no step of the book's
 project needs them: no step links their anchors, and step 2 names a sprite
 skin in one sentence.
 
-2890 adds the word budget
-(`tools/book-budget.ron`) whose chapter 2 cap this ticket lowers. A new
+**From 2890 (done):** the word budget is
+`tools/book-budget.ron`, held by `cargo xtask check-book`; chapter 2's row,
+`frame-and-skins.md`, has a cap of 4,400, which this ticket lowers to the
+number the check names. A new
 chapter at the end, chapter 11, renumbers nothing. Moving it anywhere
 earlier would change about 72 "chapter N" references across `site/`.
 

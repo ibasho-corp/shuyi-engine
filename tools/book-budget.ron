@@ -1,0 +1,43 @@
+// The most words each page of the book may hold (ticket 2890): each chapter
+// (`[extra] chapter`) and each step of the project (`[extra] step`) under
+// site/content/learn/book/. `cargo xtask check-book` (crates/xtask/src/book/
+// budget.rs) counts a page's whitespace-separated words after its front
+// matter, code fences included, outside its `newcomer`, `check` and
+// `exercise` blocks, and CI's `site` job runs it on every PR.
+//
+// - A page over its cap fails. So does one 10 % or more under its row's cap:
+//   the check names the cap to lower it to, its count rounded up to the next
+//   100, so the saving is kept, as tools/context-budget.ron's caps are
+//   (ADR-0220) and tools/line-budget.ron's template is.
+// - A page with no row is held to `default`.
+// - A cap is lowered, never raised without a reason: a raise above the base
+//   branch's cap fails unless a `//` comment on its row, or the line above it,
+//   says why the words can't go to another page (an appendix, a step, a skill).
+//
+// The first caps (2026-12-16) are each page's count then, rounded up to the
+// next 100; the quick start's, 1,800, is about half what it held before.
+Budget(
+    default: 3500,
+    pages: [
+        (page: "actions.md", words: 2300),
+        (page: "assets-and-formats.md", words: 4400),
+        (page: "box-pusher/01-new.md", words: 2500),
+        (page: "box-pusher/02-board.md", words: 1900),
+        (page: "box-pusher/03-walk.md", words: 800),
+        (page: "box-pusher/04-push.md", words: 600),
+        (page: "box-pusher/05-undo.md", words: 900),
+        (page: "box-pusher/06-levels.md", words: 1200),
+        (page: "box-pusher/07-save.md", words: 900),
+        (page: "box-pusher/08-polish.md", words: 1200),
+        (page: "box-pusher/09-test.md", words: 1400),
+        (page: "box-pusher/10-ship.md", words: 800),
+        (page: "frame-and-skins.md", words: 4400),
+        (page: "games-and-screens.md", words: 4100),
+        (page: "quick-start.md", words: 1800),
+        (page: "rules-as-commands.md", words: 3200),
+        (page: "saves-and-settings.md", words: 2100),
+        (page: "targets-and-export.md", words: 7200),
+        (page: "testing.md", words: 4200),
+        (page: "tools-for-agents.md", words: 4100),
+    ],
+)
