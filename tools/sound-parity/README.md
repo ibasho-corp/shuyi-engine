@@ -306,8 +306,9 @@ share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. Th
 gate reads none of it: it says where a cost is, not whether it passes.
 
 `cargo xtask sound-parity budget --base <rev>` holds that on every pull request
-(CI's `tickets` job with the PR's base, `gates --fast` with `origin/main`; ticket
-3364). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
+that changes code (CI's `checks` job with the PR's base, `gates --fast` with
+`origin/main`; ticket 3364). It needs the engine: the light xtask, `cargo
+xtask-process`, refuses it, and builds `give-up` alone (ticket 3963). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
 number the gate reads by its path (`old_new.windows-in-house.cpu_ms.max_ratio`). A
 number loosens when a ceiling goes up (every `max_ratio`, `max_spread`, `max_share`,
 `max_held_frames`, `device_loss_ms` and `device_move_ms`, and the correctness
