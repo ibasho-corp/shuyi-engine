@@ -201,6 +201,13 @@ Deviations:
   `shuyi::files`, so a game writes `shuyi::action_set! { … }` with no
   `use`.
 
+Behaviour: shuyi-ui: the Key bindings screen refuses to close while any
+required action the player can rebind has no key (or no button), whether
+or not it has a row, naming one with no row by its keymap name; before,
+only its rows' actions were checked, so a table that left a required
+action out could save it unbound (CodeRabbit's review of #1020, on
+`KeyBindingsScreen::all`, which leaves out an action with no label).
+
 Size: 1,232 counted lines, past the ticket's 1,000-line split point:
 the book's steps 05 to 10 and chapter 05, its **Split:** part, were
 finished and tested (each step's fmt, clippy and tests, and

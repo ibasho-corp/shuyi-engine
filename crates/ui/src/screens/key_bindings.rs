@@ -539,8 +539,11 @@ impl<G: GameData> KeyBindingsScreen<G> {
         }
     }
 
-    /// The first row of the screen whose required action has nothing on
-    /// `side`.
+    /// A required action the player can rebind that has nothing on
+    /// `side`: the first such row of the screen, else the first such
+    /// action of the set that has no row (one [`all`](Self::all) leaves
+    /// out for its missing label, or a game's table leaves out), so no
+    /// required action is ever saved with nothing.
     fn first_unmapped(&self, side: Side) -> Option<G::Action> {
         let unmapped = match side {
             Side::Keyboard => self.bindings.unmapped_required(),
@@ -548,6 +551,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
         };
         let mut rows = self.rows.iter().map(|&(action, ..)| action);
         rows.find(|action| unmapped.contains(action))
+            .or_else(|| unmapped.into_iter().find(|a| a.is_rebindable()))
     }
 
     /// Counts the moved-row highlight down by `dt` seconds (a frame's:
@@ -922,9 +926,9 @@ impl<G: GameData> KeyBindingsScreen<G> {
     }
 
     /// Cancel: saves and returns `true` if every required action has a key
-    /// and a button (only a button, with no keyboard); otherwise shows the
-    /// side that lacks one and names the first action on the screen that
-    /// does (the shown side first).
+    /// and a button (only a button, with no keyboard), on the screen or
+    /// not; otherwise shows the side that lacks one and names the first
+    /// action that does, those on the screen first (the shown side first).
     fn leave(&mut self, ctx: &mut Ctx<G>) -> bool {
         let other = match self.side {
             Side::Keyboard => Side::Controller,

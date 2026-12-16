@@ -526,6 +526,35 @@ fn leaving_without_a_change_writes_nothing() {
 }
 
 #[test]
+fn leaving_is_blocked_while_a_required_action_off_the_screen_has_no_key() {
+    // A screen without Cursor down's and Cancel's rows, as `all` lists a
+    // set that labels neither: both still keep the screen open.
+    let mut c = ctx();
+    let rows: Vec<_> = KEY_ROWS
+        .iter()
+        .copied()
+        .filter(|&(a, ..)| a != CursorDown && a != Cancel)
+        .collect();
+    let mut s = KeyBindingsScreen::listing(&c, Cow::Owned(rows));
+    bind(&mut s, &mut c, Info, 1, "d");
+    bind(&mut s, &mut c, Info, 2, "Down");
+    sounds(&mut c);
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    let hidden = Action::ALL
+        .into_iter()
+        .find(|&a| a == CursorDown || a == Cancel)
+        .unwrap();
+    // No row to label it: the message names it by its keymap name.
+    assert_eq!(
+        s.message(),
+        Some(format!("Give {} a key first", hidden.name()).as_str())
+    );
+    assert_eq!(sounds(&mut c), [cue(MenuSound::Denied)]);
+    assert!(!c.player_keys().is_custom(RIGHT_HANDED));
+}
+
+#[test]
 fn leaving_is_blocked_while_a_required_action_has_no_key() {
     let mut c = ctx();
     let mut s = KeyBindingsScreen::new(&c, &KEY_ROWS);

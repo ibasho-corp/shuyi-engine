@@ -51,6 +51,12 @@
 /// file each action its keys. A set the macro doesn't write (actions that
 /// share a key or can't be rebound) writes the impl by hand
 /// (`ActionSet`'s own example).
+///
+/// An attribute above an action goes on its variant alone, and one above
+/// the enum on the enum alone, so neither may be a `#[cfg]`: the impl
+/// would still name what it took away. A set that changes with a feature
+/// puts the `#[cfg]` above the whole `action_set!` call, once for each
+/// version, or writes the impl by hand.
 #[macro_export]
 macro_rules! action_set {
     // The one flag of an action: whether it repeats while held.
