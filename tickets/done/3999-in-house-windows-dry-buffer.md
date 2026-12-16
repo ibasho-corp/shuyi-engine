@@ -207,7 +207,12 @@ Skills: none, no schema, template, format or problem code changed.
 No break: three methods added to `shuyi_sound_out::Output`, and the probe's
 `output` line gains fields.
 
-Follow-ups: none
+Follow-ups: none. The full judge of fix calibration 49859477896 (its other
+three runs were cancelled after Windows, above) also failed
+`linux-in-house old-new:latency_ms` in 4 jobs (0.645 to 0.654 against 0.64) and
+`macos slowdown:decode_ogg_ms` in 2 (ledgered). The Linux cell failed before the
+fix too (0.643, job 1 of calibration 49726412012), and this change leaves Linux's
+sound as it was: its sightings went to 3958's table, which ledgers that cell.
 
 Coordinated: 3994 (#997 lands first; this PR merges main after it, the README in
 different paragraphs), 3998 (sound_probe.rs and flaky.ron, different hunks), 4009
