@@ -41,9 +41,12 @@ kinds that pass through it.
 dev-dependency in `shuyi-ui` for the guard below; if not, add it here and
 3221 reuses it.
 
-**Either order with 3292:** if 3292 is done, the in-place cut keeps its
-per-layer append order; if not, 3292 keeps this ticket's in-place loop
-when it changes how items are added.
+**From 3292 (done):** the buffer keeps `sort::Tails` beside its items
+(each layer's highest key and where the gizmos start), and every list a
+cut rebuilds goes back through `GlyphBuffer::set_items`, which recomputes
+them. The in-place cut keeps them true too: a cut only removes or splits
+items, so recomputing after it is enough. `place` asserts in tests that
+they are the items' own, so a cut that forgets fails the crate's tests.
 
 **Either order with 2335:** if 2335 is done, its rotated sprites go
 through the in-place cut like any sprite (the reference test covers

@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 12bf7a0f13fc29cec9262026b99114c43b2074283185cb91336b9eccefded493 # shrinks to adds = [(false, true, (0, 0, 0)), (true, false, (0, 0, 0)), (false, false, (0, 0, 0))]
+cc 6853569ba0a3174e1ce381d6f7391d8bf66827a68bb47efe2539293834331fa5 # shrinks to steps = [Gizmo, Blit(0, 1, (0, 0, 0))]

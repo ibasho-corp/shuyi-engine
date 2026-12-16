@@ -92,10 +92,14 @@ pub(super) fn rank(item: &Item) -> (bool, SortKey) {
 /// of each layer stay stably sorted, and an item added with a key no
 /// lower than the last of its layer's (every default one) goes at the
 /// end. Items of the other layer are not compared.
+///
+/// The walk: [`Tails::place`] answers without it when it can.
 pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
     let (layer, rank_new) = (new.layer(), rank(new));
     let mut at = items.len();
     for (i, item) in items.iter().enumerate().rev() {
+        #[cfg(all(test, feature = "std"))]
+        walked::count();
         if item.layer() != layer {
             continue;
         }
@@ -105,6 +109,118 @@ pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
         at = i;
     }
     at
+}
+
+/// What a buffer keeps of its items so that adding one goes where
+/// [`draw_position`] would put it without walking them, when it ranks
+/// no lower than every keyed item of its layer (ticket 3292): each
+/// layer's highest key, and where the gizmos start. A function of the
+/// items alone ([`of`](Self::of)), kept true by every change to them.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub(super) struct Tails {
+    /// Per layer ([`layer_rank`]): the highest key of its keyed items, or
+    /// [`LOWEST`] with none (which every key is no lower than).
+    top: [SortKey; 2],
+    /// The index of the first gizmo among the items, or [`NONE`]. Gizmos
+    /// are all in [`Layer::Over`] and rank above its keyed items, so they
+    /// are its last items, from there on. A `u32`, as a frame's buffer is
+    /// kept small.
+    first_gizmo: u32,
+}
+
+/// No key is lower.
+const LOWEST: SortKey = SortKey {
+    z: i32::MIN,
+    y: i32::MIN,
+    order: i32::MIN,
+};
+
+/// No gizmo.
+const NONE: u32 = u32::MAX;
+
+impl Default for Tails {
+    fn default() -> Self {
+        Self {
+            top: [LOWEST; 2],
+            first_gizmo: NONE,
+        }
+    }
+}
+
+impl Tails {
+    /// The tails of `items`, which are in draw order: one pass. Those of
+    /// a list too long for a `u32` index are never read
+    /// ([`place`](Self::place) walks it).
+    pub(super) fn of(items: &[Item]) -> Self {
+        let mut tails = Self::default();
+        for (i, item) in (0..NONE).zip(items) {
+            match item.sort() {
+                Some(key) => {
+                    let top = &mut tails.top[usize::from(layer_rank(item.layer()))];
+                    *top = (*top).max(key);
+                }
+                None => tails.first_gizmo = tails.first_gizmo.min(i),
+            }
+        }
+        tails
+    }
+
+    /// Where `new` goes among `items` (whose tails these are), as
+    /// [`draw_position`] says, noting it there. An item that ranks no
+    /// lower than every keyed item of its layer (every default one, keys
+    /// added in order, a gizmo) walks none: it goes before the gizmos if
+    /// they are of its layer, else at the end. Any other walks back from
+    /// the first gizmo, never over them.
+    pub(super) fn place(&mut self, items: &[Item], new: &Item) -> usize {
+        let len = items.len();
+        let Ok(end) = u32::try_from(len) else {
+            return draw_position(items, new);
+        };
+        let Some(key) = new.sort() else {
+            self.first_gizmo = self.first_gizmo.min(end);
+            return len;
+        };
+        let start = match new.layer() {
+            Layer::Over => self.first_gizmo.min(end),
+            Layer::Under => end,
+        };
+        let top = &mut self.top[usize::from(layer_rank(new.layer()))];
+        let at = if key >= *top {
+            *top = key;
+            index(start)
+        } else {
+            draw_position(&items[..index(start)], new)
+        };
+        // The first gizmo moves up one if `new` goes before it.
+        if self.first_gizmo != NONE && index(self.first_gizmo) >= at {
+            self.first_gizmo += 1;
+        }
+        at
+    }
+}
+
+/// `i` as an index into the items.
+fn index(i: u32) -> usize {
+    usize::try_from(i).unwrap_or(usize::MAX)
+}
+
+/// How many items this thread's draw-order walks looked at: for the tests
+/// that an item added in order looks at none.
+#[cfg(all(test, feature = "std"))]
+pub(super) mod walked {
+    std::thread_local! {
+        static WALKED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
+    }
+
+    /// Counts one item looked at.
+    pub(in super::super) fn count() {
+        WALKED.with(|n| n.set(n.get() + 1));
+    }
+
+    /// How many items this thread has looked at.
+    pub(in super::super) fn so_far() -> usize {
+        WALKED.with(core::cell::Cell::get)
+    }
 }
 
 /// A layer's place in draw order: `Under` before `Over`.

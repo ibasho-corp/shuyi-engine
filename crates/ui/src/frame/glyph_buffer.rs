@@ -676,10 +676,14 @@ fn clip_span(start: i32, len: i32, limit: u16) -> core::ops::Range<i32> {
 pub struct GlyphBuffer {
     /// Its size in cells and the size of a cell.
     spec: ConsoleSpec,
-    cells: Vec<Cell>,
+    /// Never resized: a boxed slice, a pointer smaller than a `Vec`.
+    cells: Box<[Cell]>,
     /// In drawing order; each one's [`Item::visible`] lies inside
     /// [`pixel_bounds`](Self::pixel_bounds).
     items: Vec<Item>,
+    /// What [`place`](Self::place) needs to add an item in order without
+    /// walking `items`: [`Tails::of`](sort::Tails::of) them, always.
+    tails: sort::Tails,
     /// The scene behind the see-through cells, if any.
     /// Boxed: few frames have one, and every frame is moved about.
     backdrop: Option<Box<Backdrop>>,
@@ -689,7 +693,7 @@ pub struct GlyphBuffer {
     /// again, so the frame's owner keeps them between frames.
     pictures: PaintedTable,
     /// The glyphs not drawn plain, by cell index (few: a key cap's).
-    styles: BTreeMap<usize, GlyphStyle>,
+    styles: Styles,
     /// How a key's name in styled text is drawn: as a cap, or `None`.
     key_caps: Option<Rc<KeyCaps>>,
     /// Where the pointer can land, in the order painted.
@@ -717,6 +721,56 @@ impl PartialEq for Hits {
     }
 }
 
+/// The glyphs not drawn plain, by cell index. Few frames have any (a key
+/// cap's), so the map is boxed from the first one on, which keeps a
+/// frame's buffer small (ticket 3292: the box is a pointer where the map
+/// is three), and kept when emptied, so a frame drawn again sets them
+/// without allocating. Equal by what they hold.
+#[derive(Clone, Debug, Default)]
+struct Styles(Option<Box<StyleMap>>);
+
+/// The map [`Styles`] boxes: its own type, as the box is for the size of
+/// the buffer that holds it, not to put the map on the heap (which it
+/// is already).
+#[derive(Clone, Debug, Default)]
+struct StyleMap(BTreeMap<usize, GlyphStyle>);
+
+impl Styles {
+    fn get(&self, i: usize) -> Option<&GlyphStyle> {
+        self.0.as_deref()?.0.get(&i)
+    }
+
+    fn insert(&mut self, i: usize, style: GlyphStyle) {
+        self.0.get_or_insert_default().0.insert(i, style);
+    }
+
+    fn remove(&mut self, i: usize) {
+        if let Some(map) = self.0.as_deref_mut() {
+            map.0.remove(&i);
+        }
+    }
+
+    fn retain(&mut self, keep: impl FnMut(&usize, &mut GlyphStyle) -> bool) {
+        if let Some(map) = self.0.as_deref_mut() {
+            map.0.retain(keep);
+        }
+    }
+
+    fn iter(&self) -> impl Iterator<Item = (&usize, &GlyphStyle)> {
+        self.0.as_deref().into_iter().flat_map(|map| &map.0)
+    }
+
+    fn is_empty(&self) -> bool {
+        self.0.as_deref().is_none_or(|map| map.0.is_empty())
+    }
+}
+
+impl PartialEq for Styles {
+    fn eq(&self, other: &Self) -> bool {
+        self.iter().eq(other.iter())
+    }
+}
+
 impl GlyphBuffer {
     /// A `width × height` buffer of 8 × 16-pixel cells
     /// ([`ConsoleSpec::text`]) with every cell set to `fill`. Nothing is
@@ -730,12 +784,13 @@ impl GlyphBuffer {
     pub fn with_spec(spec: ConsoleSpec, fill: Cell) -> Self {
         Self {
             spec,
-            cells: vec![fill; usize::from(spec.cols) * usize::from(spec.rows)],
+            cells: vec![fill; usize::from(spec.cols) * usize::from(spec.rows)].into_boxed_slice(),
             items: Vec::new(),
+            tails: sort::Tails::default(),
             backdrop: None,
             widths: CellWidths::NARROW,
             pictures: PaintedTable::default(),
-            styles: BTreeMap::new(),
+            styles: Styles::default(),
             key_caps: None,
             hits: Hits::default(),
             text_caret: None,
@@ -796,7 +851,7 @@ impl GlyphBuffer {
     /// buffer.
     pub fn glyph_style(&self, x: i32, y: i32) -> GlyphStyle {
         self.index(x, y)
-            .and_then(|i| self.styles.get(&i))
+            .and_then(|i| self.styles.get(i))
             .copied()
             .unwrap_or_default()
     }
@@ -806,7 +861,7 @@ impl GlyphBuffer {
     pub fn set_glyph_style(&mut self, x: i32, y: i32, style: GlyphStyle) {
         if let Some(i) = self.index(x, y) {
             if style == GlyphStyle::PLAIN {
-                self.styles.remove(&i);
+                self.styles.remove(i);
             } else {
                 self.styles.insert(i, style);
             }
@@ -1082,9 +1137,25 @@ impl GlyphBuffer {
 
     /// Puts `item` among the items where it is drawn: after those of its
     /// layer it isn't drawn under, by [`SortKey`] (ADR-0196).
+    /// An item that ranks no lower than every keyed one of its layer goes
+    /// without walking the others ([`Tails`](sort::Tails), ticket 3292).
     fn place(&mut self, item: Item) {
-        let at = sort::draw_position(&self.items, &item);
-        self.items.insert(at, item);
+        #[cfg(test)]
+        assert_eq!(self.tails, sort::Tails::of(&self.items), "stale tails");
+        let at = self.tails.place(&self.items, &item);
+        if at == self.items.len() {
+            self.items.push(item);
+        } else {
+            self.items.insert(at, item);
+        }
+    }
+
+    /// Replaces the items with `items`, in draw order, and their
+    /// [`Tails`](sort::Tails): the one way a list rebuilt (cut, or
+    /// merged with a copy's) is put back.
+    fn set_items(&mut self, items: Vec<Item>) {
+        self.tails = sort::Tails::of(&items);
+        self.items = items;
     }
 
     /// The debug view's gizmos, in drawing order.
@@ -1182,7 +1253,7 @@ impl GlyphBuffer {
                 }
             }
         }
-        self.items = items;
+        self.set_items(items);
         #[cfg(all(test, feature = "std"))]
         rebuilds::count();
         if runs_cut {
@@ -1252,7 +1323,7 @@ impl GlyphBuffer {
     pub fn set(&mut self, x: i32, y: i32, cell: Cell) {
         if let Some(i) = self.index(x, y) {
             self.unpair(y, x..x + 1);
-            self.styles.remove(&i);
+            self.styles.remove(i);
         }
         if let Some(c) = self.get_mut(x, y) {
             *c = cell;
