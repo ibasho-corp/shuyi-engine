@@ -46,16 +46,20 @@ top-level groups on `github.ref`, cancelling: called from a push to
    ./.github/workflows/…` and on down: the top-level one and each job's,
    in its mapping or its plain string form. Each `${{ }}` of a group is
    `github.run_id`, `github.workflow`, or `github.event_name ==
-   'pull_request' && <a key> || github.run_id`, and one names
-   `github.run_id`. `cancel-in-progress` is `false`, absent, or exactly
-   `${{ github.event_name == 'pull_request' }}`. A workflow or job with no
+   'pull_request' && <key> || github.run_id` with `<key>` `github.ref`
+   or `github.run_id`, and one names `github.run_id`. A pull request's
+   `github.ref` (`refs/pull/<n>/merge`) never equals a run id, so its
+   group never holds another event's run; a branch name or a number
+   could, and is refused. `cancel-in-progress` is `false`, absent, or
+   exactly `${{ github.event_name == 'pull_request' }}`, with no text
+   around it. A workflow or job with no
    `concurrency` passes. The `tickets` job runs it on every pull request.
 
 ## Consequences
 
 - Every push to `main` gets a verdict, and each finished run saves its
   jobs' caches. A burst of merges holds more runners at once: a pull
-  request's run may wait longer for one in that hour (3905's notes measure
+  request's run may wait longer for one in that hour (4212 measures
   it).
 - `pages.yml` and `adr-index.yml` keep their groups: CI doesn't call them,
   and each is shared on purpose (the site needs only `main`'s newest

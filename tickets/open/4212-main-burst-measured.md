@@ -37,19 +37,30 @@ None.
 ## Scope
 
 **In:**
-- Read-only, with `gh run list --workflow ci.yml --branch main --event
-  push --limit 100 --json databaseId,conclusion,headSha,createdAt`:
-  find the first burst after 3905's merge, two or more pushes to `main`
-  within ten minutes of each other (the adr-index bot's `Indexes:
-  refresh after <sha>` commits count). Each must have a finished run
-  (`success` or `failure`, not `cancelled`). Write each push's commit
-  and run id in the completion notes.
-- The longest time a pull request's run of `ci.yml` waited for a runner
-  in that hour: for each PR run that started in it, its jobs'
-  `started_at` minus the run's `created_at` (`gh run view <id> --json
-  jobs,createdAt`); the largest, with its run id.
-- A pull request's `test (windows-latest)` after the first green run on
-  `main` since 3905's merge: its compile time, against #873's 12 min 20 s.
+- Read-only. List the pushes from git, not from the runs, so a push
+  with no run shows too: `git fetch origin main` then `git log
+  --first-parent --format='%H %cI %s' origin/main`, from 3905's merge
+  on. Find the first burst, two or more pushes to `main` within ten
+  minutes of each other (the adr-index bot's `Indexes: refresh after
+  <sha>` commits count). Match each push to its run with `gh run list
+  --workflow ci.yml --event push --commit <sha> --json
+  databaseId,conclusion`. Each must have one finished run (`success` or
+  `failure`, not `cancelled`); a push with no run fails it as a
+  cancelled run does. Write each push's commit and run id in the
+  completion notes.
+- The longest time a job of a pull request's run of `ci.yml` waited for
+  a runner in that hour: for each PR run created in it, each job's
+  `started_at` minus that job's own `created_at` (the moment it was
+  queued, after its `needs` finished), from `gh api
+  repos/{owner}/{repo}/actions/runs/<id>/jobs --paginate`. Not a job's
+  start minus the run's `created_at`, which counts the jobs it needs
+  (`ci-result` starts after them all). The largest, with its run id
+  and job name.
+- A pull request's Windows tests after the first green run on `main`
+  since 3905's merge: `test (windows-latest, 1/2)` and `test
+  (windows-latest, 2/2)` (ADR-0225 split the leg in two), each leg's
+  compile time, the longer against #873's 12 min 20 s for the single
+  leg it had then.
 - If a push run of `main` after 3905's merge was cancelled, find what
   cancelled it (the run's log, the workflow's `concurrency`) and fix it
   here, with a case in `crates/xtask/src/ci_jobs.rs`' concurrency tests.

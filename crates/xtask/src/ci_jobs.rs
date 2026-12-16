@@ -164,6 +164,12 @@ pub fn check(ci_yml: &str, ledger: &Ledger) -> Vec<String> {
 /// cancels only a pull request's run.
 const CANCEL_ON_PR: &str = "github.event_name == 'pull_request'";
 
+/// The keys a pull request's runs may share a group by: each is a value no
+/// run id takes (`refs/pull/<n>/merge`), or the run's own id. A branch name
+/// (`github.head_ref`) or a number (`github.event.number`) could equal a
+/// run id, and is refused.
+const PR_KEYS: [&str; 2] = ["github.ref", "github.run_id"];
+
 /// What one `concurrency` of a CI workflow gets wrong (ticket 3905): in
 /// `workflow`, at the top (`job` is `None`) or in a job, `concurrency` is
 /// the value under that key.
@@ -174,9 +180,12 @@ const CANCEL_ON_PR: &str = "github.event_name == 'pull_request'";
 /// shared group drops a push to `main` either way. Each `${{ }}` of the
 /// group is `github.run_id`, `github.workflow` (one value in a run), or
 /// `github.event_name == 'pull_request' && <a pull request's key> ||
-/// github.run_id`; and one of them names `github.run_id`.
+/// github.run_id`; and one of them names `github.run_id`. A pull request's
+/// key is one of [`PR_KEYS`]: `github.ref` is `refs/pull/<n>/merge` there,
+/// which no run id (a number) can equal, so a pull request's group never
+/// holds another event's run, and its cancel never reaches one.
 /// `cancel-in-progress` is `false` (or absent) or exactly
-/// `${{ github.event_name == 'pull_request' }}`.
+/// `${{ github.event_name == 'pull_request' }}`, with no text around it.
 fn one_concurrency_errors(workflow: &str, job: Option<&str>, concurrency: &Value) -> Vec<String> {
     let place = job.map_or_else(
         || format!("{workflow}'s `concurrency`"),
@@ -206,7 +215,11 @@ fn one_concurrency_errors(workflow: &str, job: Option<&str>, concurrency: &Value
     let cancel_ok = match cancel {
         None | Some(Value::Bool(false)) => true,
         Some(Value::String(text)) => {
-            text == "false" || expressions(text).is_some_and(|e| e == [CANCEL_ON_PR])
+            let whole = text.trim();
+            whole == "false"
+                || (whole.starts_with("${{")
+                    && whole.ends_with("}}")
+                    && expressions(whole).is_some_and(|e| e == [CANCEL_ON_PR]))
         }
         Some(_) => false,
     };
@@ -249,7 +262,7 @@ fn group_is_per_run(group: &str) -> bool {
         e == "github.run_id"
             || e.strip_prefix(&pr_or_run)
                 .and_then(|rest| rest.strip_suffix(" || github.run_id"))
-                .is_some_and(|key| !key.contains("||") && !key.contains("&&"))
+                .is_some_and(|key| PR_KEYS.contains(&key))
     };
     parts.iter().any(|e| per_run(e)) && parts.iter().all(|e| per_run(e) || e == "github.workflow")
 }
@@ -949,6 +962,8 @@ mod tests {
             "ci",
             "ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}",
             "ci-${{ github.run_id }}-${{ github.ref }}",
+            "ci-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}",
+            "ci-${{ github.event_name == 'pull_request' && github.event.number || github.run_id }}",
         ] {
             assert!(
                 !concurrency_errors("ci.yml", &top(group, "false")).is_empty(),
@@ -984,7 +999,14 @@ mod tests {
 
     #[test]
     fn a_cancel_of_another_event_fails() {
-        for cancel in ["true", "${{ github.event_name != 'push' }}", "${{ true }}"] {
+        for cancel in [
+            "true",
+            "${{ github.event_name != 'push' }}",
+            "${{ true }}",
+            "true${{ github.event_name == 'pull_request' }}",
+            "${{ github.event_name == 'pull_request' }}true",
+            "x ${{ github.event_name == 'pull_request' }}",
+        ] {
             let errors = concurrency_errors("ci.yml", &top(PER_PR, cancel));
             assert_eq!(errors.len(), 1, "{cancel}: {errors:?}");
             assert!(errors[0].contains("cancel-in-progress"), "{errors:?}");
