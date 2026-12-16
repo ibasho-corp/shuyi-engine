@@ -203,7 +203,7 @@ newer ADR's forward line.
 | [0171](0171-a-game-reads-the-change-feed-with-curl-from-its-pin.md) | A game reads the change feed itself: `changes`, the first op on the network, through `curl`, from the game's pin | Accepted; amended by ADR-0219 §2 (the op asks GitHub's API too, with `GITHUB_TOKEN` when set); §4 (a sha in no entry is placed by ancestry, and refused when GitHub doesn't say); §6 (the workflow closes its issue and fails on `SH3022`) |
 | [0172](0172-fuzzing-in-ci-every-registered-format-the-pack-and-the-script-sandbox.md) | Fuzzing in CI: every registered format, the pack and the script sandbox, kept inputs replayed on stable | Accepted |
 | [0173](0173-the-default-engines-kits-behind-default-on-features.md) | The default engine's kits: parts of a default crate that some games don't use sit behind a default-on feature, forwarded by `shuyi` | Accepted |
-| [0174](0174-coderabbit-reviews-every-pr-as-advice.md) | CodeRabbit reviews every PR, quietly, and its comments are advice | Accepted |
+| [0174](0174-coderabbit-reviews-every-pr-as-advice.md) | CodeRabbit reviews every PR, quietly, and its comments are advice | Accepted; amended by ADR-0233 §1 (automatic reviews are off; a review runs only when an agent asks for one); §4 (the trial is judged: CodeRabbit stays, on its free plan, on request) |
 | [0175](0175-the-level-solver-compares-a-key-and-a-stopped-search-is-a-warning.md) | The level solver compares a key a game gives, and a search stopped at its limit is a warning in `check` | Accepted |
 | [0176](0176-engine-boxes-ask-the-game-for-their-look-and-a-half-step-frame-is-laid-out-in-screen-pixels.md) | Engine boxes ask the game for their look by kind, and a half-step frame is laid out in screen pixels | Accepted; extended by ADR-0231 (the default look reads the game's named frames) |
 | [0177](0177-code-reload-a-rebuild-that-replays-the-session-to-the-same-moment.md) | Code reload is a rebuild that replays the session to the same moment, playing on past the first difference; scripts reload as files; no hot patching | Accepted |
@@ -242,7 +242,7 @@ newer ADR's forward line.
 | [0211](0211-ticket-commands-versioned-json.md) | The ticket commands' JSON is versioned, and a break says so on a `Ticket commands:` line | Accepted |
 | [0212](0212-event-sequences-run-inside-the-rules-as-cues-out-and-finish-in.md) | Event sequences run inside the rules: cues out, `finish` and `advance` back in | Accepted |
 | [0213](0213-the-mouses-other-buttons-and-the-modifiers-are-keys.md) | The mouse's other buttons and the modifiers are keys, and a click keeps the actions held as it went down | Accepted; amended by ADR-0217 §6 (the key bindings screen takes a bare modifier into a slot when it is let go with nothing down after it; no mouse button or bare modifier opens the first-key screen, as before) |
-| [0214](0214-crew-develops-the-engine.md) | Shuyi Crew is part of developing the engine and never of what it ships, pinned by revision until it ships versions | Accepted |
+| [0214](0214-crew-develops-the-engine.md) | Shuyi Crew is part of developing the engine and never of what it ships, pinned by revision until it ships versions | Accepted; extended by ADR-0232 §3 (how the version pin runs, and what reads it) |
 | [0215](0215-lockstep-turns-in-ron-a-hash-a-command-and-commit-reveal-over-sha-256.md) | Lockstep: commands in RON, a hash after each, the history to a peer that comes back, and commit-reveal over SHA-256 | Accepted; amended by ADR-0218 §1 (lockstep's messages in a binary form of `shuyi-net`'s own, not RON) |
 | [0216](0216-quests-are-conditions-over-story-variables.md) | Quests are conditions over story variables, and a log in the rules reports each change once | Accepted |
 | [0217](0217-the-key-bindings-screen-takes-a-bare-modifier-on-its-release.md) | The key bindings screen takes a bare modifier on its release | Accepted |
@@ -259,6 +259,8 @@ newer ADR's forward line.
 | [0229](0229-in-house-sound-speed-own-limits.md) | The in-house sound backend's speed is held by limits of its own, its CPU over a reference workload run in the same job | Accepted |
 | [0230](0230-screen-transition-looks.md) | Screen transition looks are composed from the last frame, over a veil every painter draws, with presses dropped while one plays | Accepted |
 | [0231](0231-tiled-pictures-and-a-games-named-frames.md) | Tiled pictures are plain sprites, and a game frames every engine box by naming its frames | Accepted |
+| [0232](0232-a-tool-dependency-run-as-its-program.md) | A tool the engine's development runs is a dependency of `xtask` built from the engine's lock, pinned to one release | Accepted |
+| [0233](0233-coderabbit-reviews-on-request-for-big-changes.md) | CodeRabbit reviews on request, once, the PRs that add an ADR and change code | Accepted |
 
 <!-- /adr-index -->
 
