@@ -76,7 +76,7 @@ None.
 **In:**
 - `tools/eval-lines.ron`'s header comment names the open tickets that
   lower each row: snake 3274, 2787 and 4042; box-pushing 3274, 3762,
-  4043, 4123 and 4124. Each of those, landing second, lowers its row:
+  4043, 4124 and 4125. Each of those, landing second, lowers its row:
   - **Either order with 4041:** if 4041 is done, `eval-lines` counts
     with the same `template_lines` call the grade's `code` uses, and
     the smoke skill's *lines* bullet reads this command; if not,
@@ -85,10 +85,12 @@ None.
     its count after it; if not, nothing to do (4042 lowers the row).
   - **Either order with 4043:** if 4043 is done, box-pushing's first
     cap is its count after it; if not, nothing to do (4043 lowers it).
-  - **Either order with 4123:** if 4123 is done, box-pushing's first
-    cap is its count after it; if not, nothing to do (4123 lowers it).
   - **Either order with 4124:** if 4124 is done, box-pushing's first
     cap is its count after it; if not, nothing to do (4124 lowers it).
+  - **Either order with 4125:** if 4125 is done, box-pushing's first
+    cap is its count after it; if not, nothing to do (4125 lowers it).
+    **From 4123 (done):** 4123 built the engine's `LevelSelect` and left
+    the reference's `levels.rs` and `progress.rs` to 4125.
 - `cargo xtask eval-lines [--check] [--summary <file>] [--json]`, in
   `crates/xtask/src/eval/lines.rs`: for each task `eval-reference --all`
   would grade, the reference's code lines (Rust outside `tests/` and

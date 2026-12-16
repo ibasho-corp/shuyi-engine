@@ -1,0 +1,42 @@
+---
+source: crates/ui/src/screens/levels/tests.rs
+expression: frame
+---
+                                                  
+                      Levels                      
+                                                  
+                   ┌──────────┐                   
+                   │ Level 1  │                   
+                   │ Level 2  │                   
+                   │ Level 3  │                   
+                   │ Level 4  │                   
+                   │ Level 5  │                   
+                   │ Level 6  │                   
+                   │ Level 7  │                   
+                   │ Level 8  │                   
+                   └─────────▼┘                   
+                                                  
+         arrows move · f choose · d back          
+--- colours ---
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaabbbbbbaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaccccccccccccaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaacddddddddddcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaceeeeeeeeeecaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaccccccccccdcaaaaaaaaaaaaaaaaaaa
+aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+aaaaaaaaafffffffffffffffffffffffffffffffaaaaaaaaaa
+--- legend ---
+a = fg:background bg:background
+b = fg:highlight bg:background
+c = fg:border bg:panel
+d = fg:text bg:panel
+e = fg:panel bg:focus
+f = fg:text_dim bg:background
