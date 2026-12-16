@@ -217,7 +217,7 @@ newer ADR's forward line.
 | [0185](0185-shuyi-procgen-roguelikes-and-noise-in-integers.md) | Roguelikes are served by shuyi-procgen, a module whose noise is in integers and whose seeds are frozen | Accepted; amended by ADR-0198 §3 (a sample's type, its bits unchanged; a sample is a `Fixed<16>`, and `noise::ONE` is gone; its bits are the same) |
 | [0186](0186-several-stages-in-one-new-game-a-flow-that-holds-the-stage-moves-and-a-door.md) | Several stages in one new game: a flow screen that holds the stage, declared moves, and a door | Accepted |
 | [0187](0187-the-studio-state-as-data-a-pure-planner-thin-adapters.md) | The studio: state as data, a pure planner, and thin harness adapters | Accepted; amended by ADR-0210 (the studio is built in `ibasho-corp/shuyi-crew`, not in the engine's `crates/work`, `shuyi work`, `tools/layers.ron` or MCP contract) |
-| [0188](0188-short-ci-checks-are-steps-of-a-host-job-held-by-a-ledger-of-job-times.md) | Short CI checks are steps of a host job, held by a ledger of job times | Accepted |
+| [0188](0188-short-ci-checks-are-steps-of-a-host-job-held-by-a-ledger-of-job-times.md) | Short CI checks are steps of a host job, held by a ledger of job times | Accepted; extended by ADR-0235 (`cargo xtask ci-jobs --check` also reads the `concurrency` of `ci.yml` and of each workflow it calls) |
 | [0189](0189-an-opt-in-ecs-of-our-own-beside-the-arena.md) | An opt-in ECS of our own beside the arena: `shuyi-ecs` with sparse sets, kits tied to no store, and tools that read the dump | Accepted |
 | [0190](0190-the-live-link-for-the-web-page-and-the-lan.md) | The live link for the web page and the LAN: the page dials out over a WebSocket to a bridge in shuyi, and a device listens on every interface behind its token | Accepted |
 | [0191](0191-the-numeric-core-fixed-point-vectors-rects-and-angles.md) | The numeric core: `Fixed<F>` with `Fx = Fixed<8>`, wide squares and lengths, one angle and one sine table, and `atan2` by CORDIC | Accepted; amended by ADR-0198 §7 (a noise sample is a `Fixed<16>`, and `to_fx` is gone); amended by ADR-0199 §1 (`F` from 0 to 30 is checked when compiled), §2 (which products floor and which round toward zero; its claim about the mirror is corrected here) and §4 (the `Fx` sine and cosine round toward zero) (speeds slowed by a factor use products that round toward zero, beside the floor of `*` and `/`; the `Fx` sine, `from_angle` and `normalize` round toward zero and mirror; `F` past 30 fails to compile; `FxVec2` has no order) |
@@ -229,7 +229,7 @@ newer ADR's forward line.
 | [0197](0197-llms-full-txt-lists-the-pages-read-by-name-and-warns-near-its-budget.md) | llms-full.txt lists the pages read by name, the problem codes, and warns within a margin of its budget | Accepted |
 | [0198](0198-one-type-per-concept-picture-rects-clip-clock-fractions.md) | One type per concept before 1.0: `ImageRect` for a picture's pixels, `PxRect` an alias of the frame's `Rect`, `Ctx::clock_ms` for a clip, and `Fixed<16>` for a fraction | Accepted |
 | [0199](0199-fx-products-and-directions-that-round-toward-zero.md) | `Fx` products that round toward zero beside the floor, directions that mirror, and `F` held at 30 or less | Accepted |
-| [0200](0200-the-roadmaps-marks-and-list-written-by-the-bot.md) | The roadmap's done marks and its list *Left before the release* are written by the adr-index bot on main, and a PR only warns about them | Accepted |
+| [0200](0200-the-roadmaps-marks-and-list-written-by-the-bot.md) | The roadmap's done marks and its list *Left before the release* are written by the adr-index bot on main, and a PR only warns about them | Accepted; amended by ADR-0236 (its *Consequences*: the bot builds the light xtask, once) |
 | [0201](0201-a-loaded-story-is-reconciled-with-its-declarations.md) | A loaded story is reconciled with its declarations | Accepted |
 | [0202](0202-a-backend-is-read-against-the-systems-documentation-of-what-its-library-calls.md) | A backend is read against the system's documentation of what its library calls, its facts checked as data, and Windows' sound opens the endpoint itself when the default device refuses | Accepted |
 | [0203](0203-the-in-house-sound-is-the-default-by-either-door-quad-snd-a-plain-dependency-and-every-game-patches-its-alsa-bindings.md) | The in-house sound is the default by either door, quad-snd stays a plain dependency, and every game patches its ALSA bindings | Accepted |
@@ -253,7 +253,7 @@ newer ADR's forward line.
 | [0223](0223-a-worktrees-mcp-server-starts-on-first-use.md) | A worktree's own MCP server starts at the first call that needs it, unless its build could differ from the running server's | Accepted |
 | [0224](0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md) | The tutorial's web builds boot in a job of their own, each leg building its steps in one folder | Accepted |
 | [0225](0225-codeql-reads-each-workspace-once-and-windows-tests-run-in-two-legs.md) | CodeQL reads each piece of the engine's Rust once, and the Windows tests run in two legs | Accepted |
-| [0226](0226-a-docs-push-reuses-the-last-runs-code-jobs.md) | A pull request's docs-only push reuses the last run's code jobs, and cancels no run it reuses | Accepted |
+| [0226](0226-a-docs-push-reuses-the-last-runs-code-jobs.md) | A pull request's docs-only push reuses the last run's code jobs, and cancels no run it reuses | Accepted; amended by ADR-0235 §3 (a push no longer cancels the older run of its branch: every run of `ci.yml` is its own group) |
 | [0227](0227-blender-runs-outside-the-engine.md) | Blender runs outside the engine, its scripts are the game's, and no engine file imports `bpy` | Accepted |
 | [0228](0228-voices-come-from-qwen3-tts-run-as-an-outside-program.md) | Voices come from Qwen3-TTS, run as an outside program on the developer's machine, pinned, and what it makes is the game's own | Accepted |
 | [0229](0229-in-house-sound-speed-own-limits.md) | The in-house sound backend's speed is held by limits of its own, its CPU over a reference workload run in the same job | Accepted |
@@ -261,6 +261,8 @@ newer ADR's forward line.
 | [0231](0231-tiled-pictures-and-a-games-named-frames.md) | Tiled pictures are plain sprites, and a game frames every engine box by naming its frames | Accepted |
 | [0232](0232-a-tool-dependency-run-as-its-program.md) | A tool the engine's development runs is a dependency of `xtask` built from the engine's lock, pinned to one release | Accepted |
 | [0233](0233-coderabbit-reviews-on-request-for-big-changes.md) | CodeRabbit reviews on request, once, the PRs that add an ADR and change code | Accepted |
+| [0235](0235-every-ci-run-is-a-concurrency-group-of-its-own.md) | Every CI run is a concurrency group of its own, so no push to `main` cancels another's | Accepted |
+| [0236](0236-xtask-light-build-xtask-process.md) | The repository's process commands run a light build of xtask, `cargo xtask-process`, and a command that needs the engine says so in `usage.txt` | Accepted |
 
 <!-- /adr-index -->
 
