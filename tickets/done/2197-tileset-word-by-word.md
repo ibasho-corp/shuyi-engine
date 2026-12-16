@@ -96,20 +96,23 @@ What was done:
   (AND-NOT) under the same size rule; for sets of two sizes they go
   member by member.
 - `TileSet::iter` is a private `Members` iterator: it skips empty words,
-  takes each bit by `trailing_zeros` and `word &= word - 1`, and walks a
-  running `x` and `y` forward from the last member, dividing once per
-  non-empty word, not once per member. The order is the same, row-major.
+  takes each bit by `trailing_zeros` and `word &= word - 1`, and moves a
+  running `x` and `y` on from the last member, dividing only when a
+  member starts a new row, not once per member. The order is the same,
+  row-major.
 - A crate-private `TileSet::insert_row_span(y, x0, x1)` (both ends
   included, clipped to the map) sets the first and last words by mask
   and fills the ones between. `threat::strike_into` calls it for each
   row's band (one span when the band's `near` is 0, two otherwise); the
-  module's *Cost* rule says so.
+  module's *Cost* rule says so. It builds only with `threat` (the
+  `bots` feature) or in tests: CI's builds without `bots` refused it as
+  dead code on the first push.
 
 Timing (a scratch release-mode test loop, deleted before the commit:
 1,000 samples of 100 calls each, median per call, on two 64 × 64 sets
 of 1,366 and 820 members, Nick's machine): `union_with` 2,096–2,695 ns
-before, 11–13 ns after; `iter` over 820 members 1,434–1,585 ns before,
-683–736 ns after. Three runs each. The 100-call batch is because
+before, 8–12 ns after; `iter` over 820 members 1,434–1,585 ns before,
+623–664 ns after. Three runs each. The 100-call batch is because
 `Instant` on Windows ticks every 100 ns, so one call alone read 0 ns.
 
 Guards:
@@ -117,7 +120,10 @@ Guards:
 - `grid.rs` `tile_set_ops_match_a_btree_set`: spans, then a union,
   intersection or difference with a second set of the same size or
   another, against a `BTreeSet` of `(y, x)`, rows up to 140 tiles (one
-  or two word boundaries), and the order of `iter`. It sits beside the
+  or two word boundaries), and the order of `iter`. Each side of the
+  second set is the first's half the time, so one width with two heights
+  comes up: CI's mutants found the height half of the size rule untested
+  when only whole sizes were drawn. It sits beside the
   existing `tile_set_matches_a_btree_set` (insert and `iter`), which is
   kept as it was.
 - Fixed cases: `a_one_tile_set_unions_meets_and_spans` (1 × 1),

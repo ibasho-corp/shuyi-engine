@@ -467,7 +467,9 @@ impl TileSet {
 
     /// Adds the tiles of row `y` from `x0` to `x1`, both included, clipped
     /// to the map: a word at a time. Nothing when `x0 > x1` or `y` is off
-    /// the map.
+    /// the map. Only the strike areas of `threat` use it, so it builds with
+    /// them (`bots`).
+    #[cfg(any(test, feature = "bots"))]
     pub(crate) fn insert_row_span(&mut self, y: i32, x0: i32, x1: i32) {
         let Some(y) = u16::try_from(y).ok().filter(|&y| y < self.height) else {
             return;
@@ -544,8 +546,8 @@ impl TileSet {
 }
 
 /// The members of a [`TileSet`], row-major: skips empty words, takes each
-/// set bit by its trailing zeros, and walks `x` and `y` forward from the
-/// last member instead of dividing for each.
+/// set bit by its trailing zeros, and moves `x` and `y` on from the last
+/// member, dividing only when a member starts a new row.
 struct Members<'a> {
     words: &'a [u64],
     /// The word after the one in `word`.
@@ -564,23 +566,17 @@ impl Iterator for Members<'_> {
 
     fn next(&mut self) -> Option<Pos> {
         while self.word == 0 {
-            let &word = self.words.get(self.next_word)?;
-            self.word = word;
+            self.word = *self.words.get(self.next_word)?;
             self.next_word += 1;
-            if word != 0 {
-                // Once per non-empty word: `width` is not 0, as a map of
-                // width 0 has no words.
-                let base = (self.next_word - 1) * 64;
-                (self.index, self.x, self.y) = (base, base % self.width, base / self.width);
-            }
         }
         let index = (self.next_word - 1) * 64 + self.word.trailing_zeros() as usize;
         self.word &= self.word - 1;
         self.x += index - self.index;
         self.index = index;
-        while self.x >= self.width {
-            self.x -= self.width;
-            self.y += 1;
+        // `width` is not 0 here: a map of width 0 has no words.
+        if self.x >= self.width {
+            self.y += self.x / self.width;
+            self.x %= self.width;
         }
         // Both fit: x < width and y < height, each at most u16::MAX.
         Some(Pos::new(
@@ -909,6 +905,12 @@ mod tests {
         a.union_with(&b);
         assert_eq!(a.iter().collect::<Vec<_>>(), [p(0, 0), p(2, 1)]);
         assert_eq!(a.len(), 2);
+        // One width, another height: the rows past `a`'s are dropped, not
+        // ORed into the bits after its last tile.
+        let mut taller = TileSet::new(3, 4);
+        taller.insert(p(1, 3));
+        a.union_with(&taller);
+        assert_eq!(a.iter().collect::<Vec<_>>(), [p(0, 0), p(2, 1)]);
     }
 
     #[test]
@@ -1015,12 +1017,14 @@ mod tests {
         #[test]
         fn tile_set_ops_match_a_btree_set(
             (w, h) in (0u16..140, 0u16..6),
-            other_size in prop::option::of((0u16..140, 0u16..6)),
+            (other_w, other_h) in (prop::option::of(0u16..140), prop::option::of(0u16..6)),
             spans in prop::collection::vec((-2i32..8, -3i32..145, -3i32..145), 0..6),
             other_spans in prop::collection::vec((-2i32..8, -3i32..145, -3i32..145), 0..6),
             op in 0u8..3,
         ) {
-            let (ow, oh) = other_size.unwrap_or((w, h));
+            // Each side of the other set is this one's half the time, so one
+            // size, one side alike and two sizes all come up.
+            let (ow, oh) = (other_w.unwrap_or(w), other_h.unwrap_or(h));
             let span_model = |w: u16, h: u16, spans: &[(i32, i32, i32)]| {
                 let mut set = TileSet::new(w, h);
                 let mut model = BTreeSet::new();
