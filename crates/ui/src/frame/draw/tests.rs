@@ -406,3 +406,33 @@ fn a_bar_label_is_the_label_with_a_space_either_side_in_the_bar() {
     assert_eq!(buf.bar_label(7, 0, "Mei", BLUE, RED), 3);
     assert_eq!(row(&buf, 0), ".. Mei  Me");
 }
+
+#[test]
+fn a_framed_border_keeps_a_sprite_already_over_the_inside() {
+    let (frame, plate) = pictures();
+    let look =
+        PanelLook::new(BoxStyle::Single, WHITE, BLUE).with_frame(Some(PanelFrame::new(frame)));
+    let mut buf = GlyphBuffer::new(16, 10, BLANK);
+    // A sprite on the inside cells (24, 64) to (88, 112), and one on a
+    // border cell.
+    let inside = Sprite::new(
+        plate.picture.image,
+        Rect::new(0, 0, 4, 4),
+        Rect::new(30, 70, 20, 20),
+        Layer::Under,
+    );
+    buf.add_sprite(inside);
+    buf.panel_border(Rect::new(2, 3, 10, 5), &look);
+    let sprites = buf.sprites();
+    assert_eq!(sprites[0], inside, "kept, first");
+    assert!(sprites[1..].iter().all(|s| s.image == frame.picture.image));
+    // Without a frame, the lines, and the sprite kept as well.
+    let mut lines = GlyphBuffer::new(16, 10, BLANK);
+    lines.add_sprite(inside);
+    lines.panel_border(
+        Rect::new(2, 3, 10, 5),
+        &PanelLook::new(BoxStyle::Single, WHITE, BLUE),
+    );
+    assert_eq!(lines.sprites(), [inside]);
+    assert_eq!(lines.get(2, 3).map(|c| c.glyph), Some('┌'));
+}

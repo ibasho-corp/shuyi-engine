@@ -17,6 +17,7 @@
 - **Extended by [ADR-0176](0176-engine-boxes-ask-the-game-for-their-look-and-a-half-step-frame-is-laid-out-in-screen-pixels.md):** (a panel's border may be a picture)
 - **Amended by [ADR-0176](0176-engine-boxes-ask-the-game-for-their-look-and-a-half-step-frame-is-laid-out-in-screen-pixels.md):** §5 ("every backend draws them unchanged")
 - **Amended by [ADR-0178](0178-text-off-the-cell-grid-proportional-fonts-and-text-runs.md):** (its text, kept on glyph cells, may be drawn off the cells too)
+- **Extended by [ADR-0231](0231-tiled-pictures-and-a-games-named-frames.md):** §5 (a picture repeated over an area is plain sprites too)
 <!-- /changed-by -->
 
 ## Context

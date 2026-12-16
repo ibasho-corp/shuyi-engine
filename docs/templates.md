@@ -10,7 +10,10 @@ makes a game. A file a template ships may be a program the developer or
 git runs later: `scripts/setup-linux.sh`, which they run, and a git hook
 (`scripts/git-hooks/post-checkout`), which git runs only once the game's
 `core.hooksPath` names its folder. `new` sets nothing in git; `shuyi
-repos`, which makes the game's git repository, sets it (ticket 3402).
+repos`, which makes the game's git repository, sets it (ticket 3402), and
+so does `scripts/setup-linux.sh`, both by one rule
+(`crates/cli/src/git_hooks.rs`, ticket 3975): never over hooks of the
+developer's.
 
 The engine's own template is [`templates/shuyi-default`](../templates/shuyi-default/),
 embedded in the `shuyi` binary. It is the example on this page.

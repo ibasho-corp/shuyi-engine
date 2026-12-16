@@ -909,3 +909,48 @@ fn a_veil_blends_over_every_pixel() {
     let all = painter.render(&buf, 1);
     assert!(all.rgba.chunks(4).all(|p| p == [0, 0, 0, 255]));
 }
+
+#[test]
+fn a_panel_framed_with_the_test_card_shows_its_corners_at_the_panels() {
+    use crate::frame::BoxStyle;
+    use crate::frame::draw::{PanelFrame, PanelLook};
+    use crate::frame::slice::{Borders, NineSlice};
+    use shuyi_assets::image::{ImageRect, Picture};
+    let (painter, table) = painter(true);
+    let picture = Picture {
+        image: table.id(TEST_CARD_PATH).unwrap(),
+        rect: ImageRect {
+            x: 0,
+            y: 0,
+            w: test_card::SIZE,
+            h: test_card::SIZE,
+        },
+    };
+    // 4-pixel borders at zoom 2: 8 by 8 corners on 8 by 16 cells.
+    let slice = NineSlice::new(picture, Borders::uniform(4)).with_zoom(2);
+    let bg = Rgb::new(0, 0, 90);
+    let look = PanelLook::new(BoxStyle::Single, Rgb::new(255, 255, 255), bg)
+        .with_frame(Some(PanelFrame::new(slice)));
+    let mut buf = GlyphBuffer::new(6, 4, Cell::new(' ', CLEAR, CLEAR));
+    buf.panel(buf.bounds(), &look, None);
+    let image = painter.render(&buf, 1);
+    assert_eq!((image.width, image.height), (48, 64));
+    let [red, green, blue, yellow] = test_card::QUADRANTS;
+    let inside = [0, 0, 90, 255];
+    for ((x, y), want) in [
+        // Each corner: the card's white rim on the panel's corner pixel,
+        // and its quadrant's colour a card pixel (two console pixels) in.
+        ((0, 0), test_card::BORDER),
+        ((2, 2), red),
+        ((47, 0), test_card::BORDER),
+        ((45, 2), green),
+        ((0, 63), test_card::BORDER),
+        ((2, 61), blue),
+        ((47, 63), test_card::BORDER),
+        ((45, 61), yellow),
+        // The inside is the panel's background.
+        ((24, 32), inside),
+    ] {
+        assert_eq!(image.pixel(x, y), Some(want), "({x}, {y})");
+    }
+}

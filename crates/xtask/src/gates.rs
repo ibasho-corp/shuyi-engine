@@ -443,6 +443,19 @@ pub const GATES: &[Gate] = &[
              from what the engine ships",
         )
         .steps(&["cargo xtask check-siblings"]),
+    // The engine's Windows GNU builds link with lld (ticket 3980): the
+    // configuration's link-arg and env, and each workflow job that builds
+    // for the target.
+    gate("lld", "tickets", Filter::Always)
+        .reference("tickets.md")
+        .fast(Fast::Yes)
+        .local(Local::Under(&[
+            ".cargo/config.toml",
+            ".github/workflows",
+            "crates/xtask/src/lld.rs",
+        ]))
+        .hint("keep .cargo/config.toml's lld flags, and say them in the job's RUSTFLAGS (ticket 3980)")
+        .steps(&["cargo xtask check-lld"]),
     // The Shuyi Crew pin's ledger holds the pin (ticket 3772): locally, when
     // the pin, its ledger or their reader changed.
     gate("crew pin", "tickets", Filter::Always)
@@ -1868,6 +1881,20 @@ mod tests {
                 "siblings"
             ]
         );
+    }
+
+    /// The fast set checks that the Windows GNU builds link with lld when
+    /// the configuration, a workflow or the check changed (ticket 3980).
+    #[test]
+    fn the_fast_set_checks_lld_when_its_files_change() {
+        for path in [
+            ".cargo/config.toml",
+            ".github/workflows/ci.yml",
+            "crates/xtask/src/lld.rs",
+        ] {
+            assert!(running(&[path], true).contains(&"lld"), "{path}");
+        }
+        assert!(!running(&["docs/x.md"], true).contains(&"lld"));
     }
 
     /// The fast set checks the Shuyi Crew pin's ledger when the pin, the

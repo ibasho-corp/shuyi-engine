@@ -35,7 +35,7 @@ make each game with its own art redraw the engine's screens in code.
 2. **No one file restyles the UI.** A look comes from scattered places:
    `PanelLook` (`crates/ui/src/frame/draw.rs`, line 99: a `BoxStyle` and
    four colours), 2371's `WidgetLook` (open: `GLYPH` and `ONE_BIT`, built
-   in code), 2338's nine-slice frames (open), and the palette's roles
+   in code), 2338's nine-slice frames (done: `GameData::nine_slice`), and the palette's roles
    (`EngineColor`, `frame/color.rs` line 131). To change more, a game
    replaces a screen's whole painter: `painted_by` on Options
    (`screens/options.rs` line 658), Key bindings (`key_bindings.rs` line
@@ -159,10 +159,10 @@ None.
   bindings and one on the look file, and the `.ui.ron` reference lists
   the new fields.
 
-**Either order with 2338:** if 2338 is done, a look in the file also
-takes `frame: "name"`, a nine-slice resolved by `GameData::nine_slice`,
-passed to `WidgetLook::framed`; if not, nothing to do (2338 adds the
-field to `UiLook` when it lands).
+**From 2338 (done):** a look in the file also takes `frame: "name"`, a
+frame resolved by `GameData::nine_slice` (a `PanelFrame`), put on the
+look it makes (`WidgetLook::framed` once 2371 has it, else
+`PanelLook::with_frame`).
 
 **From 3296 (done):** a look also takes `font: "id"` (an id in
 `GameData::fonts`), used by a `Text` node under it that names no `font`

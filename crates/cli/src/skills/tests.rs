@@ -413,6 +413,42 @@ fn a_retired_code_is_named_and_a_live_one_is_not() {
 }
 
 #[test]
+fn the_line_cap_holds_for_the_copy_a_game_made_without_examples_gets() {
+    // Eight lines of frontmatter and a blank one, then the body: the
+    // copy without the worked example is two lines longer (ticket 3995).
+    let at = |lines: usize| {
+        let md = skill_md(
+            "shuyi-capped",
+            GOOD,
+            "  version: \"1.0\"\n",
+            &"line\n".repeat(lines - 8),
+        );
+        assert_eq!(md.lines().count(), lines);
+        let with_example = skill("shuyi-capped", &[(FILE, &md), (EXAMPLE, "")]);
+        assert_eq!(
+            with_example
+                .without_examples()
+                .text()
+                .unwrap()
+                .lines()
+                .count(),
+            lines + 2
+        );
+        failures(&pack(vec![with_example]))
+    };
+    assert_eq!(at(MAX_LINES - 2), Vec::<String>::new());
+    let problems = at(MAX_LINES);
+    assert_eq!(problems.len(), 1, "{problems:?}");
+    assert!(
+        problems[0].starts_with(
+            "shuyi-capped/SKILL.md: 500 lines, and 502 in the copy a game made without the \
+             worked examples gets (`shuyi new --no-examples`), over 500: move the detail"
+        ),
+        "{problems:?}"
+    );
+}
+
+#[test]
 fn each_length_at_its_limit_passes_and_one_more_fails() {
     let name = format!("shuyi-{}", "a".repeat(MAX_NAME - 6));
     let description = format!("{GOOD} {}", "x".repeat(MAX_DESCRIPTION - GOOD.len() - 1));
@@ -420,7 +456,8 @@ fn each_length_at_its_limit_passes_and_one_more_fails() {
     let body = "line\n".repeat(MAX_LINES - 8);
     let md = skill_md(&name, &description, "  version: \"1.0\"\n", &body);
     assert_eq!(md.lines().count(), MAX_LINES);
-    let at_limit = skill(&name, &[(FILE, &md), (EXAMPLE, "")]);
+    // No worked example: a game's copy is the pack's file as it is.
+    let at_limit = skill(&name, &[(FILE, &md)]);
     assert_eq!(failures(&pack(vec![at_limit])), Vec::<String>::new());
     let longer = format!("{name}a");
     let md = skill_md(
@@ -429,7 +466,7 @@ fn each_length_at_its_limit_passes_and_one_more_fails() {
         "  version: \"1.0\"\n",
         &format!("{body}line\n"),
     );
-    let problems = failures(&pack(vec![skill(&longer, &[(FILE, &md), (EXAMPLE, "")])]));
+    let problems = failures(&pack(vec![skill(&longer, &[(FILE, &md)])]));
     assert_eq!(problems.len(), 3, "{problems:?}");
     assert!(
         problems[0].ends_with("name: longer than 64 characters"),

@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: low
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 3995 — A skill's line cap counts the game's copy
@@ -52,10 +52,10 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A skill whose game copy would pass 500 lines fails `check-skills`
+- [x] A skill whose game copy would pass 500 lines fails `check-skills`
       on the engine's pack, naming the copy.
-- [ ] Every skill of `skills/` still passes.
-- [ ] `gates --fast` and `shuyi-cli`'s clippy and tests pass locally.
+- [x] Every skill of `skills/` still passes.
+- [x] `gates --fast` and `shuyi-cli`'s clippy and tests pass locally.
 
 ## Tests required
 
@@ -63,4 +63,29 @@ Unit: the two skills above.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- `check_skill` takes the cap from a new `too_long`, which counts the
+  pack's `SKILL.md` and the `Skill::without_examples` copy's, and names
+  the copy when only it is over (`500 lines, and 502 in the copy a game
+  made without the worked examples gets (`shuyi new --no-examples`),
+  over 500`). Moved out of `check_skill` for clippy's `too_many_lines`.
+- Test `the_line_cap_holds_for_the_copy_a_game_made_without_examples_gets`:
+  a skill of `MAX_LINES` lines with a worked example fails, one of
+  `MAX_LINES - 2` passes.
+- Deviation: `each_length_at_its_limit_passes_and_one_more_fails` checked
+  a skill of `MAX_LINES` lines *with* a worked example passing, which is
+  this bug. Its skills lost the example (a name the embedded pack lacks
+  needs none), so it still tests the pack file's own limit.
+- `cargo shuyi check-skills skills`: 19 skills, OK.
+- Docs: the rustdoc of `check` (rule 4) says how the cap counts. ADR-0043
+  states the cap only, and no Learn page or skill names it.
+- The game runs `check-skills` on its `.claude/skills` (searched
+  `check-skills` in ibasho-corp/visions-of-shuyi: game tickets 1194, 1273,
+  1391), hence the `Behaviour:` line. No break.
+
+Guard: `the_line_cap_holds_for_the_copy_a_game_made_without_examples_gets`; every skill of every pack goes through the one `too_long`
+
+Behaviour: shuyi-cli: `check-skills` fails a skill with a worked example whose `SKILL.md` is 499 or 500 lines, as the copy a game made without examples gets is over 500
+
+Coordinated: told 3987, 4007, 3990, 3799, 3376, 3975, 2338, 3942, 3980, 4105; no overlap answered
+
+Follow-ups: none

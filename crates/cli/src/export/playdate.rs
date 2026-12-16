@@ -241,7 +241,7 @@ fn tools_here(cx: &ExportCx) -> Result<Tools, ExportError> {
     } else {
         Vec::new()
     };
-    let flags = paths::remapped_flags_here(&remaps);
+    let flags = paths::remapped_flags_here(&[], &remaps);
     Ok(Tools {
         sdk,
         arm_gcc,
@@ -929,7 +929,7 @@ impl Exporter for PlaydateExporter {
         fs::rename(&baked, dirs.source.join(playdate_pack()))
             .map_err(|e| ExportError::Build(format!("move the pack {}: {e}", baked.display())))?;
         let has_audio = place_audio(cx, &dirs)?;
-        let encoded = super::live_link::encoded_flags(cx.release, rustflags(DEVICE));
+        let encoded = super::live_link::encoded_flags(cx.release, &[], rustflags(DEVICE));
         let mut works = notices::built_crates(
             &cx.root,
             &cx.package,
