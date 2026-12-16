@@ -190,6 +190,11 @@ never in CI. A change to the corpus's numbers fails until then.
   places the whole recording once. Nothing is stretched per segment and no gain
   is normalized, so lateness, a wrong level, a swapped channel and a gap all
   show. The only conversion is 16-bit samples to a fraction of full scale.
+  The marker must wait in the output as every later sound does: on quad-snd
+  natively the probe starts a scenario's clock at least half a second after
+  its loads (`OLD_SETTLE_MS`), as a marker played the moment they ended was
+  heard at once on Windows, a whole buffer (93 ms) ahead of the sounds after
+  it (ticket 3998).
 - **Faults prove the checks.** Every run breaks real recordings in the ways
   below and requires the checks to catch each: `fault:silent`, `channel`,
   `rate`, `voice`, `loop`, `clipping` and `marker`.
