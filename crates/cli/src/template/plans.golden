@@ -4,7 +4,7 @@
 # files in .claude/skills/ are left out: a test checks they are the pack's.
 
 [blank] base
-83704d78ca4c46ba .cargo/config.toml
+9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 ff569add73c2ffe1 .github/workflows/ci.yml
 f93e920561dfa5f0 .github/workflows/engine-changes.yml
@@ -45,7 +45,7 @@ a75efbaa67fe12de rust-toolchain.toml
 3e6ef653d960af9c shuyi.ron
 
 [grid] base, stage-top-down-grid
-83704d78ca4c46ba .cargo/config.toml
+9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 ff569add73c2ffe1 .github/workflows/ci.yml
 f93e920561dfa5f0 .github/workflows/engine-changes.yml
@@ -98,7 +98,7 @@ a75efbaa67fe12de rust-toolchain.toml
 9b8d50fda130b6aa shuyi.ron
 
 [blank+private] base, private-files
-83704d78ca4c46ba .cargo/config.toml
+9a3dc5d0b6d5de0f .cargo/config.toml
 6fb8a5f8aaaea98a .devcontainer/devcontainer.json
 6a137a90924bd60c .github/actions/private-files/action.yml
 ff569add73c2ffe1 .github/workflows/ci.yml
