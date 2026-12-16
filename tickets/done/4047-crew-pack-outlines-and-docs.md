@@ -163,10 +163,7 @@ None.
 - No break.
 - Size: 1,094 counted lines, past 1,000; it would split cleanly between
   `outline` and `tickets docs`, each with its own profile line.
-- `main` (at 2ca869c and 4544d53) fails the ticket lint and its tests:
-  `tools/flaky.ron` lists the cell `macos slowdown:decode_ogg_ms` twice,
-  4218's entry from #1011 and 4044's from #1013. This branch's `gates
-  --fast` stops there; with one entry dropped in the working tree only,
-  the ticket lint and all of xtask's tests passed, and the file went back
-  as it was. No ticket: 4044 and 4218 both own that cell.
+- While this was worked, `main` failed the ticket lint (`tools/flaky.ron`
+  listed one cell twice); 4219 (#1018) fixed it, and this branch merged
+  it before its gates.
 - Follow-ups: none
