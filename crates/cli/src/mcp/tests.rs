@@ -330,10 +330,10 @@ fn every_tool_says_its_access_with_all_four_hints_and_a_title() {
 }
 
 #[test]
-fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_below_the_top() {
+fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults() {
     let mut schema = json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "Top", "description": "Kept at the top.", "type": "object",
+        "title": "Top", "description": "Gone too, at the top.", "type": "object",
         "required": ["description", "title", "kind"],
         "properties": {
             "description": { "type": "string", "description": "A field named description." },
@@ -346,7 +346,7 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_bel
         "additionalProperties": false,
         "$defs": {
             "Title": { "type": "string", "enum": ["a", "b"], "description": "Gone." },
-            "Kind": { "oneOf": [{ "const": "x", "description": "Gone." }], "title": "Kind" },
+            "Kind": { "oneOf": [{ "const": "x", "type": "string", "description": "Gone." }], "title": "Kind" },
         },
     });
     let refs = |schema: &Value| -> Vec<String> {
@@ -360,7 +360,7 @@ fn compacting_a_schema_keeps_what_validates_and_drops_the_words_and_defaults_bel
     assert_eq!(
         schema,
         json!({
-            "description": "Kept at the top.", "type": "object",
+            "type": "object",
             "required": ["description", "title", "kind"],
             "properties": {
                 "description": { "type": "string" },

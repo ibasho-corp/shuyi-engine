@@ -10,6 +10,7 @@
 //! (`growing_types`).
 
 mod binary;
+mod blender;
 mod builds;
 mod docs;
 mod doctor;

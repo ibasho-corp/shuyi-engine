@@ -65,6 +65,7 @@ and `cargo xtask check-context --write` writes this table.
 | sound footprint | tickets | fast | tickets.md |
 | sound budget | tickets | fast | tickets.md |
 | siblings | tickets | fast | tickets.md |
+| no bpy | tickets | fast | tickets.md |
 | lld | tickets | fast | tickets.md |
 | crew pin | tickets | fast | tickets.md |
 | tickets' checks | tickets | full | tickets.md |

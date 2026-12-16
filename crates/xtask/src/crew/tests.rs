@@ -1,82 +1,153 @@
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::fmt::Write as _;
+use std::path::Path;
 
 use super::ledger;
 use super::*;
 
-const PIN_A: &str = "92715055081244bd90110a63fd83cf6d541f0b01";
-const PIN_B: &str = "5380384734de73b24bf15a889abc680a0013ec87";
+/// Pins of the ledger's sections from before Shuyi Crew shipped versions:
+/// commits' first 8 hex digits.
+const PIN_A: &str = "92715055";
+const PIN_B: &str = "53803847";
 
-// -- the pin file --
+// -- the pin: xtask's manifest and the lock --
 
-#[test]
-fn a_pin_is_one_full_commit_and_a_newline() {
-    assert_eq!(read_pin(&format!("{PIN_A}\n")), Ok(PIN_A.to_owned()));
-    assert_eq!(read_pin(&format!("{PIN_A}\r\n")), Ok(PIN_A.to_owned()));
+const XTASK: &str = "[package]\nname = \"xtask\"\n\n[dependencies]\nshuyi-crew = { version = \"=0.1.0\", default-features = false }\n";
+
+fn lock(packages: &[(&str, &str, &str)]) -> String {
+    let mut text = "version = 4\n".to_owned();
+    for (name, version, source) in packages {
+        let _ = write!(
+            text,
+            "\n[[package]]\nname = \"{name}\"\nversion = \"{version}\"\nsource = \"{source}\"\n"
+        );
+    }
+    text
 }
 
 #[test]
-fn a_pin_that_is_not_one_commit_and_a_newline_fails() {
+fn a_version_is_major_minor_patch_and_a_pre_release() {
+    for version in ["0.1.0", "10.20.30", "0.2.0-rc.1", "1.0.0-alpha-2"] {
+        assert!(is_version(version), "{version}");
+    }
     for text in [
-        PIN_A.to_owned(),                      // no newline
-        format!("{}\n", &PIN_A[..8]),          // short
-        format!("{}\n", PIN_A.to_uppercase()), // uppercase
-        format!("{PIN_A}\n{PIN_B}\n"),         // two
-        format!(" {PIN_A}\n"),                 // a space
-        "v0.1.0\n".to_owned(),                 // a tag
+        "0.1",
+        "v0.1.0",
+        "0.1.0-",
+        "0.1.0+build",
+        "0..1",
+        "92715055",
+        "0.1.0 ",
+        "",
+        "0.1.x",
     ] {
-        assert!(read_pin(&text).is_err(), "{text:?}");
+        assert!(!is_version(text), "{text}");
     }
 }
 
 #[test]
-fn the_repository_pins_a_commit() {
+fn the_manifest_requires_one_release_exactly() {
+    assert_eq!(required_version(XTASK), Ok("0.1.0".to_owned()));
+    assert_eq!(
+        required_version("[dependencies]\nshuyi-crew = \"=0.2.0-rc.1\"\n"),
+        Ok("0.2.0-rc.1".to_owned())
+    );
+    let why = required_version("[dependencies]\nserde = \"1\"\n").unwrap_err();
+    assert!(why.contains("no `shuyi-crew`"), "{why}");
+}
+
+#[test]
+fn a_requirement_that_is_no_exact_release_fails() {
+    for (dependency, says) in [
+        ("shuyi-crew = \"0.1\"", "requires `0.1`"),
+        ("shuyi-crew = \"^0.1.0\"", "requires `^0.1.0`"),
+        ("shuyi-crew = \"=0.1\"", "requires `=0.1`"),
+        (
+            "shuyi-crew = { default-features = false }",
+            "requires `no version`",
+        ),
+        (
+            "shuyi-crew = { git = \"https://x\", rev = \"abc\" }",
+            "takes `git`",
+        ),
+        (
+            "shuyi-crew = { path = \"../crew\", version = \"=0.1.0\" }",
+            "takes `path`",
+        ),
+        ("shuyi-crew.workspace = true", "takes `workspace`"),
+        (
+            "crew = { package = \"shuyi-crew-plan\", version = \"0.1\" }",
+            "`crew`",
+        ),
+    ] {
+        let manifest = format!("[dependencies]\n{dependency}\n");
+        let problems = requirement_problems(&manifest);
+        assert_eq!(problems.len(), 1, "{dependency}: {problems:?}");
+        assert!(problems[0].contains(says), "{dependency}: {problems:?}");
+    }
+    // Every table of dependencies is read, a target's too; another package
+    // is no concern of the pin's.
+    let manifest = "[dev-dependencies]\nshuyi-crew-plan = \"0.1\"\n\n[target.'cfg(unix)'.build-dependencies]\nshuyi-crew = \"0.1\"\n\n[dependencies]\nserde = \"1\"\n";
+    let problems = requirement_problems(manifest);
+    assert_eq!(problems.len(), 2, "{problems:?}");
+    assert!(
+        problems[0].starts_with("[dev-dependencies] "),
+        "{problems:?}"
+    );
+    assert!(
+        problems[1].starts_with("[target.cfg(unix).build-dependencies] "),
+        "{problems:?}"
+    );
+}
+
+#[test]
+fn the_lock_holds_one_release_from_crates_io() {
+    let crates_io = "registry+https://github.com/rust-lang/crates.io-index";
+    let one = lock(&[
+        ("shuyi-crew", "0.1.0", crates_io),
+        ("serde", "1.0.0", crates_io),
+    ]);
+    assert_eq!(locked_version(&one), Ok("0.1.0".to_owned()));
+    let two = lock(&[
+        ("shuyi-crew", "0.1.0", crates_io),
+        ("shuyi-crew", "0.2.0", crates_io),
+    ]);
+    assert!(locked_version(&two).unwrap_err().contains("2 `shuyi-crew`"));
+    let none = lock(&[("serde", "1.0.0", crates_io)]);
+    assert!(
+        locked_version(&none)
+            .unwrap_err()
+            .contains("0 `shuyi-crew`")
+    );
+    let git = lock(&[("shuyi-crew", "0.1.0", "git+https://x?rev=a#a")]);
+    assert!(locked_version(&git).unwrap_err().contains("crates.io"));
+}
+
+#[test]
+fn the_repository_pins_a_release() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    pin(&root).expect("shuyi-crew.rev");
+    let version = pin(&root).expect("the pin");
+    assert!(is_version(&version), "{version}");
+    // The pin is the only Cargo edge to Shuyi Crew's packages.
+    let manifest = fs::read_to_string(root.join(MANIFEST)).expect("xtask's manifest");
+    assert_eq!(requirement_problems(&manifest), Vec::<String>::new());
 }
 
 // -- `crew --check`'s comparison --
 
-fn crates_toml(commit: &str) -> String {
-    format!(
-        "[v1]\n\"shuyi-crew 0.1.0 (git+https://github.com/ibasho-corp/shuyi-crew?rev={commit}#{commit})\" = [\"shuyi-crew\"]\n"
-    )
+#[test]
+fn the_pins_program_passes() {
+    assert_eq!(compare("0.1.0", Some("shuyi-crew 0.1.0\n")), Ok(()));
 }
 
 #[test]
-fn cargos_record_names_the_installed_commit() {
-    assert_eq!(
-        installed_commit(&crates_toml(PIN_A)),
-        Some(PIN_A.to_owned())
-    );
-    assert_eq!(
-        installed_commit("[v1]\n\"other 1.0.0 (registry+x)\" = []\n"),
-        None
-    );
-}
-
-#[test]
-fn the_pins_install_passes() {
-    assert_eq!(compare(PIN_A, true, Some(&crates_toml(PIN_A)), &[]), Ok(()));
-}
-
-#[test]
-fn a_missing_install_fails_naming_what_is_installed() {
-    let why = compare(PIN_A, false, None, &[PIN_B.to_owned()]).unwrap_err();
-    assert!(
-        why.contains("92715055") && why.contains("53803847"),
-        "{why}"
-    );
+fn a_missing_or_other_program_fails() {
+    let why = compare("0.1.0", None).unwrap_err();
+    assert!(why.contains("not built"), "{why}");
     assert!(why.contains("cargo xtask crew"), "{why}");
-    let why = compare(PIN_A, false, None, &[]).unwrap_err();
-    assert!(why.contains("none is installed"), "{why}");
-}
-
-#[test]
-fn an_install_of_another_commit_fails() {
-    let why = compare(PIN_A, true, Some(&crates_toml(PIN_B)), &[]).unwrap_err();
-    assert!(why.contains(PIN_B), "{why}");
-    assert!(compare(PIN_A, true, None, &[]).is_err());
+    let why = compare("0.1.0", Some("shuyi-crew 0.2.0\n")).unwrap_err();
+    assert!(why.contains("`shuyi-crew 0.2.0`"), "{why}");
+    assert!(compare("0.1.0", Some("shuyi-crew 0.1.0-rc.1")).is_err());
+    assert!(compare("0.1.0", Some("")).is_err());
 }
 
 #[test]
@@ -87,6 +158,102 @@ fn options_are_check_or_nothing() {
         Some(Options { check: true })
     );
     assert_eq!(Options::parse(&["--force".to_owned()]), None);
+}
+
+// -- the pin's reads and the build, on folders that hold no workspace --
+
+/// A scratch folder with `files` (path, text), removed when dropped.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(name: &str, files: &[(&str, &str)]) -> Self {
+        let root = std::env::temp_dir().join(format!("xtask-crew-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (path, text) in files {
+            let file = root.join(path);
+            fs::create_dir_all(file.parent().expect("a parent")).expect("folder");
+            fs::write(file, text).expect("file");
+        }
+        fs::create_dir_all(&root).expect("root");
+        Self(root)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn a_manifest_or_a_lock_that_isnt_the_pins_fails() {
+    let crates_io = "registry+https://github.com/rust-lang/crates.io-index";
+    // The lock holds another release than the manifest requires.
+    let other = lock(&[("shuyi-crew", "0.2.0", crates_io)]);
+    let scratch = Scratch::new("pins", &[(MANIFEST, XTASK), (LOCK, &other)]);
+    let why = pin(&scratch.0).unwrap_err();
+    assert!(why.contains("holds 0.2.0"), "{why}");
+    assert!(why.contains("cargo update -p shuyi-crew"), "{why}");
+    // `crew` stops at the pin, before any build, and so does the ledger.
+    let why = run(&scratch.0, &Options { check: false }).unwrap_err();
+    assert!(why.contains("holds 0.2.0"), "{why}");
+    assert_eq!(check_ledger(&scratch.0).len(), 1);
+    // A lock's package with no version, and a manifest that isn't TOML or
+    // requires no release.
+    let versionless = "[[package]]\nname = \"shuyi-crew\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n";
+    assert!(
+        locked_version(versionless)
+            .unwrap_err()
+            .contains("no version")
+    );
+    let broken = requirement_problems("[dependencies");
+    assert_eq!(broken.len(), 1, "{broken:?}");
+    assert!(broken[0].starts_with("not TOML: "), "{broken:?}");
+    let number = requirement_problems("[dependencies]\nshuyi-crew = 1\n");
+    assert!(number[0].contains("requires `no version`"), "{number:?}");
+    let why = required_version("[dependencies]\nshuyi-crew = \"0.1\"\n").unwrap_err();
+    assert!(
+        why.starts_with("crates/xtask/Cargo.toml: [dependencies] `shuyi-crew`"),
+        "{why}"
+    );
+}
+
+#[test]
+fn the_program_says_its_version_or_is_not_there() {
+    let missing = Path::new(env!("CARGO_MANIFEST_DIR")).join("no-such-program");
+    assert_eq!(version_line(&missing), Ok(None));
+    // cargo, which runs the tests, stands in for a program that answers.
+    let cargo = std::env::var_os("CARGO").expect("cargo runs the tests");
+    let line = version_line(Path::new(&cargo))
+        .expect("cargo ran")
+        .expect("cargo is there");
+    assert!(line.starts_with("cargo "), "{line}");
+    assert!(compare("0.1.0", Some(&line)).is_err());
+}
+
+#[test]
+fn check_and_build_read_cargos_answers() {
+    // No workspace: cargo metadata fails, and so does the build, before
+    // anything is compiled.
+    let empty = Scratch::new("empty", &[]);
+    let why = check(&empty.0, "0.1.0").unwrap_err();
+    assert!(why.starts_with("cargo metadata failed"), "{why}");
+    let why = build(&empty.0, "0.1.0").unwrap_err();
+    assert!(
+        why.starts_with("cargo build of shuyi-crew 0.1.0 failed"),
+        "{why}"
+    );
+    // This workspace: its build folder holds the program `crew` builds, and
+    // no release is `0.0.0-none`, whether the program is built or not.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let target = target_dir(&root).expect("cargo metadata");
+    assert!(program_in(&target).starts_with(&target));
+    let why = check(&root, "0.0.0-none").unwrap_err();
+    assert!(why.contains("cargo xtask crew"), "{why}");
+    // `--check` builds nothing: the pin's program passes or names the fix.
+    if let Err(why) = run(&root, &Options { check: true }) {
+        assert!(why.contains("cargo xtask crew"), "{why}");
+    }
 }
 
 // -- the ledger --
@@ -124,7 +291,7 @@ fn a_good_ledger_passes() {
 fn a_last_section_that_is_not_the_pin_fails() {
     let errors = ledger::check(BASELINE, PIN_A);
     assert_eq!(errors.len(), 1, "{errors:?}");
-    assert!(errors[0].contains("pins 92715055"), "{errors:?}");
+    assert!(errors[0].contains("pins Shuyi Crew 92715055"), "{errors:?}");
     assert_ne!(
         ledger::check(&moved("fixed: x"), PIN_B),
         Vec::<String>::new()
@@ -254,13 +421,14 @@ fn a_pin_prs_other_files_are_fixes_its_rows_name() {
         |changed: &[&str]| check_pin_pr(&scratch, "53803847", "92715055", &files(changed), AT_BASE);
     let none = Vec::<String>::new();
     let named = [
-        PIN,
+        MANIFEST,
+        LOCK,
         "shuyi-crew.ron",
         LEDGER,
         "crates/xtask/src/tickets/ready.rs",
     ];
     assert_eq!(pin_pr(&named), none);
-    let errors = pin_pr(&[PIN, "crates/a.rs"]);
+    let errors = pin_pr(&[MANIFEST, "crates/a.rs"]);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(errors[0].contains("`crates/a.rs`"), "{errors:?}");
     // A path is named whole: `ready.rs` is not `crates/xtask/src/tickets/ready.rs`.
@@ -344,98 +512,35 @@ fn any_pr_that_changes_the_ledger_keeps_its_history() {
     let _ = fs::remove_dir_all(&scratch);
 }
 
+/// Shuyi Crew's first release ends the commits (3775): a move from the last
+/// commit to a version, then from version to version.
+#[test]
+fn the_pin_moves_from_a_commit_to_versions() {
+    let none = Vec::<String>::new();
+    let to_version = format!(
+        "{BASELINE}\n## 2026-12-15: 53803847 → 0.1.0 (1 Shuyi Crew PR), #998\n\n| PR | What | Decision |\n| - | - | - |\n| #33 | release | nothing for the engine: the release |\n"
+    );
+    assert_eq!(ledger::check(&to_version, "0.1.0"), none);
+    assert_eq!(ledger::check_kept(BASELINE, &to_version, &tickets), none);
+    let next = format!(
+        "{to_version}\n## 2026-12-20: 0.1.0 → 0.2.0-rc.1 (1 Shuyi Crew PR), #999\n\n| PR | What | Decision |\n| - | - | - |\n| #34 | x | fixed: y |\n"
+    );
+    assert_eq!(ledger::check(&next, "0.2.0-rc.1"), none);
+    assert_eq!(ledger::check_title(&next, "0.1.0", "0.2.0-rc.1"), none);
+    let errors = ledger::check(&next, "0.2.0");
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(errors[0].contains("pins Shuyi Crew 0.2.0"), "{errors:?}");
+    // A tag is no version: `v0.1.0` is no section's pin.
+    let tagged = to_version.replace("→ 0.1.0", "→ v0.1.0");
+    let errors = ledger::check(&tagged, "0.1.0");
+    assert!(
+        errors.iter().any(|e| e.contains("not a section's heading")),
+        "{errors:?}"
+    );
+}
+
 #[test]
 fn the_ledger_of_this_repository_holds() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     assert_eq!(check_ledger(&root), Vec::<String>::new());
-}
-
-// -- the install, against a local repository standing in for Shuyi Crew's --
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .output()
-        .expect("git runs");
-    assert!(
-        output.status.success(),
-        "git {args:?}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    String::from_utf8_lossy(&output.stdout).trim().to_owned()
-}
-
-/// A bare repository holding a package `shuyi-crew` with no dependencies,
-/// and the commit of its one commit.
-fn fake_crew(scratch: &Path) -> (PathBuf, String) {
-    let work = scratch.join("work");
-    fs::create_dir_all(work.join("src")).expect("work");
-    for args in [
-        &["init", "-q", "-b", "main"][..],
-        &["config", "user.name", "test"],
-        &["config", "user.email", "test@example.com"],
-        &["config", "core.autocrlf", "false"],
-        &["config", "commit.gpgsign", "false"],
-    ] {
-        git(&work, args);
-    }
-    fs::write(
-        work.join("Cargo.toml"),
-        "[package]\nname = \"shuyi-crew\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[workspace]\n",
-    )
-    .expect("manifest");
-    fs::write(
-        work.join("Cargo.lock"),
-        "version = 4\n\n[[package]]\nname = \"shuyi-crew\"\nversion = \"0.1.0\"\n",
-    )
-    .expect("lock");
-    fs::write(work.join("src/main.rs"), "fn main() {}\n").expect("main");
-    git(&work, &["add", "."]);
-    git(&work, &["commit", "-q", "-m", "crew"]);
-    let rev = git(&work, &["rev-parse", "HEAD"]);
-    let bare = scratch.join("crew.git");
-    git(
-        scratch,
-        &[
-            "clone",
-            "-q",
-            "--bare",
-            "work",
-            bare.to_str().expect("path"),
-        ],
-    );
-    (bare, rev)
-}
-
-/// A `file://` URL of `path`, which cargo takes as `--git`.
-fn file_url(path: &Path) -> String {
-    let path = path.display().to_string().replace('\\', "/");
-    format!("file:///{}", path.trim_start_matches('/'))
-}
-
-#[test]
-fn crew_installs_the_pin_once_and_check_finds_a_stale_one() {
-    let scratch = std::env::temp_dir().join(format!("xtask-crew-install-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&scratch);
-    fs::create_dir_all(&scratch).expect("scratch");
-    let (bare, rev) = fake_crew(&scratch);
-    let root = scratch.join("engine");
-    fs::create_dir_all(&root).expect("engine");
-    let url = file_url(&bare);
-
-    assert!(check(&root, &rev).is_err(), "nothing is installed yet");
-    let (program, installed) = install(&root, &rev, &url).expect("install");
-    assert!(installed);
-    assert!(program.is_file(), "{}", program.display());
-    assert_eq!(check(&root, &rev), Ok(()));
-
-    let (again, installed) = install(&root, &rev, &url).expect("second run");
-    assert!(!installed, "a second run installs nothing");
-    assert_eq!(again, program);
-
-    // The pin moves, and the install at the old one is stale.
-    let why = check(&root, PIN_A).unwrap_err();
-    assert!(why.contains(&rev[..8]), "{why}");
-    let _ = fs::remove_dir_all(&scratch);
 }

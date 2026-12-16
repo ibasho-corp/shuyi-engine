@@ -4,7 +4,8 @@
 //! system libraries the backend links and opens, on macOS Apple's Command
 //! Line Tools, and the web target; and,
 //! as optional checks that never fail it, `gh`, which only `shuyi repos`
-//! needs, `ssh-keygen`, which it and `export --recipient` need, and, in a
+//! needs, `ssh-keygen`, which it and `export --recipient` need, Blender,
+//! which only `blender run` needs, with its version, and, in a
 //! git checkout, the disk its worktrees take: whether git's
 //! hooks are set to its `scripts/git-hooks`, whether `voice setup`
 //! installed Qwen3-TTS, which only `voice make` needs, and on Windows whether its
@@ -122,6 +123,13 @@ pub trait Probe {
         false
     }
 
+    /// The names in the folder at `path`, in any order; none when it
+    /// can't be read. By default, none.
+    fn names_in(&self, path: &Path) -> Vec<String> {
+        let _ = path;
+        Vec::new()
+    }
+
     /// Whether the folder at `path` carries NTFS compression (Windows'
     /// `FILE_ATTRIBUTE_COMPRESSED`), or `None` when it can't be read or
     /// the system has no such attribute. By default, `None`.
@@ -186,6 +194,18 @@ impl Probe for ThisMachine {
 
     fn is_folder(&self, path: &Path) -> bool {
         path.is_dir()
+    }
+
+    fn names_in(&self, path: &Path) -> Vec<String> {
+        fs::read_dir(path).map_or_else(
+            |_| Vec::new(),
+            |entries| {
+                entries
+                    .filter_map(Result::ok)
+                    .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                    .collect()
+            },
+        )
     }
 
     fn files(&self, path: &Path) -> Option<Vec<String>> {
@@ -275,6 +295,26 @@ fn repos_checks(probe: &dyn Probe) -> [Check; 2] {
         )
     };
     [optional(gh), optional(ssh_keygen)]
+}
+
+/// The optional check of Blender, which only `shuyi blender run` needs
+/// (ADR-0227): where it is found, with its version. It reads no
+/// `shuyi.ron`: one that names its Blender is read by the run.
+fn blender_check(probe: &dyn Probe) -> Check {
+    match super::blender::find(probe, None) {
+        Ok(path) => {
+            let version = super::blender::version(probe, &path);
+            let version = version.as_deref().unwrap_or("version unknown");
+            pass("blender", format!("{version} ({})", path.display()))
+        }
+        Err(_) => fail(
+            "blender",
+            None,
+            "optional: only `shuyi blender run` needs it, to run a game's Blender scripts. \
+             Install Blender from https://www.blender.org/download (on Windows `winget install \
+             -e --id BlenderFoundation.Blender`), or name its program in shuyi.ron's `blender:`",
+        ),
+    }
 }
 
 /// What a worktree check's help says first.
@@ -469,6 +509,7 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
         checks.push(xcode_check(probe));
     }
     checks.extend(repos_checks(probe));
+    checks.push(optional(blender_check(probe)));
     let windows = host.as_deref().is_some_and(|h| h.contains("-windows-"));
     checks.extend(worktree_checks(probe, windows));
     checks.push(voice_check(probe, super::voice::qwen::home().as_deref()));
@@ -774,7 +815,7 @@ mod tests {
     }
 
     #[test]
-    fn gh_and_ssh_keygen_are_optional_and_never_fail_doctor() {
+    fn gh_ssh_keygen_and_blender_are_optional_and_never_fail_doctor() {
         let targets = "x86_64-pc-windows-msvc\nwasm32-unknown-unknown\n";
         let machine =
             rust("x86_64-pc-windows-msvc").with("rustup target list --installed", targets);
@@ -789,7 +830,12 @@ mod tests {
             .collect();
         assert_eq!(
             optional,
-            [("gh", false), ("ssh-keygen", false), ("voice-model", false)]
+            [
+                ("gh", false),
+                ("ssh-keygen", false),
+                ("blender", false),
+                ("voice-model", false)
+            ]
         );
         let said = text(&output);
         assert!(
@@ -798,14 +844,26 @@ mod tests {
         );
         assert!(said.contains("https://cli.github.com"), "{said}");
         assert!(said.contains("openssh-client"), "{said}");
+        assert!(
+            said.contains(
+                "  --   blender\n       help: optional: only `shuyi blender run` needs it"
+            ),
+            "{said}"
+        );
         // Installed, they pass.
         let with = machine
             .with(
                 "gh --version",
                 "gh version 2.103.0 (2026-10-21)\nhttps://github.com/cli\n",
             )
-            .with("ssh-keygen -?", "");
+            .with("ssh-keygen -?", "")
+            .with(
+                "blender --version",
+                "Blender 5.3.0\n\tbuild date: 2026-11-02\n",
+            );
         let found = checks(&with);
+        let blender = found.checks.iter().find(|c| c.name == "blender").unwrap();
+        assert_eq!(blender.found.as_deref(), Some("Blender 5.3.0 (blender)"));
         let gh = found.checks.iter().find(|c| c.name == "gh").unwrap();
         assert_eq!(
             (gh.ok, gh.found.as_deref()),
@@ -1025,7 +1083,10 @@ wasm32-unknown-unknown
             .filter(|c| c.optional)
             .map(|c| c.name)
             .collect();
-        assert_eq!(names, ["gh", "ssh-keygen", "git-hooks", "voice-model"]);
+        assert_eq!(
+            names,
+            ["gh", "ssh-keygen", "blender", "git-hooks", "voice-model"]
+        );
         // An attribute it can't read says nothing.
         let unread = in_a_checkout().folder("D:/games/moon/target", None);
         assert_eq!(worktree(&unread), []);
@@ -1156,7 +1217,7 @@ wasm32-unknown-unknown
     fn a_project_that_selects_lld_needs_it_and_one_that_does_not_is_told_nothing() {
         let selects = "[target.x86_64-pc-windows-gnu]\n\
                        rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]\n";
-        let template = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
+        let gcc_only = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
         let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
         // In the working folder, without ld.lld.exe: a problem, with the
         // pacman line, right after gcc's check.
@@ -1210,16 +1271,39 @@ wasm32-unknown-unknown
         chosen.env_linker = Some(false);
         assert_eq!(lld(&checks(&chosen)), None);
         // lld the environment chose, over a configuration without it: asked for.
-        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", gcc_only);
         env_lld.env_linker = Some(true);
         assert!(!lld(&checks(&env_lld)).unwrap().ok);
         // A game whose configuration doesn't select it, or that has none.
-        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", gcc_only);
         assert_eq!(lld(&checks(&game)), None);
         assert_eq!(lld(&checks(&rust("x86_64-pc-windows-gnu"))), None);
         // Another host never links for the GNU target.
         let msvc = rust("x86_64-pc-windows-msvc").reading(".cargo/config.toml", selects);
         assert_eq!(lld(&checks(&msvc)), None);
+    }
+
+    #[test]
+    fn a_new_game_from_the_template_is_checked_for_lld() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/shuyi-default/base");
+        let template = std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap();
+        let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
+        // Without ld.lld.exe: a problem, with the pacman line that installs it.
+        let missing = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", &template);
+        let check = lld(&checks(&missing)).unwrap();
+        assert!(!check.ok && !check.optional);
+        assert!(
+            check
+                .install
+                .as_deref()
+                .unwrap()
+                .contains("mingw-w64-x86_64-lld")
+        );
+        // With it: ok.
+        let installed = rust("x86_64-pc-windows-gnu")
+            .reading(".cargo/config.toml", &template)
+            .with(&format!("{MSYS2_LLD} --version"), "LLD 22.1.8\n");
+        assert!(lld(&checks(&installed)).unwrap().ok);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 ---
 name: shuyi-import-art
-description: Use when adding a picture, a tileset, a map or a font to a game, or when a file's errors need reading. Covers what the engine reads today (PNG pictures, palettes, font atlases, `.map` grids) and how `cargo shuyi import` checks a file. Not for drawing a screen (shuyi-screen) or animating sprites (shuyi-animate).
+description: Use when adding a picture, a tileset, a map, a font or a Blender model to a game, or when a file's errors need reading. Covers what the engine reads today (PNG pictures, palettes, font atlases, `.map` grids), `cargo shuyi import` and `cargo shuyi blender run`. Not for drawing a screen (shuyi-screen) or animating sprites (shuyi-animate).
 license: MIT OR Apache-2.0
 metadata:
   version: "1.0"
@@ -26,6 +26,7 @@ unless the person who asked for the game wants one.
 - Adding a picture, a tileset, a map, a palette or a font to a game.
 - A file of the game doesn't read, and you need to know why.
 - Someone asks for Tiled, LDtk or Aseprite files.
+- A model, a wall or a prop made by a Blender script, run headless.
 
 ## When not to
 
@@ -98,6 +99,41 @@ slot, a colour per key) with `PartSet::appearance` and paints it into a
 `Painted` picture of the set's size with `frame::parts::paint`. The
 `parts` module's docs (`shuyi::assets::parts`) have a file.
 
+## Models from Blender
+
+Blender is the outside modelling tool: a game's walls, robots and props
+are Blender Python scripts in the game's repository, run headless by
+`cargo shuyi blender run <script.py>` (the MCP tool `blender`), which
+write glTF 2.0 (`.glb`). Blender is GPL, so the engine runs it as an
+outside program and ships no script that calls its API: the scripts are
+the game's own files, under the license the game picks for them, and
+the engine checks that none of its own files imports `bpy`.
+
+- **Blender is found** in `shuyi.ron`'s `blender:` (a path from the
+  game's root: pin one there to keep a model's bytes from one Blender
+  version to the next), else on `PATH`, else in the usual install
+  folders. `cargo shuyi doctor` says which one, and its version.
+- **It runs** with Blender's factory settings (no preferences, no
+  add-ons), and `PYTHONHASHSEED=0`. The script reads its folder and seed
+  after `--`: `args = sys.argv[sys.argv.index("--") + 1:]` holds `--out
+  <dir> --seed <n>` (`--out` is the script's folder and the seed 0
+  unless given). Seed Python's `random` with it, read no clock, and the
+  same script gives the same bytes.
+- **It promises each file** it writes with a line in the script,
+  `# shuyi-output: robot.glb` (under `--out`). The run removes those
+  first, then answers each with its size and SHA-256: compare two runs
+  by their hashes.
+- **The calls a script makes** start from an empty scene,
+  `bpy.ops.wm.read_factory_settings(use_empty=True)`; build with
+  `bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1))` and
+  `bmesh`, or set `obj.data` from lists of vertices and faces; and
+  export with `bpy.ops.export_scene.gltf(filepath=path,
+  export_format="GLB", export_apply=True)`. Blender's Python API
+  reference (`docs.blender.org/api/current`) has the rest.
+- **Not built yet:** loading a `.glb` as meshes (the engine's 3D slice).
+  Until then a promised `.glb` or `.gltf` is checked for glTF 2.0 only,
+  and the answer's limits say so.
+
 ## Steps
 
 1. **Put the file under `crates/game/files/`.** Export pictures from any
@@ -136,6 +172,14 @@ Branch on each error's `code`, never its message, and read its page with
 - `SH2006`: the file is bigger than its format reads.
 - `SH2008`: a name in the file isn't one it may use (a terrain the
   legend doesn't know).
+
+For `blender run`:
+
+- `SH1012`: no Blender found: install it, or name it in `shuyi.ron`.
+- `SH3024`: the script failed; its first problem is the line it
+  stopped at.
+- `SH3025`: a promised file wasn't written under `--out`.
+- `SH3026`: a `.glb` or `.gltf` it wrote isn't glTF 2.0.
 
 ## Worked example
 

@@ -71,8 +71,8 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
         ),
         Replace(
             file: "Cargo.lock",
-            find: " \"shuyi-cli\",\n \"shuyi-embed\",\n \"shuyi-sound\",\n",
-            with: " \"shuyi-cli\",\n \"shuyi-embed\",\n",
+            find: " \"shuyi-cli\",\n \"shuyi-crew\",\n \"shuyi-embed\",\n \"shuyi-sound\",\n",
+            with: " \"shuyi-cli\",\n \"shuyi-crew\",\n \"shuyi-embed\",\n",
         ),
         // Ticket 3030: the mixer's tests in the jobs and the gates that run others.
         Replace(
@@ -385,6 +385,19 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             from: "        // The sound gate (sound-parity.yml)",
             to: "    ],
     entries: [",
+        ),
+        // Ticket 3996: the Windows recording job's own entry (4009) goes with the job.
+        Replace(
+            file: "tools/flaky.ron",
+            find: "        // The Windows job's endpoint move hung, and the runner died 45 minutes
+        // later with no log (4009). The job, as it uploads nothing to judge.
+        (
+            cell: Job(\"sound-parity / sound-parity-windows\"),
+            ticket: \"4009\", seen: \"2026-12-16\", rate: (failed: 1, runs: 20),
+            runs: [\"calibration run 49663325364, run 3\", \"run 49453790831 of PR #974\"],
+        ),
+",
+            with: "",
         ),
         Replace(
             file: ".github/workflows/calibrate.yml",
@@ -1573,7 +1586,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
             find: "                \"lint copy\",
                 \"sound footprint\",
                 \"sound budget\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
         assert_eq!(
@@ -1586,7 +1600,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"lint copy\",
                 \"sound footprint\",
                 \"sound budget\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
         assert_eq!(
@@ -1596,19 +1611,32 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"ticket-lint\",
                 \"sound footprint\",
                 \"sound budget\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
 ",
             with: "                \"lint copy\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
         assert_eq!(
             running(&[\"crates/core/Cargo.toml\"], true),
-            [\"fmt\", \"typos\", \"ticket-lint\", \"imports\", \"lint copy\", \"siblings\"]
+            [
+                \"fmt\",
+                \"typos\",
+                \"ticket-lint\",
+                \"imports\",
+                \"lint copy\",
+                \"siblings\",
+                \"no bpy\"
+            ]
         );
-        assert_eq!(running(&[\"docs/x.md\"], true), [\"typos\", \"ticket-lint\", \"siblings\"]);
+        assert_eq!(
+            running(&[\"docs/x.md\"], true),
+            [\"typos\", \"ticket-lint\", \"siblings\", \"no bpy\"]
+        );
 ",
         ),
         // Ticket 3261: the sound output crate's own lints, which lint-copy allows.

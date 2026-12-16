@@ -1,8 +1,9 @@
 name: Crew watch
 
-# Watches Shuyi Crew for the engine's pin of it (ticket 3772, ADR-0214):
-# compares Shuyi Crew's newest release, or its `main` before the first, with
-# `shuyi-crew.rev`, and keeps one open issue labelled `crew-pin` listing the
+# Watches Shuyi Crew for the engine's pin of it (tickets 3772 and 3775,
+# ADR-0214, ADR-0232): compares Shuyi Crew's newest release with the
+# `shuyi-crew` version Cargo.lock holds, which crates/xtask/Cargo.toml
+# requires exactly, and keeps one open issue labelled `crew-pin` listing the
 # Shuyi Crew PRs between them; it closes the issue when the pin reaches it.
 # A session moves the pin with a `Crew pin: …` PR (docs/crew-pins.md): a PR
 # a workflow opened with GITHUB_TOKEN would start no CI, so this files an
@@ -52,7 +53,7 @@ jobs:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
           sparse-checkout: |
-            shuyi-crew.rev
+            Cargo.lock
             scripts/crew-watch.sh
           sparse-checkout-cone-mode: false
       # Everything goes in through env, never into the script itself.
@@ -80,7 +81,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
-            shuyi-crew.rev
+            Cargo.lock
             scripts/crew-watch.sh
           sparse-checkout-cone-mode: false
       - name: Report what the watcher would do

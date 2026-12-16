@@ -25,6 +25,7 @@
 //! | `bake [--target <id>]` | the game's sources baked into one pack: sizes and times | [`bake`] |
 //! | `export <target>` | the target's check, then the game built and packaged for it: a zip, a `tar.gz`, an `.app` or a web folder, with `NOTICES.txt`, `export-report.json` and `exposure-report.json`; with `--plan`, what each target's exporters build and where, in CI | [`export`] |
 //! | `doctor` | the toolchain: what is missing and how to install it | [`doctor`] |
+//! | `blender run <script.py>` | a game's Blender script run in Blender, headless, as an outside program: each file it promised, with its SHA-256, and its log's errors as problems | [`blender`] |
 //! | `voice make [--only <clip>]` | the game's voice clips made by Qwen3-TTS, an outside program, from its cast and the clips its plan wants: only those whose words, direction or voice changed | [`voice`] |
 //! | `sfx <preset \| file>` | a sound effect from a preset or a `.sfx.ron` file: its text, length and peak; with `--out` its text written, with `--wav` the sound | [`sfx`] |
 //! | `explain [<code>]` | every problem code, or one code's page | [`explain`] |
@@ -52,6 +53,7 @@ pub mod add;
 pub mod attach;
 pub mod autobalance;
 pub mod bake;
+pub mod blender;
 pub mod changes;
 pub mod check;
 pub mod cli;
@@ -171,6 +173,9 @@ pub enum Op {
     Patch,
     /// A game's voice clips made by an outside program.
     Voice,
+    /// A game's Blender script run in Blender, headless. Last, so the
+    /// variants before it keep their places.
+    Blender,
 }
 
 impl Op {
@@ -196,6 +201,7 @@ impl Op {
         Op::Bake,
         Op::Export,
         Op::Doctor,
+        Op::Blender,
         Op::Sfx,
         Op::Voice,
         Op::Explain,
@@ -239,6 +245,7 @@ impl Op {
             Op::Patch => "patch",
             Op::Bake => "bake",
             Op::Doctor => "doctor",
+            Op::Blender => "blender",
             Op::Sfx => "sfx",
             Op::Voice => "voice",
             Op::Explain => "explain",
@@ -534,6 +541,7 @@ pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
         (Op::Patch, _) => pair::<patch::PatchInput, patch::PatchOutput>(op, name),
         (Op::Bake, _) => pair::<bake::BakeInput, bake::BakeOutput>(op, name),
         (Op::Doctor, _) => pair::<doctor::DoctorInput, doctor::DoctorOutput>(op, name),
+        (Op::Blender, _) => pair::<blender::BlenderInput, blender::BlenderOutput>(op, name),
         (Op::Sfx, _) => pair::<sfx::SfxInput, sfx::SfxOutput>(op, name),
         (Op::Voice, _) => pair::<voice::VoiceInput, voice::VoiceOutput>(op, name),
         (Op::Explain, _) => pair::<explain::ExplainInput, explain::ExplainOutput>(op, name),

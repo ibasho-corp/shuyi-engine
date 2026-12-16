@@ -16,6 +16,7 @@
 - **Extended by [ADR-0046](0046-perf-traces-measured-by-the-backend-kept-by-app-beside-the-log-and-read-by-agents-as-json-lines.md):** §1 and §9 (the layers, `unsafe`)
 - **Extended by [ADR-0078](0078-pictures-a-skin-paints-at-run-time-kept-in-the-frames-buffer-with-a-revision-rgba-indexed-or-one-bit-and-dithered-at-paint-time.md):** §4
 - **Extended by [ADR-0143](0143-the-rngs-helpers-streams-and-forks-are-frozen-too.md):** §2 (the RNG's outputs are frozen)
+- **Extended by [ADR-0227](0227-blender-runs-outside-the-engine.md):** §8 (an outside program under a copyleft license, run by the tools and never linked or shipped)
 <!-- /changed-by -->
 
 ## Context

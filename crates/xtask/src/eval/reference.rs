@@ -273,8 +273,11 @@ pub fn waiting(all: &[Task]) -> Vec<String> {
         .collect()
 }
 
-/// The warnings for `task`'s `waits_for` ids that `root`'s
-/// `tickets/done/` holds.
+/// The warnings for `task`'s `waits_for` ids, and its `unmeasured`
+/// entries' ids, that `root`'s `tickets/done/` holds: a measure whose
+/// ticket is done is measured, or its entry names the wrong ticket
+/// (ticket 3987: the agent's time against the hour waited for 2525 after
+/// 2525 recorded it).
 pub fn done_waits(root: &Path, task: &Task) -> Vec<String> {
     let done: Vec<String> = fs::read_dir(root.join("tickets/done"))
         .into_iter()
@@ -282,15 +285,22 @@ pub fn done_waits(root: &Path, task: &Task) -> Vec<String> {
         .flatten()
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
-    (task.waits_for.iter())
-        .filter(|id| done.iter().any(|f| f.starts_with(&format!("{id}-"))))
-        .map(|id| {
+    let is_done = |id: &String| done.iter().any(|f| f.starts_with(&format!("{id}-")));
+    let waits = (task.waits_for.iter()).filter(|id| is_done(id)).map(|id| {
+        format!(
+            "{id} is done: give `{}` a reference and empty its `waits_for`",
+            task.id
+        )
+    });
+    let unmeasured = (task.unmeasured.iter()).flat_map(|(what, ids)| {
+        ids.iter().filter(|id| is_done(id)).map(move |id| {
             format!(
-                "{id} is done: give `{}` a reference and empty its `waits_for`",
+                "{id} is done: `{}`'s unmeasured \"{what}\" is measured now, or waits for another ticket",
                 task.id
             )
         })
-        .collect()
+    });
+    waits.chain(unmeasured).collect()
 }
 
 /// Why the overlay folder `dir` may not be laid over a game, if it may

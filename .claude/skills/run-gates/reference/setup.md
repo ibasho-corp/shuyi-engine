@@ -14,5 +14,6 @@ says how to set one up.
   libraries and the pinned Rust, and sets the hooks, unless the clone has
   its own, which it keeps and names (with a warning that its pre-push guard
   then doesn't run); `shuyi doctor` checks the same list.
-- Set git's hooks once per clone, and install the pinned Shuyi Crew
-  ([`hooks.md`](hooks.md), [`docs/crew-pins.md`](../../../../docs/crew-pins.md)).
+- Set git's hooks once per clone, and build the pinned Shuyi Crew with
+  `cargo xtask crew` ([`hooks.md`](hooks.md),
+  [`docs/crew-pins.md`](../../../../docs/crew-pins.md)).

@@ -95,9 +95,9 @@ each piece with its command, and changes nothing. What it installs:
 - *On Linux*, the C linker and the system libraries a game's window and sound
   need, through your distribution's package manager. That needs `sudo`, so it may
   ask for your password.
-- *On Windows*, MSYS2's C linker (`winget install -e --id MSYS2.MSYS2`, then its
-  `pacman`), which a new game's `.cargo/config.toml` already links with, and Rust's
-  GNU toolchain, which uses it. Visual Studio's build tools work too, with Rust's
+- *On Windows*, MSYS2's C compiler and LLVM's lld linker (`winget install -e --id MSYS2.MSYS2`,
+  then its `pacman`), which a new game's `.cargo/config.toml` already links with, and Rust's
+  GNU toolchain, which uses them. Visual Studio's build tools work too, with Rust's
   MSVC toolchain, but setup doesn't install them.
 - *On macOS*, Apple's Command Line Tools bring the linker. Their installer
   opens a dialog, so setup says to run `xcode-select --install` and click Install.
@@ -119,13 +119,13 @@ line about a linker, the linker is what's missing: `shuyi doctor` says how to
 install it once `shuyi` is built. Before that, on Windows, the linker follows
 Rust's toolchain: Visual Studio's C++ build tools with the MSVC one (rustup's
 default), or MSYS2's GCC with the GNU one. For the GNU one, make it Rust's default
-first, then install MSYS2's GCC:
+first, then install MSYS2's GCC, and the lld a new game links with:
 
 ```bash
 rustup set default-host x86_64-pc-windows-gnu
 rustup default stable-x86_64-pc-windows-gnu
 winget install -e --id MSYS2.MSYS2
-C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc
+C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc mingw-w64-x86_64-lld
 ```
 
 with `C:\msys64\mingw64\bin` on your `PATH`.

@@ -21,6 +21,5 @@
     waits_for: ["1127"],
     unmeasured: [
         ("a Playdate build", ["1127"]),
-        ("an agent's own time against the hour", ["2525"]),
     ],
 )

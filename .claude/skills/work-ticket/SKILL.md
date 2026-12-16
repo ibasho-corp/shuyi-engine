@@ -668,9 +668,16 @@ the PR.
   pictures.
 - Don't run mutation testing locally; CI runs it. Push, open the PR,
   and read CI once.
-- **CodeRabbit's comments are advice** (ADR-0174). It reviews the PR a
-  few minutes after it opens, and again after each push. For each
-  inline comment:
+- **CodeRabbit reviews only on request, and only a PR that adds a file
+  under `docs/adr/` and changes one under `crates/`, `templates/` or
+  `examples/`** (ADR-0233). Its free plan gives one review an hour
+  and counts every push, so: post `@coderabbitai review` once, after
+  the PR's last planned push, with the fast gates green, without asking
+  Nick. Never for any other PR (a bug fix included), never
+  `@coderabbitai resume`, and never again after a fix push. A *Review
+  limit reached* answer is left as it is: no retry, no wait.
+- **CodeRabbit's comments are advice** (ADR-0174). For each inline
+  comment:
   - **real** (a bug, a wrong claim in a ticket or a doc, a rule of
     `AGENTS.md` broken): fix it on the branch, and reply in one line
     naming the commit;
@@ -692,40 +699,43 @@ the PR.
 
 ## A Crew pin PR
 
-The engine pins Shuyi Crew (`shuyi-crew.rev`, ticket 3772,
+The engine pins one Shuyi Crew release (`crates/xtask/Cargo.toml`
+requires it exactly, `Cargo.lock` holds it; tickets 3772 and 3775,
 `docs/crew-pins.md`). `crew-watch.yml` keeps one issue labelled
-`crew-pin` open while the pin is behind Shuyi Crew's newest release (its
-`main`, before the first), listing the Shuyi Crew PRs between them. Its
-move is one PR, with no ticket:
+`crew-pin` open while the pin is behind Shuyi Crew's newest release,
+listing the Shuyi Crew PRs between their tags. Its move is one PR, with
+no ticket:
 
-1. `git switch -c crew-pin-<to 8 hex> origin/main`; tell the other
-   sessions (§2), naming `shuyi-crew.rev`, `shuyi-crew.ron` and
-   `docs/crew-pins.md`.
-2. Write the new commit into `shuyi-crew.rev` (40 hex digits and a
-   newline), as GitHub gives it, not as the issue's text does: `gh api
-   repos/ibasho-corp/shuyi-crew/releases/latest --jq .tag_name`, then
-   `gh api repos/ibasho-corp/shuyi-crew/commits/<tag> --jq .sha` (its
-   `main`'s, `commits/main`, before the first release). Then run `cargo xtask crew`, then the program it prints with
-   `items`, and `plan --agents 4`, as CI's `crew` job does.
-3. List the Shuyi Crew PRs between the old pin and the new commit
-   yourself, as the watcher does (`gh api
-   repos/ibasho-corp/shuyi-crew/compare/<old>...<new> --paginate --jq
+1. `git switch -c crew-pin-<to version> origin/main`; tell the other
+   sessions (§2), naming `crates/xtask/Cargo.toml`, `Cargo.lock`,
+   `shuyi-crew.ron` and `docs/crew-pins.md`.
+2. Read the newest release as GitHub gives it, not as the issue's text
+   does: `gh api repos/ibasho-corp/shuyi-crew/releases/latest --jq
+   .tag_name` (`v<version>`). Write its version into `xtask`'s
+   `shuyi-crew = { version = "=<version>", … }`, run `cargo update -p
+   shuyi-crew --precise <version>`, then `cargo xtask crew`, then the
+   program it prints with `items`, and `plan --agents 4`, as CI's `crew`
+   job does, and `cargo deny check` for the release's new dependencies.
+3. List the Shuyi Crew PRs between the old tag and the new one yourself,
+   as the watcher does (`gh api
+   repos/ibasho-corp/shuyi-crew/compare/v<old>...v<new> --paginate --jq
    '.commits[].sha'`, then each commit's `pulls`): the issue's list may
    be of an older target. Read each: its changes to
    `docs/shuyi-crew-ron.md` and to what it reads from the engine's
-   commands. Change `shuyi-crew.ron` as the new revision reads it, and
+   commands. Change `shuyi-crew.ron` as the new release reads it, and
    the engine where a PR needs it.
 4. Add the move's section to `docs/crew-pins.md`, headed `## YYYY-MM-DD:
-   <from 8 hex> → <to 8 hex> (N Shuyi Crew PRs), #<this PR>`, with a row
+   <from version> → <to version> (N Shuyi Crew PRs), #<this PR>`, with a row
    for each of the N PRs and its decision: `fixed: <what the engine
    changed>`, `adopt → NNNN` (a ticket written now with `write-ticket`
    for what the engine should take up), or `nothing for the engine:
    <why>`. The PR has no number yet: write `#0` in the heading for now.
-5. Run the gates (§4), then open the PR titled `Crew pin: <from 8 hex> →
-   <to 8 hex>`, its body the section's table and the gates' summary.
+5. Run the gates (§4), then open the PR titled `Crew pin: <from version>
+   → <to version>`, its body the section's table and the gates' summary.
 6. Put the PR's number in the heading in place of `#0`, run `cargo xtask
    crew-pin --check`, commit, and push. Each file the PR changes but the
-   pin, the profile, the ledger and a ticket a row adopts is named whole,
+   manifest, the lock, the profile, the ledger and a ticket a row adopts
+   is named whole,
    in backticks, in the `fixed:` row of the Shuyi Crew PR it answers.
    CI's `tickets` job holds the title to the ledger's last section, and
    its `api` job fails a pin PR that adds to the public API, as
@@ -735,7 +745,7 @@ move is one PR, with no ticket:
    the watcher's next run.
 
 An engine PR that breaks a ticket command Shuyi Crew reads moves the pin
-in its own PR instead, to a Shuyi Crew commit that reads the new version
+in its own PR instead, to a Shuyi Crew release that reads the new version
 (`docs/ticket-commands.md`), and adds the section there.
 
 ## Don'ts

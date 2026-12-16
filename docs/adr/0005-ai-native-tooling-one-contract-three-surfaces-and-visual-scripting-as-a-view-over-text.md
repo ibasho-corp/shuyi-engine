@@ -19,6 +19,7 @@
 - **Extended by [ADR-0043](0043-the-skill-pack-skills-at-the-root-worked-examples-run-by-the-xtask-check-skills-in-the-cli-and-the-pack-folder-as-the-plugin.md):** §2 and §3 (skills as the third surface over the contract, and the first fifteen)
 - **Extended by [ADR-0047](0047-the-live-link-json-lines-over-loopback-tcp-to-a-running-debug-build-read-only-but-a-players-input.md):** §2 (the contract's surfaces)
 - **Extended by [ADR-0084](0084-one-description-of-a-games-types.md):** §1 (the `scene` dump)
+- **Extended by [ADR-0227](0227-blender-runs-outside-the-engine.md):** (an outside modelling tool reached through the contract)
 - **Extended by [ADR-0228](0228-voices-come-from-qwen3-tts-run-as-an-outside-program.md):** (the contract gains `voice`, an operation and an MCP tool)
 <!-- /changed-by -->
 

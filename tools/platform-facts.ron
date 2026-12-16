@@ -78,6 +78,20 @@
                 ),
                 (
                     system: "windows",
+                    calls: "CPAL fills a stream's whole buffer at its first callback, before IAudioClient::Start, as Microsoft's example of rendering a stream loads it, so a sound asked for before the stream started is in its first frame. Now and then the audio engine fades that first pass in, from nothing to full over its 10 ms: 3 of 720 in-house recordings of CI run 49484649929, on the runner's virtual endpoint, had their first 441 frames at 44,100 Hz so faded and the rest of the sound equal to a clean run's sample for sample. The documentation names no such fade: it is what was seen (ticket 3996).",
+                    documented: [
+                        "https://learn.microsoft.com/en-us/windows/win32/coreaudio/rendering-a-stream",
+                        "https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-start",
+                    ],
+                    relied_on: "Every stream the output builds, the first and each one built again, starts with 10 ms of written silence before its mix, so whatever the engine does to its first pass falls on silence; the mix is delayed, never cut.",
+                    guards: [
+                        Test("a_windows_stream_starts_with_one_engine_pass_of_silence"),
+                        Test("a_stream_starts_with_silence_and_then_the_whole_mix"),
+                        Test("the_ogg_marker_with_its_first_pass_faded_is_ci_s_0_948_and_a_pass_of_silence_keeps_it"),
+                    ],
+                ),
+                (
+                    system: "windows",
                     calls: "A stream opened on an endpoint itself isn't moved by Windows when the default changes, and CPAL watches no default for it: the system tells a client of a new default through IMMNotificationClient::OnDefaultDeviceChanged.",
                     documented: [
                         "https://learn.microsoft.com/en-us/windows/win32/coreaudio/device-events",

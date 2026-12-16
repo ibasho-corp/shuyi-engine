@@ -14,10 +14,12 @@
 //!   game's developer may take Shuyi Crew as a pass-through, offered and
 //!   never needed;
 //! - a `Cargo.toml` of the workspace names one of [`NO_PACKAGE`], or a
-//!   `crates/work` folder holds ADR-0187's in-engine plan. Until Shuyi Crew
-//!   ships versions the engine runs the program at a pinned revision
-//!   (`cargo xtask crew`, `crate::crew`), and `crates/xtask/Cargo.toml` is held too; a version there
-//!   comes with 3775 (ADR-0214 §3).
+//!   `crates/work` folder holds ADR-0187's in-engine plan. Shuyi Crew's own
+//!   packages ([`crate::crew::PACKAGES`]) are named by
+//!   [`crate::crew::MANIFEST`], `xtask`'s, alone: it pins a release of them
+//!   (ticket 3775, ADR-0214 §3), required exactly
+//!   ([`crate::crew::requirement_problems`]), and any other manifest naming
+//!   them fails, the root's included.
 //!
 //! `cargo xtask gates --fast` runs it, so the pre-push hook and CI's
 //! `tickets` job both do.
@@ -60,9 +62,9 @@ const OPENINGS: &[(bool, bool, &str)] = &[
 /// then required after all. A word starting with one counts (`installs`).
 const OPTIONAL_ONLY: &[&str] = &["otherwise", "else", "if not", "install"];
 
-/// The packages of ADR-0187's in-engine plan, and Shuyi Crew's own, which
-/// no `Cargo.toml` of the workspace names: no Cargo edge to them while the
-/// engine pins Shuyi Crew by revision (ADR-0214 §3).
+/// The package of ADR-0187's in-engine plan, which no `Cargo.toml` of the
+/// workspace names, and Shuyi Crew's, which only [`crate::crew::MANIFEST`]
+/// does (ADR-0214 §3).
 const NO_PACKAGE: &[&str] = &["shuyi-work", "shuyi-crew", "shuyi-crew-plan"];
 
 /// ADR-0187's crate, which stays out of the engine.
@@ -131,15 +133,31 @@ pub fn run(root: &Path) -> Vec<String> {
             && (fs::read(f).is_ok() || in_workspace(&shown(root, f)))
     });
     for (file, text) in texts(manifests, &mut errors) {
+        let shown = shown(root, &file);
+        let pins = shown == crate::crew::MANIFEST;
         for (i, line) in text.lines().enumerate() {
             for name in NO_PACKAGE.iter().filter(|n| has_word(line, n)) {
+                if pins && crate::crew::PACKAGES.contains(name) {
+                    continue;
+                }
+                let why = if crate::crew::PACKAGES.contains(name) {
+                    format!(
+                        "only {} depends on Shuyi Crew, pinning a release for the engine's \
+                         development (ADR-0214 §3)",
+                        crate::crew::MANIFEST
+                    )
+                } else {
+                    "ADR-0187's plan is Shuyi Crew's, in its own repository (ADR-0210)".to_owned()
+                };
                 errors.push(format!(
-                    "{}:{}: names the package `{name}`: the engine runs Shuyi Crew at a pinned \
-                     revision, with no Cargo edge to it, until Shuyi Crew ships versions \
-                     (ADR-0214 §3)",
-                    shown(root, &file),
+                    "{shown}:{}: names the package `{name}`: {why}",
                     i + 1
                 ));
+            }
+        }
+        if pins {
+            for problem in crate::crew::requirement_problems(&text) {
+                errors.push(format!("{shown}: {problem}"));
             }
         }
     }
@@ -975,21 +993,45 @@ mod tests {
         assert!(found[1].contains("`shuyi-crew-plan`"), "{found:?}");
     }
 
-    /// Until Shuyi Crew ships versions, the engine runs it at a pinned
-    /// revision with no Cargo edge, so `xtask`'s manifest is held too, and
-    /// the root's (ADR-0214 §3, 3775).
+    /// `xtask`'s manifest alone pins Shuyi Crew, a release required
+    /// exactly; another crate's or the root's fails (ADR-0214 §3, 3775).
     #[test]
-    fn no_manifest_depends_on_them_while_the_pin_is_a_revision() {
-        let dependency = "[dependencies]\nshuyi-crew = \"0.1\"\n";
-        for manifest in ["crates/xtask/Cargo.toml", "Cargo.toml"] {
-            let found = errors("pin", &[(manifest, dependency)]);
-            assert_eq!(found.len(), 1, "{manifest}: {found:?}");
+    fn only_xtasks_manifest_depends_on_them_by_a_release() {
+        let pinned = "[dependencies]\nshuyi-crew = { version = \"=0.1.0\", default-features = false }\nshuyi-crew-plan = \"=0.1.0\"\n\n[package.metadata.cargo-machete]\nignored = [\"shuyi-crew\"]\n";
+        let found = errors("pin", &[("crates/xtask/Cargo.toml", pinned)]);
+        assert_eq!(found, Vec::<String>::new());
+        // A shipped crate's manifest fails as well: `adr_0187s_crate_or_package_fails`.
+        for manifest in ["Cargo.toml", "examples/x/Cargo.toml"] {
+            let found = errors("pin", &[(manifest, pinned)]);
+            // Its two dependencies and the machete line.
+            assert_eq!(found.len(), 3, "{manifest}: {found:?}");
             assert!(
                 found[0].starts_with(&format!("{manifest}:2: names the package `shuyi-crew`")),
                 "{found:?}"
             );
-            assert!(found[0].contains("pinned revision"), "{found:?}");
+            assert!(
+                found[0].contains("only crates/xtask/Cargo.toml"),
+                "{found:?}"
+            );
         }
+        // In xtask's manifest, a requirement that isn't one exact release.
+        for dependency in [
+            "shuyi-crew = \"0.1\"",
+            "shuyi-crew = { git = \"https://github.com/ibasho-corp/shuyi-crew\" }",
+        ] {
+            let manifest = format!("[dependencies]\n{dependency}\n");
+            let found = errors("pin", &[("crates/xtask/Cargo.toml", &manifest)]);
+            assert_eq!(found.len(), 1, "{dependency}: {found:?}");
+            assert!(
+                found[0].starts_with("crates/xtask/Cargo.toml: [dependencies] `shuyi-crew`: "),
+                "{found:?}"
+            );
+        }
+        // ADR-0187's package stays out of xtask's manifest too.
+        let work = "[dependencies]\nshuyi-work = \"0.1\"\n";
+        let found = errors("pin", &[("crates/xtask/Cargo.toml", work)]);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("ADR-0210"), "{found:?}");
     }
 
     #[test]
