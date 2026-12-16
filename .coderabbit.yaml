@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
-# CodeRabbit's review of every PR, as a trial (ADR-0174, ticket 3584).
-# Its comments are advice: AGENTS.md rule 6 and the work-ticket skill, §6,
-# say how an agent answers one. It reads AGENTS.md, CLAUDE.md and the
+# CodeRabbit reviews a PR only when an agent asks, once, for the PRs that
+# add an ADR (ADR-0233, which amends ADR-0174; ticket 3585). Its comments
+# are advice: AGENTS.md rule 6 and the work-ticket skill, §6, say when to
+# ask and how an agent answers one. It reads AGENTS.md, CLAUDE.md and the
 # skills by default, so the repository's rules are not repeated here.
 
 language: en-US
@@ -41,7 +42,10 @@ reviews:
     enabled: false
 
   auto_review:
-    enabled: true
+    # Off: every push spends one review of the free plan's one an hour,
+    # so a review runs only on `@coderabbitai review` (ADR-0233). This
+    # holds past 10 stars and on a paid plan too.
+    enabled: false
     drafts: false
     # Dependabot's PRs are worked by the dependency-upkeep skill.
     ignore_usernames:

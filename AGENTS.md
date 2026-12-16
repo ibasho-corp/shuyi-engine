@@ -76,7 +76,9 @@ shared instruction work.
    argued with in its file, with why, never with `// NOSONAR` or
    `#[allow]` (`run-gates`, *Hooks and scanners*; `sonar-triage`). CodeRabbit's
    comments are advice
-   ([ADR-0174](docs/adr/0174-coderabbit-reviews-every-pr-as-advice.md)).
+   ([ADR-0174](docs/adr/0174-coderabbit-reviews-every-pr-as-advice.md)),
+   and it reviews only a PR that adds an ADR, once, on request
+   ([ADR-0233](docs/adr/0233-coderabbit-reviews-on-request-for-big-changes.md)).
 7. **Licenses.** The engine is MIT OR Apache-2.0. Ship only
    dependencies and assets under the permissive licenses in ADR-0002 §8:
    no GPL, LGPL, MPL or copyleft, nothing non-commercial, nothing that

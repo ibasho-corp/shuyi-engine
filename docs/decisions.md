@@ -3039,10 +3039,10 @@ repositories, Nick installed its GitHub App on this repository and said:
 
 - **It reviews every PR of this repository** `D-2026-11-29.1` (process) except Dependabot's and the
   News posts, as `.coderabbit.yaml` says (ticket 3584, ADR-0174). It is
-  free; nothing is paid for it.
+  free; nothing is paid for it. **Revised by:** D-2026-12-15.2.
 - **It is a trial.** `D-2026-11-29.2` (process) Ticket 3585 judges it after three weeks, on how
   many of its comments led to a fix, and says whether to keep, tune or
-  remove it. Uninstalling the app ends it.
+  remove it. Uninstalling the app ends it. **Revised by:** D-2026-12-15.1.
 - **It is advice, never a gate,** `D-2026-11-29.3` (process) and it doesn't cover the game
   repository.
 
@@ -4035,3 +4035,47 @@ and asked how often it should run, he answered:
   release (`docs/releasing.md`, *Before a release*), each task three
   times. Its misses are filed as the smoke test's are, and the release
   waits for the breaks.
+
+## 2026-12-15: CodeRabbit stays on its free plan, and reviews only the big changes
+
+CodeRabbit's paid trial ended, leaving the free open-source plan: at
+0 stars, a review starts only on request, one an hour. Nick said:
+
+> "we're now rate limited on coderabbit bc we're officially off the
+> advanced trial and on the OSS rate llimited option. So with that we
+> need priorities on coderabbit reviews. Let's prio the big changes and
+> less so the bug fixes."
+
+Shown the paid plans, he answered:
+
+> "note I would absolutely not use usage based pricing and instead the
+> per seat pricing"
+
+then, shown what a seat would take to run:
+
+> "ok idk this sounds like too much effort and I cna see them rug
+> pulling us to usage based so id rather look for an alternative or
+> otherwise rm coderabbit altogehter."
+
+Shown a Claude review in CI on his subscription, he chose none, then
+took it back:
+
+> "nah lets just go w/o a review agent then"
+
+> "well there is one more consideration is that OSS is free"
+
+Shown that the free plan's one review an hour covers about 25 reviews
+a week, the count of PRs that add an ADR, he said:
+
+> "ok, w a strict rule."
+
+**Rules:**
+
+- **CodeRabbit stays, on its free plan.** `D-2026-12-15.1` (process, money) The trial is over (3585):
+  it is kept, not removed and not paid for.
+- **It reviews only the big changes, on request.** `D-2026-12-15.2` (process) A PR that adds an
+  ADR gets one review, asked for once after its last push; no other PR
+  gets one, a bug fix included (ADR-0233 holds the rule).
+- **No usage-based pricing.** `D-2026-12-15.3` (money) A tool or service the project pays for
+  is priced flat, per seat or per month; one that sells only by usage
+  is not bought.

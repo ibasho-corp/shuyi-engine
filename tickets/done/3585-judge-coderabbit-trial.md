@@ -1,18 +1,18 @@
 ---
 id: "3585"
-title: Judge the CodeRabbit trial and keep, tune or remove it
+title: CodeRabbit stays on its free plan and reviews only PRs that add an ADR, on request
 type: research
 milestone: After MVP
 tier: 1
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: ["3584"]
 nick_input: decision
-completed:
+completed: 2026-12-15
 ---
 
-# 3585 — Judge the CodeRabbit trial and keep, tune or remove it
+# 3585 — CodeRabbit stays on its free plan and reviews only PRs that add an ADR, on request
 
 ## Context
 
@@ -72,14 +72,15 @@ it find enough real problems to be worth the extra agent turns).
 
 ## Acceptance criteria
 
-- [ ] The counts are in the completion notes, with the PR numbers they
-      came from.
-- [ ] Nick's answer is in `docs/decisions.md`.
-- [ ] `.coderabbit.yaml` and ADR-0174 match his answer (tuned, kept, or
+- [ ] ~~The counts are in the completion notes, with the PR numbers they
+      came from.~~ (not done: dropped, Nick decided on 2026-12-15 on the
+      end of the paid trial and the free plan's limit, before the counts)
+- [x] Nick's answer is in `docs/decisions.md`.
+- [x] `.coderabbit.yaml` and ADR-0174 match his answer (tuned, kept, or
       removed and superseded).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -87,6 +88,42 @@ it find enough real problems to be worth the extra agent turns).
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Nick decided before the trial's three weeks were up: on 2026-12-15
+CodeRabbit's paid trial ended and the free open-source plan left one
+review an hour, with reviews only on request (the repository has 0
+stars). Shown the paid plans, a Claude review in CI and removal, he
+kept CodeRabbit on the free plan "w a strict rule": big changes get a
+review, bug fixes don't (`docs/decisions.md`, *2026-12-15*,
+`D-2026-12-15.1` to `.3`).
+
+What changed:
+
+- **ADR-0233** amends ADR-0174 §1 and §4: a PR gets a CodeRabbit review
+  if and only if it adds a file under `docs/adr/`, asked for once with
+  `@coderabbitai review` after its last planned push; never `resume`,
+  never again after a fix push. Over 2026-11-15 to 2026-12-15 that
+  picks 109 of 553 merged PRs, about 25 a week, against feature
+  tickets' 194 and 600+ counted lines' 278.
+- **`.coderabbit.yaml`**: `reviews.auto_review.enabled: false`, so the
+  rule holds past 10 stars and on a paid plan; the header says why.
+- **work-ticket §6** says when to ask; **`AGENTS.md` rule 6** names
+  ADR-0233.
+- **`docs/decisions.md`**: the 2026-12-15 part; `D-2026-11-29.1` and
+  `.2` end with **Revised by**.
+
+Deviations:
+
+- The counts of the trial (the In's first two bullets and steps 1–3)
+  were not made: Nick's decision came first and didn't rest on them.
+- The ticket said to start on or after 2026-12-20; the trial ended early
+  with the paid plan.
+- Nothing was removed, so the app's uninstall (the Out's last line)
+  didn't arise.
+
+Notes for Nick: the CodeRabbit app stays installed; nothing to click.
+Shuyi Crew's own rule (PRs of 3,000 lines or more, as it has no ADRs) is
+its repository's to write.
+
+Book: none, no public API changed.
+Skills: none, no schema, template, format or problem code changed.
+Follow-ups: none
