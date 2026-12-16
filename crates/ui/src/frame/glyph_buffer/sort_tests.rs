@@ -311,9 +311,9 @@ fn gizmo(rect: PxRect) -> GizmoItem {
 
 /// The items `b`'s draw-order walk looks at while `f` runs.
 fn walked(f: impl FnOnce()) -> usize {
-    let before = sort::walked::so_far();
+    let before = rebuilds::walked_so_far();
     f();
-    sort::walked::so_far() - before
+    rebuilds::walked_so_far() - before
 }
 
 /// Whether `b`'s tails are those of its items.

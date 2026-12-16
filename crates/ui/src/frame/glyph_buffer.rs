@@ -723,8 +723,8 @@ impl PartialEq for Hits {
 
 /// The glyphs not drawn plain, by cell index. Few frames have any (a key
 /// cap's), so the map is boxed from the first one on, which keeps a
-/// frame's buffer small (ticket 3292: the box is a pointer where the map
-/// is three), and kept when emptied, so a frame drawn again sets them
+/// frame's buffer small (the box is a pointer where the map is three),
+/// and kept when emptied, so a frame drawn again sets them
 /// without allocating. Equal by what they hold.
 #[derive(Clone, Debug, Default)]
 struct Styles(Option<Box<StyleMap>>);
@@ -758,10 +758,6 @@ impl Styles {
 
     fn iter(&self) -> impl Iterator<Item = (&usize, &GlyphStyle)> {
         self.0.as_deref().into_iter().flat_map(|map| &map.0)
-    }
-
-    fn is_empty(&self) -> bool {
-        self.0.as_deref().is_none_or(|map| map.0.is_empty())
     }
 }
 
@@ -880,7 +876,7 @@ impl GlyphBuffer {
 
     /// Makes the glyphs of `rect`'s cells plain: they were just replaced.
     fn clear_styles(&mut self, rect: Rect) {
-        if self.styles.is_empty() {
+        if self.styles.iter().next().is_none() {
             return;
         }
         let row = clip_span(rect.x, rect.w, self.spec.cols);
@@ -1138,7 +1134,7 @@ impl GlyphBuffer {
     /// Puts `item` among the items where it is drawn: after those of its
     /// layer it isn't drawn under, by [`SortKey`] (ADR-0196).
     /// An item that ranks no lower than every keyed one of its layer goes
-    /// without walking the others ([`Tails`](sort::Tails), ticket 3292).
+    /// without walking the others ([`Tails`](sort::Tails).
     fn place(&mut self, item: Item) {
         #[cfg(test)]
         assert_eq!(self.tails, sort::Tails::of(&self.items), "stale tails");
@@ -1739,6 +1735,16 @@ mod tests {
 
     fn buf(w: u16, h: u16) -> GlyphBuffer {
         GlyphBuffer::new(w, h, BLANK)
+    }
+
+    #[test]
+    fn frames_are_equal_by_their_glyph_styles_however_kept() {
+        let (mut a, b) = (buf(4, 2), buf(4, 2));
+        a.set_glyph_style(1, 1, GlyphStyle::new(1, 0, true));
+        assert_ne!(a, b);
+        // Set then made plain: the same as never set.
+        a.set_glyph_style(1, 1, GlyphStyle::PLAIN);
+        assert_eq!(a, b);
     }
 
     /// The glyphs of row `y` as a string.

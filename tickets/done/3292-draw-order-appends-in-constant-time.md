@@ -164,7 +164,7 @@ moving the 100 gizmos up for each keyed item.
   and the first gizmo: skipping them would need a list per layer, which
   the ticket's **Out** excludes. 4120 sorts those once a frame.
 - Step 1's benchmark is a program in the session's scratchpad (not
-  committed), with the test-side counter `sort::walked` in the crate.
+  committed), with the test-side counter `rebuilds::walked` in the crate.
 - ADR-0196's *Consequences* say adding an item walks past every gizmo of
   its layer; that is no longer so. No ADR: the order, the API and the
   cost bound it gives (at most the frame's length) are unchanged.

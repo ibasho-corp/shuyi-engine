@@ -99,7 +99,7 @@ pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
     let mut at = items.len();
     for (i, item) in items.iter().enumerate().rev() {
         #[cfg(all(test, feature = "std"))]
-        walked::count();
+        super::rebuilds::walked();
         if item.layer() != layer {
             continue;
         }
@@ -113,7 +113,7 @@ pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
 
 /// What a buffer keeps of its items so that adding one goes where
 /// [`draw_position`] would put it without walking them, when it ranks
-/// no lower than every keyed item of its layer (ticket 3292): each
+/// no lower than every keyed item of its layer: each
 /// layer's highest key, and where the gizmos start. A function of the
 /// items alone ([`of`](Self::of)), kept true by every change to them.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -202,25 +202,6 @@ impl Tails {
 /// `i` as an index into the items.
 fn index(i: u32) -> usize {
     usize::try_from(i).unwrap_or(usize::MAX)
-}
-
-/// How many items this thread's draw-order walks looked at: for the tests
-/// that an item added in order looks at none.
-#[cfg(all(test, feature = "std"))]
-pub(super) mod walked {
-    std::thread_local! {
-        static WALKED: core::cell::Cell<usize> = const { core::cell::Cell::new(0) };
-    }
-
-    /// Counts one item looked at.
-    pub(in super::super) fn count() {
-        WALKED.with(|n| n.set(n.get() + 1));
-    }
-
-    /// How many items this thread has looked at.
-    pub(in super::super) fn so_far() -> usize {
-        WALKED.with(core::cell::Cell::get)
-    }
 }
 
 /// A layer's place in draw order: `Under` before `Over`.
