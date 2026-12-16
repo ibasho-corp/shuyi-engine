@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 #
 # CodeRabbit reviews a PR only when an agent asks, once, for the PRs that
-# add an ADR and change code (ADR-0233, which amends ADR-0174; ticket 3585). Its comments
-# are advice: AGENTS.md rule 6 and the work-ticket skill, §6, say when to
-# ask and how an agent answers one. It reads AGENTS.md, CLAUDE.md and the
+# add an ADR and change code (ADR-0233, which amends ADR-0174; ticket
+# 3585). Its comments are advice: AGENTS.md rule 6 and the work-ticket
+# skill, §6, say when to ask and how an agent answers one. It reads AGENTS.md, CLAUDE.md and the
 # skills by default, so the repository's rules are not repeated here.
 
 language: en-US
