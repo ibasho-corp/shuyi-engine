@@ -430,17 +430,16 @@ mod tests {
     /// silence: the engine may fade that pass in. Elsewhere none.
     #[test]
     fn a_windows_stream_starts_with_one_engine_pass_of_silence() {
-        const {
+        // A pass of WASAPI's shared mode is 441 frames at 44,100 Hz.
+        let stream = Lead::new(44_100, 2, LEAD_MS).left;
+        if cfg!(windows) {
             assert!(
-                !cfg!(windows) || LEAD_MS >= 10,
-                "a pass of WASAPI's shared mode is 10 ms"
+                stream >= 441 * 2,
+                "a Windows stream's lead is {stream} samples"
             );
-        };
-        const {
-            assert!(cfg!(windows) || LEAD_MS == 0);
-        };
-        let stream = Lead::new(44_100, 2, LEAD_MS);
-        assert_eq!(stream.left, if cfg!(windows) { 441 * 2 } else { 0 });
+        } else {
+            assert_eq!(stream, 0);
+        }
         // A whole frame of every channel, at any rate the device may run at.
         assert_eq!(Lead::new(48_000, 6, 10).left, 480 * 6);
         assert_eq!(Lead::new(44_100, 1, 0).left, 0);

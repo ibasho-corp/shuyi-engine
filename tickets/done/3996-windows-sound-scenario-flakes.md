@@ -158,8 +158,8 @@ output, not this ticket's backend: ticket 3998, with its ledger entry.
 - `tools/flaky.ron`'s `Cell` guard reads the Rust sources, where the scenario
   `ogg_44k` isn't named: the platform fact's guards are its three tests.
 
-Guard: `a_windows_stream_starts_with_one_engine_pass_of_silence` (a compile-time
-assertion that a Windows stream's lead is a whole engine pass) and
+Guard: `a_windows_stream_starts_with_one_engine_pass_of_silence` (a Windows
+stream's lead is a whole engine pass) and
 `a_stream_starts_with_silence_and_then_the_whole_mix` hold every stream the
 output builds; `the_ogg_marker_with_its_first_pass_faded_is_ci_s_0_948_and_a_pass_of_silence_keeps_it`
 reproduces CI's 0.948 and 0.951 from the committed Ogg file and the measured
@@ -187,6 +187,9 @@ where it did, and whole.
 No break. The game: `gh search code --repo ibasho-corp/visions-of-shuyi
 "LEAD_MS"` and `"first pass"` find nothing of this; the game tests no
 output's first frames.
+
+Sound parity: none, the gates, their cells and their limits are unchanged:
+the change adds a test of the comparator on a recorded fade.
 
 Book: none, no public API changed; the fact is in `tools/platform-facts.ron`.
 Skills: none, no schema, template, format or problem code changed.

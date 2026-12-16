@@ -63,7 +63,7 @@ None.
 **In:**
 
 - Find, from the 20 runs' recordings and the old probe's code
-  (`crates/app/examples/sound_probe/`, its quad-snd side), which of the two
+  (`crates/app/examples/sound_probe.rs`, its `play_scenario` on quad-snd), which of the two
   sounds waited differently and why (Q1), and fix it in the old probe or
   quad-snd's output, here: a local patch of quad-snd is allowed (`AGENTS.md`
   rule 12), a smaller buffer for quad-snd is a change of what games hear
