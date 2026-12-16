@@ -768,7 +768,7 @@ fn with_template_grades_the_template_on_check_and_scenes_alone_and_holds_it_to_f
 fn no_task_of_the_repository_waits_for_a_ticket_that_is_done() {
     let root = root();
     let all = reference::tasks(&root).unwrap();
-    assert!(!all.is_empty());
+    assert!(all.len() >= 4, "the repository's four tasks read");
     let stale: Vec<String> = all.iter().flat_map(|t| done_waits(&root, t)).collect();
     assert_eq!(stale, Vec::<String>::new());
 }
