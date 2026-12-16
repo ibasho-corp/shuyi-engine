@@ -195,4 +195,9 @@ nothing of when a pack is checked.
 Guides: none, no direction, module or move added (a type inside
 `shuyi_assets::pack`).
 
+Coordinated: 2890 (both edit `site/content/learn/book/targets-and-export.md`;
+this ticket owns its one sentence on the desktop pack opened by its index,
+and 2890 keeps its meaning and counts it in its book word cap, whichever
+lands first).
+
 Follow-ups: 3846
