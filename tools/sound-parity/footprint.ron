@@ -112,8 +112,14 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
         ),
         Replace(
             file: "crates/xtask/Cargo.toml",
-            find: "# `sound-parity`'s decoder stage: the adapters held to the corpus (ticket 2210).\nshuyi-sound = { path = \"../sound\", features = [\"wav\", \"vorbis\"] }\n",
+            find: "# `sound-parity`'s decoder stage: the adapters held to the corpus (ticket 2210).\nshuyi-sound = { path = \"../sound\", features = [\"wav\", \"vorbis\"], optional = true }\n",
             with: "",
+        ),
+        // Ticket 3963: the light xtask's `engine` feature names it.
+        Replace(
+            file: "crates/xtask/Cargo.toml",
+            find: "engine = [\"dep:shuyi-cli\", \"dep:shuyi-sound\", \"dep:shuyi-embed\"]",
+            with: "engine = [\"dep:shuyi-cli\", \"dep:shuyi-embed\"]",
         ),
         Replace(
             file: "crates/xtask/src/no_std.rs",
@@ -1356,12 +1362,12 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         ),
         Replace(
             file: "crates/xtask/src/main.rs",
-            find: "mod sound_parity;\n",
+            find: "// The light build's has `give-up` alone (ticket 3963).\n#[cfg_attr(not(feature = \"engine\"), path = \"sound_parity/light.rs\")]\nmod sound_parity;\n",
             with: "",
         ),
         Cut(
             file: "crates/xtask/src/usage.txt",
-            from: "\n== sound-parity corpus | ci\n",
+            from: "\n== sound-parity corpus | ci | engine\n",
             to: "\n== end\n",
         ),
         // Ticket 2043: the mutation runs of `shuyi-sound`'s adapters.
@@ -1490,7 +1496,7 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         ),
         Replace(
             file: "crates/xtask/src/main.rs",
-            find: "        Some(\"sound-parity\") => sound_parity::command(&root, &args[1..]),\n",
+            find: "        \"sound-parity\" => sound_parity::command,\n",
             with: "",
         ),
         // Ticket 2054: the local gates mirror CI's jobs.
@@ -1548,12 +1554,19 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
       # any file breaks giving up, which `sound-give-up` runs only on a
       # sound PR or a push (#803 named it in a doc and turned main red).
       - name: Check the sound replacement's footprint
-        run: cargo xtask sound-parity give-up
-      # A limit of the sound gates' budget loosens only with a higher
+        run: cargo xtask-process sound-parity give-up
+"##,
+            with: "",
+        ),
+        // Ticket 3963: the budget's check needs the engine, so `checks` runs it.
+        Replace(
+            file: ".github/workflows/ci.yml",
+            find: r##"      # A limit of the sound gates' budget loosens only with a higher
       # `version` and a `raises` entry naming two sightings and a ticket
       # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
       # push's parent.
       - name: Check the sound budget's raises
+        if: ${{ !cancelled() }}
         run: cargo xtask sound-parity budget --base HEAD^1
 "##,
             with: "",
@@ -1569,8 +1582,9 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
         .steps(&["cargo xtask sound-parity give-up"]),
     // A limit of the sound gates' budget loosens only with a higher
     // `version` and a `raises` entry naming two sightings and a ticket
-    // (ticket 3364), whatever the PR touches: a second's read.
-    gate("sound budget", "tickets", Filter::Always)
+    // (ticket 3364): a second's read. In `checks`, as `tutorial steps`
+    // (ticket 3963): the budget is a code path.
+    gate("sound budget", "checks", CODE)
         .reference("tickets.md")
         .fast(Fast::Yes)
         .hint(
@@ -1610,7 +1624,6 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"typos\",
                 \"ticket-lint\",
                 \"sound footprint\",
-                \"sound budget\",
                 \"siblings\",
                 \"no bpy\"
             ]

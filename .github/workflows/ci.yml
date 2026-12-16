@@ -186,9 +186,12 @@ jobs:
     # `layers`' 20 minutes, with the time of the steps it gained.
     timeout-minutes: 45
     steps:
+      # HEAD^1 for the sound budget's raises: the base a pull request merges
+      # into, and a push's parent.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
       - run: rustup show
       # `NIGHTLY` in crates/xtask/src/api.rs, the api job's: docs-rs's.
       - run: rustup toolchain install nightly-2026-08-16 --profile minimal
@@ -241,6 +244,31 @@ jobs:
       - name: Each crate's copy of the lints
         if: ${{ !cancelled() }}
         run: cargo xtask lint-copy
+      # Moved from `tickets`, whose xtask is the light build (ticket 3963):
+      # these need the engine's crates, and read only code paths.
+      # The lines a game's author owns (ticket 2512): the table in the run's
+      # summary, and a failure when a new `blank` game's code is over
+      # tools/line-budget.ron's cap, or 10 or more under it.
+      - name: Count the templates' lines
+        if: ${{ !cancelled() }}
+        run: cargo xtask template-lines --check --summary "$GITHUB_STEP_SUMMARY"
+      # The book's project's steps 02 to 10 are what 01-new and their patches
+      # make, and each step's lock is its group's (ticket 2858, ADR-0168).
+      - name: Check the tutorial's steps against their source
+        if: ${{ !cancelled() }}
+        run: cargo xtask tutorial-steps --check
+      # A new game's rows of the agents' reading budget (ticket 3513): its
+      # files are made by `shuyi new`'s plan, from templates/ and skills/.
+      - name: Check a new game's reading budget
+        if: ${{ !cancelled() }}
+        run: cargo xtask check-context
+      # A limit of the sound gates' budget loosens only with a higher
+      # `version` and a `raises` entry naming two sightings and a ticket
+      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
+      # push's parent.
+      - name: Check the sound budget's raises
+        if: ${{ !cancelled() }}
+        run: cargo xtask sound-parity budget --base HEAD^1
       # No two packages build a binary or an example of one name: on
       # Windows their links collide (ticket 2056).
       - name: No two targets of one name
@@ -2155,10 +2183,16 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - run: rustup show
-      # pr-body.yml's job builds the same xtask, from this cache.
+      # pr-body.yml's job builds the same xtask, from this cache. Every
+      # xtask step here is the light build (`cargo xtask-process`, ticket
+      # 3963, ADR-0236), which builds none of the engine's crates: a light
+      # command that starts to need one fails to build here. The commands
+      # that need the engine run in `checks`.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           shared-key: tickets
+          # The light xtask's own folder (`cargo xtask-process`).
+          workspaces: ". -> target/process"
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
       - name: Check shared agent skill loaders
         shell: pwsh
@@ -2174,16 +2208,16 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ]; then
             title=$(bash scripts/pr-title.sh)
             bash scripts/pr-title.sh --notice "$title"
-            cargo xtask ticket-lint --pr-branch "$HEAD_REF" --pr-head-repo "$PR_HEAD_REPO" --pr-title "$title" --base HEAD^1
+            cargo xtask-process ticket-lint --pr-branch "$HEAD_REF" --pr-head-repo "$PR_HEAD_REPO" --pr-title "$title" --base HEAD^1
           else
-            cargo xtask ticket-lint
+            cargo xtask-process ticket-lint
           fi
       # A merge of main into the branch brings no change of its own (ticket
       # 2065): HEAD is GitHub's merge of the PR, so the branch's commits are
       # HEAD^1..HEAD^2.
       - name: Check the branch's merge commits
         if: env.EVENT_NAME == 'pull_request'
-        run: cargo xtask check-merges --base HEAD^1 --head HEAD^2
+        run: cargo xtask-process check-merges --base HEAD^1 --head HEAD^2
       # The PR's counted lines (ticket 2053): past 1,000 a warning, past
       # 1,500 a failure unless its done ticket's notes have a `Size:` line.
       # HEAD^1 is the base tip, so the diff is the PR's own.
@@ -2192,7 +2226,7 @@ jobs:
         run: |
           title=$(bash scripts/pr-title.sh)
           bash scripts/pr-title.sh --notice "$title"
-          cargo xtask pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+          cargo xtask-process pr-size --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
       # The PR's body, its squash message (ticket 3948): its contract version,
       # its own ADRs and tickets, its gates block and its break claims
       # against the diff, and no bare `@word`. Read as it is now, so a re-run
@@ -2209,7 +2243,7 @@ jobs:
             echo "::warning title=pr-body::GitHub couldn't be asked for the body: this checks the body the run started with, which an edit since may have changed"
             printf '%s' "$PR_BODY" > "$body"
           fi
-          cargo xtask pr-body "$body" --base HEAD^1
+          cargo xtask-process pr-body "$body" --base HEAD^1
       # The docs map's rows as rules (ticket 3534, ADR-0149): a change to a
       # schema, the template, a format or a problem code changes its homes
       # (the skill pack, the book, …), or its done ticket's notes say why
@@ -2219,7 +2253,7 @@ jobs:
         run: |
           title=$(bash scripts/pr-title.sh)
           bash scripts/pr-title.sh --notice "$title"
-          cargo xtask docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+          cargo xtask-process docs-rules --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
       # The ticket commands' answers keep to their schemas (ticket 3770): a
       # break raises the command's version in a new file, and the PR's done
       # ticket's notes say it on a `Ticket commands:` line. On a push, the
@@ -2229,88 +2263,74 @@ jobs:
           if [ "$EVENT_NAME" = "pull_request" ]; then
             title=$(bash scripts/pr-title.sh)
             bash scripts/pr-title.sh --notice "$title"
-            cargo xtask ticket-commands --check --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
+            cargo xtask-process ticket-commands --check --base HEAD^1 --pr-branch "$HEAD_REF" --pr-title "$title"
           else
-            cargo xtask ticket-commands --check --base HEAD
+            cargo xtask-process ticket-commands --check --base HEAD
           fi
       # The Shuyi Crew pin's ledger (tickets 3772 and 3775): its last section
       # moves the pin to the release crates/xtask/Cargo.toml requires and
       # Cargo.lock holds, and each Shuyi Crew PR a move passed has a decision.
       - name: Check the Shuyi Crew pin's ledger
-        run: cargo xtask crew-pin --check
+        run: cargo xtask-process crew-pin --check
       - name: Check Markdown links
-        run: cargo xtask check-links
+        run: cargo xtask-process check-links
       # The sound replacement's footprint covers every file that names it
       # (ticket 3597): a second's read, so every PR runs it, as a mention in
       # any file breaks giving up, which `sound-give-up` runs only on a
       # sound PR or a push (#803 named it in a doc and turned main red).
       - name: Check the sound replacement's footprint
-        run: cargo xtask sound-parity give-up
-      # A limit of the sound gates' budget loosens only with a higher
-      # `version` and a `raises` entry naming two sightings and a ticket
-      # (ticket 3364). HEAD^1 is the base a pull request merges into, and a
-      # push's parent.
-      - name: Check the sound budget's raises
-        run: cargo xtask sound-parity budget --base HEAD^1
+        run: cargo xtask-process sound-parity give-up
       # Nothing the engine ships names or needs its siblings (tickets 3756
       # and 3771, ADR-0214): no shipped crate, template or pack skill step.
       # The engine's own hooks, workflows and gates may run Shuyi Crew, and
       # this step doesn't read them.
       - name: Check nothing the engine ships needs the siblings
-        run: cargo xtask check-siblings
+        run: cargo xtask-process check-siblings
       # The engine's Windows GNU builds link with lld (ticket 3980): the
       # configuration's flags, and each job that builds for the target.
       - name: Check the Windows GNU builds link with lld
-        run: cargo xtask check-lld
-      # The lines a game's author owns (ticket 2512): the table in the run's
-      # summary, and a failure when a new `blank` game's code is over
-      # tools/line-budget.ron's cap, or 10 or more under it.
-      - name: Count the templates' lines
-        run: cargo xtask template-lines --check --summary "$GITHUB_STEP_SUMMARY"
+        run: cargo xtask-process check-lld
       # A `migration` block that doesn't parse fails here, not when the
       # site is built (ticket 2804), and so does one the PR moves to done/
       # whose `since` is not the workspace version (ticket 2058).
       - name: Check the changelog can be written
         run: |
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            cargo xtask changelog --base HEAD^1 > /dev/null
+            cargo xtask-process changelog --base HEAD^1 > /dev/null
           else
-            cargo xtask changelog > /dev/null
+            cargo xtask-process changelog > /dev/null
           fi
       - name: Check the actions' pins and the templates' requirements
-        run: cargo xtask check-pins
+        run: cargo xtask-process check-pins
       # Every cache is saved from the default branch only (ticket 3923).
       - name: Check the workflows' caches
-        run: cargo xtask check-workflows
+        run: cargo xtask-process check-workflows
       - name: Check the pinned Rust
-        run: cargo xtask check-toolchain
+        run: cargo xtask-process check-toolchain
       # Each job of this workflow has a row of tools/ci-jobs.ron, and a job
       # under 90 seconds is a step of `lint` or `checks` or says why it
       # stands alone (ticket 3593, ADR-0188).
       - name: Check the CI jobs' ledger
-        run: cargo xtask ci-jobs --check
+        run: cargo xtask-process ci-jobs --check
       - name: Check the book's dev container against the steps and the root's
-        run: cargo xtask check-devcontainers
-      # The book's project's steps 02 to 10 are what 01-new and their patches
-      # make, and each step's lock is its group's (ticket 2858, ADR-0168).
-      - name: Check the tutorial's steps against their source
-        run: cargo xtask tutorial-steps --check
+        run: cargo xtask-process check-devcontainers
       # On a PR, also that the ADR index's table is the base's: the
       # adr-index bot writes it on main (ticket 3565, ADR-0182).
       - name: Check the docs map
-        run: cargo xtask check-docs
+        run: cargo xtask-process check-docs
       # What an agent reads whole before code, against its byte budget, and
-      # the run-gates skill's table of gates (ticket 3513, ADR-0220).
+      # the run-gates skill's table of gates (ticket 3513, ADR-0220). A new
+      # game's rows need the engine: `checks` counts them.
       - name: Check the agents' reading budget
-        run: cargo xtask check-context
+        run: cargo xtask-process check-context
       # A game's Windows checkout of this repository by Cargo adds about 80
       # characters to every path, and libgit2 stops at 260 (ticket 2071).
       - name: Check no tracked path is too long
-        run: cargo xtask check-paths
+        run: cargo xtask-process check-paths
       # The install lines (ticket 3562): the same on every page that gives
       # them, and binaries.yml's triggers and permissions.
       - name: Check the install lines
-        run: cargo xtask check-install
+        run: cargo xtask-process check-install
       - uses: taiki-e/install-action@b5eb9569a29786d1a546d194cfecdb4cb75a3814 # v2.90.14
         with:
           tool: typos

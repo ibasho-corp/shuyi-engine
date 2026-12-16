@@ -333,11 +333,11 @@ fn the_build_refuses_exactly_the_marked_commands_and_runs_every_other() {
     }
     // The light build is the point: most commands are in it.
     assert!(marked > 10 && marked * 2 < ENTRIES.len(), "{marked}");
-    // A family's light member runs, its engine members are refused.
-    assert_eq!(needs_engine(&args(&["sound-parity", "give-up"])), None);
+    // The words after a command's name are its arguments.
+    assert_eq!(needs_engine(&args(&["tickets", "ready", "--json"])), None);
     assert_eq!(
-        needs_engine(&args(&["sound-parity", "budget", "--base", "HEAD"])),
-        Some("sound-parity budget")
+        needs_engine(&args(&["template-lines", "--check"])),
+        Some("template-lines")
     );
 }
 

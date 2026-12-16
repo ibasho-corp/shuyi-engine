@@ -354,6 +354,13 @@ the light build and its callers here.
   `eval-*`, `compile-times`, `update-locks`, every `sound-parity` stage
   but `give-up`; `check-context` light but for a new game's rows.
   Next: the alias and the callers (step 5-6).
+- Steps 5-6: the alias builds in `target/process` (the two builds took
+  turns at `target/debug/xtask.exe`); light cold 67 units, 105 s. CI's
+  `tickets` job, `pr-body.yml`, the adr-index bot, the hooks, Claude
+  Code's hooks and `shuyi-crew.ron` run it; `template-lines`,
+  `tutorial-steps --check`, `sound-parity budget` and a new game's
+  `check-context` rows run in `checks`. Next: the whole xtask tests in
+  both builds, then the git runner (step 7).
 
 ## Completion notes
 

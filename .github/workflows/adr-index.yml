@@ -101,9 +101,14 @@ jobs:
           persist-credentials: false
       - if: steps.key.outputs.ready == 'true'
         run: rustup show
+      # The light xtask (ticket 3963, ADR-0236): the generators need none of
+      # the engine's crates. The binary, features and folder `cargo
+      # xtask-process` runs below (.cargo/config.toml), so the next step
+      # builds nothing again (`-p xtask` unified other features, and the
+      # next step built 56 units a second time).
       - name: Build the generators
         if: steps.key.outputs.ready == 'true'
-        run: cargo build -p xtask
+        run: cargo build --bin xtask --no-default-features --target-dir target/process
       # The key never meets the generators: `cargo` runs with KEY taken out
       # of its environment, and the key is written to the runner's
       # temporary folder only for each push, then deleted; GitHub's
@@ -142,8 +147,8 @@ jobs:
 
           for attempt in $(seq 1 "$tries"); do
             base=$(git rev-parse --short HEAD)
-            env -u KEY cargo xtask adrs --write
-            env -u KEY cargo xtask roadmap
+            env -u KEY cargo xtask-process adrs --write
+            env -u KEY cargo xtask-process roadmap
             # `git status`, not `git diff`: a page the run writes for the
             # first time is untracked, and `git diff` doesn't see it.
             if [ -z "$(git status --porcelain -- "${files[@]}")" ]; then
@@ -182,8 +187,8 @@ jobs:
       - name: Check the indexes
         if: steps.key.outputs.ready == 'true'
         run: |
-          cargo xtask adrs --check
-          cargo xtask roadmap --check
+          cargo xtask-process adrs --check
+          cargo xtask-process roadmap --check
 
   # `main` moved under every push: start this workflow once more on `main`.
   # GitHub starts a run for a `workflow_dispatch` sent with GITHUB_TOKEN, and

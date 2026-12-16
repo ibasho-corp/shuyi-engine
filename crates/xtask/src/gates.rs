@@ -399,8 +399,10 @@ pub const GATES: &[Gate] = &[
         ))
         .steps(&["pwsh -File scripts/sync-agent-skills.ps1 -Check"]),
     // The book's project's steps as their source makes them (ticket 2858,
-    // ADR-0168): a few seconds of `git apply`.
-    gate("tutorial steps", "tickets", Filter::Always)
+    // ADR-0168): a few seconds of `git apply`. In `checks`: it needs the
+    // engine's crates, which `tickets`' light xtask has none of (ticket
+    // 3963), and reads only code paths.
+    gate("tutorial steps", "checks", CODE)
         .reference("tutorial.md")
         .fast(Fast::Yes)
         .local(Local::When(
@@ -425,8 +427,9 @@ pub const GATES: &[Gate] = &[
         .steps(&["cargo xtask sound-parity give-up"]),
     // A limit of the sound gates' budget loosens only with a higher
     // `version` and a `raises` entry naming two sightings and a ticket
-    // (ticket 3364), whatever the PR touches: a second's read.
-    gate("sound budget", "tickets", Filter::Always)
+    // (ticket 3364): a second's read. In `checks`, as `tutorial steps`
+    // (ticket 3963): the budget is a code path.
+    gate("sound budget", "checks", CODE)
         .reference("tickets.md")
         .fast(Fast::Yes)
         .hint(
@@ -1897,7 +1900,6 @@ mod tests {
                 "typos",
                 "ticket-lint",
                 "sound footprint",
-                "sound budget",
                 "siblings",
                 "no bpy"
             ]

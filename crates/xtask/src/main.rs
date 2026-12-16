@@ -289,7 +289,9 @@ fn light_command(name: &str) -> Option<Command> {
         "adrs-for" => adrs_for,
         "check-paths" => |root, rest| bare(rest, || report("check-paths", &paths::run(root), &[])),
         "check-install" => |root, rest| {
-            bare(rest, || report("check-install", &install_lines::run(root), &[]))
+            bare(rest, || {
+                report("check-install", &install_lines::run(root), &[])
+            })
         },
         "check-doc-examples" => |root, rest| {
             bare(rest, || {
@@ -300,22 +302,22 @@ fn light_command(name: &str) -> Option<Command> {
         "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
         "check-book" => |root, rest| bare(rest, || report("check-book", &book::run(root), &[])),
         "next-id" => next_id,
-        "check-no-std" => |root, rest| {
-            bare(rest, || report("check-no-std", &no_std::run(root), &[]))
-        },
-        "check-layers" => |root, rest| {
-            bare(rest, || report("check-layers", &layers::run(root), &[]))
-        },
+        "check-no-std" => {
+            |root, rest| bare(rest, || report("check-no-std", &no_std::run(root), &[]))
+        }
+        "check-layers" => {
+            |root, rest| bare(rest, || report("check-layers", &layers::run(root), &[]))
+        }
         "lint-copy" => |root, rest| bare(rest, || report("lint-copy", &lint_copy::run(root), &[])),
-        "check-siblings" => |root, rest| {
-            bare(rest, || report("check-siblings", &siblings::run(root), &[]))
-        },
+        "check-siblings" => {
+            |root, rest| bare(rest, || report("check-siblings", &siblings::run(root), &[]))
+        }
         "check-bpy" => |root, rest| bare(rest, || report("check-bpy", &no_bpy::run(root), &[])),
         "crew" => |root, rest| crew(root, "crew", rest),
         "crew-pin" => |root, rest| crew(root, "crew-pin", rest),
-        "check-targets" => |root, rest| {
-            bare(rest, || report("check-targets", &targets::run(root), &[]))
-        },
+        "check-targets" => {
+            |root, rest| bare(rest, || report("check-targets", &targets::run(root), &[]))
+        }
         "check-lld" => |root, rest| bare(rest, || report("check-lld", &lld::run(root), &[])),
         "check-publish" => check_publish,
         "check-modules" => |root, rest| {
@@ -329,10 +331,14 @@ fn light_command(name: &str) -> Option<Command> {
         },
         "check-pins" => |root, rest| bare(rest, || report("check-pins", &pins::run(root), &[])),
         "check-workflows" => |root, rest| {
-            bare(rest, || report("check-workflows", &workflows::run(root), &[]))
+            bare(rest, || {
+                report("check-workflows", &workflows::run(root), &[])
+            })
         },
         "check-toolchain" => |root, rest| {
-            bare(rest, || report("check-toolchain", &toolchain::run(root), &[]))
+            bare(rest, || {
+                report("check-toolchain", &toolchain::run(root), &[])
+            })
         },
         "check-devcontainers" => |root, rest| {
             bare(rest, || {
@@ -389,9 +395,9 @@ fn light_command(name: &str) -> Option<Command> {
 fn engine_command(name: &str) -> Option<Command> {
     let run: Command = match name {
         "cli-notices" => cli_notices,
-        "check-imports" => |root, rest| {
-            bare(rest, || report("check-imports", &imports::run(root), &[]))
-        },
+        "check-imports" => {
+            |root, rest| bare(rest, || report("check-imports", &imports::run(root), &[]))
+        }
         "skill-examples" => skill_examples,
         // Their parsers' words go through the one path; they parse again.
         "eval-grade" => eval_grade,
