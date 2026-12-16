@@ -176,7 +176,12 @@ asked in 2005's sign-off.
     `rust-version` to at least the new engine's `rust-version`, because
     cargo refuses an engine whose `rust-version` is above the game's
     Rust. The engine's side of the same move is the `bump-rust` skill
-    (2012).
+    (2012). **Either order with 4217:** if 4217 is done, a new game's
+    `rust-version` is the engine's minimum, not its pin, so moving a game
+    to a newer engine raises its `rust-version` only when the new
+    engine's root `rust-version` is above it, and the
+    `rust-toolchain.toml` channel still moves to the template's pin; if
+    not, move both as written here.
   - The steps:
     1. Start on a branch from a clean working tree. Run the game's gates
        (its `AGENTS.md`) and note what already fails.

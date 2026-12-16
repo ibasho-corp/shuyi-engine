@@ -2,8 +2,8 @@
 id: "3916"
 title: "The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run"
 type: infra
-milestone: MVP
-tier: 1
+milestone: After MVP
+tier: 2
 model: haiku-5.5 / gpt-6-luna
 effort: low
 status: todo
@@ -22,6 +22,11 @@ now named *Indexes*; ADR-0200 amends ADR-0182). Its PR could test the
 code (the replay test, `roadmap --untouched`), not the workflow's runs
 on `main`, which only exist after the merge. Its acceptance criteria 3
 and 4 moved here: they need the run ids of real runs.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

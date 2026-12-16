@@ -53,6 +53,13 @@ published minimum below the pin; this ticket reads whatever
   (`site/content/learn/book/quick-start.md`) names the Rust version the
   build needs (the engine's `rust-version`, kept equal by a check, not
   copied by hand) and says to run `rustup update stable` first.
+- **Either order with 4217:** if 4217 is done, a game's `rust-version`
+  is the engine's minimum, not its pin: inside a game, compare the
+  toolchain with that, and write the test fakes with it; if not,
+  nothing to do (4217 makes the fakes follow the new value).
+- **Either order with 2890:** if 2890 is done, the sentence goes in
+  *Build the tools from source* as 2890 left it; if not, nothing to do
+  (2890 keeps this ticket's sentence when it rewrites the page).
 
 **Out (do not do):**
 - Changing the engine's `rust-version` or the pin (3511, `bump-rust`).

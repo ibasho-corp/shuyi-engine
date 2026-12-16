@@ -3,6 +3,7 @@ id: "3464"
 title: "cargo xtask eval-lines: each eval reference's code lines over its template, capped in tools/eval-lines.ron and checked in CI, lowered and never raised"
 type: infra
 milestone: After MVP
+tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -59,6 +60,13 @@ change the research names in place (about 510 over `blank` without the
 arcade part; about 898 today); box-pushing about 920 of its 971;
 tic-tac-toe none (no group of the research is in its own lines).
 
+Measured again on 2026-12-16 by 2921's script: Snake 780 code lines
+(`src/`, `build.rs`, `examples/tools.rs`; 96 of them the playtest 2164
+added), the box pusher (`site/tutorial/10-ship`) 975. An outside review
+of 2026-12-16 compared the smoke run's +2,738 with the reference's
+1,980; 4041 counts the agent's side the same way as this ticket counts
+the references'.
+
 ## Nick input
 
 None.
@@ -66,6 +74,21 @@ None.
 ## Scope
 
 **In:**
+- `tools/eval-lines.ron`'s header comment names the open tickets that
+  lower each row: snake 3274, 2787 and 4042; box-pushing 3274, 3762,
+  4043, 4123 and 4124. Each of those, landing second, lowers its row:
+  - **Either order with 4041:** if 4041 is done, `eval-lines` counts
+    with the same `template_lines` call the grade's `code` uses, and
+    the smoke skill's *lines* bullet reads this command; if not,
+    nothing to do (4041 falls back to `template-lines`).
+  - **Either order with 4042:** if 4042 is done, snake's first cap is
+    its count after it; if not, nothing to do (4042 lowers the row).
+  - **Either order with 4043:** if 4043 is done, box-pushing's first
+    cap is its count after it; if not, nothing to do (4043 lowers it).
+  - **Either order with 4123:** if 4123 is done, box-pushing's first
+    cap is its count after it; if not, nothing to do (4123 lowers it).
+  - **Either order with 4124:** if 4124 is done, box-pushing's first
+    cap is its count after it; if not, nothing to do (4124 lowers it).
 - `cargo xtask eval-lines [--check] [--summary <file>] [--json]`, in
   `crates/xtask/src/eval/lines.rs`: for each task `eval-reference --all`
   would grade, the reference's code lines (Rust outside `tests/` and

@@ -1,8 +1,8 @@
 ---
 id: "3938"
-title: "Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone"
+title: "The small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone"
 type: infra
-milestone: MVP
+milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: blocked
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3938 — Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone
+# 3938 — The small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone
 
 ## Context
 
@@ -33,6 +33,11 @@ does for the `open` kind (ADR-0195 §2).
 The rule of a comment's reach (ADR-0209, the file's header): a block of
 `//` lines covers every path after it up to the next comment, a blank
 line or the list's `]`.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

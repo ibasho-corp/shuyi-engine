@@ -322,6 +322,11 @@ and overnight on Sunday's, and both are graded. Results stay private
 unless Nick says a run is good enough to show. Beside it, a 3D slice
 reaches the window, drawn in software.
 
+**Paused on 2026-12-16** ([`decisions.md`](decisions.md), D-2026-12-16.6):
+lane A's free movement and action kit (1119, 1122, 2124, 2185, 2186,
+2187), 1120 and 3610, and lane F's 3D slice are parked until Shuyi Crew
+and Shuyi Studio are fully ready. The other lanes go on.
+
 **Nick's choices:**
 - the release goes on in parallel, with 2005 unchanged;
 - a 3D slice is in;
@@ -931,6 +936,43 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 3843 | Check pack paths with the bundle's path rules when a pack opens |
 | 4028 | Close the float ban's holes: give each floats:false engine crate the disallowed-types the template's rules crate already has |
 | 4117 | Make UI text fit its width: cut overflows by one cell when the ellipsis is wide, and wrap makes an empty first line on leading spaces |
+
+### A blind review (2026-12-16)
+
+An outside reviewer read the repository without building it and judged it "well built at the function level and very narrow in what it can do", with "a process that's eating the roadmap". Five agents checked each claim against the code. Most held. Two did not: the 240k lines of tooling include `shuyi-cli`, which ships to game makers (code for this repository alone is about 106k), and the README, not the code, calls free movement, 3D and online play parked, after Nick unparked them on 2026-11-28.
+
+Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 2026-12-16): no person reads or reviews the code; 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready, without its 15 process blockers and the cookbook; and genre coverage waits until Crew and Studio are fully ready.
+
+**Trust.** Agents write about 92% of the commits, and no person reviews them, by choice.
+
+| Ticket | What |
+| ------ | ---- |
+| 2889 | The README says how the code is made and checked (agents write it, the gates review it, no person reviews it) and what is not done yet |
+
+**What it makes, said plainly.**
+
+| Ticket | What |
+| ------ | ---- |
+| 2887 | The README says which kinds of game work today, in a block `cargo xtask roadmap` writes from `docs/modules.ron`, and the home page gets a card for each kind |
+| 2888 | The book's contents, each guide's top line and its description (and so `llms.txt`) mark a planned guide, so what works today shows at a glance |
+
+**Few lines.** Lines a game writes that every game writes the same.
+
+| Ticket | What |
+| ------ | ---- |
+| 4041 | eval-grade counts a game's code, test, data and setup lines over its base, file by file, beside `lines_added` |
+| 4042 | A tick game's playtest from parts: Snake writes no `TickEntrant` or `TickMeasure` |
+| 4043 | `PlaytestPlan::turns`, `BotEntrant` and the solver's `LineBot` in the engine: no hand-built playtest try in the box pusher, the grid template or tic-tac-toe |
+| 4123 | A ready-made level select that keeps the furthest level reached: the box pusher's `levels.rs` and `progress.rs` go |
+| 4124 | `shuyi::action_set!` and `KeyBindingsScreen::all`: one more action costs a few lines, not 80 |
+
+**First contact.**
+
+| Ticket | What |
+| ------ | ---- |
+| 2890 | Quick start ends on the engine's one idea at about half its length, and a word budget keeps the book's pages from growing back |
+| 2891 | Chapter 2 keeps the view, the frame and the skin, and pictures, text and motion get chapter 11 |
+| 4217 | A new game asks for the engine's minimum Rust, not its pin, and CI builds one on it |
 
 ### The change feed stopped (2026-12-14)
 

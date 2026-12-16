@@ -6,7 +6,7 @@ milestone: MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2035", "2847", "2842", "2872", "2843", "2786", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3560", "3556", "3901", "3902", "3903", "3904", "2139", "2170", "2231", "2359", "3282", "3563", "3567", "3568", "3583", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "3580", "2172", "2173", "2176", "3761", "3907", "2877", "3916", "3933", "3934", "3935", "3936", "3937", "3938", "3952", "3955", "3960", "4212"]
+blocked_by: ["2002", "2919", "1129", "1133", "1134", "2801", "2804", "2010", "2011", "2012", "2013", "2509", "2513", "2808", "2812", "2041", "3085", "2577", "2250", "2251", "2823", "2824", "2825", "2826", "2827", "3069", "2814", "2820", "2828", "2817", "2822", "2777", "2576", "2544", "2391", "2388", "2389", "2082", "2083", "2084", "2085", "2086", "2087", "2088", "2089", "2412", "2906", "2347", "2348", "3218", "2405", "2409", "2133", "2136", "2239", "3041", "3044", "2262", "2090", "2095", "2096", "3503", "3537", "3539", "2098", "3406", "3407", "3504", "3510", "3511", "3512", "3442", "3518", "3520", "2020", "2847", "2842", "2872", "2843", "3459", "3551", "3467", "3471", "3562", "3582", "3591", "2099", "2161", "3529", "3556", "3901", "3902", "3903", "2139", "2170", "2231", "2359", "3282", "3567", "3568", "3723", "3284", "3813", "3289", "3292", "3905", "3906", "2172", "2173", "2176", "3761", "2877", "3933", "3952", "3955", "4212"]
 nick_input: sign-off
 completed:
 ---
@@ -142,6 +142,14 @@ in `shuyi-app` and in `shuyi` (ADR-0203), and broke no game's code (2084,
 ADR-0068). While quad-snd is in the graph, every build needs the root
 `Cargo.toml`'s `[patch.crates-io]` of `quad-alsa-sys` (ADR-0142), which a
 published crate can't carry and `shuyi new` writes into a game.
+
+**The cut of 2026-12-16** ([`decisions.md`](../../docs/decisions.md),
+D-2026-12-16.2 and D-2026-12-16.4): 0.1.0 ships soon, before Shuyi Crew
+and Shuyi Studio are ready. Fifteen open blockers left this list as
+nothing a game needs at 0.1.0: 2035, 3904, 3907, 3934–3938 and 3960
+(sparing or announcing a later break, which a 0.x release may make),
+3560, 3563, 3580, 3583 and 3916 (this repository's machinery), and the
+cookbook 2786. They stay open, `After MVP`.
 
 ## Nick input
 
@@ -433,6 +441,18 @@ The sign-off also:
   install --locked shuyi-cli` from crates.io (the `--git` form goes),
   and Learn adds each crate's docs.rs link beside its `/api/` link
   (`site/templates/learn.html`, over `site/data/api.toml`).
+  - **What 0.1 promises, for game makers.** The README's status block
+    (above its first `##`) and the release's News post introduction say
+    in plain words, in under 120 words: the engine follows semver at
+    0.x, so a minor release may break a game; each break comes with a
+    migration entry that `shuyi changes` lists (2523 then applies it);
+    the sound and window backends change inside the engine without a
+    game's code changing (D-2026-11-14.2); the oldest Rust a game needs
+    (3511); fixes go to the latest release only. It links the version
+    ADR and does not restate it. Why: an outside review of 2026-12-16
+    found "the API still changes" and an unreleased engine's churn (an
+    exact macroquad pin, sound and platform being replaced), and no
+    page tells a game maker which of that reaches them.
 - **From 3050 (done)** (release a game from a tag): the tag workflow
   also exports Hello, Grid through the engine's
   `.github/workflows/export.yml` (a byte-equal copy of the template's;
@@ -531,6 +551,7 @@ game's ticket for the move waits for.
       crates.io at the first version, with their README, licenses and
       docs: 3510's publish list on the day.
 - [ ] A tag publishes a release through CI.
+- [ ] The README's status block says what 0.1 promises a game and what may still change, linking the version ADR.
 - [ ] The game's follow-up ticket exists.
 - [ ] `SECURITY.md` exists, private vulnerability reporting is on, and
       `cargo xtask game-green` passes on the release commit (the game's

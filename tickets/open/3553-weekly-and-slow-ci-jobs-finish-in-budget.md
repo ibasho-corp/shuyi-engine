@@ -115,6 +115,10 @@ None.
   `--symbols` works as before. `tools/compile-budget.ron`'s
   `dependencies` comes back to 150. No public type changes; the
   `crash` operation's schema is the same.
+- **Either order with 2889:** if 2889 is done, the PR that makes the
+  weekly full mutation run finish also changes that README section's
+  line about it (it now finishes, with a link to the run); if not,
+  nothing to do (2889 writes the line as it then stands).
 
 **Out (do not do):**
 - Required checks (Nick, 2026-11-28), and the workflows'
