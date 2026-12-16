@@ -61,6 +61,15 @@ None.
   callbacks' starts and each callback's run, as atomics and a `try_lock` |
   settled by agent: `crates/sound-out/src/system.rs` (`Dry::left`, `Pace`,
   `Stats::paced`)
+- Q4 [product] (needs Q1, Q2) The cause is the Windows audio engine pulling
+  periods from the buffer early (40 to 105 times a minute on 1 or 2 runners in
+  17, three periods once in about 2,000 recordings), not the thread or the mix.
+  Only a buffer of about 32 ms (from 22) rides out three, and it makes every
+  Windows sound about 10 ms later, past the latency limits this ticket's **Out**
+  keeps: take it, keep 22 ms and the rare gap, or let a game choose? | default:
+  32 ms, the limits raised by what it costs, measured | settled by nick:
+  2026-12-16: Windows sound takes a buffer of about 32 ms, so the audio engine's
+  early pulls never cut it
 
 ## Scope
 
@@ -79,7 +88,8 @@ None.
 
 **Out (do not do):**
 
-- Raising a latency limit or any tolerance.
+- Raising a latency limit or any tolerance, but the in-house Windows latency
+  limits, by what the 32 ms buffer measures and no further (`D-2026-12-16.1`).
 - The stream's first pass (3996 starts every Windows stream with a pass of
   silence), and quad-snd's onset (3998).
 
@@ -121,3 +131,8 @@ None.
   two passes gone between callbacks ~10.6 ms apart) in 57 of 72 recordings, the
   others never under 12.00 ms. Added `margin_trail` (the 16 callbacks before the
   least margin). Next: calibration 2, to read whose lateness it is.
+- Calibration 49738004272: on runner 3 every near miss's trail is a callback on
+  pace finding 882 frames gone while the playback-ahead moved ~1 ms: the engine
+  pulls periods early. Nick chose a 32 ms buffer (D-2026-12-16.1); the Windows
+  stream asks `Fixed(1411)` (`WHOLE_BUFFER_MS`), flaky.ron's entries gone. Next:
+  the fix's calibration, then the latency limits from it.

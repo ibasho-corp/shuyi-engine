@@ -44,8 +44,8 @@ mod rules;
 use rules::Raised;
 use rules::{
     DEFAULT_TOLD, ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, LEAD_MS, Lead, PASSING_BACKEND_ERRORS,
-    PULSE_LATENCY, Retry, Stall, TellOnce, Verdict, buffer_size, ends_the_stream, first_stream,
-    looks_for_a_move, or_the_endpoint, plays_on, pulse_latency,
+    PULSE_LATENCY, Retry, Stall, TellOnce, Verdict, WHOLE_BUFFER_MS, buffer_size, ends_the_stream,
+    first_stream, looks_for_a_move, or_the_endpoint, plays_on, pulse_latency, whole_buffer,
 };
 
 /// How often the thread looks at the default device, where it looks
@@ -471,12 +471,15 @@ fn open_on(
         .unwrap_or(default);
     let format = supported.sample_format();
     let mut stream_config: StreamConfig = supported.config();
-    stream_config.buffer_size = buffer_size(
-        supported.buffer_size(),
-        stream_config.sample_rate,
-        FIXED_BUFFER,
-        pulse_latency(std::env::var_os(PULSE_LATENCY).as_deref()),
-    );
+    stream_config.buffer_size = match WHOLE_BUFFER_MS {
+        Some(ms) => whole_buffer(stream_config.sample_rate, ms),
+        None => buffer_size(
+            supported.buffer_size(),
+            stream_config.sample_rate,
+            FIXED_BUFFER,
+            pulse_latency(std::env::var_os(PULSE_LATENCY).as_deref()),
+        ),
+    };
     let (shared, flag, counted) = (Arc::clone(callback), Arc::clone(lost), Arc::clone(stats));
     let stream = match format {
         SampleFormat::F32 => build::<f32>(&device, stream_config, config, shared, flag, counted),

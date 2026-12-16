@@ -4085,3 +4085,33 @@ code, he said:
 - **No usage-based pricing.** `D-2026-12-15.3` (money) A tool or service the project pays for
   is priced flat, per seat or per month; one that sells only by usage
   is not bought.
+
+## 2026-12-16: Windows sound takes a buffer of about 32 ms, so the audio engine's early pulls never cut it
+
+Source: ticket 3999. Its calibrations (CI runs 49726412012 and 49738004272)
+found the in-house Windows output's rare 8 ms hole to be the audio engine
+taking periods from the stream's buffer early, on one or two runners in
+seventeen, while the thread and the mix were on time; only a buffer of about
+32 ms, from 22, rides out three periods at once, and it makes every Windows
+sound about 10 ms later, past the in-house latency limits the ticket kept.
+Shown that, he asked:
+
+> "which is least humanly perceptible? a sound 10ms delayed or the 8ms
+> dropout?"
+
+Told that a gap of a few milliseconds in held sound is heard as a tick, and a
+steady delay of 10 ms is well under what is noticed, he asked:
+
+> "and one more question before I make my determination - for rhythm games,
+> which matters more? consider... Sound Voltex on 20 difficulty 10 lane speed,
+> does latency matter more than dropouts in this special case?"
+
+Told that a rhythm game's offset setting calibrates a steady latency away,
+while the dropout leaves the music 8 ms late for the rest of the song, he chose
+the 32 ms buffer.
+
+**Rule:** `D-2026-12-16.1` (sound) The in-house Windows output asks for a
+buffer of about 32 ms, enough for the audio engine to take three periods of
+10 ms at once, rather than the system's least (about 22 ms). Every Windows
+sound is that much later, still about a third of quad-snd's; the in-house
+latency limits rise by what the change measures, and no further.

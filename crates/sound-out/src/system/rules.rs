@@ -17,6 +17,26 @@ use crate::OutputError;
 /// seconds of buffer.
 pub(super) const FIXED_BUFFER: bool = cfg!(target_os = "linux");
 
+/// The milliseconds of one pass of Windows' audio engine in shared mode: it takes a
+/// stream's samples a period at a time, and signals the stream after each.
+pub(super) const ENGINE_PASS_MS: u32 = 10;
+
+/// The milliseconds of the whole buffer a Windows stream asks WASAPI to keep
+/// ([`whole_buffer`]), where the system's least is about 22 ms: three of the
+/// engine's passes and 2 ms (decision `D-2026-12-16.1`). The engine now and then
+/// takes a stream's periods early, into its own pipeline, and gives the time back by
+/// skipping a pass: on one or two runners in seventeen, 40 to 105 times a minute it
+/// took two periods between two callbacks that came on time (CI runs 49726412012 and
+/// 49738004272), and once three, which emptied 22 ms and left 8 ms of silence
+/// (49484649929, ticket 3999). A stream's thread and its mix can't help it; only what
+/// is in the buffer when the engine takes it does. Elsewhere none: a fixed size there
+/// is a block ([`buffer_size`]).
+pub(super) const WHOLE_BUFFER_MS: Option<u32> = if cfg!(windows) {
+    Some(3 * ENGINE_PASS_MS + 2)
+} else {
+    None
+};
+
 /// The milliseconds of silence a stream starts with ([`Lead`]): on Windows, one pass
 /// of the audio engine, which is 10 ms in shared mode. The engine now and then fades a
 /// stream's first pass in, from nothing to full over its 10 ms: in CI run 49484649929,
@@ -25,7 +45,7 @@ pub(super) const FIXED_BUFFER: bool = cfg!(target_os = "linux");
 /// run's sample for sample (`tools/platform-facts.ron`). Nothing the output asks for
 /// says so, and no page of Microsoft's names it. Elsewhere none, as no recording showed
 /// it.
-pub(super) const LEAD_MS: u32 = if cfg!(windows) { 10 } else { 0 };
+pub(super) const LEAD_MS: u32 = if cfg!(windows) { ENGINE_PASS_MS } else { 0 };
 
 /// The silence a stream writes before the first frame of its mix: [`LEAD_MS`] of the
 /// device's frames, so that whatever the system does to a stream's first pass falls
@@ -100,6 +120,16 @@ pub(super) fn buffer_size(
         SupportedBufferSize::Range { min, max } => BufferSize::Fixed(want.max(min).min(max)),
         SupportedBufferSize::Unknown => BufferSize::Fixed(want),
     }
+}
+
+/// A buffer of `ms` at `rate`, whole: what CPAL's fixed size means on WASAPI, the
+/// duration `IAudioClient::Initialize` is asked for, while the engine still calls back
+/// each pass. CPAL says such a stream's buffer range is one period, its stand-in for a
+/// software stack's having none, so the range isn't read: shared mode takes any
+/// duration, and gives at least the system's least.
+pub(super) fn whole_buffer(rate: u32, ms: u32) -> BufferSize {
+    let frames = u64::from(rate) * u64::from(ms) / 1000;
+    BufferSize::Fixed(u32::try_from(frames).unwrap_or(u32::MAX).max(1))
 }
 
 /// Whether a system's errors with no kind of their own pass, as long as the stream
@@ -958,5 +988,30 @@ mod tests {
             buffer_size(&range(64, 8192), 0, true, None),
             BufferSize::Fixed(64)
         );
+    }
+
+    /// A Windows stream's whole buffer holds three of the engine's passes and more, at
+    /// any rate the device may run at: the most the engine was seen to take early
+    /// (ticket 3999). A smaller one ran dry; this fails if it comes back.
+    #[test]
+    fn a_windows_buffer_holds_three_engine_passes() {
+        if cfg!(windows) {
+            let ms = WHOLE_BUFFER_MS.expect("Windows asks for its buffer");
+            for rate in [22_050, 44_100, 48_000, 96_000, 192_000] {
+                let pass = rate * ENGINE_PASS_MS / 1000;
+                let BufferSize::Fixed(frames) = whole_buffer(rate, ms) else {
+                    panic!("a fixed buffer at {rate} Hz");
+                };
+                assert!(
+                    frames > 3 * pass,
+                    "{frames} frames at {rate} Hz hold no more than three passes of {pass}"
+                );
+            }
+        } else {
+            assert_eq!(WHOLE_BUFFER_MS, None);
+        }
+        assert_eq!(whole_buffer(44_100, 32), BufferSize::Fixed(1411));
+        assert_eq!(whole_buffer(48_000, 32), BufferSize::Fixed(1536));
+        assert_eq!(whole_buffer(0, 32), BufferSize::Fixed(1));
     }
 }

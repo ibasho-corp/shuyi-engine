@@ -45,17 +45,5 @@
             ticket: "4009", seen: "2026-12-16", rate: (failed: 1, runs: 20),
             runs: ["calibration run 49663325364, run 3", "run 49453790831 of PR #974"],
         ),
-        // The in-house Windows output's buffer ran dry once, an 8 ms hole in the
-        // loop's third pass (3999).
-        (
-            cell: Matrix(platform: "windows-in-house", check: "scenario:stream_gapless"),
-            ticket: "3999", seen: "2026-12-15", rate: (failed: 1, runs: 20),
-            runs: ["calibration run 49484649929, run 17"],
-        ),
-        (
-            cell: Matrix(platform: "windows-in-house", check: "repeat:stream_gapless"),
-            ticket: "3999", seen: "2026-12-15", rate: (failed: 1, runs: 20),
-            runs: ["calibration run 49484649929, run 17"],
-        ),
     ],
 )
