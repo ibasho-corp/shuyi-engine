@@ -45,14 +45,13 @@ first release (2005) with that. Two tickets go with it:
 - 3906 moves the roadmap's generated parts to the bot on `main`, which
   removes the cause of two of the four races.
 
-**Either order with 3905:** if 3905 is done, each commit on `main` has
-its own run. The issue names the first red commit (the oldest
-first-parent commit on `main` whose run failed after a green one). The
-workflow acts by commit order on `main`, not by the order runs finish:
-a green run closes the issue only for a commit newer than the red one.
-If not, runs on `main` cancel each other, and the issue names the
-commits since the last green run, as the Scope says. 3905 adds the
-first-red-commit naming and the commit-order rule when it lands.
+**From 3905 (done):** each commit on `main` has its own run, never
+cancelled or replaced (ADR-0235). So the issue names the first red
+commit (the oldest first-parent commit on `main` whose run failed after
+a green one), and the workflow acts by commit order on `main`, not by
+the order runs finish: a green run closes the issue only for a commit
+newer than the red one. Both are this ticket's, each with a test on its
+payload fixtures; 3905 left them here, as 3580 was not done.
 
 **From 3955 (done):** the workflow watches `Pages` beside `CI` from
 the start, as the Scope says, with a failed Pages run in its fixtures:

@@ -73,6 +73,12 @@ pull request shares a default-branch job's cache by its `shared-key`
 when the two build the same thing. `cargo xtask check-workflows` fails a
 step without it.
 
+`main`'s runs are never cancelled: each run of `ci.yml`, and of each
+workflow it calls, is a concurrency group of its own (`github.run_id`),
+so every merge gets a verdict that names it when `main` turns red, and
+the release check finds a finished run on the tagged commit (ticket
+3905, ADR-0235); `cargo xtask ci-jobs --check` fails a shared group.
+
 ## A new check over repo-wide state (ticket 3906)
 
 No PR re-runs on its base before it merges (no up-to-date rule, no merge

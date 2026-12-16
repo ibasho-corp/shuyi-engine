@@ -61,7 +61,7 @@ pub fn check(display: &str, yaml: &Value, jobs: &Mapping) -> Vec<String> {
             "{display}: its `reuse` job reuses an earlier run of a pull request, but its \
              `concurrency.group` ({}) doesn't name `github.run_id`: a pull request's push \
              would cancel the run it reuses; write \
-             `ci-${{{{ github.event_name == 'pull_request' && github.run_id || github.ref }}}}`",
+             `ci-${{{{ github.run_id }}}}` (ADR-0235)",
             group.as_deref().unwrap_or("none")
         ));
     }
