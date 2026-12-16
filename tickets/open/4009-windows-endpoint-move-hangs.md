@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -43,6 +43,21 @@ whose only failure it is.
 
 None.
 
+## Open questions
+
+- Q1 [fact] Did `capture.py` hang, or did the runner go away? | default: unknown
+  until a log says | settled by doc: tools/sound-parity/install-endpoint.ps1:28
+  (both jobs' check-run annotation: "The hosted runner lost communication with the
+  server"; the VM died, so no line it printed survived)
+- Q2 [fact] (needs Q1) What on the runner can stop it in the move alone? | default:
+  the second Scream endpoint | settled by doc: tools/sound-parity/install-endpoint.ps1:28
+  (Scream 4.0's `savedata.cpp`: one static work item shared by every stream)
+- Q3 [technical] (needs Q2) Where is the fix: `capture.py`, `wasapi.py`, the probe,
+  or the endpoint's install? | default: the install, where the cause starts |
+  settled by agent: Scope, In
+- Q4 [technical] The watchdog's bound and the step's limit | default: 120 s and 5
+  minutes | settled by agent: tools/sound-parity/capture.py, `MOVE_BOUND_S`
+
 ## Scope
 
 **In:**
@@ -54,7 +69,9 @@ None.
   was waiting for. A log that outlives the runner too, where one can: the
   step's output flushed line by line.
 - From the next sighting's log, find the hang and fix it in `capture.py`,
-  `wasapi.py` or the probe, where it starts.
+  `wasapi.py`, the probe or the endpoint's install (`install-endpoint.ps1`),
+  where it starts. The jobs' annotations already say the runner died (Q1),
+  and Scream's driver says why (Q2): its fix is in the install.
 - `tools/flaky.ron`'s entry naming this ticket goes with the fix.
 
 **Out (do not do):**
@@ -91,5 +108,13 @@ None.
 
 - Unit: `capture_test.py`, the watchdog on a wait that never ends.
 - Integration: the 20-run calibrations.
+
+## Progress
+
+- Step 1: the step's `timeout-minutes`, `PYTHONUNBUFFERED`, the watchdog with
+  `::notice::` breadcrumbs, and their tests, done. Steps 2-3 folded: the cause
+  read from the jobs' annotations and Scream's source (Q1, Q2), fixed in
+  `install-endpoint.ps1` (IVSHMEM mode) with its test. Next: a 20-run
+  calibration on this branch (step 4).
 
 ## Completion notes

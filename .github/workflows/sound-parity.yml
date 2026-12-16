@@ -282,7 +282,14 @@ jobs:
       - name: A second render endpoint
         shell: pwsh
         run: tools/sound-parity/install-endpoint.ps1 -Endpoints 2
+      # It takes 16 seconds; a stuck wait fails it after `MOVE_BOUND_S` with every
+      # thread's stack, and this limit holds a stuck step that the watchdog misses
+      # (ticket 4009). Its output is written line by line, and its `::notice::` lines
+      # say where it got to even if the runner dies with the log.
       - name: Move the default endpoint while music streams
+        timeout-minutes: 5
+        env:
+          PYTHONUNBUFFERED: "1"
         run: |
           python tools/sound-parity/capture.py windows --dir target/sound-parity \
             --new-probe target/sound-parity/probe-new.exe --move-device

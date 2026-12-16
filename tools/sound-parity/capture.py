@@ -31,6 +31,7 @@ import argparse
 import array
 import contextlib
 import ctypes
+import faulthandler
 import hashlib
 import json
 import os
@@ -1483,6 +1484,72 @@ def write_device_loss(player: Windows, base: Path) -> None:
     (base / "device-loss.json").write_text(json.dumps(report) + "\n", encoding="utf-8", newline="\n")
 
 
+# How long the endpoint move may take before it is called stuck, in seconds (ticket
+# 4009): its step takes 16 in CI, and the step's own `timeout-minutes` is past this.
+MOVE_BOUND_S = 120
+
+
+def free_mib() -> float | None:
+    """The physical memory free now, in MiB, where Windows says it, or None."""
+    if sys.platform != "win32":
+        return None
+
+    class Status(ctypes.Structure):
+        _fields_ = [("length", ctypes.c_uint32), ("load", ctypes.c_uint32), ("total", ctypes.c_uint64), ("free", ctypes.c_uint64), ("rest", ctypes.c_uint64 * 5)]
+
+    status = Status()
+    status.length = ctypes.sizeof(Status)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return status.free / (1024 * 1024)
+
+
+class Watchdog:
+    """Fails a run stuck in a wait (ticket 4009). `at` names what the run waits for
+    next; past `bound` seconds from the start it prints that wait and every thread's
+    stack, then ends the process with 1, as a call stuck in COM or the kernel can't be
+    interrupted. `at(..., notice=True)` also writes a `::notice::`, which the runner
+    sends to GitHub as the step runs: of all it prints, only that outlives a runner
+    that dies mid-step, which the log, uploaded at the step's end, doesn't."""
+
+    def __init__(self, bound: float, out: object = None, end: Callable[[int], object] = os._exit) -> None:
+        self.bound = bound
+        self.out = out
+        self.end = end
+        self.waiting = "the start"
+        self.started = time.monotonic()
+        self.done = threading.Event()
+        self.thread = threading.Thread(target=self.watch, daemon=True)
+
+    def __enter__(self) -> Watchdog:
+        self.thread.start()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.done.set()
+        self.thread.join(5)
+
+    def stream(self) -> object:
+        return self.out if self.out is not None else sys.stderr
+
+    def at(self, what: str, notice: bool = False) -> None:
+        self.waiting = what
+        if notice:
+            free = free_mib()
+            memory = "" if free is None else f", {free:.0f} MiB free"
+            elapsed = time.monotonic() - self.started
+            print(f"::notice::{elapsed:.1f} s in: {what}{memory}", file=self.stream(), flush=True)
+
+    def watch(self) -> None:
+        if self.done.wait(self.bound):
+            return
+        out = self.stream()
+        print(f"::error::stuck for {self.bound:g} s, waiting for {self.waiting}: every thread's stack follows", file=out, flush=True)
+        faulthandler.dump_traceback(file=out, all_threads=True)
+        out.flush()
+        self.end(1)
+
+
 # Where `device_move` moves the default endpoint, by the scenario's clock in ms: once
 # the music has played a while, and back once it has played on the second a while.
 MOVES_AT = (2500, 8000)
@@ -1499,13 +1566,14 @@ def sounding(s16: bytes) -> bool:
     return any(samples)
 
 
-def move_and_listen(wasapi: object, to: str, base: Path, n: int) -> dict[str, object]:
+def move_and_listen(wasapi: object, to: str, base: Path, n: int, watchdog: Watchdog) -> dict[str, object]:
     """Moves the default render endpoint to `to` and records it: when the probe's sound
     is first there, on the wall clock from the system naming `to` the default, and
     whether it still sounds in the last `MOVE_KEPT_S` of `MOVE_RECORD_S`, on the wall
     clock too. A loopback gets no packet while nothing renders, so the bytes recorded
     can't say when sound stopped: the time sound last arrived does."""
     result: dict[str, object] = {"to": to}
+    watchdog.at(f"move {n}: the system to make {to} the default", notice=True)
     wasapi.set_default(to)
     deadline = time.monotonic() + 5
     while wasapi.default_id() != to:
@@ -1513,7 +1581,9 @@ def move_and_listen(wasapi: object, to: str, base: Path, n: int) -> dict[str, ob
             raise RuntimeError(f"the default didn't move to {to}")
         time.sleep(0.01)
     moved = time.monotonic()
+    watchdog.at(f"move {n}: a loopback recording of {to} to start")
     recording = wasapi.Loopback(base / f"device-move-{n}.pcm")
+    watchdog.at(f"move {n}: {MOVE_RECORD_S:.0f} s of recording")
     heard = None
     last_sound = None
     seen = 0
@@ -1528,6 +1598,7 @@ def move_and_listen(wasapi: object, to: str, base: Path, n: int) -> dict[str, ob
                 if heard is None:
                     heard = last_sound
         seen = len(stamped)
+    watchdog.at(f"move {n}: the recording to stop")
     recording.stop()
     # A recorder that failed partway heard nothing after it: no evidence, not silence.
     if recording.failure is not None:
@@ -1543,7 +1614,7 @@ def kept(last_sound: float | None) -> bool:
     return last_sound is not None and last_sound >= MOVE_RECORD_S - MOVE_KEPT_S
 
 
-def write_device_move(player: Windows, base: Path) -> None:
+def write_device_move(player: Windows, base: Path, watchdog: Watchdog) -> None:
     """Moves the default render endpoint to a second one while the probe streams music,
     and back, and writes whether the music is heard on each in time and keeps sounding
     (ticket 3365): what a player has of headphones going in and out of a jack, where
@@ -1572,6 +1643,7 @@ def write_device_move(player: Windows, base: Path) -> None:
     reader = threading.Thread(target=read, daemon=True)
     reader.start()
     try:
+        watchdog.at("the list of render endpoints")
         endpoints = wasapi.render_endpoints()
         report["endpoints"] = endpoints
         if len(endpoints) < 2:
@@ -1580,18 +1652,20 @@ def write_device_move(player: Windows, base: Path) -> None:
         other = next(endpoint for endpoint in endpoints if endpoint != first)
         for n, (when, to) in enumerate(zip(MOVES_AT, (other, first))):
             deadline = time.monotonic() + TIMEOUT
+            watchdog.at(f"the probe to reach {when} ms")
             while at[0] < when:
                 if process.poll() is not None or time.monotonic() > deadline:
                     raise RuntimeError(f"the probe never reached {when} ms")
                 reached.wait(0.05)
             try:
-                report["moves"].append(move_and_listen(wasapi, to, base, n))
+                report["moves"].append(move_and_listen(wasapi, to, base, n, watchdog))
             except (OSError, RuntimeError) as error:
                 report["moves"].append({"to": to, "error": str(error)})
         report["still_running"] = process.poll() is None
     except (OSError, RuntimeError, SystemExit) as error:
         report["error"] = str(error)
     finally:
+        watchdog.at("the probe to end", notice=True)
         try:
             process.wait(TIMEOUT)
         except subprocess.TimeoutExpired:
@@ -1729,9 +1803,12 @@ def windows(args: argparse.Namespace) -> int:
     wasapi.coinit()
     if args.move_device:
         # Its own run, once a second endpoint is there: nothing else is recorded.
-        for endpoint in wasapi.render_endpoints():
-            wasapi.set_endpoint_rate(RATE, endpoint)
-        write_device_move(Windows(args.new_probe.resolve(), args.dir.resolve()), args.dir / "windows-in-house")
+        with Watchdog(MOVE_BOUND_S) as watchdog:
+            for endpoint in wasapi.render_endpoints():
+                watchdog.at(f"{endpoint} to take the sink's rate")
+                wasapi.set_endpoint_rate(RATE, endpoint)
+            write_device_move(Windows(args.new_probe.resolve(), args.dir.resolve()), args.dir / "windows-in-house", watchdog)
+            watchdog.at("the report to be written", notice=True)
         return 0
     if args.set_endpoint:
         wasapi.set_endpoint_rate(RATE)
