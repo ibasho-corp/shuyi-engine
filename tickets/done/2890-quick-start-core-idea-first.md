@@ -248,4 +248,5 @@ Coordinated: 4047, 3999 (no overlap)
 Coordinated: 3842 (#1010 owns its sentence in targets-and-export.md; whichever lands second sets chapter 9's cap with it, a raise carrying its comment)
 Coordinated: 4123 (it adds to games-and-screens.md and saves-and-settings.md: whichever lands second sets their caps, 4123's raise carrying its reason)
 Coordinated: 4124 (it touches actions.md, 05-undo.md and 08-polish.md: whichever lands second sets their caps from check-book's count, actions.md's raise carrying its reason)
+Coordinated: 4125 (#1025 shortens 07-save.md to about 786 words: whichever of #1022 and #1025 lands second lowers its cap to 800, as check-book names)
 Follow-ups: none
