@@ -160,6 +160,102 @@ fn options_are_check_or_nothing() {
     assert_eq!(Options::parse(&["--force".to_owned()]), None);
 }
 
+// -- the pin's reads and the build, on folders that hold no workspace --
+
+/// A scratch folder with `files` (path, text), removed when dropped.
+struct Scratch(std::path::PathBuf);
+
+impl Scratch {
+    fn new(name: &str, files: &[(&str, &str)]) -> Self {
+        let root = std::env::temp_dir().join(format!("xtask-crew-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        for (path, text) in files {
+            let file = root.join(path);
+            fs::create_dir_all(file.parent().expect("a parent")).expect("folder");
+            fs::write(file, text).expect("file");
+        }
+        fs::create_dir_all(&root).expect("root");
+        Self(root)
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn a_manifest_or_a_lock_that_isnt_the_pins_fails() {
+    let crates_io = "registry+https://github.com/rust-lang/crates.io-index";
+    // The lock holds another release than the manifest requires.
+    let other = lock(&[("shuyi-crew", "0.2.0", crates_io)]);
+    let scratch = Scratch::new("pins", &[(MANIFEST, XTASK), (LOCK, &other)]);
+    let why = pin(&scratch.0).unwrap_err();
+    assert!(why.contains("holds 0.2.0"), "{why}");
+    assert!(why.contains("cargo update -p shuyi-crew"), "{why}");
+    // `crew` stops at the pin, before any build, and so does the ledger.
+    let why = run(&scratch.0, &Options { check: false }).unwrap_err();
+    assert!(why.contains("holds 0.2.0"), "{why}");
+    assert_eq!(check_ledger(&scratch.0).len(), 1);
+    // A lock's package with no version, and a manifest that isn't TOML or
+    // requires no release.
+    let versionless = "[[package]]\nname = \"shuyi-crew\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n";
+    assert!(
+        locked_version(versionless)
+            .unwrap_err()
+            .contains("no version")
+    );
+    let broken = requirement_problems("[dependencies");
+    assert_eq!(broken.len(), 1, "{broken:?}");
+    assert!(broken[0].starts_with("not TOML: "), "{broken:?}");
+    let number = requirement_problems("[dependencies]\nshuyi-crew = 1\n");
+    assert!(number[0].contains("requires `no version`"), "{number:?}");
+    let why = required_version("[dependencies]\nshuyi-crew = \"0.1\"\n").unwrap_err();
+    assert!(
+        why.starts_with("crates/xtask/Cargo.toml: [dependencies] `shuyi-crew`"),
+        "{why}"
+    );
+}
+
+#[test]
+fn the_program_says_its_version_or_is_not_there() {
+    let missing = Path::new(env!("CARGO_MANIFEST_DIR")).join("no-such-program");
+    assert_eq!(version_line(&missing), Ok(None));
+    // cargo, which runs the tests, stands in for a program that answers.
+    let cargo = std::env::var_os("CARGO").expect("cargo runs the tests");
+    let line = version_line(Path::new(&cargo))
+        .expect("cargo ran")
+        .expect("cargo is there");
+    assert!(line.starts_with("cargo "), "{line}");
+    assert!(compare("0.1.0", Some(&line)).is_err());
+}
+
+#[test]
+fn check_and_build_read_cargos_answers() {
+    // No workspace: cargo metadata fails, and so does the build, before
+    // anything is compiled.
+    let empty = Scratch::new("empty", &[]);
+    let why = check(&empty.0, "0.1.0").unwrap_err();
+    assert!(why.starts_with("cargo metadata failed"), "{why}");
+    let why = build(&empty.0, "0.1.0").unwrap_err();
+    assert!(
+        why.starts_with("cargo build of shuyi-crew 0.1.0 failed"),
+        "{why}"
+    );
+    // This workspace: its build folder holds the program `crew` builds, and
+    // no release is `0.0.0-none`, whether the program is built or not.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let target = target_dir(&root).expect("cargo metadata");
+    assert!(program_in(&target).starts_with(&target));
+    let why = check(&root, "0.0.0-none").unwrap_err();
+    assert!(why.contains("cargo xtask crew"), "{why}");
+    // `--check` builds nothing: the pin's program passes or names the fix.
+    if let Err(why) = run(&root, &Options { check: true }) {
+        assert!(why.contains("cargo xtask crew"), "{why}");
+    }
+}
+
 // -- the ledger --
 
 const BASELINE: &str = "# Shuyi Crew pins\n\n## The pin\n\n| a | b |\n| - | - |\n| x | y |\n\n## 2026-12-13: baseline → 53803847\n\nThe first pin.\n";
