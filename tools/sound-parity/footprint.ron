@@ -1573,7 +1573,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
             find: "                \"lint copy\",
                 \"sound footprint\",
                 \"sound budget\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
         assert_eq!(
@@ -1586,7 +1587,8 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"lint copy\",
                 \"sound footprint\",
                 \"sound budget\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
         assert_eq!(
@@ -1596,19 +1598,32 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
                 \"ticket-lint\",
                 \"sound footprint\",
                 \"sound budget\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
 ",
             with: "                \"lint copy\",
-                \"siblings\"
+                \"siblings\",
+                \"no bpy\"
             ]
         );
         assert_eq!(
             running(&[\"crates/core/Cargo.toml\"], true),
-            [\"fmt\", \"typos\", \"ticket-lint\", \"imports\", \"lint copy\", \"siblings\"]
+            [
+                \"fmt\",
+                \"typos\",
+                \"ticket-lint\",
+                \"imports\",
+                \"lint copy\",
+                \"siblings\",
+                \"no bpy\"
+            ]
         );
-        assert_eq!(running(&[\"docs/x.md\"], true), [\"typos\", \"ticket-lint\", \"siblings\"]);
+        assert_eq!(
+            running(&[\"docs/x.md\"], true),
+            [\"typos\", \"ticket-lint\", \"siblings\", \"no bpy\"]
+        );
 ",
         ),
         // Ticket 3261: the sound output crate's own lints, which lint-copy allows.

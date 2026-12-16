@@ -924,6 +924,8 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         // It replaces its `out` folder.
         (Op::Export, _) => Access::loses("Build and package the game", false),
         (Op::Doctor, _) => Access::reads("Check the toolchain"),
+        // The same script gives the same files; it runs an outside program.
+        (Op::Blender, _) => Access::writes("Run a Blender script", true),
         (Op::Sfx, _) => Access::writes("Make a sound effect", true),
         // It replaces clips made again, and removes the clips it made that
         // the game no longer wants, inside the game's voice folder.
@@ -1010,7 +1012,14 @@ pub(crate) fn group(op: Op, session: bool) -> Group {
         | Op::Reset
         | Op::Stop => Group::Play,
         Op::Docs | Op::Explain | Op::Modules | Op::Check | Op::Lint | Op::Changes => Group::Look,
-        Op::New | Op::Add | Op::Import | Op::Patch | Op::Sfx | Op::Voice | Op::Bake => Group::Make,
+        Op::New
+        | Op::Add
+        | Op::Import
+        | Op::Patch
+        | Op::Sfx
+        | Op::Voice
+        | Op::Blender
+        | Op::Bake => Group::Make,
         Op::Run
         | Op::Scene
         | Op::Replay
@@ -1142,6 +1151,12 @@ const SFX: &str = "A sound effect (`.sfx.ron`: a wave, a pitch, how loud it rise
      file: its text, how long it plays and its loudest sample, or a file's problems with their \
      lines. `out` writes its text, a sound of the game's own for `files/audio.ron` to name; \
      `wav` writes the sound, for a person to listen to. Needs no game.";
+
+/// What `blender`'s tool does.
+const BLENDER: &str = "Run a game's Blender script headless (factory settings); it reads \
+     `--out <dir> --seed <n>` after `--` in `sys.argv`, and promises each file it writes with a \
+     line `# shuyi-output: <file>`. Answers each file's SHA-256, and as `problems` the log's \
+     errors, a promised file not written, a glTF that isn't 2.0. Needs no game.";
 
 const VOICE: &str = "Make the game's voice clips with Qwen3-TTS, an outside program on this \
      machine, from the game's cast and the clips its plan wants (`GameTools::voices`): one run \
@@ -1383,6 +1398,7 @@ fn description(op: Op, session: bool) -> &'static str {
             "Check the toolchain (Rust, Cargo, targets, the linker) and say how to fix each \
              missing piece."
         }
+        (Op::Blender, _) => BLENDER,
         (Op::Sfx, _) => SFX,
         (Op::Voice, _) => VOICE,
         (Op::Explain, _) => {
@@ -1441,9 +1457,8 @@ pub fn takes_project(op: Op, session: bool) -> bool {
 /// The schema of `project`, which every tool that runs the game takes.
 fn project_schema() -> Value {
     json!({
-        "description": "The game's folder (the one holding its `shuyi.ron`, or one below it), \
-                        from the session's folder (the agent's working folder); the session \
-                        folder's own project if none.",
+        "description": "The game's folder (holding its `shuyi.ron`, or below it), from the \
+                        session's folder; that folder's own game if none.",
         "type": ["string", "null"],
     })
 }
@@ -1517,9 +1532,15 @@ fn headless(schema: &mut Value) {
 /// `items`, `anyOf`, `minimum`, ...) is kept, and the words, defaults and
 /// formats, which validate nothing, stay in the schema files (`shuyi
 /// schema <name>`). A property named `description`, `title`, `default` or
-/// `format` is kept: only a schema's own go.
+/// `format` is kept: only a schema's own go. The top's `description` goes
+/// too: every answer's is "What an operation answers.", and the tool's own
+/// description says what it answers, while [`TOOLS_LIST_BUDGET`] counts
+/// every byte.
 pub(crate) fn compact(schema: &mut Value) {
     headless(schema);
+    if let Some(object) = schema.as_object_mut() {
+        object.remove("description");
+    }
     compact_parts(schema);
 }
 
@@ -1552,6 +1573,11 @@ fn compact_below(schema: &mut Value) {
         // An annotation in 2020-12 (`uint32`, `double`), which no client is
         // asked to assert: `type` and `minimum` validate (ticket 4006).
         object.remove("format");
+        // A `const` validates its value whole: its `type` adds nothing
+        // (each answer's `op`).
+        if object.contains_key("const") {
+            object.remove("type");
+        }
     }
     compact_parts(schema);
 }

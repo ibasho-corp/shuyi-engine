@@ -42,8 +42,8 @@ game and is the same pixels in tests and on screen.
   builds also time the raster in the perf trace (ADR-0046: timing is in
   debug builds only).
 - The web build draws it the same way.
-- A test scene: a room of meshes (from 4007 where it is done, else a
-  checked-in glTF) with a camera turning; frame-png and the window draw
+- A test scene: a room of meshes (a checked-in glTF: 4007 runs a game's
+  Blender scripts, and the engine keeps none, ADR-0227) with a camera turning; frame-png and the window draw
   the same pixels (2018's render job).
 
 **Out (do not do):**

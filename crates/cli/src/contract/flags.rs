@@ -14,8 +14,8 @@
 //! each flag it names, to check that the parser takes it.
 
 use super::{
-    Op, add, attach, autobalance, bake, changes, check, clip, crash, docs, doctor, explain, export,
-    import, lint, modules, new, patch, playtest, replay, run, sfx, verify, voice,
+    Op, add, attach, autobalance, bake, blender, changes, check, clip, crash, docs, doctor,
+    explain, export, import, lint, modules, new, patch, playtest, replay, run, sfx, verify, voice,
 };
 
 /// Every op's flag that is the CLI's alone: the op (`None` for every op),
@@ -208,6 +208,7 @@ pub(crate) fn usage(op: Op) -> String {
         Op::Bake => bake::usage(command),
         Op::Export => export::usage(command),
         Op::Doctor => doctor::usage(command),
+        Op::Blender => blender::usage(command),
         Op::Sfx => sfx::usage(command),
         Op::Voice => voice::usage(command),
         Op::Explain => explain::usage(command),

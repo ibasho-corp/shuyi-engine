@@ -60,6 +60,7 @@ fn parser(op: Op) -> (&'static [&'static str], Parse) {
         Op::Docs => (&["x"], |a| docs::parse_args(a).map(drop)),
         Op::Changes => (&[], |a| changes::parse_args(a).map(drop)),
         Op::Crash => (&["c.ron"], |a| crash::parse_args(a).map(drop)),
+        Op::Blender => (&["run", "s.py"], |a| blender::parse_args(a).map(drop)),
         Op::Sfx => (&["coin"], |a| sfx::parse_args(a).map(drop)),
         Op::Voice => (&["make"], |a| voice::parse_args(a).map(drop)),
         Op::Attach => (&["127.0.0.1:1", "--token", "t"], |a| {

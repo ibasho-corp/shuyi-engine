@@ -1,0 +1,62 @@
+name: Blender
+
+# `shuyi blender run` on the real Blender (ticket 4007, ADR-0227): Ubuntu's
+# Blender, installed here and never shipped, runs the fixture script
+# `crates/cli/tests/fixtures/blender/triangle.py` (Python's standard library
+# alone: no file of the engine imports Blender's API) twice with one seed and
+# once with another, and the test checks the same seed gives the same bytes.
+# `SHUYI_REQUIRE_BLENDER` makes the test fail, not skip, when no Blender is
+# found. Elsewhere the fake Blender of `crates/cli/tests/it/blender.rs` checks
+# the runner, on every PR. It runs only when the runner or its fixtures
+# change.
+
+on:
+  pull_request:
+    paths:
+      - "crates/cli/src/contract/blender.rs"
+      - "crates/cli/src/contract/blender/**"
+      - "crates/cli/tests/it/blender.rs"
+      - "crates/cli/tests/fixtures/blender/**"
+      - ".github/workflows/blender.yml"
+  push:
+    branches: [main]
+    paths:
+      - "crates/cli/src/contract/blender.rs"
+      - "crates/cli/src/contract/blender/**"
+      - "crates/cli/tests/it/blender.rs"
+      - "crates/cli/tests/fixtures/blender/**"
+      - ".github/workflows/blender.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  blender:
+    name: blender
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+          key: blender
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      - name: Install Blender
+        run: |
+          sudo apt-get update || echo "::warning::apt-get update failed for some source; installing from the lists it could refresh"
+          sudo apt-get install -y --no-install-recommends blender
+          blender --version
+      - name: The runner on the real Blender
+        env:
+          SHUYI_REQUIRE_BLENDER: "1"
+        run: cargo test -p shuyi-cli --locked --test it blender

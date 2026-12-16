@@ -261,6 +261,13 @@ cargo xtask check-siblings
     pin is a revision. The engine's own hooks, workflows, gates and
     .claude/skills/ may run them, and are not read.
 
+== check-bpy | you
+cargo xtask check-bpy
+    Check that no file git tracks or would add imports Blender's Python
+    API, bpy (ADR-0227): a script that calls it is GPL, and a game's
+    Blender scripts stay the game's. A line in an inline code span is
+    prose naming it, and passes.
+
 == crew | you
 cargo xtask crew [--check]
     Install the Shuyi Crew that shuyi-crew.rev pins into

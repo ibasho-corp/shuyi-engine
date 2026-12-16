@@ -443,6 +443,13 @@ pub const GATES: &[Gate] = &[
              from what the engine ships",
         )
         .steps(&["cargo xtask check-siblings"]),
+    // No file of the engine imports Blender's API, `bpy`: a script that
+    // calls it is GPL (ticket 4007, ADR-0227 §5), whatever the PR touches.
+    gate("no bpy", "tickets", Filter::Always)
+        .reference("tickets.md")
+        .fast(Fast::Yes)
+        .hint("describe Blender's call in prose or a single call in backticks; a script stays the game's")
+        .steps(&["cargo xtask check-bpy"]),
     // The engine's Windows GNU builds link with lld (ticket 3980): the
     // configuration's link-arg and env, and each workflow job that builds
     // for the target.
@@ -1855,7 +1862,8 @@ mod tests {
                 "lint copy",
                 "sound footprint",
                 "sound budget",
-                "siblings"
+                "siblings",
+                "no bpy"
             ]
         );
         assert_eq!(
@@ -1868,7 +1876,8 @@ mod tests {
                 "lint copy",
                 "sound footprint",
                 "sound budget",
-                "siblings"
+                "siblings",
+                "no bpy"
             ]
         );
         assert_eq!(
@@ -1878,7 +1887,8 @@ mod tests {
                 "ticket-lint",
                 "sound footprint",
                 "sound budget",
-                "siblings"
+                "siblings",
+                "no bpy"
             ]
         );
     }

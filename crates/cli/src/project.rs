@@ -170,6 +170,10 @@ pub struct Config {
     /// The folder of the game's files, which `run --watch` lays over the
     /// embedded ones: `assets` unless it says.
     pub assets: Option<String>,
+    /// The Blender program `blender run` runs, from the project's root
+    /// (`C:/Tools/Blender 4.2/blender.exe`): unless given, it looks on
+    /// `PATH`, then in the usual install folders (ADR-0227).
+    pub blender: Option<String>,
     /// How `shuyi new` made the game, which it writes and no tool reads
     /// (ADR-0013 §2).
     pub created_with: Option<CreatedWith>,

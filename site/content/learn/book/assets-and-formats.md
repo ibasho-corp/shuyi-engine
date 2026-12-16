@@ -348,6 +348,25 @@ direction or voice changed, keeps a record beside them (`made.ron`), and writes 
 manifest the game plays from. `shuyi voice setup` installs the model first, outside the
 game, once you say yes to its download; nothing of it goes into the game.
 
+## Models from Blender
+
+A game's walls, robots and props can be Blender scripts: Python files in the game's
+repository that build a model and export it as glTF 2.0. `cargo shuyi blender run
+art/robot.py` runs one in Blender, headless, with its factory settings and a fixed seed,
+and reads what it wrote. Blender is GPL, so the engine runs it as a program of its own and
+ships no script that calls its API: the scripts are the game's, and the import-art skill
+describes the calls they make.
+
+The script reads its output folder and seed after `--` in `sys.argv` (`--out <dir> --seed
+<n>`; the script's folder and 0 unless given), and promises each file it writes with a
+line, `# shuyi-output: robot.glb`. The run removes those files first, then answers each one
+it wrote with its size and SHA-256, so the same script run twice shows the same hashes;
+a traceback comes back at the script's line, and a promised file it didn't write is an
+error (`SH3025`). Blender is the one `shuyi.ron`'s `blender:` names, else the one on
+`PATH`, else one in the usual install folders, and `cargo shuyi doctor` says which. A
+`.glb` is checked for glTF 2.0 for now: loading it as meshes comes with the engine's 3D
+slice.
+
 ## Layers
 
 A bundle is **layers** read in order: a file comes from the first layer that has it. So
