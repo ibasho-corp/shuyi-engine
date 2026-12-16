@@ -201,7 +201,7 @@ Deviations:
   `shuyi::files`, so a game writes `shuyi::action_set! { … }` with no
   `use`.
 
-Size: 1,224 counted lines, past the ticket's 1,000-line split point:
+Size: 1,232 counted lines, past the ticket's 1,000-line split point:
 the book's steps 05 to 10 and chapter 05, its **Split:** part, were
 finished and tested (each step's fmt, clippy and tests, and
 `tutorial-steps --check`) before the count passed 1,000, so they land
