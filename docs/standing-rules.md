@@ -31,6 +31,9 @@ What the engine is for, the MVP, 1.0 and the end goal.
 - [`D-2026-12-01.6`](decisions.md#2026-12-01-what-10-is-for): 1.0 is for turn-based and grid games drawn as pixel art, and says so.
 - [`D-2026-12-12.2`](decisions.md#2026-12-12-shuyi-crew-is-required-to-develop-the-engine-and-the-game-and-optional-to-use-the-engine): Using the engine never requires it.
 - [`D-2026-12-14.5`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A one-week sprint, 2026-12-15 to 2026-12-21
+- [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
+- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio.
+- [`D-2026-12-16.6`](decisions.md#2026-12-16-the-sprints-free-movement-action-kit-and-3d-slice-pause): The sprint's genre lanes are parked.
 
 ## game
 
@@ -106,11 +109,12 @@ What is parked, and what is unparked.
 - [`D-2026-11-25.6`](decisions.md#2026-11-25-the-next-example-is-an-online-light-trail-arena-served-free-with-bots-in-empty-seats): The rest of networking stays parked. (narrowed by [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat), [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
 - [`D-2026-11-25.7`](decisions.md#2026-11-25-the-research-scripts-move-to-a-repository-of-their-own): 2093 is unparked and no longer waits for 3083.
 - [`D-2026-11-28.17`](decisions.md#2026-11-28-after-trails-a-first-person-online-dungeon-world-signed-in-through-github-or-discord-with-free-text-chat): This unparks, for delve only (narrowed by [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star))
-- [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Unparked to tier 2
+- [`D-2026-11-28.28`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Unparked to tier 2 (narrowed by [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio))
 - [`D-2026-11-28.29`](decisions.md#2026-11-28-parity-with-the-other-engines-the-tiers-and-the-north-star): Still parked
 - [`D-2026-11-28.37`](decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane): The north star, tier 3, is Shuyi Studio
 - [`D-2026-12-08.2`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): The mod is the starting point; a native app is the aim, if billing allows.
 - [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
+- [`D-2026-12-16.6`](decisions.md#2026-12-16-the-sprints-free-movement-action-kit-and-3d-slice-pause): The sprint's genre lanes are parked.
 
 ## features
 
@@ -171,6 +175,7 @@ What the engine offers a game: modules, kinds of game, 3D.
 - [`D-2026-12-14.7`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): A 3D slice joins the sprint
 - [`D-2026-12-14.9`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Voices come from Qwen3-TTS
 - [`D-2026-12-14.10`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Blender is the outside modelling tool
+- [`D-2026-12-16.3`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Genre coverage waits for Shuyi Crew and Shuyi Studio.
 
 ## examples
 
@@ -525,9 +530,11 @@ What a release waits for, and how it publishes.
 - [`D-2026-12-01.8`](decisions.md#2026-12-01-what-10-is-for): The tickets
 - [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
-- [`D-2026-12-14.4`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3916 and 3934–3938 stay in the release
 - [`D-2026-12-14.6`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): The release goes on in parallel
 - [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
+- [`D-2026-12-16.2`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.
+- [`D-2026-12-16.4`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): The release drops 15 process blockers and the cookbook.
+- [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
 
 ## security
 
@@ -608,6 +615,8 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-14.8`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Overnight runs use Claude Code only for now
 - [`D-2026-12-15.1`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): CodeRabbit stays, on its free plan.
 - [`D-2026-12-15.2`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): It reviews only the big changes, on request.
+- [`D-2026-12-16.1`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): No person reads or reviews the code.
+- [`D-2026-12-16.5`](decisions.md#2026-12-16-no-person-reads-or-reviews-the-code-010-ships-soon-and-drops-its-process-blockers-and-genre-coverage-waits-for-shuyi-crew-and-shuyi-studio): Follow-ups still join on their own, and sessions pick as before.
 
 ## crew
 

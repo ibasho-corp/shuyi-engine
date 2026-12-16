@@ -606,7 +606,8 @@ pub static TABLE: &[Entry] = &[
         "SH2203",
         "In play, the pause steps don't open the pause screen",
         "open the engine's pause menu in play (on Cancel, say), or write the steps that pause as \
-         ship.pause and its screen as ship.pause_screen"
+         ship.pause and its screen as ship.pause_screen, or a scene pointer that is true while \
+         paused as ship.pause_at"
     ),
     row!(
         SHIP_SETTINGS,
