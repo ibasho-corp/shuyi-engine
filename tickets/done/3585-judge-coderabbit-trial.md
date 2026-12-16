@@ -1,6 +1,6 @@
 ---
 id: "3585"
-title: CodeRabbit stays on its free plan and reviews only PRs that add an ADR, on request
+title: CodeRabbit stays on its free plan and reviews only PRs that add an ADR and change code, on request
 type: research
 milestone: After MVP
 tier: 1
@@ -12,7 +12,7 @@ nick_input: decision
 completed: 2026-12-15
 ---
 
-# 3585 — CodeRabbit stays on its free plan and reviews only PRs that add an ADR, on request
+# 3585 — CodeRabbit stays on its free plan and reviews only PRs that add an ADR and change code, on request
 
 ## Context
 
