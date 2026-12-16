@@ -1,0 +1,135 @@
+---
+source: crates/ui/src/screens/levels/tests.rs
+expression: select.view(&c)
+---
+LevelSelectView {
+    title: "Levels",
+    menu: MenuView {
+        items: [
+            MenuItemView {
+                label: Key {
+                    key: "levels.level",
+                    args: [
+                        (
+                            "n",
+                            Int(
+                                1,
+                            ),
+                        ),
+                    ],
+                },
+                suffix: None,
+                note: None,
+                enabled: true,
+                focused: false,
+            },
+            MenuItemView {
+                label: Key {
+                    key: "levels.level",
+                    args: [
+                        (
+                            "n",
+                            Int(
+                                2,
+                            ),
+                        ),
+                    ],
+                },
+                suffix: None,
+                note: None,
+                enabled: true,
+                focused: true,
+            },
+            MenuItemView {
+                label: Key {
+                    key: "levels.level",
+                    args: [
+                        (
+                            "n",
+                            Int(
+                                3,
+                            ),
+                        ),
+                    ],
+                },
+                suffix: None,
+                note: None,
+                enabled: false,
+                focused: false,
+            },
+            MenuItemView {
+                label: Key {
+                    key: "levels.level",
+                    args: [
+                        (
+                            "n",
+                            Int(
+                                4,
+                            ),
+                        ),
+                    ],
+                },
+                suffix: None,
+                note: None,
+                enabled: false,
+                focused: false,
+            },
+            MenuItemView {
+                label: Key {
+                    key: "levels.level",
+                    args: [
+                        (
+                            "n",
+                            Int(
+                                5,
+                            ),
+                        ),
+                    ],
+                },
+                suffix: None,
+                note: None,
+                enabled: false,
+                focused: false,
+            },
+        ],
+        first_shown: 0,
+        shown: 5,
+        widget: WidgetKey(
+            0,
+        ),
+    },
+    help: StyledText {
+        spans: [
+            TextSpan {
+                text: "arrows",
+                role: Some(
+                    Arrows,
+                ),
+            },
+            TextSpan {
+                text: " move · ",
+                role: None,
+            },
+            TextSpan {
+                text: "f",
+                role: Some(
+                    Key,
+                ),
+            },
+            TextSpan {
+                text: " choose · ",
+                role: None,
+            },
+            TextSpan {
+                text: "d",
+                role: Some(
+                    Key,
+                ),
+            },
+            TextSpan {
+                text: " back",
+                role: None,
+            },
+        ],
+    },
+}

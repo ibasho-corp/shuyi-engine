@@ -54,7 +54,7 @@ fn row(line: &str) -> Option<Row<'_>> {
 /// the same character and nothing else; either is indented three spaces at
 /// most, and a backtick fence's info string holds no backtick (that line
 /// is inline code).
-pub(super) fn lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
+pub(crate) fn lines(text: &str) -> impl Iterator<Item = (&str, bool)> {
     let mut fence: Option<(char, usize)> = None;
     text.split('\n').map(move |raw| {
         let full = raw.strip_suffix('\r').unwrap_or(raw);

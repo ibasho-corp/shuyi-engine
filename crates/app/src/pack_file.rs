@@ -6,7 +6,8 @@
 //!
 //! On Windows and Linux the pack is in the program's folder, and in a macOS
 //! `.app` in `Contents/Resources`, which the bundle's signature covers: it
-//! is read whole. On the web the page streams it beside `index.html`
+//! is read whole and opened by its index (ADR-0234), each file checked on
+//! its first read. On the web the page streams it beside `index.html`
 //! (`crates/cli/web/pack-file.js`, ADR-0128 §2, §3 and §6): it starts the
 //! game once the pack's header and index have arrived, and hands over the
 //! rest as it comes, which `shuyi-app` copies into the pack's source between
@@ -22,7 +23,7 @@ mod stream;
 
 use shuyi_assets::bundle::Layer;
 #[cfg(not(target_arch = "wasm32"))]
-use shuyi_assets::pack::Pack;
+use shuyi_assets::pack::{LazyPack, Pack};
 use shuyi_assets::pack::{PackError, PackInfo};
 
 /// The plugin's version, which the JS loader compares with the `version`
@@ -129,7 +130,7 @@ pub enum PackFileError {
     Refused {
         /// The file.
         file: String,
-        /// Why `Pack::open` refused it.
+        /// Why `Pack::open_lazy` refused it.
         error: PackError,
     },
 }
@@ -154,7 +155,7 @@ impl core::fmt::Display for PackFileError {
 impl std::error::Error for PackFileError {}
 
 /// The pack beside the program, opened ([`pack_beside_program`]): read whole
-/// on desktop; on the web, its index, over the bytes the page streams
+/// and opened by its index on desktop; on the web, its index, over the bytes the page streams
 /// (ADR-0128 §2). Lay it in the game's bundle with
 /// [`into_layer`](Self::into_layer).
 #[derive(Debug)]
@@ -163,9 +164,9 @@ pub struct OpenedPack(Opened);
 /// How the pack was opened.
 #[derive(Debug)]
 enum Opened {
-    /// Read whole, its bytes kept for the run.
+    /// Read whole and opened by its index, its bytes kept for the run.
     #[cfg(not(target_arch = "wasm32"))]
-    Whole(Pack<'static>),
+    Whole(LazyPack<'static>),
     /// Its index, and the stream its files are read from as they arrive.
     #[cfg(target_arch = "wasm32")]
     Streamed(shuyi_assets::pack::Index, &'static stream::Stream),
@@ -183,7 +184,9 @@ impl OpenedPack {
     }
 
     /// The pack as a bundle layer shown as `name` (`files`): the files of a
-    /// pack read whole (`Pack::into_layer`); on the web, each file read from
+    /// pack read whole, each checked when the bundle first asks for it
+    /// (`LazyPack::into_layer`), missing if its bytes are refused, which
+    /// `Layer::problems` then lists; on the web, each file read from
     /// the bytes arrived when the bundle asks for it (`Index::into_layer`),
     /// missing for now until they have. A game whose load needs a folder
     /// waits for it with `Bundle::arrived`.
@@ -203,7 +206,9 @@ impl OpenedPack {
 /// and lay it in the bundle with [`OpenedPack::into_layer`].
 ///
 /// On desktop it is read whole, and its bytes are kept for the rest of the
-/// run, as embedded files are. On the web it is the pack the page streams
+/// run, as embedded files are. Opening it checks its header and index alone
+/// (ADR-0234): a file changed since the bake is refused when it is first
+/// read, and every other file still reads. On the web it is the pack the page streams
 /// (ADR-0128 §2): its index has arrived before the game starts, and the
 /// rest arrives in the order the bake laid it, kept once, in the program's
 /// memory.
@@ -211,25 +216,34 @@ impl OpenedPack {
 /// # Errors
 ///
 /// No pack beside the program (on the web, what the page's fetch said), one
-/// that can't be read, or one `Pack::open` (on the web, `Index::read`)
+/// that can't be read, or one `Pack::open_lazy` (on the web, `Index::read`)
 /// refuses: each says to bake it again.
 pub fn pack_beside_program(name: &str, stamp: &str) -> Result<OpenedPack, PackFileError> {
     let file = pack_file_name(name);
     open_beside(&file, stamp).map(OpenedPack)
 }
 
-/// The pack `file` beside the program, read whole and opened with `stamp`.
+/// The pack `file` beside the program, read whole and opened by its index
+/// with `stamp`.
 #[cfg(not(target_arch = "wasm32"))]
 fn open_beside(file: &str, stamp: &str) -> Result<Opened, PackFileError> {
     let bytes = read_beside(file)?;
     // Kept for the rest of the run: the pack's stored files borrow them.
     let bytes: &'static [u8] = Box::leak(bytes.into_boxed_slice());
-    Pack::open(bytes, stamp)
-        .map(Opened::Whole)
-        .map_err(|error| PackFileError::Refused {
-            file: file.to_owned(),
-            error,
-        })
+    opened(bytes, file, stamp).map(Opened::Whole)
+}
+
+/// The pack `bytes`, read from `file`, opened by its index with `stamp`.
+#[cfg(not(target_arch = "wasm32"))]
+fn opened(
+    bytes: &'static [u8],
+    file: &str,
+    stamp: &str,
+) -> Result<LazyPack<'static>, PackFileError> {
+    Pack::open_lazy(bytes, stamp).map_err(|error| PackFileError::Refused {
+        file: file.to_owned(),
+        error,
+    })
 }
 
 /// The pack `file` the page streams, its index opened with `stamp`, and its
@@ -298,12 +312,9 @@ fn pack_in(
     dirs: &[std::path::PathBuf],
     file: &str,
     stamp: &str,
-) -> Result<Pack<'static>, PackFileError> {
+) -> Result<LazyPack<'static>, PackFileError> {
     let bytes: &'static [u8] = Box::leak(read_in(dirs, file)?.into_boxed_slice());
-    Pack::open(bytes, stamp).map_err(|error| PackFileError::Refused {
-        file: file.to_owned(),
-        error,
-    })
+    opened(bytes, file, stamp)
 }
 
 #[cfg(all(test, not(target_arch = "wasm32")))]
@@ -331,6 +342,34 @@ mod tests {
         let opened = pack_in(&[program.path().to_path_buf()], &file, "demo 1")
             .unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(opened.get("en.ron"), Some(&b"{}"[..]));
+    }
+
+    #[test]
+    fn a_pack_with_a_changed_file_opens_and_refuses_that_file_on_its_read() {
+        let mut info = PackInfo::default();
+        info.stamp = String::from("demo 1");
+        let files = BTreeMap::from([
+            ("a.ron".to_owned(), Content::Raw(b"(a)".to_vec())),
+            ("b.ron".to_owned(), Content::Raw(b"(b)".to_vec())),
+        ]);
+        let mut bytes = write(&info, &files);
+        let at = shuyi_assets::pack::Index::read(&bytes, "demo 1")
+            .unwrap()
+            .file_range("a.ron")
+            .unwrap()
+            .start;
+        bytes[usize::try_from(at).unwrap()] ^= 1;
+        let program = tempfile::tempdir().unwrap();
+        std::fs::write(program.path().join("demo.pack"), bytes).unwrap();
+        let opened = pack_in(&[program.path().to_path_buf()], "demo.pack", "demo 1")
+            .unwrap_or_else(|e| panic!("{e}"));
+        let layer = opened.into_layer("files");
+        let bundle = shuyi_assets::bundle::Bundle::new(vec![layer]);
+        assert_eq!(bundle.bytes("a.ron"), None);
+        assert_eq!(bundle.file("b.ron").as_deref(), Some("(b)"));
+        let problems = layer.problems();
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert_eq!(problems[0].path, "a.ron");
     }
 
     #[test]

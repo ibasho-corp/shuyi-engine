@@ -20,6 +20,8 @@ Run them from the engine's checkout, at the revision the tool pins.
 | `cargo xtask tickets doubt [<NNNN>…] --json` | none (every open ticket), or the ids a doubt must name | where the open tickets' graph is probably wrong | [`doubt.v1`](../tools/ticket-commands/doubt.v1.schema.json) |
 | `cargo xtask tickets show <NNNN> --json` | one ticket id, open or done | the ticket as a work item: its title, the sections a worker reads, its acceptance criteria | [`show.v1`](../tools/ticket-commands/show.v1.schema.json) |
 | `cargo xtask charter` | none | the standing rules every ticket keeps, short enough for each context pack | none: text, below |
+| `cargo xtask outline [<path>…]` | paths, or with none, one a line on stdin | each file's items or headings with their line ranges | none: text, below |
+| `cargo xtask tickets docs <NNNN>` | one ticket id, open or done; `[--limit N]` (10) | the docs search's hits for the ticket's title, as `shuyi docs` prints them | none: text, below |
 | `cargo xtask next-id ticket <block>` or `next-id adr` | `[--count <n>] [--dry-run]` | the next free ids, reserved for the checkout's branch unless `--dry-run` | none: text, below |
 
 Each command's text form, without `--json`, is for a person and promises
@@ -70,6 +72,32 @@ by a code span as a rule, the span its id. `cargo xtask charter --check`
 (CI's `tickets` job) fails an answer over 10,240 bytes, and a topic of
 `tools/charter.ron` with no comment above it saying why every ticket needs
 it.
+
+### `outline`
+
+Text: for each path, a line `## <path>`, then one line an item, its kind,
+its name and its line range (`pub fn draw  L120-L184`), a blank line
+after each file. A `.rs` file gives its `pub` items (and `pub(…)` ones) at
+its top level and in its `pub mod`s, and each `impl` block there with its
+`pub` items indented two spaces under it; a file with none gives its
+top-level items whatever their visibility, its `use`s and modules left
+out. A Markdown file gives its headings outside fences and front matter,
+each to the line before the next heading of its level or higher. A
+folder gives each `.rs` and `.md` file right in it, in name order, each
+under its own `## ` line. Anything else, and a path that doesn't exist,
+gives `(no outline)`. A path is read under the checkout's root. Shuyi
+Crew's `context.outlines` runs it, the item's paths on stdin; a pack over
+its budget loses its outlines first, a line at a time from the end.
+
+### `tickets docs`
+
+Text: the docs search's answer for the ticket's title (its front
+matter's), as `shuyi docs <title> --limit N` prints it: each "how do I"
+row, then each hit, its score, title and kind, its path and anchor, its
+page's URL and an excerpt. It runs this checkout's `shuyi` (`cargo run -q
+-p shuyi-cli`), so the corpus is the checkout's
+([ADR-0154](adr/0154-the-docs-search-bm25-over-an-embedded-corpus-at-the-pinned-revision.md)).
+An unknown id exits 1, naming it. Shuyi Crew's `context.docs` runs it.
 
 ### `next-id`
 

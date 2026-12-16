@@ -52,7 +52,7 @@ completed:
   where a layer would read the file on demand"), the same as this
   ticket's `Bundle::lent`.
 
-**Either order with 3842:** if 3842 is done, a pack read whole opens lazily, which doesn't change the file-by-file path here; if not, nothing to do.
+**From 3842 (done):** a pack read whole opens by its index (`LazyPack`, `Files::Pack`) and lends every file it reads, so the one-bit frame finds its pictures there; the file-by-file path here is unchanged.
 
 ## Nick input
 

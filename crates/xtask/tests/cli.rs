@@ -851,3 +851,55 @@ fn only_the_agents_step_gets_the_token_and_only_record_writes() {
         "{token_steps:?}"
     );
 }
+
+/// `outline` (ticket 4047) gives the same from its arguments and from
+/// stdin: each file's items or headings with their ranges, and `(no
+/// outline)` for a path that doesn't exist.
+#[test]
+fn outline_reads_its_paths_from_the_arguments_or_from_stdin() {
+    use std::io::Write as _;
+    let paths = [
+        "crates/xtask/src/outline.rs",
+        "docs/README.md",
+        "no/such/file.rs",
+    ];
+    let mut args = vec!["outline"];
+    args.extend(paths);
+    let (ok, from_args, err) = xtask_out(&args);
+    assert!(ok, "{err}");
+    assert!(
+        from_args.contains("## crates/xtask/src/outline.rs\n"),
+        "{from_args}"
+    );
+    assert!(from_args.contains("pub fn run  L"), "{from_args}");
+    assert!(from_args.contains("# The docs map  L1-"), "{from_args}");
+    assert!(
+        from_args.ends_with("## no/such/file.rs\n(no outline)\n\n"),
+        "{from_args}"
+    );
+
+    let mut child = Command::new(env!("CARGO_BIN_EXE_xtask"))
+        .arg("outline")
+        .current_dir(std::env::temp_dir())
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap_or_else(|e| panic!("the xtask binary does not run: {e}"));
+    let mut stdin = child.stdin.take().unwrap();
+    stdin.write_all(paths.join("\n").as_bytes()).unwrap();
+    drop(stdin);
+    let output = child.wait_with_output().unwrap();
+    assert!(output.status.success());
+    assert_eq!(String::from_utf8_lossy(&output.stdout), from_args);
+}
+
+/// `tickets docs` (ticket 4047) fails an id no ticket has, naming it,
+/// before it runs the search, and refuses arguments it doesn't take.
+#[test]
+fn tickets_docs_fails_an_unknown_id_and_a_bad_limit() {
+    let (ok, _, err) = xtask_out(&["tickets", "docs", "0000"]);
+    assert!(!ok);
+    assert!(err.contains("no ticket 0000"), "{err}");
+    let (ok, _, _) = xtask_out(&["tickets", "docs", "4047", "--limit", "ten"]);
+    assert!(!ok);
+}
