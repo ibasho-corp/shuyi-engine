@@ -31,12 +31,19 @@
         // End of the sound gate's matrix.
     ],
     entries: [
-        // The Windows job's endpoint move hung, and the runner died 45 minutes
-        // later with no log (4009). The job, as it uploads nothing to judge.
+        // quad-snd's macOS Ogg decode read the injected doubling as 1.41 to 1.46,
+        // under the gate's 1.5 (4044).
         (
-            cell: Job("sound-parity / sound-parity-windows"),
-            ticket: "4009", seen: "2026-12-16", rate: (failed: 1, runs: 20),
-            runs: ["calibration run 49663325364, run 3", "run 49453790831 of PR #974"],
+            cell: Matrix(platform: "macos", check: "slowdown:decode_ogg_ms"),
+            ticket: "4044", seen: "2026-12-16", rate: (failed: 2, runs: 20),
+            runs: ["calibration run 49724715213, runs 2 and 7", "calibration run 49663325364, run 2"],
+        ),
+        // The macOS runner's machine stopped in each of a play's six recordings,
+        // and the recording job failed (4045). The job, as it uploads nothing to judge.
+        (
+            cell: Job("sound-parity / sound-parity-macos"),
+            ticket: "4045", seen: "2026-12-16", rate: (failed: 2, runs: 20),
+            runs: ["calibration run 49724715213, runs 11 and 16"],
         ),
         // quad-snd's macOS Ogg decode, burned, came out under what the cell
         // counts as caught: a ratio of 1.440, spread 0.379 (4218).

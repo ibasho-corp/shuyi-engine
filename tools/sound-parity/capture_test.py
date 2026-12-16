@@ -892,5 +892,77 @@ class DeviceMove(unittest.TestCase):
         self.assertLess(capture.MOVES_AT[0] + capture.MOVE_RECORD_S * 1000, capture.MOVES_AT[1])
 
 
+class Watchdog(unittest.TestCase):
+    """A stuck endpoint move says what it waited for and where every thread was, and
+    fails (ticket 4009)."""
+
+    def watched(self, bound: float) -> tuple[capture.Watchdog, Path, list[int], threading.Event]:
+        out = Path(self.enterContext(tempfile.TemporaryDirectory())) / "out.txt"
+        stream = self.enterContext(out.open("w+", encoding="utf-8"))
+        codes: list[int] = []
+        ended = threading.Event()
+
+        def end(code: int) -> None:
+            codes.append(code)
+            ended.set()
+
+        return capture.Watchdog(bound, out=stream, end=end), out, codes, ended
+
+    def test_a_wait_that_never_ends_is_named_with_each_threads_stack_and_fails(self):
+        watchdog, out, codes, ended = self.watched(0.2)
+        released = threading.Event()
+
+        def stuck_in_set_default() -> None:
+            released.wait(30)
+
+        stuck = threading.Thread(target=stuck_in_set_default, daemon=True)
+        stuck.start()
+        with watchdog:
+            watchdog.at("move 0: the system to make B the default")
+            self.assertTrue(ended.wait(10), "the watchdog never fired")
+        released.set()
+        said = out.read_text(encoding="utf-8")
+        self.assertEqual(codes, [1])
+        self.assertIn("::error::stuck for 0.2 s, waiting for move 0: the system to make B the default", said)
+        self.assertIn("stuck_in_set_default", said, "the stuck thread's stack")
+        self.assertIn("test_a_wait_that_never_ends", said, "the main thread's stack")
+
+    def test_a_run_that_ends_in_time_is_left_alone(self):
+        watchdog, out, codes, ended = self.watched(5)
+        with watchdog:
+            watchdog.at("the probe to end")
+        self.assertFalse(ended.wait(0.1))
+        self.assertEqual(codes, [])
+        self.assertEqual(out.read_text(encoding="utf-8"), "")
+
+    def test_a_notice_says_the_wait_for_a_runner_that_dies_with_its_log(self):
+        watchdog, out, _, _ = self.watched(5)
+        with watchdog:
+            watchdog.at("move 1: the system to make A the default", notice=True)
+        said = out.read_text(encoding="utf-8")
+        self.assertTrue(said.startswith("::notice::"), said)
+        self.assertIn("s in: move 1: the system to make A the default", said)
+
+    def test_the_bound_is_well_past_the_moves_own_time(self):
+        self.assertGreaterEqual(capture.MOVE_BOUND_S, 4 * (capture.MOVES_AT[1] / 1000 + capture.MOVE_RECORD_S))
+
+
+class ScreamMode(unittest.TestCase):
+    """Scream's two endpoints never share its network work item (ticket 4009): the
+    driver reads its IVSHMEM option as it loads, so the option is set before its
+    install, and the script fails if the install took it away."""
+
+    def test_the_ivshmem_option_is_set_before_the_driver_loads_and_checked_after(self):
+        script = (Path(capture.TOOL) / "install-endpoint.ps1").read_text(encoding="utf-8")
+        lines = [line.strip() for line in script.splitlines() if not line.strip().startswith("#")]
+        code = "\n".join(lines)
+        option = code.index("Set-ItemProperty $options -Name UseIVSHMEM -Value 2 -Type DWord")
+        install = code.index("Start-Process -FilePath $devcon")
+        check = code.index("(Get-ItemProperty $options -ErrorAction SilentlyContinue).UseIVSHMEM -ne 2")
+        self.assertLess(option, install, "the option is read as the driver loads, at its install")
+        self.assertLess(install, check)
+        self.assertIn("$options = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Scream\\Options'", code)
+
+
 if __name__ == "__main__":
     unittest.main()
