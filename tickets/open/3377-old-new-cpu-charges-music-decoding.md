@@ -74,14 +74,12 @@ None.
   count=20`), each by `budget.ron`'s `old_new` rule (a quarter past the worst
   measured median ratio): a lowered limit needs no `raises` entry, a raised
   one does (3364's check, `tools/sound-parity/README.md`).
-- **From 3376 (done):** 3942 calibrates an `own` section of `budget.ron`
-  (its PR #989). If that section is on `main` when this ticket starts, its
-  `windows-in-house` `cpu_ms` limit is set again from this ticket's
-  calibration by 3942's rule (#989's `calibrate_own`, an ignored test in
+- **From 3376 (done):** `budget.ron`'s `own` section (3942), its
+  `windows-in-house` `cpu_ms` limit set again from this ticket's
+  calibration by 3942's rule (`calibrate_own`, an ignored test in
   `crates/xtask/src/sound_parity/tests.rs`): 3376's fix took the watch's
   cycles from the in-house side after `own` was calibrated, and 3376's runs
-  had no reference workload to set it from. If it isn't, nothing to do: 3942
-  calibrates `own` on code that has 3376's fix.
+  had no reference workload to set it from.
 - **From 3376 (done):** 3376's target, the `windows-in-house` `old_new`
   `cpu_ms` median ratio at most 2.0 on every job of one 20-run calibration
   (macOS's worst is 1.970), judged with quad-snd charged its music's

@@ -227,13 +227,13 @@ lost their runner in `Move the default endpoint while music streams`, the flake
 - The fix is in the watch only, the profile's one Windows-only share; the
   target moved to 3377 with the reason above.
 - `calibrate.yml`'s job is `sound-parity` (Q1).
-- **3942's clause:** 3942 isn't done on `main` (its PR #989 is open), so
-  nothing here; its own text gives 3376 the `own` limit's recalibration after
-  this fix. This calibration has no reference rows (3942's workload isn't on
-  this branch): the fix only takes cycles away from the in-house side, so
-  `own`'s limit holds, and 3377's calibration sets it again by 3942's rule
-  if 3942 is done by then (#989 adds `calibrate_own`, an ignored test that
-  works it out over a calibration's artifacts; it isn't on `main` yet).
+- **3942's clause:** 3942 is done (#989, merged into this branch after the
+  calibration), so `own`'s `windows-in-house` `cpu_ms` limit was this
+  ticket's to set again. This calibration had no reference rows (3942's
+  workload wasn't on the branch when it ran), so it can't: the fix only takes
+  cycles away from the in-house side, so `own`'s limit holds, and 3377's
+  calibration sets it again by 3942's rule (`calibrate_own`, an ignored test
+  in `crates/xtask/src/sound_parity/tests.rs`).
 
 Linux and macOS: their watch looks as before (`DEFAULT_TOLD` is false
 there); the pull request's own `sound-parity` job holds their `old_new` cells.
