@@ -888,7 +888,39 @@ def chrome_cpu_ms() -> float:
     return total * 1000 / os.sysconf("SC_CLK_TCK")
 
 
+class PeakSampler:
+    """The largest of `read()`, taken every `every` seconds on a thread of its own from
+    `start` to `stop` (ticket 3942): the browser's memory is one reading of its
+    processes, not a peak the system keeps, and a spike freed before the end of
+    playback would be missed by one reading at its end."""
+
+    def __init__(self, read: Callable[[], float], every: float = 0.02) -> None:
+        self.read = read
+        self.every = every
+        self.peak = 0.0
+        self.stopped = threading.Event()
+        self.thread = threading.Thread(target=self.sample, daemon=True)
+
+    def start(self) -> PeakSampler:
+        self.peak = self.read()
+        self.thread.start()
+        return self
+
+    def sample(self) -> None:
+        while not self.stopped.wait(self.every):
+            self.peak = max(self.peak, self.read())
+
+    def stop(self) -> float:
+        """The largest reading, the one at the stop among them."""
+        if not self.stopped.is_set():
+            self.stopped.set()
+            self.thread.join(10)
+            self.peak = max(self.peak, self.read())
+        return self.peak
+
+
 def chrome_kib() -> float:
+    """The browser's processes' resident memory now, summed, in KiB."""
     total = 0.0
     for pid in chrome_processes():
         with contextlib.suppress(OSError, IndexError, ValueError, StopIteration):
@@ -942,6 +974,8 @@ class Browser:
         recorder = Recorder(self.target, record)
         recorder.flowing()
         page = self.browser.new_page(viewport={"width": 320, "height": 240})
+        # The memory is sampled while the workload plays, and its largest is the peak.
+        sampler: list[PeakSampler] = []
 
         def on_console(message: object) -> None:
             if PREFIX not in message.text:
@@ -950,9 +984,10 @@ class Browser:
             lines.append(line)
             if perf is not None and '"playing"' in line:
                 perf["_cpu"] = chrome_cpu_ms()
-            if perf is not None and '"played"' in line:
+                sampler.append(PeakSampler(chrome_kib).start())
+            if perf is not None and '"played"' in line and sampler:
                 perf["cpu_ms"] = chrome_cpu_ms() - perf["_cpu"]
-                perf["peak_kib"] = chrome_kib()
+                perf["peak_kib"] = sampler[-1].stop()
 
         page.on("console", on_console)
         page.on("pageerror", lambda error: lines.append(json.dumps({"event": "failed", "text": str(error)[:200]})))
@@ -974,6 +1009,9 @@ class Browser:
         page.wait_for_timeout(300)
         page.close()
         recorder.stop()
+        # A workload that never said `played` leaves no thread sampling.
+        for each in sampler:
+            each.stop()
         if not any('"done"' in line for line in lines):
             lines.append(json.dumps({"event": "failed", "text": f"no done in {TIMEOUT} seconds"}))
         if perf is not None:
@@ -1090,16 +1128,39 @@ def stalls_said(tracks: list[dict[str, object]] | None) -> str:
     return "the feeder fell behind: " + ", ".join(stalled) if stalled else ""
 
 
-def write_perf(player: Native | Metered | Browser, base: Path) -> None:
+def one_reference(player: Native | Metered | Browser, base: Path, pair: int) -> dict[str, object]:
+    """One run of the reference workload (`reference` in the probe, ticket 3942): the
+    CPU of a fixed mix no sound ticket changes, read as `one_perf` reads the timed
+    workload's, which `own:cpu_ms` is a ratio to. It plays nothing, so it has no
+    latency and no gaps."""
+    perf: dict[str, float] = {}
+    lines = player.play("reference\n", base / "perf-reference.pcm", perf)
+    try:
+        metrics, _, _ = read_probe(lines)
+    except ValueError as failed:
+        raise SystemExit(f"the reference run failed: {failed}") from None
+    metrics.update({k: v for k, v in perf.items() if not k.startswith("_")})
+    return {"side": "reference", "pair": pair, "metrics": metrics}
+
+
+def write_perf(player: Native | Metered | Browser, base: Path, reference: bool = False) -> None:
     """Warm up, then pairs in turn, a, b, b, a: drift falls on neither, and neither
-    side lines up with every other run. The slowed runs come after, so they can't."""
+    side lines up with every other run. The slowed runs come after, so they can't.
+    With `reference` (the in-house rows, ticket 3942), one run of the reference
+    workload between each pair's two sides, its side `reference`, so that it and both
+    sides share the same moment of the runner."""
     for _ in range(WARMUP):
         one_perf(player, base, "warmup", -1, 0)
+    if reference:
+        one_reference(player, base, -1)
     with (base / "perf.jsonl").open("w", encoding="utf-8", newline="\n") as out:
         for pair in range(PAIRS):
-            for side in ("a", "b") if pair % 2 == 0 else ("b", "a"):
-                out.write(json.dumps(one_perf(player, base, side, pair, 0)) + "\n")
-                out.flush()
+            first, second = ("a", "b") if pair % 2 == 0 else ("b", "a")
+            out.write(json.dumps(one_perf(player, base, first, pair, 0)) + "\n")
+            if reference:
+                out.write(json.dumps(one_reference(player, base, pair)) + "\n")
+            out.write(json.dumps(one_perf(player, base, second, pair, 0)) + "\n")
+            out.flush()
         for pair in range(PAIRS):
             out.write(json.dumps(one_perf(player, base, "burn", pair, BURN)) + "\n")
             out.flush()
@@ -1180,7 +1241,7 @@ def write_backends(args: argparse.Namespace, old: Native | Metered, new: Native 
             run = base / f"run-{number}"
             write_run(player, run, backend)
             write_meta(run, args.revision, backend, {"probe_bytes": probe.stat().st_size, "build_seconds": args.build_seconds})
-        write_perf(player, base)
+        write_perf(player, base, reference=player is not old)
         if player is old:
             write_decoders(old, base)
             write_mixer(old, base)
@@ -1737,7 +1798,7 @@ def browser(args: argparse.Namespace) -> int:
                     run = base / f"run-{number}"
                     write_run(new, run, "in-house-web")
                     write_meta(run, args.revision, "in-house-web", {"probe_bytes": new_wasm.stat().st_size, "build_seconds": args.build_seconds, "chromium": new.version})
-                write_perf(new, base)
+                write_perf(new, base, reference=True)
                 write_old_new(old, new, base)
         finally:
             if new is not None:

@@ -52,7 +52,7 @@ stops.
 {% end %}
 
 The operations are `new`, `check`, `lint`, `modules`, `add`, `run`,
-`scene`, `replay`, `clip`, `compare`, `verify`, `playtest`, `autobalance`, `import`, `patch`, `bake`, `doctor`, `sfx`, `explain`, `docs`,
+`scene`, `replay`, `clip`, `compare`, `verify`, `playtest`, `autobalance`, `import`, `patch`, `bake`, `doctor`, `sfx`, `voice`, `explain`, `docs`,
 `changes` and `attach`. Each is also a function of `shuyi_cli::contract`, which a game's own tests call:
 
 {{ snippet(file="src/tools.rs", anchor="contract") }}
@@ -89,10 +89,11 @@ your code holds what it renames, by file, line and column. Run it before moving 
 the plan, and the compiler finds the rest once the pin moves. `--feed <file>` reads a feed saved
 before, with no network. A pin the feed doesn't hold is placed by asking GitHub, with `GITHUB_TOKEN`
 if you set it: past the feed's end it is `SH3022` (nothing newer is known until the site publishes),
-and when GitHub can't answer it is `SH3023`, never a guess. A game made by `shuyi new` runs it each
-Monday in `.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open
-issue labelled `engine-changes` holding the answer, closed once the pin is current, or past the feed's
-end, where the run fails until the site publishes; delete the file to turn it off.
+and when GitHub can't answer it is `SH3023`, never a guess. A new game runs it each Monday in
+`.github/workflows/engine-changes.yml`, with its own `GITHUB_TOKEN`, and keeps one open issue
+labelled `engine-changes` with the answer, closed once the pin is current or past the feed's end
+(the run fails until the site publishes). Off the default branch it only logs the answer. Delete
+the file to turn it off.
 
 A game gives the tools what they need of it in its tool program
 ([chapter 1](@/learn/book/quick-start.md#what-it-is-made-of)). On the short path that is `BasicTools`:
@@ -290,7 +291,7 @@ cargo shuyi mcp install --tools play,look
 ```
 
 The groups are `play` (the session's tools and `attach`), `look` (`docs`, `explain`, `modules`,
-`check`, `lint`, `changes`), `make` (`new`, `add`, `import`, `patch`, `sfx`, `bake`), `test` (`run`, `replay`,
+`check`, `lint`, `changes`), `make` (`new`, `add`, `import`, `patch`, `sfx`, `voice`, `bake`), `test` (`run`, `replay`,
 `clip`, `compare`, `crash`, `verify`, `playtest`, `autobalance`) and `ship` (`export`, `doctor`); all of them
 without the flag, or those `SHUYI_MCP_TOOLS` names. A tool left out is refused, naming its group.
 

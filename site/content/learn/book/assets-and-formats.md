@@ -339,6 +339,15 @@ kept while its line is there. `voice::plan::recording_script(&plan, "guide")` li
 voice's lines in script order, for a recording session. It reads and writes no file, so
 the tool loads the files, plans, and does the work.
 
+The engine has one such tool: `shuyi voice make` runs Qwen3-TTS, a speech model, as a
+separate program on your machine, once a clip, copying each voice from a sample. A cast
+for it is a `Cast<VoiceSettings>`, each voice's settings its sample and the sample's
+words. Your game's tools give it the folder, the cast and the plan's wanted clips
+(`GameTools::voices`, built with `GameVoices::from_plan`); it makes the clips whose words,
+direction or voice changed, keeps a record beside them (`made.ron`), and writes the
+manifest the game plays from. `shuyi voice setup` installs the model first, outside the
+game, once you say yes to its download; nothing of it goes into the game.
+
 ## Layers
 
 A bundle is **layers** read in order: a file comes from the first layer that has it. So

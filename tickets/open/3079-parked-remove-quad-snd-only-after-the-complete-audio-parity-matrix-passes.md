@@ -6,7 +6,7 @@ milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
-blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942"]
+blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942", "3994"]
 nick_input: none
 completed:
 ---
@@ -100,10 +100,12 @@ Missing mandatory automated evidence still blocks removal.
   `budget.ron`'s old rows (`linux-native`, `browser-chromium`, `windows`,
   `macos`) in `platforms`, `performance`, `decoders` and `mixer`, and
   `old_new` whole; the `decoder-speed` ratio cells and the probe's old
-  decodes; `capture.py`'s old side; and `sound-parity.yml`'s `probe-old`
+  decodes; `capture.py`'s old side, which 3994 makes optional first (its
+  in-house probe and page record alone, writing their own decoders and
+  mixer); and `sound-parity.yml`'s `probe-old`
   builds, the quad-snd web page and every `--probe` of the old backend.
   What stays records the in-house backend alone, against the expected
-  signals, `own` (with `own:underruns`), `device_loss_ms`, `device_move_ms` and
+  signals, `own` (with `perf:underruns` for its gaps), `device_loss_ms`, `device_move_ms` and
   `pulse_latency_ms`, every cell mandatory. The rehearsed revert brings
   quad-snd's half back with it.
 

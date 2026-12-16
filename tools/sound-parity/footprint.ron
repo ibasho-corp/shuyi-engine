@@ -11,6 +11,8 @@
         ".claude/skills/give-up-sound-replacement",
         ".claude/skills/run-gates/reference/sound-parity.md",
         "crates/app/examples/sound_probe.rs",
+        // Ticket 3942: the reference workload, the probe's own module.
+        "crates/app/examples/sound_probe",
         "crates/app/src/audio/in_house",
         "crates/app/src/audio/in_house.rs",
         "crates/cli/web/sound.js",
@@ -410,8 +412,8 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "web-render, sound-parity, sound-give-up, templates,",
-            with: "web-render, templates,",
+            find: "web-render, web-tutorial, sound-parity, sound-give-up, templates,",
+            with: "web-render, web-tutorial, templates,",
         ),
         // The two jobs' rows of the CI jobs' ledger (ticket 3593): the rows
         // after them start with `templates`.
@@ -482,8 +484,8 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         // The jobs a reuse takes from the run it reuses (ticket 3991).
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "web-render sound-parity sound-give-up templates",
-            with: "web-render templates",
+            find: "web-render web-tutorial sound-parity sound-give-up templates",
+            with: "web-render web-tutorial templates",
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",

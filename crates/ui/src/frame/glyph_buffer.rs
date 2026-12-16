@@ -13,7 +13,9 @@
 //! keys in the order they were added; the buffer keeps them in that order
 //! ([`GlyphBuffer::items`]). They belong to the cells they were drawn with: replacing cells
 //! ([`GlyphBuffer::fill_rect`], [`GlyphBuffer::blit`]) removes the parts of
-//! items over them.
+//! items over them, and copying cells from another buffer
+//! ([`GlyphBuffer::blit`], [`GlyphBuffer::copy_from`]) brings the parts of
+//! its items over those cells.
 //!
 //! Text placed in pixels, in a proportional font, is a *text run*
 //! ([`GlyphBuffer::add_text`], ADR-0178 §6): ordinary sprites, each tagged
@@ -24,6 +26,11 @@
 //! *scene*, shown through a window of cells at a pixel offset and a whole
 //! zoom, behind the cells marked [`Cell::see_through`].
 //!
+//! Over everything, a buffer may hold one [`Veil`]: a colour over the
+//! whole frame, which no cell cuts and every painter draws last; and a
+//! [`TransitionNote`] saying which screen transition look it shows
+//! (ADR-0230). Both are look only.
+//!
 //! Text is drawn left to right, one character to a cell, but a wide one
 //! (a Japanese or Chinese character, as the buffer's [`CellWidths`] say)
 //! takes two: the first holds the character, the second a continuation
@@ -33,8 +40,12 @@
 
 mod backdrop;
 mod caps;
+mod copy;
+#[cfg(test)]
+pub(crate) mod rebuilds;
 mod runs;
 mod sort;
+mod veil;
 
 use crate::prelude::*;
 use alloc::collections::BTreeMap;
@@ -45,6 +56,7 @@ pub use backdrop::{Backdrop, BackdropScale, MAX_ZOOM};
 use runs::Runs;
 pub use runs::{TextRun, TextRunId};
 pub use sort::SortKey;
+pub use veil::{TransitionNote, Veil};
 
 use shuyi_assets::font::CellWidths;
 use shuyi_assets::image::{ImageId, ImageRect};
@@ -689,6 +701,9 @@ pub struct GlyphBuffer {
     /// Boxed, and `None` when there are none: most frames have none, and
     /// every frame is moved about.
     runs: Option<Box<Runs>>,
+    /// The veil and the transition note, if either is set. Boxed: few
+    /// frames have them, and every frame is moved about.
+    whole: Option<Box<veil::WholeFrame>>,
 }
 
 /// A frame's hit areas: never part of what the frame shows, so two
@@ -725,6 +740,7 @@ impl GlyphBuffer {
             hits: Hits::default(),
             text_caret: None,
             runs: None,
+            whole: None,
         }
     }
 
@@ -1167,6 +1183,8 @@ impl GlyphBuffer {
             }
         }
         self.items = items;
+        #[cfg(all(test, feature = "std"))]
+        rebuilds::count();
         if runs_cut {
             self.drop_bare_runs();
         }
@@ -1431,7 +1449,8 @@ impl GlyphBuffer {
     /// Sets every cell of `rect` to `cell`, removing the parts of items
     /// (rectangles and sprites) over it. Filling the whole buffer with a
     /// solid cell (how a frame is cleared) also removes the backdrop, the
-    /// text caret and the hit areas ([`hits`](Self::hits)).
+    /// [veil](Self::veil), the [transition note](Self::transition_note),
+    /// the text caret and the hit areas ([`hits`](Self::hits)).
     pub fn fill_rect(&mut self, rect: Rect, cell: Cell) {
         self.unpair_rect(rect);
         self.for_each_in(rect, |_, _, c| *c = cell);
@@ -1439,6 +1458,7 @@ impl GlyphBuffer {
         self.cut_items(rect);
         if !cell.see_through && rect.intersect(&self.bounds()) == Some(self.bounds()) {
             self.backdrop = None;
+            self.whole = None;
             self.hits.0.clear();
             self.text_caret = None;
         }
@@ -1560,7 +1580,10 @@ impl GlyphBuffer {
             i64::from(dest_x) * i64::from(self.spec.cell_w),
             i64::from(dest_y) * i64::from(self.spec.cell_h),
         );
-        let runs = self.copy_runs(other, (dx, dy), bounds);
+        let runs = self.copy_runs(other, (dx, dy), |clip| {
+            offset_clipped(clip, dx, dy, bounds)
+                .map(|visible| visible.w != clip.w || visible.h != clip.h)
+        });
         for item in &other.items {
             let Some(visible) = offset_clipped(item.visible(), dx, dy, bounds) else {
                 continue;
@@ -1620,6 +1643,8 @@ pub fn pixel_size(buf: &GlyphBuffer) -> (u32, u32) {
 mod backdrop_tests;
 #[cfg(test)]
 mod caps_tests;
+#[cfg(test)]
+mod copy_tests;
 #[cfg(test)]
 mod gizmo_tests;
 #[cfg(test)]
@@ -2200,6 +2225,25 @@ mod tests {
         b.fill_rect(b.bounds(), BLANK);
         let found = b.overlays();
         assert!(found.is_empty(), "{found:?}");
+    }
+
+    #[test]
+    fn only_a_solid_fill_of_the_whole_frame_removes_the_veil_and_the_note() {
+        let mut b = buf(4, 2);
+        let set = |b: &mut GlyphBuffer| {
+            b.set_veil(Some(Veil::new(FG, 9)));
+            b.set_transition_note(Some(TransitionNote::new("fade", 1)));
+        };
+        set(&mut b);
+        // A part of the frame, or a see-through fill, keeps them.
+        b.fill_rect(Rect::new(0, 0, 3, 2), Cell::new('x', FG, BG));
+        let mut hole = Cell::new(' ', FG, BG);
+        hole.see_through = true;
+        b.fill_rect(b.bounds(), hole);
+        assert_eq!(b.veil(), Some(Veil::new(FG, 9)));
+        assert_eq!(b.transition_note(), Some(TransitionNote::new("fade", 1)));
+        b.fill_rect(b.bounds(), Cell::new(' ', FG, BG));
+        assert_eq!((b.veil(), b.transition_note()), (None, None));
     }
 
     #[test]

@@ -5,14 +5,15 @@
 // from 58 runs and one of `old_new` from 20 (ticket 2042, written at each), and
 // Windows' and the decoders' from 69 and 20 (ticket 2044), and four more natively and
 // in the browser from 59 (ticket 2046), and Linux's new backend's from 20 (ticket
-// 3032), and six more from 100 (ticket 2068, below), and macOS's from 20 (ticket 3360).
+// 3032), and six more from 100 (ticket 2068, below), and macOS's from 20 (ticket 3360),
+// and the in-house rows' own limits and the browser's memory from 20 (ticket 3942).
 // Change one only with new runs that justify it, written here, and raise `version`:
 // never to pass. `cargo xtask sound-parity budget --base <rev>` holds that on every
 // pull request (ticket 3364): a number the gate reads that loosens against the base's
 // (a ceiling up, a floor such as `min_slowdown` or `marker_correlation` down, or a
 // limit gone) fails unless `version` rose and `raises` has its entry, below.
 (
-    version: 12,
+    version: 13,
     // Each limit that loosened: its path (`section.platform.metric.field`, as the
     // check names it), its value before and after (`None` for a limit removed), at
     // least two CI runs that saw it past the old value (`"<run id>"`, or
@@ -139,6 +140,9 @@
             // 42507044770): the browser's CPU counted in ticks of 10 ms. The injected
             // slowdown's least was 1.70.
             "cpu_ms": (max_ratio: 1.11, max_spread: 0.23, slows: true),
+            // Set again by the rule (ticket 3942) once the memory became the largest of
+            // readings every 20 ms: over the 20 runs of calibration run 49484649929,
+            // medians at most 0.003 from 1, ranges at most 0.007, so the floors stay.
             "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
             // Medians 0.866 to 1.180 (two failed at 1.14), ranges up to 0.400 under
             // the 0.53 that stays: around 29 ms, a few ms of jitter is a big ratio.
@@ -217,6 +221,8 @@
             "decode_wav_ms": (max_ratio: 1.17, max_spread: 0.22, slows: true),
             "decode_ogg_ms": (max_ratio: 1.05, max_spread: 0.19, slows: true),
             "cpu_ms": (max_ratio: 1.05, max_spread: 0.09, slows: true),
+            // Set again as `browser-chromium`'s (ticket 3942): medians at most 0.003 from
+            // 1, ranges at most 0.006 over calibration run 49484649929; the floors stay.
             "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
             "latency_ms": (max_ratio: 1.14, max_spread: 0.53, slows: false),
         },
@@ -295,6 +301,25 @@
             "wav": (ratio: Some((max_ratio: 1.05, max_spread: 0.26, slows: true)), max_share: 0.03),
             "ogg": (ratio: Some((max_ratio: 1.05, max_spread: 0.18, slows: true)), max_share: 0.03),
         },
+        // The in-house rows (ticket 3942): the same code, so the old rows' shares.
+        // Judged on these rows only once their platform has no `old_new` row, with
+        // nothing old to divide by; while it has one, on the old row above.
+        "linux-in-house": {
+            "wav": (ratio: None, max_share: 0.03),
+            "ogg": (ratio: None, max_share: 0.03),
+        },
+        "browser-in-house": {
+            "wav": (ratio: None, max_share: 0.05),
+            "ogg": (ratio: None, max_share: 0.05),
+        },
+        "windows-in-house": {
+            "wav": (ratio: None, max_share: 0.03),
+            "ogg": (ratio: None, max_share: 0.03),
+        },
+        "macos-in-house": {
+            "wav": (ratio: None, max_share: 0.03),
+            "ogg": (ratio: None, max_share: 0.03),
+        },
     },
     // The mixer (ticket 3030). quad-snd has no offline mix to compare with, so this
     // is a share of the sound's own length: 32 voices, at other rates and looped,
@@ -311,6 +336,12 @@
         // macOS (ticket 3360): at most 0.0143 over the 20 runs of calibration run
         // 47066589433; the doubling read at least 1.97.
         "macos": (max_share: 0.14, min_slowdown: 1.5),
+        // The in-house rows (ticket 3942), as `decoders`' are: the same code, so the
+        // old rows' limits, judged here once there is no `old_new` row.
+        "linux-in-house": (max_share: 0.13, min_slowdown: 1.5),
+        "browser-in-house": (max_share: 0.28, min_slowdown: 1.5),
+        "windows-in-house": (max_share: 0.15, min_slowdown: 1.5),
+        "macos-in-house": (max_share: 0.14, min_slowdown: 1.5),
     },
     // A stream holds a worker's ring of 4096 frames and a voice's 128, however long
     // it is: bounded by construction, measured the same over 1 and 10 seconds.
@@ -352,7 +383,11 @@
         },
         "browser-in-house": {
             "cpu_ms": (max_ratio: 1.35, max_spread: 0.10, slows: false),
-            "peak_kib": (max_ratio: 1.05, max_spread: 0.05, slows: false),
+            // The memory a sampled peak on both pages (ticket 3942), over the 20 runs of
+            // calibration run 49484649929: 1.006 to 1.010 of quad-snd's, spread at most
+            // 0.007, twice which is the spread. A quarter past the worst would be 1.27:
+            // the 1.05 that every job keeps under stays, as nothing measured asks more.
+            "peak_kib": (max_ratio: 1.05, max_spread: 0.02, slows: false),
             "latency_ms": (max_ratio: 2.46, max_spread: 0.95, slows: false),
         },
         // On macOS (ticket 3360), over the 20 runs of calibration run 47066589433: CPU
@@ -363,6 +398,58 @@
             "cpu_ms": (max_ratio: 2.46, max_spread: 0.88, slows: false),
             "peak_kib": (max_ratio: 0.65, max_spread: 0.32, slows: false),
             "latency_ms": (max_ratio: 0.18, max_spread: 0.14, slows: false),
+        },
+    },
+    // A new backend's limits of its own (ticket 3942), what holds its speed with or
+    // without quad-snd: the median of its timed workload's sides `a` and `b`, memory in
+    // KiB and latency in ms, and CPU as a ratio to the reference workload run in each
+    // pair of the same job (the probe's `reference`), as a runner's speed moves both;
+    // `max_spread` the interquartile range over the median. `old_new`'s rule: a quarter
+    // past the worst median, the spread twice the worst, each rounded up, over the 20
+    // runs of calibration run 49484649929 (commit 2c119742; Windows 7 and 8 and macOS 4
+    // and 11 lost their runners and were run again in its third attempt), worked out by
+    // `calibrate_own` in xtask's tests. Each CPU row says how far across the 20 jobs the
+    // absolute median and the ratio moved, worst to best over the median, which a limit
+    // set from the worst median rests on, and their interquartile range over the median.
+    own: {
+        // CPU 0.277 to 0.533 of the reference's (spread at most 0.155): across the jobs
+        // the ratio moved 0.758 and the absolute median 1.402 (51.7 to 194.0 million
+        // cycles), interquartile 0.139 and 0.289. Memory 18,140 to 18,564 KiB (0.015);
+        // latency 11.0 to 21.1 ms (0.756: samples anywhere in a period of the endpoint's
+        // buffer, as `performance` says).
+        "windows-in-house": {
+            "cpu_ms": (max_ratio: 0.67, max_spread: 0.31),
+            "peak_kib": (max: 23205, max_spread: 0.04),
+            "latency_ms": (max: 27, max_spread: 1.52),
+        },
+        // CPU 0.390 to 0.517 of the reference's (spread at most 0.080): across the jobs
+        // the ratio moved 0.256 and the absolute median 0.645 (34.9 to 67.2 ms, the
+        // reference 77 to 173 ms as the runner differed), interquartile 0.187 and 0.040
+        // (most jobs on one kind of runner). Memory 15,480 to 15,636 KiB (0.009); latency
+        // 19.1 to 22.3 ms (0.142).
+        "linux-in-house": {
+            "cpu_ms": (max_ratio: 0.65, max_spread: 0.16),
+            "peak_kib": (max: 19545, max_spread: 0.02),
+            "latency_ms": (max: 28, max_spread: 0.29),
+        },
+        // CPU 1.163 to 1.203 of the reference's (spread at most 0.040), the browser's
+        // own frames in both: across the jobs the ratio moved 0.034 and the absolute
+        // median 0.273 (1,370 to 1,760 ms), interquartile 0.013 and 0.175. Memory, now
+        // the largest of readings every 20 ms, 1,283,100 to 1,299,576 KiB (0.003);
+        // latency 51.4 to 54.4 ms (0.109).
+        "browser-in-house": {
+            "cpu_ms": (max_ratio: 1.51, max_spread: 0.09),
+            "peak_kib": (max: 1624470, max_spread: 0.01),
+            "latency_ms": (max: 68, max_spread: 0.22),
+        },
+        // CPU 0.339 to 0.452 of the reference's (spread at most 0.334, a virtual machine
+        // shared with others): across the jobs the ratio moved 0.282 and the absolute
+        // median 0.320 (67.9 to 94.4 ms), interquartile 0.142 and 0.244. Memory 7,761 to
+        // 8,065 KiB (0.140); latency 10.7 to 20.8 ms (0.909, a cycle of 512 frames).
+        "macos-in-house": {
+            "cpu_ms": (max_ratio: 0.57, max_spread: 0.67),
+            "peak_kib": (max: 10082, max_spread: 0.28),
+            "latency_ms": (max: 27, max_spread: 1.82),
         },
     },
     // How long a new backend may take to be heard again after the device it played on

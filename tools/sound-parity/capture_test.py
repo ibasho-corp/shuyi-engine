@@ -520,9 +520,9 @@ class Backends(unittest.TestCase):
         probe = folder / "probe"
         probe.write_bytes(b"1234")
         for name in ("write_run", "write_meta", "write_perf", "write_decoders", "write_mixer", "write_old_new"):
-            def did(*args: object, name: str = name) -> None:
+            def did(*args: object, name: str = name, reference: bool = False) -> None:
                 said = [a.name if isinstance(a, SimpleNamespace) else Path(a).name if isinstance(a, Path) else str(a) for a in args[:2]]
-                done.append((name, *said))
+                done.append((name, *said, "with the reference") if reference else (name, *said))
             self.enterContext(mock.patch.object(capture, name, did))
         args = SimpleNamespace(dir=folder, only=only, perf_only=perf_only, probe=probe, new_probe=probe, revision="abc", build_seconds=1.0)
         (folder / "macos" / "run-0").mkdir(parents=True)
@@ -541,7 +541,7 @@ class Backends(unittest.TestCase):
                 ("write_perf", "old", "macos"), ("write_decoders", "old", "macos"), ("write_mixer", "old", "macos"),
                 ("write_run", "new", "run-0"), ("write_meta", "run-0", "abc"),
                 ("write_run", "new", "run-1"), ("write_meta", "run-1", "abc"),
-                ("write_perf", "new", "macos-in-house"), ("write_old_new", "old", "new"),
+                ("write_perf", "new", "macos-in-house", "with the reference"), ("write_old_new", "old", "new"),
             ],
         )
         self.assertFalse(self.kept, "a platform recorded anew starts from an empty folder")
@@ -551,12 +551,95 @@ class Backends(unittest.TestCase):
         self.assertEqual(done, [("write_perf", "old", "macos"), ("write_decoders", "old", "macos"), ("write_mixer", "old", "macos")])
         self.assertTrue(self.kept)
         done = self.run_loop(only="macos-in-house", perf_only=True)
-        self.assertEqual(done, [("write_perf", "new", "macos-in-house"), ("write_old_new", "old", "new")])
+        self.assertEqual(done, [("write_perf", "new", "macos-in-house", "with the reference"), ("write_old_new", "old", "new")])
 
     def test_without_a_new_probe_only_quad_snd_is_recorded(self):
         done = self.run_loop(new=False)
         self.assertNotIn("macos-in-house", [step[2] for step in done])
         self.assertNotIn("write_old_new", [step[0] for step in done])
+
+
+class Reference(unittest.TestCase):
+    """The reference workload's runs in an in-house row's timings (ticket 3942): one in
+    each pair, between its two sides, which `own:cpu_ms` is a ratio to."""
+
+    def test_each_pair_holds_a_reference_run_between_its_sides_and_the_slowed_runs_none(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        played: list[str] = []
+
+        def one_perf(player: object, base: Path, side: str, pair: int, burn: int) -> dict[str, object]:
+            played.append(side)
+            return {"side": side, "pair": pair, "metrics": {"cpu_ms": 70.0}}
+
+        def one_reference(player: object, base: Path, pair: int) -> dict[str, object]:
+            played.append("reference")
+            return {"side": "reference", "pair": pair, "metrics": {"cpu_ms": 60.0}}
+
+        self.enterContext(mock.patch.object(capture, "one_perf", one_perf))
+        self.enterContext(mock.patch.object(capture, "one_reference", one_reference))
+        capture.write_perf(SimpleNamespace(), folder, reference=True)
+        rows = [json.loads(line) for line in (folder / "perf.jsonl").read_text(encoding="utf-8").splitlines()]
+        timed = [row for row in rows if row["side"] != "burn"]
+        for pair in range(capture.PAIRS):
+            sides = [row["side"] for row in timed if row["pair"] == pair]
+            self.assertEqual(sides, ["a", "reference", "b"] if pair % 2 == 0 else ["b", "reference", "a"], pair)
+        self.assertEqual(played[: capture.WARMUP + 1], ["warmup"] * capture.WARMUP + ["reference"], "warmed up too")
+        self.assertEqual({row["side"] for row in rows if row not in timed}, {"burn"})
+        played.clear()
+        capture.write_perf(SimpleNamespace(), folder)
+        self.assertNotIn("reference", played, "quad-snd's row records none")
+
+    def test_a_native_reference_row_holds_the_cpu_the_probe_said(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        said = [
+            '{"event":"ready"}',
+            '{"event":"playing"}',
+            '{"event":"perf","metric":"cpu_ms","value":64.250}',
+            '{"event":"played"}',
+            '{"event":"done"}',
+        ]
+        orders: list[str] = []
+
+        def play(order: str, record: Path, perf: dict[str, float] | None = None) -> list[str]:
+            orders.append(order)
+            perf["_start"] = 1.0
+            return said
+
+        row = capture.one_reference(SimpleNamespace(play=play), folder, 3)
+        self.assertEqual(orders, ["reference\n"])
+        self.assertEqual(row, {"side": "reference", "pair": 3, "metrics": {"cpu_ms": 64.25}})
+
+    def test_a_reference_run_that_failed_stops_the_step(self):
+        failed = ['{"event":"failed","text":"the reference\'s mix hashed to 0, not 1"}']
+        player = SimpleNamespace(play=lambda order, record, perf=None: failed)
+        with self.assertRaises(SystemExit):
+            capture.one_reference(player, Path("."), 0)
+
+
+class Peak(unittest.TestCase):
+    """The browser's peak memory is the largest of its readings while it plays (ticket
+    3942), not the one at its end."""
+
+    def test_a_rising_and_falling_reading_gives_its_top(self):
+        readings = iter([100.0, 400.0, 900.0, 300.0, 200.0])
+        last = threading.Event()
+
+        def read() -> float:
+            value = next(readings, None)
+            if value is None:
+                last.set()
+                return 150.0
+            return value
+
+        sampler = capture.PeakSampler(read, every=0.001).start()
+        self.assertTrue(last.wait(5), "every reading taken")
+        self.assertEqual(sampler.stop(), 900.0)
+        self.assertEqual(sampler.stop(), 900.0, "stopping again changes nothing")
+
+    def test_the_reading_at_the_stop_counts(self):
+        values = [100.0, 500.0]
+        sampler = capture.PeakSampler(lambda: values.pop(0) if len(values) > 1 else values[0], every=60.0).start()
+        self.assertEqual(sampler.stop(), 500.0)
 
 
 class HeardAfter(unittest.TestCase):

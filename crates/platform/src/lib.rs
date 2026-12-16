@@ -124,6 +124,7 @@ pub mod prelude {
     pub use shuyi_assets::{Bundle, ContentError, Layer};
     pub use shuyi_core::{Bag, RandomSource};
     pub use shuyi_ui::frame::glyph_buffer::{BoxStyle, Cell, GlyphBuffer, Rect, SortKey};
+    pub use shuyi_ui::frame::transition::{Edge, TransitionLook};
     pub use shuyi_ui::frame::{ConsoleSpec, EngineColor, Rgb};
     pub use shuyi_ui::module::{Hook, Install, Module};
     pub use shuyi_ui::screens::print_centered;
@@ -131,7 +132,8 @@ pub mod prelude {
     pub use shuyi_ui::screens::run::{PauseMenu, RunChoice, RunOver};
     pub use shuyi_ui::settings::Background;
     pub use shuyi_ui::{
-        BasicData, Ctx, FrameInput, Game, GameData, GameHooks, Screen, ScreenResult, Transition,
+        BasicData, Ctx, FrameInput, Game, GameData, GameHooks, IdleMotion, Screen, ScreenResult,
+        Transition,
     };
 
     pub use crate::{AppInfo, BasicGame, Card, Look, Setup, Start, SystemEvent};

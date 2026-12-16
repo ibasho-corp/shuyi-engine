@@ -81,7 +81,7 @@ impl SortKey {
 
 /// How an item compares with the others of its layer: its key, or `None`
 /// for a gizmo, drawn over every keyed item.
-fn rank(item: &Item) -> (bool, SortKey) {
+pub(super) fn rank(item: &Item) -> (bool, SortKey) {
     item.sort()
         .map_or((true, SortKey::DEFAULT), |key| (false, key))
 }
@@ -108,7 +108,7 @@ pub(super) fn draw_position(items: &[Item], new: &Item) -> usize {
 }
 
 /// A layer's place in draw order: `Under` before `Over`.
-const fn layer_rank(layer: Layer) -> u8 {
+pub(super) const fn layer_rank(layer: Layer) -> u8 {
     match layer {
         Layer::Under => 0,
         Layer::Over => 1,

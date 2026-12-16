@@ -25,6 +25,7 @@
 //! | `bake [--target <id>]` | the game's sources baked into one pack: sizes and times | [`bake`] |
 //! | `export <target>` | the target's check, then the game built and packaged for it: a zip, a `tar.gz`, an `.app` or a web folder, with `NOTICES.txt`, `export-report.json` and `exposure-report.json`; with `--plan`, what each target's exporters build and where, in CI | [`export`] |
 //! | `doctor` | the toolchain: what is missing and how to install it | [`doctor`] |
+//! | `voice make [--only <clip>]` | the game's voice clips made by Qwen3-TTS, an outside program, from its cast and the clips its plan wants: only those whose words, direction or voice changed | [`voice`] |
 //! | `sfx <preset \| file>` | a sound effect from a preset or a `.sfx.ron` file: its text, length and peak; with `--out` its text written, with `--wav` the sound | [`sfx`] |
 //! | `explain [<code>]` | every problem code, or one code's page | [`explain`] |
 //! | `changes [--from <rev>] [--to <rev>] [--feed <file \| URL>]` | what changed in the engine since the game's pin (its `Cargo.lock`'s, or `--from`), from the engine's change feed: each entry's API lines, `Breaking:` and `Behaviour:` lines and migrations, with the call sites of each migration in the game's code | [`changes`] |
@@ -79,6 +80,7 @@ pub mod session;
 pub mod sfx;
 pub mod target;
 pub mod verify;
+pub mod voice;
 
 use std::fmt::Write as _;
 
@@ -167,6 +169,8 @@ pub enum Op {
     /// A data file edited, checked against its hash and the game's
     /// formats.
     Patch,
+    /// A game's voice clips made by an outside program.
+    Voice,
 }
 
 impl Op {
@@ -193,6 +197,7 @@ impl Op {
         Op::Export,
         Op::Doctor,
         Op::Sfx,
+        Op::Voice,
         Op::Explain,
         Op::Docs,
         Op::Changes,
@@ -235,6 +240,7 @@ impl Op {
             Op::Bake => "bake",
             Op::Doctor => "doctor",
             Op::Sfx => "sfx",
+            Op::Voice => "voice",
             Op::Explain => "explain",
             Op::Docs => "docs",
             Op::Changes => "changes",
@@ -529,6 +535,7 @@ pub fn op_schemas(op: Op, session: bool) -> [SchemaFile; 2] {
         (Op::Bake, _) => pair::<bake::BakeInput, bake::BakeOutput>(op, name),
         (Op::Doctor, _) => pair::<doctor::DoctorInput, doctor::DoctorOutput>(op, name),
         (Op::Sfx, _) => pair::<sfx::SfxInput, sfx::SfxOutput>(op, name),
+        (Op::Voice, _) => pair::<voice::VoiceInput, voice::VoiceOutput>(op, name),
         (Op::Explain, _) => pair::<explain::ExplainInput, explain::ExplainOutput>(op, name),
         (Op::Docs, _) => pair::<docs::DocsInput, docs::DocsOutput>(op, name),
         (Op::Changes, _) => pair::<changes::ChangesInput, changes::ChangesOutput>(op, name),

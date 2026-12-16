@@ -609,3 +609,49 @@ fn verify_plays_the_toys_scenarios_and_names_what_failed() {
     assert!(!failure.frame.unwrap().contains("--- colours ---"));
     fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The lobby's fade into the options (ticket 2339, ADR-0230): `frame-png`
+/// turns idle motion on, as a platform does, so the look plays, and its
+/// summary names it while it does. Half way, a golden picture (the `.png`
+/// beside the `.snap`).
+#[test]
+fn frame_png_shows_the_lobbys_fade_half_way_and_names_it() {
+    let shot = |extra: &[&str]| {
+        let mut all = vec!["out.png", "--lobby", "--keys", "f"];
+        all.extend_from_slice(extra);
+        let options = frame_png::parse_args(&args(&all), ToyTools.frame_options()).unwrap();
+        ToyTools
+            .frame(&options.game, &options.script, Some(1))
+            .unwrap()
+    };
+    let playing = shot(&[]);
+    let (screen, look) = playing.shows.split_once(", ").unwrap();
+    assert_eq!(screen, "options");
+    assert!(
+        look.starts_with("fade ") && look.ends_with("/1000"),
+        "{}",
+        playing.shows
+    );
+    assert_eq!(shot(&["--wait", "0.5"]).shows, "options");
+    let half = shot(&["--wait", "0.2"]);
+    assert!(half.shows.starts_with("options, fade "), "{}", half.shows);
+    let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
+    insta::assert_binary_snapshot!("lobby_fade_half_way.png", png);
+}
+
+/// The lobby's dissolve into Key bindings (ticket 4105): half way, half
+/// the cells are the lobby's and half the Key bindings', in the 4 × 4
+/// Bayer order. A golden picture (the `.png` beside the `.snap`).
+#[test]
+fn frame_png_shows_the_lobbys_dissolve_half_way() {
+    let all = args(&["out.png", "--lobby", "--keys", "Down f", "--wait", "0.2"]);
+    let options = frame_png::parse_args(&all, ToyTools.frame_options()).unwrap();
+    let half = ToyTools
+        .frame(&options.game, &options.script, Some(1))
+        .unwrap();
+    let (screen, look) = half.shows.split_once(", ").unwrap();
+    assert_eq!(screen, "key_bindings");
+    assert!(look.starts_with("dissolve "), "{}", half.shows);
+    let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
+    insta::assert_binary_snapshot!("lobby_dissolve_half_way.png", png);
+}

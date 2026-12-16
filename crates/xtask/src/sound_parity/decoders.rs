@@ -203,11 +203,13 @@ pub(crate) fn correctness_cells(
 
 /// `<platform>/decoders.jsonl`'s pairs against its limits: equal work against the
 /// old path where it is that, the injected slowdown seen, and the share of the
-/// sound's length decoding takes.
+/// sound's length decoding takes. Not `against_old`, on a new backend's row with no
+/// old one beside it (ticket 3942), the share alone.
 pub(crate) fn speed_cells(
     platform: &str,
     rows: &[Value],
     limits: &std::collections::BTreeMap<String, DecoderLimit>,
+    against_old: bool,
 ) -> Vec<Value> {
     let mut cells = Vec::new();
     for (file, limit) in limits {
@@ -220,7 +222,11 @@ pub(crate) fn speed_cells(
         let (old, new, burn, audio) = (side("old"), side("new"), side("burn"), side("audio_ms"));
         let name = |check: &str| format!("{check}:{file}");
         if new.is_empty() {
-            let check = name("decoder-speed");
+            let check = name(if against_old {
+                "decoder-speed"
+            } else {
+                "decoder-share"
+            });
             cells.push(cell(platform, &check, true, "failed", "no samples"));
             continue;
         }
@@ -235,6 +241,8 @@ pub(crate) fn speed_cells(
         );
         let check = name("decoder-speed");
         match limit.ratio {
+            // Nothing old to divide by.
+            _ if !against_old => {}
             Some(ratio) => {
                 cells.push(cell(
                     platform,

@@ -91,6 +91,12 @@ jobs:
       # tests, which the book's chapters show (ticket 2813).
       - name: Copy the examples' shots
         run: bash site/copy-shots.sh
+      # The agent eval's numbers, summary.json from the data branch
+      # eval-results (ticket 2884): nothing while the branch doesn't exist,
+      # and the page says there are no runs yet. Never a transcript or a
+      # report: the branch holds none, and only the summary is copied.
+      - name: Copy the agent eval's summary
+        run: bash site/fetch-eval.sh
       - name: Build the site
         working-directory: site
         env:

@@ -1124,9 +1124,17 @@ impl Screen<Toy> for Lobby {
         }
         match chosen {
             Some(LobbyChoice::Options) => {
+                // A fade through the background (ADR-0230), seen with idle
+                // motion on.
+                let background = ctx.palette.engine(EngineColor::Background);
+                let fade = crate::frame::transition::TransitionLook::fade(400, background);
+                ctx.transition_look(fade);
                 Transition::Push(Box::new(options::OptionsScreen::new(option_rows)))
             }
             Some(LobbyChoice::KeyBindings) => {
+                // A dissolve, cell by cell (ticket 4105).
+                let dissolve = crate::frame::transition::TransitionLook::dissolve(400);
+                ctx.transition_look(dissolve);
                 Transition::Push(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS)))
             }
             Some(LobbyChoice::Talk) => Transition::Push(Box::new(Talk::new(ctx, "hall"))),

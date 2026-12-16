@@ -44,7 +44,7 @@ use shuyi_ui::frame::onebit::{self, FRAME_BYTES, Font, PatternMap};
 use shuyi_ui::perf::{PerfClock, TagClass};
 use shuyi_ui::screen::{FrameInput, Screen, ScreenStack, Transition};
 use shuyi_ui::toy::{self, Toy, ToyCtx};
-use shuyi_ui::{Game, GameData};
+use shuyi_ui::{Game, GameData, IdleMotion};
 
 use crate::codec::encode_png;
 use crate::contract::session::{Headless, Session};
@@ -247,12 +247,12 @@ impl GameTools for ToyTools {
         scale: Option<u32>,
     ) -> Result<Shot, String> {
         let mut h = Harness::new(game_on(toy::ctx(), options));
+        // As on a platform: a screen transition look plays (ADR-0230).
+        h.ctx_mut().idle_motion = IdleMotion::On;
         script.try_play(&mut h)?;
         let painter = painter(&h)?;
-        Ok(Shot::new(
-            painter.render(h.game().buffer(), scale.unwrap_or(2)),
-            h.top_screen(),
-        ))
+        let image = painter.render(h.game().buffer(), scale.unwrap_or(2));
+        Ok(Shot::of_game(image, h.game()))
     }
 
     /// Plays the toy once: the painter built once, a frame painted after

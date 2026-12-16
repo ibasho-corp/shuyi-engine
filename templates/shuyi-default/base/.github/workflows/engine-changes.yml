@@ -14,6 +14,11 @@ name: Engine changes
 # feed or older, the engine's ADR-0219). It writes the issue, and asks
 # GitHub, with this repository's own token: the engine holds none of
 # yours. Delete this file to turn it off.
+#
+# Only a run on the default branch writes the issue (edits, creates or
+# closes it): the issue holds the default branch's plan. A run started by
+# hand on another branch answers for that branch's pin in its log, and
+# leaves the issue as it was.
 
 on:
   schedule:
@@ -112,13 +117,25 @@ jobs:
           REF: ${{ github.ref }}
           DEFAULT_REF: refs/heads/${{ github.event.repository.default_branch }}
         run: |
+          # The issue holds the default branch's plan: a run on another
+          # branch (started by hand) answers for that branch's pin, so it
+          # prints the answer and writes nothing, on every path.
+          if [ "$REF" != "$DEFAULT_REF" ]; then
+            echo "This run is on $REF, not $DEFAULT_REF: the engine-changes issue is left as it was. Its answer:"
+            if [ "$PAST_FEED" = true ]; then
+              cat "$RUNNER_TEMP/past.txt"
+            elif [ "$CURRENT" = true ]; then
+              echo "the engine pin is current"
+            else
+              cat "$RUNNER_TEMP/body.md"
+            fi
+            exit 0
+          fi
           issue=$(gh issue list --label engine-changes --state open --json number --jq '.[0].number // empty')
           if [ "$PAST_FEED" = true ]; then
             # The feed ends before the pin: an open issue lists changes the
-            # game already has. Only a run on the default branch, whose pin
-            # the issue was written for, closes it: a run on another
-            # branch says nothing of the default branch's pin.
-            if [ -n "$issue" ] && [ "$REF" = "$DEFAULT_REF" ]; then
+            # game already has.
+            if [ -n "$issue" ]; then
               {
                 echo "The engine's change feed ends before this game's pin, so it holds nothing new:"
                 echo
