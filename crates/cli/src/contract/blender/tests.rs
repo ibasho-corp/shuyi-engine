@@ -36,6 +36,10 @@ impl Probe for Machine {
         self.folders.get(path).cloned().unwrap_or_default()
     }
 
+    fn files(&self, _path: &Path) -> Option<Vec<String>> {
+        Some(Vec::new())
+    }
+
     fn os(&self) -> &str {
         self.os
     }
