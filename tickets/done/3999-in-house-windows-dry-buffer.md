@@ -141,10 +141,10 @@ whole at each callback, and 970 + 353 = 1,323 frames, three of the engine's
   gone) in 57 of their 72 recordings, the other 15 runners never under 12.00 ms.
 - **Calibration 49738004272** (17, with the trail): runner 3 the same, in 34 of
   36. Each trail is regular callbacks of 441 frames ~10 ms apart, then one ~10.7 ms
-  later finding 882 frames gone, while CPAL's playback ahead (all sound written and
-  not yet heard) moved about 1 ms: the device played on at its pace and the engine
+  after finding 882 frames gone, while CPAL's playback ahead (all sound written and
+  unheard) moved about 1 ms: the device played on at its pace and the engine
   moved a period from the stream's buffer into its own pipeline early, giving the
-  time back later by skipping a pass (the ~20 ms gaps on the same runners). It did
+  time back afterwards by skipping a pass (the ~20 ms gaps on the same runners). It did
   so 40 to 105 times a minute there, and never elsewhere. Three periods at once
   emptied the buffer. Only what is in the buffer when the engine pulls rides it
   out.
@@ -192,8 +192,8 @@ can't hold three passes at any rate the device may run at, and the probe's
 `dry_callbacks` and `margin_least_ms` in every `windows-in-house` recording (the
 gate's `perf:underruns` names a dry callback) say how near any cell came.
 
-Behaviour: shuyi-sound-out: on Windows every sound is heard about 7 ms later
-(the stream keeps a buffer of 32 ms, from the system's least, about 22); the
+Behaviour: shuyi-sound-out: on Windows a sound takes about 7 ms more from its play
+to being heard (the stream keeps a buffer of 32 ms, from the system's least, about 22); the
 game's music clock (game ADR-0037, "within an audio buffer, some tens of
 milliseconds at most") holds as it is: searched the game for `dry_callbacks`,
 `BufferSize` and `latency`.
