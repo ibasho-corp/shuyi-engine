@@ -337,6 +337,20 @@ file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 `over.title` and `over.help`, each help line naming the player's keys as `{confirm}` and
 `{cancel}`. `examples/snake` uses both.
 
+A game with levels has a ready-made level select too, `LevelSelect` in
+`shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
+`LevelSelect::new(|ctx| ctx.game.own.levels.len(), |ctx, n| Box::new(Board::new(ctx, n)))`,
+and the options' rows if it should offer them, `.with_options(option_rows)`.
+
+It lists every level, those past the furthest reached dim and not yet open, and Options
+under them when you give the options' rows. Confirm opens a level, and Cancel goes back
+to the screen below. A level's screen pops with `LevelWon(n)` when it's won, and the
+select opens the next level, moves to it, and keeps it in the player's storage
+([chapter 7](@/learn/book/saves-and-settings.md#how-far-the-player-got)). Its words are
+the keys `levels.title`, `levels.level` (with `{n}`, counted from 1), `levels.options`
+and `levels.help`, which may name the keys by their actions (`{Cursor}`, `{Confirm}`,
+`{Cancel}`). A long list scrolls where the screen has few rows.
+
 {% newcomer(to="games", topic="a widget") %}
 A **widget** is a part of a screen, as a menu is.
 {% end %}

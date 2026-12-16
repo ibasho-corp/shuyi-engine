@@ -281,6 +281,17 @@ Before writing one, look for it in the engine:
   name the keys as `{confirm}` and `{cancel}`). To open the pause menu
   when the window loses focus during a run, name the stage:
   `BasicGame::pause_on_focus_lost("stage")`.
+- **Levels** (`shuyi::ui::screens::levels`): `LevelSelect::new(count,
+  open)` lists every level (`count`, a `fn(&Ctx<G>) -> usize`), those
+  past the furthest reached disabled, and opens one with `open` (a
+  `fn(&mut Ctx<G>, usize) -> Box<dyn Screen<G>>`); `.with_options(rows)`
+  adds an Options row. A level's screen pops with `LevelWon(n)` when
+  won, and the select opens the next level and keeps the furthest in
+  the player's storage (`LevelProgress`, key `progress`, or
+  `.kept_as("key")`). Don't write a level menu or a progress save by
+  hand. Its text keys go in `files/en.ron`: `levels.title`,
+  `levels.level` (`{n}`, from 1), `levels.options`, `levels.help` (the
+  help names the keys by action, `{Cursor}`, `{Confirm}`, `{Cancel}`).
 - **Widgets** (`shuyi::ui::widgets`): `Menu` and its `MenuItem`s,
   `ListCursor` (a list's focus), `Ask` (a question over the screen),
   `NameEntry` (a name typed or spelled on a letter grid: any letter the
