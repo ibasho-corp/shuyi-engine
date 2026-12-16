@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -56,7 +56,21 @@ None.
 - Q1 [fact] Is the late sound the marker played early (the buffer not yet
   full when the scenario starts) or the second sound played late (the
   buffer full)? | default: the marker early, the old probe starting its
-  scenario before quad-snd's buffer has filled | open
+  scenario before quad-snd's buffer has filled | settled by doc: run
+  49484649929's 20 `sound-parity-windows-run-N` artifacts (first attempts,
+  by id): the marker early. In all 19 late cases the marker was heard −11
+  to +1 ms after its step's `wall`, and the second sound its usual 75 to
+  92 ms after its own; in the 181 others every marker waited 70 to 99 ms.
+  It came only in scenarios whose clock starts as the loads end
+  (`settle` 0, about 1 in 10); `crossfade`, settled 1.5 s, had none in 40
+  (completion notes)
+- Q2 [technical] Where does the fix go: quad-snd's WASAPI start, filled
+  with silence before `Start` as `IAudioClient::Start`'s page asks, or the
+  old probe? | default: the probe | settled by agent: the probe, Scope
+  below. A patch of quad-snd is the whole crate copied (about 2,400 lines)
+  for a backend that is no game's default, and a fill before `Start` would
+  not cover a marker sent as a stalled output catches up, which the
+  recordings can't tell apart from a late start
 
 ## Scope
 
@@ -67,7 +81,9 @@ None.
   sounds waited differently and why (Q1), and fix it in the old probe or
   quad-snd's output, here: a local patch of quad-snd is allowed (`AGENTS.md`
   rule 12), a smaller buffer for quad-snd is a change of what games hear
-  and is not.
+  and is not. Settled (Q2): the old probe, natively on quad-snd, starts a
+  scenario's clock no sooner than `OLD_SETTLE_MS` (500 ms) after its
+  loads, the longer of that and the scenario's own `settle`.
 - Every quad-snd Windows scenario whose expectations time a sound against
   the marker (`Rise`, `Fall`, `Tone`, `Silent` ranges) is the class.
 - `tools/flaky.ron`'s entry naming this ticket goes with the fix.
@@ -110,3 +126,7 @@ None.
 - Integration: the 20-run calibration.
 
 ## Completion notes
+
+## Progress
+
+- Steps 1–3: Q1 answered from the recordings (the marker early); the probe settles 500 ms on quad-snd natively; `a_scenarios_clock_starts_once_quad_snds_output_is_steady` fails with the floor taken out. Next: gates, push, the 20-run calibration (step 4).
