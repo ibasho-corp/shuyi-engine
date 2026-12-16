@@ -14,12 +14,12 @@ Git runs them, whatever the harness:
 
 - **pre-push** (`scripts/git-hooks/pre-push`) refuses a forced update of
   any branch and the deletion of `main` (ticket 3741), then runs `cargo
-  xtask gates --fast` and `cargo xtask check-merges` over what each ref
-  pushes, and refuses the push when one fails. On a branch that names no
-  ticket it then notes the titles the PR may take (`cargo xtask pr-title
-  --note`, ticket 3918).
-- **post-commit** (`scripts/git-hooks/post-commit`) runs `cargo xtask
-  mend-merges` after each merge commit: a merge that changes more than
+  xtask gates --fast` and `cargo xtask-process check-merges` over what
+  each ref pushes, and refuses the push when one fails. On a branch that
+  names no ticket it then notes the titles the PR may take (`cargo
+  xtask-process pr-title --note`, ticket 3918).
+- **post-commit** (`scripts/git-hooks/post-commit`) runs `cargo
+  xtask-process mend-merges` after each merge commit: a merge that changes more than
   resolving its parents is split into the merge alone and a commit of its
   own changes, with the same files, among commits no remote has yet
   (ticket 3532), so a merge of `main` never needs a force-push or a new
@@ -29,6 +29,13 @@ Git runs them, whatever the harness:
   and seeds it from the main checkout's (ticket 3982;
   [the build folders](build-folders.md), which also say how a passing
   gates run trims the idle worktrees' caches).
+
+`cargo xtask-process` is the light build of xtask (ADR-0236): every
+command but those `crates/xtask/src/usage.txt` marks `| engine`, which
+it refuses with exit 2 and the `cargo xtask` command to run, built in
+`target/process` with none of the engine's crates. The hooks, Claude
+Code's `pr-size --hook` and `pr-title --hook`, and `shuyi-crew.ron` run
+it; `cargo xtask` runs every command.
 
 On a `tNNNN-…` branch the hook's ticket lint reads the ticket from the
 branch, as CI does: until the ticket is in `tickets/done/`, a push is

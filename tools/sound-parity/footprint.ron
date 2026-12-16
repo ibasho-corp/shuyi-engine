@@ -514,7 +514,7 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
-            find: "| sound footprint | tickets | fast | tickets.md |\n| sound budget | tickets | fast | tickets.md |\n",
+            find: "| sound footprint | tickets | fast | tickets.md |\n| sound budget | checks | fast | tickets.md |\n",
             with: "",
         ),
         // Ticket 3364: the budget's `raises` check, a line of the tickets job's.

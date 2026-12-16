@@ -775,7 +775,8 @@ and the amendments to open tickets its PR lists:
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
 | 3990 (done) | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |
 | 3959 | No tracked file is binary to git unless `.gitattributes` says so |
-| 3963 | xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed |
+| 3963 | xtask's process commands build without the engine's crates, and the hooks, the ticket commands, the adr-index bot and CI's `tickets` job run that light build |
+| 4213 | xtask has one git runner and one list of the files a branch changed |
 | 3964 | The sound give-up footprint quotes no line of a shared file |
 | 3966 | Bookkeeping costs no commits: CI measures the size and the `Size:` line says only why, and `Coordinated:` agreements live in the PR body |
 | 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |

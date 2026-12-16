@@ -25,7 +25,7 @@ fn tree(files: &[(&str, &str)]) -> Tree {
 /// A root holding a copy of the real steps and their source.
 fn copy_of_the_steps(name: &str) -> PathBuf {
     let root = fresh(name);
-    for dir in [STEPS, SOURCE] {
+    for dir in [STEPS, "site/tutorial-steps"] {
         write_tree(&root.join(dir), &read_tree(&repo().join(dir)).unwrap()).unwrap();
     }
     root

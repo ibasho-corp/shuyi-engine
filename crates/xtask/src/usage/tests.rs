@@ -325,7 +325,7 @@ fn the_build_refuses_exactly_the_marked_commands_and_runs_every_other() {
         } else {
             assert_eq!(refusal, None, "{}", entry.command);
             assert!(
-                crate::command(&words[0]).is_some(),
+                crate::runs(&words[0]),
                 "{}: no arm runs it in this build",
                 entry.command
             );

@@ -205,10 +205,19 @@ fn refused(args: &[String]) -> ExitCode {
     }
 }
 
-/// `help`, `--help`, and every argument a command's synopsis can't read,
-/// answered before any command runs; `None` when the command may run.
+/// `help`, `--help`, a command this build leaves out, and every argument
+/// a command's synopsis can't read, answered before any command runs;
+/// `None` when the command may run. A light build refuses an engine
+/// command whatever its arguments, but answers its `--help`.
 fn answer_before_running(args: &[String]) -> Option<ExitCode> {
-    Some(match usage::check(args)? {
+    let stop = usage::check(args);
+    if !matches!(stop, Some(usage::Stop::Help(_)))
+        && let Some(line) = engine_refusal(args)
+    {
+        eprintln!("{line}");
+        return Some(ExitCode::from(NEEDS_THE_ENGINE));
+    }
+    Some(match stop? {
         usage::Stop::Help(text) => {
             match writeln!(std::io::stdout().lock(), "{}", text.trim_end()) {
                 Ok(()) => ExitCode::SUCCESS,
@@ -258,13 +267,13 @@ fn main() -> ExitCode {
     if let Some(code) = answer_before_running(&args) {
         return code;
     }
-    if let Some(line) = engine_refusal(&args) {
-        eprintln!("{line}");
-        return ExitCode::from(NEEDS_THE_ENGINE);
-    }
     let root = repo_root();
     // `usage::check` refused every other command already.
-    match args.first().and_then(|name| command(name)) {
+    let name = args.first().map_or("", String::as_str);
+    if let Some(found) = check(name) {
+        return bare(&args[1..], || report(name, &found(&root), &[]));
+    }
+    match command(name) {
         Some(run) => run(&root, &args[1..]),
         None => usage_error("no command reads these"),
     }
@@ -276,87 +285,74 @@ fn command(name: &str) -> Option<Command> {
     light_command(name).or_else(|| engine_command(name))
 }
 
+/// A check that takes no arguments: what it found in the repository.
+type Check = fn(&Path) -> Vec<String>;
+
+/// The checks `name` runs with no arguments, reported under its name, or
+/// `None` for any other name; `check-imports` is the engine's.
+fn check(name: &str) -> Option<Check> {
+    Some(match name {
+        "check-links" => links::run,
+        "check-paths" => paths::run,
+        "check-install" => install_lines::run,
+        "check-doc-examples" => doc_examples::run,
+        "check-book" => book::run,
+        "check-no-std" => no_std::run,
+        "check-layers" => layers::run,
+        "lint-copy" => lint_copy::run,
+        "check-siblings" => siblings::run,
+        "check-bpy" => no_bpy::run,
+        "check-targets" => targets::run,
+        "check-lld" => lld::run,
+        "check-pins" => pins::run,
+        "check-workflows" => workflows::run,
+        "check-toolchain" => toolchain::run,
+        "compile-messages" => compile_messages::run,
+        // The modules, then the guides against the same concerns (ticket
+        // 2004).
+        "check-modules" => |root| {
+            let mut errors = modules::run(root);
+            errors.extend(guides::run_repo(root));
+            errors
+        },
+        "check-devcontainers" => |root| {
+            let mut errors = devcontainers::run(root);
+            errors.extend(devcontainers::run_features(root));
+            errors
+        },
+        #[cfg(feature = "engine")]
+        "check-imports" => imports::run,
+        _ => return None,
+    })
+}
+
+/// Whether this build runs `name`: a command, or a check.
+#[cfg(test)]
+fn runs(name: &str) -> bool {
+    command(name).is_some() || check(name).is_some()
+}
+
 /// The commands every build runs.
 fn light_command(name: &str) -> Option<Command> {
     let run: Command = match name {
         "ticket-lint" => ticket_lint,
         "roadmap" => roadmap,
         "tickets" => tickets_command,
-        "check-links" => |root, rest| bare(rest, || report("check-links", &links::run(root), &[])),
         "check-docs" => |root, rest| bare(rest, || check_docs(root)),
         "check-context" => check_context,
         "adrs" | "adr-index" => adrs_command,
         "adrs-for" => adrs_for,
-        "check-paths" => |root, rest| bare(rest, || report("check-paths", &paths::run(root), &[])),
-        "check-install" => |root, rest| {
-            bare(rest, || {
-                report("check-install", &install_lines::run(root), &[])
-            })
-        },
-        "check-doc-examples" => |root, rest| {
-            bare(rest, || {
-                report("check-doc-examples", &doc_examples::run(root), &[])
-            })
-        },
         "check-merges" => check_merges,
         "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
-        "check-book" => |root, rest| bare(rest, || report("check-book", &book::run(root), &[])),
         "next-id" => next_id,
-        "check-no-std" => {
-            |root, rest| bare(rest, || report("check-no-std", &no_std::run(root), &[]))
-        }
-        "check-layers" => {
-            |root, rest| bare(rest, || report("check-layers", &layers::run(root), &[]))
-        }
-        "lint-copy" => |root, rest| bare(rest, || report("lint-copy", &lint_copy::run(root), &[])),
-        "check-siblings" => {
-            |root, rest| bare(rest, || report("check-siblings", &siblings::run(root), &[]))
-        }
-        "check-bpy" => |root, rest| bare(rest, || report("check-bpy", &no_bpy::run(root), &[])),
         "crew" => |root, rest| crew(root, "crew", rest),
         "crew-pin" => |root, rest| crew(root, "crew-pin", rest),
-        "check-targets" => {
-            |root, rest| bare(rest, || report("check-targets", &targets::run(root), &[]))
-        }
-        "check-lld" => |root, rest| bare(rest, || report("check-lld", &lld::run(root), &[])),
         "check-publish" => check_publish,
-        "check-modules" => |root, rest| {
-            bare(rest, || {
-                // The modules, then the guides against the same concerns
-                // (ticket 2004).
-                let mut errors = modules::run(root);
-                errors.extend(guides::run_repo(root));
-                report("check-modules", &errors, &[])
-            })
-        },
-        "check-pins" => |root, rest| bare(rest, || report("check-pins", &pins::run(root), &[])),
-        "check-workflows" => |root, rest| {
-            bare(rest, || {
-                report("check-workflows", &workflows::run(root), &[])
-            })
-        },
-        "check-toolchain" => |root, rest| {
-            bare(rest, || {
-                report("check-toolchain", &toolchain::run(root), &[])
-            })
-        },
-        "check-devcontainers" => |root, rest| {
-            bare(rest, || {
-                let mut errors = devcontainers::run(root);
-                errors.extend(devcontainers::run_features(root));
-                report("check-devcontainers", &errors, &[])
-            })
-        },
         "book-pad" => book_pad,
         "api" => api,
         "api-text" => api_text,
         "docs-rs" => docs_rs,
         "contract" => contract_check,
-        "compile-messages" => |root, rest| {
-            bare(rest, || {
-                report("compile-messages", &compile_messages::run(root), &[])
-            })
-        },
         // Built light for its table, which `pr-body` and `check-context`
         // read, but refused there before it runs: its trim is the engine's
         // (`usage.txt` marks it `| engine`, ticket 3963).
@@ -395,9 +391,6 @@ fn light_command(name: &str) -> Option<Command> {
 fn engine_command(name: &str) -> Option<Command> {
     let run: Command = match name {
         "cli-notices" => cli_notices,
-        "check-imports" => {
-            |root, rest| bare(rest, || report("check-imports", &imports::run(root), &[]))
-        }
         "skill-examples" => skill_examples,
         // Their parsers' words go through the one path; they parse again.
         "eval-grade" => eval_grade,

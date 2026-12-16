@@ -12,7 +12,7 @@
 //! read the rest only.
 //!
 //! It then reserves the number by creating its ref
-//! ([`shuyi_cli::refs::create`], ADR-0187 §1), naming this branch's PR to
+//! ([`refs::create`], ADR-0187 §1), naming this branch's PR to
 //! come as the owner. A lost race takes the next number, at most
 //! [`RETRIES`] times. A won ref is checked again: the open PRs' files, then
 //! `origin/main` fetched anew, so a number that merged after the first read
