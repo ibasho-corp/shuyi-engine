@@ -60,6 +60,7 @@ pub use view::{
     ChoicesView, GroupView, KeyBindingsView, RestoreView, RowView, SlotView, SwitchView,
 };
 
+use alloc::borrow::Cow;
 use core::fmt;
 
 use shuyi_assets::keymap::{ActionSet, Button, ButtonChord, Chord, Key, Layout, SLOTS, UiAction};
@@ -230,11 +231,32 @@ pub fn blocked_message<G: GameData>(
     ctx.text_with(key, &[("action", &label(ctx, rows, action))])
 }
 
+/// The rows of [`KeyBindingsScreen::all`]: every action of `A` the player
+/// can rebind that has a [label](ActionSet::label_key), the required ones
+/// first, each group in [`ALL`](ActionSet::ALL)'s order.
+fn all_rows<A: ActionSet>() -> Vec<KeyRow<A>> {
+    let labelled = || {
+        A::ALL
+            .iter()
+            .filter(|a| a.is_rebindable())
+            .filter_map(|&a| Some((a, a.label_key()?)))
+    };
+    let required = labelled()
+        .filter(|(a, _)| a.is_required())
+        .map(|(a, label)| (a, label, RowGroup::Required));
+    let optional = labelled()
+        .filter(|(a, _)| !a.is_required())
+        .map(|(a, label)| (a, label, RowGroup::Optional));
+    required.chain(optional).collect()
+}
+
 /// The Key bindings screen for one layout and the controller. Cancel saves
 /// and closes it, unless a required action has no key or no button.
 pub struct KeyBindingsScreen<G: GameData> {
-    /// The game's rows, in the order the screen lists them.
-    rows: &'static [KeyRow<G::Action>],
+    /// The game's rows, in the order the screen lists them: the game's
+    /// own table ([`new`](Self::new)) or built from its actions
+    /// ([`all`](Self::all)).
+    rows: Cow<'static, [KeyRow<G::Action>]>,
     /// What paints the view.
     paint: Paint<G>,
     /// Whether the platform has a keyboard: without one only the
@@ -302,7 +324,7 @@ impl<G: GameData> fmt::Debug for KeyBindingsScreen<G> {
 impl<G: GameData> Clone for KeyBindingsScreen<G> {
     fn clone(&self) -> Self {
         Self {
-            rows: self.rows,
+            rows: self.rows.clone(),
             paint: self.paint,
             keyboard: self.keyboard,
             layout: self.layout,
@@ -335,6 +357,22 @@ impl<G: GameData> KeyBindingsScreen<G> {
     /// buttons after a button press, else the keys. With no keyboard
     /// ([`Keyboard::Absent`]) it shows the controller's alone.
     pub fn new(ctx: &Ctx<G>, rows: &'static [KeyRow<G::Action>]) -> Self {
+        Self::listing(ctx, Cow::Borrowed(rows))
+    }
+
+    /// The screen listing every action the player can rebind that has a
+    /// [label](ActionSet::label_key): those that must keep a key under
+    /// [`RowGroup::Required`], then the others under
+    /// [`RowGroup::Optional`], each in [`ALL`](ActionSet::ALL)'s order. The
+    /// rows are built once, here, and kept in the screen. A set made with
+    /// `shuyi::action_set!` labels every action; one that shares keys
+    /// ([`RowGroup::Shared`]) gives its rows to [`new`](Self::new).
+    pub fn all(ctx: &Ctx<G>) -> Self {
+        Self::listing(ctx, Cow::Owned(all_rows()))
+    }
+
+    /// The screen listing `rows`, as [`new`](Self::new) says.
+    fn listing(ctx: &Ctx<G>, rows: Cow<'static, [KeyRow<G::Action>]>) -> Self {
         // The loader refuses a keymap without layouts.
         let layout = ctx.shown_layout().unwrap_or(Layout::named("none"));
         let side = match ctx.device {
@@ -902,7 +940,7 @@ impl<G: GameData> KeyBindingsScreen<G> {
             .find_map(|&side| Some((side, self.first_unmapped(side)?)));
         if let Some((side, action)) = blocked {
             self.side = side;
-            self.message = Some(blocked_message(ctx, self.rows, side, action));
+            self.message = Some(blocked_message(ctx, &self.rows, side, action));
             ctx.audio.menu(MenuSound::Denied);
             return false;
         }

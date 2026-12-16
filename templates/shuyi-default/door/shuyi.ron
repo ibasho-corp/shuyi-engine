@@ -1,7 +1,0 @@
-// The door's part of `shuyi.ron`: its action set names keys, as the
-// engine's key pipeline does, so `check-keys` lets it.
-(
-    check_keys: (
-        key_files: ["crates/game/src/stages/door.rs"],
-    ),
-)

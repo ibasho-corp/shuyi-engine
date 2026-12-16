@@ -1701,3 +1701,76 @@ fn a_resume_forgets_the_waiting_modifier() {
     assert!(s.is_capturing());
     assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Up")));
 }
+
+/// A set whose actions answer `all_rows`' three questions differently: one
+/// required, two optional, one the player can't rebind and one with no
+/// label, listed with an optional first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Mixed {
+    Map,
+    Jump,
+    Pause,
+    Debug,
+    Unlabelled,
+}
+
+impl ActionSet for Mixed {
+    type Group = ();
+    const ALL: &[Self] = &[
+        Self::Map,
+        Self::Jump,
+        Self::Pause,
+        Self::Debug,
+        Self::Unlabelled,
+    ];
+    fn name(self) -> &'static str {
+        match self {
+            Self::Map => "Map",
+            Self::Jump => "Jump",
+            Self::Pause => "Pause",
+            Self::Debug => "Debug",
+            Self::Unlabelled => "Unlabelled",
+        }
+    }
+    fn is_repeatable(self) -> bool {
+        false
+    }
+    fn is_required(self) -> bool {
+        self == Self::Jump
+    }
+    fn is_rebindable(self) -> bool {
+        self != Self::Debug
+    }
+    fn group(self) {}
+    fn ui(self) -> Option<UiAction> {
+        None
+    }
+    fn fixed_keys() -> &'static [(Chord, Self)] {
+        &[]
+    }
+    fn label_key(self) -> Option<&'static str> {
+        match self {
+            Self::Map => Some("map"),
+            Self::Jump => Some("jump"),
+            Self::Pause => Some("pause"),
+            Self::Debug => Some("debug"),
+            Self::Unlabelled => None,
+        }
+    }
+}
+
+#[test]
+fn all_lists_the_labelled_rebindable_actions_the_required_first() {
+    assert_eq!(
+        all_rows::<Mixed>(),
+        [
+            (Mixed::Jump, "jump", RowGroup::Required),
+            (Mixed::Map, "map", RowGroup::Optional),
+            (Mixed::Pause, "pause", RowGroup::Optional),
+        ]
+    );
+    // A set written by hand labels nothing, so `all` lists none of it.
+    assert_eq!(all_rows::<Action>(), []);
+    let c = ctx();
+    assert!(KeyBindingsScreen::all(&c).view(&c).groups.is_empty());
+}

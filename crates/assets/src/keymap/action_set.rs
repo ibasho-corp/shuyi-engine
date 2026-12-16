@@ -168,6 +168,15 @@ pub trait ActionSet: Copy + Ord + Eq + Hash + Debug + 'static {
     fn for_ui(ui: UiAction) -> Option<Self> {
         Self::ALL.iter().copied().find(|a| a.ui() == Some(ui))
     }
+
+    /// The text key of its player-facing label (`key_bindings.action.undo`),
+    /// which the Key bindings screen's rows show
+    /// (`KeyBindingsScreen::all`), if it has one. `None` by default: a set
+    /// written by hand gives its screen its rows itself. `shuyi::action_set!`
+    /// writes `key_bindings.action.<its name in snake case>`.
+    fn label_key(self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// The keys every keymap of [`UiAction`]s has on top of its own: plain
@@ -311,6 +320,8 @@ mod tests {
             assert!(!action.is_repeatable());
         }
         assert!(!UiAction::ALL.iter().any(|a| a.is_debug()));
+        // `label_key`'s default: a set written by hand names no label.
+        assert!(UiAction::ALL.iter().all(|a| a.label_key().is_none()));
         assert_eq!(
             UiAction::fixed_keys(),
             [(Chord::plain(Key::Escape), UiAction::Cancel)]

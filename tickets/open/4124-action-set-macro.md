@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -47,9 +47,11 @@ None.
 
 ## Open questions
 
-- Q1 [technical] A `macro_rules!` or a derive in a proc-macro crate? | default: `macro_rules!` in the `shuyi` facade: no new crate or dependency, and 4113's `with_fields!` is the precedent | open
-- Q2 [technical] How does the Key bindings screen get a row's label? | default: a defaulted `ActionSet::label_key(self) -> Option<&'static str>`, which the macro writes as `key_bindings.action.<name in lower case>` (the keys the tutorial and hello-grid already use), and `KeyBindingsScreen::all(ctx)` builds the rows from `ALL` with it | open
-- Q3 [technical] Do actions the game adds repeat while held? | default: only when the macro line says `repeat`. The six keep `UiAction`'s answers | open
+- Q1 [technical] A `macro_rules!` or a derive in a proc-macro crate? | default: `macro_rules!` in the `shuyi` facade: no new crate or dependency, and 4113's `with_fields!` is the precedent | settled by agent: `macro_rules!` in `crates/shuyi/src/action_set.rs`, ADR-0237
+- Q2 [technical] How does the Key bindings screen get a row's label? | default: a defaulted `ActionSet::label_key(self) -> Option<&'static str>`, which the macro writes as `key_bindings.action.<name in lower case>` (the keys the tutorial and hello-grid already use), and `KeyBindingsScreen::all(ctx)` builds the rows from `ALL` with it | settled by agent: as the default, the name in snake case (`NextUnit` is `key_bindings.action.next_unit`, as the toy's `en.ron` writes its keys; one word is its lower case), made by a `const fn` at compile time; ADR-0237
+- Q3 [technical] Do actions the game adds repeat while held? | default: only when the macro line says `repeat`. The six keep `UiAction`'s answers | settled by agent: as the default; `repeat` is the one flag, and a misspelled one is a `compile_error!` naming it
+- Q4 [technical] Does the macro derive serde's traits, through a hidden re-export? | default: yes, as the scope says | settled by agent: no. Nothing in the engine or the tutorial serializes an action (`grep` of `crates/` and `site/tutorial/`), and the facade would take `serde` and name itself as `::shuyi` in `#[serde(crate)]`. The macro passes the enum's own attributes through, so a game that saves actions writes `#[derive(Serialize, Deserialize)]` above it; ADR-0237
+- Q5 [technical] Which actions does `KeyBindingsScreen::all` list? | default: every action of `ALL` | settled by agent: every action the player can rebind that has a `label_key`, the required ones first and then the optional ones, each in `ALL`'s order (the screen's groups come together, `KeyRow`'s doc). `UiAction`'s own impl stays without a `label_key` (**Out**: `UiAction` unchanged)
 
 ## Scope
 
@@ -144,6 +146,11 @@ chapter 05 (step 5) into a new ticket.
   Some(a)`, and `for_ui(ui(a)?) == Some(a)` for the six.
 - Snapshot / integration: the Key bindings screen's view for the
   tutorial's set, and the compile-message fixture.
+
+## Progress
+
+- Steps 2–3: `label_key`, `KeyBindingsScreen::all` (rows a `Cow`), `shuyi::action_set!`, its tests (`crates/shuyi/tests/action_set.rs`) and ADR-0237 done; tests pass. Next: the door part, then the book's steps.
+- Step 4: the door part on the macro, its `shuyi.ron` (`key_files`) removed. Next: a fresh `shuyi new` with the door, then the book's steps 05–10.
 
 ## Completion notes
 
