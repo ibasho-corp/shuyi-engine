@@ -5,10 +5,10 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 3996 — Each Windows sound stream starts with a pass of silence
@@ -82,7 +82,7 @@ None.
 
 - [x] The cause of each failure is named, from the recordings.
 - [x] A test reproduces the marker's 0.948 and passes after the fix.
-- [ ] A 20-run calibration with no Windows scenario cell failing, or each
+- [x] A 20-run calibration with no Windows scenario cell failing, or each
       remaining one with a new open ticket of its own, which its
       `tools/flaky.ron` entry names with its rate; no entry names 3996.
 - [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
@@ -93,13 +93,6 @@ None.
 
 - Unit: the marker's correlation on the recorded signal.
 - Integration: the 20-run calibration.
-
-## Progress
-
-- Steps 1–3 done: the three causes named from the recordings; the fix (a
-  stream's lead of silence in `shuyi-sound-out`), its tests, 3998 and 3999
-  with their ledger entries, the platform fact. Fast gates pass. Next: step 4,
-  the 20-run calibration of this branch, then archive.
 
 ## Completion notes
 
@@ -122,7 +115,16 @@ correlates at 0.975 and 0.977 whole, and the fade takes 0.027 off. Over all
 720 `windows-in-house` recordings of the 20 runs, 3 had a faded first pass:
 these two, and run 20's `copies`, which passed at 0.973 because its marker is
 a WAV's. So the fade hits any scenario, and only the Vorbis marker falls
-under 0.95. No faded start in any quad-snd Windows recording, whose stream
+under 0.95 of the marker checks. A waveform held exact fails on it at once:
+PR #979's run 49611088816 (`main`'s sound code, reported by its session)
+failed `ogg_44k` at 0.948 in attempt 1, and `loop_gapless` in attempt 2,
+"loop.wav differs by 13711 at frame 0 of 66150 (pass 1)": its `run-0` has
+the same fade on the first 441 frames (0.088 of full at frame 110, 0.296 at
+220) and every frame after them exact. PR #988's run 49650066281 failed
+`loop_gapless` with the same words and numbers (reported by its session):
+a gain of 0 at frame 0 leaves the difference at `loop.wav`'s first sample,
+13711. No ledger entry was added for `loop_gapless`, as this fix removes its
+cause and an entry would have to name this ticket. No faded start in any quad-snd Windows recording, whose stream
 runs before the marker. A test on Nick's machine (Windows 11, a real device)
 was inconclusive, its device's own processing changing the level of every
 burst, so the fact is recorded as seen on the runner's virtual endpoint
@@ -163,7 +165,19 @@ output builds; `the_ogg_marker_with_its_first_pass_faded_is_ci_s_0_948_and_a_pas
 reproduces CI's 0.948 and 0.951 from the committed Ogg file and the measured
 fade; and the 20-run calibration below.
 
-Calibration: CALIBRATION_PENDING
+Calibration: run 49663325364, 20 runs of commit `79c86fea`. In the 19 runs
+judged, no Windows cell failed, and none of the 646 in-house Windows
+recordings with sound has a faded start (before the fix: 3 of 720, and the
+two PR runs above), and no callback ran dry. The fade was rare enough
+(about 1 recording in 240) that 0 in 646 is evidence, not proof: the
+mechanism above is the rest. Run 3 has no verdict: its Windows job hung in
+"Move the default endpoint while music streams" and died 73 minutes in with
+no log, as PR #974's had (reported by its session), a second sighting: ticket
+4009, with a `Job` entry in `tools/flaky.ron`. The other failures were not
+Windows': `macos-in-house repeat:loop_gapless` (2.237 dB, run 15) and
+quad-snd's `macos slowdown:decode_ogg_ms` (run 2), first sightings left as the
+ledger's rule says, and `linux-in-house old-new:latency_ms` (run 9), which
+3958 lists. No entry of `tools/flaky.ron` names 3996.
 
 Behaviour: shuyi-sound-out: on Windows, every stream the output builds (the
 first, and each after a device loss or move) starts with 10 ms of silence
@@ -178,6 +192,9 @@ Book: none, no public API changed; the fact is in `tools/platform-facts.ron`.
 Skills: none, no schema, template, format or problem code changed.
 
 Coordinated: told the sessions of 3987, 4007, 3990, 3994, 3376, 3975, 2338,
-3995, 3980 and 4105 (`[shuyi-intent]`); none answered before the push.
+3995, 3980 and 4105 (`[shuyi-intent]`).
+Coordinated: 3376 (#992 changes `system.rs`, `rules.rs` and `platform-facts.ron`
+elsewhere in them; #992 lands first, and this branch merges `main` after it).
+Coordinated: 3990 (its run 49611088816 showed the fade twice more, above).
 
-Follow-ups: 3998, 3999
+Follow-ups: 3998, 3999, 4009
