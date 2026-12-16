@@ -578,8 +578,6 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-11-28.47`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): No required checks day to day.
 - [`D-2026-11-28.49`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): Nick picks the tickets.
 - [`D-2026-11-28.51`](decisions.md#2026-11-28-a-green-main-only-at-a-release-nicks-own-order-and-shuyi-net-in-01): The backlog may grow.
-- [`D-2026-11-29.1`](decisions.md#2026-11-29-coderabbit-on-the-engine-as-a-trial): It reviews every PR of this repository
-- [`D-2026-11-29.2`](decisions.md#2026-11-29-coderabbit-on-the-engine-as-a-trial): It is a trial.
 - [`D-2026-11-29.3`](decisions.md#2026-11-29-coderabbit-on-the-engine-as-a-trial): It is advice, never a gate
 - [`D-2026-11-30.1`](decisions.md#2026-11-30-the-engine-moves-to-ibashos-organization-and-stays-nicks): The engine is Nick's.
 - [`D-2026-12-02.2`](decisions.md#2026-12-02-the-studios-layers-serve-the-engine-too-and-sessions-talk-while-they-work): Sessions say what they are about to change, while they work.
@@ -608,6 +606,8 @@ How the engine is developed: tickets, pull requests, CI, reviews.
 - [`D-2026-12-14.2`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): 3559 is answered by the decision of 2026-11-28
 - [`D-2026-12-14.3`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): A follow-up joins the release on its own
 - [`D-2026-12-14.8`](decisions.md#2026-12-14-a-one-week-sprint-toward-agent-made-games-that-look-finished): Overnight runs use Claude Code only for now
+- [`D-2026-12-15.1`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): CodeRabbit stays, on its free plan.
+- [`D-2026-12-15.2`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): It reviews only the big changes, on request.
 
 ## crew
 
@@ -682,3 +682,5 @@ What costs money, and who pays.
 - [`D-2026-12-08.1`](decisions.md#2026-12-08-shuyi-engine-crew-and-studio-are-never-monetized-the-mod-leads-to-an-app-if-billing-allows): Nothing of Shuyi Engine, Shuyi Crew or Shuyi Studio is sold.
 - [`D-2026-12-14.11`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): Claude Code runs the eval, on Nick's subscription
 - [`D-2026-12-14.14`](decisions.md#2026-12-14-the-agent-eval-runs-claude-code-on-nicks-subscription-by-hand-and-before-each-release-and-its-numbers-go-on-the-site): By hand and before each release, never on a schedule
+- [`D-2026-12-15.1`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): CodeRabbit stays, on its free plan.
+- [`D-2026-12-15.3`](decisions.md#2026-12-15-coderabbit-stays-on-its-free-plan-and-reviews-only-the-big-changes): No usage-based pricing.
