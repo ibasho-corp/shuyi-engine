@@ -18,10 +18,10 @@ completed:
 A request from Shuyi Crew: crew#0041
 ([`tickets/open/0041-the-engines-packs-get-their-item-and-rules.md`](https://github.com/ibasho-corp/shuyi-crew/blob/main/tickets/open/0041-the-engines-packs-get-their-item-and-rules.md)),
 which waits on this ticket and on 4046 (`engine#4047` and `engine#4046`
-in its `blocked_by`). This ticket doesn't wait on either; **either
-order with 4046:** they touch different commands; if 4046 is done, add
-these two beside its lines in `shuyi-crew.ron` and
-`docs/ticket-commands.md`; if not, nothing to do (4046 adds its own).
+in its `blocked_by`). This ticket doesn't wait on either. **From 4046
+(done):** `shuyi-crew.ron` names `context.item` and `commands.charter`,
+and `docs/ticket-commands.md` lists `tickets show` and `charter`: add
+these two beside those lines.
 
 **The job:** a worker starting a ticket sees the shape of the files it
 will touch (their public items and where they are) and the docs pages

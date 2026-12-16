@@ -90,6 +90,7 @@ mod book;
 mod book_pad;
 mod changelog;
 mod changes;
+mod charter;
 mod ci_jobs;
 mod compile_messages;
 #[cfg(feature = "engine")]
@@ -342,6 +343,7 @@ fn light_command(name: &str) -> Option<Command> {
         "check-context" => check_context,
         "adrs" | "adr-index" => adrs_command,
         "adrs-for" => adrs_for,
+        "charter" => charter,
         "check-merges" => check_merges,
         "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
         "next-id" => next_id,
@@ -665,6 +667,26 @@ fn adrs_for(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+/// `charter [--check]` (ticket 4046): the rules on stdout, and with
+/// `--check` its cap and comments.
+fn charter(root: &Path, args: &[String]) -> ExitCode {
+    let check = match args {
+        [] => false,
+        [flag] if flag == "--check" => true,
+        _ => return usage_error(DONT_FIT),
+    };
+    match charter::run(root, check) {
+        Ok((text, errors)) => {
+            if !check {
+                let _ = write!(std::io::stdout().lock(), "{text}");
+                return ExitCode::SUCCESS;
+            }
+            report("charter", &errors, &[])
+        }
+        Err(error) => report("charter", &[error], &[]),
+    }
+}
+
 /// `check-publish [--order | --index]` (ticket 3510).
 fn check_publish(root: &Path, args: &[String]) -> ExitCode {
     let flag = match args {
@@ -864,6 +886,9 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
         }
         "doubt" if !open && ids.iter().all(four_digits) => {
             ("tickets doubt", tickets::doubt::run(root, &ids, json))
+        }
+        "show" if !open && ids.len() == 1 && four_digits(&ids[0]) => {
+            ("tickets show", tickets::show::run(root, &ids[0], json))
         }
         _ => return usage(),
     };

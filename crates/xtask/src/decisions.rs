@@ -257,7 +257,7 @@ fn marked(text: &str, mark: &str) -> Result<Vec<String>, String> {
 }
 
 /// `[text](target)` made `text`, so a cut summary breaks no link.
-fn unlink(text: &str) -> String {
+pub fn unlink(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some(open) = rest.find('[') {

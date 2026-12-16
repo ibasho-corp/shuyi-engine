@@ -108,6 +108,23 @@ cargo xtask tickets doubt [<NNNN>...] [--json]
     tools/vocabulary.ron lists as a second word for one of the book's
     glossary. With ids, only the doubts naming one of them.
 
+== tickets show | you
+cargo xtask tickets show <NNNN> [--json]
+    Print ticket <NNNN>, open or done, as a work item: its title, its
+    sections Context, Open questions, Scope, Implementation steps and
+    Tests required as written, then its acceptance criteria. --json
+    answers Shuyi Crew's item (title, goal, text, acceptance), versioned
+    (docs/ticket-commands.md). An unknown id fails, naming it.
+
+== charter | you
+cargo xtask charter [--check]
+    Print the standing rules every ticket keeps, short enough for each
+    context pack: the rules in force of the topics tools/charter.ron
+    names, read from docs/decisions.md, each once, in the order of
+    docs/standing-rules.md, as `- `D-…`: <its text>`. --check (CI's
+    tickets job) fails when the answer is over 10,240 bytes, or when a
+    topic of tools/charter.ron has no comment saying why.
+
 == tickets peers | you
 cargo xtask tickets peers [--me <session>] [--json] [--all-repositories]
     Read the harness's sessions as a JSON array on stdin (sessionId or

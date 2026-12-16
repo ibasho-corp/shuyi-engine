@@ -12,12 +12,16 @@
         conflicts: "cargo xtask-process tickets conflicts {ids} --json",
         doubts: Some("cargo xtask-process tickets doubt --json"),
         new_id: Some("cargo xtask-process next-id ticket {block}"),
+        // The standing rules every ticket keeps, short (ticket 4046).
+        charter: Some("cargo xtask-process charter"),
         checks: ["cargo xtask gates --fast"],
     ),
     land: (
         to: PullRequest,
     ),
     context: Some((
+        // The ticket as Shuyi Crew's item (ticket 4046).
+        item: Some("cargo xtask-process tickets show {id} --json"),
         decisions: Some("cargo xtask-process adrs-for {paths}"),
     )),
 )

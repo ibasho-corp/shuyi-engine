@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 4046 — Shuyi Crew's packs get the ticket and a short charter
@@ -91,7 +91,7 @@ None.
     is one), `## Scope`, `## Implementation steps` and `## Tests
     required`, in the file's order, each with its heading, verbatim;
   - `acceptance`: each box of `## Acceptance criteria`, its text without
-    the `- [ ] ` or `- [x] `, a criterion's continuation lines joined
+    the `- [x] ` or `- [x] `, a criterion's continuation lines joined
     by one space.
 
   An unknown id: exit 1, an error naming it. Without `--json`: the same
@@ -138,13 +138,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] `cargo xtask tickets show <NNNN> --json` answers `shuyi-crew/item/v1` for an open and a done ticket: its title, its text's five sections and every acceptance box; an unknown id exits 1.
-- [ ] `cargo xtask charter` prints the rules of `tools/charter.ron`'s topics, each once, every one a list line led by its id's code span, and `--check` fails above 10,240 bytes; CI's `tickets` job runs it.
-- [ ] `shuyi-crew.ron` names both, and CI's `crew` job passes on it.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `cargo xtask tickets show <NNNN> --json` answers `shuyi-crew/item/v1` for an open and a done ticket: its title, its text's five sections and every acceptance box; an unknown id exits 1.
+- [x] `cargo xtask charter` prints the rules of `tools/charter.ron`'s topics, each once, every one a list line led by its id's code span, and `--check` fails above 10,240 bytes; CI's `tickets` job runs it.
+- [x] `shuyi-crew.ron` names both, and CI's `crew` job passes on it.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -157,3 +157,26 @@ None.
   answer against its schema in `tools/ticket-commands/`.
 
 ## Completion notes
+
+- `cargo xtask tickets show <NNNN> [--json]` (`crates/xtask/src/tickets/show.rs`):
+  the ticket as `shuyi-crew/item/v1`, with `schema`
+  (`shuyi-tickets/show/v1`, `tools/ticket-commands/show.v1.schema.json`)
+  and `id` beside it. Sections are read outside fences (a `## Scope`
+  inside a code block is text). It reuses the ticket lint's criteria
+  parser (`tickets/criteria.rs`) and `tickets footprint`'s lookup of a
+  ticket's file, now `footprint::ticket_file`.
+- `cargo xtask charter [--check]` (`crates/xtask/src/charter.rs`, the
+  topics in `tools/charter.ron`): 113 rules, 8,011 bytes on 2026-12-16,
+  as the ticket measured. Each rule's text is the standing-rules page's
+  (its bold lead, or its first sentence), links reduced to their text.
+  `--check` also fails a topic with no `//` comment above it, the guard
+  for *a topic added carries a comment*. Both commands are in the light
+  build (`cargo xtask-process`).
+- `shuyi-crew.ron` names `context.item` and `commands.charter`; the
+  pinned Shuyi Crew 0.1.0's `Commands::charter` and `Context::item` read
+  them (its `src/config.rs`), so no pin move.
+- 4047's either-order clause now says what holds.
+
+Follow-ups: none
+Book: none, `xtask` is the repository's tooling, not a published crate's API.
+Skills: none, the new schema is a ticket command's (`tools/ticket-commands/`), which no shipped skill reads.
