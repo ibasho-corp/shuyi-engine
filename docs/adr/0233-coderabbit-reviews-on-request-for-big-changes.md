@@ -1,4 +1,4 @@
-# ADR-0233: CodeRabbit reviews on request, once, the PRs that add an ADR
+# ADR-0233: CodeRabbit reviews on request, once, the PRs that add an ADR and change code
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
@@ -40,24 +40,29 @@ month:
 | Test | PRs | A week |
 |---|---|---|
 | The PR adds an ADR | 109 | about 25 |
+| It adds an ADR and changes code (`crates/`, `templates/`, `examples/`) | 98 | about 23 |
 | `type: feature` or `decision` ticket | 194 | about 45 |
 | 600 counted lines or more | 278 | about 65 |
 
 ## Decision
 
 1. **A PR gets a CodeRabbit review if and only if it adds a file under
-   `docs/adr/`.** An ADR is what the `write-adr` skill asks for on a new
+   `docs/adr/` and changes a file under `crates/`, `templates/` or
+   `examples/`.** An ADR is what the `write-adr` skill asks for on a new
    pattern, file format, widely used dependency, crate or public API
-   shape, or a changed ADR: the changes a second reading pays for. A
-   bug fix that needs an ADR gets one; a feature without one doesn't.
-   Ticket type and size don't count.
+   shape, or a changed ADR: the changes a second reading pays for. The
+   code half leaves out an ADR of process alone (a skill, a config, a
+   rule), which CodeRabbit can't judge: it finds bugs in code, and a
+   policy is Nick's. A bug fix that needs an ADR and changes code gets
+   one; a feature without an ADR doesn't. Ticket type and size don't
+   count.
 2. **Once per PR, on request.** The session posts `@coderabbitai review`
    once, after the PR's last planned push, with the fast gates green.
    It never posts `@coderabbitai resume`, and never asks again after a
    fix push. A *Review limit reached* answer is left as it is: no retry,
    no wait.
 3. **Never** for Dependabot, a `sonar` batch, a `Post:` PR, an
-   `Indexes: refresh` commit or a Crew pin PR, unless it adds an ADR.
+   `Indexes: refresh` commit or a Crew pin PR, unless it meets 1.
 4. **Automatic reviews are off** in `.coderabbit.yaml`
    (`reviews.auto_review.enabled: false`), so the rule holds when the
    star count passes 10, and on a paid plan. Manual commands still run
@@ -67,7 +72,7 @@ month:
 
 ## Consequences
 
-- About 25 reviews a week, within one an hour. Two ADR PRs in one hour
+- About 23 reviews a week, within one an hour. Two such PRs in one hour
   wait an hour for the second.
 - Most PRs get no AI reading of their diff. Tests remain the review
   (`AGENTS.md` rule 6), as they were before CodeRabbit.
@@ -88,6 +93,9 @@ month:
   The free plan costs nothing, and the reviews of ADR PRs are wanted.
 - **A Claude review in CI on Nick's subscription:** no new vendor, but
   it shares his plan's usage with his sessions, and a workflow to keep.
+- **Every PR that adds an ADR:** Nick's first form of the rule. It
+  also picked ADRs of process alone, such as this one's own PR, where a
+  review of the diff has no code to read.
 - **Feature tickets, or a line count, as "big":** both pick roughly
   twice as many PRs as the allowance gives, and a line count rewards
   long diffs, not new design.

@@ -669,7 +669,8 @@ the PR.
 - Don't run mutation testing locally; CI runs it. Push, open the PR,
   and read CI once.
 - **CodeRabbit reviews only on request, and only a PR that adds a file
-  under `docs/adr/`** (ADR-0233). Its free plan gives one review an hour
+  under `docs/adr/` and changes one under `crates/`, `templates/` or
+  `examples/`** (ADR-0233). Its free plan gives one review an hour
   and counts every push, so: post `@coderabbitai review` once, after
   the PR's last planned push, with the fast gates green, without asking
   Nick. Never for any other PR (a bug fix included), never

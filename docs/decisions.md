@@ -4069,13 +4069,19 @@ a week, the count of PRs that add an ADR, he said:
 
 > "ok, w a strict rule."
 
+Shown that the rule picked this rule's own PR, which adds an ADR but no
+code, he said:
+
+> "so then, tighten the criteria"
+
 **Rules:**
 
 - **CodeRabbit stays, on its free plan.** `D-2026-12-15.1` (process, money) The trial is over (3585):
   it is kept, not removed and not paid for.
 - **It reviews only the big changes, on request.** `D-2026-12-15.2` (process) A PR that adds an
-  ADR gets one review, asked for once after its last push; no other PR
-  gets one, a bug fix included (ADR-0233 holds the rule).
+  ADR and changes code gets one review, asked for once after its last
+  push; no other PR gets one, a bug fix included (ADR-0233 holds the
+  rule).
 - **No usage-based pricing.** `D-2026-12-15.3` (money) A tool or service the project pays for
   is priced flat, per seat or per month; one that sells only by usage
   is not bought.

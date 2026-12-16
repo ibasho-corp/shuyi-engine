@@ -99,10 +99,12 @@ review, bug fixes don't (`docs/decisions.md`, *2026-12-15*,
 What changed:
 
 - **ADR-0233** amends ADR-0174 §1 and §4: a PR gets a CodeRabbit review
-  if and only if it adds a file under `docs/adr/`, asked for once with
+  if and only if it adds a file under `docs/adr/` and changes one under
+  `crates/`, `templates/` or `examples/`, asked for once with
   `@coderabbitai review` after its last planned push; never `resume`,
   never again after a fix push. Over 2026-11-15 to 2026-12-15 that
-  picks 109 of 553 merged PRs, about 25 a week, against feature
+  picks 98 of 553 merged PRs, about 23 a week (109 with ADRs of process
+  alone, which Nick asked to leave out), against feature
   tickets' 194 and 600+ counted lines' 278.
 - **`.coderabbit.yaml`**: `reviews.auto_review.enabled: false`, so the
   rule holds past 10 stars and on a paid plan; the header says why.
