@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["3940"]
 nick_input: none
 completed:
@@ -344,6 +344,16 @@ the light build and its callers here.
 - The existing tests of `pr_size`, `docs_rules`, `tickets`, `api`,
   `gates`, `ids`, `refs`, `pins` and `toolchain` are the regression
   suite, in both builds.
+
+## Progress
+
+- Steps 1-4: measured the full build (142 units, 135 s cold; `-p` then
+  `--bin` rebuilds 56 units); `refs` moved; the `engine` feature, the
+  dispatch table, the `| engine` marks and their tests; the light build,
+  its tests and clippy are clean. Also engine: `skill-examples`,
+  `eval-*`, `compile-times`, `update-locks`, every `sound-parity` stage
+  but `give-up`; `check-context` light but for a new game's rows.
+  Next: the alias and the callers (step 5-6).
 
 ## Completion notes
 

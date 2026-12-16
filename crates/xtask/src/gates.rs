@@ -33,7 +33,7 @@ use std::time::{Duration, Instant};
 #[cfg(test)]
 use serde_norway::Value;
 
-use crate::{exercises, tries, tutorial_steps};
+use crate::{exercises, tries};
 
 /// Which of CI's filters a gate's job runs under: the output of
 /// `changes.yml` its `if:` reads, or none. The output is named, not a
@@ -225,6 +225,9 @@ fn table_of(gates: &[Gate]) -> String {
 #[cfg(test)]
 pub const NOT_GATES: &[&str] = &["changes", "api-label", "ci-result", "crew-status", "reuse"];
 
+/// The tutorial steps' source: the patches and the locks, from the root.
+const TUTORIAL_SOURCE: &str = "site/tutorial-steps";
+
 /// Whether a changed path can make a tutorial step's lock stale: a
 /// manifest or lock of the engine's crates, the root's, or the steps and
 /// their source (their locks are kept there).
@@ -233,14 +236,14 @@ fn touches_tutorial_locks(path: &str) -> bool {
     let manifest = file == "Cargo.toml" || file == "Cargo.lock";
     (manifest && (path.starts_with("crates/") || !path.contains('/')))
         || path.starts_with("site/tutorial/")
-        || under(path, tutorial_steps::SOURCE)
+        || under(path, TUTORIAL_SOURCE)
 }
 
 /// Whether a changed path can change what `cargo xtask tutorial-steps
 /// --check` finds (ticket 2858): a step's folder, its source (the patches
 /// and the locks), or the tool.
 fn touches_tutorial_steps(path: &str) -> bool {
-    [tutorial_steps::STEPS, tutorial_steps::SOURCE]
+    [exercises::STEPS, TUTORIAL_SOURCE]
         .iter()
         .any(|dir| under(path, dir))
         || xtask_module(path, &["tutorial_steps"])
@@ -779,6 +782,7 @@ impl Options {
 
 /// What a run of the gates does about the trim of the idle worktrees at
 /// its end ([`crate::trim`]), before `CI` and `SHUYI_NO_TRIM` are read.
+#[cfg(feature = "engine")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrimAfter {
     /// No trim: `--list`, or a gate failed.
@@ -791,6 +795,7 @@ pub enum TrimAfter {
 }
 
 /// What a run with `options` does about the trim, `failed` or not.
+#[cfg(feature = "engine")]
 pub fn trim_after(options: &Options, failed: bool) -> TrimAfter {
     if options.list || failed {
         TrimAfter::No
@@ -1195,6 +1200,9 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
         }
         // A passing run frees the disk of the idle worktrees' builds
         // (tickets 2076 and 3545); this one's own target/ is never touched.
+        // The trim is the engine's: a light build refuses `gates` before it
+        // runs (`usage.txt` marks it `| engine`, ticket 3963).
+        #[cfg(feature = "engine")]
         match trim_after(options, failed) {
             TrimAfter::Now => crate::trim::after_gates(root),
             TrimAfter::Daily => crate::trim::after_fast_gates(root),
@@ -1371,6 +1379,7 @@ mod tests {
 
     /// A passing run trims, `--fast` once a day in the background; `--list`
     /// and a failure never do (tickets 2076 and 3545).
+    #[cfg(feature = "engine")]
     #[test]
     fn a_passing_run_trims_and_a_list_never_does() {
         let options = |fast, list| Options {

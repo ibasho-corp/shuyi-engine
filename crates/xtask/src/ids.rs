@@ -36,7 +36,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-use shuyi_cli::refs::{self, NotCreated, Ref};
+use crate::refs::{self, NotCreated, Ref};
 
 /// The folders whose file names hold ticket ids.
 pub const TICKET_DIRS: &[&str] = &["tickets/open", "tickets/done"];

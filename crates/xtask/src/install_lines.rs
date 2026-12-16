@@ -297,7 +297,9 @@ mod tests {
 
     #[test]
     fn the_lines_follow_the_base_url() {
-        // The address `shuyi new` and the docs search name too.
+        // The address `shuyi new` and the docs search name too, which the
+        // full build alone has (ticket 3963).
+        #[cfg(feature = "engine")]
         assert_eq!(SITE, format!("{}/", shuyi_cli::contract::new::ENGINE_SITE));
         assert_eq!(sh_at(SITE), SH);
         assert_eq!(

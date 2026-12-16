@@ -1,7 +1,10 @@
 # Each `cargo xtask` command's usage (ticket 3787), read by usage.rs.
 # An entry opens with `== <command words> | you` (a person or an agent
 # runs it) or `| ci` (CI or a bot does, and its first line says which);
-# its synopsis lines and what it does follow, up to the next entry.
+# its synopsis lines and what it does follow, up to the next entry. A
+# third mark, `| engine`, says the command needs the engine's crates: only
+# `cargo xtask` builds it, and `cargo xtask-process`, the light build,
+# refuses it (ticket 3963, ADR-0236).
 # Lines starting `#` before the first entry are this note.
 
 == ticket-lint | ci
@@ -171,7 +174,7 @@ cargo xtask check-install
     install scripts' headers name, and binaries.yml's triggers and
     permissions.
 
-== cli-notices | ci
+== cli-notices | ci | engine
 cargo xtask cli-notices --target <triple> --out <dir>
     binaries.yml runs this.
     Write NOTICES.txt for the release build of `shuyi` for <triple> into
@@ -240,7 +243,7 @@ cargo xtask check-layers
     engine crate depends on which, the outside crates of the pure ones,
     no device crate below them and the float ban in the simulations.
 
-== check-imports | you
+== check-imports | you | engine
 cargo xtask check-imports
     Check that the template, the examples, the book's snippets and the
     skills' worked examples name an engine item only through a prelude, or
@@ -409,7 +412,7 @@ cargo xtask api-text (--out <dir> [--plain <dir>] | --plain <dir> | --check)
     item, an alias of it an item lacks, a doc(alias) it lacks, or a
     "none yet" row whose ticket is done.
 
-== skill-examples | ci
+== skill-examples | ci | engine
 cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]
     CI runs this, in shards.
     Run the worked example of each skill of the skill pack (skills/, ADR-0043)
@@ -418,7 +421,7 @@ cargo xtask skill-examples [<skill>...] [--shard <i>/<n>]
     build in target/skill-examples-build with no incremental cache, `shuyi
     new` in this repository's target folder, unless CARGO_TARGET_DIR is set.
 
-== eval-grade | you
+== eval-grade | you | engine
 cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]
     Grade the game in <project> against an eval task (evals/tasks/):
     each check through the tool contract or cargo, run in its folder,
@@ -427,19 +430,19 @@ cargo xtask eval-grade <task.ron> <project> [--base <dir>] [--out <file>]
     eval-result.json). Exits 0 when every check passed, 1 when one failed,
     2 when it couldn't grade.
 
-== eval-prompt | you
+== eval-prompt | you | engine
 cargo xtask eval-prompt <task.ron>
     Print what an unattended agent is sent first: the task's prompt,
     verbatim, then the run line (its time box, that no one answers, and
     PROBLEMS.md for what blocked it). The release smoke test sends it.
 
-== eval-problems | you
+== eval-problems | you | engine
 cargo xtask eval-problems <report>
     Print the kinds an agent's PROBLEMS.md names on its first line
     (install, network, tool, credential, docs, other), comma-separated,
     each once, or `none`. A word the list lacks counts as other.
 
-== eval-plan | ci
+== eval-plan | ci | engine
 cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]
     The "Agent eval" workflow runs this.
     Plan one run of the agent eval: the ready tasks of
@@ -450,7 +453,7 @@ cargo xtask eval-plan --results <results.json> [--task <id>] [--runs <k>]
     $GITHUB_OUTPUT, and on stderr the step summary with the runs left out.
     Refuses a k whose job would pass GitHub's 360-minute limit.
 
-== eval-run | ci
+== eval-run | ci | engine
 cargo xtask eval-run --task <id> --agent <id> --runs <k> --out <dir>
     The "Agent eval" workflow runs this. Never run it on
     your machine: it spends money, and exits 2 unless GITHUB_ACTIONS is
@@ -461,14 +464,14 @@ cargo xtask eval-run --task <id> --agent <id> --runs <k> --out <dir>
     eval-run.json go in <dir>/upload/<task>-<n>/ once the token was
     searched for in that copy.
 
-== eval-record | ci
+== eval-record | ci | engine
 cargo xtask eval-record <results.json> --planned <matrix> [<eval-run.json>...]
     The "Agent eval" workflow runs this.
     Append the runs' records to <results.json>, a lost entry for each run
     the plan's matrix names that has none, and write summary.json beside
     it: per task, agent and ISO week, the pass rate and the medians.
 
-== eval-reference | ci
+== eval-reference | ci | engine
 cargo xtask eval-reference (<id> | --all [--shard <i>/<n>]) [--out <dir>]
     [--template-only | --with-template [--template-out <dir>]]
     CI runs this with --all.
@@ -495,7 +498,7 @@ cargo xtask compile-messages
     output for it must hold. Checked as one package in
     target/compile-messages/, with none of the caller's RUSTFLAGS.
 
-== compile-times | ci
+== compile-times | ci | engine
 cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <file>] [--dir <dir>] [--count-only]
     compile-times.yml runs this.
     Time a new `grid` game's clean build, its rebuild after a one-line change
@@ -507,7 +510,7 @@ cargo xtask compile-times [--json] [--budget <file>] [--summary <file>] [--out <
     JSON to <file>. With --count-only, only count the crates
     (and hold the count to the budget): seconds, not minutes.
 
-== template-lines | ci
+== template-lines | ci | engine
 cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]
     CI runs this with --check.
     Count the lines a game's author owns: code, tests, data and
@@ -518,7 +521,7 @@ cargo xtask template-lines [<folder>...] [--json] [--check] [--summary <file>]
     With --check, fail when the capped template's code is over
     tools/line-budget.ron's cap, or 10 or more under it.
 
-== gates | you
+== gates | you | engine
 cargo xtask gates [--base <rev>] [--fast] [--list] [--wip]
     Run the local gates the diff from <rev> (by default origin/main's merge
     base) needs, fast to slow, stopping at the first failure.
@@ -533,7 +536,7 @@ cargo xtask gates [--base <rev>] [--fast] [--list] [--wip]
     --fast run that passes starts it in the background, at most once a day
     (its log in .git/shuyi-trim/). SHUYI_NO_TRIM=1 turns both off.
 
-== trim-targets | you
+== trim-targets | you | engine
 cargo xtask trim-targets [--idle-days N] [--dry-run] [--merged] [--stale-hashes] [--log <file>]
     Free the disk of this repository's other worktrees' target/, keeping
     every worktree: in each one idle (no build in N days, by
@@ -732,7 +735,7 @@ cargo xtask exercises [--copy] [<step>...]
     against its step's checks, and in each copy fmt, Clippy and the checks'
     tests. With --copy, only make the copies, for the steps' web builds.
 
-== tutorial-steps | you
+== tutorial-steps | you | engine
 cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)
     The book's project's steps from their source (ADR-0168):
     site/tutorial/01-new/, then site/tutorial-steps/patches/<step>.patch
@@ -742,7 +745,7 @@ cargo xtask tutorial-steps (--write | --check | --record <NN> | --locks)
     NN and the step after it from the folders as edited; --locks keeps the
     steps' locks after a refresh.
 
-== update-locks | you
+== update-locks | you | engine
 cargo xtask update-locks -p <spec> [--precise <version>] [--allow-others]
 cargo xtask update-locks --package <spec> [--precise <version>] [--allow-others]
     Move one crate in every kept lock: `cargo update -p
@@ -761,7 +764,7 @@ cargo xtask golden --bless
     --stat` over them, and run the tests again: they must pass. A changed
     or removed row needs a `Breaking:` line in the ticket.
 
-== seed-target | you
+== seed-target | you | engine
 cargo xtask seed-target [--keep-lock] --into <worktree>
     Run in a warm worktree (usually the main one): start <worktree>'s
     target/ from this one's target/debug. Third-party output
@@ -773,7 +776,7 @@ cargo xtask seed-target [--keep-lock] --into <worktree>
     one's Cargo.lock. --keep-lock changes nothing: the post-checkout hook
     passes it, so a program older than it refuses before running.
 
-== tools-reuse | ci
+== tools-reuse | ci | engine
 cargo xtask tools-reuse <game>
     CI's templates job runs this.
     In a game whose `cargo test --workspace --locked` has run: its tool
@@ -781,44 +784,44 @@ cargo xtask tools-reuse <game>
     build it, compiles no unit the test build lacks or would compile
     again. CI runs it on each new game.
 
-== sound-parity corpus | ci
+== sound-parity corpus | ci | engine
 cargo xtask sound-parity corpus --out <dir> [--oracle]
     CI runs this (sound-parity.yml).
     Write the sound gates' test signals into <dir>/corpus, each checked
     against tools/sound-parity/corpus.ron; with --oracle, what `oggdec` makes
     of each Ogg file into <dir>/oracle, checked too.
 
-== sound-parity gate | ci
+== sound-parity gate | ci | engine
 cargo xtask sound-parity gate --dir <dir> --revision <sha>
     CI runs this (sound-parity.yml).
     Hold what tools/sound-parity/capture.py recorded under <dir> to the
     scenarios and budget, write <dir>/matrix.json, and fail unless every
     mandatory cell passed.
 
-== sound-parity port-ready | ci
+== sound-parity port-ready | ci | engine
 cargo xtask sound-parity port-ready <platform> --matrix <file>
     CI runs this (sound-parity.yml).
     Fail unless <platform> has passed capture evidence: what a port's new
     output work needs first.
 
-== sound-parity perf | ci
+== sound-parity perf | ci | engine
 cargo xtask sound-parity perf <platform> --dir <dir>
     CI runs this (sound-parity.yml).
     The timings alone of <platform>'s recording under <dir>, held to
     their budget (tools/sound-parity/README.md).
 
-== sound-parity decoders | ci
+== sound-parity decoders | ci | engine
 cargo xtask sound-parity decoders --dir <dir>
     CI runs this (sound-parity.yml).
     Fail the decoders' correctness cells against the corpus and oracle
     under <dir> (tools/sound-parity/README.md).
 
-== sound-parity mixer | ci
+== sound-parity mixer | ci | engine
 cargo xtask sound-parity mixer
     CI runs this (sound-parity.yml).
     Fail the mixer's cells (tools/sound-parity/README.md).
 
-== sound-parity budget | ci
+== sound-parity budget | ci | engine
 cargo xtask sound-parity budget --base <rev>
     CI's tickets job runs this, and `gates --fast` with origin/main.
     Hold tools/sound-parity/budget.ron to the one where HEAD left <rev>:

@@ -350,15 +350,19 @@ fn engine_terms_is_appendix_as_table_drawn_from_its_data() {
     );
     assert!(errors.is_empty(), "{errors:?}");
     insta::assert_snapshot!("twin-engine-terms", text);
-    // The docs search reads the page with the same table (ticket 3413).
-    let page =
-        shuyi_cli::contract::docs::corpus::learn_page("book/from-another-engine.md").unwrap();
-    assert!(page.unknown.is_empty(), "{:?}", page.unknown);
-    let table = text
-        .strip_prefix("Before\n\n")
-        .and_then(|t| t.strip_suffix("\n\nAfter\n"))
-        .unwrap();
-    assert!(page.text.contains(table), "{}", page.text);
+    // The docs search reads the page with the same table (ticket 3413):
+    // `shuyi-cli`'s, the full build's alone (ticket 3963).
+    #[cfg(feature = "engine")]
+    {
+        let page =
+            shuyi_cli::contract::docs::corpus::learn_page("book/from-another-engine.md").unwrap();
+        assert!(page.unknown.is_empty(), "{:?}", page.unknown);
+        let table = text
+            .strip_prefix("Before\n\n")
+            .and_then(|t| t.strip_suffix("\n\nAfter\n"))
+            .unwrap();
+        assert!(page.text.contains(table), "{}", page.text);
+    }
     let (_, errors) = expand("a.md", "{{ engine_terms(x=1) }}", 3, &snippets);
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert!(
@@ -1716,6 +1720,7 @@ fn a_mark_that_doesn_t_close_fails_the_twin() {
 /// fenced blocks but `diff`'s (a try's edits, which the search leaves
 /// out), each with its language line; a blockquote's lines read without
 /// their `>`.
+#[cfg(feature = "engine")]
 fn headings_and_code(text: &str) -> (Vec<String>, Vec<String>) {
     let (mut headings, mut blocks) = (Vec::new(), Vec::new());
     let mut open: Option<(String, Vec<String>)> = None;
@@ -1752,6 +1757,8 @@ fn headings_and_code(text: &str) -> (Vec<String>, Vec<String>) {
     (headings, blocks)
 }
 
+// The docs search is `shuyi-cli`'s: the full build's alone (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn the_docs_search_reads_each_learn_page_as_its_twin_does() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
