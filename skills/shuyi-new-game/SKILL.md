@@ -80,7 +80,7 @@ game one part at a time.
    offers; with the GNU one (`rustup set default-host
    x86_64-pc-windows-gnu`, so that a game's pinned Rust is GNU too, then
    `rustup default stable-x86_64-pc-windows-gnu`), MSYS2's GCC (`winget install -e --id MSYS2.MSYS2`, then
-   `C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc`, with
+   `C:\msys64\usr\bin\pacman.exe -S mingw-w64-x86_64-gcc mingw-w64-x86_64-lld`, with
    `C:\msys64\mingw64\bin` on `PATH`).
 
    **On Linux, in a dev container or in a cloud agent's container,** a

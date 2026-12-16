@@ -832,12 +832,32 @@ rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/
             remapped_flags(None, Some("-D warnings".into()), &[], &remaps),
             "-D\x1fwarnings\x1f--remap-path-prefix=/w=game"
         );
-        // A template's game, whose configuration doesn't select it.
+        // A game's configuration that names MSYS2's gcc and no lld, as the
+        // template's did before ticket 3985.
+        let bfd = "[target.x86_64-pc-windows-gnu]\nlinker = \"C:/msys64/mingw64/bin/gcc.exe\"\n\
+                   ar = \"C:/msys64/mingw64/bin/ar.exe\"\n";
+        assert_eq!(
+            lld_flags_of(bfd, "x86_64-pc-windows-gnu"),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_new_game_from_the_template_selects_lld() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/shuyi-default/base");
         let template = std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap();
         assert_eq!(
             lld_flags_of(&template, "x86_64-pc-windows-gnu"),
-            Vec::<String>::new()
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/"
+            ]
+        );
+        assert!(
+            template.contains("WINAPI_NO_BUNDLED_LIBRARIES = \"1\""),
+            "lld refuses winapi's bundled import libraries"
         );
     }
 

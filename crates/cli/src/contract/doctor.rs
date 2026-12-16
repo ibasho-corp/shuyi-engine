@@ -1156,7 +1156,7 @@ wasm32-unknown-unknown
     fn a_project_that_selects_lld_needs_it_and_one_that_does_not_is_told_nothing() {
         let selects = "[target.x86_64-pc-windows-gnu]\n\
                        rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]\n";
-        let template = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
+        let gcc_only = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
         let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
         // In the working folder, without ld.lld.exe: a problem, with the
         // pacman line, right after gcc's check.
@@ -1210,16 +1210,39 @@ wasm32-unknown-unknown
         chosen.env_linker = Some(false);
         assert_eq!(lld(&checks(&chosen)), None);
         // lld the environment chose, over a configuration without it: asked for.
-        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", gcc_only);
         env_lld.env_linker = Some(true);
         assert!(!lld(&checks(&env_lld)).unwrap().ok);
         // A game whose configuration doesn't select it, or that has none.
-        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", gcc_only);
         assert_eq!(lld(&checks(&game)), None);
         assert_eq!(lld(&checks(&rust("x86_64-pc-windows-gnu"))), None);
         // Another host never links for the GNU target.
         let msvc = rust("x86_64-pc-windows-msvc").reading(".cargo/config.toml", selects);
         assert_eq!(lld(&checks(&msvc)), None);
+    }
+
+    #[test]
+    fn a_new_game_from_the_template_is_checked_for_lld() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/shuyi-default/base");
+        let template = std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap();
+        let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
+        // Without ld.lld.exe: a problem, with the pacman line that installs it.
+        let missing = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", &template);
+        let check = lld(&checks(&missing)).unwrap();
+        assert!(!check.ok && !check.optional);
+        assert!(
+            check
+                .install
+                .as_deref()
+                .unwrap()
+                .contains("mingw-w64-x86_64-lld")
+        );
+        // With it: ok.
+        let installed = rust("x86_64-pc-windows-gnu")
+            .reading(".cargo/config.toml", &template)
+            .with(&format!("{MSYS2_LLD} --version"), "LLD 22.1.8\n");
+        assert!(lld(&checks(&installed)).unwrap().ok);
     }
 
     #[test]
