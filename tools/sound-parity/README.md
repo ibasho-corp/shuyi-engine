@@ -293,6 +293,18 @@ read or a decode ends only at a frame, so the probe times 16 reads of each file 
 whole decodes, and a frame is a few percent of each. Raise a limit only with new
 calibration runs that justify it, written in `budget.ron`, never to pass.
 
+On Windows, where `cpu_ms` is the process's cycles (`QueryProcessCycleTime`), the
+capture also reads each of its threads' cycles at the same two moments
+(`QueryThreadCycleTime`, ticket 3376), and each row of `perf.jsonl` and
+`old-new.jsonl` carries them as `threads`, in millions of cycles by each thread's
+name: the names Rust's threads were given (`sound-feed`, `sound-out`), CPAL's
+callback thread (`cpal_wasapi_out`), `main` for the probe's own, `unnamed` for the
+rest summed (the system's, quad-snd's), and `unattributed` for the process's cycles
+none of the threads there at the window's end accounts for (those that ended inside
+it, and what ran between the two reads). After the old-new pairs the log prints each side's median of each, with its
+share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. The
+gate reads none of it: it says where a cost is, not whether it passes.
+
 `cargo xtask sound-parity budget --base <rev>` holds that on every pull request
 (CI's `tickets` job with the PR's base, `gates --fast` with `origin/main`; ticket
 3364). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each

@@ -7,6 +7,8 @@ import array
 import contextlib
 import io
 import json
+import os
+import sys
 import tempfile
 import threading
 import unittest
@@ -271,6 +273,70 @@ class Streams(unittest.TestCase):
     def test_a_failed_run_is_an_error(self):
         with self.assertRaises(ValueError):
             read_probe(['{"event":"failed","text":"no scenario"}'])
+
+
+class Threads(unittest.TestCase):
+    """Each thread's cycles in a timing's window, by its name (ticket 3376)."""
+
+    def test_each_thread_found_is_named_and_the_rest_is_unattributed(self):
+        T = capture.Thread
+        before = {
+            1: T("", 10, 5_000_000),
+            2: T("sound-feed", 20, 1_000_000),
+            3: T("cpal_wasapi_out", 30, 0),
+            4: T("", 40, 2_000_000),
+            # Ends in the window, and its id is used again by a new thread.
+            9: T("", 50, 7_000_000),
+        }
+        after = {
+            1: T("", 10, 15_000_000),
+            2: T("sound-feed", 20, 4_000_000),
+            3: T("cpal_wasapi_out", 30, 8_000_000),
+            4: T("", 40, 3_000_000),
+            5: T("sound-out", 60, 500_000),
+            9: T("", 70, 1_500_000),
+        }
+        split = capture.thread_split(before, after, total=30.0)
+        self.assertEqual(
+            split,
+            {
+                capture.MAIN_THREAD: 10.0,
+                "sound-feed": 3.0,
+                "cpal_wasapi_out": 8.0,
+                "sound-out": 0.5,
+                capture.UNNAMED_THREADS: 2.5,
+                capture.UNATTRIBUTED: 6.0,
+            },
+        )
+        self.assertEqual(capture.thread_split(before, after, total=20.0)[capture.UNATTRIBUTED], 0.0, "never below none")
+
+    def test_the_table_names_each_thread_and_says_why_a_side_has_none(self):
+        rows = [
+            {"side": "old", "pair": 0, "metrics": {"cpu_ms": 10.0}, "threads": {"main": 4.0, "mixer": 6.0}},
+            {"side": "new", "pair": 0, "metrics": {"cpu_ms": 30.0}, "threads": {"main": 4.0, "sound-feed": 20.0}},
+            {"side": "new", "pair": 1, "metrics": {"cpu_ms": 34.0}, "threads": {"main": 6.0, "sound-feed": 24.0}},
+            {"side": "web", "pair": 0, "metrics": {"cpu_ms": 9.0}, "threads": capture.NO_THREADS},
+        ]
+        self.assertEqual(
+            capture.thread_table(rows),
+            [
+                "old: cpu_ms 10.0 over 1 runs",
+                "  mixer: 6.0 (60%)",
+                "  main: 4.0 (40%)",
+                "new: cpu_ms 32.0 over 2 runs",
+                "  sound-feed: 22.0 (69%)",
+                "  main: 5.0 (16%)",
+                f"web: no thread's cycles: {capture.NO_THREADS}",
+            ],
+        )
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows' threads alone are read")
+    def test_this_process_threads_are_read_with_their_cycles(self):
+        threads = capture.process_threads(os.getpid())
+        self.assertTrue(threads, "no thread of this process found")
+        self.assertTrue(all(thread.created > 0 for thread in threads.values()))
+        self.assertGreater(sum(thread.cycles for thread in threads.values()), 0)
+        self.assertEqual(capture.process_threads(0), {}, "the idle process's threads aren't this one's")
 
 
 class PulseLatency(unittest.TestCase):

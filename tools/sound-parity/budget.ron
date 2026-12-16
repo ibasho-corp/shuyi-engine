@@ -361,7 +361,13 @@
         // CI run 46569272573 (`ffaa8ece`), CPU 2.131 to 4.254 (failed at 4.0 in job 13
         // of CI run 42507044770 and run 13 of 46569272573), spread at most 0.525: each
         // job's ratio steady, the runner's what moves it. Its limit is a quarter past
-        // that.
+        // that. Ticket 3376 read each thread's cycles (calibration run 49589962956):
+        // the in-house side's were its streams' decoding (`sound-feed`, 42 %), the mix
+        // (`cpal_wasapi_out`, 36 %), the probe's own thread (17 %, as quad-snd's) and
+        // the default-device watch (4 %), which it took away: over the 18 Windows jobs
+        // of calibration run 49612472171 the watch fell to 1 % and CPU was 2.271 to
+        // 3.429 (median 2.873), inside 2068's range, so the limit stays. Ticket 3377
+        // charges quad-snd its music's decoding, done before the window.
         "windows-in-house": {
             "cpu_ms": (max_ratio: 5.32, max_spread: 0.60, slows: false),
             "peak_kib": (max_ratio: 0.85, max_spread: 0.05, slows: false),

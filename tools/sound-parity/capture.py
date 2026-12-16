@@ -38,6 +38,7 @@ import platform
 import re
 import shutil
 import socket
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -558,6 +559,140 @@ def process_cycles(handle: int) -> int:
     return cycles.value
 
 
+# What `CreateToolhelp32Snapshot` is asked for, and the right `OpenThread` asks for:
+# enough for `QueryThreadCycleTime`, `GetThreadTimes` and `GetThreadDescription`.
+TH32CS_SNAPTHREAD = 0x4
+THREAD_QUERY_LIMITED_INFORMATION = 0x0800
+
+
+@dataclass(frozen=True)
+class Thread:
+    """One of a process's threads as Windows says it: its description, which Rust's
+    `thread::Builder::name` sets (`sound-feed`, `sound-out`, CPAL's `cpal_wasapi_out`),
+    or none; when it started, in 100 ns since 1601; and its cycles so far."""
+
+    name: str
+    created: int
+    cycles: int
+
+
+def process_threads(pid: int) -> dict[int, Thread]:
+    """Each thread of process `pid` now, by its id (ticket 3376). A thread that ends
+    while it is read is left out."""
+    from ctypes import wintypes
+
+    # A kernel32 of its own, so that the types set here change no other caller's.
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    kernel.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    kernel.OpenThread.restype = wintypes.HANDLE
+    kernel.OpenThread.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel.QueryThreadCycleTime.argtypes = [wintypes.HANDLE, ctypes.POINTER(ctypes.c_uint64)]
+    kernel.GetThreadTimes.argtypes = [wintypes.HANDLE] + [ctypes.POINTER(ctypes.c_uint64)] * 4
+    kernel.GetThreadDescription.restype = ctypes.c_long
+    kernel.GetThreadDescription.argtypes = [wintypes.HANDLE, ctypes.POINTER(ctypes.c_void_p)]
+    kernel.LocalFree.argtypes = [ctypes.c_void_p]
+
+    class ThreadEntry(ctypes.Structure):
+        _fields_ = [
+            ("size", wintypes.DWORD),
+            ("usage", wintypes.DWORD),
+            ("thread", wintypes.DWORD),
+            ("owner", wintypes.DWORD),
+            ("base_priority", wintypes.LONG),
+            ("delta_priority", wintypes.LONG),
+            ("flags", wintypes.DWORD),
+        ]
+
+    snapshot = kernel.CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0)
+    if not snapshot or snapshot == ctypes.c_void_p(-1).value:
+        raise OSError(ctypes.get_last_error(), "CreateToolhelp32Snapshot")
+    ids = []
+    try:
+        entry = ThreadEntry()
+        entry.size = ctypes.sizeof(ThreadEntry)
+        more = kernel.Thread32First(snapshot, ctypes.byref(entry))
+        while more:
+            if entry.owner == pid:
+                ids.append(entry.thread)
+            more = kernel.Thread32Next(snapshot, ctypes.byref(entry))
+    finally:
+        kernel.CloseHandle(snapshot)
+    threads = {}
+    for tid in ids:
+        handle = kernel.OpenThread(THREAD_QUERY_LIMITED_INFORMATION, False, tid)
+        if not handle:
+            continue
+        try:
+            cycles = ctypes.c_uint64()
+            if not kernel.QueryThreadCycleTime(handle, ctypes.byref(cycles)):
+                continue
+            created, ended, kernel_time, user_time = (ctypes.c_uint64() for _ in range(4))
+            kernel.GetThreadTimes(handle, *(ctypes.byref(t) for t in (created, ended, kernel_time, user_time)))
+            text = ctypes.c_void_p()
+            name = ""
+            if kernel.GetThreadDescription(handle, ctypes.byref(text)) >= 0 and text.value:
+                name = ctypes.wstring_at(text.value)
+                kernel.LocalFree(text)
+            threads[tid] = Thread(name, created.value, cycles.value)
+        finally:
+            kernel.CloseHandle(handle)
+    return threads
+
+
+# What a timing's row says where its system's threads aren't read: Windows' alone are
+# (`process_threads`), where `cpu_ms` is the process's cycles too.
+NO_THREADS = "each thread's cycles are read on Windows alone"
+# The thread the probe runs on, which Rust names nowhere: the first to start of those
+# without a name. The others without one are the system's (COM's, the audio engine's
+# client side) and quad-snd's, summed.
+MAIN_THREAD = "main"
+UNNAMED_THREADS = "unnamed"
+# The cycles no thread read at the window's end accounts for: the process's less every
+# such thread's. Those of threads that ended inside the window, and what ran between
+# the reads of the process and of its threads.
+UNATTRIBUTED = "unattributed"
+
+
+def thread_split(before: dict[int, Thread], after: dict[int, Thread], total: float) -> dict[str, float]:
+    """Each thread's millions of cycles between two reads of `process_threads`, by its
+    name, threads of one name summed, and what none of them accounts for as
+    [`UNATTRIBUTED`]: `total`, the process's, less the rest (ticket 3376)."""
+    main = min((tid for tid, thread in after.items() if not thread.name), key=lambda tid: after[tid].created, default=None)
+    split: dict[str, float] = {}
+    for tid, thread in after.items():
+        was = before.get(tid)
+        # A thread id used again after its first thread ended is another thread.
+        ran = thread.cycles - (was.cycles if was is not None and was.created == thread.created else 0)
+        name = thread.name or (MAIN_THREAD if tid == main else UNNAMED_THREADS)
+        split[name] = split.get(name, 0.0) + ran / 1e6
+    split[UNATTRIBUTED] = max(0.0, total - sum(split.values()))
+    return split
+
+
+def thread_table(rows: list[dict[str, object]]) -> list[str]:
+    """For each side of a timing's rows, each thread's median millions of cycles and
+    its share of the side's median `cpu_ms`, most first (ticket 3376), or why the
+    side's rows have none: never a zero for a thread nobody counted."""
+    lines = []
+    for side in dict.fromkeys(str(row["side"]) for row in rows):
+        mine = [row for row in rows if row["side"] == side]
+        split = [row["threads"] for row in mine if isinstance(row.get("threads"), dict)]
+        if not split:
+            said = next((row["threads"] for row in mine if isinstance(row.get("threads"), str)), "nothing said")
+            lines.append(f"{side}: no thread's cycles: {said}")
+            continue
+        total = statistics.median([float(row["metrics"].get("cpu_ms", 0.0)) for row in mine])
+        names = sorted({name for one in split for name in one})
+        each = {name: statistics.median([one.get(name, 0.0) for one in split]) for name in names}
+        lines.append(f"{side}: cpu_ms {total:.1f} over {len(split)} runs")
+        for name, cycles in sorted(each.items(), key=lambda item: -item[1]):
+            share = cycles / total * 100 if total else 0.0
+            lines.append(f"  {name}: {cycles:.1f} ({share:.0f}%)")
+    return lines
+
+
 def process_peak_kib(handle: int) -> float:
     """A Windows process's peak working set, in KiB."""
 
@@ -589,6 +724,11 @@ class Metered:
         """What the process has run for, in this system's measure, and its peak memory in KiB."""
         raise NotImplementedError
 
+    def threads(self, process: subprocess.Popen) -> dict[int, Thread] | None:
+        """Each of the process's threads and its cycles, where this system's are read
+        (ticket 3376): `None` where they aren't, and `NO_THREADS` says why."""
+        return None
+
     def play(self, order: str, record: Path, perf: dict[str, float] | None = None) -> list[str]:
         # Every recording the loopback lost frames from is made again, and a scenario the
         # output ran late in too, as natively.
@@ -613,10 +753,15 @@ class Metered:
             lines.append(raw[len(PREFIX):].rstrip())
             if perf is not None and '"playing"' in raw:
                 perf["_cpu"] = self.usage(process)[0]
+                if (threads := self.threads(process)) is not None:
+                    perf["_threads_at"] = threads
             if perf is not None and '"played"' in raw:
                 cpu, peak = self.usage(process)
                 perf["cpu_ms"] = cpu - perf["_cpu"]
                 perf["peak_kib"] = peak
+                before, after = perf.get("_threads_at"), self.threads(process)
+                if before is not None and after is not None:
+                    perf["_threads"] = thread_split(before, after, perf["cpu_ms"])
         process.wait()
         timer.cancel()
         time.sleep(0.3)
@@ -640,6 +785,9 @@ class Windows(Metered):
     def usage(self, process: subprocess.Popen) -> tuple[float, float]:
         handle = int(process._handle)
         return process_cycles(handle) / 1e6, process_peak_kib(handle)
+
+    def threads(self, process: subprocess.Popen) -> dict[int, Thread]:
+        return process_threads(process.pid)
 
 
 # `struct rusage_info_v4`'s numbers after its UUID (`<sys/resource.h>`), in order.
@@ -937,6 +1085,9 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     if metrics["underruns"]:
         shutil.copy(record, base / f"perf-{side}-{pair}-gap.pcm")
     row: dict[str, object] = {"side": side, "pair": pair, "metrics": metrics}
+    # Each thread's share of `cpu_ms`, or why there is none (ticket 3376).
+    split = perf.get("_threads")
+    row["threads"] = split if isinstance(split, dict) else NO_THREADS
     if tracks is not None:
         row["streams"] = tracks
     return row
@@ -1019,12 +1170,18 @@ def write_old_new(old: Native | Metered | Browser, new: Native | Metered | Brows
     """The old backend against the new, the same workload in turn, a, b, b, a."""
     for _ in range(WARMUP):
         one_perf(new, base, "warmup", -1, 0)
+    rows: list[dict[str, object]] = []
     with (base / "old-new.jsonl").open("w", encoding="utf-8", newline="\n") as out:
         for pair in range(PAIRS):
             sides = (("old", old), ("new", new))
             for side, player in sides if pair % 2 == 0 else reversed(sides):
-                out.write(json.dumps(one_perf(player, base, side, pair, 0)) + "\n")
+                row = one_perf(player, base, side, pair, 0)
+                rows.append(row)
+                out.write(json.dumps(row) + "\n")
                 out.flush()
+    # Where each side's cycles go, for the log (ticket 3376).
+    for line in thread_table(rows):
+        print(f"{base.name} old-new threads: {line}", file=sys.stderr, flush=True)
 
 
 def write_decoders(player: Native | Metered | Browser, base: Path) -> None:
