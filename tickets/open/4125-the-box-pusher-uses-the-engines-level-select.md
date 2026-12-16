@@ -39,9 +39,8 @@ further along on 2026-12-16 and lands first, and this ticket
 re-records the steps on top of it (edit each step's folder, then
 `cargo xtask tutorial-steps --record NN` in order). If 4124 isn't on
 `main` when this starts, base the branch on `t4124-action-set-macro`
-and say so in the PR. 2890 adds word caps per chapter
-(`tools/book-budget.ron`, held by `cargo xtask check-book`): if it is
-done, chapters 06 and 07 keep under their caps, or a raised cap says
+and say so in the PR. Chapters 06 and 07 keep within the book's word
+caps where `cargo xtask check-book` holds them, or a raised cap says
 why on its row.
 
 ## Nick input
