@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["2525"]
 nick_input: setup
-completed:
+completed: 2026-12-15
 ---
 
 # 3987 — The agent eval's first run by hand
@@ -66,13 +66,13 @@ this ticket.
 
 ## Acceptance criteria
 
-- [ ] One run by hand on tic-tac-toe finished with `mcp_connected` true,
+- [x] One run by hand on tic-tac-toe finished with `mcp_connected` true,
       a `cost_usd` and its tokens, and its result is on the
       `eval-results` branch and in the PR description.
-- [ ] `eval-agent`'s writes into `upload/` and `staging/` are refused in
+- [x] `eval-agent`'s writes into `upload/` and `staging/` are refused in
       the container, and a step holds it.
-- [ ] Each fix has a test where the fakes can hold it.
-- [ ] `gates --fast` and xtask's clippy and tests pass locally.
+- [x] Each fix has a test where the fakes can hold it.
+- [x] `gates --fast` and xtask's clippy and tests pass locally.
 
 ## Tests required
 
@@ -80,4 +80,49 @@ this ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+Two runs by hand, both `gh workflow run agent-eval.yml --ref main -f
+task=tic-tac-toe -f runs=1`:
+
+- **Run 1**, [49643890114](https://github.com/ibasho-corp/shuyi-engine/actions/runs/49643890114),
+  at `284988458`: the agent worked 13 minutes and exited, then the run
+  was lost, "a process of the agent's user was left after its run". Only
+  a zombie outlives `pkill -KILL` for the sweep's two seconds: the
+  agent's orphans go to the container's first process, `tail -f
+  /dev/null`, which reaps nothing, and `pgrep` counts zombies. The
+  record job made `eval-results` (an orphan, its first push worked) with
+  one `lost` entry.
+- **The fix**, ticket 3997 (#996, merged as `81b3000`): `process::running`
+  skips zombies in every sweep's check, the run job's container has
+  `options: --init`, and `process::fenced` (this ticket's write probe)
+  rode along so run 2 could show it. Nick merges each fix (his answer in
+  this session, 2026-12-15): the workflow runs only from `main`.
+- **Run 2**, [49703947506](https://github.com/ibasho-corp/shuyi-engine/actions/runs/49703947506),
+  at `4122957ea`: all three jobs passed. The probe, in the run's log:
+  `cannot create /__w/_temp/staging/eval-agent-probe: Permission denied`,
+  and the same for `upload/`. The record, on `eval-results` (`7db83cb`):
+  `mcp_connected` true, `cost_usd` 3.18, tokens 102 input, 43,125
+  output, 5,890,000 cache read, 142,725 cache written, 59 turns, agent
+  503.7 s of a 60 minute box (wall 689.8 s, cargo 186.1 s), not timed
+  out, no problems reported, the grade 16 of 16 (783 lines added, 1,100
+  removed, 12 files).
+
+What run 2 showed wrong, fixed here: its grade listed "an agent's own
+time against the hour" as unmeasured, waiting for 2525, done. The record
+holds it (`agent_seconds`, `timed_out`). The entry goes from the four
+tasks, and the class is closed: `reference::done_waits` now reads the
+`unmeasured` entries' tickets too, not only `waits_for`, and
+`no_task_of_the_repository_waits_for_a_ticket_that_is_done` fails a task
+that names a done ticket in either. `evals/README.md` says so.
+
+Found along the way: ticket 4106 (in #996), a `crates/ui` property test
+that drew a 0 ms fade, a cut, and asserted the old frame.
+
+What the numbers say about the engine is no ticket here (2525's
+**Out**): one run is no rate. Nothing in it looked wrong to ticket.
+
+No break: xtask and eval data only.
+
+Follow-ups: none
+
+Coordinated: no peers' files overlapped (2338, 3995, 3994, 3996 and
+3775 told theirs; none touched the eval).
