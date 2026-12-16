@@ -126,4 +126,5 @@ its repository's to write.
 
 Book: none, no public API changed.
 Skills: none, no schema, template, format or problem code changed.
+Coordinated: 3775 (#1000 edits only work-ticket's *A Crew pin PR* section, this ticket only §6's CodeRabbit bullet; whichever lands second merges main; 3775 has ADR-0232, this one ADR-0233)
 Follow-ups: none
