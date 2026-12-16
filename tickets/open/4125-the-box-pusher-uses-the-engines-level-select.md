@@ -33,6 +33,14 @@ under the storage key `progress` (`saves-and-settings.md`, *How far the
 player got*; `games-and-screens.md`, *The engine's own screens and
 widgets*).
 
+**Beside it:** 4124 (an `action_set!` macro) also edits steps 05 to 10's
+`action.rs`, `options.rs` and `stages.rs` and their patches; it was
+further along on 2026-12-16 and lands first, and this ticket
+re-records the steps on top of it. 2890 adds word caps per chapter
+(`tools/book-budget.ron`, held by `cargo xtask check-book`): if it is
+done, chapters 06 and 07 keep under their caps, or a raised cap says
+why on its row.
+
 ## Nick input
 
 None.
