@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -42,6 +42,25 @@ too. `tools/flaky.ron` lists the cells seen, naming this ticket.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Does a larger device buffer cost the measured latency, or is latency
+  counted to the callback? | default: it costs it, latency is read from the
+  recording | settled by doc: tools/sound-parity/capture.py:1051 (`latency_ms` is
+  the marker's onset in the recording less the step's wall time, so it includes
+  what waits in the device's buffer)
+- Q2 [fact] How large is the buffer CPAL's WASAPI stream gets, and how long may a
+  callback be late? | default: about 22 ms, two passes | settled by doc: the
+  run-17 recording, its hole 353 frames = 441 − (970 − 2 × 441): a buffer of
+  970 frames at 44,100 Hz, filled whole at each callback, left 88 frames after
+  two passes with no commit (`buffer_size_to_duration` asks 0 for
+  `BufferSize::Default`, cpal 0.18.2 `host/wasapi/device.rs`)
+- Q3 [technical] How is a callback's lateness counted without a wait on the audio
+  thread? | default: the buffer's margin from the room CPAL gives, the gap between
+  callbacks' starts and each callback's run, as atomics and a `try_lock` |
+  settled by agent: `crates/sound-out/src/system.rs` (`Dry::left`, `Pace`,
+  `Stats::paced`)
 
 ## Scope
 
@@ -91,3 +110,9 @@ None.
 - Integration: the 20-run calibration.
 
 ## Completion notes
+
+## Progress
+
+- Step 2 (countable): the `output` line gains `gap_most_ms`, `took_most_ms`,
+  `margin_least_ms`, `margin_gap_ms`, `margin_took_ms`; tests pass. Next: the
+  calibration that reads them on CI's runners.

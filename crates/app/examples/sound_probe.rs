@@ -398,8 +398,20 @@ fn say_output(backend: &SoundProbeBackend) {
         let rebuilt = clean(&backend.output_rebuilt_because());
         // The commands the full queue refused, kept and sent later (ticket 3371).
         let (kept, kept_most) = backend.output_kept();
+        // How near the buffer came to dry, and whether the thread or the mix was
+        // late (ticket 3999): the margin is null where it isn't known.
+        let (gap_most, took_most) = backend.output_pace();
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+        let (margin, margin_gap, margin_took) = backend.output_margin().map_or_else(
+            || ("null".to_owned(), "null".to_owned(), "null".to_owned()),
+            |(margin, gap, took)| {
+                let at = |d| format!("{:.2}", ms(d));
+                (at(margin), at(gap), at(took))
+            },
+        );
+        let (gap_most, took_most) = (ms(gap_most), ms(took_most));
         say(&format!(
-            r#"{{"event":"output","rebuilds":{rebuilds},"silent_callbacks":{silent},"dry_callbacks":{dry},"raised":{raised},"silent_because":{problem},"device":"{device}","ahead_ms":{ahead:.1},"callbacks":{calls},"frames":{frames},"xruns":{xruns},"stalls":{stalls},"errors":{errors},"rebuilt_because":"{rebuilt}","kept":{kept},"kept_most":{kept_most}}}"#
+            r#"{{"event":"output","rebuilds":{rebuilds},"silent_callbacks":{silent},"dry_callbacks":{dry},"raised":{raised},"silent_because":{problem},"device":"{device}","ahead_ms":{ahead:.1},"callbacks":{calls},"frames":{frames},"xruns":{xruns},"stalls":{stalls},"errors":{errors},"rebuilt_because":"{rebuilt}","kept":{kept},"kept_most":{kept_most},"gap_most_ms":{gap_most:.2},"took_most_ms":{took_most:.2},"margin_least_ms":{margin},"margin_gap_ms":{margin_gap},"margin_took_ms":{margin_took}}}"#
         ));
         say(&streams_line(
             backend.feeder_raised(),
@@ -738,6 +750,8 @@ async fn latency() -> Result<(), String> {
         at(95),
         measured.last().copied().unwrap_or(0.0),
     ));
+    // And how near its buffer came to dry, silently, on a machine someone is at.
+    say_output(&backend);
     Ok(())
 }
 
