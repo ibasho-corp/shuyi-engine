@@ -602,6 +602,7 @@ ship: (
     play: [act("Confirm")],          // from the title into play: actions, with a Confirm
     pause: [act("Cancel")],          // in play, these open...
     pause_screen: "pause",           // ...this screen (the engine's pause menu)
+    pause_at: "/scene/data/paused",  // or the scene says so: a pause in place (none by default)
     settings: "options",             // the settings screen...
     rebinding: "key_bindings",       // ...and the one that rebinds the keys
     hud: ["/scene/data/score"],      // the HUD's values, in play

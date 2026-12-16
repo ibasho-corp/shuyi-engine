@@ -17,7 +17,7 @@
 //! | ---- | ---- | ---------- |
 //! | `title` | `SH2201` | a fresh game's top screen is [`Ship::title`] |
 //! | `menus` | `SH2202` | [`Ship::play`], actions with a Confirm, leaves the title |
-//! | `pause` | `SH2203` | after `play`, [`Ship::pause`] opens [`Ship::pause_screen`] |
+//! | `pause` | `SH2203` | after `play`, [`Ship::pause`] opens [`Ship::pause_screen`], or [`Ship::pause_at`] is `true` |
 //! | `settings` | `SH2204` | the game's screens include [`Ship::settings`] and [`Ship::rebinding`] |
 //! | `hud` | `SH2205` | after `play`, each of [`Ship::hud`]'s pointers has a value |
 //! | `win` | `SH2206` | the file's `win` is written, and a scenario ends won |
@@ -76,6 +76,12 @@ pub struct Ship {
     pub pause: Vec<Step>,
     /// The screen they open: the engine's pause menu, `"pause"`.
     pub pause_screen: String,
+    /// Where the scene says play is paused, for a game whose pause is a
+    /// mode of the screen in play, not a screen of its own: a pointer into
+    /// what `run` answers (`/scene/data/paused`) that is `true` once
+    /// [`Ship::pause`] has played. The pause holds by it or by
+    /// [`Ship::pause_screen`]. None by default.
+    pub pause_at: Option<String>,
     /// The settings screen: the engine's, `"options"`.
     pub settings: String,
     /// The screen that rebinds the keys: the engine's, `"key_bindings"`.
@@ -100,6 +106,7 @@ impl Default for Ship {
             play: Vec::new(),
             pause: vec![Step::Act("Cancel".to_owned())],
             pause_screen: "pause".to_owned(),
+            pause_at: None,
             settings: "options".to_owned(),
             rebinding: "key_bindings".to_owned(),
             hud: Vec::new(),
@@ -201,7 +208,8 @@ pub fn check(ship: &Ship) -> Result<(), ContentError> {
     }
     let pointers = ship.hud.iter().map(|p| ("hud", p));
     let levels = ship.levels.iter().map(|l| ("levels.at", &l.at));
-    for (field, pointer) in pointers.chain(levels) {
+    let paused = ship.pause_at.iter().map(|p| ("pause_at", p));
+    for (field, pointer) in pointers.chain(levels).chain(paused) {
         if !pointer.starts_with('/') {
             return failed(format!(
                 "ship.{field}: {pointer:?} is no JSON pointer: start it with / \
@@ -395,7 +403,8 @@ fn reached<'a>(ship: &Ship, in_play: &'a Result<Value, String>) -> Result<&'a Va
     Ok(answer)
 }
 
-/// `pause`: in play, the pause steps open the pause screen.
+/// `pause`: in play, the pause steps open the pause screen, or the scene
+/// says play is paused at `pause_at`.
 fn pause(
     game: &dyn GameTools,
     root: &Path,
@@ -407,11 +416,23 @@ fn pause(
         return Err("ship.pause is empty: write the steps that pause in play".to_owned());
     }
     let paused = played(game, root, &[], &[&ship.play, &ship.pause])?;
-    match top(&paused) {
-        shown if shown == ship.pause_screen => Ok(()),
-        shown => Err(format!(
+    let shown = top(&paused);
+    if shown == ship.pause_screen {
+        return Ok(());
+    }
+    let Some(at) = &ship.pause_at else {
+        return Err(format!(
             "in play, ship.pause opens {shown:?}, not the pause screen {:?} (ship.pause_screen)",
             ship.pause_screen
+        ));
+    };
+    match paused.pointer(at) {
+        Some(Value::Bool(true)) => Ok(()),
+        found => Err(format!(
+            "in play, ship.pause opens {shown:?}, not the pause screen {:?} \
+             (ship.pause_screen), and {at} (ship.pause_at) is {}, not true",
+            ship.pause_screen,
+            found.map_or_else(|| "missing".to_owned(), Value::to_string)
         )),
     }
 }
