@@ -195,6 +195,7 @@ Guides: none, a ready-made screen adds no direction, module or move.
 
 Found along the way: `main`'s ticket lint fails on `tools/flaky.ron`,
 which lists the macOS Ogg slowdown cell twice (#1011 and #1013 merged
-one after the other). This PR doesn't touch it; 4126 fixes it.
+one after the other). This PR doesn't touch it; 4219 fixes it
+(ibasho-corp/shuyi-engine#1018).
 
-Follow-ups: 4125, 4126
+Follow-ups: 4125
