@@ -1,22 +1,26 @@
 [
   {
     "agent": "claude-code",
-    "agent_versions": [],
-    "engines": [],
-    "graded": 0,
-    "indicative": false,
+    "agent_versions": [
+      "2.1.347 (Claude Code)"
+    ],
+    "engines": [
+      "4122957eab5b2049aae8b69d44f8904fc66db12a"
+    ],
+    "graded": 1,
+    "indicative": true,
     "lost": 1,
-    "median_cargo_minutes": null,
-    "median_cost_usd": null,
-    "median_lines_added": null,
-    "median_minutes": null,
-    "median_tokens": null,
+    "median_cargo_minutes": 3.1016666666666666,
+    "median_cost_usd": 3.1827080000000003,
+    "median_lines_added": 783.0,
+    "median_minutes": 11.496666666666666,
+    "median_tokens": 6075952.0,
     "models": [
       "claude-opus-5-5"
     ],
-    "pass_rate": null,
-    "passes": 0,
-    "runs": 1,
+    "pass_rate": 1.0,
+    "passes": 1,
+    "runs": 2,
     "task": "tic-tac-toe",
     "week": "2026-W51",
     "withheld": 0

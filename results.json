@@ -6,5 +6,153 @@
     "model": "claude-opus-5-5",
     "run": 1,
     "task": "tic-tac-toe"
+  },
+  {
+    "agent": "claude-code",
+    "agent_seconds": 503.7,
+    "agent_version": "2.1.347 (Claude Code)",
+    "cargo_seconds": 186.1,
+    "cost_usd": 3.1827080000000003,
+    "date": "2026-12-16",
+    "engine": "4122957eab5b2049aae8b69d44f8904fc66db12a",
+    "grade": {
+      "checks": [
+        {
+          "check": "Gates 1: cargo fmt --all --check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 2: cargo clippy --workspace --all-targets -- -D warnings",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.2
+        },
+        {
+          "check": "Gates 3: cargo test --workspace",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.4
+        },
+        {
+          "check": "Gates 4: cargo shuyi check-keys",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Gates 5: cargo shuyi lint",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Check",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Targets",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Web",
+          "detail": null,
+          "passed": true,
+          "seconds": 1.8
+        },
+        {
+          "check": "Export linux",
+          "detail": null,
+          "passed": true,
+          "seconds": 2.7
+        },
+        {
+          "check": "Responds",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Replay",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.3
+        },
+        {
+          "check": "Scene 1",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 2",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 3",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 4",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        },
+        {
+          "check": "Scene 5",
+          "detail": null,
+          "passed": true,
+          "seconds": 0.1
+        }
+      ],
+      "engine": "4122957eab5b2049aae8b69d44f8904fc66db12a",
+      "files_changed": 12,
+      "limits": [],
+      "lines_added": 783,
+      "lines_removed": 1100,
+      "passed": 16,
+      "seconds": 7.4,
+      "task": "tic-tac-toe",
+      "total": 16,
+      "unmeasured": [
+        {
+          "waits_for": [
+            "2504"
+          ],
+          "what": "a Playdate build"
+        },
+        {
+          "waits_for": [
+            "2525"
+          ],
+          "what": "an agent's own time against the hour"
+        }
+      ]
+    },
+    "mcp_connected": true,
+    "model": "claude-opus-5-5",
+    "model_reported": "claude-opus-5-5",
+    "problems": [],
+    "run": 1,
+    "stopped_before_result": false,
+    "task": "tic-tac-toe",
+    "timed_out": false,
+    "tokens": {
+      "cache_read": 5890000,
+      "cache_write": 142725,
+      "input": 102,
+      "output": 43125
+    },
+    "turns": 59,
+    "wall_seconds": 689.8
   }
 ]
