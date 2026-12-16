@@ -40,6 +40,7 @@ use serde_json::{Value, json};
 
 use self::compare::{Expect, Fault, Log, Recording, Tolerance};
 use self::corpus::sha256;
+use self::give_up::read_ron;
 
 const TOOL: &str = "tools/sound-parity";
 /// A matrix's own version: a reader refuses any other.
@@ -263,11 +264,6 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
         ["give-up", "--apply"] => give_up::run(root, true),
         _ => vec![format!("sound-parity: don't know {args:?}")],
     }
-}
-
-fn read_ron<T: for<'a> Deserialize<'a>>(path: &Path) -> Result<T, String> {
-    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// The decoder stage's correctness cells, from the corpus and oracle under `dir`.

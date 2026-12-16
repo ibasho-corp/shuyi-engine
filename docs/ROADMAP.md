@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*27 tickets are left before the first release (2005).*
+*26 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -52,7 +52,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
 | 3284 | A module's debug entries and a short-path game's modules are made by closures, so they can carry what the game loaded | ready |
 | 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
-| 3292 | Adding an item to the frame doesn't scan the other layer's items: draw order appends in constant time | ready |
 | 3511 | The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it | ready |
 | 3512 | Security releases, advisories and yanks follow a written runbook | ready |
 | 3529 | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO | ready |
@@ -63,7 +62,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
 | 3904 | Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone | ready |
-| 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled | ready |
 | 3907 | The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line | ready |
 | 3916 | The indexes bot's first runs after 3906 are checked on `main`: a merge, a dispatch whose pushes run out, and the daily run | ready |
 | 3934 | Before the first release, each of shuyi-core's argued exhaustive types says why it can't grow | ready |
@@ -71,6 +69,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3936 | Before the first release, each of shuyi-ui's argued exhaustive types says why it can't grow | ready |
 | 3937 | Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow | ready |
 | 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers | ready |
+| 4212 | The first burst of merges after 3905 is seen with a finished CI run each, with its queue time and a warm Windows cache | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 | 3938 | Before the first release, the small crates' argued exhaustive types say why they can't grow, and the `Not argued yet` marker is gone | after 3934, 3935, 3936, 3937 |
 <!-- End of the list. -->
@@ -287,7 +286,7 @@ These tickets, in order:
 | 3907 | The first release ships no `#[deprecated]` item, and `api-text --check` fails one |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive |
 | 2877 (done) | The skill pack, the preludes, the module list, the MCP tools and the glossary teach what 1.0 ships; an API change asks for a `Skills:` line |
-| 3905 | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
+| 3905 (done) | Every push to `main` gets a CI verdict: runs on `main` are never cancelled |
 | 3906 (done) | The bot on `main` writes the roadmap's done marks and its list *Left before the release*, and a PR only warns about them |
 | 3580 | A red `main` opens an issue, and the next session fixes `main` before its own ticket |
 | 3960 | `cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers |
@@ -775,7 +774,10 @@ and the amendments to open tickets its PR lists:
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
 | 3990 (done) | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |
 | 3959 | No tracked file is binary to git unless `.gitattributes` says so |
-| 3963 | xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed |
+| 3963 (done) | xtask's process commands build without the engine's crates, and the hooks, the ticket commands, the adr-index bot and CI's `tickets` job run that light build |
+| 4213 | xtask has one git runner and one list of the files a branch changed |
+| 4214 | The worktrees' seed and trim cover the light xtask's target/process |
+| 4218 | The macOS Ogg decode's injected-slowdown cell is caught on every run |
 | 3964 | The sound give-up footprint quotes no line of a shared file |
 | 3966 | Bookkeeping costs no commits: CI measures the size and the `Size:` line says only why, and `Coordinated:` agreements live in the PR body |
 | 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |
@@ -807,7 +809,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | Ticket | What |
 | ------ | ---- |
 | 2196 | The dead-end solver buckets states with a fast word-mixing hash, not the byte-wise state_hash |
-| 2197 | TileSet works word by word: union by OR, iterate by trailing_zeros, strike rows as bit spans |
+| 2197 (done) | TileSet works word by word: union by OR, iterate by trailing_zeros, strike rows as bit spans |
 | 2198 | The grid Dijkstra runs on a bucket queue, and flow fields keep no predecessor grid |
 | 2199 | A reusable PathScratch makes small reachable/find_path calls cost the tiles they touch, not the map |
 | 3383 | A new game compiles the engine once, not once for `cargo run` and again for `cargo shuyi` |
@@ -1327,6 +1329,16 @@ able to run DOOM". The order:
 The rest of real time stays parked, 1119 among them (now fixed-point
 numbers and the entity arena, after 2137). The small games of the gallery (2736–2738) and the roguelike
 (2735) are the eval's reference answers once they are unparked.
+
+### Requests from Shuyi Crew
+
+Commands Shuyi Crew asks of the engine (`AGENTS.md`, *Sibling
+repositories*). Each names its `crew#` ticket, which waits for it.
+
+| Ticket | What |
+| --- | --- |
+| 4046 | Shuyi Crew's context packs get the ticket and a short charter: `cargo xtask tickets show <NNNN> --json` and `cargo xtask charter` |
+| 4047 | Shuyi Crew's context packs get outlines and docs hits: `cargo xtask outline {paths}` and `cargo xtask tickets docs <NNNN>` |
 
 ### Requests from the game
 

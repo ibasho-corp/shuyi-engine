@@ -1,4 +1,7 @@
-use super::{ENTRIES, Runs, Stop, TEXT, check, flags, list, refusal, synopsis, takes_arguments};
+use super::{
+    ENGINE_MARK, ENTRIES, Runs, Stop, TEXT, check, flags, list, needs_engine, refusal, synopsis,
+    takes_arguments,
+};
 
 /// The most a refusal may print: the old whole manual was about 36 KB.
 const MOST: usize = 3 * 1024;
@@ -274,7 +277,9 @@ fn every_header_of_the_file_is_an_entry() {
     assert_eq!(headers.last(), Some(&"== end"));
     for header in &headers[..headers.len() - 1] {
         assert!(
-            header.ends_with(" | you") || header.ends_with(" | ci"),
+            [" | you", " | ci", " | you | engine", " | ci | engine"]
+                .iter()
+                .any(|end| header.ends_with(end)),
             "{header}"
         );
     }
@@ -298,4 +303,118 @@ fn the_seed_takes_keep_lock_before_it_runs() {
         "D:/wt",
     ])));
     assert!(text.contains("(--keep-locks)"), "{text}");
+}
+
+/// Ticket 3963: this build refuses exactly the commands `usage.txt` marks
+/// `| engine` when it is light, none when it is full, and runs every
+/// other: a command the light build leaves out of its table without the
+/// mark falls through to "no command reads these", which this fails.
+#[test]
+fn the_build_refuses_exactly_the_marked_commands_and_runs_every_other() {
+    let mut marked = 0;
+    for entry in ENTRIES.iter() {
+        let words = args(&command_words(entry.command));
+        let refusal = crate::engine_refusal(&words);
+        marked += usize::from(entry.engine);
+        if entry.engine && !cfg!(feature = "engine") {
+            let line = format!(
+                "this command needs the engine: run `cargo xtask {}`",
+                entry.command
+            );
+            assert_eq!(refusal, Some(line));
+        } else {
+            assert_eq!(refusal, None, "{}", entry.command);
+            assert!(
+                crate::runs(&words[0]),
+                "{}: no arm runs it in this build",
+                entry.command
+            );
+        }
+    }
+    // The light build is the point: most commands are in it.
+    assert!(marked > 10 && marked * 2 < ENTRIES.len(), "{marked}");
+    // The words after a command's name are its arguments.
+    assert_eq!(needs_engine(&args(&["tickets", "ready", "--json"])), None);
+    assert_eq!(
+        needs_engine(&args(&["template-lines", "--check"])),
+        Some("template-lines")
+    );
+}
+
+/// `help` marks each engine command once, after its first synopsis line.
+#[test]
+fn help_marks_the_engine_commands() {
+    let text = list();
+    let marks = text.lines().filter(|l| l.ends_with(ENGINE_MARK)).count();
+    assert_eq!(marks, ENTRIES.iter().filter(|e| e.engine).count());
+    let marked = |command: &str| {
+        text.lines()
+            .any(|l| l.contains(command) && l.ends_with(ENGINE_MARK))
+    };
+    assert!(marked("cargo xtask template-lines"));
+    assert!(!marked("cargo xtask ticket-lint"));
+}
+
+/// The light build depends on no crate of this workspace but the tools'
+/// (`layers::TOOLS`): `cargo tree` with the light build's features, each
+/// path package named (ticket 3963).
+#[test]
+fn the_light_build_depends_on_no_engine_crate() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = std::process::Command::new(env!("CARGO"))
+        .args([
+            "tree",
+            "-p",
+            "xtask",
+            "--no-default-features",
+            "-e",
+            "normal",
+            "--prefix",
+            "none",
+            "--locked",
+            "--offline",
+        ])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let tree = String::from_utf8_lossy(&output.stdout);
+    let workspace = path_packages(&tree);
+    assert!(workspace.contains(&"xtask"), "{tree}");
+    let engine: Vec<&&str> = workspace
+        .iter()
+        .filter(|name| **name != "xtask" && !crate::layers::TOOLS.contains(name))
+        .collect();
+    assert!(engine.is_empty(), "the light xtask builds {engine:?}");
+}
+
+/// The names of `cargo tree --prefix none`'s path packages: the lines with
+/// a folder in brackets after the version (a registry's have none, and a
+/// proc macro's `(proc-macro)` is no folder).
+fn path_packages(tree: &str) -> Vec<&str> {
+    let mut names: Vec<&str> = tree
+        .lines()
+        .filter(|line| {
+            line.split(" (")
+                .skip(1)
+                .any(|group| group.contains(['/', '\\']))
+        })
+        .filter_map(|line| line.split(' ').next())
+        .collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
+#[test]
+fn a_path_package_is_told_from_a_registry_package() {
+    let tree = "xtask v0.1.0 (D:\\engine\\crates\\xtask)\nserde v1.0.0\n\
+                shuyi-cli v0.1.0 (D:\\engine\\crates\\cli)\nshuyi-crew v0.1.0\n\
+                serde_derive v1.0.0 (proc-macro) (*)\n\
+                xtask v0.1.0 (D:\\engine\\crates\\xtask) (*)\n";
+    assert_eq!(path_packages(tree), ["shuyi-cli", "xtask"]);
 }

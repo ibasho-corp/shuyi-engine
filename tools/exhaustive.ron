@@ -334,8 +334,8 @@
                 "shuyi_cli::export::FileSize", "shuyi_cli::export::playdate::PlaydateExporter",
                 "shuyi_cli::game::GameArg", "shuyi_cli::mcp::NoInput", "shuyi_cli::mcp::child::Cargo",
                 "shuyi_cli::prelude::GameArg", "shuyi_cli::prelude::Record",
-                "shuyi_cli::project::AllowedUpload", "shuyi_cli::project::CopyOut", "shuyi_cli::refs::Created",
-                "shuyi_cli::refs::Ref", "shuyi_cli::template::Answers",
+                "shuyi_cli::project::AllowedUpload", "shuyi_cli::project::CopyOut",
+                "shuyi_cli::template::Answers",
                 "shuyi_cli::toy::ToyTools",
                 // A concern's id and its answer's id, the pair a module's metadata
                 // names (ADR-0041): another field would make another type.
@@ -351,7 +351,7 @@
                 "shuyi_cli::contract::export::Ci", "shuyi_cli::contract::target::Level", "shuyi_cli::export::InCi",
                 "shuyi_cli::export::disclosure::Panic", "shuyi_cli::mcp::ShownScene", "shuyi_cli::prelude::Level",
                 "shuyi_cli::private_assets::Mode",
-                "shuyi_cli::project::WasmOptRule", "shuyi_cli::refs::NotCreated", "shuyi_cli::template::Pick", "shuyi_cli::template::When",
+                "shuyi_cli::project::WasmOptRule", "shuyi_cli::template::Pick", "shuyi_cli::template::When",
             ],
             private: [
                 // Not argued yet (ADR-0209): 3937 gives each a reason, or moves it.

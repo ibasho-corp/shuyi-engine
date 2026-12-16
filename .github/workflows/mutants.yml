@@ -17,9 +17,14 @@ on:
 permissions:
   contents: read
 
+# A run of its own, never cancelled: called by CI, the caller's run is
+# the group's, and a push to `main` must not cancel the job of the push
+# before it; a schedule's or a dispatch's run replaces no other (ticket
+# 3905, `cargo xtask ci-jobs --check`). A pull request's stale run is
+# cancelled whole by CI's `changes` (ADR-0226).
 concurrency:
-  group: mutants-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: mutants-${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always

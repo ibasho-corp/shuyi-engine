@@ -190,6 +190,11 @@ never in CI. A change to the corpus's numbers fails until then.
   places the whole recording once. Nothing is stretched per segment and no gain
   is normalized, so lateness, a wrong level, a swapped channel and a gap all
   show. The only conversion is 16-bit samples to a fraction of full scale.
+  The marker must wait in the output as every later sound does: on quad-snd
+  natively the probe starts a scenario's clock at least half a second after
+  its loads (`OLD_SETTLE_MS`), as a marker played the moment they ended was
+  heard at once on Windows, a whole buffer (93 ms) ahead of the sounds after
+  it (ticket 3998).
 - **Faults prove the checks.** Every run breaks real recordings in the ways
   below and requires the checks to catch each: `fault:silent`, `channel`,
   `rate`, `voice`, `loop`, `clipping` and `marker`.
@@ -306,8 +311,9 @@ share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. Th
 gate reads none of it: it says where a cost is, not whether it passes.
 
 `cargo xtask sound-parity budget --base <rev>` holds that on every pull request
-(CI's `tickets` job with the PR's base, `gates --fast` with `origin/main`; ticket
-3364). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
+that changes code (CI's `checks` job with the PR's base, `gates --fast` with
+`origin/main`; ticket 3364). It needs the engine: the light xtask, `cargo
+xtask-process`, refuses it, and builds `give-up` alone (ticket 3963). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
 number the gate reads by its path (`old_new.windows-in-house.cpu_ms.max_ratio`). A
 number loosens when a ceiling goes up (every `max_ratio`, `max_spread`, `max_share`,
 `max_held_frames`, `device_loss_ms` and `device_move_ms`, and the correctness

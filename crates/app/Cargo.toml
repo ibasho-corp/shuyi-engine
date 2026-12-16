@@ -219,9 +219,11 @@ rcgen = { version = "0.14", default-features = false, features = ["crypto", "rin
 
 [[example]]
 # The parity gates' probe (ticket 2573): the shared player on this backend,
-# recorded by tools/sound-parity/capture.py in CI's `sound-parity` job.
+# recorded by tools/sound-parity/capture.py in CI's `sound-parity` job. Its tests
+# run where `sound-probe` is on: the job's quad-snd step (ticket 3998).
 name = "sound_probe"
 required-features = ["sound-probe"]
+test = true
 
 [[example]]
 # A WebSocket echo server on 127.0.0.1 (ticket 1142), to try a game's

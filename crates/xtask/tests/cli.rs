@@ -315,6 +315,8 @@ fn api_refuses_an_unknown_option() {
     assert!(err.starts_with("api: unknown flag (--bless)"), "{err}");
 }
 
+// The engine's: the light build refuses it (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn skill_examples_refuses_an_unknown_option_and_names_a_skill_it_lacks() {
     let (ok, err) = xtask(&["skill-examples", "--keep"]);
@@ -352,6 +354,8 @@ fn api_without_its_tools_prints_their_install_lines() {
     assert!(err.contains("api: 3 error(s)"), "{err}");
 }
 
+// The engine's: the light build refuses it (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn compile_times_reads_its_budget_before_it_builds() {
     let missing = std::env::temp_dir().join("xtask-cli-test-no-budget.ron");
@@ -361,6 +365,8 @@ fn compile_times_reads_its_budget_before_it_builds() {
     assert!(err.contains("compile-times: 1 error(s)"), "{err}");
 }
 
+// The engine's: the light build refuses it (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn compile_times_rejects_an_unknown_option() {
     let (ok, err) = xtask(&["compile-times", "--fast"]);
@@ -424,6 +430,34 @@ fn xtask_out(args: &[&str]) -> (bool, String, String) {
     )
 }
 
+/// The words naming a command, from a synopsis line after `cargo xtask `.
+fn command_words(rest: &str) -> Vec<&str> {
+    rest.split_whitespace()
+        .take_while(|w| !w.starts_with(['<', '[', '(', '-']))
+        .collect()
+}
+
+/// The commands this build refuses (ticket 3963): those `help` marks
+/// `(engine)` in a light build, none in the full one.
+fn engine_commands(help: &str) -> Vec<Vec<&str>> {
+    if cfg!(feature = "engine") {
+        return Vec::new();
+    }
+    help.lines()
+        .filter(|line| line.trim_end().ends_with("(engine)"))
+        .filter_map(|line| line.trim_start().strip_prefix("cargo xtask "))
+        .map(command_words)
+        .collect()
+}
+
+/// The light build's one line for an engine command.
+fn engine_line(words: &[&str]) -> String {
+    format!(
+        "this command needs the engine: run `cargo xtask {}`",
+        words.join(" ")
+    )
+}
+
 /// Ticket 3787's guard: each command `help` lists, given a flag it doesn't
 /// know, fails before it runs, in under 3 KB, naming the command and the
 /// flag; and `--help` prints its usage alone.
@@ -436,22 +470,23 @@ fn a_bad_flag_to_each_command_names_it_briefly() {
     let mut commands: Vec<Vec<&str>> = list
         .lines()
         .filter_map(|line| line.trim_start().strip_prefix("cargo xtask "))
-        .map(|rest| {
-            rest.split_whitespace()
-                .take_while(|w| !w.starts_with(['<', '[', '(', '-']))
-                .collect()
-        })
+        .map(command_words)
         .collect();
     commands.dedup();
     assert!(commands.len() > 60, "{}", commands.len());
+    let engine = engine_commands(&list);
     for words in &commands {
         let mut args = words.clone();
         args.push("--no-such-flag");
         let (ok, _, err) = xtask_out(&args);
         assert!(!ok, "{args:?}");
         let first = err.lines().next().unwrap_or_default();
-        assert!(first.starts_with(words[0]), "{args:?}: {first}");
-        assert!(first.contains("(--no-such-flag)"), "{args:?}: {first}");
+        if engine.contains(words) {
+            assert_eq!(first, engine_line(words), "{args:?}");
+        } else {
+            assert!(first.starts_with(words[0]), "{args:?}: {first}");
+            assert!(first.contains("(--no-such-flag)"), "{args:?}: {first}");
+        }
         assert!(err.len() < 3 * 1024, "{args:?}: {} bytes", err.len());
         let mut help = words.clone();
         help.push("--help");
@@ -522,6 +557,8 @@ fn an_eval_command_refused_its_arguments_exits_ungraded() {
 /// `eval-prompt` and `eval-problems` (ticket 3951): what an unattended
 /// agent is sent first, and the kinds its report names; each refuses a
 /// missing file and the wrong number of arguments.
+// The engine's: the light build refuses it (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn eval_prompt_and_eval_problems_print_the_message_and_the_kinds() {
     let run = |args: &[&str]| {
@@ -640,10 +677,16 @@ fn a_parsers_refusal_names_the_command_and_its_arguments() {
     ] {
         cases.push((args.to_vec(), shown));
     }
+    let (_, help, _) = xtask_out(&["help"]);
+    let engine = engine_commands(&help);
     for (args, shown) in &cases {
         let (ok, err) = xtask(args);
         assert!(!ok, "{args:?}");
         let first = err.lines().next().unwrap_or_default();
+        if let Some(words) = engine.iter().find(|w| args.starts_with(w)) {
+            assert_eq!(first, engine_line(words), "{args:?}");
+            continue;
+        }
         assert!(first.starts_with(args[0]), "{args:?}: {first}");
         assert!(first.ends_with(shown), "{args:?}: {first}");
         assert!(
@@ -654,6 +697,8 @@ fn a_parsers_refusal_names_the_command_and_its_arguments() {
     }
 }
 
+// The engine's: the light build refuses it (ticket 3963).
+#[cfg(feature = "engine")]
 #[test]
 fn eval_run_outside_ci_exits_2_and_starts_nothing() {
     let out = std::env::temp_dir().join(format!("xtask-cli-eval-run-{}", std::process::id()));

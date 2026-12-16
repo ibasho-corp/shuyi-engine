@@ -13,6 +13,10 @@
 //! - `ci-jobs --check` fails a job with no row, a row with no job, and a
 //!   short job without a reason. A new job has no measured time yet: its
 //!   row holds the time expected of it, and `--measure` replaces it.
+//!   It also fails a `concurrency` of `ci.yml`, or of a workflow it calls,
+//!   that could cancel or replace a run that isn't a pull request's
+//!   (ticket 3905, [`concurrency_errors`]): every push to `main` gets a
+//!   verdict of its own.
 //! - `ci-jobs --measure [--runs N] [--branch B]` reads the last N completed
 //!   CI runs on pull requests (of branch B), through `gh`, and writes each
 //!   job's median back, keeping the reasons.
@@ -152,6 +156,172 @@ pub fn check(ci_yml: &str, ledger: &Ledger) -> Vec<String> {
         if !keys.contains(job) {
             errors.push(format!("{LEDGER}'s row `{job}` names no job of {CI_YML}"));
         }
+    }
+    errors
+}
+
+/// The `cancel-in-progress` a CI workflow may hold besides `false`: it
+/// cancels only a pull request's run.
+const CANCEL_ON_PR: &str = "github.event_name == 'pull_request'";
+
+/// The keys a pull request's runs may share a group by: each is a value no
+/// run id takes (`refs/pull/<n>/merge`), or the run's own id. A branch name
+/// (`github.head_ref`) or a number (`github.event.number`) could equal a
+/// run id, and is refused.
+const PR_KEYS: [&str; 2] = ["github.ref", "github.run_id"];
+
+/// What one `concurrency` of a CI workflow gets wrong (ticket 3905): in
+/// `workflow`, at the top (`job` is `None`) or in a job, `concurrency` is
+/// the value under that key.
+///
+/// The group must hold `github.run_id` for every event but a pull request:
+/// a group holds one running and one pending run, and a newer pending run
+/// replaces the older one even with `cancel-in-progress: false`, so a
+/// shared group drops a push to `main` either way. Each `${{ }}` of the
+/// group is `github.run_id`, `github.workflow` (one value in a run), or
+/// `github.event_name == 'pull_request' && <a pull request's key> ||
+/// github.run_id`; and one of them names `github.run_id`. A pull request's
+/// key is one of [`PR_KEYS`]: `github.ref` is `refs/pull/<n>/merge` there,
+/// which no run id (a number) can equal, so a pull request's group never
+/// holds another event's run, and its cancel never reaches one.
+/// `cancel-in-progress` is `false` (or absent) or exactly
+/// `${{ github.event_name == 'pull_request' }}`, with no text around it.
+fn one_concurrency_errors(workflow: &str, job: Option<&str>, concurrency: &Value) -> Vec<String> {
+    let place = job.map_or_else(
+        || format!("{workflow}'s `concurrency`"),
+        |job| format!("{workflow}'s job `{job}`'s `concurrency`"),
+    );
+    let (group, cancel) = match concurrency {
+        Value::String(group) => (Some(group.as_str()), None),
+        Value::Mapping(map) => (
+            map.get("group").and_then(Value::as_str),
+            map.get("cancel-in-progress"),
+        ),
+        _ => (None, None),
+    };
+    let mut errors = Vec::new();
+    let why = "a push to `main` must never cancel or replace another push's run (ticket 3905)";
+    match group {
+        Some(group) if group_is_per_run(group) => {}
+        Some(group) => errors.push(format!(
+            "{place}: its group `{group}` is shared by the runs of an event that isn't a pull \
+             request, and a newer run cancels or replaces the older one even with \
+             `cancel-in-progress: false`: key it on `github.run_id`, as \
+             `<prefix>-${{{{ github.event_name == 'pull_request' && github.ref || \
+             github.run_id }}}}` or `<prefix>-${{{{ github.run_id }}}}`; {why}"
+        )),
+        None => errors.push(format!("{place}: no `group` to read; {why}")),
+    }
+    let cancel_ok = match cancel {
+        None | Some(Value::Bool(false)) => true,
+        Some(Value::String(text)) => {
+            let whole = text.trim();
+            whole == "false"
+                || (whole.starts_with("${{")
+                    && whole.ends_with("}}")
+                    && expressions(whole).is_some_and(|e| e == [CANCEL_ON_PR]))
+        }
+        Some(_) => false,
+    };
+    if !cancel_ok {
+        errors.push(format!(
+            "{place}: `cancel-in-progress` is `false` or `${{{{ {CANCEL_ON_PR} }}}}`, never one \
+             that cancels a run of another event; {why}"
+        ));
+    }
+    errors
+}
+
+/// The `${{ }}` expressions of `text`, whitespace collapsed, or `None` when
+/// one isn't closed.
+fn expressions(text: &str) -> Option<Vec<String>> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find("${{") {
+        let after = &rest[start + 3..];
+        let end = after.find("}}")?;
+        found.push(
+            after[..end]
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" "),
+        );
+        rest = &after[end + 2..];
+    }
+    Some(found)
+}
+
+/// Whether a concurrency group is one run's own for every event but a pull
+/// request ([`one_concurrency_errors`] says the forms).
+fn group_is_per_run(group: &str) -> bool {
+    let Some(parts) = expressions(group) else {
+        return false;
+    };
+    let pr_or_run = format!("{CANCEL_ON_PR} && ");
+    let per_run = |e: &str| {
+        e == "github.run_id"
+            || e.strip_prefix(&pr_or_run)
+                .and_then(|rest| rest.strip_suffix(" || github.run_id"))
+                .is_some_and(|key| PR_KEYS.contains(&key))
+    };
+    parts.iter().any(|e| per_run(e)) && parts.iter().all(|e| per_run(e) || e == "github.workflow")
+}
+
+/// What `workflow`'s `concurrency` blocks get wrong, the top-level one and
+/// each job's (ticket 3905). A workflow or job with none passes.
+pub fn concurrency_errors(workflow: &str, text: &str) -> Vec<String> {
+    let yaml: Value = match serde_norway::from_str(text) {
+        Ok(yaml) => yaml,
+        Err(e) => return vec![format!("{workflow}: {e}")],
+    };
+    let mut errors = Vec::new();
+    if let Some(concurrency) = yaml.get("concurrency") {
+        errors.extend(one_concurrency_errors(workflow, None, concurrency));
+    }
+    for (key, job) in yaml["jobs"].as_mapping().into_iter().flatten() {
+        if let Some(concurrency) = job.get("concurrency") {
+            let key = key.as_str().unwrap_or("?");
+            errors.extend(one_concurrency_errors(workflow, Some(key), concurrency));
+        }
+    }
+    errors
+}
+
+/// The workflows of this repository a workflow's jobs call
+/// (`uses: ./.github/workflows/<file>`), as paths from the root.
+fn called_workflows(text: &str) -> Vec<String> {
+    let Ok(yaml) = serde_norway::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    yaml["jobs"]
+        .as_mapping()
+        .into_iter()
+        .flatten()
+        .filter_map(|(_, job)| job.get("uses")?.as_str())
+        .filter_map(|uses| uses.strip_prefix("./"))
+        .filter(|path| path.starts_with(".github/workflows/"))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// [`concurrency_errors`] over `ci.yml` and every workflow it calls, and
+/// the ones those call.
+fn ci_concurrency_errors(root: &Path, ci_yml: &str) -> Vec<String> {
+    let mut errors = concurrency_errors(CI_YML, ci_yml);
+    let mut seen = vec![CI_YML.to_owned()];
+    let mut queue = called_workflows(ci_yml);
+    while let Some(path) = queue.pop() {
+        if seen.contains(&path) {
+            continue;
+        }
+        match std::fs::read_to_string(root.join(&path)) {
+            Ok(text) => {
+                errors.extend(concurrency_errors(&path, &text));
+                queue.extend(called_workflows(&text));
+            }
+            Err(e) => errors.push(format!("{path}, called by CI: {e}")),
+        }
+        seen.push(path);
     }
     errors
 }
@@ -297,7 +467,8 @@ fn run_with(root: &Path, args: &[String], gh: &Gh) -> Result<Option<String>, Vec
             (new, Some(said))
         }
     };
-    let errors = check(&ci_yml, &ledger);
+    let mut errors = check(&ci_yml, &ledger);
+    errors.extend(ci_concurrency_errors(root, &ci_yml));
     if errors.is_empty() {
         Ok(said)
     } else {
@@ -742,5 +913,152 @@ mod tests {
         let ledger = parse(&std::fs::read_to_string(root.join(LEDGER)).unwrap()).unwrap();
         let errors = check(&ci, &ledger);
         assert!(errors.is_empty(), "{errors:#?}");
+    }
+
+    /// `ci.yml` and the workflows it calls cancel or replace no run of a
+    /// push to `main` (ticket 3905).
+    #[test]
+    fn ci_and_the_workflows_it_calls_never_cancel_a_push() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ci = std::fs::read_to_string(root.join(CI_YML)).unwrap();
+        let called = called_workflows(&ci);
+        for name in ["codeql", "fuzz", "mutants", "changes"] {
+            let path = format!(".github/workflows/{name}.yml");
+            assert!(called.contains(&path), "{called:?}");
+        }
+        let errors = ci_concurrency_errors(&root, &ci);
+        assert!(errors.is_empty(), "{errors:#?}");
+    }
+
+    /// A workflow whose top-level `concurrency` has `group` and `cancel`.
+    fn top(group: &str, cancel: &str) -> String {
+        format!(
+            "on: push\nconcurrency:\n  group: {group}\n  cancel-in-progress: {cancel}\n\
+             jobs:\n  a:\n    runs-on: x\n"
+        )
+    }
+
+    const PER_PR: &str =
+        "ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}";
+    const CANCEL_PR: &str = "${{ github.event_name == 'pull_request' }}";
+
+    #[test]
+    fn a_group_on_the_ref_fails_cancelling_or_not() {
+        for cancel in ["true", "false"] {
+            let errors = concurrency_errors("ci.yml", &top("ci-${{ github.ref }}", cancel));
+            assert!(!errors.is_empty(), "{cancel}");
+            assert!(
+                errors[0].starts_with("ci.yml's `concurrency`"),
+                "{errors:?}"
+            );
+            assert!(errors[0].contains("3905"), "{errors:?}");
+        }
+    }
+
+    #[test]
+    fn a_group_on_the_sha_or_a_constant_fails() {
+        for group in [
+            "ci-${{ github.sha }}",
+            "ci",
+            "ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}",
+            "ci-${{ github.run_id }}-${{ github.ref }}",
+            "ci-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}",
+            "ci-${{ github.event_name == 'pull_request' && github.event.number || github.run_id }}",
+        ] {
+            assert!(
+                !concurrency_errors("ci.yml", &top(group, "false")).is_empty(),
+                "{group}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_per_run_groups_pass() {
+        assert_eq!(
+            concurrency_errors("ci.yml", &top(PER_PR, CANCEL_PR)),
+            Vec::<String>::new()
+        );
+        for group in [
+            "ci-${{ github.run_id }}",
+            "fuzz-${{ github.workflow }}-${{ github.run_id }}",
+        ] {
+            assert_eq!(
+                concurrency_errors("ci.yml", &top(group, "false")),
+                Vec::<String>::new(),
+                "{group}"
+            );
+        }
+        let none = "on: push\njobs:\n  a:\n    runs-on: x\n";
+        assert_eq!(concurrency_errors("ci.yml", none), Vec::<String>::new());
+        let no_cancel = "on: push\nconcurrency:\n  group: ci-${{ github.run_id }}\njobs: {}\n";
+        assert_eq!(
+            concurrency_errors("ci.yml", no_cancel),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn a_cancel_of_another_event_fails() {
+        for cancel in [
+            "true",
+            "${{ github.event_name != 'push' }}",
+            "${{ true }}",
+            "true${{ github.event_name == 'pull_request' }}",
+            "${{ github.event_name == 'pull_request' }}true",
+            "x ${{ github.event_name == 'pull_request' }}",
+        ] {
+            let errors = concurrency_errors("ci.yml", &top(PER_PR, cancel));
+            assert_eq!(errors.len(), 1, "{cancel}: {errors:?}");
+            assert!(errors[0].contains("cancel-in-progress"), "{errors:?}");
+        }
+    }
+
+    #[test]
+    fn a_jobs_concurrency_fails_naming_the_job_in_both_forms() {
+        let mapping = "on: push\njobs:\n  build:\n    runs-on: x\n    concurrency:\n      \
+                       group: ci-${{ github.ref }}\n      cancel-in-progress: true\n";
+        let errors = concurrency_errors("ci.yml", mapping);
+        assert!(
+            errors.iter().all(|e| e.starts_with("ci.yml's job `build`")),
+            "{errors:?}"
+        );
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        let string =
+            "on: push\njobs:\n  build:\n    runs-on: x\n    concurrency: ci-${{ github.ref }}\n";
+        let errors = concurrency_errors("ci.yml", string);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(errors[0].starts_with("ci.yml's job `build`"), "{errors:?}");
+    }
+
+    #[test]
+    fn a_called_workflow_that_cancels_on_the_ref_fails() {
+        let root =
+            std::env::temp_dir().join(format!("xtask-ci-jobs-called-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join(".github/workflows")).unwrap();
+        let ci = format!(
+            "{}  scan:\n    uses: ./.github/workflows/scan.yml\n  \
+             other:\n    uses: actions/x/.github/workflows/y.yml@v1\n",
+            top(PER_PR, CANCEL_PR)
+        );
+        std::fs::write(
+            root.join(".github/workflows/scan.yml"),
+            "on: workflow_call\njobs:\n  b:\n    uses: ./.github/workflows/deep.yml\n",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join(".github/workflows/deep.yml"),
+            top("deep-${{ github.ref }}", "true"),
+        )
+        .unwrap();
+        let errors = ci_concurrency_errors(&root, &ci);
+        assert_eq!(errors.len(), 2, "{errors:?}");
+        assert!(
+            errors
+                .iter()
+                .all(|e| e.starts_with(".github/workflows/deep.yml's `concurrency`")),
+            "{errors:?}"
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

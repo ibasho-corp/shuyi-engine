@@ -38,6 +38,10 @@ into `shuyi-lint` only if its ADR allows tool modules beyond the lint;
 otherwise a crate of their own (`shuyi-worktrees`); if not, write
 `shuyi-worktrees` here and 4203 leaves it alone.
 
+**Either order with 4214:** if 4214 is done, its change to the seed and
+the trim (the light xtask's `target/process`) moves with the modules; if
+not, nothing to do (4214 makes it in the new crate).
+
 **Either order with 3517:** if 3517 is done, its step 10's
 `shuyi_cli::worktrees` stays as a re-export from the new crate; if not,
 3517's step 10 keeps the re-export instead of the module.
