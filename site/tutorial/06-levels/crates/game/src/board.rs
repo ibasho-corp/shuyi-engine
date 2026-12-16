@@ -12,11 +12,13 @@ use shuyi::ui::grid::{
     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
     TerrainLooks, UnitPainter, WalkSpeeds, glyph,
 };
+// ANCHOR: result
+use shuyi::ui::screens::levels::LevelWon;
+// ANCHOR_END: result
 
 use crate::Data;
 use crate::action::Action;
 use crate::level::TERRAIN_NAMES;
-use crate::levels::LevelWon;
 use crate::rules::{Command, Puzzle};
 
 // ANCHOR: skin

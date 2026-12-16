@@ -11,8 +11,6 @@ pub mod action;
 pub mod app_info;
 pub mod board;
 pub mod level;
-pub mod levels;
-pub mod progress;
 pub mod rules;
 pub mod stages;
 pub mod title;

@@ -50,9 +50,17 @@ pub const LOCK_GROUPS: &[(&str, &[&str])] = &[
     ("01-new", &["01-new"]),
     (
         "02-board",
-        &["02-board", "03-walk", "04-push", "05-undo", "06-levels"],
+        &[
+            "02-board",
+            "03-walk",
+            "04-push",
+            "05-undo",
+            "06-levels",
+            "07-save",
+            "08-polish",
+        ],
     ),
-    ("07-save", &["07-save", "08-polish", "09-test", "10-ship"]),
+    ("09-test", &["09-test", "10-ship"]),
 ];
 
 /// A folder's files: each path from the folder, `/`-separated, and its

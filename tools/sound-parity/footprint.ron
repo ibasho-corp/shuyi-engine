@@ -1047,12 +1047,12 @@ quad-alsa-sys = { path = "../../../tools/sound-parity/quad-alsa-sys-held" }
             with: " \"shuyi-platform\",\n",
         ),
         Cut(
-            file: "site/tutorial-steps/locks/07-save/Cargo.lock",
+            file: "site/tutorial-steps/locks/09-test/Cargo.lock",
             from: "[[package]]\nname = \"shuyi-sound\"",
             to: "[[package]]\nname = \"shuyi-ui\"",
         ),
         Replace(
-            file: "site/tutorial-steps/locks/07-save/Cargo.lock",
+            file: "site/tutorial-steps/locks/09-test/Cargo.lock",
             find: " \"shuyi-platform\",\n \"shuyi-sound\",\n \"shuyi-sound-out\",\n",
             with: " \"shuyi-platform\",\n",
         ),

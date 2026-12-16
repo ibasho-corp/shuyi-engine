@@ -6,7 +6,7 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: ["4123"]
 nick_input: none
 completed:
@@ -49,8 +49,12 @@ None.
 
 ## Open questions
 
-- Q1 [technical] What does the book's chapter 07 (saves) teach once the engine keeps the progress? | default: what `LevelSelect` keeps and where (`saves-and-settings.md`, *How far the player got*), and a game's own `SaveFormat` shown in prose with a link to that page. Step 07 adds no `progress.rs` | open
-- Q2 [technical] Does step 06 keep a level menu of its own to teach results between screens, or teach them on the board's `LevelWon` alone? | default: the board's `LevelWon` and the engine's `uncovered`, read in `LevelSelect`'s docs; the chapter's *A result* section keeps its anchor | open
+- Q1 [technical] What does the book's chapter 07 (saves) teach once the engine keeps the progress? | default: what `LevelSelect` keeps and where (`saves-and-settings.md`, *How far the player got*), and a game's own `SaveFormat` shown in prose with a link to that page. Step 07 adds no `progress.rs` | settled by agent: the default; step 07's code is its tests alone (the furthest level kept and a new select starting there, a damaged save read as none), and the chapter reads them
+- Q2 [technical] Does step 06 keep a level menu of its own to teach results between screens, or teach them on the board's `LevelWon` alone? | default: the board's `LevelWon` and the engine's `uncovered`, read in `LevelSelect`'s docs; the chapter's *A result* section keeps its anchor | settled by agent: the default
+- Q3 [fact] Is 4124 on `main`? | settled by doc: no, its PR (#1020) is open; this branch is based on `t4124-action-set-macro` with `main` merged in (for 4123), as *Beside it* says
+- Q4 [fact] The criterion's 975: is it still the reference's count? | settled by doc: 3464's *From 4124 (done)* line: 4124 took it to 898, so the criterion reads "at least 110 fewer than 898"
+- Q5 [technical] Step 07 added `ron` for `progress.rs`; with that file gone, where does `ron` come in? | settled by agent: in step 09, whose `tools.rs` is the first code to read RON itself; the lock groups follow (`LOCK_GROUPS` in `crates/xtask/src/tutorial_steps.rs`), as a step whose dependencies change moves to a group of its own
+- Q6 [technical] What becomes of the try `all-open`, which edited the menu's `levels.rs`? | settled by agent: it goes, with its pictures; no line of the game's code locks the levels any more. Chapter 08, which showed the menu's Options item, follows too (`with_options`)
 
 ## Scope
 
@@ -98,7 +102,8 @@ tests 80, the chapters 300, the tries and the eval row 20).
 ## Acceptance criteria
 
 - [ ] `site/tutorial/10-ship` has no `levels.rs` and no `progress.rs`,
-      and its code lines are at least 110 fewer than 975.
+      and its code lines are at least 110 fewer than 898 (4124's count;
+      Q4).
 - [ ] The smoke task's checks still pass on the reference
       (`cargo xtask eval-reference --all` in CI).
 - [ ] `cargo xtask tutorial-steps --check` passes. If 3464 is done,
@@ -113,6 +118,11 @@ tests 80, the chapters 300, the tries and the eval row 20).
 - Snapshot / integration: the tutorial's `tests/board.rs` and `tests/it`
   walk-through pass at every step; winning level 1 opens level 2 and a
   new `LevelSelect` over the same storage starts there.
+
+## Progress
+
+- Orient done (Q1 to Q6 settled); branch on 4124's with `main` merged. Next: step 06.
+- Steps 06 to 10 on `LevelSelect`, recorded; `ron` moved to step 09 with the lock groups; chapters 06 to 08, the glossary and the tries' list rewritten. Each step's fmt, clippy and tests pass, `tutorial-steps --check` passes. Next: render the tries, gates.
 
 ## Completion notes
 

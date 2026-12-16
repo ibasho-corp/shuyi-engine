@@ -340,7 +340,9 @@ file: `pause.title`, `pause.resume`, `pause.quit`, `pause.help`, `over.again`,
 A game with levels has a ready-made level select too, `LevelSelect` in
 `shuyi::ui::screens::levels`. Give it how many levels there are and how to open one,
 `LevelSelect::new(|ctx| ctx.game.own.levels.len(), |ctx, n| Box::new(Board::new(ctx, n)))`,
-and the options' rows if it should offer them, `.with_options(option_rows)`.
+and the options' rows if it should offer them, `.with_options(option_rows)`; with that
+after it, name the game's data, `LevelSelect::<Data>::new(...)`, as the closures don't
+([the box pusher](@/learn/book/box-pusher/08-polish.md#options-and-rebinding) does both).
 
 It lists every level, those past the furthest reached dim and not yet open, and Options
 under them when you give the options' rows. Confirm opens a level, and Cancel goes back

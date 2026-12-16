@@ -256,12 +256,13 @@
             in: [
                 "examples/hello-grid",
                 "site/content/learn/book/actions.md",
+                "site/content/learn/book/box-pusher/06-levels.md",
                 "site/content/learn/book/games-and-screens.md",
                 "site/content/learn/book/saves-and-settings.md",
                 "skills/shuyi-input",
                 "skills/shuyi-screen",
             ],
-            why: "the engine's ready-made options, key and profile screens, which a game that keeps its own menu builds on and the pages that list them name",
+            why: "the engine's ready-made options, key, profile and level-select screens, which a game that keeps its own menu builds on, the pages that list them and the tutorial's step that starts its level select name",
         ),
         (
             path: "shuyi::ui::settings",

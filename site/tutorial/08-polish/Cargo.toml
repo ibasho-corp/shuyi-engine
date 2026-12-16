@@ -23,8 +23,6 @@ shuyi-app = { path = "../../../crates/app" }
 shuyi-assets = { path = "../../../crates/assets" }
 # Its own part of the data, and its rules' state, are plain data.
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
-# What it keeps and its lines are written as RON.
-ron = { version = "0.12", default-features = false, features = ["std"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

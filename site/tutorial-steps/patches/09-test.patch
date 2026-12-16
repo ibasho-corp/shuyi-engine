@@ -1,3 +1,26 @@
+diff --git 08-polish/Cargo.toml 09-test/Cargo.toml
+--- 08-polish/Cargo.toml
++++ 09-test/Cargo.toml
+@@ -23,6 +23,8 @@ shuyi-app = { path = "../../../crates/app" }
+ shuyi-assets = { path = "../../../crates/assets" }
+ # Its own part of the data, and its rules' state, are plain data.
+ serde = { version = "1", default-features = false, features = ["derive", "std"] }
++# Its records are written as RON.
++ron = { version = "0.12", default-features = false, features = ["std"] }
+ 
+ [workspace.lints.rust]
+ unsafe_code = "forbid"
+diff --git 08-polish/crates/game/Cargo.toml 09-test/crates/game/Cargo.toml
+--- 08-polish/crates/game/Cargo.toml
++++ 09-test/crates/game/Cargo.toml
+@@ -43,6 +43,7 @@ shuyi-app = { workspace = true, optional = true }
+ # which the game renders as it loads them.
+ shuyi-assets = { workspace = true, features = ["sfx"] }
+ serde.workspace = true
++ron.workspace = true
+ 
+ [package.metadata.cargo-machete]
+ # Named for their features (`link`, `sfx`), not their code.
 diff --git 08-polish/crates/game/files/audio.ron 09-test/crates/game/files/audio.ron
 --- 08-polish/crates/game/files/audio.ron
 +++ 09-test/crates/game/files/audio.ron
@@ -40,25 +63,10 @@ diff --git 08-polish/crates/game/src/board.rs 09-test/crates/game/src/board.rs
          let last = i32::from(buf.height()) - 1;
          buf.print(1, last, &view.help, c(EngineColor::TextDim), bg);
          let looks = Looks::new(palette, &TERRAINS, &ctx.game.own.lights);
-diff --git 08-polish/crates/game/src/levels.rs 09-test/crates/game/src/levels.rs
---- 08-polish/crates/game/src/levels.rs
-+++ 09-test/crates/game/src/levels.rs
-@@ -91,11 +91,9 @@ impl Screen<Data> for LevelMenu {
-                 Some(MenuEvent::Chosen(Choice::Level(n))) => {
-                     return Transition::Push(Box::new(Board::new(ctx, n)));
-                 }
--                // ANCHOR: chosen
-                 Some(MenuEvent::Chosen(Choice::Options)) => {
-                     return Transition::Push(Box::new(OptionsScreen::new(option_rows)));
-                 }
--                // ANCHOR_END: chosen
-                 Some(MenuEvent::Cancelled) => return Transition::Pop,
-                 None => {}
-             }
 diff --git 08-polish/crates/game/src/lib.rs 09-test/crates/game/src/lib.rs
 --- 08-polish/crates/game/src/lib.rs
 +++ 09-test/crates/game/src/lib.rs
-@@ -17,6 +17,10 @@ pub mod progress;
+@@ -15,6 +15,10 @@ pub mod options;
  pub mod rules;
  pub mod stages;
  pub mod title;
@@ -157,15 +165,30 @@ diff --git 08-polish/crates/game/src/rules.rs 09-test/crates/game/src/rules.rs
 diff --git 08-polish/crates/game/src/stages.rs 09-test/crates/game/src/stages.rs
 --- 08-polish/crates/game/src/stages.rs
 +++ 09-test/crates/game/src/stages.rs
-@@ -42,7 +42,6 @@ pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
-     Some(Box::new(LevelMenu::new(ctx)))
+@@ -37,7 +37,6 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
+ }
+ // ANCHOR_END: own
+ 
+-// ANCHOR: levels
+ /// The engine's level select: as many levels as the list has, each played
+ /// on a board, and the options under them.
+ pub fn levels() -> LevelSelect<Data> {
+@@ -47,14 +46,12 @@ pub fn levels() -> LevelSelect<Data> {
+     )
+     .with_options(option_rows)
+ }
+-// ANCHOR_END: levels
+ 
+ /// What the title starts: the level select.
+ pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+     Some(Box::new(levels()))
  }
  
 -// ANCHOR: screens
  /// Every screen the game can show past the title, for the check that its
  /// controls fit each target.
  pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
-@@ -53,10 +52,11 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
+@@ -65,10 +62,11 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
          Box::new(KeyBindingsScreen::all(ctx)),
      ]
  }
