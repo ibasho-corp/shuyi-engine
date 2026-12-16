@@ -25,9 +25,9 @@ use std::collections::BTreeSet;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use shuyi_assets::bundle::Layer;
+use shuyi_assets::pack::{FileError, PackError, PackInfo};
 #[cfg(not(target_arch = "wasm32"))]
 use shuyi_assets::pack::{LazyPack, Pack};
-use shuyi_assets::pack::{FileError, PackError, PackInfo};
 
 /// The plugin's version, which the JS loader compares with the `version`
 /// in `crates/cli/web/pack-file.js` (a `shuyi-cli` test keeps them equal).
