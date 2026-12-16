@@ -668,9 +668,16 @@ the PR.
   pictures.
 - Don't run mutation testing locally; CI runs it. Push, open the PR,
   and read CI once.
-- **CodeRabbit's comments are advice** (ADR-0174). It reviews the PR a
-  few minutes after it opens, and again after each push. For each
-  inline comment:
+- **CodeRabbit reviews only on request, and only a PR that adds a file
+  under `docs/adr/` and changes one under `crates/`, `templates/` or
+  `examples/`** (ADR-0233). Its free plan gives one review an hour
+  and counts every push, so: post `@coderabbitai review` once, after
+  the PR's last planned push, with the fast gates green, without asking
+  Nick. Never for any other PR (a bug fix included), never
+  `@coderabbitai resume`, and never again after a fix push. A *Review
+  limit reached* answer is left as it is: no retry, no wait.
+- **CodeRabbit's comments are advice** (ADR-0174). For each inline
+  comment:
   - **real** (a bug, a wrong claim in a ticket or a doc, a rule of
     `AGENTS.md` broken): fix it on the branch, and reply in one line
     naming the commit;
