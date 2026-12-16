@@ -1231,7 +1231,13 @@ wasm32-unknown-unknown
         let missing = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", &template);
         let check = lld(&checks(&missing)).unwrap();
         assert!(!check.ok && !check.optional);
-        assert!(check.install.as_deref().unwrap().contains("mingw-w64-x86_64-lld"));
+        assert!(
+            check
+                .install
+                .as_deref()
+                .unwrap()
+                .contains("mingw-w64-x86_64-lld")
+        );
         // With it: ok.
         let installed = rust("x86_64-pc-windows-gnu")
             .reading(".cargo/config.toml", &template)
