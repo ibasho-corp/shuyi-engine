@@ -125,6 +125,23 @@ cargo xtask charter [--check]
     tickets job) fails when the answer is over 10,240 bytes, or when a
     topic of tools/charter.ron has no comment saying why.
 
+== tickets docs | you
+cargo xtask tickets docs <NNNN> [--limit N]
+    Print the docs search's hits for ticket <NNNN>'s title (open or done),
+    as `shuyi docs` prints them: it runs this checkout's `shuyi docs
+    <title> --limit N` (`cargo run -p shuyi-cli`), N 10 by default. An
+    unknown id fails, naming it.
+
+== outline | you
+cargo xtask outline [<path>...]
+    Print each path's outline, with no path the paths one a line on stdin:
+    a line `## <path>`, then one line an item with its line range. A .rs
+    file: its pub items at the top level and in pub modules, and its impl
+    blocks with their pub items indented under them (`pub fn draw
+    L120-L184`). A .md file: its headings. A folder: each .rs and .md file
+    right in it, in name order. Anything else, or a missing path:
+    `(no outline)`.
+
 == tickets peers | you
 cargo xtask tickets peers [--me <session>] [--json] [--all-repositories]
     Read the harness's sessions as a JSON array on stdin (sessionId or
