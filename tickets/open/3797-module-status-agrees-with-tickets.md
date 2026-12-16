@@ -88,6 +88,11 @@ None.
   roadmap --check` fails a stale one. `.github/workflows/adr-index.yml`
   adds both files to the `files=(…)` it commits and to its `paths:`
   (with the new source file), and its header comment says so.
+- **Either order with 2887:** if 2887 is done, the README's *What it
+  makes today* block reads the statuses from `docs/modules.ron`: make
+  this ticket's rewrite of them run before that block is written, in
+  the same `cargo xtask roadmap` run; if not, nothing to do (2887 reads
+  whatever statuses the file holds).
 - **A PR never sets one.** `check-docs`' `roadmap --untouched <base>`
   (`crates/xtask/src/tickets/roadmap_guard.rs`) fails a PR that changes
   the status of an answer or a row its base has, naming the bot, as it

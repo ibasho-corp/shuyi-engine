@@ -36,6 +36,9 @@ None.
   spaces between words, unless the line is in a test, a raw string
   meant as a picture, or a table the lint lists.
 - Fix what it finds.
+- **Either order with 4038:** if 4038 is done, read literals with the
+  reader its forbidden-command rule uses, so there is one; if not,
+  nothing to do (4038 uses the reader this ticket adds).
 
 **Out (do not do):**
 - Strings in Markdown, RON or templates.

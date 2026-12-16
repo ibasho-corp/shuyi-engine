@@ -88,6 +88,8 @@ cache parts only (the module's and the ledger's header comments say 3508
 adds the runs' ceilings), and set the shared keys on the rust-cache
 steps; 3508 adds its ceilings and carries the keys into its composite.
 
+**Either order with 4211:** if 4211 is done, use its variant counts for the cache sizes; if not, 4211 gives its counts in this ticket's terms.
+
 ## Nick input
 
 None.

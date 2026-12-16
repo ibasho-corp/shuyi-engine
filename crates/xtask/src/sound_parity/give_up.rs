@@ -14,7 +14,12 @@ use std::process::Command;
 
 use serde::Deserialize;
 
-use super::read_ron;
+/// A RON file read as `T`, its path in the error: the light build's
+/// `sound-parity` has this module alone (`light.rs`, ticket 3963).
+pub(super) fn read_ron<T: for<'a> Deserialize<'a>>(path: &Path) -> Result<T, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    ron::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))
+}
 
 /// The words only the chain's code uses.
 const WORDS: &str = "sound-parity|sound_parity|sound_probe|sound-probe|SoundProbeBackend|in-house-sound|shuyi-sound|shuyi_sound";

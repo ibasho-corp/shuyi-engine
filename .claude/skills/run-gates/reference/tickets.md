@@ -1,12 +1,14 @@
 # The repository's own checks (CI's `tickets` job)
 
-They run on every PR, docs-only ones too:
+They run on every PR, docs-only ones too; CI runs them with the light
+xtask, `cargo xtask-process` (ADR-0236), but those that need the engine,
+which run in `checks`, on every change of a code path (each says so):
 
 ```bash
 cargo xtask ticket-lint --pr-branch "$(git branch --show-current)" --pr-title "[NNNN] <title>"   # the title the PR will have, as CI does; without them on main
 cargo xtask changelog > /dev/null   # every done ticket's Breaking: block parses (ticket 2804)
 cargo xtask check-links   # relative links in every *.md (but the ADR index's table, the bot's), and the docs/ paths Rust comments name under crates/ and examples/, resolve (no network); no crate's rustdoc but xtask's names a ticket, a game ADR or Nick (docs/README.md rule 4)
-cargo xtask template-lines --check   # a new `blank` game's code within tools/line-budget.ron's cap, and less than 10 under it (ticket 2512); prints each template's and example's code, tests, data and setup
+cargo xtask template-lines --check   # a new `blank` game's code within tools/line-budget.ron's cap, and less than 10 under it (ticket 2512); prints each template's and example's code, tests, data and setup; CI: in `checks`
 cargo xtask check-pins    # actions pinned by SHA, one SHA each, templates' workflows in dependabot.yml, templates' requirements = the root's; no matrix `include` adds back what its `exclude` drops (ticket 3928)
 cargo xtask check-workflows   # every cache saved from the default branch only: each rust-cache step's save-if, no actions/cache, each actions/cache/save's if, a key naming each matrix value of workspaces: (ticket 3923, ADR-0207); a job after a job whose if: calls always()/cancelled()/failure() calls one too (ticket 3953)
 cargo xtask check-toolchain   # one pinned Rust: the templates' channels, rust-version, Dependabot (the bump-rust skill)
@@ -17,7 +19,7 @@ cargo xtask check-paths   # no tracked path over 150 characters: a game's Window
 cargo xtask check-merges  # no merge commit in origin/main..HEAD changes a file or line beyond resolving its parents (ticket 2065); CI: --base HEAD^1 --head HEAD^2
 cargo xtask pr-body <file>   # the PR's body against the diff (ticket 3948): the contract and pack versions it names, the ADRs and tickets it names as its own, a gates block with every gate, "no break" and `Breaking:` lines against the done ticket's notes, no bare `@word`; CI: --base HEAD^1 on the body as it is now (Dependabot's PRs skipped by author), and pr-body.yml on each edit
 cargo xtask docs-rules    # each rule of tools/docs-rules.ron whose paths changed has a home changed or its mark's line in the ticket's notes (`Skills: none, <why>`, ticket 3534); locally it warns; CI: --base HEAD^1 --pr-branch --pr-title fails
-cargo xtask sound-parity budget --base origin/main   # a limit of tools/sound-parity/budget.ron loosened (a ceiling up, a floor down, a limit gone) against where HEAD left the base needs a higher `version` and a `raises` entry of its path and values, two sightings and a ticket (ticket 3364); CI: --base HEAD^1
+cargo xtask sound-parity budget --base origin/main   # a limit of tools/sound-parity/budget.ron loosened (a ceiling up, a floor down, a limit gone) against where HEAD left the base needs a higher `version` and a `raises` entry of its path and values, two sightings and a ticket (ticket 3364); CI: --base HEAD^1, in `checks`
 cargo xtask mend-merges   # splits each such merge no remote has yet into the merge and a commit of its own changes, same files (ticket 3532); the post-commit hook runs it
 typos                     # install with `cargo install --locked typos-cli`; words to allow go in _typos.toml
 ```
@@ -72,6 +74,12 @@ pull request restores (ticket 3923, ADR-0207). A job that runs only on a
 pull request shares a default-branch job's cache by its `shared-key`
 when the two build the same thing. `cargo xtask check-workflows` fails a
 step without it.
+
+`main`'s runs are never cancelled: each run of `ci.yml`, and of each
+workflow it calls, is a concurrency group of its own (`github.run_id`),
+so every merge gets a verdict that names it when `main` turns red, and
+the release check finds a finished run on the tagged commit (ticket
+3905, ADR-0235); `cargo xtask ci-jobs --check` fails a shared group.
 
 ## A new check over repo-wide state (ticket 3906)
 

@@ -2,7 +2,7 @@
 id: "3560"
 title: Every file a crate builds in counts as code, in CI's path filter and in the local gates, and each local gate runs its CI job's steps
 type: infra
-milestone: MVP
+milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -66,6 +66,11 @@ from what the code reads. Each was checked again at `b5f697ce`:
 Nick's decision of 2026-11-28 (no required checks on `main` day to day)
 makes a missed job on a pull request matter more: nothing re-checks it
 before the release.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

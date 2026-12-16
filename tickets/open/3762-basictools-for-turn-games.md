@@ -122,7 +122,7 @@ None.
   `cargo xtask template-lines --check` passes with the grid's count
   lower than today's.
 - **The book's steps 09 and 10** do the same, keeping their
-  `LevelRecord` and `LineBot`. Steps 09 and 10 are re-recorded
+  `LevelRecord`, and their `LineBot` unless 4043 is done. Steps 09 and 10 are re-recorded
   (`cargo xtask tutorial-steps`), and chapters `09-test.md` and
   `10-ship.md` teach the builder in place of `impl GameTools`; their
   anchors (`record`, `scene`, `bots`) still point at code that exists.
@@ -145,6 +145,10 @@ None.
 - `examples/hello-grid`'s `GameTools` (`examples/hello-grid/src/tools.rs:207`):
   it shows the long path on purpose.
 - How a warning from `with_check` is read: 3815.
+- The engine's `LineBot`, `BotEntrant` and `PlaytestPlan::turns`: 4043.
+  **Either order with 4043:** if 4043 is done, steps 09 and 10's
+  `with_playtest` function builds its plan with them; if not, they keep
+  their own (4043 moves them).
 - **Either order with 3815:** if 3815 is done, `BasicTools::check`
   decides whether to run `with_check`'s function through 3815's helper
   (errors only, not warnings), as the template's `Tools::check` does by

@@ -18,6 +18,8 @@ Run them from the engine's checkout, at the revision the tool pins.
 | `cargo xtask tickets footprint <NNNN> --json` | one ticket id, open or done | the files, folders and shared resources the ticket will likely touch, each with why | [`footprint.v1`](../tools/ticket-commands/footprint.v1.schema.json) |
 | `cargo xtask tickets conflicts <NNNN> <MMMM>… --json` | two ids or more, or one with `--open` (each open PR too) | each pair: together or apart, its score and why, and whether an `apart` is trusted | [`conflicts.v1`](../tools/ticket-commands/conflicts.v1.schema.json) |
 | `cargo xtask tickets doubt [<NNNN>…] --json` | none (every open ticket), or the ids a doubt must name | where the open tickets' graph is probably wrong | [`doubt.v1`](../tools/ticket-commands/doubt.v1.schema.json) |
+| `cargo xtask tickets show <NNNN> --json` | one ticket id, open or done | the ticket as a work item: its title, the sections a worker reads, its acceptance criteria | [`show.v1`](../tools/ticket-commands/show.v1.schema.json) |
+| `cargo xtask charter` | none | the standing rules every ticket keeps, short enough for each context pack | none: text, below |
 | `cargo xtask next-id ticket <block>` or `next-id adr` | `[--count <n>] [--dry-run]` | the next free ids, reserved for the checkout's branch unless `--dry-run` | none: text, below |
 
 Each command's text form, without `--json`, is for a person and promises
@@ -43,8 +45,31 @@ always written; any other may be absent. Warnings go to stderr, as
 - **`footprint`**: `ticket`, `paths`, `resources` and `lift_words`.
 - **`conflicts`**: `hold_at_permille`, `hold_lift_permille`, and `pairs`.
 - **`doubt`**: `doubts`, each with its `kind`, `tickets` and `evidence`.
+- **`show`**: Shuyi Crew's `shuyi-crew/item/v1` (its
+  `docs/schemas/item.v1.json`), with `schema` and `id` beside it: `title`
+  (the frontmatter's), `goal` (always null: the title is the goal),
+  `text` (the sections `## Context`, `## Open questions`, `## Scope`,
+  `## Implementation steps` and `## Tests required` the ticket has, in its
+  order, each with its heading, verbatim; null when it has none) and
+  `acceptance` (each box of `## Acceptance criteria`, its words after the
+  box, a criterion's lines joined by one space). An unknown id exits 1,
+  naming it. Shuyi Crew's `context.item` runs it.
 
 Each schema's descriptions say what a field means.
+
+### `charter`
+
+Text: one line saying what it is and where the whole is
+([`standing-rules.md`](standing-rules.md)), a blank line, then one rule a
+line, ``- `D-2026-10-14.1`: <its text>``: the rules in force of the topics
+[`tools/charter.ron`](../tools/charter.ron) names, read from
+[`decisions.md`](decisions.md), each once, in the standing-rules page's
+order, links reduced to their text and the "(narrowed by …)" note left
+out. Shuyi Crew's `commands.charter` runs it, and counts each list line led
+by a code span as a rule, the span its id. `cargo xtask charter --check`
+(CI's `tickets` job) fails an answer over 10,240 bytes, and a topic of
+`tools/charter.ron` with no comment above it saying why every ticket needs
+it.
 
 ### `next-id`
 

@@ -88,6 +88,7 @@ None.
   sources. `DespawnOnExit(S)` removes tagged entities in `Commands`
   order. All of it is saved and hashed.
 - New public types follow ADR-0039: `EcsError` is `#[non_exhaustive]`.
+- **Either order with 2192:** if 2192 is done, a set ordered after itself gives `ScheduleError::OrderedAfterItself`, as a system does; if not, nothing to do (2192 gives a set's self-loop that error when it lands).
 
 **Out (do not do):**
 - script systems (2156). **Either order with 2156:** if 2156 is done, a

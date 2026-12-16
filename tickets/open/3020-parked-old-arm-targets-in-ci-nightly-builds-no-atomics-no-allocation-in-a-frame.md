@@ -125,6 +125,7 @@ None.
   `.github/dependabot.yml`. `cargo xtask check-toolchain` compares only
   the root and `templates/` pins, so that folder needs no exception
   there.
+- **Either order with 4028:** if 4028 is done, put the atomics' `disallowed-types` in its shared list, which writes each crate's `clippy.toml`; if not, add them as planned (4028 moves them into its shared list).
 
 **Out (do not do):**
 - the backends (3021, 3024);

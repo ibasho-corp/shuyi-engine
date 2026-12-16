@@ -62,6 +62,10 @@ game implements; that text arrives in this ticket's diagnostics as any
 other message does. Hot reload of code is ADR-0177 (2905), built by
 3724.
 
+**Either order with 3383:** if 3383 is done, the clean tools build it times is part of this report; if not, 3383 adds it.
+
+**Either order with 4210:** if 4210 is done, add the diagnostics beside its top-10 units and critical path; if not, 4210 adds those beside this report.
+
 ## Nick input
 
 None.

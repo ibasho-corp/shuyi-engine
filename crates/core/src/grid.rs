@@ -422,10 +422,80 @@ impl TileSet {
         added
     }
 
-    /// Adds every member of `other` that lies inside this set's map.
+    /// Adds every member of `other` that lies inside this set's map. Two
+    /// sets of one size are joined a word at a time.
     pub fn union_with(&mut self, other: &TileSet) {
-        for pos in other.iter() {
-            self.insert(pos);
+        if self.same_size(other) {
+            for (a, b) in self.words.iter_mut().zip(&other.words) {
+                *a |= *b;
+            }
+        } else {
+            for pos in other.iter() {
+                self.insert(pos);
+            }
+        }
+    }
+
+    /// Keeps only the members that `other` holds too. Two sets of one size
+    /// are met a word at a time.
+    pub fn intersect_with(&mut self, other: &TileSet) {
+        if self.same_size(other) {
+            for (a, b) in self.words.iter_mut().zip(&other.words) {
+                *a &= *b;
+            }
+        } else {
+            let gone: Vec<Pos> = self.iter().filter(|&pos| !other.contains(pos)).collect();
+            for pos in gone {
+                self.clear(pos);
+            }
+        }
+    }
+
+    /// Takes out every member that `other` holds. Two sets of one size are
+    /// taken apart a word at a time.
+    pub fn difference_with(&mut self, other: &TileSet) {
+        if self.same_size(other) {
+            for (a, b) in self.words.iter_mut().zip(&other.words) {
+                *a &= !*b;
+            }
+        } else {
+            for pos in other.iter() {
+                self.clear(pos);
+            }
+        }
+    }
+
+    /// Adds the tiles of row `y` from `x0` to `x1`, both included, clipped
+    /// to the map: a word at a time. Nothing when `x0 > x1` or `y` is off
+    /// the map. Only the strike areas of `threat` use it, so it builds with
+    /// them (`bots`).
+    #[cfg(any(test, feature = "bots"))]
+    pub(crate) fn insert_row_span(&mut self, y: i32, x0: i32, x1: i32) {
+        let Some(y) = u16::try_from(y).ok().filter(|&y| y < self.height) else {
+            return;
+        };
+        let x1 = x1.min(i32::from(self.width) - 1);
+        let (Ok(x0), Ok(x1)) = (usize::try_from(x0.max(0)), usize::try_from(x1)) else {
+            return;
+        };
+        if x0 > x1 {
+            return;
+        }
+        let row = usize::from(y) * usize::from(self.width);
+        let (first, last) = (row + x0, row + x1);
+        let head = u64::MAX << (first % 64);
+        let tail = u64::MAX >> (63 - last % 64);
+        let Some(words) = self.words.get_mut(first / 64..=last / 64) else {
+            return;
+        };
+        match words {
+            [only] => *only |= head & tail,
+            [start, middle @ .., end] => {
+                *start |= head;
+                middle.fill(u64::MAX);
+                *end |= tail;
+            }
+            [] => {}
         }
     }
 
@@ -441,22 +511,29 @@ impl TileSet {
 
     /// Every member, row-major.
     pub fn iter(&self) -> impl Iterator<Item = Pos> + '_ {
-        let width = usize::from(self.width);
-        self.words
-            .iter()
-            .enumerate()
-            .filter(|&(_, &word)| word != 0)
-            .flat_map(move |(w, &word)| {
-                (0..64)
-                    .filter(move |bit| word >> bit & 1 == 1)
-                    .filter_map(move |bit| {
-                        let index = w * 64 + bit;
-                        // Both fit: index < width * height ≤ u16::MAX².
-                        let x = i32::try_from(index % width).ok()?;
-                        let y = i32::try_from(index / width).ok()?;
-                        Some(Pos::new(x, y))
-                    })
-            })
+        Members {
+            words: &self.words,
+            next_word: 0,
+            word: 0,
+            width: usize::from(self.width),
+            index: 0,
+            x: 0,
+            y: 0,
+        }
+    }
+
+    /// Whether `other` is laid out as this set is: one width, one height.
+    fn same_size(&self, other: &TileSet) -> bool {
+        self.width == other.width && self.height == other.height
+    }
+
+    /// Takes `pos` out, if it is a member.
+    fn clear(&mut self, pos: Pos) {
+        if let Some((w, mask)) = self.bit(pos)
+            && let Some(word) = self.words.get_mut(w)
+        {
+            *word &= !mask;
+        }
     }
 
     /// The word index and bit mask of `pos`, or `None` outside the map.
@@ -465,6 +542,47 @@ impl TileSet {
         let y = u16::try_from(pos.y).ok().filter(|&y| y < self.height)?;
         let index = usize::from(y) * usize::from(self.width) + usize::from(x);
         Some((index / 64, 1 << (index % 64)))
+    }
+}
+
+/// The members of a [`TileSet`], row-major: skips empty words, takes each
+/// set bit by its trailing zeros, and moves `x` and `y` on from the last
+/// member, dividing only when a member starts a new row.
+struct Members<'a> {
+    words: &'a [u64],
+    /// The word after the one in `word`.
+    next_word: usize,
+    /// What is left of the current word: the members not yet given.
+    word: u64,
+    width: usize,
+    /// The tile index of (`x`, `y`).
+    index: usize,
+    x: usize,
+    y: usize,
+}
+
+impl Iterator for Members<'_> {
+    type Item = Pos;
+
+    fn next(&mut self) -> Option<Pos> {
+        while self.word == 0 {
+            self.word = *self.words.get(self.next_word)?;
+            self.next_word += 1;
+        }
+        let index = (self.next_word - 1) * 64 + self.word.trailing_zeros() as usize;
+        self.word &= self.word - 1;
+        self.x += index - self.index;
+        self.index = index;
+        // `width` is not 0 here: a map of width 0 has no words.
+        if self.x >= self.width {
+            self.y += self.x / self.width;
+            self.x %= self.width;
+        }
+        // Both fit: x < width and y < height, each at most u16::MAX.
+        Some(Pos::new(
+            i32::try_from(self.x).ok()?,
+            i32::try_from(self.y).ok()?,
+        ))
     }
 }
 
@@ -787,6 +905,69 @@ mod tests {
         a.union_with(&b);
         assert_eq!(a.iter().collect::<Vec<_>>(), [p(0, 0), p(2, 1)]);
         assert_eq!(a.len(), 2);
+        // One width, another height: the rows past `a`'s are dropped, not
+        // ORed into the bits after its last tile.
+        let mut taller = TileSet::new(3, 4);
+        taller.insert(p(1, 3));
+        a.union_with(&taller);
+        assert_eq!(a.iter().collect::<Vec<_>>(), [p(0, 0), p(2, 1)]);
+    }
+
+    #[test]
+    fn a_one_tile_set_unions_meets_and_spans() {
+        let mut a = TileSet::new(1, 1);
+        let mut b = TileSet::new(1, 1);
+        b.insert_row_span(0, -5, 5);
+        assert_eq!(b.iter().collect::<Vec<_>>(), [p(0, 0)]);
+        a.intersect_with(&b);
+        assert!(a.is_empty(), "{a:?}");
+        a.union_with(&b);
+        assert_eq!(a, b);
+        a.difference_with(&b);
+        assert!(a.is_empty(), "{a:?}");
+        for (y, x0, x1) in [(1, 0, 0), (-1, 0, 0), (0, 1, 3), (0, -3, -1), (0, 0, -1)] {
+            a.insert_row_span(y, x0, x1);
+        }
+        assert!(a.is_empty(), "{a:?}");
+    }
+
+    #[test]
+    fn a_row_across_a_word_boundary() {
+        // 65 wide: row 0 is bits 0..=64, so its last tile opens word 1,
+        // and row 1 runs on from bit 65.
+        let mut set = TileSet::new(65, 3);
+        set.insert_row_span(0, 60, 70);
+        set.insert_row_span(1, -1, 1);
+        let members: Vec<Pos> = set.iter().collect();
+        let expected: Vec<Pos> = (60..65)
+            .map(|x| p(x, 0))
+            .chain((0..2).map(|x| p(x, 1)))
+            .collect();
+        assert_eq!(members, expected);
+        let mut whole = TileSet::new(65, 3);
+        whole.insert_row_span(2, 0, 64);
+        whole.insert_row_span(1, 0, 64);
+        assert_eq!(whole.len(), 130);
+        assert!(!whole.contains(p(0, 0)));
+        assert!(whole.contains(p(64, 2)));
+    }
+
+    #[test]
+    fn iter_skips_an_empty_word_between_members() {
+        // 10 × 20 = 200 tiles over four words; word 1 (tiles 64..128) is empty.
+        let mut set = TileSet::new(10, 20);
+        for pos in [p(3, 6), p(9, 0), p(8, 12), p(9, 19)] {
+            set.insert(pos);
+        }
+        assert_eq!(set.words.get(1), Some(&0));
+        assert_eq!(
+            set.iter().collect::<Vec<_>>(),
+            [p(9, 0), p(3, 6), p(8, 12), p(9, 19)]
+        );
+        let other = TileSet::new(10, 20);
+        let mut met = set.clone();
+        met.intersect_with(&other);
+        assert!(met.is_empty(), "{met:?}");
     }
 
     proptest! {
@@ -828,6 +1009,56 @@ mod tests {
             prop_assert_eq!(set.is_empty(), model.is_empty());
             let members: Vec<(i32, i32)> = set.iter().map(|q| (q.y, q.x)).collect();
             prop_assert_eq!(members, model.into_iter().collect::<Vec<_>>());
+        }
+
+        /// Spans, unions, meets and differences of two sets, of one size or
+        /// two, against a `BTreeSet` of `(y, x)`: rows of up to 140 tiles
+        /// cross one or two word boundaries.
+        #[test]
+        fn tile_set_ops_match_a_btree_set(
+            (w, h) in (0u16..140, 0u16..6),
+            (other_w, other_h) in (prop::option::of(0u16..140), prop::option::of(0u16..6)),
+            spans in prop::collection::vec((-2i32..8, -3i32..145, -3i32..145), 0..6),
+            other_spans in prop::collection::vec((-2i32..8, -3i32..145, -3i32..145), 0..6),
+            op in 0u8..3,
+        ) {
+            // Each side of the other set is this one's half the time, so one
+            // size, one side alike and two sizes all come up.
+            let (ow, oh) = (other_w.unwrap_or(w), other_h.unwrap_or(h));
+            let span_model = |w: u16, h: u16, spans: &[(i32, i32, i32)]| {
+                let mut set = TileSet::new(w, h);
+                let mut model = BTreeSet::new();
+                for &(y, x0, x1) in spans {
+                    set.insert_row_span(y, x0, x1);
+                    if (0..i32::from(h)).contains(&y) {
+                        model.extend((x0.max(0)..=x1.min(i32::from(w) - 1)).map(|x| (y, x)));
+                    }
+                }
+                (set, model)
+            };
+            let (mut set, model) = span_model(w, h, &spans);
+            let (other, other_model) = span_model(ow, oh, &other_spans);
+            let members = |set: &TileSet| set.iter().map(|q| (q.y, q.x)).collect::<Vec<_>>();
+            prop_assert_eq!(members(&set), model.iter().copied().collect::<Vec<_>>());
+            prop_assert_eq!(set.len(), model.len());
+            let expected: BTreeSet<(i32, i32)> = match op {
+                0 => {
+                    set.union_with(&other);
+                    let inside = |&&(y, x): &&(i32, i32)| x < i32::from(w) && y < i32::from(h);
+                    model.union(&other_model.iter().filter(inside).copied().collect()).copied().collect()
+                }
+                1 => {
+                    set.intersect_with(&other);
+                    model.intersection(&other_model).copied().collect()
+                }
+                _ => {
+                    set.difference_with(&other);
+                    model.difference(&other_model).copied().collect()
+                }
+            };
+            prop_assert_eq!(members(&set), expected.iter().copied().collect::<Vec<_>>());
+            prop_assert_eq!(set.len(), expected.len());
+            prop_assert_eq!((set.width(), set.height()), (w, h));
         }
     }
 }

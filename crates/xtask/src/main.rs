@@ -90,8 +90,10 @@ mod book;
 mod book_pad;
 mod changelog;
 mod changes;
+mod charter;
 mod ci_jobs;
 mod compile_messages;
+#[cfg(feature = "engine")]
 mod compile_times;
 mod compress;
 mod conflict_report;
@@ -104,6 +106,7 @@ mod doc_examples;
 mod docs;
 mod docs_rs;
 mod docs_rules;
+#[cfg(feature = "engine")]
 mod eval;
 mod exercises;
 mod flaky;
@@ -116,6 +119,7 @@ mod guides;
 #[cfg(test)]
 mod heap_counts;
 mod ids;
+#[cfg(feature = "engine")]
 mod imports;
 mod install_lines;
 mod layers;
@@ -123,6 +127,8 @@ mod links;
 mod lint_copy;
 mod lld;
 mod llms;
+// The kept locks: `update-locks` and `tutorial-steps --locks` read them.
+#[cfg(feature = "engine")]
 mod locks;
 mod merges;
 mod modules;
@@ -136,21 +142,31 @@ mod pr_body;
 mod pr_size;
 mod pr_title;
 mod publish;
+mod refs;
 mod rustdoc_index;
+#[cfg(feature = "engine")]
 mod script;
 mod siblings;
 mod site_data;
+#[cfg(feature = "engine")]
 mod skills;
+// The light build's has `give-up` alone (ticket 3963).
+#[cfg_attr(not(feature = "engine"), path = "sound_parity/light.rs")]
 mod sound_parity;
 mod targets;
+#[cfg(feature = "engine")]
 mod template_lines;
 mod ticket_commands;
 mod tickets;
 mod toolchain;
+#[cfg(feature = "engine")]
 mod tools_reuse;
 mod tries;
+#[cfg(feature = "engine")]
 mod trim;
+#[cfg(feature = "engine")]
 mod tutorial_steps;
+#[cfg(feature = "engine")]
 mod update_locks;
 mod usage;
 // A program a test writes and runs: `shuyi-cli`'s helper (ticket 3931).
@@ -182,16 +198,27 @@ fn usage_error(what: &str) -> ExitCode {
 /// which their usage documents apart from a failed check.
 fn refused(args: &[String]) -> ExitCode {
     match args.first().map(String::as_str) {
+        #[cfg(feature = "engine")]
         Some("eval-grade" | "eval-reference") => ExitCode::from(eval::grade::UNGRADED),
+        #[cfg(feature = "engine")]
         Some("eval-run") => ExitCode::from(eval::run::REFUSED),
         _ => ExitCode::FAILURE,
     }
 }
 
-/// `help`, `--help`, and every argument a command's synopsis can't read,
-/// answered before any command runs; `None` when the command may run.
+/// `help`, `--help`, a command this build leaves out, and every argument
+/// a command's synopsis can't read, answered before any command runs;
+/// `None` when the command may run. A light build refuses an engine
+/// command whatever its arguments, but answers its `--help`.
 fn answer_before_running(args: &[String]) -> Option<ExitCode> {
-    Some(match usage::check(args)? {
+    let stop = usage::check(args);
+    if !matches!(stop, Some(usage::Stop::Help(_)))
+        && let Some(line) = engine_refusal(args)
+    {
+        eprintln!("{line}");
+        return Some(ExitCode::from(NEEDS_THE_ENGINE));
+    }
+    Some(match stop? {
         usage::Stop::Help(text) => {
             match writeln!(std::io::stdout().lock(), "{}", text.trim_end()) {
                 Ok(()) => ExitCode::SUCCESS,
@@ -205,114 +232,197 @@ fn answer_before_running(args: &[String]) -> Option<ExitCode> {
     })
 }
 
+/// A command's run: the repository's root and the arguments after its
+/// name.
+type Command = fn(&Path, &[String]) -> ExitCode;
+
+/// What a command reads when it takes no arguments (`usage::check`
+/// refused any already).
+fn bare(rest: &[String], run: impl FnOnce() -> ExitCode) -> ExitCode {
+    if rest.is_empty() {
+        run()
+    } else {
+        usage_error(DONT_FIT)
+    }
+}
+
+/// The exit code of a command this build left out: 2, apart from a
+/// failed check's 1.
+const NEEDS_THE_ENGINE: u8 = 2;
+
+/// The one line a light build (`cargo xtask-process`, no `engine`
+/// feature) answers a command `usage.txt` marks `| engine` with, or `None`
+/// when this build runs it (ticket 3963).
+fn engine_refusal(args: &[String]) -> Option<String> {
+    if cfg!(feature = "engine") {
+        return None;
+    }
+    let command = usage::needs_engine(args)?;
+    Some(format!(
+        "this command needs the engine: run `cargo xtask {command}`"
+    ))
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if let Some(code) = answer_before_running(&args) {
         return code;
     }
     let root = repo_root();
-    match args.first().map(String::as_str) {
-        Some("ticket-lint") => ticket_lint(&root, &args[1..]),
-        Some("roadmap") => roadmap(&root, &args[1..]),
-        Some("tickets") => tickets_command(&root, &args[1..]),
-        Some("check-links") if args.len() == 1 => report("check-links", &links::run(&root), &[]),
-        Some("check-docs") if args.len() == 1 => check_docs(&root),
-        Some("check-context") => check_context(&root, &args[1..]),
-        Some("adrs" | "adr-index") => adrs_command(&root, &args[1..]),
-        Some("adrs-for") => adrs_for(&root, &args[1..]),
-        Some("check-paths") if args.len() == 1 => report("check-paths", &paths::run(&root), &[]),
-        Some("check-install") if args.len() == 1 => {
-            report("check-install", &install_lines::run(&root), &[])
-        }
-        Some("cli-notices") => cli_notices(&root, &args[1..]),
-        Some("check-doc-examples") if args.len() == 1 => {
-            report("check-doc-examples", &doc_examples::run(&root), &[])
-        }
-        Some("check-merges") => check_merges(&root, &args[1..]),
-        Some("mend-merges") => mend_merges(&root),
-        Some("check-book") if args.len() == 1 => report("check-book", &book::run(&root), &[]),
-        Some("next-id") => next_id(&root, &args[1..]),
-        Some("check-no-std") if args.len() == 1 => report("check-no-std", &no_std::run(&root), &[]),
-        Some("check-layers") if args.len() == 1 => report("check-layers", &layers::run(&root), &[]),
-        Some("check-imports") if args.len() == 1 => {
-            report("check-imports", &imports::run(&root), &[])
-        }
-        Some("lint-copy") if args.len() == 1 => report("lint-copy", &lint_copy::run(&root), &[]),
-        Some(c @ "check-siblings") if args.len() == 1 => report(c, &siblings::run(&root), &[]),
-        Some(c @ "check-bpy") if args.len() == 1 => report(c, &no_bpy::run(&root), &[]),
-        Some(c @ ("crew" | "crew-pin")) => crew(&root, c, &args[1..]),
-        Some(c @ "check-targets") if args.len() == 1 => report(c, &targets::run(&root), &[]),
-        Some(c @ "check-lld") if args.len() == 1 => report(c, &lld::run(&root), &[]),
-        Some("check-publish") => check_publish(&root, &args[1..]),
-        Some("check-modules") if args.len() == 1 => {
-            // The modules, then the guides against the same concerns
-            // (ticket 2004).
-            let mut errors = modules::run(&root);
-            errors.extend(guides::run_repo(&root));
-            report("check-modules", &errors, &[])
-        }
-        Some("check-pins") if args.len() == 1 => report("check-pins", &pins::run(&root), &[]),
-        Some("check-workflows") if args.len() == 1 => {
-            report("check-workflows", &workflows::run(&root), &[])
-        }
-        Some("check-toolchain") if args.len() == 1 => {
-            report("check-toolchain", &toolchain::run(&root), &[])
-        }
-        Some("check-devcontainers") if args.len() == 1 => {
-            let mut errors = devcontainers::run(&root);
-            errors.extend(devcontainers::run_features(&root));
-            report("check-devcontainers", &errors, &[])
-        }
-        Some("book-pad") => book_pad(&root, &args[1..]),
-        Some("api") => api(&root, &args[1..]),
-        Some("api-text") => api_text(&root, &args[1..]),
-        Some("docs-rs") => docs_rs(&root, &args[1..]),
-        Some("contract") => contract_check(&root, &args[1..]),
-        Some("skill-examples") => skill_examples(&root, &args[1..]),
-        // Their parsers' words go through the one path; they parse again.
-        Some("eval-grade") => eval_grade(&root, &args[1..]),
-        Some("eval-reference") => eval_reference(&root, &args[1..]),
-        Some("eval-prompt") => eval_prompt(&args[1..]),
-        Some("eval-problems") => eval_problems(&args[1..]),
-        Some("eval-plan") => eval_plan(&root, &args[1..]),
-        Some("eval-run") => eval_run(&root, &args[1..]),
-        Some("eval-record") => eval_record(&args[1..]),
-        Some("compile-messages") if args.len() == 1 => {
-            report("compile-messages", &compile_messages::run(&root), &[])
-        }
-        Some("compile-times") => compile_times(&root, &args[1..]),
-        Some("template-lines") => template_lines(&root, &args[1..]),
-        Some("gates") => gates(&root, &args[1..]),
-        Some("pr-size") => pr_size(&root, &args[1..]),
-        Some("conflict-report") => conflict_report(&root, &args[1..]),
-        Some("pr-title") => pr_title(&args[1..]),
-        Some("pr-body") => pr_body(&root, &args[1..]),
-        Some("docs-rules") => docs_rules(&root, &args[1..]),
-        Some("ticket-commands") => ticket_commands_command(&root, &args[1..]),
-        Some("trim-targets") => trim_targets(&root, &args[1..]),
-        Some("game-green") => game_green(&args[1..]),
-        Some("ci-jobs") => ci_jobs_command(&root, &args[1..]),
-        Some("flaky") => flaky_command(&root, &args[1..]),
-        Some("changelog") => changelog(&root, &args[1..]),
-        Some("changes") => changes(&root, &args[1..]),
-        Some("llms") => llms(&root, &args[1..]),
-        Some("site-data") => site_data(&root, &args[1..]),
-        Some("tutorial-tries") => tutorial_tries(&root, &args[1..]),
-        Some("exercises") => exercises(&root, &args[1..]),
-        Some("tutorial-steps") => tutorial_steps(&root, &args[1..]),
-        Some("update-locks") => update_locks(&root, &args[1..]),
-        Some("golden") if args[1..] == ["--bless"] => bless(&root),
-        Some("golden") => usage_error("needs --bless"),
-        Some("sound-parity") => sound_parity::command(&root, &args[1..]),
-        Some("seed-target") => seed_target(&root, &args[1..]),
-        Some("tools-reuse") => tools_reuse_command(&args[1..]),
-        // `usage::check` refused every other command already.
-        _ => usage_error("no command reads these"),
+    // `usage::check` refused every other command already.
+    let name = args.first().map_or("", String::as_str);
+    if let Some(found) = check(name) {
+        return bare(&args[1..], || report(name, &found(&root), &[]));
     }
+    match command(name) {
+        Some(run) => run(&root, &args[1..]),
+        None => usage_error("no command reads these"),
+    }
+}
+
+/// The command `name` runs, or `None` for a name this build doesn't run:
+/// an unknown one, or one of the engine's in a light build.
+fn command(name: &str) -> Option<Command> {
+    light_command(name).or_else(|| engine_command(name))
+}
+
+/// A check that takes no arguments: what it found in the repository.
+type Check = fn(&Path) -> Vec<String>;
+
+/// The checks `name` runs with no arguments, reported under its name, or
+/// `None` for any other name; `check-imports` is the engine's.
+fn check(name: &str) -> Option<Check> {
+    Some(match name {
+        "check-links" => links::run,
+        "check-paths" => paths::run,
+        "check-install" => install_lines::run,
+        "check-doc-examples" => doc_examples::run,
+        "check-book" => book::run,
+        "check-no-std" => no_std::run,
+        "check-layers" => layers::run,
+        "lint-copy" => lint_copy::run,
+        "check-siblings" => siblings::run,
+        "check-bpy" => no_bpy::run,
+        "check-targets" => targets::run,
+        "check-lld" => lld::run,
+        "check-pins" => pins::run,
+        "check-workflows" => workflows::run,
+        "check-toolchain" => toolchain::run,
+        "compile-messages" => compile_messages::run,
+        // The modules, then the guides against the same concerns (ticket
+        // 2004).
+        "check-modules" => |root| {
+            let mut errors = modules::run(root);
+            errors.extend(guides::run_repo(root));
+            errors
+        },
+        "check-devcontainers" => |root| {
+            let mut errors = devcontainers::run(root);
+            errors.extend(devcontainers::run_features(root));
+            errors
+        },
+        #[cfg(feature = "engine")]
+        "check-imports" => imports::run,
+        _ => return None,
+    })
+}
+
+/// Whether this build runs `name`: a command, or a check.
+#[cfg(test)]
+fn runs(name: &str) -> bool {
+    command(name).is_some() || check(name).is_some()
+}
+
+/// The commands every build runs.
+fn light_command(name: &str) -> Option<Command> {
+    let run: Command = match name {
+        "ticket-lint" => ticket_lint,
+        "roadmap" => roadmap,
+        "tickets" => tickets_command,
+        "check-docs" => |root, rest| bare(rest, || check_docs(root)),
+        "check-context" => check_context,
+        "adrs" | "adr-index" => adrs_command,
+        "adrs-for" => adrs_for,
+        "charter" => charter,
+        "check-merges" => check_merges,
+        "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
+        "next-id" => next_id,
+        "crew" => |root, rest| crew(root, "crew", rest),
+        "crew-pin" => |root, rest| crew(root, "crew-pin", rest),
+        "check-publish" => check_publish,
+        "book-pad" => book_pad,
+        "api" => api,
+        "api-text" => api_text,
+        "docs-rs" => docs_rs,
+        "contract" => contract_check,
+        // Built light for its table, which `pr-body` and `check-context`
+        // read, but refused there before it runs: its trim is the engine's
+        // (`usage.txt` marks it `| engine`, ticket 3963).
+        "gates" => gates,
+        "pr-size" => pr_size,
+        "conflict-report" => conflict_report,
+        "pr-title" => |_, rest| pr_title(rest),
+        "pr-body" => pr_body,
+        "docs-rules" => docs_rules,
+        "ticket-commands" => ticket_commands_command,
+        "game-green" => |_, rest| game_green(rest),
+        "ci-jobs" => ci_jobs_command,
+        "flaky" => flaky_command,
+        "changelog" => changelog,
+        "changes" => changes,
+        "llms" => llms,
+        "site-data" => site_data,
+        "tutorial-tries" => tutorial_tries,
+        "exercises" => exercises,
+        "golden" => |root, rest| {
+            if rest == ["--bless"] {
+                bless(root)
+            } else {
+                usage_error("needs --bless")
+            }
+        },
+        "sound-parity" => sound_parity::command,
+        _ => return None,
+    };
+    Some(run)
+}
+
+/// The commands that need the engine's crates: `usage.txt` marks each
+/// `| engine` (ticket 3963).
+#[cfg(feature = "engine")]
+fn engine_command(name: &str) -> Option<Command> {
+    let run: Command = match name {
+        "cli-notices" => cli_notices,
+        "skill-examples" => skill_examples,
+        // Their parsers' words go through the one path; they parse again.
+        "eval-grade" => eval_grade,
+        "eval-reference" => eval_reference,
+        "eval-prompt" => |_, rest| eval_prompt(rest),
+        "eval-problems" => |_, rest| eval_problems(rest),
+        "eval-plan" => eval_plan,
+        "eval-run" => eval_run,
+        "eval-record" => |_, rest| eval_record(rest),
+        "compile-times" => compile_times,
+        "template-lines" => template_lines,
+        "trim-targets" => trim_targets,
+        "tutorial-steps" => tutorial_steps,
+        "update-locks" => update_locks,
+        "seed-target" => seed_target,
+        "tools-reuse" => |_, rest| tools_reuse_command(rest),
+        _ => return None,
+    };
+    Some(run)
+}
+
+/// A light build runs none of the engine's commands.
+#[cfg(not(feature = "engine"))]
+fn engine_command(_: &str) -> Option<Command> {
+    None
 }
 
 /// `eval-grade <task.ron> <project> …`; its parser's words go through the
 /// one refusal before it parses again to grade.
+#[cfg(feature = "engine")]
 fn eval_grade(root: &Path, args: &[String]) -> ExitCode {
     if let Err(e) = eval::grade::Options::parse(args) {
         return usage_error(&e);
@@ -322,6 +432,7 @@ fn eval_grade(root: &Path, args: &[String]) -> ExitCode {
 
 /// `eval-prompt <task.ron>`: what an unattended agent is sent first, the
 /// task's prompt and the run line (ticket 3951).
+#[cfg(feature = "engine")]
 fn eval_prompt(args: &[String]) -> ExitCode {
     let [task] = args else {
         return usage_error("needs one task file");
@@ -343,6 +454,7 @@ fn eval_prompt(args: &[String]) -> ExitCode {
 
 /// `eval-problems <report>`: the kinds an agent's `PROBLEMS.md` names on
 /// its first line, comma-separated, or `none` (ticket 3951).
+#[cfg(feature = "engine")]
 fn eval_problems(args: &[String]) -> ExitCode {
     let [report] = args else {
         return usage_error("needs one report file");
@@ -370,6 +482,7 @@ fn eval_problems(args: &[String]) -> ExitCode {
 
 /// `eval-plan --results <file> [--task <id>] [--runs <k>]`: the agent
 /// runs one workflow run may spend (ticket 2525), its matrix on stdout.
+#[cfg(feature = "engine")]
 fn eval_plan(root: &Path, args: &[String]) -> ExitCode {
     match eval::plan::command(root, args) {
         Ok(out) => match writeln!(std::io::stdout().lock(), "{out}") {
@@ -387,6 +500,7 @@ fn eval_plan(root: &Path, args: &[String]) -> ExitCode {
 /// agent's runs of a task (ticket 2525). Refused, with exit code 2,
 /// unless `GITHUB_ACTIONS` is `true`, before anything starts, and off
 /// Linux.
+#[cfg(feature = "engine")]
 fn eval_run(root: &Path, args: &[String]) -> ExitCode {
     if let Some(why) = eval::run::refusal(std::env::var("GITHUB_ACTIONS").ok().as_deref()) {
         eprintln!("eval-run: {why}");
@@ -419,6 +533,7 @@ fn eval_run(root: &Path, args: &[String]) -> ExitCode {
 
 /// `eval-record <results.json> --planned <matrix> <eval-run.json>...`: the
 /// runs appended to the data branch's results (ticket 2525).
+#[cfg(feature = "engine")]
 fn eval_record(args: &[String]) -> ExitCode {
     match eval::record::command(args) {
         Ok(out) => {
@@ -433,6 +548,7 @@ fn eval_record(args: &[String]) -> ExitCode {
 }
 
 /// `eval-reference (<id> | --all …)`, as `eval_grade`.
+#[cfg(feature = "engine")]
 fn eval_reference(root: &Path, args: &[String]) -> ExitCode {
     if let Err(e) = eval::reference::Options::parse(args) {
         return usage_error(&e);
@@ -551,6 +667,26 @@ fn adrs_for(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+/// `charter [--check]` (ticket 4046): the rules on stdout, and with
+/// `--check` its cap and comments.
+fn charter(root: &Path, args: &[String]) -> ExitCode {
+    let check = match args {
+        [] => false,
+        [flag] if flag == "--check" => true,
+        _ => return usage_error(DONT_FIT),
+    };
+    match charter::run(root, check) {
+        Ok((text, errors)) => {
+            if !check {
+                let _ = write!(std::io::stdout().lock(), "{text}");
+                return ExitCode::SUCCESS;
+            }
+            report("charter", &errors, &[])
+        }
+        Err(error) => report("charter", &[error], &[]),
+    }
+}
+
 /// `check-publish [--order | --index]` (ticket 3510).
 fn check_publish(root: &Path, args: &[String]) -> ExitCode {
     let flag = match args {
@@ -602,6 +738,7 @@ fn repo_root() -> PathBuf {
 /// `--locked`. The post-checkout hook passes it so that an older program,
 /// which could rewrite the donor's `Cargo.lock`, refuses the flag before it
 /// runs (ticket 3982).
+#[cfg(feature = "engine")]
 fn seed_target(root: &Path, args: &[String]) -> ExitCode {
     use shuyi_cli::worktrees::seed;
     let args = match args {
@@ -628,6 +765,7 @@ fn seed_target(root: &Path, args: &[String]) -> ExitCode {
 }
 
 /// `tools-reuse <game>` (`tools_reuse::run`).
+#[cfg(feature = "engine")]
 fn tools_reuse_command(args: &[String]) -> ExitCode {
     let [game] = args else {
         return usage_error("needs one game folder");
@@ -748,6 +886,9 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
         }
         "doubt" if !open && ids.iter().all(four_digits) => {
             ("tickets doubt", tickets::doubt::run(root, &ids, json))
+        }
+        "show" if !open && ids.len() == 1 && four_digits(&ids[0]) => {
+            ("tickets show", tickets::show::run(root, &ids[0], json))
         }
         _ => return usage(),
     };
@@ -946,6 +1087,7 @@ fn bless(root: &Path) -> ExitCode {
     report("golden", &outcome.errors, &[])
 }
 
+#[cfg(feature = "engine")]
 fn skill_examples(root: &Path, args: &[String]) -> ExitCode {
     let options = match skills::Options::parse(args) {
         Ok(options) => options,
@@ -960,6 +1102,7 @@ fn skill_examples(root: &Path, args: &[String]) -> ExitCode {
     report("skill-examples", &outcome.errors, &[])
 }
 
+#[cfg(feature = "engine")]
 fn compile_times(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = compile_times::Options::parse(args) else {
         return usage_error(DONT_FIT);
@@ -1033,6 +1176,7 @@ fn compile_times(root: &Path, args: &[String]) -> ExitCode {
     report("compile-times", &verdict.errors, &verdict.warnings)
 }
 
+#[cfg(feature = "engine")]
 fn template_lines(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = template_lines::Options::parse(args) else {
         return usage_error(DONT_FIT);
@@ -1114,6 +1258,7 @@ fn gates(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
+#[cfg(feature = "engine")]
 fn trim_targets(root: &Path, args: &[String]) -> ExitCode {
     let Some((log, options)) =
         trim::split_log(args).and_then(|(log, rest)| Some((log, trim::parse(&rest)?)))
@@ -1380,6 +1525,7 @@ fn exercises(root: &Path, args: &[String]) -> ExitCode {
     report("exercises", &exercises::run(root, &options), &[])
 }
 
+#[cfg(feature = "engine")]
 fn tutorial_steps(root: &Path, args: &[String]) -> ExitCode {
     let Some(mode) = tutorial_steps::Mode::parse(args) else {
         return usage_error(DONT_FIT);
@@ -1389,6 +1535,7 @@ fn tutorial_steps(root: &Path, args: &[String]) -> ExitCode {
 
 /// `update-locks -p <spec> [--precise <version>] [--allow-others]`: one
 /// crate moved in every kept lock.
+#[cfg(feature = "engine")]
 fn update_locks(root: &Path, args: &[String]) -> ExitCode {
     let Some(options) = update_locks::Options::parse(args) else {
         return usage_error(DONT_FIT);
@@ -1406,6 +1553,7 @@ fn update_locks(root: &Path, args: &[String]) -> ExitCode {
 
 /// `cli-notices --target <triple> --out <dir>`: `NOTICES.txt` for the
 /// release build of `shuyi` for `triple`, written into `dir`.
+#[cfg(feature = "engine")]
 fn cli_notices(root: &Path, args: &[String]) -> ExitCode {
     use shuyi_cli::notices;
     let [target_flag, triple, out_flag, out] = args else {

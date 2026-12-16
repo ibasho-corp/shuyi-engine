@@ -15,7 +15,7 @@
 
 use std::path::Path;
 
-use shuyi_cli::refs::{self, Ref};
+use crate::refs::{self, Ref};
 
 use crate::ids::{self, IdKind};
 

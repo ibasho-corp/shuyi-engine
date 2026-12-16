@@ -122,7 +122,8 @@ fn a_new_worktree_is_seeded_from_the_main_checkouts_program() {
     assert_eq!(record(&scratch.main()), None);
 }
 
-#[cfg(windows)]
+// It reads `shuyi-cli`'s seed error, the full build's alone (ticket 3963).
+#[cfg(all(windows, feature = "engine"))]
 #[test]
 fn a_seed_that_fails_or_has_no_program_leaves_the_worktree_and_says_why() {
     let scratch = Scratch::new("refused");

@@ -53,6 +53,7 @@ None. (Q5 confirms that this ticket is not parked MIDI work. If Nick says it is,
 - `audio::playable_music(name, bytes)`: a `.tune.ron` becomes its WAV, anything else is unchanged. **Either order with 2384:** if 2384 is done, `basic_config`'s music folder reads through it. If not, 2384 adds the call (its amendment).
 - **Presets:** six tunes as data in `crates/assets/src/tune/presets/`: `title`, `explore`, `battle`, `shop`, `victory` (a jingle, no loop) and `game_over` (no loop). `tune::PRESETS` and `tune::preset(name)`.
 - **`cargo shuyi tune <file | preset> [--out <file.tune.ron>] [--wav <file.wav>]`** and an MCP op `tune`. Like `sfx`, the answer has the text, the length, the peak, the loop sample and, per channel, its note range and how many notes it plays. An agent that can't hear still checks numbers.
+- **Either order with 3836:** if 3836 is done, add the tune kind to its list of every `Bakeable` engine kind and to the binary-form snapshot; if not, nothing to do (3836 lists every kind there is when it lands).
 
 **Out (do not do):**
 - MIDI, sound banks, playing notes live, a beat clock (2205, 2206, 2365: parked).

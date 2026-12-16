@@ -1,18 +1,20 @@
 ---
 id: "3103"
-title: "The 3D view: a world layer of plain data in the frame, its snapshot text, and an integer software rasterizer for frame-png"
+title: "Parked: The 3D view: a world layer of plain data in the frame, its snapshot text, and an integer software rasterizer for frame-png"
 type: feature
 milestone: "Engine: 3D"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: xhigh
-status: todo
+status: blocked
 blocked_by: ["3101", "3102", "1120", "2332"]
 nick_input: none
 completed:
 ---
 
 # 3103 — The 3D view and the software rasterizer
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the 3D slice's third ticket; 4101 shows its software raster in the window.
 

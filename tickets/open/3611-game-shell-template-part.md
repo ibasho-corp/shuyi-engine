@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
-blocked_by: ["4103", "3201", "3276"]
+blocked_by: ["4103", "3201", "3276", "4123"]
 nick_input: none
 completed:
 ---
@@ -43,8 +43,9 @@ Nothing yet owns going from one level to the next: this part does.
   window mode and size where `ctx.platform` allows (ADR-0060, never
   `cfg!`), key bindings, reduced motion.
 - Level to level: an ordered list of levels in RON, a checkpoint at
-  each level's start, and a level-select screen once a level is
-  reached.
+  each level's start, and the engine's `LevelSelect` (4123) over that
+  list, which keeps the furthest level reached. The part writes no
+  level select of its own.
 - Loading, death (retry from the checkpoint), victory and credits
   (3201) screens.
 - A `play.ron` scenario for each menu path.
@@ -62,7 +63,7 @@ Nothing yet owns going from one level to the next: this part does.
 
 1. Write the part under `templates/shuyi-default` and its answer in `template.ron`.
 2. Wire Continue and the checkpoints to 3276's slots, with a corrupt-save test.
-3. Add the level list and level select.
+3. Add the level list, and compose `LevelSelect` with it and the part's checkpoints.
 4. Add `play.ron` scenarios: New starts, Continue resumes, Credits roll, Quit exits. A scenario runs one session, so settings that survive a restart are tested by an integration test in the template that runs two sessions over one `Storage`.
 5. Update `docs/templates.md` and the shuyi-new-game skill.
 

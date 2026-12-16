@@ -22,10 +22,10 @@ const DROPPED: &str = "dropped,";
 /// One criterion of `## Acceptance criteria`: its first line in the file,
 /// whether its box is ticked, and its words after the box, its indented
 /// lines joined with a space.
-struct Criterion {
+pub(super) struct Criterion {
     line: usize,
     ticked: bool,
-    text: String,
+    pub(super) text: String,
 }
 
 impl Criterion {
@@ -39,7 +39,7 @@ impl Criterion {
 /// The criteria of `body`, whose first line is `first_line` in the file:
 /// each `- [ ]` or `- [x]` line under `## Acceptance criteria`, with the
 /// more indented lines that follow it.
-fn criteria(body: &str, first_line: usize) -> Vec<Criterion> {
+pub(super) fn criteria(body: &str, first_line: usize) -> Vec<Criterion> {
     let mut in_criteria = false;
     let mut found: Vec<(usize, Criterion)> = Vec::new();
     let mut open: Option<usize> = None;

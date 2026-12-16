@@ -41,8 +41,11 @@ skipped it whenever a job before `ci-result` was skipped.
   `f5997900`), 49212860042, 49212889519 and 49213338598. In those runs
   `crew-status` was either cancelled or never started. The cause is
   `ci.yml:15-17` (`cancel-in-progress: true` with `group: ci-${{
-  github.ref }}`), which ticket 3905 (MVP, tier 1, in 2005) fixes. The
-  status can't appear until 3905 lands, so this ticket is blocked by it.
+  github.ref }}`).
+
+**From 3905 (done):** every run of `ci.yml` is its own concurrency
+group (ADR-0235), so a push run of `main` after 3905's merge finishes,
+and its `crew-status` can run. 4212 reads the first burst of such runs.
 
 **The class: a check only a run on `main` can make, claimed in the PR.**
 Neither PR could see the job work, and each said it would be checked

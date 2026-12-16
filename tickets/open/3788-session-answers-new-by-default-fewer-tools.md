@@ -44,6 +44,8 @@ The post's tool guidance: avoid overlapping, single-purpose tools;
 merge near-duplicates. `expect` (refusing a step on a game that moved)
 is a correctness boundary and stays.
 
+**Either order with 4018:** if 4018 is done, the "only what is new" answers read its session cursors; if not, 4018 adds them first or after.
+
 ## Nick input
 
 None. Breaks are batched as ADR-0150 says; this ticket is that batch's

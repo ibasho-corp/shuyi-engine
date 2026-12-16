@@ -141,6 +141,11 @@ the answer in `docs/decisions.md` as one dated section whose `2005 waits
 for` sentence lists each ticket that stays. A ticket he drops gets the milestone `After MVP`,
 leaves 2005's `blocked_by`, and loses its `release:` line.
 
+**Settled in part on 2026-12-16** (D-2026-12-16.4): 3560, 3563 and
+3583 left the release, and 3529 stays. Follow-ups still join on their
+own (D-2026-12-16.5), so this ticket goes on as written; recount when
+the PR runs.
+
 ## Scope
 
 **In:**

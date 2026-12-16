@@ -83,6 +83,8 @@ construction. `shuyi-app` does not use macroquad's `draw_line`,
 It is blocked by 2335 because 2335's ADR writes the pixel rule this
 ticket follows.
 
+**Either order with 4118:** if 4118 is done, add the shape items to its `cut_items_reference` property test; if not, 4118's reference test covers them when both are in.
+
 ## Nick input
 
 None. `docs/decisions.md` (2026-10-20) puts drawn shapes after the MVP,

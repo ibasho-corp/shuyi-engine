@@ -2781,7 +2781,7 @@ and, for the rest:
   action RPGs, roguelikes, fighting, idle, racer, tower defense, the
   small examples). The crawler pieces delve had unparked the same day
   (2741–2752, 2766) are tier 2 as well, and 2753–2755, which delve's
-  entry above kept parked, are unparked by this answer.
+  entry above kept parked, are unparked by this answer. **Narrowed by:** D-2026-12-16.3.
 - **Still parked:** `D-2026-11-28.29` (parking) the editor (2506–2508; 3526 decides its path),
   phones (2407, 3015), the consoles and old handhelds (tier 3), the
   in-house platform's winit chain, store services, Steam networking,
@@ -3915,7 +3915,7 @@ that agents added 8 of the 9 tickets that joined it in the window
   join it without asking. Any other ticket joins only by Nick's
   decision. 3913 checks it.
 - **3916 and 3934–3938 stay in the release** `D-2026-12-14.4` (releases) as follow-ups of 3906 and
-  3933, which 2005 named.
+  3933, which 2005 named. **Revised by:** D-2026-12-16.4.
 
 ## 2026-12-14: a one-week sprint toward agent-made games that look finished
 
@@ -4085,6 +4085,103 @@ code, he said:
 - **No usage-based pricing.** `D-2026-12-15.3` (money) A tool or service the project pays for
   is priced flat, per seat or per month; one that sells only by usage
   is not bought.
+
+## 2026-12-16: no person reads or reviews the code, 0.1.0 ships soon and drops its process blockers, and genre coverage waits for Shuyi Crew and Shuyi Studio
+
+Source: Nick, in a Claude Code session on 2026-12-16, answering an
+outside review of the engine (a code read with no build), which found
+the process outgrowing the product and advised "freeze the process
+tickets, ship 0.1 with the grid kit it has, and put a person on
+reviewing the ~30k-line core". Five agents checked it and filed
+tickets in #1012.
+
+On a person reading the core or reviewing code:
+
+> "so some things I personally don't care about are humans reading
+> shuyi core, or humans reviewing engine code"
+
+On the process and the release:
+
+> "I do agree our processes have outgrown our actual deliverable, which
+> is not good... in theory the processes we've been working toward
+> should enable more efficiency down the line but we need to figure out
+> what that line is"
+
+> "imo, we should get to a 0.1.0 mvp release asap and start building
+> genre coverage. But this would probably happen once Shuyi Crew is more
+> usable and maybe after Shuyi Studio..."
+
+Asked when 0.1.0 ships against Shuyi Crew and Shuyi Studio:
+
+> "yes 0.1.0 should come soon... before crew/studio being fully
+> ready... genre coverage comes once crew/studio more usable"
+
+> "but 0.1.0 can come out sooner than Shuyi Crew / Studio being fully
+> ready"
+
+> "genre coverage can come when they are fully ready"
+
+Shown 2005's 15 open blockers that add nothing a game can do, and asked
+whether the release drops them:
+
+> "use your best judgment, which actually matter, or do none truly
+> matter for a 0.1.0 release"
+
+Asked whether only his word adds to the release from now on, and
+whether sessions stop starting process tickets until it ships:
+
+> "Neither"
+
+The agent's judgment, which he asked for: none of the 15 matters to a
+game at 0.1.0. A 0.x release may break (D-2026-12-01.1), and the rest
+is this repository's machinery. The cookbook (2786, effort high) goes
+too: the book, the tutorial and the skill pack already teach each task,
+and it would hold the release for docs a game can do without.
+
+**Rules:**
+
+- **No person reads or reviews the code.** `D-2026-12-16.1` (process)
+  No ticket plans a person's review or read of any crate, paid or
+  volunteer; the gates stay the review (`AGENTS.md`, rule 6). 4216,
+  filed to ask, is dropped unmerged.
+- **0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready.**
+  `D-2026-12-16.2` (releases, scope) The first release waits for no
+  Shuyi Crew or Shuyi Studio milestone.
+- **Genre coverage waits for Shuyi Crew and Shuyi Studio.**
+  `D-2026-12-16.3` (scope, features) New genre and direction work (the
+  guides' planned directions, the genre packs, tier 2's kinds of game)
+  starts once Shuyi Crew and Shuyi Studio are fully ready. Process
+  investment is meant to pay off there: the line where it does is the
+  point where they are ready.
+- **The release drops 15 process blockers and the cookbook.**
+  `D-2026-12-16.4` (releases) 2035, 2786, 3560, 3563, 3580, 3583, 3904,
+  3907, 3916, 3934, 3935, 3936, 3937, 3938 and 3960 leave 2005's
+  `blocked_by` and become `After MVP`, tier 2. They stay open. 2005
+  waits for 2359, 2843, 2847, 3044, 3284, 3289, 3511, 3512, 3529, 3591
+  and 3761, and for the done tickets it names.
+- **Follow-ups still join on their own, and sessions pick as before.**
+  `D-2026-12-16.5` (releases, process) D-2026-12-14.3 stands, and no
+  pause on process work: 4215, filed to ask, is dropped unmerged, and
+  3913 goes on as written for the tickets still open.
+
+## 2026-12-16: the sprint's free movement, action kit and 3D slice pause
+
+Source: Nick, in the same session, asked whether the sprint of
+2026-12-15's free-movement and 3D tickets stop until Shuyi Crew and
+Shuyi Studio are ready, under D-2026-12-16.3:
+
+> "Yes, pause them"
+
+**Rule:**
+
+- **The sprint's genre lanes are parked.** `D-2026-12-16.6` (parking, scope)
+  1119, 1120, 1122, 2124 and 3610 (free movement, the camera, collision
+  and the top-down stage), 2185, 2186 and 2187 (hits, projectiles and
+  waves, built on that movement), and 3101, 3102, 3103 and 4101 (the 3D
+  slice) are parked until Nick unparks them once Shuyi Crew and Shuyi
+  Studio are fully ready. The tickets that wait on 1119 (2104, 2123,
+  1121) wait with it. The sprint's other lanes (the look, the game kit,
+  the assets, the agent's loop and the release) go on.
 
 ## 2026-12-16: Windows sound takes a buffer of about 32 ms, so the audio engine's early pulls never cut it
 

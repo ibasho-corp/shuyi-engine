@@ -38,6 +38,8 @@ ticket 2079). So the two builds differ:
 Every push that changes a `.rs` file pays this. So does CI's lint step,
 which runs after the workspace build in the same job.
 
+**Either order with 4203:** if 4203 is done, the engine lint already runs as `cargo xtask engine-lint` without building `shuyi`, so drop this ticket's lint-step change and keep the MCP server's feature alignment; if not, the lint-step change here stands until 4203 replaces it.
+
 ## Nick input
 
 None.

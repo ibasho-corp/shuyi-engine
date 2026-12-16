@@ -66,6 +66,13 @@ the result in the completion notes (the game's pin 230080d has none:
 every screen is boxed into the stack). The ticket's `Breaking:` line
 goes in the completion notes (ADR-0038 §6).
 
+**Either order with 4114:** 4114 recounts the copies (52, not 22) and
+finds `AsAny` unneeded: Rust 1.100.0 upcasts `&dyn Screen<G>` to
+`&dyn Any` (stable since 1.86). If 4114 is done, this ticket's work is
+done: move it to `done/` naming 4114; if not, do it with `Screen<G>:
+Any` and upcasting instead of `AsAny`, delete all 52 copies, and 4114
+then replaces nothing.
+
 **Out (do not do):**
 - Any other change to the `Screen` trait.
 - A derive macro: a blanket impl needs none.

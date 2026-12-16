@@ -75,6 +75,12 @@ minutes, and the Linux leg `sound-parity`, which records only after the
 other recorders, started at 05:35:29, 32 minutes into the run, when
 `sound-parity-macos` ended.
 
+**Either order with 4201:** if 4201 is done, the narrowed `sound` output still gates the sound jobs and they need no `builds:` row; if not, nothing to do (4201 leaves `sound` alone).
+
+**Either order with 4202:** if 4202 is done, keep `ports: false` on pull requests when narrowing the filter; if not, 4202 sets it.
+
+**Either order with 4206:** if 4206 is done, the sound jobs' chain counts in its critical-path ceiling as narrowed here; if not, nothing to do.
+
 ## Nick input
 
 None.

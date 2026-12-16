@@ -140,6 +140,7 @@ None.
   script, release build).
 - `crates/script/README.md` and the crate docs: *What a script can't
   do* and *How to start* say the new pieces.
+- **Either order with 2193:** if 2193 is done, `Value`'s `Display` writes Rhai's escapes, so trace lines re-parse as written; if not, nothing to do (2193 fixes the `Display` the traces print through).
 
 **Out (do not do):**
 - Breakpoints and stepping through Rhai's `debugging` feature, over the

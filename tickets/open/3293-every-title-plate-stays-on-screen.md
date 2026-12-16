@@ -103,6 +103,16 @@ None.
   isn't enough: a slice wholly off the screen leaves no sprite to fail
   (3813's lesson).
 - ADR-0039: `rows_above` is a method, so it adds no type.
+- **Either order with 4108:** if 4108 is done, use its layout
+  property's generator for the screens' plates and add your cases to its
+  `REGRESSIONS` table; if not, nothing to do (4108 generates the plates
+  with this ticket's rule when it lands).
+- **Either order with 4109:** if 4109 is done, generate a title plate
+  over its Options rows property; if not, nothing to do (4109 adds the
+  plate when it lands).
+- **Either order with 4111:** if 4111 is done, its plate oracle takes
+  this ticket's rule as its premise: keep it green; if not, nothing to do
+  (4111 states this ticket's rule as its premise).
 
 **Out (do not do):**
 - Pulling a plate in at the screen's edge: its rim would cross the title

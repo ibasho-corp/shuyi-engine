@@ -191,6 +191,7 @@ None.
   nothing on a straight step. The template's changes reach only games
   made after it. Say so in the PR.
 - **Public types (ADR-0039):** no new type.
+- **Either order with 2190:** if 2190 is done, `Pos::step8` saturates and `grid.rs` warns on `clippy::arithmetic_side_effects`: the diagonal steps keep both; if not, nothing to do (2190 makes the diagonal steps saturate when it lands).
 
 **Out (do not do):**
 - hex maps (2121 and 2740 draw them);
