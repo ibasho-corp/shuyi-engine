@@ -430,6 +430,48 @@ fn xtask_out(args: &[&str]) -> (bool, String, String) {
     )
 }
 
+/// `tickets show --json` (ticket 4046) answers its schema in
+/// `tools/ticket-commands/`, for an open ticket and a done one: its `schema`
+/// the file's `title`, each required field there, no field the file lacks,
+/// and Shuyi Crew's item fields of the types its `item.v1` reads.
+#[test]
+fn tickets_show_answers_its_schema() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let schema: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(root.join("tools/ticket-commands/show.v1.schema.json")).unwrap(),
+    )
+    .unwrap();
+    let open = std::fs::read_dir(root.join("tickets/open"))
+        .unwrap()
+        .filter_map(|e| e.ok()?.file_name().to_str()?.get(..4).map(str::to_owned))
+        .find(|id| id.bytes().all(|b| b.is_ascii_digit()))
+        .unwrap();
+    for id in [open.as_str(), "2001"] {
+        let (ok, out, err) = xtask_out(&["tickets", "show", id, "--json"]);
+        assert!(ok, "{id}: {err}");
+        let answer: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!(answer["schema"], schema["title"], "{id}");
+        let props = schema["properties"].as_object().unwrap();
+        for key in answer.as_object().unwrap().keys() {
+            assert!(props.contains_key(key), "{id}: `{key}` is no property");
+        }
+        for required in schema["required"].as_array().unwrap() {
+            assert!(
+                answer.get(required.as_str().unwrap()).is_some(),
+                "{id}: {required}"
+            );
+        }
+        assert!(answer["title"].is_string(), "{id}");
+        assert!(answer["goal"].is_null(), "{id}");
+        assert!(answer["text"].is_string(), "{id}");
+        let acceptance = answer["acceptance"].as_array().unwrap();
+        assert!(acceptance.iter().all(serde_json::Value::is_string), "{id}");
+    }
+    let (ok, _, err) = xtask_out(&["tickets", "show", "0000", "--json"]);
+    assert!(!ok);
+    assert!(err.contains("no ticket 0000"), "{err}");
+}
+
 /// The words naming a command, from a synopsis line after `cargo xtask `.
 fn command_words(rest: &str) -> Vec<&str> {
     rest.split_whitespace()
@@ -631,6 +673,7 @@ fn a_parsers_refusal_names_the_command_and_its_arguments() {
         "trim-targets",
         "crew",
         "crew-pin",
+        "charter",
         "pr-size",
         "conflict-report",
         "docs-rules",
@@ -662,6 +705,8 @@ fn a_parsers_refusal_names_the_command_and_its_arguments() {
         (&["tickets", "footprint"], "(none given)"),
         (&["tickets", "conflicts", "37x", "3788"], "(37x 3788)"),
         (&["tickets", "doubt", "37x"], "(37x)"),
+        (&["tickets", "show"], "(none given)"),
+        (&["tickets", "show", "40x"], "(40x)"),
         (&["next-id", "bogus"], "(bogus)"),
         (
             &["docs-rs", "--features-flag", "shuyi-core"],

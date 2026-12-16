@@ -70,6 +70,7 @@ pub mod ready;
 pub(crate) mod release;
 pub mod reserved;
 pub mod roadmap_guard;
+pub mod show;
 mod size;
 pub mod weights;
 use criteria::{check_done_boxes, check_done_progress};

@@ -2276,6 +2276,11 @@ jobs:
       # Cargo.lock holds, and each Shuyi Crew PR a move passed has a decision.
       - name: Check the Shuyi Crew pin's ledger
         run: cargo xtask-process crew-pin --check
+      # The charter every context pack carries stays short (ticket 4046):
+      # over 10,240 bytes, or a topic of tools/charter.ron with no comment
+      # saying why, fails.
+      - name: Check the charter's size
+        run: cargo xtask-process charter --check
       - name: Check Markdown links
         run: cargo xtask-process check-links
       # The sound replacement's footprint covers every file that names it

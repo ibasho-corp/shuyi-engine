@@ -525,6 +525,16 @@ fn conflicts_answers_its_schema() {
 }
 
 #[test]
+fn show_answers_its_schema() {
+    // An open ticket, and a done one.
+    let ids = open_ids();
+    for id in [ids[0].as_str(), "2001"] {
+        let (text, _) = show::run(&repo_root(), id, true).unwrap();
+        holds_to::<show::Item>(&text);
+    }
+}
+
+#[test]
 fn doubt_answers_its_schema() {
     let (text, _) = doubt::run(&repo_root(), &[], true).unwrap();
     holds_to::<doubt::Report>(&text);
