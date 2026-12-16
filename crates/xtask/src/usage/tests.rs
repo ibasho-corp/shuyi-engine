@@ -411,7 +411,7 @@ fn path_packages(tree: &str) -> Vec<&str> {
 }
 
 #[test]
-fn a_path_package_is_told_from_a_registrys() {
+fn a_path_package_is_told_from_a_registry_package() {
     let tree = "xtask v0.1.0 (D:\\engine\\crates\\xtask)\nserde v1.0.0\n\
                 shuyi-cli v0.1.0 (D:\\engine\\crates\\cli)\nshuyi-crew v0.1.0\n\
                 serde_derive v1.0.0 (proc-macro) (*)\n\
