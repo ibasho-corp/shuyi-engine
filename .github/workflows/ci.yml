@@ -12,13 +12,17 @@ on:
 permissions:
   contents: read
 
-# A push to a branch cancels the branch's older run. A pull request's run is
-# a group of its own: `changes` cancels the older runs it supersedes, and
-# leaves the one it reuses (ticket 3991, ADR-0226; `cargo xtask
-# check-workflows` keeps it so).
+# Every run is a group of its own, and nothing here cancels one. A push to
+# `main` never cancels or replaces the run of the push before it: each
+# commit on `main` gets a verdict (ticket 3905), which the release check
+# needs and which names the merge that turned `main` red. A pull request's
+# `changes` cancels its older runs it supersedes, and leaves the one it
+# reuses (ticket 3991, ADR-0226). `cargo xtask check-workflows` and
+# `cargo xtask ci-jobs --check` keep it so, here and in the workflows this
+# one calls.
 concurrency:
-  group: ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.run_id }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
