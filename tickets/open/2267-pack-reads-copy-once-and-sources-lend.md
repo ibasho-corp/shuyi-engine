@@ -54,6 +54,10 @@ item T21). Checked in the code on 2026-11-17:
   entries and the layer's table live at once). This ticket records the
   peak before and after; it doesn't promise to close that gap.
 
+**Either order with 3842:** if 3842 is done, `Pack::open_lazy` borrows a pack read whole and this ticket's single copy applies to the file-by-file path only; if not, 3842 reuses the single-copy source when it lands.
+
+**Either order with 3845:** if 3845 is done, keep its `Bundle::head` working over the single-copy `SourceFiles`; if not, 3845 adds `head` to the `SourceFiles` this ticket leaves.
+
 ## Nick input
 
 None.
@@ -106,6 +110,7 @@ None.
   stored file of a layer whose source lends it (through the same checked
   borrow as `read`), with a test; if not, nothing to do (3220 uses
   `Source::lend` if this ticket is done first).
+- **Either order with 3831:** if 3831 is done, `Packed::decode` calls `AssetKind::check_baked` on the value it reads: keep that call when the read lends its bytes; if not, nothing to do (3831 adds the call to the read this ticket leaves).
 
 **Out (do not do):**
 

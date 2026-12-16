@@ -45,6 +45,8 @@ decided on 2026-12-02 that no picture plugin is built now
 the gap is the engine's either way, since a game's own `TxtImg` hits it
 today.
 
+**Either order with 4017:** if 4017 is done, add the formats to its painter cache's key when changing `Painter`'s constructor; if not, 4017 keys its cache on the formats too.
+
 ## Nick input
 
 None.

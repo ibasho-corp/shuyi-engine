@@ -203,6 +203,11 @@ None.
   `ticket_file` check a name with its `tickets::is_ticket_id`. If not,
   use `is_four_digits` as it is (3911 renames it and moves its
   callers).
+- **Either order with 4025:** 4025 takes the scratch folders (`Scratch`,
+  the scratch helpers and the trailing teardowns, about 776 of them,
+  not 180). If 4025 is done, use its `Scratch` and do argv here; if not,
+  leave `Scratch`, the scratch helpers and the teardowns to 4025 and do
+  argv alone (4025 builds `Scratch`).
 - **Behaviour:** none for a game. Only test and tool internals change.
 
 **xtask's side, in either order with 3963:** 3963's light build of

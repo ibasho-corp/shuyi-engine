@@ -54,6 +54,7 @@ None.
 - **Snapshot text** prints the run with span markers, so tests read
   which word is which style without reading pixels (rule 9).
 - New types follow ADR-0039.
+- **Either order with 4117:** if 4117 is done, `StyledText::cut` reserves the ellipsis's own width: keep that when it cuts styled spans; if not, nothing to do (4117 fixes the cut this ticket leaves).
 
 **Out (do not do):**
 - synthesised bold and italic (a game bakes those fonts);

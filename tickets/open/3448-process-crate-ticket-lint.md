@@ -85,6 +85,8 @@ out of its xtask (game#0188) so that the commit hooks build in seconds.
 `shuyi-cli` is too heavy for it. So the shared code goes in a new crate
 whose only dependencies are `serde`, `serde_norway` and `serde_json`.
 
+**Either order with 4203:** if 4203 is done, `shuyi-lint` (the engine lint) stays a separate light crate from `shuyi-process`; if not, nothing to do.
+
 ## Nick input
 
 **Decision:** may the engine ship its repository-process tools to every

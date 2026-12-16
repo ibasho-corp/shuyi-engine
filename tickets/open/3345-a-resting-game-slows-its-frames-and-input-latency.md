@@ -70,6 +70,8 @@ line to that page saying the rest rate is how a resting game lowers it
 (the number is measured again by a later Deck run, not here). If not,
 nothing to do here (3013 measures the idle draw with the rest on and off).
 
+**Either order with 4119:** if 4119 is done, the frame copy here uses its memory-reusing `GlyphBuffer::clone_from`; if not, use `clone_from` as it is and 4119 makes it reuse memory with no call-site change.
+
 ## Nick input
 
 None.

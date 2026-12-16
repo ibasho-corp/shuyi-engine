@@ -158,6 +158,7 @@ None.
   (not 2108's `EcsRules`, which this doesn't build).
 - **ADR-0189 §2 amended** with the `write-adr` skill: `erased-serde` is
   the crate's second outside crate, and why `value.rs` went.
+- **Either order with 2194:** if 2194 is done, a map's entries are sorted before they are hashed or dumped: keep that order in the streamed hash and the dump; if not, nothing to do (2194 sorts the entries in the stream this ticket writes).
 
 **Out (do not do):**
 - `World: Deserialize`: a world reads back only into one with its

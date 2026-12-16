@@ -162,6 +162,11 @@ so).
 `WidgetLook`, with `ONE_BIT` and a one-bit snapshot each. If not,
 nothing to do (3234 gives them a `WidgetLook`).
 
+**Either order with 4108:** if 4108 is done, lift the size floor its
+layout property keeps for Key bindings' fixed 96 by 29 panel, and add
+the one-bit look to its generator; if not, nothing to do (4108 keeps a
+documented floor and generates the one-bit look if this is done).
+
 **The game's look as the reference:** the game's one-bit skins
 (`crates/ui/src/screens/playdate.rs`, `options/playdate.rs`,
 `key_bindings/playdate.rs`, `profile/playdate.rs`,

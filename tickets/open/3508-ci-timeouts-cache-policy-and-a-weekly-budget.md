@@ -108,8 +108,7 @@ None.
 
 **Out (do not do):**
 - Skipping a job when the pull request's crates are outside its
-  dependency closure. The budget shows first whether it is needed; when
-  the budget fails, write that ticket then.
+  dependency closure: 4201.
 - The cache's ceiling, the prune of superseded cache generations, and
   merging two jobs' caches under one shared key: 3965.
 - Moving the tutorial's web builds out of `web-render`: 3502 (done) did it.

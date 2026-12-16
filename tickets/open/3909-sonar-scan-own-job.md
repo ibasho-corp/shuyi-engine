@@ -67,6 +67,10 @@ batch cut the median runner minutes of a full run from 400 to 341
 before 2026-12-11 19:00 against those 46; each run's `createdAt` to
 `updatedAt`, its jobs from the jobs API): this chain is what holds it.
 
+**Either order with 4206:** if 4206 is done, the coverage job's chain is one more chain its critical-path check reads; if not, nothing to do.
+
+**Either order with 4207:** if 4207 is done, `web-render`'s loop also holds the `NOTICES.txt` needle checks; keep them when moving coverage; if not, 4207 moves them into `web-render`.
+
 ## Nick input
 
 None.
