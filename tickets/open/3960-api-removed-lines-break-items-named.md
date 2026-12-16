@@ -2,8 +2,8 @@
 id: "3960"
 title: "`cargo xtask api` fails a removed listing line no ticket names, and a `Breaking:` line names each item it covers"
 type: infra
-milestone: MVP
-tier: 1
+milestone: After MVP
+tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
@@ -71,6 +71,11 @@ ibasho-corp/visions-of-shuyi 'api: added'` finds
 which is the point. Nothing in the game has to change.
 
 **Either order with 4204:** if 4204 is done, the removed-line check runs over the crates `api` lists (a crate not in the diff's closure has no removed lines); if not, 4204 keeps this check over the crates it lists.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

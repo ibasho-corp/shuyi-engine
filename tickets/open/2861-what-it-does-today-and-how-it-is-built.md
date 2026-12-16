@@ -52,8 +52,8 @@ the sentence that is wrong. No technical questions.
     SonarCloud, CodeQL, zizmor, the public API and semver checks, mutation
     testing in CI), with a link to a green CI run and to the ADRs. It
     also says what has not been done, each item with its ticket or
-    decision: no person has read any crate as a whole (4216's answer
-    says whether and when one will); the weekly full mutation run has
+    decision: no person reads or reviews the code, by Nick's choice
+    (D-2026-12-16.1); the weekly full mutation run has
     not yet finished (3553); and the legal stance on agent-written code
     (3529's answer, or "not decided yet").
   - **Either order with 2889:** if 2889 is done, *How it is built*
@@ -92,7 +92,7 @@ the sentence that is wrong. No technical questions.
 - [ ] The page builds on the site with exactly the five section headings above.
 - [ ] `README.md` links the page above its first `##` heading, and the home page links it.
 - [ ] The page names every gate listed under *How it is built* and links one CI run.
-- [ ] *How it is built* names what has not been done (a person's read, the full mutation run, the legal stance), each with its ticket or decision.
+- [ ] *How it is built* says no person reviews the code (D-2026-12-16.1) and names what has not been done (the full mutation run, the legal stance), each with its ticket or decision.
 - [ ] A grep of the page finds none of the words to keep out.
 - [ ] *Not yet* lists free movement, side-scrollers, 3D and networking, each with a ROADMAP status.
 - [ ] Nick's yes is quoted in the PR.

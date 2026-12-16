@@ -2,8 +2,8 @@
 id: "3580"
 title: A red main opens an issue, and the next session fixes main before its own ticket
 type: infra
-milestone: MVP
-tier: 1
+milestone: After MVP
+tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -58,6 +58,11 @@ the start, as the Scope says, with a failed Pages run in its fixtures:
 3955 landed first and left `Pages` to this ticket. `pages.yml` failed
 on every push to `main` from 2026-12-05 to 2026-12-14, and nothing
 reported it (3955's Context).
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

@@ -54,9 +54,6 @@ Checked here, it holds:
 Each direction keeps its guide (D-2026-10-17.2, ADR-0009 §5). This
 ticket only shows the status the guides already carry.
 
-Filed After MVP: 4215's Q4 asks Nick whether it joins the first
-release.
-
 ## Nick input
 
 None.

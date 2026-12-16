@@ -934,21 +934,15 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 
 ### A blind review (2026-12-16)
 
-An outside reviewer read the repository without building it and judged it "well built at the function level and very narrow in what it can do", with "a process that's eating the roadmap". Five agents checked each claim against the code. Most held. Two did not: the 240k lines of tooling include `shuyi-cli`, which ships to game makers (code for this repository alone is about 106k), and the README, not the code, calls free movement, 3D and online play parked, after Nick unparked them on 2026-11-28. Nothing here joins the first release without Nick's word (4215's Q4, 4216's Q1 and Q3).
+An outside reviewer read the repository without building it and judged it "well built at the function level and very narrow in what it can do", with "a process that's eating the roadmap". Five agents checked each claim against the code. Most held. Two did not: the 240k lines of tooling include `shuyi-cli`, which ships to game makers (code for this repository alone is about 106k), and the README, not the code, calls free movement, 3D and online play parked, after Nick unparked them on 2026-11-28.
 
-**Decisions.** The review's advice, put to Nick.
+Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 2026-12-16): no person reads or reviews the code; 0.1.0 ships soon, before Shuyi Crew and Shuyi Studio are ready, without its 15 process blockers and the cookbook; and genre coverage waits until Crew and Studio are fully ready.
 
-| Ticket | What |
-| ------ | ---- |
-| 4215 | Nick decides whether the first release drops its 15 process blockers, whether only his word adds to it, and whether process work pauses until it ships |
-| 4216 | Nick decides whether a person reads shuyi-core and when, whether the first release waits for an agent read of it, and what the README says about how the code is checked |
-
-**Trust.** Agents write about 92% of the commits, and no one has read a crate as a whole.
+**Trust.** Agents write about 92% of the commits, and no person reviews them, by choice.
 
 | Ticket | What |
 | ------ | ---- |
-| 2927 | shuyi-core read start to end by readers with no context; its findings checked and filed, and a brief left for a person's review |
-| 2889 | The README says how the code is made and checked (agents write it, the gates review it) and what no one has done yet |
+| 2889 | The README says how the code is made and checked (agents write it, the gates review it, no person reviews it) and what is not done yet |
 
 **What it makes, said plainly.**
 

@@ -1,8 +1,8 @@
 ---
 id: "3937"
-title: "Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow"
+title: "Each of shuyi-cli's argued exhaustive types says why it can't grow"
 type: infra
-milestone: MVP
+milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: todo
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3937 — Before the first release, each of shuyi-cli's argued exhaustive types says why it can't grow
+# 3937 — Each of shuyi-cli's argued exhaustive types says why it can't grow
 
 ## Context
 
@@ -28,6 +28,11 @@ The rule of a comment's reach (ADR-0209, the file's header): a block of
 `//` lines covers every path after it up to the next comment, a blank
 line or the list's `]`. So one reason may head several lines of like
 types, and a type's re-export paths share it.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

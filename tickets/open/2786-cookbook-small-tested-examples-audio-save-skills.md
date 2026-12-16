@@ -2,7 +2,7 @@
 id: "2786"
 title: A cookbook of about 25 small tested examples, one task each, and shuyi-audio and shuyi-save skills in the pack
 type: feature
-milestone: MVP
+milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
 status: todo
@@ -57,6 +57,11 @@ about 120 lines, which a reader or an agent copies whole. 3412 indexes
 how-to pages.
 
 **Milestone:** MVP. Nick put it in the MVP on 2026-11-28 (`docs/decisions.md`, 2026-11-28, *the first release's guards*), and 2005 waits for it.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

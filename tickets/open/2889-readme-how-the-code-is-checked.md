@@ -7,7 +7,7 @@ tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: low
 status: todo
-blocked_by: ["4216"]
+blocked_by: []
 nick_input: none
 completed:
 ---
@@ -24,9 +24,8 @@ whose *How it is built* section says it, waits for the launch decisions
 (2859), and both are After MVP. 2859's question 2 covers the same
 disclosure in launch posts, not in the release.
 
-This ticket waits for 4216. Its Q3 says
-whether the section ships with the first release, and its Q2 says what
-the section promises about a person's read.
+No person reads or reviews the code, by Nick's decision of 2026-12-16
+(D-2026-12-16.1): the section says so plainly, as a choice, not a gap.
 
 The facts the section states, each from its source:
 
@@ -41,14 +40,15 @@ The facts the section states, each from its source:
   (ADR-0038); mutation testing of the changed code
   (`.github/workflows/mutants.yml`); fuzzing (ADR-0172); CodeQL; and
   SonarCloud.
-- What hasn't been done, each item with its ticket or decision: no
-  person has read any crate as a whole (4216);
-  the weekly full mutation run has not finished (3553); and the legal
+- That no person reads or reviews the code, by decision
+  (D-2026-12-16.1), and the checks stand in for it.
+- What hasn't been done, each item with its ticket or decision: the
+  weekly full mutation run has not finished (3553); and the legal
   stance on agent-written code (3529).
 
 ## Nick input
 
-None. 4216 asks the product question.
+None. Nick settled the product question on 2026-12-16 (D-2026-12-16.1).
 
 ## Scope
 
@@ -83,9 +83,8 @@ None. 4216 asks the product question.
 
 ## Implementation steps
 
-1. Read 4216's answer in `docs/decisions.md`
-   and write the line on a person's read to match it: when one is
-   planned, or that none is.
+1. Read D-2026-12-16.1 in `docs/decisions.md` and write the line on
+   review to match it: no person reads or reviews the code.
 2. Check each check's name and link against `.github/workflows/ci.yml`
    and the `run-gates` skill. Name only what runs today.
 3. Write the section in `README.md` (the `document` skill; the README's
@@ -104,8 +103,8 @@ None. 4216 asks the product question.
 - [ ] It names each check listed in *Context*, each with a link, and
       links CI's runs on `main`.
 - [ ] It lists what has not been done, each item with its ticket or
-      decision id, and the line on a person's read matches
-      4216's answer.
+      decision id, and says no person reviews the code, citing
+      D-2026-12-16.1.
 - [ ] It holds no count of lines, commits or coverage.
 - [ ] `crates/shuyi/src/lib.rs`'s crate doc links the section, and
       `cargo doc -p shuyi --no-deps` passes with `-D warnings`.

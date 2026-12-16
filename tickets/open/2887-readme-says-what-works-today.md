@@ -49,9 +49,6 @@ The home page already makes each feature card's status from its
 tickets at every build (`site/data/features.toml`, ticket 2815), but
 no card says which kinds of game work.
 
-Filed After MVP: 4215's Q4 asks Nick whether it joins the first
-release.
-
 ## Nick input
 
 None. This states facts the catalog and the tickets already hold; it

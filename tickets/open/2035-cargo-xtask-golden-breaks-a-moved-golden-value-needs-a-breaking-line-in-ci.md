@@ -1,8 +1,8 @@
 ---
 id: "2035"
-title: "cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table"
+title: "Cargo xtask golden --breaks: a changed or removed golden value fails CI's determinism job without a Breaking: line naming its table"
 type: infra
-milestone: MVP
+milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -36,6 +36,11 @@ checks the same kind of rule for the public API; this ticket reuses its
 pieces.
 
 **Milestone:** MVP. Nick put it in the MVP on 2026-11-28 (`docs/decisions.md`, 2026-11-28, *the first release's guards*), and 2005 waits for it.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

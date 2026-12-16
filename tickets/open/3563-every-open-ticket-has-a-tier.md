@@ -2,8 +2,8 @@
 id: "3563"
 title: "Every open ticket has a tier: the ticket lint requires `tier: 0` to `3`, each open ticket gets one, and the roadmap counts the ready tickets by tier"
 type: infra
-milestone: MVP
-tier: 1
+milestone: After MVP
+tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -37,6 +37,11 @@ ticket by "the order in `docs/ROADMAP.md`" (`tickets/README.md`,
 3559 asks Nick what sessions may start until the first release (MVP
 first or only). Its answer decides how strictly a lower tier comes
 first; this ticket only records and checks the tier.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

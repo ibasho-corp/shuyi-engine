@@ -70,8 +70,9 @@ urgent today. Each one, once answered, lets a ticket start.
      no build) named this the trust question for anyone adopting the
      engine. At `91ee7e46e`, 924 of the 1,002 commits carry a Claude
      `Co-Authored-By:` trailer, and no person has read any crate as a
-     whole. Whether a person reviews the code is a separate question,
-     4216. Ask both in one `ask-nick` session if both are open.
+     whole. Nick does not want a person to read or review the code
+     (D-2026-12-16.1), so the answer here is about ownership and
+     policy only.
 3. **The starter code `shuyi new` writes.**
    - `templates/shuyi-default/template.ron` line 9 says
      `license: "MIT OR Apache-2.0"`, and so does the skill pack
@@ -276,8 +277,7 @@ what it costs and what it lets start.
    *Still open* of 2026-10-14, and 2026-11-01), and the tickets each
    question lets start, so the options still match them.
 2. Ask with `ask-nick`, one question at a time, in the words above.
-   Correct a fact that has changed since 2026-11-23 before asking. If
-   4216 is open, ask its questions in the same session, after question 2.
+   Correct a fact that has changed since 2026-11-23 before asking.
    **Either order with 2889:** if 2889 is done, change its README
    section's line on the legal stance to Nick's answer, with a link; if
    not, nothing to do (2889 writes the line from this ticket's answer).
