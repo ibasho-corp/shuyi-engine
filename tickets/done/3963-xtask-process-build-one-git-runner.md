@@ -464,7 +464,15 @@ Learn page teaches.
 
 Skills: none, no schema, template, format or problem code changed.
 
-Coordinated: no answers; told 3292, 3999, 3905, 3842, 3998, 2197 and
-4009 (`tickets peers`) of the files.
+Coordinated: told 3292, 3999, 3905, 3842, 3998, 2197 and 4009
+(`tickets peers`) of the files.
+Coordinated: 3905 (#1008 lands first; this PR merges after it, in
+`ci.yml` and the run-gates skill's `reference/tickets.md`; `ci_jobs.rs`
+keeps 3905's concurrency check in `--check`, untouched here)
+Coordinated: 3999 (each changes its own quotes of
+`tools/sound-parity/footprint.ron`; whichever lands second merges)
+Coordinated: 4009 (each changes its own quotes of
+`tools/sound-parity/footprint.ron`, 4009 the `tools/flaky.ron` block;
+whichever lands second merges)
 
 Follow-ups: 4213, 4214
