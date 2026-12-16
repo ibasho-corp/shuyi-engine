@@ -166,7 +166,7 @@ impl Dry {
     }
 }
 
-/// The pace of one stream's callbacks (ticket 3999): how long since the callback
+/// The pace of one stream's callbacks: how long since the callback
 /// before began, and how long that one ran. CPAL hands the system a callback's
 /// samples only once it returns, so the device's buffer drains for as long as a
 /// callback runs, as it does while its thread waits for a core. Read with
@@ -229,7 +229,7 @@ pub(crate) struct Step {
 }
 
 /// A stream's last [`TRAIL`] callbacks, oldest first once read: what the device's
-/// buffer went through before its least margin (ticket 3999).
+/// buffer went through before its least margin.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Trail {
     steps: [Step; TRAIL],

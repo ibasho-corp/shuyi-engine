@@ -28,11 +28,14 @@ pub(super) const ENGINE_PASS_MS: u32 = 10;
 /// skipping a pass: on one or two runners in seventeen, 40 to 105 times a minute it
 /// took two periods between two callbacks that came on time (CI runs 49726412012 and
 /// 49738004272), and once three, which emptied 22 ms and left 8 ms of silence
-/// (49484649929, ticket 3999). A stream's thread and its mix can't help it; only what
-/// is in the buffer when the engine takes it does. Elsewhere none: a fixed size there
-/// is a block ([`buffer_size`]).
+/// (49484649929). A stream's thread and its mix can't help it; only what is in the
+/// buffer when the engine takes it does.
+pub(super) const WINDOWS_BUFFER_MS: u32 = 3 * ENGINE_PASS_MS + 2;
+
+/// [`WINDOWS_BUFFER_MS`] where a stream asks for its whole buffer, on Windows.
+/// Elsewhere none: a fixed size there is a block ([`buffer_size`]).
 pub(super) const WHOLE_BUFFER_MS: Option<u32> = if cfg!(windows) {
-    Some(3 * ENGINE_PASS_MS + 2)
+    Some(WINDOWS_BUFFER_MS)
 } else {
     None
 };
@@ -992,25 +995,28 @@ mod tests {
     }
 
     /// A Windows stream's whole buffer holds three of the engine's passes and more, at
-    /// any rate the device may run at: the most the engine was seen to take early
-    /// (ticket 3999). A smaller one ran dry; this fails if it comes back.
+    /// any rate the device may run at: the most the engine was seen to take early. A
+    /// smaller one ran dry; this fails if it comes back. Read on every system, as CI's
+    /// mutation testing runs on Linux.
     #[test]
     fn a_windows_buffer_holds_three_engine_passes() {
-        if cfg!(windows) {
-            let ms = WHOLE_BUFFER_MS.expect("Windows asks for its buffer");
-            for rate in [22_050, 44_100, 48_000, 96_000, 192_000] {
-                let pass = rate * ENGINE_PASS_MS / 1000;
-                let BufferSize::Fixed(frames) = whole_buffer(rate, ms) else {
-                    panic!("a fixed buffer at {rate} Hz");
-                };
-                assert!(
-                    frames > 3 * pass,
-                    "{frames} frames at {rate} Hz hold no more than three passes of {pass}"
-                );
-            }
-        } else {
-            assert_eq!(WHOLE_BUFFER_MS, None);
+        assert_eq!(WINDOWS_BUFFER_MS, 32, "three passes of 10 ms and 2");
+        for rate in [22_050, 44_100, 48_000, 96_000, 192_000] {
+            let pass = rate * ENGINE_PASS_MS / 1000;
+            let BufferSize::Fixed(frames) = whole_buffer(rate, WINDOWS_BUFFER_MS) else {
+                panic!("a fixed buffer at {rate} Hz");
+            };
+            assert!(
+                frames > 3 * pass,
+                "{frames} frames at {rate} Hz hold no more than three passes of {pass}"
+            );
         }
+        let asked = if cfg!(windows) {
+            Some(WINDOWS_BUFFER_MS)
+        } else {
+            None
+        };
+        assert_eq!(WHOLE_BUFFER_MS, asked);
         assert_eq!(whole_buffer(44_100, 32), BufferSize::Fixed(1411));
         assert_eq!(whole_buffer(48_000, 32), BufferSize::Fixed(1536));
         assert_eq!(whole_buffer(0, 32), BufferSize::Fixed(1));
