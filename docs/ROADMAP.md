@@ -1287,6 +1287,16 @@ The rest of real time stays parked, 1119 among them (now fixed-point
 numbers and the entity arena, after 2137). The small games of the gallery (2736–2738) and the roguelike
 (2735) are the eval's reference answers once they are unparked.
 
+### Requests from Shuyi Crew
+
+Commands Shuyi Crew asks of the engine (`AGENTS.md`, *Sibling
+repositories*). Each names its `crew#` ticket, which waits for it.
+
+| Ticket | What |
+| --- | --- |
+| 4046 | Shuyi Crew's context packs get the ticket and a short charter: `cargo xtask tickets show <NNNN> --json` and `cargo xtask charter` |
+| 4047 | Shuyi Crew's context packs get outlines and docs hits: `cargo xtask outline {paths}` and `cargo xtask tickets docs <NNNN>` |
+
 ### Requests from the game
 
 The engine parts of the game's open tickets, split off by game ticket
