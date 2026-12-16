@@ -322,6 +322,11 @@ and overnight on Sunday's, and both are graded. Results stay private
 unless Nick says a run is good enough to show. Beside it, a 3D slice
 reaches the window, drawn in software.
 
+**Paused on 2026-12-16** ([`decisions.md`](decisions.md), D-2026-12-16.6):
+lane A's free movement and action kit (1119, 1122, 2124, 2185, 2186,
+2187), 1120 and 3610, and lane F's 3D slice are parked until Shuyi Crew
+and Shuyi Studio are fully ready. The other lanes go on.
+
 **Nick's choices:**
 - the release goes on in parallel, with 2005 unchanged;
 - a 3D slice is in;

@@ -1,18 +1,20 @@
 ---
 id: "1120"
-title: "World layers in the frame: cameras that follow, parallax and viewports, over 3282's sort keys"
+title: "Parked: World layers in the frame: cameras that follow, parallax and viewports, over 3282's sort keys"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: blocked
 blocked_by: ["1119", "2184", "2335", "2336", "3282"]
 nick_input: none
 completed:
 ---
 
 # 1120 — World layers: cameras, parallax, viewports
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): on the sprint's critical path. The `Perspective` trait and its 2D markers moved to 2184, so 3101 and 3610 start without the frame. Write a `Breaking:` line: the game's next pin bump follows.
 

@@ -1,18 +1,20 @@
 ---
 id: "1122"
-title: "Collision and movement kit: tile collision, boxes, pixel-stepping movers and triggers"
+title: "Parked: Collision and movement kit: tile collision, boxes, pixel-stepping movers and triggers"
 type: feature
 milestone: "Engine: real time"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: blocked
 blocked_by: ["1119"]
 nick_input: none
 completed:
 ---
 
 # 1122 — Collision and movement kit
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 > **Sprint of 2026-12-15** (`docs/ROADMAP.md`, *The sprint of 2026-12-15*): the pure kit only, with no camera, so it starts the day 1119 lands. The top-down controller, the `stage-top-down` part and the stage-field example moved to 3610.
 

@@ -4163,3 +4163,22 @@ and it would hold the release for docs a game can do without.
   `D-2026-12-16.5` (releases, process) D-2026-12-14.3 stands, and no
   pause on process work: 4215, filed to ask, is dropped unmerged, and
   3913 goes on as written for the tickets still open.
+
+## 2026-12-16: the sprint's free movement, action kit and 3D slice pause
+
+Source: Nick, in the same session, asked whether the sprint of
+2026-12-15's free-movement and 3D tickets stop until Shuyi Crew and
+Shuyi Studio are ready, under D-2026-12-16.3:
+
+> "Yes, pause them"
+
+**Rule:**
+
+- **The sprint's genre lanes are parked.** `D-2026-12-16.6` (parking, scope)
+  1119, 1120, 1122, 2124 and 3610 (free movement, the camera, collision
+  and the top-down stage), 2185, 2186 and 2187 (hits, projectiles and
+  waves, built on that movement), and 3101, 3102, 3103 and 4101 (the 3D
+  slice) are parked until Nick unparks them once Shuyi Crew and Shuyi
+  Studio are fully ready. The tickets that wait on 1119 (2104, 2123,
+  1121) wait with it. The sprint's other lanes (the look, the game kit,
+  the assets, the agent's loop and the release) go on.
