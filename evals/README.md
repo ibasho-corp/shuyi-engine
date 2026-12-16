@@ -37,9 +37,11 @@ document every field; an unknown field is refused):
   graded;
 - `unmeasured`: what of the end goal no check covers yet, with the
   tickets that would. An agent's own time against the hour isn't one:
-  each run's record holds it (`agent_seconds`, and `timed_out` at the
-  task's `time_box_minutes`). A ticket named here or in `waits_for` that
-  is done fails xtask's tests.
+  each run's record holds it as `agent_seconds`, the wall time less
+  cargo's. `timed_out` is the wall clock's, at the task's
+  `time_box_minutes`, cargo included: a run can time out with
+  `agent_seconds` under the hour. A ticket named here or in `waits_for`
+  that is done fails xtask's tests.
 
 **A check reads only the contract.** Each verdict comes from a contract
 answer or a cargo command's exit, and from what the prompt asks the game
