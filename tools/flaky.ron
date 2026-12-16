@@ -45,6 +45,13 @@
             ticket: "4009", seen: "2026-12-16", rate: (failed: 1, runs: 20),
             runs: ["calibration run 49663325364, run 3", "run 49453790831 of PR #974"],
         ),
+        // quad-snd's macOS Ogg decode, burned, came out under what the cell
+        // counts as caught: a ratio of 1.440, spread 0.379 (4218).
+        (
+            cell: Matrix(platform: "macos", check: "slowdown:decode_ogg_ms"),
+            ticket: "4218", seen: "2026-12-16", rate: (failed: 1, runs: 20),
+            runs: ["calibration run 49663325364, run 2", "run 49744629360 of PR #1011"],
+        ),
         // The in-house Windows output's buffer ran dry once, an 8 ms hole in the
         // loop's third pass (3999).
         (

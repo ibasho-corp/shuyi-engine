@@ -475,4 +475,10 @@ Coordinated: 4009 (each changes its own quotes of
 `tools/sound-parity/footprint.ron`, 4009 the `tools/flaky.ron` block;
 whichever lands second merges)
 
-Follow-ups: 4213, 4214
+CI: run 49744629360's sound gate failed on macOS's
+`slowdown:decode_ogg_ms` (a ratio of 1.440, spread 0.379), a cell whose
+code this PR doesn't change. Its second sighting (the first: calibration
+run 49663325364, run 2) gets 4218 and a `tools/flaky.ron` entry; the
+macOS recording job was re-run by hand once, as the gate's message says.
+
+Follow-ups: 4213, 4214, 4218
