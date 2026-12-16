@@ -123,7 +123,10 @@ Guards:
   or two word boundaries), and the order of `iter`. Each side of the
   second set is the first's half the time, so one width with two heights
   comes up: CI's mutants found the height half of the size rule untested
-  when only whole sizes were drawn. It sits beside the
+  when only whole sizes were drawn.
+- `.cargo/mutants.toml` leaves out one mutant no test can catch:
+  `TileSet::same_size` replaced with `false` sends sets of one size down
+  the member-by-member path, which gives the same answer, only slower. It sits beside the
   existing `tile_set_matches_a_btree_set` (insert and `iter`), which is
   kept as it was.
 - Fixed cases: `a_one_tile_set_unions_meets_and_spans` (1 × 1),

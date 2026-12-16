@@ -42,6 +42,10 @@ exclude_re = [
     # `shuyi_procgen::noise::lattice` joins `x`'s bits above `y`'s, which
     # never overlap, so `|` and `^` give the same index.
     'replace \| with \^ in lattice',
+    # `shuyi_core::TileSet`'s set operations go a word at a time when
+    # `same_size`, and a member at a time otherwise, with the same answer:
+    # `false` only makes them slower (ticket 2197). `true` is caught.
+    'replace TileSet::same_size -> bool with false',
     # `shuyi-server`'s `director_seed` reads the clock for the director's
     # seed: any number is a valid seed, and no test can tell which it drew.
     'replace director_seed -> u64',
