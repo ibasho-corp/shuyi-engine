@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: ["3980"]
 nick_input: none
-completed:
+completed: 2026-12-15
 ---
 
 # 3985 — A new game's windows-gnu builds link with lld
@@ -89,13 +89,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] A new game's `cargo build -v` shows `-fuse-ld=lld` on its link
+- [x] A new game's `cargo build -v` shows `-fuse-ld=lld` on its link
       line, and the program runs.
-- [ ] `shuyi doctor` in a new game checks `lld`.
-- [ ] The tutorial steps' check passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `shuyi doctor` in a new game checks `lld`.
+- [x] The tutorial steps' check passes.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -103,3 +103,42 @@ None.
 - Integration: a new game builds with lld (step 4).
 
 ## Completion notes
+
+- The template's `.cargo/config.toml` selects lld for
+  `x86_64-pc-windows-gnu` (the engine's `rustflags` and `[env]`
+  `WINAPI_NO_BUNDLED_LIBRARIES`), with a comment that says why, that
+  `cargo shuyi doctor` checks lld, that `shuyi export` keeps the flags,
+  and how to go back to GNU ld.
+- The ten tutorial steps carry the same: `site/tutorial/01-new` edited,
+  `cargo xtask tutorial-steps --write` carried it on, and `--check`
+  passes (no patch changed: the later steps' patches don't touch the
+  file).
+- Tests: `paths::a_new_game_from_the_template_selects_lld` reads the
+  template's config; `a_config_without_lld_adds_nothing` now reads an
+  inline gcc-only config, as the template's was. `doctor`'s
+  `a_new_game_from_the_template_is_checked_for_lld` runs the lld check
+  over the template's config, with and without `ld.lld.exe`.
+- The quick start and `shuyi-new-game`'s pacman lines install
+  `mingw-w64-x86_64-lld`; `docs/targets/desktop.md` says a Windows
+  export links with lld when the game's configuration selects it, and
+  keeps those flags in a release.
+- Step 4, by hand on 2026-12-15 (Windows 11, GNU host, branch
+  `t3985-games-link-lld` before its first commit, based on `main` at
+  340df7649): `shuyi new <scratch>/lldgame --template grid --no-input
+  --no-examples --engine-path <this worktree>`, then `cargo build -v`
+  (3 min 33 s): the program's rustc line ends `-C
+  link-arg=-fuse-ld=lld -C 'link-arg=-BC:/msys64/mingw64/bin/'`, and
+  `lldgame.exe` opened its window and was still running 6 s later.
+  `shuyi doctor` there: `ok lld: C:/msys64/mingw64/bin/ld.lld.exe: LLD
+  22.1.8`.
+- Deviation: step 4's missing-lld half (renaming `ld.lld.exe` away) was
+  not done by hand: other sessions on this machine link with that
+  file, and renaming it would break their builds. The doctor test above
+  covers it on the template's own config through the probe (the
+  problem, with the pacman line that installs lld).
+
+Book: `site/content/learn/book/quick-start.md`'s Windows lines name lld and its pacman package
+Skills: `skills/shuyi-new-game/SKILL.md`'s pacman line installs `mingw-w64-x86_64-lld`
+Behaviour: shuyi-cli: a game made with `shuyi new` links `x86_64-pc-windows-gnu` with MSYS2's lld, and `shuyi doctor` there checks `ld.lld.exe` (a game made before keeps its own `.cargo/config.toml`)
+Game: nothing to adopt, the template reaches only new games; the game adopts lld in its own ticket at a pin bump (this ticket's Out)
+Follow-ups: none
