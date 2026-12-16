@@ -37,7 +37,7 @@ Budget(
         (page: "rules-as-commands.md", words: 3200),
         (page: "saves-and-settings.md", words: 2100),
         (page: "targets-and-export.md", words: 7200),
-        (page: "testing.md", words: 4200),
+        (page: "testing.md", words: 4300),
         (page: "tools-for-agents.md", words: 4100),
     ],
 )
