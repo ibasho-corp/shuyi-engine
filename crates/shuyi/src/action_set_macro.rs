@@ -259,3 +259,44 @@ pub mod __action_set {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use core::hint::black_box;
+
+    use super::__action_set::{label_key_bytes, label_key_len, utf8};
+
+    /// `name`'s label key, made at run time as the macro makes it at
+    /// compile time.
+    fn label_key<const N: usize>(name: &str) -> [u8; N] {
+        assert_eq!(label_key_len(black_box(name)), N, "{name}");
+        label_key_bytes::<N>(black_box(name))
+    }
+
+    #[test]
+    fn a_label_key_is_the_name_in_snake_case_after_the_prefix() {
+        assert_eq!(&label_key::<24>("Undo"), b"key_bindings.action.undo");
+        assert_eq!(
+            &label_key::<29>("NextUnit"),
+            b"key_bindings.action.next_unit"
+        );
+        assert_eq!(&label_key::<21>("X"), b"key_bindings.action.x");
+        assert_eq!(&label_key::<23>("Up2"), b"key_bindings.action.up2");
+        assert_eq!(
+            utf8(b"key_bindings.action.undo"),
+            "key_bindings.action.undo"
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "a label key's length")]
+    fn a_label_key_of_the_wrong_length_is_refused() {
+        let _ = label_key_bytes::<30>(black_box("Undo"));
+    }
+
+    #[test]
+    #[should_panic(expected = "a label key is UTF-8")]
+    fn bytes_that_are_not_utf8_are_refused() {
+        let _ = utf8(black_box(&[0xff]));
+    }
+}
