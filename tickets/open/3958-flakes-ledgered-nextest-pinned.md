@@ -90,6 +90,11 @@ removes the entry.
 past its own noise: write no `compile-times` entry. If not, add the two
 legs' entries naming 3968, and 3968's PR removes them.
 
+**From 3990 (done):** the Windows tests run in two legs, `test
+(windows-latest, 1/2)` and `test (windows-latest, 2/2)`: write the
+`Test` row with the leg its test runs in (`cargo nextest list
+--partition hash:M/2` on Windows names it).
+
 ## Nick input
 
 None.

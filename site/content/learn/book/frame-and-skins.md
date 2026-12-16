@@ -81,15 +81,22 @@ picture behind the title. The frame may reach a few pixels past the panel
 text stays on its cells and the frame moves out. A panel at the buffer's edge keeps its
 corners whole, its outset cut there; a panel that is itself partly off the buffer (a
 window sliding in) keeps its frame's full size, cut by the edge. `buf.nine_slice` lays
-the same slices over any rectangle of pixels.
+the same slices over any rectangle of pixels, and `buf.tiled` repeats a picture over
+one, from an origin that may scroll: a backdrop, however wide, draws only the tiles on
+the screen.
+
+{{ snippet(file="src/frame.rs", anchor="tiles") }}
 
 The engine's own boxes (the options, key bindings, profiles and layout picker
 screens, the dialogue text box, the question and name entry widgets and the menu)
 ask the game how to look: `GameData::panel_look(kind, look)` gets which box it is (a
 `PanelKind`) and the look the engine built, and gives back the look to draw. Give back
 `look.with_frame(..)` to frame the options in your picture, and a `TitlePlate` on the
-`PanelKind::TextBox` to put the speaker's name on a plate. By default it gives `look`
-back, and the engine's lines stay. A plate on the options' title keeps it on the
+`PanelKind::TextBox` to put the speaker's name on a plate. By default it frames each
+box in a picture the game names: `GameData::nine_slice(name)` answers `"panel"` for the
+single-lined boxes and `"focus"` for the double-lined ones (a question, the name boxes),
+which wear `"panel"` when there is no `"focus"`. A game that names none keeps the
+engine's lines. A plate on the options' title keeps it on the
 screen: the options panel, rising toward the top as its rows grow, stops at the first
 row where the plate's top is still inside the buffer, and its rows scroll there. A frame drawn at one and a half times its picture is
 `NineSlice::with_half_step(true)`: each picture pixel is a whole number of screen pixels

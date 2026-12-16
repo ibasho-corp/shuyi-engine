@@ -100,8 +100,8 @@ None.
   decision ticket 3527). WebKit here is desktop WebKit on Linux.
 - Real Safari on a Mac runner, and Windows' Edge. Playwright's WebKit
   build on Linux is the WebKit cell.
-- The tutorial's steps: they boot in Chromium only (3502 moves them to
-  a job of their own).
+- The tutorial's steps: they boot in Chromium only, in their own job,
+  `web-tutorial` (3502, done).
 - WebGPU, and anything on a wasm-bindgen web build.
 - Measured frame times in each browser: 3340 (the clause below).
 - Exported packages launched on Windows and macOS: 3336.

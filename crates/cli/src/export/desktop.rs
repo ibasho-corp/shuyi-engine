@@ -120,6 +120,12 @@ pub struct Desktop {
 }
 
 impl Exporter for Desktop {
+    /// Those that select lld: its builds run [`ExportCx::build`], which
+    /// keeps them.
+    fn lld_flags(&self, cx: &ExportCx, triple: &str) -> Vec<String> {
+        cx.lld_flags(triple)
+    }
+
     fn id(&self) -> &'static str {
         self.id
     }

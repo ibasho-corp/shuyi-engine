@@ -48,6 +48,14 @@ is done).
 Clippy report 1.8, the scan 1.6). That chain, about 46 minutes, was the
 run's critical path.
 
+**From 3502 (done):** the tutorial's ten web builds left `web-render`
+for a job of their own, `web-tutorial`. On PR #978's run 49461183848
+(2026-12-15) `web-render` took 11.2 minutes and `coverage` started 11.5
+minutes in, against 22.3 and 23.5 on `main`'s run 49443265461; the
+chain ended 33.5 minutes in. `web-render`'s steps left (the examples'
+boots, the packed export, the plan, the render card) take about 10
+minutes, so `coverage` still waits that long.
+
 **Measured again on 2026-12-14** (the retro of PRs #838–#941):
 `coverage` still waits, `ci.yml:1881` reading `needs: [changes,
 web-render]`. Of the 46 full PR runs (runs that ran `test

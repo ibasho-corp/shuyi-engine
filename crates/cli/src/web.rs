@@ -284,7 +284,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
     if options.release {
         let outside = paths::outside(root, &workspace);
         let remaps = paths::remaps(&workspace, &target, &rules.package, &outside);
-        build.env(paths::ENCODED, paths::remapped_flags_here(&remaps));
+        build.env(paths::ENCODED, paths::remapped_flags_here(&[], &remaps));
         build.env("CARGO_PROFILE_RELEASE_STRIP", "true");
     }
     let status = build
@@ -297,7 +297,7 @@ pub fn run(rules: &Web, root: &Path, options: &Options, game: &[Work]) -> Result
         let needles = paths::needles(&[root, &workspace]);
         paths::check_file(&wasm_artifact_path(rules, &target, options), &needles)?;
     }
-    let encoded = crate::export::live_link::encoded_flags(options.release, &[]);
+    let encoded = crate::export::live_link::encoded_flags(options.release, &[], &[]);
     let mut works = notices::built_crates(
         root,
         &rules.package,

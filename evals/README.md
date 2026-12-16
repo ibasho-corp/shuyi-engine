@@ -175,7 +175,10 @@ is reserved stays within `monthly_usd`; a run with no cost (lost,
 withheld, stopped before its result) counts `per_run_usd`. What it left
 out is in the plan job's summary.
 
-**A run**, `cargo xtask eval-run` in a bare `ubuntu:24.04` container:
+**A run**, `cargo xtask eval-run` in a bare `ubuntu:24.04` container
+started with `--init`, whose first process reaps the agent's orphans.
+Before the first run, `eval-agent` tries to write into `staging/` and
+`upload/`, and `eval-run` fails if a file lands.
 
 1. `shuyi new` makes the game at the commit under test, under
    `$RUNNER_TEMP/runs/<task>-<n>/`, with an empty home and its own
@@ -188,7 +191,8 @@ out is in the plan job's summary.
    log. A `cargo` first on its `PATH` logs each call's start and end.
 3. At the task's time box it gets SIGINT, and two minutes later its
    process group is killed; the run is `timed_out`.
-4. Every process of `eval-agent` is killed, its `PROBLEMS.md` and
+4. Every process of `eval-agent` is killed (a zombie no longer runs, and
+   isn't counted), its `PROBLEMS.md` and
    `NOTES.md` leave the game, and `eval-grade` grades it as `eval-agent`.
    Every process of the user is killed again. A grade that wrote either
    report back withholds the run.

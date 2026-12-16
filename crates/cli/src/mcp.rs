@@ -925,6 +925,9 @@ pub(crate) fn access(op: Op, session: bool) -> Access {
         (Op::Export, _) => Access::loses("Build and package the game", false),
         (Op::Doctor, _) => Access::reads("Check the toolchain"),
         (Op::Sfx, _) => Access::writes("Make a sound effect", true),
+        // It replaces clips made again, and removes the clips it made that
+        // the game no longer wants, inside the game's voice folder.
+        (Op::Voice, _) => Access::loses("Make the game's voice clips", false),
         (Op::Explain, _) => Access::reads("Explain a problem code"),
         (Op::Docs, _) => Access::reads("Search the engine's docs"),
         // It fetches the change feed from the engine's site.
@@ -1007,7 +1010,7 @@ pub(crate) fn group(op: Op, session: bool) -> Group {
         | Op::Reset
         | Op::Stop => Group::Play,
         Op::Docs | Op::Explain | Op::Modules | Op::Check | Op::Lint | Op::Changes => Group::Look,
-        Op::New | Op::Add | Op::Import | Op::Patch | Op::Sfx | Op::Bake => Group::Make,
+        Op::New | Op::Add | Op::Import | Op::Patch | Op::Sfx | Op::Voice | Op::Bake => Group::Make,
         Op::Run
         | Op::Scene
         | Op::Replay
@@ -1139,6 +1142,12 @@ const SFX: &str = "A sound effect (`.sfx.ron`: a wave, a pitch, how loud it rise
      file: its text, how long it plays and its loudest sample, or a file's problems with their \
      lines. `out` writes its text, a sound of the game's own for `files/audio.ron` to name; \
      `wav` writes the sound, for a person to listen to. Needs no game.";
+
+const VOICE: &str = "Make the game's voice clips with Qwen3-TTS, an outside program on this \
+     machine, from the game's cast and the clips its plan wants (`GameTools::voices`): one run \
+     per clip whose words, direction or voice changed, then the voice manifest. `only` makes \
+     one clip (its file or line id) again. A clip takes seconds to minutes. Needs `shuyi voice \
+     setup`, which only a person runs (SH1003 says so).";
 
 /// What `docs`'s tool does.
 const DOCS: &str = "Search the engine's docs, as this server embeds them at the game's engine \
@@ -1375,6 +1384,7 @@ fn description(op: Op, session: bool) -> &'static str {
              missing piece."
         }
         (Op::Sfx, _) => SFX,
+        (Op::Voice, _) => VOICE,
         (Op::Explain, _) => {
             "Every problem code, or one code's page (`SH2003` or `missing-file`): what it means \
              and how to fix it. Every failed answer has a `code`."
@@ -1409,13 +1419,14 @@ fn description(op: Op, session: bool) -> &'static str {
 /// a build of the game and then run it for minutes. `start` builds the
 /// game first (a cold build in a fresh worktree outlasts a client's
 /// timeout); `playtest`, `autobalance` and `verify` play many runs (a
-/// scenario each, for `verify`); `bake` and `export` build a target. The others answer as they do today: `run`,
+/// scenario each, for `verify`); `bake` and `export` build a target; `voice` runs
+/// a model once a clip. The others answer as they do today: `run`,
 /// `check` and `replay` build the game too but play it once, and the
 /// session's tools play the game `start` built.
 pub fn tasked(op: Op) -> bool {
     matches!(
         op,
-        Op::Start | Op::Playtest | Op::Autobalance | Op::Verify | Op::Bake | Op::Export
+        Op::Start | Op::Playtest | Op::Autobalance | Op::Verify | Op::Bake | Op::Export | Op::Voice
     )
 }
 
@@ -1500,13 +1511,13 @@ fn headless(schema: &mut Value) {
     }
 }
 
-/// `schema` with every `description`, `title` and `default` below its top
-/// level left out, and its top's [`HEADER`]: what validates an answer
-/// (`type`, `properties`, `required`, `$defs`, `$ref`, `enum`, `items`,
-/// `anyOf`, ...) is kept, and the words and defaults, which validate
-/// nothing, stay in the schema files (`shuyi schema <name>`). A property
-/// named `description`, `title` or `default` is kept: only a schema's own
-/// go.
+/// `schema` with every `description`, `title`, `default` and `format`
+/// below its top level left out, and its top's [`HEADER`]: what validates
+/// an answer (`type`, `properties`, `required`, `$defs`, `$ref`, `enum`,
+/// `items`, `anyOf`, `minimum`, ...) is kept, and the words, defaults and
+/// formats, which validate nothing, stay in the schema files (`shuyi
+/// schema <name>`). A property named `description`, `title`, `default` or
+/// `format` is kept: only a schema's own go.
 pub(crate) fn compact(schema: &mut Value) {
     headless(schema);
     compact_parts(schema);
@@ -1538,6 +1549,9 @@ fn compact_below(schema: &mut Value) {
         object.remove("description");
         object.remove("title");
         object.remove("default");
+        // An annotation in 2020-12 (`uint32`, `double`), which no client is
+        // asked to assert: `type` and `minimum` validate (ticket 4006).
+        object.remove("format");
     }
     compact_parts(schema);
 }
@@ -1592,11 +1606,12 @@ pub(crate) fn tools_in(groups: Groups) -> Vec<Value> {
 /// The most bytes the old protocol's `tools/list` result (`{"tools":
 /// [...]}`, compact JSON) may take with every tool listed, so what a
 /// client puts in the model's context doesn't grow unseen. Set to its
-/// measured size, 158,864 bytes, rounded up to 4 KiB (264,746 bytes before
-/// the output schemas were compacted). It only goes down, as
+/// measured size, 155,412 bytes, rounded up to 4 KiB, when the compacted
+/// output schemas lost their `format`s and `voice` came (264,746 bytes
+/// before the output schemas were compacted). It only goes down, as
 /// `tools/line-budget.ron`'s budgets do: a tool that needs more makes
 /// room first.
-pub const TOOLS_LIST_BUDGET: usize = 159_744;
+pub const TOOLS_LIST_BUDGET: usize = 155_648;
 
 /// `bytes` in standard base64, with padding: how MCP carries an image.
 pub fn base64(bytes: &[u8]) -> String {

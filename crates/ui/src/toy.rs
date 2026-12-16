@@ -496,6 +496,9 @@ pub struct Toy {
     pub fonts: FontTable,
     /// The lights a grid map may be in ([`grid::lights`]).
     pub lights: Lighting,
+    /// The picture frames it names ([`GameData::nine_slice`]): none, until
+    /// a test adds `"panel"` or `"focus"`.
+    pub frames: BTreeMap<String, PanelFrame>,
     /// The toy's own level, one of [`SPEEDS`]' worth: an options row that
     /// isn't a setting, shown only while it is `Some`.
     pub level: Option<usize>,
@@ -591,6 +594,26 @@ pub fn framed_by_kind(toy: &Toy, kind: PanelKind, look: PanelLook) -> PanelLook 
     }
 }
 
+/// The sprites of [`CARD`] in `buf` that show over any of the cells
+/// `cells`: none over a framed panel's inside cells, whatever its frame.
+pub fn card_sprites_over(buf: &GlyphBuffer, cells: Rect) -> Vec<Sprite> {
+    let spec = buf.spec();
+    let px = crate::frame::glyph_buffer::cells_to_px(
+        spec,
+        cells.x.into(),
+        cells.y.into(),
+        cells.w.into(),
+        cells.h.into(),
+    );
+    let Some(px) = px else {
+        return Vec::new();
+    };
+    buf.sprites()
+        .into_iter()
+        .filter(|s| s.image.path() == CARD && s.clip.intersect(&px).is_some())
+        .collect()
+}
+
 /// Which tile of [`CARD`] the frame of `kind` is cut from
 /// ([`Toy::card_frame`]): 0 to 7, one a kind. The card is two columns of
 /// four tiles, each 8 by 4 pixels, tile `t` at `(t % 2 × 8, t / 2 × 4)`.
@@ -667,9 +690,10 @@ pub fn recolored(_: &Toy, _: PanelKind, look: PanelLook) -> PanelLook {
     }
 }
 
-/// The identity hook: the engine's look.
-const fn engine_look(_: &Toy, _: PanelKind, look: PanelLook) -> PanelLook {
-    look
+/// The engine's own hook: the look in the toy's named frame, if it has one
+/// ([`GameData::panel_look`]'s default, [`named_look`](crate::ctx::named_look)).
+fn engine_look(toy: &Toy, _: PanelKind, look: PanelLook) -> PanelLook {
+    crate::ctx::named_look(toy, look)
 }
 
 impl Toy {
@@ -768,6 +792,7 @@ impl Toy {
             images: ImageTable::new([(CARD, CARD_SIZE), (grid::TILES, grid::TILES_SIZE)].into()),
             fonts: FontTable::new(),
             lights: grid::lights(),
+            frames: BTreeMap::new(),
             level: None,
             first_language: FirstLanguage::System,
             themes: true,
@@ -814,6 +839,22 @@ impl Toy {
             rect,
         };
         PanelFrame::new(NineSlice::new(picture, Borders::uniform(1)))
+    }
+
+    /// A frame of the whole of [`CARD`] (16 by 16 pixels), cut `border`
+    /// pixels in on each side and drawn at `zoom`: a game's named frame
+    /// in tests ([`Toy::frames`]).
+    pub fn whole_card_frame(&self, border: u32, zoom: u8) -> PanelFrame {
+        let picture = Picture {
+            image: self.card(),
+            rect: ImageRect {
+                x: 0,
+                y: 0,
+                w: 16,
+                h: 16,
+            },
+        };
+        PanelFrame::new(NineSlice::new(picture, Borders::uniform(border)).with_zoom(zoom))
     }
 
     /// The toy game on the palette `day`, as its day theme too.
@@ -933,6 +974,10 @@ impl GameData for Toy {
 
     fn panel_look(&self, kind: PanelKind, look: PanelLook) -> PanelLook {
         (self.panel_look)(self, kind, look)
+    }
+
+    fn nine_slice(&self, name: &str) -> Option<PanelFrame> {
+        self.frames.get(name).copied()
     }
 
     fn focus_row(ctx: &Ctx<Self>, buf: &mut GlyphBuffer, row: &FocusRow) {
@@ -1132,6 +1177,9 @@ impl Screen<Toy> for Lobby {
                 Transition::Push(Box::new(options::OptionsScreen::new(option_rows)))
             }
             Some(LobbyChoice::KeyBindings) => {
+                // A dissolve, cell by cell (ticket 4105).
+                let dissolve = crate::frame::transition::TransitionLook::dissolve(400);
+                ctx.transition_look(dissolve);
                 Transition::Push(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS)))
             }
             Some(LobbyChoice::Talk) => Transition::Push(Box::new(Talk::new(ctx, "hall"))),

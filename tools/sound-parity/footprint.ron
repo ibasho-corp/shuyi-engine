@@ -11,6 +11,8 @@
         ".claude/skills/give-up-sound-replacement",
         ".claude/skills/run-gates/reference/sound-parity.md",
         "crates/app/examples/sound_probe.rs",
+        // Ticket 3942: the reference workload, the probe's own module.
+        "crates/app/examples/sound_probe",
         "crates/app/src/audio/in_house",
         "crates/app/src/audio/in_house.rs",
         "crates/cli/web/sound.js",
@@ -410,8 +412,14 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         ),
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "web-render, sound-parity, sound-give-up, templates,",
-            with: "web-render, templates,",
+            find: "web-render, web-tutorial, sound-parity, sound-give-up, templates,",
+            with: "web-render, web-tutorial, templates,",
+        ),
+        // Ticket 3990: CodeQL leaves the held quad-alsa-sys crate out.
+        Replace(
+            file: ".github/workflows/codeql.yml",
+            find: "              - tools/sound-parity/quad-alsa-sys-held\n",
+            with: "",
         ),
         // The two jobs' rows of the CI jobs' ledger (ticket 3593): the rows
         // after them start with `templates`.
@@ -482,8 +490,8 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
         // The jobs a reuse takes from the run it reuses (ticket 3991).
         Replace(
             file: ".github/workflows/ci.yml",
-            find: "web-render sound-parity sound-give-up templates",
-            with: "web-render templates",
+            find: "web-render web-tutorial sound-parity sound-give-up templates",
+            with: "web-render web-tutorial templates",
         ),
         Replace(
             file: ".claude/skills/run-gates/SKILL.md",
@@ -708,8 +716,8 @@ in-house-sound = []
         // The template's plans: its root manifest, without the patch.
         Replace(
             file: "crates/cli/src/template/plans.golden",
-            find: "a23b8c4a55fd6746 Cargo.toml\nc73cd6e53b0e6812 README.md\n",
-            with: "8d734404fcd59bd9 Cargo.toml\nc73cd6e53b0e6812 README.md\n",
+            find: "a23b8c4a55fd6746 Cargo.toml\na43293499c2ee205 README.md\n",
+            with: "8d734404fcd59bd9 Cargo.toml\na43293499c2ee205 README.md\n",
         ),
         Replace(
             file: "crates/cli/src/template/plans.golden",
@@ -718,8 +726,8 @@ in-house-sound = []
         ),
         Replace(
             file: "crates/cli/src/template/plans.golden",
-            find: "a23b8c4a55fd6746 Cargo.toml\nef12aa049b5398f1 README.md\n",
-            with: "8d734404fcd59bd9 Cargo.toml\nef12aa049b5398f1 README.md\n",
+            find: "a23b8c4a55fd6746 Cargo.toml\n3fa95f0df0f992b6 README.md\n",
+            with: "8d734404fcd59bd9 Cargo.toml\n3fa95f0df0f992b6 README.md\n",
         ),
         // The new game's crates, without the in-house sound's 40.
         Replace(

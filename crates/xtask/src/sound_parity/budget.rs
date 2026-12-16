@@ -15,7 +15,7 @@ use serde::Deserialize;
 use super::compare::Tolerance;
 use super::decoders::DecoderLimit;
 use super::mixer::{MixerLimit, MixerMemory};
-use super::{Budget, Contract, Limit, TOOL};
+use super::{Budget, Contract, Limit, Own, TOOL};
 
 /// One loosened number of `budget.ron`, written in its `raises` list.
 #[derive(Debug, Clone, Deserialize)]
@@ -224,6 +224,7 @@ fn flatten(budget: &Budget) -> Numbers {
         mixer,
         mixer_memory,
         old_new,
+        own,
         device_loss_ms,
         device_move_ms,
         pulse_latency_ms,
@@ -276,6 +277,7 @@ fn flatten(budget: &Budget) -> Numbers {
             Direction::Floor,
         );
     }
+    own_limits(&mut out, own);
     let MixerMemory { max_held_frames } = mixer_memory;
     put(
         &mut out,
@@ -312,6 +314,30 @@ fn flatten(budget: &Budget) -> Numbers {
         put(&mut out, path, mandatory, Direction::Floor);
     }
     out
+}
+
+/// A new backend's own limits (ticket 3942), `own.<platform>.<metric>.<field>`:
+/// every number a ceiling.
+fn own_limits(out: &mut Numbers, own: &BTreeMap<String, BTreeMap<String, Own>>) {
+    for (platform, metrics) in own {
+        for (metric, the_limit) in metrics {
+            let path = format!("own.{platform}.{metric}");
+            let (field, most, max_spread) = match *the_limit {
+                Own::Ratio {
+                    max_ratio,
+                    max_spread,
+                } => ("max_ratio", max_ratio, max_spread),
+                Own::Absolute { max, max_spread } => ("max", max, max_spread),
+            };
+            put(out, format!("{path}.{field}"), most, Direction::Ceiling);
+            put(
+                out,
+                format!("{path}.max_spread"),
+                max_spread,
+                Direction::Ceiling,
+            );
+        }
+    }
 }
 
 fn tolerance(out: &mut Numbers, tolerance: &Tolerance) {

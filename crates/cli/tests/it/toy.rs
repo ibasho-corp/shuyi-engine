@@ -638,3 +638,20 @@ fn frame_png_shows_the_lobbys_fade_half_way_and_names_it() {
     let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
     insta::assert_binary_snapshot!("lobby_fade_half_way.png", png);
 }
+
+/// The lobby's dissolve into Key bindings (ticket 4105): half way, half
+/// the cells are the lobby's and half the Key bindings', in the 4 × 4
+/// Bayer order. A golden picture (the `.png` beside the `.snap`).
+#[test]
+fn frame_png_shows_the_lobbys_dissolve_half_way() {
+    let all = args(&["out.png", "--lobby", "--keys", "Down f", "--wait", "0.2"]);
+    let options = frame_png::parse_args(&all, ToyTools.frame_options()).unwrap();
+    let half = ToyTools
+        .frame(&options.game, &options.script, Some(1))
+        .unwrap();
+    let (screen, look) = half.shows.split_once(", ").unwrap();
+    assert_eq!(screen, "key_bindings");
+    assert!(look.starts_with("dissolve "), "{}", half.shows);
+    let png = encode_png(half.image.width, half.image.height, &half.image.rgba).unwrap();
+    insta::assert_binary_snapshot!("lobby_dissolve_half_way.png", png);
+}

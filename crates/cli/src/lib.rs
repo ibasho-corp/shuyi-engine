@@ -66,6 +66,7 @@ pub mod export;
 pub mod font_atlas;
 pub mod frame_png;
 pub mod game;
+mod git_hooks;
 pub mod glyph_tiles;
 pub mod lang_status;
 pub mod mcp;
@@ -231,6 +232,11 @@ the tool contract (each also with --json; a wrong argument prints its usage):
   sfx <preset | file.sfx.ron> [--seed N] [--out <file.sfx.ron>] [--wav <file.wav>]
                                      a sound effect from a preset or a file: its text,
                                      length and peak; --out writes it, --wav renders it
+  voice make [--only <clip>]         the game's voice clips, made by Qwen3-TTS from its cast
+                                     and plan: only those whose words, direction or voice
+                                     changed
+  voice setup [--yes] [--cuda]       install Qwen3-TTS outside the project, once a person
+                                     says yes (no project needed)
   explain [<code>]                   every problem code (SH2003), or one code's page
   docs <words…> [--limit N] [--kind K]
                                      search the engine's docs, skills, examples and codes
@@ -320,7 +326,7 @@ commands:
   bench-play <file> --out <file>     the game's side of `bench`: one scenario, its frames
 
 `{command} --version` says which version this is. It runs on the project in
-the first folder from here up that holds a {file} (new, doctor, setup, sfx, explain, docs, changes, attach, crash, schema, check-skills, mcp, reveal verify
+the first folder from here up that holds a {file} (new, doctor, setup, voice setup, sfx, explain, docs, changes, attach, crash, schema, check-skills, mcp, reveal verify
 and reveal open need none). An error has a problem
 code: `{command} explain <code>` says what it means. The exit code is 0
 when it passed, 1 when not, 2 for a wrong command, and 3 for a setup to fix

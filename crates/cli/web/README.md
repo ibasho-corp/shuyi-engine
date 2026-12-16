@@ -516,6 +516,15 @@ more, `/favicon.ico` aside). In order:
    that frame on the page. `check.py` waits for `done` (two minutes at
    most) and fails on a console error.
 
+The `web-tutorial` job (ticket 3502,
+[ADR-0224](../../../docs/adr/0224-the-tutorials-web-builds-boot-in-a-job-of-their-own.md))
+runs `check.py boot` on every step of the book's project, built as
+`pages.yml` builds it: `cargo shuyi web --release` in its copy with its
+exercises' checks (`cargo xtask exercises --copy`). It runs beside
+`web-render`, in two legs of every other step, and each leg builds its
+steps in one folder, as a release web build's flags name the folder it
+is built in.
+
 Each page's canvas (`page.png`) and console (`console.txt`) are uploaded
 as the job's artifact, and the consoles are in its summary.
 

@@ -1135,8 +1135,11 @@ fn widen(byte: u8, scale: i32) -> u64 {
 }
 
 /// The Bayer 4 × 4 order a sprite's pixels fade out in, as its opacity
-/// falls: Bayer's order, as the one-bit shades of ADR-0026 use.
-const BAYER: [[u32; 4]; 4] = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+/// falls: Bayer's order, as the one-bit shades of ADR-0026 use. A
+/// dissolve takes a frame's cells in the same order
+/// ([`TransitionLook::Dissolve`](crate::frame::transition::TransitionLook::Dissolve)).
+pub(crate) const BAYER: [[u32; 4]; 4] =
+    [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
 /// Whether a pixel of a sprite of `opacity` is drawn at screen `(x, y)`:
 /// all of them at 255, none at 0, an even dither between.

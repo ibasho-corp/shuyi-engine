@@ -42,10 +42,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Each piece of the engine's Rust once (ticket 3990): the Rust
+      # extractor loads every Cargo manifest it finds as a workspace of its
+      # own, with the engine's crates again under each. Left out:
+      # - site/tutorial/0*: the book's steps 01–09, each 10-ship's code at
+      #   an earlier step (ADR-0168); 10-ship, the finished game, stays;
+      # - fuzz, research: cargo-fuzz harnesses and 2904's ECS harness;
+      # - tools/…, evals/references: test projects of xtask's checks and
+      #   the evals' reference games, none of them shipped.
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
+          config: |
+            paths-ignore:
+              - site/tutorial/0*
+              - fuzz
+              - research
+              - tools/export-check/lune-cafe
+              - tools/outside-module
+              - tools/sound-parity/quad-alsa-sys-held
+              - evals/references
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"

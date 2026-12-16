@@ -6,7 +6,8 @@
 //! as optional checks that never fail it, `gh`, which only `shuyi repos`
 //! needs, `ssh-keygen`, which it and `export --recipient` need, and, in a
 //! git checkout, the disk its worktrees take: whether git's
-//! hooks are set to its `scripts/git-hooks`, and on Windows whether its
+//! hooks are set to its `scripts/git-hooks`, whether `voice setup`
+//! installed Qwen3-TTS, which only `voice make` needs, and on Windows whether its
 //! `target/` carries NTFS compression, which the `post-checkout` hook
 //! gives a new worktree. `doctor` only reads that attribute: it never
 //! compresses anything.
@@ -24,13 +25,14 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use super::{Answer, Op, codes};
+use crate::git_hooks::{self, Found, HOOKS};
 
 pub(crate) mod install;
 pub(crate) mod linux;
@@ -42,6 +44,10 @@ pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// Where MSYS2 puts the mingw-w64 GCC that links on the Windows GNU
 /// toolchain (the engine's `.cargo/config.toml` names it as the linker).
 pub const MSYS2_GCC: &str = "C:/msys64/mingw64/bin/gcc.exe";
+
+/// Where MSYS2's `mingw-w64-x86_64-lld` puts LLVM's lld, which gcc runs
+/// for `-fuse-ld=lld`.
+pub(crate) const MSYS2_LLD: &str = "C:/msys64/mingw64/bin/ld.lld.exe";
 
 /// What `doctor` checks: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -104,6 +110,12 @@ pub trait Probe {
         self.output(program, args).is_some()
     }
 
+    /// The names of the files in the folder at `path`, hidden ones too:
+    /// none when it isn't there, and `None` when it is but can't be read.
+    /// No default: a probe that saw none would offer to set git's hooks
+    /// over the developer's own.
+    fn files(&self, path: &Path) -> Option<Vec<String>>;
+
     /// Whether `path` is a folder. By default, never.
     fn is_folder(&self, path: &Path) -> bool {
         let _ = path;
@@ -124,6 +136,20 @@ pub trait Probe {
     fn os(&self) -> &str {
         std::env::consts::OS
     }
+
+    /// The folder `doctor` runs in, whose ancestors' Cargo configurations
+    /// it reads. By default, unknown.
+    fn working_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// The linker the environment chooses for `triple`: `Some(true)` for
+    /// lld, `Some(false)` for another, which a configuration's lld then
+    /// never reaches, `None` when it chooses none. By default, none.
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        let _ = triple;
+        None
+    }
 }
 
 /// The machine `doctor` runs on.
@@ -136,6 +162,14 @@ impl Probe for ThisMachine {
         out.status
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        std::env::current_dir().ok()
+    }
+
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        crate::export::paths::env_linker(triple)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -152,6 +186,10 @@ impl Probe for ThisMachine {
 
     fn is_folder(&self, path: &Path) -> bool {
         path.is_dir()
+    }
+
+    fn files(&self, path: &Path) -> Option<Vec<String>> {
+        git_hooks::list(path)
     }
 
     fn compressed(&self, path: &Path) -> Option<bool> {
@@ -239,10 +277,6 @@ fn repos_checks(probe: &dyn Probe) -> [Check; 2] {
     [optional(gh), optional(ssh_keygen)]
 }
 
-/// The game's folder of git hooks, from its root (`shuyi repos` sets
-/// `core.hooksPath` to it).
-const HOOKS: &str = "scripts/git-hooks";
-
 /// What a worktree check's help says first.
 const ONLY_DISK: &str = "optional: it only saves disk, in each worktree";
 
@@ -263,18 +297,38 @@ fn worktree_checks(probe: &dyn Probe, windows: bool) -> Vec<Check> {
                 &["-C", &git_dir, "config", "--get", "core.hooksPath"],
             )
             .map(|path| path.trim().to_owned());
-        checks.push(optional(match set {
-            Some(path) if names_hooks(&path) => {
-                pass("git-hooks", format!("core.hooksPath is {path}"))
-            }
-            found => fail(
+        // Git's own hooks folder, read only when the path is unset: in a
+        // linked worktree, the main checkout's.
+        let own = || {
+            probe
+                .output("git", &["-C", &git_dir, "rev-parse", "--git-path", "hooks"])
+                .map_or(Some(Vec::new()), |folder| {
+                    probe.files(&root.join(folder.trim()))
+                })
+        };
+        let why = format!(
+            "{ONLY_DISK}: git runs {HOOKS}'s post-checkout, which compresses a new worktree's \
+             target/ on Windows, only once core.hooksPath names it"
+        );
+        // The line that sets it only where the rule would (ticket 3975).
+        checks.push(optional(match git_hooks::found(set.as_deref(), own) {
+            Found::Set => pass(
                 "git-hooks",
-                found.map(|path| format!("core.hooksPath is {path}")),
+                format!("core.hooksPath is {}", set.unwrap_or_default()),
+            ),
+            Found::Unset => fail(
+                "git-hooks",
+                None,
                 format!(
-                    "{ONLY_DISK}: git runs {HOOKS}'s post-checkout, which compresses a new \
-                     worktree's target/ on Windows, only once it is set. Set it once per clone, \
-                     from the game's root: `git config core.hooksPath {HOOKS}`"
+                    "{why}. Set it once per clone, from the game's root: \
+                     `git config core.hooksPath {HOOKS}`"
                 ),
+            ),
+            found @ (Found::Elsewhere(_) | Found::Own(_) | Found::Unreadable) => fail(
+                "git-hooks",
+                set.filter(|path| !path.is_empty())
+                    .map(|path| format!("core.hooksPath is {path}")),
+                format!("{why}. {}", found.kept().unwrap_or_default()),
             ),
         }));
     }
@@ -308,15 +362,6 @@ fn worktree_checks(probe: &dyn Probe, windows: bool) -> Vec<Check> {
         checks.extend(check.map(optional));
     }
     checks
-}
-
-/// Whether a `core.hooksPath` names [`HOOKS`]: as it is, or by a path
-/// ending in it (a worktree shares its main checkout's setting, which may
-/// be that checkout's folder in full).
-fn names_hooks(path: &str) -> bool {
-    let path = path.replace('\\', "/");
-    let path = path.trim_end_matches('/');
-    path == HOOKS || path.ends_with(&format!("/{HOOKS}"))
 }
 
 /// The first line of `text`, trimmed.
@@ -385,6 +430,9 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
                 ),
             }
         });
+        if selects_lld(probe) {
+            checks.push(lld_check(probe));
+        }
         checks.push(windres_check(probe));
     }
     if host.as_deref().is_some_and(|h| h.contains("-linux-")) {
@@ -423,8 +471,87 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     checks.extend(repos_checks(probe));
     let windows = host.as_deref().is_some_and(|h| h.contains("-windows-"));
     checks.extend(worktree_checks(probe, windows));
+    checks.push(voice_check(probe, super::voice::qwen::home().as_deref()));
     install::fill(probe, host.as_deref(), &mut checks);
     DoctorOutput { host, checks }
+}
+
+/// Whether the project `doctor` runs in links the Windows GNU target with
+/// lld: a `.cargo/config.toml` that Cargo reads there (the working folder's,
+/// or one of a folder above it, as Cargo looks up) or at the root of its git
+/// checkout has `[target.x86_64-pc-windows-gnu]` `rustflags` that name
+/// `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
+/// configuration from the template doesn't, and is told nothing of lld.
+fn selects_lld(probe: &dyn Probe) -> bool {
+    // A linker the environment chose wins, as in the export: lld needs it,
+    // another doesn't, whatever the configuration says.
+    if let Some(lld) = probe.env_linker(crate::export::paths::WINDOWS_GNU) {
+        return lld;
+    }
+    let above: Vec<PathBuf> = probe
+        .working_dir()
+        .map_or_default(|dir| dir.ancestors().map(Path::to_path_buf).collect());
+    let top = probe
+        .output("git", &["rev-parse", "--show-toplevel"])
+        .map(|top| PathBuf::from(top.trim()));
+    // Each folder's configuration as Cargo picks it (the legacy `config`
+    // over `config.toml`), the nearest first, then merged the farthest
+    // first, as the export merges them: a project's own `-fuse-ld=bfd` wins
+    // over a parent's lld.
+    // `CARGO_HOME`'s configuration is the farthest, as the export reads it.
+    let home = crate::export::paths::cargo_home();
+    let mut texts: Vec<String> = std::iter::once(PathBuf::new())
+        .chain(above)
+        .chain(top)
+        .map(|dir| dir.join(".cargo"))
+        .chain(home)
+        .filter_map(|dir| {
+            crate::export::paths::CONFIG_NAMES
+                .iter()
+                .find_map(|name| probe.read(&dir.join(name)))
+        })
+        .collect();
+    texts.reverse();
+    !crate::export::paths::lld_flags_in(&texts, crate::export::paths::WINDOWS_GNU).is_empty()
+}
+
+/// The check of LLVM's lld at MSYS2's place ([`MSYS2_LLD`]), for a project
+/// that selects it ([`selects_lld`]): gcc finds it there by the `-B` of
+/// the engine's configuration, not on PATH.
+fn lld_check(probe: &dyn Probe) -> Check {
+    // It runs, not only is there: an install cut short can leave a file.
+    if let Some(text) = probe.output(MSYS2_LLD, &["--version"]) {
+        pass("lld", format!("{MSYS2_LLD}: {}", first_line(&text)))
+    } else {
+        fail(
+            "lld",
+            None,
+            "this project's .cargo/config.toml links the Windows GNU target with LLVM's lld \
+             (`-fuse-ld=lld`), which MSYS2 installs: `C:\\msys64\\usr\\bin\\pacman.exe -S \
+             mingw-w64-x86_64-lld`",
+        )
+    }
+}
+
+/// The optional check of Qwen3-TTS, which only `shuyi voice make` needs:
+/// whether `voice setup` installed its pinned revision in `home`.
+fn voice_check(probe: &dyn Probe, home: Option<&Path>) -> Check {
+    use super::voice::qwen;
+    let installed = home.and_then(|home| probe.read(&home.join("revision")));
+    let check = match (home, installed) {
+        (Some(home), Some(revision)) if qwen::is_pinned(&revision) => pass(
+            "voice-model",
+            format!("{} in {}", qwen::model(), home.display()),
+        ),
+        (_, found) => fail(
+            "voice-model",
+            found.map(|revision| format!("revision {} installed", revision.trim())),
+            "optional: only `shuyi voice make` needs it, to make a game's voice clips. \
+             `shuyi voice setup` installs Qwen3-TTS and its pinned model (about 7 GB) once the \
+             person whose machine it is says yes",
+        ),
+    };
+    optional(check)
 }
 
 /// The check of Apple's Command Line Tools on a Mac, which bring the C
@@ -522,15 +649,21 @@ mod tests {
 
     /// A machine with these programs' outputs, these files and these
     /// files' texts.
-    #[derive(Default)]
+    #[derive(Default, Clone)]
     pub(super) struct Fake {
         pub(super) programs: BTreeMap<String, String>,
         pub(super) files: Vec<PathBuf>,
         texts: BTreeMap<PathBuf, String>,
         /// Its folders, each compressed or not (`None`: unreadable).
         folders: BTreeMap<PathBuf, Option<bool>>,
+        /// The names of the files in each of its folders that has any.
+        listings: BTreeMap<PathBuf, Vec<String>>,
         /// Its operating system (empty: `linux`).
         pub(super) os: &'static str,
+        /// The folder it runs in, if known.
+        cwd: Option<PathBuf>,
+        /// The linker its environment chooses, if any.
+        env_linker: Option<bool>,
     }
 
     impl Fake {
@@ -542,6 +675,14 @@ mod tests {
         /// The machine, with a folder at `path`, `compressed` or not.
         fn folder(mut self, path: &str, compressed: Option<bool>) -> Self {
             self.folders.insert(PathBuf::from(path), compressed);
+            self
+        }
+
+        /// The machine, with files of these `names` in the folder at
+        /// `path`.
+        fn listing(mut self, path: &str, names: &[&str]) -> Self {
+            let names = names.iter().map(|&n| n.to_owned()).collect();
+            self.listings.insert(PathBuf::from(path), names);
             self
         }
 
@@ -577,8 +718,20 @@ mod tests {
             self.folders.get(path).copied().flatten()
         }
 
+        fn files(&self, path: &Path) -> Option<Vec<String>> {
+            Some(self.listings.get(path).cloned().unwrap_or_default())
+        }
+
         fn os(&self) -> &str {
             if self.os.is_empty() { "linux" } else { self.os }
+        }
+
+        fn working_dir(&self) -> Option<PathBuf> {
+            self.cwd.clone()
+        }
+
+        fn env_linker(&self, _triple: &str) -> Option<bool> {
+            self.env_linker
         }
     }
 
@@ -603,6 +756,24 @@ mod tests {
     }
 
     #[test]
+    fn the_voice_model_is_optional_and_found_at_its_pinned_revision() {
+        use crate::contract::voice::qwen;
+        let home = Path::new("cache/qwen3-tts");
+        let revision = home.join("revision");
+        let path = revision.to_str().unwrap();
+        let pinned = Fake::default().reading(path, &format!("{}\n", qwen::MODEL_REVISION));
+        let check = voice_check(&pinned, Some(home));
+        assert!(check.ok && check.optional, "{check:?}");
+        assert!(check.found.unwrap().contains(qwen::MODEL_REVISION));
+        let old = Fake::default().reading(path, "0123\n");
+        let check = voice_check(&old, Some(home));
+        assert!(!check.ok && check.optional, "{check:?}");
+        assert_eq!(check.found.as_deref(), Some("revision 0123 installed"));
+        assert!(check.help.unwrap().contains("shuyi voice setup"));
+        assert!(!voice_check(&pinned, None).ok);
+    }
+
+    #[test]
     fn gh_and_ssh_keygen_are_optional_and_never_fail_doctor() {
         let targets = "x86_64-pc-windows-msvc\nwasm32-unknown-unknown\n";
         let machine =
@@ -616,7 +787,10 @@ mod tests {
             .filter(|c| c.optional)
             .map(|c| (c.name.as_str(), c.ok))
             .collect();
-        assert_eq!(optional, [("gh", false), ("ssh-keygen", false)]);
+        assert_eq!(
+            optional,
+            [("gh", false), ("ssh-keygen", false), ("voice-model", false)]
+        );
         let said = text(&output);
         assert!(
             said.contains("  --   gh\n       help: optional: only `shuyi repos` needs it"),
@@ -637,7 +811,14 @@ mod tests {
             (gh.ok, gh.found.as_deref()),
             (true, Some("gh version 2.103.0 (2026-10-21)"))
         );
-        assert!(found.checks.iter().all(|c| c.ok));
+        // Only the voice model, which no fake machine installs, fails.
+        let failed: Vec<&str> = found
+            .checks
+            .iter()
+            .filter(|c| !c.ok)
+            .map(|c| c.name.as_str())
+            .collect();
+        assert_eq!(failed, ["voice-model"]);
         // The machine's own ssh-keygen starts or not; a program that
         // isn't there never does.
         assert!(!ThisMachine.starts("no-such-program-anywhere", &[]));
@@ -719,8 +900,8 @@ wasm32-unknown-unknown
             "D:\\games\\moon-main\\scripts\\git-hooks\\\n",
         );
         assert!(worktree(&shared)[0].1);
-        assert!(!names_hooks("scripts/git-hooks-old"));
-        assert!(!names_hooks("myscripts/git-hooks/x"));
+        assert!(!git_hooks::names_hooks("scripts/git-hooks-old"));
+        assert!(!git_hooks::names_hooks("myscripts/git-hooks/x"));
     }
 
     #[test]
@@ -761,16 +942,51 @@ wasm32-unknown-unknown
             ),
             "{said}"
         );
-        // Another hooks path of the developer's own is named.
-        let other = machine.with(
+        // Another hooks path of the developer's own is named, and kept:
+        // no line sets the path over it (ticket 3975).
+        let other = machine.clone().with(
             "git -C D:/games/moon config --get core.hooksPath",
             ".githooks
 ",
         );
-        assert_eq!(
-            worktree(&other)[0].2.as_deref(),
-            Some("core.hooksPath is .githooks")
+        let (_, ok, seen, help) = &worktree(&other)[0];
+        assert!(!ok);
+        assert_eq!(seen.as_deref(), Some("core.hooksPath is .githooks"));
+        let help = help.as_deref().unwrap();
+        assert!(
+            help.contains("core.hooksPath is .githooks, the developer's: kept"),
+            "{help}"
         );
+        assert!(!help.contains("git config"), "{help}");
+        // Unset, with a hook of the developer's in git's own folder (here
+        // a linked worktree's, the main checkout's): kept, and named. Its
+        // samples are no one's. Git names it from the worktree; the key
+        // is joined as doctor joins it, on any system.
+        let folder = Path::new("D:/games/moon").join("../moon-main/.git/hooks");
+        let folder = folder.to_string_lossy();
+        let samples = machine
+            .clone()
+            .with(
+                "git -C D:/games/moon rev-parse --git-path hooks",
+                "../moon-main/.git/hooks\n",
+            )
+            .listing(&folder, &["pre-commit.sample"]);
+        assert!(
+            worktree(&samples)[0]
+                .3
+                .as_deref()
+                .unwrap()
+                .ends_with("`git config core.hooksPath scripts/git-hooks`")
+        );
+        let own = samples.listing(&folder, &["pre-commit.sample", "pre-commit"]);
+        let (_, ok, seen, help) = &worktree(&own)[0];
+        assert_eq!((*ok, seen), (false, &None));
+        let help = help.as_deref().unwrap();
+        assert!(
+            help.contains("git's hooks folder has the developer's hooks (pre-commit): kept"),
+            "{help}"
+        );
+        assert!(!help.contains("git config"), "{help}");
         // No target/ yet: the help makes one first.
         let bare = in_a_checkout().folder("D:/games/moon/scripts/git-hooks", None);
         let found = worktree(&bare);
@@ -809,7 +1025,7 @@ wasm32-unknown-unknown
             .filter(|c| c.optional)
             .map(|c| c.name)
             .collect();
-        assert_eq!(names, ["gh", "ssh-keygen", "git-hooks"]);
+        assert_eq!(names, ["gh", "ssh-keygen", "git-hooks", "voice-model"]);
         // An attribute it can't read says nothing.
         let unread = in_a_checkout().folder("D:/games/moon/target", None);
         assert_eq!(worktree(&unread), []);
@@ -934,6 +1150,76 @@ wasm32-unknown-unknown
             check.found.as_deref(),
             Some("gcc on PATH: gcc (Rev1) 14.2.0")
         );
+    }
+
+    #[test]
+    fn a_project_that_selects_lld_needs_it_and_one_that_does_not_is_told_nothing() {
+        let selects = "[target.x86_64-pc-windows-gnu]\n\
+                       rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]\n";
+        let template = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
+        let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
+        // In the working folder, without ld.lld.exe: a problem, with the
+        // pacman line, right after gcc's check.
+        let missing = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        let output = checks(&missing);
+        let check = lld(&output).unwrap();
+        assert!(!check.ok && !check.optional);
+        assert!(check.help.as_deref().unwrap().contains("-fuse-ld=lld"));
+        assert_eq!(
+            check.install.as_deref(),
+            Some(r"& C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-lld")
+        );
+        assert_eq!(output.checks[4].name, "lld");
+        assert!(names(&output, false).contains(&"lld"));
+        // At the git checkout's root, with ld.lld.exe: it passes.
+        let mut installed = rust("x86_64-pc-windows-gnu")
+            .with("git rev-parse --show-toplevel", "D:/engine\n")
+            .reading("D:/engine/.cargo/config.toml", selects);
+        installed = installed.with(
+            &format!("{MSYS2_LLD} --version"),
+            "LLD 22.1.8 (compatible with GNU linkers)\n",
+        );
+        let check = lld(&checks(&installed)).unwrap();
+        assert_eq!(
+            (check.ok, check.found.as_deref()),
+            (
+                true,
+                Some("C:/msys64/mingw64/bin/ld.lld.exe: LLD 22.1.8 (compatible with GNU linkers)")
+            )
+        );
+        // A file left by an install cut short, which doesn't run, fails.
+        let mut broken = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        broken.files.push(PathBuf::from(MSYS2_LLD));
+        assert!(!lld(&checks(&broken)).unwrap().ok);
+        // From a folder below the project's root, outside git: the root's
+        // configuration counts, as Cargo reads it there.
+        let mut nested = rust("x86_64-pc-windows-gnu").reading("/game/.cargo/config.toml", selects);
+        nested.cwd = Some(PathBuf::from("/game/crates/rules"));
+        assert!(!lld(&checks(&nested)).unwrap().ok);
+        // A project whose own configuration picks bfd over its parent's lld.
+        let mut bfd = rust("x86_64-pc-windows-gnu")
+            .reading("/game/.cargo/config.toml", selects)
+            .reading(
+                "/game/crates/rules/.cargo/config.toml",
+                "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\"]\n",
+            );
+        bfd.cwd = Some(PathBuf::from("/game/crates/rules"));
+        assert_eq!(lld(&checks(&bfd)), None);
+        // A linker the environment chose: no lld asked for.
+        let mut chosen = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        chosen.env_linker = Some(false);
+        assert_eq!(lld(&checks(&chosen)), None);
+        // lld the environment chose, over a configuration without it: asked for.
+        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        env_lld.env_linker = Some(true);
+        assert!(!lld(&checks(&env_lld)).unwrap().ok);
+        // A game whose configuration doesn't select it, or that has none.
+        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        assert_eq!(lld(&checks(&game)), None);
+        assert_eq!(lld(&checks(&rust("x86_64-pc-windows-gnu"))), None);
+        // Another host never links for the GNU target.
+        let msvc = rust("x86_64-pc-windows-msvc").reading(".cargo/config.toml", selects);
+        assert_eq!(lld(&checks(&msvc)), None);
     }
 
     #[test]

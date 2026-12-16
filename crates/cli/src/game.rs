@@ -7,7 +7,7 @@
 //! `lang-status`, `font-atlas` (which keeps the characters the game's text
 //! uses; `--no-text` runs it without the game), and the contract's
 //! `check`, `run`, `scene`, `replay`, `playtest`, `autobalance`,
-//! `import` and `bake`.
+//! `import`, `bake` and `voice make`.
 
 use std::collections::BTreeMap;
 
@@ -37,6 +37,7 @@ use crate::contract::import::Importers;
 use crate::contract::playtest::{DEFAULT_TRIES, PlaytestInput, Summary};
 use crate::contract::replay::{Record, ReplayRun};
 use crate::contract::session::Session;
+use crate::contract::voice::GameVoices;
 use crate::frame_png::{Capture, Script, Shot, then_frames};
 use crate::project::Project;
 
@@ -737,6 +738,15 @@ pub trait GameTools {
     fn audio(&self, target: &str) -> Result<GameAudio, String> {
         let _ = target;
         Err(unsupported("audio for a target that bakes it", "audio"))
+    }
+
+    /// `voice make`: where the game's voice clips go and the clips its plan
+    /// wants, each with its cast voice
+    /// ([`GameVoices::from_plan`](crate::contract::voice::GameVoices::from_plan)
+    /// over its `Cast<VoiceSettings>` and `voice::plan`). A game that
+    /// leaves this at its default has no voices to make.
+    fn voices(&self) -> Result<GameVoices, String> {
+        Err(unsupported("voice make", "voices"))
     }
 }
 

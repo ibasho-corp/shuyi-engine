@@ -1,4 +1,5 @@
 use proptest::prelude::*;
+use shuyi_assets::image::ImageRect;
 use shuyi_core::{Pos, TerrainId};
 
 use super::*;

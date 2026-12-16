@@ -23,6 +23,12 @@ const FULL: &str = r#"(
     old_new: {
         "windows-in-house": { "cpu_ms": (max_ratio: 5.32, max_spread: 0.60, slows: true) },
     },
+    own: {
+        "windows-in-house": {
+            "cpu_ms": (max_ratio: 0.67, max_spread: 0.31),
+            "peak_kib": (max: 23205, max_spread: 0.04),
+        },
+    },
     device_loss_ms: { "windows-in-house": 1000 },
     device_move_ms: { "windows-in-house": 1000 },
     pulse_latency_ms: { "linux-in-house": [20] },
@@ -67,7 +73,43 @@ type Edit = fn(&mut Budget);
 fn loosenings() -> Vec<(&'static str, Edit)> {
     let mut all = limit_loosenings();
     all.extend(other_loosenings());
+    all.extend(own_loosenings());
     all
+}
+
+/// The fixture's `own` limit of `windows-in-house`'s `metric`.
+fn own<'a>(budget: &'a mut Budget, metric: &str) -> &'a mut Own {
+    budget
+        .own
+        .get_mut("windows-in-house")
+        .and_then(|m| m.get_mut(metric))
+        .expect("the fixture's row")
+}
+
+/// A new backend's own limits' loosenings (ticket 3942): each number a ceiling.
+fn own_loosenings() -> Vec<(&'static str, Edit)> {
+    vec![
+        ("own.windows-in-house.cpu_ms.max_ratio", |b| {
+            if let Own::Ratio { max_ratio, .. } = own(b, "cpu_ms") {
+                *max_ratio = 0.8;
+            }
+        }),
+        ("own.windows-in-house.cpu_ms.max_spread", |b| {
+            if let Own::Ratio { max_spread, .. } = own(b, "cpu_ms") {
+                *max_spread = 0.5;
+            }
+        }),
+        ("own.windows-in-house.peak_kib.max", |b| {
+            if let Own::Absolute { max, .. } = own(b, "peak_kib") {
+                *max = 30_000.0;
+            }
+        }),
+        ("own.windows-in-house.peak_kib.max_spread", |b| {
+            if let Own::Absolute { max_spread, .. } = own(b, "peak_kib") {
+                *max_spread = 0.1;
+            }
+        }),
+    ]
 }
 
 /// The ratio limits' and the shares' loosenings.
@@ -222,6 +264,10 @@ fn the_flattening_names_every_field() {
             "old_new.windows-in-house.cpu_ms.max_ratio",
             "old_new.windows-in-house.cpu_ms.max_spread",
             "old_new.windows-in-house.cpu_ms.slows",
+            "own.windows-in-house.cpu_ms.max_ratio",
+            "own.windows-in-house.cpu_ms.max_spread",
+            "own.windows-in-house.peak_kib.max",
+            "own.windows-in-house.peak_kib.max_spread",
             "performance.linux-native.cpu_ms.max_ratio",
             "performance.linux-native.cpu_ms.max_spread",
             "performance.linux-native.cpu_ms.slows",
