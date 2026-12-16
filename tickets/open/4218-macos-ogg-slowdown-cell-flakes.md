@@ -33,6 +33,11 @@ A second sighting gets an entry in `tools/flaky.ron` and a ticket (the
 run-gates skill, `reference/ci-fails.md`): this one, with the entry
 `Matrix(platform: "macos", check: "slowdown:decode_ogg_ms")`, rate 1 in 20.
 
+**From 4219 (done):** 4044 had listed the same cell, and the ledger
+holds a cell once, so the two entries are one naming 4044, with this
+ticket's runs in it. 4044's scope (every macOS `slowdown:` metric under
+1.5) holds this ticket's, and its fix removes the entry.
+
 ## Nick input
 
 None.
@@ -62,7 +67,7 @@ None.
 ## Acceptance criteria
 
 - [ ] 20 calibration runs, the cell passing in each (the run in the notes).
-- [ ] `tools/flaky.ron` has no entry naming 4218.
+- [ ] `tools/flaky.ron` has no entry naming 4218 (4219 merged it into 4044's).
 - [ ] The completion notes have a `Guard:` line.
 - [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
 - [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
