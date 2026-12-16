@@ -51,6 +51,15 @@ borders, edges, center, zoom }`), and a panel's frame is a `PanelFrame`
 it an optional `outset` too, so a frame with wide corners keeps off a
 panel's text from its file.
 
+**From 2338 (done):** `GameData::nine_slice(name)` gives an
+`Option<PanelFrame>`, not a `NineSlice`, so a frame's outset comes with
+it; the engine asks for `"panel"` (`frame::draw::PANEL_FRAME`) and
+`"focus"` (`FOCUS_FRAME`), and the default `GameData::panel_look`
+(`ctx::named_look`) puts them on every engine box. `BasicData` keeps the
+resolved frames as `PanelFrame`s (`PanelFrame::new(slice)
+.with_outset(def.outset)`), so its `nine_slice` answers with no work of
+its own beyond the lookup. ADR-0231 records it.
+
 ## Nick input
 
 None.
@@ -132,7 +141,7 @@ None.
 - **The short path:** `BasicData` (`crates/ui/src/basic.rs`) reads
   `frames.ron` (a new constant, `FRAMES_RON`) when the bundle has it
   (`Bundle::has`), resolves it against its `images`, and keeps the
-  `NineSlice`s in a private field. Its `GameData::nine_slice` answers
+  frames, as `PanelFrame`s with their outsets, in a private field. Its `GameData::nine_slice` answers
   from them. With no file it answers `None`, as before. A broken file,
   or one naming a missing image, fails `BasicData::load` with every
   problem, so `shuyi check` on a game with `BasicTools` shows them.
@@ -168,13 +177,8 @@ None.
   reading, has a property test, and gives errors with the file and the
   JSON path. If not, nothing to do (1123 reads them into this kind,
   its clause says so).
-- **Either order with 2330:** if 2330 is done and its `.ui.ron` nodes
-  have no `frame` field (2330 landed before 2338), add it as 2330's
-  Scope says: an optional `frame: "name"` on `Menu`, `TitledBox`,
-  `Question` and `TextBox`, a `GameData::nine_slice` name drawn in
-  place of the frame `Ctx::panel_frame` gives, with a look test. If
-  2330 has the field, or isn't done, nothing to do (2330 adds it, since
-  2338 is done).
+- **2330's `frame` field:** 2330 adds it (2338 is done), so nothing
+  to do here.
 
 **Out (do not do):**
 - a picture inside engine panels, and borders scaled by anything but a

@@ -1226,3 +1226,43 @@ fn a_moved_default_leaves_the_layout_in_use() {
     c.switch_profile(mei).unwrap();
     assert_eq!(c.layout(), Some(RIGHT_HANDED));
 }
+
+/// Two different frames cut from the toy's card.
+fn two_frames(c: &ToyCtx) -> (PanelFrame, PanelFrame) {
+    (
+        c.game.card_frame(PanelKind::Options),
+        c.game.card_frame(PanelKind::Question),
+    )
+}
+
+#[test]
+fn a_double_lined_box_wears_focus_else_panel_else_nothing() {
+    let mut c = ctx();
+    let (panel, focus) = two_frames(&c);
+    assert_eq!(c.panel_frame(BoxStyle::Double), None);
+    assert_eq!(c.panel_frame(BoxStyle::Single), None);
+    c.game.frames.insert("panel".into(), panel);
+    assert_eq!(c.panel_frame(BoxStyle::Double), Some(panel));
+    assert_eq!(c.panel_frame(BoxStyle::Single), Some(panel));
+    c.game.frames.insert("focus".into(), focus);
+    assert_eq!(c.panel_frame(BoxStyle::Double), Some(focus));
+    assert_eq!(c.panel_frame(BoxStyle::Single), Some(panel));
+    // "focus" alone frames only the double-lined boxes.
+    c.game.frames.remove("panel");
+    assert_eq!(c.panel_frame(BoxStyle::Single), None);
+}
+
+#[test]
+fn the_default_look_wears_the_named_frame_and_keeps_one_given() {
+    let mut c = ctx();
+    let (panel, focus) = two_frames(&c);
+    let white = Rgb::new(255, 255, 255);
+    let single = PanelLook::new(BoxStyle::Single, white, Rgb::new(0, 0, 0));
+    assert_eq!(c.panel_look(PanelKind::Options, single), single);
+    c.game.frames.insert("panel".into(), panel);
+    let framed = c.panel_look(PanelKind::Options, single);
+    assert_eq!(framed, single.with_frame(Some(panel)));
+    // A look that has a frame keeps it.
+    let own = single.with_frame(Some(focus));
+    assert_eq!(c.panel_look(PanelKind::Menu, own), own);
+}

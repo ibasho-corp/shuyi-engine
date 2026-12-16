@@ -1,6 +1,6 @@
 use super::*;
 use crate::frame::color::tests::engine_palette;
-use crate::frame::glyph_buffer::Cell;
+use crate::frame::glyph_buffer::{Cell, Item, Layer};
 use crate::frame::text::test_font;
 use crate::text::Label;
 use crate::toy::ToyCtx;
@@ -189,4 +189,45 @@ fn every_bar_is_drawn_before_every_run_so_none_covers_a_shadow() {
     // The panel, the focus bar and the bottom bar, then only glyphs.
     assert_eq!(first_run, 3);
     assert!(kinds[first_run..].iter().all(|is_rect| !is_rect));
+}
+
+#[test]
+fn the_games_panel_frame_is_laid_over_the_box_before_the_bars_and_runs() {
+    let (mut ctx, id) = ctx();
+    let frame = ctx.game.whole_card_frame(2, 1).with_outset(1);
+    ctx.game.frames.insert("panel".into(), frame);
+    let view = MenuView::new(vec![item("AB", true, true), item("AVB", true, false)]);
+    let background = ctx.palette.engine(EngineColor::Background);
+    let mut buf = GlyphBuffer::new(8, 4, Cell::new(' ', background, background));
+    let style = TextStyle::new(id);
+    paint(&ctx, &view, &mut buf, (4, 4), &style);
+    // The box is 22 by 24 at (4, 4); the frame one pixel past it, in the
+    // style's layer, its middle stretched over the box.
+    let card = ctx.game.card();
+    let sprites: Vec<_> = buf
+        .sprites()
+        .into_iter()
+        .filter(|s| s.image == card)
+        .collect();
+    assert_eq!(sprites.len(), 9, "{sprites:?}");
+    assert!(sprites.iter().all(|s| s.layer == Layer::Over));
+    assert_eq!(sprites[0].dest, Rect::new(3, 3, 2, 2));
+    assert_eq!(sprites[8].dest, Rect::new(25, 27, 2, 2));
+    // Drawn after the panel's rectangle and before the focus bar.
+    let kinds: Vec<&str> = buf
+        .items()
+        .iter()
+        .filter_map(|item| match item {
+            Item::Rect(_) => Some("overlay"),
+            Item::Sprite(s) if s.image == card => Some("sprite"),
+            _ => None,
+        })
+        .collect();
+    let first_sprite = kinds.iter().position(|k| *k == "sprite").unwrap();
+    assert_eq!(kinds[..first_sprite], ["overlay"]);
+    assert_eq!(
+        kinds[first_sprite + 9],
+        "overlay",
+        "the bar after the frame"
+    );
 }
