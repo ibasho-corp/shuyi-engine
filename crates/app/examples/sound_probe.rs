@@ -996,10 +996,14 @@ fn block_on(future: impl Future<Output = ()>) {
 mod tests {
     use super::*;
 
-    /// The scenarios the gates play.
+    /// The scenarios the gates play, read as the test runs: no build reads them.
     fn plan() -> Plan {
-        let text = include_str!("../../../tools/sound-parity/scenarios.ron");
-        ron::de::from_str(text).expect("scenarios.ron reads")
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tools/sound-parity/scenarios.ron"
+        );
+        let text = std::fs::read_to_string(path).expect("scenarios.ron is there");
+        ron::de::from_str(&text).expect("scenarios.ron reads")
     }
 
     /// Every scenario's clock starts at least [`OLD_SETTLE_MS`] after the loads on
