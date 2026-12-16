@@ -398,35 +398,38 @@ pub(crate) fn pack_in(registry: &Formats, input: &[u8]) -> usize {
     let _ = Index::read(input, STAMP);
     let _ = Raw::read(input);
     let (_, changed) = planned(input);
-    opened_lazily(input);
-    opened_lazily(&changed);
+    opened_lazily(input, STAMP);
+    opened_lazily(&changed, STAMP);
     opened(registry, input) + opened(registry, &changed)
 }
 
-/// Opens `bytes` by its index ([`Pack::open_lazy`]) and reads every file
-/// twice: each read the same both times and the same as [`Pack::open`]
-/// gives. The pack opens whole when, and only when, it opens by its index
-/// and every file reads.
+/// Opens `bytes` with `stamp` by its index ([`Pack::open_lazy`]) and reads
+/// every file twice: each read the same both times and the same as
+/// [`Pack::open`] gives. The pack opens whole when, and only when, it opens
+/// by its index and every file reads. Returns how many files read by the
+/// index (none when it doesn't open).
 ///
 /// # Panics
 ///
 /// When opening or reading panics, or the two opens disagree.
-pub(crate) fn opened_lazily(bytes: &[u8]) {
-    let whole = Pack::open(bytes, STAMP).ok();
-    let Ok(lazy) = Pack::open_lazy(bytes, STAMP) else {
+pub(crate) fn opened_lazily(bytes: &[u8], stamp: &str) -> usize {
+    let whole = Pack::open(bytes, stamp).ok();
+    let Ok(lazy) = Pack::open_lazy(bytes, stamp) else {
         assert!(whole.is_none(), "a pack opened whole and not by its index");
-        return;
+        return 0;
     };
-    let mut every = true;
+    let mut read = 0;
     for path in lazy.paths() {
         let first = lazy.get(path);
         assert_eq!(first, lazy.get(path), "pack file {path} read twice");
-        every &= first.is_some();
+        read += usize::from(first.is_some());
         if let Some(whole) = &whole {
             assert_eq!(first, whole.get(path), "pack file {path} opened two ways");
         }
     }
+    let every = read == lazy.paths().count();
     assert_eq!(every, whole.is_some(), "a pack's files read by its index");
+    read
 }
 
 #[cfg(test)]

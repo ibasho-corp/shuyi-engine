@@ -129,19 +129,39 @@ fn opening_by_the_index_hashes_only_the_header_and_the_index() {
 }
 
 #[test]
-fn the_kept_header_only_input_and_a_bare_header_never_panic_opened_by_the_index() {
+fn the_fuzz_drivers_two_opens_agree_on_whole_cut_and_flipped_packs() {
+    assert_eq!(opened_lazily(&flipped(&[]), STAMP), 3);
+    assert_eq!(opened_lazily(&flipped(&["b.bin"]), STAMP), 2);
     let bytes = flipped(&["a.bin", "b.bin"]);
-    for cut in [
-        0,
-        1,
-        HEADER - 1,
-        HEADER,
-        HEADER + 1,
-        bytes.len() - 1,
-        bytes.len(),
-    ] {
-        opened_lazily(&bytes[..cut]);
+    assert_eq!(opened_lazily(&bytes, STAMP), 1);
+    // Another stamp, or cut short: refused both ways.
+    assert_eq!(opened_lazily(&bytes, "another game"), 0);
+    for cut in [0, 1, HEADER - 1, HEADER, HEADER + 1, bytes.len() - 1] {
+        assert_eq!(opened_lazily(&bytes[..cut], STAMP), 0, "{cut}");
     }
+    let files = Pack::open_lazy(&baked().bytes, STAMP)
+        .unwrap()
+        .paths()
+        .count();
+    assert_eq!(opened_lazily(&baked().bytes, STAMP), files);
+}
+
+#[test]
+fn a_lazy_pack_shows_its_file_count_and_never_reads_to_answer_has() {
+    let bytes: &'static [u8] = flipped(&["a.bin"]).leak();
+    let lazy = Pack::open_lazy(bytes, STAMP).unwrap();
+    let shown = format!("{lazy:?}");
+    assert!(shown.starts_with("LazyPack"), "{shown}");
+    assert!(shown.contains("files: 3"), "{shown}");
+    let layer = lazy.into_layer("pack");
+    let bundle = Bundle::new(vec![layer]);
+    assert!(bundle.has("a.bin"));
+    assert!(!bundle.has("no/such.file"));
+    // `has` reads the index alone: the changed file isn't read, so it is no
+    // problem yet.
+    assert_eq!(layer.problems(), []);
+    assert_eq!(bundle.bytes("a.bin"), None);
+    assert_eq!(layer.problems().len(), 1);
 }
 
 proptest! {
@@ -169,18 +189,18 @@ proptest! {
             b[at] ^= by;
             b.extend_from_slice(&tail);
         });
-        opened_lazily(&bytes);
+        opened_lazily(&bytes, STAMP);
     }
 
     #[test]
     fn no_bytes_panic_a_pack_opened_by_the_index(
         random in proptest::collection::vec(any::<u8>(), 0..400),
     ) {
-        opened_lazily(&random);
+        prop_assert_eq!(opened_lazily(&random, STAMP), 0);
         let mut pack = flipped(&[]);
         let at = HEADER + random.first().map_or(0, |&b| usize::from(b)) % (pack.len() - HEADER);
         pack[at] ^= random.get(1).copied().unwrap_or(1) | 1;
-        opened_lazily(&pack);
+        prop_assert!(opened_lazily(&pack, STAMP) <= 3);
     }
 }
 
