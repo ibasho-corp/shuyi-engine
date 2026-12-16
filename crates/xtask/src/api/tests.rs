@@ -618,14 +618,11 @@ fn a_game_small_change_adds_no_public_item() {
 
 #[test]
 fn a_crew_pin_move_adds_no_public_item() {
-    let pin = titled("Crew pin: 1234abcd → 5678ef90");
+    let pin = titled("Crew pin: 0.1.0 → 0.2.0");
     let Verdict::Fail(why) = rule(&added_ui(), &pin, &no_ticket) else {
         panic!("passed");
     };
-    assert!(
-        why.contains("Shuyi Crew pin (1234abcd → 5678ef90)"),
-        "{why}"
-    );
+    assert!(why.contains("Shuyi Crew pin (0.1.0 → 0.2.0)"), "{why}");
     let listing = lines(&["pub fn a()"]);
     let same = [CrateApi::new(
         "shuyi-ui",

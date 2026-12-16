@@ -40,6 +40,12 @@ shuyi-sound = { path = "../sound", features = ["wav", "vorbis"] }
 shuyi-cli = { path = "../cli" }
 # `tutorial-steps`: the walk of a step's folder (ticket 2858).
 shuyi-embed.workspace = true
+# The Shuyi Crew the engine's development runs, one release required
+# exactly: `cargo xtask crew` builds its program from this lock, and a
+# `Crew pin:` PR moves it (tickets 3772 and 3775, ADR-0214 §3, ADR-0232;
+# docs/crew-pins.md). No game gets it: `check-siblings` fails any other
+# manifest naming it.
+shuyi-crew = { version = "=0.1.0", default-features = false }
 
 [dev-dependencies]
 # `llms`'s snapshots of the fixture site.

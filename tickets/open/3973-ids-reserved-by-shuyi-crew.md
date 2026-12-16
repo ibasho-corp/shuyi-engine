@@ -57,10 +57,10 @@ the kind's name (`refs/shuyi-crew/ids/ticket-39/3973`). The moved tickets
 `1119`–`1150` belong to no block and are never new: `ids.of` names them
 as no id.
 
-**The pin.** `shuyi-crew.rev` is `92715055`, which has neither crew#0034
-(merged at `672e711`) nor crew#0036 (`42e8d5e`): `git merge-base
---is-ancestor 672e711 92715055` in a Shuyi Crew clone is false. The pin
-moves first, by a `Crew pin:` PR (`docs/crew-pins.md`).
+**The pin.** **From 3775 (done):** the engine pins Shuyi Crew 0.1.0
+(`crates/xtask/Cargo.toml`, `e27ffc87`), which has crew#0034 (merged at
+`672e711`) and crew#0036 (`42e8d5e`); `docs/crew-pins.md`'s section for
+it adopts crew#0034 here.
 
 **What must keep working.** `cargo xtask next-id` is a ticket command
 other tools read (`docs/ticket-commands.md`, *`next-id`*: one id a line
@@ -104,8 +104,8 @@ None.
   output contract: `next-id ticket NN [--count n] [--dry-run]` runs `id
   new ticket-NN …`, `next-id adr …` runs `id new adr …`, and `next-id
   reserve ticket|adr <id> [--for …]` runs `id reserve <kind> <id>
-  [--for …]`, through the program `cargo xtask crew` installs and
-  names (`crew::pin` and `crew::program` in `crates/xtask/src/crew.rs`;
+  [--for …]`, through the program `cargo xtask crew` builds and
+  names (`crew::pin` and `crew::build` in `crates/xtask/src/crew.rs`;
   tests point it at a fake program through a parameter, not `PATH`).
   Only lines that are an id alone go to stdout; any other line goes to
   stderr, as `warning: …` when it holds `NOT VERIFIED` or `not reserved`
@@ -146,12 +146,10 @@ None.
   --head "<owner>/<repo>:<branch>"` (Shuyi Crew's `docs/ids.md`, *In
   CI*: the head through `env`) as a warning only. The follow-up makes
   `id check` the guard and deletes `reserved.rs`. The program is
-  restored from the `crew` job's cache (`path: target/shuyi-crew`, `key:
-  shuyi-crew-${{ runner.os }}-${{ hashFiles('shuyi-crew.rev') }}`,
-  `ci.yml`'s *Restore the pinned Shuyi Crew*) and installed with `cargo
-  xtask crew` on a miss. The job already checks out with `fetch-depth:
+  built with `cargo xtask crew` from the engine's lock, which the job's
+  build cache keeps (ADR-0232). The job already checks out with `fetch-depth:
   0`. The local ticket lint runs `id check` (warnings, no `--base`)
-  when `cargo xtask crew --check` says the pin is installed, and
+  when `cargo xtask crew --check` says the pinned program is built, and
   otherwise warns that it couldn't check reservations. `check-docs`'
   `ids::duplicate_adrs` stays.
 - **What goes:** `ids.rs`'s allocator, its own reservation and pruning,
@@ -202,10 +200,9 @@ None.
   in its own profile, as game#1423 settles; nothing here waits on it.
 - Changing Shuyi Crew. Its `id` does the job as it is; blocks inside a
   kind would be a Shuyi Crew ticket, and nothing here needs one.
-- The `crew` job's path filter (3961) and pinning Shuyi Crew by version
-  (3775). This ticket's guard runs in the `tickets` job, which runs on
-  every PR, and reads the program from `cargo xtask crew` whatever pins
-  it.
+- The `crew` job's path filter (3961). This ticket's guard runs in the
+  `tickets` job, which runs on every PR, and reads the program from
+  `cargo xtask crew`.
 - The ticket lint's other checks, and moving the lint into a crate
   (3448).
 
@@ -224,12 +221,9 @@ so.
 
 ## Implementation steps
 
-1. If `shuyi-crew.rev` doesn't contain `672e711` (crew#0034) and
-   `42e8d5e` (crew#0036), move the pin by a `Crew pin:` PR of its own
-   first (`docs/crew-pins.md`; the `work-ticket` skill's *A Crew pin
-   PR*), and start this one after it merges. Then read Shuyi Crew's
-   `docs/shuyi-crew-ron.md` at the new pin for the `ids` section's exact
-   fields.
+1. Read Shuyi Crew's `docs/shuyi-crew-ron.md` at the pinned release
+   (`v0.1.0`, which has crew#0034 and crew#0036) for the `ids`
+   section's exact fields.
 2. `cargo xtask ids-of` and `cargo xtask ids-open` (`crates/xtask/src/ids.rs`
    or a small `ids_of.rs`), with tests on paths of each kind, the moved
    `1119`–`1150`, the template and the index.

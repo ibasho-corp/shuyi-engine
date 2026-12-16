@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# The Shuyi Crew pin's watcher (ticket 3772), run by
-# .github/workflows/crew-watch.yml: compares Shuyi Crew's newest release (its
-# `main`, before the first) with the commit the engine pins, and keeps one
-# open issue labelled `crew-pin` while the pin is behind, listing the Shuyi
-# Crew PRs between them. It closes the issue when the pin reaches it.
+# The Shuyi Crew pin's watcher (tickets 3772 and 3775), run by
+# .github/workflows/crew-watch.yml: compares Shuyi Crew's newest release with
+# the release the engine pins (the `shuyi-crew` version Cargo.lock holds,
+# which crates/xtask/Cargo.toml requires exactly), and keeps one open issue
+# labelled `crew-pin` while the pin is behind, listing the Shuyi Crew PRs
+# between their tags (`v<version>`). It closes the issue when the pin
+# reaches it.
 #
 # Reads, from the environment:
 #   GH_TOKEN  a token that reads Shuyi Crew (public) and writes this
 #             repository's issues: the workflow's GITHUB_TOKEN
 #   GH_REPO   this repository, `owner/name`
-#   PIN       the pinned commit; by default shuyi-crew.rev's
+#   PIN       the pinned version; by default Cargo.lock's `shuyi-crew`
 #   APPLY     `true` to create, edit or close the issue; otherwise a dry run
 #   CREW_SHA  the commit Shuyi Crew's release workflow sent (crew#0006), or
 #             empty
@@ -23,13 +25,21 @@ set -euo pipefail
 crew=ibasho-corp/shuyi-crew
 label=crew-pin
 : "${GH_REPO:?GH_REPO is this repository, owner/name}"
-pin=${PIN:-$(tr -d '[:space:]' < shuyi-crew.rev)}
+# Cargo writes the lock: each `[[package]]` has its `name`, then its
+# `version`.
+locked() {
+  awk '/^\[\[package\]\]/ { named = 0 }
+    /^name = "shuyi-crew"$/ { named = 1 }
+    named && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.lock
+}
+pin=${PIN:-$(locked)}
 apply=${APPLY:-false}
 crew_sha=${CREW_SHA:-}
 run_url=${RUN_URL:-}
 
-if ! [[ $pin =~ ^[0-9a-f]{40}$ ]]; then
-  echo "::error::the pin \`$pin\` is not a full commit (shuyi-crew.rev)"
+version='^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+if ! [[ $pin =~ $version ]]; then
+  echo "::error::the pin \`$pin\` is not a version (Cargo.lock's shuyi-crew)"
   exit 1
 fi
 if [ -n "$crew_sha" ] && ! [[ $crew_sha =~ ^[0-9a-f]{40}$ ]]; then
@@ -37,25 +47,26 @@ if [ -n "$crew_sha" ] && ! [[ $crew_sha =~ ^[0-9a-f]{40}$ ]]; then
   crew_sha=
 fi
 
-# The newest full release (neither a draft nor a prerelease), else main. Only
-# a 404 means there is none: any other failure stops the run.
-if latest=$(gh api "repos/$crew/releases/latest" --jq .tag_name 2>&1); then
-  tag=$latest
-elif grep -q "HTTP 404" <<<"$latest"; then
-  tag=
-else
-  echo "::error::reading Shuyi Crew's newest release failed: $latest"
+# The newest full release (neither a draft nor a prerelease), tagged
+# `v<version>`. Any failure stops the run: the pin is a release, so Shuyi
+# Crew has one.
+if ! tag=$(gh api "repos/$crew/releases/latest" --jq .tag_name 2>&1); then
+  echo "::error::reading Shuyi Crew's newest release failed: $tag"
   exit 1
 fi
-if [ -n "$tag" ]; then
-  target=$(gh api "repos/$crew/commits/$tag" --jq .sha)
-  what="newest release, $tag"
-else
-  target=$(gh api "repos/$crew/commits/main" --jq .sha)
-  what="main (no release yet)"
+newest=${tag#v}
+if [ "$tag" = "$newest" ] || ! [[ $newest =~ $version ]]; then
+  echo "::error::Shuyi Crew's newest release is tagged \`$tag\`, not v<version>"
+  exit 1
 fi
+what="newest release, $tag"
+if ! base=$(gh api "repos/$crew/commits/v$pin" --jq .sha 2>&1); then
+  echo "::error::Shuyi Crew has no tag v$pin, the pin's: $base"
+  exit 1
+fi
+target=$(gh api "repos/$crew/commits/$tag" --jq .sha)
 
-ahead=$(gh api "repos/$crew/compare/$pin...$target" --jq .ahead_by)
+ahead=$(gh api "repos/$crew/compare/$base...$target" --jq .ahead_by)
 # The watcher's own issues: open, labelled, opened by the workflow's token
 # (CREATOR) and carrying its marker, so an issue someone else opened, or
 # labelled, or quoted the marker in, is never edited or closed. The issues
@@ -75,7 +86,7 @@ summary() {
 }
 
 summary "## Crew watch" "" \
-  "Shuyi Crew's $what: \`${target:0:8}\`; the pin: \`${pin:0:8}\`; $ahead commit(s) past the pin."
+  "Shuyi Crew's $what: \`${target:0:8}\`; the pin: $pin (\`${base:0:8}\`); $ahead commit(s) past the pin."
 if [ -n "$crew_sha" ]; then
   summary "" "Shuyi Crew's release workflow sent \`${crew_sha:0:8}\`."
 fi
@@ -106,7 +117,7 @@ fi
 # its `|` is escaped, which a table would read as a cell.
 # Every page of the comparison (one holds at most 250 commits), read before
 # the loop, so a failed read stops the run instead of listing nothing.
-shas=$(gh api --paginate "repos/$crew/compare/$pin...$target?per_page=100" --jq '.commits[].sha')
+shas=$(gh api --paginate "repos/$crew/compare/$base...$target?per_page=100" --jq '.commits[].sha')
 rows=$(mktemp)
 loose=0
 for sha in $shas; do
@@ -123,12 +134,12 @@ count=$(grep -c . "$rows" || true)
 plural=PRs
 [ "$count" = 1 ] && plural=PR
 
-title="Crew pin: ${pin:0:8} → ${target:0:8} ($count Shuyi Crew $plural)"
+title="Crew pin: $pin → $newest ($count Shuyi Crew $plural)"
 body=$(mktemp)
 {
-  echo "Shuyi Crew's $what is at \`${target:0:8}\` ($target); the engine pins \`${pin:0:8}\` (\`shuyi-crew.rev\`)."
+  echo "Shuyi Crew's $what is at \`${target:0:8}\` ($target); the engine pins $pin (\`crates/xtask/Cargo.toml\`, \`Cargo.lock\`)."
   echo
-  echo "Move the pin with a PR titled \`Crew pin: ${pin:0:8} → ${target:0:8}\`, as the \`work-ticket\` skill's *A Crew pin PR* and \`docs/crew-pins.md\`'s *How a pin moves* say: its ledger section takes one decision for each PR below (\`fixed: …\`, \`adopt → NNNN\` or \`nothing for the engine: …\`)."
+  echo "Move the pin with a PR titled \`Crew pin: $pin → $newest\`, as the \`work-ticket\` skill's *A Crew pin PR* and \`docs/crew-pins.md\`'s *How a pin moves* say: its ledger section takes one decision for each PR below (\`fixed: …\`, \`adopt → NNNN\` or \`nothing for the engine: …\`)."
   echo
   echo "| Shuyi Crew PR | What |"
   echo "| --- | --- |"

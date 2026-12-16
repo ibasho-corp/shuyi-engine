@@ -157,9 +157,12 @@ None.
   the embedded `templates/shuyi-default`.
 - 3560's `changes.yml` arms and its gates' steps test (3560's own
   work).
-- 3775's allowance for a Shuyi Crew version in
-  `crates/xtask/Cargo.toml` (3775's own work). The `_` fold leaves
-  `NO_PACKAGE`'s list and its exceptions as they are.
+- **From 3775 (done):** `crates/xtask/Cargo.toml` alone may name Shuyi
+  Crew's packages, as one release required exactly
+  (`crew::requirement_problems`), and `crates/xtask/src/crew.rs` names
+  the crate `shuyi_crew` (`use shuyi_crew as _;`, ADR-0232), development
+  the guard doesn't read. The `_` fold leaves `NO_PACKAGE`'s list and
+  that exception as they are.
 
 **Estimated size:** about 650 lines (code 200, tests 350, docs 100).
 

@@ -86,10 +86,10 @@ A break raises the command's version by one: a new file
 record of what that version was. A version raised with no break fails.
 
 **Each engine commit answers one version.** The engine pins the Shuyi
-Crew that reads these commands (`shuyi-crew.rev`), and CI's `crew` job
-runs the two together ([`crew-pins.md`](crew-pins.md)): a PR that
-breaks a command moves that pin in the same PR to a Shuyi Crew commit
-that reads the new version. A tool that pins the engine reads `schema`,
+Crew release that reads these commands (`crates/xtask/Cargo.toml`), and
+CI's `crew` job runs the two together ([`crew-pins.md`](crew-pins.md)):
+a PR that breaks a command moves that pin in the same PR to a Shuyi Crew
+release that reads the new version. A tool that pins the engine reads `schema`,
 and speaks the version its pinned engine answers.
 
 ## How a tool finds a break

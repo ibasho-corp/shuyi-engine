@@ -318,8 +318,8 @@ fn a_ticket_not_done_fails_saying_so() {
 fn a_crew_pin_pr_changes_the_home_as_it_has_no_ticket_to_waive_it() {
     let changed = files(&["templates/shuyi-default/template.ron"]);
     let pin = PrKind::CrewPin {
-        from: "1234abcd".to_owned(),
-        to: "5678ef90".to_owned(),
+        from: "0.1.0".to_owned(),
+        to: "0.2.0".to_owned(),
     };
     let outcome = check(&real_rules(), &pin, &changed, &no_ticket, true);
     assert_ne!(outcome.errors, Vec::<String>::new());

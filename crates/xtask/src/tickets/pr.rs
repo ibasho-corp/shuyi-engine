@@ -10,9 +10,10 @@
 //!   (the `write-ticket` skill) and adds nothing to the public API;
 //! - `Post: …`: a post for the website's News, which changes only
 //!   `site/content/news/` and needs no ticket (ticket 2805);
-//! - `Crew pin: <from 8 hex> → <to 8 hex>`: a move of the Shuyi Crew pin,
-//!   which changes `shuyi-crew.rev` and adds its section to
-//!   `docs/crew-pins.md`, and needs no ticket (ticket 3772);
+//! - `Crew pin: <from version> → <to version>`: a move of the Shuyi Crew
+//!   pin, which changes `crates/xtask/Cargo.toml` and `Cargo.lock` and adds
+//!   its section to `docs/crew-pins.md`, and needs no ticket (tickets 3772
+//!   and 3775);
 //! - `sonar(…)`, `[advisory #N] …`, `engine-pin…`, or a `dependabot/` branch:
 //!   the bots' and the Sonar batches' PRs, which keep their own rules.
 //!
@@ -24,6 +25,7 @@
 //! a ticket-only PR (`lint_kind`, ticket 3753).
 
 use super::{Folder, Ticket, is_four_digits, ticket_id_from_branch};
+use crate::crew::is_version;
 
 /// The paths a ticket-only PR may change.
 const TICKET_ONLY_PATHS: &[&str] = &["tickets/", "docs/ROADMAP.md", "docs/decisions.md"];
@@ -32,8 +34,13 @@ const TICKET_ONLY_PATHS: &[&str] = &["tickets/", "docs/ROADMAP.md", "docs/decisi
 /// the list of pictures someone else made (`AGENTS.md` rule 7).
 const POST_PATHS: &[&str] = &["site/content/news/", "THIRD_PARTY_ASSETS.md"];
 
-/// The files a Crew pin PR always changes: the pin and its ledger.
-const CREW_PIN_PATHS: &[&str] = &["shuyi-crew.rev", "docs/crew-pins.md"];
+/// The files a Crew pin PR always changes: the pin, as `xtask`'s manifest
+/// requires it and the lock holds it, and its ledger.
+const CREW_PIN_PATHS: &[&str] = &[
+    crate::crew::MANIFEST,
+    crate::crew::LOCK,
+    crate::crew::LEDGER,
+];
 
 /// Whether `file` is one of `paths`: under a folder (a path ending in `/`),
 /// or exactly a file: a name that only starts like an allowed file is not it.
@@ -75,7 +82,7 @@ pub enum PrKind {
     /// `Post: …`: a post for News, and nothing else.
     Post,
     /// `Crew pin: <from> → <to>`: a move of the Shuyi Crew pin, each a
-    /// commit's first 8 hex digits.
+    /// release's version.
     CrewPin { from: String, to: String },
     /// Dependabot, an advisory or the game's pin watcher.
     Bot,
@@ -123,7 +130,7 @@ pub fn title_forms() -> &'static str {
     "Title a ticket's work `[NNNN] …`, a PR that only writes or edits tickets `Ticket NNNN: …` \
      (or `Tickets NNNN, MMMM: …`), a game ticket's small change `Game NNNN: …`, an advisory's \
      fix `[advisory #N] …` (N its issue's number), a post for News `Post: …`, and a move of the Shuyi \
-     Crew pin `Crew pin: <from 8 hex> → <to 8 hex>` (tickets/README.md, *Pull requests*)."
+     Crew pin `Crew pin: <from version> → <to version>` (tickets/README.md, *Pull requests*)."
 }
 
 /// The kind of `pr` as the ticket lint reads it, given every ticket and the
@@ -181,7 +188,7 @@ fn title_kind(title: &str) -> Option<PrKind> {
     }
     if let Some(rest) = title.strip_prefix("Crew pin: ") {
         let (from, to) = rest.split_once(" → ")?;
-        return (is_short_commit(from) && is_short_commit(to)).then(|| PrKind::CrewPin {
+        return (is_version(from) && is_version(to)).then(|| PrKind::CrewPin {
             from: from.to_owned(),
             to: to.to_owned(),
         });
@@ -199,11 +206,6 @@ fn title_kind(title: &str) -> Option<PrKind> {
         .or_else(|| title.strip_prefix("Ticket "))?;
     let (list, _) = rest.split_once(':')?;
     id_list(list).map(PrKind::TicketsOnly)
-}
-
-/// Whether `text` is a commit's first 8 hex digits, lowercase.
-fn is_short_commit(text: &str) -> bool {
-    text.len() == 8 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 /// The ids of `2051-2053, 2256 and 2257`: four-digit ids or ranges, joined
@@ -369,26 +371,29 @@ mod tests {
     #[test]
     fn a_crew_pin_title_is_a_pin_move_on_any_branch_but_a_tickets() {
         let pin = PrKind::CrewPin {
-            from: "1234abcd".to_owned(),
-            to: "5678ef90".to_owned(),
+            from: "0.1.0".to_owned(),
+            to: "0.2.0-rc.1".to_owned(),
         };
-        for branch in ["crew-pin-5678ef90", "claude/x-1a2b"] {
+        for branch in ["crew-pin-0.2.0-rc.1", "claude/x-1a2b"] {
             assert_eq!(
-                pr_kind(Some("Crew pin: 1234abcd → 5678ef90"), branch),
+                pr_kind(Some("Crew pin: 0.1.0 → 0.2.0-rc.1"), branch),
                 Ok(pin.clone())
             );
         }
-        assert!(pr_kind(Some("Crew pin: 1234abcd → 5678ef90"), "t2051-x").is_err());
+        assert!(pr_kind(Some("Crew pin: 0.1.0 → 0.2.0"), "t2051-x").is_err());
+        // A commit was the pin before Shuyi Crew shipped versions (3775).
         for title in [
-            "Crew pin: 1234abcd -> 5678ef90",
-            "Crew pin: 1234ABCD → 5678ef90",
-            "Crew pin: 1234abc → 5678ef90",
-            "Crew pin: 1234abcd → 5678ef90 and more",
+            "Crew pin: 0.1.0 -> 0.2.0",
+            "Crew pin: v0.1.0 → 0.2.0",
+            "Crew pin: 0.1 → 0.2.0",
+            "Crew pin: 1234abcd → 5678ef90",
+            "Crew pin: 0.1.0 → 0.2.0 and more",
+            "Crew pin: 0.1.0 → 0.2.0-",
         ] {
             let why = pr_kind(Some(title), "crew-pin-x").unwrap_err();
             assert!(
-                why.contains("`Crew pin: <from 8 hex> → <to 8 hex>`"),
-                "{why}"
+                why.contains("`Crew pin: <from version> → <to version>`"),
+                "{title}: {why}"
             );
         }
     }
@@ -396,14 +401,21 @@ mod tests {
     #[test]
     fn a_crew_pin_pr_changes_the_pin_and_its_ledger() {
         let pin = PrKind::CrewPin {
-            from: "1234abcd".to_owned(),
-            to: "5678ef90".to_owned(),
+            from: "0.1.0".to_owned(),
+            to: "0.2.0".to_owned(),
         };
-        let both = ids(&["shuyi-crew.rev", "docs/crew-pins.md", "shuyi-crew.ron"]);
-        assert_eq!(check_pr(&[], &pin, &both), Vec::<String>::new());
-        let errors = check_pr(&[], &pin, &ids(&["shuyi-crew.rev"]));
+        let all = ids(&[
+            "crates/xtask/Cargo.toml",
+            "Cargo.lock",
+            "docs/crew-pins.md",
+            "shuyi-crew.ron",
+        ]);
+        assert_eq!(check_pr(&[], &pin, &all), Vec::<String>::new());
+        let errors = check_pr(&[], &pin, &ids(&["crates/xtask/Cargo.toml", "Cargo.lock"]));
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert!(errors[0].contains("`docs/crew-pins.md`"), "{errors:?}");
+        let errors = check_pr(&[], &pin, &ids(&["docs/crew-pins.md"]));
+        assert_eq!(errors.len(), 2, "{errors:?}");
     }
 
     #[test]

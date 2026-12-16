@@ -257,8 +257,9 @@ cargo xtask check-siblings
     Check that nothing the engine ships names or needs Shuyi Crew or
     Shuyi Studio (ADR-0214): no crate but xtask and no template names
     them, a pack skill names them only in a step that opens "If Shuyi
-    Crew is installed,", and no Cargo.toml names their packages while the
-    pin is a revision. The engine's own hooks, workflows, gates and
+    Crew is installed,", and no Cargo.toml but xtask's names their
+    packages, which it pins as one release required exactly (=X.Y.Z).
+    The engine's own hooks, workflows, gates and
     .claude/skills/ may run them, and are not read.
 
 == check-bpy | you
@@ -270,16 +271,18 @@ cargo xtask check-bpy
 
 == crew | you
 cargo xtask crew [--check]
-    Install the Shuyi Crew that shuyi-crew.rev pins into
-    target/shuyi-crew/<rev>/ (cargo install --locked --git … --rev), once
-    per revision, and print the program's path, alone, on stdout. --check installs nothing, and fails unless the install at the
-    pin is there and cargo's record says it is the pin's.
+    Build the Shuyi Crew that crates/xtask/Cargo.toml pins, from the
+    engine's lock (cargo build --locked -p shuyi-crew --bin shuyi-crew),
+    and print the program's path, alone, on stdout. --check builds
+    nothing, and fails unless the program built is there and says it is
+    the pin's version.
 
 == crew-pin | ci
 cargo xtask crew-pin --check
     CI runs this.
     Check docs/crew-pins.md, the ledger of the pin's moves: the last
-    section moves the pin to shuyi-crew.rev's commit, each move starts
+    section moves the pin to the version crates/xtask/Cargo.toml requires
+    and Cargo.lock holds, each move starts
     where the one before ended, and each of a section's N Shuyi Crew PRs
     has a row with a decision (`fixed: …`, `adopt → NNNN` naming a
     ticket, `nothing for the engine: …`).

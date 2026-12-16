@@ -50,6 +50,12 @@ updates:
         update-types:
           - minor
           - patch
+    # Shuyi Crew is pinned to one release (`crates/xtask/Cargo.toml`) and
+    # moves only by a `Crew pin:` PR with its section in docs/crew-pins.md,
+    # which crew-watch.yml asks for (ticket 3775, ADR-0232).
+    ignore:
+      - dependency-name: "shuyi-crew"
+      - dependency-name: "shuyi-crew-plan"
 
   # The web build's checker (ticket 2019): Playwright for Python and what
   # it pulls in, pinned with their hashes in tools/web-check/requirements.txt,

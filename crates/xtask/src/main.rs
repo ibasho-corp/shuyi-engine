@@ -1133,7 +1133,7 @@ fn trim_targets(root: &Path, args: &[String]) -> ExitCode {
     }
 }
 
-/// `crew [--check]` and `crew-pin --check` (ticket 3772).
+/// `crew [--check]` and `crew-pin --check` (tickets 3772 and 3775).
 fn crew(root: &Path, command: &str, args: &[String]) -> ExitCode {
     if command == "crew-pin" {
         if args != ["--check"] {

@@ -21,7 +21,9 @@ The retro of PRs #838–#941 (2026-12-14, its finding 3) found that
 **What it is.** Ticket 3772 (#917, merged 2026-12-13 21:31 UTC) added
 `crew-status` (`.github/workflows/ci.yml:2306-2336`). Once `ci-result`
 passes on a push to `main`, it sets the commit status `shuyi-engine` on
-the Shuyi Crew commit that `shuyi-crew.rev` pins, using
+the commit of the Shuyi Crew release the engine pins (its tag
+`v<version>`, the version `Cargo.lock` holds: 3775 moved the pin from
+`shuyi-crew.rev` to a version), using
 `CREW_STATUS_TOKEN` from the `crew-status` environment. Ticket 3953
 (#936, merged 2026-12-14 03:57 UTC) then fixed its `if:`, which had
 skipped it whenever a job before `ci-result` was skipped.
@@ -29,7 +31,8 @@ skipped it whenever a job before `ci-result` was skipped.
 **What happened.** Every check below was made read-only on 2026-12-14:
 
 - `gh api repos/ibasho-corp/shuyi-crew/commits/92715055081244bd90110a63fd83cf6d541f0b01/statuses`
-  returns `[]`. That commit is the one `shuyi-crew.rev` pins.
+  returns `[]`. That commit was the one `shuyi-crew.rev` pinned then;
+  since 3775 the pin is Shuyi Crew 0.1.0 (`e27ffc87`).
 - The two green `main` runs before #936 merged, 49185800488
   (`09d6d453`) and 49198248496 (`e22828b7`), had `crew-status` skipped.
   3953 fixed that cause.
@@ -92,13 +95,13 @@ checked them read-only.
   databaseId,conclusion,headSha,createdAt`, then read its jobs with
   `gh run view <id> --json jobs`. If it shows `crew-status` succeeded,
   and `gh api
-  repos/ibasho-corp/shuyi-crew/commits/$(cat shuyi-crew.rev)/statuses`
+  repos/ibasho-corp/shuyi-crew/commits/v<the version Cargo.lock holds>/statuses`
   lists `context: shuyi-engine` with `state: success`, write the run id
   and the status in the completion notes, and nothing else changes in
   `ci.yml`.
 - **If it didn't work**, find the cause in that run's log and fix it in
   this PR. The job stays: 3772 decided it, Shuyi Crew's crew#0006 relies
-  on it as a record, and 3775 moves it to a version. Neither this ticket
+  on it as a record, and 3775 moved it to a version. Neither this ticket
   nor its PR removes it. A fix in `ci.yml` can't be seen working before
   this PR merges (only a run on `main` sets the status), so the
   criterion then stays unticked as `(not done: moved to NNNN)`, where
@@ -147,8 +150,7 @@ checked them read-only.
   scripts/sync-agent-skills.ps1 -Check`.
 
 **Out (do not do):**
-- `ci.yml`'s `concurrency` (3905's), and the move to a Shuyi Crew
-  version (3775's).
+- `ci.yml`'s `concurrency` (3905's).
 - Editing done tickets (3772, 3953): they are history. The lint reads
   only the ticket a PR moves to `done/`.
 - Holding open tickets to the rule. Writers learn it from
