@@ -25,7 +25,7 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use schemars::JsonSchema;
@@ -44,6 +44,10 @@ pub const WASM_TARGET: &str = "wasm32-unknown-unknown";
 /// Where MSYS2 puts the mingw-w64 GCC that links on the Windows GNU
 /// toolchain (the engine's `.cargo/config.toml` names it as the linker).
 pub const MSYS2_GCC: &str = "C:/msys64/mingw64/bin/gcc.exe";
+
+/// Where MSYS2's `mingw-w64-x86_64-lld` puts LLVM's lld, which gcc runs
+/// for `-fuse-ld=lld`.
+pub(crate) const MSYS2_LLD: &str = "C:/msys64/mingw64/bin/ld.lld.exe";
 
 /// What `doctor` checks: everything (nothing to choose yet).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -132,6 +136,20 @@ pub trait Probe {
     fn os(&self) -> &str {
         std::env::consts::OS
     }
+
+    /// The folder `doctor` runs in, whose ancestors' Cargo configurations
+    /// it reads. By default, unknown.
+    fn working_dir(&self) -> Option<PathBuf> {
+        None
+    }
+
+    /// The linker the environment chooses for `triple`: `Some(true)` for
+    /// lld, `Some(false)` for another, which a configuration's lld then
+    /// never reaches, `None` when it chooses none. By default, none.
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        let _ = triple;
+        None
+    }
 }
 
 /// The machine `doctor` runs on.
@@ -144,6 +162,14 @@ impl Probe for ThisMachine {
         out.status
             .success()
             .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+    }
+
+    fn working_dir(&self) -> Option<PathBuf> {
+        std::env::current_dir().ok()
+    }
+
+    fn env_linker(&self, triple: &str) -> Option<bool> {
+        crate::export::paths::env_linker(triple)
     }
 
     fn exists(&self, path: &Path) -> bool {
@@ -404,6 +430,9 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
                 ),
             }
         });
+        if selects_lld(probe) {
+            checks.push(lld_check(probe));
+        }
         checks.push(windres_check(probe));
     }
     if host.as_deref().is_some_and(|h| h.contains("-linux-")) {
@@ -445,6 +474,63 @@ pub fn checks(probe: &dyn Probe) -> DoctorOutput {
     checks.push(voice_check(probe, super::voice::qwen::home().as_deref()));
     install::fill(probe, host.as_deref(), &mut checks);
     DoctorOutput { host, checks }
+}
+
+/// Whether the project `doctor` runs in links the Windows GNU target with
+/// lld: a `.cargo/config.toml` that Cargo reads there (the working folder's,
+/// or one of a folder above it, as Cargo looks up) or at the root of its git
+/// checkout has `[target.x86_64-pc-windows-gnu]` `rustflags` that name
+/// `-fuse-ld=lld` ([`crate::export::paths::lld_flags_of`]). A game's
+/// configuration from the template doesn't, and is told nothing of lld.
+fn selects_lld(probe: &dyn Probe) -> bool {
+    // A linker the environment chose wins, as in the export: lld needs it,
+    // another doesn't, whatever the configuration says.
+    if let Some(lld) = probe.env_linker(crate::export::paths::WINDOWS_GNU) {
+        return lld;
+    }
+    let above: Vec<PathBuf> = probe
+        .working_dir()
+        .map_or_default(|dir| dir.ancestors().map(Path::to_path_buf).collect());
+    let top = probe
+        .output("git", &["rev-parse", "--show-toplevel"])
+        .map(|top| PathBuf::from(top.trim()));
+    // Each folder's configuration as Cargo picks it (the legacy `config`
+    // over `config.toml`), the nearest first, then merged the farthest
+    // first, as the export merges them: a project's own `-fuse-ld=bfd` wins
+    // over a parent's lld.
+    // `CARGO_HOME`'s configuration is the farthest, as the export reads it.
+    let home = crate::export::paths::cargo_home();
+    let mut texts: Vec<String> = std::iter::once(PathBuf::new())
+        .chain(above)
+        .chain(top)
+        .map(|dir| dir.join(".cargo"))
+        .chain(home)
+        .filter_map(|dir| {
+            crate::export::paths::CONFIG_NAMES
+                .iter()
+                .find_map(|name| probe.read(&dir.join(name)))
+        })
+        .collect();
+    texts.reverse();
+    !crate::export::paths::lld_flags_in(&texts, crate::export::paths::WINDOWS_GNU).is_empty()
+}
+
+/// The check of LLVM's lld at MSYS2's place ([`MSYS2_LLD`]), for a project
+/// that selects it ([`selects_lld`]): gcc finds it there by the `-B` of
+/// the engine's configuration, not on PATH.
+fn lld_check(probe: &dyn Probe) -> Check {
+    // It runs, not only is there: an install cut short can leave a file.
+    if let Some(text) = probe.output(MSYS2_LLD, &["--version"]) {
+        pass("lld", format!("{MSYS2_LLD}: {}", first_line(&text)))
+    } else {
+        fail(
+            "lld",
+            None,
+            "this project's .cargo/config.toml links the Windows GNU target with LLVM's lld \
+             (`-fuse-ld=lld`), which MSYS2 installs: `C:\\msys64\\usr\\bin\\pacman.exe -S \
+             mingw-w64-x86_64-lld`",
+        )
+    }
 }
 
 /// The optional check of Qwen3-TTS, which only `shuyi voice make` needs:
@@ -574,6 +660,10 @@ mod tests {
         listings: BTreeMap<PathBuf, Vec<String>>,
         /// Its operating system (empty: `linux`).
         pub(super) os: &'static str,
+        /// The folder it runs in, if known.
+        cwd: Option<PathBuf>,
+        /// The linker its environment chooses, if any.
+        env_linker: Option<bool>,
     }
 
     impl Fake {
@@ -634,6 +724,14 @@ mod tests {
 
         fn os(&self) -> &str {
             if self.os.is_empty() { "linux" } else { self.os }
+        }
+
+        fn working_dir(&self) -> Option<PathBuf> {
+            self.cwd.clone()
+        }
+
+        fn env_linker(&self, _triple: &str) -> Option<bool> {
+            self.env_linker
         }
     }
 
@@ -1052,6 +1150,76 @@ wasm32-unknown-unknown
             check.found.as_deref(),
             Some("gcc on PATH: gcc (Rev1) 14.2.0")
         );
+    }
+
+    #[test]
+    fn a_project_that_selects_lld_needs_it_and_one_that_does_not_is_told_nothing() {
+        let selects = "[target.x86_64-pc-windows-gnu]\n\
+                       rustflags = [\"-C\", \"link-arg=-fuse-ld=lld\"]\n";
+        let template = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc.exe\"\n";
+        let lld = |output: &DoctorOutput| output.checks.iter().find(|c| c.name == "lld").cloned();
+        // In the working folder, without ld.lld.exe: a problem, with the
+        // pacman line, right after gcc's check.
+        let missing = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        let output = checks(&missing);
+        let check = lld(&output).unwrap();
+        assert!(!check.ok && !check.optional);
+        assert!(check.help.as_deref().unwrap().contains("-fuse-ld=lld"));
+        assert_eq!(
+            check.install.as_deref(),
+            Some(r"& C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-lld")
+        );
+        assert_eq!(output.checks[4].name, "lld");
+        assert!(names(&output, false).contains(&"lld"));
+        // At the git checkout's root, with ld.lld.exe: it passes.
+        let mut installed = rust("x86_64-pc-windows-gnu")
+            .with("git rev-parse --show-toplevel", "D:/engine\n")
+            .reading("D:/engine/.cargo/config.toml", selects);
+        installed = installed.with(
+            &format!("{MSYS2_LLD} --version"),
+            "LLD 22.1.8 (compatible with GNU linkers)\n",
+        );
+        let check = lld(&checks(&installed)).unwrap();
+        assert_eq!(
+            (check.ok, check.found.as_deref()),
+            (
+                true,
+                Some("C:/msys64/mingw64/bin/ld.lld.exe: LLD 22.1.8 (compatible with GNU linkers)")
+            )
+        );
+        // A file left by an install cut short, which doesn't run, fails.
+        let mut broken = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        broken.files.push(PathBuf::from(MSYS2_LLD));
+        assert!(!lld(&checks(&broken)).unwrap().ok);
+        // From a folder below the project's root, outside git: the root's
+        // configuration counts, as Cargo reads it there.
+        let mut nested = rust("x86_64-pc-windows-gnu").reading("/game/.cargo/config.toml", selects);
+        nested.cwd = Some(PathBuf::from("/game/crates/rules"));
+        assert!(!lld(&checks(&nested)).unwrap().ok);
+        // A project whose own configuration picks bfd over its parent's lld.
+        let mut bfd = rust("x86_64-pc-windows-gnu")
+            .reading("/game/.cargo/config.toml", selects)
+            .reading(
+                "/game/crates/rules/.cargo/config.toml",
+                "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\"]\n",
+            );
+        bfd.cwd = Some(PathBuf::from("/game/crates/rules"));
+        assert_eq!(lld(&checks(&bfd)), None);
+        // A linker the environment chose: no lld asked for.
+        let mut chosen = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", selects);
+        chosen.env_linker = Some(false);
+        assert_eq!(lld(&checks(&chosen)), None);
+        // lld the environment chose, over a configuration without it: asked for.
+        let mut env_lld = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        env_lld.env_linker = Some(true);
+        assert!(!lld(&checks(&env_lld)).unwrap().ok);
+        // A game whose configuration doesn't select it, or that has none.
+        let game = rust("x86_64-pc-windows-gnu").reading(".cargo/config.toml", template);
+        assert_eq!(lld(&checks(&game)), None);
+        assert_eq!(lld(&checks(&rust("x86_64-pc-windows-gnu"))), None);
+        // Another host never links for the GNU target.
+        let msvc = rust("x86_64-pc-windows-msvc").reading(".cargo/config.toml", selects);
+        assert_eq!(lld(&checks(&msvc)), None);
     }
 
     #[test]

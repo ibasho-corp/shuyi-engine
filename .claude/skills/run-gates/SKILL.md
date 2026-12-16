@@ -49,7 +49,7 @@ when a change adds to what it checks. *Runs*: `fast` in `--fast` (`if
 touched`: when its paths changed), `full` in a full run only; `cargo
 xtask gates --list` gives each local rule, and why CI alone runs some. A
 new gate names its file in `crates/xtask/src/gates.rs` (`.reference`),
-and `cargo xtask check-context --write` writes this table (ticket 3513).
+and `cargo xtask check-context --write` writes this table.
 
 <!-- The gates: written by cargo xtask check-context --write from crates/xtask/src/gates.rs; do not edit. -->
 | Gate | CI job | Runs | Reference |
@@ -65,6 +65,7 @@ and `cargo xtask check-context --write` writes this table (ticket 3513).
 | sound footprint | tickets | fast | tickets.md |
 | sound budget | tickets | fast | tickets.md |
 | siblings | tickets | fast | tickets.md |
+| lld | tickets | fast | tickets.md |
 | crew pin | tickets | fast | tickets.md |
 | tickets' checks | tickets | full | tickets.md |
 | layers | checks | full | code.md |

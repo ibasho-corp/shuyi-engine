@@ -2258,6 +2258,10 @@ jobs:
       # this step doesn't read them.
       - name: Check nothing the engine ships needs the siblings
         run: cargo xtask check-siblings
+      # The engine's Windows GNU builds link with lld (ticket 3980): the
+      # configuration's flags, and each job that builds for the target.
+      - name: Check the Windows GNU builds link with lld
+        run: cargo xtask check-lld
       # The lines a game's author owns (ticket 2512): the table in the run's
       # summary, and a failure when a new `blank` game's code is over
       # tools/line-budget.ron's cap, or 10 or more under it.

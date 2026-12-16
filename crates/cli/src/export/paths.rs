@@ -110,12 +110,227 @@ fn rustup_home() -> Option<PathBuf> {
         .or_else(|| home().map(|home| home.join(".rustup")))
 }
 
+/// What a linker argument says to select LLVM's lld, in a Cargo
+/// configuration's `rustflags` (`-C link-arg=-fuse-ld=lld`).
+pub const LLD: &str = "-fuse-ld=lld";
+
+/// The one target whose configuration's lld flags an export keeps: the
+/// Windows GNU target, whose `linker` is MSYS2's gcc.
+pub const WINDOWS_GNU: &str = "x86_64-pc-windows-gnu";
+
+/// A configuration's `rustflags` for a target: an array, which Cargo joins
+/// to a farther file's, or one string, which replaces it.
+enum Flags {
+    Array(Vec<String>),
+    Text(Vec<String>),
+}
+
+/// The `rustflags` and the `linker` of `[target.<triple>]` in the Cargo
+/// configuration `text`. Nothing when `text` isn't TOML.
+fn target_of(text: &str, triple: &str) -> (Option<Flags>, Option<String>) {
+    let Ok(doc) = text.parse::<toml_edit::DocumentMut>() else {
+        return (None, None);
+    };
+    let Some(table) = doc.get("target").and_then(|t| t.get(triple)) else {
+        return (None, None);
+    };
+    let flags = table.get("rustflags").and_then(|item| {
+        if let Some(array) = item.as_array() {
+            Some(Flags::Array(
+                array
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::to_owned))
+                    .collect(),
+            ))
+        } else {
+            item.as_str()
+                .map(|text| Flags::Text(text.split_whitespace().map(str::to_owned).collect()))
+        }
+    });
+    let linker = table
+        .get("linker")
+        .and_then(|l| l.as_str())
+        .map(str::to_owned);
+    (flags, linker)
+}
+
+/// Whether the link-arg `arg` is one of the linker settings an export keeps
+/// for gcc at `linker`: its choice of linker (`-fuse-ld=…`), or `-B` naming
+/// the folder that holds `linker` itself, where MSYS2 puts `ld.lld`. Any
+/// other link-arg, or a `-B` to another folder (whose tools and libraries
+/// gcc would use), could add an input the export's notices don't name; and
+/// a value holding Cargo's separator (`\x1f`) would become two flags.
+fn linker_setting(arg: &str, linker: Option<&str>) -> bool {
+    if arg.contains('\x1f') {
+        return false;
+    }
+    if arg.starts_with("-fuse-ld=") {
+        return true;
+    }
+    let folder = |path: &str| {
+        path.replace('\\', "/")
+            .split('/')
+            .filter(|part| *part != ".")
+            .collect::<Vec<_>>()
+            .join("/")
+            .trim_end_matches('/')
+            .to_ascii_lowercase()
+    };
+    match (
+        arg.strip_prefix("-B"),
+        linker.and_then(|l| Path::new(l).parent()),
+    ) {
+        (Some(dir), Some(home)) => {
+            let home = folder(&home.to_string_lossy());
+            !dir.is_empty() && !home.is_empty() && folder(dir) == home
+        }
+        _ => false,
+    }
+}
+
+/// The link-args of `flags` if they select lld for gcc: their last
+/// `-fuse-ld=` is [`LLD`], and `linker` (the one Cargo runs) isn't a linker
+/// itself (`ld`, `ld.lld`, `lld-link`, `rust-lld`), which refuses gcc's
+/// flags. Empty otherwise. Only the linker settings ([`linker_setting`]):
+/// they choose how the program links, never what compiles or what goes in
+/// it, so a `--cfg` (which could turn a feature's code on without its Cargo
+/// feature, which the export's check reads) or another link-arg (a library
+/// the notices don't name) never reaches a release build.
+fn lld_selection(flags: Vec<String>, linker: Option<&str>) -> Vec<String> {
+    // The parsed choice, not text: a `--cfg` that holds `-fuse-ld=lld`
+    // selects nothing.
+    let mut choice = LinkerChoice::of(&flags);
+    if let Some(linker) = linker {
+        choice.driver.get_or_insert_with(|| linker.to_owned());
+    }
+    if choice.lld() != Some(true) {
+        return Vec::new();
+    }
+    // Each link-arg's value, in order: `-C link-arg=…` or `-Clink-arg=…`.
+    let mut args = Vec::new();
+    let mut flags = flags.into_iter().peekable();
+    while let Some(flag) = flags.next() {
+        let option = if flag == "-C" {
+            flags.next_if(|next| next.starts_with("link-arg="))
+        } else {
+            flag.strip_prefix("-C").map(str::to_owned)
+        };
+        if let Some(arg) = option.as_deref().and_then(|o| o.strip_prefix("link-arg=")) {
+            args.push(arg.to_owned());
+        }
+    }
+    // A `-B` with its folder in the next link-arg is one setting, `-B<folder>`.
+    let mut kept = Vec::new();
+    let mut args = args.into_iter().peekable();
+    while let Some(arg) = args.next() {
+        let arg = if arg == "-B" {
+            match args.next() {
+                Some(folder) => format!("-B{folder}"),
+                None => continue,
+            }
+        } else {
+            arg
+        };
+        if linker_setting(&arg, linker) {
+            kept.extend(["-C".to_owned(), format!("link-arg={arg}")]);
+        } else if arg.starts_with("-B") {
+            // The lld it chose may be found only there: keep none of the
+            // choice rather than half of it, and gcc links with its own.
+            return Vec::new();
+        }
+    }
+    kept
+}
+
+/// The `rustflags` of `[target.<triple>]` in the Cargo configuration
+/// `text`, if they select lld: their last `-fuse-ld=` is [`LLD`], and its
+/// `linker` isn't lld or ld itself, which refuses gcc's flags. Empty
+/// otherwise, and when `text` isn't TOML.
+pub fn lld_flags_of(text: &str, triple: &str) -> Vec<String> {
+    lld_flags_in(&[text], triple)
+}
+
+/// [`lld_flags_of`] over the Cargo configurations `texts`, the farthest
+/// first, merged as Cargo merges them: an array of `rustflags` joins the
+/// flags before it, a string replaces them, and the nearest `linker` wins.
+pub fn lld_flags_in<T: AsRef<str>>(texts: &[T], triple: &str) -> Vec<String> {
+    let mut flags = Vec::new();
+    let mut linker = None;
+    for text in texts {
+        let (more, named) = target_of(text.as_ref(), triple);
+        match more {
+            Some(Flags::Array(more)) => flags.extend(more),
+            Some(Flags::Text(more)) => flags = more,
+            None => {}
+        }
+        if named.is_some() {
+            linker = named;
+        }
+    }
+    lld_selection(flags, linker.as_deref())
+}
+
+/// The names a folder's Cargo configuration may have under `.cargo/`, in
+/// the order Cargo picks one when both are there: the legacy `config`
+/// first.
+pub const CONFIG_NAMES: [&str; 2] = ["config", "config.toml"];
+
+/// [`lld_flags_in`] for the project at `root`: the Cargo configuration of
+/// `root` and of each folder above it, then `CARGO_HOME`'s ([`cargo_home`]),
+/// the farthest, unless it is one of theirs: the one Cargo reads in each
+/// ([`CONFIG_NAMES`]). Empty when they don't select lld.
+pub fn lld_flags(root: &Path, triple: &str) -> Vec<String> {
+    let mut dirs: Vec<PathBuf> = root.ancestors().map(|dir| dir.join(".cargo")).collect();
+    // A relative `CARGO_HOME` is the export's Cargo's: it runs in `root`.
+    if let Some(home) = cargo_home()
+        .map(|home| root.join(home))
+        .filter(|home| !dirs.contains(home))
+    {
+        dirs.push(home);
+    }
+    let mut texts: Vec<String> = dirs
+        .iter()
+        .filter_map(|dir| {
+            CONFIG_NAMES
+                .iter()
+                .find_map(|name| std::fs::read_to_string(dir.join(name)).ok())
+        })
+        .collect();
+    texts.reverse();
+    lld_flags_in(&texts, triple)
+}
+
+/// Cargo's variable naming the linker for `triple`:
+/// `CARGO_TARGET_<TRIPLE>_LINKER`, the triple in capitals with `_` for `-`.
+pub fn linker_var(triple: &str) -> String {
+    format!(
+        "CARGO_TARGET_{}_LINKER",
+        triple.to_ascii_uppercase().replace(['-', '.'], "_")
+    )
+}
+
+/// Whether this process's environment names the linker for `triple`
+/// ([`linker_var`]), which wins over a configuration's `linker`: the
+/// configuration's gcc flags are then not that linker's.
+pub fn linker_overridden(triple: &str) -> bool {
+    std::env::var_os(linker_var(triple)).is_some_and(|value| !value.is_empty())
+}
+
+/// The variable that has winapi link the system's import libraries, whose
+/// bundled ones lld refuses: a release build that keeps lld flags sets it,
+/// whatever the configuration's `[env]` says.
+pub const WINAPI_UNBUNDLED: &str = "WINAPI_NO_BUNDLED_LIBRARIES";
+
 /// The value of [`ENCODED`] for a build with `remaps`: the flags already
 /// in `encoded` (that variable), else those in `plain` (`RUSTFLAGS`, split
-/// on white space), then a `--remap-path-prefix` for each remap.
+/// on white space), then `lld` (a configuration's `rustflags` that select
+/// lld, [`lld_flags`]) unless those already name a `-fuse-ld=`, then a
+/// `--remap-path-prefix` for each remap. Without `lld` the variable would
+/// hide them from Cargo, and the build would link with GNU ld.
 pub fn remapped_flags(
     encoded: Option<OsString>,
     plain: Option<OsString>,
+    lld: &[String],
     remaps: &[(PathBuf, String)],
 ) -> String {
     let mut flags: Vec<String> = match (encoded, plain) {
@@ -131,17 +346,125 @@ pub fn remapped_flags(
             .collect(),
         _ => Vec::new(),
     };
+    if !LinkerChoice::of(&flags).chooses() {
+        flags.extend(lld.iter().cloned());
+    }
     for (from, to) in remaps {
         flags.push(format!("--remap-path-prefix={}={to}", from.display()));
     }
     flags.join("\x1f")
 }
 
+/// What a list of Rust flags chooses of the linker: the driver rustc runs
+/// (the last `-C linker=…`) and the linker gcc runs (the last
+/// `-C link-arg=-fuse-ld=…`), each read from the codegen options alone
+/// (`-C <option>` or `-C<option>`), so a `--cfg` value that holds the same
+/// text chooses nothing.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct LinkerChoice {
+    driver: Option<String>,
+    fuse: Option<String>,
+}
+
+impl LinkerChoice {
+    /// The choice of `flags`, in order.
+    fn of<S: AsRef<str>>(flags: &[S]) -> Self {
+        let mut choice = Self::default();
+        let mut flags = flags.iter().map(AsRef::as_ref);
+        while let Some(flag) = flags.next() {
+            // `-C <o>`, `-C<o>`, `--codegen <o>`, `--codegen=<o>`.
+            let option = if flag == "-C" || flag == "--codegen" {
+                flags.next()
+            } else {
+                flag.strip_prefix("--codegen=")
+                    .or_else(|| flag.strip_prefix("-C"))
+            };
+            let Some(option) = option else { continue };
+            if let Some(driver) = option.strip_prefix("linker=") {
+                choice.driver = Some(driver.to_owned());
+            } else if let Some(arg) = option.strip_prefix("link-arg=") {
+                choice.see(arg);
+            } else if let Some(args) = option.strip_prefix("link-args=") {
+                args.split_whitespace().for_each(|arg| choice.see(arg));
+            }
+        }
+        choice
+    }
+
+    /// Takes the link-arg `arg` into the choice: a `-fuse-ld=` replaces the
+    /// one before.
+    fn see(&mut self, arg: &str) {
+        if let Some(fuse) = arg.strip_prefix("-fuse-ld=") {
+            self.fuse = Some(fuse.to_owned());
+        }
+    }
+
+    /// Whether it chooses anything, which keeps a configuration's lld flags
+    /// out ([`remapped_flags`]).
+    fn chooses(&self) -> bool {
+        self.driver.is_some() || self.fuse.is_some()
+    }
+
+    /// `Some(true)` when the build links with gcc's lld, `Some(false)` with
+    /// another linker, `None` when it chooses nothing: a driver that is a
+    /// linker itself ([`direct_linker`]) is another; else the last
+    /// `-fuse-ld=` decides; else a driver named alone keeps the
+    /// configuration's flags out, so another.
+    fn lld(&self) -> Option<bool> {
+        if self.driver.as_deref().is_some_and(direct_linker) {
+            return Some(false);
+        }
+        match (&self.fuse, &self.driver) {
+            (Some(fuse), _) => Some(fuse == "lld"),
+            (None, Some(_)) => Some(false),
+            (None, None) => None,
+        }
+    }
+}
+
+/// Whether the linker at `path` is a linker itself (`ld`, `ld.lld`,
+/// `lld-link`, `rust-lld`), not a compiler driver: it refuses gcc's
+/// `-fuse-ld=`.
+fn direct_linker(path: &str) -> bool {
+    let name = Path::new(path)
+        .file_stem()
+        .map_or_default(|n| n.to_string_lossy().to_ascii_lowercase());
+    name.starts_with("ld") || name.starts_with("lld") || name == "rust-lld"
+}
+
+/// The linker this process's environment chooses for `triple`, if it
+/// chooses one: `Some(true)` for gcc's lld, `Some(false)` for another (a
+/// linker named by [`linker_var`], or a `-fuse-ld=`/`linker=` other than
+/// lld), `None` when it chooses none. Of the flags of
+/// `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS`, the last that chooses one
+/// counts, as gcc and rustc read them.
+pub fn env_linker(triple: &str) -> Option<bool> {
+    let flags = remapped_flags_here(&[], &[]);
+    let mut choice = LinkerChoice::of(&flags.split('\x1f').collect::<Vec<_>>());
+    // `CARGO_TARGET_<TRIPLE>_LINKER` names the driver when the flags don't:
+    // a `-C linker=` wins over it, as in rustc.
+    if choice.driver.is_none() {
+        choice.driver = std::env::var(linker_var(triple))
+            .ok()
+            .filter(|value| !value.is_empty());
+    }
+    choice.lld()
+}
+
+/// Whether this process's `CARGO_ENCODED_RUSTFLAGS` or `RUSTFLAGS` choose
+/// the linker, which keeps a configuration's lld flags out of a release
+/// build ([`remapped_flags`]).
+pub fn env_flags_choose_linker() -> bool {
+    let flags = remapped_flags_here(&[], &[]);
+    LinkerChoice::of(&flags.split('\x1f').collect::<Vec<_>>()).chooses()
+}
+
 /// [`remapped_flags`] with this process's variables.
-pub fn remapped_flags_here(remaps: &[(PathBuf, String)]) -> String {
+pub fn remapped_flags_here(lld: &[String], remaps: &[(PathBuf, String)]) -> String {
     remapped_flags(
         std::env::var_os(ENCODED),
         std::env::var_os("RUSTFLAGS"),
+        lld,
         remaps,
     )
 }
@@ -292,7 +615,7 @@ mod tests {
             "--remap-path-prefix=/work/game=game\x1f--remap-path-prefix=/home/me/.cargo=/cargo";
         // RUSTFLAGS, split on white space.
         assert_eq!(
-            remapped_flags(None, Some("-D warnings".into()), &remaps),
+            remapped_flags(None, Some("-D warnings".into()), &[], &remaps),
             format!("-D\x1fwarnings\x1f{tail}")
         );
         // CARGO_ENCODED_RUSTFLAGS wins over RUSTFLAGS, as in cargo.
@@ -300,16 +623,222 @@ mod tests {
             remapped_flags(
                 Some("-C\x1ftarget-cpu=native".into()),
                 Some("-D warnings".into()),
+                &[],
                 &remaps
             ),
             format!("-C\x1ftarget-cpu=native\x1f{tail}")
         );
         // An empty encoded variable is no flags: RUSTFLAGS then counts.
         assert_eq!(
-            remapped_flags(Some("".into()), Some("-D warnings".into()), &remaps),
+            remapped_flags(Some("".into()), Some("-D warnings".into()), &[], &remaps),
             format!("-D\x1fwarnings\x1f{tail}")
         );
-        assert_eq!(remapped_flags(None, None, &remaps), tail);
+        assert_eq!(remapped_flags(None, None, &[], &remaps), tail);
+    }
+
+    const LLD_CONFIG: &str = r#"
+[target.x86_64-pc-windows-gnu]
+linker = "C:/msys64/mingw64/bin/gcc.exe"
+rustflags = ["-C", "link-arg=-fuse-ld=lld", "-C", "link-arg=-BC:/msys64/mingw64/bin/"]
+"#;
+
+    #[test]
+    fn a_config_that_selects_lld_keeps_its_flags_before_the_remaps() {
+        let remaps = [(PathBuf::from("/work/game"), "game".to_owned())];
+        let lld = lld_flags_of(LLD_CONFIG, "x86_64-pc-windows-gnu");
+        assert_eq!(
+            lld,
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/"
+            ]
+        );
+        assert_eq!(
+            remapped_flags(None, Some("-D warnings".into()), &lld, &remaps),
+            "-D\x1fwarnings\x1f-C\x1flink-arg=-fuse-ld=lld\x1f-C\x1f\
+             link-arg=-BC:/msys64/mingw64/bin/\x1f--remap-path-prefix=/work/game=game"
+        );
+        // A linker the environment already chose wins, once: by gcc's
+        // `-fuse-ld=`, or by rustc's `linker=` in either spelling.
+        assert_eq!(
+            remapped_flags(None, Some("-C link-arg=-fuse-ld=bfd".into()), &lld, &[]),
+            "-C\x1flink-arg=-fuse-ld=bfd"
+        );
+        assert_eq!(
+            remapped_flags(None, Some("-C linker=ld.lld.exe".into()), &lld, &[]),
+            "-C\x1flinker=ld.lld.exe"
+        );
+        assert_eq!(
+            remapped_flags(Some("-Clinker=ld.lld.exe".into()), None, &lld, &[]),
+            "-Clinker=ld.lld.exe"
+        );
+        assert_eq!(
+            linker_var("x86_64-pc-windows-gnu"),
+            "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER"
+        );
+        // The last `-fuse-ld=` counts; the driver is read apart from it, in
+        // either order; a `--cfg` that holds the text chooses nothing.
+        let lld = |flags: &[&str]| LinkerChoice::of(flags).lld();
+        assert_eq!(
+            lld(&["-C", "link-arg=-fuse-ld=bfd", "-C", "link-arg=-fuse-ld=lld"]),
+            Some(true)
+        );
+        assert_eq!(
+            lld(&["-C", "link-arg=-fuse-ld=lld", "-Clink-arg=-fuse-ld=bfd"]),
+            Some(false)
+        );
+        for flags in [
+            ["-C", "link-arg=-fuse-ld=lld", "-C", "linker=gcc"],
+            ["-C", "linker=gcc", "-C", "link-arg=-fuse-ld=lld"],
+        ] {
+            assert_eq!(lld(&flags), Some(true), "{flags:?}");
+        }
+        assert_eq!(
+            lld(&["-C", "linker=ld.lld", "-C", "link-arg=-fuse-ld=lld"]),
+            Some(false)
+        );
+        assert_eq!(lld(&["-C", "linker=gcc"]), Some(false));
+        assert_eq!(
+            lld(&["--cfg", "link_mode=\"-fuse-ld=lld\"", "-D", "warnings"]),
+            None
+        );
+        assert!(!LinkerChoice::of(&["-C", "link-arg=-s"]).chooses());
+        // rustc's long forms, and the plural link-args.
+        assert_eq!(lld(&["--codegen", "linker=ld.lld.exe"]), Some(false));
+        assert_eq!(lld(&["--codegen=link-arg=-fuse-ld=lld"]), Some(true));
+        assert_eq!(lld(&["-C", "link-args=-s -fuse-ld=bfd"]), Some(false));
+        // A configuration whose lld is only text in a `--cfg` selects none.
+        let cfg = "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\", \
+                   \"--cfg\", \"mode=\\\"-fuse-ld=lld\\\"\"]\n";
+        assert_eq!(
+            lld_flags_of(cfg, "x86_64-pc-windows-gnu"),
+            Vec::<String>::new()
+        );
+        // The engine's own configuration selects it.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let engine = lld_flags(&root.join("examples/hello-grid"), "x86_64-pc-windows-gnu");
+        assert!(engine.iter().any(|f| f.contains(LLD)), "{engine:?}");
+    }
+
+    #[test]
+    fn the_configurations_merge_as_cargo_merges_them() {
+        let dir = std::env::temp_dir().join(format!("shuyi-lld-merge-{}", std::process::id()));
+        let game = dir.join("game");
+        let write = |at: &Path, text: &str| {
+            std::fs::create_dir_all(at.join(".cargo")).unwrap();
+            std::fs::write(at.join(".cargo/config.toml"), text).unwrap();
+        };
+        let triple = "x86_64-pc-windows-gnu";
+        write(&dir, LLD_CONFIG);
+        // A project's own `-fuse-ld=bfd` comes after its parent's lld, and wins.
+        write(
+            &game,
+            "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"link-arg=-fuse-ld=bfd\"]\n",
+        );
+        assert_eq!(lld_flags(&game, triple), Vec::<String>::new());
+        // Its other link-args join the parent's, which select lld; a `--cfg`
+        // (which could turn a feature's code on) is never kept.
+        write(
+            &game,
+            "[target.x86_64-pc-windows-gnu]\nrustflags = [\"--cfg\", \"feature=\\\"debug\\\"\", \"-Clink-arg=-s\"]\n",
+        );
+        let merged = lld_flags(&game, triple);
+        assert_eq!(
+            merged,
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/"
+            ]
+        );
+        // Beside a legacy `.cargo/config`, `config.toml` is not read, as in
+        // Cargo.
+        std::fs::write(game.join(".cargo/config"), "").unwrap();
+        assert_eq!(lld_flags(&game, triple), lld_flags(&dir, triple));
+        std::fs::remove_file(game.join(".cargo/config")).unwrap();
+        // A `-B` written apart from its folder keeps the folder.
+        let split = "[target.x86_64-pc-windows-gnu]\nlinker = \"C:/msys64/mingw64/bin/gcc.exe\"\n\
+                     rustflags = [\"-Clink-arg=-fuse-ld=lld\", \"-Clink-arg=-B\", \
+                     \"-Clink-arg=C:/msys64/mingw64/bin/\"]\n";
+        assert_eq!(
+            lld_flags_of(split, triple),
+            [
+                "-C",
+                "link-arg=-fuse-ld=lld",
+                "-C",
+                "link-arg=-BC:/msys64/mingw64/bin/"
+            ]
+        );
+        // A `-B` to another folder than gcc's own, or without a configured
+        // gcc, and a value holding Cargo's separator, are dropped.
+        // Dropping it drops the lld choice too: half of it could fail to link.
+        let other = split.replace("-Clink-arg=C:/msys64/mingw64/bin/", "-Clink-arg=D:/tools/");
+        assert_eq!(lld_flags_of(&other, triple), Vec::<String>::new());
+        let bare = split.replace("linker = \"C:/msys64/mingw64/bin/gcc.exe\"\n", "");
+        assert_eq!(lld_flags_of(&bare, triple), Vec::<String>::new());
+        assert!(!linker_setting("-fuse-ld=lld\x1f--cfg", None));
+        // A `.` in the folder is the same folder; a bare linker name has none.
+        assert!(linker_setting(
+            "-BC:/msys64/mingw64/bin/./",
+            Some("C:/msys64/mingw64/bin/gcc.exe")
+        ));
+        assert!(!linker_setting("-B/", Some("gcc.exe")));
+        assert!(linker_setting(
+            r"-BC:\msys64\mingw64\bin\",
+            Some("C:/msys64/mingw64/bin/gcc.exe")
+        ));
+        // A linker the project names that is lld itself takes no gcc flags.
+        write(
+            &game,
+            "[target.x86_64-pc-windows-gnu]\nlinker = \"C:/llvm/bin/ld.lld.exe\"\n",
+        );
+        assert_eq!(lld_flags(&game, triple), Vec::<String>::new());
+        // A string replaces the flags of a farther file, as Cargo does.
+        let parent = "[target.x86_64-pc-windows-gnu]\nrustflags = \"--cfg parent_only\"\n";
+        let project = "[target.x86_64-pc-windows-gnu]\nrustflags = \"-C link-arg=-fuse-ld=lld\"\n";
+        assert_eq!(
+            lld_flags_in(&[parent, project], triple),
+            ["-C", "link-arg=-fuse-ld=lld"]
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_config_without_lld_adds_nothing() {
+        let gcc = "[target.x86_64-pc-windows-gnu]\nlinker = \"gcc\"\n";
+        let flags = "[target.x86_64-pc-windows-gnu]\nrustflags = [\"-C\", \"target-cpu=native\"]\n";
+        for text in [gcc, flags, "", "not = toml = at all"] {
+            assert_eq!(
+                lld_flags_of(text, "x86_64-pc-windows-gnu"),
+                Vec::<String>::new()
+            );
+        }
+        // Another target's table is not this one's.
+        assert_eq!(
+            lld_flags_of(LLD_CONFIG, "x86_64-unknown-linux-gnu"),
+            Vec::<String>::new()
+        );
+        // One string, split on white space.
+        let string = "[target.x86_64-pc-windows-gnu]\nrustflags = \"-C link-arg=-fuse-ld=lld\"\n";
+        assert_eq!(
+            lld_flags_of(string, "x86_64-pc-windows-gnu"),
+            ["-C", "link-arg=-fuse-ld=lld"]
+        );
+        let remaps = [(PathBuf::from("/w"), "game".to_owned())];
+        assert_eq!(
+            remapped_flags(None, Some("-D warnings".into()), &[], &remaps),
+            "-D\x1fwarnings\x1f--remap-path-prefix=/w=game"
+        );
+        // A template's game, whose configuration doesn't select it.
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/shuyi-default/base");
+        let template = std::fs::read_to_string(root.join(".cargo/config.toml")).unwrap();
+        assert_eq!(
+            lld_flags_of(&template, "x86_64-pc-windows-gnu"),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
