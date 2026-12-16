@@ -78,7 +78,8 @@ jobs:
         run: cargo test -p shuyi-app --features in-house-sound --locked in_house
       # The in-house sound is the default (ticket 3084, ADR-0203): a build with the
       # default features off is on quad-snd alone, the old probe's and a game's
-      # that goes back, and its tests pass there too.
+      # that goes back, and its tests pass there too, the old probe's with them
+      # (ticket 3998).
       - name: quad-snd stays selectable, and its build passes
         run: |
           if cargo tree -p shuyi-app --no-default-features --features sound-probe --target all -i shuyi-sound-out --locked; then
@@ -86,7 +87,7 @@ jobs:
             exit 1
           fi
           cargo tree -p shuyi-app --features sound-probe --target all -i shuyi-sound-out --locked
-          cargo test -p shuyi-app --no-default-features --locked
+          cargo test -p shuyi-app --no-default-features --features sound-probe --locked
       - name: The corpus and what a separate decoder makes of it
         run: cargo xtask sound-parity corpus --out target/sound-parity --oracle
       # The workspace's clippy gate never builds the probe (it needs its
