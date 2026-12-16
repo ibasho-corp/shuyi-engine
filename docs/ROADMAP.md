@@ -773,6 +773,7 @@ and the amendments to open tickets its PR lists:
 | 3958 | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
 | 3965 | `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week |
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
+| 3990 | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |
 | 3959 | No tracked file is binary to git unless `.gitattributes` says so |
 | 3963 | xtask's process commands build without the engine's crates, and xtask has one git runner and one list of the files a branch changed |
 | 3964 | The sound give-up footprint quotes no line of a shared file |
