@@ -103,7 +103,7 @@ The first pin, at Shuyi Crew's `main` (it has no release yet): crew#0010,
 `shuyi-crew plan`, the newest PR there (#14). The profile is the engine's
 as Shuyi Crew's `docs/profiles/shuyi-engine.ron` gives it at that commit.
 
-## 2026-12-15: 92715055 → 0.1.0 (19 Shuyi Crew PRs), #0
+## 2026-12-15: 92715055 → 0.1.0 (19 Shuyi Crew PRs), #1000
 
 Shuyi Crew's first release, `v0.1.0` (`e27ffc87`, crew#0005): the pin
 becomes a version in `crates/xtask/Cargo.toml` and `shuyi-crew.rev` goes
