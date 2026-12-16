@@ -39,6 +39,7 @@ The gates build in these target folders (ticket 2074):
 | Folder | What builds there | Incremental cache |
 | --- | --- | --- |
 | `target/` | the workspace, and `shuyi new` for the skill examples | on: the edit loop is about twice as fast with it |
+| `target/process` | the light xtask, `cargo xtask-process` (ADR-0236) | on; the seed and the trim don't reach it yet (4214) |
 | `target/gates/games` | the `templates` gate's demo games | off |
 | `target/tutorial` | the tutorial tries' renderer | off, unless `CARGO_TARGET_DIR` is set |
 | `target/skill-examples-build` | the skill examples' games | off, unless `CARGO_TARGET_DIR` is set |

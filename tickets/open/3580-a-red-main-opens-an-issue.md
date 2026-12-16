@@ -2,8 +2,8 @@
 id: "3580"
 title: A red main opens an issue, and the next session fixes main before its own ticket
 type: infra
-milestone: MVP
-tier: 1
+milestone: After MVP
+tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -45,20 +45,24 @@ first release (2005) with that. Two tickets go with it:
 - 3906 moves the roadmap's generated parts to the bot on `main`, which
   removes the cause of two of the four races.
 
-**Either order with 3905:** if 3905 is done, each commit on `main` has
-its own run. The issue names the first red commit (the oldest
-first-parent commit on `main` whose run failed after a green one). The
-workflow acts by commit order on `main`, not by the order runs finish:
-a green run closes the issue only for a commit newer than the red one.
-If not, runs on `main` cancel each other, and the issue names the
-commits since the last green run, as the Scope says. 3905 adds the
-first-red-commit naming and the commit-order rule when it lands.
+**From 3905 (done):** each commit on `main` has its own run, never
+cancelled or replaced (ADR-0235). So the issue names the first red
+commit (the oldest first-parent commit on `main` whose run failed after
+a green one), and the workflow acts by commit order on `main`, not by
+the order runs finish: a green run closes the issue only for a commit
+newer than the red one. Both are this ticket's, each with a test on its
+payload fixtures; 3905 left them here, as 3580 was not done.
 
 **From 3955 (done):** the workflow watches `Pages` beside `CI` from
 the start, as the Scope says, with a failed Pages run in its fixtures:
 3955 landed first and left `Pages` to this ticket. `pages.yml` failed
 on every push to `main` from 2026-12-05 to 2026-12-14, and nothing
 reported it (3955's Context).
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

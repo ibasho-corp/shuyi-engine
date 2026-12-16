@@ -171,7 +171,7 @@ impl GlyphBuffer {
         if !changed {
             return;
         }
-        self.items = items;
+        self.set_items(items);
         #[cfg(all(test, feature = "std"))]
         super::rebuilds::count();
         if runs_cut {
@@ -211,7 +211,7 @@ impl GlyphBuffer {
             .collect();
         rest.sort_unstable();
         placed.extend(rest.into_iter().map(|i| pieces[i]));
-        self.items = placed;
+        self.set_items(placed);
     }
 
     /// Copies `other`'s cells of `rect` (inside both buffers) here, plain:

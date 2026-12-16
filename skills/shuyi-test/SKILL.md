@@ -125,7 +125,8 @@ colours or the frame's text.
    **Done means the ship bar holds.** `cargo shuyi verify --complete`
    plays the scenarios, then checks `play.ron`'s `ship:` part by part
    through the game's tools: title, menus by Confirm (`ship.play`),
-   pause, settings with rebinding, the HUD's values in the scene
+   pause (a screen, or `ship.pause_at`: a scene pointer true while a
+   pause drawn over play is open), settings with rebinding, the HUD's values in the scene
    (`ship.hud`), a scenario won and one lost, restart, enough levels
    (`ship.levels: (at: "/scene/data/levels", min: 3)`), music and sounds
    in `audio.ron`, credits, no `{{` or `TODO` left, a web export that

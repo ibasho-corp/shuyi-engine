@@ -6,18 +6,22 @@
 (
     version: 1,
     commands: (
-        items: "cargo xtask tickets ready",
+        items: "cargo xtask-process tickets ready",
         items_none: Some("No ticket is ready."),
-        footprint: "cargo xtask tickets footprint {id} --json",
-        conflicts: "cargo xtask tickets conflicts {ids} --json",
-        doubts: Some("cargo xtask tickets doubt --json"),
-        new_id: Some("cargo xtask next-id ticket {block}"),
+        footprint: "cargo xtask-process tickets footprint {id} --json",
+        conflicts: "cargo xtask-process tickets conflicts {ids} --json",
+        doubts: Some("cargo xtask-process tickets doubt --json"),
+        new_id: Some("cargo xtask-process next-id ticket {block}"),
+        // The standing rules every ticket keeps, short (ticket 4046).
+        charter: Some("cargo xtask-process charter"),
         checks: ["cargo xtask gates --fast"],
     ),
     land: (
         to: PullRequest,
     ),
     context: Some((
-        decisions: Some("cargo xtask adrs-for {paths}"),
+        // The ticket as Shuyi Crew's item (ticket 4046).
+        item: Some("cargo xtask-process tickets show {id} --json"),
+        decisions: Some("cargo xtask-process adrs-for {paths}"),
     )),
 )

@@ -30,7 +30,7 @@ heaviest crate in that worktree, even a push of tickets or docs:
   `crates/cli` nor what xtask builds from it (tickets, docs, retros,
   posts, research), and sessions that never open a PR are on top.
 
-3963 (open) gives xtask a light build: a default `engine` feature, an
+3963 (done) gives xtask a light build: a default `engine` feature, an
 `xtask-process` alias for `--no-default-features`, and the hooks'
 `pr-size`, `pr-title`, `mend-merges` and `check-merges` moved onto it.
 It keeps `gates` an engine command, because gates "starts

@@ -30,6 +30,13 @@ last item an append (its lines 54-60), which fixes in-order frames; a
 descending sequence stays quadratic after it. This extends 3292, so it
 waits for it.
 
+**From 3292 (done):** the buffer keeps `sort::Tails` (each layer's
+highest key, where the gizmos start) and asserts in tests, at each
+`place`, that they are the items' own; every rebuilt list goes through
+`GlyphBuffer::set_items`. The watermark here takes their place or keeps
+them true; `GlyphBuffer` stays 224 bytes (the clippy lint on
+`shuyi-platform`'s `Presented` holds it).
+
 **Either order with 1120:** if 1120 is done, its world layers' sort uses
 the seal added here; if not, 1120 seals through it when it lands.
 

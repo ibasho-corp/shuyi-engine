@@ -1,18 +1,20 @@
 ---
 id: "3610"
-title: "The top-down controller and the `stage-top-down` template part: a following camera, twin-stick aim, and the stage-field skill's worked example"
+title: "Parked: The top-down controller and the `stage-top-down` template part: a following camera, twin-stick aim, and the stage-field skill's worked example"
 type: feature
 milestone: After MVP
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: blocked
 blocked_by: ["1122", "2184", "2787"]
 nick_input: none
 completed:
 ---
 
 # 3610 — The top-down controller and stage part
+
+> **Parked** (Nick, 2026-12-16, `docs/decisions.md`, D-2026-12-16.6): genre coverage waits until Shuyi Crew and Shuyi Studio are fully ready, so the sprint of 2026-12-15's free movement, its action kit and its 3D slice pause. Nobody starts it until Nick unparks it. Whoever unparks it sets `status: todo` and drops `Parked:` from the title.
 
 ## Context
 

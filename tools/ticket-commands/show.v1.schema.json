@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "An answer: its schema's tag first, then the report's fields.",
+  "properties": {
+    "acceptance": {
+      "description": "Each box of `## Acceptance criteria`, its words after `- [ ] ` or\n`- [x] `, its continuation lines joined by one space; empty when it\nhas none.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
+    "goal": {
+      "description": "Always null: the title is the goal.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "id": {
+      "description": "The ticket's id, `NNNN`.",
+      "type": "string"
+    },
+    "schema": {
+      "const": "shuyi-tickets/show/v1",
+      "description": "`shuyi-tickets/<command>/v<N>`: the schema the answer keeps to.",
+      "type": "string"
+    },
+    "text": {
+      "description": "The sections `## Context`, `## Open questions`, `## Scope`,\n`## Implementation steps` and `## Tests required` the ticket has, in\nits order, each with its heading, verbatim, a blank line between\nthem; null when it has none.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "title": {
+      "description": "The frontmatter's `title`.",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "title",
+    "goal",
+    "text",
+    "acceptance"
+  ],
+  "title": "shuyi-tickets/show/v1",
+  "type": "object"
+}

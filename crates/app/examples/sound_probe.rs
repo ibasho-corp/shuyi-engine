@@ -78,6 +78,16 @@ const MIXER_BURN: u32 = 100;
 /// How long the sound plays on after the measure, in seconds, so that what is
 /// still on its way to the sink isn't cut off with the process.
 const PERF_DRAIN: f64 = 0.5;
+/// The least a scenario settles on quad-snd natively, in milliseconds, its clock
+/// starting no sooner after the loads (ticket 3998). quad-snd's output opens with the
+/// first sound loaded, and a sound it takes as the loads end can play with nothing
+/// queued ahead of it: on Windows, 19 markers of 200 in calibration run 49484649929
+/// played at once, and the sound after each a whole buffer later, 4,096 frames,
+/// against a marker. None did in a scenario that settled first. On Linux and macOS
+/// the marker waited about 35 ms longer than the sound after it. Half a second: each
+/// of the 19 played within 12 ms of its step, so the output was steady that soon
+/// after the loads.
+const OLD_SETTLE_MS: u32 = 500;
 
 /// The part of `scenarios.ron` the probe reads; the gate reads the rest.
 #[derive(Deserialize)]
@@ -92,7 +102,8 @@ struct Plan {
 #[derive(Deserialize)]
 struct Scenario {
     name: String,
-    /// Done before the clock starts, with `settle` milliseconds to finish.
+    /// Done before the clock starts, with `settle` milliseconds to finish
+    /// ([`settle_ms`]: no less than [`OLD_SETTLE_MS`] on quad-snd natively).
     #[serde(default)]
     setup: Vec<Action>,
     #[serde(default)]
@@ -264,6 +275,23 @@ fn wall_seconds() -> f64 {
     }
 }
 
+/// Whether this probe plays through quad-snd natively, where [`OLD_SETTLE_MS`] holds.
+const OLD_NATIVE: bool = cfg!(all(
+    not(feature = "in-house-sound"),
+    not(target_arch = "wasm32")
+));
+
+/// How long `scenario` settles before its clock starts, in milliseconds: its own
+/// `settle`, and on quad-snd natively no less than [`OLD_SETTLE_MS`], so that its
+/// marker waits in the output as every later sound does (ticket 3998).
+fn settle_ms(scenario: &Scenario) -> u32 {
+    if OLD_NATIVE {
+        scenario.settle.max(OLD_SETTLE_MS)
+    } else {
+        scenario.settle
+    }
+}
+
 async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     let mut backend = SoundProbeBackend::default();
     let mut player = player(plan, &mut backend).await?;
@@ -275,7 +303,7 @@ async fn play_scenario(plan: &Plan, scenario: &Scenario) -> Result<(), String> {
     }
     player.play(&mut backend, &requests, &music, seconds());
     wait_for_gesture().await;
-    let settle = seconds() + f64::from(scenario.settle) / 1000.0;
+    let settle = seconds() + f64::from(settle_ms(scenario)) / 1000.0;
     while seconds() < settle {
         player.play(&mut backend, &[], &[], seconds());
         tick().await;
@@ -961,5 +989,38 @@ fn block_on(future: impl Future<Output = ()>) {
     let mut context = std::task::Context::from_waker(std::task::Waker::noop());
     while future.as_mut().poll(&mut context).is_pending() {
         std::thread::yield_now();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The scenarios the gates play, read as the test runs: no build reads them.
+    fn plan() -> Plan {
+        let path = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tools/sound-parity/scenarios.ron"
+        );
+        let text = std::fs::read_to_string(path).expect("scenarios.ron is there");
+        ron::de::from_str(&text).expect("scenarios.ron reads")
+    }
+
+    /// Every scenario's clock starts at least [`OLD_SETTLE_MS`] after the loads on
+    /// quad-snd natively, so that no marker plays before quad-snd's output holds a
+    /// buffer ahead of it (ticket 3998); on the other backends at its own `settle`.
+    #[test]
+    fn a_scenarios_clock_starts_once_quad_snds_output_is_steady() {
+        let plan = plan();
+        assert!(plan.scenarios.iter().any(|s| s.settle < OLD_SETTLE_MS));
+        for scenario in &plan.scenarios {
+            let settle = settle_ms(scenario);
+            if OLD_NATIVE {
+                assert!(settle >= OLD_SETTLE_MS, "{}: {settle} ms", scenario.name);
+                assert!(settle >= scenario.settle, "{}: {settle} ms", scenario.name);
+            } else {
+                assert_eq!(settle, scenario.settle, "{}", scenario.name);
+            }
+        }
     }
 }

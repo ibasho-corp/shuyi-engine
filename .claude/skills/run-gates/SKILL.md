@@ -60,10 +60,10 @@ and `cargo xtask check-context --write` writes this table.
 | engine lint | test | fast if touched | engine-lint.md |
 | imports | checks | fast | code.md |
 | skill loaders | tickets | fast if touched | tickets.md |
-| tutorial steps | tickets | fast | tutorial.md |
+| tutorial steps | checks | fast | tutorial.md |
 | lint copy | checks | fast | code.md |
 | sound footprint | tickets | fast | tickets.md |
-| sound budget | tickets | fast | tickets.md |
+| sound budget | checks | fast | tickets.md |
 | siblings | tickets | fast | tickets.md |
 | no bpy | tickets | fast | tickets.md |
 | lld | tickets | fast | tickets.md |

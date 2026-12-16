@@ -2,7 +2,7 @@
 id: "3583"
 title: The no-std gate's host tests run without std
 type: infra
-milestone: MVP
+milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -37,6 +37,11 @@ unnoticed. One already does: `cargo test -p shuyi-ui
 on `b5f697ce`), because `crates/ui/src/frame/raster/card/tests.rs` names
 `Vec`, `vec!` and `String` without the crate's `alloc` prelude
 (`use crate::prelude::*`). `shuyi-core`'s may hide the same.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

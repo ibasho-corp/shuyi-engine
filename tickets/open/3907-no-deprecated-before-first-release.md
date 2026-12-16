@@ -2,8 +2,8 @@
 id: "3907"
 title: "The first release ships no `#[deprecated]` item: `api-text --check` fails one in a crate never released, and the spelling check says to rename with a `Breaking:` line"
 type: bug
-milestone: MVP
-tier: 1
+milestone: After MVP
+tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
 status: todo
@@ -75,6 +75,11 @@ version of it that a game can use, not when a tag names it:
 - `cargo xtask check-publish --index` already reads crates.io's sparse
   index (`crates/xtask/src/publish.rs`: `INDEX`, `index_path`,
   `on_index`, which uses `curl`).
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

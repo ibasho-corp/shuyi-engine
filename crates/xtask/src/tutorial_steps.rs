@@ -26,8 +26,6 @@ use std::process::Command;
 
 /// The steps' folders, from the root.
 pub const STEPS: &str = "site/tutorial";
-/// The steps' source: the patches and the locks, from the root.
-pub const SOURCE: &str = "site/tutorial-steps";
 /// One patch a step after the first, `<step>.patch`.
 const PATCHES: &str = "site/tutorial-steps/patches";
 /// One folder a group of [`LOCK_GROUPS`], holding its `Cargo.lock`.

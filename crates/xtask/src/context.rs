@@ -25,7 +25,9 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::{adr_index, docs_rules, gates, generated, template_lines};
+#[cfg(feature = "engine")]
+use crate::template_lines;
+use crate::{adr_index, docs_rules, gates, generated};
 
 /// The budget, from the repository's root.
 pub const BUDGET: &str = "tools/context-budget.ron";
@@ -91,9 +93,11 @@ pub struct Game {
 }
 
 /// The game's instruction files, read before its first line of code.
+#[cfg(feature = "engine")]
 pub const GAME_AGENTS: [&str; 2] = ["AGENTS.md", "crates/rules/AGENTS.md"];
 
 /// Where a game holds its skill pack.
+#[cfg(feature = "engine")]
 const GAME_SKILLS: &str = ".claude/skills/";
 
 /// What the check found: errors, warnings, and the table of every row.
@@ -329,8 +333,25 @@ fn folder_bytes(path: &Path) -> Option<u64> {
     )
 }
 
+/// The light build's game row (`cargo xtask-process`, ticket 3963): a new
+/// game is made by `shuyi new`'s plan, which is the engine's, so the row
+/// says who counts it. Its inputs (`templates/`, `skills/`, [`BUDGET`]) are
+/// all code, so CI's `checks` job, which runs `cargo xtask check-context`,
+/// sees every change to it.
+#[cfg(not(feature = "engine"))]
+fn game(_: &Path, caps: &Game, _: &Changed<'_>, outcome: &mut Outcome) {
+    let _ = writeln!(
+        outcome.table,
+        "| a new `{}` game | not counted here: `cargo xtask check-context` counts it | {} and {} | its agent |",
+        caps.template,
+        thousands(caps.agents),
+        thousands(caps.largest_skill)
+    );
+}
+
 /// The game's rows: its instruction files and its largest skill, capped,
 /// and its pack's skills' total, reported.
+#[cfg(feature = "engine")]
 fn game(root: &Path, caps: &Game, changed: &Changed<'_>, outcome: &mut Outcome) {
     let files = match template_lines::template(root)
         .and_then(|template| template_lines::composed(root, &template, &caps.template))

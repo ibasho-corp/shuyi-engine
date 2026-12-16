@@ -33,19 +33,28 @@ toml_edit = { version = "0.25", default-features = false, features = ["parse", "
 # `sound-parity`: the SHA-256 that pins the corpus and the evidence.
 sha2 = { version = "0.11", default-features = false }
 # `sound-parity`'s decoder stage: the adapters held to the corpus (ticket 2210).
-shuyi-sound = { path = "../sound", features = ["wav", "vorbis"] }
+shuyi-sound = { path = "../sound", features = ["wav", "vorbis"], optional = true }
 # `seed-target` and `trim-targets`: the seed and the trim themselves are
 # `shuyi_cli::worktrees`, which a game's `cargo shuyi` shares (tickets 2078
 # and 2076).
-shuyi-cli = { path = "../cli" }
+shuyi-cli = { path = "../cli", optional = true }
 # `tutorial-steps`: the walk of a step's folder (ticket 2858).
-shuyi-embed.workspace = true
+shuyi-embed = { workspace = true, optional = true }
 # The Shuyi Crew the engine's development runs, one release required
 # exactly: `cargo xtask crew` builds its program from this lock, and a
 # `Crew pin:` PR moves it (tickets 3772 and 3775, ADR-0214 §3, ADR-0232;
 # docs/crew-pins.md). No game gets it: `check-siblings` fails any other
 # manifest naming it.
 shuyi-crew = { version = "=0.1.0", default-features = false }
+
+[features]
+default = ["engine"]
+# The commands that need the engine's crates (ticket 3963): those whose
+# entry in `src/usage.txt` says `| engine`. Without it, `cargo
+# xtask-process` builds every other command, and none of the engine:
+# the ticket lint, the roadmap, the ADRs, `pr-size`, `pr-title`, the
+# merges' checks, `next-id` and the ticket commands (ADR-0236).
+engine = ["dep:shuyi-cli", "dep:shuyi-sound", "dep:shuyi-embed"]
 
 [dev-dependencies]
 # `llms`'s snapshots of the fixture site.

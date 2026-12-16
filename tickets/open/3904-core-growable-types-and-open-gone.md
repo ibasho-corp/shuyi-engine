@@ -1,8 +1,8 @@
 ---
 id: "3904"
-title: "Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone"
+title: "The growable types of shuyi-core and the small crates are under ADR-0039, and the `open` kind is gone"
 type: infra
-milestone: MVP
+milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: high
 status: todo
@@ -11,7 +11,7 @@ nick_input: none
 completed:
 ---
 
-# 3904 — Before the first release, shuyi-core's and the small crates' growable types are under ADR-0039, and the `open` kind is gone
+# 3904 — The growable types of shuyi-core and the small crates are under ADR-0039, and the `open` kind is gone
 
 ## Context
 
@@ -59,6 +59,11 @@ This ticket is the last of 3556's split. **From 3903 (done):**
 `shuyi-cli`'s `open` list is gone. **From 3902 (done):**
 `shuyi-assets`' `open` list is gone. **From 3901 (done):**
 `shuyi-ui`'s `open` list is gone too.
+
+The first release no longer waits for this ticket: Nick dropped the
+process blockers and the cookbook from it on 2026-12-16
+([`decisions.md`](../../docs/decisions.md), D-2026-12-16.4). It stays
+open, `After MVP`.
 
 ## Nick input
 

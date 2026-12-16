@@ -20,6 +20,9 @@ pub(crate) struct Entry {
     /// The words that name it: `gates`, `tickets ready`.
     pub(crate) command: &'static str,
     pub(crate) runs: Runs,
+    /// Built only with the `engine` feature (`| engine`, ticket 3963): a
+    /// light build (`cargo xtask-process`) refuses it.
+    pub(crate) engine: bool,
     pub(crate) text: &'static str,
 }
 
@@ -27,7 +30,8 @@ pub(crate) struct Entry {
 /// from `usage.txt` (the texts live there, plain).
 pub(crate) static ENTRIES: LazyLock<Vec<Entry>> = LazyLock::new(|| parse(TEXT));
 
-/// The entries' file: `== <command> | you` or `| ci`, then its text; `== end`.
+/// The entries' file: `== <command> | you` or `| ci`, and `| engine` for a
+/// command that needs the engine's crates, then its text; `== end`.
 const TEXT: &str = include_str!("usage.txt");
 
 /// `text`'s entries, in order; a malformed header is a bug the tests catch.
@@ -35,17 +39,16 @@ fn parse(text: &'static str) -> Vec<Entry> {
     let mut entries = Vec::new();
     for block in text.split("\n== ").skip(1) {
         let (header, body) = block.split_once('\n').unwrap_or((block, ""));
-        let Some((command, runs)) = header.split_once(" | ") else {
+        let mut parts = header.split(" | ").map(str::trim);
+        let (Some(command), Some(runs)) = (parts.next(), parts.next()) else {
             continue;
         };
-        let runs = if runs.trim() == "ci" {
-            Runs::Ci
-        } else {
-            Runs::You
-        };
+        let runs = if runs == "ci" { Runs::Ci } else { Runs::You };
+        let engine = parts.next() == Some("engine");
         entries.push(Entry {
-            command: command.trim(),
+            command,
             runs,
+            engine,
             text: body.trim_end(),
         });
     }
@@ -217,12 +220,18 @@ fn family_text(family: &[&Entry]) -> String {
     text.join("\n")
 }
 
+/// What `help` says of the commands marked `| engine`, after their first
+/// synopsis line.
+const ENGINE_MARK: &str = "  (engine)";
+
 /// Every command's synopsis, in two parts: those you run, and those CI and
-/// the bots run.
+/// the bots run; a command that needs the engine is marked.
 pub(crate) fn list() -> String {
     let mut out = String::from(
         "usage: cargo xtask <command> [<argument>...]\n\
-         `cargo xtask <command> --help` says what a command does.\n",
+         `cargo xtask <command> --help` says what a command does.\n\
+         (engine): needs the engine's crates; `cargo xtask-process`, the light\n\
+         build, refuses it.\n",
     );
     for (runs, heading) in [
         (Runs::You, "You run these:"),
@@ -232,9 +241,12 @@ pub(crate) fn list() -> String {
         out.push_str(heading);
         out.push('\n');
         for entry in ENTRIES.iter().filter(|e| e.runs == runs) {
-            for line in synopsis(entry) {
+            for (i, line) in synopsis(entry).into_iter().enumerate() {
                 out.push_str("  ");
                 out.push_str(line.trim_start());
+                if i == 0 && entry.engine {
+                    out.push_str(ENGINE_MARK);
+                }
                 out.push('\n');
             }
         }
@@ -286,6 +298,15 @@ pub(crate) fn check(args: &[String]) -> Option<Stop> {
         }
         Found::One(entry, words) => unreadable(entry, &args[words..])
             .map(|(what, argument)| Stop::Refused(refusal_of(entry, what, &argument))),
+    }
+}
+
+/// The command's words when `args` (after `cargo xtask`) name one marked
+/// `| engine`, which a light build refuses (ticket 3963).
+pub(crate) fn needs_engine(args: &[String]) -> Option<&'static str> {
+    match find(args) {
+        Found::One(entry, _) if entry.engine => Some(entry.command),
+        _ => None,
     }
 }
 

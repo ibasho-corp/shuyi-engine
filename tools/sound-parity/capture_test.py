@@ -513,7 +513,7 @@ class Backends(unittest.TestCase):
     """The loop `native`, `windows` and `macos` share (ticket 3360): quad-snd's platform
     with its decoders and mixer, then the in-house one with the two in turn."""
 
-    def run_loop(self, only: str | None = None, perf_only: bool = False, new: bool = True) -> list[tuple[str, ...]]:
+    def run_loop(self, only: str | None = None, perf_only: bool = False, new: bool = True, old: bool = True) -> list[tuple[str, ...]]:
         done: list[tuple[str, ...]] = []
         old_player, new_player = SimpleNamespace(name="old"), SimpleNamespace(name="new")
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -527,7 +527,7 @@ class Backends(unittest.TestCase):
         args = SimpleNamespace(dir=folder, only=only, perf_only=perf_only, probe=probe, new_probe=probe, revision="abc", build_seconds=1.0)
         (folder / "macos" / "run-0").mkdir(parents=True)
         (folder / "macos" / "kept.txt").write_text("kept", encoding="utf-8")
-        write_backends(args, old_player, new_player if new else None, ("macos", "macos-in-house"))
+        write_backends(args, old_player if old else None, new_player if new else None, ("macos", "macos-in-house"))
         self.kept = (folder / "macos" / "kept.txt").exists()
         return done
 
@@ -557,6 +557,105 @@ class Backends(unittest.TestCase):
         done = self.run_loop(new=False)
         self.assertNotIn("macos-in-house", [step[2] for step in done])
         self.assertNotIn("write_old_new", [step[0] for step in done])
+
+    def test_without_an_old_probe_the_in_house_backend_writes_its_own_decoders_and_mixer(self):
+        done = self.run_loop(old=False)
+        self.assertEqual(
+            done,
+            [
+                ("write_run", "new", "run-0"), ("write_meta", "run-0", "abc"),
+                ("write_run", "new", "run-1"), ("write_meta", "run-1", "abc"),
+                ("write_perf", "new", "macos-in-house", "with the reference"),
+                ("write_decoders", "new", "macos-in-house"), ("write_mixer", "new", "macos-in-house"),
+            ],
+        )
+        self.assertTrue(self.kept, "quad-snd's folder isn't touched")
+
+
+def written_steps(test: unittest.TestCase) -> list[tuple[str, str]]:
+    """The steps `write_backends` and `browser` take, mocked: each says its name and the
+    folder it wrote into, and writes the file it would there."""
+    done: list[tuple[str, str]] = []
+    files = {"write_perf": "perf.jsonl", "write_decoders": "decoders.jsonl", "write_mixer": "mixer.jsonl", "write_old_new": "old-new.jsonl"}
+    for name in ("write_run", "write_meta", *files):
+        def did(*args: object, name: str = name, **_kwargs: object) -> None:
+            base = Path(args[-1] if name == "write_old_new" else args[0] if name == "write_meta" else args[1])
+            done.append((name, base.name))
+            if name in files:
+                (base / files[name]).write_text("", encoding="utf-8")
+        test.enterContext(mock.patch.object(capture, name, did))
+    return done
+
+
+class InHouseAlone(unittest.TestCase):
+    """The in-house backend recorded with no old probe or page beside it (ticket 3994)."""
+
+    def folder(self) -> Path:
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.enterContext(mock.patch.object(capture, "sink", lambda: contextlib.nullcontext(SimpleNamespace(env={}))))
+        return folder
+
+    def args(self, folder: Path, **given: object) -> SimpleNamespace:
+        fields = {"dir": folder, "only": None, "perf_only": False, "probe": None, "new_probe": None, "page": None, "new_page": None,
+                  "revision": "abc", "build_seconds": 1.0, "take_device": False}
+        return SimpleNamespace(**{**fields, **given})
+
+    def test_a_native_run_with_the_in_house_probe_alone_writes_its_own_files(self):
+        folder = self.folder()
+        probe = folder / "sound_probe"
+        probe.write_bytes(b"1234")
+        done = written_steps(self)
+        latency = self.enterContext(mock.patch.object(capture, "write_pulse_latency"))
+        capture.native(self.args(folder, new_probe=probe))
+        house = folder / "linux-in-house"
+        self.assertEqual(sorted(path.name for path in house.iterdir()), ["decoders.jsonl", "mixer.jsonl", "perf.jsonl"])
+        self.assertFalse((folder / "linux-native").exists(), "no old row")
+        self.assertNotIn("write_old_new", [step for step, _ in done])
+        self.assertEqual(latency.call_args.args[0].probe, probe.resolve(), "the pulse-latency cell is the in-house probe's still")
+
+    def test_a_browser_run_with_the_in_house_page_alone_opens_a_browser_of_its_own(self):
+        folder = self.folder()
+        (folder / "corpus").mkdir()
+        page = folder / "built"
+        page.mkdir()
+        (page / "probe.wasm").write_bytes(b"\0asm")
+        opened: list[object] = []
+        closed: list[Path] = []
+        self.enterContext(mock.patch.object(capture.Browser, "open", lambda self, beside=None: opened.append(beside)))
+        self.enterContext(mock.patch.object(capture.Browser, "close", lambda self: closed.append(self.stage.name)))
+        done = written_steps(self)
+        capture.browser(self.args(folder, new_page=page))
+        house = folder / "browser-in-house"
+        self.assertEqual(sorted(path.name for path in house.iterdir()), ["decoders.jsonl", "mixer.jsonl", "perf.jsonl"])
+        self.assertEqual(opened, [None], "one browser, its own, opened beside nothing")
+        self.assertEqual(closed, ["page-new"])
+        self.assertFalse((folder / "page").exists(), "no old page staged")
+        self.assertFalse((folder / "browser-chromium").exists())
+        self.assertNotIn("write_old_new", [step for step, _ in done])
+
+
+class Refused(unittest.TestCase):
+    """A run with neither probe, or neither page, is refused before anything starts (ticket 3994)."""
+
+    def refused(self, *argv: str) -> str:
+        with mock.patch("sys.argv", ["capture.py", *argv]), contextlib.redirect_stderr(io.StringIO()) as said, self.assertRaises(SystemExit) as stopped:
+            capture.main()
+        self.assertEqual(stopped.exception.code, 2)
+        return said.getvalue()
+
+    def test_neither_probe_is_refused_with_a_message(self):
+        for mode in ("native", "windows", "macos"):
+            self.assertIn(f"{mode} records the old probe (--probe), the in-house one (--new-probe), or both", self.refused(mode, "--revision", "abc"))
+
+    def test_neither_page_is_refused_with_a_message(self):
+        self.assertIn("browser records the old page (--page), the in-house one (--new-page), or both", self.refused("browser"))
+
+    def test_either_one_alone_is_taken(self):
+        for mode, flag in (("native", "--probe"), ("native", "--new-probe"), ("browser", "--page"), ("browser", "--new-page")):
+            ran = mock.Mock(return_value=0)
+            with mock.patch("sys.argv", ["capture.py", mode, flag, "x"]), mock.patch.object(capture, mode, ran):
+                self.assertEqual(capture.main(), 0)
+            ran.assert_called_once()
 
 
 class Reference(unittest.TestCase):
@@ -791,6 +890,78 @@ class DeviceMove(unittest.TestCase):
     def test_two_moves_there_and_back_after_the_music_starts(self):
         self.assertEqual(len(capture.MOVES_AT), 2)
         self.assertLess(capture.MOVES_AT[0] + capture.MOVE_RECORD_S * 1000, capture.MOVES_AT[1])
+
+
+class Watchdog(unittest.TestCase):
+    """A stuck endpoint move says what it waited for and where every thread was, and
+    fails (ticket 4009)."""
+
+    def watched(self, bound: float) -> tuple[capture.Watchdog, Path, list[int], threading.Event]:
+        out = Path(self.enterContext(tempfile.TemporaryDirectory())) / "out.txt"
+        stream = self.enterContext(out.open("w+", encoding="utf-8"))
+        codes: list[int] = []
+        ended = threading.Event()
+
+        def end(code: int) -> None:
+            codes.append(code)
+            ended.set()
+
+        return capture.Watchdog(bound, out=stream, end=end), out, codes, ended
+
+    def test_a_wait_that_never_ends_is_named_with_each_threads_stack_and_fails(self):
+        watchdog, out, codes, ended = self.watched(0.2)
+        released = threading.Event()
+
+        def stuck_in_set_default() -> None:
+            released.wait(30)
+
+        stuck = threading.Thread(target=stuck_in_set_default, daemon=True)
+        stuck.start()
+        with watchdog:
+            watchdog.at("move 0: the system to make B the default")
+            self.assertTrue(ended.wait(10), "the watchdog never fired")
+        released.set()
+        said = out.read_text(encoding="utf-8")
+        self.assertEqual(codes, [1])
+        self.assertIn("::error::stuck for 0.2 s, waiting for move 0: the system to make B the default", said)
+        self.assertIn("stuck_in_set_default", said, "the stuck thread's stack")
+        self.assertIn("test_a_wait_that_never_ends", said, "the main thread's stack")
+
+    def test_a_run_that_ends_in_time_is_left_alone(self):
+        watchdog, out, codes, ended = self.watched(5)
+        with watchdog:
+            watchdog.at("the probe to end")
+        self.assertFalse(ended.wait(0.1))
+        self.assertEqual(codes, [])
+        self.assertEqual(out.read_text(encoding="utf-8"), "")
+
+    def test_a_notice_says_the_wait_for_a_runner_that_dies_with_its_log(self):
+        watchdog, out, _, _ = self.watched(5)
+        with watchdog:
+            watchdog.at("move 1: the system to make A the default", notice=True)
+        said = out.read_text(encoding="utf-8")
+        self.assertTrue(said.startswith("::notice::"), said)
+        self.assertIn("s in: move 1: the system to make A the default", said)
+
+    def test_the_bound_is_well_past_the_moves_own_time(self):
+        self.assertGreaterEqual(capture.MOVE_BOUND_S, 4 * (capture.MOVES_AT[1] / 1000 + capture.MOVE_RECORD_S))
+
+
+class ScreamMode(unittest.TestCase):
+    """Scream's two endpoints never share its network work item (ticket 4009): the
+    driver reads its IVSHMEM option as it loads, so the option is set before its
+    install, and the script fails if the install took it away."""
+
+    def test_the_ivshmem_option_is_set_before_the_driver_loads_and_checked_after(self):
+        script = (Path(capture.TOOL) / "install-endpoint.ps1").read_text(encoding="utf-8")
+        lines = [line.strip() for line in script.splitlines() if not line.strip().startswith("#")]
+        code = "\n".join(lines)
+        option = code.index("Set-ItemProperty $options -Name UseIVSHMEM -Value 2 -Type DWord")
+        install = code.index("Start-Process -FilePath $devcon")
+        check = code.index("(Get-ItemProperty $options -ErrorAction SilentlyContinue).UseIVSHMEM -ne 2")
+        self.assertLess(option, install, "the option is read as the driver loads, at its install")
+        self.assertLess(install, check)
+        self.assertIn("$options = 'HKLM:\\SYSTEM\\CurrentControlSet\\Services\\Scream\\Options'", code)
 
 
 if __name__ == "__main__":

@@ -887,8 +887,14 @@ pub fn run(root: &Path, id: &str, json: bool) -> Result<(String, Vec<String>), S
 /// Ticket `id`'s `touches:` list and its text after the frontmatter, open
 /// or done.
 pub fn read_ticket(root: &Path, id: &str) -> Result<(Vec<String>, String), String> {
+    let content = ticket_file(root, id)?;
+    parse_ticket(&content).map_err(|e| format!("ticket {id}: {e}"))
+}
+
+/// Ticket `id`'s file, open or done, whole; an error naming `id` when
+/// neither folder has it.
+pub(super) fn ticket_file(root: &Path, id: &str) -> Result<String, String> {
     let prefix = format!("{id}-");
-    let mut found = None;
     for folder in ["open", "done"] {
         let dir = root.join("tickets").join(folder);
         if !dir.is_dir() {
@@ -900,12 +906,10 @@ pub fn read_ticket(root: &Path, id: &str) -> Result<(Vec<String>, String), Strin
             .into_iter()
             .find(|(name, _)| name.starts_with(&prefix))
         {
-            found = Some(content);
-            break;
+            return Ok(content);
         }
     }
-    let content = found.ok_or_else(|| format!("no ticket {id} in tickets/open or tickets/done"))?;
-    parse_ticket(&content).map_err(|e| format!("ticket {id}: {e}"))
+    Err(format!("no ticket {id} in tickets/open or tickets/done"))
 }
 
 /// A ticket file's `touches:` list and its text after the frontmatter.

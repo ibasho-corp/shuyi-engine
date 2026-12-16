@@ -12,6 +12,17 @@ shuyi = "run -q -p shuyi-cli --"
 # `--bin` reuses `cargo build --workspace`'s (ticket 2079).
 xtask = "run -q --bin xtask --"
 
+# The light build of the same tools (ticket 3963, ADR-0236): without the
+# `engine` feature, so it builds none of the engine's crates. It runs every
+# command but those `crates/xtask/src/usage.txt` marks `| engine`, and
+# refuses those with one line naming `cargo xtask`. The hooks, the ticket
+# commands, the adr-index bot and CI's `tickets` job run it. It builds in
+# a folder of its own, `target/process`: in `target/` the two builds took
+# turns at `target/debug/xtask.exe`, which Windows can't replace while the
+# other runs, and the post-checkout hook's seed runs the main checkout's
+# copy, which must be the full one.
+xtask-process = "run -q --bin xtask --no-default-features --target-dir target/process --"
+
 # rustup's self-contained x86_64-pc-windows-gnu linker ships without a full
 # mingw-w64 import library set (e.g. no libimm32.a, which macroquad needs for
 # IME support). Use a full MSYS2 mingw-w64 toolchain instead. Install with:

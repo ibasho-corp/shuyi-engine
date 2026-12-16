@@ -12,7 +12,7 @@
 //! read the rest only.
 //!
 //! It then reserves the number by creating its ref
-//! ([`shuyi_cli::refs::create`], ADR-0187 §1), naming this branch's PR to
+//! ([`refs::create`], ADR-0187 §1), naming this branch's PR to
 //! come as the owner. A lost race takes the next number, at most
 //! [`RETRIES`] times. A won ref is checked again: the open PRs' files, then
 //! `origin/main` fetched anew, so a number that merged after the first read
@@ -36,7 +36,7 @@ use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 
-use shuyi_cli::refs::{self, NotCreated, Ref};
+use crate::refs::{self, NotCreated, Ref};
 
 /// The folders whose file names hold ticket ids.
 pub const TICKET_DIRS: &[&str] = &["tickets/open", "tickets/done"];

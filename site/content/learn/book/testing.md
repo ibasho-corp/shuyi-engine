@@ -458,7 +458,9 @@ ship: (
 ```
 
 `ship:` holds only the game's own facts; the rest have defaults, the engine's screens' names
-(`pause`, `options`, `key_bindings`) among them. Each part missing comes with its problem code,
+(`pause`, `options`, `key_bindings`) among them. A game that pauses without a screen of its
+own, a menu drawn over the map with the map still on top, says so in its scene and names that
+value as `pause_at: "/scene/data/paused"`. Each part missing comes with its problem code,
 `SH2201` to `SH2213`, which `cargo shuyi explain` turns into how to fix it. A new game's
 `play.ron` has the bar written out and commented, and fails it at first: no pause, no
 settings, no credits, no music, a placeholder `about`. It says nothing of how the game looks

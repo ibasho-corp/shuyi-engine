@@ -29,9 +29,7 @@
 //! engine's skill examples judge answers by ([`expect`]); and the seed and the trim of a repository's
 //! worktrees' build output ([`worktrees`]), as `seed-target` and
 //! `trim-targets` (not operations of the contract: they act on the
-//! repository's other worktrees); and the refs on `origin` created by
-//! compare-and-swap that reserve a number ([`refs`], for `cargo xtask
-//! next-id`). Below them: PNG files as pixels, and frames over time as an
+//! repository's other worktrees). Below them: PNG files as pixels, and frames over time as an
 //! APNG or a GIF ([`codec`]), and Rust source split into code, comments
 //! and strings, which `check-keys` and `check-text` scan ([`rust_lines`]).
 //! With the `toy` feature, the toy game's tools (`toy`), for this
@@ -76,7 +74,6 @@ mod preview;
 pub mod private_assets;
 pub mod progress;
 pub mod project;
-pub mod refs;
 mod repos;
 mod reveal;
 pub mod rust_lines;

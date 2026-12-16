@@ -20,7 +20,8 @@ Between choosing a ticket and opening its PR, a session is invisible:
 `status: in-progress` is never pushed (0 open tickets have it), and
 `tickets ready` (3514) and `tickets conflicts` (3568) see only open
 PRs. Two sessions can pick one ticket, or two that conflict.
-`shuyi_cli::refs` (`crates/cli/src/refs.rs`, 3564) is a compare-and-swap
+xtask's `refs` (`crates/xtask/src/refs.rs`, 3564; moved from `shuyi-cli`
+by 3963) is a compare-and-swap
 ref helper; a claim is `refs/shuyi/claims/NNNN` on `origin`.
 
 **From 3564 (done):** `refs::create(root, name, owner)` pushes the ref at
@@ -57,7 +58,7 @@ None.
 
 **In:**
 - `cargo xtask tickets claim NNNN` (the ref at a commit made for the
-  claim, as 3564's `shuyi_cli::refs` makes one, refused when it exists or the
+  claim, as 3564's `refs` makes one, refused when it exists or the
   push reports it up to date, naming the holder's branch from that
   commit's message, ADR-0187 §1) and `tickets
   release NNNN`.
@@ -83,7 +84,7 @@ None.
 ## Implementation steps
 
 1. `claim`, `release` and `claims(root)` in a new
-   `crates/xtask/src/tickets/claims.rs` on `shuyi_cli::refs`.
+   `crates/xtask/src/tickets/claims.rs` on `crate::refs`.
 2. `ready.rs` and `conflicts.rs` read `claims`.
 3. Staleness by the ref commit's date (`git log -1 --format=%ct`).
 4. `main.rs`; the skill; `sync-agent-skills.ps1 -Check`.

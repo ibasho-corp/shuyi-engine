@@ -13,7 +13,7 @@ a sound path (`sound` in `.github/workflows/changes.yml`).
 | `budget.ron` | The fixed tolerances, the performance limits and each platform's evidence contract, with how each number was measured |
 | `capture.py` | Records the real output and the paired timings |
 | `wasapi.py` | Windows' recorder: WASAPI loopback, through the documented COM interfaces |
-| `install-endpoint.ps1` | CI's real render endpoint on a Windows runner, which has none: Scream, pinned by its hash |
+| `install-endpoint.ps1` | CI's real render endpoint on a Windows runner, which has none: Scream, pinned by its hash, in its IVSHMEM mode |
 | `loopback/`, `install-loopback.sh` | Shuyi Loopback, CI's device on a macOS runner whose input is what its output played: an Audio Server plug-in of our own, built and installed in the job ([ADR-0179](../../docs/adr/0179-macos-sound-evidence-a-loopback-device-of-our-own-on-the-runner.md)) |
 | `mac-record.m` | macOS's recorder: a device's input, through the documented Core Audio interfaces |
 | `loopback_test.py` | A known signal through the loopback, compared sample for sample, before macOS records anything |
@@ -190,6 +190,11 @@ never in CI. A change to the corpus's numbers fails until then.
   places the whole recording once. Nothing is stretched per segment and no gain
   is normalized, so lateness, a wrong level, a swapped channel and a gap all
   show. The only conversion is 16-bit samples to a fraction of full scale.
+  The marker must wait in the output as every later sound does: on quad-snd
+  natively the probe starts a scenario's clock at least half a second after
+  its loads (`OLD_SETTLE_MS`), as a marker played the moment they ended was
+  heard at once on Windows, a whole buffer (93 ms) ahead of the sounds after
+  it (ticket 3998).
 - **Faults prove the checks.** Every run breaks real recordings in the ways
   below and requires the checks to catch each: `fault:silent`, `channel`,
   `rate`, `voice`, `loop`, `clipping` and `marker`.
@@ -306,8 +311,9 @@ share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. Th
 gate reads none of it: it says where a cost is, not whether it passes.
 
 `cargo xtask sound-parity budget --base <rev>` holds that on every pull request
-(CI's `tickets` job with the PR's base, `gates --fast` with `origin/main`; ticket
-3364). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
+that changes code (CI's `checks` job with the PR's base, `gates --fast` with
+`origin/main`; ticket 3364). It needs the engine: the light xtask, `cargo
+xtask-process`, refuses it, and builds `give-up` alone (ticket 3963). It reads `budget.ron` and the one where `HEAD` left `<rev>`, and names each
 number the gate reads by its path (`old_new.windows-in-house.cpu_ms.max_ratio`). A
 number loosens when a ceiling goes up (every `max_ratio`, `max_spread`, `max_share`,
 `max_held_frames`, `device_loss_ms` and `device_move_ms`, and the correctness
@@ -357,7 +363,12 @@ being the same code. A platform with no `old_new` row has no old backend to divi
 (ticket 3942): it gets no `old-new` cells, and its in-house row judges `decoder-share`,
 `mixer-share` and `mixer-slowdown` from its own folder's `decoders.jsonl` and
 `mixer.jsonl`, with no ratio; a missing file fails them. Its gaps stay `perf:underruns`'.
-`capture.py` still needs the old probe beside the new one until ticket 3994. A new backend with a device to
+To record such a row, give `capture.py` the in-house probe alone (`--new-probe` with no
+`--probe`), or the in-house page alone in the browser (`--new-page` with no `--page`,
+in a browser of its own): it records the in-house row's runs and timings with their
+reference runs, writes `decoders.jsonl` and `mixer.jsonl` from the in-house player into
+its folder, and writes no `old-new.jsonl` (ticket 3994). A run with neither probe, or
+neither page, is refused. CI still passes both until quad-snd is removed. A new backend with a device to
 lose has a `device-loss` cell (`device_loss_ms`), and one that plays through ALSA's
 PulseAudio plugin a `pulse-latency` cell (`pulse_latency_ms`), each described above.
 
@@ -371,6 +382,18 @@ endpoint is recorded for 3 seconds from when the system names it the default: th
 must be heard there within the limit, on the wall clock, and still sound in the last half
 second (`kept`), as heard then silent is what 3365 was. `device-move.json` keeps the
 probe's `state` line of each step beside it.
+
+Scream runs in its IVSHMEM mode (ticket 4009), set before it installs: in its network
+mode every stream of every Scream endpoint shares one work item, and with two endpoints
+one stream closing frees it under the other, which stops the kernel. A runner lost so
+leaves no log, only GitHub's annotation that it lost communication, as twice in the
+move. With no shared-memory device each stream drops its sound before the work item,
+and the loopback records the system's mix above the driver, so nothing recorded
+changes. The move's step has a five-minute limit, and `capture.py` a watchdog: past
+`MOVE_BOUND_S` (120 seconds, against the step's 16) it prints what it waited for and
+every thread's stack, and fails. Its `::notice::` lines, at each move and the probe's
+end, are what outlives a runner that dies: the runner sends them as the step runs,
+and the log only at its end.
 
 The probe prints a `state` line at each step of a scenario: the output's counts so far,
 its device and why it was last built again (with why a stream didn't open), the loudest

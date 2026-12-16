@@ -100,7 +100,7 @@ Missing mandatory automated evidence still blocks removal.
   `budget.ron`'s old rows (`linux-native`, `browser-chromium`, `windows`,
   `macos`) in `platforms`, `performance`, `decoders` and `mixer`, and
   `old_new` whole; the `decoder-speed` ratio cells and the probe's old
-  decodes; `capture.py`'s old side, which 3994 makes optional first (its
+  decodes; `capture.py`'s old side, which 3994 made optional (its
   in-house probe and page record alone, writing their own decoders and
   mixer); and `sound-parity.yml`'s `probe-old`
   builds, the quad-snd web page and every `--probe` of the old backend.

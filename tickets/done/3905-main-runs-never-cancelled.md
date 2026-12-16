@@ -6,10 +6,10 @@ milestone: MVP
 tier: 1
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 3905 — Every push to `main` gets a CI verdict
@@ -102,15 +102,23 @@ this ticket's first green run on `main`.
 
 None. Nick picked this in the retro of 2026-12-04.
 
+## Open questions
+
+- Q1 [fact] Does `ci.yml:15-17` still read `ci-${{ github.ref }}`? | default: yes | settled by doc: 3991 (ADR-0226 §3) changed it to `ci-${{ github.event_name == 'pull_request' && github.run_id || github.ref }}`: a pull request's run is its own group and `changes.yml`'s `supersede` cancels its stale ones, while a push still shares `ci-refs/heads/main`, cancelling
+- Q2 [technical] (needs Q1) Which group for `ci.yml` and the called workflows, now that a pull request's stale runs are cancelled by `supersede`? | default: `<prefix>-${{ github.run_id }}` for every event, `cancel-in-progress: false` | settled by agent: the Scope's first two lines, ADR-0235
+- Q3 [technical] Does the guard follow a called workflow's own calls? | default: yes, on down | settled by agent: the Scope's guard line, ADR-0235 §3
+
 ## Scope
 
 **In:**
-- `ci.yml`'s `concurrency` keeps one group per pull request, cancelling
-  stale runs, and gives every other run its own group, never cancelled:
+- `ci.yml`'s `concurrency` gives every run its own group, never
+  cancelled (Q2): a pull request's stale runs are cancelled by
+  `changes.yml`'s `supersede` job since 3991 (ADR-0226), which must leave
+  the run a docs-only push reuses:
   ```yaml
   concurrency:
-    group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    group: ci-${{ github.run_id }}
+    cancel-in-progress: false
   ```
   The group must be unique per run, not only uncancelled. A group holds
   one running and one pending run, and a newer pending run replaces the
@@ -118,8 +126,8 @@ None. Nick picked this in the retro of 2026-12-04.
   `github.sha`, so two dispatches or schedules on one commit don't share
   one either; a re-run keeps its run's id.
 - The workflows CI calls (`codeql.yml`, `fuzz.yml`, `mutants.yml`, and
-  any other `workflow_call` that has a top-level `concurrency`) take the
-  same pattern. Then a called workflow keyed on `github.ref` can't cancel
+  any other `workflow_call` that has a top-level `concurrency`) key on
+  `github.run_id` too, with `cancel-in-progress: false`. Then a called workflow keyed on `github.ref` can't cancel
   the job of an earlier `main` run. Their `schedule` and
   `workflow_dispatch` runs key on `github.run_id` too, so no run of
   theirs replaces another.
@@ -186,19 +194,19 @@ None. Nick picked this in the retro of 2026-12-04.
 
 ## Acceptance criteria
 
-- [ ] A push to `main` never cancels another push's CI run, CodeQL, Fuzz
+- [x] A push to `main` never cancels another push's CI run, CodeQL, Fuzz
       or Mutants jobs; a pull request's new push still cancels its own
       stale run.
-- [ ] Guard: `cargo xtask ci-jobs --check` fails when `ci.yml`, or a
+- [x] Guard: `cargo xtask ci-jobs --check` fails when `ci.yml`, or a
       workflow it calls, may cancel or replace a run that isn't a pull
       request's (a shared group, cancelling or not; tests in
       `ci_jobs.rs`), and passes on the repository.
-- [ ] The completion notes list two or more merges of one burst, each
-      with a finished run on `main`, and the queue time measured.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
-- [ ] All gates in the `run-gates` skill pass.
+- [ ] ~~The completion notes list two or more merges of one burst, each
+      with a finished run on `main`, and the queue time measured.~~ (not done: moved to 4212)
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -207,10 +215,63 @@ None. Nick picked this in the retro of 2026-12-04.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+What was done:
+
+- `ci.yml`'s group is `ci-${{ github.run_id }}`, `cancel-in-progress:
+  false`: every run is its own group, so a push to `main` neither cancels
+  nor replaces (while pending) the run of the push before it.
+- `codeql.yml`, `fuzz.yml` and `mutants.yml`, the three workflows CI
+  calls that had a top-level `concurrency`, key on `github.run_id` with
+  their prefixes (`codeql-`, `fuzz-${{ github.workflow }}-`,
+  `mutants-${{ github.workflow }}-`) and `cancel-in-progress: false`.
+  The other five (`changes`, `export`, `sound-parity`, `playtest`,
+  `compile-times`) have none, and no job of any of them has one.
+- `cargo xtask ci-jobs --check` (`crates/xtask/src/ci_jobs.rs`,
+  `concurrency_errors`) reads every `concurrency` of `ci.yml` and of
+  each workflow it calls, followed on down through their own `uses:
+  ./.github/workflows/…`: the top-level one and each job's, mapping or
+  string. It fails a group that isn't one run's own for every event but
+  a pull request, and a `cancel-in-progress` other than `false` or
+  `${{ github.event_name == 'pull_request' }}`, naming the file, the job
+  and this ticket. Tests: the repository passes; a group on the ref fails
+  cancelling or not; on the sha, a constant, the 3991 form (run id for a
+  pull request, the ref otherwise) and a run id beside the ref fail;
+  the per-run forms and no `concurrency` pass; a cancel of another event
+  fails; a job's group on the ref fails in both forms, naming the job; a
+  called workflow's called workflow that cancels on the ref fails.
+- ADR-0235 records it, amending ADR-0226 §3 ("a push to a branch still
+  cancels the branch's older run"). `check-workflows`' rule 5
+  (`workflows/reuse.rs`) now suggests `ci-${{ github.run_id }}` in its
+  message.
+- The `run-gates` skill's *A new CI job, or a step of one*
+  (`reference/tickets.md`) says `main`'s runs are never cancelled, and
+  why.
+- 3580 (open) gets the first-red-commit naming and the commit-order rule
+  as a **From 3905 (done)** paragraph, in place of its *Either order*
+  clause.
+
+Deviations:
+
+- **The Scope's `ci.yml` group was stale (Q1, Q2).** The ticket was
+  written on 2026-12-04; 3991 (#980, ADR-0226, 2026-12-15) then made a
+  pull request's run a group of its own and moved the cancelling of its
+  stale runs to `changes.yml`'s `supersede` job, which leaves the run a
+  docs-only push reuses. The Scope's `ci-${{ … && github.ref ||
+  github.run_id }}` with `cancel-in-progress` on a pull request would
+  have cancelled that reused run. So `ci.yml` and the three called
+  workflows key on `github.run_id` for every event, and a pull request
+  still loses its stale runs, through `supersede`. The guard still
+  accepts the Scope's form, which is safe for `main`.
+- **The guard follows calls on down** (Q3), not only `ci.yml`'s direct
+  calls: none of the called workflows calls another today.
+- **The burst measurement (step 5) moved to 4212.** Only pushes to `main`
+  after this merge can show it; 4212 also measures the Windows test
+  cache 3923 asked about.
+
+Follow-ups: 4212
+Guard: `cargo xtask ci-jobs --check` (the `tickets` job, the `tickets' checks` gate and `ci_and_the_workflows_it_calls_never_cancel_a_push`) fails a `concurrency` of `ci.yml`, or of any workflow it calls, whose group a second run of a push, schedule or dispatch could share, or whose `cancel-in-progress` cancels other than a pull request's run
+Book: none, CI's configuration and an xtask check; no public API changed
+Skills: none, no schema, template, format or problem code changed
+No break.
+Nick input: none
+Coordinated: see the PR body
