@@ -1,21 +1,22 @@
 //! `cargo xtask crew [--check]` and `cargo xtask crew-pin --check`: the
-//! engine pins a Shuyi Crew revision (ticket 3772, ADR-0214 §3).
+//! engine pins a Shuyi Crew release (tickets 3772 and 3775, ADR-0214 §3,
+//! ADR-0232).
 //!
-//! - [`PIN`], at the root, holds one full commit of Shuyi Crew's repository
-//!   and a newline. Projects that pin the engine read it too, so its path and
-//!   form are a promise (`docs/crew-pins.md`).
-//! - `crew` installs the pinned `shuyi-crew` into `target/shuyi-crew/<rev>/`
-//!   with `cargo install --locked --git … --rev <rev>`, once per revision,
-//!   and prints the program's path on stdout, alone, for a script to take.
-//!   `--check` installs nothing: it fails unless the install at the pin is
-//!   there and is the pin's, as cargo recorded it in `.crates.toml`.
+//! - The pin is `xtask`'s dependency on `shuyi-crew`, an exact requirement
+//!   (`=0.1.0`) in [`MANIFEST`], and the lock, [`LOCK`], holds that release.
+//!   Projects that pin the engine read it there to run the same Shuyi Crew,
+//!   so where it is and its form are a promise (`docs/crew-pins.md`).
+//! - `crew` builds Shuyi Crew's program from the engine's own lock (`cargo
+//!   build --locked -p shuyi-crew --bin shuyi-crew`), so what runs is what
+//!   `cargo deny` read, and prints its path on stdout, alone, for a script to
+//!   take. `--check` builds nothing: it fails unless the program built is
+//!   there and is the pin's version.
 //! - `crew-pin --check` holds the ledger, [`LEDGER`], to the pin
 //!   ([`ledger`]).
 //!
-//! There is no Cargo edge to Shuyi Crew while the pin is a revision: its
-//! dependencies never enter the engine's lock, and `check-siblings` fails a
-//! manifest naming its packages. Once Shuyi Crew ships versions the pin is a
-//! version in `crates/xtask/Cargo.toml` and this goes (3775).
+//! `xtask` calls nothing of Shuyi Crew's library: the dependency is there for
+//! its program. `check-siblings` holds the pin's form ([`requirement_problems`])
+//! and fails any other manifest naming Shuyi Crew's packages.
 
 pub mod ledger;
 
@@ -26,161 +27,269 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// The pin, from the repository's root.
-pub const PIN: &str = "shuyi-crew.rev";
+// The dependency is the pin, there for its program: `xtask` calls none of
+// the library, and says so here rather than leave cargo to call it unused.
+use shuyi_crew as _;
+
+/// The manifest that pins Shuyi Crew, from the repository's root: the only
+/// one that may name its packages.
+pub const MANIFEST: &str = "crates/xtask/Cargo.toml";
+
+/// The lock that holds the pinned release, from the repository's root.
+pub const LOCK: &str = "Cargo.lock";
 
 /// The ledger of pin moves, from the repository's root.
 pub const LEDGER: &str = "docs/crew-pins.md";
 
-/// Shuyi Crew's repository, which `crew` installs from.
-pub const GIT: &str = "https://github.com/ibasho-corp/shuyi-crew";
+/// Shuyi Crew's packages on crates.io: the program's and the planner's.
+pub const PACKAGES: &[&str] = &["shuyi-crew", "shuyi-crew-plan"];
 
-/// The package `crew` installs, and its program's name.
+/// The package `crew` builds, and its program's name.
 const PACKAGE: &str = "shuyi-crew";
 
-/// Where the installs go, one folder per revision, from the root.
-const INSTALLS: &str = "target/shuyi-crew";
+/// Where the lock says a crates.io package came from.
+const CRATES_IO: &str = "registry+https://github.com/rust-lang/crates.io-index";
 
-/// [`INSTALLS`] under `root`, joined part by part.
-fn installs(root: &Path) -> PathBuf {
-    INSTALLS
-        .split('/')
-        .fold(root.to_path_buf(), |path, part| path.join(part))
+/// The tables of a manifest that hold dependencies.
+const DEPENDENCY_TABLES: &[&str] = &["dependencies", "dev-dependencies", "build-dependencies"];
+
+/// The keys that take a dependency from elsewhere than crates.io, or from the
+/// workspace's table, which the root's manifest may not have.
+const NOT_A_RELEASE: &[&str] = &[
+    "git",
+    "path",
+    "registry",
+    "branch",
+    "tag",
+    "rev",
+    "workspace",
+];
+
+/// Whether `text` is a release's version: `MAJOR.MINOR.PATCH`, each digits,
+/// and an optional pre-release after `-` (letters, digits, `.` and `-`).
+pub fn is_version(text: &str) -> bool {
+    let (core, pre) = match text.split_once('-') {
+        Some((core, pre)) => (core, Some(pre)),
+        None => (text, None),
+    };
+    let parts: Vec<&str> = core.split('.').collect();
+    parts.len() == 3
+        && parts
+            .iter()
+            .all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit()))
+        && pre.is_none_or(|pre| {
+            !pre.is_empty()
+                && pre
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+        })
 }
 
-/// The commit `text` (a pin file's content) holds: 40 lowercase hex digits
-/// and a newline, nothing else. A CRLF ending is read as a newline.
-pub fn read_pin(text: &str) -> Result<String, String> {
-    let Some(rev) = text
-        .strip_suffix("\r\n")
-        .or_else(|| text.strip_suffix('\n'))
-    else {
-        return Err(format!("{PIN} must end with a newline"));
+/// The problems of a manifest's dependencies on [`PACKAGES`]: each is a
+/// crates.io release required exactly, `version = "=X.Y.Z"`, so the
+/// manifest is the pin and only a pin's move changes it. Read in every
+/// dependency table, a target's included, under its name or its `package`.
+pub fn requirement_problems(manifest: &str) -> Vec<String> {
+    let table: toml::Table = match toml::from_str(manifest) {
+        Ok(table) => table,
+        Err(e) => return vec![format!("not TOML: {e}")],
     };
-    if rev.len() == 40 && rev.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')) {
-        Ok(rev.to_owned())
+    let mut tables: Vec<(String, &toml::Table)> = Vec::new();
+    for name in DEPENDENCY_TABLES {
+        if let Some(deps) = table.get(*name).and_then(toml::Value::as_table) {
+            tables.push(((*name).to_owned(), deps));
+        }
+    }
+    for (target, spec) in table
+        .get("target")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flatten()
+    {
+        for name in DEPENDENCY_TABLES {
+            if let Some(deps) = spec.get(*name).and_then(toml::Value::as_table) {
+                tables.push((format!("target.{target}.{name}"), deps));
+            }
+        }
+    }
+    let mut problems = Vec::new();
+    for (where_, deps) in tables {
+        for (key, value) in deps {
+            let package = value
+                .get("package")
+                .and_then(toml::Value::as_str)
+                .unwrap_or(key);
+            if !PACKAGES.contains(&package) {
+                continue;
+            }
+            if let Some(why) = requirement_problem(value) {
+                problems.push(format!("[{where_}] `{key}`: {why}"));
+            }
+        }
+    }
+    problems
+}
+
+/// What's wrong with one dependency's value, if anything.
+fn requirement_problem(value: &toml::Value) -> Option<String> {
+    let version = match value {
+        toml::Value::String(version) => Some(version.as_str()),
+        toml::Value::Table(spec) => {
+            if let Some(key) = NOT_A_RELEASE.iter().find(|key| spec.contains_key(**key)) {
+                return Some(format!(
+                    "takes `{key}`: Shuyi Crew is pinned by a release on crates.io (ADR-0214 §3)"
+                ));
+            }
+            spec.get("version").and_then(toml::Value::as_str)
+        }
+        _ => None,
+    };
+    match version.and_then(|v| v.strip_prefix('=')) {
+        Some(exact) if is_version(exact) => None,
+        _ => Some(format!(
+            "requires `{}`: the pin is one release, required exactly (`version = \"=0.1.0\"`)",
+            version.unwrap_or("no version")
+        )),
+    }
+}
+
+/// The version `manifest` (`xtask`'s) requires of `shuyi-crew`, exactly.
+pub fn required_version(manifest: &str) -> Result<String, String> {
+    if let Some(problem) = requirement_problems(manifest).into_iter().next() {
+        return Err(format!("{MANIFEST}: {problem}"));
+    }
+    let table: toml::Table = toml::from_str(manifest).map_err(|e| format!("{MANIFEST}: {e}"))?;
+    let value = table
+        .get("dependencies")
+        .and_then(|deps| deps.get(PACKAGE))
+        .ok_or_else(|| format!("{MANIFEST}: no `{PACKAGE}` in [dependencies]: it is the pin"))?;
+    let version = value
+        .as_str()
+        .or_else(|| value.get("version").and_then(toml::Value::as_str))
+        .unwrap_or_default();
+    Ok(version.trim_start_matches('=').to_owned())
+}
+
+/// The version of `shuyi-crew` the lock `lock` holds: one, from crates.io.
+pub fn locked_version(lock: &str) -> Result<String, String> {
+    let table: toml::Table = toml::from_str(lock).map_err(|e| format!("{LOCK}: {e}"))?;
+    let found: Vec<&toml::Table> = table
+        .get("package")
+        .and_then(toml::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(toml::Value::as_table)
+        .filter(|package| package.get("name").and_then(toml::Value::as_str) == Some(PACKAGE))
+        .collect();
+    let [package] = found.as_slice() else {
+        return Err(format!(
+            "{LOCK} holds {} `{PACKAGE}` packages: the pin is one release",
+            found.len()
+        ));
+    };
+    if package.get("source").and_then(toml::Value::as_str) != Some(CRATES_IO) {
+        return Err(format!("{LOCK}: `{PACKAGE}` doesn't come from crates.io"));
+    }
+    package
+        .get("version")
+        .and_then(toml::Value::as_str)
+        .map(str::to_owned)
+        .ok_or_else(|| format!("{LOCK}: `{PACKAGE}` has no version"))
+}
+
+/// The pinned version of the repository at `root`: the one [`MANIFEST`]
+/// requires, which [`LOCK`] must hold.
+pub fn pin(root: &Path) -> Result<String, String> {
+    let read = |path: &str| fs::read_to_string(root.join(path)).map_err(|e| format!("{path}: {e}"));
+    let required = required_version(&read(MANIFEST)?)?;
+    let locked = locked_version(&read(LOCK)?)?;
+    if required == locked {
+        Ok(required)
     } else {
         Err(format!(
-            "{PIN} must hold one full commit of {GIT} (40 lowercase hex digits) and a newline, \
-             not `{}`",
-            rev.trim()
+            "{MANIFEST} pins Shuyi Crew {required}, but {LOCK} holds {locked}: run `cargo update \
+             -p {PACKAGE}`"
         ))
     }
 }
 
-/// The pinned commit of the repository at `root`.
-pub fn pin(root: &Path) -> Result<String, String> {
-    let text = fs::read_to_string(root.join(PIN)).map_err(|e| format!("{PIN}: {e}"))?;
-    read_pin(&text)
+/// Whether `version_line`, the program's `--version`, is the pin's: `Err`
+/// says what's wrong and what to run. `None` is a program that isn't there.
+pub fn compare(pin: &str, version_line: Option<&str>) -> Result<(), String> {
+    let fix = "run `cargo xtask crew`";
+    match version_line.map(str::trim) {
+        None => Err(format!(
+            "the pinned Shuyi Crew ({pin}, {MANIFEST}) is not built: {fix}"
+        )),
+        Some(line) if line == format!("{PACKAGE} {pin}") => Ok(()),
+        Some(line) => Err(format!(
+            "the Shuyi Crew built says `{line}`, not the pin {pin}: {fix}"
+        )),
+    }
 }
 
-/// The folder `cargo install --root` gets for `rev`.
-pub fn install_root(root: &Path, rev: &str) -> PathBuf {
-    installs(root).join(rev)
-}
-
-/// The installed program for `rev`.
-pub fn program(root: &Path, rev: &str) -> PathBuf {
-    install_root(root, rev)
-        .join("bin")
+/// The program `cargo build` writes under `target`, the build's folder.
+fn program_in(target: &Path) -> PathBuf {
+    target
+        .join("debug")
         .join(format!("{PACKAGE}{}", std::env::consts::EXE_SUFFIX))
 }
 
-/// The commit cargo recorded installing `shuyi-crew` from, in an install
-/// root's `.crates.toml`: its key reads `"shuyi-crew 0.1.0
-/// (git+<url>?rev=<rev>#<commit>)"`.
-pub fn installed_commit(crates_toml: &str) -> Option<String> {
-    crates_toml.lines().find_map(|line| {
-        let key = line.trim().strip_prefix('"')?;
-        let rest = key.strip_prefix(PACKAGE)?.strip_prefix(' ')?;
-        let (_, after) = rest.rsplit_once('#')?;
-        let (commit, _) = after.split_once(')')?;
-        Some(commit.to_owned())
-    })
+/// cargo, as it ran `xtask`, or the one on the path.
+fn cargo() -> Command {
+    Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
 }
 
-/// Whether the install for `pin` is the pin's: `program` says whether its
-/// program is there, `crates_toml` is its root's `.crates.toml` if any, and
-/// `others` the revisions installed beside it. `Err` says what's wrong and
-/// what to run.
-pub fn compare(
-    pin: &str,
-    program: bool,
-    crates_toml: Option<&str>,
-    others: &[String],
-) -> Result<(), String> {
-    let short = &pin[..8.min(pin.len())];
-    let fix = "run `cargo xtask crew`";
-    if !program {
-        let installed = if others.is_empty() {
-            "none is installed".to_owned()
-        } else {
-            let others: Vec<&str> = others.iter().map(|o| &o[..8.min(o.len())]).collect();
-            format!("installed: {}", others.join(", "))
-        };
-        return Err(format!(
-            "the pinned Shuyi Crew ({short}, {PIN}) is not installed ({installed}): {fix}"
-        ));
+/// The workspace's build folder, as `cargo metadata` gives it.
+fn target_dir(root: &Path) -> Result<PathBuf, String> {
+    let out = cargo()
+        .args(["metadata", "--format-version", "1", "--no-deps"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("cargo metadata did not run ({e})"))?;
+    if !out.status.success() {
+        return Err(format!("cargo metadata failed ({})", out.status));
     }
-    match crates_toml.and_then(installed_commit) {
-        Some(commit) if commit == pin => Ok(()),
-        Some(commit) => Err(format!(
-            "{INSTALLS}/{pin}/ holds Shuyi Crew {commit}, not the pin {short}: {fix}"
-        )),
-        None => Err(format!(
-            "{INSTALLS}/{pin}/ has no record of what cargo installed there: {fix}"
-        )),
-    }
+    let metadata: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .map_err(|e| format!("cargo metadata printed no JSON ({e})"))?;
+    metadata
+        .get("target_directory")
+        .and_then(serde_json::Value::as_str)
+        .map(PathBuf::from)
+        .ok_or_else(|| "cargo metadata named no target_directory".to_owned())
 }
 
-/// [`compare`] on the install for `pin` under `root`, as it is on disk.
-pub fn check(root: &Path, pin: &str) -> Result<(), String> {
-    let crates_toml = fs::read_to_string(install_root(root, pin).join(".crates.toml")).ok();
-    let others: Vec<String> = fs::read_dir(installs(root)).map_or_default(|dir| {
-        let mut names: Vec<String> = dir
-            .filter_map(Result::ok)
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| name != pin)
-            .collect();
-        names.sort();
-        names
-    });
-    compare(
-        pin,
-        program(root, pin).is_file(),
-        crates_toml.as_deref(),
-        &others,
-    )
+/// What `program --version` prints, or `None` when it isn't there.
+fn version_line(program: &Path) -> Result<Option<String>, String> {
+    if !program.is_file() {
+        return Ok(None);
+    }
+    let out = Command::new(program)
+        .arg("--version")
+        .output()
+        .map_err(|e| format!("{} did not run ({e})", program.display()))?;
+    Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()))
 }
 
-/// Installs `shuyi-crew` at `rev` from the repository `git` under `root`,
-/// unless [`check`] passes already. Returns the program's path and whether
-/// it installed anything.
-pub fn install(root: &Path, rev: &str, git: &str) -> Result<(PathBuf, bool), String> {
-    let program = program(root, rev);
-    if check(root, rev).is_ok() {
-        return Ok((program, false));
-    }
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let into = install_root(root, rev);
-    // `--force`: a folder left by an interrupted or a wrong install is
-    // replaced, not refused.
-    let status = Command::new(cargo)
-        .args([
-            "install", "--locked", "--force", "--git", git, "--rev", rev, "--root",
-        ])
-        .arg(&into)
-        .arg(PACKAGE)
+/// [`compare`] on the program built for the repository at `root`; its path.
+pub fn check(root: &Path, pin: &str) -> Result<PathBuf, String> {
+    let program = program_in(&target_dir(root)?);
+    compare(pin, version_line(&program)?.as_deref())?;
+    Ok(program)
+}
+
+/// Builds the pinned program from the engine's lock. `--locked`: a lock that
+/// doesn't hold the manifest's pin fails instead of moving.
+pub fn build(root: &Path, pin: &str) -> Result<PathBuf, String> {
+    let status = cargo()
+        .args(["build", "--locked", "-p", PACKAGE, "--bin", PACKAGE])
         .current_dir(root)
         .status()
-        .map_err(|e| format!("cargo install did not run ({e})"))?;
+        .map_err(|e| format!("cargo build did not run ({e})"))?;
     if !status.success() {
-        return Err(format!(
-            "cargo install of {PACKAGE} at {rev} from {git} failed ({status})"
-        ));
+        return Err(format!("cargo build of {PACKAGE} {pin} failed ({status})"));
     }
-    check(root, rev)?;
-    Ok((program, true))
+    check(root, pin)
 }
 
 /// What `crew` was asked.
@@ -203,40 +312,35 @@ impl Options {
 /// `crew` on the repository at `root`: the program's path (printed by the
 /// caller), or the errors.
 pub fn run(root: &Path, options: &Options) -> Result<PathBuf, String> {
-    let rev = pin(root)?;
+    let version = pin(root)?;
     if options.check {
-        check(root, &rev)?;
-        return Ok(program(root, &rev));
+        return check(root, &version);
     }
-    let (program, installed) = install(root, &rev, GIT)?;
-    if installed {
-        eprintln!("crew: installed Shuyi Crew {rev}");
-    } else {
-        eprintln!("crew: Shuyi Crew {rev} is installed already");
-    }
+    let program = build(root, &version)?;
+    eprintln!("crew: Shuyi Crew {version} is built");
     Ok(program)
 }
 
 /// `crew-pin --check` on the repository at `root`: the ledger against the
 /// pin.
 pub fn check_ledger(root: &Path) -> Vec<String> {
-    let rev = match pin(root) {
-        Ok(rev) => rev,
+    let version = match pin(root) {
+        Ok(version) => version,
         Err(e) => return vec![e],
     };
     let text = match fs::read_to_string(root.join(LEDGER)) {
         Ok(text) => text,
         Err(e) => return vec![format!("{LEDGER}: {e}")],
     };
-    ledger::check(&text, &rev)
+    ledger::check(&text, &version)
         .into_iter()
         .map(|e| format!("{LEDGER}: {e}"))
         .collect()
 }
 
-/// The files a Crew pin PR changes without a row naming them: the pin, the
-/// profile and the ledger.
-const PIN_FILES: &[&str] = &[PIN, "shuyi-crew.ron", LEDGER];
+/// The files a Crew pin PR changes without a row naming them: the pin (the
+/// manifest and the lock), the profile and the ledger.
+const PIN_FILES: &[&str] = &[MANIFEST, LOCK, "shuyi-crew.ron", LEDGER];
 
 /// Reads a file as the PR's base has it: `Ok(None)` when the base has no
 /// such file, `Err` when git couldn't say.

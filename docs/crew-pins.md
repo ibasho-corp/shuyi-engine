@@ -1,89 +1,133 @@
 # Shuyi Crew pins
 
-Developing the engine requires Shuyi Crew, at the revision the engine
-pins ([ADR-0214](adr/0214-crew-develops-the-engine.md), ticket 3772). This
+Developing the engine requires Shuyi Crew, at the release the engine
+pins ([ADR-0214](adr/0214-crew-develops-the-engine.md), tickets 3772 and
+3775, [ADR-0232](adr/0232-a-tool-dependency-run-as-its-program.md)). This
 is the ledger of that pin: one section per move, newest last.
 
 ## The pin
 
-[`shuyi-crew.rev`](../shuyi-crew.rev), at the root, holds one full commit
-of `ibasho-corp/shuyi-crew` and a newline: a release's tagged commit, or a
-commit of its `main` before its first release (crew#0005). Projects that
-pin the engine read it to run the same Shuyi Crew, so its path and its
-form are a promise: a change to either is a `Breaking:` line. Once Shuyi
-Crew ships versions, the pin becomes a version in
-`crates/xtask/Cargo.toml` (3775), and this ledger follows it.
+[`crates/xtask/Cargo.toml`](../crates/xtask/Cargo.toml) depends on
+`shuyi-crew`, one release of crates.io required exactly
+(`shuyi-crew = { version = "=0.1.0", default-features = false }`), and
+[`Cargo.lock`](../Cargo.lock) holds that release, its `[[package]]`
+named `shuyi-crew`. Projects that pin the engine read it there to run
+the same Shuyi Crew, so where it is and its form are a promise: a change
+to either is a `Breaking:` line. `cargo xtask check-siblings` fails any
+other manifest naming `shuyi-crew` or `shuyi-crew-plan`, the root's
+included, and a requirement in `xtask`'s that isn't one exact release
+from crates.io. `cargo deny check` reads Shuyi Crew's dependencies and
+their licenses with the rest of the lock. Dependabot leaves both
+packages alone: a pin moves only by the PR below.
 
-- `cargo xtask crew` installs the pinned `shuyi-crew` into
-  `target/shuyi-crew/<rev>/`, once per revision, and prints the program's
-  path; `cargo xtask crew --check` says whether the installed one is the
-  pin's. Run it once per clone, and again after a pin moves.
+Until Shuyi Crew's first release (crew#0005), the pin was a commit in a
+file at the root, `shuyi-crew.rev`, which `cargo xtask crew` installed
+from; the sections before `0.1.0` name commits by their first 8 hex
+digits.
+
+- `cargo xtask crew` builds the pinned program from the engine's lock
+  (`cargo build --locked -p shuyi-crew --bin shuyi-crew`), so what runs
+  is what `cargo deny` read, and prints its path; `cargo xtask crew
+  --check` builds nothing and says whether the program built is the
+  pin's version. Run it once per clone, and again after a pin moves.
 - [`shuyi-crew.ron`](../shuyi-crew.ron), at the root, is the engine's
   profile: the commands of the engine's that answer Shuyi Crew's questions,
-  in the schema the pinned revision reads (Shuyi Crew's
+  in the schema the pinned release reads (Shuyi Crew's
   `docs/shuyi-crew-ron.md`).
-- CI's `crew` job installs the pin and runs it on the profile on every PR
+- CI's `crew` job builds the pin and runs it on the profile on every PR
   and on `main`. Red there is the engine's to fix, by moving the pin or
   the profile.
 - On `main`, once CI passes, its `crew-status` job sets the commit status
-  `shuyi-engine` on the pinned commit in Shuyi Crew's repository: which of
-  its commits the engine was green on. It is a record, not a gate.
+  `shuyi-engine` on the commit Shuyi Crew's tag `v<version>` names in its
+  repository: which of its releases the engine was green on. It is a
+  record, not a gate.
 
 ## How a pin moves
 
 The watcher, [`crew-watch.yml`](../.github/workflows/crew-watch.yml),
 runs hourly and when Shuyi Crew's release workflow starts it (crew#0006).
 It keeps one open issue labelled `crew-pin`, which it marks as its own,
-while the pin is behind Shuyi Crew's newest release (its `main`, before
-the first), listing the Shuyi Crew PRs between them, and closes it when
-the pin reaches it. A session
-works the issue with the `work-ticket` skill's *A Crew pin PR*:
+while the locked version is behind Shuyi Crew's newest release, listing
+the Shuyi Crew PRs between their tags, and closes it when the pin
+reaches it. A session works the issue with the `work-ticket` skill's *A
+Crew pin PR*:
 
-1. a branch `crew-pin-<to 8 hex>` off `main`;
-2. `shuyi-crew.rev` at the new commit, and `shuyi-crew.ron` as the new
-   revision reads it;
+1. a branch `crew-pin-<to version>` off `main`;
+2. the new version in `crates/xtask/Cargo.toml`, `cargo update -p
+   shuyi-crew` for the lock, and `shuyi-crew.ron` as the new release
+   reads it;
 3. a section here, with a decision for each Shuyi Crew PR the move
    passes, and the code a `fixed:` row names;
 4. `cargo xtask crew`, then `cargo xtask crew-pin --check`;
-5. a PR titled `Crew pin: <from 8 hex> → <to 8 hex>`, which needs no
+5. a PR titled `Crew pin: <from version> → <to version>`, which needs no
    ticket (`tickets/README.md`, *Pull requests*); the section's heading
    says `#0` until the PR has its number.
 
 Any PR that changes this ledger, a pin PR or a ticket's that moves the
 pin, keeps every section `main` has as it was written and adds one, from
-`main`'s pin. It changes no file beside the pin, the profile and this
-ledger but one a `fixed:` row of its section names whole in backticks,
-or a new ticket a row adopts, adds nothing to the public API,
-breaks no ticket command, and leaves behind no docs home a rule of
-`tools/docs-rules.ron` names: CI fails each, and such a fix is a ticket's
-work, which its row adopts.
+`main`'s pin. A pin PR changes no file beside the manifest, the lock,
+the profile and this ledger but one a `fixed:` row of its section names
+whole in backticks, or a new ticket a row adopts, adds nothing to the
+public API, breaks no ticket command, and leaves behind no docs home a
+rule of `tools/docs-rules.ron` names: CI fails each, and such a fix is a
+ticket's work, which its row adopts.
 
 An engine PR that breaks a ticket command the pinned Shuyi Crew reads
-moves the pin in the same PR, to a Shuyi Crew commit that reads the new
-version ([`ticket-commands.md`](ticket-commands.md)), which Shuyi Crew
-lands first.
+moves the pin in the same PR, to a Shuyi Crew release that reads the
+new version ([`ticket-commands.md`](ticket-commands.md)), which Shuyi
+Crew ships first.
 
 ## A section
 
-Headed `## YYYY-MM-DD: <from 8 hex> → <to 8 hex> (N Shuyi Crew PRs),
-#<engine PR>`, its table has a row for each of the N Shuyi Crew PRs the
-move passes, with one decision each:
+Headed `## YYYY-MM-DD: <from> → <to> (N Shuyi Crew PRs), #<engine PR>`,
+each pin a release's version (`0.1.0`; a commit's first 8 hex digits in
+the sections before it), its table has a row for each of the N Shuyi
+Crew PRs the move passes, with one decision each:
 
 - `fixed: <what the engine changed>`: the engine's profile or code;
 - `adopt → NNNN`: an engine ticket that takes up what the PR offers;
 - `nothing for the engine: <why>`.
 
 `cargo xtask crew-pin --check` (CI's `tickets` job) fails when the last
-section's `to` isn't the pin, a section's `from` isn't the `to` before
-it, a section's rows aren't its N, a PR has two rows, or a row has no
-decision. The ticket lint asks the section a PR adds, once, that each
-`adopt → NNNN` names a ticket in `tickets/open/`: the work it defers
-has an owner. A section kept from before isn't asked again, as its
-ticket may be done, moved or retired since. The first section is the
-baseline, `## YYYY-MM-DD: baseline → <to 8 hex>`, with no table.
+section's `to` isn't the pinned version, a section's `from` isn't the
+`to` before it, a section's rows aren't its N, a PR has two rows, or a
+row has no decision. The ticket lint asks the section a PR adds, once,
+that each `adopt → NNNN` names a ticket in `tickets/open/`: the work it
+defers has an owner. A section kept from before isn't asked again, as
+its ticket may be done, moved or retired since. The first section is the
+baseline, `## YYYY-MM-DD: baseline → <to>`, with no table.
 
 ## 2026-12-13: baseline → 92715055
 
 The first pin, at Shuyi Crew's `main` (it has no release yet): crew#0010,
 `shuyi-crew plan`, the newest PR there (#14). The profile is the engine's
 as Shuyi Crew's `docs/profiles/shuyi-engine.ron` gives it at that commit.
+
+## 2026-12-15: 92715055 → 0.1.0 (19 Shuyi Crew PRs), #0
+
+Shuyi Crew's first release, `v0.1.0` (`e27ffc87`, crew#0005): the pin
+becomes a version in `crates/xtask/Cargo.toml` and `shuyi-crew.rev` goes
+(ticket 3775). The profile is the engine's as Shuyi Crew's
+`docs/profiles/shuyi-engine.ron` gives it at that release.
+
+| Shuyi Crew PR | What | Decision |
+| --- | --- | --- |
+| ibasho-corp/shuyi-crew#15 | `land`, a local merge queue | fixed: `shuyi-crew.ron` lands by pull request, `land: (to: PullRequest)`, as Shuyi Crew's profile of the engine says |
+| ibasho-corp/shuyi-crew#16 | Tickets: unhobble the harness | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#17 | `land` reads a PR's state through `land.pr_state` | nothing for the engine: without it `land` reads `origin`, which a landing by pull request pushes to |
+| ibasho-corp/shuyi-crew#18 | Shuyi Crew's own `next-id` reserves ids | nothing for the engine: Shuyi Crew's own `xtask` |
+| ibasho-corp/shuyi-crew#19 | Ticket 0034 | nothing for the engine: Shuyi Crew's own ticket |
+| ibasho-corp/shuyi-crew#20 | git reads take no optional lock | nothing for the engine: inside Shuyi Crew |
+| ibasho-corp/shuyi-crew#21 | Shuyi Crew reserves a project's new ids, and `land` refuses one not reserved | adopt → 3973 |
+| ibasho-corp/shuyi-crew#22 | `--help` keeps each block's indent | nothing for the engine: Shuyi Crew's help |
+| ibasho-corp/shuyi-crew#23 | `land` publishes only the commit its ids guard checked | nothing for the engine: inside `land` |
+| ibasho-corp/shuyi-crew#24 | a failed landing says whether a pushed record was put back | nothing for the engine: inside `land` |
+| ibasho-corp/shuyi-crew#25 | `land`'s `pr_state` tests bet on no clock | nothing for the engine: Shuyi Crew's tests |
+| ibasho-corp/shuyi-crew#26 | Ticket 0005 waits for 0014 | nothing for the engine: Shuyi Crew's own ticket |
+| ibasho-corp/shuyi-crew#27 | `journal start` repeats safely, `journal finish` refuses what closes nothing | nothing for the engine: the conductor's journal, which 3777 takes up with the conductor |
+| ibasho-corp/shuyi-crew#28 | `status` in one budgeted answer, and charter read ids | nothing for the engine: the engine's profile names no `brief` or `charter`, and `status` runs without them |
+| ibasho-corp/shuyi-crew#29 | `context` packs one item | fixed: `shuyi-crew.ron`'s `context.decisions` is `cargo xtask adrs-for {paths}`, as Shuyi Crew's profile of the engine says |
+| ibasho-corp/shuyi-crew#30 | The conductor runs waves of tickets with fresh workers | adopt → 3777 |
+| ibasho-corp/shuyi-crew#31 | The journal schema names `land`'s ids step | nothing for the engine: Shuyi Crew's journal schema |
+| ibasho-corp/shuyi-crew#32 | Research: harness plugins and mods | nothing for the engine: Shuyi Studio's research |
+| ibasho-corp/shuyi-crew#33 | The first release on crates.io | fixed: the pin is a version, in `crates/xtask/Cargo.toml` and `Cargo.lock` (3775) |

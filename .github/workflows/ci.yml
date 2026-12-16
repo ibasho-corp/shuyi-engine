@@ -2233,9 +2233,9 @@ jobs:
           else
             cargo xtask ticket-commands --check --base HEAD
           fi
-      # The Shuyi Crew pin's ledger (ticket 3772): its last section moves the
-      # pin to shuyi-crew.rev, and each Shuyi Crew PR a move passed has a
-      # decision.
+      # The Shuyi Crew pin's ledger (tickets 3772 and 3775): its last section
+      # moves the pin to the release crates/xtask/Cargo.toml requires and
+      # Cargo.lock holds, and each Shuyi Crew PR a move passed has a decision.
       - name: Check the Shuyi Crew pin's ledger
         run: cargo xtask crew-pin --check
       - name: Check Markdown links
@@ -2421,13 +2421,15 @@ jobs:
     with:
       code: ${{ needs.changes.outputs.code }}
 
-  # Shuyi Crew at the engine's pin (ticket 3772, ADR-0214): developing the
-  # engine requires it, so the pinned program runs on the engine's profile
-  # (shuyi-crew.ron) on every PR and on main. It reads the ready tickets,
-  # the first ones' footprints and their conflicts, and plans a wave, as
-  # Shuyi Crew's own engine-profile job does. Red here is the engine's to
-  # fix, by moving the pin or the profile (docs/crew-pins.md). The install
-  # is cached by the pinned revision.
+  # Shuyi Crew at the engine's pin (tickets 3772 and 3775, ADR-0214,
+  # ADR-0232): developing the engine requires it, so the pinned program runs
+  # on the engine's profile (shuyi-crew.ron) on every PR and on main. It
+  # reads the ready tickets, the first ones' footprints and their conflicts,
+  # and plans a wave, as Shuyi Crew's own engine-profile job does. Red here
+  # is the engine's to fix, by moving the pin or the profile
+  # (docs/crew-pins.md). `cargo xtask crew` builds the release
+  # crates/xtask/Cargo.toml pins from the engine's lock, which the build
+  # cache keeps with the rest of the workspace.
   crew:
     name: crew
     runs-on: ubuntu-latest
@@ -2445,24 +2447,11 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
-      - name: Restore the pinned Shuyi Crew
-        id: crew-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/shuyi-crew
-          key: shuyi-crew-${{ runner.os }}-${{ hashFiles('shuyi-crew.rev') }}
-      - name: Install the pinned Shuyi Crew
+      - name: Build the pinned Shuyi Crew
         run: |
           crew=$(cargo xtask crew)
           echo "CREW=$crew" >> "$GITHUB_ENV"
           "$crew" --version
-      # Saved from the default branch only (ticket 3923), once per pin.
-      - name: Save the pinned Shuyi Crew
-        if: steps.crew-cache.outputs.cache-hit != 'true' && (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule')
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: target/shuyi-crew
-          key: ${{ steps.crew-cache.outputs.cache-primary-key }}
       # Every subcommand reads shuyi-crew.ron first, and fails a bad one.
       # No ready ticket (the profile's `items_none`) is a day like any other.
       - name: Items, then footprint and conflicts on the first ready ones
@@ -2572,10 +2561,11 @@ jobs:
             exit 1
           fi
 
-  # The green status back (ticket 3772): once CI passed on main, the Shuyi
-  # Crew commit shuyi-crew.rev pins gets the commit status `shuyi-engine`,
-  # linking this run, so Shuyi Crew's repository shows which of its
-  # commits the engine was green on. A record, not a gate: Shuyi Crew
+  # The green status back (tickets 3772 and 3775): once CI passed on main,
+  # the commit of the Shuyi Crew release the engine pins (its tag
+  # `v<version>`, the version Cargo.lock holds) gets the commit status
+  # `shuyi-engine`, linking this run, so Shuyi Crew's repository shows
+  # which of its releases the engine was green on. A record, not a gate: Shuyi Crew
   # releases without waiting for the engine to pin each release (crew#0006).
   # The token is CREW_STATUS_TOKEN, fine-grained with only Commit statuses:
   # write on ibasho-corp/shuyi-crew, a secret of the `crew-status`
@@ -2598,20 +2588,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: shuyi-crew.rev
+          sparse-checkout: Cargo.lock
           sparse-checkout-cone-mode: false
-      - name: Set the shuyi-engine status on the pinned Shuyi Crew commit
+      - name: Set the shuyi-engine status on the pinned Shuyi Crew release
         env:
           GH_TOKEN: ${{ secrets.CREW_STATUS_TOKEN }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
         run: |
-          pin=$(tr -d '[:space:]' < shuyi-crew.rev)
+          # Cargo writes the lock: each `[[package]]` has its `name`, then
+          # its `version`.
+          version=$(awk '/^\[\[package\]\]/ { named = 0 }
+            /^name = "shuyi-crew"$/ { named = 1 }
+            named && /^version = / { gsub(/"/, "", $3); print $3; exit }' Cargo.lock)
           if [ -z "$GH_TOKEN" ]; then
-            echo "::notice::No CREW_STATUS_TOKEN in the crew-status environment: Shuyi Crew $pin gets no shuyi-engine status."
+            echo "::notice::No CREW_STATUS_TOKEN in the crew-status environment: Shuyi Crew $version gets no shuyi-engine status."
             exit 0
           fi
+          pin=$(gh api "repos/ibasho-corp/shuyi-crew/commits/v$version" --jq .sha)
           gh api --method POST "repos/ibasho-corp/shuyi-crew/statuses/$pin" \
             -f state=success -f context=shuyi-engine -f target_url="$RUN_URL" \
-            -f description="Shuyi Engine's CI passed on main at ${SHA:0:8}, pinning this commit" > /dev/null
-          echo "Shuyi Crew $pin: shuyi-engine success ($RUN_URL)"
+            -f description="Shuyi Engine's CI passed on main at ${SHA:0:8}, pinning this release" > /dev/null
+          echo "Shuyi Crew $version ($pin): shuyi-engine success ($RUN_URL)"

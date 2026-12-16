@@ -1,6 +1,6 @@
-// Shuyi Engine's profile for Shuyi Crew (ticket 3772): which of the
-// engine's commands answer Shuyi Crew's questions, in the schema the revision
-// in `shuyi-crew.rev` reads (Shuyi Crew's `docs/shuyi-crew-ron.md`,
+// Shuyi Engine's profile for Shuyi Crew (tickets 3772 and 3775): which of the
+// engine's commands answer Shuyi Crew's questions, in the schema the release
+// `crates/xtask/Cargo.toml` pins reads (Shuyi Crew's `docs/shuyi-crew-ron.md`,
 // version 1). It moves with the pin (docs/crew-pins.md), and CI's `crew` job
 // runs the pinned program on it.
 (
@@ -14,4 +14,10 @@
         new_id: Some("cargo xtask next-id ticket {block}"),
         checks: ["cargo xtask gates --fast"],
     ),
+    land: (
+        to: PullRequest,
+    ),
+    context: Some((
+        decisions: Some("cargo xtask adrs-for {paths}"),
+    )),
 )

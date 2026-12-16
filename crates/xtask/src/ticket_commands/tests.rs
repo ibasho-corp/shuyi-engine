@@ -407,8 +407,8 @@ fn a_break_fails_without_its_line_and_passes_with_it() {
 
     // A pin move breaks no command: the break is a ticket's work (3772).
     let pin = PrKind::CrewPin {
-        from: "1234abcd".to_owned(),
-        to: "5678ef90".to_owned(),
+        from: "0.1.0".to_owned(),
+        to: "0.2.0".to_owned(),
     };
     let moved = check(&base, &head, &pin, &none, false);
     assert_eq!(moved.errors.len(), 1, "{moved:?}");

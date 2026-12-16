@@ -456,13 +456,15 @@ pub const GATES: &[Gate] = &[
         ]))
         .hint("keep .cargo/config.toml's lld flags, and say them in the job's RUSTFLAGS (ticket 3980)")
         .steps(&["cargo xtask check-lld"]),
-    // The Shuyi Crew pin's ledger holds the pin (ticket 3772): locally, when
-    // the pin, its ledger or their reader changed.
+    // The Shuyi Crew pin's ledger holds the pin (tickets 3772 and 3775):
+    // locally, when the pin (xtask's manifest, the lock), its ledger or their
+    // reader changed.
     gate("crew pin", "tickets", Filter::Always)
         .reference("tickets.md")
         .fast(Fast::Yes)
         .local(Local::Under(&[
-            "shuyi-crew.rev",
+            "crates/xtask/Cargo.toml",
+            "Cargo.lock",
             "docs/crew-pins.md",
             "crates/xtask/src/crew",
         ]))
@@ -708,7 +710,7 @@ pub const GATES: &[Gate] = &[
     ),
     gate("bench", "bench", CODE).reference("bench.md").ci_only("counts instructions with Valgrind"),
     gate("crew", "crew", Filter::Always).ci_only(
-        "plans every ready ticket with the pinned Shuyi Crew, a footprint each, for minutes: `cargo xtask crew` installs it here, and the program it prints runs `items` and `plan --agents 4`",
+        "plans every ready ticket with the pinned Shuyi Crew, a footprint each, for minutes: `cargo xtask crew` builds it here from the lock, and the program it prints runs `items` and `plan --agents 4`",
     ),
     gate("coverage", "coverage", CODE)
         .reference("coverage.md")
@@ -1898,11 +1900,12 @@ mod tests {
     }
 
     /// The fast set checks the Shuyi Crew pin's ledger when the pin, the
-    /// ledger or its reader changed (ticket 3772).
+    /// ledger or its reader changed (tickets 3772 and 3775).
     #[test]
     fn the_fast_set_checks_the_crew_pin_when_it_moves() {
         for path in [
-            "shuyi-crew.rev",
+            "crates/xtask/Cargo.toml",
+            "Cargo.lock",
             "docs/crew-pins.md",
             "crates/xtask/src/crew/ledger.rs",
         ] {

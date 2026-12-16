@@ -71,8 +71,8 @@ text = \"hands a mix to the system: CPAL on Windows, a Web Audio worklet in the 
         ),
         Replace(
             file: "Cargo.lock",
-            find: " \"shuyi-cli\",\n \"shuyi-embed\",\n \"shuyi-sound\",\n",
-            with: " \"shuyi-cli\",\n \"shuyi-embed\",\n",
+            find: " \"shuyi-cli\",\n \"shuyi-crew\",\n \"shuyi-embed\",\n \"shuyi-sound\",\n",
+            with: " \"shuyi-cli\",\n \"shuyi-crew\",\n \"shuyi-embed\",\n",
         ),
         // Ticket 3030: the mixer's tests in the jobs and the gates that run others.
         Replace(

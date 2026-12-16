@@ -1,9 +1,10 @@
 //! The ledger of the Shuyi Crew pin, `docs/crew-pins.md` (ticket 3772): one
 //! section per pin move, newest last.
 //!
-//! A section's heading is `## YYYY-MM-DD: <from 8 hex> → <to 8 hex> (N Shuyi
-//! Crew PRs), #<engine PR>`, or, for the first, `## YYYY-MM-DD: baseline →
-//! <to 8 hex>`. Its table has a row per Shuyi Crew PR the move passed (`|
+//! A section's heading is `## YYYY-MM-DD: <from> → <to> (N Shuyi Crew PRs),
+//! #<engine PR>`, or, for the first, `## YYYY-MM-DD: baseline → <to>`. A pin
+//! is a release's version (`0.1.0`, ticket 3775), or, in the sections from
+//! before Shuyi Crew shipped versions, a commit's first 8 hex digits. Its table has a row per Shuyi Crew PR the move passed (`|
 //! Shuyi Crew PR | What | Decision |`), the decision its last cell:
 //! `fixed: …`, `adopt → NNNN` or `nothing for the engine: …`. A `## ` heading
 //! that doesn't start with a date is prose, not a section.
@@ -77,8 +78,8 @@ pub fn parse(text: &str) -> (Vec<Section>, Vec<String>) {
                 }
                 None => errors.push(format!(
                     "line {number}: `## {heading}` is not a section's heading: `## YYYY-MM-DD: \
-                     <from 8 hex> → <to 8 hex> (N Shuyi Crew PRs), #<engine PR>`, or the \
-                     baseline's `## YYYY-MM-DD: baseline → <to 8 hex>`"
+                     <from version> → <to version> (N Shuyi Crew PRs), #<engine PR>`, or the \
+                     baseline's `## YYYY-MM-DD: baseline → <to>`"
                 )),
             }
             continue;
@@ -138,9 +139,9 @@ fn heading_of(heading: &str) -> Option<(Option<String>, String, usize)> {
     let rest = &heading[12..];
     let (from, rest) = rest.split_once(" → ")?;
     if from == "baseline" {
-        return is_short(rest).then(|| (None, rest.to_owned(), 0));
+        return is_pin(rest).then(|| (None, rest.to_owned(), 0));
     }
-    if !is_short(from) {
+    if !is_pin(from) {
         return None;
     }
     let (to, rest) = rest.split_once(" (")?;
@@ -149,12 +150,19 @@ fn heading_of(heading: &str) -> Option<(Option<String>, String, usize)> {
     let plural = if count == 1 { "PR" } else { "PRs" };
     let pr = rest.strip_prefix(&format!("Shuyi Crew {plural}), #"))?;
     let real_pr = !pr.is_empty() && pr.bytes().all(|b| b.is_ascii_digit());
-    (is_short(to) && real_pr).then(|| (Some(from.to_owned()), to.to_owned(), count))
+    (is_pin(to) && real_pr).then(|| (Some(from.to_owned()), to.to_owned(), count))
 }
 
-/// Whether `text` is a commit's first 8 hex digits, lowercase.
-pub fn is_short(text: &str) -> bool {
+/// Whether `text` is a commit's first 8 hex digits, lowercase: a pin from
+/// before Shuyi Crew shipped versions.
+fn is_short(text: &str) -> bool {
     text.len() == 8 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
+/// Whether `text` is a pin a section may name: a release's version, or an
+/// older section's commit.
+fn is_pin(text: &str) -> bool {
+    super::is_version(text) || is_short(text)
 }
 
 /// Whether `text` is a ticket's four digits.
@@ -199,13 +207,12 @@ fn decision_problem(decision: &str) -> Option<String> {
         .map(|_| format!("`{decision}`: `adopt →` names no ticket NNNN"))
 }
 
-/// The errors of the ledger `text` against the pin `rev` (a full commit).
-pub fn check(text: &str, rev: &str) -> Vec<String> {
+/// The errors of the ledger `text` against the pinned version `pin`.
+pub fn check(text: &str, pin: &str) -> Vec<String> {
     let (sections, mut errors) = parse(text);
     let Some(last) = sections.last() else {
         errors.push(
-            "no section: the first is the baseline, `## YYYY-MM-DD: baseline → <to 8 hex>`"
-                .to_owned(),
+            "no section: the first is the baseline, `## YYYY-MM-DD: baseline → <to>`".to_owned(),
         );
         return errors;
     };
@@ -218,7 +225,7 @@ pub fn check(text: &str, rev: &str) -> Vec<String> {
             }
             (Some(_), None) => errors.push(format!(
                 "line {at}: the first section must be the baseline, `## YYYY-MM-DD: baseline → \
-                 <to 8 hex>`"
+                 <to>`"
             )),
             (Some(from), Some(before)) if *from != before.to => errors.push(format!(
                 "line {at}: the move is from {from}, but the section before moved to {}",
@@ -250,13 +257,13 @@ pub fn check(text: &str, rev: &str) -> Vec<String> {
         }
         before = Some(section);
     }
-    if !rev.starts_with(&last.to) {
+    if last.to != pin {
         errors.push(format!(
-            "line {}: the last section moves the pin to {}, but shuyi-crew.rev pins {}: the \
+            "line {}: the last section moves the pin to {}, but {} pins Shuyi Crew {pin}: the \
              last section is the pin's move",
             last.line,
             last.to,
-            &rev[..8.min(rev.len())]
+            super::MANIFEST
         ));
     }
     errors
