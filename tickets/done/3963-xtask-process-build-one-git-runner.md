@@ -429,8 +429,10 @@ machine, 24 cores):
   `tools/line-budget.ron` as code (any path outside `*.md`, `docs/`,
   `tickets/`, `.claude/` and the site), so the ticket's claim that
   `code` didn't cover it was wrong.
-- `tools/ci-jobs.ron`'s `tickets` row: see the PR; it was measured on
-  this PR's run.
+- `tools/ci-jobs.ron`'s `tickets` row keeps its 105 s: the light job's
+  time is read from CI runs (`cargo xtask ci-jobs --measure`), and this
+  PR had none when the notes were written. The next `--measure` after
+  the merge picks it up.
 - `pr-body.yml` moved to the light build too: it shares the `tickets`
   job's cache.
 
