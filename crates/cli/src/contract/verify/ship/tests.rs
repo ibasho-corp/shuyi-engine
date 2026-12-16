@@ -27,6 +27,9 @@ struct Shape {
     /// Whether Cancel in play opens the pause menu (else it goes back to
     /// the title, as the grid template's stage does).
     pauses: bool,
+    /// Whether Cancel in play pauses in place instead: the stage stays on
+    /// top and its scene says `paused` (a menu drawn over the map, say).
+    pauses_in_place: bool,
     /// Whether Confirm once a run has ended starts a new one.
     restarts: bool,
     /// The screens its controls list.
@@ -42,6 +45,7 @@ struct Shape {
 /// A game with every part of the bar.
 const SHIPPED: Shape = Shape {
     pauses: true,
+    pauses_in_place: false,
     restarts: true,
     screens: &[
         "title",
@@ -65,6 +69,7 @@ const SHIPPED: Shape = Shape {
 /// credits, its menus' sounds and no music.
 const NEW_GAME: Shape = Shape {
     pauses: false,
+    pauses_in_place: false,
     restarts: true,
     screens: &["title", "stage"],
     english: &[
@@ -92,6 +97,8 @@ struct Played {
     score: u32,
     /// How the run ended, if it has.
     outcome: Option<&'static str>,
+    /// Whether play is paused in place.
+    paused: bool,
     /// The frames played.
     frames: u32,
 }
@@ -103,6 +110,7 @@ impl Played {
         match (top.as_str(), action) {
             ("title", "Confirm") => self.screens.push("stage".to_owned()),
             ("stage", "Cancel") if self.shape.pauses => self.screens.push("pause".to_owned()),
+            ("stage", "Cancel") if self.shape.pauses_in_place => self.paused = !self.paused,
             ("stage" | "pause", "Cancel") => {
                 self.screens.pop();
             }
@@ -172,7 +180,12 @@ impl Session for Played {
         let data = if top == "title" {
             json!({})
         } else {
-            json!({ "score": self.score, "levels": self.shape.levels, "outcome": self.outcome })
+            json!({
+                "score": self.score,
+                "levels": self.shape.levels,
+                "outcome": self.outcome,
+                "paused": self.paused,
+            })
         };
         Ok(Scene {
             screen: top,
@@ -206,6 +219,7 @@ impl GameTools for Game {
             screens: vec!["title".to_owned()],
             score: 0,
             outcome: None,
+            paused: false,
             frames: 0,
         }))
     }
@@ -493,6 +507,56 @@ fn levels_restart_and_the_hud_say_what_they_found() {
 }
 
 #[test]
+fn a_pause_in_place_holds_by_the_scene_at_pause_at() {
+    let shape = Shape {
+        pauses: false,
+        pauses_in_place: true,
+        ..SHIPPED
+    };
+    let why = |play: &str| {
+        let output = complete("in-place", shape.clone(), play, &Ok(()));
+        let verdict = output.ship.iter().find(|v| v.item == "pause").unwrap();
+        (verdict.passed, verdict.why.clone().unwrap_or_default())
+    };
+    // Without pause_at the stage on top fails, as before.
+    assert_eq!(
+        why(PLAY),
+        (
+            false,
+            "in play, ship.pause opens \"stage\", not the pause screen \"pause\" \
+             (ship.pause_screen)"
+                .to_owned()
+        )
+    );
+    let at = |pointer: &str| {
+        PLAY.replace(
+            "play: [act(\"Confirm\")],",
+            &format!("play: [act(\"Confirm\")], pause_at: \"{pointer}\","),
+        )
+    };
+    assert_eq!(why(&at("/scene/data/paused")), (true, String::new()));
+    // A second Cancel unpauses: false is no pause.
+    let twice = at("/scene/data/paused").replace(
+        "pause_at:",
+        "pause: [act(\"Cancel\"), act(\"Cancel\")], pause_at:",
+    );
+    assert_eq!(
+        why(&twice),
+        (
+            false,
+            "in play, ship.pause opens \"stage\", not the pause screen \"pause\" \
+             (ship.pause_screen), and /scene/data/paused (ship.pause_at) is false, not true"
+                .to_owned()
+        )
+    );
+    assert_eq!(
+        why(&at("/scene/data/halted")).1,
+        "in play, ship.pause opens \"stage\", not the pause screen \"pause\" \
+         (ship.pause_screen), and /scene/data/halted (ship.pause_at) is missing, not true"
+    );
+}
+
+#[test]
 fn a_bar_that_cant_play_is_a_problem_of_the_file() {
     let broken = |ship: &str| {
         let text = format!("(about: \"x\", ship: ({ship}))");
@@ -505,6 +569,10 @@ fn a_bar_that_cant_play_is_a_problem_of_the_file() {
     assert_eq!(
         broken("levels: (at: \"levels\", min: 2)"),
         "ship.levels.at: \"levels\" is no JSON pointer: start it with / (/scene/data/score)"
+    );
+    assert_eq!(
+        broken("pause_at: \"paused\""),
+        "ship.pause_at: \"paused\" is no JSON pointer: start it with / (/scene/data/score)"
     );
     assert!(
         broken("pause: [keys(\"Nope\")]").starts_with("ship.pause: step 1: keys:"),
