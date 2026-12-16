@@ -157,7 +157,7 @@ newer ADR's forward line.
 | [0125](0125-a-bold-face-in-the-font-atlas.md) | A bold face in the font atlas, drawn once and placed by its own ink | Accepted |
 | [0126](0126-the-code-pad-a-codespace-of-the-book-not-a-build-server.md) | The code pad: a Codespace of the book's project, prebuilt once, with a command for an exercise's check, and no build server | Accepted; amended by ADR-0168 (the step folders the Codespace opens are made, not written; the step folders it opens are made from `01-new` and a patch each) |
 | [0127](0127-messages-choose-their-words.md) | Messages choose their words: a subset of ICU MessageFormat 1, our own plural table, and typed arguments | Accepted; amended by ADR-0131 §4 and §9 (a fill reads the form its language learned; the parse is kept apart from its text) |
-| [0128](0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md) | Asset memory: bytes handed out, not leaked; a pack read file by file; folders as groups; a load that counts and waits | Accepted |
+| [0128](0128-asset-memory-bytes-handed-out-a-pack-read-file-by-file-folders-as-groups.md) | Asset memory: bytes handed out, not leaked; a pack read file by file; folders as groups; a load that counts and waits | Accepted; amended by ADR-0234 §2 (desktop's pack read whole opens by its index, each file checked on its first read; `Pack::open` keeps the check of every file, for tools) |
 | [0129](0129-the-arrow-keys-as-one-picture-a-role-of-their-own.md) | The cursor's arrow keys as one picture: a role of their own, a picture in the key caps' style | Accepted |
 | [0130](0130-no-cache-of-a-build-with-the-private-files-and-who-can-read-them.md) | No cache of a build with the private files, one test over every workflow, no key for Dependabot, and who can read them | Accepted |
 | [0131](0131-a-texts-form-learned-at-load.md) | A language text's form is learned when it loads and kept, a parse on byte ranges | Accepted; amended by ADR-0132 (a fill copies none of its values; its last consequence is done) |
@@ -261,6 +261,7 @@ newer ADR's forward line.
 | [0231](0231-tiled-pictures-and-a-games-named-frames.md) | Tiled pictures are plain sprites, and a game frames every engine box by naming its frames | Accepted |
 | [0232](0232-a-tool-dependency-run-as-its-program.md) | A tool the engine's development runs is a dependency of `xtask` built from the engine's lock, pinned to one release | Accepted |
 | [0233](0233-coderabbit-reviews-on-request-for-big-changes.md) | CodeRabbit reviews on request, once, the PRs that add an ADR and change code | Accepted |
+| [0234](0234-a-pack-read-whole-opens-by-its-index.md) | A pack read whole opens by its index, and checks each file on its first read | Accepted |
 | [0235](0235-every-ci-run-is-a-concurrency-group-of-its-own.md) | Every CI run is a concurrency group of its own, so no push to `main` cancels another's | Accepted |
 | [0236](0236-xtask-light-build-xtask-process.md) | The repository's process commands run a light build of xtask, `cargo xtask-process`, and a command that needs the engine says so in `usage.txt` | Accepted |
 

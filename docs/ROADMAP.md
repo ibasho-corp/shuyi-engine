@@ -804,7 +804,7 @@ Nick ran a sweep of the engine through Lauren Tan's four "delusional" prompts. T
 | 2199 | A reusable PathScratch makes small reachable/find_path calls cost the tiles they touch, not the map |
 | 3383 | A new game compiles the engine once, not once for `cargo run` and again for `cargo shuyi` |
 | 3384 | Measure opt-level 1 for the engine crates in a game's dev profile, keeping the hot paths at 2 |
-| 3842 | A pack read whole opens by its index and checks each file on its first read |
+| 3842 (done) | A pack read whole opens by its index and checks each file on its first read |
 | 3844 | Start-up stops hashing every embedded byte: the bundle fingerprint is computed at build time or on demand |
 | 3845 | A packed start reads no media bytes: bake the audio manifest and read picture sizes from their heads |
 | 4015 | The MCP server answers one-off game calls from a warm host instead of a `cargo run` per call |
@@ -948,7 +948,7 @@ Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 
 | 4041 | eval-grade counts a game's code, test, data and setup lines over its base, file by file, beside `lines_added` |
 | 4042 | A tick game's playtest from parts: Snake writes no `TickEntrant` or `TickMeasure` |
 | 4043 | `PlaytestPlan::turns`, `BotEntrant` and the solver's `LineBot` in the engine: no hand-built playtest try in the box pusher, the grid template or tic-tac-toe |
-| 4123 | A ready-made level select that keeps the furthest level reached: the box pusher's `levels.rs` and `progress.rs` go |
+| 4123 (done) | A ready-made level select that keeps the furthest level reached: the box pusher's `levels.rs` and `progress.rs` go |
 | 4124 | `shuyi::action_set!` and `KeyBindingsScreen::all`: one more action costs a few lines, not 80 |
 
 **First contact.**
