@@ -437,6 +437,12 @@ mod tests {
         for (tiles, pace) in [(-1.0, PACE), (f32::NAN, PACE), (1.5, 0.0), (1.5, f32::NAN)] {
             assert_eq!(clips.gait(&path, tiles, pace).map(|g| g.frame), Some(0));
         }
+        // At 2.5 tiles a second, 0.2 tiles is 80 ms into the walk.
+        assert_eq!(clips.gait(&path, 0.2, 2.5).map(|g| g.frame), Some(0));
+        // At a pace of 0 the walk has no time: the clip's start, not
+        // wherever the longest time would land (115 ms into this one).
+        let short = UnitClips::default().with_walk(clip(&[(0, 100), (2, 150)]));
+        assert_eq!(short.gait(&path, 1.5, 0.0).map(|g| g.frame), Some(0));
         // A frame too long for the even count takes the walk's time too.
         let slow = UnitClips::default().with_walk(clip(&[(2, 70_000), (0, 70_000)]));
         assert_eq!(slow.gait(&path, 2.5, PACE).map(|g| g.frame), Some(2));
@@ -452,6 +458,12 @@ mod tests {
             [0.0, 0.49, 0.5, 1.0, 1.5, 2.0].map(frame),
             [2, 2, 1, 0, 2, 1].map(Some)
         );
+        // Frames counted as `gait` counts them, not the walk's time: at 2.7
+        // tiles and 9 tiles a second the count rounds to 2 frames shown,
+        // the time to 300 ms (a third frame).
+        let even = UnitClips::default().gait(&path, 2.7, 9.0);
+        assert_eq!(gait(&path, 2.7, 9.0).map(|g| g.frame), Some(2));
+        assert_eq!(even.map(|g| g.frame), Some(2));
     }
 
     #[test]
