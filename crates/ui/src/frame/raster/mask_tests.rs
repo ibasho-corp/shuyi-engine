@@ -14,21 +14,26 @@ const GROUND: Rgb = Rgb::new(100, 200, 50);
 const RED: Rgb = Rgb::new(255, 0, 0);
 const DARK: Rgb = Rgb::new(10, 20, 30);
 const WHITE: &str = "white.png";
+const CLEAR: &str = "clear.png";
 
-/// A painter whose one image is a 1 × 1 white pixel, and its table. The
-/// atlas is one empty 8 × 16 cell.
+/// The table of the two test images, 1 × 1 each: white, and see-through.
+fn table() -> ImageTable {
+    let one = ImageInfo::new(1, 1);
+    ImageTable::new([(WHITE, one), (CLEAR, one)].into())
+}
+
+/// A painter of the two test images, and the white one's id. The atlas is
+/// one empty 8 × 16 cell.
 fn painter() -> (Painter, ImageId) {
     let atlas = FontAtlasDef::new(8, 16, BTreeMap::from([(' ', 0), (FALLBACK_GLYPH, 0)]), 1);
     let blank = Image::filled(8, 16, Rgb::new(0, 0, 0));
-    let table = ImageTable::new([(WHITE, ImageInfo::new(1, 1))].into());
+    let table = table();
     let white = table.id(WHITE).unwrap();
+    let clear = table.id(CLEAR).unwrap();
     let pixel = Image::filled(1, 1, Rgb::new(255, 255, 255));
-    let painter = Painter::new(
-        atlas,
-        blank,
-        BTreeMap::from([(white, pixel)]),
-        Rgb::new(0, 0, 0),
-    );
+    let none = Image::filled(1, 1, [0, 0, 0, 0]);
+    let images = BTreeMap::from([(white, pixel), (clear, none)]);
+    let painter = Painter::new(atlas, blank, images, Rgb::new(0, 0, 0));
     (painter, white)
 }
 
@@ -162,4 +167,47 @@ fn a_backdrop_scene_has_masks_of_its_own() {
     // The scene drew its block, and the console's mask 0 is still empty.
     assert_eq!(at(&image, 5, 5), DARK);
     assert_eq!(row_of(&image, 5, (0, 32), RED), Vec::<u32>::new());
+}
+
+#[test]
+fn the_pictures_right_and_bottom_sides_are_no_edge_either() {
+    let (painter, white) = painter();
+    let mut buf = ground();
+    // The picture's last two columns, rows 4 to 15 (its bottom row).
+    buf.add_sprite(block(white, Rect::new(30, 4, 2, 12), DARK).masked(Masking::Marks(mask(0))));
+    buf.add_sprite(block(white, Rect::new(0, 0, 32, 16), RED).masked(Masking::Edge(mask(0), 1)));
+    let image = painter.render(&buf, 1);
+    // Row 8: x 30 lacks a pixel on its left; x 31 has the side on its right.
+    assert_eq!(row_of(&image, 8, (0, 32), RED), vec![30]);
+    // Row 15, the bottom: its top neighbours are set, below is the side.
+    assert_eq!(row_of(&image, 15, (0, 32), RED), vec![30]);
+}
+
+#[test]
+fn a_mark_past_the_pictures_side_sets_nothing_on_the_next_row() {
+    let (painter, white) = painter();
+    let mut buf = ground();
+    // Two columns on the picture, two past its right side, on row 4.
+    buf.add_sprite(block(white, Rect::new(30, 4, 4, 1), DARK).masked(Masking::Marks(mask(0))));
+    buf.add_sprite(block(white, Rect::new(0, 0, 32, 16), RED).masked(Masking::Inside(mask(0))));
+    let image = painter.render(&buf, 1);
+    assert_eq!(row_of(&image, 4, (0, 32), RED), vec![30, 31]);
+    assert_eq!(row_of(&image, 5, (0, 32), RED), Vec::<u32>::new());
+}
+
+#[test]
+fn a_see_through_texel_marks_nothing() {
+    let (painter, white) = painter();
+    let clear = table().id(CLEAR).unwrap();
+    let mut buf = ground();
+    let unseen = Sprite::new(
+        clear,
+        Rect::new(0, 0, 1, 1),
+        Rect::new(0, 0, 8, 8),
+        Layer::Over,
+    );
+    buf.add_sprite(unseen.masked(Masking::Marks(mask(0))));
+    buf.add_sprite(block(white, Rect::new(0, 0, 32, 16), RED).masked(Masking::Inside(mask(0))));
+    let image = painter.render(&buf, 1);
+    assert_eq!(row_of(&image, 2, (0, 32), RED), Vec::<u32>::new());
 }

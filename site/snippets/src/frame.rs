@@ -375,6 +375,33 @@ mod tests {
     // ANCHOR_END: test_text_run
 
     #[test]
+    fn the_pond_marks_its_water_and_keeps_its_glint_and_shore_to_it() {
+        use shuyi::assets::image::{ImageInfo, ImageTable};
+        let size = ImageInfo::new(16, 16);
+        let table = ImageTable::new([("water.png", size), ("glint.png", size)].into());
+        let (water, glint) = (
+            table.id("water.png").unwrap(),
+            table.id("glint.png").unwrap(),
+        );
+        let black = Cell::new(' ', Rgb::new(0, 0, 0), Rgb::new(0, 0, 0));
+        let mut buf = GlyphBuffer::new(8, 2, black);
+        let tiles = [Rect::new(0, 0, 16, 16), Rect::new(16, 0, 16, 16)];
+        paint_pond(water, glint, &tiles, Rect::new(0, 0, 32, 16), &mut buf);
+        let sprites = buf.sprites();
+        let pond = MaskId::new(0).unwrap();
+        let ways: Vec<(Masking, Blend)> = sprites.iter().map(|s| (s.masking, s.blend)).collect();
+        assert_eq!(
+            ways,
+            [
+                (Masking::Marks(pond), Blend::Alpha),
+                (Masking::Marks(pond), Blend::Alpha),
+                (Masking::Inside(pond), Blend::Add),
+                (Masking::Edge(pond, 1), Blend::Add),
+            ]
+        );
+    }
+
+    #[test]
     fn the_backdrop_scrolls_and_the_frame_is_twice_its_picture() {
         use shuyi::assets::image::{ImageInfo, ImageRect, ImageTable};
         let table = ImageTable::new([("brick.png", ImageInfo::new(16, 16))].into());

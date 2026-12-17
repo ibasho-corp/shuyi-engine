@@ -23,14 +23,12 @@ impl Masks {
     }
 
     /// The flag of pixel `(x, y)`, the nearest pixel on the picture when it
-    /// is off it; `false` for a mask nothing marked or an empty picture.
+    /// is off it; `false` for a mask nothing marked. Only [`mark`](Self::mark)
+    /// makes a mask, and only on a picture with pixels.
     fn has(&self, mask: MaskId, x: i64, y: i64) -> bool {
         let Some(set) = &self.set[usize::from(mask.index())] else {
             return false;
         };
-        if self.width == 0 || self.height == 0 {
-            return false;
-        }
         let clamp = |v: i64, size: u32| usize::try_from(v.clamp(0, i64::from(size) - 1));
         match (clamp(x, self.width), clamp(y, self.height)) {
             (Ok(x), Ok(y)) => set[y * self.width as usize + x],
@@ -59,12 +57,10 @@ impl Masks {
         match masking {
             Masking::Inside(mask) => self.has(mask, x, y),
             Masking::Edge(mask, width) => {
+                // At a width of 0 each neighbour is the pixel itself: no edge.
                 let d = i64::from(width) * scale;
-                d > 0
-                    && self.has(mask, x, y)
-                    && [(d, 0), (-d, 0), (0, d), (0, -d)]
-                        .iter()
-                        .any(|&(dx, dy)| !self.has(mask, x + dx, y + dy))
+                let has = |x: i64, y: i64| self.has(mask, x, y);
+                has(x, y) && !(has(x - d, y) && has(x + d, y) && has(x, y - d) && has(x, y + d))
             }
             Masking::Free | Masking::Marks(_) => true,
         }
