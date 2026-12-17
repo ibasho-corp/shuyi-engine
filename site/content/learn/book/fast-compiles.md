@@ -75,6 +75,23 @@ built, so linking them statically, into the program, costs little.
   optimizes everything, so it takes a lot longer. Use it for shipping, and for measuring
   speed.
 
+## Many worktrees
+
+A coding agent that works in many git worktrees, each a second checkout of the game
+in a folder of its own, makes many build folders, and each one's first build is a
+clean build. Two commands of the game's tools help, and the `shuyi-worktrees` skill
+in `.claude/skills/` says when to run them: `cargo shuyi seed-target --into
+<worktree>`, run in the main checkout, starts a new worktree's build from its own,
+so it compiles only the game's crates; `cargo shuyi trim-targets` deletes the caches
+of the worktrees idle for days. Neither ever removes a worktree.
+
+`cargo shuyi repos` ([On GitHub](@/learn/book/targets-and-export.md#on-github))
+sets git's hooks to the game's `scripts/git-hooks`: on Windows, its
+`post-checkout` hook compresses the build folder (`target/`) of each new worktree,
+which takes about half the disk, no slower. In a clone of the game, set them once
+with `git config core.hooksPath scripts/git-hooks`; `shuyi doctor` says when they
+aren't set. A clone with hooks of your own keeps them, and they say so.
+
 ## On a nightly toolchain
 
 {% newcomer(to="rust", topic="nightly") %}

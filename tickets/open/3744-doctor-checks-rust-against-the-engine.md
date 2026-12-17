@@ -57,9 +57,11 @@ published minimum below the pin; this ticket reads whatever
   is the engine's minimum, not its pin: inside a game, compare the
   toolchain with that, and write the test fakes with it; if not,
   nothing to do (4217 makes the fakes follow the new value).
-- **Either order with 2890:** if 2890 is done, the sentence goes in
-  *Build the tools from source* as 2890 left it; if not, nothing to do
-  (2890 keeps this ticket's sentence when it rewrites the page).
+- **From 2890 (done):** the sentence goes in *Build the tools from
+  source*, which 2890 left as it was. Chapter 1 now holds 1,791 words
+  against its cap of 1,800 in `tools/book-budget.ron` (`cargo xtask
+  check-book`), so trim as many words from the section as the sentence
+  adds, or raise the cap with a `//` comment on its row saying why.
 
 **Out (do not do):**
 - Changing the engine's `rust-version` or the pin (3511, `bump-rust`).

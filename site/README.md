@@ -164,6 +164,11 @@ no author, and the `release` tag).
   ([Marking a passage](#marking-a-passage)), a new one too.
 - Every chapter and every step of a project ends with two or more quick
   checks on what it taught ([Quick checks](#quick-checks)), a new one too.
+- Each chapter and step holds at most its cap of words in
+  [`tools/book-budget.ron`](../tools/book-budget.ron) (ticket 2890), counted
+  outside its newcomer marks, checks and exercises: `cargo xtask check-book`
+  fails one over, names the lower cap of one 10 % under, and fails a raise
+  with no comment saying why the words can't go to another page.
 - Each chapter stands on its own: it says what an idea is for before its
   name, explains each word of Rust or of the engine its code uses, or links
   where a step does, and has a section *When it goes wrong* with real

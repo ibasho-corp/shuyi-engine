@@ -6,10 +6,10 @@ milestone: After MVP
 tier: 2
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 2890 — Quick start ends on the engine's one idea at about half its length, and a word budget keeps the book's pages from growing back
@@ -61,8 +61,8 @@ None.
 
 ## Open questions
 
-- Q1 [technical] Where does *On GitHub* go? | default: its repository part (`cargo shuyi repos`, private files, `shuyi new`'s GitHub questions) into chapter 9, `targets-and-export.md`, as a section *On GitHub* beside the release build; its worktree paragraph (`seed-target`, `trim-targets`, hooks) into the appendix `fast-compiles.md` | open
-- Q2 [technical] What does the budget count? | default: whitespace-separated words of the page's Markdown outside its front matter and outside `newcomer`, `check` and `exercise` blocks, code fences included, on pages with `[extra] chapter` or `[extra] step` | open
+- Q1 [technical] Where does *On GitHub* go? | default: its repository part (`cargo shuyi repos`, private files, `shuyi new`'s GitHub questions) into chapter 9, `targets-and-export.md`, as a section *On GitHub* beside the release build; its worktree paragraph (`seed-target`, `trim-targets`, hooks) into the appendix `fast-compiles.md` | settled by agent: the default, chapter 9's new *On GitHub* before *Releasing*, and *Fast compiles*' new *Many worktrees*
+- Q2 [technical] What does the budget count? | default: whitespace-separated words of the page's Markdown outside its front matter and outside `newcomer`, `check` and `exercise` blocks, code fences included, on pages with `[extra] chapter` or `[extra] step` | settled by agent: the default, `crates/xtask/src/book/budget.rs`'s `words`
 
 ## Scope
 
@@ -156,21 +156,21 @@ a new ticket, leaving chapter 1's cap at its count after the rest.
 
 ## Acceptance criteria
 
-- [ ] `quick-start.md` has `## The idea`, under 300 words, linking chapter
+- [x] `quick-start.md` has `## The idea`, under 300 words, linking chapter
       5, chapter 2 and appendix A.
-- [ ] `quick-start.md` is at most 1,800 words as the budget counts it.
-- [ ] *What it is made of* and *On GitHub* are no longer sections of
+- [x] `quick-start.md` is at most 1,800 words as the budget counts it.
+- [x] *What it is made of* and *On GitHub* are no longer sections of
       chapter 1. Each passage they held is in step 1, chapter 9 or *Fast
       compiles*, and the completion notes list where.
-- [ ] `cargo xtask check-book` fails a chapter or step over its cap, one
+- [x] `cargo xtask check-book` fails a chapter or step over its cap, one
       10 % or more under it (naming the new cap), and chapter 1 with no
       link to chapter 5 or 2.
-- [ ] Every chapter and step has a row in `tools/book-budget.ron`, or is
+- [x] Every chapter and step has a row in `tools/book-budget.ron`, or is
       under the default.
-- [ ] `check-links` passes. No link points at a removed anchor.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] `check-links` passes. No link points at a removed anchor.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -183,10 +183,70 @@ a new ticket, leaving chapter 1's cap at its count after the rest.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.
-A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
-moved to 2890)` or `(not done: dropped, <why>)`, and the title and the
-heading drop what it moved out.)*
+What was done:
+
+- **Chapter 1** (`quick-start.md`) gets `## The idea` (about 260 words)
+  after *Change something*: state changes only through commands (a
+  real-time game's inputs per step), so the same seed and commands replay
+  the same game; replays, undo, bots and the hash come from that (links
+  *Rules as commands*); a screen gives a view that a skin paints, and
+  tests read the view (links *The frame and skins*); one line links
+  appendix A. A new check on the idea replaces the moved one. The chapter
+  counts 1,791 words as the budget counts, from about 2,990.
+- **What it is made of** left chapter 1. A paragraph at the end of
+  *Change something* names the folder's parts and links step 1's *The
+  folder, from the outside in*. What step 1 didn't say moved into step 1
+  (`box-pusher/01-new.md`): the agents' files and CI's gates on a pull
+  request (*The folder, from the outside in*); `app_info.rs` with its
+  snippet, the `const` and attribute note, **reverse-DNS**, the id's
+  placeholder and saves kept under it, and **tool program** with
+  `BasicTools` (*The rest of the files*); and the check about the id. All
+  six anchors of `site/snippets/src/quick_start.rs` are deleted (its code
+  stays: other snippets use `game()` and `Data`).
+- **On GitHub** left chapter 1 as Q1 settled: `cargo shuyi repos`, `shuyi
+  new`'s GitHub questions, the repository note, and the private files'
+  paragraph that was in *Make a game*, into chapter 9's new *On GitHub*
+  (before *Releasing*); the worktree paragraph and git's hooks into *Fast
+  compiles*' new *Many worktrees*. Chapter 1 keeps one sentence, in *Make
+  a game*, linking chapter 9's *On GitHub*.
+- **The budget:** `tools/book-budget.ron`, read by `cargo xtask
+  check-book` (`crates/xtask/src/book/budget.rs`): a row per chapter and
+  step (20), a `default` of 3,500; over a cap fails, 10 % or more under a
+  row's cap fails naming the cap to lower to; a cap raised above the base
+  branch's without a `//` comment on or above its row fails; the page with
+  `chapter = 1` fails without links to `rules-as-commands.md` and
+  `frame-and-skins.md`. The base is read as `check-docs` reads it, so CI's
+  `site` job now checks out at depth 2.
+- Links into `#what-it-is-made-of` and `#on-github` repointed (glossary
+  rows, *Assets and formats*, *Games and screens*, *Tools for agents*);
+  `zola check` finds every anchor.
+
+Deviations:
+
+- To reach 1,800, other passages of chapter 1 were trimmed or moved, not
+  only the two sections: the book's Codespace paragraph became one
+  sentence linking the project's first page, which says the same; the
+  install script's folder list became "your own folder of programs"; the
+  `shuyi new` flags paragraph (`--perspective`, `--storage`, `--examples`,
+  `created_with`) moved to *Tools for agents*' *The MCP server*, beside
+  `--questions`; *Install Rust*'s platform list was folded into the linker's
+  `newcomer` note, as the scope allows; the Linux script's list of what it
+  installs was shortened.
+- The quick start's `tools.rs` code and its `Option`/`ExitCode` note did
+  not move to step 1: the docs search's corpus leaves the tutorial's
+  `examples/` folders out (`crates/cli/build.rs`), so a snippet of
+  `crates/game/examples/tools.rs` fails the `llms` test that the search
+  holds each twin's code. Step 1 says in prose what the file hands the
+  tools.
+- *Build the tools from source* is unchanged (3744 is still open), and
+  3744's clause now says chapter 1 is 9 words under its cap.
+
+Book: this is the book's change.
+Skills: none, no schema, template, format or problem code changed.
+No break.
+Coordinated: 4047, 3999 (no overlap)
+Coordinated: 3842 (#1010 owns its sentence in targets-and-export.md; whichever lands second sets chapter 9's cap with it, a raise carrying its comment)
+Coordinated: 4123 (it adds to games-and-screens.md and saves-and-settings.md: whichever lands second sets their caps, 4123's raise carrying its reason)
+Coordinated: 4124 (it touches actions.md, 05-undo.md and 08-polish.md: whichever lands second sets their caps from check-book's count, actions.md's raise carrying its reason)
+Coordinated: 4125 (#1025 shortens 07-save.md to about 786 words: whichever of #1022 and #1025 lands second lowers its cap to 800, as check-book names)
+Follow-ups: none

@@ -96,7 +96,7 @@ labelled `engine-changes` with the answer, closed once the pin is current or pas
 the file to turn it off.
 
 A game gives the tools what they need of it in its tool program
-([chapter 1](@/learn/book/quick-start.md#what-it-is-made-of)). On the short path that is `BasicTools`:
+([A new game](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files)). On the short path that is `BasicTools`:
 its frame, its text, its files' errors and its controls. A stage adds what it has to it, each a
 function of the game's own types: its scene (`with_scene`), its events (`with_events`), a `--seed`
 (`with_seed`), the replay of a `TickRecord` (`with_replay`), the playtest of its pilots
@@ -300,6 +300,15 @@ Before it makes a game, an agent asks its person what the game is. `cargo shuyi 
 answers given so far: each with its `id`, who asks it, its answers with their status (`ready`,
 `planned`, `parked`) and tickets, its `default`, its `flag`, and why it is `skipped` if it isn't asked.
 The agent asks each one, lists again as the answers change what is asked, then calls `new` with them.
+
+Without `--template`, the flags pick the parts: `--perspective top-down-grid`, `--targets
+desktop,web`, `--id io.github.<you>.moon-garden`, the game's unique id, and `--storage`, the name
+of the folder your players' saves are kept in (the id without). An answer that isn't built yet is
+refused, with the tickets that build it, and in a terminal it is shown greyed under its list.
+`--examples` keeps the engine skills' worked examples (`bots.rs`, `playtest.ron`…) for you and your
+agent to read, and `--no-examples` leaves only the skills; the game runs the same either way. At
+the end, `shuyi new` prints the one command that makes the same game again with nothing asked, and
+keeps the answers in `shuyi.ron` under `created_with`.
 
 ## Which prelude to import
 

@@ -71,9 +71,9 @@ as the notes in the pages say.
 | Result, `uncovered` | Shuyi | The value a screen hands the one below when it pops | [Step 6](@/learn/book/box-pusher/06-levels.md#a-result), [chapter 6](@/learn/book/games-and-screens.md#asking-the-screen-below) |
 | `Ctx`, context | Shuyi | What a screen is given to reach everything: text, colors, saves, data | [Step 1](@/learn/book/box-pusher/01-new.md#what-it-shows), [chapter 6](@/learn/book/games-and-screens.md#the-context) |
 | Stage | Shuyi | What the game is really about, which the title starts | [Step 2](@/learn/book/box-pusher/02-board.md#joining-it-up) |
-| `BasicData`, `BasicGame`, short path | Shuyi | The short path: what the engine reads from your files, and your game | [Step 1](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs), [chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
+| `BasicData`, `BasicGame`, short path | Shuyi | The short path: what the engine reads from your files, and your game | [Step 1](@/learn/book/box-pusher/01-new.md#what-the-game-is-lib-rs) |
 | Template | Shuyi | What `shuyi new` starts a game from: `blank` or `grid` | [Chapter 1](@/learn/book/quick-start.md#make-a-game) |
-| Tool program | Shuyi | The game's `examples/tools.rs`, which the engine's tools run | [Chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
+| Tool program | Shuyi | The game's `examples/tools.rs`, which the engine's tools run | [Step 1](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files), [chapter 10](@/learn/book/tools-for-agents.md) |
 | `Own` | Shuyi | The game's own part of its data | [Step 2](@/learn/book/box-pusher/02-board.md#joining-it-up), [chapter 6](@/learn/book/games-and-screens.md#when-a-game-outgrows-the-short-path) |
 | View | Shuyi | What's on a screen, as plain data | [Step 1](@/learn/book/box-pusher/01-new.md#what-it-shows), [chapter 2](@/learn/book/frame-and-skins.md#the-view) |
 | Skin | Shuyi | What decides how a view or scene looks | [Step 2](@/learn/book/box-pusher/02-board.md#the-skin), [chapter 2](@/learn/book/frame-and-skins.md#the-skin) |
@@ -138,11 +138,11 @@ as the notes in the pages say.
 | rust-analyzer | Rust | What shows Rust's complaints in your editor as you type | [Before you start](@/learn/book/before-you-start.md#a-text-editor) |
 | Compiler, compiling, Cargo | Programming, Rust | What turns code into a program; doing it; the tool that runs it for you | [Before you start](@/learn/book/before-you-start.md#what-you-are-about-to-do), [chapter 1](@/learn/book/quick-start.md#install-rust) |
 | Container | Programming | A computer of its own inside another, such as the one a Codespace gives you | [Chapter 1](@/learn/book/quick-start.md#try-it-with-nothing-installed) |
-| Commit, repository | Programming | One saved version of a project's code; its folder with the history of every change | [Chapter 1](@/learn/book/quick-start.md#make-a-game), [chapter 1](@/learn/book/quick-start.md#on-github) |
-| Data, code | Programming | What a program reads and keeps, such as a level or the game's text; the instructions that work on it | [Step 2](@/learn/book/box-pusher/02-board.md#the-level-s-file), [chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
-| Crate, workspace, dependency | Rust | A package of code; crates built together; code yours is built on | [Step 1](@/learn/book/box-pusher/01-new.md#the-folder-from-the-outside-in), [chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
-| RON | Rust | A simple text format for data, which the game's files are written in | [Chapter 1](@/learn/book/quick-start.md#what-it-is-made-of) |
-| Reverse-DNS | Programming | A web address backwards, `com.example.moon-garden`: a name no one else has | [Chapter 1](@/learn/book/quick-start.md#what-it-is-made-of), [chapter 9](@/learn/book/targets-and-export.md#who-the-game-is) |
+| Commit, repository | Programming | One saved version of a project's code; its folder with the history of every change | [Chapter 1](@/learn/book/quick-start.md#make-a-game), [chapter 9](@/learn/book/targets-and-export.md#on-github) |
+| Data, code | Programming | What a program reads and keeps, such as a level or the game's text; the instructions that work on it | [Step 2](@/learn/book/box-pusher/02-board.md#the-level-s-file) |
+| Crate, workspace, dependency | Rust | A package of code; crates built together; code yours is built on | [Step 1](@/learn/book/box-pusher/01-new.md#the-folder-from-the-outside-in) |
+| RON | Rust | A simple text format for data, which the game's files are written in | [Step 1](@/learn/book/box-pusher/01-new.md#the-game-s-data-three-files-to-play-with) |
+| Reverse-DNS | Programming | A web address backwards, `com.example.moon-garden`: a name no one else has | [Step 1](@/learn/book/box-pusher/01-new.md#the-rest-of-the-files), [chapter 9](@/learn/book/targets-and-export.md#who-the-game-is) |
 | Comment | Programming | A note for people in the code, after `//`, which the computer ignores | [Step 1](@/learn/book/box-pusher/01-new.md#the-game-s-data-three-files-to-play-with) |
 | Function, `fn`, call, return | Rust | A named list of instructions; running it; what it gives back. The last value with no `;` | [Step 1](@/learn/book/box-pusher/01-new.md#your-first-rust-main-rs) |
 | `use`, `::` | Rust | A shortcut to a name; walking down modules | [Step 1](@/learn/book/box-pusher/01-new.md#your-first-rust-main-rs) |
