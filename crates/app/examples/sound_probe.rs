@@ -652,6 +652,8 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
         tick().await;
         burned(tick_started, burn);
     }
+    #[cfg(all(not(feature = "in-house-sound"), not(target_arch = "wasm32")))]
+    let window_ms = (seconds() - started) * 1000.0;
     if let (Some(before), Some(after)) = (cpu, cpu_ns()) {
         #[allow(clippy::cast_precision_loss)]
         measure("cpu_ms", (after - before) as f64 / 1e6);
@@ -673,9 +675,123 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
 
     #[cfg(not(feature = "in-house-sound"))]
     perf_decodes_old(&ctx, &wav, &ogg, burn).await;
+    #[cfg(all(not(feature = "in-house-sound"), not(target_arch = "wasm32")))]
+    decode_ahead(plan, ctx, window_ms)?;
     #[cfg(feature = "in-house-sound")]
     perf_decodes_new(&wav, &ogg, burn)?;
     Ok(())
+}
+
+/// The workload's music, decoded once more the way quad-snd loads it natively (ticket
+/// 3377): whole, on a `music-load` thread, as `native_music`'s `Music::load` does
+/// before the clock starts. The in-house backend decodes as it plays, inside the
+/// window, so its `cpu_ms` holds its music's decoding and quad-snd's doesn't: each
+/// track says what its decode ran for on its own thread, in `cpu_ms`'s unit
+/// ([`thread_cpu`]), its length and the window's, and `capture.py` charges the old
+/// side of `old-new` the share of it the window played. The browser decodes ahead on
+/// both pages, so it charges nothing there.
+#[cfg(all(not(feature = "in-house-sound"), not(target_arch = "wasm32")))]
+fn decode_ahead(plan: &Plan, mut ctx: AudioContext, window_ms: f64) -> Result<(), String> {
+    for cue in ["music_a", "music_b"] {
+        let (file, length_ms) = plan
+            .music
+            .get(cue)
+            .ok_or_else(|| format!("no music cue {cue} in the plan"))?;
+        let path = format!("corpus/{file}");
+        let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
+        let decoding = std::thread::Builder::new()
+            .name("music-load".to_owned())
+            .spawn(move || {
+                let before = thread_cpu();
+                let sound = Sound::load(&ctx, &bytes);
+                let ran = thread_cpu().zip(before).map(|(after, before)| after - before);
+                (ctx, sound, ran)
+            })
+            .map_err(|e| format!("the music-load thread didn't start: {e}"))?;
+        let (back, sound, ran) = decoding
+            .join()
+            .map_err(|_| format!("{path}: quad-snd's decode failed"))?;
+        ctx = back;
+        sound.delete(&ctx);
+        let ran = ran.ok_or_else(|| "this system says no thread's own time".to_owned())?;
+        say(&format!(
+            r#"{{"event":"decoded_ahead","cue":"{cue}","cpu_ms":{ran:.3},"length_ms":{length_ms},"window_ms":{window_ms:.1}}}"#
+        ));
+    }
+    Ok(())
+}
+
+/// What the calling thread has run for, in the unit `cpu_ms` has on this system:
+/// millions of cycles on Windows, as `capture.py` reads the process's
+/// (`QueryThreadCycleTime`, the thread's own); elsewhere milliseconds, of its
+/// `schedstat` on Linux as [`cpu_ns`] reads each thread's, and of its CPU clock on
+/// macOS. `None` where the system says nothing.
+#[cfg(all(
+    not(target_arch = "wasm32"),
+    any(test, not(feature = "in-house-sound"))
+))]
+#[allow(clippy::cast_precision_loss)]
+fn thread_cpu() -> Option<f64> {
+    #[cfg(target_os = "linux")]
+    let ran = {
+        let stat = std::fs::read_to_string("/proc/thread-self/schedstat").ok()?;
+        stat.split_whitespace().next()?.parse::<u64>().ok()
+    };
+    #[cfg(windows)]
+    let ran = thread_cycles();
+    #[cfg(target_os = "macos")]
+    let ran = thread_clock_ns();
+    #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+    let ran: Option<u64> = None;
+    // Nanoseconds to milliseconds, or cycles to millions of them.
+    ran.map(|ran| ran as f64 / 1e6)
+}
+
+/// The calling thread's cycles so far (`QueryThreadCycleTime`).
+// The platform's `unsafe` (game ADR-0034): one system call, as the backend's own.
+#[cfg(all(windows, any(test, not(feature = "in-house-sound"))))]
+#[allow(unsafe_code)]
+fn thread_cycles() -> Option<u64> {
+    use std::ffi::c_void;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut c_void;
+        fn QueryThreadCycleTime(thread: *mut c_void, cycles: *mut u64) -> i32;
+    }
+    let mut cycles = 0_u64;
+    // SAFETY: `GetCurrentThread` returns a pseudo-handle that needs no closing and
+    // stays valid on this thread, and `cycles` is a live `u64` the call writes once.
+    let read = unsafe { QueryThreadCycleTime(GetCurrentThread(), &raw mut cycles) };
+    (read != 0).then_some(cycles)
+}
+
+/// The calling thread's CPU time so far, in nanoseconds (`clock_gettime` of
+/// `CLOCK_THREAD_CPUTIME_ID`, `<time.h>`).
+// The platform's `unsafe` (game ADR-0034): one system call, as the backend's own.
+#[cfg(all(target_os = "macos", any(test, not(feature = "in-house-sound"))))]
+#[allow(unsafe_code)]
+fn thread_clock_ns() -> Option<u64> {
+    /// `struct timespec` on a 64-bit Apple system: two `long`s.
+    #[repr(C)]
+    struct Timespec {
+        seconds: i64,
+        nanoseconds: i64,
+    }
+    /// `CLOCK_THREAD_CPUTIME_ID` in `<time.h>`.
+    const THREAD_CLOCK: u32 = 16;
+    unsafe extern "C" {
+        fn clock_gettime(clock: u32, time: *mut Timespec) -> i32;
+    }
+    let mut time = Timespec {
+        seconds: 0,
+        nanoseconds: 0,
+    };
+    // SAFETY: `time` is a live `timespec` the call writes once, and the clock is
+    // one `<time.h>` names.
+    let read = unsafe { clock_gettime(THREAD_CLOCK, &raw mut time) };
+    let seconds = u64::try_from(time.seconds).ok()?;
+    let nanoseconds = u64::try_from(time.nanoseconds).ok()?;
+    (read == 0).then_some(seconds * 1_000_000_000 + nanoseconds)
 }
 
 /// The reference workload ([`reference`]): its passes, one a tick of the loop as the
@@ -1043,5 +1159,24 @@ mod tests {
                 assert_eq!(settle, scenario.settle, "{}", scenario.name);
             }
         }
+    }
+
+    /// The decode ahead is charged what its own thread ran (ticket 3377): a thread's
+    /// own time rises with its work, and not while it sleeps, as other threads run.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_threads_own_time_counts_its_work_and_not_its_sleep() {
+        let ran = || thread_cpu().expect("this system says a thread's own time");
+        let wait = std::time::Duration::from_millis(50);
+        let start = ran();
+        std::thread::sleep(wait);
+        let slept = ran() - start;
+        let start = ran();
+        let clock = std::time::Instant::now();
+        while clock.elapsed() < wait {
+            core::hint::spin_loop();
+        }
+        let worked = ran() - start;
+        assert!(worked > 0.0 && worked > slept * 10.0, "worked {worked}, slept {slept}");
     }
 }

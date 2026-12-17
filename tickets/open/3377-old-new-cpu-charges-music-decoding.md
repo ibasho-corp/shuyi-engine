@@ -5,7 +5,7 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -55,11 +55,27 @@ None.
   `music-load` thread as `cpu_ms` is (cycles on Windows through the
   capture's per-thread read, the thread's own time elsewhere), and the
   capture adds to the old side's `cpu_ms` the share of it for the seconds of
-  each track the window played | open
+  each track the window played | settled by agent: the default, but the
+  probe reads the `music-load` thread's own time itself on every native
+  system, in the unit `cpu_ms` has there (Windows its cycles,
+  `QueryThreadCycleTime` on itself; Linux its `schedstat`, as `cpu_ns`
+  reads; macOS `CLOCK_THREAD_CPUTIME_ID`), and says it on a `decoded_ahead`
+  line with the track's length and the window's: the capture reads a
+  thread only at a line it sees, so a thread that lives for the decode
+  alone would have to wait on it. `capture.py`'s `charge_decoding` adds the
+  share in `old-new.jsonl` alone (`perf.jsonl`'s burn runs aren't charged),
+  and the README's *Performance* says so
 - Q2 [technical] Does the in-house side keep its decoding in its `cpu_ms`?
   | default: yes: what a player's machine runs while the game plays is the
   measure, and only quad-snd's side gains what it ran before the window |
-  open
+  settled by agent: the default (Scope's **Out**)
+- Q3 [fact] Does the browser's quad-snd side decode ahead the same way? |
+  needs: `crates/app/src/audio.rs`, `in_house.rs` | settled by doc:
+  quad-snd's web side has the browser decode each track whole as it loads
+  (`audio.rs`, `device::Macroquad::load_music`), and so does the in-house
+  page before it streams (`in_house.rs`, `load_music` on wasm32 and
+  `web::vetted`): both sides run that decode ahead uncharged, so the
+  browser's quad-snd side is not charged
 
 ## Scope
 
@@ -122,6 +138,12 @@ None.
 - Unit (`capture_test.py`): the share of a track's whole decode charged for a
   window that plays part of it, and none for a backend that decodes in the
   window.
+
+## Progress
+
+- Probe: quad-snd's `perf` decodes `music_a` and `music_b` after the window on a
+  `music-load` thread and says `decoded_ahead` (its own time, the track's length,
+  the window's); a test of `thread_cpu`. Next: `capture.py`'s charge.
 
 ## Completion notes
 
