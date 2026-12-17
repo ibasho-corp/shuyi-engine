@@ -2372,4 +2372,37 @@ CI only (`cargo xtask gates --list` gives each reason): imports, skill loaders.
             "{text}"
         );
     }
+
+    /// A gate that fails the same way on the head and on `origin/main`,
+    /// run in a clone of a scratch repository: its output is kept, its
+    /// key has no claim, and the base's run says it fails there too
+    /// (ticket 3755).
+    #[test]
+    fn a_failed_gates_lines_name_its_key_and_the_base() {
+        const FAILING: Gate = gate("scratch", "scratch", Filter::Always)
+            .steps(&["git rev-parse --verify refs/heads/no-such-branch-3755"]);
+        const PASSING: Gate =
+            gate("scratch", "scratch", Filter::Always).steps(&["git rev-parse --verify -q HEAD"]);
+        let remote = crate::ids::git_tests::Remote::new("gates-claims");
+        let clone = remote.clone_as("3755-gates");
+        let text = clone.display().to_string().replace('\\', "/");
+        let (outcome, output) = run_gate(&clone, &FAILING, &text, &[], None);
+        assert!(matches!(outcome, Outcome::Failed(..)), "{outcome:?}");
+        let claims = claims_of(&clone, &FAILING, &output);
+        assert_eq!(claims.len(), 1, "{claims:?}");
+        assert!(claims[0].starts_with("`scratch-"), "{}", claims[0]);
+        assert!(
+            claims[0].contains(": nobody fixes it yet: `cargo xtask fix claim scratch-"),
+            "{}",
+            claims[0]
+        );
+        assert!(claims[0].ends_with("; the base fails too"), "{}", claims[0]);
+        // The base's worktree is gone again.
+        let listed = crate::ids::git_tests::git(&clone, &["worktree", "list"]);
+        assert!(!listed.contains("fix-base-"), "{listed}");
+
+        let (outcome, output) = run_gate(&clone, &PASSING, &text, &[], None);
+        assert!(matches!(outcome, Outcome::Passed(_)), "{outcome:?}");
+        assert_eq!(output.trim().len(), 40, "{output}");
+    }
 }

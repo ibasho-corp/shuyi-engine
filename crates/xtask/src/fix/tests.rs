@@ -749,3 +749,23 @@ fn the_requests_read_their_arguments() {
         })
     );
 }
+
+#[test]
+fn the_pr_of_a_branch_is_read_in_each_state() {
+    let now = || NOW;
+    let pr = |answer: Ran| {
+        let fake = Fake::new().answer("gh pr list", &[answer]);
+        repo(&fake, &now).pr("t1-x")
+    };
+    assert_eq!(pr(ok("[]")), Pr::None);
+    assert_eq!(pr(ok(r#"[{"number":7,"state":"OPEN"}]"#)), Pr::Open(7));
+    assert_eq!(pr(ok(r#"[{"number":7,"state":"CLOSED"}]"#)), Pr::Closed(7));
+    assert_eq!(
+        pr(ok(
+            r#"[{"number":7,"state":"MERGED","mergeCommit":{"oid":"m1"}}]"#
+        )),
+        Pr::Merged(7, "m1".into())
+    );
+    assert_eq!(pr(ok("not json")), Pr::Unknown);
+    assert_eq!(pr(failed()), Pr::Unknown);
+}
