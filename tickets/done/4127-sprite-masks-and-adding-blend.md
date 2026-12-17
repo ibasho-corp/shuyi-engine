@@ -253,4 +253,8 @@ field is private.
 Skills: none, no skill describes a sprite's paint or drawing settings;
 the book's *Light and masks* section does.
 Game: game#1535 moves the pin to this change.
+Size: 1,529 counted lines, not split: the estimate was 1,300, and the
+last 230 are the tests the mutation run asked for (the masks at the
+picture's far sides, a see-through mark, one-bit's skips, the book's
+snippet), which belong with the code they test.
 Follow-ups: none
