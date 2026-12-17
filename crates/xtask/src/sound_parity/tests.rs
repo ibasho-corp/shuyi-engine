@@ -719,6 +719,71 @@ fn a_slowdown_must_show_as_most_of_the_doubling() {
     assert_eq!(status("burn-doubled", 80.0), "passed");
 }
 
+/// Job 2 of calibration run 49724715213, quad-snd's Ogg decodes on macOS (ticket
+/// 4044): the slowed runs did their own decodes faster, as their sounds' frees fell
+/// in the spin before them, and the cell says so beside its failure. Its samples to
+/// the millisecond: the run read 1.414.
+#[test]
+fn a_slowdown_cell_says_how_fast_the_slowed_runs_own_work_was() {
+    let a = [
+        343.0, 310.0, 243.0, 362.0, 292.0, 438.0, 377.0, 353.0, 251.0,
+    ];
+    let b = [
+        330.0, 372.0, 250.0, 336.0, 309.0, 281.0, 303.0, 309.0, 297.0,
+    ];
+    let burn = [
+        422.0, 683.0, 616.0, 440.0, 457.0, 444.0, 481.0, 500.0, 439.0,
+    ];
+    let mut budget = new_backend_budget();
+    let limit = Limit {
+        max_ratio: 1.29,
+        max_spread: 0.70,
+        slows: true,
+    };
+    let metrics = BTreeMap::from([("decode_ogg_ms".to_owned(), limit)]);
+    budget.performance.insert("macos".to_owned(), metrics);
+    let dir = empty_folder("burn-own-work");
+    let mut text = String::new();
+    for pair in 0..9 {
+        for (side, ms) in [("a", a[pair]), ("b", b[pair]), ("burn", burn[pair])] {
+            let metrics = json!({"underruns": 0.0, "decode_ogg_ms": ms});
+            let row = json!({"side": side, "pair": pair, "metrics": metrics});
+            text.push_str(&row.to_string());
+            text.push('\n');
+        }
+    }
+    fs::write(dir.join("perf.jsonl"), text).unwrap_or_else(|e| panic!("{e}"));
+    let cells = performance_cells("macos", &dir, &budget);
+    let slowdown = cells
+        .iter()
+        .find(|c| c["check"] == "slowdown:decode_ogg_ms")
+        .unwrap_or_else(|| panic!("no slowdown cell in {cells:?}"));
+    assert_eq!(slowdown["status"], "failed");
+    let detail = slowdown["detail"].as_str().unwrap_or_default();
+    assert!(
+        detail.contains("median ratio 1.416, spread 0.519")
+            && detail.contains("the slowed runs' own work 0.737 of the others'"),
+        "{detail}"
+    );
+}
+
+/// The gate's `INJECTED` is the doubling `capture.py`'s `BURN` asks the probe for.
+#[test]
+fn the_gates_doubling_is_the_captures_burn() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let capture =
+        fs::read_to_string(root.join(TOOL).join("capture.py")).unwrap_or_else(|e| panic!("{e}"));
+    let burn: f64 = capture
+        .lines()
+        .find_map(|line| line.strip_prefix("BURN = "))
+        .and_then(|value| value.trim().parse().ok())
+        .unwrap_or_else(|| panic!("no `BURN = <percent>` line in capture.py"));
+    assert!(
+        (1.0 + burn / 100.0 - INJECTED).abs() < f64::EPSILON,
+        "capture.py burns {burn} percent, the gate reads a factor of {INJECTED}"
+    );
+}
+
 #[test]
 fn too_few_pairs_is_inconclusive() {
     let few = ratios(&[10.0; 8], &[10.0; 8]);

@@ -54,6 +54,9 @@ const MIN_PAIRS: usize = 9;
 /// other measure read 1.55 at the least but one browser Ogg decode (1.34, its burned
 /// side's decodes half as long as its pairs').
 const MIN_SLOWDOWN: f64 = 1.5;
+/// What the `burn` side multiplies each phase's time by: `capture.py`'s `BURN` of
+/// 100 percent, a doubling.
+const INJECTED: f64 = 2.0;
 
 /// `tools/sound-parity/corpus.ron`: each file's hash and how it was made.
 #[derive(Debug, Deserialize)]
@@ -1254,15 +1257,18 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
         if !limit.slows {
             continue;
         }
-        let burned = ratios(&before, &side("burn", metric));
+        let slowed = side("burn", metric);
+        let burned = ratios(&before, &slowed);
         // Noise is `perf:`'s to judge: a slowdown has to show above the limit, and
         // as at least `MIN_SLOWDOWN` of the doubling injected.
         let caught = burned.pairs >= MIN_PAIRS
             && burned.median > limit.max_ratio
             && burned.median >= MIN_SLOWDOWN;
         let detail = format!(
-            "with the injected slowdown: median ratio {:.3}, spread {:.3}",
-            burned.median, burned.spread
+            "with the injected slowdown: median ratio {:.3}, spread {:.3}; {}",
+            burned.median,
+            burned.spread,
+            own_work(&slowed, &both(metric)),
         );
         let status = if caught { "passed" } else { "failed" };
         cells.push(cell(
@@ -1274,6 +1280,23 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
         ));
     }
     cells
+}
+
+/// What a `slowdown:` cell says of the slowed runs' own work: the median of `slowed`
+/// without its doubling, against the median of `others`, the runs with none (ticket
+/// 4044). The probe doubles a phase by spinning as long again, so a doubling read as
+/// less than `MIN_SLOWDOWN` is either noise in the pairs or slowed runs that did their
+/// own work faster: quad-snd's macOS Ogg decodes, whose sounds the audio thread
+/// freed in the spin rather than during them, did it in 0.876 of the time.
+fn own_work(slowed: &[f64], others: &[f64]) -> String {
+    let others = median(others);
+    if slowed.is_empty() || others <= 0.0 {
+        return "no slowed runs to weigh".to_owned();
+    }
+    format!(
+        "the slowed runs' own work {:.3} of the others'",
+        median(slowed) / INJECTED / others
+    )
 }
 
 /// A new backend's limits of its own (ticket 3942), from `base/perf.jsonl`'s sides
