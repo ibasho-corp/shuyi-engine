@@ -279,7 +279,7 @@ local_37689f0b (4212), local_df25789d (3284), local_f07c0667 (2359),
 local_88e34e9f (3511), local_f79c8d40 (4044) told of the files; no
 overlap answered.
 
-Size: 2,532 counted lines, the key, the claims and the gates' line are one
+Size: 2,554 counted lines, the key, the claims and the gates' line are one
 mechanism: the gates' line reads the claims, and a claim is keyed by the
 gates' output, so neither half works alone; all of it was finished and
 tested when the count passed 1,500.
