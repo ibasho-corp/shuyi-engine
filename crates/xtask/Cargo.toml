@@ -45,7 +45,7 @@ shuyi-embed = { workspace = true, optional = true }
 # `Crew pin:` PR moves it (tickets 3772 and 3775, ADR-0214 §3, ADR-0232;
 # docs/crew-pins.md). No game gets it: `check-siblings` fails any other
 # manifest naming it.
-shuyi-crew = { version = "=0.1.0", default-features = false }
+shuyi-crew = { version = "=0.2.0", default-features = false }
 
 [features]
 default = ["engine"]

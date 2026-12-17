@@ -131,3 +131,42 @@ becomes a version in `crates/xtask/Cargo.toml` and `shuyi-crew.rev` goes
 | ibasho-corp/shuyi-crew#31 | The journal schema names `land`'s ids step | nothing for the engine: Shuyi Crew's journal schema |
 | ibasho-corp/shuyi-crew#32 | Research: harness plugins and mods | nothing for the engine: Shuyi Studio's research |
 | ibasho-corp/shuyi-crew#33 | The first release on crates.io | fixed: the pin is a version, in `crates/xtask/Cargo.toml` and `Cargo.lock` (3775) |
+
+## 2026-12-16: 0.1.0 → 0.2.0 (28 Shuyi Crew PRs), #1027
+
+Shuyi Crew's `v0.2.0` (`d7895338`). The profile is unchanged: it already
+names every command Shuyi Crew's `docs/profiles/shuyi-engine.ron` gives
+at that release (`charter`, and `context`'s `item`, `outlines` and
+`docs`, from tickets 4046 and 4047), run as `cargo xtask-process`.
+`items`, `plan --agents 4` and `context` run on it as they did.
+
+| Shuyi Crew PR | What | Decision |
+| --- | --- | --- |
+| ibasho-corp/shuyi-crew#34 | Ticket 0005: the first release is out | nothing for the engine: Shuyi Crew's own ticket |
+| ibasho-corp/shuyi-crew#35 | Ticket 0051: a question stands on its own | nothing for the engine: Shuyi Crew's own ticket |
+| ibasho-corp/shuyi-crew#36 | The cap reads the harness's usage window | nothing for the engine: the reading is the harness's, recorded by Shuyi Crew's mod, and the profile has nothing to say |
+| ibasho-corp/shuyi-crew#37 | Claims say true things | nothing for the engine: inside `claim` and `release` |
+| ibasho-corp/shuyi-crew#38 | A footprint can say `{ "Semantic": <permille> }` | nothing for the engine: an addition, and `tickets footprint` never says it, as Shuyi Crew's doc of the profile notes |
+| ibasho-corp/shuyi-crew#39 | A refused claim is recorded and `plan` reads it | nothing for the engine: Shuyi Crew's journal and planner |
+| ibasho-corp/shuyi-crew#40 | Git probes say when git can't answer | nothing for the engine: inside Shuyi Crew |
+| ibasho-corp/shuyi-crew#41 | Tickets 0052-0056 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#42 | `land`'s `pr_state` tests on a loaded machine | nothing for the engine: Shuyi Crew's tests |
+| ibasho-corp/shuyi-crew#43 | The rules on CodeRabbit's free plan | nothing for the engine: Shuyi Crew's own rules; the engine's are ADR-0233 |
+| ibasho-corp/shuyi-crew#44 | `plan` says when its inputs look wrong | nothing for the engine: the profile gives `items_none`, so an empty `items` is an error, which `tickets ready` never prints |
+| ibasho-corp/shuyi-crew#45 | The watcher's base, and conflicts in regenerated resources are mechanical | nothing for the engine: the profile names no `resources` command, so nothing is marked `regenerated` |
+| ibasho-corp/shuyi-crew#46 | Deadlines on network git calls, commands and the store's lock | nothing for the engine: the defaults were measured on the engine's own commands, so the profile sets no `deadlines` |
+| ibasho-corp/shuyi-crew#47 | Ticket 0060: release 0.2.0 | nothing for the engine: Shuyi Crew's own tickets |
+| ibasho-corp/shuyi-crew#48 | Free text refuses a credential | nothing for the engine: Shuyi Crew's journal and files |
+| ibasho-corp/shuyi-crew#49 | The help says when to use each subcommand; a refusal has its own exit code | nothing for the engine: no engine script branches on Shuyi Crew's exit code (CI's `crew` job needs only 0) |
+| ibasho-corp/shuyi-crew#50 | The watcher keeps watching | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#51 | Network calls leave the store's lock | nothing for the engine: inside `claim` |
+| ibasho-corp/shuyi-crew#52 | A refused problem or resolve exits with the refusal code | nothing for the engine: no engine script runs them |
+| ibasho-corp/shuyi-crew#53 | A call that timed out exits 1 | nothing for the engine: no engine script branches on the code |
+| ibasho-corp/shuyi-crew#55 | A crash test kills Shuyi Crew first | nothing for the engine: Shuyi Crew's tests |
+| ibasho-corp/shuyi-crew#56 | A release reaches the engine that pins it | nothing for the engine: the engine's half, `crew-watch.yml` and `crew-status`, is on `main`, and this issue came by it |
+| ibasho-corp/shuyi-crew#57 | The watcher sees other clones' runs | nothing for the engine: inside `watch` |
+| ibasho-corp/shuyi-crew#58 | A command's standard error is kept in the store | nothing for the engine: the engine's commands write to standard error as before, and Shuyi Crew keeps it |
+| ibasho-corp/shuyi-crew#59 | `land` returns at once when the lock is held, and reads the target's config | nothing for the engine: the engine lands by pull request and keeps one `shuyi-crew.ron` on `main` |
+| ibasho-corp/shuyi-crew#60 | The engine's context packs come from the engine's commands | nothing for the engine: the profile named them already (tickets 4046 and 4047), and a pack of 4106 reads each |
+| ibasho-corp/shuyi-crew#61 | An item's headings nest under its section | nothing for the engine: inside `context` |
+| ibasho-corp/shuyi-crew#62 | Prepare the 0.2.0 release | nothing for the engine: the release this pin moves to |
