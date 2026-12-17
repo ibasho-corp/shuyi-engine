@@ -214,7 +214,9 @@ A new game names only what the engine can't read from its files:
   `BasicGame::with_own`): who the game is (`app_info::APP`), its
   `files/` folder, its stages' own part and its first screen, with
   `.screens(...)` (every screen it can show) and
-  `.modules(shuyi::enabled_modules)`.
+  `.modules(shuyi::enabled_modules)`. `run()` calls `run_game(game())`:
+  naming the engine's loop with the game's types in the library compiles
+  it there, so a debug rebuild of `main.rs` reuses it. Keep it.
 - `shuyi.ron`'s `app`: the game's name, its reverse-DNS id and its
   version. `cargo shuyi app-info` writes them into
   `crates/game/src/app_info.rs`; never edit that file. The id names the

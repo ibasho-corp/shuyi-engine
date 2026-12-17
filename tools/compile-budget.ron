@@ -5,20 +5,24 @@ Budget(
     // The most a new `grid` game's rebuild after a one-line change in its
     // `main.rs` may take, as a ratio of a fixed reference build timed just
     // before it on the same runner (the median of three such pairs), by OS
-    // (`std::env::consts::OS`). Seconds followed the runner's CPU: the same
-    // code rebuilt in 0.87 to 1.33 s on Linux and 1.54 to 2.72 s on Windows,
-    // while this ratio stayed within 1.069 to 1.171 on Linux and 1.136 to
-    // 1.232 on Windows (calibration run 43775373036, 20 runs of each on
-    // 9ac070d6). Each number is the highest measured plus 20 %, about twice
-    // the ratio's spread. Checked over 20 more runs, calibration run
-    // 43776381949 on 0f8c48fa: every run passed, at 1.066 to 1.174 on Linux
-    // and 1.153 to 1.235 on Windows, while the seconds spread 0.76 to 1.35
-    // and 1.39 to 2.84. `debug = true` in the template's `dev` profile
-    // failed every run (calibration run 43776383981: 2.395 to 2.986). A
-    // slower rebuild is found and fixed, not budgeted.
+    // (`std::env::consts::OS`). Seconds follow the runner's CPU; the ratio
+    // follows the code (ticket 2070). Each number is the highest measured
+    // plus 20 %. A slower rebuild is found and fixed, not budgeted.
+    //
+    // Ticket 4221: the game's library names `run_game` with its own types
+    // (`pub fn run()`), so the binary reuses the engine's loop compiled
+    // there and a rebuild is little more than the link. Calibration run
+    // 49984921496, 20 runs of each on 7e683badb: 0.172 to 0.239 on Linux
+    // (0.15 to 0.26 s) and 0.338 to 0.447 on Windows (0.52 to 1.19 s).
+    // Before it, the binary compiled the whole generic loop on each
+    // rebuild, and the ratio grew with the engine from the calibration of
+    // 2026-11-15 (runs 43775373036 and 43776381949: 1.066 to 1.174 on
+    // Linux, 1.136 to 1.235 on Windows) to about 1.33 and 1.39 on 2026-12-17,
+    // under budgets of 1.40 and 1.48. `debug = true` in the template's `dev`
+    // profile failed every run then (calibration run 43776383981).
     rebuild_over_reference: {
-        "linux": 1.40,
-        "windows": 1.48,
+        "linux": 0.29,
+        "windows": 0.54,
     },
     // The most crates a new `blank` game's dependency tree may hold, the
     // engine's among them (`cargo metadata`, every platform's, with the

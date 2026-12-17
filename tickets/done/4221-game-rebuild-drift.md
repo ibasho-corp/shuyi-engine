@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-17
 ---
 
 # 4221 — A new game's rebuild after a change to `main.rs` no longer compiles the engine's loop
@@ -84,13 +84,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] **Guard:** CI's `compile-times` job, at the new budget, passes on
+- [x] **Guard:** CI's `compile-times` job, at the new budget, passes on
       this PR and fails a game whose binary compiles the loop again.
-- [ ] The calibration's ratios on both systems are back at or under the
+- [x] The calibration's ratios on both systems are back at or under the
       calibration of 2026-11-15's.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -99,3 +99,33 @@ None.
 
 ## Completion notes
 
+The cause was the code, not the runner image: on the same CPU the ratio
+rose on both systems (Windows EPYC 7763 1.20 to 1.39, Linux EPYC 9V74
+1.13 to 1.33), stepping up with the engine's growth in 47 of `main`'s
+`compile-times-windows-latest` artifacts. The template's binary
+instantiated the engine's whole generic loop (`run_game` down through
+`App<G>`) on every rebuild; locally, `-Z time-passes` on the binary gave
+about 1.0 s of codegen, 0.8 s copying its codegen units to the
+incremental cache and 1.6 s of link, on Nick's GNU toolchain with lld.
+
+The template's `lib.rs` now has `pub fn run()`, which names `run_game`
+with the game's types; `main.rs` is unchanged. Locally a `main.rs`
+rebuild went from 2.15 s to 1.33 s, and a `lib.rs` one from about 5.1 s
+to 4.4 s. Calibration run 49984921496 (20 runs of each on 7e683badb,
+CI's MSVC on Windows) measured 0.172 to 0.239 on Linux and 0.338 to
+0.447 on Windows, so `rebuild_over_reference` is now 0.29 and 0.54, the
+highest plus 20 %. A game whose binary compiles the loop again measures
+about 1.33 and 1.39 against them, and fails.
+
+The link's own growth stays: the `windows` crate's rlib went from 4 MB to
+53 MB with the features CPAL's manifest sets, which the in-house sound
+needs (ADR-0203, `AGENTS.md` rule 12). It is inside the new budget.
+
+Ticket 3968's step 1 (find the drift) is this ticket's; its text now
+says so, and its calibration step starts from the new numbers.
+
+Book: none, the book's project (`site/tutorial/`) is written by hand and keeps `main.rs` as the book teaches it; the template's new function is in `lib.rs`, which the book quotes by anchors that don't cover it.
+Skills: `shuyi-new-game` names `run()` in the template's `lib.rs` and says to keep it.
+Behaviour: shuyi-cli: `shuyi new` writes a `crates/game/src/lib.rs` with `pub fn run()`; an existing game can add the same function to rebuild faster, and nothing breaks without it.
+Guard: CI's `compile-times` job, whose budget (0.29 on Linux, 0.54 on Windows) a game whose binary compiles the engine's loop again exceeds by more than twice
+Follow-ups: none
