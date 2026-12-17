@@ -107,5 +107,10 @@ None.
 - Steps 1–2: logs read (Q1), `Patience` in `capture.py` for `whole` on
   macOS and `write_mac_device_loss`, tests in `capture_test.py` pass.
   Next: step 3, the 20-run calibration.
+- Step 3, first calibration (50133805957): 19 of 20 macOS jobs passed;
+  run 12 failed in `loopback_test.py`, whose three tries the fix had
+  missed. It now waits bursts out too, and `DeviceRecorder` and
+  `mac_device_loss` refuse a recording outside such a retry
+  (`waits_bursts_out`). Next: a second 20-run calibration.
 
 ## Completion notes

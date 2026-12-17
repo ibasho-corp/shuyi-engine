@@ -178,11 +178,49 @@ class Burst(unittest.TestCase):
         self.assertEqual((len(played), clock.slept), (3, []))
         self.assertTrue(str(failed.exception).endswith("in each of 3 recordings"))
 
-    def test_every_macos_recording_waits_bursts_out_on_one_budget_a_step(self):
+    def test_a_macos_player_waits_bursts_out_on_a_patience_of_its_own(self):
         stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.assertEqual(Mac(Path("probe"), stage).patience, capture.mac_patience())
-        self.assertGreater(capture.mac_patience().window, 0, "plays `whole` retries and the device loss")
         self.assertIsNot(Mac(Path("probe"), stage).patience, Mac(Path("probe"), stage).patience)
+
+
+class EveryMacRecording(unittest.TestCase):
+    """Every macOS recording, the loopback's or the device loss's, in any script, is
+    refused unless a retry that waits bursts out makes it (ticket 4045): calibration
+    run 50133805957 failed in `loopback_test.py`, whose three tries 4045's first fix
+    missed."""
+
+    class Started(Exception):
+        """The recorder got past the check and started."""
+
+    def started(self, *_args: object, **_kwargs: object) -> None:
+        raise self.Started
+
+    def record(self) -> None:
+        DeviceRecorder(Path("mac-record"), Path("rec.pcm"))
+
+    def device_loss(self) -> None:
+        stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        capture.mac_device_loss(Mac(Path("probe"), stage))
+
+    def test_a_recording_made_outside_a_retry_or_with_quick_tries_alone_is_refused(self):
+        self.enterContext(mock.patch("capture.subprocess.Popen", self.started))
+        self.enterContext(mock.patch("capture.subprocess.run", self.started))
+        for make in (self.record, self.device_loss):
+            with self.assertRaises(SystemExit) as refused:
+                make()
+            self.assertIn("waits a burst of the machine's stops out", str(refused.exception))
+            with self.assertRaises(SystemExit) as refused:
+                whole(make, capture.TRIES)
+            self.assertIn("ticket 4045", str(refused.exception))
+
+    def test_one_a_macos_patience_retries_starts(self):
+        self.enterContext(mock.patch("capture.subprocess.Popen", self.started))
+        self.enterContext(mock.patch("capture.subprocess.run", self.started))
+        for make in (self.record, self.device_loss):
+            with self.assertRaises(self.Started):
+                whole(make, capture.mac_patience())
+            self.assertIsNone(capture.RETRYING.get(), "the retry's patience ends with it")
 
 
 class NativeUnderrun(unittest.TestCase):

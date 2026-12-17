@@ -11,8 +11,9 @@ anything.
 that are exactly zero: a route that resampled, mixed the channels, changed a level, or
 lost or added a frame fails. A player apart from both backends, so neither grades the
 route. A recording the recorder says lost frames (the device's I/O overloaded, as a
-runner's sometimes does) is made again, as `capture.py` makes every recording again
-(`whole`, ticket 2047); one that came back changed fails at once.
+runner's sometimes does) is made again, as `capture.py` makes every macOS recording
+again, a burst of the machine's stops waited out (`whole` with `mac_patience()`, tickets
+2047 and 4045); one that came back changed fails at once.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import time
 import wave
 from pathlib import Path
 
-from capture import RATE, DeviceRecorder, whole
+from capture import RATE, DeviceRecorder, mac_patience, whole
 
 FRAMES = 2 * RATE
 
@@ -87,7 +88,7 @@ def main(argv: list[str]) -> int:
             out.setsampwidth(2)
             out.setframerate(RATE)
             out.writeframes(want.tobytes())
-        got = whole(lambda: played(Path(argv[1]), wav))
+        got = whole(lambda: played(Path(argv[1]), wav), mac_patience())
     if sys.byteorder == "big":
         got.byteswap()
     wrong = compare(want, got)

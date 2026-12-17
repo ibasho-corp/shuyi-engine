@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import array
 import contextlib
+import contextvars
 import ctypes
 import faulthandler
 import hashlib
@@ -285,6 +286,7 @@ class DeviceRecorder(Recorder):
     wasn't (ticket 3360)."""
 
     def __init__(self, tool: Path, path: Path) -> None:
+        waits_bursts_out("a recording of the loopback")
         self.path = path
         self.frames = 0
         self.start = float("inf")
@@ -484,6 +486,19 @@ class StillLost(Exception):
     """Each recording of a play lost frames, until its `Patience` ran out."""
 
 
+# The patience the recording being made is retried under: `outlasted` sets it.
+RETRYING: contextvars.ContextVar[Patience | None] = contextvars.ContextVar("retrying", default=None)
+
+
+def waits_bursts_out(what: str) -> None:
+    """Refuses a macOS recording made outside a retry that waits a burst of the
+    runner's stops out: one recorded with fewer tries failed calibration run
+    50133805957 on a burst six tries outlast (ticket 4045)."""
+    patience = RETRYING.get()
+    if patience is None or not patience.window:
+        raise SystemExit(f"{what} is made outside a retry that waits a burst of the machine's stops out (`whole` with `mac_patience()`, ticket 4045)")
+
+
 def outlasted(play: Callable[[], T], patience: Patience) -> T:
     """`play`'s answer, played again while its recording lost frames, as `patience`
     says (tickets 2047 and 4045): `StillLost` when it ran out."""
@@ -491,6 +506,7 @@ def outlasted(play: Callable[[], T], patience: Patience) -> T:
     made = 0
     while True:
         started = patience.clock()
+        token = RETRYING.set(patience)
         try:
             return play()
         except LostFrames as lost:
@@ -505,6 +521,8 @@ def outlasted(play: Callable[[], T], patience: Patience) -> T:
             if pause:
                 patience.budget -= pause
                 patience.sleep(pause)
+        finally:
+            RETRYING.reset(token)
 
 
 def whole(play: Callable[[], T], tries: int | Patience = TRIES) -> T:
@@ -1847,6 +1865,7 @@ def recorder_losses(said: str) -> list[str]:
 def mac_device_loss(player: Mac) -> dict[str, object]:
     """One device-loss play of `write_mac_device_loss`, and its report: with `lost`
     when the recorder said it lost frames, or didn't end as told."""
+    waits_bursts_out("the device-loss recording")
     tool = str(player.tool)
 
     def use(name: str) -> None:

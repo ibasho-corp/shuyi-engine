@@ -145,10 +145,14 @@ meets it is technical, and the ADR this ticket writes records the choice.
 - The `sound` filter of `changes.yml`: 3908 narrows it.
 - The Intel runner of `sound-macos`: 3359 removes it (decision of
   2026-11-29, `D-2026-11-29.7`).
-- The macOS recorder losing frames when the runner's machine stops (4045)
-  and the macOS in-house gap nobody owns (3363). This ticket may delete or
-  shorten the recordings they fail in, and it says so in their tickets if
-  it does. It doesn't fix them.
+- The macOS recorder losing frames when the runner's machine stops, and
+  the macOS in-house gap nobody owns (3363). This ticket may delete or
+  shorten the recordings they fail in, and it says so in 3363 if it does.
+  It doesn't fix them. **From 4045 (done):** a macOS play still losing
+  frames after six tries is recorded again for up to 300 s, and one step
+  spends at most 900 s on such tries (`MAC_WINDOW_S`, `MAC_BUDGET_S`,
+  `tools/sound-parity/capture.py`): on a runner in a burst the macOS job
+  takes that much longer, which the ten minutes are measured against.
 - New sound features, new codecs, or any change to the in-house backend's
   behaviour.
 - The Playdate bake's checks, which aren't part of this gate.

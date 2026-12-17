@@ -497,7 +497,10 @@ losing frames after six tries is recorded again every 15 s plus a recording, whi
 under 300 s from its first try (`MAC_WINDOW_S`, three times that burst), and the step
 spends at most 900 s on such tries, all plays and both backends together
 (`MAC_BUDGET_S`): a runner losing frames all through still fails in bounded time.
-`write_mac_device_loss` keeps the same patience. (A recorder cycle of 4,096 frames overloaded less, but lost frames it never
+`write_mac_device_loss` and `loopback_test.py` keep the same patience, and a macOS
+recording made outside such a retry is refused at once (`waits_bursts_out`): the
+first fix missed `loopback_test.py`'s three tries, which a burst then failed.
+(A recorder cycle of 4,096 frames overloaded less, but lost frames it never
 said.) Its timings are wide, and two are too coarse there to hold: a play's file reads
 took 3 to 27 ms, and the injected slowdown read as little as 1.33 on them and 1.47 on
 quad-snd's WAV decode, under what the budget's rule would set. So `budget.ron` holds
