@@ -5,10 +5,10 @@ type: bug
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-17
 ---
 
 # 4218 — The macOS Ogg decode's injected-slowdown cell is caught on every run
@@ -75,12 +75,12 @@ None.
 
 ## Acceptance criteria
 
-- [ ] 20 calibration runs, the cell passing in each (the run in the notes).
-- [ ] `tools/flaky.ron` has no entry naming 4218 (4219 merged it into 4044's).
-- [ ] The completion notes have a `Guard:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] 20 calibration runs, the cell passing in each (the run in the notes).
+- [x] `tools/flaky.ron` has no entry naming 4218 (4219 merged it into 4044's).
+- [x] The completion notes have a `Guard:` line.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -88,6 +88,20 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+Done by 4044 (#1037), which found the cause and fixed it. Nothing was left
+for this ticket. The cell failed because the slowed runs did less of their own
+Ogg work (0.876 of the others'): quad-snd's CoreAudio thread freed the WAV
+decodes' sounds during the Ogg decodes in the unslowed runs only. The probe
+now waits for those frees before each of quad-snd's decode measures
+(`PERF_FREED`, `crates/app/examples/sound_probe.rs`). No limit changed.
+
+- Calibration run 49969014837 (20 runs of `f87e8a39`): no macOS `slowdown:`
+  cell failed, and quad-snd's Ogg doubling read at least 1.717 (before: 1.412).
+- `tools/flaky.ron` names neither 4218 nor 4044: 4044 removed the merged entry.
+- The unit tests are 4044's: `a_slowdown_cell_says_how_fast_the_slowed_runs_own_work_was`
+  judges job 2's samples (`crates/xtask/src/sound_parity/tests.rs`).
+
+Guard: every `slowdown:` cell fails a doubling read under 1.5 and says when the slowed runs' own work differs from the others' (`own_work`, `crates/xtask/src/sound_parity.rs`), held by `a_slowdown_cell_says_how_fast_the_slowed_runs_own_work_was`
+Book: none, only the sound gate's tooling changed, in 4044
+Skills: none, no schema, template, format or problem code changed
+Follow-ups: none

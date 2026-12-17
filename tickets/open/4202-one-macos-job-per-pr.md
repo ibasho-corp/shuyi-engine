@@ -50,6 +50,8 @@ matrix has two and both are off on PRs.
 selection as the `test (macos)` row's rule; if not, the `macos` output is
 read by the job's `if:` directly.
 
+**Either order with 4222:** if 4222 is done, set `ports: false` on PRs for the sound jobs as it left them; if not, nothing to do (4222 counts the `ports` jobs toward its target until this lands).
+
 ## Nick input
 
 None.

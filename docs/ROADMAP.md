@@ -668,6 +668,7 @@ tickets above and the amendments to open tickets its PR lists:
 | Ticket | What |
 | ------ | ---- |
 | 3908 | The sound matrix runs only when sound can change, and its Linux leg records alongside the others |
+| 4222 | After quad-snd, the sound gate checks the in-house sound alone and finishes in under 10 minutes |
 | 3909 | Coverage runs beside web-render again: the SonarCloud scan is a short job of its own |
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
