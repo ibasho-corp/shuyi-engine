@@ -6,7 +6,8 @@
 // Windows' and the decoders' from 69 and 20 (ticket 2044), and four more natively and
 // in the browser from 59 (ticket 2046), and Linux's new backend's from 20 (ticket
 // 3032), and six more from 100 (ticket 2068, below), and macOS's from 20 (ticket 3360),
-// and the in-house rows' own limits and the browser's memory from 20 (ticket 3942).
+// and the in-house rows' own limits and the browser's memory from 20 (ticket 3942),
+// and `old_new`'s CPU and Windows' own from 20 (ticket 3377).
 // Change one only with new runs that justify it, written here, and raise `version`:
 // never to pass. `cargo xtask sound-parity budget --base <rev>` holds that on every
 // pull request (ticket 3364): a number the gate reads that loosens against the base's
@@ -375,26 +376,38 @@
         // the default-device watch (4 %), which it took away: over the 18 Windows jobs
         // of calibration run 49612472171 the watch fell to 1 % and CPU was 2.271 to
         // 3.429 (median 2.873), inside 2068's range, so the limit stays. Ticket 3377
-        // charges quad-snd its music's decoding, done before the window. Its latency
+        // charged quad-snd its music's decoding, which it does whole before the window
+        // as the in-house backend streams inside it (`charge_decoding` in `capture.py`):
+        // over the 20 Windows jobs of calibration run 49975671417 (`3c60d4c4`), worked
+        // out by `calibrate_own`, CPU 1.045 to 1.469 of quad-snd's (2.118 to 3.358 of
+        // the window alone), spread at most 0.206, and the limits are `old_new`'s rule
+        // over it. Its latency
         // was 0.14 to 0.26 of quad-snd's until the stream kept a buffer of 32 ms (ticket
         // 3999, decision D-2026-12-16.7): then 0.229 to 0.381 over the 97 Windows jobs of
         // four calibrations (runs 49859477896, 49887536267, 49903014039 and 49910719419),
         // spread at most 0.100, so the limit is a quarter past the worst and the spread
         // stays.
         "windows-in-house": {
-            "cpu_ms": (max_ratio: 5.32, max_spread: 0.60, slows: false),
+            "cpu_ms": (max_ratio: 1.84, max_spread: 0.42, slows: false),
             "peak_kib": (max_ratio: 0.85, max_spread: 0.05, slows: false),
             "latency_ms": (max_ratio: 0.48, max_spread: 0.10, slows: false),
         },
         // On Linux (ticket 3032), over the same 20 runs as its row above: CPU 0.487 to
         // 0.636 of quad-snd's (spread at most 0.053), latency 0.420 to 0.509 (12 to 19 ms
-        // against 27 to 39; spread 0.143), memory 0.556 to 0.577 (0.024).
+        // against 27 to 39; spread 0.143), memory 0.556 to 0.577 (0.024). CPU with
+        // quad-snd charged its music's decoding (ticket 3377, calibration run 49975671417):
+        // 0.438 to 0.546 (0.494 to 0.609 of the window alone), spread at most 0.047.
         "linux-in-house": {
-            "cpu_ms": (max_ratio: 0.80, max_spread: 0.11, slows: false),
+            "cpu_ms": (max_ratio: 0.69, max_spread: 0.10, slows: false),
             "peak_kib": (max_ratio: 0.73, max_spread: 0.05, slows: false),
             "latency_ms": (max_ratio: 0.64, max_spread: 0.29, slows: false),
         },
         "browser-in-house": {
+            // Both pages have the browser decode each track whole before the window, so
+            // neither is charged its music (ticket 3377). Over calibration run
+            // 49975671417: 1.071 to 1.110, spreads at most 0.052 but job 19's 0.210, one
+            // sighting, which no raise rests on; a quarter past the worst would be 1.39,
+            // and the 1.35 no job came near stays.
             "cpu_ms": (max_ratio: 1.35, max_spread: 0.10, slows: false),
             // The memory a sampled peak on both pages (ticket 3942), over the 20 runs of
             // calibration run 49484649929: 1.006 to 1.010 of quad-snd's, spread at most
@@ -406,9 +419,12 @@
         // On macOS (ticket 3360), over the 20 runs of calibration run 47066589433: CPU
         // 1.289 to 1.970 of quad-snd's (spread at most 0.439), memory 0.374 to 0.517
         // (0.159), latency 0.070 to 0.141 (0.068): 12 to 21 ms against quad-snd's 150 to
-        // 174, whose AudioQueue holds two buffers of 4,096 frames.
+        // 174, whose AudioQueue holds two buffers of 4,096 frames. CPU with quad-snd
+        // charged its music's decoding (ticket 3377, calibration run 49975671417): 1.059 to
+        // 1.589 (1.382 to 1.960 of the window alone), spread at most 0.511, under the 0.88
+        // that stays, as twice it would be a raise nothing measured asks for.
         "macos-in-house": {
-            "cpu_ms": (max_ratio: 2.46, max_spread: 0.88, slows: false),
+            "cpu_ms": (max_ratio: 1.99, max_spread: 0.88, slows: false),
             "peak_kib": (max_ratio: 0.65, max_spread: 0.32, slows: false),
             "latency_ms": (max_ratio: 0.18, max_spread: 0.14, slows: false),
         },
@@ -433,9 +449,14 @@
         // over the 97 Windows jobs of four calibrations of one commit (runs 49859477896,
         // 49887536267, 49903014039 and 49910719419), once the stream kept a buffer of
         // 32 ms rather than the system's least, about 22 (decision D-2026-12-16.7):
-        // medians 18.96 to 31.53 ms, spreads at most 0.446, so the spread stays.
+        // medians 18.96 to 31.53 ms, spreads at most 0.446, so the spread stays. Its CPU
+        // again by the rule (ticket 3377) once 3376 took the device watch's cycles away,
+        // over the 20 jobs of calibration run 49975671417: 0.250 to 0.399 of the
+        // reference's (spread at most 0.087); across the jobs the ratio moved 0.513 and the
+        // absolute median 0.746 (50.6 to 119.3 million cycles), interquartile 0.186 and
+        // 0.259.
         "windows-in-house": {
-            "cpu_ms": (max_ratio: 0.67, max_spread: 0.31),
+            "cpu_ms": (max_ratio: 0.50, max_spread: 0.18),
             "peak_kib": (max: 23205, max_spread: 0.04),
             "latency_ms": (max: 40, max_spread: 1.52),
         },

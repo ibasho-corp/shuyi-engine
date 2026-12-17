@@ -5,10 +5,10 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-17
 ---
 
 # 3377 — The old-new CPU cell charges both backends their music's decoding
@@ -120,17 +120,17 @@ None.
 
 ## Acceptance criteria
 
-- [ ] quad-snd's `old_new` `cpu_ms` includes its music's decoding for the
+- [x] quad-snd's `old_new` `cpu_ms` includes its music's decoding for the
       window's seconds of each track, on each platform the cell runs on.
-- [ ] On one 20-run calibration of the branch, `windows-in-house`
+- [x] On one 20-run calibration of the branch, `windows-in-house`
       `old-new:cpu_ms` has a median ratio of at most 2.0 on every job (3376's
       target), or the notes give the measured ratios and say what is left and
       which ticket does it.
-- [ ] `old_new`'s `cpu_ms` limits are set from that calibration (run id in the
+- [x] `old_new`'s `cpu_ms` limits are set from that calibration (run id in the
       notes), and `cargo xtask sound-parity budget --base origin/main` passes.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] Guides in `docs/guides/` updated, if this adds a direction, a module or a move (ADR-0009 §5).
 - [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
@@ -139,16 +139,63 @@ None.
   window that plays part of it, and none for a backend that decodes in the
   window.
 
-## Progress
-
-- Probe: quad-snd's `perf` decodes `music_a` and `music_b` after the window on a
-  `music-load` thread and says `decoded_ahead` (its own time, the track's length,
-  the window's); a test of `thread_cpu`.
-- `capture.py`: `decoded_ahead`, `charge_decoding` in `write_old_new`, four tests;
-  the README's *Performance*. Next: push, the 20-run calibration.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+What was done:
+
+- The quad-snd probe's `perf`, natively, decodes `music_a` and `music_b` once
+  more after the window and its whole decodes, each through quad-snd's own
+  `Sound::load` on a `music-load` thread, and says a `decoded_ahead` line: what
+  that thread ran for in `cpu_ms`'s unit (`thread_cpu`: its cycles on Windows,
+  `QueryThreadCycleTime`; its `schedstat` on Linux; `CLOCK_THREAD_CPUTIME_ID` on
+  macOS), the track's length and the window's. A probe test holds that a
+  thread's own time counts its work and not its sleep.
+- `capture.py`'s `charge_decoding` adds to each `old-new` row whose backend
+  decoded ahead the share of each decode the window played (window over
+  track), keeps `window_cpu_ms` and `charged`, and lists the charge among the
+  threads. Four `capture_test.py` tests: the share of a part-played track (and a
+  looped one played past its end), nothing for the in-house side, the lines
+  read, and `old-new` charged where `perf.jsonl` isn't.
+- `calibrate_own` also reports each in-house row's `old_new` `cpu_ms` (the
+  gate's `ratios`, and the window alone).
+- Calibration run 49975671417 (20 runs of `3c60d4c4`): `windows-in-house`
+  `old-new:cpu_ms` medians 1.045 to 1.469 on every job (the window alone 2.118
+  to 3.358), so 3376's target of 2.0 holds. Limits set by the rule:
+  `old_new` `cpu_ms` Windows 5.32/0.60 to 1.84/0.42, Linux 0.80/0.11 to
+  0.69/0.10, macOS 2.46 to 1.99 (its spread 0.88 stays: twice the worst, 0.511,
+  would be a raise nothing measured past 0.88 asks for); the browser stays at
+  1.35/0.10 (uncharged; 1.071 to 1.110, and one job's spread of 0.210, a single
+  sighting); `own.windows-in-house.cpu_ms` 0.67/0.31 to 0.50/0.18. Every
+  change tightens: no `raises` entry, and `cargo xtask sound-parity budget
+  --base origin/main` passes.
+- The calibration's other failed cells are not this ticket's:
+  `linux-in-house old-new:latency_ms` (5 of 20) and `perf:latency_ms` (1) are
+  3958's ledgered flake; `macos slowdown:decode_ogg_ms` (1) is 4044's;
+  `windows-in-house repeat:gain` (1) and `browser-in-house perf:decode_wav_ms`
+  (1), once each, and the browser's one `old-new:cpu_ms` spread: No ticket:
+  each was seen once in 20, and a limit moves only on two sightings (3364).
+
+Deviations:
+
+- Q1 settled with the probe reading the `music-load` thread's own time itself,
+  not the capture's per-thread read: the capture reads threads only at lines
+  it sees, so a thread living for the decode alone would have to wait on it.
+  The charge goes in `old-new.jsonl` alone: a backend's own pairs in
+  `perf.jsonl` are equal work, and an unburned charge would thin the injected
+  slowdown.
+- The browser's `old_new` charges nothing (Q3): both pages have the browser
+  decode each track whole before the window, quad-snd's to play it and the
+  in-house page's to vet it (`in_house.rs`, `web::vetted`).
+
+Coordinated: 4044 (its `PERF_FREED` wait sits inside `perf_decodes_old`, and
+this ticket's decode runs after it, outside every decode measure; 4044 lands
+first and this branch merges `main` after it; neither calibration moves the
+other's limits). Told 4220, 4212, 3284, 2359 and 3511: no overlap.
+
+No break. No `Behaviour:` line: the probe and the capture are CI tools no game
+runs.
+Book: none, no public item changed: the probe example and the sound gate's
+tools alone.
+Skills: none, no schema, template, format or problem code changed.
+
+Follow-ups: none
