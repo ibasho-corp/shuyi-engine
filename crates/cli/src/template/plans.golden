@@ -17,7 +17,7 @@ a23b8c4a55fd6746 Cargo.toml
 a43293499c2ee205 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml
-de6d2de156a4288e crates/game/build.rs
+7fd053c7d0ff5404 crates/game/build.rs
 7c13e7e3a0f3d575 crates/game/examples/tools.rs
 edfa5d45fadff2ba crates/game/files/audio.ron
 04ca919ceb68fc1c crates/game/files/en.ron
@@ -31,7 +31,7 @@ e50e8e5eca762f9a crates/game/files/sfx/cursor.sfx.ron
 b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 48df1ca4e79d170c crates/game/files/sfx/select.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
-a48faf2605098cdc crates/game/src/lib.rs
+7e01385aabaf3bcb crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
 76dd188873c54d4d crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
@@ -59,7 +59,7 @@ affd7179f0813dc2 CLAUDE.md
 a43293499c2ee205 README.md
 b7bf83dcce2fb717 clippy.toml
 17abcbb9db382a95 crates/game/Cargo.toml
-de6d2de156a4288e crates/game/build.rs
+7fd053c7d0ff5404 crates/game/build.rs
 7c13e7e3a0f3d575 crates/game/examples/tools.rs
 edfa5d45fadff2ba crates/game/files/audio.ron
 fb05f93e1b17ec9d crates/game/files/en.ron
@@ -74,7 +74,7 @@ b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 48df1ca4e79d170c crates/game/files/sfx/select.sfx.ron
 6ce7f8b2d89d719d crates/game/files/stage.map
 f23feaa7846d2643 crates/game/src/app_info.rs
-a48faf2605098cdc crates/game/src/lib.rs
+7e01385aabaf3bcb crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
 a125b789e85a4f36 crates/game/src/stages/top_down_grid/tools.rs
 df0f80e15e89256a crates/game/src/stages/top_down_grid.rs
@@ -112,7 +112,7 @@ a23b8c4a55fd6746 Cargo.toml
 3fa95f0df0f992b6 README.md
 b7bf83dcce2fb717 clippy.toml
 5112cf0131c9f16b crates/game/Cargo.toml
-de6d2de156a4288e crates/game/build.rs
+7fd053c7d0ff5404 crates/game/build.rs
 7c13e7e3a0f3d575 crates/game/examples/tools.rs
 edfa5d45fadff2ba crates/game/files/audio.ron
 04ca919ceb68fc1c crates/game/files/en.ron
@@ -126,7 +126,7 @@ e50e8e5eca762f9a crates/game/files/sfx/cursor.sfx.ron
 b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 48df1ca4e79d170c crates/game/files/sfx/select.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
-a48faf2605098cdc crates/game/src/lib.rs
+7e01385aabaf3bcb crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
 76dd188873c54d4d crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs

@@ -96,9 +96,8 @@ None.
 ## Scope
 
 **In:**
-- **Find the drift** between the calibration of 2026-11-15 and
-  2026-12-04, from `main`'s `compile-times` logs, and fix its cause if it
-  is a regression of a new game's rebuild.
+- **The drift:** found and fixed by 4221 (done), which recalibrated
+  `rebuild_over_reference`: nothing left to find here.
 - **The measure knows its noise.** Five pairs a round instead of three;
   a round whose pairs' ratios spread past a calibrated bound is
   *inconclusive* and is measured again, at most twice; the gate fails
@@ -132,15 +131,11 @@ docs 200).
 
 ## Implementation steps
 
-1. **The drift.** List `main`'s push runs of CI from 2026-11-15 to
-   2026-12-04 that ran `compile-times`, and read each leg's ratio and CPU
-   from its log (the row "The rebuild over the reference build (median
-   of each pair's)" and the heading's CPU), by date. Name the commit, or
-   the range, where each OS's ratio rose, in the notes with the table. If
-   a change made a new game's rebuild slower (its template, its
-   profile, a build script, a crate in the game's own build), fix it here
-   when it is a few lines, or write its ticket (`write-ticket`) and say
-   so. If the rise is a change the game needs, the notes say which.
+1. **From 4221 (done):** the drift was the template's binary compiling
+   the engine's generic loop on every rebuild, with the in-house sound's
+   larger link; 4221 moved the loop into the game's library and set
+   `rebuild_over_reference` from a new calibration. Step 5 starts from
+   those numbers.
 2. **Five pairs.** `REBUILDS` (`compile_times.rs:44`) becomes 5, for the
    `build` and the `check` rebuilds alike. Note the job's time before and
    after from the PR's runs.
@@ -169,11 +164,10 @@ docs 200).
    calibrate.yml --ref <branch> -f job=compile-times -f count=20`, then
    again on the same commit. From the first: each OS's `pair_spread` is
    the largest spread among its 20 runs plus 20%; each OS's
-   `rebuild_over_reference` is the highest conclusive ratio plus 20%,
-   lowered to today's (1.40, 1.48) if it comes out higher only when step
-   1 found and fixed the cause, and otherwise set from the calibration
-   with step 1's finding in the comment (ADR-0120 §3: a number goes up
-   only with a calibration behind it). The second run must pass every
+   `rebuild_over_reference` is the highest conclusive ratio plus 20%
+   (4221 set today's, 0.29 and 0.54, from its calibration run
+   49984921496: a number that comes out higher goes up only with what
+   made the rebuild slower named in the comment, ADR-0120 §3). The second run must pass every
    run with no inconclusive third measure. If it doesn't, set both
    numbers from the two runs together (40 runs, the same rule) and run a
    third calibration of 20, which must pass so; name all of them. Both run ids, the commit and
