@@ -35,9 +35,13 @@ shared instruction work.
 
 ## Hard rules
 
-1. **Work one ticket at a time** from `tickets/open/`, with the
-   `work-ticket` skill. One ticket = one branch = one PR. The PR moves the
-   ticket to `tickets/done/`. Two exceptions, each one PR:
+1. **One ticket per worker** from `tickets/open/`, with the
+   `work-ticket` skill. Each worker works one ticket: one ticket = one
+   branch = one PR, and the PR moves the ticket to `tickets/done/`. A
+   chat may conduct several workers at once through Shuyi Crew's
+   conductor, up to the user's agent count, a hard cap on the whole
+   task (`work-ticket` §1, [decision of 2026-11-28](docs/decisions.md#2026-11-28-the-north-star-a-studio-for-games-in-one-pane),
+   `D-2026-11-28.40`). Two exceptions, each one PR:
    - a GitHub issue labelled `sonar`, filed weekly from SonarCloud and
      fixed with the `sonar-fix` skill
      ([ADR-0017](docs/adr/0017-sonar-backlog-becomes-batched-github-issues.md));
