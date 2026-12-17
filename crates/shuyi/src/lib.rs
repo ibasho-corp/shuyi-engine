@@ -14,6 +14,8 @@
 //!   `prelude::test`; the rules' is `core::prelude`;
 //! - [`files!`]: a folder of the game's files, embedded in the program
 //!   (with `std`);
+//! - [`action_set!`]: a game's actions, the engine's six moves and its own,
+//!   with their `ActionSet` impl written for them;
 //! - [`enabled_modules`]: the [`Module`] of each module turned on, which
 //!   the game installs once.
 //! - `script` (feature `script`): `shuyi-script`, rules from scripts,
@@ -159,6 +161,9 @@
 
 extern crate alloc;
 
+mod action_set_macro;
+#[doc(hidden)]
+pub use action_set_macro::__action_set;
 #[cfg(all(feature = "app", not(target_os = "wasi")))]
 pub use shuyi_app as app;
 pub use shuyi_assets as assets;
@@ -218,6 +223,7 @@ use shuyi_ui::module::Module;
 /// }
 /// ```
 pub mod prelude {
+    pub use crate::action_set;
     #[cfg(all(feature = "app", not(target_os = "wasi")))]
     pub use shuyi_app::run_game;
     pub use shuyi_platform::prelude::*;

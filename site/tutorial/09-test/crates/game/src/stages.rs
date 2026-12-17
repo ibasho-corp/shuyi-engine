@@ -10,7 +10,7 @@ use crate::Data;
 use crate::board::Board;
 use crate::level::{self, Level};
 use crate::levels::LevelMenu;
-use crate::options::{KEY_ROWS, option_rows};
+use crate::options::option_rows;
 
 /// The stages' ids, in order.
 pub fn names() -> &'static [&'static str] {
@@ -49,7 +49,7 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
         Box::new(LevelMenu::new(ctx)),
         Box::new(Board::new(ctx, 0)),
         Box::new(OptionsScreen::new(option_rows)),
-        Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS)),
+        Box::new(KeyBindingsScreen::all(ctx)),
     ]
 }
 

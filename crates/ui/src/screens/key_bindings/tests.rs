@@ -526,6 +526,35 @@ fn leaving_without_a_change_writes_nothing() {
 }
 
 #[test]
+fn leaving_is_blocked_while_a_required_action_off_the_screen_has_no_key() {
+    // A screen without Cursor down's and Cancel's rows, as `all` lists a
+    // set that labels neither: both still keep the screen open.
+    let mut c = ctx();
+    let rows: Vec<_> = KEY_ROWS
+        .iter()
+        .copied()
+        .filter(|&(a, ..)| a != CursorDown && a != Cancel)
+        .collect();
+    let mut s = KeyBindingsScreen::listing(&c, Cow::Owned(rows));
+    bind(&mut s, &mut c, Info, 1, "d");
+    bind(&mut s, &mut c, Info, 2, "Down");
+    sounds(&mut c);
+    let t = s.update(&mut c, &act(&[Cancel]));
+    assert_eq!(format!("{t:?}"), "None");
+    let hidden = Action::ALL
+        .into_iter()
+        .find(|&a| a == CursorDown || a == Cancel)
+        .unwrap();
+    // No row to label it: the message names it by its keymap name.
+    assert_eq!(
+        s.message(),
+        Some(format!("Give {} a key first", hidden.name()).as_str())
+    );
+    assert_eq!(sounds(&mut c), [cue(MenuSound::Denied)]);
+    assert!(!c.player_keys().is_custom(RIGHT_HANDED));
+}
+
+#[test]
 fn leaving_is_blocked_while_a_required_action_has_no_key() {
     let mut c = ctx();
     let mut s = KeyBindingsScreen::new(&c, &KEY_ROWS);
@@ -1700,4 +1729,77 @@ fn a_resume_forgets_the_waiting_modifier() {
     s.update(&mut c, &let_go(&["Shift"]));
     assert!(s.is_capturing());
     assert_eq!(s.bindings().slots(CursorUp)[0], Some(chord("Up")));
+}
+
+/// A set whose actions answer `all_rows`' three questions differently: one
+/// required, two optional, one the player can't rebind and one with no
+/// label, listed with an optional first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+enum Mixed {
+    Map,
+    Jump,
+    Pause,
+    Debug,
+    Unlabelled,
+}
+
+impl ActionSet for Mixed {
+    type Group = ();
+    const ALL: &[Self] = &[
+        Self::Map,
+        Self::Jump,
+        Self::Pause,
+        Self::Debug,
+        Self::Unlabelled,
+    ];
+    fn name(self) -> &'static str {
+        match self {
+            Self::Map => "Map",
+            Self::Jump => "Jump",
+            Self::Pause => "Pause",
+            Self::Debug => "Debug",
+            Self::Unlabelled => "Unlabelled",
+        }
+    }
+    fn is_repeatable(self) -> bool {
+        false
+    }
+    fn is_required(self) -> bool {
+        self == Self::Jump
+    }
+    fn is_rebindable(self) -> bool {
+        self != Self::Debug
+    }
+    fn group(self) {}
+    fn ui(self) -> Option<UiAction> {
+        None
+    }
+    fn fixed_keys() -> &'static [(Chord, Self)] {
+        &[]
+    }
+    fn label_key(self) -> Option<&'static str> {
+        match self {
+            Self::Map => Some("map"),
+            Self::Jump => Some("jump"),
+            Self::Pause => Some("pause"),
+            Self::Debug => Some("debug"),
+            Self::Unlabelled => None,
+        }
+    }
+}
+
+#[test]
+fn all_lists_the_labelled_rebindable_actions_the_required_first() {
+    assert_eq!(
+        all_rows::<Mixed>(),
+        [
+            (Mixed::Jump, "jump", RowGroup::Required),
+            (Mixed::Map, "map", RowGroup::Optional),
+            (Mixed::Pause, "pause", RowGroup::Optional),
+        ]
+    );
+    // A set written by hand labels nothing, so `all` lists none of it.
+    assert_eq!(all_rows::<Action>(), []);
+    let c = ctx();
+    assert_eq!(KeyBindingsScreen::all(&c).view(&c).groups, []);
 }

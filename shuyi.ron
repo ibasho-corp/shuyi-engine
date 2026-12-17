@@ -23,9 +23,11 @@
             "crates/app/src/pointer.rs",
             "crates/platform/src/harness/pointer.rs",
             // The keymap format, the fixed key of `UiAction::Cancel`
-            // (ADR-0036) and the sample game's actions.
+            // (ADR-0036), the same key in the sets `action_set!` writes
+            // (ADR-0237), and the sample game's actions.
             "crates/assets/src/keymap.rs",
             "crates/assets/src/keymap/action_set.rs",
+            "crates/shuyi/src/action_set_macro.rs",
             "crates/assets/src/keymap/sample.rs",
             // The input runtime.
             "crates/ui/src/input/bindings.rs",

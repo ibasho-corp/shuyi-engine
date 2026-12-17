@@ -159,8 +159,34 @@ plays with `stages/door.rs`' `Action` instead, the six moves and
 screens and widgets (menus, the options and key bindings screens) react
 to them too.
 
-A game that needs more (a jump, a debug key, a map's own keys) writes
-its own action enum and implements `ActionSet` for it:
+A game that needs more (a jump, an undo, a map's own keys) writes its
+actions with `shuyi::action_set!` (in the prelude): the six, then its own,
+each with its doc, and `: repeat` on one that repeats while held:
+
+```text
+shuyi::action_set! {
+    /// Everything a player can ask for.
+    pub enum Action: UiAction + {
+        /// Take back the last move.
+        Undo: repeat,
+    }
+}
+```
+
+It writes the enum and its `ActionSet`: the six as `UiAction` has them
+(the menus' moves, the four directions repeating, plain `Escape`
+cancelling, all in the engine, so the game's code names no key), its own
+with no `ui`, every action required and rebindable, named in the keymap
+file by its variant (`Undo`), and labelled on the Key bindings screen by
+the text key `key_bindings.action.<name in snake case>`
+(`key_bindings.action.undo`, `NextUnit` → `next_unit`), which the
+language file gives words. A game that saves its actions writes
+`#[derive(Serialize, Deserialize)]` above the enum. Any other word than
+`repeat` after an action is a compile error naming it.
+
+A set the macro doesn't write (actions that share a key, one the player
+can leave without a key or can't rebind, a jump the menus take for
+Confirm) implements `ActionSet` by hand, the long form:
 
 - `ALL`, every action in order, and `name`, each one's name in the
   keymap file and the saved bindings;
@@ -169,7 +195,11 @@ its own action enum and implements `ActionSet` for it:
 - `group`: which actions may share a key (`()` when none may);
 - `ui`: the `UiAction` an engine widget takes it for, if any, so menus
   keep working;
-- `fixed_keys`: the keys every keymap has on top of the player's.
+- `fixed_keys`: the keys every keymap has on top of the player's. A
+  game's code names no key, so a fixed key lives in a file its
+  `shuyi.ron`'s `check_keys` lists in `key_files`;
+- `label_key`, optional: the text key of each action's label on the Key
+  bindings screen.
 
 Then the game's data is `BasicData<MyAction, stages::Own>`, its
 `BasicGame<MyAction, stages::Own>` (with `stages::Action` naming
@@ -183,9 +213,13 @@ keymap keeps its keys. An engine screen declares the game's actions for the
 ## The player's keys
 
 The player rebinds on the engine's Key bindings screen
-(`KeyBindingsScreen::new(ctx, rows)`, `shuyi::ui::screens::key_bindings`):
-three key slots per action in each layout, three button slots, saved for
-the player. It refuses to close while a required action has no key or
+(`shuyi::ui::screens::key_bindings`). `KeyBindingsScreen::all(ctx)` lists
+every action with a `label_key` (each one `action_set!` writes): those
+that must keep a key under their heading, then the others. A set written
+by hand gives its rows instead, `KeyBindingsScreen::new(ctx, &ROWS)`, each
+`(action, text key, RowGroup)`, a `RowGroup::Shared` for a key group of
+its own. The screen has three key slots per action in each layout, three
+button slots, saved for the player. It refuses to close while a required action has no key or
 no button. A keymap file with several `layouts` lets the player pick one
 on the layout picker; `layout_picker` names the keys that work before
 one is picked. A game with no picker returns its layout from

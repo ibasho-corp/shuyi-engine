@@ -38,7 +38,12 @@ listed in its `key_files`, with the reason.
 
 1. **A new `UiAction` only if every game's widgets need it**, and with an
    ADR. A game that needs more input adds an action to its own
-   `ActionSet`.
+   `ActionSet`: written by `shuyi::action_set!` (`crates/shuyi/src/action_set_macro.rs`,
+   ADR-0237), or by hand, the long form. The macro's six answer as
+   `UiAction`'s impl does (a test in `crates/shuyi/tests/action_set.rs`
+   holds them to it), so a change to what the six do changes both. A
+   template part or an example that adds actions to the six uses the
+   macro; `examples/hello-grid` keeps its impl as the long form's example.
 2. **An engine example's defaults live in its own keymap file.** The
    engine never picks a game's keys.
 3. **The input types are generic over a game's actions**: `Keymap<A>`,

@@ -356,43 +356,19 @@ diff --git 08-polish/crates/game/src/options.rs 08-polish/crates/game/src/option
 new file mode 100644
 --- /dev/null
 +++ 08-polish/crates/game/src/options.rs
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,29 @@
 +//! The options: the engine's screen, with the rows the game wants, and the
 +//! engine's Key bindings screen, where the player rebinds every action.
 +
 +// ANCHOR: uses
 +use shuyi::prelude::*;
-+use shuyi::ui::screens::key_bindings::{KeyBindingsScreen, KeyRow, RowGroup};
++use shuyi::ui::screens::key_bindings::KeyBindingsScreen;
 +use shuyi::ui::screens::options::{self, OptionRow, RowAction, RowValue};
 +
 +use crate::Data;
-+use crate::action::Action;
 +// ANCHOR_END: uses
 +
 +// ANCHOR: rows
-+/// The Key bindings screen's rows: every action must keep a key.
-+pub const KEY_ROWS: [KeyRow<Action>; 7] = [
-+    (Action::Up, "key_bindings.action.up", RowGroup::Required),
-+    (Action::Down, "key_bindings.action.down", RowGroup::Required),
-+    (Action::Left, "key_bindings.action.left", RowGroup::Required),
-+    (
-+        Action::Right,
-+        "key_bindings.action.right",
-+        RowGroup::Required,
-+    ),
-+    (
-+        Action::Confirm,
-+        "key_bindings.action.confirm",
-+        RowGroup::Required,
-+    ),
-+    (
-+        Action::Cancel,
-+        "key_bindings.action.cancel",
-+        RowGroup::Required,
-+    ),
-+    (Action::Undo, "key_bindings.action.undo", RowGroup::Required),
-+];
-+
 +/// The options' rows: the frame rate, the keys, and Restore defaults.
 +pub fn option_rows(_: &Ctx<Data>) -> Vec<OptionRow<Data>> {
 +    vec![
@@ -401,7 +377,7 @@ new file mode 100644
 +            "options.row.key_bindings",
 +            RowValue::action(
 +                |_| None,
-+                |ctx| RowAction::Open(Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS))),
++                |ctx| RowAction::Open(Box::new(KeyBindingsScreen::all(ctx))),
 +                |_| options::HELP_OPEN,
 +            ),
 +        )
@@ -439,7 +415,7 @@ diff --git 07-save/crates/game/src/stages.rs 08-polish/crates/game/src/stages.rs
  use crate::board::Board;
  use crate::level::{self, Level};
  use crate::levels::LevelMenu;
-+use crate::options::{KEY_ROWS, option_rows};
++use crate::options::option_rows;
  
  /// The stages' ids, in order.
  pub fn names() -> &'static [&'static str] {
@@ -456,7 +432,7 @@ diff --git 07-save/crates/game/src/stages.rs 08-polish/crates/game/src/stages.rs
 +        Box::new(LevelMenu::new(ctx)),
 +        Box::new(Board::new(ctx, 0)),
 +        Box::new(OptionsScreen::new(option_rows)),
-+        Box::new(KeyBindingsScreen::new(ctx, &KEY_ROWS)),
++        Box::new(KeyBindingsScreen::all(ctx)),
 +    ]
  }
 +// ANCHOR_END: screens
