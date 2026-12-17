@@ -5,7 +5,7 @@ expression: h.snapshot()
 paused, step 2                          
 cursor 2,3                              
 piece 2,3                               
-clock 33 ms                             
+clock 0 ms                              
                                         
                                         
           .,.,.,.,.,~~.,.,.,.,          
@@ -26,7 +26,7 @@ clock 33 ms
 aaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbb
 aaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 aaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
-aaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+aaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 bbbbbbbbbbccccccccccddccccccccbbbbbbbbbb
@@ -65,4 +65,4 @@ over  127,155 1x3  #ffe500
 over  gizmo readout note label 0,0 "paused, step 2"
 over  gizmo readout note label 0,16 "cursor 2,3"
 over  gizmo readout note label 0,32 "piece 2,3"
-over  gizmo readout note label 0,48 "clock 33 ms"
+over  gizmo readout note label 0,48 "clock 0 ms"

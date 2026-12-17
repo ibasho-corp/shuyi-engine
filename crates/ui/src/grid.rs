@@ -10,13 +10,15 @@
 //! its own look or another [`GlyphStyle`] (a one-bit screen's), and the
 //! [`SpriteSkin`] paints the ground from a tileset's terrain tiles, with
 //! layers between tiles by the corner rule ([`corners`]) and the map's
-//! light, at any of the zooms it offers. Both lay their tiles out top-down
-//! ([`Projection`]). How a game with painters of its own and several looks
+//! light, at any of the zooms it offers, its pictures moving on the
+//! scene's clock where a [`TileMotion`] gives them a clip ([`motion`]).
+//! Both lay their tiles out top-down ([`Projection`]). How a game with painters of its own and several looks
 //! uses them, with no skin trait of its own: [`skin`]'s docs.
 //!
 //! With them, the rest of a grid stage's look: the tile [`Camera`], the
 //! virtual [`Cursor`], a path that follows it ([`steer()`]) and how long a
-//! unit's walk is shown ([`walk`]); and a whole map painted once to pan
+//! unit's walk is shown, its frames standing and walking the engine's or a
+//! game's clips ([`walk`], [`UnitClips`]); and a whole map painted once to pan
 //! over ([`MapPicture`]). Anything new shown on a map goes in the scene
 //! and is painted by every skin; it is never drawn straight into the
 //! buffer by a screen.
@@ -31,6 +33,7 @@ pub mod cursor;
 pub mod debug;
 pub mod glyph;
 pub mod layout;
+pub mod motion;
 pub mod path;
 pub mod picture;
 pub mod ranges;
@@ -47,6 +50,7 @@ pub use camera::Camera;
 pub use cursor::Cursor;
 pub use glyph::{GlyphSkin, GlyphStyle};
 pub use layout::{CELL_PX, Grid, Projection, px_rect};
+pub use motion::{TileMotion, TilePhase};
 pub use picture::MapPicture;
 pub use scene::{
     CursorStyle, CursorView, Ends, MapEdges, MapScene, MapUnit, RangeLayer, RangeName, ThreatView,
@@ -58,4 +62,4 @@ pub use skin::{
 };
 pub use sprite::SpriteSkin;
 pub use steer::steer;
-pub use walk::{Facing, Gait, STANDING_FRAME};
+pub use walk::{Facing, Gait, STANDING_FRAME, UnitClips};

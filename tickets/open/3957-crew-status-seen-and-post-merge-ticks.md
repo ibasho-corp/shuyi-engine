@@ -45,7 +45,10 @@ skipped it whenever a job before `ci-result` was skipped.
 
 **From 3905 (done):** every run of `ci.yml` is its own concurrency
 group (ADR-0235), so a push run of `main` after 3905's merge finishes,
-and its `crew-status` can run. 4212 reads the first burst of such runs.
+and its `crew-status` can run. 4212 (done) read the first burst of such
+runs: 3905's merge and the two pushes after it each have a finished run
+(49857922732, 49858077662, 49858958882), and no push run of `main` since
+was cancelled.
 
 **The class: a check only a run on `main` can make, claimed in the PR.**
 Neither PR could see the job work, and each said it would be checked

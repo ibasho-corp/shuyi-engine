@@ -6,7 +6,7 @@ description: Work one Dependabot PR or one GitHub issue labelled advisory (a Rus
 # Dependency upkeep
 
 A Dependabot PR, or one `advisory`-labelled GitHub issue, is the ticket
-for one PR: an exception to "work one ticket at a time from
+for one PR: an exception to "one ticket per worker from
 `tickets/open/`" (`AGENTS.md` hard rule 1,
 [ADR-0037](../../../docs/adr/0037-dependency-upkeep-dependabot-a-weekly-advisory-check-workflow-audits-and-bot-work-as-its-own-ticket.md) §5).
 There is no ticket file to write or move.

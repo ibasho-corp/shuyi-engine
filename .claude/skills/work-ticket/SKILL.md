@@ -90,6 +90,10 @@ so discipline here is the whole quality system.
 
 ## 1. Choose the ticket
 
+- **Conducted:** rule 1 holds per worker. A worker the conductor
+  started (`/work-ticket <NNNN>` opens its prompt) works that ticket
+  and skips this section's pick; a chat conducts several with Shuyi
+  Crew's `conduct` skill. Both: [`reference/conducted.md`](reference/conducted.md).
 - If the user named a ticket, use it, and read neither file below.
 - A Dependabot PR or an `advisory` issue is worked with the
   `dependency-upkeep` skill instead (ADR-0037 §5).

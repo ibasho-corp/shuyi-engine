@@ -42,20 +42,17 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*11 tickets are left before the first release (2005).*
+*8 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
-| 2359 | Animated tiles and unit frames as data in the grid kit: terrain pictures that move by the screen's clock, and idle and walk clips | ready |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
-| 3284 | A module's debug entries and a short-path game's modules are made by closures, so they can carry what the game loaded | ready |
 | 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
 | 3511 | The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it | ready |
 | 3512 | Security releases, advisories and yanks follow a written runbook | ready |
 | 3529 | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO | ready |
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
-| 4212 | The first burst of merges after 3905 is seen with a finished CI run each, with its queue time and a warm Windows cache | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 <!-- End of the list. -->
 
@@ -265,7 +262,7 @@ These tickets, in order:
 | 2139 (done) | A game gets deterministic fixed-point numbers, vectors, rects, angles, square roots and an arena from shuyi-core |
 | 2231 (done) | Animation clips for any game: AnimationClip, frame_at and a RON file of clips |
 | 2173 (done) | One pixel rectangle and one clock for a clip, and noise as `Fixed<16>`, before animated tiles build on them |
-| 2359 | Animated tiles and unit frames as data in the grid kit |
+| 2359 (done) | Animated tiles and unit frames as data in the grid kit |
 | 2172 (done) | `Fx` products that round toward zero, so a speed slowed by friction stops both ways; directions that mirror; `F` at most 30 |
 | 2176 (done) | An angle's sine and cosine are `Fixed<16>`, the fraction type of ADR-0198 |
 | 3907 | The first release ships no `#[deprecated]` item, and `api-text --check` fails one |
@@ -955,7 +952,7 @@ Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 
 
 | Ticket | What |
 | ------ | ---- |
-| 2890 | Quick start ends on the engine's one idea at about half its length, and a word budget keeps the book's pages from growing back |
+| 2890 (done) | Quick start ends on the engine's one idea at about half its length, and a word budget keeps the book's pages from growing back |
 | 2891 | Chapter 2 keeps the view, the frame and the skin, and pictures, text and motion get chapter 11 |
 | 4217 | A new game asks for the engine's minimum Rust, not its pin, and CI builds one on it |
 
