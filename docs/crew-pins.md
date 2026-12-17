@@ -132,7 +132,7 @@ becomes a version in `crates/xtask/Cargo.toml` and `shuyi-crew.rev` goes
 | ibasho-corp/shuyi-crew#32 | Research: harness plugins and mods | nothing for the engine: Shuyi Studio's research |
 | ibasho-corp/shuyi-crew#33 | The first release on crates.io | fixed: the pin is a version, in `crates/xtask/Cargo.toml` and `Cargo.lock` (3775) |
 
-## 2026-12-16: 0.1.0 → 0.2.0 (28 Shuyi Crew PRs), #0
+## 2026-12-16: 0.1.0 → 0.2.0 (28 Shuyi Crew PRs), #1027
 
 Shuyi Crew's `v0.2.0` (`d7895338`). The profile is unchanged: it already
 names every command Shuyi Crew's `docs/profiles/shuyi-engine.ron` gives
