@@ -61,8 +61,56 @@ fn calibrate_own() {
         "macos-in-house",
     ] {
         own_calibration(&jobs, platform);
+        old_new_cpu_calibration(&jobs, platform);
     }
     browser_memory_calibration(&jobs);
+}
+
+/// [`calibrate_own`]'s report of an in-house row's `old_new` `cpu_ms` (ticket 3377):
+/// the median and spread of the gate's paired ratios in each job, the limits
+/// `old_new`'s rule gives, and the median the window alone gives, before quad-snd
+/// was charged the music it decoded ahead of it (`window_cpu_ms`).
+fn old_new_cpu_calibration(jobs: &[PathBuf], platform: &str) {
+    let (mut medians, mut window, mut widest) = (Vec::new(), Vec::new(), 0.0f64);
+    for job in jobs {
+        let rows = job_rows(job, platform, "old-new.jsonl");
+        // Each run's `cpu_ms`, or with `window` what its window alone ran.
+        let side = |name: &str, window: bool| -> Vec<f64> {
+            rows.iter()
+                .filter(|row| row["side"] == name)
+                .filter_map(|row| {
+                    let held = row["metrics"]["cpu_ms"].as_f64();
+                    if window {
+                        row["window_cpu_ms"].as_f64().or(held)
+                    } else {
+                        held
+                    }
+                })
+                .collect()
+        };
+        let against = ratios(&side("old", false), &side("new", false));
+        if against.pairs == 0 {
+            continue;
+        }
+        medians.push(against.median);
+        widest = widest.max(against.spread);
+        window.push(ratios(&side("old", true), &side("new", true)).median);
+    }
+    if medians.is_empty() {
+        return;
+    }
+    let (least, most) = extremes(&medians);
+    let (window_least, window_most) = extremes(&window);
+    let each: Vec<String> = medians.iter().map(|m| format!("{m:.3}")).collect();
+    eprintln!(
+        "  old_new cpu_ms over {} jobs: medians {least:.3} to {most:.3} ({}), spreads at most \
+         {widest:.3} -> (max_ratio: {:.2}, max_spread: {:.2}); the window alone {window_least:.3} to \
+         {window_most:.3}",
+        medians.len(),
+        each.join(", "),
+        up(most * 1.25),
+        up(widest * 2.0),
+    );
 }
 
 /// [`calibrate_own`]'s report of one in-house row.
