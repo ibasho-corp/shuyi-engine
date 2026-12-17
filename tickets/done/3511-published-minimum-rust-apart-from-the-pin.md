@@ -214,18 +214,13 @@ counted from the steps below and doubled. The code includes up to about
 
 ## Open questions
 
-- **`xtask` on the minimum Rust** (fact, then technical). `cargo +1.96
-  check --workspace` refuses to start: `shuyi-crew` 0.2.0, which `xtask`
-  pins (`docs/crew-pins.md`), declares `rust-version = "1.100"`. `xtask`
-  is the only member that depends on it and is `publish = false`.
-  settled by agent: the `msrv` job and the probe run `--workspace
-  --exclude xtask`; `xtask` builds on the pin only (ADR-0238, *Context*;
-  the job's comment in `ci.yml`).
-- **Which release the value stops at** (fact). settled by doc: the
-  ticket's own bound (*Scope*, *The value*): 1.98 passes untouched;
-  1.97 needs the 91 `map_or_default` calls written back, about 400
-  changed lines after `rustfmt`, past about 150. The root is 1.98
-  (ADR-0238, *Context*).
+- Q1 [technical] Can the `msrv` job check `xtask`, whose pinned `shuyi-crew` 0.2.0
+  declares `rust-version = "1.100"`? | default: no: check `--workspace --exclude xtask`,
+  as `xtask` is never published and builds on the pin only | settled by agent: ADR-0238
+  (*Context*), the `msrv` job's comment in `.github/workflows/ci.yml`, and *Scope* above
+- Q2 [fact] Where does the value stop: 1.98 passes untouched, 1.97 needs 91
+  `map_or_default` calls written back (about 400 changed lines)? | default: 1.98, past
+  the ticket's bound of about 150 lines | settled by doc: ADR-0238 (*Context*)
 
 ## Completion notes
 
