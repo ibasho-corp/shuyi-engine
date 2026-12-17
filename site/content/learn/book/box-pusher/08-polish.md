@@ -9,7 +9,7 @@ step = 8
 # The files its playground edits, in their tabs' order (ticket 2820).
 files = ["levels.ron", "levels/1.map", "levels/2.map", "levels/3.map", "levels/4.map", "levels/5.map", "palette.ron", "en.ron", "keymap.ron"]
 # The Rust files its playground edits in the book's Codespace, in their tabs' order (ticket 2841).
-rust = ["crates/game/src/board.rs", "crates/game/src/options.rs", "crates/game/src/levels.rs", "crates/game/src/stages.rs", "crates/game/src/lib.rs"]
+rust = ["crates/game/src/board.rs", "crates/game/src/options.rs", "crates/game/src/stages.rs", "crates/game/src/lib.rs"]
 follows = "saves-and-settings"
 +++
 
@@ -23,8 +23,7 @@ by the engine.
 | ---- | ------------ |
 | `crates/game/src/board.rs` | Shows the moves, and plays a push's sound and a win's |
 | `crates/game/src/options.rs` | New: which options to offer |
-| `crates/game/src/levels.rs` | An Options item on the menu |
-| `crates/game/src/stages.rs` | Names the two new screens |
+| `crates/game/src/stages.rs` | An Options row on the level select, and the two new screens |
 | `crates/game/src/lib.rs` | `pub mod options;` |
 | `crates/game/files/sfx/push.sfx.ron`, `win.sfx.ron` | New: the two sounds |
 | `crates/game/files/audio.ron` | Their cues |
@@ -122,8 +121,8 @@ plays `PUSH`. A walk, a refused step and an undo play nothing:
 {{ snippet(step="08-polish", file="crates/game/src/board.rs", anchor="send") }}
 
 {% newcomer(to="rust", topic="`let ... else` and `matches!`") %}
-`let Ok(events) = ... else { return; };` is a [let-else](@/learn/book/box-pusher/07-save.md#what-is-kept):
-a refused command is an `Err`, and `send` stops there. `events.iter().any(|e| matches!(e, Event::Pushed { .. }))`
+`let Ok(events) = ... else { return; };` is **let-else**: "this must match, or else do this".
+A refused command is an `Err`, and `send` stops there. `events.iter().any(|e| matches!(e, Event::Pushed { .. }))`
 asks whether any of the move's events is a push. `matches!` asks whether a value fits a pattern, and
 `{ .. }` says the push's tiles don't matter.
 {% end %}
@@ -163,26 +162,20 @@ The two `|ctx| ...` and `|_| ...` say what the row shows and what it does when c
 Both are closures again.
 {% end %}
 
-The menu gets an item for it. In `levels.rs`, `Choice` gains `Options`, and the items go on as one list:
+The level select gets a row for it. In `stages.rs`, hand it the rows, and it adds Options under the
+levels, which opens the engine's options screen:
 
-{{ snippet(step="08-polish", file="crates/game/src/levels.rs", anchor="menu") }}
+{{ snippet(step="08-polish", file="crates/game/src/stages.rs", anchor="levels") }}
 
-{% newcomer(to="rust", topic="`.chain`") %}
-`items.chain([options])` joins two sequences, so the Options item comes after the levels.
+{% newcomer(to="rust", topic="the turbofish again") %}
+`LevelSelect::<Data>::new` names the game the select is for. Rust worked that out from what `levels()`
+returns while `new` was the last call, but with `.with_options` after it, it has to be told, with the
+turbofish of [step 2](@/learn/book/box-pusher/02-board.md#reading-it-level-rs).
 {% end %}
-
-In `update`, add an arm for it:
-
-{{ snippet(step="08-polish", file="crates/game/src/levels.rs", anchor="chosen") }}
 
 {% newcomer(to="rust", topic="passing a function by name") %}
-`OptionsScreen::new(option_rows)` passes the function itself, by name, without calling it: note there
-are no `()` after `option_rows`. The screen calls it when it needs its rows.
-{% end %}
-
-{% newcomer(to="rust", topic="the compiler finding each `match`") %}
-Notice you didn't have to change `Choice`'s users in a hundred places. The compiler told you which `match` wanted a
-new arm, and there was only this one.
+`.with_options(option_rows)` passes the function itself, by name, without calling it: note there
+are no `()` after `option_rows`. The options screen calls it when it needs its rows.
 {% end %}
 
 Next, `screens` in `stages.rs` names both new screens, so `cargo shuyi check --target` can check that their controls
@@ -210,7 +203,7 @@ never names a key.**
 ## What you learned
 
 {% newcomer(to="rust", topic="the Rust in this step") %}
-In Rust: tuples, passing a function by name, and `.chain`.
+In Rust: tuples, let-else, and passing a function by name.
 {% end %}
 
 {% newcomer(to="games", topic="the ideas of making games in this step") %}
@@ -252,12 +245,12 @@ line name the new key, with no change to the game?
 {% end %}
 
 {% check(to="rust") %}
-In `OptionsScreen::new(option_rows)`, there are no `()` after `option_rows`. What does the
-screen get?
+In `.with_options(option_rows)`, there are no `()` after `option_rows`. What does the
+select get?
 
 - [ ] The rows, made once when the line runs. — Without `()` the function isn't called here ([options and rebinding](#options-and-rebinding)).
 - [ ] Nothing, as the line doesn't compile without `()`. — Passing a function by name is plain Rust ([options and rebinding](#options-and-rebinding)).
-- [x] The function itself, which the screen calls when it needs its rows. — A function can be passed by name, without calling it ([options and rebinding](#options-and-rebinding)).
+- [x] The function itself, which the options screen calls when it needs its rows. — A function can be passed by name, without calling it ([options and rebinding](#options-and-rebinding)).
 {% end %}
 
 {% exercise(check="yellow-player", file="palette.ron") %}

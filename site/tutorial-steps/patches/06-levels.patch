@@ -12,7 +12,7 @@ diff --git 05-undo/crates/game/files/en.ron 06-levels/crates/game/files/en.ron
      // ANCHOR_END: board
 +
 +    // ANCHOR: levels
-+    // The level menu.
++    // The engine's level select, under its keys.
 +    "levels.title": "Levels",
 +    "levels.level": "Level {n}",
 +    "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
@@ -109,15 +109,17 @@ new file mode 100644
 diff --git 05-undo/crates/game/src/board.rs 06-levels/crates/game/src/board.rs
 --- 05-undo/crates/game/src/board.rs
 +++ 06-levels/crates/game/src/board.rs
-@@ -16,6 +16,7 @@ use shuyi::ui::grid::{
+@@ -12,6 +12,9 @@ use shuyi::ui::grid::{
+     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
+     TerrainLooks, UnitPainter, WalkSpeeds, glyph,
+ };
++// ANCHOR: result
++use shuyi::ui::screens::levels::LevelWon;
++// ANCHOR_END: result
+ 
  use crate::Data;
  use crate::action::Action;
- use crate::level::TERRAIN_NAMES;
-+use crate::levels::LevelWon;
- use crate::rules::{Command, Puzzle};
- 
- // ANCHOR: skin
-@@ -126,6 +127,8 @@ pub struct BoardView {
+@@ -126,6 +129,8 @@ pub struct BoardView {
  /// The board screen.
  #[derive(Debug)]
  pub struct Board {
@@ -126,7 +128,7 @@ diff --git 05-undo/crates/game/src/board.rs 06-levels/crates/game/src/board.rs
      /// The level's name.
      name: String,
      /// The rules' state.
-@@ -136,20 +139,24 @@ pub struct Board {
+@@ -136,20 +141,24 @@ pub struct Board {
  // ANCHOR_END: board
  
  impl Board {
@@ -155,7 +157,7 @@ diff --git 05-undo/crates/game/src/board.rs 06-levels/crates/game/src/board.rs
  
      /// What the map shows, in a view of `view` tiles round the player.
      pub fn scene(&self, view: (i32, i32)) -> MapScene<Piece> {
-@@ -216,12 +223,10 @@ impl Screen<Data> for Board {
+@@ -216,12 +225,10 @@ impl Screen<Data> for Board {
          "board"
      }
  
@@ -168,7 +170,7 @@ diff --git 05-undo/crates/game/src/board.rs 06-levels/crates/game/src/board.rs
  
      // ANCHOR: update
      fn update(&mut self, _: &mut Ctx<Data>, input: &FrameInput<Action>) -> Transition<Data> {
-@@ -232,6 +237,11 @@ impl Screen<Data> for Board {
+@@ -232,6 +239,11 @@ impl Screen<Data> for Board {
                  Action::Left => self.send(Command::Step(Dir::Left)),
                  Action::Right => self.send(Command::Step(Dir::Right)),
                  Action::Undo => self.undo(),
@@ -264,165 +266,20 @@ diff --git 05-undo/crates/game/src/level.rs 06-levels/crates/game/src/level.rs
 +        assert!(errors[0].to_string().contains("levels.ron"), "{errors:?}");
 +    }
 +}
-diff --git 06-levels/crates/game/src/levels.rs 06-levels/crates/game/src/levels.rs
-new file mode 100644
---- /dev/null
-+++ 06-levels/crates/game/src/levels.rs
-@@ -0,0 +1,131 @@
-+//! The level menu: every level of the list, chosen with the engine's
-+//! [`Menu`]. A board that is won pops with a [`LevelWon`], and the menu
-+//! moves on to the next level.
-+
-+// ANCHOR: uses
-+use std::any::Any;
-+
-+use shuyi::prelude::*;
-+use shuyi::ui::widgets::menu::glyph;
-+use shuyi::ui::widgets::{Menu, MenuEvent, MenuItem};
-+
-+use crate::Data;
-+use crate::action::Action;
-+use crate::board::Board;
-+// ANCHOR_END: uses
-+
-+// ANCHOR: result
-+/// What a won board hands the menu: the level it was on.
-+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-+pub struct LevelWon(pub usize);
-+// ANCHOR_END: result
-+
-+// ANCHOR: choice
-+/// What an item of the menu stands for.
-+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-+pub enum Choice {
-+    /// Plays this level, counted from 0.
-+    Level(usize),
-+}
-+// ANCHOR_END: choice
-+
-+// ANCHOR: struct
-+/// The level menu.
-+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-+pub struct LevelMenu {
-+    /// Which item has the focus.
-+    pub focus: usize,
-+}
-+// ANCHOR_END: struct
-+
-+impl LevelMenu {
-+    // ANCHOR: new
-+    /// The menu, on the first level.
-+    pub fn new() -> Self {
-+        Self::default()
-+    }
-+    // ANCHOR_END: new
-+
-+    // ANCHOR: menu
-+    /// The menu's items: a text key and a value each.
-+    pub fn menu(&self, ctx: &Ctx<Data>) -> Menu<Choice> {
-+        let levels = ctx.game.own.levels.len();
-+        let items = (0..levels).map(|n| {
-+            MenuItem::keyed("levels.level")
-+                .with_arg("n", n + 1)
-+                .with_value(Choice::Level(n))
-+        });
-+        Menu::new(items.collect()).focused(self.focus)
-+    }
-+    // ANCHOR_END: menu
-+}
-+
-+impl Screen<Data> for LevelMenu {
-+    // check-text: not player text, the screen's id
-+    fn name(&self) -> &'static str {
-+        "levels"
-+    }
-+
-+    // ANCHOR: actions
-+    /// Its menu's.
-+    fn actions(&self) -> Option<Vec<Action>> {
-+        let actions = Menu::<()>::ACTIONS.iter();
-+        Some(actions.filter_map(|&ui| Action::for_ui(ui)).collect())
-+    }
-+    // ANCHOR_END: actions
-+
-+    // ANCHOR: update
-+    fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<Action>) -> Transition<Data> {
-+        let mut menu = self.menu(ctx);
-+        for &action in &input.actions {
-+            let event = menu.handle_with_sound(action, &mut ctx.audio);
-+            self.focus = menu.focus();
-+            match event {
-+                Some(MenuEvent::Chosen(Choice::Level(n))) => {
-+                    return Transition::Push(Box::new(Board::new(ctx, n)));
-+                }
-+                Some(MenuEvent::Cancelled) => return Transition::Pop,
-+                None => {}
-+            }
-+        }
-+        Transition::None
-+    }
-+    // ANCHOR_END: update
-+
-+    // ANCHOR: uncovered
-+    /// A won board hands back its level: the menu moves on to the next.
-+    fn uncovered(&mut self, ctx: &mut Ctx<Data>, result: Option<ScreenResult>) -> Transition<Data> {
-+        if let Some(LevelWon(level)) = result.and_then(ScreenResult::take::<LevelWon>) {
-+            let last = ctx.game.own.levels.len().saturating_sub(1);
-+            self.focus = (level + 1).min(last);
-+        }
-+        Transition::None
-+    }
-+    // ANCHOR_END: uncovered
-+
-+    // ANCHOR: draw
-+    fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
-+        let c = |e| ctx.palette.engine(e);
-+        let bg = c(EngineColor::Background);
-+        buf.fill_rect(buf.bounds(), Cell::new(' ', bg, bg));
-+        print_centered(
-+            buf,
-+            3,
-+            ctx.text("levels.title"),
-+            c(EngineColor::Highlight),
-+            bg,
-+        );
-+        let view = self.menu(ctx).view();
-+        let (width, _) = glyph::size(ctx, &view);
-+        let x = (i32::from(buf.width()) - width).max(0) / 2;
-+        glyph::paint(ctx, &view, buf, x, 6);
-+        let help = ctx.text_with("levels.help", &[]);
-+        let last = i32::from(buf.height()) - 1;
-+        print_centered(buf, last, &help, c(EngineColor::TextDim), bg);
-+    }
-+    // ANCHOR_END: draw
-+
-+    fn as_any(&self) -> Option<&dyn Any> {
-+        Some(self)
-+    }
-+}
-diff --git 05-undo/crates/game/src/lib.rs 06-levels/crates/game/src/lib.rs
---- 05-undo/crates/game/src/lib.rs
-+++ 06-levels/crates/game/src/lib.rs
-@@ -11,6 +11,7 @@ pub mod action;
- pub mod app_info;
- pub mod board;
- pub mod level;
-+pub mod levels;
- pub mod rules;
- pub mod stages;
- pub mod title;
 diff --git 05-undo/crates/game/src/stages.rs 06-levels/crates/game/src/stages.rs
 --- 05-undo/crates/game/src/stages.rs
 +++ 06-levels/crates/game/src/stages.rs
-@@ -7,6 +7,7 @@ use shuyi::prelude::*;
+@@ -3,6 +3,9 @@
+ 
+ use shuyi::assets::lighting::Lighting;
+ use shuyi::prelude::*;
++// ANCHOR: uses
++use shuyi::ui::screens::levels::LevelSelect;
++// ANCHOR_END: uses
+ 
  use crate::Data;
  use crate::board::Board;
- use crate::level::{self, Level};
-+use crate::levels::LevelMenu;
- 
- /// The stages' ids, in order.
- pub fn names() -> &'static [&'static str] {
-@@ -17,8 +18,8 @@ pub fn names() -> &'static [&'static str] {
+@@ -17,8 +20,8 @@ pub fn names() -> &'static [&'static str] {
  /// The game's own part of its data.
  #[derive(Debug)]
  pub struct Own {
@@ -433,7 +290,7 @@ diff --git 05-undo/crates/game/src/stages.rs 06-levels/crates/game/src/stages.rs
      /// The lights a level may be in: none, so the default, which changes
      /// nothing.
      pub lights: Lighting,
-@@ -27,23 +28,27 @@ pub struct Own {
+@@ -27,23 +30,37 @@ pub struct Own {
  /// Reads the game's own part from its files.
  pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
      Ok(Own {
@@ -446,21 +303,32 @@ diff --git 05-undo/crates/game/src/stages.rs 06-levels/crates/game/src/stages.rs
  // ANCHOR_END: own
  
 -/// What the title starts: the board.
-+// ANCHOR: first
-+/// What the title starts: the level menu.
- pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+-pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
 -    Some(Box::new(Board::new(ctx)))
-+    let _ = ctx;
-+    Some(Box::new(LevelMenu::new()))
++// ANCHOR: levels
++/// The engine's level select: as many levels as the list has, each played
++/// on a board.
++pub fn levels() -> LevelSelect<Data> {
++    LevelSelect::new(
++        |ctx| ctx.game.own.levels.len(),
++        |ctx, n| Box::new(Board::new(ctx, n)),
++    )
  }
-+// ANCHOR_END: first
++// ANCHOR_END: levels
  
++// ANCHOR: first
++/// What the title starts: the level select.
++pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
++    Some(Box::new(levels()))
++}
++// ANCHOR_END: first
++
 +// ANCHOR: screens
  /// Every screen the game can show past the title, for the check that its
  /// controls fit each target.
  pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
 -    vec![Box::new(Board::new(ctx))]
-+    vec![Box::new(LevelMenu::new()), Box::new(Board::new(ctx, 0))]
++    vec![Box::new(levels()), Box::new(Board::new(ctx, 0))]
  }
 +// ANCHOR_END: screens
  
@@ -469,14 +337,11 @@ diff --git 05-undo/crates/game/src/stages.rs 06-levels/crates/game/src/stages.rs
 diff --git 05-undo/crates/game/tests/board.rs 06-levels/crates/game/tests/board.rs
 --- 05-undo/crates/game/tests/board.rs
 +++ 06-levels/crates/game/tests/board.rs
-@@ -3,17 +3,20 @@
- //! names, input to a test, not game code.
- 
- use game::board::Board;
-+use game::levels::LevelMenu;
+@@ -6,14 +6,17 @@ use game::board::Board;
  use shuyi::core::Pos;
  use shuyi::core::TurnRules;
  use shuyi::platform::harness::Harness;
++use shuyi::ui::screens::levels::LevelSelect;
  
 +// ANCHOR: on_board
  /// The game on its first level.
@@ -492,19 +357,20 @@ diff --git 05-undo/crates/game/tests/board.rs 06-levels/crates/game/tests/board.
  
  fn board(h: &Harness<game::Data>) -> &Board {
      h.screen::<Board>()
-@@ -78,3 +81,30 @@ fn undo_takes_back_a_push_and_nothing_before_the_start() {
+@@ -78,3 +81,31 @@ fn undo_takes_back_a_push_and_nothing_before_the_start() {
      assert_eq!(board(&h).puzzle, start);
  }
  // ANCHOR_END: test_undo
 +
 +// ANCHOR: test_result
 +#[test]
-+fn a_won_level_hands_its_result_to_the_menu() {
++fn a_won_level_hands_its_result_to_the_select() {
 +    let mut h = on_board();
 +    h.keys("Right Right Enter");
 +    assert_eq!(h.screens(), ["title", "levels"]);
-+    let menu = h.screen::<LevelMenu>().unwrap_or_else(|| panic!("no menu"));
-+    assert_eq!(menu.focus, 1);
++    let select = h.screen::<LevelSelect<game::Data>>();
++    let select = select.unwrap_or_else(|| panic!("no select"));
++    assert_eq!(select.focus(h.ctx()), 1);
 +    h.keys("Enter");
 +    assert!(h.snapshot().contains("Two rows"), "{}", h.snapshot());
 +}
@@ -518,7 +384,7 @@ diff --git 05-undo/crates/game/tests/board.rs 06-levels/crates/game/tests/board.
 +}
 +
 +#[test]
-+fn cancel_leaves_the_menu_for_the_title() {
++fn cancel_leaves_the_select_for_the_title() {
 +    let mut h = game::game().harness();
 +    h.keys("Enter Backspace");
 +    assert_eq!(h.screens(), ["title"]);

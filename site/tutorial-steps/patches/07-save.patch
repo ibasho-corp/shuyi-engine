@@ -1,26 +1,3 @@
-diff --git 06-levels/Cargo.toml 07-save/Cargo.toml
---- 06-levels/Cargo.toml
-+++ 07-save/Cargo.toml
-@@ -23,6 +23,8 @@ shuyi-app = { path = "../../../crates/app" }
- shuyi-assets = { path = "../../../crates/assets" }
- # Its own part of the data, and its rules' state, are plain data.
- serde = { version = "1", default-features = false, features = ["derive", "std"] }
-+# What it keeps and its lines are written as RON.
-+ron = { version = "0.12", default-features = false, features = ["std"] }
- 
- [workspace.lints.rust]
- unsafe_code = "forbid"
-diff --git 06-levels/crates/game/Cargo.toml 07-save/crates/game/Cargo.toml
---- 06-levels/crates/game/Cargo.toml
-+++ 07-save/crates/game/Cargo.toml
-@@ -43,6 +43,7 @@ shuyi-app = { workspace = true, optional = true }
- # which the game renders as it loads them.
- shuyi-assets = { workspace = true, features = ["sfx"] }
- serde.workspace = true
-+ron.workspace = true
- 
- [package.metadata.cargo-machete]
- # Named for their features (`link`, `sfx`), not their code.
 diff --git 06-levels/crates/game/files/en.ron 07-save/crates/game/files/en.ron
 --- 06-levels/crates/game/files/en.ron
 +++ 07-save/crates/game/files/en.ron
@@ -35,7 +12,7 @@ diff --git 06-levels/crates/game/files/en.ron 07-save/crates/game/files/en.ron
 -    // ANCHOR_END: board
  
 -    // ANCHOR: levels
-     // The level menu.
+     // The engine's level select, under its keys.
      "levels.title": "Levels",
      "levels.level": "Level {n}",
      "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
@@ -44,7 +21,17 @@ diff --git 06-levels/crates/game/files/en.ron 07-save/crates/game/files/en.ron
 diff --git 06-levels/crates/game/src/board.rs 07-save/crates/game/src/board.rs
 --- 06-levels/crates/game/src/board.rs
 +++ 07-save/crates/game/src/board.rs
-@@ -139,7 +139,6 @@ pub struct Board {
+@@ -12,9 +12,7 @@ use shuyi::ui::grid::{
+     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
+     TerrainLooks, UnitPainter, WalkSpeeds, glyph,
+ };
+-// ANCHOR: result
+ use shuyi::ui::screens::levels::LevelWon;
+-// ANCHOR_END: result
+ 
+ use crate::Data;
+ use crate::action::Action;
+@@ -141,7 +139,6 @@ pub struct Board {
  // ANCHOR_END: board
  
  impl Board {
@@ -52,7 +39,7 @@ diff --git 06-levels/crates/game/src/board.rs 07-save/crates/game/src/board.rs
      /// The board on level `level`.
      ///
      /// # Panics
-@@ -156,7 +155,6 @@ impl Board {
+@@ -158,7 +155,6 @@ impl Board {
              puzzle,
          }
      }
@@ -73,255 +60,37 @@ diff --git 06-levels/crates/game/src/level.rs 07-save/crates/game/src/level.rs
      formats
  }
  
-diff --git 06-levels/crates/game/src/levels.rs 07-save/crates/game/src/levels.rs
---- 06-levels/crates/game/src/levels.rs
-+++ 07-save/crates/game/src/levels.rs
-@@ -2,7 +2,6 @@
- //! [`Menu`]. A board that is won pops with a [`LevelWon`], and the menu
- //! moves on to the next level.
- 
--// ANCHOR: uses
- use std::any::Any;
- 
- use shuyi::prelude::*;
-@@ -12,7 +11,7 @@ use shuyi::ui::widgets::{Menu, MenuEvent, MenuItem};
- use crate::Data;
- use crate::action::Action;
- use crate::board::Board;
--// ANCHOR_END: uses
-+use crate::progress;
- 
- // ANCHOR: result
- /// What a won board hands the menu: the level it was on.
-@@ -20,29 +19,33 @@ use crate::board::Board;
- pub struct LevelWon(pub usize);
- // ANCHOR_END: result
- 
--// ANCHOR: choice
- /// What an item of the menu stands for.
- #[derive(Debug, Clone, Copy, PartialEq, Eq)]
- pub enum Choice {
-     /// Plays this level, counted from 0.
-     Level(usize),
- }
--// ANCHOR_END: choice
- 
--// ANCHOR: struct
- /// The level menu.
- #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
- pub struct LevelMenu {
-     /// Which item has the focus.
-     pub focus: usize,
-+    /// How many levels are open: the one after the last won, and those
-+    /// before it.
-+    pub open: usize,
- }
--// ANCHOR_END: struct
- 
- impl LevelMenu {
-     // ANCHOR: new
--    /// The menu, on the first level.
--    pub fn new() -> Self {
--        Self::default()
-+    /// The menu, on the furthest level the player has reached.
-+    pub fn new(ctx: &Ctx<Data>) -> Self {
-+        let last = ctx.game.own.levels.len().saturating_sub(1);
-+        let furthest = progress::furthest(&ctx.storage).min(last);
-+        Self {
-+            focus: furthest,
-+            open: furthest + 1,
-+        }
-     }
-     // ANCHOR_END: new
- 
-@@ -53,6 +56,7 @@ impl LevelMenu {
-         let items = (0..levels).map(|n| {
-             MenuItem::keyed("levels.level")
-                 .with_arg("n", n + 1)
-+                .with_enabled(n < self.open)
-                 .with_value(Choice::Level(n))
-         });
-         Menu::new(items.collect()).focused(self.focus)
-@@ -66,13 +70,11 @@ impl Screen<Data> for LevelMenu {
-         "levels"
-     }
- 
--    // ANCHOR: actions
-     /// Its menu's.
-     fn actions(&self) -> Option<Vec<Action>> {
-         let actions = Menu::<()>::ACTIONS.iter();
-         Some(actions.filter_map(|&ui| Action::for_ui(ui)).collect())
-     }
--    // ANCHOR_END: actions
- 
-     // ANCHOR: update
-     fn update(&mut self, ctx: &mut Ctx<Data>, input: &FrameInput<Action>) -> Transition<Data> {
-@@ -98,12 +100,16 @@ impl Screen<Data> for LevelMenu {
-         if let Some(LevelWon(level)) = result.and_then(ScreenResult::take::<LevelWon>) {
-             let last = ctx.game.own.levels.len().saturating_sub(1);
-             self.focus = (level + 1).min(last);
-+            // ANCHOR: keep
-+            self.open = self.open.max(self.focus + 1);
-+            // A storage that fails loses only the player's progress.
-+            let _ = progress::reached(&mut ctx.storage, self.focus);
-+            // ANCHOR_END: keep
-         }
-         Transition::None
-     }
-     // ANCHOR_END: uncovered
- 
--    // ANCHOR: draw
-     fn draw(&self, ctx: &Ctx<Data>, buf: &mut GlyphBuffer) {
-         let c = |e| ctx.palette.engine(e);
-         let bg = c(EngineColor::Background);
-@@ -123,7 +129,6 @@ impl Screen<Data> for LevelMenu {
-         let last = i32::from(buf.height()) - 1;
-         print_centered(buf, last, &help, c(EngineColor::TextDim), bg);
-     }
--    // ANCHOR_END: draw
- 
-     fn as_any(&self) -> Option<&dyn Any> {
-         Some(self)
-diff --git 06-levels/crates/game/src/lib.rs 07-save/crates/game/src/lib.rs
---- 06-levels/crates/game/src/lib.rs
-+++ 07-save/crates/game/src/lib.rs
-@@ -12,6 +12,7 @@ pub mod app_info;
- pub mod board;
- pub mod level;
- pub mod levels;
-+pub mod progress;
- pub mod rules;
- pub mod stages;
- pub mod title;
-diff --git 07-save/crates/game/src/progress.rs 07-save/crates/game/src/progress.rs
-new file mode 100644
---- /dev/null
-+++ 07-save/crates/game/src/progress.rs
-@@ -0,0 +1,111 @@
-+//! The player's progress, kept in their storage: the furthest level
-+//! reached, with the version of its format.
-+
-+// ANCHOR: uses
-+use serde::{Deserialize, Serialize};
-+use shuyi::core::{SaveFormat, SaveHeader};
-+use shuyi::ui::storage::{Storage, StorageError};
-+// ANCHOR_END: uses
-+
-+// ANCHOR: progress
-+/// What is kept: the version of the format, and the furthest level.
-+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-+pub struct Progress {
-+    /// The version of the format that wrote it.
-+    pub version: u32,
-+    /// The furthest level reached, counted from 0.
-+    pub furthest: usize,
-+}
-+
-+impl SaveFormat for Progress {
-+    const NAME: &'static str = "Progress";
-+    /// Raised whenever this type changes shape or meaning.
-+    const VERSION: u32 = 1;
-+}
-+
-+/// Where it is kept, in the player's profile.
-+// check-text: not player text, a storage key
-+pub const KEY: &str = "progress";
-+
-+/// The furthest level kept, or `None` if nothing readable is kept: no
-+/// save, another version's, or a damaged one. An error if the storage
-+/// couldn't be read: then what is kept is unknown.
-+pub fn saved(storage: &dyn Storage) -> Result<Option<usize>, StorageError> {
-+    let Some(text) = storage.read(KEY)? else {
-+        return Ok(None);
-+    };
-+    match ron::from_str::<SaveHeader<Progress>>(&text) {
-+        Ok(header) if header.is_current() => {
-+            let progress = ron::from_str::<Progress>(&text).ok();
-+            Ok(progress.map(|progress| progress.furthest))
-+        }
-+        _ => Ok(None),
-+    }
-+}
-+
-+/// The furthest level reached, to show: the first, if nothing readable is
-+/// kept or the storage couldn't be read.
-+pub fn furthest(storage: &dyn Storage) -> usize {
-+    saved(storage).ok().flatten().unwrap_or(0)
-+}
-+
-+/// Keeps `level` as the furthest reached, if it is further than what is
-+/// kept. A failed read writes nothing and returns its error: the save it
-+/// couldn't read may hold a further level.
-+pub fn reached(storage: &mut dyn Storage, level: usize) -> Result<(), StorageError> {
-+    if level <= saved(storage)?.unwrap_or(0) {
-+        return Ok(());
-+    }
-+    let progress = Progress {
-+        version: Progress::VERSION,
-+        furthest: level,
-+    };
-+    let text = ron::to_string(&progress).map_err(|e| StorageError::Backend(e.to_string()))?;
-+    storage.write(KEY, &text)
-+}
-+// ANCHOR_END: progress
-+
-+#[cfg(test)]
-+mod tests {
-+    use std::cell::Cell;
-+
-+    use shuyi::ui::storage::MemoryStorage;
-+
-+    use super::*;
-+
-+    /// A storage whose next read fails, as a busy file or a browser's
-+    /// storage refusing once does.
-+    #[derive(Debug, Default)]
-+    struct FailsOnce {
-+        kept: MemoryStorage,
-+        failed: Cell<bool>,
-+    }
-+
-+    impl Storage for FailsOnce {
-+        fn read(&self, key: &str) -> Result<Option<String>, StorageError> {
-+            if self.failed.replace(true) {
-+                self.kept.read(key)
-+            } else {
-+                Err(StorageError::Backend("busy".to_owned()))
-+            }
-+        }
-+        fn write(&mut self, key: &str, value: &str) -> Result<(), StorageError> {
-+            self.kept.write(key, value)
-+        }
-+        fn delete(&mut self, key: &str) -> Result<(), StorageError> {
-+            self.kept.delete(key)
-+        }
-+        fn list(&self) -> Result<Vec<String>, StorageError> {
-+            self.kept.list()
-+        }
-+    }
-+
-+    #[test]
-+    fn a_save_that_couldnt_be_read_isnt_written_over() {
-+        let mut storage = FailsOnce::default();
-+        reached(&mut storage.kept, 4).unwrap();
-+        assert!(reached(&mut storage, 1).is_err());
-+        assert_eq!(saved(&storage), Ok(Some(4)));
-+        assert_eq!(furthest(&storage), 4);
-+    }
-+}
 diff --git 06-levels/crates/game/src/stages.rs 07-save/crates/game/src/stages.rs
 --- 06-levels/crates/game/src/stages.rs
 +++ 07-save/crates/game/src/stages.rs
-@@ -34,21 +34,16 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
+@@ -3,9 +3,7 @@
+ 
+ use shuyi::assets::lighting::Lighting;
+ use shuyi::prelude::*;
+-// ANCHOR: uses
+ use shuyi::ui::screens::levels::LevelSelect;
+-// ANCHOR_END: uses
+ 
+ use crate::Data;
+ use crate::board::Board;
+@@ -36,7 +34,6 @@ pub fn own(bundle: &Bundle) -> Result<Own, Vec<ContentError>> {
  }
  // ANCHOR_END: own
  
+-// ANCHOR: levels
+ /// The engine's level select: as many levels as the list has, each played
+ /// on a board.
+ pub fn levels() -> LevelSelect<Data> {
+@@ -45,22 +42,17 @@ pub fn levels() -> LevelSelect<Data> {
+         |ctx, n| Box::new(Board::new(ctx, n)),
+     )
+ }
+-// ANCHOR_END: levels
+ 
 -// ANCHOR: first
- /// What the title starts: the level menu.
- pub fn first(ctx: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
--    let _ = ctx;
--    Some(Box::new(LevelMenu::new()))
-+    Some(Box::new(LevelMenu::new(ctx)))
+ /// What the title starts: the level select.
+ pub fn first(_: &mut Ctx<Data>) -> Option<Box<dyn Screen<Data>>> {
+     Some(Box::new(levels()))
  }
 -// ANCHOR_END: first
  
@@ -329,8 +98,7 @@ diff --git 06-levels/crates/game/src/stages.rs 07-save/crates/game/src/stages.rs
  /// Every screen the game can show past the title, for the check that its
  /// controls fit each target.
  pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
--    vec![Box::new(LevelMenu::new()), Box::new(Board::new(ctx, 0))]
-+    vec![Box::new(LevelMenu::new(ctx)), Box::new(Board::new(ctx, 0))]
+     vec![Box::new(levels()), Box::new(Board::new(ctx, 0))]
  }
 -// ANCHOR_END: screens
  
@@ -339,17 +107,21 @@ diff --git 06-levels/crates/game/src/stages.rs 07-save/crates/game/src/stages.rs
 diff --git 06-levels/crates/game/tests/board.rs 07-save/crates/game/tests/board.rs
 --- 06-levels/crates/game/tests/board.rs
 +++ 07-save/crates/game/tests/board.rs
-@@ -7,8 +7,8 @@ use game::levels::LevelMenu;
+@@ -6,9 +6,11 @@ use game::board::Board;
  use shuyi::core::Pos;
  use shuyi::core::TurnRules;
  use shuyi::platform::harness::Harness;
+-use shuyi::ui::screens::levels::LevelSelect;
++// ANCHOR: uses
++use shuyi::ui::screens::levels::{LevelProgress, LevelSelect, PROGRESS_KEY};
 +use shuyi::ui::storage::Storage;
++// ANCHOR_END: uses
  
 -// ANCHOR: on_board
  /// The game on its first level.
  fn on_board() -> Harness<game::Data> {
      let mut h = game::game().harness();
-@@ -16,7 +16,6 @@ fn on_board() -> Harness<game::Data> {
+@@ -16,7 +18,6 @@ fn on_board() -> Harness<game::Data> {
      assert_eq!(h.screens(), ["title", "levels", "board"]);
      h
  }
@@ -357,30 +129,31 @@ diff --git 06-levels/crates/game/tests/board.rs 07-save/crates/game/tests/board.
  
  fn board(h: &Harness<game::Data>) -> &Board {
      h.screen::<Board>()
-@@ -108,3 +107,38 @@ fn cancel_leaves_the_menu_for_the_title() {
+@@ -109,3 +110,39 @@ fn cancel_leaves_the_select_for_the_title() {
      h.keys("Enter Backspace");
      assert_eq!(h.screens(), ["title"]);
  }
 +
 +// ANCHOR: test_save
 +#[test]
-+fn the_furthest_level_is_kept_and_opens_the_menu_there() {
++fn the_furthest_level_is_kept_and_a_new_select_starts_there() {
 +    let mut h = on_board();
-+    assert_eq!(game::progress::furthest(&h.ctx().storage), 0);
++    assert_eq!(LevelProgress::furthest(&h.ctx().storage, PROGRESS_KEY), 0);
 +    h.keys("Right Right Enter");
-+    assert_eq!(game::progress::furthest(&h.ctx().storage), 1);
-+    // The menu made next, as on the next run, opens there.
-+    let menu = LevelMenu::new(h.ctx());
-+    assert_eq!((menu.focus, menu.open), (1, 2));
++    assert_eq!(LevelProgress::furthest(&h.ctx().storage, PROGRESS_KEY), 1);
++    // The select made next, as on the next run, starts there.
++    let select = game::stages::levels();
++    assert_eq!(select.focus(h.ctx()), 1);
++    assert_eq!(select.furthest(h.ctx()), 1);
 +}
 +// ANCHOR_END: test_save
 +
 +#[test]
 +fn a_level_not_reached_cant_be_chosen() {
 +    let h = game::game().harness();
-+    let menu = LevelMenu::new(h.ctx()).menu(h.ctx());
-+    assert!(menu.items()[0].enabled);
-+    assert!(!menu.items()[1].enabled);
++    let view = game::stages::levels().view(h.ctx());
++    assert!(view.menu.items[0].enabled);
++    assert!(!view.menu.items[1].enabled);
 +}
 +
 +// ANCHOR: test_damaged
@@ -389,10 +162,10 @@ diff --git 06-levels/crates/game/tests/board.rs 07-save/crates/game/tests/board.
 +    let mut h = game::game().harness();
 +    let storage = &mut h.ctx_mut().storage;
 +    storage
-+        .write(game::progress::KEY, "(version: 9, furthest: 3)")
++        .write(PROGRESS_KEY, "(version: 9, furthest: 3)")
 +        .unwrap();
-+    assert_eq!(game::progress::furthest(storage), 0);
-+    storage.write(game::progress::KEY, "(version").unwrap();
-+    assert_eq!(game::progress::furthest(storage), 0);
++    assert_eq!(LevelProgress::furthest(storage, PROGRESS_KEY), 0);
++    storage.write(PROGRESS_KEY, "(version").unwrap();
++    assert_eq!(LevelProgress::furthest(storage, PROGRESS_KEY), 0);
 +}
 +// ANCHOR_END: test_damaged

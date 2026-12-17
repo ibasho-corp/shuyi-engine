@@ -12,11 +12,11 @@ use shuyi::ui::grid::{
     Camera, GlyphSkin, Grid, GridSkin, Looks, MapColors, MapScene, MapUnit, TerrainGlyphs,
     TerrainLooks, UnitPainter, WalkSpeeds, glyph,
 };
+use shuyi::ui::screens::levels::LevelWon;
 
 use crate::Data;
 use crate::action::Action;
 use crate::level::TERRAIN_NAMES;
-use crate::levels::LevelWon;
 use crate::rules::{Command, Event, Puzzle};
 
 // ANCHOR: sounds

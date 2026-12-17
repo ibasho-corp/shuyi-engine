@@ -203,18 +203,18 @@ replace = '"Undo": ["r"],'
 [level-menu]
 step = "06-levels"
 keys = "Enter"
-alt = "The level menu: Levels at the top, then Level 1 to Level 5, with the first in focus."
+alt = "The level select: Levels at the top, then Level 1 to Level 5, the first in focus and the rest dim, not reached yet."
 
 [level-two]
 step = "06-levels"
-keys = "Enter Down Enter"
+keys = "Enter Enter Right Right Enter Enter"
 alt = "Level 2, Two rows: a wider room with two boxes and two targets."
 
 [menu-words]
 step = "06-levels"
 keys = "Enter"
-alt = "The menu lists Level 1 to Level 5."
-after = "The menu lists Puzzle 1 to Puzzle 5."
+alt = "The select lists Level 1 to Level 5."
+after = "The select lists Puzzle 1 to Puzzle 5."
 [[menu-words.edits]]
 file = "crates/game/files/en.ron"
 find = '"levels.level": "Level {n}",'
@@ -223,8 +223,8 @@ replace = '"levels.level": "Puzzle {n}",'
 [levels-order]
 step = "06-levels"
 keys = "Enter Enter"
-alt = "The first item of the menu opens the level First push."
-after = "The first item of the menu opens the level The yard."
+alt = "The first row of the select opens the level First push."
+after = "The first row of the select opens the level The yard."
 [[levels-order.edits]]
 file = "crates/game/files/levels.ron"
 find = """
@@ -245,22 +245,12 @@ replace = """
 [locked]
 step = "07-save"
 keys = "Enter"
-alt = "The level menu with only Level 1 bright: the levels not reached yet are dim."
+alt = "The level select with only Level 1 bright: the levels not reached yet are dim."
 
 [reached-two]
 step = "07-save"
 keys = "Enter Enter Right Right Enter"
-alt = "After winning level 1, the menu is on Level 2, and Level 2 is now bright."
-
-[all-open]
-step = "07-save"
-keys = "Enter"
-alt = "Only Level 1 is bright."
-after = "Every level is bright, and can be chosen."
-[[all-open.edits]]
-file = "crates/game/src/levels.rs"
-find = ".with_enabled(n < self.open)"
-replace = ".with_enabled(true)"
+alt = "After winning level 1, the select is on Level 2, and Level 2 is now bright."
 
 # ---- Step 8: polish ----
 

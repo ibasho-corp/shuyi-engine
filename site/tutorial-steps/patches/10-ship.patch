@@ -10,7 +10,7 @@ diff --git 09-test/crates/game/src/app_info.rs 10-ship/crates/game/src/app_info.
 diff --git 09-test/crates/game/src/lib.rs 10-ship/crates/game/src/lib.rs
 --- 09-test/crates/game/src/lib.rs
 +++ 10-ship/crates/game/src/lib.rs
-@@ -17,10 +17,8 @@ pub mod progress;
+@@ -15,10 +15,8 @@ pub mod options;
  pub mod rules;
  pub mod stages;
  pub mod title;
@@ -24,7 +24,7 @@ diff --git 09-test/crates/game/src/lib.rs 10-ship/crates/game/src/lib.rs
 diff --git 09-test/crates/game/src/stages.rs 10-ship/crates/game/src/stages.rs
 --- 09-test/crates/game/src/stages.rs
 +++ 10-ship/crates/game/src/stages.rs
-@@ -53,10 +53,8 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
+@@ -63,10 +63,8 @@ pub fn screens(ctx: &mut Ctx<Data>) -> Vec<Box<dyn Screen<Data>>> {
      ]
  }
  

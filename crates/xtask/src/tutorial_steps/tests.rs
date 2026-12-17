@@ -311,20 +311,20 @@ fn record_writes_the_steps_patch_and_the_next() {
 fn locks_are_kept_from_steps_that_agree() {
     let root = copy_of_the_steps("locks");
     let group = |step: &str| format!("{STEPS}/{step}/Cargo.lock");
-    for step in ["07-save", "08-polish", "09-test", "10-ship"] {
+    for step in ["09-test", "10-ship"] {
         fs::write(root.join(group(step)), "refreshed\n").unwrap();
     }
     assert_eq!(run(&root, &Mode::Locks), Vec::<String>::new());
     assert_eq!(
-        read(&root, "site/tutorial-steps/locks/07-save/Cargo.lock"),
+        read(&root, "site/tutorial-steps/locks/09-test/Cargo.lock"),
         "refreshed\n"
     );
     assert_eq!(run(&root, &Mode::Check), Vec::<String>::new());
-    fs::write(root.join(group("09-test")), "other\n").unwrap();
+    fs::write(root.join(group("10-ship")), "other\n").unwrap();
     let error = run(&root, &Mode::Locks);
     assert!(
         error[0]
-            .starts_with("site/tutorial/09-test/Cargo.lock isn't site/tutorial/07-save/Cargo.lock"),
+            .starts_with("site/tutorial/10-ship/Cargo.lock isn't site/tutorial/09-test/Cargo.lock"),
         "{error:?}"
     );
     remove(&root).unwrap();

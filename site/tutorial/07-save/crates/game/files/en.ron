@@ -18,7 +18,7 @@
     "board.help": "{Cursor} walk · {Undo} undo · {Cancel} levels",
     "board.help.won": "Solved! {Confirm} next · {Undo} undo · {Cancel} levels",
 
-    // The level menu.
+    // The engine's level select, under its keys.
     "levels.title": "Levels",
     "levels.level": "Level {n}",
     "levels.help": "{Cursor} move · {Confirm} choose · {Cancel} back",
