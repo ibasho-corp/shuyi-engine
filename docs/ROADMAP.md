@@ -955,7 +955,7 @@ Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 
 
 | Ticket | What |
 | ------ | ---- |
-| 2890 | Quick start ends on the engine's one idea at about half its length, and a word budget keeps the book's pages from growing back |
+| 2890 (done) | Quick start ends on the engine's one idea at about half its length, and a word budget keeps the book's pages from growing back |
 | 2891 | Chapter 2 keeps the view, the frame and the skin, and pictures, text and motion get chapter 11 |
 | 4217 | A new game asks for the engine's minimum Rust, not its pin, and CI builds one on it |
 
