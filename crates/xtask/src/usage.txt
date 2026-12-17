@@ -266,6 +266,58 @@ cargo xtask next-id reserve (ticket | adr) <n> [--for <owner>/<repo>:<branch>]
     ticket or an ADR whose number is neither on its base nor reserved
     for it.
 
+== fix key | you
+cargo xtask fix key <gate> [--from <file>]
+    Print the keys of a gate's failure, read from <file> or stdin, each
+    with the normalised lines it came from: one per failed
+    test, else one per `error` line with its location and per file of a
+    `cargo fmt --check` diff, else one of the whole output. Paths, the
+    repository's root, temporary folders, line numbers, times and run
+    ids are taken out, so two sessions that see one failure get one key.
+    `cargo xtask gates` prints a failed gate's keys itself.
+
+== fix claim | you
+cargo xtask fix claim <key>... --why <text>
+    Take each key's claim for this branch: the ref refs/shuyi/fixes/<key>
+    on origin, which only one push creates. A key another branch holds is
+    printed with its owner, and the status is 3 (`taken`): wait with
+    `fix wait`. A stale claim (`fix renew`) is taken over, leased on its
+    commit, and its open PR gets a comment naming the new owner. Prints
+    the `[shuyi-fix]` line to tell the other sessions.
+
+== fix who | you
+cargo xtask fix who <key>...
+    Print who fixes each key: its owner's branch, PR and the claim's age;
+    `won't fix` and why; fixed in a commit; stale; or nobody.
+
+== fix wontfix | you
+cargo xtask fix wontfix <key>... --why <text>
+    Record each key's failure as accepted for everyone: nobody fixes it,
+    nobody waits. <text> names the ticket that owns it (its id) or
+    tools/flaky.ron, where the flake is listed. A failure main still needs
+    fixed is never accepted: claim it, or wait on its owner.
+
+== fix release | you
+cargo xtask fix release <key> (--landed <sha> | --gave-up)
+    End this branch's claim: --landed rewrites it as fixed in <sha>, which
+    `fix wait` returns on once origin/main has it; --gave-up deletes it,
+    for another to claim. Refused when the claim is another branch's.
+
+== fix wait | you
+cargo xtask fix wait <key>...
+    Ask origin once a minute until each key is fixed on origin/main,
+    released, won't-fix or stale, and print what to do next (`git merge
+    origin/main`, or claim it). Returns at the first key released or
+    stale. Written to run in the background.
+
+== fix renew | you
+cargo xtask fix renew [<key>...]
+    Rewrite this branch's claims (on <key>s, or all) with the time. A
+    claim not renewed for 2 hours whose branch has no open PR, or for 24
+    hours whatever its PR, or whose PR was closed unmerged, is stale.
+    Every other `fix` command and the pre-push hook run it, and it warns
+    of each claim another branch took over from this one.
+
 == check-no-std | you
 cargo xtask check-no-std
     Check that shuyi-core, shuyi-ui and shuyi-platform use no `std::` path

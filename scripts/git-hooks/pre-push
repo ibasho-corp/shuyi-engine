@@ -49,13 +49,16 @@ EOF
 [ -n "$ranges" ] || exit 0
 
 cd "$(git rev-parse --show-toplevel)"
+# A push renews this branch's claims on shared failures, and warns of one
+# another branch took over (`cargo xtask fix`, ticket 3755). Never a refusal.
+cargo xtask-process fix renew >&2 || true
 wip=
 if [ "${SHUYI_WIP_PUSH:-}" = 1 ]; then
   wip=--wip
   echo "pre-push: a work-in-progress push (SHUYI_WIP_PUSH=1): every gate runs; the ticket lint skips only its check that the ticket is done." >&2
 fi
 if ! cargo xtask gates --fast $wip; then
-  echo "pre-push: a fast gate failed, so the push is refused. Fix it and push again." >&2
+  echo "pre-push: a fast gate failed, so the push is refused. Its \`gate …\` lines above name each failure's key and who fixes it: a failure this branch didn't cause is claimed (\`cargo xtask fix claim <key>\`) or waited on (\`cargo xtask fix wait <key>\`), never fixed twice. Fix it and push again." >&2
   exit 1
 fi
 for range in $ranges; do

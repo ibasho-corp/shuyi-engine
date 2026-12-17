@@ -6,7 +6,7 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -50,11 +50,20 @@ What exists, and what it lacks:
   thread.
 - **3564**'s id reservations show the mechanism this needs: a ref on
   `origin` (`refs/shuyi/ids/<kind>/<n>`) that only one branch can push
-  first, with no server of our own (`crates/xtask/src/ids.rs`).
+  first, with no server of our own (`crates/xtask/src/refs.rs`, where
+  ticket 3963 moved it from `ids.rs`).
 
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Where do the ref helpers live now: `ids.rs`, as step 2 says? | default: `refs.rs` | settled by doc: 3963 moved them to `crates/xtask/src/refs.rs`
+- Q2 [technical] Which runner do the commands run `git` and `gh` through, so a fake can answer them? `ids.rs` has none. | default: `api::Runner`, with a fake of `api/tests.rs`'s shape in `fix/tests.rs` (that `Fake` is private to its module) | settled by agent: Implementation steps, step 2; Tests required
+- Q3 [technical] What keeps `wontfix` from accepting a failure `main` still needs fixed? | default: its reason must name a ticket's id or `tools/flaky.ron` | settled by agent: `crates/xtask/src/fix.rs`, `names_an_owner`
+- Q4 [technical] When does `fix wait` on several keys return? | default: when each is resolved, or at the first one released or stale, which is then the session's to claim | settled by agent: `crates/xtask/src/fix.rs`, `wait`, and `usage.txt`
+- Q5 [technical] Where does the base's run of a failed gate happen? | default: a detached worktree of `origin/main` under this checkout's `target/`, building into the same `target/`, removed after | settled by agent: `crates/xtask/src/gates.rs`, `base_keys`
 
 ## Scope
 
@@ -168,8 +177,8 @@ docs 150), counted from the steps and doubled.
 1. `crates/xtask/src/fix.rs`: the key (normalising and hashing, pure), the
    claim's record (its commit message, written and read), and staleness
    (pure, given the branch's last push and its PR's state).
-2. The refs, over `git` and `gh` through `crates/xtask/src/ids.rs`'s
-   runner: `claim` (a push of a new ref; a refused push reads the
+2. The refs, over `git` and `gh` through `crates/xtask/src/api.rs`'s
+   `Runner`, reading a push's answer as `crates/xtask/src/refs.rs` does: `claim` (a push of a new ref; a refused push reads the
    owner), `who`, `wontfix`, `release` (deletes the ref, or rewrites it
    to say `landed <sha>`), `wait`.
 3. `gates`: each failed gate's key and claim in its summary line, and
@@ -204,12 +213,20 @@ docs 150), counted from the steps and doubled.
   `fmt` diff's key from its file; the record's round trip; staleness at its edges (2
   hours since the last renewal, a PR open, closed, merged); a takeover
   refused when a renewal landed first.
-- Unit: each command against the `Fake` runner of
+- Unit: each command against a fake runner shaped as the `Fake` of
   `crates/xtask/src/api/tests.rs` (a push refused, a ref that exists, a
   ref gone).
 - Integration: two worktrees of a scratch repository with a bare
   `origin`: one claims, the other's `claim` is `taken` and its `wait`
   returns after the first releases with `--landed`.
+
+## Progress
+
+- Steps 1–4 done: `fix.rs` (key, record, staleness, the commands), the
+  gates' lines and the base's run, the pre-push hook, both skills. The
+  light build's tests pass but `book::tests::the_book_s_pages_pass`,
+  `main`'s own (the book's word budget). Next: step 5 (3580's clause),
+  the docs map's rows, the full build's clippy and tests, notes.
 
 ## Completion notes
 

@@ -22,6 +22,7 @@
 //! - `cargo xtask mend-merges`
 //! - `cargo xtask check-book`
 //! - `cargo xtask next-id (ticket <block> | adr) [--count <n>] [--dry-run]` | `cargo xtask next-id reserve (ticket | adr) <n> [--for <owner>/<repo>:<branch>]`
+//! - `cargo xtask fix (key <gate> [--from <file>] | claim <key>... --why <text> | who <key>... | wontfix <key>... --why <text> | release <key> (--landed <sha> | --gave-up) | wait <key>... | renew [<key>...])`
 //! - `cargo xtask check-no-std`
 //! - `cargo xtask check-layers`
 //! - `cargo xtask check-imports`
@@ -109,6 +110,7 @@ mod docs_rules;
 #[cfg(feature = "engine")]
 mod eval;
 mod exercises;
+mod fix;
 mod flaky;
 mod game_green;
 mod gates;
@@ -349,6 +351,7 @@ fn light_command(name: &str) -> Option<Command> {
         "check-merges" => check_merges,
         "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
         "next-id" => next_id,
+        "fix" => fix_command,
         "crew" => |root, rest| crew(root, "crew", rest),
         "crew-pin" => |root, rest| crew(root, "crew-pin", rest),
         "check-publish" => check_publish,
@@ -1065,6 +1068,77 @@ fn next_id(root: &Path, args: &[String]) -> ExitCode {
                 Err(e) => report("next-id reserve", &[e], &[]),
             }
         }
+    }
+}
+
+/// `fix …` (ticket 3755): a shared failure's claim on `origin`. Every
+/// subcommand but `key`, `renew` and `release` renews this branch's
+/// claims first, and warns of one another branch took over.
+fn fix_command(root: &Path, args: &[String]) -> ExitCode {
+    let request = match fix::Request::parse(args) {
+        Ok(request) => request,
+        Err(e) => return usage_error(&e),
+    };
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |t| t.as_secs())
+    };
+    let repo = fix::Repo {
+        root,
+        run: &api::System,
+        now: &now,
+        me: ids::checkout_owner(root),
+    };
+    let mut warnings = Vec::new();
+    if !matches!(
+        request,
+        fix::Request::Key { .. } | fix::Request::Renew { .. } | fix::Request::Release { .. }
+    ) {
+        warnings = fix::renew(&repo, &[]).warnings;
+    }
+    let said = match &request {
+        fix::Request::Key { gate, from } => {
+            let mut output = String::new();
+            let read = match from {
+                Some(file) => std::fs::read_to_string(file)
+                    .map(|text| output = text)
+                    .map_err(|e| format!("{file}: {e}")),
+                None => std::io::Read::read_to_string(&mut std::io::stdin(), &mut output)
+                    .map(drop)
+                    .map_err(|e| format!("stdin: {e}")),
+            };
+            if let Err(e) = read {
+                return report("fix key", &[e], &[]);
+            }
+            fix::key(gate, &output, &fix::Places::of(root))
+        }
+        fix::Request::Claim { keys, why } => fix::claim(&repo, keys, why),
+        fix::Request::Who { keys } => fix::who(&repo, keys),
+        fix::Request::WontFix { keys, why } => fix::wontfix(&repo, keys, why),
+        fix::Request::Release { key, landed } => fix::release(&repo, key, landed.as_deref()),
+        fix::Request::Wait { keys } => fix::wait(&repo, keys, &mut std::thread::sleep),
+        fix::Request::Renew { keys } => fix::renew(&repo, keys),
+    };
+    warnings.extend(said.warnings);
+    let mut stdout = std::io::stdout().lock();
+    if said
+        .out
+        .iter()
+        .any(|line| writeln!(stdout, "{line}").is_err())
+    {
+        return ExitCode::FAILURE;
+    }
+    if !said.errors.is_empty() {
+        return report("fix", &said.errors, &warnings);
+    }
+    for warning in &warnings {
+        eprintln!("warning: {warning}");
+    }
+    if said.taken {
+        ExitCode::from(fix::TAKEN)
+    } else {
+        ExitCode::SUCCESS
     }
 }
 

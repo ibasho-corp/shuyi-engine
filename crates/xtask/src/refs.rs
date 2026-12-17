@@ -1,6 +1,7 @@
 //! Shared state on `origin` as git refs created by compare-and-swap: a
 //! number reserved by `refs/shuyi/ids/<kind>/<n>`, and a claim on a piece
-//! of work by a ref of its own.
+//! of work by a ref of its own (`refs/shuyi/fixes/<key>`, [`crate::fix`],
+//! which reads a push's answer with [`porcelain`]).
 //!
 //! A ref is created with an empty lease (`git push
 //! --force-with-lease=<ref>: origin <commit>:<ref>`), which fails when the
@@ -239,7 +240,7 @@ fn commit_for(root: &Path, name: &str, owner: &str) -> Result<String, String> {
 }
 
 /// A random number: `RandomState`'s keys come from the system's randomness.
-fn nonce() -> u64 {
+pub(crate) fn nonce() -> u64 {
     let mut hasher = RandomState::new().build_hasher();
     hasher.write_u128(
         std::time::SystemTime::now()
@@ -251,7 +252,7 @@ fn nonce() -> u64 {
 
 /// What `git push --porcelain` said of one ref.
 #[derive(Debug, PartialEq, Eq)]
-enum Pushed {
+pub(crate) enum Pushed {
     /// Created, moved or deleted.
     Done,
     /// Already there: `=`.
@@ -269,7 +270,7 @@ fn pushed(output: &Output, name: &str) -> Option<Pushed> {
 }
 
 /// [`pushed`] over the porcelain text: lines `<flag>\t<from>:<to>\t<summary>`.
-fn porcelain(text: &str, name: &str) -> Option<Pushed> {
+pub(crate) fn porcelain(text: &str, name: &str) -> Option<Pushed> {
     text.lines().find_map(|line| {
         let mut fields = line.splitn(3, '\t');
         let flag = fields.next()?;
