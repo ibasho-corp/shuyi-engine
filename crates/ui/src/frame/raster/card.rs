@@ -14,6 +14,10 @@
 //! - rectangles and sprites in both layers; sprites in every [`Paint`], at
 //!   opacity 255 and 128, at brightness 255 and 102, mirrored, cut by
 //!   their `clip`, and one whose image is missing;
+//! - sprites added to what is under them ([`Blend::Add`]), and two
+//!   masks: one made by overlapping sprites `Under`, with a sprite inside
+//!   it and one on its edge `Over`, and one made at opacity 0 (rows 12
+//!   and 13); the backdrop's scene has a mask of its own;
 //! - twenty sprites added in a scrambled order, each keyed by its foot
 //!   ([`Sprite::sorted_by_foot`]), so the lower on screen is
 //!   in front, some standing on a `base`, and two in a higher band over
@@ -58,17 +62,18 @@ use super::{Image, Painter, test_card};
 use crate::frame::color::Rgb;
 use crate::frame::gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
 use crate::frame::glyph_buffer::{
-    BackdropScale, Cell, GlyphBuffer, Layer, Overlay, Paint, Rect, SortKey, Sprite,
+    BackdropScale, Blend, Cell, GlyphBuffer, Layer, MaskId, Masking, Overlay, Paint, Rect, SortKey,
+    Sprite,
 };
 use crate::frame::key_cap::{KeyCapStyle, KeyCaps};
 use crate::frame::painted::{Painted, PaintedId, PaintedSprite};
 use crate::frame::text::{Shadow, TextStyle};
 use crate::text::StyledText;
 
-/// The card's size in cells (8 × 16 pixels each): 256 × 192 pixels.
+/// The card's size in cells (8 × 16 pixels each): 256 × 224 pixels.
 pub const COLUMNS: u16 = 32;
 /// See [`COLUMNS`].
-pub const ROWS: u16 = 12;
+pub const ROWS: u16 = 14;
 
 /// The test card's path in [`RenderCard::table`].
 pub const TEST_CARD_PATH: &str = "card/test_card.png";
@@ -193,7 +198,7 @@ pub fn build() -> RenderCard {
 
 /// The window of the half card ([`build_half`]), in cells: half the
 /// card's size, so the whole card shows in it.
-pub const HALF_WINDOW: Rect = Rect::new(8, 3, 16, 6);
+pub const HALF_WINDOW: Rect = Rect::new(8, 3, 16, 7);
 
 /// The half card: a frame the card's size whose window
 /// ([`HALF_WINDOW`]) shows the whole card at [`BackdropScale::Half`]
@@ -297,6 +302,7 @@ fn frame(card: ImageId, missing: ImageId, font_page: ImageId) -> GlyphBuffer {
     rects(&mut buf);
     sprites(&mut buf, card, missing);
     sorted(&mut buf, card);
+    masks(&mut buf, card);
     painted(&mut buf);
     atlas_sprites(&mut buf);
     text_run(&mut buf, font_page);
@@ -436,6 +442,64 @@ fn sprites(buf: &mut GlyphBuffer, card: ImageId, missing: ImageId) {
     let mut cut = big(118, Layer::Under).painted(Paint::Solid(Rgb::new(90, 220, 240)));
     cut.clip = Rect::new(121, 105, 25, 15);
     buf.add_sprite(cut);
+}
+
+/// Blends and masks (ticket 4127), in rows 12 and 13 (y 192 to 224), the
+/// test card each time:
+///
+/// - x 4 and 26: added over a gold rectangle, once whole and once gold
+///   at opacity 128;
+/// - x 48 to 80: mask 0, two cards overlapping `Under`; a card stretched
+///   over them `Over` inside the mask, and white added on its edge, a
+///   console pixel wide;
+/// - x 96 to 128: mask 1, a card at opacity 0, then a magenta inside it
+///   and a cyan edge 2 console pixels wide.
+fn masks(buf: &mut GlyphBuffer, card: ImageId) {
+    let full = Rect::new(0, 0, 16, 16);
+    let gold = Rgb::new(250, 200, 60);
+    let at = |x: i32, y: i32, w: i32, h: i32| Rect::new(x, y, w, h);
+    let mask = |n: u8| MaskId::new(n).unwrap_or_else(|| unreachable!("{n} is under 4"));
+    buf.add_overlay(Overlay::new(
+        at(4, 196, 40, 20),
+        Rgb::new(120, 60, 30),
+        Layer::Under,
+    ));
+    let added = Sprite::new(card, full, at(6, 198, 16, 16), Layer::Over).blended(Blend::Add);
+    buf.add_sprite(added);
+    let mut faint = Sprite::new(card, full, at(26, 198, 16, 16), Layer::Over)
+        .painted(Paint::Solid(gold))
+        .blended(Blend::Add);
+    faint.opacity = 128;
+    buf.add_sprite(faint);
+    for rect in [at(48, 196, 16, 16), at(58, 204, 16, 16)] {
+        let marks = Sprite::new(card, full, rect, Layer::Under).masked(Masking::Marks(mask(0)));
+        buf.add_sprite(marks);
+    }
+    let inside =
+        Sprite::new(card, full, at(46, 194, 32, 30), Layer::Over).masked(Masking::Inside(mask(0)));
+    buf.add_sprite(inside);
+    let edge = Sprite::new(card, full, at(46, 194, 32, 30), Layer::Over)
+        .painted(Paint::Solid(Rgb::new(255, 255, 255)))
+        .blended(Blend::Add)
+        .masked(Masking::Edge(mask(0), 1));
+    buf.add_sprite(edge);
+    let mut unseen =
+        Sprite::new(card, full, at(98, 196, 24, 24), Layer::Over).masked(Masking::Marks(mask(1)));
+    unseen.opacity = 0;
+    buf.add_sprite(unseen);
+    let over = |paint, masking| {
+        Sprite::new(card, full, at(94, 194, 32, 30), Layer::Over)
+            .painted(paint)
+            .masked(masking)
+    };
+    buf.add_sprite(over(
+        Paint::Solid(Rgb::new(240, 90, 200)),
+        Masking::Inside(mask(1)),
+    ));
+    buf.add_sprite(over(
+        Paint::Solid(Rgb::new(90, 220, 240)),
+        Masking::Edge(mask(1), 2),
+    ));
 }
 
 /// The sorted sprites (ADR-0196): twenty, `Over`, from y 77 to 95
@@ -673,6 +737,14 @@ fn backdrop(buf: &mut GlyphBuffer, card: ImageId) {
     ));
     let line = Overlay::new(Rect::new(3, 45, 30, 2), Rgb::new(230, 40, 40), Layer::Under);
     scene.add_overlay(line);
+    // A mask of the scene's own: the console's mask 0 isn't it.
+    let mask = MaskId::new(0).unwrap_or_else(|| unreachable!("0 is under 4"));
+    let marks = Sprite::new(card, full, Rect::new(2, 54, 12, 12), Layer::Under);
+    scene.add_sprite(marks.masked(Masking::Marks(mask)));
+    let edge = Sprite::new(card, full, Rect::new(0, 52, 16, 16), Layer::Over)
+        .painted(Paint::Solid(Rgb::new(250, 200, 60)))
+        .masked(Masking::Edge(mask, 1));
+    scene.add_sprite(edge);
     // Its own picture, which `set_backdrop` copies into the frame's table.
     scene
         .pictures_mut()

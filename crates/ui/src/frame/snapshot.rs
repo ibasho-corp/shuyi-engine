@@ -33,8 +33,10 @@
 //! ` opacity=N` (below 255), ` bright=N` (below 255: darkened),
 //! ` solid=colour`, ` dimmed` or
 //! ` shade=grey:red,green,blue` (how its pixels are coloured; a
-//! shade is a light's numbers in thousandths),
-//! ` clip=x,y wxh` (not all of `dest` is drawn), a half-step nine-slice's
+//! shade is a light's numbers in thousandths), ` blend=add` (not laid
+//! over what is under it), ` marks=N`, ` inside=N` or ` edge=N/W` (which
+//! mask it makes, or is drawn inside or on the edge of, `W` console pixels
+//! wide), ` clip=x,y wxh` (not all of `dest` is drawn), a half-step nine-slice's
 //! ` band=…` and ` sort=z,y,order` (its [`SortKey`], not the default).
 //! A rectangle's line ends with ` sort=z,y,order` the same way. A painted picture
 //! (ADR-0078) is `layer  painted x,y wxh  id WxH kind rN hash`: where it is
@@ -112,7 +114,8 @@ use crate::frame::color::{Palette, Rgb};
 use crate::frame::gizmo::{GizmoItem, GizmoShape};
 use crate::frame::glyph_buffer::Cell;
 use crate::frame::glyph_buffer::{
-    Backdrop, BackdropScale, GlyphBuffer, Item, Paint, PxRect, SortKey, Sprite, TextRun,
+    Backdrop, BackdropScale, Blend, GlyphBuffer, Item, Masking, Paint, PxRect, SortKey, Sprite,
+    TextRun,
 };
 use crate::frame::painted::{PaintedSprite, PaintedTable};
 use crate::frame::text::TextAlign;
@@ -313,6 +316,21 @@ fn sprite_line(s: &Sprite, name: &dyn Fn(Rgb) -> String) -> String {
         Paint::Shaded(light) => {
             let [r, g, b] = light.tint;
             let _ = write!(line, " shade={}:{r},{g},{b}", light.grey);
+        }
+    }
+    if s.blend != Blend::Alpha {
+        let _ = write!(line, " blend={}", s.blend.name());
+    }
+    match s.masking {
+        Masking::Free => {}
+        Masking::Marks(mask) => {
+            let _ = write!(line, " marks={}", mask.index());
+        }
+        Masking::Inside(mask) => {
+            let _ = write!(line, " inside={}", mask.index());
+        }
+        Masking::Edge(mask, width) => {
+            let _ = write!(line, " edge={}/{width}", mask.index());
         }
     }
     if s.clip != s.dest {

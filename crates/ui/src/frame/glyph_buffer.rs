@@ -342,6 +342,82 @@ impl Paint {
     }
 }
 
+/// How a [`Sprite`]'s pixels meet what is already drawn under them.
+///
+/// Kind 6 of ADR-0039: more blends may come (2337), so a `match` on it has
+/// a `_` arm.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
+#[non_exhaustive]
+pub enum Blend {
+    /// Laid over what is under it, as see-through as its alpha.
+    #[default]
+    Alpha,
+    /// Added to what is under it, each channel `d + s·a` up to full: it
+    /// only brightens (light, a glow, sparks). `s` is the pixel's colour
+    /// after its paint and brightness, `a` its alpha times the opacity.
+    Add,
+}
+
+impl Blend {
+    /// Lowercase name, as in snapshots.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Blend::Alpha => "alpha",
+            Blend::Add => "add",
+        }
+    }
+}
+
+/// One of a buffer's masks ([`Masking`]): a number below
+/// [`COUNT`](Self::COUNT).
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash)]
+pub struct MaskId(u8);
+
+impl MaskId {
+    /// How many masks a buffer has.
+    pub const COUNT: u8 = 4;
+
+    /// Mask `n`, or `None` from [`COUNT`](Self::COUNT) up.
+    pub const fn new(n: u8) -> Option<Self> {
+        if n < Self::COUNT { Some(Self(n)) } else { None }
+    }
+
+    /// Its number, below [`COUNT`](Self::COUNT).
+    pub const fn index(self) -> u8 {
+        self.0
+    }
+}
+
+/// Where a [`Sprite`] is drawn, by a buffer's masks: a shimmer kept
+/// inside water made of many overlapping pictures, foam along its shore.
+///
+/// A buffer has [`MaskId::COUNT`] masks, empty when it starts drawing,
+/// shared by its two layers, and its own: a backdrop's scene has its own.
+/// They are set in the picture's own pixels, at the scale it is drawn, in
+/// the order items are drawn: a sprite reads a mask as the sprites before
+/// it left it.
+///
+/// Kind 6 of ADR-0039: more ways may come, so a `match` on it has a `_`
+/// arm.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Hash, Default)]
+#[non_exhaustive]
+pub enum Masking {
+    /// Drawn wherever it falls.
+    #[default]
+    Free,
+    /// Drawn as any sprite is, and every pixel it covers with a texel of
+    /// alpha above 0 is set in the mask, whatever its opacity (at opacity
+    /// 0 it makes a mask that isn't seen).
+    Marks(MaskId),
+    /// Drawn only on the pixels the mask has.
+    Inside(MaskId),
+    /// Drawn only on the mask's edge: the pixels it has with one this many
+    /// console pixels away, left, right, up or down, that it lacks. A
+    /// pixel past the picture's side counts as the nearest one on it, so
+    /// the side is never an edge; a width of 0 draws nothing.
+    Edge(MaskId, u8),
+}
+
 /// A picture on top of the cell grid: part of an image file,
 /// scaled into a rectangle of console pixels. `app` draws it from a texture
 /// with nearest-pixel sampling, so whole-number scales stay sharp.
@@ -374,6 +450,10 @@ pub struct Sprite {
     pub brightness: u8,
     /// How its pixels are coloured.
     pub paint: Paint,
+    /// How its pixels meet what is under them.
+    pub blend: Blend,
+    /// Where it is drawn, by the buffer's masks.
+    pub masking: Masking,
     /// The console pixels it stands on, for a picture that reaches above
     /// them (a unit's head over the tile above its own): where cells
     /// replace its base up to one of the base's edges, what it shows past
@@ -408,6 +488,8 @@ impl Sprite {
             opacity: u8::MAX,
             brightness: u8::MAX,
             paint: Paint::Image,
+            blend: Blend::Alpha,
+            masking: Masking::Free,
             base: None,
             band: None,
             sort: SortKey::DEFAULT,
@@ -482,6 +564,18 @@ impl Sprite {
     #[must_use]
     pub const fn painted(self, paint: Paint) -> Self {
         Self { paint, ..self }
+    }
+
+    /// This sprite meeting what is under it as `blend`.
+    #[must_use]
+    pub const fn blended(self, blend: Blend) -> Self {
+        Self { blend, ..self }
+    }
+
+    /// This sprite drawn where `masking` says.
+    #[must_use]
+    pub const fn masked(self, masking: Masking) -> Self {
+        Self { masking, ..self }
     }
 
     /// The part of `src` that maps to `clip`, as `[x, y, w, h]` in image

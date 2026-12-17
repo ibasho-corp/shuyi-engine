@@ -31,7 +31,9 @@ Budget(
         (page: "box-pusher/08-polish.md", words: 1200),
         (page: "box-pusher/09-test.md", words: 1400),
         (page: "box-pusher/10-ship.md", words: 800),
-        (page: "frame-and-skins.md", words: 4400),
+        // Light and masks (4127) are how a sprite is drawn, beside its paint
+        // and sort key on this page: no other chapter draws sprites.
+        (page: "frame-and-skins.md", words: 4500),
         (page: "games-and-screens.md", words: 4200),
         (page: "quick-start.md", words: 1800),
         (page: "rules-as-commands.md", words: 3200),

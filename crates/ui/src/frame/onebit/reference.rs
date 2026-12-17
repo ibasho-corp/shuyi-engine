@@ -395,6 +395,9 @@ fn draw_sprite<I: Images, S: Shades>(
     at: Place,
     look: Look<'_, I, S>,
 ) {
+    if !super::drawn_in_one_bit(sprite) {
+        return;
+    }
     let shown = at.screen(sprite.clip).within(target.clip);
     let Some(image) = look.1.image(sprite.image) else {
         target.fill(shown, Pen::Paint(grey()));

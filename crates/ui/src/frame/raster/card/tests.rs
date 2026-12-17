@@ -10,7 +10,7 @@ use crate::frame::painted::{PaintedKind, PaintedTable};
 use crate::frame::raster::MISSING_COLOR;
 
 /// Every kind of thing a frame draws, as [`kinds`] names them.
-const ALL: [&str; 19] = [
+const ALL: [&str; 25] = [
     "Item::Rect",
     "Item::Sprite",
     "Item::Painted",
@@ -30,6 +30,12 @@ const ALL: [&str; 19] = [
     "Paint::Solid",
     "Paint::Dimmed",
     "Paint::Shaded",
+    "Blend::Alpha",
+    "Blend::Add",
+    "Masking::Free",
+    "Masking::Marks",
+    "Masking::Inside",
+    "Masking::Edge",
 ];
 
 /// What `item` is: its `Item` variant, its `Layer`, a sprite's `Paint` and
@@ -50,7 +56,17 @@ fn kinds(item: &Item, pictures: &PaintedTable) -> Vec<&'static str> {
                 Paint::Dimmed => "Paint::Dimmed",
                 Paint::Shaded(_) => "Paint::Shaded",
             };
-            vec!["Item::Sprite", layer, paint]
+            let blend = match sprite.blend {
+                Blend::Alpha => "Blend::Alpha",
+                Blend::Add => "Blend::Add",
+            };
+            let masking = match sprite.masking {
+                Masking::Free => "Masking::Free",
+                Masking::Marks(_) => "Masking::Marks",
+                Masking::Inside(_) => "Masking::Inside",
+                Masking::Edge(..) => "Masking::Edge",
+            };
+            vec!["Item::Sprite", layer, paint, blend, masking]
         }
         Item::Painted(painted) => {
             let kind = match pictures.get(painted.picture).map(Painted::kind) {
@@ -111,7 +127,7 @@ fn every_item_paint_and_layer_is_on_the_card() {
 fn the_card_fits_320_by_240() {
     let card = build();
     let bounds = card.buffer.pixel_bounds();
-    assert_eq!((bounds.w, bounds.h), (256, 192));
+    assert_eq!((bounds.w, bounds.h), (256, 224));
     assert!(bounds.w <= 320 && bounds.h <= 240);
 }
 
@@ -120,7 +136,7 @@ fn its_sprites_take_every_setting() {
     let card = build();
     let sprites = sprites(&card);
     let values = |f: fn(&Sprite) -> u8| sprites.iter().map(f).collect::<BTreeSet<_>>();
-    assert_eq!(values(|s| s.opacity), BTreeSet::from([128, 255]));
+    assert_eq!(values(|s| s.opacity), BTreeSet::from([0, 128, 255]));
     assert_eq!(values(|s| s.brightness), BTreeSet::from([102, 255]));
     assert!(sprites.iter().any(|s| s.flip_x));
     assert!(sprites.iter().any(|s| s.flip_x && s.clip != s.dest));
@@ -192,7 +208,7 @@ fn its_backdrop_is_zoomed_and_offset_by_half_a_scene_pixel() {
 fn the_painter_shows_what_is_missing_in_the_missing_colour() {
     let card = build();
     let image = card.painter().render(&card.buffer, 1);
-    assert_eq!((image.width, image.height), (256, 192));
+    assert_eq!((image.width, image.height), (256, 224));
     let Rgb { r, g, b } = MISSING_COLOR;
     // The missing picture, the seventh of the first row of sprites.
     assert_eq!(image.pixel(140, 40), Some([r, g, b, 255]));
@@ -378,14 +394,14 @@ fn the_half_card_shows_the_whole_card_at_half_size() {
     let card = painter.render(&whole, 1);
     let window = backdrop.clip_px();
     let (left, top) = (window.x.unsigned_abs(), window.y.unsigned_abs());
-    assert_eq!((window.w, window.h), (128, 96));
+    assert_eq!((window.w, window.h), (128, 112));
     // At scale 1 the window keeps every second pixel of every second row
     // of the card; at scale 2 it is the card, pixel for pixel. The
     // see-through glyph at cell (9, 4) is drawn over it.
     let glyph = (9 * 8..10 * 8, 4 * 16..5 * 16);
     for (scale, step) in [(1, 2), (2, 1)] {
         let image = painter.render(&half.buffer, scale);
-        for y in 0..96 * scale {
+        for y in 0..112 * scale {
             for x in 0..128 * scale {
                 let (cx, cy) = (left * scale + x, top * scale + y);
                 if glyph.0.contains(&(cx / scale)) && glyph.1.contains(&(cy / scale)) {

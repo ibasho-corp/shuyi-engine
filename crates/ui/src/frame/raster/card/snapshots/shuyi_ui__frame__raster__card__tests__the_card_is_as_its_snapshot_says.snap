@@ -14,6 +14,8 @@ Zo-Z#oZ|#Z-|Zo-Z#oZ|#Z-|Zoo  | |
                      -  o  #  | 
                        o  #  |  
 o o o o Z 田#田田o田| 田 #o   -| 
+                                
+                                
 --- colours ---
 abcdefghijklmnopbcdqfghrjklsnopt
 uvwxyuvwxyuvwxyuvwxyuvwxyuvvvvvv
@@ -27,6 +29,8 @@ zAzAzAzAzAzAzAzAzAzAuDEBCDEpCDEu
 AzAzAzAzAzAzAzAzAzAzuEBCDEBCDEBu
 zAzAzAzAzAzAzAzAzAzAuBCDEBCDEBCu
 EEEEEEEEDuvvvvvvvvddduwuwwuuuwwu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
+uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu
 --- legend ---
 a = fg:bright bg:#283c78
 b = fg:#fac83c bg:#283c78
@@ -101,6 +105,13 @@ under sprite 4,98 32x32  card/test_card.png 0,0 16x16
 over  sprite 42,98 32x32  card/test_card.png 0,0 16x16 clip=47,101 21x23
 over  sprite 80,98 32x32  card/test_card.png 0,0 16x16 flip clip=85,101 21x23
 under sprite 118,98 32x32  card/test_card.png 0,0 16x16 solid=#5adcf0 clip=121,105 25x15
+over  sprite 6,198 16x16  card/test_card.png 0,0 16x16 blend=add
+over  sprite 26,198 16x16  card/test_card.png 0,0 16x16 opacity=128 solid=#fac83c blend=add
+over  sprite 46,194 32x30  card/test_card.png 0,0 16x16 inside=0
+over  sprite 46,194 32x30  card/test_card.png 0,0 16x16 solid=bright blend=add edge=0/1
+over  sprite 98,196 24x24  card/test_card.png 0,0 16x16 opacity=0 marks=1
+over  sprite 94,194 32x30  card/test_card.png 0,0 16x16 solid=#f05ac8 inside=1
+over  sprite 94,194 32x30  card/test_card.png 0,0 16x16 solid=#5adcf0 edge=1/2
 over  painted 26,140 16x16  card/rgba 8x8 rgba r1 89d15defe6ebb86f bright=102
 over  painted 48,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0
 over  painted 92,140 16x16  card/masked 8x8 one-bit r2 c20cd8efcf7608a3
@@ -127,6 +138,9 @@ over  sprite 81,80 16x16  card/test_card.png 8,8 8x8 solid=#fac83c sort=0,95,0
 over  sprite 137,80 16x16  card/test_card.png 8,8 8x8 solid=#f05ac8 sort=0,95,0
 over  sprite 116,77 16x16  card/test_card.png 0,0 8x8 sort=1,92,0
 over  sprite 39,78 16x16  card/test_card.png 8,0 8x8 solid=#fac83c sort=1,93,0
+under 4,196 40x20  #783c1e
+under sprite 48,196 16x16  card/test_card.png 0,0 16x16 marks=0
+under sprite 58,204 16x16  card/test_card.png 0,0 16x16 marks=0
 under painted 4,140 16x16  card/rgba 8x8 rgba r1 89d15defe6ebb86f
 under painted 70,140 16x16  card/indexed 8x8 indexed r1 70779cbe868900e0 clip=73,143 9x11
 under painted 114,140 16x16  card/one-bit 16x8 one-bit r1 12fcaa45906de8f8 src=0,0 8x8
@@ -185,4 +199,6 @@ q = fg:#f05ac8 bg:#1e643c
 --- overlays ---
 over  sprite 12,20 16x16  card/test_card.png 0,0 16x16
 under 3,45 30x2  #e62828
+under sprite 2,54 12x12  card/test_card.png 0,0 16x16 marks=0
+over  sprite 0,52 16x16  card/test_card.png 0,0 16x16 solid=#fac83c edge=0/1
 over  painted 30,4 16x8  card/scene 16x8 one-bit r2 6345351235b0d290

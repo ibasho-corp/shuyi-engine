@@ -153,6 +153,18 @@ an `ImageRect` (a clip's frame, a tile, a glyph of a font), and `Rect::from` mak
 sprite's `src`: `Sprite::new(image, Rect::from(*shown), dest, Layer::Under)`. The
 `shuyi-animate` skill has the file of clips and the rest.
 
+### Light and masks
+
+A sprite `blended(Blend::Add)` adds its colour to what is under it: light, a glow,
+sparks. A buffer has four masks (`MaskId`): a sprite `masked(Masking::Marks(id))` sets
+the mask wherever it shows, and a later one is drawn only `Inside(id)`, or only on its
+`Edge(id, width)`, the mask's pixels with one `width` pixels away that it lacks. Water
+made of many overlapping tiles keeps its glint inside and its foam on its shore:
+
+{{ snippet(file="src/frame.rs", anchor="mask") }}
+
+A one-bit screen draws neither light nor what a mask holds.
+
 ## The skin
 
 The garden's skin is one function of its view:

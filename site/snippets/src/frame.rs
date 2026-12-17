@@ -4,17 +4,22 @@
 //! skin that paints a picture's pixels itself, a plasma moving with the
 //! steps. And the garden's own channel of the debug view: where each plot
 //! is, drawn over the running game. And a title drawn as a text run,
-//! off the cells, in a proportional font named by id.
+//! off the cells, in a proportional font named by id. And a pond of
+//! overlapping tiles with a glint kept inside its water and light along
+//! its shore, by a mask.
 
 use shuyi::assets::font::FontTable;
-use shuyi::assets::image::Picture;
+use shuyi::assets::image::{ImageId, Picture};
 use shuyi::core::prelude::{Ease, Family, TurnRules, Tween};
 use shuyi::prelude::*;
 use shuyi::ui::debug::gizmo::{Channel, Gizmo, GizmoRole, Gizmos};
 use shuyi::ui::frame::draw::PanelFrame;
 use shuyi::ui::frame::slice::{Borders, EdgeFill, NineSlice};
 use shuyi::ui::frame::text::{Shadow, TextAlign, TextStyle};
-use shuyi::ui::frame::{Layer, Painted, PaintedId, PaintedSprite, TextRunId};
+use shuyi::ui::frame::{
+    Blend, Layer, MaskId, Masking, Paint, Painted, PaintedId, PaintedSprite, Rect, Sprite,
+    TextRunId,
+};
 
 use crate::Data;
 use crate::rules::Outcome;
@@ -153,6 +158,31 @@ pub fn paint_backdrop(tile: Picture, scroll: i32, buf: &mut GlyphBuffer) {
     buf.tiled(tile, buf.pixel_bounds(), origin, 1, Layer::Under);
 }
 // ANCHOR_END: tiles
+
+// ANCHOR: mask
+/// A pond: `water` (16 × 16) on each of `tiles`, the tiles making mask 0;
+/// then `glint` stretched over `around`, drawn only on the water and added
+/// to it as light; then white light added on the water's shore, a pixel
+/// wide.
+pub fn paint_pond(
+    water: ImageId,
+    glint: ImageId,
+    tiles: &[Rect],
+    around: Rect,
+    buf: &mut GlyphBuffer,
+) {
+    let Some(pond) = MaskId::new(0) else { return };
+    let whole = Rect::new(0, 0, 16, 16);
+    for &tile in tiles {
+        let sprite = Sprite::new(water, whole, tile, Layer::Under);
+        buf.add_sprite(sprite.masked(Masking::Marks(pond)));
+    }
+    let light = Sprite::new(glint, whole, around, Layer::Under).blended(Blend::Add);
+    buf.add_sprite(light.masked(Masking::Inside(pond)));
+    let shore = light.painted(Paint::Solid(Rgb::new(255, 255, 255)));
+    buf.add_sprite(shore.masked(Masking::Edge(pond, 1)));
+}
+// ANCHOR_END: mask
 
 // ANCHOR: text_run
 /// The title's font: its id in the game's font table.

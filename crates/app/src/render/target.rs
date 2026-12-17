@@ -9,6 +9,8 @@
 //! that alpha. The test below fails any other file of the engine that
 //! names a render target.
 
+use std::collections::HashMap;
+
 use macroquad::prelude::*;
 use shuyi_ui::frame::console::Placement;
 
@@ -28,6 +30,89 @@ impl Target {
             render_target: Some(self.0.clone()),
             ..Default::default()
         }
+    }
+
+    /// Its size in pixels.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // a texture's side
+    pub(super) fn size(&self) -> (u32, u32) {
+        let texture = &self.0.texture;
+        (texture.width() as u32, texture.height() as u32)
+    }
+}
+
+/// The textures a buffer's masks are drawn into (ticket 4127): one a mask
+/// and a size of surface, nearest-sampled, kept between frames while a
+/// frame uses them. A mask's texture is never drawn into the window: its
+/// pixels are only read, by the materials of `render/masks.rs`.
+#[derive(Default)]
+pub(super) struct MaskTargets {
+    /// By mask and size: the target, and whether this frame used it.
+    kept: HashMap<(u8, (u32, u32)), (RenderTarget, bool)>,
+}
+
+impl MaskTargets {
+    /// Mask `index`'s target for a surface `size` pixels big (at least
+    /// 1 × 1), kept or made now.
+    pub(super) fn get(&mut self, index: u8, size: (u32, u32)) -> MaskTarget {
+        let size = (size.0.max(1), size.1.max(1));
+        let (target, used) = self.kept.entry((index, size)).or_insert_with(|| {
+            let target = render_target(size.0, size.1);
+            target.texture.set_filter(FilterMode::Nearest);
+            (target, false)
+        });
+        *used = true;
+        MaskTarget(target.clone())
+    }
+
+    /// Forgets the targets this frame didn't use, and starts the next.
+    pub(super) fn end_frame(&mut self) {
+        self.kept.retain(|_, (_, used)| core::mem::take(used));
+    }
+}
+
+/// One mask's texture, drawn into through [`MaskTarget::camera`].
+pub(super) struct MaskTarget(RenderTarget);
+
+impl MaskTarget {
+    /// Its pixels, for a material to read.
+    pub(super) fn texture(&self) -> Texture2D {
+        self.0.texture.clone()
+    }
+
+    /// The camera that draws into it as `matrix` and `viewport` draw into
+    /// the surface it is the size of, so its pixel `p` is the surface's
+    /// pixel `p` (`gl_FragCoord` alike in both).
+    pub(super) fn camera(&self, matrix: Mat4, viewport: Option<(i32, i32, i32, i32)>) -> SameAs {
+        SameAs {
+            matrix,
+            viewport,
+            pass: self.0.render_pass.clone(),
+        }
+    }
+}
+
+/// A camera with another's matrix and viewport, drawing into a mask.
+pub(super) struct SameAs {
+    matrix: Mat4,
+    viewport: Option<(i32, i32, i32, i32)>,
+    pass: RenderPass,
+}
+
+impl Camera for SameAs {
+    fn matrix(&self) -> Mat4 {
+        self.matrix
+    }
+
+    fn depth_enabled(&self) -> bool {
+        false
+    }
+
+    fn render_pass(&self) -> Option<RenderPass> {
+        Some(self.pass.clone())
+    }
+
+    fn viewport(&self) -> Option<(i32, i32, i32, i32)> {
+        self.viewport
     }
 }
 
