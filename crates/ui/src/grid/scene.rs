@@ -62,7 +62,12 @@ pub struct MapScene<U> {
     /// The screen's animation clock, in milliseconds: what a skin or a
     /// unit painter moves its marks by. It only ever goes forward. A screen
     /// fills it from [`Ctx::clock_ms`](crate::Ctx::clock_ms), the clock a
-    /// clip plays on (ADR-0198).
+    /// clip plays on (ADR-0198), and leaves it where it is while
+    /// [`Ctx::idle_motion`](crate::Ctx::idle_motion) is
+    /// [`Off`](crate::IdleMotion::Off): a skin can't see the context, so
+    /// that is how a screen left alone in a test paints the same moving
+    /// tiles ([`TileMotion`](super::TileMotion)) a moment later. A walk
+    /// goes by its own time, not this clock, and still moves.
     pub clock_ms: u64,
     /// Where and when the ranges were opened (a unit selected), for a
     /// skin whose ranges spread out from there
