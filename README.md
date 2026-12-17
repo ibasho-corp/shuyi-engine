@@ -165,6 +165,11 @@ A game depends on `shuyi`, by git revision until the first release:
 shuyi = { git = "https://github.com/ibasho-corp/shuyi-engine", rev = "<commit>" }
 ```
 
+The engine builds on Rust 1.98 or later, its crates' `rust-version`.
+That is older than the Rust the repository pins for its own work, and
+moves only when the engine needs a newer one
+([ADR-0238](docs/adr/0238-the-published-minimum-rust-trails-the-pin.md)).
+
 Each merged PR says what it did to the public API in one label, `api:
 none`, `api: added` or `api: breaking`, which anyone can read without a
 token (`gh pr view <N> --json labels -R ibasho-corp/shuyi-engine`). A game

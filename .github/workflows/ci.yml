@@ -120,6 +120,44 @@ jobs:
       # The capture mode and Hello, Grid's are behind features (ADR-0052).
       - run: cargo clippy --workspace --all-targets --features shuyi-app/capture,hello-grid/capture --locked -- -D warnings
 
+  # The published minimum Rust (ADR-0238): the workspace (its examples and
+  # the book's snippets too, so on any code change) checked on the
+  # root Cargo.toml's `rust-version`, read here at run time so there is no
+  # second copy of the number. `xtask` stays out: the repository's own tool
+  # builds only on the pin, and the Shuyi Crew release it pins needs it.
+  # The host build only; the other targets build on the pin in their jobs.
+  msrv:
+    name: msrv
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Read and install the minimum Rust
+        id: msrv
+        run: |
+          # Read as TOML, the key cargo and check-toolchain read.
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb")).get("workspace", {}).get("package", {}).get("rust-version", ""))')
+          if [ -z "$version" ]; then
+            echo "::error file=Cargo.toml::no rust-version in [workspace.package]"
+            exit 1
+          fi
+          rustup toolchain install "$version" --profile minimal
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: msrv-${{ steps.msrv.outputs.version }}
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Set up Linux
+        run: bash scripts/setup-linux.sh
+      # The clippy job's features, so the capture code builds too.
+      - name: Check on the minimum Rust
+        env:
+          MSRV: ${{ steps.msrv.outputs.version }}
+        run: cargo "+$MSRV" check --workspace --exclude xtask --locked --features shuyi-app/capture,hello-grid/capture
+
   # Windows runs its tests in two legs (ticket 3990): its runner's four
   # cores held the test phase to the tests' total over them, about 4 of
   # its 9 to 12 minutes. nextest's `--partition hash:M/N` splits the tests
@@ -2542,7 +2580,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REUSE: ${{ needs.changes.outputs.reuse }}
           JOBS: >-
-            lint clippy test checks wasm export export-web export-linux render
+            lint clippy msrv test checks wasm export export-web export-linux render
             web-render web-tutorial sound-parity sound-give-up templates perspectives
             tutorial tutorial-tries exercises playtest mcp-client skills eval compile-times
             no-std determinism trails-server bench modules coverage
@@ -2554,7 +2592,7 @@ jobs:
   ci-result:
     name: ci-result
     if: always()
-    needs: [changes, lint, clippy, test, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
+    needs: [changes, lint, clippy, msrv, test, checks, wasm, export, export-web, export-linux, render, web-render, web-tutorial, sound-parity, sound-give-up, templates, perspectives, tutorial, tutorial-tries, exercises, playtest, mcp-client, skills, eval, compile-times, no-std, determinism, trails-server, bench, modules, api, api-label, coverage, tickets, site, crew, reuse]
     runs-on: ubuntu-latest
     # `actions: read` reads the attempt before a re-run (ticket 2064).
     permissions:

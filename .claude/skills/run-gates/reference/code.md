@@ -35,6 +35,21 @@ cargo deny --all-features check   # as CI's action: the features off by default 
 cargo machete
 ```
 
+**The `msrv` job** (CI only, ticket 3511,
+[ADR-0238](../../../../docs/adr/0238-the-published-minimum-rust-trails-the-pin.md))
+checks the workspace, less `xtask`, on the root `Cargo.toml`'s
+`rust-version`, the oldest Rust a game may build the engine with, which
+it reads at run time. To run it here, with `1.98` read from that line:
+
+```bash
+rustup toolchain install 1.98 --profile minimal
+cargo +1.98 check --workspace --exclude xtask --locked --features shuyi-app/capture,hello-grid/capture
+```
+
+It fails on a language feature newer than that Rust; a std API newer
+than it already fails clippy on the pin (`incompatible_msrv`). Write the
+older form, or raise `rust-version` as the ADR's point 4 says.
+
 CI's `test` job runs the tests on nextest (`cargo nextest run --workspace
 --locked --no-fail-fast --profile ci`), each test in its own process,
 then the doctests with `cargo test --workspace --locked --doc

@@ -241,15 +241,12 @@ The sign-off also:
     2110 is done (after the MVP), reads the old one through a step
     instead of resetting it. Until then a version they can't read is
     refused, as `PlayerKeys` and `Profiles` do today.
-  - **A *Rust version* section.** **Either order with 3511:** if 3511
-    is done, the section links its ADR and states the policy it set
-    (the root `rust-version` trails the pin, CI's `msrv` job builds on
-    it, check-toolchain accepts at-or-below for the root and equal for
-    the templates, a raise never goes in a patch and carries a
-    `Behaviour:` line); if not, the section keeps today's rule
-    (`rust-version` equals the pin's `X.Y`, enforced by `cargo xtask
-    check-toolchain`, 2012) and says 3511 decouples them, and nothing
-    else is needed here (3511 amends this section when it lands).
+  - **A *Rust version* section.** **From 3511 (done):** the section
+    links [ADR-0238](../../docs/adr/0238-the-published-minimum-rust-trails-the-pin.md)
+    and states the policy it set: the root `rust-version` (1.98) trails
+    the pin, CI's `msrv` job builds on it, check-toolchain accepts
+    at-or-below for the root and equal for the templates, and a raise
+    never goes in a patch and carries a `Behaviour:` line.
   - **From 3518 (done):** the version-policy ADR cites ADR-0192 on how
     the extension traits are versioned and follows it: one version for
     every crate, the extension traits included, and each outside module
