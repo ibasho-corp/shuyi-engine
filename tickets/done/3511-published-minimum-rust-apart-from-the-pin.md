@@ -274,3 +274,5 @@ Behaviour: every engine crate: `rust-version` is 1.98, not 1.100; cargo builds t
 Book: none, no public item changed; the minimum Rust is written beside the git dependency line in `README.md`, where a game reads how to depend on the engine
 
 Follow-ups: none
+
+Coordinated: 3755 (both edit `crates/xtask/src/gates.rs` and `.claude/skills/run-gates/SKILL.md` in separate hunks; 3511 lands first, 3755 writes against main and merges plainly)
