@@ -23,8 +23,16 @@ use shuyi::ui::debug::DebugEntry;
 /// The module's name, as `Game::modules` lists it.
 pub const NAME: &str = "probe";
 
-/// The label of its entry on the debug menu.
+/// The start of the label of its entry on the debug menu, which
+/// [`debug_label`] ends with the greeting it was made with.
 pub const DEBUG_LABEL: &str = "Probe: count again";
+
+/// The label of its entry on the debug menu, for a probe made with
+/// `greeting`: two probes with different files each name their own.
+#[must_use]
+pub fn debug_label(greeting: &str) -> String {
+    format!("{DEBUG_LABEL} ({greeting})")
+}
 
 /// What a `.probe` file holds: a greeting, and named lines.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -163,9 +171,9 @@ impl Probe {
     }
 }
 
-/// Its entry on the debug menu: starts the count over.
-fn count_again<G: GameData>() -> DebugEntry<G> {
-    DebugEntry::new(DEBUG_LABEL, |ctx: &mut Ctx<G>| {
+/// Its entry on the debug menu, labelled `label`: starts the count over.
+fn count_again<G: GameData>(label: String) -> DebugEntry<G> {
+    DebugEntry::named(move |_| label.clone(), |ctx: &mut Ctx<G>| {
         if let Some(state) = ctx.module_state_mut::<ProbeState>() {
             state.frames = 0;
             state.counted_again += 1;
@@ -186,7 +194,9 @@ impl<G: GameData> Module<G> for Probe {
             greeting: self.def.greeting.clone(),
             ..ProbeState::default()
         });
-        install.debug_entry(count_again::<G>);
+        // The closure carries the probe's own label, made from its file.
+        let label = debug_label(&self.def.greeting);
+        install.debug_entry(move || count_again::<G>(label.clone()));
     }
 
     fn before_update(&mut self, ctx: &mut Ctx<G>, _dt: f32) {

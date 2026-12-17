@@ -102,6 +102,54 @@ fn debug_entries_are_recorded_by_label_in_the_order_declared() {
     assert_eq!(made, ["Reload", "Tools true"]);
 }
 
+/// A module whose debug entry names the greeting it was made with.
+struct Greets {
+    name: &'static str,
+    greeting: String,
+}
+
+impl Module<Toy> for Greets {
+    fn name(&self) -> &'static str {
+        self.name
+    }
+
+    fn install(&mut self, install: &mut Install<'_, Toy>) {
+        let greeting = self.greeting.clone();
+        install.debug_entry(move || {
+            let label = greeting.clone();
+            DebugEntry::named(move |_| label.clone(), |_| Transition::None)
+        });
+    }
+}
+
+#[test]
+fn a_debug_entry_made_by_a_closure_shows_what_it_captured_on_the_menu() {
+    let greets = |name, greeting: &str| Greets {
+        name,
+        greeting: greeting.into(),
+    };
+    let game = game()
+        .with_module(greets("morning", "Good morning"))
+        .unwrap()
+        .with_module(greets("evening", "Good evening"))
+        .unwrap();
+    let recorded: Vec<&[String]> = game
+        .modules()
+        .iter()
+        .map(|m| m.debug_entries.as_slice())
+        .collect();
+    assert_eq!(recorded, [["Good morning"], ["Good evening"]]);
+    let ctx = game.ctx();
+    let menu = crate::debug::DebugMenuScreen::new(ctx, Vec::new());
+    let shown: Vec<String> = menu
+        .menu()
+        .items()
+        .iter()
+        .map(|item| ctx.label(&item.label))
+        .collect();
+    assert_eq!(shown[..2], ["Good morning", "Good evening"]);
+}
+
 #[test]
 fn a_name_installed_twice_is_refused() {
     let error = game()

@@ -212,9 +212,11 @@ impl<'a, G: GameData> Install<'a, G> {
     /// Adds an entry to the debug menu, after the game's and the entries
     /// of the modules installed before it: `make` makes it each time the
     /// menu opens ([`DebugMenuScreen::new`](crate::debug::DebugMenuScreen::new)).
-    pub fn debug_entry(&mut self, make: fn() -> DebugEntry<G>) {
+    /// A closure may carry what the module was made with (its file, a name
+    /// given at install), so two modules of one type each name their own.
+    pub fn debug_entry(&mut self, make: impl Fn() -> DebugEntry<G> + 'static) {
         self.installed.debug_entries.push(make().label(self.ctx));
-        self.ctx.modules.makers.push(make);
+        self.ctx.modules.makers.push(Box::new(make));
     }
 
     /// What it declared, or its first mistake.
@@ -247,7 +249,7 @@ struct State {
 /// the makers of their debug menu entries, in install order.
 pub(crate) struct States<G: GameData> {
     states: Vec<State>,
-    makers: Vec<fn() -> DebugEntry<G>>,
+    makers: Vec<Box<dyn Fn() -> DebugEntry<G>>>,
 }
 
 impl<G: GameData> Default for States<G> {
