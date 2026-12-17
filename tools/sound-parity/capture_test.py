@@ -27,6 +27,7 @@ from capture import (
     Mac,
     Native,
     GAP,
+    Patience,
     heard_after,
     heard_ms,
     mac_usage,
@@ -59,6 +60,42 @@ def plays(*outcomes: object):
     return play, played
 
 
+class Clock:
+    """A clock the plays and pauses move, and nothing else."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+        self.slept: list[float] = []
+
+    def __call__(self) -> float:
+        return self.now
+
+    def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.now += seconds
+
+    def patience(self, tries: int = capture.MAC_TRIES, window: float = capture.MAC_WINDOW_S, budget: float = capture.MAC_BUDGET_S) -> Patience:
+        return Patience(tries, window, capture.MAC_PAUSE_S, budget, clock=self, sleep=self.sleep)
+
+    def plays(self, seconds: float, *outcomes: object):
+        """`plays`, each recording taking `seconds` of this clock."""
+        play, played = plays(*outcomes)
+
+        def timed() -> object:
+            self.now += seconds
+            return play()
+
+        return timed, played
+
+
+# A macOS recording's length in the burst that failed run 16 of calibration run
+# 49724715213: its last play's six tries began 7 s apart (ticket 4045).
+BURST_RECORDING_S = 7.0
+# That burst, at the least: 12 of the last 14 recordings lost frames, and the burst
+# hadn't ended when the job failed.
+BURST_S = 97.0
+
+
 class Whole(unittest.TestCase):
     def test_a_whole_recording_is_played_once(self):
         play, played = plays("lines")
@@ -84,6 +121,68 @@ class Whole(unittest.TestCase):
         with self.assertRaises(SystemExit):
             whole(play)
         self.assertEqual(len(played), 1)
+
+
+class Burst(unittest.TestCase):
+    """macOS's runner stops in bursts longer than six tries, which are waited out
+    (ticket 4045)."""
+
+    def test_a_burst_of_lossy_plays_longer_than_the_tries_is_outlasted(self):
+        clock = Clock()
+        left = []
+
+        def play() -> str:
+            began = clock.now
+            clock.now += BURST_RECORDING_S
+            left.append(None)
+            if began < BURST_S:
+                raise LostFrames("the machine stopped 8 ms at frame 173568")
+            return "lines"
+
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            self.assertEqual(whole(play, clock.patience()), "lines")
+        quick = capture.MAC_TRIES * BURST_RECORDING_S
+        self.assertGreater(BURST_S, quick, "the burst is longer than the quick tries")
+        self.assertEqual(clock.slept, [capture.MAC_PAUSE_S] * (len(left) - capture.MAC_TRIES))
+        self.assertIn(f"recording it again in {capture.MAC_PAUSE_S:.0f} s", said.getvalue())
+
+    def test_the_window_outlasts_three_times_the_longest_burst_seen(self):
+        self.assertGreaterEqual(capture.MAC_WINDOW_S, 3 * BURST_S)
+        self.assertLessEqual(capture.MAC_WINDOW_S, capture.MAC_BUDGET_S)
+
+    def test_a_burst_past_the_window_fails_in_bounded_time_saying_how_long(self):
+        clock = Clock()
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failed:
+            whole(play, clock.patience())
+        self.assertLessEqual(clock.now, capture.MAC_WINDOW_S + BURST_RECORDING_S)
+        self.assertIn(f"in each of {len(played)} recordings over {clock.now:.0f} s", str(failed.exception))
+
+    def test_the_steps_budget_is_spent_by_every_play_and_then_only_the_quick_tries_are_left(self):
+        clock = Clock()
+        patience = clock.patience(budget=60.0)
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            whole(play, patience)
+        self.assertEqual(len(played), capture.MAC_TRIES + 3, "two pauses and recordings, 44 s, and a third begun with 16 s left")
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 100)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            whole(play, patience)
+        self.assertEqual(len(played), capture.MAC_TRIES, "the budget is spent")
+
+    def test_without_a_window_the_tries_are_all(self):
+        clock = Clock()
+        play, played = clock.plays(BURST_RECORDING_S, *[LostFrames("lost")] * 10)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as failed:
+            whole(play, Patience(3, clock=clock, sleep=clock.sleep))
+        self.assertEqual((len(played), clock.slept), (3, []))
+        self.assertTrue(str(failed.exception).endswith("in each of 3 recordings"))
+
+    def test_every_macos_recording_waits_bursts_out_on_one_budget_a_step(self):
+        stage = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.assertEqual(Mac(Path("probe"), stage).patience, capture.mac_patience())
+        self.assertGreater(capture.mac_patience().window, 0, "plays `whole` retries and the device loss")
+        self.assertIsNot(Mac(Path("probe"), stage).patience, Mac(Path("probe"), stage).patience)
 
 
 class NativeUnderrun(unittest.TestCase):
@@ -915,16 +1014,20 @@ class MacDeviceLoss(unittest.TestCase):
         self.assertEqual(recorder_losses(said), ["0 frames, stopped 21 ms, at frame 9000"])
         self.assertEqual(recorder_losses('{"event":"recording"}\n'), [])
 
-    def run_loss(self, reports: list[dict]) -> tuple[dict, int]:
+    def run_loss(self, reports: list[dict], clock: Clock | None = None) -> tuple[dict, int]:
+        """`write_mac_device_loss` over `reports`, each recording taking a burst's
+        recording on `clock`'s macOS patience, or at once on three tries."""
         left = list(reports)
         played = []
 
         def once(_player: object) -> dict:
             played.append(None)
+            if clock is not None:
+                clock.now += BURST_RECORDING_S
             return dict(left.pop(0))
 
         folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
-        player = SimpleNamespace(tries=3)
+        player = SimpleNamespace(patience=clock.patience() if clock is not None else Patience(3))
         with mock.patch("capture.mac_device_loss", once), contextlib.redirect_stderr(io.StringIO()):
             write_mac_device_loss(player, folder)
         return json.loads((folder / "device-loss.json").read_text(encoding="utf-8")), len(played)
@@ -938,7 +1041,17 @@ class MacDeviceLoss(unittest.TestCase):
         report, played = self.run_loss([{"heard_ms": 120.0, "lost": "x"}] * 3)
         self.assertEqual(played, 3)
         self.assertIsNone(report["heard_ms"])
-        self.assertIn("lost frames in each of 3 recordings", report["error"])
+        self.assertEqual(report["lost"], "x")
+        self.assertIn("lost frames (x), in each of 3 recordings", report["error"])
+
+    def test_a_burst_longer_than_the_tries_is_outlasted(self):
+        clock = Clock()
+        burst = int(BURST_S // BURST_RECORDING_S)
+        lossy = {"heard_ms": 120.0, "lost": "0 frames, stopped 80 ms"}
+        report, played = self.run_loss([lossy] * burst + [{"heard_ms": 380.0}], clock)
+        self.assertEqual(played, burst + 1)
+        self.assertGreater(played, capture.MAC_TRIES)
+        self.assertEqual(report, {"heard_ms": 380.0})
 
 
 class DeviceMove(unittest.TestCase):

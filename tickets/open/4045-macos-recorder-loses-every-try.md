@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -43,16 +43,32 @@ retries the same way.
 
 None.
 
+## Open questions
+
+- Q1 [fact] How long did the bursts last? | default: longer than six
+  tries | settled by doc: jobs 153176451286 and 153176451460's logs
+  (Completion notes): run 16's lasted 97 s or more (12 of the last 14
+  recordings lost frames, at a play every 7 s, still going when the job
+  failed), run 11's 27 s or more (the job's last six recordings, a play
+  every 4.4 s); neither had ended.
+- Q2 [technical] Wait the burst out, or record around a stop? | default:
+  wait it out | settled by agent: Scope, *In*: a stop lands anywhere in
+  a recording, at any of its frames (4 096 to 294 912 in the logs), so
+  no part of a recording is safe to keep; a time window replaces the
+  count.
+
 ## Scope
 
 **In:**
 
 - Read both jobs' logs: when the stops came, how long, and what else the
   job ran then (the step's timings, the other plays' warnings).
-- Make a recording survive a burst of the machine's stops: waiting the burst
-  out before the next try (a backoff measured from the logs), or recording
-  around a stop where the frames lost are outside what the cell judges,
-  for every play `whole` retries on macOS and for `write_mac_device_loss`.
+- Make a recording survive a burst of the machine's stops by waiting the
+  burst out (Q2): after its six quick tries, a macOS play is recorded
+  again, a pause between tries, while under a window of wall time from
+  its first lossy recording sized from the logs, and under a budget for
+  the whole step, for every play `whole` retries on macOS and for
+  `write_mac_device_loss` (one `Patience`, `capture.py`).
 - `tools/flaky.ron`'s entry naming this ticket goes with the fix.
 
 **Out (do not do):**
@@ -85,5 +101,11 @@ None.
 
 - Unit: `capture_test.py`, a burst of lossy plays outlasted.
 - Integration: the 20-run calibration.
+
+## Progress
+
+- Steps 1–2: logs read (Q1), `Patience` in `capture.py` for `whole` on
+  macOS and `write_mac_device_loss`, tests in `capture_test.py` pass.
+  Next: step 3, the 20-run calibration.
 
 ## Completion notes
