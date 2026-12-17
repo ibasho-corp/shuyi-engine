@@ -18,8 +18,7 @@ cargo clippy -p <crate> --all-targets --locked -- -D warnings   # each crate the
 cargo test -p <crate> --locked
 ```
 
-A crate the diff touches has a changed file under its folder; add `-p`
-once per crate. A diff of Markdown, tickets or skills alone
+A crate the diff touches has a changed file under its folder. A diff of Markdown, tickets or skills alone
 needs `--fast` only. Paste the summary block `--fast` prints into the
 PR's body (the `work-ticket` skill, §6): it says the gates CI alone runs.
 A passing `--fast` also trims idle worktrees, in the background, daily
@@ -38,7 +37,8 @@ reference file gives (the table below), only:
 The wasm32 golden run (`determinism`) and the API check (`api`) are
 CI's: read them after the push, never run them before it (ticket 3946).
 
-Never weaken a gate to pass it, here or in CI.
+Never weaken a gate to pass it, here or in CI. A failure your change
+didn't cause is claimed or waited on: [`shared-failures.md`](reference/shared-failures.md).
 
 ## Each gate's reference
 

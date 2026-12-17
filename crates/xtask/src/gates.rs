@@ -26,6 +26,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
+use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
@@ -1078,8 +1079,9 @@ pub fn pr_branch_words(branch: &str) -> Vec<String> {
 pub enum Outcome {
     /// It passed, in this time.
     Passed(Duration),
-    /// A step failed, in this time.
-    Failed(Duration, String),
+    /// A step failed, in this time: the step, then each key of the failure
+    /// with who is fixing it ([`crate::fix::gate_lines`], ticket 3755).
+    Failed(Duration, String, Vec<String>),
     /// An earlier gate failed first.
     NotRun,
 }
@@ -1132,8 +1134,12 @@ pub fn summary(header: &Header, rows: &[(&Gate, Plan, Option<Outcome>)]) -> Stri
             (Plan::NotNeeded(why), _) => format!("not needed: {why}"),
             (Plan::Run, None) => "would run".to_owned(),
             (Plan::Run, Some(Outcome::Passed(time))) => format!("passed ({})", seconds(*time)),
-            (Plan::Run, Some(Outcome::Failed(time, step))) => {
-                format!("**failed** ({}): `{step}`", seconds(*time))
+            (Plan::Run, Some(Outcome::Failed(time, step, claims))) => {
+                let mut text = format!("**failed** ({}): `{step}`", seconds(*time));
+                for claim in claims {
+                    let _ = write!(text, "; {claim}");
+                }
+                text
             }
             (Plan::Run, Some(Outcome::NotRun)) => "not run: an earlier gate failed".to_owned(),
         };
@@ -1197,8 +1203,14 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
                 continue;
             }
             eprintln!("== gate: {}", gate.name);
-            let ran = run_gate(root, gate, &root_text, &pr_branch);
-            failed = matches!(ran, Outcome::Failed(..));
+            let (mut ran, output) = run_gate(root, gate, &root_text, &pr_branch, None);
+            if let Outcome::Failed(_, _, claims) = &mut ran {
+                failed = true;
+                *claims = claims_of(root, gate, &output);
+                for claim in claims.iter() {
+                    eprintln!("gate {}: {claim}", gate.name);
+                }
+            }
             *outcome = Some(ran);
         }
         // A passing run frees the disk of the idle worktrees' builds
@@ -1225,40 +1237,139 @@ pub fn run(root: &Path, options: &Options) -> Result<(String, bool), String> {
     Ok((summary(&header, &rows), !failed))
 }
 
-/// Runs each step of `gate` until one fails.
-fn run_gate(root: &Path, gate: &Gate, root_text: &str, pr_branch: &[String]) -> Outcome {
+/// Runs each step of `gate` until one fails; gives what it did and what
+/// its steps printed, shown on stderr as they print it. `target` is the
+/// build folder of a run in another worktree (the base's, [`base_keys`]).
+fn run_gate(
+    root: &Path,
+    gate: &Gate,
+    root_text: &str,
+    pr_branch: &[String],
+    target: Option<&Path>,
+) -> (Outcome, String) {
     let start = Instant::now();
+    let mut output = String::new();
     for dir in gate.fresh {
         let dir = root.join(dir);
         if dir.exists()
             && let Err(e) = std::fs::remove_dir_all(&dir)
         {
-            return Outcome::Failed(start.elapsed(), format!("remove {}: {e}", dir.display()));
+            let text = format!("remove {}: {e}", dir.display());
+            return (Outcome::Failed(start.elapsed(), text, Vec::new()), output);
         }
     }
     for step in gate.steps {
-        let command = parse_step(step, root_text, pr_branch);
+        let mut command = parse_step(step, root_text, pr_branch);
+        if let Some(target) = target {
+            command
+                .env
+                .push(("CARGO_TARGET_DIR".into(), target.display().to_string()));
+        }
         let shown = command.words.join(" ");
         eprintln!("$ {step}");
-        let status =
-            spawn(root, &command).and_then(|mut child| child.wait().map_err(|e| e.to_string()));
+        let status = spawn(root, &command).and_then(|child| shown_and_kept(child, &mut output));
         match status {
             Ok(status) if status.success() => {}
             Ok(status) => {
                 let text = gate.failure(&format!("{step} ({status})"));
                 eprintln!("{text}");
-                return Outcome::Failed(start.elapsed(), text);
+                return (Outcome::Failed(start.elapsed(), text, Vec::new()), output);
             }
             Err(e) => {
-                return Outcome::Failed(start.elapsed(), gate.failure(&format!("{shown}: {e}")));
+                let text = gate.failure(&format!("{shown}: {e}"));
+                return (Outcome::Failed(start.elapsed(), text, Vec::new()), output);
             }
         }
     }
-    Outcome::Passed(start.elapsed())
+    (Outcome::Passed(start.elapsed()), output)
+}
+
+/// Waits for `child`, showing its output on stderr as it comes and adding
+/// it to `kept`: its standard output, then its standard error.
+fn shown_and_kept(
+    mut child: std::process::Child,
+    kept: &mut String,
+) -> Result<std::process::ExitStatus, String> {
+    fn pump<R: Read + Send + 'static>(stream: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut seen = Vec::new();
+            let Some(mut stream) = stream else {
+                return seen;
+            };
+            let mut buffer = [0u8; 8192];
+            while let Ok(n @ 1..) = stream.read(&mut buffer) {
+                let _ = std::io::stderr().write_all(&buffer[..n]);
+                seen.extend_from_slice(&buffer[..n]);
+            }
+            seen
+        })
+    }
+    let out = pump(child.stdout.take());
+    let err = pump(child.stderr.take());
+    let status = child.wait().map_err(|e| e.to_string());
+    for pumped in [out, err] {
+        kept.push_str(&String::from_utf8_lossy(&pumped.join().unwrap_or_default()));
+    }
+    status
+}
+
+/// The lines a failed `gate`'s row gets: each key of its `output` with who
+/// is fixing it, and whether the base fails the same way (ticket 3755).
+fn claims_of(root: &Path, gate: &Gate, output: &str) -> Vec<String> {
+    let keys = crate::fix::keys(gate.name, output, &crate::fix::Places::of(root));
+    if keys.is_empty() {
+        return Vec::new();
+    }
+    let base = base_keys(root, gate);
+    let now = || {
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |t| t.as_secs())
+    };
+    let repo = crate::fix::Repo {
+        root,
+        run: &crate::api::System,
+        now: &now,
+        me: crate::ids::checkout_owner(root),
+    };
+    crate::fix::gate_lines(&repo, &keys, base.as_deref())
+}
+
+/// The keys of `gate`'s failure on `origin/main`, from one run of it in a
+/// temporary worktree that builds into this one's `target/`: none when it
+/// passes there, `None` when it could not run.
+fn base_keys(root: &Path, gate: &Gate) -> Option<Vec<crate::fix::Key>> {
+    let target = root.join("target");
+    let dir = target.join(format!("fix-base-{}", std::process::id()));
+    let dir_text = dir.display().to_string();
+    eprintln!(
+        "== gate: {} on origin/main, to see whether the base fails too",
+        gate.name
+    );
+    git(
+        root,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            "--detach",
+            &dir_text,
+            "refs/remotes/origin/main",
+        ],
+    )
+    .ok()?;
+    let (outcome, output) = run_gate(&dir, gate, &dir_text.replace('\\', "/"), &[], Some(&target));
+    // An absolute path: the guard refuses a relative one.
+    let _ = git(root, &["worktree", "remove", "--force", &dir_text]);
+    Some(match outcome {
+        Outcome::Failed(..) => crate::fix::keys(gate.name, &output, &crate::fix::Places::of(&dir)),
+        _ => Vec::new(),
+    })
 }
 
 /// Starts `command`: `cargo xtask` as this program, `bash` as Git's on
-/// Windows, its output on stderr so stdout keeps the summary.
+/// Windows, its output piped for [`shown_and_kept`] to show on stderr, so
+/// stdout keeps the summary.
 fn spawn(root: &Path, command: &StepCommand) -> Result<std::process::Child, String> {
     let (program, args) = command.words.split_first().ok_or("an empty step")?;
     let mut process = if program == "cargo" && args.first().is_some_and(|a| a == "xtask") {
@@ -1281,10 +1392,11 @@ fn spawn(root: &Path, command: &StepCommand) -> Result<std::process::Child, Stri
     let stdout = if command.quiet {
         Stdio::null()
     } else {
-        Stdio::from(std::io::stderr())
+        Stdio::piped()
     };
     process
         .stdout(stdout)
+        .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| format!("did not start ({e})"))
 }
@@ -2151,6 +2263,7 @@ done
                 Some(Outcome::Failed(
                     Duration::from_secs(1),
                     "typos (exit code: 2)".into(),
+                    vec!["`typos-0123456789ab`: nobody fixes it yet".into()],
                 )),
             ),
             (&GATES[2], Plan::Run, Some(Outcome::NotRun)),
@@ -2162,7 +2275,10 @@ done
         assert!(text.contains("at `abc123`"), "{text}");
         assert!(text.contains("| fmt | `lint` | passed (3 s) |"), "{text}");
         assert!(
-            text.contains("| typos | `tickets` | **failed** (1 s): `typos (exit code: 2)` |"),
+            text.contains(
+                "| typos | `tickets` | **failed** (1 s): `typos (exit code: 2)`; \
+                 `typos-0123456789ab`: nobody fixes it yet |"
+            ),
             "{text}"
         );
         assert!(
@@ -2255,5 +2371,38 @@ CI only (`cargo xtask gates --list` gives each reason): imports, skill loaders.
                 && text.ends_with(&format!("; see {REFERENCE}/{}", hinted.reference)),
             "{text}"
         );
+    }
+
+    /// A gate that fails the same way on the head and on `origin/main`,
+    /// run in a clone of a scratch repository: its output is kept, its
+    /// key has no claim, and the base's run says it fails there too
+    /// (ticket 3755).
+    #[test]
+    fn a_failed_gates_lines_name_its_key_and_the_base() {
+        const FAILING: Gate = gate("scratch", "scratch", Filter::Always)
+            .steps(&["git rev-parse --verify refs/heads/no-such-branch-3755"]);
+        const PASSING: Gate =
+            gate("scratch", "scratch", Filter::Always).steps(&["git rev-parse --verify -q HEAD"]);
+        let remote = crate::ids::git_tests::Remote::new("gates-claims");
+        let clone = remote.clone_as("3755-gates");
+        let text = clone.display().to_string().replace('\\', "/");
+        let (outcome, output) = run_gate(&clone, &FAILING, &text, &[], None);
+        assert!(matches!(outcome, Outcome::Failed(..)), "{outcome:?}");
+        let claims = claims_of(&clone, &FAILING, &output);
+        assert_eq!(claims.len(), 1, "{claims:?}");
+        assert!(claims[0].starts_with("`scratch-"), "{}", claims[0]);
+        assert!(
+            claims[0].contains(": nobody fixes it yet: `cargo xtask fix claim scratch-"),
+            "{}",
+            claims[0]
+        );
+        assert!(claims[0].ends_with("; the base fails too"), "{}", claims[0]);
+        // The base's worktree is gone again.
+        let listed = crate::ids::git_tests::git(&clone, &["worktree", "list"]);
+        assert!(!listed.contains("fix-base-"), "{listed}");
+
+        let (outcome, output) = run_gate(&clone, &PASSING, &text, &[], None);
+        assert!(matches!(outcome, Outcome::Passed(_)), "{outcome:?}");
+        assert_eq!(output.trim().len(), 40, "{output}");
     }
 }

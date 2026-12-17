@@ -13,9 +13,12 @@ git config core.hooksPath scripts/git-hooks
 Git runs them, whatever the harness:
 
 - **pre-push** (`scripts/git-hooks/pre-push`) refuses a forced update of
-  any branch and the deletion of `main` (ticket 3741), then runs `cargo
-  xtask gates --fast` and `cargo xtask-process check-merges` over what
-  each ref pushes, and refuses the push when one fails. On a branch that
+  any branch and the deletion of `main` (ticket 3741), renews this
+  branch's claims on shared failures (`cargo xtask-process fix renew`,
+  ticket 3755), then runs `cargo xtask gates --fast` and `cargo
+  xtask-process check-merges` over what each ref pushes, and refuses the
+  push when one fails, naming each failure's key and who fixes it
+  (`run-gates`' `reference/shared-failures.md`). On a branch that
   names no ticket it then notes the titles the PR may take (`cargo
   xtask-process pr-title --note`, ticket 3918).
 - **post-commit** (`scripts/git-hooks/post-commit`) runs `cargo
