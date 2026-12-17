@@ -70,7 +70,7 @@ None.
   measure, and only quad-snd's side gains what it ran before the window |
   settled by agent: the default (Scope's **Out**)
 - Q3 [fact] Does the browser's quad-snd side decode ahead the same way? |
-  needs: `crates/app/src/audio.rs`, `in_house.rs` | settled by doc:
+  default: yes, so it is charged too | settled by doc:
   quad-snd's web side has the browser decode each track whole as it loads
   (`audio.rs`, `device::Macroquad::load_music`), and so does the in-house
   page before it streams (`in_house.rs`, `load_music` on wasm32 and
