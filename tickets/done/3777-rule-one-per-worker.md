@@ -116,4 +116,5 @@ Book: none, `AGENTS.md` and `.claude/skills/` are the engine's own
 workflow; the book is for people making games.
 Skills: none, the pack (`skills/`) never names Shuyi Crew (ADR-0214 §2), and
 no schema, template, format or problem code changed.
+Coordinated: 3755 (both PRs edit `work-ticket`'s SKILL.md; each moved its text into a `reference/` file, so together they stay under the skill's 42,900-byte cap)
 Follow-ups: none
