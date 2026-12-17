@@ -99,6 +99,18 @@ pub fn game() -> BasicGame<stages::Action, stages::Own> {
     }
 }
 
+/// Runs [`game`] in a window, as `src/main.rs` does with `run_game`.
+///
+/// The engine's loop is generic over the game's actions and data, so it is
+/// compiled where `run_game` is first named with them. Naming it here, in
+/// the library, compiles it with the game's code; a debug build's
+/// `main.rs` then reuses that copy, and a change to `main.rs` rebuilds in
+/// about a second. Without this function, every such rebuild compiles the
+/// whole loop again (the engine's ticket 4221).
+pub fn run() {
+    run_game(game());
+}
+
 /// What made this build, for its records and saves: the game's id and
 /// version, and the fingerprint of the files it ships, computed once. A
 /// record or a save keeps it in a `made` field, checked on reading.
