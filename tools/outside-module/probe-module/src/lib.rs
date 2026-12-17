@@ -173,13 +173,16 @@ impl Probe {
 
 /// Its entry on the debug menu, labelled `label`: starts the count over.
 fn count_again<G: GameData>(label: String) -> DebugEntry<G> {
-    DebugEntry::named(move |_| label.clone(), |ctx: &mut Ctx<G>| {
-        if let Some(state) = ctx.module_state_mut::<ProbeState>() {
-            state.frames = 0;
-            state.counted_again += 1;
-        }
-        Transition::None
-    })
+    DebugEntry::named(
+        move |_| label.clone(),
+        |ctx: &mut Ctx<G>| {
+            if let Some(state) = ctx.module_state_mut::<ProbeState>() {
+                state.frames = 0;
+                state.counted_again += 1;
+            }
+            Transition::None
+        },
+    )
 }
 
 impl<G: GameData> Module<G> for Probe {

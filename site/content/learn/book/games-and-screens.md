@@ -474,10 +474,9 @@ shuyi = { version = "0.1", default-features = false, features = ["std", "app", "
 Its build then compiles none of the other kits, and their names stay out of its docs.
 
 A game installs the modules it turned on once, with `.modules(|_| shuyi::enabled_modules())`
-on its `BasicGame`, so turning one on needs no change to its code. The closure is given
-the game's context, so a module made from the game's own part goes in the same list:
-`.modules(|ctx| vec![Box::new(Probe::new(ctx.game.own.clone()))])`. A module joins the
-running game with hooks of its own, functions the engine calls at set moments, and
+on its `BasicGame`, so turning one on needs no change to its code. Given the context, it can
+make one from `ctx.game.own`. A module joins the running game with hooks, functions the
+engine calls at set moments, and
 keeps its state on the context, where `ctx.module_state::<T>()` finds it.
 
 Some modules join nothing: they are libraries the game's rules call. `shuyi-script`
