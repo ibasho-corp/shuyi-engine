@@ -237,6 +237,9 @@
                 // Its one field is private, a number below `MaskId::COUNT` set
                 // only by `MaskId::new`: no game builds one by literal (4127).
                 "shuyi_ui::frame::MaskId", "shuyi_ui::frame::glyph_buffer::MaskId",
+                // Its one field is private, filled by `TileMotion::insert` and
+                // `from_set`: no game builds one by literal (2359).
+                "shuyi_ui::grid::TileMotion", "shuyi_ui::grid::motion::TileMotion",
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::BasicData", "shuyi_ui::Ctx", "shuyi_ui::FrameInput", "shuyi_ui::Game",
                 "shuyi_ui::HurryClock", "shuyi_ui::ScreenResult", "shuyi_ui::ScreenStack",

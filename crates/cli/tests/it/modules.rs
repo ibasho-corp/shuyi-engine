@@ -262,12 +262,19 @@ fn a_game_that_never_installs_modules_is_given_the_line() {
     let project = game(&root, "blank", &checkout);
     let lib = project.root.join("crates/game/src/lib.rs");
     let text = fs::read_to_string(&lib).unwrap();
-    assert!(text.contains(".modules(shuyi::enabled_modules)"), "{text}");
-    fs::write(&lib, text.replace(".modules(shuyi::enabled_modules)", "")).unwrap();
+    assert!(
+        text.contains(".modules(|_| shuyi::enabled_modules())"),
+        "{text}"
+    );
+    fs::write(
+        &lib,
+        text.replace(".modules(|_| shuyi::enabled_modules())", ""),
+    )
+    .unwrap();
     let alpha = added(&project, "alpha");
     let install = alpha.install.unwrap();
     assert!(
-        install.contains("`.modules(shuyi::enabled_modules)`")
+        install.contains("`.modules(|_| shuyi::enabled_modules())`")
             && install.contains("`.with_modules(shuyi::enabled_modules())`"),
         "{install}"
     );

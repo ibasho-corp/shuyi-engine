@@ -7,6 +7,9 @@
 //!   the layers over them, in the look the map asks for and in its light
 //!   (see `ground`). The cursor is corner marks with a dark edge, inside
 //!   its tile.
+//!   With a [`TileMotion`] ([`SpriteSkin::with_motion`]) the pictures that
+//!   have a clip play it on the scene's clock
+//!   ([`MapScene::clock_ms`]).
 //! - **Without** them the ground, the ranges and the cursor are the glyph
 //!   skin's, on its tiles: for a game whose units are pictures on glyph
 //!   ground (its unit painter takes the terrain's glyphs off a unit's
@@ -27,6 +30,7 @@ use shuyi_assets::tileset::TerrainTiles;
 
 use super::glyph::{self, GlyphSkin};
 use super::layout::{Grid, px_rect};
+use super::motion::TileMotion;
 use super::path;
 use super::scene::{CursorStyle, MapScene};
 use super::skin::{GridSkin, Looks, UnitPainter, WalkSpeeds};
@@ -48,6 +52,9 @@ pub struct SpriteSkin {
     glyph: GlyphSkin,
     /// How fast a walk is shown.
     walk: WalkSpeeds,
+    /// The ground's pictures that move: none unless given
+    /// ([`with_motion`](Self::with_motion)).
+    motion: TileMotion,
 }
 
 impl SpriteSkin {
@@ -60,7 +67,17 @@ impl SpriteSkin {
             zooms: Vec::new(),
             glyph,
             walk,
+            motion: TileMotion::new(),
         }
+    }
+
+    /// The same skin, its ground's pictures moving as `motion` says, on the
+    /// scene's clock ([`MapScene::clock_ms`]). Without terrain tiles (the
+    /// glyph skin's ground) nothing moves.
+    #[must_use]
+    pub fn with_motion(mut self, motion: TileMotion) -> Self {
+        self.motion = motion;
+        self
     }
 
     /// The same skin, offering `levels` as its
@@ -269,7 +286,8 @@ impl<U> GridSkin<U> for SpriteSkin {
         let grid = SpriteSkin::grid(self, scene, area);
         let layout = glyph::Layout::new(scene, area);
         if let Some(terrain) = &self.terrain {
-            ground::paint(looks, terrain, scene, &grid, self.glyph.range_show, buf);
+            let show = self.glyph.range_show;
+            ground::paint(looks, terrain, &self.motion, scene, &grid, show, buf);
         } else {
             let (show, colors) = (self.glyph.range_show, &self.glyph.colors);
             let plain = glyph::GlyphStyle::PLAIN;

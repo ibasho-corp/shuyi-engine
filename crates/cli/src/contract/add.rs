@@ -198,7 +198,7 @@ fn added(
         format!("{}#{BESIDE}", readme.to_string_lossy().replace('\\', "/"))
     });
     let install = (!catalog::installs_modules(game)).then(|| {
-        "add `.modules(shuyi::enabled_modules)` to the game's `BasicGame`, or \
+        "add `.modules(|_| shuyi::enabled_modules())` to the game's `BasicGame`, or \
          `.with_modules(shuyi::enabled_modules())` to its `Game`: every module it turns on then \
          joins it"
             .to_owned()

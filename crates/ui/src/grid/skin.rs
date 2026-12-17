@@ -18,7 +18,9 @@
 //! - **What the painter needs is kept beside the skin.** Which painter
 //!   goes with which skin (a tileset of the game's unit pictures, a
 //!   one-bit painter) is the game's: a small struct or enum of its own
-//!   holding the skin and that, not a trait.
+//!   holding the skin and that, not a trait. Its units' frames as data
+//!   ([`UnitClips`](super::UnitClips): a clip for standing, one for
+//!   walking) are one such thing.
 //! - **Zoom** is the skin's: [`zoom_levels`](GridSkin::zoom_levels),
 //!   [`zoom`](GridSkin::zoom) and [`at_zoom`](GridSkin::at_zoom), none
 //!   for a skin that can't.

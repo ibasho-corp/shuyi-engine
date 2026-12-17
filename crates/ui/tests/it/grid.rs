@@ -10,7 +10,7 @@ use shuyi_platform::harness::Harness;
 use shuyi_ui::grid::{GridSkin, MapScene, MapUnit};
 use shuyi_ui::toy::grid::{AREA, Field, GLYPH, MOVE, Piece, SPRITE_WALK};
 use shuyi_ui::toy::{self, Toy};
-use shuyi_ui::{Game, GameHooks};
+use shuyi_ui::{Game, GameHooks, IdleMotion};
 
 fn p(x: i32, y: i32) -> Pos {
     Pos::new(x, y)
@@ -126,6 +126,25 @@ fn a_piece_walks_its_path_at_the_skins_pace() {
         assert_eq!(field(&h).pieces[0].pos, p(4, 5), "{name}");
         assert_eq!(done.cursor_tile(), Some(p(4, 5)), "{name}");
     }
+}
+
+#[test]
+fn the_fields_clock_holds_while_idle_motion_is_off() {
+    // The toy's context, as in every test: nothing moves by time alone.
+    let mut h = pictures();
+    h.wait(1.0);
+    assert_eq!(field(&h).clock_ms, 0);
+    assert_eq!(scene(&h).clock_ms, 0);
+    // With idle motion on, the game's clock.
+    let mut ctx = toy::ctx();
+    ctx.idle_motion = IdleMotion::On;
+    let screen = Field::pictures(&ctx);
+    let mut h = Harness::new(Game::new(ctx, Box::new(screen), GameHooks::default()));
+    h.wait(1.0);
+    let clock = field(&h).clock_ms;
+    assert!(clock >= 1000, "{clock}");
+    assert_eq!(clock, h.ctx().clock_ms());
+    assert_eq!(scene(&h).clock_ms, clock);
 }
 
 #[test]

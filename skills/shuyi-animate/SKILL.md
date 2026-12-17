@@ -44,6 +44,17 @@ their steps. Until then, use what is below.
   player's fast animations, and while a key hurries another side's
   turn; in a `const`, `WalkSpeeds::of(6.0).with_fast(8.0).with_held(12.0)`).
   The move itself happened at once, in the rules.
+- **Moving tiles and unit frames on a grid map.** A sprite skin's
+  ground plays clips on the scene's clock (`MapScene::clock_ms`):
+  `TileMotion::from_set(&set, "anim", tiles_image, TilePhase::Together)`
+  moves each still picture that is a clip's first frame, and
+  `SpriteSkin::new(..).with_motion(motion)` paints it (`TilePhase::ByTile`
+  starts each tile at an offset of its own). A unit painter picks its
+  frames from `UnitClips` (an idle clip and a walk clip of frame
+  numbers, from a RON file of the game's): `clips.idle_frame(clock_ms)`
+  and `clips.gait(path, tiles, pace)`. A screen leaves its scene's
+  clock where it is while idle motion is off, so a test sees the same
+  tiles a moment later.
 - **Text typing out.** The dialogue text box types a page at the
   player's text speed and shows it whole on a press (`shuyi-dialogue`).
 - **The hurry clock.** `HurryClock`: the time of something the player
