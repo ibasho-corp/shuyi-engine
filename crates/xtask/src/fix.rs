@@ -1324,7 +1324,7 @@ pub fn wait(repo: &Repo, keys: &[String], sleep: &mut dyn FnMut(Duration)) -> Re
 }
 
 /// The lines a failed gate's summary gives each key of its `output`: the
-/// key and its claim's [`line`], `the base fails too` when `base` (the
+/// key and its claim's [`line()`], `the base fails too` when `base` (the
 /// gate's keys on `origin/main`, when it ran there) has it.
 pub fn gate_lines(repo: &Repo, keys: &[Key], base: Option<&[Key]>) -> Vec<String> {
     let names: Vec<String> = keys.iter().map(|k| k.key.clone()).collect();
