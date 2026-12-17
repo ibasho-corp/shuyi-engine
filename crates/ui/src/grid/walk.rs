@@ -7,7 +7,13 @@
 //! sounds go by the tile a walk is on, which changes at each tile's edge.
 //! How fast a walk goes is the look's too: each skin's setting
 //! ([`GridSkin::walk`](super::GridSkin::walk)).
+//!
+//! Which frame shows is the engine's own timing ([`idle_frame`], [`gait`]),
+//! or a game's as data: [`UnitClips`], a clip for standing and one for
+//! walking, read from a file of the game's (`shuyi_assets::ron::Ron`).
 
+use serde::{Deserialize, Serialize};
+use shuyi_assets::anim::{AnimationClip, ClipFrame, frame_at};
 use shuyi_core::Pos;
 
 #[cfg(not(feature = "std"))]
@@ -106,6 +112,108 @@ pub fn facing(from: Pos, to: Pos) -> Facing {
 /// it on; `None` once it has arrived (or has nowhere to go): it then
 /// stands, facing the camera.
 pub fn gait(path: &[Pos], tiles: f32, pace: f32) -> Option<Gait> {
+    walking(path, tiles, |tiles| {
+        let len = u64::try_from(WALK_FRAMES.len()).unwrap_or(1);
+        let shown = shown(tiles, pace, WALK_FRAME_S) % len;
+        WALK_FRAMES[usize::try_from(shown).unwrap_or(0)]
+    })
+}
+
+/// A unit's frames as data: the clip it plays standing and the one it
+/// plays walking, each of frame numbers of its sheet. A game reads it from
+/// a file of its own (`shuyi_assets::ron::Ron`); a clip the file leaves
+/// out is the default's.
+///
+/// Data read from a file (ADR-0039 kind 5): build one with
+/// [`Default`], then [`with_idle`](Self::with_idle) and
+/// [`with_walk`](Self::with_walk). A field added later is
+/// `#[serde(default)]`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+#[non_exhaustive]
+pub struct UnitClips {
+    /// Standing, on the screen's clock: every unit plays it together.
+    pub idle: AnimationClip<u8>,
+    /// Walking, by how far the walk has gone.
+    pub walk: AnimationClip<u8>,
+}
+
+/// [`WALK_FRAME_S`] in milliseconds.
+const WALK_FRAME_MS: u32 = 100;
+
+impl Default for UnitClips {
+    /// The engine's own timing: [`IDLE_FRAMES`] at [`IDLE_STEP_MS`] each,
+    /// and [`WALK_FRAMES`] at [`WALK_FRAME_S`] each, both forward in a
+    /// loop. Its frames are what [`idle_frame`] and [`gait`] give.
+    fn default() -> Self {
+        let clip = |frames: [u8; 4], ms: u32| {
+            AnimationClip::new(frames.map(|show| ClipFrame { show, ms }).to_vec())
+        };
+        Self {
+            idle: clip(IDLE_FRAMES, u32::try_from(IDLE_STEP_MS).unwrap_or(u32::MAX)),
+            walk: clip(WALK_FRAMES, WALK_FRAME_MS),
+        }
+    }
+}
+
+impl UnitClips {
+    /// These clips, standing as `idle` says.
+    #[must_use]
+    pub fn with_idle(mut self, idle: AnimationClip<u8>) -> Self {
+        self.idle = idle;
+        self
+    }
+
+    /// These clips, walking as `walk` says.
+    #[must_use]
+    pub fn with_walk(mut self, walk: AnimationClip<u8>) -> Self {
+        self.walk = walk;
+        self
+    }
+
+    /// The frame of a unit standing at `clock_ms` on the screen's
+    /// animation clock: the idle clip's then, or [`STANDING_FRAME`] for a
+    /// clip with no frame.
+    #[must_use]
+    pub fn idle_frame(&self, clock_ms: u64) -> u8 {
+        frame_at(&self.idle, clock_ms)
+            .copied()
+            .unwrap_or(STANDING_FRAME)
+    }
+
+    /// As [`gait`], with the frame from the walk clip ([`STANDING_FRAME`]
+    /// for a clip with no frame). When each of its frames lasts the same
+    /// time, the frames shown are counted as [`gait`] counts them, so the
+    /// legs keep that time at any pace; otherwise the clip plays on the
+    /// walk's own time, `tiles / pace` seconds (none at a pace that isn't
+    /// a positive number).
+    #[must_use]
+    pub fn gait(&self, path: &[Pos], tiles: f32, pace: f32) -> Option<Gait> {
+        walking(path, tiles, |tiles| {
+            let t = match even_ms(&self.walk) {
+                Some(ms) => {
+                    let frame_s = f32::from(ms) / 1000.0;
+                    shown(tiles, pace, frame_s).saturating_mul(u64::from(ms))
+                }
+                None if pace.is_finite() && pace > 0.0 => floor(tiles / pace * 1000.0),
+                None => 0,
+            };
+            frame_at(&self.walk, t).copied().unwrap_or(STANDING_FRAME)
+        })
+    }
+}
+
+/// The time every frame of `clip` lasts, if they all last the same and it
+/// fits a `u16`; `None` for a clip with no frame.
+fn even_ms(clip: &AnimationClip<u8>) -> Option<u16> {
+    let ms = clip.frames.first()?.ms;
+    let even = clip.frames.iter().all(|frame| frame.ms == ms);
+    even.then(|| u16::try_from(ms).ok()).flatten()
+}
+
+/// The look of a unit `tiles` tiles along `path`, as [`gait`] says, its
+/// frame `frame` of the distance (0 for a negative or non-finite one).
+fn walking(path: &[Pos], tiles: f32, frame: impl FnOnce(f32) -> u8) -> Option<Gait> {
     let taken = steps(path.len(), tiles);
     let (from, to) = (*path.get(taken)?, *path.get(taken + 1)?);
     let tiles = if tiles.is_finite() {
@@ -120,20 +228,34 @@ pub fn gait(path: &[Pos], tiles: f32, pace: f32) -> Option<Gait> {
         core::cmp::Ordering::Equal => 0.0,
         core::cmp::Ordering::Greater => part,
     };
-    // Whole frames shown so far: far fewer than f32 holds exactly.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let shown = (tiles * frames_per_tile(pace)).floor() as usize;
     Some(Gait {
         facing: facing(from, to),
-        frame: WALK_FRAMES[shown % WALK_FRAMES.len()],
+        frame: frame(tiles),
         offset: (toward(from.x, to.x), toward(from.y, to.y)),
     })
 }
 
-/// How many walking frames show while a unit crosses a tile at `pace`
-/// tiles per second (none at a pace of zero or one that isn't a number).
-fn frames_per_tile(pace: f32) -> f32 {
-    let per_tile = 1.0 / (pace * WALK_FRAME_S);
+/// Whole frames of `frame_s` seconds shown while a unit walks `tiles`
+/// tiles (a clean distance) at `pace` tiles per second.
+fn shown(tiles: f32, pace: f32, frame_s: f32) -> u64 {
+    floor(tiles * frames_per_tile(pace, frame_s))
+}
+
+/// `x` rounded down to a whole number: 0 below 0 or for NaN, `u64::MAX`
+/// past it.
+fn floor(x: f32) -> u64 {
+    // Rust's cast from a float saturates, and is 0 for NaN: what is
+    // wanted here.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let whole = x.floor() as u64;
+    whole
+}
+
+/// How many frames of `frame_s` seconds show while a unit crosses a tile
+/// at `pace` tiles per second (none at a pace of zero or one that isn't a
+/// number).
+fn frames_per_tile(pace: f32, frame_s: f32) -> f32 {
+    let per_tile = 1.0 / (pace * frame_s);
     if per_tile.is_finite() { per_tile } else { 0.0 }
 }
 
@@ -275,7 +397,115 @@ mod tests {
         }
     }
 
+    /// The clip of `frames`, each `(frame, ms)`, forward in a loop.
+    fn clip(frames: &[(u8, u32)]) -> AnimationClip<u8> {
+        AnimationClip::new(
+            frames
+                .iter()
+                .map(|&(show, ms)| ClipFrame { show, ms })
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn the_default_clips_stand_and_walk_as_the_engines_timing() {
+        let clips = UnitClips::default();
+        assert_eq!(u64::from(WALK_FRAME_MS), 100);
+        assert!((WALK_FRAME_S * 1000.0 - 100.0).abs() < 1e-4);
+        for clock in 0..=10_000 {
+            assert_eq!(clips.idle_frame(clock), idle_frame(clock), "{clock}");
+        }
+        assert_eq!(clips.idle_frame(u64::MAX), idle_frame(u64::MAX));
+    }
+
+    #[test]
+    fn a_walk_clip_of_uneven_frames_plays_on_the_walks_time() {
+        // Frame 0 for 100 ms, then frame 2 for 300: a 400 ms cycle.
+        let clips = UnitClips::default().with_walk(clip(&[(0, 100), (2, 300)]));
+        let path: Vec<Pos> = (0..4).map(|x| p(x, 0)).collect();
+        let frame = |tiles| clips.gait(&path, tiles, PACE).map(|g| g.frame);
+        // At 5 tiles a second: 50 ms, 200 ms and 450 ms into the walk.
+        assert_eq!(frame(0.25), Some(0));
+        assert_eq!(frame(1.0), Some(2));
+        assert_eq!(frame(2.25), Some(0));
+        // The rest of the look is the engine's.
+        let walked = clips.gait(&path, 1.5, PACE).map(|g| (g.facing, g.offset));
+        let engine = gait(&path, 1.5, PACE).map(|g| (g.facing, g.offset));
+        assert_eq!(walked, engine);
+        assert_eq!(clips.gait(&path, 3.0, PACE), None);
+        // A bad distance or pace: the clip's start.
+        for (tiles, pace) in [(-1.0, PACE), (f32::NAN, PACE), (1.5, 0.0), (1.5, f32::NAN)] {
+            assert_eq!(clips.gait(&path, tiles, pace).map(|g| g.frame), Some(0));
+        }
+        // A frame too long for the even count takes the walk's time too.
+        let slow = UnitClips::default().with_walk(clip(&[(2, 70_000), (0, 70_000)]));
+        assert_eq!(slow.gait(&path, 2.5, PACE).map(|g| g.frame), Some(2));
+    }
+
+    #[test]
+    fn an_even_walk_clip_keeps_its_time_at_any_pace() {
+        // Three frames of 200 ms: at 2.5 tiles a second, two a tile.
+        let clips = UnitClips::default().with_walk(clip(&[(2, 200), (1, 200), (0, 200)]));
+        let path: Vec<Pos> = (0..4).map(|x| p(x, 0)).collect();
+        let frame = |tiles| clips.gait(&path, tiles, 2.5).map(|g| g.frame);
+        assert_eq!(
+            [0.0, 0.49, 0.5, 1.0, 1.5, 2.0].map(frame),
+            [2, 2, 1, 0, 2, 1].map(Some)
+        );
+    }
+
+    #[test]
+    fn an_empty_clip_stands() {
+        let clips = UnitClips::default()
+            .with_idle(clip(&[]))
+            .with_walk(clip(&[]));
+        assert_eq!(clips.idle_frame(1234), STANDING_FRAME);
+        let path = [p(0, 0), p(1, 0)];
+        assert_eq!(
+            clips.gait(&path, 0.5, PACE).map(|g| g.frame),
+            Some(STANDING_FRAME)
+        );
+        // Every frame 0 ms: the clip's first.
+        let still = UnitClips::default().with_walk(clip(&[(2, 0), (0, 0)]));
+        assert_eq!(still.gait(&path, 0.5, PACE).map(|g| g.frame), Some(2));
+    }
+
+    #[test]
+    fn a_file_that_leaves_a_clip_out_gets_the_defaults() {
+        let text = "(idle: (frames: [(show: 1, ms: 500), (show: 0, ms: 500)]))";
+        let read: UnitClips = ron::from_str(text).unwrap_or_else(|e| panic!("{e}"));
+        let idle = clip(&[(1, 500), (0, 500)]);
+        assert_eq!(read, UnitClips::default().with_idle(idle));
+        assert_eq!(read.walk, UnitClips::default().walk);
+        let none: UnitClips = ron::from_str("()").unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(none, UnitClips::default());
+        assert!(ron::from_str::<UnitClips>("(run: ())").is_err());
+    }
+
+    /// A pace, now and then one that isn't a positive number.
+    fn any_pace() -> impl Strategy<Value = f32> {
+        prop_oneof![
+            8 => 0.1f32..20.0,
+            1 => Just(0.0f32),
+            1 => Just(-2.0f32),
+            1 => Just(f32::NAN),
+            1 => Just(f32::INFINITY),
+        ]
+    }
+
     proptest! {
+        /// The default clips walk as the engine's timing does, on any path,
+        /// at any distance and pace.
+        #[test]
+        fn the_default_walk_clip_gives_what_gait_gives(
+            path in any_path(),
+            tiles in prop_oneof![9 => -2.0f32..16.0, 1 => Just(f32::NAN)],
+            pace in any_pace(),
+        ) {
+            let clips = UnitClips::default();
+            prop_assert_eq!(clips.gait(&path, tiles, pace), gait(&path, tiles, pace));
+        }
+
         /// For any path, at any moment of the walk, the unit is shown
         /// within one tile of the path tile it is on, towards the next
         /// one and never past it, with a frame its sheet has; once the

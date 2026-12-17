@@ -195,10 +195,12 @@ None.
     background). `Fade` and `Cut` play as asked;
   - `shake_strength` scales every shake's trauma
     (`trauma × shake_strength / 100`).
-- **Either order with 2359 (parked):** if done, move the places it
-  changed (the toy field's `Field::update` and the doc of
-  `MapScene::clock_ms`) from `ctx.idle_motion` onto
-  `Ctx::shows_idle_motion()`; if not, 2359 uses it.
+- **From 2359 (done):** move the places it changed (the toy field's
+  `Field::update` and the doc of `MapScene::clock_ms`) from
+  `ctx.idle_motion` onto `Ctx::shows_idle_motion()`, and add to its
+  Harness test in `crates/ui/tests/it/grid.rs`
+  (`the_fields_clock_holds_while_idle_motion_is_off`) that the clock
+  stays 0 with idle motion on and the motion setting `Reduced`.
 - **Either order with 2749 (parked):** if 2749 is done, its
   `BattleStage` asks for a `Ctx::shake` and a `Ctx::flash` on a hit
   cue, with a Harness test (idle motion on) that reads the `shake` and
@@ -263,7 +265,7 @@ None.
 1. Read 2339's ADR and code, `settings.rs` (with 2511's
    `impl GameSettings for ()`), `options.rs`, `toy.rs`, `ctx.rs`,
    `game.rs`, `onebit.rs` and the two painters; 2110, 2314, 2332, 2351
-   and 2359 if done.
+   and 2359.
 2. Add `Motion`, `shake_strength` and `flashing` to `Settings`, the
    saved forms, the three rows, their text, the toy's rows and
    `Ctx::shows_idle_motion`, with tests.

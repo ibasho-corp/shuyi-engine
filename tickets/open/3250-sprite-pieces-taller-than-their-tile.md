@@ -70,11 +70,11 @@ The kit has today:
   card per piece, which needs none of this.
 
 Neighbouring tickets:
-- engine#2359 (parked) is about frames as data (idle and walk clips),
-  not painting. This ticket takes a frame already picked. **Either order
-  with 2359:** if 2359 is done, `PieceLook::picture` may come from its
-  clip at the scene's clock; if not, nothing to do (the game picks the
-  frame).
+- engine#2359 (done) is about frames as data (idle and walk clips,
+  `UnitClips`), not painting. This ticket takes a frame already picked.
+  **From 2359 (done):** `PieceLook::picture` may come from its clip at
+  the scene's clock (`UnitClips::idle_frame(scene.clock_ms)`, or a
+  `TileMotion` for a still picture).
 - engine#3282 gives the frame generic sort keys for y-sorting. It has
   no tile clip and no grid. Out.
 
