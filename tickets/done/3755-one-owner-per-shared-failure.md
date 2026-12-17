@@ -276,8 +276,11 @@ No break: `xtask` is not published.
 
 Coordinated: local_1d6b52d7 (3377), local_23ff2cd2 (4220),
 local_37689f0b (4212), local_df25789d (3284), local_f07c0667 (2359),
-local_88e34e9f (3511), local_f79c8d40 (4044) told of the files; no
-overlap answered.
+local_88e34e9f (3511), local_f79c8d40 (4044) told of the files.
+Coordinated: 3511 (#1028 adds an `msrv` row to `gates.rs`' table and
+three lines to `run-gates`' `SKILL.md`; it lands first, and this PR
+merges `main` after it: neither hunk touches how a failed gate is
+reported)
 
 Size: 2,554 counted lines, the key, the claims and the gates' line are one
 mechanism: the gates' line reads the claims, and a claim is keyed by the
