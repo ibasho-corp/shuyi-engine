@@ -179,7 +179,10 @@ fn workspace_rust_version(
             "{name}: no `rust-version` in `[workspace.package]`; set it to `\"{want}\"`, the pin's X.Y"
         ));
     };
-    let why = match (version_of(&have).map(|v| v.cmp(&(pin_major, pin_minor))), workspace) {
+    let why = match (
+        version_of(&have).map(|v| v.cmp(&(pin_major, pin_minor))),
+        workspace,
+    ) {
         (Some(Ordering::Equal), _) => return Ok(Ordering::Equal),
         (Some(Ordering::Less), Workspace::Root) => return Ok(Ordering::Less),
         (Some(Ordering::Less), Workspace::Template) => format!(
