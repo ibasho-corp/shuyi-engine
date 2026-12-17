@@ -343,4 +343,4 @@ Book: `site/content/learn/book/frame-and-skins.md`, *A picture that moves*, name
 
 Skills: `skills/shuyi-animate/SKILL.md` gains moving tiles and unit frames on a grid map.
 
-Coordinated: no peers reachable
+Coordinated: told the sessions of 3284, 3511 and 4044 (after the code was written, before the push); no overlap answered
