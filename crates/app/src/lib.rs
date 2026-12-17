@@ -682,6 +682,8 @@ async fn run<G: GameData>(
         }
         let outcome = frame_or_crash(&mut app, &mut platform, now, panic_at, records_play);
         platform.after_frame(now);
+        // Each file of the game's pack the frame's loads found refused, once.
+        pack_file::log_problems();
         if app.take_session_save() {
             kept.save(&app);
         }

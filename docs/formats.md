@@ -1888,7 +1888,10 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   lends every file it reads, as a pack opened whole does. **When a broken
   file is found:** on its first read, not at the open. It reads as
   missing then and every time after, every other file still reads, and
-  `Layer::problems` lists it once. `Pack::open` still checks every file
+  `Layer::problems` lists it once: after the frame that read it,
+  `shuyi-app` logs it once at `warn` as `<file>: <why>: bake it again
+  with the game's export`, on desktop and the web (`OpenedPack::into_layer`'s
+  layer, ticket 3846). `Pack::open` still checks every file
   at once and refuses a broken pack whole: the tools use it (`shuyi
   export`, `shuyi bake`'s check), so a pack is proven whole when it is
   written.
@@ -1943,7 +1946,8 @@ the Playdate's ships one in its `.pdx`. A development build (`cargo run`,
   `Progress::Of`; the folders its first frame reads are the ones it lays
   first (`Bake::first`). When the fetch fails or the body ends short
   after the game started, the source is failed: a file past what arrived
-  reads as missing, and `Layer::problems` lists it once, and every
+  reads as missing, and `Layer::problems` lists it once, which
+  `shuyi-app` logs once with what the page said, and every
   folder counts as arrived, so a load waiting for one reads it and fails
   with the missing file's error instead of waiting forever. A fetch that
   fails before the index arrives is the error `pack_beside_program`
