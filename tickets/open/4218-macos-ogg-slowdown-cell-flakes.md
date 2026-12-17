@@ -38,6 +38,15 @@ holds a cell once, so the two entries are one naming 4044, with this
 ticket's runs in it. 4044's scope (every macOS `slowdown:` metric under
 1.5) holds this ticket's, and its fix removes the entry.
 
+**From 4044 (done):** the cause was the comparison's inputs, not the limit:
+the slowed runs did their own Ogg decodes in 0.876 of the others' time, as
+quad-snd's audio thread freed the WAV decodes' sounds in the spin before
+them. quad-snd's perf decodes now wait for those frees on every side, the
+ledger's entry is gone, and calibration run 49969014837 (20 runs) failed no
+macOS `slowdown:` cell, the Ogg's least 1.717. The cell's detail names the
+slowed runs' own work. What this ticket asks is done: it moves to `done/`
+with those runs in its notes.
+
 ## Nick input
 
 None.
