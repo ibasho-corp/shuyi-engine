@@ -152,16 +152,19 @@ against each commit in CI's `modules` job:
 
 - `impl<G: GameData> Module<G>`, a module of any game, with `Install`'s
   `hook`, `state` (read by screens with `Ctx::module_state`) and
-  `debug_entry` (ADR-0040);
+  `debug_entry` (ADR-0040), whose maker is a closure that may carry
+  what the module was made with;
 - an `AssetKind` read by a `Format` or `TextFormat`, with its
   `ImportSettings`, added to a game's `Formats` with `register` and
   `register_import_settings` by a function its
   `[package.metadata.shuyi]` names as `formats` (ADR-0041 §2).
 
-A game on the short path can't yet install a module made from its
-loaded data (3284), show a module's debug entries (3285) or add its
-formats (3811): until then it builds its `Game` with `Game::new` and
-`with_module`, as `probe-game` does.
+A game on the short path installs a module made from its loaded data
+through `BasicGame::modules`, whose function is given the game's context:
+`.modules(|ctx| vec![Box::new(Probe::new(ctx.game.own.clone()))])`. It
+can't yet show a module's debug entries (3285) or add its formats
+(3811): until then a game that needs them builds its `Game` with
+`Game::new` and `with_module`, as `probe-game` does.
 
 **Which engine versions it names**
 ([ADR-0192](adr/0192-extension-traits-share-the-engines-one-version.md)):

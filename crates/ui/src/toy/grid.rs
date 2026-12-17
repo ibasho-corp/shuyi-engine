@@ -18,6 +18,7 @@ use shuyi_assets::tileset::{
 use shuyi_core::{Dir, Grid as Map, Pos, Reach, StateHash, TerrainId, reachable};
 
 use super::{Action, Toy, ToyCtx};
+use crate::IdleMotion;
 use crate::debug::Gizmos;
 #[cfg(feature = "cinematic")]
 use crate::debug::{CameraLayout, SceneCameraScreen};
@@ -467,7 +468,8 @@ pub struct Field {
     /// A piece walking, if one is.
     pub walking: Option<Walk>,
     /// The animation clock, in milliseconds: the game's
-    /// ([`Ctx::clock_ms`](crate::Ctx::clock_ms)) at the last update.
+    /// ([`Ctx::clock_ms`](crate::Ctx::clock_ms)) at the last update, held
+    /// while idle motion is off.
     pub clock_ms: u64,
 }
 
@@ -660,7 +662,10 @@ impl Screen<Toy> for Field {
     fn update(&mut self, ctx: &mut ToyCtx, input: &FrameInput<Action>) -> Transition<Toy> {
         let dt = input.dt();
         self.cursor.tick(dt);
-        self.clock_ms = ctx.clock_ms();
+        // Decoration holds still while idle motion is off (`MapScene::clock_ms`).
+        if ctx.idle_motion == IdleMotion::On {
+            self.clock_ms = ctx.clock_ms();
+        }
         if let Some(walk) = &mut self.walking {
             walk.t += dt;
             let tiles = walk.t * self.skin.walk().normal;

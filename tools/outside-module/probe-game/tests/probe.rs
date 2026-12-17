@@ -6,7 +6,7 @@ use shuyi::prelude::Hook;
 use shuyi::prelude::test::{FRAME_DT, Harness};
 use shuyi::ui::debug::DebugMenuScreen;
 use shuyi::ui::text::Label;
-use shuyi_probe::{DEBUG_LABEL, NAME, ProbeState};
+use shuyi_probe::{NAME, ProbeState, debug_label};
 
 /// The labels of the debug menu on top.
 fn menu_labels(h: &Harness<probe_game::Data>) -> Vec<String> {
@@ -32,7 +32,8 @@ fn the_game_lists_the_module_with_its_hooks_state_and_debug_entry() {
     assert_eq!(probe.name, NAME);
     assert_eq!(probe.hooks, [Hook::BeforeUpdate, Hook::DrawOver]);
     assert_eq!(probe.states, [std::any::type_name::<ProbeState>()]);
-    assert_eq!(probe.debug_entries, [DEBUG_LABEL]);
+    // Its entry names the greeting its file gave it, which it captured.
+    assert_eq!(probe.debug_entries, [debug_label("HELLO FROM OUTSIDE")]);
 }
 
 #[test]
@@ -73,7 +74,7 @@ fn the_debug_menu_lists_the_modules_entry_which_starts_the_count_over() {
     let labels = menu_labels(&h);
     assert_eq!(
         labels.first().map(String::as_str),
-        Some(DEBUG_LABEL),
+        Some("Probe: count again (HELLO FROM OUTSIDE)"),
         "{labels:?}"
     );
     // Its entry is the first: Enter chooses it, and the count starts over.

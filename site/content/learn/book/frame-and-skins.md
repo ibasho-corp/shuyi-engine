@@ -150,7 +150,9 @@ A clip (`AnimationClip`, in `shuyi::prelude`) is frames of a picture, each shown
 time alone. The time is the game's clock in whole milliseconds, `ctx.clock_ms()`: keep
 its value when the clip starts, and pass the difference. Every rectangle of a picture is
 an `ImageRect` (a clip's frame, a tile, a glyph of a font), and `Rect::from` makes it a
-sprite's `src`: `Sprite::new(image, Rect::from(*shown), dest, Layer::Under)`. The
+sprite's `src`: `Sprite::new(image, Rect::from(*shown), dest, Layer::Under)`. On a grid
+map the sprite skin does it for the ground: `with_motion` gives it a `TileMotion`, the
+still pictures that play a clip instead, on the scene's `clock_ms`. The
 `shuyi-animate` skill has the file of clips and the rest.
 
 ## The skin

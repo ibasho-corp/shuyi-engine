@@ -6,10 +6,10 @@ milestone: MVP
 tier: 0
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: ["2231", "2173"]
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 2359 — Animated tiles and unit frames as data in the grid kit
@@ -231,39 +231,39 @@ None.
 
 ## Acceptance criteria
 
-- [ ] With no motion, every sprite skin test and every `frame-png`
+- [x] With no motion, every sprite skin test and every `frame-png`
       snapshot is unchanged.
-- [ ] With `TilePhase::Together`, a terrain picture, a corner layer
+- [x] With `TilePhase::Together`, a terrain picture, a corner layer
       picture and a tile layer picture, each with a two-frame clip of
       200 ms frames, paint the first frame's `src` at clocks 0 and 199
       and the second's at 200 and 399 (sprite items).
-- [ ] With `TilePhase::ByTile`, two tiles of the test scene show
+- [x] With `TilePhase::ByTile`, two tiles of the test scene show
       different frames at one clock, and the values are pinned in the
       test. Panning the view (another `scene.origin`) keeps each map
       tile's frame.
-- [ ] The tint wash over a moving tile has the `src` of the frame shown.
-- [ ] `TileMotion::from_set` takes a set read from `anim/water.ron`
+- [x] The tint wash over a moving tile has the `src` of the frame shown.
+- [x] `TileMotion::from_set` takes a set read from `anim/water.ron`
       whose `image` is `water.png`, with `dir` `"anim"` and the
       `ImageId` of `anim/water.png`. It refuses a set of another image,
       a clip with no frame, and two clips with one first frame, naming
       them.
-- [ ] `UnitClips::default()` gives exactly what `idle_frame` and `gait`
+- [x] `UnitClips::default()` gives exactly what `idle_frame` and `gait`
       give, for clocks from 0 to 10 000 ms and for random paths,
       distances and paces (property test).
-- [ ] A walk clip of frame 0 for 100 ms then frame 2 for 300 ms, on a
+- [x] A walk clip of frame 0 for 100 ms then frame 2 for 300 ms, on a
       path of 4 tiles in a row at a pace of 5 tiles a second, shows
       frame 0 at 0.25 tiles, frame 2 at 1.0 tile and frame 0 at 2.25
       tiles.
-- [ ] A `UnitClips` read from RON with only `idle` given has the
+- [x] A `UnitClips` read from RON with only `idle` given has the
       default walk clip.
-- [ ] In the Harness, the toy field's `clock_ms` stays 0 after
+- [x] In the Harness, the toy field's `clock_ms` stays 0 after
       `h.wait(1.0)` with `toy::ctx()` (idle motion off), and is at
       least 1000 with `ctx.idle_motion = IdleMotion::On` (the game's
       clock, `ctx.clock_ms()`). If 2340 is done, it also stays
       0 with idle motion on and the player's motion setting `Reduced`.
-- [ ] CI's `no_std` build of `shuyi-ui` for `thumbv7em-none-eabihf`
+- [x] CI's `no_std` build of `shuyi-ui` for `thumbv7em-none-eabihf`
       passes.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -280,4 +280,67 @@ None.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket.)*
+- **`shuyi_ui::grid::motion`** (`crates/ui/src/grid/motion.rs`, tests in
+  `motion/tests.rs`): `TilePhase` (`Together`, `ByTile`) and
+  `TileMotion` (`new`, `is_empty`, `insert`, `from_set`, `picture`),
+  re-exported from `shuyi_ui::grid`. `ByTile`'s offset is the tile's
+  `state_hash` modulo the clip's cycle; the pinned offsets of (0, 0),
+  (1, 0) and (0, 1) in a 400 ms cycle are 46, 315 and 353 ms.
+  `from_set` reports every problem at once, one a line.
+- **`ImageRect`** derives `PartialOrd` and `Ord` (by `x`, `y`, `w`, `h`).
+- **`SpriteSkin::with_motion`**; `SpriteSkin::new` keeps its signature
+  and stays `const`. `ground::paint` takes the motion, and every
+  rectangle of the ground goes through `TileMotion::picture` at its
+  tile's map position: a terrain's own (so the tint wash too), a corner
+  layer's (the tile right of and below its point), a tile layer's, and
+  a placed picture's (at its map tile; 3247's note asked for it).
+- **The clock rule:** `MapScene::clock_ms`'s doc says a screen holds it
+  while `ctx.idle_motion` is `Off`, and the toy field does (2340 isn't
+  done: it moves both onto `Ctx::shows_idle_motion()`, as its ticket now
+  says).
+- **`UnitClips`** in `walk.rs`: `idle` and `walk` clips of `u8` frames,
+  `#[serde(default, deny_unknown_fields)]`, a hand-written `Default`
+  equal to `idle_frame` and `gait` (property test), `idle_frame`,
+  `gait`, and the builders `with_idle` and `with_walk`. The free
+  `idle_frame` and `gait` keep their arithmetic through private helpers
+  (`walking`, `shown`, `floor`, `frames_per_tile` with the frame time as
+  a parameter); `walk.rs`'s old tests pass unchanged.
+- **Docs:** the module docs of `grid.rs`, `skin.rs`, `sprite.rs` and
+  `ground.rs`; the book's *A picture that moves*
+  (`frame-and-skins.md`); the `shuyi-animate` skill.
+- **Handed over:** 2340 (the clock onto `shows_idle_motion`, and the
+  `Reduced` case of the Harness test), 3250 (`PieceLook::picture` may
+  come from these clips), 2104 (a clip per facing builds on
+  `UnitClips`).
+
+Deviations:
+- **Size.** `cargo xtask pr-size` counts 922 lines (code 686, of it
+  about 300 of tests inside `walk.rs` and `ground.rs`; tests 233), past
+  the ticket's "about 600" at which `UnitClips` was to go to a follow-up.
+  `UnitClips` was written and tested before the count, and a split keeps
+  finished work (work-ticket §3), so it lands here, under CI's 1,000.
+- **`UnitClips` is `#[non_exhaustive]`** with `with_idle` and
+  `with_walk`, as `AnimationClip` is (ADR-0039 kind 5, ADR-0195: no new
+  type stays exhaustive); its fields stay public.
+- **Placed pictures move too** (`paint_props`), from 3247's note in the
+  ticket's Context, which the ground's **In** list didn't name.
+- **`TileMotion::is_empty`** added, for a skin or a test to ask.
+- The debug readout's snapshot
+  (`it__debug_pause__the_readout_names_the_pause_then_the_top_screens_lines`)
+  shows `clock 0 ms` where it showed `clock 33 ms`: the toy field's clock
+  holds while idle motion is off. No sprite skin test and no `frame-png`
+  picture changed.
+
+Follow-ups: none
+
+No break: everything is new but `ImageRect`'s two derives.
+
+Behaviour: shuyi-ui: the toy grid screen's `Field::clock_ms` stays where it is while `ctx.idle_motion` is `Off` (every test's context), where it followed `ctx.clock_ms()` whatever idle motion said; its debug readout then says `clock 0 ms`.
+
+Game: game#1357 (blocked by this ticket: the game's frame loops of game 1315 and 1378 move onto `TileMotion`, and its unit painter may move onto `UnitClips`). Searched with `gh search code --repo ibasho-corp/visions-of-shuyi` for `clock_ms` (its own clocks, filled by its screens), `SpriteSkin::new` (unchanged signature) and `idle_frame` (the free `walk::idle_frame`, `gait` and the constants, unchanged): nothing in the game must change at its pin move.
+
+Book: `site/content/learn/book/frame-and-skins.md`, *A picture that moves*, names `with_motion` and `TileMotion`.
+
+Skills: `skills/shuyi-animate/SKILL.md` gains moving tiles and unit frames on a grid map.
+
+Coordinated: told the sessions of 3284, 3511 and 4044 (after the code was written, before the push); no overlap answered

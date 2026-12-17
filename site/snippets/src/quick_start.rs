@@ -36,7 +36,7 @@ pub fn game() -> BasicGame<UiAction, Plan> {
     let files = Layer::dir("files", FILES);
     BasicGame::with_own(APP, files, read_plan, |_| Box::new(Title))
         .screens(every_screen)
-        .modules(shuyi::enabled_modules)
+        .modules(|_| shuyi::enabled_modules())
 }
 
 /// Every screen the game can show, for the check that its controls fit
