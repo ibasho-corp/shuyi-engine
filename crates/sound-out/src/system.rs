@@ -44,8 +44,8 @@ mod rules;
 use rules::Raised;
 use rules::{
     DEFAULT_TOLD, ENDPOINT_ITSELF, FIXED_BUFFER, GIVE_UP, LEAD_MS, Lead, PASSING_BACKEND_ERRORS,
-    PULSE_LATENCY, Retry, Stall, TellOnce, Verdict, buffer_size, ends_the_stream, first_stream,
-    looks_for_a_move, or_the_endpoint, plays_on, pulse_latency,
+    PULSE_LATENCY, Retry, Stall, TellOnce, Verdict, WHOLE_BUFFER_MS, buffer_size, ends_the_stream,
+    first_stream, looks_for_a_move, or_the_endpoint, plays_on, pulse_latency, whole_buffer,
 };
 
 /// How often the thread looks at the default device, where it looks
@@ -88,6 +88,15 @@ pub(crate) struct Stats {
     pub(crate) silent: AtomicU32,
     /// How many callbacks found the device's buffer empty ([`Dry`]).
     pub(crate) dry: AtomicU32,
+    /// The longest from one callback of a stream beginning to the next, and the
+    /// longest a callback ran, in microseconds ([`Pace`]).
+    pub(crate) gap_most_us: AtomicU32,
+    pub(crate) took_most_us: AtomicU32,
+    /// The least the device's buffer held as a callback came, where that is known
+    /// ([`COUNTS_DRY`]), and what came before it.
+    pub(crate) closest: Mutex<Option<Closest>>,
+    /// How many times the output was held ([`Pace`]).
+    pub(crate) holds: AtomicU32,
     /// Whether the latest stream's thread runs above normal (`sys::raised`).
     pub(crate) raised: AtomicBool,
     /// The latest stream's device and format, as CPAL names them.
@@ -133,13 +142,14 @@ impl Stats {
     }
 }
 
-/// Tells when a callback finds the device's buffer empty: the device has played all
-/// of it, and nothing more, since the callback before, so a gap is heard. CPAL asks
-/// each time for the buffer's room, which is all of it only at the
-/// first callback and after it ran dry: at its pace a callback finds about one
-/// period's room. That is WASAPI's way: Core Audio hands a block of its own size to
-/// every callback, and on a hosted Mac each was read as dry, so it is
-/// counted on Windows alone ([`COUNTS_DRY`]).
+/// How much the device's buffer still held when a callback came, and so when it
+/// found the buffer empty: the device has played all of it, and nothing more, since
+/// the callback before, so a gap is heard. CPAL asks each time for the buffer's room,
+/// which is all of it only at the first callback and after it ran dry: at its pace a
+/// callback finds about one period's room, and the rest is what is left to play. That
+/// is WASAPI's way: Core Audio hands a block of its own size to every callback, and
+/// on a hosted Mac each was read as dry, so it is counted on Windows alone
+/// ([`COUNTS_DRY`]).
 #[derive(Debug, Default)]
 struct Dry {
     /// The most room a callback was given, in samples: the whole buffer.
@@ -147,11 +157,130 @@ struct Dry {
 }
 
 impl Dry {
-    /// Whether a callback given `room` samples found the buffer empty.
-    fn ran_dry(&mut self, room: usize) -> bool {
-        let dry = self.whole > 0 && room >= self.whole;
+    /// The samples the buffer still held when a callback given `room` samples came:
+    /// none known at the first, which fills an empty buffer, and 0 when it ran dry.
+    fn left(&mut self, room: usize) -> Option<usize> {
+        let left = (self.whole > 0).then(|| self.whole.saturating_sub(room));
         self.whole = self.whole.max(room);
-        dry
+        left
+    }
+}
+
+/// The pace of one stream's callbacks: how long since the callback
+/// before began, and how long that one ran. CPAL hands the system a callback's
+/// samples only once it returns, so the device's buffer drains for as long as a
+/// callback runs, as it does while its thread waits for a core. Read with
+/// [`Dry::left`], a buffer that ran low says which of the two it was.
+#[derive(Debug, Default)]
+struct Pace {
+    /// When the callback before began, how long it ran, and the output's holds then:
+    /// a hold since, the stream paused, leaves nothing to say of the next.
+    before: Option<(Instant, Duration, u32)>,
+}
+
+/// What came before one callback: the time since the one before began, and how long
+/// that one ran. The rest of the gap is the thread's, between two callbacks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Beat {
+    gap: Duration,
+    took: Duration,
+}
+
+impl Pace {
+    /// What came before a callback beginning at `at` after `holds` holds: none for a
+    /// stream's first, or its first since a hold.
+    fn began(&self, at: Instant, holds: u32) -> Option<Beat> {
+        let (began, took, then) = self.before?;
+        (then == holds).then(|| Beat {
+            gap: at.saturating_duration_since(began),
+            took,
+        })
+    }
+
+    /// The callback that began at `began`, after `holds` holds, ran for `took`.
+    fn ended(&mut self, began: Instant, took: Duration, holds: u32) {
+        self.before = Some((began, took, holds));
+    }
+}
+
+/// The least the device's buffer held as a callback came, and what came before
+/// that callback ([`Pace`]): how close the output came to a gap, and why, with the
+/// [`TRAIL`] callbacks that led to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Closest {
+    pub(crate) margin: Duration,
+    pub(crate) gap: Duration,
+    pub(crate) took: Duration,
+    pub(crate) trail: Trail,
+}
+
+/// How many callbacks a [`Trail`] keeps: about a sixth of a second at WASAPI's
+/// 10 ms, enough to see a pass come late and the passes that followed it.
+pub(crate) const TRAIL: usize = 16;
+
+/// One callback as a [`Trail`] keeps it: the time since the one before began
+/// (zero for a stream's first), the frames of room it was given, and how far ahead
+/// of their playing its samples were, as the system predicts it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Step {
+    pub(crate) gap: Duration,
+    pub(crate) room: u32,
+    pub(crate) ahead: Duration,
+}
+
+/// A stream's last [`TRAIL`] callbacks, oldest first once read: what the device's
+/// buffer went through before its least margin.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Trail {
+    steps: [Step; TRAIL],
+    /// Where the next step goes, and how many were ever kept.
+    next: usize,
+    kept: usize,
+}
+
+impl Trail {
+    fn push(&mut self, step: Step) {
+        self.steps[self.next] = step;
+        self.next = (self.next + 1) % TRAIL;
+        self.kept = self.kept.saturating_add(1);
+    }
+
+    /// The steps kept, oldest first.
+    pub(crate) fn steps(&self) -> impl Iterator<Item = Step> + '_ {
+        let start = if self.kept < TRAIL { 0 } else { self.next };
+        (0..self.kept.min(TRAIL)).map(move |i| self.steps[(start + i) % TRAIL])
+    }
+}
+
+/// Microseconds as an atomic counter keeps them, the most it holds past about 71
+/// minutes.
+fn micros(of: Duration) -> u32 {
+    u32::try_from(of.as_micros()).unwrap_or(u32::MAX)
+}
+
+/// The time `samples` of `channels` take to play at `rate`.
+fn playing(samples: usize, channels: usize, rate: u32) -> Duration {
+    let frames = u64::try_from(samples / channels.max(1)).unwrap_or(u64::MAX);
+    Duration::from_micros(frames.saturating_mul(1_000_000) / u64::from(rate.max(1)))
+}
+
+impl Stats {
+    /// One callback's pace, and, where the buffer's margin is known, the margin it
+    /// came with: kept if it is the least yet. Never waits: this is the audio thread.
+    fn paced(&self, beat: Beat, margin: Option<Duration>, trail: &Trail) {
+        self.gap_most_us
+            .fetch_max(micros(beat.gap), Ordering::Relaxed);
+        let Some(margin) = margin else { return };
+        if let Ok(mut closest) = self.closest.try_lock()
+            && closest.is_none_or(|c| margin < c.margin)
+        {
+            *closest = Some(Closest {
+                margin,
+                gap: beat.gap,
+                took: beat.took,
+                trail: *trail,
+            });
+        }
     }
 }
 
@@ -211,6 +340,9 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
     // the callback, which CPAL drops on that thread.
     let mut raised: Option<Raised> = None;
     let mut dry = Dry::default();
+    let mut pace = Pace::default();
+    let mut trail = Trail::default();
+    let rate = stream.sample_rate;
     // This stream's own silence before its mix: the system may fade its first pass.
     let mut lead = Lead::new(stream.sample_rate, channels, LEAD_MS);
     device
@@ -234,8 +366,24 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                     stats.raised.store(now.is_raised(), Ordering::Relaxed);
                     raised = Some(now);
                 }
-                if COUNTS_DRY && dry.ran_dry(out.len()) {
+                let left = if COUNTS_DRY {
+                    dry.left(out.len())
+                } else {
+                    None
+                };
+                if left == Some(0) {
                     stats.dry.fetch_add(1, Ordering::Relaxed);
+                }
+                let holds = stats.holds.load(Ordering::Relaxed);
+                let beat = pace.began(began, holds);
+                trail.push(Step {
+                    gap: beat.map_or(Duration::ZERO, |beat| beat.gap),
+                    room: u32::try_from(out.len() / channels).unwrap_or(u32::MAX),
+                    ahead: Duration::from_micros(u64::try_from(ahead).unwrap_or(u64::MAX)),
+                });
+                if let Some(beat) = beat {
+                    let margin = left.map(|left| playing(left, channels, rate));
+                    stats.paced(beat, margin, &trail);
                 }
                 let mix = lead.write(out, silence);
                 if let Ok(mut callback) = callback.try_lock() {
@@ -245,6 +393,11 @@ fn build<T: SizedSample + DeviceSample + Send + 'static>(
                     mix.fill(silence);
                 }
                 stats.firsts.gave(out, &silence, began);
+                let took = began.elapsed();
+                stats
+                    .took_most_us
+                    .fetch_max(micros(took), Ordering::Relaxed);
+                pace.ended(began, took, holds);
             },
             on_error,
             Some(OPEN),
@@ -318,12 +471,15 @@ fn open_on(
         .unwrap_or(default);
     let format = supported.sample_format();
     let mut stream_config: StreamConfig = supported.config();
-    stream_config.buffer_size = buffer_size(
-        supported.buffer_size(),
-        stream_config.sample_rate,
-        FIXED_BUFFER,
-        pulse_latency(std::env::var_os(PULSE_LATENCY).as_deref()),
-    );
+    stream_config.buffer_size = match WHOLE_BUFFER_MS {
+        Some(ms) => whole_buffer(stream_config.sample_rate, ms),
+        None => buffer_size(
+            supported.buffer_size(),
+            stream_config.sample_rate,
+            FIXED_BUFFER,
+            pulse_latency(std::env::var_os(PULSE_LATENCY).as_deref()),
+        ),
+    };
     let (shared, flag, counted) = (Arc::clone(callback), Arc::clone(lost), Arc::clone(stats));
     let stream = match format {
         SampleFormat::F32 => build::<f32>(&device, stream_config, config, shared, flag, counted),
@@ -431,6 +587,22 @@ impl SystemOutput {
 
     pub(crate) fn dry_callbacks(&self) -> u32 {
         self.stats.dry.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn pace(&self) -> (Duration, Duration) {
+        let most = |us: &AtomicU32| Duration::from_micros(u64::from(us.load(Ordering::Relaxed)));
+        (
+            most(&self.stats.gap_most_us),
+            most(&self.stats.took_most_us),
+        )
+    }
+
+    pub(crate) fn closest(&self) -> Option<Closest> {
+        *self
+            .stats
+            .closest
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn raised_priority(&self) -> bool {
@@ -563,6 +735,10 @@ impl Paused for Playing {
 fn hold<P: Paused>(playing: Option<&P>, on: bool, stall: &mut Stall, stats: &Stats) {
     // Before the stream starts again: a callback that comes as it does is its first.
     let calls = stats.callbacks.load(Ordering::Relaxed);
+    if on {
+        // A callback's pace runs from the last hold, not across it.
+        stats.holds.fetch_add(1, Ordering::Relaxed);
+    }
     if let Some(stream) = playing {
         if on {
             stream.pause();
@@ -881,16 +1057,122 @@ impl Quiet {
 mod tests {
     use super::*;
 
-    /// As CPAL asks on a buffer of 1,000 samples played 400 at a time.
+    /// As CPAL asks on a buffer of 1,000 samples played 400 at a time: what is left is
+    /// the rest, and only a callback given the whole buffer after the first ran dry.
     #[test]
     fn only_a_callback_given_the_whole_buffer_after_the_first_ran_dry() {
         let mut dry = Dry::default();
-        assert!(!dry.ran_dry(1_000), "the first fills an empty buffer");
-        for room in [400, 400, 600, 400] {
-            assert!(!dry.ran_dry(room), "{room} is a callback at its pace");
+        assert_eq!(dry.left(1_000), None, "the first fills an empty buffer");
+        for (room, left) in [(400, 600), (400, 600), (600, 400), (400, 600)] {
+            assert_eq!(
+                dry.left(room),
+                Some(left),
+                "{room} is a callback at its pace"
+            );
         }
-        assert!(dry.ran_dry(1_000), "late: the device played it all");
-        assert!(!dry.ran_dry(400));
+        assert_eq!(dry.left(1_000), Some(0), "late: the device played it all");
+        assert_eq!(dry.left(400), Some(600));
+    }
+
+    /// A callback's pace: the gap from the one before it began and how long that one
+    /// ran, none for a stream's first or its first after a hold.
+    #[test]
+    fn a_callbacks_pace_is_what_came_since_the_one_before_began() {
+        let start = Instant::now();
+        let at = |ms| start + Duration::from_millis(ms);
+        let mut pace = Pace::default();
+        assert_eq!(pace.began(at(0), 0), None, "a stream's first");
+        pace.ended(at(0), Duration::from_millis(2), 0);
+        let beat = Beat {
+            gap: Duration::from_millis(31),
+            took: Duration::from_millis(2),
+        };
+        assert_eq!(pace.began(at(31), 0), Some(beat));
+        assert_eq!(pace.began(at(31), 1), None, "the output was held since");
+        pace.ended(at(31), Duration::from_millis(25), 0);
+        assert_eq!(
+            pace.began(at(41), 0),
+            Some(Beat {
+                gap: Duration::from_millis(10),
+                took: Duration::from_millis(25),
+            })
+        );
+    }
+
+    /// The longest gap is kept, and the least margin with what came before it: a
+    /// callback with no margin known leaves the closest as it was.
+    #[test]
+    fn the_least_margin_is_kept_with_its_gap_and_the_run_before_it() {
+        let ms = Duration::from_millis;
+        let stats = Stats::default();
+        let beat = |gap, took| Beat {
+            gap: ms(gap),
+            took: ms(took),
+        };
+        let mut trail = Trail::default();
+        let step = |gap, room| Step {
+            gap: ms(gap),
+            room,
+            ahead: ms(40),
+        };
+        trail.push(step(10, 441));
+        stats.paced(beat(10, 1), Some(ms(12)), &trail);
+        trail.push(step(30, 882));
+        stats.paced(beat(30, 2), Some(ms(1)), &trail);
+        trail.push(step(10, 441));
+        stats.paced(beat(10, 1), Some(ms(11)), &trail);
+        stats.paced(beat(45, 1), None, &trail);
+        let output = SystemOutput {
+            orders: mpsc::channel().0,
+            thread: None,
+            stats: Arc::new(stats),
+        };
+        assert_eq!(output.pace().0, ms(45));
+        assert_eq!(
+            output.closest(),
+            Some(Closest {
+                margin: ms(1),
+                gap: ms(30),
+                took: ms(2),
+                trail: {
+                    let mut kept = Trail::default();
+                    kept.push(step(10, 441));
+                    kept.push(step(30, 882));
+                    kept
+                },
+            })
+        );
+    }
+
+    /// A trail keeps the last [`TRAIL`] callbacks, oldest first, and fewer before it
+    /// has seen that many.
+    #[test]
+    fn a_trail_keeps_the_last_callbacks_oldest_first() {
+        let step = |room| Step {
+            room,
+            ..Step::default()
+        };
+        let mut trail = Trail::default();
+        assert_eq!(trail.steps().count(), 0);
+        trail.push(step(1));
+        trail.push(step(2));
+        let rooms = |trail: &Trail| trail.steps().map(|s| s.room).collect::<Vec<_>>();
+        assert_eq!(rooms(&trail), [1, 2]);
+        for room in 3..=40 {
+            trail.push(step(room));
+        }
+        let last: Vec<u32> = (41 - u32::try_from(TRAIL).unwrap()..=40).collect();
+        assert_eq!(rooms(&trail), last);
+    }
+
+    /// Samples left in the buffer as the time they take to play.
+    #[test]
+    fn samples_left_are_the_time_they_play_for() {
+        assert_eq!(playing(882, 2, 44_100), Duration::from_millis(10));
+        assert_eq!(playing(176, 2, 44_100), Duration::from_micros(1_995));
+        assert_eq!(playing(960, 1, 48_000), Duration::from_millis(20));
+        assert_eq!(micros(Duration::from_secs(1)), 1_000_000);
+        assert_eq!(micros(Duration::from_secs(1 << 33)), u32::MAX);
     }
 
     /// The owner is told why the device was given up once, and not before it was.
@@ -1249,9 +1531,9 @@ mod tests {
     #[test]
     fn more_room_than_ever_is_dry_too() {
         let mut dry = Dry::default();
-        assert!(!dry.ran_dry(400));
-        assert!(dry.ran_dry(1_000));
-        assert!(dry.ran_dry(1_000));
-        assert!(!dry.ran_dry(999));
+        assert_eq!(dry.left(400), None);
+        assert_eq!(dry.left(1_000), Some(0));
+        assert_eq!(dry.left(1_000), Some(0));
+        assert_eq!(dry.left(999), Some(1));
     }
 }
