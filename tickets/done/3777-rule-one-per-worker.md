@@ -90,8 +90,10 @@ None: the rule's form is his answer of 2026-11-28.
   ticket, one branch, one PR; a chat may conduct several through Shuyi
   Crew's conductor, up to the user's agent count, a hard cap on the whole
   task, citing `D-2026-11-28.40`.
-- `work-ticket` §1 gains two bullets: a worker the conductor started works
-  the ticket its `/work-ticket <NNNN>` prompt names and skips the pick and
+- `work-ticket` §1 gains a bullet pointing at its new
+  `reference/conducted.md` (the skill is capped at 42,900 bytes in
+  `tools/context-budget.ron`), which says how a worker the conductor
+  started works the ticket its `/work-ticket <NNNN>` prompt names and skips the pick and
   §2's new branch (the conductor made it and ran `journal start`); and how
   a chat conducts: Shuyi Crew's `conduct` skill read from its repository at
   the pinned tag (the command reads the version from
