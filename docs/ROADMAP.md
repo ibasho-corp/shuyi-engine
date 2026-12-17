@@ -949,7 +949,7 @@ Nick answered the review's advice the same day ([`decisions.md`](decisions.md), 
 | 4042 | A tick game's playtest from parts: Snake writes no `TickEntrant` or `TickMeasure` |
 | 4043 | `PlaytestPlan::turns`, `BotEntrant` and the solver's `LineBot` in the engine: no hand-built playtest try in the box pusher, the grid template or tic-tac-toe |
 | 4123 (done) | A ready-made level select that keeps the furthest level reached: the box pusher's `levels.rs` and `progress.rs` go |
-| 4124 | `shuyi::action_set!` and `KeyBindingsScreen::all`: one more action costs a few lines, not 80 |
+| 4124 (done) | `shuyi::action_set!` and `KeyBindingsScreen::all`: one more action costs a few lines, not 80 |
 
 **First contact.**
 

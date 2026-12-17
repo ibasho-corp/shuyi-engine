@@ -281,6 +281,7 @@ The engine's sound and its replacement of quad-snd.
 - [`D-2026-11-14.2`](decisions.md#2026-11-14-no-run-of-breaking-versions-after-the-mvp): The sound backend's swap and the controllers' swap stay internal after the release: games never see quad-snd or gilrs.
 - [`D-2026-12-03.5`](decisions.md#2026-12-03-a-linux-game-needs-alsas-library-and-tells-the-player-when-its-missing): A Linux package needs `libasound.so.2` to start.
 - [`D-2026-12-14.1`](decisions.md#2026-12-14-the-default-sound-waits-for-the-game-sessions-pick-as-before-and-follow-ups-join-the-release-on-their-own): The default sound stays unpublishable on purpose
+- [`D-2026-12-16.7`](decisions.md#2026-12-16-windows-sound-takes-a-buffer-of-about-32-ms-so-the-audio-engines-early-pulls-never-cut-it): The in-house Windows output asks for a buffer of about 32 ms, enough for the audio engine to take three periods of 10 ms at once, rather than the system's…
 
 ## networking
 

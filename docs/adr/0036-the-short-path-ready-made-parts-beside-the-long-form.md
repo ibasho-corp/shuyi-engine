@@ -17,6 +17,7 @@
 - **Extended by [ADR-0059](0059-a-games-identity-once-in-shuyi-ron-written-as-a-rust-constant-checked-like-generated-files-and-the-storage-name-following-the-id.md)**
 - **Extended by [ADR-0074](0074-session-records-from-real-builds-whole-sessions-kept-beside-the-saves-and-a-screens-own-state-hash.md):** (the short path)
 - **Amended by [ADR-0161](0161-domain-preludes-and-an-import-check.md):** §6 (the prelude in `shuyi-platform`: "nothing else"; the domain preludes beside it)
+- **Extended by [ADR-0237](0237-a-games-action-set-written-by-a-macro.md):** §3 (a game's own actions beside the six, written by a macro)
 <!-- /changed-by -->
 
 ## Context
