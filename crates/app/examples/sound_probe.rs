@@ -704,7 +704,9 @@ fn decode_ahead(plan: &Plan, mut ctx: AudioContext, window_ms: f64) -> Result<()
             .spawn(move || {
                 let before = thread_cpu();
                 let sound = Sound::load(&ctx, &bytes);
-                let ran = thread_cpu().zip(before).map(|(after, before)| after - before);
+                let ran = thread_cpu()
+                    .zip(before)
+                    .map(|(after, before)| after - before);
                 (ctx, sound, ran)
             })
             .map_err(|e| format!("the music-load thread didn't start: {e}"))?;
@@ -1177,6 +1179,9 @@ mod tests {
             core::hint::spin_loop();
         }
         let worked = ran() - start;
-        assert!(worked > 0.0 && worked > slept * 10.0, "worked {worked}, slept {slept}");
+        assert!(
+            worked > 0.0 && worked > slept * 10.0,
+            "worked {worked}, slept {slept}"
+        );
     }
 }
