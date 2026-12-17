@@ -11,7 +11,7 @@ use shuyi_assets::image::ImageId;
 
 use super::*;
 use crate::frame::console::ConsoleSpec;
-use crate::frame::glyph_buffer::{Cell, Overlay, Rect};
+use crate::frame::glyph_buffer::{Cell, MaskId, Overlay, Rect};
 use crate::frame::painted::{Painted, PaintedId, PaintedSprite};
 use crate::prelude::*;
 
@@ -197,9 +197,10 @@ enum Thing {
     Rect(Rect, usize, bool),
     /// A test picture: `src` (inside the picture), `dest`, `clip`,
     /// flipped, opacity, brightness, paint (0 the image, 1 dimmed, 2
-    /// in a colour of [`colors`] after it), the layer, and which of
-    /// [`PICTURES`] it is.
-    Sprite(Rect, Rect, Rect, bool, u8, u8, usize, bool, usize),
+    /// in a colour of [`colors`] after it), the layer, which of
+    /// [`PICTURES`] it is, and its blend and masking (0 neither, 1 added,
+    /// 2 marks a mask, 3 inside it, 4 on its edge; ticket 4127).
+    Sprite(Rect, Rect, Rect, bool, u8, u8, usize, bool, usize, u8),
     /// A painted picture (ADR-0078): which of [`PAINTED`] it is, painted
     /// from a seed, then `src`, `dest`, `clip`, brightness and the layer.
     Painted(usize, u32, Rect, Rect, Rect, u8, bool),
@@ -334,10 +335,11 @@ fn sprite(n: usize) -> impl Strategy<Value = Thing> {
                 0..n + 2,
                 any::<bool>(),
                 Just(picture),
+                prop_oneof![Just(0u8), 0..5u8],
             )
         })
-        .prop_map(|((s, d), c, f, o, b, p, l, picture)| {
-            Thing::Sprite(s, d, c, f, o, b, p, l, picture)
+        .prop_map(|((s, d), c, f, o, b, p, l, picture, how)| {
+            Thing::Sprite(s, d, c, f, o, b, p, l, picture, how)
         })
 }
 
@@ -349,11 +351,30 @@ impl Thing {
             Thing::Rect(rect, color, over) => {
                 buf.add_overlay(Overlay::new(rect, colors[color], layer(over)));
             }
-            Thing::Sprite(src, dest, clip, flip_x, opacity, brightness, paint, over, picture) => {
+            Thing::Sprite(
+                src,
+                dest,
+                clip,
+                flip_x,
+                opacity,
+                brightness,
+                paint,
+                over,
+                picture,
+                how,
+            ) => {
                 let paint = match paint {
                     0 => Paint::Image,
                     1 => Paint::Dimmed,
                     i => Paint::Solid(colors[i - 2]),
+                };
+                let mask = MaskId::new(0).unwrap();
+                let (blend, masking) = match how {
+                    1 => (Blend::Add, Masking::Free),
+                    2 => (Blend::Alpha, Masking::Marks(mask)),
+                    3 => (Blend::Alpha, Masking::Inside(mask)),
+                    4 => (Blend::Alpha, Masking::Edge(mask, 1)),
+                    _ => (Blend::Alpha, Masking::Free),
                 };
                 buf.add_sprite(Sprite {
                     clip,
@@ -361,6 +382,8 @@ impl Thing {
                     opacity,
                     brightness,
                     paint,
+                    blend,
+                    masking,
                     ..Sprite::new(picture_of(picture), src, dest, layer(over))
                 });
             }

@@ -58,8 +58,9 @@ pub use color::{ColorSet, EngineColor, Palette, Rgb};
 pub use console::ConsoleSpec;
 pub use gizmo::{GizmoItem, GizmoRole, GizmoShape, LabelText};
 pub use glyph_buffer::{
-    Backdrop, BackdropScale, BoxStyle, Cell, GlyphBuffer, GlyphStyle, Item, Layer, Overlay, Paint,
-    PxRect, Rect, SortKey, Sprite, TextRun, TextRunId, TransitionNote, Veil,
+    Backdrop, BackdropScale, Blend, BoxStyle, Cell, GlyphBuffer, GlyphStyle, Item, Layer, MaskId,
+    Masking, Overlay, Paint, PxRect, Rect, SortKey, Sprite, TextRun, TextRunId, TransitionNote,
+    Veil,
 };
 pub use hit::{Hit, WidgetKey, grid_cell, grid_item};
 pub use key_cap::{KeyCapStyle, KeyCaps};

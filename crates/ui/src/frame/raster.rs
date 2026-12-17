@@ -21,7 +21,9 @@
 //! the frame's [`Veil`](crate::frame::Veil), every pixel blended with its
 //! colour at `alpha / 255`. Textures are
 //! sampled at the nearest pixel and blended over what is beneath with
-//! their alpha, as the GPU does. [`one_bit_picture`] paints a one-bit
+//! their alpha, as the GPU does; a sprite of `Blend::Add` adds its colour
+//! instead, and one of a `Masking` draws where its buffer's masks say:
+//! four flags a pixel of the picture each buffer draws into, its own. [`one_bit_picture`] paints a one-bit
 //! frame black and white, and [`test_card`] is a generated test image for
 //! sprite items. [`card`] is the render card: one frame with every kind of
 //! thing a frame draws, which a backend draws to hold its pixels to the
@@ -40,13 +42,16 @@ use crate::prelude::*;
 
 use crate::frame::color::Rgb;
 use crate::frame::glyph_buffer::{
-    Backdrop, BackdropScale, GlyphBuffer, Item, Layer, Paint, PxRect, Rect, Sprite,
+    Backdrop, BackdropScale, Blend, GlyphBuffer, Item, Layer, Masking, Paint, PxRect, Rect, Sprite,
 };
 use crate::frame::onebit::{self, Frame};
 use crate::frame::painted::{Painted, PaintedSprite, PaintedTable};
 
 pub mod card;
+mod masks;
 pub mod test_card;
+
+use masks::Masks;
 
 /// The colour of what is missing, as in `shuyi-app` (macroquad's
 /// `MAGENTA`): an image the painter lacks, a glyph the atlas lacks, and a
@@ -109,6 +114,14 @@ fn texel(image: &Image, x: i64, y: i64) -> [u8; 4] {
 /// at `(x, y)`, as the GPU does: in floats, rounded once. Off the picture
 /// it does nothing.
 fn blend(image: &mut Image, x: i64, y: i64, color: [f32; 3], alpha: f32) {
+    mix(image, (x, y), color, alpha, Blend::Alpha);
+}
+
+/// `color` with alpha `alpha` (0 to 1) meeting the pixel of `image` at
+/// `(x, y)` as `how` says: laid over it ([`blend`]) or added to it, each
+/// channel `d + s·a` up to full. In floats, rounded once; off the picture
+/// it does nothing.
+fn mix(image: &mut Image, (x, y): (i64, i64), color: [f32; 3], alpha: f32, how: Blend) {
     let (Ok(x), Ok(y)) = (u32::try_from(x), u32::try_from(y)) else {
         return;
     };
@@ -118,7 +131,10 @@ fn blend(image: &mut Image, x: i64, y: i64, color: [f32; 3], alpha: f32) {
     let i = (y as usize * image.width as usize + x as usize) * 4;
     for (c, &src) in color.iter().enumerate() {
         let dst = f32::from(image.rgba[i + c]) / 255.0;
-        let out = src * alpha + dst * (1.0 - alpha);
+        let out = match how {
+            Blend::Add => dst + src * alpha,
+            _ => src * alpha + dst * (1.0 - alpha),
+        };
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)] // 0..=255
         let byte = (out * 255.0).round().clamp(0.0, 255.0) as u8;
         image.rgba[i + c] = byte;
@@ -274,7 +290,9 @@ impl Painter {
                 fill(out, (x, y, cell_w, cell_h), cell.bg);
             }
         }
-        self.draw_items(out, (buf, pictures), Layer::Under, corner, px);
+        // The buffer's own masks, shared by its two layers.
+        let masks = &mut Masks::new(out.width, out.height);
+        self.draw_items(out, (buf, pictures, masks), Layer::Under, corner, px);
         for (cx, cy, cell, wide) in buf.glyphs() {
             if cell.glyph == ' ' {
                 continue;
@@ -304,15 +322,16 @@ impl Painter {
                 );
             }
         }
-        self.draw_items(out, (buf, pictures), Layer::Over, corner, px);
+        self.draw_items(out, (buf, pictures, masks), Layer::Over, corner, px);
     }
 
     /// Draws `buf`'s items of `layer`, in order, from `corner`, each of
-    /// the buffer's pixels `scale` big, its painted items from `pictures`.
+    /// the buffer's pixels `scale` big, its painted items from `pictures`,
+    /// its sprites reading and leaving `masks`.
     fn draw_items(
         &self,
         out: &mut Image,
-        (buf, pictures): (&GlyphBuffer, &PaintedTable),
+        (buf, pictures, masks): (&GlyphBuffer, &PaintedTable, &mut Masks),
         layer: Layer,
         corner: (i64, i64),
         scale: i64,
@@ -334,7 +353,8 @@ impl Painter {
                     for part in sprite.on_screen(u32::try_from(scale).unwrap_or(1)) {
                         let c = part.clip;
                         let at = (corner.0 + i64::from(c.x), corner.1 + i64::from(c.y));
-                        self.draw_sprite(out, &part, (at.0, at.1, c.w.into(), c.h.into()));
+                        let dest = (at.0, at.1, c.w.into(), c.h.into());
+                        self.draw_sprite(out, &part, dest, (masks, scale));
                     }
                 }
                 Item::Painted(painted) => draw_painted(out, painted, pictures, to_px(painted.clip)),
@@ -347,8 +367,15 @@ impl Painter {
     }
 
     /// Draws the visible part of `sprite` into `dest`: the matching part
-    /// of its image, or a `MISSING_COLOR` rectangle.
-    fn draw_sprite(&self, out: &mut Image, sprite: &Sprite, dest: (i64, i64, i64, i64)) {
+    /// of its image, or a `MISSING_COLOR` rectangle. Its masking reads and
+    /// leaves `masks`, a console pixel `scale` pixels big.
+    fn draw_sprite(
+        &self,
+        out: &mut Image,
+        sprite: &Sprite,
+        dest: (i64, i64, i64, i64),
+        (masks, scale): (&mut Masks, i64),
+    ) {
         let Some(image) = self.images.get(&sprite.image) else {
             fill(out, dest, MISSING_COLOR);
             return;
@@ -357,14 +384,20 @@ impl Painter {
         // Darker as the sprite's brightness has it (game ADR-0075).
         let bright = f32::from(sprite.brightness) / 255.0;
         let src = sprite.clipped_src();
-        blit(
+        let how = How {
+            blend: sprite.blend,
+            masking: sprite.masking,
+            masks,
+            scale,
+        };
+        blit_as(
             out,
             image,
             src,
             dest,
-            sprite.flip_x,
-            sprite.paint,
+            (sprite.flip_x, sprite.paint),
             [bright, bright, bright, opacity],
+            Some(how),
         );
     }
 
@@ -422,15 +455,38 @@ fn draw_painted(
 /// `paint`, multiplied by `tint` (RGBA, 0 to 1) and blended with the
 /// result's alpha. Each pixel takes the texel under its centre, as nearest
 /// sampling does.
-#[allow(clippy::cast_precision_loss)] // pixel counts are small
 fn blit(
     out: &mut Image,
     image: &Image,
     src: [f32; 4],
-    (left, top, width, height): (i64, i64, i64, i64),
+    dest: (i64, i64, i64, i64),
     flip_x: bool,
     paint: Paint,
     tint: [f32; 4],
+) {
+    blit_as(out, image, src, dest, (flip_x, paint), tint, None);
+}
+
+/// How a sprite's pixels go into the picture: its blend and masking, the
+/// buffer's masks, and a console pixel's size in the picture's pixels.
+struct How<'a> {
+    blend: Blend,
+    masking: Masking,
+    masks: &'a mut Masks,
+    scale: i64,
+}
+
+/// [`blit`], each pixel drawn as `how` says (laid over, unmasked, if
+/// `None`).
+#[allow(clippy::cast_precision_loss)] // pixel counts are small
+fn blit_as(
+    out: &mut Image,
+    image: &Image,
+    src: [f32; 4],
+    (left, top, width, height): (i64, i64, i64, i64),
+    (flip_x, paint): (bool, Paint),
+    tint: [f32; 4],
+    mut how: Option<How<'_>>,
 ) {
     let [src_x, src_y, src_w, src_h] = src;
     for dy in 0..height {
@@ -447,7 +503,18 @@ fn blit(
             let [red, green, blue] = unit(paint.apply(Rgb::new(texel[0], texel[1], texel[2])));
             let color = [red * tint[0], green * tint[1], blue * tint[2]];
             let alpha = f32::from(texel[3]) / 255.0;
-            blend(out, left + dx, top + dy, color, alpha * tint[3]);
+            let at = (left + dx, top + dy);
+            let meet = match &mut how {
+                Some(how) => {
+                    how.masks.leave(how.masking, at, texel[3]);
+                    if !how.masks.shows(how.masking, at, how.scale) {
+                        continue;
+                    }
+                    how.blend
+                }
+                None => Blend::Alpha,
+            };
+            mix(out, at, color, alpha * tint[3], meet);
         }
     }
 }
@@ -561,5 +628,7 @@ pub fn compare(window: &Image, reference: &Image, tolerance: Tolerance) -> Compa
 
 #[cfg(test)]
 mod half_tests;
+#[cfg(test)]
+mod mask_tests;
 #[cfg(test)]
 mod tests;

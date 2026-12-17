@@ -236,7 +236,12 @@ next. `frame.show` is one of:
   backdrop's scene: keep a texture per `PaintedId`, upload it again only
   when its `revision()` moved, drop it when a frame no longer draws it,
   and sample it at the nearest pixel (`Painted::rgba_into` gives any kind
-  as RGBA). A one-bit display draws with `look.one_bit` instead (a
+  as RGBA). A sprite's `blend` and `masking` (ticket 4127) are drawn as
+  the raster draws them: `Blend::Add` adds its colour, and a buffer's
+  four masks, each made by the sprites that mark it, hold what a later
+  sprite inside one or on its edge may draw, in the surface's own pixels
+  (`shuyi-app` keeps them in textures read by its materials, at
+  `gl_FragCoord`). A one-bit display draws with `look.one_bit` instead (a
   `OneBitLook`, ADR-0062): the pattern map, the font's one-bit rows and
   the pictures, which the game's load makes from its pack;
   `shuyi_ui::frame::onebit::render_changed` draws them. The picture to match, pixel for pixel at

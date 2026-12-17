@@ -81,6 +81,18 @@ blend modes reach painted items too is its call; if they do, the raster,
 `shuyi-app` and the one-bit renderer's `draw_painted` take them as they
 take a sprite's.
 
+**From 4127 (done):** `Blend` exists, in `glyph_buffer.rs` (not a
+`frame/blend.rs` yet), with `Alpha` and `Add` and `Blend::name`, and
+`Sprite.blend` with `Sprite::blended`; the snapshot word ` blend=add`
+sits after the paint's word and before a masking's (` marks=N`,
+` inside=N`, ` edge=N/W`). The raster adds in floats (`raster::mix`),
+`shuyi-app` draws `Add` with its own material (`render/masks.rs`,
+`add_state`), and the one-bit renderers skip an `Add` sprite. This
+ticket builds on them: it adds `Multiply`, moves `Blend` and the
+raster's rules to `frame/blend.rs` and integers, gives `Add` its one-bit
+rule (in place of the skip) and keeps `render/masks.rs`'s masked
+materials blending as their sprite's `blend` says.
+
 ## Nick input
 
 None.

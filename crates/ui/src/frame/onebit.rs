@@ -45,7 +45,9 @@ use shuyi_assets::image::ImageId;
 pub use shuyi_assets::onebit::{Base, Pattern, PatternMapDef, RolePatterns, Rows};
 
 use crate::frame::color::Rgb;
-use crate::frame::glyph_buffer::{Cell, GlyphBuffer, Item, Layer, Paint, PxRect, Rect, Sprite};
+use crate::frame::glyph_buffer::{
+    Blend, Cell, GlyphBuffer, Item, Layer, Masking, Paint, PxRect, Rect, Sprite,
+};
 use crate::frame::painted::{Painted, PaintedKind, PaintedSprite, PaintedTable};
 
 mod roles;
@@ -1422,6 +1424,9 @@ fn draw_sprite<I: Images, S: Shades>(
     at: Place,
     look: &Look<'_, I, S>,
 ) {
+    if !drawn_in_one_bit(sprite) {
+        return;
+    }
     let shown = at.screen(sprite.clip).within(target.clip);
     if shown.is_empty() {
         return;
@@ -1432,6 +1437,13 @@ fn draw_sprite<I: Images, S: Shades>(
     };
     let placed = Placed::of_sprite(sprite);
     draw_one_bit(target, &placed, &image, at, look.shades, shown);
+}
+
+/// Whether a one-bit frame draws `sprite`: not one that adds light, nor
+/// one drawn inside or on the edge of a mask, which have no
+/// one-bit picture. One that makes a mask is drawn as any sprite is.
+fn drawn_in_one_bit(sprite: &Sprite) -> bool {
+    sprite.blend == Blend::Alpha && matches!(sprite.masking, Masking::Free | Masking::Marks(_))
 }
 
 /// Draws a painted picture's item at `at` from the frame's table

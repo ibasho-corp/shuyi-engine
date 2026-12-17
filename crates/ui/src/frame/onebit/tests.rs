@@ -1202,3 +1202,26 @@ fn a_veil_dithers_only_inside_its_clip() {
     target.dither(black, u8::MAX);
     assert_eq!(frame, before);
 }
+
+#[test]
+fn a_sprite_that_adds_light_or_reads_a_mask_isnt_drawn_and_one_that_makes_one_is() {
+    use crate::frame::glyph_buffer::{Blend, MaskId, Masking};
+    let mask = MaskId::new(0).unwrap();
+    let grey = sprite_frame(|s| s.painted(Paint::Solid(c(Swatch::Grey))), false);
+    let plain = sprite_frame(|s| s, false);
+    let edits: [fn(Sprite) -> Sprite; 3] = [
+        |s| s.blended(Blend::Add),
+        |s| s.masked(Masking::Inside(MaskId::new(0).unwrap())),
+        |s| s.masked(Masking::Edge(MaskId::new(0).unwrap(), 1)),
+    ];
+    for edit in edits {
+        // The cell's grey, as if no sprite were there.
+        let none = sprite_frame(|s| edit(s.painted(Paint::Solid(c(Swatch::Grey)))), false);
+        assert_eq!(none, grey);
+        assert_ne!(sprite_frame(edit, false), plain);
+    }
+    assert_eq!(
+        sprite_frame(|s| s.masked(Masking::Marks(mask)), false),
+        plain
+    );
+}

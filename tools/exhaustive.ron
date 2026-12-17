@@ -234,6 +234,9 @@
                 // Its one field is private, set only by the frame that drew the
                 // run: no game builds one by literal (2334).
                 "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",
+                // Its one field is private, a number below `MaskId::COUNT` set
+                // only by `MaskId::new`: no game builds one by literal (4127).
+                "shuyi_ui::frame::MaskId", "shuyi_ui::frame::glyph_buffer::MaskId",
                 // Its one field is private, filled by `TileMotion::insert` and
                 // `from_set`: no game builds one by literal (2359).
                 "shuyi_ui::grid::TileMotion", "shuyi_ui::grid::motion::TileMotion",

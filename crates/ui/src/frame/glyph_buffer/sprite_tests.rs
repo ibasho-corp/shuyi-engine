@@ -55,6 +55,8 @@ fn new_sprite_is_solid_unflipped_and_shows_all_of_dest() {
             opacity: 255,
             brightness: 255,
             paint: Paint::Image,
+            blend: Blend::Alpha,
+            masking: Masking::Free,
             base: None,
             band: None,
             sort: SortKey::DEFAULT,
@@ -703,4 +705,53 @@ fn every_pixel_rule_uses_the_specs_cell_size() {
     let scene = Rc::new(GlyphBuffer::with_spec(small.sized(2, 2), BLANK));
     b.set_backdrop(scene, Rect::new(1, 2, 3, 2), (0.0, 0.0), 1);
     assert_eq!(b.backdrop().unwrap().clip_px(), Rect::new(4, 12, 12, 12));
+}
+
+#[test]
+fn a_mask_id_is_one_of_four() {
+    assert_eq!(MaskId::new(3).map(MaskId::index), Some(3));
+    assert_eq!(MaskId::new(MaskId::COUNT), None);
+}
+
+#[test]
+fn a_sprite_blended_or_masked_keeps_both_through_a_clip() {
+    let mask = MaskId::new(1).unwrap();
+    let sprite = at(0, 0, 16, 16)
+        .blended(Blend::Add)
+        .masked(Masking::Edge(mask, 2));
+    let mut b = buf(4, 4);
+    b.add_sprite(sprite);
+    b.fill_rect(Rect::new(0, 0, 1, 1), BLANK);
+    for s in b.sprites() {
+        assert_eq!((s.blend, s.masking), (Blend::Add, Masking::Edge(mask, 2)));
+    }
+}
+
+#[test]
+fn a_snapshot_names_a_blend_and_a_masking_only_when_set() {
+    let [a, _] = images();
+    let mask = |n| MaskId::new(n).unwrap();
+    let mut b = buf(4, 4);
+    let sprite = |x| Sprite::new(a, SRC, Rect::new(x, 0, 4, 4), Layer::Over);
+    b.add_sprite(sprite(0));
+    b.add_sprite(sprite(4).blended(Blend::Add));
+    b.add_sprite(sprite(8).masked(Masking::Marks(mask(0))));
+    b.add_sprite(sprite(12).masked(Masking::Inside(mask(1))));
+    b.add_sprite(
+        sprite(16)
+            .blended(Blend::Add)
+            .masked(Masking::Edge(mask(3), 2)),
+    );
+    let snapshot = b.to_snapshot(&crate::frame::color::tests::engine_palette());
+    let lines: Vec<&str> = snapshot.lines().filter(|l| l.contains("sprite")).collect();
+    assert_eq!(
+        lines,
+        [
+            "over  sprite 0,0 4x4  a.png 0,0 16x16",
+            "over  sprite 4,0 4x4  a.png 0,0 16x16 blend=add",
+            "over  sprite 8,0 4x4  a.png 0,0 16x16 marks=0",
+            "over  sprite 12,0 4x4  a.png 0,0 16x16 inside=1",
+            "over  sprite 16,0 4x4  a.png 0,0 16x16 blend=add edge=3/2",
+        ]
+    );
 }

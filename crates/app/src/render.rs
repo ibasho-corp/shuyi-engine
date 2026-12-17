@@ -43,10 +43,12 @@ use crate::image_textures::{ImageTextures, Missing, Read};
 use crate::painted::PaintedTextures;
 use crate::pictures::{Fresh, Remake, src_fits};
 
+mod masks;
 mod target;
 
+use masks::{Masks, Pass, Ready, edge_reach, material_for};
 pub(crate) use target::Stretch;
-use target::{Target, viewport_camera};
+use target::Target;
 
 /// The colour of what is missing: the fallback glyph drawn for a glyph the
 /// atlas lacks, and the rectangle drawn for a sprite whose image has no
@@ -107,6 +109,10 @@ pub struct Renderer {
     half: Stretch,
     /// What decodes a picture that isn't a PNG ([`pixels`]).
     formats: Formats,
+    /// The surface being drawn on and its camera, for the masks.
+    pass: Pass,
+    /// The buffer's masks, and the materials of masks and blends.
+    masks: Masks,
 }
 
 impl Renderer {
@@ -150,6 +156,8 @@ impl Renderer {
             stretch: Stretch::default(),
             half: Stretch::nearest(),
             formats,
+            pass: Pass::Window,
+            masks: Masks::default(),
         })
     }
 
@@ -228,6 +236,7 @@ impl Renderer {
                 offset_y: placed.y as f32,
             };
             let window_h = (screen_height() * dpi).round();
+            self.pass = Pass::Window;
             self.draw_frame(buf, &fit, dpi, Surface::Window { height: window_h });
         } else {
             let mut stretch = core::mem::take(&mut self.stretch);
@@ -237,11 +246,13 @@ impl Renderer {
                     offset_x: 0.0,
                     offset_y: 0.0,
                 };
+                self.pass = Pass::Target(target.clone());
                 self.draw_frame(buf, &fit, 1.0, Surface::Target(target));
             });
             self.stretch = stretch;
         }
         self.painted.end_frame();
+        self.masks.end_frame();
     }
 
     /// Draws `buf` with its top-left corner and scale `fit` (in physical
@@ -325,7 +336,8 @@ impl Renderer {
         let half = (backdrop.scale() == BackdropScale::Half).then(|| {
             let size = ((2.0 * w) as u32, (2.0 * h) as u32);
             let target = self.half.target_of(size);
-            set_camera(&target.camera());
+            self.pass = Pass::Target(target.clone());
+            self.pass.set();
             clear_background(color(self.clear));
             self.draw_layers(
                 (backdrop.scene(), pictures),
@@ -337,13 +349,14 @@ impl Renderer {
         });
         let (row, on) = match surface {
             Surface::Window { height } => (height - y - h, None),
-            Surface::Target(target) => (y, Some(target)),
+            Surface::Target(target) => (y, Some(target.clone())),
         };
-        set_camera(&viewport_camera(
-            (w, h),
-            (x as i32, row as i32, w as i32, h as i32),
+        self.pass = Pass::Viewport {
+            size: (w, h),
+            viewport: (x as i32, row as i32, w as i32, h as i32),
             on,
-        ));
+        };
+        self.pass.set();
         match half {
             // Physical pixel `x`'s centre falls on the target's `2x + ½`:
             // the middle of the block's top-left pixel, never an edge. Not
@@ -365,10 +378,11 @@ impl Renderer {
                 Fills::NotClear,
             ),
         }
-        match surface {
-            Surface::Window { .. } => set_default_camera(),
-            Surface::Target(target) => set_camera(&target.camera()),
-        }
+        self.pass = match surface {
+            Surface::Window { .. } => Pass::Window,
+            Surface::Target(target) => Pass::Target(target.clone()),
+        };
+        self.pass.set();
     }
 
     /// Draws `buf`'s cells and items with its top-left corner at `origin`
@@ -400,6 +414,8 @@ impl Renderer {
                 draw_rectangle(px, py, cell_w, cell_h, color(cell.bg));
             }
         }
+        // The buffer's own masks, shared by its two layers.
+        self.masks.start_buffer();
         self.draw_items((buf, pictures), Layer::Under, origin, (scale, unit));
         for (x, y, cell, wide) in buf.glyphs() {
             if cell.glyph == ' ' {
@@ -471,10 +487,10 @@ impl Renderer {
                             origin.1 + c.y as f32 / unit,
                             vec2(c.w as f32, c.h as f32) / unit,
                         );
-                        self.draw_sprite(&part, x, y, size);
+                        self.draw_sprite(&part, (x, y, size), (scale, unit));
                     }
                 }
-                Item::Sprite(sprite) => self.draw_sprite(sprite, x, y, size),
+                Item::Sprite(sprite) => self.draw_sprite(sprite, (x, y, size), (scale, unit)),
                 Item::Painted(painted) => self.draw_painted(painted, pictures, x, y, size),
                 // One rectangle a run of whole console pixels, by
                 // `frame::shape`'s rules, so the window equals `frame-png`.
@@ -498,8 +514,14 @@ impl Renderer {
     /// big: the matching part of its image, its texture made now if it has
     /// none yet, or a [`MISSING_COLOR`] rectangle if the image has no
     /// texture, or was saved too small for the sprite since the start
-    /// (logged once per image).
-    fn draw_sprite(&mut self, sprite: &Sprite, x: f32, y: f32, size: Vec2) {
+    /// (logged once per image). Its blend and masking take their material
+    /// ([`masks`]), a console pixel `scale` camera units of `unit` pixels.
+    fn draw_sprite(
+        &mut self,
+        sprite: &Sprite,
+        (x, y, size): (f32, f32, Vec2),
+        (scale, unit): (f32, f32),
+    ) {
         if let Some(&picture) = self.remade.get(&sprite.image)
             && !src_fits(sprite.src, picture)
         {
@@ -554,18 +576,28 @@ impl Renderer {
         let [sx, sy, sw, sh] = sprite.clipped_src();
         // Darker as the sprite's brightness has it (game ADR-0075).
         let tint = tint.scale(f32::from(sprite.brightness) / 255.0);
-        draw_texture_ex(
-            texture,
-            x,
-            y,
-            Color::from_rgba(tint.r, tint.g, tint.b, sprite.opacity),
-            DrawTextureParams {
-                dest_size: Some(size),
-                source: Some(Rect::new(sx, sy, sw, sh)),
-                flip_x: sprite.flip_x,
-                ..Default::default()
-            },
-        );
+        let params = DrawTextureParams {
+            dest_size: Some(size),
+            source: Some(Rect::new(sx, sy, sw, sh)),
+            flip_x: sprite.flip_x,
+            ..Default::default()
+        };
+        let way = material_for(sprite.blend, sprite.masking);
+        let reach = edge_reach(sprite.masking, scale, unit);
+        let own = match self.masks.ready(way, &self.pass, reach) {
+            Ready::Skip => return,
+            Ready::Default => false,
+            Ready::With(material) => {
+                gl_use_material(material);
+                true
+            }
+        };
+        let tint = Color::from_rgba(tint.r, tint.g, tint.b, sprite.opacity);
+        draw_texture_ex(texture, x, y, tint, params.clone());
+        if own {
+            gl_use_default_material();
+        }
+        self.masks.leave(sprite.masking, texture, (x, y), &params);
     }
 
     /// Draws the visible part of `painted` (its `clip`) at `(x, y)`, `size`
