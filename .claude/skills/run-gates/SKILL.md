@@ -34,10 +34,9 @@ reference file gives (the table below), only:
 - for a Rust bump (the `bump-rust` skill): the full run, on the GNU
   host, as CI's Windows leg builds with MSVC.
 
-The wasm32 golden run (`determinism`) and the API check (`api`) are
-CI's: read them after the push, never run them before it (ticket 3946).
-So is `msrv`, the check on the minimum Rust
-([`code.md`](reference/code.md)).
+The wasm32 golden run (`determinism`), the API check (`api`) and the
+minimum Rust (`msrv`) are CI's: read them after the push, never run them
+before it (ticket 3946).
 
 Never weaken a gate to pass it, here or in CI. A failure your change
 didn't cause is claimed or waited on: [`shared-failures.md`](reference/shared-failures.md).
