@@ -52,11 +52,7 @@ reading, or it will read it wrong.
 {% end %}
 
 The select keeps a `LevelProgress` under the key `progress`: two numbers, written as RON, the text
-format your files are in.
-
-```ron
-(version: 1, furthest: 1)
-```
+format your files are in, `(version: 1, furthest: 1)`.
 
 `furthest` is the furthest level reached, counted from 0, and `version` is the version of that shape.
 `LevelProgress` has the engine's `SaveFormat`, which gives a save its name and its version, raised
