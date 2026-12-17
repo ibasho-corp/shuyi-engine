@@ -29,10 +29,15 @@ once, and fixed first.
 `.github/workflows/dependabot-waiting.yml` (2057) shows the pattern: a
 workflow keeps one issue, and `work-ticket` §1 checks it first.
 
-**Either order with 3755:** if 3755 is done, the issue names each failed
-job's claim (`cargo xtask fix who <key>`), and the rule in §1 is "claim
-it or wait on its owner" (`cargo xtask fix claim`, `fix wait`), not "fix
-`main` first"; if not, nothing to do (3755 adds both).
+**From 3755 (done):** a failure has a key and one owner, a claim ref on
+`origin` (`cargo xtask fix`, `crates/xtask/src/fix.rs`; `run-gates`'
+`reference/shared-failures.md`). So the issue names each failed job's
+claim (the workflow comments `cargo xtask fix who <key>` for it, the key
+from `cargo xtask fix key <gate> --from <its log>`, `<gate>` the name
+`gates.rs`' table gives the job's failed step: a key starts with its
+gate's name), and the rule in §1
+is "claim it or wait on its owner" (`cargo xtask fix claim`, `fix
+wait`), not "fix `main` first".
 
 The retro of PRs #720–#830 (2026-12-04) found `main` red for about 27%
 of the window, in six stretches. Nobody reported any of them until a
@@ -85,9 +90,11 @@ None.
   merge has no run, the issue names the merge. Least permissions (`issues: write` only), pinned
   actions, and a clean zizmor audit.
 - `work-ticket` §1: before choosing a ticket, `gh issue list --label
-  main-red --state open`; when open, fix `main` first (one small PR,
-  titled for the issue, whose ticket is written with `write-ticket` as
-  *A bug the game's pin move finds* says), and tell the user.
+  main-red --state open`; when open, claim its failure or wait on its
+  owner (`cargo xtask fix who`, then `fix claim` or `fix wait`); the
+  owner fixes `main` first (one small PR, titled for the issue, whose
+  ticket is written with `write-ticket` as *A bug the game's pin move
+  finds* says), and tells the user.
 - `run-gates`, *When CI fails but local passes*: a failure that `main`
   has too is the issue's, not the PR's.
 

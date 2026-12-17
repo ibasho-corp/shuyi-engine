@@ -29,15 +29,15 @@ fn names(keys: &[Key]) -> Vec<&str> {
 #[test]
 fn the_failure_of_2026_12_03_has_one_key_from_two_worktrees() {
     let windows = "== gate: sound footprint\n\
-                   $ cargo xtask sound-parity give-up\n   \
+                   $ cargo xtask footprint-check\n   \
                    Compiling xtask v0.0.0\n    \
                    Finished `dev` profile [unoptimized] target(s) in 41.07s\n\
                    error: D:\\shuyi-engine\\.claude\\worktrees\\t3286-a\\docs\\targets\\desktop.md: \
                    \"glibc's own libraries\" is there 0 times, not once\n\
-                   sound-parity give-up: 1 error(s)\n";
+                   footprint-check: 1 error(s)\n";
     let linux = "error: /home/runner/work/shuyi-engine/docs/targets/desktop.md: \
                  \"glibc's own libraries\" is there 0 times, not once\n\
-                 sound-parity give-up: 1 error(s)\n";
+                 footprint-check: 1 error(s)\n";
     let a = keys(
         "sound footprint",
         windows,
@@ -94,6 +94,10 @@ fn normalising_takes_out_paths_ids_times_and_line_numbers() {
             "error[E0308]: mismatched types",
         ),
         ("a 2 s wait and 3 seconds", "a <t> wait and 3 seconds"),
+        (
+            "2026-12-03T10:11:12.1234567Z error: it broke",
+            "error: it broke",
+        ),
     ];
     for (line, want) in cases {
         assert_eq!(normalise(line, &p), want, "{line}");
@@ -365,8 +369,7 @@ fn keys_of(list: &[&str]) -> Vec<String> {
 fn a_free_key_is_claimed_with_an_empty_lease() {
     let fake = Fake::new();
     let now = || NOW;
-    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "the footprint");
-    assert_eq!(said.errors, Vec::<String>::new());
+    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "the footprint").unwrap();
     assert!(!said.taken);
     assert_eq!(said.out[0], format!("mine {KEY}"));
     assert_eq!(
@@ -389,7 +392,7 @@ fn a_held_key_is_taken_and_names_its_owner() {
             &[ok(r#"[{"number":809,"state":"OPEN"}]"#)],
         );
     let now = || NOW;
-    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "me too");
+    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "me too").unwrap();
     assert!(said.taken);
     assert_eq!(
         said.out,
@@ -407,7 +410,7 @@ fn a_lost_race_is_taken_and_names_the_winner() {
         .claim("won1", &record(OTHER, NOW))
         .answer("git push", &[stale_push()]);
     let now = || NOW;
-    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "me");
+    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "me").unwrap();
     assert!(said.taken);
     assert!(
         said.out[0].contains("fixing: t3361-other (#809)"),
@@ -426,7 +429,7 @@ fn a_takeover_is_refused_when_a_renewal_landed_first() {
         .claim("new9", &renewed)
         .answer("git push", &[stale_push()]);
     let now = || NOW;
-    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "it is stale");
+    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "it is stale").unwrap();
     assert!(said.taken, "{said:?}");
     assert!(
         fake.ran_one("git push")
@@ -449,7 +452,7 @@ fn a_stale_claim_is_taken_over_and_its_open_pr_told() {
             &[ok(r#"[{"number":809,"state":"OPEN"}]"#)],
         );
     let now = || NOW;
-    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "it went stale");
+    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "it went stale").unwrap();
     assert!(!said.taken);
     assert_eq!(said.out[0], format!("mine {KEY}"));
     assert!(
@@ -481,7 +484,7 @@ fn a_landed_fix_not_in_head_is_merged_not_claimed() {
             &[ok("")],
         );
     let now = || NOW;
-    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "again");
+    let said = claim(&repo(&fake, &now), &keys_of(&[KEY]), "again").unwrap();
     assert!(said.taken);
     assert!(said.out[0].ends_with("fixed in abc123: `git merge origin/main`"));
 }
@@ -490,8 +493,8 @@ fn a_landed_fix_not_in_head_is_merged_not_claimed() {
 fn release_needs_the_claim_and_its_owner() {
     let now = || NOW;
     let gone = Fake::new();
-    let said = release(&repo(&gone, &now), KEY, Some("abc123"));
-    assert!(said.errors[0].contains("nobody holds"), "{said:?}");
+    let error = release(&repo(&gone, &now), KEY, Some("abc123")).unwrap_err();
+    assert!(error.contains("nobody holds"), "{error}");
 
     let theirs = Fake::new()
         .answer("git ls-remote", &[listed("old1")])
@@ -502,17 +505,14 @@ fn release_needs_the_claim_and_its_owner() {
                 ..record(OTHER, NOW)
             },
         );
-    let said = release(&repo(&theirs, &now), KEY, Some("abc123"));
-    assert!(
-        said.errors[0].contains("is t3361-other (#809)'s now"),
-        "{said:?}"
-    );
+    let error = release(&repo(&theirs, &now), KEY, Some("abc123")).unwrap_err();
+    assert!(error.contains("is t3361-other (#809)'s now"), "{error}");
     assert!(!theirs.ran().iter().any(|c| c.starts_with("git push")));
 
     let mine = Fake::new()
         .answer("git ls-remote", &[listed("old1")])
         .claim("old1", &record(ME, NOW - 60));
-    let said = release(&repo(&mine, &now), KEY, Some("abc123"));
+    let said = release(&repo(&mine, &now), KEY, Some("abc123")).unwrap();
     assert_eq!(
         said.out,
         [format!("tell: [shuyi-fix] fixed {KEY} in abc123")]
@@ -530,7 +530,7 @@ fn release_needs_the_claim_and_its_owner() {
             "git push",
             &[ok(&format!("-\t:{PREFIX}{KEY}\t[deleted]\n"))],
         );
-    let said = release(&repo(&gave_up, &now), KEY, None);
+    let said = release(&repo(&gave_up, &now), KEY, None).unwrap();
     assert!(said.out[0].contains("gave up"), "{said:?}");
     assert!(
         gave_up
@@ -574,13 +574,13 @@ fn renew_rewrites_this_branchs_claims_and_warns_of_a_takeover() {
 #[test]
 fn wontfix_names_what_owns_it_and_never_overrides_an_owner() {
     let now = || NOW;
-    let said = wontfix(&repo(&Fake::new(), &now), &keys_of(&[KEY]), "it is fine");
-    assert!(said.errors[0].contains("names the ticket"));
+    let error = wontfix(&repo(&Fake::new(), &now), &keys_of(&[KEY]), "it is fine").unwrap_err();
+    assert!(error.contains("names the ticket"), "{error}");
 
     let held = Fake::new()
         .answer("git ls-remote", &[listed("old1")])
         .claim("old1", &record(OTHER, NOW));
-    let said = wontfix(&repo(&held, &now), &keys_of(&[KEY]), "3910 owns it");
+    let said = wontfix(&repo(&held, &now), &keys_of(&[KEY]), "3910 owns it").unwrap();
     assert!(said.taken);
 
     let free = Fake::new();
@@ -588,7 +588,8 @@ fn wontfix_names_what_owns_it_and_never_overrides_an_owner() {
         &repo(&free, &now),
         &keys_of(&[KEY]),
         "listed in tools/flaky.ron",
-    );
+    )
+    .unwrap();
     assert_eq!(
         said.out,
         [format!("won't fix {KEY}: listed in tools/flaky.ron")]
@@ -605,7 +606,8 @@ fn waiting(fake: &Fake, step: u64) -> (Said, u32) {
     let said = wait(&repo(fake, &now), &keys_of(&[KEY]), &mut |_| {
         sleeps.set(sleeps.get() + 1);
         clock.set(clock.get() + step);
-    });
+    })
+    .unwrap();
     (said, sleeps.get())
 }
 

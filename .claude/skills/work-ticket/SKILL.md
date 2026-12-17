@@ -446,7 +446,7 @@ the PR.
 
 **A failure your change didn't cause** is claimed or waited on, never
 asked of the user and never fixed by two sessions (ticket 3755;
-`run-gates`, *A failure your change didn't cause*): `cargo xtask fix
+`run-gates`' `reference/shared-failures.md`): `cargo xtask fix
 who <key>` first, then `fix claim <key> --why <text>`; a `taken` answer
 means `fix wait <key>` in the background while you go on. Tell the
 sessions §2's `tickets peers` prints to tell, one line each:

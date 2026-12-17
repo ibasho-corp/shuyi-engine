@@ -18,7 +18,7 @@ Git runs them, whatever the harness:
   ticket 3755), then runs `cargo xtask gates --fast` and `cargo
   xtask-process check-merges` over what each ref pushes, and refuses the
   push when one fails, naming each failure's key and who fixes it
-  (`run-gates`, *A failure your change didn't cause*). On a branch that
+  (`run-gates`' `reference/shared-failures.md`). On a branch that
   names no ticket it then notes the titles the PR may take (`cargo
   xtask-process pr-title --note`, ticket 3918).
 - **post-commit** (`scripts/git-hooks/post-commit`) runs `cargo

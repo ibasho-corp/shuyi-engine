@@ -50,19 +50,22 @@ fn one_worktree_claims_and_the_others_wait_ends_at_the_landing() {
     let (first, second) = (session(&a, &now), session(&b, &now));
     let key = vec![KEY.to_string()];
 
-    let mine = claim(&first, &key, "the footprint's two edits");
-    assert_eq!(mine.errors, Vec::<String>::new());
+    let mine = claim(&first, &key, "the footprint's two edits").unwrap();
     assert_eq!(mine.out[0], format!("mine {KEY}"));
     assert_eq!(remote.refs(), [format!("{PREFIX}{KEY}")]);
 
-    let taken = claim(&second, &key, "me too");
+    let taken = claim(&second, &key, "me too").unwrap();
     assert!(taken.taken, "{taken:?}");
     assert!(
         taken.out[0].contains("fixing: t3755-a; wait with"),
         "{:?}",
         taken.out
     );
-    assert!(release(&second, KEY, Some("abc")).errors[0].contains("is t3755-a's now"));
+    assert!(
+        release(&second, KEY, Some("abc"))
+            .unwrap_err()
+            .contains("is t3755-a's now")
+    );
 
     // The first session lands its fix on `main` while the second waits.
     let mut sleeps = 0;
@@ -73,16 +76,15 @@ fn one_worktree_claims_and_the_others_wait_ends_at_the_landing() {
             commit_file(&a, "docs/fix.md");
             git(&a, &["push", "-q", "origin", "HEAD:refs/heads/main"]);
             landed = git(&a, &["rev-parse", "HEAD"]).trim().to_string();
-            let released = release(&first, KEY, Some(&landed));
-            assert_eq!(released.errors, Vec::<String>::new());
+            release(&first, KEY, Some(&landed)).unwrap();
         }
         assert!(sleeps < 3, "wait did not return");
-    });
-    assert_eq!(waited.errors, Vec::<String>::new());
+    })
+    .unwrap();
     assert_eq!(sleeps, 1);
     assert_eq!(
         waited.out,
         [format!("{KEY}: fixed in {landed}: `git merge origin/main`")]
     );
-    assert!(who(&second, &key).out[0].contains(&format!("fixed in {landed}")));
+    assert!(who(&second, &key).unwrap().out[0].contains(&format!("fixed in {landed}")));
 }

@@ -6,10 +6,10 @@ milestone: "Engine: studio"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-17
 ---
 
 # 3755 — One owner per shared failure
@@ -189,21 +189,21 @@ docs 150), counted from the steps and doubled.
 
 ## Acceptance criteria
 
-- [ ] Given the output of 2026-12-03's failure
+- [x] Given the output of 2026-12-03's failure
       (`docs/targets/desktop.md: "glibc's own libraries … is there 0
       times, not once`) from two worktrees with different paths, `fix
       key` prints the same key.
-- [ ] Two `fix claim`s of one key, raced against a fake `origin`: one
+- [x] Two `fix claim`s of one key, raced against a fake `origin`: one
       takes it, and the other exits 3 naming the first.
-- [ ] `fix wait` returns when the claim's fix is on `origin/main`, when
+- [x] `fix wait` returns when the claim's fix is on `origin/main`, when
       it is released, and when it goes stale, each with its next step.
-- [ ] A failed gate's summary line names the owner, `won't fix`, or
+- [x] A failed gate's summary line names the owner, `won't fix`, or
       `nobody fixes it yet`, with the command.
-- [ ] 3580 names this ticket in an **Either order** clause (3754,
+- [x] 3580 names this ticket in an **Either order** clause (3754,
       done, names it in its own).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -220,16 +220,68 @@ docs 150), counted from the steps and doubled.
   `origin`: one claims, the other's `claim` is `taken` and its `wait`
   returns after the first releases with `--landed`.
 
-## Progress
-
-- Steps 1–4 done: `fix.rs` (key, record, staleness, the commands), the
-  gates' lines and the base's run, the pre-push hook, both skills. The
-  light build's tests pass but `book::tests::the_book_s_pages_pass`,
-  `main`'s own (the book's word budget). Next: step 5 (3580's clause),
-  the docs map's rows, the full build's clippy and tests, notes.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**What was done.**
+
+- `crates/xtask/src/fix.rs`: a failure's key (`keys`, `normalise`), the
+  claim's record in its commit's message (`Record`), staleness (`stale`),
+  and the commands `fix key`, `claim`, `who`, `wontfix`, `release`,
+  `wait` and `renew`, over `api::Runner`; the push's answer is read with
+  `refs::porcelain`, now `pub(crate)`. Every subcommand but `key`,
+  `renew` and `release` renews this branch's claims first and warns of
+  a takeover. `claim` exits 3 on `taken`, and prints the `[shuyi-fix]`
+  line to send.
+- `crates/xtask/src/gates.rs`: each gate's output is kept as well as
+  shown on stderr; a failed gate's row in the summary gets each key with
+  its claim's line (at most 8, then how many more), also on stderr as
+  `gate <name>: …`; and the gate runs once on `origin/main` in a detached
+  worktree under `target/` (removed after) to say `the base fails too`.
+- `scripts/git-hooks/pre-push`: `cargo xtask-process fix renew` before
+  the gates, never a refusal; the refusal names the `gate …` lines.
+- The skills: `run-gates`' `reference/shared-failures.md`, which its `SKILL.md` (at its byte cap) points to;
+  `work-ticket` §4, whom the `[shuyi-fix]` lines go to; the hooks'
+  reference. `scripts/sync-agent-skills.ps1` changed no loader.
+- 3580: its **Either order** clause is now **From 3755 (done)**, and its
+  §1 rule is "claim it or wait on its owner".
+- Checked by hand: a misformatted line made `gates --fast` print
+  ``fmt | `lint` | **failed** …; `fmt-ac77dc98ea1f`: nobody fixes it
+  yet: `cargo xtask fix claim fmt-ac77dc98ea1f` ``, after running `fmt`
+  on `origin/main` (which passed) in a worktree it then removed; `fix
+  who` and `fix renew` read the real `origin`. No claim was pushed
+  there.
+
+**Deviations.**
+
+- The refs' helpers are in `refs.rs` (3963 moved them from `ids.rs`),
+  and the commands run through `api::Runner` with a fake of `api`'s
+  shape in `fix/tests.rs`, since that `Fake` is private (Q1, Q2).
+- `wontfix`'s reason must name a ticket's id or `tools/flaky.ron` (Q3).
+- `normalise` drops a time that starts a line, so a GitHub job log's
+  lines key as a local run's: 3580's issue computes keys from those.
+- A claim whose PR merged counts as landed at its merge commit, and a
+  landed fix that `HEAD` has while the gate still fails is claimable
+  again ("the fix … didn't hold").
+- `wait` on several keys returns when each is resolved, or at the first
+  released or stale (Q4).
+
+No ADR: the claim is ADR-0187 §1's ref created by compare-and-swap, as
+`next-id`'s; its record and rules are `fix.rs`'s module doc and
+`usage.txt`.
+
+Book: none, `cargo xtask fix` is the repository's own tool, not a game's.
+Skills: none, the pack is for games; this changes the repository's
+workflow skills under `.claude/skills/` (`run-gates`, `work-ticket`).
+No break: `xtask` is not published.
+
+Coordinated: local_1d6b52d7 (3377), local_23ff2cd2 (4220),
+local_37689f0b (4212), local_df25789d (3284), local_f07c0667 (2359),
+local_88e34e9f (3511), local_f79c8d40 (4044) told of the files; no
+overlap answered.
+
+Size: 2,532 counted lines, the key, the claims and the gates' line are one
+mechanism: the gates' line reads the claims, and a claim is keyed by the
+gates' output, so neither half works alone; all of it was finished and
+tested when the count passed 1,500.
+
+Follow-ups: none

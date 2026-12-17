@@ -244,7 +244,8 @@ fn is_progress(line: &str) -> bool {
 /// `line` with what differs between two sessions' runs of one failure
 /// taken out: `\` made `/`, the repository's root, each temporary folder
 /// (`<tmp>`), a file's line and column (`lib.rs:12:5`, `line 12`), times
-/// (`<time>`, `<t>`) and long numbers such as run ids (`<n>`).
+/// (`<time>`, `<t>`) and long numbers such as run ids (`<n>`). A time
+/// that starts the line, as GitHub's job logs start each, is dropped.
 pub fn normalise(line: &str, places: &Places) -> String {
     let mut text = line.trim_end().replace('\\', "/").replace("//?/", "");
     for root in &places.roots {
@@ -261,7 +262,11 @@ pub fn normalise(line: &str, places: &Places) -> String {
             text = cut(&text, &format!("{temp}/"), "<tmp>", true);
         }
     }
-    numbers(&text)
+    let text = numbers(&text);
+    match text.strip_prefix("<time> ") {
+        Some(rest) => rest.to_string(),
+        None => text,
+    }
 }
 
 /// `text` with each occurrence of `needle` (ASCII case aside) made `with`,
@@ -825,13 +830,13 @@ impl Repo<'_> {
 
 // -- the commands --
 
-/// What a `fix` command printed: its answer on stdout, its warnings and
-/// errors, and whether a key it asked for was another's.
+/// What a `fix` command printed: its answer on stdout, its warnings, and
+/// whether a key it asked for was another's. A command that fails gives
+/// its error instead.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Said {
     pub out: Vec<String>,
     pub warnings: Vec<String>,
-    pub errors: Vec<String>,
     pub taken: bool,
 }
 
@@ -934,7 +939,11 @@ impl Request {
 }
 
 /// `fix key`: each key of `gate`'s `output`, with the lines it came from.
-pub fn key(gate: &str, output: &str, places: &Places) -> Said {
+///
+/// # Errors
+///
+/// When the output is empty.
+pub fn key(gate: &str, output: &str, places: &Places) -> Result<Said, String> {
     let mut said = Said::default();
     for key in keys(gate, output, places) {
         said.out.push(key.key);
@@ -942,9 +951,9 @@ pub fn key(gate: &str, output: &str, places: &Places) -> Said {
             .extend(key.lines.iter().map(|line| format!("    {line}")));
     }
     if said.out.is_empty() {
-        said.errors.push("the output is empty: no key".into());
+        return Err("the output is empty: no key".into());
     }
-    said
+    Ok(said)
 }
 
 /// The line that tells the other sessions of a claim.
@@ -960,22 +969,14 @@ fn told(key: &str, record: &Record) -> String {
 /// it. A stale claim, or a landed one whose fix `HEAD` has and that still
 /// fails, is taken over by a push leased on its commit; a claim with an
 /// open PR gets a comment naming the new owner.
-pub fn claim(repo: &Repo, keys: &[String], why: &str) -> Said {
+///
+/// # Errors
+///
+/// When `HEAD` is detached, or `origin` can't be read or written.
+pub fn claim(repo: &Repo, keys: &[String], why: &str) -> Result<Said, String> {
     let mut said = Said::default();
-    let me = match repo.me() {
-        Ok(me) => me.to_string(),
-        Err(e) => {
-            said.errors.push(e);
-            return said;
-        }
-    };
-    let claims = match repo.read(keys) {
-        Ok(claims) => claims,
-        Err(e) => {
-            said.errors.push(e);
-            return said;
-        }
-    };
+    let me = repo.me()?.to_string();
+    let claims = repo.read(keys)?;
     let mut fresh = Record {
         owner: me.clone(),
         pr: None,
@@ -1012,8 +1013,8 @@ pub fn claim(repo: &Repo, keys: &[String], why: &str) -> Said {
             }
             (Status::Nobody, Some(c)) => (Some(c.commit.as_str()), None),
         };
-        match repo.write(key, &record, lease) {
-            Ok(Written::Done) => {
+        match repo.write(key, &record, lease)? {
+            Written::Done => {
                 said.out.push(format!("mine {key}"));
                 said.out.push(told(key, &record));
                 if let Some(old) = old {
@@ -1027,17 +1028,16 @@ pub fn claim(repo: &Repo, keys: &[String], why: &str) -> Said {
                     }
                 }
             }
-            Ok(Written::Lost) => {
+            Written::Lost => {
                 said.taken = true;
-                let now = repo.read(std::slice::from_ref(key)).unwrap_or_default();
+                let now = repo.read(std::slice::from_ref(key))?;
                 let status = repo.status(now.first());
                 said.out
                     .push(format!("taken {key}: {}", line(key, &status, Some(&me))));
             }
-            Err(e) => said.errors.push(e),
         }
     }
-    said
+    Ok(said)
 }
 
 /// Comments on PR `n`, whose claim on `key` `record` took over.
@@ -1065,15 +1065,13 @@ fn comment(repo: &Repo, n: u64, key: &str, record: &Record) -> Option<String> {
 }
 
 /// `fix who`: each key's line, with its claim's age and reason.
-pub fn who(repo: &Repo, keys: &[String]) -> Said {
+///
+/// # Errors
+///
+/// When `origin` can't be read.
+pub fn who(repo: &Repo, keys: &[String]) -> Result<Said, String> {
     let mut said = Said::default();
-    let claims = match repo.read(keys) {
-        Ok(claims) => claims,
-        Err(e) => {
-            said.errors.push(e);
-            return said;
-        }
-    };
+    let claims = repo.read(keys)?;
     let me = repo.me().ok();
     for key in keys {
         let found = claims.iter().find(|c| &c.key == key);
@@ -1092,7 +1090,7 @@ pub fn who(repo: &Repo, keys: &[String]) -> Said {
         }
         said.out.push(text);
     }
-    said
+    Ok(said)
 }
 
 /// Whether `why` names what owns an accepted failure: a ticket's id, or
@@ -1108,30 +1106,22 @@ fn names_an_owner(why: &str) -> bool {
 /// another is fixing it. `why` names the ticket that owns it, or
 /// `tools/flaky.ron`: a failure `main` still needs fixed is never
 /// accepted.
-pub fn wontfix(repo: &Repo, keys: &[String], why: &str) -> Said {
-    let mut said = Said::default();
+///
+/// # Errors
+///
+/// When `why` names neither, `HEAD` is detached, or `origin` can't be read
+/// or written.
+pub fn wontfix(repo: &Repo, keys: &[String], why: &str) -> Result<Said, String> {
     if !names_an_owner(why) {
-        said.errors.push(
+        return Err(
             "--why names the ticket that owns the failure (its id) or tools/flaky.ron, where \
              the flake is listed; a failure main still needs fixed is claimed, never won't-fix"
                 .into(),
         );
-        return said;
     }
-    let me = match repo.me() {
-        Ok(me) => me.to_string(),
-        Err(e) => {
-            said.errors.push(e);
-            return said;
-        }
-    };
-    let claims = match repo.read(keys) {
-        Ok(claims) => claims,
-        Err(e) => {
-            said.errors.push(e);
-            return said;
-        }
-    };
+    let mut said = Said::default();
+    let me = repo.me()?.to_string();
+    let claims = repo.read(keys)?;
     for key in keys {
         let found = claims.iter().find(|c| &c.key == key);
         let status = repo.status(found);
@@ -1152,68 +1142,67 @@ pub fn wontfix(repo: &Repo, keys: &[String], why: &str) -> Said {
             renewed: (repo.now)(),
             took_over: None,
         };
-        match repo.write(key, &record, found.map(|c| c.commit.as_str())) {
-            Ok(Written::Done) => said.out.push(format!("won't fix {key}: {why}")),
-            Ok(Written::Lost) => {
-                said.taken = true;
-                said.out
-                    .push(format!("taken {key}: it changed while it was written"));
-            }
-            Err(e) => said.errors.push(e),
+        if repo.write(key, &record, found.map(|c| c.commit.as_str()))? == Written::Done {
+            said.out.push(format!("won't fix {key}: {why}"));
+        } else {
+            said.taken = true;
+            said.out
+                .push(format!("taken {key}: it changed while it was written"));
         }
     }
-    said
+    Ok(said)
 }
 
 /// `fix release`: the owner's end of its claim on `key`: rewritten as
 /// landed in `landed`, or deleted (`None`, it gave up). Refused when the
 /// claim is another's: one taken over is the new owner's to release.
-pub fn release(repo: &Repo, key: &str, landed: Option<&str>) -> Said {
-    let mut said = Said::default();
-    let result = (|| -> Result<String, String> {
-        let me = repo.me()?;
-        let claims = repo.read(&[key.to_string()])?;
-        let claim = claims
-            .first()
-            .ok_or_else(|| format!("nobody holds {key}: nothing to release"))?;
-        let record = claim
-            .record
-            .clone()
-            .ok_or_else(|| format!("{PREFIX}{key} names no owner"))?;
-        if !ids::same_owner(&record.owner, me) {
-            return Err(format!(
-                "{key} is {}'s now, not this branch's: stop fixing it, or wait with `cargo \
-                 xtask fix wait {key}`",
-                record.named()
-            ));
-        }
-        let written = match landed {
-            Some(sha) => repo.write(
-                key,
-                &Record {
-                    state: State::Landed(sha.to_string()),
-                    renewed: (repo.now)(),
-                    ..record
-                },
-                Some(&claim.commit),
-            )?,
-            None => repo.delete(key, &claim.commit)?,
-        };
-        if written == Written::Lost {
-            return Err(format!(
-                "{key} changed while it was released: run `cargo xtask fix who {key}`"
-            ));
-        }
-        Ok(match landed {
-            Some(sha) => format!("tell: [shuyi-fix] fixed {key} in {sha}"),
-            None => format!("tell: [shuyi-fix] gave up {key}: claim it if it still fails"),
-        })
-    })();
-    match result {
-        Ok(text) => said.out.push(text),
-        Err(e) => said.errors.push(e),
+///
+/// # Errors
+///
+/// When nobody holds `key`, another does, or `origin` can't be read or
+/// written.
+pub fn release(repo: &Repo, key: &str, landed: Option<&str>) -> Result<Said, String> {
+    let me = repo.me()?;
+    let claims = repo.read(&[key.to_string()])?;
+    let claim = claims
+        .first()
+        .ok_or_else(|| format!("nobody holds {key}: nothing to release"))?;
+    let record = claim
+        .record
+        .clone()
+        .ok_or_else(|| format!("{PREFIX}{key} names no owner"))?;
+    if !ids::same_owner(&record.owner, me) {
+        return Err(format!(
+            "{key} is {}'s now, not this branch's: stop fixing it, or wait with `cargo \
+             xtask fix wait {key}`",
+            record.named()
+        ));
     }
-    said
+    let written = match landed {
+        Some(sha) => repo.write(
+            key,
+            &Record {
+                state: State::Landed(sha.to_string()),
+                renewed: (repo.now)(),
+                ..record
+            },
+            Some(&claim.commit),
+        )?,
+        None => repo.delete(key, &claim.commit)?,
+    };
+    if written == Written::Lost {
+        return Err(format!(
+            "{key} changed while it was released: run `cargo xtask fix who {key}`"
+        ));
+    }
+    let told = match landed {
+        Some(sha) => format!("tell: [shuyi-fix] fixed {key} in {sha}"),
+        None => format!("tell: [shuyi-fix] gave up {key}: claim it if it still fails"),
+    };
+    Ok(Said {
+        out: vec![told],
+        ..Said::default()
+    })
 }
 
 /// `fix renew`: rewrites this branch's claims on `keys` (every one, when
@@ -1291,8 +1280,12 @@ fn waited(key: &str, status: &Status) -> Option<String> {
 /// `fix wait`: asks `origin` every [`POLL`] (by `sleep`) until each key is
 /// fixed on `origin/main`, released, accepted or stale, and returns at the
 /// first that is released or stale, which is then this session's to
-/// claim. Stops after [`READ_FAILURES`] failed reads in a row.
-pub fn wait(repo: &Repo, keys: &[String], sleep: &mut dyn FnMut(Duration)) -> Said {
+/// claim.
+///
+/// # Errors
+///
+/// After [`READ_FAILURES`] failed reads in a row.
+pub fn wait(repo: &Repo, keys: &[String], sleep: &mut dyn FnMut(Duration)) -> Result<Said, String> {
     let mut said = Said::default();
     let mut failures = 0;
     loop {
@@ -1312,15 +1305,13 @@ pub fn wait(repo: &Repo, keys: &[String], sleep: &mut dyn FnMut(Duration)) -> Sa
                 if all || done.iter().any(|(yours, _)| *yours) {
                     said.out
                         .extend(done.into_iter().filter_map(|(_, next)| next));
-                    return said;
+                    return Ok(said);
                 }
             }
             Err(e) => {
                 failures += 1;
                 if failures >= READ_FAILURES {
-                    said.errors
-                        .push(format!("{e}; {READ_FAILURES} reads failed in a row"));
-                    return said;
+                    return Err(format!("{e}; {READ_FAILURES} reads failed in a row"));
                 }
                 said.warnings.push(e);
             }

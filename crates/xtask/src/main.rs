@@ -1118,7 +1118,11 @@ fn fix_command(root: &Path, args: &[String]) -> ExitCode {
         fix::Request::WontFix { keys, why } => fix::wontfix(&repo, keys, why),
         fix::Request::Release { key, landed } => fix::release(&repo, key, landed.as_deref()),
         fix::Request::Wait { keys } => fix::wait(&repo, keys, &mut std::thread::sleep),
-        fix::Request::Renew { keys } => fix::renew(&repo, keys),
+        fix::Request::Renew { keys } => Ok(fix::renew(&repo, keys)),
+    };
+    let said = match said {
+        Ok(said) => said,
+        Err(e) => return report("fix", &[e], &warnings),
     };
     warnings.extend(said.warnings);
     let mut stdout = std::io::stdout().lock();
@@ -1128,9 +1132,6 @@ fn fix_command(root: &Path, args: &[String]) -> ExitCode {
         .any(|line| writeln!(stdout, "{line}").is_err())
     {
         return ExitCode::FAILURE;
-    }
-    if !said.errors.is_empty() {
-        return report("fix", &said.errors, &warnings);
     }
     for warning in &warnings {
         eprintln!("warning: {warning}");
