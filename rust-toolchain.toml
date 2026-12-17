@@ -1,5 +1,6 @@
 # The pinned Rust. `cargo xtask check-toolchain` keeps the templates'
-# channels and every `rust-version` equal to it; the `bump-rust` skill moves it.
+# channels and `rust-version` equal to it, and the root `rust-version` at or
+# below it (ADR-0238); the `bump-rust` skill moves it.
 [toolchain]
 channel = "1.100.0"
 components = ["rustfmt", "clippy"]

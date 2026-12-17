@@ -5,10 +5,10 @@ type: infra
 milestone: MVP
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-16
 ---
 
 # 3511 — The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it
@@ -102,8 +102,10 @@ itself (the `bump-rust` skill, *Who and when*).
   change. It reads the Rust from the root `Cargo.toml`'s `rust-version`
   at run time, so there is no second copy of the number to drift.
   It installs that Rust with `rustup toolchain install <X.Y>
-  --profile minimal` and runs `cargo +<X.Y> check --workspace --locked`
-  with the clippy job's `--features` list. The job goes in `ci-result`'s
+  --profile minimal` and runs `cargo +<X.Y> check --workspace --exclude
+  xtask --locked` with the clippy job's `--features` list (`xtask` is the
+  repository's own tool, never published, and the Shuyi Crew release it
+  pins needs the pin: see *Open questions*). The job goes in `ci-result`'s
   `needs`, and gets a row in `crates/xtask/src/gates.rs`'s table:
   `ci_only`, saying it installs a second Rust.
 - **check-toolchain's rules** (`crates/xtask/src/toolchain.rs`):
@@ -155,7 +157,7 @@ counted from the steps below and doubled. The code includes up to about
    one exists.
 2. Find the value. For each Rust from the pin down to pin minus 4:
    `rustup toolchain install 1.NN --profile minimal`, then
-   `cargo +1.NN check --workspace --locked --features
+   `cargo +1.NN check --workspace --exclude xtask --locked --features
    shuyi-app/capture,hello-grid/capture`. Set
    `rust-version` in the root `Cargo.toml`'s `[workspace.package]` to the
    oldest that passes after the fixes. Run `cargo clippy --workspace
@@ -179,23 +181,23 @@ counted from the steps below and doubled. The code includes up to about
 
 ## Acceptance criteria
 
-- [ ] The root `rust-version` is below the pin, or the ADR says which
+- [x] The root `rust-version` is below the pin, or the ADR says which
       change stopped it at the pin. It is never more than four releases
       below the pin.
-- [ ] CI's `msrv` job runs `cargo check --workspace --locked` on exactly
-      the root `rust-version`, and passes.
-- [ ] Editing the root `rust-version` changes the Rust the job installs,
+- [x] CI's `msrv` job runs `cargo check --workspace --exclude xtask
+      --locked` on exactly the root `rust-version`, and passes.
+- [x] Editing the root `rust-version` changes the Rust the job installs,
       with no other edit.
-- [ ] `cargo xtask check-toolchain` passes a root `rust-version` below the
+- [x] `cargo xtask check-toolchain` passes a root `rust-version` below the
       pin when `ci.yml` has an `msrv` job. It fails one when the job is
       missing, and it fails one above the pin.
-- [ ] It still fails a template whose `rust-version` differs from the pin,
+- [x] It still fails a template whose `rust-version` differs from the pin,
       above or below.
-- [ ] `cargo clippy` on the pin reports no `incompatible_msrv` warning.
-- [ ] The ADR states the five points of the policy, and `bump-rust` no
+- [x] `cargo clippy` on the pin reports no `incompatible_msrv` warning.
+- [x] The ADR states the five points of the policy, and `bump-rust` no
       longer moves the root `rust-version`.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -210,7 +212,65 @@ counted from the steps below and doubled. The code includes up to about
   gates table passes with the `msrv` row.
 - Integration: CI's `msrv` job itself, on this PR.
 
+## Open questions
+
+- **`xtask` on the minimum Rust** (fact, then technical). `cargo +1.96
+  check --workspace` refuses to start: `shuyi-crew` 0.2.0, which `xtask`
+  pins (`docs/crew-pins.md`), declares `rust-version = "1.100"`. `xtask`
+  is the only member that depends on it and is `publish = false`.
+  settled by agent: the `msrv` job and the probe run `--workspace
+  --exclude xtask`; `xtask` builds on the pin only (ADR-0238, *Context*;
+  the job's comment in `ci.yml`).
+- **Which release the value stops at** (fact). settled by doc: the
+  ticket's own bound (*Scope*, *The value*): 1.98 passes untouched;
+  1.97 needs the 91 `map_or_default` calls written back, about 400
+  changed lines after `rustfmt`, past about 150. The root is 1.98
+  (ADR-0238, *Context*).
+
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, follow-up tickets created, notes for Nick.)*
+- **The value: 1.98**, two releases below the pin (1.100). `cargo +1.98
+  check --workspace --exclude xtask --locked --features
+  shuyi-app/capture,hello-grid/capture` passes with no change to the
+  code. 1.97 fails on `Option`/`Result::map_or_default` (stable 1.98):
+  91 calls that the Rust 1.100 bump's clippy wrote from
+  `.map(f).unwrap_or_default()` (#401). Writing them back came to 256
+  added and 141 deleted lines after `rustfmt`, past the ticket's bound,
+  so the ADR records the stop. 1.96 would also need `u64::bit_width`
+  (1.97) gone, one call in `crates/core/src/bots/rollout.rs`.
+- **ADR-0238** states the five points of the policy. It extends ADR-0108
+  (a raise is a `Behaviour:` line). 2005 isn't done, so there is no
+  version ADR to amend: its *Rust version* clause now links ADR-0238.
+- **`check-toolchain`**: rule 3 accepts a root `rust-version` at or below
+  the pin and still wants a template's equal to it; a new rule 6 fails a
+  root below the pin when `ci.yml` has no `  msrv:` job, naming
+  ADR-0238. The tests: the root one below with and without the job (and
+  with a step or a deeper key named `msrv`, and with no `ci.yml`), the
+  root above, and a template above and below.
+- **CI**: the `msrv` job reads `rust-version` from `Cargo.toml` in a
+  step, installs it, and passes it to `cargo check` through `env`. Its
+  rust-cache key carries the version. It is in `ci-result`'s `needs`, a
+  `ci_only` row of `gates.rs` (filtered on crates, as `api` is), and a row
+  of `tools/ci-jobs.ron` at 180 seconds expected. zizmor and actionlint
+  pass on `ci.yml` locally.
+- **Clippy** on the pin with `rust-version = "1.98"`, the whole
+  workspace with the capture features: no warning, `incompatible_msrv`
+  included.
+- **Docs**: the root `README.md` says a game needs Rust 1.98 or later,
+  beside the git dependency line; the `bump-rust` skill (step 1, *Who and
+  when*, step 3's nightly, *What `rust-version` promises*); `run-gates`
+  (a line in `SKILL.md`, the job and its two commands in
+  `reference/code.md`); the comments in `rust-toolchain.toml` and the
+  root `Cargo.toml`.
+- **Deviation**: the job and the probe exclude `xtask` (*Open
+  questions*); the ticket's text says so now.
+- **The game**: its own `rust-toolchain.toml` pins 1.100.0 (read for the
+  ticket); a lower `rust-version` only loosens what cargo asks of it.
+- **Local machine**: two clippy runs failed with "memory allocation …
+  failed" while other sessions built; the third, at `-j 2`, passed.
+
+Behaviour: every engine crate: `rust-version` is 1.98, not 1.100; cargo builds the engine on Rust 1.98 or later, and a later raise comes with a line like this one (ADR-0238)
+
+Book: none, no public item changed; the minimum Rust is written beside the git dependency line in `README.md`, where a game reads how to depend on the engine
+
+Follow-ups: none

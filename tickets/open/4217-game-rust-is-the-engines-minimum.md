@@ -18,9 +18,9 @@ completed:
 
 An outside reviewer on 2026-12-16 couldn't build the engine: "it needs Rust
 1.100 exactly". The engine's own release smoke test hit the same wall
-(`evals/smoke/91fefa9b.md`, *Setup*, miss 1, filed as 3744). 3511 lowers the
-engine's published minimum, the root `rust-version`, below the pin and adds
-CI's `msrv` job. But its policy point 5 keeps the templates' `rust-version`
+(`evals/smoke/91fefa9b.md`, *Setup*, miss 1, filed as 3744). 3511 (done) lowered
+the engine's published minimum, the root `rust-version`, to 1.98 below the
+pin and added CI's `msrv` job (ADR-0238). But its policy point 5 keeps the templates' `rust-version`
 equal to the pin. So every game `shuyi new` makes still says, today:
 
 - `templates/shuyi-default/base/rust-toolchain.toml`: `channel = "1.100.0"`,

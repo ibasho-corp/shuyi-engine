@@ -7,8 +7,10 @@ description: Move the pinned Rust (rust-toolchain.toml in the root and the templ
 
 The engine builds on one exact stable Rust, written in the root
 `rust-toolchain.toml`. The templates' `rust-toolchain.toml` files and
-every `rust-version` follow it, and `cargo xtask check-toolchain`
+their `rust-version` follow it, and `cargo xtask check-toolchain`
 (`crates/xtask/src/toolchain.rs`, ticket 2012) fails when they don't.
+The root `rust-version` is not the pin: it is the engine's published
+minimum Rust, which trails it (*What `rust-version` promises*, below).
 
 ## Who and when
 
@@ -22,18 +24,18 @@ every `rust-version` follow it, and `cargo xtask check-toolchain`
   ([ADR-0037](../../../docs/adr/0037-dependency-upkeep-dependabot-a-weekly-advisory-check-workflow-audits-and-bot-work-as-its-own-ticket.md)
   §5): no ticket file to write or move. Work it on the Dependabot branch
   with this skill, not `dependency-upkeep`.
-- **On a new minor**, Dependabot's PR fails `check-toolchain` until
-  `rust-version` moves (its rule 3). That is the reminder working, not a
-  fault.
+- **On a new minor**, Dependabot's PR fails `check-toolchain` until the
+  templates' `rust-version` moves (its rule 3); the root's stays where
+  it is.
 
 ## The checklist
 
 1. **Move every pin** on the Dependabot branch. Dependabot moved the
    channels. For a new minor (`1.98.x` to `1.99.0`), move `rust-version`
-   in `[workspace.package]` of the root `Cargo.toml` and of every
-   template's `Cargo.toml.tmpl` that has that table. A point release (`1.98.1`
-   to `1.98.2`) moves only the channels. `cargo xtask check-toolchain`
-   passes.
+   in `[workspace.package]` of every template's `Cargo.toml.tmpl` that
+   has that table. Leave the root `Cargo.toml`'s alone (ADR-0238). A
+   point release (`1.98.1` to `1.98.2`) moves only the channels.
+   `cargo xtask check-toolchain` passes.
 2. **Fix the new lints.** Read the release's notes on
    `blog.rust-lang.org` and clippy's `CHANGELOG.md` for new and newly
    warn-by-default lints. Run clippy and `cargo fmt --all --check` on the
@@ -53,13 +55,15 @@ every `rust-version` follow it, and `cargo xtask check-toolchain`
    `crates/xtask/src/api.rs` and their lines in `ci.yml` (a test keeps
    them equal):
    - **for a new minor**, `NIGHTLY` becomes the first nightly of that
-     minor (an older one refuses the new `rust-version`) whose rustdoc
+     minor whose rustdoc
      JSON format the pinned `cargo-public-api` reads; if none does, move
      `PUBLIC_API` to the release that reads it. A nightly's version is
      in `https://static.rust-lang.org/dist/<date>/channel-rust-nightly.toml`
      (`[pkg.rustc]`), and "reads it" means `cargo xtask api` passes on
      it. Skipping this step leaves the `api` job failing on every PR
-     with "rustc X.Y-nightly is not supported" (ticket 2026);
+     with "rustc X.Y-nightly is not supported" (ticket 2026). The
+     nightly must be at least the root `rust-version` (an older one
+     refuses the workspace), which the new pin's nightly always is;
    - **when the `api` job fails to read the new stable's rustdoc JSON**,
      move `SEMVER_CHECKS` to the release that reads it.
 
@@ -99,15 +103,15 @@ every `rust-version` follow it, and `cargo xtask check-toolchain`
 
 ## What `rust-version` promises
 
-Until the first release's version ADR (ticket 2005) says otherwise,
-`rust-version` equals the pin's `X.Y`, and `check-toolchain` enforces it.
-
-If that ADR allows a lag, the PR that first sets `rust-version` below the
-pin, in the same PR:
-
-- adds an `msrv` CI job: a `cargo check --workspace --locked` on exactly
-  that Rust, as Bevy's does;
-- changes `check-toolchain`'s rule 3 from "equal" to "at or below".
+[ADR-0238](../../../docs/adr/0238-the-published-minimum-rust-trails-the-pin.md)
+holds the policy. The root `rust-version` is the oldest Rust the
+published crates build on, checked by CI's `msrv` job (the `run-gates`
+skill's `reference/code.md`), and `check-toolchain` accepts it at or
+below the pin (rule 3), with the job present (rule 6). A bump never moves
+it. It is raised only when the engine needs a newer language feature,
+std API or dependency, to the lowest Rust that gives it, never in a patch
+release, with a `Behaviour:` line. The templates' `rust-version` stays
+the pin's until ticket 4217.
 
 ## Don'ts
 

@@ -21,6 +21,7 @@
         "checks": (seconds: 357),
         "ci-result": (seconds: 4, alone: Some("the workflow's result: it waits for every other job")),
         "clippy": (seconds: 115),
+        "msrv": (seconds: 180),
         "codeql": (seconds: 936),
         "compile-times": (seconds: 352),
         "coverage": (seconds: 671),

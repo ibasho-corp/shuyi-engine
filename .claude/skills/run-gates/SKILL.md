@@ -37,6 +37,8 @@ reference file gives (the table below), only:
 
 The wasm32 golden run (`determinism`) and the API check (`api`) are
 CI's: read them after the push, never run them before it (ticket 3946).
+So is `msrv`, the check on the minimum Rust
+([`code.md`](reference/code.md)).
 
 Never weaken a gate to pass it, here or in CI.
 
@@ -103,6 +105,7 @@ and `cargo xtask check-context --write` writes this table.
 | coverage | coverage | CI only | coverage.md |
 | zizmor | lint | CI only | ci-fails.md |
 | api | api | CI only | api.md |
+| msrv | msrv | CI only | code.md |
 | docs.rs | checks | CI only | docs-rs.md |
 | sound parity | sound-parity | CI only | sound-parity.md |
 | sound give-up | sound-give-up | CI only | ci-fails.md |

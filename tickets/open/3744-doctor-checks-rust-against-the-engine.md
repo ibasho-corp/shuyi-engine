@@ -32,9 +32,9 @@ outside a game, said `ok rust: rustc 1.98.1`. A game's own
 `rust-toolchain.toml` hides the gap later, but the first command a newcomer
 runs fails, and the tool meant to check the machine says it's fine.
 
-Friction, not a break: cargo's error names the version. 3511 may lower the
-published minimum below the pin; this ticket reads whatever
-`rust-version` the engine publishes.
+Friction, not a break: cargo's error names the version. **From 3511
+(done):** the published minimum is below the pin, 1.98 today (ADR-0238);
+this ticket reads whatever `rust-version` the engine publishes.
 
 ## Nick input
 
