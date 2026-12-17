@@ -247,6 +247,15 @@
         // Medians: CPU 0.880 to 1.087, Ogg 0.903 to 1.145, memory 0.874 to 1.163,
         // latency 0.916 to 1.126; ranges at most 0.469, 0.351, 0.444 and 0.201. The
         // injected slowdown's least was 29.8 (CPU) and 1.74 (Ogg).
+        //
+        // Ticket 4044: 40 more runs (calibration runs 49663325364 and 49724715213, 20
+        // each) read the Ogg's doubling as 1.41, 1.41 and 1.46, each with nine pairs.
+        // Not the runner's noise: the slowed runs' own decodes took 0.876 of the
+        // others' (median of the 40; under 1 in 38), and the in-house backend's took
+        // 0.999. quad-snd frees a deleted sound on its audio thread, and the spin after
+        // the WAV decodes gave that thread the time to free them before the Ogg's,
+        // where the unslowed runs freed them during. The probe now waits before each
+        // of quad-snd's decodes on every side (`PERF_FREED`), and the row stays.
         "macos": {
             "decode_ogg_ms": (max_ratio: 1.29, max_spread: 0.70, slows: true),
             "cpu_ms": (max_ratio: 1.24, max_spread: 0.94, slows: true),

@@ -78,6 +78,16 @@ const MIXER_BURN: u32 = 100;
 /// How long the sound plays on after the measure, in seconds, so that what is
 /// still on its way to the sink isn't cut off with the process.
 const PERF_DRAIN: f64 = 0.5;
+/// How long quad-snd's decodes wait, untimed, before each measure, in seconds
+/// (ticket 4044). quad-snd hands each decoded sound to its audio thread, which frees
+/// it at its next callback once deleted: unwaited, the WAV decodes' eight sounds were
+/// freed during the Ogg decodes in the runs without a slowdown, but before them in
+/// the slowed runs, whose spin after the WAV decodes gave the thread its time. On
+/// macOS that made the slowed runs' own Ogg decodes 0.876 of the others' (median of
+/// 40 jobs), and the doubling read as little as 1.41. The in-house decodes free
+/// nothing on another thread, and read 0.999.
+#[cfg(not(feature = "in-house-sound"))]
+const PERF_FREED: f64 = 0.25;
 /// The least a scenario settles on quad-snd natively, in milliseconds, its clock
 /// starting no sooner after the loads (ticket 3998). quad-snd's output opens with the
 /// first sound loaded, and a sound it takes as the loads end can play with nothing
@@ -713,6 +723,11 @@ async fn run_reference() -> Result<(), String> {
 #[cfg_attr(not(target_arch = "wasm32"), allow(clippy::unused_async))]
 async fn perf_decodes_old(ctx: &AudioContext, wav: &[u8], ogg: &[u8], burn: u32) {
     for (metric, bytes) in [("decode_wav_ms", wav), ("decode_ogg_ms", ogg)] {
+        // Every side the same: what the audio thread still frees is freed first.
+        let freed = seconds() + PERF_FREED;
+        while seconds() < freed {
+            tick().await;
+        }
         let timed = seconds();
         for _ in 0..PERF_DECODES {
             let sound = Sound::load(ctx, bytes);

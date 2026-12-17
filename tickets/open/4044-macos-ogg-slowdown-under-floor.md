@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -87,5 +87,13 @@ None.
 
 - Unit: `sound_parity`'s tests, for any change to the cell.
 - Integration: the 20-run calibration.
+
+## Progress
+
+- Steps 1–2: read all 40 jobs' macOS samples. Cause: the slowed runs' own Ogg
+  decodes took 0.876 of the others' (quad-snd frees sounds on its audio thread,
+  and the spin after the WAV decodes gave it the time). Fix: the probe waits
+  before each quad-snd decode measure; the cell's detail names the own work.
+  Next: fast gates, push, the 20-run calibration (step 3).
 
 ## Completion notes
