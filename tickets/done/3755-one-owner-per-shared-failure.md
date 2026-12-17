@@ -281,6 +281,8 @@ Coordinated: 3511 (#1028 adds an `msrv` row to `gates.rs`' table and
 three lines to `run-gates`' `SKILL.md`; it lands first, and this PR
 merges `main` after it: neither hunk touches how a failed gate is
 reported)
+Coordinated: 3777 (both edit `work-ticket`'s `SKILL.md`: this PR §4, 3777
+§1; whichever lands second merges `main`, within the file's byte cap)
 
 Size: 2,554 counted lines, the key, the claims and the gates' line are one
 mechanism: the gates' line reads the claims, and a claim is keyed by the
