@@ -31,7 +31,7 @@ e50e8e5eca762f9a crates/game/files/sfx/cursor.sfx.ron
 b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 48df1ca4e79d170c crates/game/files/sfx/select.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
-5f42b9ec9f9b69a6 crates/game/src/lib.rs
+a48faf2605098cdc crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
 76dd188873c54d4d crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs
@@ -74,7 +74,7 @@ b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 48df1ca4e79d170c crates/game/files/sfx/select.sfx.ron
 6ce7f8b2d89d719d crates/game/files/stage.map
 f23feaa7846d2643 crates/game/src/app_info.rs
-5f42b9ec9f9b69a6 crates/game/src/lib.rs
+a48faf2605098cdc crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
 a125b789e85a4f36 crates/game/src/stages/top_down_grid/tools.rs
 df0f80e15e89256a crates/game/src/stages/top_down_grid.rs
@@ -126,7 +126,7 @@ e50e8e5eca762f9a crates/game/files/sfx/cursor.sfx.ron
 b81bc51a482e531b crates/game/files/sfx/move.sfx.ron
 48df1ca4e79d170c crates/game/files/sfx/select.sfx.ron
 f23feaa7846d2643 crates/game/src/app_info.rs
-5f42b9ec9f9b69a6 crates/game/src/lib.rs
+a48faf2605098cdc crates/game/src/lib.rs
 c2a32153feca5b36 crates/game/src/main.rs
 76dd188873c54d4d crates/game/src/stages.rs
 00f8c14d2f7aecbb crates/game/src/title.rs

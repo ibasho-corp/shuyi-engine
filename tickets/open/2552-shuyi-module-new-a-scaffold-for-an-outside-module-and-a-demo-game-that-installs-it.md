@@ -66,7 +66,7 @@ A module should too.
     ["crates/*"]`) with the engine as `shuyi` and `shuyi-cli` in
     `[workspace.dependencies]`;
   - `crates/game/src/lib.rs`: `game()` ends with
-    `.modules(shuyi::enabled_modules)`;
+    `.modules(|_| shuyi::enabled_modules())`;
   - `crates/game/tests/it/main.rs` drives the game with
     `game::game().harness()`.
 - `crates/cli/src/catalog.rs`: `ModuleInfo`, `Answered`,
@@ -184,8 +184,9 @@ starts.
   - **The demo game** (`crates/game`):
     - its `Cargo.toml` depends on the module (`<crate>.workspace =
       true`);
-    - in `src/lib.rs`, `.modules(shuyi::enabled_modules)` becomes
-      `.modules(modules)`, and a function `modules` returns
+    - in `src/lib.rs`, `.modules(|_| shuyi::enabled_modules())`
+      becomes `.modules(modules)`, and a function `modules(ctx)`
+      (`BasicGame::modules` hands it the game's context, 3284) returns
       `shuyi::enabled_modules()` with the module pushed last;
     - a test, `tests/it/module.rs` with its `mod module;` line in
       `tests/it/main.rs`, runs a few frames with
@@ -339,7 +340,7 @@ starts.
   - the refusals: a folder that isn't empty, a bad name, and the
     `shuyi-` prefix if Nick's answer refuses it;
   - the blank template's `crates/game/src/lib.rs` holds
-    `.modules(shuyi::enabled_modules)` exactly once, so a change to
+    `.modules(|_| shuyi::enabled_modules())` exactly once, so a change to
     the template fails here and not in a made game;
   - the license warning.
 - Integration (`crates/cli/tests/it/`): a module made in a temporary

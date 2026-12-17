@@ -110,7 +110,7 @@ pub fn game() -> BasicGame<UiAction, Own> {
     })
     .console(CONSOLE)
     .screens(screens::every)
-    .modules(shuyi::enabled_modules)
+    .modules(|_| shuyi::enabled_modules())
     .background(Background::KEEP_RUNNING.paused())
     // check-text: not player text, the screen's id
     .pause_on_focus_lost("stage")

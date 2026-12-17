@@ -43,7 +43,7 @@ pub fn game() -> BasicGame<UiAction, stages::Own> {
         Box::new(title::Title)
     })
     .screens(screens)
-    .modules(shuyi::enabled_modules)
+    .modules(|_| shuyi::enabled_modules())
 }
 // ANCHOR_END: game
 

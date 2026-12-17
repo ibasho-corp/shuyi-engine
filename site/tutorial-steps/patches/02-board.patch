@@ -443,7 +443,7 @@ diff --git 01-new/crates/game/src/lib.rs 02-board/crates/game/src/lib.rs
  /// them, its first screen, every screen it can show, and the engine's
 @@ -45,7 +43,6 @@ pub fn game() -> BasicGame<UiAction, stages::Own> {
      .screens(screens)
-     .modules(shuyi::enabled_modules)
+     .modules(|_| shuyi::enabled_modules())
  }
 -// ANCHOR_END: game
  
