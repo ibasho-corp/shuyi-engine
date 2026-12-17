@@ -19,15 +19,18 @@
 Budget(
     default: 3500,
     pages: [
-        (page: "actions.md", words: 2300),
+        // Raised from 2,300 (ticket 4220): the cap was counted before 4124 put
+        // `action_set!` here, the short path to a game's own actions, which
+        // belongs beside the `ActionSet` it writes, not on another page.
+        (page: "actions.md", words: 2500),
         (page: "assets-and-formats.md", words: 4400),
         (page: "box-pusher/01-new.md", words: 2500),
         (page: "box-pusher/02-board.md", words: 1900),
         (page: "box-pusher/03-walk.md", words: 800),
         (page: "box-pusher/04-push.md", words: 600),
-        (page: "box-pusher/05-undo.md", words: 900),
+        (page: "box-pusher/05-undo.md", words: 800),
         (page: "box-pusher/06-levels.md", words: 1200),
-        (page: "box-pusher/07-save.md", words: 900),
+        (page: "box-pusher/07-save.md", words: 800),
         (page: "box-pusher/08-polish.md", words: 1200),
         (page: "box-pusher/09-test.md", words: 1400),
         (page: "box-pusher/10-ship.md", words: 800),
