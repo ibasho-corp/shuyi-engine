@@ -339,6 +339,76 @@ class Threads(unittest.TestCase):
         self.assertEqual(capture.process_threads(0), {}, "the idle process's threads aren't this one's")
 
 
+def ahead(cue: str, cpu_ms: float, length_ms: int, window_ms: float) -> dict[str, object]:
+    """A probe's `decoded_ahead` event (ticket 3377)."""
+    return {"event": "decoded_ahead", "cue": cue, "cpu_ms": cpu_ms, "length_ms": length_ms, "window_ms": window_ms}
+
+
+class ChargedDecoding(unittest.TestCase):
+    """quad-snd's `old-new` `cpu_ms` charged the music it decoded before the window
+    (ticket 3377)."""
+
+    def test_a_window_that_plays_part_of_a_track_is_charged_that_share_of_its_decode(self):
+        row = {
+            "side": "old",
+            "pair": 0,
+            "metrics": {"cpu_ms": 100.0, "peak_kib": 900.0},
+            "threads": {"main": 60.0, capture.UNNAMED_THREADS: 40.0},
+            # Half of each 6-second track, and a looped track of 2 seconds played
+            # round once and a half: a stream decodes it again each time.
+            "decoded_ahead": [
+                ahead("music_a", 20.0, 6000, 3000.0),
+                ahead("music_b", 16.0, 6000, 3000.0),
+                ahead("short", 4.0, 2000, 3000.0),
+            ],
+        }
+        charged = capture.charge_decoding(row)
+        self.assertEqual(charged["charged"], {"music_a": 10.0, "music_b": 8.0, "short": 6.0})
+        self.assertEqual(charged["metrics"], {"cpu_ms": 124.0, "peak_kib": 900.0})
+        self.assertEqual(charged["window_cpu_ms"], 100.0)
+        self.assertEqual(charged["threads"][capture.CHARGED], 24.0, "the log's shares sum to what is held")
+        self.assertEqual(sum(charged["threads"].values()), charged["metrics"]["cpu_ms"])
+
+    def test_a_backend_that_decodes_in_the_window_is_charged_nothing(self):
+        row = {"side": "new", "pair": 0, "metrics": {"cpu_ms": 100.0}, "threads": capture.NO_THREADS}
+        self.assertEqual(capture.charge_decoding(json.loads(json.dumps(row))), row)
+
+    def test_the_tracks_decoded_ahead_are_read_from_the_probes_lines(self):
+        lines = [
+            '{"event":"playing"}',
+            '{"event":"perf","metric":"cpu_ms","value":64.250}',
+            '{"event":"played"}',
+            json.dumps(ahead("music_a", 20.5, 6000, 3004.1)),
+            json.dumps(ahead("music_b", 19.0, 6000, 3004.1)),
+        ]
+        self.assertEqual(
+            capture.decoded_ahead(lines),
+            [ahead("music_a", 20.5, 6000, 3004.1), ahead("music_b", 19.0, 6000, 3004.1)],
+        )
+        self.assertEqual(capture.decoded_ahead(lines[:3]), [])
+
+    def test_old_new_charges_each_side_what_it_decoded_ahead_and_perf_nothing(self):
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+
+        def one_perf(player: object, base: Path, side: str, pair: int, burn: int) -> dict[str, object]:
+            row: dict[str, object] = {"side": side, "pair": pair, "metrics": {"cpu_ms": 50.0}, "threads": capture.NO_THREADS}
+            if player.decodes_ahead:
+                row["decoded_ahead"] = [ahead("music_a", 12.0, 6000, 3000.0)]
+            return row
+
+        self.enterContext(mock.patch.object(capture, "one_perf", one_perf))
+        self.enterContext(contextlib.redirect_stderr(io.StringIO()))
+        old, new = SimpleNamespace(decodes_ahead=True), SimpleNamespace(decodes_ahead=False)
+        capture.write_old_new(old, new, folder)
+        rows = [json.loads(line) for line in (folder / "old-new.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(len(rows), 2 * capture.PAIRS)
+        self.assertEqual({row["metrics"]["cpu_ms"] for row in rows if row["side"] == "old"}, {56.0})
+        self.assertEqual({row["metrics"]["cpu_ms"] for row in rows if row["side"] == "new"}, {50.0})
+        capture.write_perf(old, folder)
+        rows = [json.loads(line) for line in (folder / "perf.jsonl").read_text(encoding="utf-8").splitlines()]
+        self.assertEqual({row["metrics"]["cpu_ms"] for row in rows}, {50.0}, "a backend's own pairs are equal work")
+
+
 class PulseLatency(unittest.TestCase):
     """What the `pulse-latency` cell reads of a play (ticket 3350)."""
 

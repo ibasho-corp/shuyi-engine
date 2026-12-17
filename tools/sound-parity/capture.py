@@ -1097,6 +1097,49 @@ def one_perf(player: Native | Metered | Browser, base: Path, side: str, pair: in
     row["threads"] = split if isinstance(split, dict) else NO_THREADS
     if tracks is not None:
         row["streams"] = tracks
+    # The music its backend decoded before the window, which `old-new` charges it.
+    if ahead := decoded_ahead(lines):
+        row["decoded_ahead"] = ahead
+    return row
+
+
+# The name `cpu_ms`'s charge for music decoded before the window has among a row's
+# threads, so that the log's shares sum to what is held (ticket 3377).
+CHARGED = "music-load, before the window"
+
+
+def decoded_ahead(lines: list[str]) -> list[dict[str, object]]:
+    """The tracks a run's backend decoded whole before the window, as the probe timed
+    one more decode of each after it (ticket 3377): quad-snd natively, which loads
+    each track whole on a `music-load` thread. Each says what the decode ran for on
+    its own thread, in `cpu_ms`'s unit, the track's length and the window's, both in
+    milliseconds. None from a backend that decodes as it plays."""
+    events = (json.loads(line) for line in lines)
+    return [event for event in events if event["event"] == "decoded_ahead"]
+
+
+def charge_decoding(row: dict[str, object]) -> dict[str, object]:
+    """`row` with its `cpu_ms` charged the music its backend decoded before the window
+    (ticket 3377): of each track's whole decode, the share the window played, its
+    length over the track's. A stream decodes a looped track again each time round,
+    so a window longer than a track is charged more than one decode. What the window
+    itself ran stays as `window_cpu_ms`, each track's charge as `charged`, and the
+    charge joins the row's threads as [`CHARGED`]. A row that decoded nothing ahead,
+    the in-house backend's, which decodes inside the window, is left as it is."""
+    ahead = row.get("decoded_ahead")
+    if not ahead:
+        return row
+    charged = {
+        str(track["cue"]): float(track["cpu_ms"]) * float(track["window_ms"]) / float(track["length_ms"])
+        for track in ahead
+    }
+    charge = sum(charged.values())
+    metrics = row["metrics"]
+    row["window_cpu_ms"] = metrics["cpu_ms"]
+    metrics["cpu_ms"] = metrics["cpu_ms"] + charge
+    row["charged"] = charged
+    if isinstance(row.get("threads"), dict):
+        row["threads"][CHARGED] = charge
     return row
 
 
@@ -1174,7 +1217,9 @@ def write_perf(player: Native | Metered | Browser, base: Path, reference: bool =
 
 
 def write_old_new(old: Native | Metered | Browser, new: Native | Metered | Browser, base: Path) -> None:
-    """The old backend against the new, the same workload in turn, a, b, b, a."""
+    """The old backend against the new, the same workload in turn, a, b, b, a, each
+    side's `cpu_ms` charged the music it decoded before the window (ticket 3377):
+    quad-snd's natively, as the in-house backend decodes its own inside it."""
     for _ in range(WARMUP):
         one_perf(new, base, "warmup", -1, 0)
     rows: list[dict[str, object]] = []
@@ -1182,7 +1227,7 @@ def write_old_new(old: Native | Metered | Browser, new: Native | Metered | Brows
         for pair in range(PAIRS):
             sides = (("old", old), ("new", new))
             for side, player in sides if pair % 2 == 0 else reversed(sides):
-                row = one_perf(player, base, side, pair, 0)
+                row = charge_decoding(one_perf(player, base, side, pair, 0))
                 rows.append(row)
                 out.write(json.dumps(row) + "\n")
                 out.flush()

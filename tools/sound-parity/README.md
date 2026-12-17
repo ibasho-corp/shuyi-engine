@@ -324,6 +324,23 @@ it, and what ran between the two reads). After the old-new pairs the log prints 
 share of `cpu_ms`. Elsewhere `threads` says no thread was read, never a zero. The
 gate reads none of it: it says where a cost is, not whether it passes.
 
+The two backends decode music at different times (ticket 3377): quad-snd natively
+decodes each track whole as it loads, on a `music-load` thread, in the settle before
+the window, and the in-house backend decodes as it plays, inside it. So each
+`old-new` row of quad-snd's is charged its music's decoding for the seconds the
+window played: after the window the probe decodes `music_a` and `music_b` once more
+through quad-snd's own loader on a `music-load` thread, reads what that thread ran
+for in `cpu_ms`'s unit (its own cycles on Windows, its `schedstat` on Linux, its CPU
+clock on macOS), and says it on a `decoded_ahead` line with the track's length and the
+window's. `capture.py` adds to that row's `cpu_ms` each decode times the window over
+the track (`charge_decoding`), keeps what the window ran as `window_cpu_ms` and each
+track's charge as `charged`, and lists the charge among the threads. The in-house
+side keeps its decoding in its `cpu_ms`: what a player's machine runs while the game
+plays is the measure, and only what quad-snd ran before the window is added. A
+backend's own pairs in `perf.jsonl` are equal work and charged nothing, nor is the
+browser's `old-new`: both pages have the browser decode each track whole before the
+window, quad-snd's to play it and the in-house page's to vet it.
+
 `cargo xtask sound-parity budget --base <rev>` holds that on every pull request
 that changes code (CI's `checks` job with the PR's base, `gates --fast` with
 `origin/main`; ticket 3364). It needs the engine: the light xtask, `cargo
