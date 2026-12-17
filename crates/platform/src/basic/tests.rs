@@ -92,11 +92,11 @@ impl Module<Data> for Marker {
     }
 }
 
-fn one_marker() -> Vec<Box<dyn Module<Data>>> {
+fn one_marker(_: &Ctx<Data>) -> Vec<Box<dyn Module<Data>>> {
     vec![Box::new(Marker)]
 }
 
-fn two_markers() -> Vec<Box<dyn Module<Data>>> {
+fn two_markers(_: &Ctx<Data>) -> Vec<Box<dyn Module<Data>>> {
     vec![Box::new(Marker), Box::new(Marker)]
 }
 
@@ -214,6 +214,55 @@ fn its_modules_are_installed_in_its_game_and_its_harness() {
     assert_eq!(names, ["basic_reload", "marker"]);
     assert_eq!(started.ctx().module_state::<u8>(), Some(&7));
     assert_eq!(game.harness().ctx().module_state::<u8>(), Some(&7));
+}
+
+/// A game whose own part is a greeting it reads from its files.
+type Greeted = BasicData<UiAction, String>;
+
+/// A screen of the greeted game that shows nothing.
+struct Quiet;
+
+impl Screen<Greeted> for Quiet {
+    fn name(&self) -> &'static str {
+        "quiet"
+    }
+
+    fn update(&mut self, _: &mut Ctx<Greeted>, _: &FrameInput<UiAction>) -> Transition<Greeted> {
+        Transition::None
+    }
+
+    fn draw(&self, _: &Ctx<Greeted>, _: &mut GlyphBuffer) {}
+}
+
+/// A module made with the game's greeting, which it puts on the context.
+struct Greeter(String);
+
+impl Module<Greeted> for Greeter {
+    fn name(&self) -> &'static str {
+        "greeter"
+    }
+
+    fn install(&mut self, install: &mut shuyi_ui::module::Install<'_, Greeted>) {
+        install.state(self.0.clone());
+    }
+}
+
+#[test]
+fn its_modules_are_made_from_its_own_part_on_its_context() {
+    let game = BasicGame::<UiAction, String>::with_own(
+        DEMO,
+        Layer::table("files", GOOD),
+        |_| Ok(String::from("Hello from its files")),
+        |_| Box::new(Quiet),
+    )
+    .modules(|ctx| vec![Box::new(Greeter(ctx.game.own.clone()))]);
+    let ctx = game.ctx().unwrap_or_else(|e| panic!("{e}"));
+    let started = game.game(ctx).unwrap_or_else(|e| panic!("{e}"));
+    let greeting = started.ctx().module_state::<String>();
+    assert_eq!(greeting.map(String::as_str), Some("Hello from its files"));
+    let h = game.harness();
+    let greeting = h.ctx().module_state::<String>();
+    assert_eq!(greeting.map(String::as_str), Some("Hello from its files"));
 }
 
 #[test]

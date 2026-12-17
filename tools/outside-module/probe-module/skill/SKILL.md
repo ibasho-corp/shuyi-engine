@@ -21,9 +21,10 @@ change to the engine that an outside module would trip on fails there.
 - `Install::state` with a `ProbeState`, which a screen reads with
   `ctx.module_state::<ProbeState>()`, and the hook changes with
   `ctx.module_state_mut`.
-- `Install::debug_entry` with a generic `fn count_again<G>()`: an entry
-  is made by a `fn` pointer, so it captures nothing; what it needs, it
-  reads from the context.
+- `Install::debug_entry` with a closure over the probe's label
+  (`debug_label`, made from its file's greeting), which a generic
+  `fn count_again<G>(label)` makes the entry from: an entry carries what
+  its module was made with.
 - `ProbeDef` (`AssetKind`), read from a `.probe` file by `ProbeText`
   (`TextFormat`), with the import settings `Shout` (section `shout`):
   `shuyi_probe::formats` registers both on a game's `Formats`.

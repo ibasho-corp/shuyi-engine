@@ -37,9 +37,11 @@ pub type First<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Box<dyn Screen<BasicData
 /// for the check that its controls fit each target.
 pub type Screens<A, T> = fn(&mut Ctx<BasicData<A, T>>) -> Vec<Box<dyn Screen<BasicData<A, T>>>>;
 
-/// The modules a game on the short path installs, made each time its
-/// [`Game`] is: `shuyi::enabled_modules`, for those its features turn on.
-pub type Modules<A, T> = fn() -> Vec<Box<dyn Module<BasicData<A, T>>>>;
+/// The modules a game on the short path installs, made on its context
+/// each time its [`Game`] is, so a module can be made from the game's own
+/// part (`ctx.game.own`): `|_| shuyi::enabled_modules()`, for those its
+/// features turn on.
+pub type Modules<A, T> = fn(&Ctx<BasicData<A, T>>) -> Vec<Box<dyn Module<BasicData<A, T>>>>;
 
 /// The console of a game that doesn't say: 48 × 24 cells of 8 × 16 pixels.
 pub const BASIC_CONSOLE: ConsoleSpec = ConsoleSpec::text(48, 24);
@@ -222,8 +224,8 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         self
     }
 
-    /// The same game, with the modules `modules` makes installed in its
-    /// [`Game`] (none until said).
+    /// The same game, with the modules `modules` makes on its context
+    /// installed in its [`Game`] (none until said).
     #[must_use]
     pub fn modules(mut self, modules: Modules<A, T>) -> Self {
         self.modules = Some(modules);
@@ -348,12 +350,13 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
     ) -> Result<Game<BasicData<A, T>>, ModuleError> {
         let reload = shuyi_ui::DEBUG_TOOLS && ctx.debug_tools;
         let first = (self.first)(&mut ctx);
+        let modules = self.modules.map(|modules| modules(&ctx));
         let mut game = Game::new(ctx, first, GameHooks::default());
         if reload {
             game = game.with_module(BasicReload::new(self.first))?;
         }
-        match self.modules {
-            Some(modules) => game.with_modules(modules()),
+        match modules {
+            Some(modules) => game.with_modules(modules),
             None => Ok(game),
         }
     }
@@ -435,9 +438,10 @@ impl<A: ActionSet, T: Debug + 'static> BasicGame<A, T> {
         preview: P,
     ) -> Result<Game<BasicData<A, T>>, ModuleError> {
         let root = DialoguePreview::new(&ctx, preview);
+        let modules = self.modules.map(|modules| modules(&ctx));
         let game = Game::new(ctx, Box::new(root), GameHooks::default()).with_debug_screens(false);
-        let game = match self.modules {
-            Some(modules) => game.with_modules(modules())?,
+        let game = match modules {
+            Some(modules) => game.with_modules(modules)?,
             None => game,
         };
         game.with_module(DialogueFolder::new(folder))

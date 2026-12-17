@@ -84,7 +84,7 @@ pub fn game() -> BasicGame<stages::Action, stages::Own> {
         Box::new(title::Title)
     })
     .screens(screens)
-    .modules(shuyi::enabled_modules);
+    .modules(|_| shuyi::enabled_modules());
     // A packed build's pack holds its private files already.
     #[cfg(not(feature = "packed"))]
     // check-text: not player text, a folder

@@ -394,7 +394,7 @@ fn a_game_installs_modules_when_its_code_names_enabled_modules() {
         &dir,
         &[(
             "crates/game/src/lib.rs",
-            "    .modules(shuyi::enabled_modules)\n",
+            "    .modules(|_| shuyi::enabled_modules())\n",
         )],
     );
     assert!(installs_modules(&dir));

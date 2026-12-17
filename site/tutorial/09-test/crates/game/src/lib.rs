@@ -47,7 +47,7 @@ pub fn game() -> BasicGame<Action, stages::Own> {
         Box::new(title::Title)
     })
     .screens(screens)
-    .modules(shuyi::enabled_modules)
+    .modules(|_| shuyi::enabled_modules())
 }
 
 /// What made this build, for its records and saves: the game's id and

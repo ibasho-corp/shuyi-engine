@@ -251,8 +251,9 @@ impl ImageId {
     }
 }
 
-/// A rectangle of an image, in image pixels.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+/// A rectangle of an image, in image pixels. Ordered by `x`, `y`, `w`,
+/// then `h`, to be a map's key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImageRect {
     /// Left edge.

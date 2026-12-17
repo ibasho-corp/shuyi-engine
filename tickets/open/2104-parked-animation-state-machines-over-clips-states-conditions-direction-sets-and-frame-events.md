@@ -16,6 +16,8 @@ completed:
 
 > **Unparked** (Nick, 2026-11-28, `docs/decisions.md`, *parity with the other engines is tier 2*): animation moves to tier 2, the work that brings Shuyi to parity with the other engines. It starts when every id in `blocked_by` is done.
 
+> **From 2359 (done):** the grid kit's `UnitClips` (`crates/ui/src/grid/walk.rs`) is a unit's idle and walk clips as data, one clip each, facing no way. A clip per facing and which clip plays when are this ticket's; its machine may pick `UnitClips`' clips or replace them.
+
 ## Context
 
 Found by the 2026-10-20 comparison with Bevy 0.20 and Godot 4.6. 2231
