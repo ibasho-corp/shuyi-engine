@@ -81,6 +81,8 @@ other recorders, started at 05:35:29, 32 minutes into the run, when
 
 **Either order with 4206:** if 4206 is done, the sound jobs' chain counts in its critical-path ceiling as narrowed here; if not, nothing to do.
 
+**Either order with 4222:** if 4222 is done, narrow the filter of the sound jobs 4222 left, and its Linux leg already records alongside the others; if not, nothing to do (4222 starts from this ticket's filter and Linux leg).
+
 ## Nick input
 
 None.
