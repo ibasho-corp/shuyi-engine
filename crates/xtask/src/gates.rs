@@ -730,7 +730,7 @@ pub const GATES: &[Gate] = &[
         .ci_only("cargo llvm-cov and the SonarCloud scan"),
     gate("zizmor", "lint", CODE).ci_only("the zizmor action audits the workflows"),
     gate("api", "api", CRATES).reference("api.md").ci_only("needs a nightly and two tools"),
-    gate("msrv", "msrv", CRATES).reference("code.md").ci_only(
+    gate("msrv", "msrv", CODE).reference("code.md").ci_only(
         "installs a second Rust, the root's `rust-version` (ADR-0238), and checks the workspace on it",
     ),
     gate("docs.rs", "checks", CODE).reference("docs-rs.md").ci_only("needs a nightly"),

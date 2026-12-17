@@ -244,8 +244,8 @@ counted from the steps below and doubled. The code includes up to about
   root above, and a template above and below.
 - **CI**: the `msrv` job reads `rust-version` from `Cargo.toml` in a
   step, installs it, and passes it to `cargo check` through `env`. Its
-  rust-cache key carries the version. It is in `ci-result`'s `needs`, a
-  `ci_only` row of `gates.rs` (filtered on crates, as `api` is), and a row
+  rust-cache key carries the version. It is in `ci-result`'s `needs` and
+  the `reuse` job's `JOBS`, a `ci_only` row of `gates.rs`, and a row
   of `tools/ci-jobs.ron` at 180 seconds expected. zizmor and actionlint
   pass on `ci.yml` locally.
 - **Clippy** on the pin with `rust-version = "1.98"`, the whole
@@ -259,6 +259,11 @@ counted from the steps below and doubled. The code includes up to about
   root `Cargo.toml`.
 - **Deviation**: the job and the probe exclude `xtask` (*Open
   questions*); the ticket's text says so now.
+- **Deviation**: the job runs on the `code` output of `changes.yml`, not
+  on `crates` as the ticket said: `crates` misses `examples/` and
+  `site/snippets/`, which are workspace members the job checks
+  (CodeRabbit's review). It reads `rust-version` with Python's `tomllib`,
+  so a trailing comment on the line can't hide it.
 - **The game**: its own `rust-toolchain.toml` pins 1.100.0 (read for the
   ticket); a lower `rust-version` only loosens what cargo asks of it.
 - **Local machine**: two clippy runs failed with "memory allocation …

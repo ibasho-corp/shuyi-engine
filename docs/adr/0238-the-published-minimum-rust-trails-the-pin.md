@@ -25,10 +25,13 @@ a locked dependency is 1.89 (`nanomp3` 0.2.0), and edition 2024 needs
 1.85. The engine's own code was the limit, and nothing checked it: no CI
 job built on any Rust but the pin.
 
-The workspace uses `resolver = "3"`: from Rust 1.84 cargo prefers the
+Cargo's resolver 3, the default for a game on edition 2024 (as the
+templates' games are) and available from Rust 1.84, prefers the
 dependency releases whose `rust-version` fits the Rust doing the build.
-A game on an older Rust then gets an older engine release that fits,
-not a failed build.
+The game's resolver decides this, not the engine's. A game on an older
+Rust then gets an older engine release that fits, when one matches the
+game's version requirement; when none does, cargo picks a newer one and
+the build fails with an error naming the Rust it needs.
 
 Measured on 2026-12-16 (ticket 3511), `cargo +1.NN check --workspace
 --exclude xtask --locked --features shuyi-app/capture,hello-grid/capture`
@@ -60,14 +63,19 @@ published, and the Shuyi Crew release it pins declares `rust-version =
 4. **It is raised only when a language feature, a std API or a dependency
    the engine needs requires it**, to the lowest Rust that gives it. A
    raise never goes in a patch release. It comes with a `Behaviour:` line
-   (ADR-0108), not a `Breaking:` line: under resolver 3 a game on an
-   older Rust resolves an older engine release that fits, so a raise
-   refuses no game's build.
+   (ADR-0108), not a `Breaking:` line: no game's code changes, and a game
+   whose resolver is version-aware (resolver 3, above) keeps resolving an
+   older engine release that fits its Rust, as long as its version
+   requirement admits one. A game that pins the new release exactly, or
+   resolves without the fallback, gets cargo's error naming the Rust it
+   needs: the line tells it before it moves.
 5. **The templates' `rust-version` stays equal to the pin.** A new game
    builds on its pinned Rust, the engine's. Ticket 4217 sets the
    templates' to the root's, so a game needs only the engine's minimum.
 
-**The `msrv` job** in `.github/workflows/ci.yml` runs when crates change.
+**The `msrv` job** in `.github/workflows/ci.yml` runs when the code
+changes (the `code` output of `changes.yml`, as the clippy job does: the
+examples and the book's snippets are members too).
 It reads `rust-version` from the root `Cargo.toml` at run time (no second
 copy of the number), installs it with `rustup toolchain install <X.Y>
 --profile minimal`, and runs `cargo +<X.Y> check --workspace --exclude
@@ -93,7 +101,7 @@ clippy job keeps the code within it between two runs of the `msrv` job.
   release the minimum moves only when the engine needs something, not
   every six weeks.
 - CI holds a second Rust: one more job of about three minutes on a PR
-  that changes crates.
+  that changes code.
 - A std API newer than the minimum fails clippy on the pin, and a
   language feature newer than it fails the `msrv` job. The fix is the
   older form, or a raise under point 4.

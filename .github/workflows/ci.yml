@@ -120,7 +120,8 @@ jobs:
       # The capture mode and Hello, Grid's are behind features (ADR-0052).
       - run: cargo clippy --workspace --all-targets --features shuyi-app/capture,hello-grid/capture --locked -- -D warnings
 
-  # The published minimum Rust (ADR-0238): the workspace checked on the
+  # The published minimum Rust (ADR-0238): the workspace (its examples and
+  # the book's snippets too, so on any code change) checked on the
   # root Cargo.toml's `rust-version`, read here at run time so there is no
   # second copy of the number. `xtask` stays out: the repository's own tool
   # builds only on the pin, and the Shuyi Crew release it pins needs it.
@@ -128,7 +129,7 @@ jobs:
   msrv:
     name: msrv
     needs: changes
-    if: needs.changes.outputs.crates == 'true'
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -137,7 +138,8 @@ jobs:
       - name: Read and install the minimum Rust
         id: msrv
         run: |
-          version=$(sed -n 's/^rust-version = "\([0-9.]*\)"$/\1/p' Cargo.toml | head -n 1)
+          # Read as TOML, the key cargo and check-toolchain read.
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb")).get("workspace", {}).get("package", {}).get("rust-version", ""))')
           if [ -z "$version" ]; then
             echo "::error file=Cargo.toml::no rust-version in [workspace.package]"
             exit 1
@@ -2578,7 +2580,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           REUSE: ${{ needs.changes.outputs.reuse }}
           JOBS: >-
-            lint clippy test checks wasm export export-web export-linux render
+            lint clippy msrv test checks wasm export export-web export-linux render
             web-render web-tutorial sound-parity sound-give-up templates perspectives
             tutorial tutorial-tries exercises playtest mcp-client skills eval compile-times
             no-std determinism trails-server bench modules coverage
