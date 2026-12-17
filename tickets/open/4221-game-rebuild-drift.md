@@ -3,7 +3,7 @@ id: "4221"
 title: A new game's rebuild after a change to `main.rs` no longer compiles the engine's loop
 type: bug
 milestone: After MVP
-model: opus-5.5 / gpt-6.1-sol
+model: opus-5.5 / gpt-6.2-sol
 effort: medium
 status: in-progress
 blocked_by: []
