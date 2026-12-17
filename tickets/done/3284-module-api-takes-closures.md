@@ -163,4 +163,6 @@ module made from the game's own part.
 
 Skills: `shuyi-new-game` names the new `.modules(|_| …)`.
 
+Coordinated: no overlap reported; told local_f07c0667-12ab-488f-a8f3-fdac30145828 (2359), local_88e34e9f-5961-47d9-b294-d79f578ede12 (3511), local_f79c8d40-d345-4624-a965-f2ac6c62bea5 (4044)
+
 Follow-ups: none
