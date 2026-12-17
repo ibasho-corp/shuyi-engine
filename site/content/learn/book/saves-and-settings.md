@@ -87,6 +87,21 @@ A record or a save may also say what made it, with `shuyi_core::Made`: the engin
 version, the game's word for its build, and a fingerprint of the files it ships.
 `made()` in a new game's `lib.rs` makes it.
 
+### How far the player got
+
+A game with levels needn't write that save at all. The engine's level select,
+`LevelSelect` in `shuyi::ui::screens::levels`, keeps the furthest level reached as a
+`LevelProgress`, a save of the shape above (its `version` and its `furthest`, counted
+from 0), under the key `progress` in the player's profile. `.kept_as("bonus")` keeps a
+second list of levels under a key of its own.
+
+It writes when a level is won, and only a level further than the one kept. A save of
+another version, or one that doesn't parse, reads as no progress: the first level open.
+A read that fails writes nothing, as the save it couldn't read may hold a further level.
+A write that fails loses only the progress, and the select logs it as a warning in the
+`storage` category. To read it yourself, for a title that says how far the player got,
+`LevelProgress::furthest(&ctx.storage, "progress")`.
+
 ## Settings
 
 The player's settings are the engine's (text speed, full screen, the color theme, a

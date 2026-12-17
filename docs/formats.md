@@ -38,8 +38,8 @@ The code is `shuyi_assets::format` (`crates/assets/src/format.rs`).
   its file names. `Bundle::file`, `DecodeCx::text` and
   `Bundle::test_part`'s text are a `Cow<'static, str>`, `None` when not
   UTF-8, and `load_each` lends each file's text (`LoadFile::text`) for its
-  parse. Every layer today (embedded, a table, `Layer::owned`, a pack)
-  lends its bytes, `Cow::Borrowed`, so nothing is copied; a layer that
+  parse. Every layer today (embedded, a table, `Layer::owned`, a pack
+  opened whole or by its index) lends its bytes, `Cow::Borrowed`, so nothing is copied; a layer that
   reads its files on demand, from a pack too big to keep
   (`pack::Index::into_layer`, below), hands them out owned, `Cow::Owned`,
   for the reader to drop. Paths stay
@@ -1775,13 +1775,14 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   let bake = game_bake(); // the same `Bake` its tools give `shuyi bake`
   let mut formats = formats();
   bake.register(&mut formats)?;
-  let pack = Pack::open(PACK, PACK_STAMP)?;
+  let pack = Pack::open_lazy(PACK, PACK_STAMP)?;
   let bundle = Bundle::new(vec![pack.into_layer("pack")]);
   let palette = formats.load::<PaletteDef>(&bundle, "data/palette")?;
   ```
 
   A file the pack keeps as it is borrows the pack's bytes; only a
-  compressed one is unpacked into memory of its own.
+  compressed one is unpacked into memory of its own, on its first read
+  (below, *Read whole, opened by its index*).
 - **What a game bakes.** Its tools' `GameTools::bake(target)` gives a
   `Bake`: each asset as its loaders ask for it, `.asset::<K>(id)` or
   `.under::<K>(dir)`, and the game's **stamp** (its version, say). It also
@@ -1874,8 +1875,23 @@ under them. The code is `shuyi_assets::pack`; its reader builds without
   backend to log. `pack::InMemory` is a source over bytes the program
   holds (an embedded pack, a test's). The one-bit frame reads a picture
   only where the bundle lends it, so a game over this layer keeps its
-  one-bit pictures as values of its own (ADR-0128 §3). Desktop reads its
-  pack whole, with `Pack::open`, which checks every file.
+  one-bit pictures as values of its own (ADR-0128 §3).
+- **Read whole, opened by its index**
+  ([ADR-0234](adr/0234-a-pack-read-whole-opens-by-its-index.md)), as
+  desktop reads the pack beside the program. `Pack::open_lazy(bytes,
+  stamp)` checks the header, the index and the files' layout alone, and
+  hashes nothing else, so opening a 73 MB pack takes the time of its
+  index. Each file is checked and unpacked the first time it is read
+  (`LazyPack::get`), and kept: a stored file borrows the pack's bytes, a
+  compressed one is unpacked once into memory of its own. A file the game
+  never reads is never checked or unpacked. `LazyPack::into_layer(name)`
+  lends every file it reads, as a pack opened whole does. **When a broken
+  file is found:** on its first read, not at the open. It reads as
+  missing then and every time after, every other file still reads, and
+  `Layer::problems` lists it once. `Pack::open` still checks every file
+  at once and refuses a broken pack whole: the tools use it (`shuyi
+  export`, `shuyi bake`'s check), so a pack is proven whole when it is
+  written.
 - **It stands for its sources.** The index holds the fingerprint of the
   bundle it was baked from (`PackInfo::content`, `Bundle::fingerprint`),
   and its layer stands for it (`Layer::standing_for`): a bundle of the

@@ -189,6 +189,10 @@
         ),
         "shuyi-ui": (
             plain: [
+                // A won level counted from 0, and nothing else: a newtype, its one
+                // field its whole meaning (4123).
+                "shuyi_ui::screens::levels::LevelWon",
+
                 // Not argued yet (ADR-0209): 3936 gives each a reason, or moves it.
                 "shuyi_ui::cinematic::Pan", "shuyi_ui::cinematic::PanFrame", "shuyi_ui::cinematic::ShotAt",
                 "shuyi_ui::dialogue::Plain", "shuyi_ui::dialogue::player::Plain", "shuyi_ui::frame::Cell",
@@ -224,6 +228,9 @@
                 "shuyi_ui::widgets::name_entry::NameEvent",
             ],
             private: [
+                // Its fields are private, set by `LevelSelect::new`, `with_options`
+                // and `kept_as`: no game builds one by literal (4123).
+                "shuyi_ui::screens::levels::LevelSelect",
                 // Its one field is private, set only by the frame that drew the
                 // run: no game builds one by literal (2334).
                 "shuyi_ui::frame::TextRunId", "shuyi_ui::frame::glyph_buffer::TextRunId",

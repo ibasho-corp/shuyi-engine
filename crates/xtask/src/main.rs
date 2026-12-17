@@ -134,6 +134,7 @@ mod merges;
 mod modules;
 mod no_bpy;
 mod no_std;
+mod outline;
 mod paths;
 mod pins;
 mod platform_facts;
@@ -344,6 +345,7 @@ fn light_command(name: &str) -> Option<Command> {
         "adrs" | "adr-index" => adrs_command,
         "adrs-for" => adrs_for,
         "charter" => charter,
+        "outline" => outline,
         "check-merges" => check_merges,
         "mend-merges" => |root, rest| bare(rest, || mend_merges(root)),
         "next-id" => next_id,
@@ -864,6 +866,9 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
     if command == "ready" {
         return tickets_ready(root, rest).unwrap_or_else(usage);
     }
+    if command == "docs" {
+        return tickets_docs(root, rest).unwrap_or_else(usage);
+    }
     let json = rest.iter().any(|a| a == "--json");
     let open = rest.iter().any(|a| a == "--open");
     let ids: Vec<String> = rest
@@ -903,6 +908,55 @@ fn tickets_command(root: &Path, args: &[String]) -> ExitCode {
             }
         }
         Err(e) => report(name, &[e], &[]),
+    }
+}
+
+/// `tickets docs <NNNN> [--limit N]` (ticket 4047): the docs search's
+/// hits for the ticket's title; `None` on arguments it doesn't take.
+fn tickets_docs(root: &Path, args: &[String]) -> Option<ExitCode> {
+    let mut id = None;
+    let mut limit = tickets::docs::DEFAULT_LIMIT;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--limit" => limit = rest.next()?.parse().ok()?,
+            word if id.is_none() && word.len() == 4 && word.bytes().all(|b| b.is_ascii_digit()) => {
+                id = Some(word);
+            }
+            _ => return None,
+        }
+    }
+    Some(match tickets::docs::run(root, id?, limit, &api::System) {
+        Ok(out) => match std::io::stdout().write_all(out.as_bytes()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => report("tickets docs", &[format!("stdout: {e}")], &[]),
+        },
+        Err(e) => report("tickets docs", &[e], &[]),
+    })
+}
+
+/// `outline [<path>…]` (ticket 4047): each file's items or headings with
+/// their line ranges; with no path, the paths one a line on stdin.
+fn outline(root: &Path, args: &[String]) -> ExitCode {
+    if args.iter().any(|a| a.starts_with("--")) {
+        return usage_error(DONT_FIT);
+    }
+    let mut paths = args.to_vec();
+    if paths.is_empty() {
+        let mut input = String::new();
+        if let Err(e) = std::io::Read::read_to_string(&mut std::io::stdin(), &mut input) {
+            return report("outline", &[format!("stdin: {e}")], &[]);
+        }
+        paths = input
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
+    match std::io::stdout().write_all(outline::run(root, &paths).as_bytes()) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => report("outline", &[format!("stdout: {e}")], &[]),
     }
 }
 

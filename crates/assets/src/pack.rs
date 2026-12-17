@@ -18,11 +18,13 @@
 //! of its sources, and each file's path, kinds, offset, sizes and checksum)
 //! and each file's bytes, compressed with LZ4 when that makes them smaller.
 //!
-//! A pack is read whole ([`Pack::open`], which checks every file) or file by
-//! file: [`Index::read`] reads the header and the index alone, and
-//! [`Index::into_layer`] makes a layer that reads, checks and unpacks one
-//! file each time the bundle asks for it, from a [`Source`] a backend gives
-//! (ADR-0128 §2).
+//! A pack is read whole or file by file. Read whole, it is opened by its
+//! index ([`Pack::open_lazy`], ADR-0234), which checks the header and the
+//! index alone and each file on its first read, or checked whole at once
+//! ([`Pack::open`], for a tool). Read file by file, [`Index::read`] reads the
+//! header and the index alone, and [`Index::into_layer`] makes a layer that
+//! reads, checks and unpacks one file each time the bundle asks for it, from
+//! a [`Source`] a backend gives (ADR-0128 §2).
 //!
 //! The index lists the files in path order, and [`write()`] lays their bytes
 //! in that order with nothing between them. A game may name folders to lay
@@ -77,9 +79,11 @@ use crate::format::{AssetKind, AssetPath, DecodeCx, Format};
 use crate::recipient::{CODE_BYTES, Code, Stream};
 
 mod bake;
+mod lazy;
 mod source;
 
 pub use bake::{Bake, Bakeable, Baked, BakedFile};
+pub use lazy::LazyPack;
 pub use source::{FileError, InMemory, Problem, Source, SourceError, SourceFiles};
 
 /// A pack's file extension, without the dot.
@@ -409,10 +413,19 @@ pub struct PackFile<'a> {
 /// The checksum of a pack: the word-wise FNV-1a hash (`crate::fnv`) of
 /// its bytes, then their length.
 fn checksum(bytes: &[u8]) -> u64 {
+    #[cfg(all(test, feature = "std"))]
+    HASHED.with(|hashed| hashed.set(hashed.get() + bytes.len() as u64));
     let mut hash = Hasher::new();
     hash.bytes(bytes);
     hash.word(bytes.len() as u64);
     hash.0
+}
+
+#[cfg(all(test, feature = "std"))]
+std::thread_local! {
+    /// How many bytes [`checksum`] has hashed on this thread: what a test
+    /// reads to see which bytes an open checks.
+    pub(crate) static HASHED: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
 }
 
 /// The `N` bytes at `at` in `bytes`, or [`PackError::Truncated`].
@@ -1257,7 +1270,10 @@ impl Raw {
 impl<'a> Pack<'a> {
     /// The pack `bytes`, every file checked and unpacked, if it is of this
     /// engine's [`VERSION`], was baked with `stamp`, and holds together: for
-    /// a pack embedded or read whole.
+    /// a tool, which refuses a broken pack whole (`shuyi export`, `shuyi
+    /// bake`'s check). A game opens the pack it reads whole by its index
+    /// ([`open_lazy`](Self::open_lazy)), which checks each file on its first
+    /// read.
     pub fn open(bytes: &'a [u8], stamp: &str) -> Result<Self, PackError> {
         let (index, data) = index(bytes)?;
         if index.info.stamp != stamp {

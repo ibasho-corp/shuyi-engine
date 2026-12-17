@@ -251,7 +251,10 @@ host serves it, even `python -m http.server`. On the default sound, it plays sou
 or one on `localhost` or a loopback address (`127.0.0.1`) only: the engine's sound in a browser needs
 what browsers give those pages alone, so a page opened over plain HTTP from another machine runs
 silent, and its log says why. `cargo run` and `cargo shuyi run` still embed the files,
-so you never need a pack to play. A player who copies the program without its pack sees why the game can't start.
+so you never need a pack to play. A player who copies the program without its pack sees why the game can't start. On
+desktop the program opens its pack by its index, so it starts without checking every file first: a
+file of the pack damaged after the export reads as missing when the game first asks for it, and the
+game's load says which.
 
 A game whose build needs a feature, or whose soundtrack ships as loose files, says so in the `export`
 part of `shuyi.ron`:

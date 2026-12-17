@@ -53,7 +53,14 @@ None.
 
 **Out (do not do):**
 - A one-bit game over a pack read file by file: 3220.
-- Opening a pack read whole lazily: 3842.
+- Opening a pack read whole lazily: done by 3842.
+
+**From 3842 (done):** desktop's pack is now a `Files::Pack` layer
+(`crates/assets/src/pack/lazy.rs`, `LazyPack`): its first read of a file
+checks the whole file's checksum and unpacks it into a once-set slot.
+`head` on it reads that slot (the whole file, checked) unless it can take a
+stored file's first `n` bytes from the pack's bytes unchecked; say which
+in this ticket's ADR, as ADR-0234 keeps a file's bytes unread until checked.
 
 ## Implementation steps
 
