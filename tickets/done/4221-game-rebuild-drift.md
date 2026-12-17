@@ -126,6 +126,12 @@ needs (ADR-0203, `AGENTS.md` rule 12). It is inside the new budget.
 Ticket 3968's step 1 (find the drift) is this ticket's; its text now
 says so, and its calibration step starts from the new numbers.
 
+Deviation: `run()` took the `blank` template to 223 code lines, over
+`tools/line-budget.ron`'s cap of 220 (ADR-0036). `build.rs`'s four-line
+`match` on `SHUYI_CONTENT` became one line that does the same
+(`content.is_none().then(|| private_files(&root)).flatten()`), which
+brings it back to 220.
+
 Book: none, the book's project (`site/tutorial/`) is written by hand and keeps `main.rs` as the book teaches it; the template's new function is in `lib.rs`, which the book quotes by anchors that don't cover it.
 Skills: `shuyi-new-game` names `run()` in the template's `lib.rs` and says to keep it.
 Behaviour: shuyi-cli: `shuyi new` writes a `crates/game/src/lib.rs` with `pub fn run()`; an existing game can add the same function to rebuild faster, and nothing breaks without it.
