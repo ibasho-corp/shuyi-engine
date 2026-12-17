@@ -42,13 +42,12 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*8 tickets are left before the first release (2005).*
+*7 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
 | 2843 | The README is a front door, and the site has how-to pages and search | ready |
 | 3289 | Painted pictures and atlas sprites carry a sort key, and named bands put the engine's own marks over a game's units | ready |
-| 3511 | The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it | ready |
 | 3512 | Security releases, advisories and yanks follow a written runbook | ready |
 | 3529 | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO | ready |
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
@@ -236,7 +235,7 @@ These tickets, in order:
 | 3510 (done) | The publish list comes from the workspace, internal pins are exact, and a half-finished publish has a runbook |
 | 3442 (done) | One spelling of identifiers: the US names beside deprecated UK ones, and a spelling check in api-text (3556 removed the aliases before the release) |
 | 3459 (done) | Before every release, a fresh agent makes the box pusher from llms.txt and the MCP server alone, and each miss it hits becomes a ticket |
-| 3511 | The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it |
+| 3511 (done) | The published minimum Rust trails the pinned toolchain, and CI's msrv job builds on it |
 | 3512 | Security releases, advisories and yanks follow a written runbook |
 | 3518 (done) | A throwaway module built outside the workspace uses the extension API before it freezes, and an ADR decides how the extension traits are versioned |
 | 3520 (done) | The grid kit, dialogue, cinematics and bots sit behind default-on features |

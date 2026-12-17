@@ -137,7 +137,7 @@ newer ADR's forward line.
 | [0105](0105-a-wrong-finding-of-the-api-gate-is-argued-with-here-alone-with-no-issue-upstream.md) | A wrong finding of the API gate is argued with here alone, with no issue upstream | Accepted |
 | [0106](0106-files-the-player-keeps-requests-queued-on-ctx-three-platform-methods-and-answers-as-recorded-system-events.md) | Files the player keeps: requests queued on Ctx, three Platform methods, and answers as recorded system events | Accepted; builds on ADR-0050, ADR-0072 and ADR-0103 |
 | [0107](0107-the-inks-removed-one-bit-screens-draw-only-by-roles.md) | The inks removed: one-bit screens draw only by roles' patterns | Accepted |
-| [0108](0108-a-behaviour-line-for-a-change-a-game-sees-without-a-break.md) | A `Behaviour:` line for a change a game sees without a break | Accepted; extended by ADR-0169 (who reads the `Behaviour:` lines, the same way; the change feed carries the lines to every game) |
+| [0108](0108-a-behaviour-line-for-a-change-a-game-sees-without-a-break.md) | A `Behaviour:` line for a change a game sees without a break | Accepted; extended by ADR-0169 (who reads the `Behaviour:` lines, the same way; the change feed carries the lines to every game); extended by ADR-0238 (a raise of the minimum Rust is a `Behaviour:` line) |
 | [0109](0109-a-desktop-keeps-its-storage-in-the-folder-the-game-names-my-games-on-windows-the-old-folder-moved-there-once.md) | A desktop keeps its storage in the folder the game names: My Games on Windows, the old folder moved there once | Accepted |
 | [0110](0110-desktop-and-web-exports-ship-a-baked-pack-beside-the-program.md) | Desktop and web exports ship a baked pack beside the program | Accepted |
 | [0111](0111-a-games-private-files-a-second-repository-laid-over-its-files-whenever-checked-out.md) | A game's private files: a second repository, laid over its files whenever it is checked out | Accepted; carries game ADR-0040 and game ADR-0117 into the template; extended by ADR-0112 §1 and §5 (who makes the private repository, its first commit, the deploy keys and the secret; what `shuyi repos` makes); amended by ADR-0114 §5 (no workflow of the template uploads an artifact that embeds the private files; a release's packages may be uploaded); amended by ADR-0130 §5 (no artifact **and no cache** embeds the private files; Dependabot's runs get no key; no cache either; Dependabot gets no key; who can read the files); amended by ADR-0133 §5 (through ADR-0114: a public game's packages are uploaded only sealed) |
@@ -265,6 +265,7 @@ newer ADR's forward line.
 | [0235](0235-every-ci-run-is-a-concurrency-group-of-its-own.md) | Every CI run is a concurrency group of its own, so no push to `main` cancels another's | Accepted |
 | [0236](0236-xtask-light-build-xtask-process.md) | The repository's process commands run a light build of xtask, `cargo xtask-process`, and a command that needs the engine says so in `usage.txt` | Accepted |
 | [0237](0237-a-games-action-set-written-by-a-macro.md) | A game's action set written by `shuyi::action_set!`, the hand-written impl kept as the long form, and the Key bindings screen's rows built from the set | Accepted |
+| [0238](0238-the-published-minimum-rust-trails-the-pin.md) | The published minimum Rust trails the pin, checked by CI's `msrv` job | Accepted |
 
 <!-- /adr-index -->
 
