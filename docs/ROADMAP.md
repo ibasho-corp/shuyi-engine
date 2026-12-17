@@ -42,7 +42,7 @@ Nick's Chapter 1 playtest (game ticket 0804):
 ## Phase 2: the MVP, parity with the game
 
 <!-- Left before the release: written on main by the adr-index bot (cargo xtask roadmap) from tickets/; no PR edits it. -->
-*11 tickets are left before the first release (2005).*
+*10 tickets are left before the first release (2005).*
 
 | Ticket | What | Ready |
 | --- | --- | --- |
@@ -55,7 +55,6 @@ Nick's Chapter 1 playtest (game ticket 0804):
 | 3529 | Nick decides the project's legal stance: the EU Cyber Resilience Act, agent-written code, the starter code's license, the community files now, a trademark and the DCO | ready |
 | 3591 | shuyi setup --yes runs a game's scripts/setup-linux.sh only when it is the engine's own, else the distribution's package manager | ready |
 | 3761 | A file an MCP tool writes stays inside the project, and a tool that replaces a file is marked destructive | ready |
-| 4212 | The first burst of merges after 3905 is seen with a finished CI run each, with its queue time and a warm Windows cache | ready |
 | 2847 | Agent-written code has a provenance policy, and a PR that adds license text outside a notice file fails | after 3529 |
 <!-- End of the list. -->
 
