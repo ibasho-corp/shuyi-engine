@@ -80,10 +80,10 @@ impl Places {
 
 /// The keys of `gate`'s failure `output`: one per failed test (`test …
 /// FAILED`) when there are any; else one per diagnostic (an `error` line
-/// with its location, the `--> file` line under it) and per file of a
-/// `cargo fmt --check` diff (`Diff in <file>`); else one of the whole
-/// output. Each is the gate's name, then its lines normalised
-/// ([`normalise`]), sorted and hashed, so two sessions that see one
+/// with its location: the `--> file` line under it, typos' `╭▸ file`)
+/// and per file of a `cargo fmt --check` diff (`Diff in <file>`); else
+/// one of the whole output. Each is the gate's name, then its lines
+/// normalised ([`normalise`]), sorted and hashed, so two sessions that see one
 /// failure compute one key, and a diagnostic seen alone or beside another
 /// has the same key.
 pub fn keys(gate: &str, output: &str, places: &Places) -> Vec<Key> {
@@ -192,7 +192,7 @@ fn starts_a_diagnostic(line: &str) -> bool {
 }
 
 /// One group per `error` line (but cargo's [`SUMMARIES`]) with the `-->`
-/// line under it, and per `Diff in <file>` line.
+/// or `╭▸` line under it, and per `Diff in <file>` line.
 fn diagnostics(lines: &[String]) -> Vec<Vec<String>> {
     let mut found = Vec::new();
     for (i, line) in lines.iter().enumerate() {
@@ -211,9 +211,12 @@ fn diagnostics(lines: &[String]) -> Vec<Vec<String>> {
         if let Some(at) = lines[i + 1..]
             .iter()
             .take_while(|l| !l.trim().is_empty() && !starts_a_diagnostic(l))
-            .find_map(|l| l.trim_start().strip_prefix("--> "))
+            .find_map(|l| {
+                let l = l.trim_start();
+                l.strip_prefix("--> ").or_else(|| l.strip_prefix("╭▸ "))
+            })
         {
-            group.push(format!("--> {}", at.trim()));
+            group.push(format!("--> {}", at.trim().trim_start_matches("./")));
         }
         found.push(group);
     }

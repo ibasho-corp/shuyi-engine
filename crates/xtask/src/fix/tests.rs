@@ -139,6 +139,19 @@ fn one_error_has_one_key_alone_and_beside_another() {
 }
 
 #[test]
+fn a_typo_is_keyed_with_its_file() {
+    let here = "error: `foo` should be `bar`\n    ╭▸ .\\src\\a.rs:543:24\n    │\n";
+    let there = "error: `foo` should be `bar`\n  ╭▸ ./src/b.rs:3:1\n";
+    let p = places("/r");
+    let (here, there) = (keys("typos", here, &p), keys("typos", there, &p));
+    assert_eq!(
+        here[0].lines,
+        ["--> src/a.rs", "error: `foo` should be `bar`"]
+    );
+    assert_ne!(here, there);
+}
+
+#[test]
 fn a_fmt_diff_is_keyed_by_its_file() {
     let new = "Diff in D:\\r\\src\\lib.rs:12:\n-a\n+b\n";
     let old = "Diff in /w/src/lib.rs at line 30:\n-c\n+d\n";
@@ -540,7 +553,7 @@ fn release_needs_the_claim_and_its_owner() {
 }
 
 #[test]
-fn renew_rewrites_this_branchs_claims_and_warns_of_a_takeover() {
+fn renew_rewrites_the_claims_of_this_branch_and_warns_of_a_takeover() {
     let other_key = "test-0123456789ab";
     let fake = Fake::new()
         .answer(
