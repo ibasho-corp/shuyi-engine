@@ -764,7 +764,7 @@ and the amendments to open tickets its PR lists:
 | 3963 (done) | xtask's process commands build without the engine's crates, and the hooks, the ticket commands, the adr-index bot and CI's `tickets` job run that light build |
 | 4213 | xtask has one git runner and one list of the files a branch changed |
 | 4214 | The worktrees' seed and trim cover the light xtask's target/process |
-| 4218 | The macOS Ogg decode's injected-slowdown cell is caught on every run |
+| 4218 (done) | The macOS Ogg decode's injected-slowdown cell is caught on every run |
 | 3964 | The sound give-up footprint quotes no line of a shared file |
 | 3966 | Bookkeeping costs no commits: CI measures the size and the `Size:` line says only why, and `Coordinated:` agreements live in the PR body |
 | 3967 | A guard that enforces a product rule waits for Nick's answer when the rule goes past his words |
