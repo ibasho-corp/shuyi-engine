@@ -679,7 +679,7 @@ jobs:
           cp capture/frames.ron dist/web/capture.ron
           "$RUNNER_TEMP/web-check/bin/python" ../../tools/web-check/check.py capture dist/web \
             --out ../../target/web-check/capture-hello-grid
-      # The card's window is its 256 × 192 pixels times 3.5, so it fits at
+      # The card's window is its 256 × 224 pixels times 3.5, so it fits at
       # 3.5 too (crates/app/examples/render_card.rs).
       - name: The render card in the browser
         run: |
@@ -690,7 +690,7 @@ jobs:
           mkdir -p "$page"
           cp target/wasm32-unknown-unknown/release/examples/render_card.wasm crates/cli/web/*.js "$page/"
           sed -e 's/%TITLE%/Render card/' -e 's/%WASM%/render_card.wasm/' -e 's/%PACK%//' crates/cli/web/index.html > "$page/index.html"
-          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 896x672 \
+          "$RUNNER_TEMP/web-check/bin/python" tools/web-check/check.py capture "$page" --size 896x784 \
             --out target/web-check/capture-render-card
       - name: The consoles in the summary
         if: always()

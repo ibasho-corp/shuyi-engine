@@ -1440,7 +1440,7 @@ fn draw_sprite<I: Images, S: Shades>(
 }
 
 /// Whether a one-bit frame draws `sprite`: not one that adds light, nor
-/// one drawn inside or on the edge of a mask (ticket 4127), which have no
+/// one drawn inside or on the edge of a mask, which have no
 /// one-bit picture. One that makes a mask is drawn as any sprite is.
 fn drawn_in_one_bit(sprite: &Sprite) -> bool {
     sprite.blend == Blend::Alpha && matches!(sprite.masking, Masking::Free | Masking::Marks(_))

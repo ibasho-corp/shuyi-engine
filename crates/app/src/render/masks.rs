@@ -1,4 +1,4 @@
-//! A sprite's blend and masking in the window (ticket 4127), drawn as the
+//! A sprite's blend and masking in the window, drawn as the
 //! raster draws them (`shuyi_ui::frame::raster`).
 //!
 //! A mask is a texture the size of the surface being drawn on (the window's

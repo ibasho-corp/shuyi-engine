@@ -444,7 +444,7 @@ fn sprites(buf: &mut GlyphBuffer, card: ImageId, missing: ImageId) {
     buf.add_sprite(cut);
 }
 
-/// Blends and masks (ticket 4127), in rows 12 and 13 (y 192 to 224), the
+/// Blends and masks, in rows 12 and 13 (y 192 to 224), the
 /// test card each time:
 ///
 /// - x 4 and 26: added over a gold rectangle, once whole and once gold

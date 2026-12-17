@@ -23,8 +23,7 @@
 //! sampled at the nearest pixel and blended over what is beneath with
 //! their alpha, as the GPU does; a sprite of `Blend::Add` adds its colour
 //! instead, and one of a `Masking` draws where its buffer's masks say:
-//! four flags a pixel of the picture each buffer draws into, its own
-//! (ticket 4127). [`one_bit_picture`] paints a one-bit
+//! four flags a pixel of the picture each buffer draws into, its own. [`one_bit_picture`] paints a one-bit
 //! frame black and white, and [`test_card`] is a generated test image for
 //! sprite items. [`card`] is the render card: one frame with every kind of
 //! thing a frame draws, which a backend draws to hold its pixels to the

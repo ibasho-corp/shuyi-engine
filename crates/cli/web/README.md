@@ -507,7 +507,7 @@ more, `/favicon.ico` aside). In order:
    --release --capture`, its `capture/frames.ron` beside the page as
    `capture.ron`) and on the render card (`shuyi-app`'s `render_card`
    example built for `wasm32-unknown-unknown` with `capture`, beside this
-   folder's `index.html` and scripts, at `--size 896x672`, 3.5 times the
+   folder's `index.html` and scripts, at `--size 896x784`, 3.5 times the
    card, so it is drawn at a whole scale and at a fraction). A capture
    build runs its plan, reads the canvas in WebGL and compares it with the
    raster inside the page, and logs a line per capture to the console:

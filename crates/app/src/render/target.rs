@@ -40,7 +40,7 @@ impl Target {
     }
 }
 
-/// The textures a buffer's masks are drawn into (ticket 4127): one a mask
+/// The textures a buffer's masks are drawn into: one a mask
 /// and a size of surface, nearest-sampled, kept between frames while a
 /// frame uses them. A mask's texture is never drawn into the window: its
 /// pixels are only read, by the materials of `render/masks.rs`.
