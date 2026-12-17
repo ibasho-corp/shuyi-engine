@@ -143,7 +143,9 @@ None.
 
 - Probe: quad-snd's `perf` decodes `music_a` and `music_b` after the window on a
   `music-load` thread and says `decoded_ahead` (its own time, the track's length,
-  the window's); a test of `thread_cpu`. Next: `capture.py`'s charge.
+  the window's); a test of `thread_cpu`.
+- `capture.py`: `decoded_ahead`, `charge_decoding` in `write_old_new`, four tests;
+  the README's *Performance*. Next: push, the 20-run calibration.
 
 ## Completion notes
 
