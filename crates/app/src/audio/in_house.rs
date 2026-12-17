@@ -1166,6 +1166,43 @@ impl InHouse {
             })
     }
 
+    /// The longest from one of the output's callbacks to the next, and the longest
+    /// one ran (`Output::callback_pace`). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_pace(&self) -> (std::time::Duration, std::time::Duration) {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(Default::default, Output::callback_pace)
+    }
+
+    /// The least the output's buffer held as a callback came, the gap before that
+    /// callback and how long the one before it ran (`Output::least_margin`). For the
+    /// probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_margin(
+        &self,
+    ) -> Option<(
+        std::time::Duration,
+        std::time::Duration,
+        std::time::Duration,
+    )> {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .and_then(Output::least_margin)
+    }
+
+    /// The callbacks that led to the least margin, oldest first
+    /// (`Output::margin_trail`). For the probe's log.
+    #[cfg(all(feature = "sound-probe", not(target_arch = "wasm32")))]
+    pub fn output_trail(&self) -> Vec<(std::time::Duration, u32, std::time::Duration)> {
+        self.engine
+            .as_ref()
+            .and_then(|engine| engine.output.as_ref())
+            .map_or_else(Vec::new, Output::margin_trail)
+    }
+
     /// Each track since the last ask, those done with included: its file's name, the
     /// frames a mix waited on its ring, and the fewest frames its ring held when the
     /// worker came round, its margin. For the probe's log.

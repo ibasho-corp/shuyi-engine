@@ -255,6 +255,66 @@ impl Output {
         0
     }
 
+    /// The longest from one of the system's callbacks beginning to the next, and the
+    /// longest one ran: the device's buffer drains for as long as either, as the
+    /// system has a callback's samples only once it returns. Nothing asks this but a
+    /// probe, to say how near the output came to a gap and why; zeros where there is
+    /// no stream.
+    #[cfg_attr(
+        not(any(windows, target_os = "linux", target_os = "macos")),
+        allow(clippy::unused_self)
+    )]
+    pub fn callback_pace(&self) -> (std::time::Duration, std::time::Duration) {
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        if let Inner::System(output) = &self.inner {
+            return output.pace();
+        }
+        (std::time::Duration::ZERO, std::time::Duration::ZERO)
+    }
+
+    /// The least sound the device's buffer still held as one of the system's
+    /// callbacks came, zero for a callback that found it dry
+    /// ([`dry_callbacks`](Self::dry_callbacks)), with the time from the callback
+    /// before it beginning and how long that one ran: whether the thread came late or
+    /// the mix ran long. Nothing asks this but a probe; `None` where there is no
+    /// stream, and where [`dry_callbacks`](Self::dry_callbacks) counts nothing.
+    #[cfg_attr(
+        not(any(windows, target_os = "linux", target_os = "macos")),
+        allow(clippy::unused_self)
+    )]
+    pub fn least_margin(
+        &self,
+    ) -> Option<(
+        std::time::Duration,
+        std::time::Duration,
+        std::time::Duration,
+    )> {
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        if let Inner::System(output) = &self.inner {
+            return output.closest().map(|c| (c.margin, c.gap, c.took));
+        }
+        None
+    }
+
+    /// The callbacks that led to the [`least_margin`](Self::least_margin), oldest
+    /// first and it last, at most sixteen: each one's time since the one before it
+    /// began, the frames of room it was given, and how far ahead of their playing its
+    /// samples were, as the system predicts it. Nothing asks this but a probe, to see
+    /// a pass come late and the passes after it; empty where there is no margin.
+    #[cfg_attr(
+        not(any(windows, target_os = "linux", target_os = "macos")),
+        allow(clippy::unused_self)
+    )]
+    pub fn margin_trail(&self) -> Vec<(std::time::Duration, u32, std::time::Duration)> {
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
+        if let Inner::System(output) = &self.inner {
+            return output.closest().map_or_else(Vec::new, |c| {
+                c.trail.steps().map(|s| (s.gap, s.room, s.ahead)).collect()
+            });
+        }
+        Vec::new()
+    }
+
     /// Whether the system's audio thread runs above the game's, as a buffer of a
     /// few tens of milliseconds needs on a busy machine: false where there is no
     /// such thread, or the system refused.
@@ -437,6 +497,16 @@ mod tests {
         assert_eq!(output.rate(), 48_000);
         assert_eq!(output.stats(), (0, 0), "it has no stream to build or lose");
         assert_eq!(output.dry_callbacks(), 0, "nor a buffer to run dry");
+        assert_eq!(output.least_margin(), None, "nor a margin left in one");
+        assert!(
+            output.margin_trail().is_empty(),
+            "nor callbacks leading to one"
+        );
+        assert_eq!(
+            output.callback_pace(),
+            (Duration::ZERO, Duration::ZERO),
+            "nor a system's callbacks to time"
+        );
         assert!(!output.raised_priority(), "nor a system thread");
         assert_eq!(output.take_problem(), None, "nor a device to give up");
         assert!(format!("{output:?}").contains("48000"));

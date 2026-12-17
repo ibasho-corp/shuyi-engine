@@ -229,7 +229,7 @@ ibasho-corp/visions-of-shuyi 'label_key'` and `'action_set'`: its
 
 Nick input: none.
 
-Coordinated: 4123 (4123 split its box pusher steps off to 4125, which re-records steps 06 to 10 on top of this ticket's; this ticket lands first)
+Coordinated: 4123, 4125 (4123 split its box pusher steps off to 4125, which bases on this branch and re-records steps 06 to 10 on top of it; this ticket lands first)
 Coordinated: 2890 (2890's `tools/book-budget.ron` caps each chapter's words; whichever of the two lands second recounts `actions.md`, `box-pusher/05-undo.md` and `box-pusher/08-polish.md`, with a `//` comment on a raised row)
 Coordinated: 4047, 3999 and 3842 told; no overlap
 
