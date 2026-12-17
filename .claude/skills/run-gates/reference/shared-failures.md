@@ -24,5 +24,16 @@ command and push of its branch; one left 2 hours with no open PR, or 24
 hours whatever its PR, goes stale, and the next `claim` takes it over.
 `wontfix` is for a flake already in `tools/flaky.ron` or a known failure
 a ticket owns (its id in the reason), never for a failure `main` still
-needs fixed. The `work-ticket` skill, §4, says whom to tell; the commands'
-usage: `cargo xtask fix <subcommand> --help`.
+needs fixed. The commands' usage: `cargo xtask fix <subcommand> --help`.
+
+## Whom to tell
+
+Tell the sessions the `work-ticket` skill's §2 `tickets peers` prints to
+tell, one line each: `[shuyi-fix] mine <key> on <branch>: <why>` when
+you claim it (`claim` prints it), `[shuyi-fix] fixed <key> in <sha>`
+when you release it. A takeover's line goes to the old owner too,
+whatever `peers` prints: the session on the claim's branch (the
+harness's list, its `branch` or `prNumber`); none found, the claim's ref
+tells it at its next `fix` command, push or gate run. The ref is the
+truth, and a message is a courtesy: a session that never got one still
+finds the claim.

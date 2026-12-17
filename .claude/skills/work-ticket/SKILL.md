@@ -445,18 +445,8 @@ it. Walk the **Acceptance criteria** and tick each box honestly. If one can't be
 the PR.
 
 **A failure your change didn't cause** is claimed or waited on, never
-asked of the user and never fixed by two sessions (ticket 3755;
-`run-gates`' `reference/shared-failures.md`): `cargo xtask fix
-who <key>` first, then `fix claim <key> --why <text>`; a `taken` answer
-means `fix wait <key>` in the background while you go on. Tell the
-sessions §2's `tickets peers` prints to tell, one line each:
-`[shuyi-fix] mine <key> on <branch>: <why>` when you claim it (`claim`
-prints it), `[shuyi-fix] fixed <key> in <sha>` when you release it. A
-takeover's line goes to the old owner too, whatever `peers` prints: the
-session on the claim's branch (the harness's list, its `branch` or
-`prNumber`); none found, the claim's ref tells it at its next `fix`
-command, push or gate run. The ref is the truth, and a message is a
-courtesy: a session that never got one still finds the claim.
+asked of the user: `run-gates`' `reference/shared-failures.md` (ticket
+3755), which says whom to tell.
 
 ## 5. Archive the ticket (same PR)
 

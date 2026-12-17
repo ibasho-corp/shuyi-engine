@@ -240,7 +240,9 @@ docs 150), counted from the steps and doubled.
 - `scripts/git-hooks/pre-push`: `cargo xtask-process fix renew` before
   the gates, never a refusal; the refusal names the `gate …` lines.
 - The skills: `run-gates`' `reference/shared-failures.md`, which its `SKILL.md` (at its byte cap) points to;
-  `work-ticket` §4, whom the `[shuyi-fix]` lines go to; the hooks'
+  a line in `work-ticket` §4 pointing there (whom the `[shuyi-fix]` lines
+  go to is in that reference, to keep `work-ticket` under its byte cap
+  beside 3777's §1); the hooks'
   reference. `scripts/sync-agent-skills.ps1` changed no loader.
 - 3580: its **Either order** clause is now **From 3755 (done)**, and its
   §1 rule is "claim it or wait on its owner".
@@ -282,7 +284,8 @@ three lines to `run-gates`' `SKILL.md`; it lands first, and this PR
 merges `main` after it: neither hunk touches how a failed gate is
 reported)
 Coordinated: 3777 (both edit `work-ticket`'s `SKILL.md`: this PR §4, 3777
-§1; whichever lands second merges `main`, within the file's byte cap)
+§1; this PR's §4 is a pointer to `run-gates`' reference, so the two fit
+the file's byte cap together)
 
 Size: 2,554 counted lines, the key, the claims and the gates' line are one
 mechanism: the gates' line reads the claims, and a claim is keyed by the
