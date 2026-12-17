@@ -14,6 +14,9 @@ Budget(
     // there and a rebuild is little more than the link. Calibration run
     // 49984921496, 20 runs of each on 7e683badb: 0.172 to 0.239 on Linux
     // (0.15 to 0.26 s) and 0.338 to 0.447 on Windows (0.52 to 1.19 s).
+    // Checked over 20 more runs, calibration run 49987398977 on d6e0cb471:
+    // every run passed, at 0.174 to 0.246 on Linux and 0.356 to 0.447 on
+    // Windows.
     // Before it, the binary compiled the whole generic loop on each
     // rebuild, and the ratio grew with the engine from the calibration of
     // 2026-11-15 (runs 43775373036 and 43776381949: 1.066 to 1.174 on

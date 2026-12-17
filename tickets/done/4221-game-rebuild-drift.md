@@ -114,7 +114,9 @@ rebuild went from 2.15 s to 1.33 s, and a `lib.rs` one from about 5.1 s
 to 4.4 s. Calibration run 49984921496 (20 runs of each on 7e683badb,
 CI's MSVC on Windows) measured 0.172 to 0.239 on Linux and 0.338 to
 0.447 on Windows, so `rebuild_over_reference` is now 0.29 and 0.54, the
-highest plus 20 %. A game whose binary compiles the loop again measures
+highest plus 20 %; check run 49987398977 (20 more on d6e0cb471) passed
+every run, at 0.174 to 0.246 and 0.356 to 0.447. A game whose binary
+compiles the loop again measures
 about 1.33 and 1.39 against them, and fails.
 
 The link's own growth stays: the `windows` crate's rlib went from 4 MB to
