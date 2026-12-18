@@ -29,6 +29,10 @@
 //!    `concurrency.group` that doesn't name `github.run_id`, and a `reuse`
 //!    job whose `JOBS` isn't exactly the jobs its result job needs that skip
 //!    on a reuse (`workflows/reuse.rs`).
+//! 6. a workflow that runs `cargo` or `rustup` whose top `env:` doesn't set
+//!    `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` to at least their floors,
+//!    so a download outlasts a runner's network blip (ticket 4226,
+//!    `workflows/retries.rs`).
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
@@ -41,6 +45,7 @@ use serde_norway::{Mapping, Value};
 use crate::links::display_path;
 use crate::pins::{all_files, is_workflow};
 
+mod retries;
 mod reuse;
 
 /// The condition under which a run saves a cache: a run on the
@@ -92,6 +97,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
     };
     errors.extend(check_needs(display, jobs));
     errors.extend(reuse::check(display, &yaml, jobs));
+    errors.extend(retries::check(display, &yaml, jobs));
     for (job_id, job) in jobs {
         let job_id = text_of(job_id).unwrap_or_default();
         let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {
