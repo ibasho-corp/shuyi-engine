@@ -790,7 +790,8 @@ fn old_new_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
         "failed"
     };
     let stalls = stalls_of(rows.iter().filter(|row| row["side"] == "new"));
-    let detail = gaps_detail(gaps, &side("new", "dry_callbacks"), stalls.as_ref());
+    let output = OutputSaid::of(rows.iter().filter(|row| row["side"] == "new"));
+    let detail = gaps_detail(gaps, &side("new", "dry_callbacks"), &output, stalls.as_ref());
     let mut cells = vec![cell(platform, "old-new:underruns", true, status, &detail)];
     for (metric, limit) in limits {
         let (old, new) = (side("old", metric), side("new", metric));
@@ -1147,11 +1148,31 @@ pub(crate) fn judge(ratios: &Ratios, limit: Limit) -> &'static str {
 /// sample a run, ticket 3089), a gap with none isn't the output's. Where the feeder
 /// counts each track's stalled frames (`stalls`, by track, ticket 3320), a stall is
 /// the feeder's, a gap or not: the track stopped while the rest played on. A gap
-/// that is neither's is the loopback's, or what the mix was given.
-fn gaps_detail(gaps: f64, dry: &[f64], stalls: Option<&BTreeMap<String, f64>>) -> String {
+/// that is neither's is the loopback's, or what the mix was given. Beside a gap, what
+/// else the output said (`output`, ticket 3363) is named: a callback silent for the
+/// mix's lock makes it the output's, and its device's overloads and its slowest
+/// callback say whether the system ran it late.
+fn gaps_detail(
+    gaps: f64,
+    dry: &[f64],
+    output: &OutputSaid,
+    stalls: Option<&BTreeMap<String, f64>>,
+) -> String {
     let mut said = vec![format!("{gaps} gaps while everything played")];
     let times: f64 = dry.iter().sum();
-    let output_clear = gaps > 0.0 && !dry.is_empty() && times == 0.0;
+    if gaps > 0.0 && output.silent > 0.0 {
+        said.push(format!(
+            "{} callbacks were silent for the mix's lock, so the output's",
+            output.silent
+        ));
+    }
+    if gaps > 0.0 && output.xruns > 0.0 {
+        said.push(format!("its device ran late {} times", output.xruns));
+    }
+    if let Some(slowest) = output.slowest_ms.filter(|_| gaps > 0.0) {
+        said.push(format!("its slowest callback ran {slowest:.2} ms"));
+    }
+    let output_clear = gaps > 0.0 && !dry.is_empty() && times == 0.0 && output.silent == 0.0;
     let stalled: Vec<String> = stalls
         .into_iter()
         .flatten()
@@ -1176,6 +1197,30 @@ fn gaps_detail(gaps: f64, dry: &[f64], stalls: Option<&BTreeMap<String, f64>>) -
         said.push("no stream stalled".to_owned());
     }
     said.join("; ")
+}
+
+/// What the in-house output said over a cell's timings beside their gaps (ticket
+/// 3363): its callbacks silent for the mix's lock and its device's overloads, summed,
+/// and its slowest callback in milliseconds. Zero and `None` where no row says.
+#[derive(Debug, Default)]
+struct OutputSaid {
+    silent: f64,
+    xruns: f64,
+    slowest_ms: Option<f64>,
+}
+
+impl OutputSaid {
+    fn of<'a>(rows: impl IntoIterator<Item = &'a Value>) -> Self {
+        let mut said = Self::default();
+        for metrics in rows.into_iter().map(|row| &row["metrics"]) {
+            said.silent += metrics["silent_callbacks"].as_f64().unwrap_or(0.0);
+            said.xruns += metrics["xruns"].as_f64().unwrap_or(0.0);
+            if let Some(took) = metrics["took_most_ms"].as_f64() {
+                said.slowest_ms = Some(said.slowest_ms.map_or(took, |most| most.max(took)));
+            }
+        }
+        said
+    }
 }
 
 /// Each track's stalled frames over `rows`, the timings' rows, by track: `None` where
@@ -1230,11 +1275,13 @@ fn performance_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value>
     } else {
         "failed"
     };
-    let stalls = stalls_of(
+    let timed = || {
         rows.iter()
-            .filter(|row| row["side"] == "a" || row["side"] == "b"),
-    );
-    let detail = gaps_detail(underruns, &both("dry_callbacks"), stalls.as_ref());
+            .filter(|row| row["side"] == "a" || row["side"] == "b")
+    };
+    let stalls = stalls_of(timed());
+    let output = OutputSaid::of(timed());
+    let detail = gaps_detail(underruns, &both("dry_callbacks"), &output, stalls.as_ref());
     let mut cells = vec![cell(platform, "perf:underruns", true, status, &detail)];
     for (metric, limit) in limits {
         let before = side("a", metric);

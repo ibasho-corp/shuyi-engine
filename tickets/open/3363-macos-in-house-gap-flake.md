@@ -171,5 +171,10 @@ heading drop what it moved out.)*
 
 ## Progress
 
-- Step 1: the `tools/flaky.ron` entry is in. Next: the gap recordings of run
-  47208743491 and the sweep of every macOS recording job since 3360.
+- Step 1: the `tools/flaky.ron` entry is in.
+- Steps 2-4: the gap is the system's (Core Audio ran the playing process's I/O late:
+  exact zeros from a cycle's edge, ending mid-cycle), in both backends' timings: run
+  47208743491, calibration 49738004272 (runs 7 and 13), run 48854251082 (quad-snd).
+  `capture.py`'s `skipped` refuses it in a macOS timing unless the backend owns it
+  (`output_owns`); the cells name the output's silent callbacks, overloads and
+  slowest callback. Next: the calibration dispatch on a scratch branch.
