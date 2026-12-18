@@ -42,9 +42,8 @@ decides when the sound jobs run, and this ticket only sets `ports: false`
 on PRs; if not, the same, and 3908 keeps the ports off on PRs when it
 narrows the filter.
 
-**Either order with 3359:** if 3359 is done, the Intel port leg is gone
-and the ports matrix has one leg (still off on PRs here); if not, the
-matrix has two and both are off on PRs.
+**From 3359 (done):** the Intel port leg is gone, and `sound-macos` is
+one job on `macos-15` (still off on PRs here).
 
 **Either order with 4201:** if 4201 is done, the `macos` output joins its
 selection as the `test (macos)` row's rule; if not, the `macos` output is
@@ -156,7 +155,7 @@ the runners of the real `ci.yml` and `sound-parity.yml`, not on scratch
 PRs: this PR changes `ci.yml`, so its own run is a sound PR and starts
 `sound-parity-macos` alone. On a push every expression picks the full
 list and `ports: true`: the macOS test leg, `sound-parity-macos` and
-both `sound-macos` legs run as before.
+`sound-macos` (one job since 3359) run as before.
 
 Deviations:
 
