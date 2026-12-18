@@ -1337,10 +1337,11 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
             find: "a new game's compile times, the lines a game's author owns, the sound parity gates, the changelog",
             with: "a new game's compile times, the lines a game's author owns, the changelog",
         ),
+        // `sha2` stays: `fix` keys a shared failure with it too (ticket 3755).
         Replace(
             file: "crates/xtask/Cargo.toml",
-            find: "\n# `sound-parity`: the SHA-256 that pins the corpus and the evidence.\nsha2 = { version = \"\", default-features = false }\n",
-            with: "",
+            find: "# `sound-parity`: the SHA-256 that pins the corpus and the evidence; `fix`: the\n# one that keys a shared failure (ticket 3755).\n",
+            with: "# `fix`: the SHA-256 that keys a shared failure (ticket 3755).\n",
         ),
         Cut(
             file: "crates/xtask/src/main.rs",
