@@ -745,9 +745,7 @@ impl ExportCx {
         let mut cargo = crate::cargo_command();
         cargo.args(&args).current_dir(&self.root);
         self.content_env(&mut cargo);
-        if let Some(floor) = deployment_target(triple) {
-            cargo.env("MACOSX_DEPLOYMENT_TARGET", floor);
-        }
+        cargo.envs(deployment_target(triple).map(|floor| ("MACOSX_DEPLOYMENT_TARGET", floor)));
         if self.release {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
