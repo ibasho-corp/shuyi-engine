@@ -1,6 +1,6 @@
 name: Binaries
 
-# The prebuilt `shuyi` (ticket 3562): `crates/cli` built in release for five
+# The prebuilt `shuyi` (ticket 3562): `crates/cli` built in release for four
 # targets, each archived with both licenses and its NOTICES.txt, then
 # SHA256SUMS, all attached to a GitHub Release. The install scripts
 # (site/static/install.sh and install.ps1) and `cargo binstall` download
@@ -117,8 +117,8 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
           - { target: x86_64-pc-windows-msvc, os: windows-latest }
+          # Apple silicon alone (ticket 3359): no Intel Macs.
           - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -191,8 +191,8 @@ jobs:
           sha256sum shuyi-* > SHA256SUMS
           cat SHA256SUMS
           count=$(wc -l < SHA256SUMS)
-          if [ "$count" -ne 5 ]; then
-            echo "::error::$count archives, not 5"
+          if [ "$count" -ne 4 ]; then
+            echo "::error::$count archives, not 4"
             exit 1
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

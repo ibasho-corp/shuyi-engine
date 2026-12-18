@@ -26,8 +26,9 @@ The release workflow itself is 2005's.
 - The prebuilt `shuyi`, on the tag's GitHub Release:
   `.github/workflows/binaries.yml` (ticket 3562) builds `crates/cli` in
   release for `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`,
-  `x86_64-pc-windows-msvc`, `aarch64-apple-darwin` and
-  `x86_64-apple-darwin`. Each archive, `shuyi-<version>-<target>.tar.gz`
+  `x86_64-pc-windows-msvc` and `aarch64-apple-darwin` (Apple silicon
+  alone: no Intel Macs, decision of 2026-11-29, ticket 3359; `install.sh`
+  refuses an Intel Mac by name). Each archive, `shuyi-<version>-<target>.tar.gz`
   (a `.zip` on Windows), holds a folder of that name with the program,
   `LICENSE-MIT`, `LICENSE-APACHE` and its `NOTICES.txt` (`cargo xtask
   cli-notices`). `SHA256SUMS` lists every archive's sum. They are

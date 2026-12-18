@@ -2,9 +2,12 @@
 
 - **Status:** Accepted. 3351 settled its open question (decision of
   2026-12-03): a Linux package keeps needing `libasound.so.2`, and 3361
-  tells a player who lacks it
+  tells a player who lacks it. macOS 14.2 is the floor by Nick's
+  decision of 2026-11-29 (Apple silicon alone, the M1 and later), not a
+  ticket's to lift: 3349 is dropped, and since 3359 `sound-macos` runs
+  on Apple silicon alone and `shuyi export macos` targets 14.2
 - **Date:** 2026-11-23
-- **Related tickets:** 3032 (this), 3031, 3084, 3079, 3071, 3320, 3348, 3349, 3350, 3351
+- **Related tickets:** 3032 (this), 3031, 3084, 3079, 3071, 3320, 3348, 3349, 3350, 3351, 3359
 - **Amends:** ADR-0075 (its held `alsa-sys`: quad-snd's bindings are
   `alsa-sys`'s instead)
 - **Extends:** ADR-0066 (CPAL's output on Linux and macOS), ADR-0067

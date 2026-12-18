@@ -237,7 +237,9 @@ fn xml(text: &str) -> String {
 
 /// The `Info.plist` of a bundle whose program is `bin`: with an identity,
 /// its id, name, versions and, when `icon`, `AppIcon`; without one, the
-/// program and the package type alone.
+/// program, the package type and the oldest macOS alone. Both name the
+/// macOS floor (14.2, Apple silicon's) as `LSMinimumSystemVersion`, so an
+/// older Mac refuses it with a message rather than dyld's error.
 pub fn info_plist(bin: &str, identity: Option<(&Identity, &str)>, icon: bool) -> String {
     let mut entries: Vec<(&str, String)> = Vec::new();
     if let Some((identity, short)) = identity {
@@ -254,6 +256,10 @@ pub fn info_plist(bin: &str, identity: Option<(&Identity, &str)>, icon: bool) ->
         entries.push(("CFBundleIconFile", "AppIcon".to_owned()));
     }
     entries.push(("CFBundlePackageType", "APPL".to_owned()));
+    entries.push((
+        "LSMinimumSystemVersion",
+        super::desktop::MACOS_FLOOR.to_owned(),
+    ));
     let mut body = String::new();
     for (key, value) in entries {
         let _ = write!(body, "\t<key>{key}</key>\n\t<string>{value}</string>\n");

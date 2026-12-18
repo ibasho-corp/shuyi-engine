@@ -113,7 +113,7 @@ None.
 - The loopback driver and its install (3348's), unless the recordings
   show a fault of it. Then the fix and why go in the PR.
 - When the matrix runs and the Linux leg's shape: 3908.
-- The Intel leg of `sound-macos`: 3359.
+- The Intel leg of `sound-macos`: 3359 (done) took it out.
 
 **Estimated size:** about 500 lines (code 150, tests 200, data and docs
 150). A fault in the backend may double it.

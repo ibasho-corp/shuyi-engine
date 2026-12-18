@@ -243,9 +243,9 @@ account, its identity check and a certificate profile).
   3. `codesign --force --options runtime --timestamp --keychain <kc>
      --sign <identity>` on each piece of nested code, deepest first,
      then on the bundle. Not `--deep`, which Apple advises against for
-     signing. If the exporter still joins architectures with `lipo`
-     (3359 makes it Apple silicon alone, with no `lipo`), signing
-     comes after it, because `lipo` drops signatures.
+     signing. The exporter builds Apple silicon alone and runs no
+     `lipo` (3359, done), so nothing changes the program after it is
+     signed.
   4. No entitlements. The backend (macroquad, its audio, gilrs) needs
      no JIT, no unsigned memory and no library loaded from outside the
      system. If notarization or a run shows one is needed, add only
