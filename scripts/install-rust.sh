@@ -16,7 +16,7 @@
 #     `toolchain install nightly-2026-08-16 --profile minimal` or
 #     `target add wasm32-wasip1`
 #
-# The engine's `cargo xtask check-workflows` (rule 8) fails a job of its
+# The engine's `cargo xtask check-workflows` (rule 9) fails a job of its
 # workflows, or of its game template's, whose first step that runs cargo or
 # rustup isn't this, and a `rustup` download outside it.
 

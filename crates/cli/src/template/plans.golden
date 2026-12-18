@@ -41,7 +41,7 @@ cbfc5a9a20bdd5cb crates/game/tests/it/main.rs
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-6c5f640413b994ee scripts/install-rust.sh
+2a2352fa195151bb scripts/install-rust.sh
 327b2a18a4f82c41 scripts/setup-linux.sh
 3e6ef653d960af9c shuyi.ron
 
@@ -95,7 +95,7 @@ e6f00e342678c8ee play.ron
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-6c5f640413b994ee scripts/install-rust.sh
+2a2352fa195151bb scripts/install-rust.sh
 327b2a18a4f82c41 scripts/setup-linux.sh
 9b8d50fda130b6aa shuyi.ron
 
@@ -139,6 +139,6 @@ cbf29ce484222325 private.rev
 a75efbaa67fe12de rust-toolchain.toml
 2ed9545729103b37 rustfmt.toml
 80f5f765cdace3d9 scripts/git-hooks/post-checkout
-6c5f640413b994ee scripts/install-rust.sh
+2a2352fa195151bb scripts/install-rust.sh
 327b2a18a4f82c41 scripts/setup-linux.sh
 0682948a464dbbc9 shuyi.ron

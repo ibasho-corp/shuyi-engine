@@ -33,7 +33,7 @@
 //!    `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` to at least their floors,
 //!    so a download outlasts a runner's network blip (ticket 4226,
 //!    `workflows/retries.rs`).
-//! 8. a job whose first step that runs `cargo` or `rustup` comes before
+//! 9. a job whose first step that runs `cargo` or `rustup` comes before
 //!    `bash scripts/install-rust.sh`, which installs the pinned Rust and
 //!    tries again through a network blip, and a `rustup` download run
 //!    outside it (ticket 4231, `workflows/install.rs`).
