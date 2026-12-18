@@ -1,4 +1,4 @@
-//! Rule 9 of `check-workflows` (ticket 4231): each job installs the pinned
+//! Rule 8 of `check-workflows` (ticket 4231): each job installs the pinned
 //! Rust through `scripts/install-rust.sh`, which tries again through a
 //! runner's network blip, before it runs cargo or rustup, and every other
 //! rustup download goes through it too.
@@ -60,7 +60,7 @@ enum First {
     Runs,
 }
 
-/// Rule 9 over a workflow's jobs, `display` its path.
+/// Rule 8 over a workflow's jobs, `display` its path.
 pub fn check(display: &str, jobs: &Mapping) -> Vec<String> {
     let mut errors = Vec::new();
     for (job_id, job) in jobs {

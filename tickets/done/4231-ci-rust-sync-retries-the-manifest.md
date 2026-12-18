@@ -143,10 +143,10 @@ What was done:
   `pages`), `fuzz`'s nightly, the minimum Rust, each `target add` and
   `component add`. `setup-linux.sh` installs the pin and the web target
   through it.
-- `check-workflows` rule 9 (`crates/xtask/src/workflows/install.rs`).
+- `check-workflows` rule 8 (`crates/xtask/src/workflows/install.rs`).
   Rule 7's word scanner now leaves quoted text out (but a `$(…)` in
   double quotes): `echo "…cargo generate-lockfile…"` and `grep -q 'rust,
-  cargo, rustup'` ran no cargo, and read as such made rule 9 fail two
+  cargo, rustup'` ran no cargo, and read as such made rule 8 fail two
   jobs that run no Rust first.
 - `tools/flaky.ron`'s 4231 entry is gone.
 
@@ -157,7 +157,7 @@ in its container).
 `playtest.yml` keeps one try for a game without the script (Visions of
 Shuyi has none until it copies the template's).
 
-Guard: `check-workflows` rule 9 fails a job of the engine's or the
+Guard: `check-workflows` rule 8 fails a job of the engine's or the
 template's workflows whose first `run:` of cargo or rustup comes before
 the retried install, and any bare rustup download; `crates/xtask/tests/install_rust.rs`
 runs both copies of the script against a stub `rustup` and `sleep`.
@@ -180,7 +180,7 @@ how the site is built, checked and published is unchanged.
 Skills: none, the skill pack names no CI install step and no problem code
 changed.
 
-Coordinated: 4232 (#1051 keeps rule 8; this rule is 9; whichever lands second puts the install before security.yml's local cargo-deny action)
+Coordinated: 4232 (#1051 takes rule 9; this rule is 8; whichever lands second puts the install before security.yml's local cargo-deny action)
 Coordinated: 4202 (#1043 keeps rule 6)
 Coordinated: 3385 (adjacent flaky.ron deletions: the second to land keeps both)
 Coordinated: 4223 (its own flaky.ron entries only)
