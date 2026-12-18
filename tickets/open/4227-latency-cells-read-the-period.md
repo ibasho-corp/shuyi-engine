@@ -26,7 +26,8 @@ both sides of a callback was inconclusive.
 
 ADR-0240 split the latency on Linux: the in-house probe says how long the marker
 waited for its callback (`taken_ms`), `capture.py` writes the rest as `path_ms`, and
-`own."linux-in-house".path_ms` holds the path, which no play's moment moves. The
+`own."linux-in-house".path_ms` holds the path, which a play's moment moves by 1.8
+ms at most, never a period. The
 other cells still read one moment's wait, on every platform:
 
 - Windows' and macOS's in-house probes already say `taken_ms` (it is native, not

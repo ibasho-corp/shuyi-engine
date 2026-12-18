@@ -29,7 +29,8 @@ in-house Linux latency went from 14 to 18 ms (every PR and main run before 3370'
 main with 3370), on the same runner image, kernel, PulseAudio and device. A scratch
 calibration that logged the wait (run 50244476122) split it: the path was 9.30 to
 9.57 ms in 107 of 108 runs, and the wait alone moved, 0.05 to 13.0 ms, one period of
-588 frames. The sound had not got later. Yet `old_new`'s latency cell failed about
+588 frames. The 108th, 11.23 ms, was a play the callback took at once: over 1,035
+runs every such play (wait under 3 ms) went 10.9 to 11.3 ms, and every other 9.4. The sound had not got later. Yet `old_new`'s latency cell failed about
 one job in five, and a job whose runs fell on both sides of a callback had a spread
 past its limit and was inconclusive, which fails after three attempts.
 
@@ -48,9 +49,11 @@ past its limit and was inconclusive, which fails after three attempts.
    probe and the browser's say no wait and get no path.
 3. **An `own` row holds the path.** `own."linux-in-house".path_ms` is a
    `(max, max_spread)` limit in milliseconds, set by ADR-0229's rule from a 20-run
-   calibration and judged by `own_cells` as any `own` metric is. No play's moment
-   moves it, so a longer buffer, a slower system path or a later first frame fails
-   it however the period's phase lands.
+   calibration and judged by `own_cells` as any `own` metric is. The play's moment
+   moves it by 1.8 ms at most, never a period: on Linux it is 9.4 ms, or 11.2 ms
+   when the callback takes the play within 3 ms of it (91 of 1,035 runs), and its
+   limit holds the second. So a longer buffer, a slower system path or a later first
+   frame fails it however the period's phase lands.
 4. **The cells that read one play's moment stay, set by their rule.** `latency_ms`
    in `performance`, `own` and `old_new` still compare what a play waited, and their
    limits and spreads are calibrated with the wait's whole range in them. A drift in

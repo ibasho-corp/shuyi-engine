@@ -321,7 +321,9 @@ plays the marker a fixed time after the play that opened the output, so within a
 the runs land at about one moment, and `latency_ms` reads that moment's wait: a
 change to when the stream starts moves it, the sound unchanged. The in-house probe
 natively says the wait as `taken_ms`, and `capture.py` writes `latency_ms` less it as
-`path_ms`, which no moment moves; `own."linux-in-house".path_ms` holds it. Read a drift
+`path_ms`, which the moment moves by 1.8 ms at most, never a period (a play the
+callback takes at once lands 1.8 ms later in its buffer); `own."linux-in-house".path_ms`
+holds it. Read a drift
 of `latency_ms` against the two before any limit moves.
 
 On Windows, where `cpu_ms` is the process's cycles (`QueryProcessCycleTime`), the

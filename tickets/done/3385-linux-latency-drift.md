@@ -191,9 +191,12 @@ luck. So:
 - The in-house probe says `taken_ms` after its marker natively (`play_marker`,
   `InHouse::taken_ms_since`), and `capture.py` writes `path_ms`, the latency less it
   (`output_path`, tested in `capture_test.py`).
-- `own."linux-in-house".path_ms` is `(max: 12, max_spread: 0.37)`: medians 9.41 to 9.57
-  ms over the 20 jobs of calibration run 50252358943, spread at most 0.182, by
-  ADR-0229's rule.
+- `own."linux-in-house".path_ms` is `(max: 14, max_spread: 0.37)`, by ADR-0229's rule.
+  The path has two values as the play falls: 9.4 ms, or 10.9 to 11.3 ms when the
+  callback takes the play within 3 ms (all 91 such runs of 1,035 across the scratch
+  run, the calibration and #1047's run 50282610879; none otherwise). Medians 9.41 to
+  9.57 ms over the 20 jobs of calibration run 50252358943, 11.17 in #1047's run, where
+  most plays were taken at once; spread at most 0.182. 14 is a quarter past 11.17.
 - `old_new."linux-in-house".latency_ms.max_ratio` 0.64 → 0.81: 0.499 to 0.646 over the
   same 20 jobs, a quarter past the worst; its spread, at most 0.261, stays 0.29.
 - `own."linux-in-house".latency_ms.max_spread` 0.29 → 1.02: at most 0.507, in job 1,
@@ -224,7 +227,8 @@ Deviations:
   short by what `play` took. `taken_ms` now counts from the step's own moment, read on
   both clocks at once (negative if the callback took the play before `play`
   returned), so the path is the callback to the onset. The calibration above ran
-  before that fix. Its other finding, that a timing retry truncates the first
+  before that fix; #1047's run with it reads the same two values (9.43 ms at the
+  least), so what `play` took is within the runs' own spread. Its other finding, that a timing retry truncates the first
   attempt's `old-new.jsonl`, was there before this ticket: 4229.
 - 3079 was its last open blocker: its `status` is now `todo` (the ticket lint's rule for a
   ticket not parked whose blockers are done), and its *From 3385* line says what holds.

@@ -417,7 +417,8 @@
         // run 50252358943 (19 to 22 ms against 32 to 41; spread at most 0.261, so it
         // stays), a quarter past which is the limit (ticket 3385). The marker's play waits
         // for the output's callback, anywhere in its period of 13.3 ms as the play's
-        // moment falls, then takes 9.4 to 9.6 ms through the output (`own`'s `path_ms`).
+        // moment falls, then takes 9.4 ms through the output, or 11.2 ms when the
+        // callback takes it at once (`own`'s `path_ms`).
         // Ticket 3370 started the stream a few milliseconds later after the open, so the
         // probe's marker, played a fixed time after it, waits nearly a period where it
         // waited about half one: at 3032 the latency was 12 to 19 ms, a ratio of 0.420 to
@@ -493,14 +494,18 @@
         // within its limit; its spread at most 0.507, in a job whose marker fell on both
         // sides of the output's callback, so some runs waited nearly a period and some
         // none, twice which is the spread. The output's path, the latency less the
-        // marker's wait for its callback (`path_ms`, ADR-0240), which no play's moment
-        // moves: medians 9.41 to 9.57 ms over the same jobs, a run now and then 11.2 to
-        // 11.3 ms, spread at most 0.182.
+        // marker's wait for its callback (`path_ms`, ADR-0240), which the play's moment
+        // moves by 1.8 ms at most, never a period: 9.4 ms, or 10.9 to 11.3 ms when the
+        // callback takes the play within 3 ms (all 91 such runs of 1,035, in this
+        // calibration, the scratch one 50244476122 and #1047's run 50282610879).
+        // Medians 9.41 to 9.57 ms over the calibration's jobs, 11.17 in #1047's run,
+        // whose marker the callback took at once in most runs; spread at most 0.182. A
+        // quarter past the worst run is the limit.
         "linux-in-house": {
             "cpu_ms": (max_ratio: 0.65, max_spread: 0.16),
             "peak_kib": (max: 19545, max_spread: 0.02),
             "latency_ms": (max: 28, max_spread: 1.02),
-            "path_ms": (max: 12, max_spread: 0.37),
+            "path_ms": (max: 14, max_spread: 0.37),
         },
         // CPU 1.163 to 1.203 of the reference's (spread at most 0.040), the browser's
         // own frames in both: across the jobs the ratio moved 0.034 and the absolute
