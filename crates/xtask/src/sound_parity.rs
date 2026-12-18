@@ -791,7 +791,12 @@ fn old_new_cells(platform: &str, base: &Path, budget: &Budget) -> Vec<Value> {
     };
     let stalls = stalls_of(rows.iter().filter(|row| row["side"] == "new"));
     let output = OutputSaid::of(rows.iter().filter(|row| row["side"] == "new"));
-    let detail = gaps_detail(gaps, &side("new", "dry_callbacks"), &output, stalls.as_ref());
+    let detail = gaps_detail(
+        gaps,
+        &side("new", "dry_callbacks"),
+        &output,
+        stalls.as_ref(),
+    );
     let mut cells = vec![cell(platform, "old-new:underruns", true, status, &detail)];
     for (metric, limit) in limits {
         let (old, new) = (side("old", metric), side("new", metric));

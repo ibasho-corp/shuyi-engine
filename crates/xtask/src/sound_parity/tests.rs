@@ -1712,7 +1712,10 @@ fn what_the_output_said_is_read_from_the_rows() {
         serde_json::json!({"side": "new", "metrics": {"underruns": 0.0}}),
     ];
     let said = OutputSaid::of(&rows);
-    assert_eq!((said.silent, said.xruns, said.slowest_ms), (1.0, 3.0, Some(1.25)));
+    assert_eq!(
+        (said.silent, said.xruns, said.slowest_ms),
+        (1.0, 3.0, Some(1.25))
+    );
     let none = OutputSaid::of(&rows[2..]);
     assert_eq!((none.silent, none.xruns, none.slowest_ms), (0.0, 0.0, None));
 }
