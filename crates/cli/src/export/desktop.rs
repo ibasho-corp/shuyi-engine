@@ -46,8 +46,7 @@ pub static MACOS: Desktop = Desktop {
 };
 
 /// The oldest macOS a macOS package starts on: Apple silicon only, the M1
-/// and later, every one of which runs it (Nick's decision of 2026-11-29),
-/// and CPAL's sound needs it (ADR-0142). The build's deployment target and
+/// and later, every one of which runs it, and CPAL's sound needs it. The build's deployment target and
 /// the `.app`'s `LSMinimumSystemVersion`, so an older Mac says so.
 pub const MACOS_FLOOR: &str = "14.2";
 
