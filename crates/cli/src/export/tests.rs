@@ -402,6 +402,24 @@ fn the_macos_package_is_apple_silicons_alone_from_its_floor() {
 }
 
 #[test]
+fn the_macos_program_is_the_one_slice_copied_into_the_app() {
+    let cx = cx("macos-program", "macos");
+    let built = cx.out.join("built");
+    fs::write(&built, b"one arm64 slice").unwrap();
+    let macos = cx.out.join("Game.app/Contents/MacOS");
+    let program = desktop::place_program(&built, &macos, "game").unwrap();
+    assert_eq!(program, macos.join("game"));
+    assert_eq!(fs::read(&program).unwrap(), b"one arm64 slice");
+    let missing = desktop::place_program(&cx.out.join("gone"), &macos, "game").unwrap_err();
+    assert!(
+        missing.message().starts_with("copy "),
+        "{}",
+        missing.message()
+    );
+    let _ = fs::remove_dir_all(&cx.out);
+}
+
+#[test]
 fn a_missing_target_says_how_to_add_it() {
     assert_eq!(
         missing_target("aarch64-apple-darwin").message(),

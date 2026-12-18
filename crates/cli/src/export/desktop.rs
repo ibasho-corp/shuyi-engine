@@ -415,17 +415,7 @@ fn pack_macos(cx: &ExportCx, built: &Path) -> Result<ExportReport, ExportError> 
     fresh(&folder)?;
     let app = folder.join(app_folder(cx));
     let contents = app.join("Contents");
-    let macos = contents.join("MacOS");
-    fs::create_dir_all(&macos)
-        .map_err(|e| ExportError::Build(format!("create {}: {e}", macos.display())))?;
-    let program = macos.join(&cx.bin);
-    fs::copy(built, &program).map_err(|e| {
-        ExportError::Build(format!(
-            "copy {} to {}: {e}",
-            built.display(),
-            program.display()
-        ))
-    })?;
+    let program = place_program(built, &contents.join("MacOS"), &cx.bin)?;
     cx.search(&program)?;
     let warnings = bundle_identity(cx, &contents)?;
     cx.native_notices(MACOS.triples[0], &folder)?;
@@ -446,6 +436,22 @@ fn pack_macos(cx: &ExportCx, built: &Path) -> Result<ExportReport, ExportError> 
     report.pack = pack;
     report.warnings = warnings;
     Ok(report)
+}
+
+/// Copies the program `built` into the `.app`'s folder `macos` (made if
+/// missing) as `bin`, and returns its path there.
+pub(super) fn place_program(built: &Path, macos: &Path, bin: &str) -> Result<PathBuf, ExportError> {
+    fs::create_dir_all(macos)
+        .map_err(|e| ExportError::Build(format!("create {}: {e}", macos.display())))?;
+    let program = macos.join(bin);
+    fs::copy(built, &program).map_err(|e| {
+        ExportError::Build(format!(
+            "copy {} to {}: {e}",
+            built.display(),
+            program.display()
+        ))
+    })?;
+    Ok(program)
 }
 
 /// Writes the `.app`'s `Info.plist` into its `contents` folder, and with an
