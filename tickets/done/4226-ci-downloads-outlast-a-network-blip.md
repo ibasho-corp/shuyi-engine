@@ -129,4 +129,4 @@ Behaviour: templates: a new game's CI workflows set `CARGO_NET_RETRY: 40` and `R
 Guard: `cargo xtask check-workflows` rule 7 (`workflows/retries.rs`) fails any workflow, engine or template, that runs cargo or rustup without both retries at its top `env:`.
 Coordinated: 3385 (#1047 removes the linux-in-house latency entry beside this PR's in tools/flaky.ron; 3385 lands first, and this PR takes its removal at its merge of main)
 Coordinated: 4202 (#1043 adds `check-workflows` rule 6; this PR's rule is 7, and whichever lands second keeps both in `workflows.rs`)
-Follow-ups: 4231
+Follow-ups: 4231, 4232
