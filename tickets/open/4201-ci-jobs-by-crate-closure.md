@@ -89,10 +89,12 @@ None.
   changed.
 
 **Out (do not do):**
-- The macOS leg's own rule: 4202.
+- The macOS leg's own rule: 4202 (done).
 - The `api` job's per-crate listing: 4204.
 - The sound filter: 3908.
 - Changing what any job checks.
+
+**From 4202 (done):** the `test` job's macOS leg is picked inside its matrix by `needs.changes.outputs.macos` (and not `sound`), not by the job's `if:`. When this ticket's selection lands, the `macos` output becomes the `test (macos)` row's rule, and `cargo xtask check-workflows`' rule 6 (ADR-0239) must still count at most one macOS runner on a pull request.
 
 **Estimated size:** about 1,400 lines (code 800, tests 480, docs 120).
 

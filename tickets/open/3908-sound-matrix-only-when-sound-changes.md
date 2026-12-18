@@ -77,7 +77,7 @@ other recorders, started at 05:35:29, 32 minutes into the run, when
 
 **Either order with 4201:** if 4201 is done, the narrowed `sound` output still gates the sound jobs and they need no `builds:` row; if not, nothing to do (4201 leaves `sound` alone).
 
-**Either order with 4202:** if 4202 is done, keep `ports: false` on pull requests when narrowing the filter; if not, 4202 sets it.
+**From 4202 (done):** keep `ports: false` on pull requests when narrowing the filter (`ci.yml`'s `sound-parity` call). The `test` job's macOS leg yields to `sound-parity-macos` when `sound` is true, and `cargo xtask check-workflows`' rule 6 (ADR-0239) holds a pull request to one macOS runner whatever the filter.
 
 **Either order with 4206:** if 4206 is done, the sound jobs' chain counts in its critical-path ceiling as narrowed here; if not, nothing to do.
 

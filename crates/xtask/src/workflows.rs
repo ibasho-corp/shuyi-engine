@@ -29,6 +29,10 @@
 //!    `concurrency.group` that doesn't name `github.run_id`, and a `reuse`
 //!    job whose `JOBS` isn't exactly the jobs its result job needs that skip
 //!    on a reuse (`workflows/reuse.rs`).
+//! 6. in the repository's `ci.yml` and the workflows it calls, more macOS
+//!    runners on a pull request than `tools/ci-jobs.ron`'s `macos_per_pr`
+//!    (ticket 4202, `workflows/macos.rs`): their queue was the tail of the
+//!    slowest pull requests' runs.
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
@@ -41,6 +45,8 @@ use serde_norway::{Mapping, Value};
 use crate::links::display_path;
 use crate::pins::{all_files, is_workflow};
 
+mod expr;
+mod macos;
 mod reuse;
 
 /// The condition under which a run saves a cache: a run on the
@@ -77,6 +83,7 @@ pub fn run(root: &Path) -> Vec<String> {
             Err(e) => errors.push(format!("{display}: {e}")),
         }
     }
+    errors.extend(macos::check(root));
     errors
 }
 

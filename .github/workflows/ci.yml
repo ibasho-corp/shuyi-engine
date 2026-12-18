@@ -163,6 +163,19 @@ jobs:
   # its 9 to 12 minutes. nextest's `--partition hash:M/N` splits the tests
   # by their names; each leg builds every test binary, under the same
   # cache key, and runs its part.
+  #
+  # macOS runners are few, and their queue was the tail of the slowest pull
+  # requests' runs (ticket 4202): a pull request starts at most one
+  # (`tools/ci-jobs.ron`'s `macos_per_pr`, which `cargo xtask
+  # check-workflows` holds over this file and the workflows it calls). So
+  # the macOS leg runs on every push, and on a pull request only when
+  # `changes` says it touches what builds or behaves differently on macOS
+  # (`macos`) and the sound gates, whose `sound-parity-macos` is then the
+  # pull request's macOS job, don't run. A macOS-only break a pull request
+  # skips is caught by `main`'s run, which nothing cancels (ticket 3905).
+  # The leg leaves out xtask, the repository's own tools, which CI runs on
+  # Linux and Windows. The matrix is two whole lists, one picked, as GitHub
+  # applies `include` after `exclude` (ticket 3928).
   test:
     name: test (${{ matrix.partition == '1/1' && matrix.os || format('{0}, {1}', matrix.os, matrix.partition) }})
     needs: changes
@@ -170,11 +183,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: windows-latest, partition: 1/2 }
-          - { os: windows-latest, partition: 2/2 }
-          - { os: ubuntu-latest, partition: 1/1 }
-          - { os: macos-latest, partition: 1/1 }
+        include: >-
+          ${{ fromJSON((github.event_name != 'pull_request' || needs.changes.outputs.macos == 'true' && needs.changes.outputs.sound != 'true')
+          && '[{"os":"windows-latest","partition":"1/2","args":""},{"os":"windows-latest","partition":"2/2","args":""},{"os":"ubuntu-latest","partition":"1/1","args":""},{"os":"macos-latest","partition":"1/1","args":"--exclude xtask"}]'
+          || '[{"os":"windows-latest","partition":"1/2","args":""},{"os":"windows-latest","partition":"2/2","args":""},{"os":"ubuntu-latest","partition":"1/1","args":""}]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -204,10 +216,10 @@ jobs:
         # reuse it runs (crates/cli/tests/it/builds.rs, ticket 3978).
         env:
           SHUYI_WORKSPACE_TESTS: "1"
-        run: cargo nextest run --workspace --locked --no-fail-fast --profile ci --partition hash:${{ matrix.partition }}
+        run: cargo nextest run --workspace ${{ matrix.args }} --locked --no-fail-fast --profile ci --partition hash:${{ matrix.partition }}
       - name: The doctests
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' && startsWith(matrix.partition, '1/') }}
-        run: cargo test --workspace --locked --doc --no-fail-fast
+        run: cargo test --workspace ${{ matrix.args }} --locked --doc --no-fail-fast
       # The engine's own code keeps the input and text rules (ticket 2006,
       # the root `shuyi.ron`): `check-keys` and `check-text` in one answer.
       - name: The engine names no key and writes no screen text as a literal
@@ -1020,6 +1032,8 @@ jobs:
   # sound-parity.yml holds its jobs: the Linux and web recordings with the
   # judge of every cell, and the Windows (ticket 3031) and macOS (ticket 3360)
   # recordings before it. calibrate.yml runs the same jobs N times (ticket 2064).
+  # The `ports` jobs (the Linux build's floor and macOS's builds) run on
+  # pushes only: a pull request starts one macOS runner at most (ticket 4202).
   sound-parity:
     name: sound-parity
     needs: changes
@@ -1030,6 +1044,8 @@ jobs:
       contents: read
       actions: read
     uses: ./.github/workflows/sound-parity.yml
+    with:
+      ports: ${{ github.event_name != 'pull_request' }}
 
   # Nick can scrap the sound replacement in one session at any stage until
   # quad-snd is removed (ADR-0068): this really does it, and builds what is
