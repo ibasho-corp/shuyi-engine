@@ -117,6 +117,13 @@ failure; 200 during a parallel `cargo build --workspace`, no failure;
 200 on the crowded core that failed the old test, no failure.
 Calibration of `sound-parity`, 20 runs: run 50374931308
 (https://github.com/ibasho-corp/shuyi-engine/actions/runs/50374931308).
+The test passed in all 20 runs of `sound-parity-windows` and in the
+Linux job's in-house step, and failed nowhere. Three Windows runs (10,
+16, 20) failed later, after the test, at `A second render endpoint`:
+Scream's download from GitHub was refused, which is 3590's. The
+calibration doesn't run `sound-macos` (it needs the `ports` input), and
+its macOS leg of the sightings, `macos-15-intel`, is gone since 3359:
+the test runs on macOS in that job alone, on Apple silicon.
 
 **The other in-house tests that count on a feeder** (`grep -n
 "underrun_frames\|sleep"`, and every test that plays a track): already
