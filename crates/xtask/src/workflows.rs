@@ -33,7 +33,7 @@
 //!    `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` to at least their floors,
 //!    so a download outlasts a runner's network blip (ticket 4226,
 //!    `workflows/retries.rs`).
-//! 8. a `curl` that downloads without retries that wait six minutes after
+//! 9. a `curl` that downloads without retries that wait six minutes after
 //!    any error, a `wget` that downloads, `EmbarkStudios/cargo-deny-action`,
 //!    or a `cargo deny … check` without `--offline`, so a download and
 //!    cargo-deny's fetch of the advisory database outlast a runner's
@@ -145,7 +145,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
 }
 
 /// Whether `display`, a path from the root, is a composite action's file
-/// in a `.github/actions` folder (rule 8).
+/// in a `.github/actions` folder (rule 9).
 fn is_action(display: &str) -> bool {
     let in_actions =
         display.starts_with(".github/actions/") || display.contains("/.github/actions/");
