@@ -127,4 +127,5 @@ Site: none, `pages.yml` gains two environment variables of its downloads; how th
 Skills: none, the template's workflows gain two environment variables, which no shipped skill describes.
 Behaviour: templates: a new game's CI workflows set `CARGO_NET_RETRY: 40` and `RUSTUP_MAX_RETRIES: 10`.
 Guard: `cargo xtask check-workflows` rule 6 (`workflows/retries.rs`) fails any workflow, engine or template, that runs cargo or rustup without both retries at its top `env:`.
+Coordinated: 3385 (#1047 removes the linux-in-house latency entry beside this PR's in tools/flaky.ron; 3385 lands first, and this PR takes its removal at its merge of main)
 Follow-ups: 4231
