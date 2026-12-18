@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: sonnet-5.5 / gpt-6.1-terra
 effort: medium
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -40,7 +40,8 @@ feeder ran first), the ring never runs dry, and the test's case wasn't
 played. Its assert says so, as it should: the case is timing-dependent.
 
 `tools/flaky.ron` lists the test in the three jobs, naming this ticket
-(3958).
+(3958): four entries, as the Windows test job is listed under its old
+name and its leg's.
 
 ## Nick input
 
@@ -58,7 +59,7 @@ None.
   crates/app/src/audio/in_house/tests.rs`): each one's case made
   deterministic, or a line in the completion notes saying why it already
   is.
-- Remove the test's three entries from `tools/flaky.ron`.
+- Remove the test's four entries from `tools/flaky.ron`.
 
 **Out (do not do):**
 - Changing how the in-house backend feeds a track (the test is wrong, not
@@ -77,7 +78,14 @@ None.
    machine loaded (a parallel `cargo build`), with no failure.
 4. Calibrate `sound-parity` once (`calibrate.yml`, 20 runs) and name the
    run in the notes.
-5. Remove the three entries from `tools/flaky.ron`.
+5. Remove the four entries from `tools/flaky.ron`.
+
+## Progress
+
+- Steps 1–3 and 5: cause found (the test thread off its core mid-burst
+  while the worker refills), the feeder held for the burst, 200 runs
+  plain and 200 loaded pass, the four entries gone. Next: gates, push,
+  calibration.
 
 ## Acceptance criteria
 

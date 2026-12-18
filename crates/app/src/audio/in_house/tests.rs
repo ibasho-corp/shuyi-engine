@@ -209,8 +209,27 @@ fn a_track_run_dry_by_a_burst_of_the_mix_is_heard_again() {
         left(&mut side, 480).iter().any(|s| *s != 0),
         "heard at first"
     );
-    // A third of a second at once: what a quiet output pulled at its first loss.
-    left(&mut side, 64 * 256);
+    // Four rings' worth at once, a third of a second here: what a quiet output
+    // pulled at its first loss. The worker is held for it, as its turn skips a list
+    // it can't lock: a debug build's mix of that much is slow enough on some machines
+    // for the worker to top the ring up through it, and the case is then never
+    // played (ticket 4223).
+    let stalled = {
+        let list = backend
+            .engine()
+            .feedings
+            .list
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        let capacity = list.iter().map(|f| f.capacity).max().unwrap_or(0);
+        assert!(capacity > 0, "the track is being fed");
+        left(&mut side, 4 * capacity);
+        list.iter().map(|f| f.feeder.underrun_frames()).sum::<u64>()
+    };
+    assert!(
+        stalled > 0,
+        "the burst ran its ring dry: the case is the one meant"
+    );
     let mut heard = 0;
     until(&mut side, "the track was never heard again", |side| {
         backend.tidy();
@@ -226,13 +245,6 @@ fn a_track_run_dry_by_a_burst_of_the_mix_is_heard_again() {
     assert!(
         backend.engine().remote.is_playing(voice),
         "its voice plays on"
-    );
-    let stalled = backend.engine().feedings.list.lock().map_or(0, |list| {
-        list.iter().map(|f| f.feeder.underrun_frames()).sum::<u64>()
-    });
-    assert!(
-        stalled > 0,
-        "the burst ran its ring dry: the case is the one meant"
     );
 }
 
