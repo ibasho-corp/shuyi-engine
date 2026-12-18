@@ -754,14 +754,23 @@ fn cells_of(ledger: &Ledger, job: &Job) -> Vec<Cell> {
     }]
 }
 
+/// CI's jobs that read the pull request as they run (its title through
+/// `scripts/pr-title.sh`, its body, its tickets' reserved numbers; ADR-0208):
+/// one fails on what a retitle, an edit or a reservation fixes with no
+/// commit, and is re-run by design, so its re-run that passes is no flake.
+const READS_THE_PR: [&str; 2] = ["api", "tickets"];
+
 /// The cells no entry lists, each with the runs whose first attempt failed
-/// on it: of each run's failed jobs but the aggregator, the cells
-/// [`cells_of`] gives. A job an entry explains ([`explain`]) has all its
-/// cells listed; otherwise each cell is listed when an entry names it.
+/// on it: of each run's failed jobs but the aggregator and
+/// [`READS_THE_PR`], the cells [`cells_of`] gives. A job an entry explains
+/// ([`explain`]) has all its cells listed; otherwise each cell is listed
+/// when an entry names it.
 pub fn sightings(ledger: &Ledger, runs: &[(u64, Vec<Job>)]) -> BTreeMap<Cell, BTreeSet<u64>> {
     let mut unlisted: BTreeMap<Cell, BTreeSet<u64>> = BTreeMap::new();
     for (run, jobs) in runs {
-        for job in jobs.iter().filter(|j| j.failed && j.name != AGGREGATOR) {
+        let flaky =
+            |j: &&Job| j.failed && j.name != AGGREGATOR && !READS_THE_PR.contains(&j.name.as_str());
+        for job in jobs.iter().filter(flaky) {
             if explain(ledger, job).is_ok() {
                 continue;
             }

@@ -22,7 +22,10 @@ The second `attach` needs the page attached again, and the test never
 waits for that: on Windows it once reached the bridge first and was
 answered `SH3006` (no web page attached), as PR #929's body says (run
 49186178773, `test (windows-latest)`, 2026-12-14; it passed 15 of 15
-locally).
+locally). In PR run 49075225528 (2026-12-13) the same second `attach`
+failed (`tests.rs:304`), answered that "the web page (Toy) closed its
+link": the old page's link, not yet the new one. Both runs passed on a
+plain re-run (`flaky sightings`, 3958).
 
 Since 3990 the Windows tests run in two legs; this test runs in `test
 (windows-latest, 1/2)`, where `tools/flaky.ron` lists it, naming this

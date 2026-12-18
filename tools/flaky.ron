@@ -37,5 +37,118 @@
         ),
         // End of the sound gate's matrix.
     ],
-    entries: [],
+    // Each rate: the first attempts that failed on the cell, in the runs CI's
+    // history of 2026-12-03 to 17 holds (`flaky sightings` over it, 3958),
+    // against the attempts in which the job ran, passed or failed, in the days
+    // from its first sighting to its last (to 2026-12-17 when it was seen near
+    // then), plus the calibrations named.
+    entries: [
+        // A corrupt `.profraw` stops the merge (3910 drops one instead). A failed
+        // test beside it is a real failure, which this doesn't explain.
+        (
+            cell: Log(job: "coverage", text: "invalid instrumentation profile data"),
+            ticket: "3910", seen: "2026-12-04", rate: (failed: 9, runs: 285),
+            runs: [
+                "47249330131", "47457909805", "47507048999", "48738083687", "48854251082",
+                "48989152658 (main)", "49138905302 (main)", "49154914838",
+                "49174868937 (attempt 2)",
+            ],
+        ),
+        // The compile-time ratio over its budget by noise (3968).
+        (
+            cell: Job("compile-times / compile-times (windows-latest)"),
+            ticket: "3968", seen: "2026-12-04", rate: (failed: 7, runs: 975),
+            runs: [
+                "47282684451", "48916695438", "49086979282", "49156628795 (main)",
+                "49408692305", "49480421592", "49978473657",
+            ],
+        ),
+        (
+            cell: Job("compile-times / compile-times (ubuntu-latest)"),
+            ticket: "3968", seen: "2026-12-14", rate: (failed: 1, runs: 1062),
+            runs: ["49198236046"],
+        ),
+        // The in-house sound's dry-ring test, whose burst sometimes leaves its
+        // ring full (4223), in each job that runs it.
+        (
+            cell: Test(
+                job: "sound-parity / sound-macos (macos-15-intel)",
+                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
+            ),
+            ticket: "4223", seen: "2026-12-12", rate: (failed: 4, runs: 175),
+            runs: ["49006521848 (main)", "49610639253", "49738274157", "49939184286"],
+        ),
+        (
+            cell: Test(
+                job: "test (windows-latest, 1/2)",
+                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
+            ),
+            ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 422),
+            runs: ["49393860223 (test (windows-latest))", "49650371500 (test (windows-latest))"],
+        ),
+        // The Windows tests' one job before 3990 split it in two legs (2026-12-16):
+        // its runs stay in the weekly sightings' 14 days until 2026-12-30.
+        (
+            cell: Test(
+                job: "test (windows-latest)",
+                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
+            ),
+            ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 422),
+            runs: ["49393860223", "49650371500"],
+        ),
+        (
+            cell: Test(
+                job: "sound-parity / sound-parity-windows",
+                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
+            ),
+            ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 171),
+            runs: ["49198236046", "calibration run 50160650942, run 1 of 20"],
+        ),
+        // The bridge's second attach reaches it before its page dialed back in (4224).
+        (
+            cell: Test(
+                job: "test (windows-latest, 1/2)",
+                name: "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets",
+            ),
+            ticket: "4224", seen: "2026-12-13", rate: (failed: 2, runs: 550),
+            runs: ["49075225528 (test (windows-latest))", "49186178773 (test (windows-latest))"],
+        ),
+        (
+            cell: Test(
+                job: "test (windows-latest)",
+                name: "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets",
+            ),
+            ticket: "4224", seen: "2026-12-13", rate: (failed: 2, runs: 550),
+            runs: ["49075225528", "49186178773"],
+        ),
+        // Linux's in-house latency sits on its limit against quad-snd's (4225).
+        (
+            cell: Matrix(platform: "linux-in-house", check: "old-new:latency_ms"),
+            ticket: "4225", seen: "2026-12-14", rate: (failed: 9, runs: 177),
+            runs: [
+                "49174838642", "49235850750", "49468967266",
+                "calibration run 49726412012, run 1 of 17",
+                "calibration run 49859477896, runs 1, 4, 6 and 10 of 20",
+                "calibration run 50133805957, run 20 of 20",
+            ],
+        ),
+        // The macOS Intel runner lost its network: cargo couldn't reach crates.io,
+        // or rustup static.rust-lang.org (4226).
+        (
+            cell: Log(
+                job: "sound-parity / sound-macos (macos-15-intel)",
+                text: "unable to update registry `crates-io`",
+            ),
+            ticket: "4226", seen: "2026-12-14", rate: (failed: 1, runs: 138),
+            runs: ["49198236046"],
+        ),
+        (
+            cell: Log(
+                job: "sound-parity / sound-macos (macos-15-intel)",
+                text: "could not download file from 'https://static.rust-lang.org",
+            ),
+            ticket: "4226", seen: "2026-12-15", rate: (failed: 1, runs: 138),
+            runs: ["49488286388"],
+        ),
+    ],
 )

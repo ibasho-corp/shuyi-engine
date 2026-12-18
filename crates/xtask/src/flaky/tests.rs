@@ -754,8 +754,11 @@ fn a_sighting_is_a_matrix_cell_a_test_a_step_or_the_job() {
             judged(&[("linux", "old-new:latency_ms")]),
             tests,
             job("bench", 2, true),
-            stepped("tickets", "Lint"),
+            stepped("lint", "Deny"),
             job("ci-result", 3, true),
+            // A retitle or a reservation fixes these with no commit.
+            stepped("tickets", "Run ticket lint"),
+            job("api", 5, true),
             job("fmt", 4, false),
         ],
     )];
@@ -769,7 +772,7 @@ fn a_sighting_is_a_matrix_cell_a_test_a_step_or_the_job() {
             "job `bench`",
             "test `a::b` of `test`",
             "cell `linux old-new:latency_ms`",
-            "step `Lint` of `tickets`",
+            "step `Deny` of `lint`",
         ]
     );
     // A matrix job that failed before its judge gives its step.
@@ -785,6 +788,36 @@ fn a_sighting_is_a_matrix_cell_a_test_a_step_or_the_job() {
         .map(ToString::to_string)
         .collect();
     assert_eq!(cells, vec![format!("step `Record` of `{JUDGE}`")]);
+}
+
+/// The jobs `flaky sightings` leaves out are ci.yml's jobs that read the
+/// pull request's title (`scripts/pr-title.sh`), by their names.
+#[test]
+fn the_jobs_left_out_of_the_sightings_are_the_ones_that_read_the_pr() {
+    let ci = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/ci.yml"),
+    )
+    .unwrap();
+    let jobs = ci.split_once("\njobs:\n").unwrap().1;
+    let mut reading = BTreeSet::new();
+    let mut name = None;
+    for line in jobs.lines() {
+        let job_key = line.len() > 2
+            && !line.starts_with("   ")
+            && line.starts_with("  ")
+            && line.trim_end().ends_with(':');
+        if job_key {
+            name = None;
+        } else if let Some(n) = line.strip_prefix("    name: ") {
+            name = Some(n.trim().to_string());
+        } else if line.contains("scripts/pr-title.sh") {
+            reading.insert(name.clone().expect("a job's name comes before its steps"));
+        }
+    }
+    assert_eq!(
+        reading,
+        READS_THE_PR.iter().map(ToString::to_string).collect()
+    );
 }
 
 /// Every `cargo-nextest` a workflow's `tool:` line names without

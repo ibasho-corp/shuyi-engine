@@ -39,7 +39,10 @@ run takes the new result.
   where the job ran in those days. A failure with no failed test is a
   `Log(job, text)` cell when one line of its log tells it from a real
   failure, else a `Step(job, step)` cell. The next weekly run closes the
-  issue.
+  issue. A cell whose fix ticket was done since its runs (search
+  `tickets/done` for its job and step) gets no entry, as `ticket-lint`
+  holds an entry's ticket open: it leaves the list when its runs are 14
+  days old.
 - To measure a rate, or calibrate a limit, run the job N times on one
   commit with `calibrate.yml`, never a scratch branch:
 

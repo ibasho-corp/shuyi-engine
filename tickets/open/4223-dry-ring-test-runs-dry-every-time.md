@@ -23,9 +23,15 @@ some feeder counted underrun frames. Now and then none did, and the test
 panics with "the burst ran its ring dry: the case is the one meant":
 
 - `sound-parity / sound-macos (macos-15-intel)`, step `The output and the
-  backend, on this architecture`, `main` run 49006521848 (2026-12-12);
-- `sound-parity-windows`, run 1 of calibration 50160650942 (2026-12-17,
-  4045's notes).
+  backend, on this architecture`: `main` run 49006521848 (2026-12-12),
+  PR runs 49610639253, 49738274157 and 49939184286 (2026-12-15 to 17);
+- `test (windows-latest)`, now the leg `test (windows-latest, 1/2)`: PR
+  runs 49393860223 and 49650371500 (2026-12-14 and 15);
+- `sound-parity / sound-parity-windows`: PR run 49198236046 (2026-12-14),
+  and run 1 of calibration 50160650942 (2026-12-17, 4045's notes).
+
+Each PR run passed on a plain re-run (`flaky sightings` over CI's runs of
+2026-12-03 to 17, 3958).
 
 The pull is one call (`left(&mut side, 64 * 256)`), while the track's
 feeder fills its ring on its own thread: when the feeder keeps ahead of
@@ -33,7 +39,8 @@ that pull (a burst that lands as the feeder wakes, or a machine whose
 feeder ran first), the ring never runs dry, and the test's case wasn't
 played. Its assert says so, as it should: the case is timing-dependent.
 
-`tools/flaky.ron` lists the test in both jobs, naming this ticket (3958).
+`tools/flaky.ron` lists the test in the three jobs, naming this ticket
+(3958).
 
 ## Nick input
 
@@ -51,7 +58,7 @@ None.
   crates/app/src/audio/in_house/tests.rs`): each one's case made
   deterministic, or a line in the completion notes saying why it already
   is.
-- Remove the test's two entries from `tools/flaky.ron`.
+- Remove the test's three entries from `tools/flaky.ron`.
 
 **Out (do not do):**
 - Changing how the in-house backend feeds a track (the test is wrong, not
@@ -70,7 +77,7 @@ None.
    machine loaded (a parallel `cargo build`), with no failure.
 4. Calibrate `sound-parity` once (`calibrate.yml`, 20 runs) and name the
    run in the notes.
-5. Remove both entries from `tools/flaky.ron`.
+5. Remove the three entries from `tools/flaky.ron`.
 
 ## Acceptance criteria
 
