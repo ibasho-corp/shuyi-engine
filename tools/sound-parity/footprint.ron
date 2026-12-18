@@ -392,19 +392,6 @@ const NOT_MODULES: [&str; 2] = ["shuyi", "xtask"];"##,
             to: "    ],
     entries: [",
         ),
-        // Ticket 4009: the macOS recording job's own entry (4045) goes with the job.
-        Replace(
-            file: "tools/flaky.ron",
-            find: "        // The macOS runner's machine stopped in each of a play's six recordings,
-        // and the recording job failed (4045). The job, as it uploads nothing to judge.
-        (
-            cell: Job(\"sound-parity / sound-parity-macos\"),
-            ticket: \"4045\", seen: \"2026-12-16\", rate: (failed: 2, runs: 20),
-            runs: [\"calibration run 49724715213, runs 11 and 16\"],
-        ),
-",
-            with: "",
-        ),
         Replace(
             file: ".github/workflows/calibrate.yml",
             find: "          jobs=\"compile-times sound-parity\"
@@ -1350,10 +1337,11 @@ and neither loads it at run time ([ADR-0142](../adr/0142-in-house-sound-on-linux
             find: "a new game's compile times, the lines a game's author owns, the sound parity gates, the changelog",
             with: "a new game's compile times, the lines a game's author owns, the changelog",
         ),
+        // `sha2` stays: `fix` keys a shared failure with it too (ticket 3755).
         Replace(
             file: "crates/xtask/Cargo.toml",
-            find: "\n# `sound-parity`: the SHA-256 that pins the corpus and the evidence.\nsha2 = { version = \"\", default-features = false }\n",
-            with: "",
+            find: "# `sound-parity`: the SHA-256 that pins the corpus and the evidence; `fix`: the\n# one that keys a shared failure (ticket 3755).\n",
+            with: "# `fix`: the SHA-256 that keys a shared failure (ticket 3755).\n",
         ),
         Cut(
             file: "crates/xtask/src/main.rs",

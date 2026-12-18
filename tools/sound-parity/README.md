@@ -110,7 +110,8 @@ them `sound-parity / sound-parity`, `sound-parity / sound-parity-windows` and
 (the `run-gates` skill). On a person's machine it refuses to record unless the default endpoint
 already runs at 44,100 Hz, and it would play the test signals out loud: nothing makes
 that needed. A recording the loopback lost frames from is never judged, so `capture.py` plays that scenario or timing
-again, up to three times, and fails the step if each loses frames (ticket 2047).
+again, up to three times (on macOS, below, longer), and fails the step if each loses
+frames (ticket 2047).
 Each refusal is a warning in the job's log, with how many frames went, where, and
 how long the reader hadn't looked: as long as the half-second buffer, the recorder
 was late; much less, the system dropped them.
@@ -488,8 +489,18 @@ written, so the input reads exact zeros with no jump in its time, and a timing
 measured across it is that much longer. So `mac-record` runs a watchdog, a thread
 with a time constraint as Core Audio's are, which wakes every 5 ms and says each wake
 8 ms or more late as a loss (`stopped_ms`), and the device's I/O overloads with such
-a stop, in bursts: `capture.py` plays a macOS recording again up to six times, not
-three. (A recorder cycle of 4,096 frames overloaded less, but lost frames it never
+a stop, in bursts: `capture.py` plays a macOS recording again six times at once, not
+three, and then waits a burst out (ticket 4045, `Patience`). Two runs of calibration
+run 49724715213 failed on bursts six tries didn't outlast, one of 97 s or more in which
+12 of 14 recordings lost frames, both still going when the job failed. So a play still
+losing frames after six tries is recorded again every 15 s plus a recording, while
+under 300 s from its first try (`MAC_WINDOW_S`, three times that burst), and the step
+spends at most 900 s on such tries, all plays and both backends together
+(`MAC_BUDGET_S`): a runner losing frames all through still fails in bounded time.
+`write_mac_device_loss` and `loopback_test.py` keep the same patience, and a macOS
+recording made outside such a retry is refused at once (`waits_bursts_out`): the
+first fix missed `loopback_test.py`'s three tries, which a burst then failed.
+(A recorder cycle of 4,096 frames overloaded less, but lost frames it never
 said.) Its timings are wide, and two are too coarse there to hold: a play's file reads
 took 3 to 27 ms, and the injected slowdown read as little as 1.33 on them and 1.47 on
 quad-snd's WAV decode, under what the budget's rule would set. So `budget.ron` holds

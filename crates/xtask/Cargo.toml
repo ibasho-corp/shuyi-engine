@@ -30,7 +30,8 @@ toml = { version = "1.1", default-features = false, features = ["parse", "serde"
 # comments kept (ticket 2872). The version `shuyi-cli` already uses.
 toml_edit = { version = "0.25", default-features = false, features = ["parse", "display"] }
 
-# `sound-parity`: the SHA-256 that pins the corpus and the evidence.
+# `sound-parity`: the SHA-256 that pins the corpus and the evidence; `fix`: the
+# one that keys a shared failure (ticket 3755).
 sha2 = { version = "0.11", default-features = false }
 # `sound-parity`'s decoder stage: the adapters held to the corpus (ticket 2210).
 shuyi-sound = { path = "../sound", features = ["wav", "vorbis"], optional = true }
