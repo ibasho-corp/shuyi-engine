@@ -437,5 +437,9 @@ second renames the job in the two `tools/flaky.ron` entries that name it
 and in 4223's and 4226's text).
 Coordinated: 3363 (its PR adds and removes its own `tools/flaky.ron`
 entry, a nil diff to the file; 4223 doesn't touch `capture.py`).
+Coordinated: 3385's work (t3385-linux-latency-cause): if #1044 lands
+first, its PR removes the Linux latency entry and its comment line and
+keeps the two comments the give-up's Cut is bounded by; if it lands
+first, #1044 drops the entry at its merge of main.
 
 Follow-ups: 4223, 4224, 4226
