@@ -41,7 +41,7 @@ on 2026-12-14 at `18d91cffd`.
   | The Windows sound gate's runner is lost: the job hangs in `Move the default endpoint while music streams` until "The hosted runner lost communication with the server", about 72 minutes after it started | `sound-parity / sound-parity-windows` | `main` 49006521848; PRs 49143118047, 48887649850 | none |
   | `audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again` panics at `crates/app/src/audio/in_house/tests.rs:233`, "the burst ran its ring dry: the case is the one meant" | `sound-parity / sound-macos (macos-15-intel)`, step `The output and the backend, on this architecture` | `main` 49006521848 | none |
   | `contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets`: its second `attach` reached the bridge before the test's page dialed back in (`SH3006`), as #929's body says | `test (windows-latest)` | 49186178773 | none |
-  | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | none |
+  | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | 3385 |
 
   The other re-run failures (`skills (1/3)`, `tutorial (2/2)`, `bench`,
   `test (ubuntu-latest)`, `tickets`, `export (macos)`, a second
@@ -89,6 +89,8 @@ removes the entry.
 **Either order with 3968:** if 3968 is done, `compile-times` fails only
 past its own noise: write no `compile-times` entry. If not, add the two
 legs' entries naming 3968, and 3968's PR removes them.
+
+**Either order with 3385:** if 3385 is done, the Linux in-house latency cell passes at its rule: write no entry for it. If not, add its `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")` entry naming 3385, and 3385's PR removes it.
 
 **From 3990 (done):** the Windows tests run in two legs, `test
 (windows-latest, 1/2)` and `test (windows-latest, 2/2)`: write the

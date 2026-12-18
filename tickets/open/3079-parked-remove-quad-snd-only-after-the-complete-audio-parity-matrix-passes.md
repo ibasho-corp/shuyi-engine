@@ -5,8 +5,8 @@ type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
-blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942", "3994"]
+status: blocked
+blocked_by: ["2902", "2573", "3032", "2397", "2234", "2378", "3084", "3942", "3994", "3385"]
 nick_input: none
 completed:
 ---
@@ -108,6 +108,8 @@ Missing mandatory automated evidence still blocks removal.
   signals, `own` (with `perf:underruns` for its gaps), `device_loss_ms`, `device_move_ms` and
   `pulse_latency_ms`, every cell mandatory. The rehearsed revert brings
   quad-snd's half back with it.
+
+- **From 3385:** the Linux in-house latency cell (`linux-in-house old-new:latency_ms`) failed about one job in five at its limit of 0.64, which would fail the fresh matrix by itself. 3385 finds why the in-house Linux latency rose and makes the cell hold at its rule before this ticket starts.
 
 - **From 3364 (done):** `cargo xtask sound-parity budget --base <rev>`
   (CI's `tickets` job) reads a removed limit as a loosened one. So the
