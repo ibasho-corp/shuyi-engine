@@ -33,6 +33,10 @@
 //!    `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` to at least their floors,
 //!    so a download outlasts a runner's network blip (ticket 4226,
 //!    `workflows/retries.rs`).
+//! 8. a job whose first step that runs `cargo` or `rustup` in its `run:` comes before
+//!    `bash scripts/install-rust.sh`, which installs the pinned Rust and
+//!    tries again through a network blip, and a `rustup` download run
+//!    outside it (ticket 4231, `workflows/install.rs`).
 //!
 //! A file that doesn't parse fails too. Each failure names the file, the
 //! job and the step (rule 4: the job and its need).
@@ -45,6 +49,7 @@ use serde_norway::{Mapping, Value};
 use crate::links::display_path;
 use crate::pins::{all_files, is_workflow};
 
+mod install;
 mod retries;
 mod reuse;
 
@@ -98,6 +103,7 @@ pub fn check(display: &str, text: &str) -> Vec<String> {
     errors.extend(check_needs(display, jobs));
     errors.extend(reuse::check(display, &yaml, jobs));
     errors.extend(retries::check(display, &yaml, jobs));
+    errors.extend(install::check(display, jobs));
     for (job_id, job) in jobs {
         let job_id = text_of(job_id).unwrap_or_default();
         let Some(steps) = job.get("steps").and_then(Value::as_sequence) else {

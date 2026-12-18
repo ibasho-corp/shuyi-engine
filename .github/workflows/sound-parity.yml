@@ -51,7 +51,7 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -70,7 +70,7 @@ jobs:
         run: node tools/sound-parity/ring_test.js
       - name: The sound core, without std and for the web
         run: |
-          rustup target add thumbv7em-none-eabihf
+          bash scripts/install-rust.sh target add thumbv7em-none-eabihf
           cargo test -p shuyi-sound --all-features --locked
           cargo test -p shuyi-sound --no-default-features --locked
           cargo build -p shuyi-sound --target thumbv7em-none-eabihf --locked
@@ -255,7 +255,7 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -344,7 +344,7 @@ jobs:
       # What the evidence names: the commit checked out.
       - name: The revision
         run: echo "REVISION=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -449,7 +449,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup show
+      - run: bash scripts/install-rust.sh
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
@@ -459,7 +459,7 @@ jobs:
           cargo test -p shuyi-app --features in-house-sound --locked in_house
       - name: Build the probe for Apple silicon
         run: |
-          rustup target add aarch64-apple-darwin
+          bash scripts/install-rust.sh target add aarch64-apple-darwin
           cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked --target aarch64-apple-darwin
           lipo -archs target/aarch64-apple-darwin/release/examples/sound_probe
       - name: The oldest macOS it starts on
