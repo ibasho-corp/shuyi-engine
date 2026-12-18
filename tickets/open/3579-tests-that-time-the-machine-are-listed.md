@@ -30,6 +30,12 @@ failed one after another, each fixed alone (the survey in 3574):
 each became a ticket with no record, and nothing tells the writer of
 the next timing test about the others.
 
+**From 3958 (done):** the ledger's cells are `Job`, `Test`, `Matrix`,
+`Log(job, text)` and `Step(job, step)`, and `cargo xtask flaky
+sightings` (weekly in `flaky-sightings.yml`) counts CI's sightings from
+the runs' first attempts. Local sightings, and the timing tests' list,
+stayed out of it for this ticket.
+
 ## Nick input
 
 None.

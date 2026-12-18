@@ -756,6 +756,14 @@ cargo xtask flaky calibration --job <name> --jobs <file> --dir <dir> --revision 
     calibrate.yml runs this.
     Write a calibration run's table for tools/flaky.ron to <file>.
 
+== flaky sightings | ci
+cargo xtask flaky sightings --runs <dir> --days <n> --repo <owner>/<name> --summary <file>
+    flaky-sightings.yml runs this, through scripts/flaky-sightings.sh.
+    Read each <dir>/<run id>/jobs.json (scripts/flaky-failures.sh's, of a
+    run's first attempt), and write to <file> each cell no entry of
+    tools/flaky.ron lists, with its runs: those seen in two runs or more,
+    then those seen once. Exits 1 when one was seen twice.
+
 == changelog | ci
 cargo xtask changelog [--site <content dir>] [--format keep-a-changelog] [--base <rev>]
     CI and pages.yml run this.

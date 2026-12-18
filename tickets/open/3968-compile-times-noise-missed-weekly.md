@@ -77,10 +77,9 @@ Monday. `conflict-report.yml` has never run on its schedule. The daily
 (ticket 2057), and `crew-watch.yml` does so for the pin: nothing does it
 for the scheduled runs themselves.
 
-**Either order with 3958:** if 3958 is done, `tools/flaky.ron` lists the
-two `compile-times` legs naming this ticket: remove those entries in
-this PR (the ticket lint fails them once this is done). If not, nothing
-to do (3958 then adds no `compile-times` entry).
+**From 3958 (done):** `tools/flaky.ron` lists the two `compile-times`
+legs naming this ticket: remove those entries in this PR (the ticket lint
+fails them once this is done).
 
 **Either order with 3415:** if 3415 is done, its edit ratios (`lib` and
 `rules`, through `tools` and `test`) are budgeted ratios of a round too:

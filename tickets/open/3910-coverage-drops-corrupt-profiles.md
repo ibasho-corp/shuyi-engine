@@ -71,15 +71,11 @@ so the guard outlives the PR.
 change `tickets/`. Also, a `Job("coverage")` cell (`crates/xtask/src/flaky.rs:93`)
 would re-run any `coverage` failure, a real one too, and the ledger has
 no cell for a line in a log. This ticket removes the cause instead.
-(3958 adds a `Log` cell and a `coverage` entry until this lands: the
-3958 clause.)
 
-**Either order with 3958:** if 3958 is done, `tools/flaky.ron` has a
-`Log(job: "coverage", text: "invalid instrumentation profile data")`
-entry naming this ticket: remove it in this PR (the ticket lint fails it
-once this ticket is done), and keep the `Log` cell kind, which other
-entries may use. If not, nothing to do (3958 then adds no `coverage`
-entry).
+**From 3958 (done):** `tools/flaky.ron` has a `Log(job: "coverage",
+text: "invalid instrumentation profile data")` entry naming this ticket:
+remove it in this PR (the ticket lint fails it once this ticket is done),
+and keep the `Log` cell kind, which other entries use.
 
 **Either order with 3909:** if 3909 is done, the scan is in the `sonar`
 job. Put its `continue-on-error` and its warning step there. If not, put
@@ -117,7 +113,7 @@ None.
 - The job graph (`coverage` and `web-render`): 3909.
 - The weekly mutation run, `eval`'s filter, the summary file and
   `crash --symbols`: 3553.
-- A `tools/flaky.ron` cell for log lines: 3958.
+- A `tools/flaky.ron` cell for log lines: 3958 (done) added it.
 
 ## Implementation steps
 
