@@ -17,7 +17,7 @@ completed:
 
 4226 set `CARGO_NET_RETRY` and `RUSTUP_MAX_RETRIES` at the top `env:` of
 every workflow that runs cargo or rustup, and `cargo xtask
-check-workflows` (rule 6, `crates/xtask/src/workflows/retries.rs`) holds
+check-workflows` (rule 7, `crates/xtask/src/workflows/retries.rs`) holds
 it. That covers cargo's downloads. It doesn't cover rustup's first
 download of a toolchain, which failed in PR run 49488286388
 (2026-12-15, `sound-parity / sound-macos (macos-15-intel)`): "could not
@@ -61,7 +61,7 @@ None.
   rustup runs it before its first such step (most jobs: in place of
   their first `rustup show`).
 - `check-workflows` fails a job whose first step that runs cargo or
-  rustup (as rule 6 finds them) isn't that command, with a failing
+  rustup (as rule 7 finds them) isn't that command, with a failing
   fixture.
 - Remove the entry naming 4231 from `tools/flaky.ron`.
 

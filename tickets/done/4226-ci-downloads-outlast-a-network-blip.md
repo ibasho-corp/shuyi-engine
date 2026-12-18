@@ -48,7 +48,7 @@ None.
 - Q1 [fact] What do cargo's retries wait at the pinned Rust? | default: a few seconds each, growing | settled by doc: cargo 0.101.0 `src/util/network/retry.rs`: 0.5–1.5 s, 3.5 s, 6.5 s, then 10 s each; 40 retries wait at least 380 s
 - Q2 [fact] Does `RUSTUP_MAX_RETRIES` retry the channel manifest's download that failed in run 49488286388? | default: yes | settled by doc: rustup 1.29.1 `src/dist/manifestation.rs` and `src/dist/download.rs`: no, it retries a component's download only, with no wait, and the manifest and its `.sha256` are fetched once; 4231
 - Q3 [technical] (needs Q2) Where does the rustup half go? | default: here | settled by agent: ticket 4231 (a retried install of the toolchain), and the ledger's rustup entry names it
-- Q4 [technical] Where does the test live? | default: `check-workflows`, beside its other rules | settled by agent: `crates/xtask/src/workflows/retries.rs`, rule 6
+- Q4 [technical] Where does the test live? | default: `check-workflows`, beside its other rules | settled by agent: `crates/xtask/src/workflows/retries.rs`, rule 7
 
 ## Scope
 
@@ -102,7 +102,7 @@ None.
   `RUSTUP_MAX_RETRIES: 10` at its top `env:`. cargo's 40 retries wait
   at least 380 seconds when each try fails at once (Q1), past the six
   minutes run 49198236046 lost; its default of 3 waits about 11.
-- `cargo xtask check-workflows` gains rule 6
+- `cargo xtask check-workflows` gains rule 7
   (`crates/xtask/src/workflows/retries.rs`): a workflow with a step whose
   `run:` has `cargo` or `rustup` as a command word, or that uses a
   `cargo`/`rustup` action (`cargo-deny-action`), fails without both at
@@ -120,12 +120,13 @@ None.
   it; the engine's `export.yml` stays the base's byte for byte (a test
   holds it), and `crates/cli/src/template/plans.golden` is written again.
 - Docs: the command's usage (`crates/xtask/src/usage.txt`) and
-  `run-gates`' `reference/tickets.md` name rule 6.
+  `run-gates`' `reference/tickets.md` name rule 7.
 
 Book: none, CI's workflows only; no public API, template code or format a game writes against changes.
 Site: none, `pages.yml` gains two environment variables of its downloads; how the site is built, checked or published doesn't change.
 Skills: none, the template's workflows gain two environment variables, which no shipped skill describes.
 Behaviour: templates: a new game's CI workflows set `CARGO_NET_RETRY: 40` and `RUSTUP_MAX_RETRIES: 10`.
-Guard: `cargo xtask check-workflows` rule 6 (`workflows/retries.rs`) fails any workflow, engine or template, that runs cargo or rustup without both retries at its top `env:`.
+Guard: `cargo xtask check-workflows` rule 7 (`workflows/retries.rs`) fails any workflow, engine or template, that runs cargo or rustup without both retries at its top `env:`.
 Coordinated: 3385 (#1047 removes the linux-in-house latency entry beside this PR's in tools/flaky.ron; 3385 lands first, and this PR takes its removal at its merge of main)
+Coordinated: 4202 (#1043 adds `check-workflows` rule 6; this PR's rule is 7, and whichever lands second keeps both in `workflows.rs`)
 Follow-ups: 4231

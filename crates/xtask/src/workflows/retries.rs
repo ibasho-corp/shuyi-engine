@@ -1,4 +1,4 @@
-//! Rule 6 of `check-workflows` (ticket 4226): a workflow that runs `cargo`
+//! Rule 7 of `check-workflows` (ticket 4226): a workflow that runs `cargo`
 //! or `rustup` sets their download retries at its top `env:`, so a job
 //! outlasts a runner that loses its network for a few minutes.
 //!
@@ -43,7 +43,7 @@ const RETRIES: [(&str, u32); 2] = [
 /// The commands whose downloads the variables retry.
 const COMMANDS: [&str; 2] = ["cargo", "rustup"];
 
-/// Rule 6 over a workflow (`yaml`), `display` its path.
+/// Rule 7 over a workflow (`yaml`), `display` its path.
 pub fn check(display: &str, yaml: &Value, jobs: &Mapping) -> Vec<String> {
     let Some(at) = first_use(jobs) else {
         return Vec::new();
