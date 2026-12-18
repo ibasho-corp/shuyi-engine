@@ -138,15 +138,26 @@ macOS recording made outside such a retry is refused at once
   in all six quick tries (22:44:27 to 22:45:04) and its seventh, after
   the 15 s pause, came back whole: the job 4045's runs 11 and 16 failed
   as.
-- Other failures in them, none on macOS or lost frames: the sound
-  gate's timing cells (`linux-in-house` `own:latency_ms`,
-  `perf:latency_ms`, `old-new:latency_ms`, `own:cpu_ms`,
-  `perf:decode_ogg_ms`; `linux-native` `perf:cpu_ms`; `windows`
-  `perf:latency_ms` and `perf:decode_wav_ms`), and in one Windows job
-  `audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again`.
-  3958 already lists that test and `old-new:latency_ms`. No ticket: the
-  rest are the gate's timing flakes, which 4222 reshapes; they are
-  listed here, with their runs, for it.
+- Other failures in them, none on macOS or lost frames:
+  - 50133805957's gate (`sound-parity / sound-parity`): run 10
+    `linux-in-house` `perf:latency_ms` and `own:latency_ms`
+    inconclusive; run 11 `linux-in-house` `own:cpu_ms` and
+    `own:latency_ms` inconclusive; run 14 `windows` `perf:decode_wav_ms`
+    failed (ratio 1.070); run 20 `linux-in-house` `old-new:latency_ms`
+    failed (ratio 0.649).
+  - 50160650942's gate: run 4 `linux-in-house` `perf:latency_ms` and
+    `own:latency_ms` inconclusive; run 6 `linux-in-house`
+    `perf:decode_ogg_ms` inconclusive and `windows` `perf:latency_ms`
+    failed (ratio 1.105); run 17 `linux-native` `perf:cpu_ms` failed
+    (ratio 1.055); run 18 `linux-in-house` `own:cpu_ms` failed (0.763
+    of the reference's), and `repeat:loop` and `fault:loop` "missing
+    marker" (correlation 0.895 and 0.903, under 0.95).
+  - 50160650942's run 1, `sound-parity-windows`:
+    `audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again`.
+  - 3958 already lists that test and `old-new:latency_ms`. No ticket:
+    the timing cells are the gate's flakes, which 4222 reshapes, and
+    the loop's missing marker was seen once; each is listed here with
+    its run, for them.
 
 **Deviations:**
 
