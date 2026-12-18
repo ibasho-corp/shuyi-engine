@@ -183,3 +183,4 @@ Size: 1,522 counted lines, not split: the guard (rule 6) is the ticket's own cri
 No break.
 Follow-ups: none
 Nick input: none.
+Coordinated: 3359 (#1042 leaves tickets/open/4202 as main has it; in 3359, 3908 and 4222 the PR merged second keeps both facts: 3359 done, one `sound-macos` leg; 4202 done, the ports off on pull requests; if #1042 merges first, this PR drops its rewrite of 3359's clause, as 3359 is then done)
