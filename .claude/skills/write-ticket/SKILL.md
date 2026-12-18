@@ -290,9 +290,9 @@ A PR that only writes or edits tickets (new tickets, a retro's batch, a
 ticket's scope rewritten) is titled `Ticket NNNN: <what>`, or `Tickets
 NNNN, MMMM and KKKK: <what>` (a range `NNNN-MMMM` too), on any branch,
 `t<NNNN>-<slug>` included. It changes only `tickets/`, `docs/ROADMAP.md`,
-`docs/decisions.md` and `tools/flaky.ron` (a flake's fix ticket and its
-entry, ticket 3958), and each ticket it names stays in `open/`: the lint
-fails it otherwise (`tickets/README.md`, *Pull requests*). The
+`docs/decisions.md` and `tools/flaky.ron`, and each ticket it names stays
+in `open/`: the lint fails it otherwise (`tickets/README.md`, *Pull
+requests*). The
 pre-push hook has no title, so it reads a `t<NNNN>-` branch whose diff
 stays in those paths, with NNNN open, as ticket-only too (ticket 3753):
 no rename before the push. Never

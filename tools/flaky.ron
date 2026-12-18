@@ -37,12 +37,15 @@
         ),
         // End of the sound gate's matrix.
     ],
-    // Each rate: the first attempts that failed on the cell, in the runs CI's
-    // history of 2026-12-03 to 17 holds (`flaky sightings` over it, 3958),
-    // against the attempts in which the job ran, passed or failed, in the days
-    // from its first sighting to its last (to 2026-12-17 when it was seen near
-    // then), plus the calibrations named.
     entries: [
+        // Each rate: the first attempts that failed on the cell, in the runs CI's
+        // history of 2026-12-03 to 17 holds (`flaky sightings` over it, 3958),
+        // against the attempts in which the job ran, passed or failed, in the days
+        // from its first sighting to its last (to 2026-12-17 when it was seen near
+        // then), plus the calibrations named. A test's entry names the Windows
+        // tests' leg it runs in (3990), and their one job before 3990 split it on
+        // 2026-12-16, which the weekly sightings read until 2026-12-30.
+
         // A corrupt `.profraw` stops the merge (3910 drops one instead). A failed
         // test beside it is a real failure, which this doesn't explain.
         (
@@ -69,15 +72,7 @@
             runs: ["49198236046"],
         ),
         // The in-house sound's dry-ring test, whose burst sometimes leaves its
-        // ring full (4223), in each job that runs it.
-        (
-            cell: Test(
-                job: "sound-parity / sound-macos (macos-15-intel)",
-                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
-            ),
-            ticket: "4223", seen: "2026-12-12", rate: (failed: 4, runs: 175),
-            runs: ["49006521848 (main)", "49610639253", "49738274157", "49939184286"],
-        ),
+        // ring full (4223), in each job that runs it (the sound gate's below).
         (
             cell: Test(
                 job: "test (windows-latest, 1/2)",
@@ -86,8 +81,6 @@
             ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 422),
             runs: ["49393860223 (test (windows-latest))", "49650371500 (test (windows-latest))"],
         ),
-        // The Windows tests' one job before 3990 split it in two legs (2026-12-16):
-        // its runs stay in the weekly sightings' 14 days until 2026-12-30.
         (
             cell: Test(
                 job: "test (windows-latest)",
@@ -95,14 +88,6 @@
             ),
             ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 422),
             runs: ["49393860223", "49650371500"],
-        ),
-        (
-            cell: Test(
-                job: "sound-parity / sound-parity-windows",
-                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
-            ),
-            ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 171),
-            runs: ["49198236046", "calibration run 50160650942, run 1 of 20"],
         ),
         // The bridge's second attach reaches it before its page dialed back in (4224).
         (
@@ -120,6 +105,24 @@
             ),
             ticket: "4224", seen: "2026-12-13", rate: (failed: 2, runs: 550),
             runs: ["49075225528", "49186178773"],
+        ),
+        // The sound gate's jobs and cells (sound-parity.yml), which giving up the
+        // sound replacement removes with the gate. The dry-ring test (4223):
+        (
+            cell: Test(
+                job: "sound-parity / sound-macos (macos-15-intel)",
+                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
+            ),
+            ticket: "4223", seen: "2026-12-12", rate: (failed: 4, runs: 175),
+            runs: ["49006521848 (main)", "49610639253", "49738274157", "49939184286"],
+        ),
+        (
+            cell: Test(
+                job: "sound-parity / sound-parity-windows",
+                name: "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again",
+            ),
+            ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 171),
+            runs: ["49198236046", "calibration run 50160650942, run 1 of 20"],
         ),
         // Linux's in-house latency sits on its limit against quad-snd's (4225).
         (
@@ -150,5 +153,6 @@
             ticket: "4226", seen: "2026-12-15", rate: (failed: 1, runs: 138),
             runs: ["49488286388"],
         ),
+        // End of the sound gate's entries.
     ],
 )

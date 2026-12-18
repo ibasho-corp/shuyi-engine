@@ -632,9 +632,13 @@ fn a_lost_runner_of_ci_is_rerun_by_its_step_entry() {
     );
 }
 
+/// A run for [`runs_folder`]: its id, its `jobs.json`, and its jobs' logs by
+/// job id.
+type RunFixture<'a> = (u64, serde_json::Value, &'a [(u64, &'a str)]);
+
 /// Folders of runs, as the sightings workflow writes them: each
 /// `<run>/jobs.json` with its logs.
-fn runs_folder(name: &str, runs: &[(u64, serde_json::Value, &[(u64, &str)])]) -> PathBuf {
+fn runs_folder(name: &str, runs: &[RunFixture<'_>]) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("xtask-sightings-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     for (run, jobs, logs) in runs {
@@ -1021,14 +1025,14 @@ fn the_ci_profiles_overrides_name_tests_that_exist() {
     assert_eq!(missing_override_tests(&config, &read), Vec::<String>::new());
     assert!(config.contains("[[profile.ci.overrides]]"));
 
-    let fixture = r#"
+    let fixture = r"
 [[profile.ci.overrides]]
 filter = 'binary_id(shuyi-cli::it) & (test(=mcp::renamed) | test(/^preview::a_visitor_plays_hello_grid_/) | test(/^preview::gone_/))'
 [[profile.ci.overrides]]
 filter = 'binary_id(shuyi-core) & test(=a::b)'
 [[profile.mutants.overrides]]
 filter = 'binary_id(shuyi-cli::it) & test(~hello)'
-"#;
+";
     let errors = missing_override_tests(fixture, &read);
     assert_eq!(errors.len(), 4, "{errors:?}");
     assert!(
