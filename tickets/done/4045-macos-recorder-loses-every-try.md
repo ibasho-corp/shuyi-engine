@@ -165,6 +165,14 @@ macOS recording made outside such a retry is refused at once
   as the ticket's scope named, and missed `loopback_test.py`, a third
   macOS recorder; the first calibration found it. The scope now names
   it, and the guard is at the recorder, not a list of callers.
+- CI's `sound-give-up` failed on this PR as on `main` since #1034:
+  the give-up chain removed `xtask`'s `sha2`, which `fix.rs` (3755)
+  now uses too. Claimed as the shared failure
+  `sound-give-up-db5a07f9ec39` (`cargo xtask fix`) and fixed here, in
+  the same `footprint.ron`: the chain keeps `sha2` and rewrites its
+  comment. Checked by applying the chain in a scratch worktree, then
+  running CI's steps after it: `xtask` builds, its tests pass, and
+  nothing of the sound gate is left.
 
 Guard: `DeviceRecorder` and `mac_device_loss` refuse a recording no
 `outlasted` with a window makes (`waits_bursts_out`), so any macOS
