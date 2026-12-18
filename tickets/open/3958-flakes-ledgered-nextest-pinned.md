@@ -5,7 +5,7 @@ type: infra
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -299,6 +299,14 @@ check and its workflow) into a new ticket.
 - Unit (`tickets/pr.rs`): `tools/flaky.ron` is a ticket-only path.
 - Integration: the PR's `pull_request` dry run of `flaky-sightings.yml`
   (step 6); GitHub can't dispatch it before it is on `main`.
+
+## Progress
+
+- Steps 1–6, 8, 9: the cells, the steps in jobs.json, nextest pinned, the
+  `ci` profile's names, `flaky sightings` and `flaky-sightings.yml` (with
+  `scripts/flaky-sightings.sh`), the ticket-only path, the docs; xtask's
+  flaky and pr tests pass. Next: step 7, the entries and their fix tickets,
+  from CI's history of 2026-12-03 to 17.
 
 ## Completion notes
 

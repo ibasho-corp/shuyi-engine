@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # What one attempt of a CI run failed on, for `cargo xtask flaky` (ticket 2064):
-# writes <out>/jobs.json, every job of the attempt with its conclusion, and for
-# each failed job its log and, for a job tools/flaky.ron's `matrices` name,
-# its matrix.json.
+# writes <out>/jobs.json, every job of the attempt with its conclusion and its
+# steps (each `{name, conclusion}`), and for each failed job its log and, for a
+# job tools/flaky.ron's `matrices` name, its matrix.json.
 #
 #   bash scripts/flaky-failures.sh <run id> <attempt> <out dir>
 #
@@ -19,14 +19,14 @@ mkdir -p "$out"
 matrices=$(cargo xtask flaky matrices)
 
 gh api "repos/$repo/actions/runs/$run/attempts/$attempt/jobs?per_page=100" --paginate \
-  --jq '.jobs[] | {name, id, conclusion, completed_at}' | jq -s . > "$out/all.json"
+  --jq '.jobs[] | {name, id, conclusion, completed_at, steps: [(.steps // [])[] | {name, conclusion}]}' | jq -s . > "$out/all.json"
 
 records=()
 while IFS= read -r job; do
   id=$(jq -r .id <<< "$job")
   name=$(jq -r .name <<< "$job")
   conclusion=$(jq -r '.conclusion // ""' <<< "$job")
-  record=$(jq -c '{name, id, conclusion}' <<< "$job")
+  record=$(jq -c '{name, id, conclusion, steps}' <<< "$job")
   if [ "$conclusion" = failure ]; then
     if gh api "repos/$repo/actions/jobs/$id/logs" > "$out/$id.log" 2> /dev/null; then
       record=$(jq -c --arg log "$out/$id.log" '. + {log: $log}' <<< "$record")

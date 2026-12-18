@@ -11,11 +11,18 @@
 //   test `cargo test` reports FAILED (or nextest FAIL) in it, by its path
 //   without the binary; `Matrix(platform, check)` a
 //   mandatory cell that didn't pass in the `matrix.json` of a job `matrices`
-//   names. Jobs are named as the jobs API names them (a reusable workflow's
-//   job is `<caller> / <job>`).
+//   names; `Log(job, text)` a failure of that job whose log holds a line
+//   containing `text` and names no failed test; `Step(job, step)` a failure
+//   of that job in that step (its first step that failed, or with none, its
+//   first that never finished: a lost runner), naming no failed test. Jobs
+//   are named as the jobs API names them (a reusable workflow's job is
+//   `<caller> / <job>`).
 // - `rate` is what the runs named beside it measured (a calibration run,
-//   .github/workflows/calibrate.yml). A second sighting of a flake gets an
-//   entry and a ticket (the run-gates skill, *When CI fails but local passes*).
+//   .github/workflows/calibrate.yml, or CI's history). A second sighting of a
+//   flake gets an entry and a ticket: the weekly flaky-sightings.yml finds it
+//   (`cargo xtask flaky sightings`) and keeps an issue labelled `flaky` open
+//   until a ticket-only PR lists it (the run-gates skill, *When CI fails but
+//   local passes*).
 (
     matrices: [
         // The sound gate (sound-parity.yml) judges every platform's cells, and

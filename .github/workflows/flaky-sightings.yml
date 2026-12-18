@@ -1,0 +1,78 @@
+name: Flaky sightings
+
+# A flake's second sighting, found (ticket 3958): weekly, CI's runs of the last
+# 14 days whose first attempt failed and whose last attempt passed are read,
+# and `cargo xtask flaky sightings` lists each cell seen in two runs or more
+# that tools/flaky.ron doesn't. One open issue labelled `flaky` holds the list,
+# closed when the list is empty; a session works it with a ticket-only PR (the
+# run-gates skill, *When CI fails but local passes*). The work is
+# scripts/flaky-sightings.sh. GitHub dispatches only a workflow on the default
+# branch, so a PR that changes the check runs it as a dry run, with a token
+# that can't write an issue, as crew-watch.yml does.
+
+on:
+  schedule:
+    # Mondays, off the hour: GitHub's schedules run late on the hour.
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/flaky-sightings.yml
+      - scripts/flaky-sightings.sh
+      - scripts/flaky-failures.sh
+      - crates/xtask/src/flaky.rs
+
+permissions: {}
+
+concurrency:
+  group: flaky-sightings-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+jobs:
+  # On main's schedule or a dispatch: syncs the `flaky` issue.
+  sightings:
+    name: sightings
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read # the checkout
+      actions: read # CI's runs, jobs and logs
+      issues: write # the `flaky` issue and its label
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Sync the flaky issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLY: "true"
+        run: bash scripts/flaky-sightings.sh "$RUNNER_TEMP/sightings"
+
+  # A PR that changes the check runs its own version, touching no issue.
+  dry-run:
+    name: dry run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read # the checkout
+      actions: read # CI's runs, jobs and logs
+      issues: read # whether a `flaky` issue is open
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup show
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.event_name == 'schedule' }}
+      - name: Report what the check would do
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLY: "false"
+        run: bash scripts/flaky-sightings.sh "$RUNNER_TEMP/sightings"

@@ -28,6 +28,18 @@ run takes the new result.
   and a ticket (the `write-ticket` skill), with its rate measured.
   `ticket-lint` fails an entry whose ticket is done: the PR that fixes a
   flake removes its entry.
+- No session has to know it is the second to see a flake (ticket 3958):
+  each Monday `flaky-sightings.yml` reads CI's runs of the last 14 days
+  whose first attempt failed and whose last passed, and keeps one open
+  issue labelled `flaky` listing each cell seen in two runs or more that
+  the ledger doesn't (`cargo xtask flaky sightings`). Work it with one
+  ticket-only PR (`Ticket NNNN: …`, which may write `tools/flaky.ron`): a
+  fix ticket for each cause, with the issue's runs as its evidence, and
+  its entry, whose `rate` counts the runs that failed against the runs
+  where the job ran in those days. A failure with no failed test is a
+  `Log(job, text)` cell when one line of its log tells it from a real
+  failure, else a `Step(job, step)` cell. The next weekly run closes the
+  issue.
 - To measure a rate, or calibrate a limit, run the job N times on one
   commit with `calibrate.yml`, never a scratch branch:
 
