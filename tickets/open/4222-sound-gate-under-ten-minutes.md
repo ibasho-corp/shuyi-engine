@@ -143,7 +143,7 @@ meets it is technical, and the ADR this ticket writes records the choice.
 **Out (do not do):**
 - Removing quad-snd, its half of the gate, or the give-up chain: 3079.
 - The `sound` filter of `changes.yml`: 3908 narrows it.
-- The Intel runner of `sound-macos`: 3359 removes it (decision of
+- The Intel runner of `sound-macos`: 3359 (done) removed it (decision of
   2026-11-29, `D-2026-11-29.7`).
 - The macOS recorder losing frames when the runner's machine stops, and
   the macOS in-house gap nobody owns (3363). This ticket may delete or

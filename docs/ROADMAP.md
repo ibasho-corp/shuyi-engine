@@ -673,6 +673,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
+| 3385 | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
 | 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
 | 3376 (done) | The in-house sound on Windows costs at most twice quad-snd's CPU |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |
@@ -756,7 +757,7 @@ and the amendments to open tickets its PR lists:
 | 3957 | `crew-status` is seen setting the pinned Shuyi Crew commit's status on `main` once 3905 lands, and a PR never ticks a criterion only a run on `main` can check |
 | 3961 | The `crew` CI job runs on a PR only when the ticket commands, the Crew profile or pin, or the job change, and `tickets ready`'s text answer is a promised one |
 | 3970 | `check-siblings` reads everything the `shuyi` binary and the shipped crates embed, from `build.rs`'s own list |
-| 3958 | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
+| 3958 (done) | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
 | 3965 | `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week |
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
 | 3990 (done) | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |

@@ -27,8 +27,14 @@
 use super::{Folder, Ticket, is_four_digits, ticket_id_from_branch};
 use crate::crew::is_version;
 
-/// The paths a ticket-only PR may change.
-const TICKET_ONLY_PATHS: &[&str] = &["tickets/", "docs/ROADMAP.md", "docs/decisions.md"];
+/// The paths a ticket-only PR may change: the flaky ledger too, so the PR
+/// that files a flake's fix ticket writes its entry (ticket 3958).
+const TICKET_ONLY_PATHS: &[&str] = &[
+    "tickets/",
+    "docs/ROADMAP.md",
+    "docs/decisions.md",
+    crate::flaky::LEDGER,
+];
 
 /// The paths a post's PR may change: News's posts and their pictures, and
 /// the list of pictures someone else made (`AGENTS.md` rule 7).
@@ -510,6 +516,7 @@ mod tests {
             "tickets/open/2051-x.md",
             "docs/ROADMAP.md",
             "docs/decisions.md",
+            "tools/flaky.ron",
         ]);
         let kind = PrKind::TicketsOnly(ids(&["2051"]));
         let left = check_pr(&tickets, &kind, &changed);
@@ -612,6 +619,7 @@ mod tests {
             "tickets/open/3753-x.md",
             "docs/ROADMAP.md",
             "docs/decisions.md",
+            "tools/flaky.ron",
         ]);
         let kind = lint_kind(local("t3753-x"), &tickets, || Ok(changed.clone()));
         assert_eq!(kind, Ok(PrKind::TicketsOnly(ids(&["3753"]))));

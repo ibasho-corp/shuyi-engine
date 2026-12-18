@@ -276,7 +276,7 @@ CI reads the ticket a PR is for from its **title** first, then its branch
 | Title | The PR | What CI checks |
 | ----- | ------ | -------------- |
 | `[NNNN] …` | ticket NNNN's work | NNNN is in `done/`; its `Follow-ups:`, `Breaking:` and `Book:` lines, a bug's `Guard:` line, and where each criterion not done went |
-| `Ticket NNNN: …`, `Tickets NNNN, MMMM and KKKK: …` (a range `NNNN-MMMM` too) | writes or edits tickets only | it changes only `tickets/`, `docs/ROADMAP.md` and `docs/decisions.md`, and each named ticket is in `open/` |
+| `Ticket NNNN: …`, `Tickets NNNN, MMMM and KKKK: …` (a range `NNNN-MMMM` too) | writes or edits tickets only | it changes only `tickets/`, `docs/ROADMAP.md`, `docs/decisions.md` and `tools/flaky.ron` (a flake's fix ticket with its entry), and each named ticket is in `open/` |
 | `Game NNNN: …` | a game ticket's small change (the `write-ticket` skill) | it neither breaks nor adds to the public API |
 | `Post: …` | a post for the website's News, by hand or with the `write-post` skill (ticket 2805) | it changes only `site/content/news/` and `THIRD_PARTY_ASSETS.md` |
 | `Crew pin: <from version> → <to version>` | a move of the Shuyi Crew pin, from the `crew-pin` issue (the `work-ticket` skill's *A Crew pin PR*, tickets 3772 and 3775) | it changes `crates/xtask/Cargo.toml`, `Cargo.lock` and `docs/crew-pins.md`, which keeps the base's sections and adds the title's move from the base's pin, naming each other file the PR changes in a `fixed:` row or adopting it as a new ticket; it adds nothing to the public API, breaks no ticket command, leaves no docs home a rule names behind, and past 1,500 lines its fixes are a ticket's work |

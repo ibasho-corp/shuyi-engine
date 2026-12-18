@@ -5,10 +5,10 @@ type: infra
 milestone: After MVP
 model: sonnet-5.5 / gpt-6.1-terra
 effort: high
-status: todo
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-18
 ---
 
 # 3958 — A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned
@@ -38,10 +38,10 @@ on 2026-12-14 at `18d91cffd`.
   | --- | --- | --- | --- |
   | `coverage`'s merge refuses a corrupt `.profraw` ("invalid instrumentation profile data (file header is corrupt)") | `coverage`, step `Generate coverage report` | `main` 48989152658, 49138905302; PRs 49154914838, 48854251082, 48738083687, 47457909805, 47507048999, 49174868937 (attempt 2) | 3910 |
   | `compile-times`' ratio over its budget | `compile-times / compile-times (windows-latest)`: 1.491 (`main` 49156628795), 1.502 (49086979282), 1.599 (48916695438), against 1.480; `(ubuntu-latest)`: 1.409 (49198236046) against 1.400 | as listed | 3968 |
-  | The Windows sound gate's runner is lost: the job hangs in `Move the default endpoint while music streams` until "The hosted runner lost communication with the server", about 72 minutes after it started | `sound-parity / sound-parity-windows` | `main` 49006521848; PRs 49143118047, 48887649850 | none |
+  | The Windows sound gate's runner is lost: the job hangs in `Move the default endpoint while music streams` until "The hosted runner lost communication with the server", about 72 minutes after it started | `sound-parity / sound-parity-windows` | `main` 49006521848; PRs 49143118047, 48887649850 | 4009 (done) |
   | `audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again` panics at `crates/app/src/audio/in_house/tests.rs:233`, "the burst ran its ring dry: the case is the one meant" | `sound-parity / sound-macos (macos-15-intel)`, step `The output and the backend, on this architecture` | `main` 49006521848 | none |
   | `contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets`: its second `attach` reached the bridge before the test's page dialed back in (`SH3006`), as #929's body says | `test (windows-latest)` | 49186178773 | none |
-  | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | none |
+  | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | 3385 |
 
   The other re-run failures (`skills (1/3)`, `tutorial (2/2)`, `bench`,
   `test (ubuntu-latest)`, `tickets`, `export (macos)`, a second
@@ -90,6 +90,8 @@ removes the entry.
 past its own noise: write no `compile-times` entry. If not, add the two
 legs' entries naming 3968, and 3968's PR removes them.
 
+**Either order with 3385:** if 3385 is done, the Linux in-house latency cell passes at its rule: write no entry for it. If not, add its `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")` entry naming 3385, and 3385's PR removes it.
+
 **From 3990 (done):** the Windows tests run in two legs, `test
 (windows-latest, 1/2)` and `test (windows-latest, 2/2)`: write the
 `Test` row with the leg its test runs in (`cargo nextest list
@@ -98,6 +100,22 @@ legs' entries naming 3968, and 3968's PR removes them.
 ## Nick input
 
 None.
+
+## Open questions
+
+- Q1 [fact] Is 3910 done, so `coverage` drops a corrupt profile itself? | default: no |
+  settled by doc: tickets/open/3910-coverage-drops-corrupt-profiles.md on `origin/main` (2026-12-17): the `Log` cell and the `coverage` entry are written
+- Q2 [fact] Is 3968 done? | default: no | settled by doc: tickets/open/3968-compile-times-noise-missed-weekly.md on `origin/main` (2026-12-17): both `compile-times` entries are written
+- Q3 [fact] Has the Windows sound gate's lost runner a fix ticket since 2026-12-14? | default: no |
+  settled by doc: 4009 (done 2026-12-16: Scream's shared work item killed the VM; `UseIVSHMEM`, and the step's `timeout-minutes: 5`): no entry and no new ticket
+- Q4 [fact] Which Windows leg runs the attach test? | default: 1/2 | settled by doc: job 154101452359's log (run 49993145551, `test (windows-latest, 1/2)`) lists it as PASS
+- Q5 [fact] Does `calibrate.yml` read `flaky-failures.sh`'s `jobs.json`? | default: no |
+  settled by doc: .github/workflows/calibrate.yml:126 writes its own `{name, conclusion}` list; a test reads it with steps beside
+- Q6 [fact] Is block 39 free for the fix tickets? | default: no | settled by doc: tickets/README.md:54 (`39xx` filled on 2026-12-16, `42xx` continues it): 4223, 4224 and 4226
+- Q7 [technical] How do the summary's run links name the repository? | default: a `--repo` flag |
+  settled by agent: step 5, `flaky sightings --repo`, which the workflow passes `$GITHUB_REPOSITORY`
+- Q8 [technical] Where does `NEXTEST` live, read by a test alone? | default: `#[cfg(test)]` in flaky.rs |
+  settled by agent: step 3; a `pub` constant no build reads fails clippy's dead code
 
 ## Scope
 
@@ -231,22 +249,24 @@ check and its workflow) into a new ticket.
    - `Job("compile-times / compile-times (windows-latest)")` and
      `Job("compile-times / compile-times (ubuntu-latest)")`, ticket 3968
      (see the clause);
-   - `Step(job: "sound-parity / sound-parity-windows", step: "Move the
-     default endpoint while music streams")`;
+   - no entry for the Windows sound gate's lost runner: 4009 fixed it
+     (Q3), and a sighting since would come back through step 6;
    - `Test(job: "sound-parity / sound-macos (macos-15-intel)", name:
-     "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again")`;
-   - `Test(job: "test (windows-latest)", name:
-     "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets")`;
-   - `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")`;
+     "audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again")`,
+     and the same test in `sound-parity / sound-parity-windows`, seen in
+     run 1 of calibration 50160650942 (4045's notes): ticket 4223;
+   - `Test(job: "test (windows-latest, 1/2)", name:
+     "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets")`
+     (Q4): ticket 4224;
+   - `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")`:
+     ticket 3385 (PR #1041), which explains the Linux latency's drift;
    - and each cell step 6's run lists as seen twice.
 
-   The last four rows, and any from step 6, name fix tickets written in
-   this PR with `next-id` (block `39`): one per cause, with this table's
-   runs as their evidence. The Windows hang's ticket starts from
-   `tools/sound-parity/capture.py --move-device` and gives the step a
-   `timeout-minutes` of its own, so a hang fails in minutes, not after
-   72. Check each new ticket's `blocked_by` and either-order clauses
-   with `cargo xtask tickets doubt <id>`.
+   The tests' and the cell's rows, and any from step 6, name fix tickets
+   written in this PR with `next-id` (block `42`, Q6): one per cause,
+   with this table's runs as their evidence. Check each new ticket's
+   `blocked_by` and either-order clauses with `cargo xtask tickets doubt
+   <id>`.
 8. **The ticket-only paths.** `TICKET_ONLY_PATHS` gains
    `"tools/flaky.ron"`; its tests in `pr.rs` (`in_paths`, and the local
    `t<NNNN>-` branch case) cover it. `tickets/README.md`'s *Pull
@@ -260,33 +280,34 @@ check and its workflow) into a new ticket.
 
 ## Acceptance criteria
 
-- [ ] `explain` matches a `Log` entry on a failed job whose log holds the
+- [x] `explain` matches a `Log` entry on a failed job whose log holds the
       text and no failed test, and not on one whose log also names a
       failed test (only if 3910 isn't done: with it, no `Log` cell is
       written, as the clause says); a `Step` entry on a job failed in that step, and on
       one whose step never finished; neither on another job or step
       (unit tests over fixtures).
-- [ ] `flaky rerun` on the `jobs.json` of run 49143118047's attempt 1
+- [x] `flaky rerun` on the `jobs.json` of run 49143118047's attempt 1
       (as a fixture, its steps from the jobs API) decides a re-run with
-      step 7's entries, and decides none without them.
-- [ ] Guard: `flaky sightings` over fixture runs lists an unlisted cell
+      a `Step` entry for its lost step (step 7's plan before 4009 fixed
+      that flake, Q3), and decides none without it.
+- [x] Guard: `flaky sightings` over fixture runs lists an unlisted cell
       seen in two runs and exits 1; with that cell listed it exits 0; a
       cell seen once is reported and doesn't fail.
-- [ ] `flaky-sightings.yml`'s dry run ran on the PR and touched no issue
+- [x] `flaky-sightings.yml`'s dry run ran on the PR and touched no issue
       (link and summary in the notes); zizmor, `cargo xtask check-pins`
       and `cargo xtask check-workflows` pass it.
-- [ ] Guard: the nextest pin test fails on a workflow line `tool:
+- [x] Guard: the nextest pin test fails on a workflow line `tool:
       cargo-nextest` or `cargo-nextest@0.9.153`, and passes on the
       repository.
-- [ ] Guard: the `ci` profile test fails on a fixture override naming a
+- [x] Guard: the `ci` profile test fails on a fixture override naming a
       test that doesn't exist, and passes on the repository.
-- [ ] `tools/flaky.ron` holds step 7's entries; `cargo xtask ticket-lint`
+- [x] `tools/flaky.ron` holds step 7's entries; `cargo xtask ticket-lint`
       passes, each entry naming an open ticket.
-- [ ] A ticket-only PR that changes `tools/flaky.ron` passes the
+- [x] A ticket-only PR that changes `tools/flaky.ron` passes the
       `tickets` job's title check (a test in `pr.rs`).
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] All gates in the `run-gates` skill pass.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] All gates in the `run-gates` skill pass.
 
 ## Tests required
 
@@ -302,6 +323,123 @@ check and its workflow) into a new ticket.
 
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`.)*
+**What was done.**
+
+- `tools/flaky.ron` gains two cells (`crates/xtask/src/flaky.rs`):
+  `Log(job, text)`, a failure of the job whose log holds a line with the
+  text and names no failed test, and `Step(job, step)`, a failure in that
+  step: its first step that failed, else its first with no conclusion (a
+  lost runner). `explain` tries them after a job's failed tests, and the
+  unmatched reason names the step.
+- `scripts/flaky-failures.sh` keeps each job's steps in `jobs.json`.
+- nextest is pinned at 0.9.152 on every `taiki-e/install-action` line that
+  installs it (`ci.yml`, four in `mutants.yml`); `NEXTEST` in `flaky.rs`
+  names it, and `every_workflow_installs_the_nextest_the_ledgers_parser_reads`
+  holds the workflows to it and says what to read before moving it.
+- `the_ci_profiles_overrides_name_tests_that_exist` reads
+  `.config/nextest.toml`'s overrides and finds each named test's `fn`; a
+  filter it can't read asks to be taught.
+- `cargo xtask flaky sightings` lists each cell no entry lists, seen in
+  the first attempts of two runs or more that passed on a re-run, then
+  those seen once, and exits 1 on the first list. `flaky-sightings.yml`
+  runs it each Monday through `scripts/flaky-sightings.sh` and keeps one
+  issue labelled `flaky`; a PR that changes it runs it as a dry run, with
+  a token that can't write an issue.
+- Fourteen entries in `tools/flaky.ron` (below), with three fix tickets
+  written here: 4223 (the in-house dry-ring test, in three jobs), 4224
+  (the attach bridge's test), 4226 (CI's downloads of crates and of Rust
+  on a runner's network blip). The Linux in-house latency cell names
+  3385, written in #1041, which explains its drift from 0.42–0.51 at 3032
+  to 0.640–0.654 against its 0.64. This PR merges after #1041: the ledger
+  lint needs 3385 open on `main`.
+- `tools/flaky.ron` is a ticket-only path (`TICKET_ONLY_PATHS`), with the
+  docs: the ledger's header, run-gates' *When CI fails but local passes*,
+  `tickets/README.md`'s *Pull requests*, `write-ticket`'s *A ticket-only
+  PR*, the docs map's row, and `usage.txt`.
+
+**The sightings over CI's history.** CI's runs of 2026-12-03 to 17: 1,597,
+of which 48 passed on a re-run after a failed first attempt. With the
+entries, `flaky sightings` over them lists three cells seen twice, each
+fixed after its runs, so no entry can name it (the lint holds an entry's
+ticket open): `Move the default endpoint while music streams` of
+`sound-parity-windows` (4009, last seen 2026-12-16 09:19, merged 19:05),
+`Record both backends` of `sound-parity-macos` (4045), and `Set up Linux`
+of `tutorial (2/2)` (3952). They leave the 14 days by 2026-12-30, so the
+first weekly issues will list them; run-gates says to leave such a cell.
+**The PR's dry run** (https://github.com/ibasho-corp/shuyi-engine/actions/runs/50232484414,
+`dry run` passed, `sightings` skipped): 44 runs of the 14 days to
+2026-12-18 whose first attempt failed, "3 cells failed in two runs or
+more and aren't in tools/flaky.ron", and "dry run: would write … to a new
+issue labelled flaky": no issue touched (`APPLY=false`, an `issues: read`
+token). It said each of five jobs had no log (HTTP 404: lost runners'),
+where the old script said nothing. The three are the cells above, the
+run's summary page lists them.
+
+The entries' rates count those first attempts against the attempts in
+which the job ran in the same days (the ledger's comment says how).
+
+**Deviations:**
+
+- **Every coloured log was lost** (found here): `gh api …/logs` refuses a
+  response with terminal escape sequences unless given
+  `--allow-escape-sequences`, and CI's logs are coloured
+  (`CARGO_TERM_COLOR: always`). `flaky-failures.sh` swallowed the error,
+  so a failed job had no log and no failed test: run 49186178773's re-run
+  warned that attempt 1's `test (windows-latest)` "failed with no failed
+  test in its log", though its log names the attach test. No `Test` cell
+  could have matched in CI. The fetch passes the flag and says a missing
+  log; `every_log_fetch_keeps_the_logs_colours` fails on any script or
+  workflow that fetches a log without it. The ticket's cells needed it.
+- No entry for the Windows sound gate's lost runner: 4009 fixed it after
+  the ticket was written (Q3). The fixture test of run 49143118047 brings
+  its own `Step` entry.
+- The fix tickets are in block 42: 39 filled on 2026-12-16 (Q6).
+- The sightings leave out `api` and `tickets`, the jobs that read the PR
+  as they run (ADR-0208): the history's two `tickets` sightings were a
+  retitle and a reservation fixed between attempts, not flakes.
+  `the_jobs_left_out_of_the_sightings_are_the_ones_that_read_the_pr`
+  holds the list to `ci.yml`'s jobs that run `scripts/pr-title.sh`.
+- `flaky sightings` takes `--repo` for its links (Q7), and runs no `gh`:
+  the script fetches, so there is no runner closure to stub.
+- `NEXTEST` is a `#[cfg(test)]` constant, not `pub` (Q8).
+- The runs are listed a day at a time: the runs API gives at most 1,000 a
+  query, and CI made 1,597 in 15 days.
+- Entries beyond the table, from the sightings: the dry-ring test in the
+  Windows leg and in `sound-parity-windows` (4223), the macOS Intel
+  runner's network (4226), and the two Windows tests under the job's name
+  before 3990 split it, whose runs stay in the 14 days until 2026-12-30.
+- The give-up chain (`tools/sound-parity/footprint.ron`) cuts the sound
+  gate's entries as one block, removes the run's fixture and cuts its
+  test, and quotes `mutants.yml`'s pinned line.
+- Size: 1,360 counted lines. The count passed the ticket's split point
+  (1,000) at the commit that finished steps 5 and 6, written and tested,
+  so they stay (work-ticket §3); under 1,500, it needs no split.
+
+Guard: the pin test, the `ci` profile test, the log-fetch test and the
+`READS_THE_PR` test above, and the weekly sightings for the ledger itself.
+
+No break. Nothing public changed; xtask, the scripts and the workflows are
+the engine's own. A search of the game for `flaky.ron` finds nothing, and
+for `cargo-nextest` only its own CI's prose.
+
+Book: none, no public API or game-facing behaviour changed.
+
+Skills: none, no schema, template, format or problem code changed.
+
+Nick input: none.
+
+Coordinated: 3385 (#1041 writes 3385 for the Linux latency cell; this PR
+drops its own 4225 and 3079's clause for it, names 3385 in the entry, and
+lands after #1041).
+Coordinated: 3359 (#1042 renames `sound-parity / sound-macos
+(macos-15-intel)` to `sound-parity / sound-macos`: whichever PR lands
+second renames the job in the two `tools/flaky.ron` entries that name it
+and in 4223's and 4226's text).
+Coordinated: 3363 (its PR adds and removes its own `tools/flaky.ron`
+entry, a nil diff to the file; 4223 doesn't touch `capture.py`).
+Coordinated: 3385's work (t3385-linux-latency-cause): if #1044 lands
+first, its PR removes the Linux latency entry and its comment line and
+keeps the two comments the give-up's Cut is bounded by; if it lands
+first, #1044 drops the entry at its merge of main.
+
+Follow-ups: 4223, 4224, 4226
