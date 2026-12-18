@@ -6,7 +6,7 @@ milestone: "Engine: in-house platform"
 tier: 2
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -168,3 +168,8 @@ line: what now fails if the problem comes back, or `Guard: none, <why>`.
 A criterion that wasn't done stays unticked, `- [ ] ~~…~~ (not done:
 moved to NNNN)` or `(not done: dropped, <why>)`, and the title and the
 heading drop what it moved out.)*
+
+## Progress
+
+- Step 1: the `tools/flaky.ron` entry is in. Next: the gap recordings of run
+  47208743491 and the sweep of every macOS recording job since 3360.

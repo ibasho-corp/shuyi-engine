@@ -30,5 +30,13 @@
         ),
         // End of the sound gate's matrix.
     ],
-    entries: [],
+    entries: [
+        // The in-house macOS output's timing showed 2 gaps with its buffer never dry
+        // and no stream stalled, in a PR that changed no sound (3363).
+        (
+            cell: Matrix(platform: "macos-in-house", check: "old-new:underruns"),
+            ticket: "3363", seen: "2026-12-03", rate: (failed: 1, runs: 5),
+            runs: ["run 47208743491 of PR #815, attempt 1"],
+        ),
+    ],
 )
