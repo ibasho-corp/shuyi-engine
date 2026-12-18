@@ -582,6 +582,30 @@ fn request(
     }
 }
 
+/// The marker's play and its step, whose wall clock `capture.py` sets against the
+/// marker's onset in the recording for the latency. On the in-house backend
+/// natively, also how long the play waited for the callback that took it
+/// (`taken_ms`): what the play's moment within the output's period decides, which
+/// `capture.py` takes off the latency for the output's own path (ticket 3385).
+fn play_marker(
+    player: &mut Player<SoundProbeBackend>,
+    backend: &mut SoundProbeBackend,
+    requests: &[SoundRequest],
+    music: &[MusicCommand],
+) {
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
+    let asked = std::time::Instant::now();
+    player.play(backend, requests, music, seconds());
+    say(&format!(
+        r#"{{"event":"step","at":0,"wall":{:.4},"cue":"","secs":0}}"#,
+        wall_seconds()
+    ));
+    #[cfg(all(feature = "in-house-sound", not(target_arch = "wasm32")))]
+    if let Some(taken) = backend.taken_ms_since(asked) {
+        say_measure("taken_ms", taken);
+    }
+}
+
 /// The timed workload: file reads and the context's start apart, the same
 /// playback for [`PERF_PLAY`] seconds, then whole decodes. Each phase's time
 /// grows by `burn` percent of it, so the gate can prove it sees a slowdown.
@@ -632,11 +656,7 @@ async fn perf(plan: &Plan, burn: u32) -> Result<(), String> {
         &mut requests,
         &mut music,
     );
-    player.play(&mut backend, &requests, &music, seconds());
-    say(&format!(
-        r#"{{"event":"step","at":0,"wall":{:.4},"cue":"","secs":0}}"#,
-        wall_seconds()
-    ));
+    play_marker(&mut player, &mut backend, &requests, &music);
     let settle = seconds() + 0.5;
     while seconds() < settle {
         player.play(&mut backend, &[], &[], seconds());

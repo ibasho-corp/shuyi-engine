@@ -79,6 +79,9 @@ None.
 - Q2 [technical] Is `own."linux-in-house".latency_ms` reset too when the old-new limit is? | default: only if the new calibration's numbers pass its rule | settled by agent: Scope, *Then one of two things*
 - Q3 [technical] Are `budget.ron`'s comments added to or rewritten? | default: rewritten, keeping 3032's numbers as one clause | settled by agent: Scope, *The comment above each row*
 - Q4 [technical] If neither end of the bisection reproduces 12–19 ms? | default: the runner changed; record its image versions and keep, resetting the limit by the rule | settled by agent: Implementation steps, step 2
+- Q5 [fact] Is a bisection run needed, or did CI already record each commit's Linux in-house latency? | default: bisect | settled by doc: the `sound-parity` artifacts of main's and the PRs' CI runs, 2026-11-30 to 2026-12-18 (the notes' table): the move is at 3370's PR run 49155368669, so no bisection run was made
+- Q6 [technical] Fix or keep, once the cause is 3370 moving where the probe's one marker lands in the output's period, and the output's path is unchanged? | default: keep, and reset the limits by the rule | settled by agent: keep 3370 (it took the output's open off the game's thread), reset the phase-bound cells by `old_new`'s rule, and hold the output's path in a cell of its own, `own."linux-in-house".path_ms`, which no play's moment moves (ADR in this PR)
+- Q7 [technical] The same phase in every other platform's latency cells? | default: a ticket | settled by agent: a follow-up ticket, as Windows' and macOS's cells are **Out**
 
 ## Scope
 
@@ -159,7 +162,8 @@ None.
 
 ## Progress
 
-- Step 1–2 (cause), from the sound gate's artifacts of main's and the PRs' CI runs, 2026-11-30 to 2026-12-18, no bisection run needed: every run before 3370's PR run (49155368669, 2026-12-13) has the in-house Linux latency spread 14–18 ms; every run on a main with 3370 (`558a68ee1`) has it in two clusters, 11–13 and 19–22.8 ms. Same runner image (ubuntu24 20261129.29.1), kernel, PulseAudio 16.1, device (F32, Fixed(882)) and output ahead (26.6 ms) on both sides. Next: scratch calibration 50244476122 logs `taken_ms` (play to the callback that took it) beside `latency_ms`, to split the wait for the callback from the output's path.
+- Step 1–2 (cause), from the sound gate's artifacts of main's and the PRs' CI runs, 2026-11-30 to 2026-12-18, no bisection run needed: every run before 3370's PR run (49155368669, 2026-12-13) has the in-house Linux latency spread 14–18 ms; every run on a main with 3370 (`558a68ee1`) has it in two clusters, 11–13 and 19–22.8 ms. Same runner image (ubuntu24 20261129.29.1), kernel, PulseAudio 16.1, device (F32, Fixed(882)) and output ahead (26.6 ms) on both sides. Scratch calibration 50244476122 (4 Linux-only runs of main plus `taken_ms`): latency less `taken_ms` is 9.30–9.57 ms in 107 of 108 samples (11.23 once); `taken_ms` alone moves, 0.05 to 13.0 ms, the output's period of 588 frames (13.3 ms). So 3370 moved the marker's moment within the period, not the output's path.
+- Step 3 (keep): the probe says `taken_ms`, `capture.py` writes `path_ms`; probe clippy (native both ways, wasm32) and `capture_test.py` pass. Next: the 20-run calibration on this branch, then `budget.ron`'s limits, the ADR and the follow-up ticket.
 
 ## Completion notes
 
