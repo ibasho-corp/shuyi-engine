@@ -745,6 +745,9 @@ impl ExportCx {
         let mut cargo = crate::cargo_command();
         cargo.args(&args).current_dir(&self.root);
         self.content_env(&mut cargo);
+        if let Some(floor) = deployment_target(triple) {
+            cargo.env("MACOSX_DEPLOYMENT_TARGET", floor);
+        }
         if self.release {
             let outside = paths::outside(&self.root, &self.workspace);
             let remaps = paths::remaps(&self.workspace, &self.target_dir, &self.package, &outside);
@@ -1373,6 +1376,15 @@ fn installed(triple: &str) -> Result<(), ExportError> {
         // No rustup: cargo says what it lacks.
         _ => Ok(()),
     }
+}
+
+/// The macOS a build for `triple` targets (`MACOSX_DEPLOYMENT_TARGET`): the
+/// floor ([`desktop::MACOS_FLOOR`]) for a macOS triple, so the program's
+/// `minos` and the `.app`'s `LSMinimumSystemVersion` agree; none for another.
+fn deployment_target(triple: &str) -> Option<&'static str> {
+    triple
+        .ends_with("-apple-darwin")
+        .then_some(desktop::MACOS_FLOOR)
 }
 
 /// The error of a Rust target that isn't installed.

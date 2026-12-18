@@ -3,8 +3,9 @@
 #
 #   bash tools/sound-parity/mac-floor.sh [--expect VERSION] PROGRAM...
 #
-# CPAL's documentation names macOS 14.2, and Shuyi names no floor: a program asks
-# for the one rustc writes in it (`minos`), and dyld can refuse to start it, or stop
+# CPAL's documentation names macOS 14.2, and so does Shuyi: Apple silicon from 14.2
+# on (Nick's decision of 2026-11-29, ADR-0142). A program asks for the `minos` rustc
+# writes in it, and dyld can refuse to start it, or stop
 # it at the first call, on an older system if it imports, not weakly, a function that
 # system lacks. So for each slice of each program this reads its `minos` and every
 # function it imports from the audio frameworks, and has clang say, from the SDK's
@@ -70,7 +71,7 @@ for program in "$@"; do
       echo "$newer" | sed 's/^\([^ ]*\) \(.*\)/  \2 needs macOS \1/'
     fi
     if [ -n "$expect" ] && [ "$floor" != "$expect" ]; then
-      echo "mac-floor: expected macOS $expect: what CPAL imports changed, so ADR-0142 and 3349 are to be read again"
+      echo "mac-floor: expected macOS $expect: what CPAL imports changed, so read ADR-0142 and the decision of 2026-11-29 (macOS 14.2 is the floor) again"
       status=1
     fi
   done

@@ -267,6 +267,7 @@ fn the_info_plist_says_who_the_game_is_escaped() {
         "<key>CFBundleExecutable</key>\n\t<string>lune-cafe</string>",
         "<key>CFBundleIconFile</key>\n\t<string>AppIcon</string>",
         "<key>CFBundlePackageType</key>\n\t<string>APPL</string>",
+        "<key>LSMinimumSystemVersion</key>\n\t<string>14.2</string>",
         "<key>CFBundleInfoDictionaryVersion</key>\n\t<string>6.0</string>",
         "<key>NSHighResolutionCapable</key>\n\t<true/>",
         "<key>LSApplicationCategoryType</key>\n\t<string>public.app-category.games</string>",
@@ -290,6 +291,8 @@ fn the_info_plist_without_an_identity_is_the_minimal_one() {
          \t<string>hello-grid</string>\n\
          \t<key>CFBundlePackageType</key>\n\
          \t<string>APPL</string>\n\
+         \t<key>LSMinimumSystemVersion</key>\n\
+         \t<string>14.2</string>\n\
          </dict>\n\
          </plist>\n"
     );
