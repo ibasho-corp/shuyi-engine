@@ -143,3 +143,4 @@ Follow-ups: none
 Coordinated: told 4202, 3958, 3385 and 3363 (`[shuyi-intent]`, sent after the edits began); no overlap agreement yet
 Coordinated: 3363 (both edit tools/sound-parity/README.md, different parts: 3363 two paragraphs, this PR the macOS row; whichever lands second takes the other's tickets/open/3363 line 116, and if 3363 lands first this PR drops that hunk)
 Coordinated: 4202 (#1043 moves 4202 to done/, so this PR leaves tickets/open/4202 as main has it, and 4202 takes this PR's text if #1042 merges first; #1043 also rewrites the 3359, 3908 and 4222 clauses, and whichever merges second keeps both facts: 3359 done, one `sound-macos` leg; 4202 done, ports off on PRs)
+Coordinated: 3958 (#1044's tools/flaky.ron entries for 4223 and 4226 name `sound-parity / sound-macos (macos-15-intel)`, and neither cause is Intel's; whichever of #1042 and #1044 lands second renames them, and 4223's and 4226's Context, to `sound-parity / sound-macos`)
