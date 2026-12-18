@@ -36,10 +36,13 @@ past its limit and was inconclusive, which fails after three attempts.
 ## Decision
 
 1. **The probe says the wait.** On the in-house backend natively, the timed
-   workload's marker play is followed by `taken_ms`: from just before the play to
-   the callback that took it, read from the mix's own stamp
-   (`InHouse::taken_ms_since`, `crates/app/src/audio/in_house.rs`). The play and its
-   step are unchanged (`play_marker`, `crates/app/examples/sound_probe.rs`).
+   workload's marker play is followed by `taken_ms`: from the step's own moment,
+   whose wall clock the latency counts from, to the callback that took the play,
+   read from the mix's own stamp (`InHouse::taken_ms_since`,
+   `crates/app/src/audio/in_house.rs`); negative when the callback took it before
+   the play returned. Both count from one moment, so the path is the callback to the
+   onset, whatever the play itself took. The play and its step are unchanged
+   (`play_marker`, `crates/app/examples/sound_probe.rs`).
 2. **`capture.py` writes the path.** A perf run with both `latency_ms` and
    `taken_ms` gets `path_ms`, the first less the second (`output_path`). quad-snd's
    probe and the browser's say no wait and get no path.

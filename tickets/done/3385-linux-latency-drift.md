@@ -219,6 +219,13 @@ Deviations:
   the Linux job alone. A second at 3370's parent was not pushed: the pre-push hook calls
   `cargo xtask-process`, which that commit predates, and the hook is not gone around.
 - No fix in `crates/sound-out` (step 3): what moved is the probe's phase, not the sound.
+- CodeRabbit's review of #1047 found `taken_ms` counted from before the marker's play
+  while the latency counts from the step's wall clock after it, so `path_ms` came out
+  short by what `play` took. `taken_ms` now counts from the step's own moment, read on
+  both clocks at once (negative if the callback took the play before `play`
+  returned), so the path is the callback to the onset. The calibration above ran
+  before that fix. Its other finding, that a timing retry truncates the first
+  attempt's `old-new.jsonl`, was there before this ticket: 4229.
 - 3079 was its last open blocker: its `status` is now `todo` (the ticket lint's rule for a
   ticket not parked whose blockers are done), and its *From 3385* line says what holds.
 - Beside the limit, the ticket's keep branch gains a guard of its own, `path_ms`, and
@@ -243,4 +250,4 @@ lands second drops it, keeping the Cut's two bounding comments); 3363 (lands fir
 `tools/sound-parity/capture.py`; this ticket's one line there, `output_path`, is written
 against its `read_probe` shape); 4202 (no overlap; its run 50228348931 is a sighting
 here); 3359 (no answer, no overlap).
-Follow-ups: 4227
+Follow-ups: 4227, 4229
