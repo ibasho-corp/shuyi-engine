@@ -433,18 +433,13 @@ jobs:
             fi
           done
 
-  # macOS (ticket 3032): the output and the backend on both architectures, and the
-  # oldest macOS a program built with them starts on. `sound-parity-macos` has the
-  # runner's sound devices.
+  # macOS (ticket 3032): the output and the backend on Apple silicon, the only Macs
+  # Shuyi supports (ticket 3359), and the oldest macOS a program built with them
+  # starts on. `sound-parity-macos` has the runner's sound devices.
   sound-macos:
-    name: sound-macos (${{ matrix.runner }})
+    name: sound-macos
     if: inputs.ports
-    strategy:
-      fail-fast: false
-      matrix:
-        # Apple silicon and Intel.
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -457,16 +452,13 @@ jobs:
         run: |
           cargo test -p shuyi-sound-out --locked
           cargo test -p shuyi-app --features in-house-sound --locked in_house
-      - name: Build the probe for both architectures, joined
+      - name: Build the probe for Apple silicon
         run: |
-          rustup target add aarch64-apple-darwin x86_64-apple-darwin
-          mkdir -p target/sound-parity-bin
-          for target in aarch64-apple-darwin x86_64-apple-darwin; do
-            cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked --target "$target"
-          done
-          lipo -create -output target/sound-parity-bin/probe-new \
-            target/aarch64-apple-darwin/release/examples/sound_probe target/x86_64-apple-darwin/release/examples/sound_probe
-          lipo -archs target/sound-parity-bin/probe-new
+          rustup target add aarch64-apple-darwin
+          cargo build -p shuyi-app --example sound_probe --features sound-probe,in-house-sound --release --locked --target aarch64-apple-darwin
+          lipo -archs target/aarch64-apple-darwin/release/examples/sound_probe
       - name: The oldest macOS it starts on
-        # CPAL 0.18.2 imports `AudioHardwareDestroyProcessTap` (ADR-0142): 3349's.
-        run: bash tools/sound-parity/mac-floor.sh --expect 14.2 target/sound-parity-bin/probe-new
+        # CPAL 0.18.2 imports `AudioHardwareDestroyProcessTap`, which needs 14.2: the
+        # floor by Nick's decision of 2026-11-29, which every M1 runs (ADR-0142). A
+        # different floor means CPAL's imports changed, not a floor to lift.
+        run: bash tools/sound-parity/mac-floor.sh --expect 14.2 target/aarch64-apple-darwin/release/examples/sound_probe

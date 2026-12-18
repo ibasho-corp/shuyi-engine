@@ -31,6 +31,15 @@ const TEST: &str = r#"(
     ticket: "2998", seen: "2026-11-01", rate: (failed: 1, runs: 10), runs: ["CI run 4"],
 )"#;
 
+const PROFILE: &str = r#"(
+    cell: Log(job: "coverage", text: "invalid instrumentation profile data"),
+    ticket: "3910", seen: "2026-12-05", rate: (failed: 2, runs: 40), runs: ["CI run 5"],
+)"#;
+const HANG: &str = r#"(
+    cell: Step(job: "sound / windows", step: "Move the endpoint"),
+    ticket: "3997", seen: "2026-12-11", rate: (failed: 3, runs: 40), runs: ["CI run 6"],
+)"#;
+
 fn job(name: &str, id: u64, failed: bool) -> Job {
     Job {
         name: name.to_string(),
@@ -38,6 +47,35 @@ fn job(name: &str, id: u64, failed: bool) -> Job {
         failed,
         failed_tests: Vec::new(),
         matrix_cells: None,
+        log: String::new(),
+        failed_step: None,
+    }
+}
+
+fn steps(steps: &[(&str, Option<&str>)]) -> Vec<StepRecord> {
+    steps
+        .iter()
+        .map(|(name, conclusion)| StepRecord {
+            name: (*name).to_string(),
+            conclusion: conclusion.map(str::to_string),
+        })
+        .collect()
+}
+
+/// A failed job whose log is `log`.
+fn logged(name: &str, log: &str) -> Job {
+    Job {
+        failed_tests: failed_tests(log),
+        log: log.to_string(),
+        ..job(name, 20, true)
+    }
+}
+
+/// A failed job that failed in `step`.
+fn stepped(name: &str, step: &str) -> Job {
+    Job {
+        failed_step: Some(step.to_string()),
+        ..job(name, 21, true)
     }
 }
 
@@ -112,6 +150,126 @@ fn a_bad_entry_is_refused_with_each_reason() {
     assert!(all.contains("no runs named"), "{all}");
     assert!(all.contains("listed twice"), "{all}");
     assert_eq!(errors.len(), 6);
+}
+
+#[test]
+fn a_log_and_a_step_cell_parse_and_need_their_words() {
+    let ledger = ledger(&[PROFILE, HANG].join(","));
+    assert_eq!(
+        ledger.entries[0].cell.to_string(),
+        "log line `invalid instrumentation profile data` of `coverage`"
+    );
+    assert_eq!(
+        ledger.entries[1].cell.to_string(),
+        "step `Move the endpoint` of `sound / windows`"
+    );
+    let errors = parse(
+        r#"(entries: [
+            (cell: Log(job: "a", text: " "), ticket: "2068", seen: "2026-11-08", rate: (failed: 1, runs: 2), runs: ["x"]),
+            (cell: Step(job: "a", step: ""), ticket: "2068", seen: "2026-11-08", rate: (failed: 1, runs: 2), runs: ["x"]),
+        ])"#,
+    )
+    .unwrap_err();
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(errors[0].contains("would match any log"), "{errors:?}");
+    assert!(errors[1].contains("the step is empty"), "{errors:?}");
+}
+
+#[test]
+fn the_step_a_job_failed_in_is_its_first_failure_else_its_first_unfinished() {
+    assert_eq!(
+        failed_step(&steps(&[
+            ("Set up", Some("success")),
+            ("Cache", Some("skipped")),
+            ("Build", None),
+            ("Test", Some("failure")),
+        ]))
+        .as_deref(),
+        Some("Test")
+    );
+    // The runner was lost in `Move`: it and every step after have none.
+    assert_eq!(
+        failed_step(&steps(&[
+            ("Set up", Some("success")),
+            ("Skipped", Some("skipped")),
+            ("Move", None),
+            ("Upload", None),
+        ]))
+        .as_deref(),
+        Some("Move")
+    );
+    assert_eq!(
+        failed_step(&steps(&[
+            ("Set up", Some("success")),
+            ("Skip", Some("skipped"))
+        ])),
+        None
+    );
+}
+
+#[test]
+fn a_log_entry_explains_a_job_whose_log_holds_it_and_no_failed_test() {
+    let ledger = ledger(PROFILE);
+    let corrupt = "2026-12-12T15:30:00.1Z error: invalid instrumentation profile data (file header is corrupt)\n";
+    let (decision, notes) = rerun(&ledger, &[logged("coverage", corrupt)], 1);
+    assert_eq!(decision, Rerun::Failed, "{notes:?}");
+    assert!(notes[0].contains("log line `invalid"), "{notes:?}");
+
+    // A failed test beside the line is a real failure.
+    let tested = logged("coverage", &format!("{corrupt}test a::b ... FAILED\n"));
+    let (decision, notes) = rerun(&ledger, &[tested], 1);
+    assert_eq!(decision, Rerun::None);
+    assert!(
+        notes[0].contains("test `a::b` of `coverage` not listed"),
+        "{notes:?}"
+    );
+    // Another job, or a log without the line.
+    assert_eq!(
+        rerun(&ledger, &[logged("bench", corrupt)], 1).0,
+        Rerun::None
+    );
+    assert_eq!(
+        rerun(&ledger, &[logged("coverage", "error: no space left\n")], 1).0,
+        Rerun::None
+    );
+}
+
+#[test]
+fn a_step_entry_explains_a_job_failed_or_lost_in_that_step() {
+    let ledger = ledger(HANG);
+    let (decision, notes) = rerun(
+        &ledger,
+        &[stepped("sound / windows", "Move the endpoint")],
+        1,
+    );
+    assert_eq!(decision, Rerun::Failed, "{notes:?}");
+    assert!(notes[0].contains("step `Move the endpoint`"), "{notes:?}");
+
+    // A step that never finished, read from the job's steps.
+    let lost = Job {
+        failed_step: failed_step(&steps(&[
+            ("Set up", Some("success")),
+            ("Move the endpoint", None),
+        ])),
+        ..job("sound / windows", 5, true)
+    };
+    assert_eq!(rerun(&ledger, &[lost], 1).0, Rerun::Failed);
+
+    // Another step, or the same step of another job.
+    let (decision, notes) = rerun(&ledger, &[stepped("sound / windows", "Build")], 1);
+    assert_eq!(decision, Rerun::None);
+    assert!(
+        notes[0].contains("no failed test in its log, and no entry for its step `Build`"),
+        "{notes:?}"
+    );
+    assert_eq!(
+        rerun(&ledger, &[stepped("sound / macos", "Move the endpoint")], 1).0,
+        Rerun::None
+    );
+    // A failed test in that step is a test, not the step.
+    let mut tested = stepped("sound / windows", "Move the endpoint");
+    tested.failed_tests = vec!["a::b".into()];
+    assert_eq!(rerun(&ledger, &[tested], 1).0, Rerun::None);
 }
 
 #[test]
@@ -420,9 +578,10 @@ fn jobs_are_loaded_with_their_logs_and_matrix() {
     std::fs::write(
         &failures,
         serde_json::json!([
-            {"name": "test", "id": 1, "conclusion": "failure", "log": dir.join("t.log")},
+            {"name": "test", "id": 1, "conclusion": "failure", "log": dir.join("t.log"),
+             "steps": [{"name": "Set up", "conclusion": "success"}, {"name": "Test", "conclusion": "failure"}]},
             {"name": JUDGE, "id": 2, "conclusion": "failure", "matrix": dir.join("m.json")},
-            {"name": "fmt", "id": 3, "conclusion": "success"},
+            {"name": "fmt", "id": 3, "conclusion": "success", "steps": []},
             {"name": "site", "id": 4, "conclusion": null},
         ])
         .to_string(),
@@ -431,8 +590,481 @@ fn jobs_are_loaded_with_their_logs_and_matrix() {
     let jobs = load_jobs(&failures).unwrap();
     std::fs::remove_dir_all(&dir).unwrap();
     assert_eq!(jobs[0].failed_tests, vec!["x"]);
+    assert_eq!(jobs[0].log, "Z test x ... FAILED\n");
+    assert_eq!(jobs[0].failed_step.as_deref(), Some("Test"));
     assert_eq!(jobs[1].matrix_cells, Some(vec![("a".into(), "b".into())]));
+    assert_eq!(
+        (jobs[1].log.as_str(), jobs[1].failed_step.as_deref()),
+        ("", None)
+    );
     assert!(jobs[0].failed && jobs[1].failed && !jobs[2].failed && !jobs[3].failed);
+}
+
+/// Run 49143118047's first attempt, as the jobs API gave it with its steps:
+/// the Windows sound gate's runner was lost in its endpoint move, which left
+/// no log (`BlobNotFound`) and that step with no conclusion. A `Step` entry
+/// re-runs it; with none, nothing is re-run. (4009 has since fixed that
+/// flake, so the checked-in ledger lists it no more.)
+#[test]
+fn a_lost_runner_of_ci_is_rerun_by_its_step_entry() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures/flaky/run-49143118047-attempt-1.json");
+    let jobs = load_jobs(&fixture).unwrap();
+    let windows = jobs
+        .iter()
+        .find(|j| j.name == "sound-parity / sound-parity-windows")
+        .unwrap();
+    assert_eq!(
+        windows.failed_step.as_deref(),
+        Some("Move the default endpoint while music streams")
+    );
+    let entry = r#"(
+        cell: Step(job: "sound-parity / sound-parity-windows", step: "Move the default endpoint while music streams"),
+        ticket: "4009", seen: "2026-12-11", rate: (failed: 3, runs: 60), runs: ["49143118047"],
+    )"#;
+    let (decision, notes) = rerun(&ledger(entry), &jobs, 1);
+    assert_eq!(decision, Rerun::Failed, "{notes:?}");
+    let (decision, notes) = rerun(&ledger(""), &jobs, 1);
+    assert_eq!(decision, Rerun::None);
+    assert!(
+        notes[0].contains("no entry for its step `Move the default endpoint while music streams`"),
+        "{notes:?}"
+    );
+}
+
+/// A run for [`runs_folder`]: its id, its `jobs.json`, and its jobs' logs by
+/// job id.
+type RunFixture<'a> = (u64, serde_json::Value, &'a [(u64, &'a str)]);
+
+/// Folders of runs, as the sightings workflow writes them: each
+/// `<run>/jobs.json` with its logs.
+fn runs_folder(name: &str, runs: &[RunFixture<'_>]) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("xtask-sightings-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for (run, jobs, logs) in runs {
+        let folder = dir.join(run.to_string());
+        std::fs::create_dir_all(&folder).unwrap();
+        let mut jobs = jobs.clone();
+        for (id, log) in *logs {
+            let path = folder.join(format!("{id}.log"));
+            std::fs::write(&path, log).unwrap();
+            let job = jobs
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .find(|j| j["id"] == *id)
+                .unwrap();
+            job["log"] = serde_json::json!(path);
+        }
+        std::fs::write(folder.join("jobs.json"), jobs.to_string()).unwrap();
+    }
+    dir
+}
+
+#[test]
+fn sightings_list_an_unlisted_cell_seen_twice_and_fail_until_it_is_listed() {
+    let lost = |id: u64| {
+        serde_json::json!({"name": "sound / windows", "id": id, "conclusion": "failure", "steps": [
+            {"name": "Set up", "conclusion": "success"},
+            {"name": "Move the endpoint", "conclusion": null},
+        ]})
+    };
+    let ci_result =
+        |id: u64| serde_json::json!({"name": "ci-result", "id": id, "conclusion": "failure"});
+    let dir = runs_folder(
+        "twice",
+        &[
+            (101, serde_json::json!([lost(1), ci_result(2)]), &[]),
+            (
+                102,
+                serde_json::json!([lost(3), {"name": "test", "id": 4, "conclusion": "failure"}]),
+                &[(4, "    FAIL [   0.1s] shuyi-cli::it net::once\n")],
+            ),
+            (
+                103,
+                serde_json::json!([{"name": "fmt", "id": 5, "conclusion": "success"}]),
+                &[],
+            ),
+        ],
+    );
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let args = |summary: &Path| -> Vec<String> {
+        [
+            "sightings",
+            "--runs",
+            dir.to_str().unwrap(),
+            "--days",
+            "14",
+            "--repo",
+            "o/r",
+            "--summary",
+            summary.to_str().unwrap(),
+        ]
+        .map(String::from)
+        .to_vec()
+    };
+    // `--runs` holds only the runs' folders: the summary goes beside it.
+    let outside = dir.with_extension("md");
+    assert_eq!(unreadable(&args(&outside)), None);
+    let (errors, _) = run(&root, &args(&outside));
+    let text = std::fs::read_to_string(&outside).unwrap();
+    std::fs::remove_file(&outside).unwrap();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert!(
+        errors[0].contains("1 cells failed in two runs or more"),
+        "{errors:?}"
+    );
+    assert!(
+        text.contains(
+            "- step `Move the endpoint` of `sound / windows`: [101](https://github.com/o/r/actions/runs/101), [102](https://github.com/o/r/actions/runs/102)\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("first attempt failed and whose last attempt passed: 3."),
+        "{text}"
+    );
+    assert!(
+        text.contains("## Seen once\n\n- test `net::once` of `test`: [102]"),
+        "{text}"
+    );
+    assert!(
+        text.trim_end()
+            .ends_with("*When CI fails but local passes*)."),
+        "{text}"
+    );
+
+    // With the step listed, nothing is seen twice: the run passes, and the
+    // test seen once is still reported.
+    let runs = load_runs(&dir).unwrap();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let listed = ledger(HANG);
+    let unlisted = sightings(&listed, &runs);
+    assert_eq!(unlisted.len(), 1, "{unlisted:?}");
+    let text = sightings_summary(&unlisted, runs.len(), "o/r", 14);
+    assert!(text.contains("None.\n"), "{text}");
+    assert!(text.contains("test `net::once` of `test`"), "{text}");
+    assert!(!text.contains("Work it with"), "{text}");
+}
+
+#[test]
+fn a_sighting_is_a_matrix_cell_a_test_a_step_or_the_job() {
+    let ledger = ledger(TEST);
+    let mut tests = job("test", 1, true);
+    tests.failed_tests = vec!["audio::tests::starts".into(), "a::b".into()];
+    let runs = vec![(
+        7,
+        vec![
+            judged(&[("linux", "old-new:latency_ms")]),
+            tests,
+            job("bench", 2, true),
+            stepped("lint", "Deny"),
+            job("ci-result", 3, true),
+            // A retitle or a reservation fixes these with no commit.
+            stepped("tickets", "Run ticket lint"),
+            job("api", 5, true),
+            job("fmt", 4, false),
+        ],
+    )];
+    let cells: Vec<String> = sightings(&ledger, &runs)
+        .keys()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        cells,
+        vec![
+            "job `bench`",
+            "test `a::b` of `test`",
+            "cell `linux old-new:latency_ms`",
+            "step `Deny` of `lint`",
+        ]
+    );
+    // A matrix job that failed before its judge gives its step.
+    let runs = vec![(
+        8,
+        vec![Job {
+            failed_step: Some("Record".into()),
+            ..judged(&[])
+        }],
+    )];
+    let cells: Vec<String> = sightings(&ledger, &runs)
+        .keys()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(cells, vec![format!("step `Record` of `{JUDGE}`")]);
+}
+
+/// The jobs `flaky sightings` leaves out are ci.yml's jobs that read the
+/// pull request's title (`scripts/pr-title.sh`), by their names.
+#[test]
+fn the_jobs_left_out_of_the_sightings_are_the_ones_that_read_the_pr() {
+    let ci = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows/ci.yml"),
+    )
+    .unwrap();
+    let jobs = ci.split_once("\njobs:\n").unwrap().1;
+    let mut reading = BTreeSet::new();
+    let mut name = None;
+    for line in jobs.lines() {
+        let job_key = line.len() > 2
+            && !line.starts_with("   ")
+            && line.starts_with("  ")
+            && line.trim_end().ends_with(':');
+        if job_key {
+            name = None;
+        } else if let Some(n) = line.strip_prefix("    name: ") {
+            name = Some(n.trim().to_string());
+        } else if line.contains("scripts/pr-title.sh") {
+            reading.insert(name.clone().expect("a job's name comes before its steps"));
+        }
+    }
+    assert_eq!(
+        reading,
+        READS_THE_PR.iter().map(ToString::to_string).collect()
+    );
+}
+
+/// Every `cargo-nextest` a workflow's `tool:` line names without
+/// `@<NEXTEST>`, as `file:line: why`.
+fn unpinned_nextest(file: &str, text: &str) -> Vec<String> {
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| line.trim_start().starts_with("tool:"))
+        .flat_map(|(n, line)| {
+            let tools = line.trim_start()["tool:".len()..].trim();
+            tools
+                .split(',')
+                .map(str::trim)
+                .filter(|tool| tool.split('@').next() == Some("cargo-nextest"))
+                .filter(|tool| *tool != format!("cargo-nextest@{NEXTEST}"))
+                .map(|tool| {
+                    format!(
+                        "{file}:{}: `{tool}` is not `cargo-nextest@{NEXTEST}`. \
+                         To move the pin, read nextest's `nextest-runner/src/reporter/displayer/imp.rs` \
+                         at the new version against `NEXTEST_FAILURES` and `SIGNALS` in flaky.rs, \
+                         then move `NEXTEST` and every workflow together",
+                        n + 1
+                    )
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+#[test]
+fn every_workflow_installs_the_nextest_the_ledgers_parser_reads() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.github/workflows");
+    let mut errors = Vec::new();
+    for entry in std::fs::read_dir(&root).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("yml") {
+            continue;
+        }
+        let text = std::fs::read_to_string(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy();
+        errors.extend(unpinned_nextest(&name, &text));
+    }
+    assert_eq!(errors, Vec::<String>::new());
+    // The install whose logs the ledger reads: CI's `test` job. (How many
+    // others there are changes, as giving up the sound replacement removes
+    // the mutation run of its adapters.)
+    let ci = std::fs::read_to_string(root.join("ci.yml")).unwrap();
+    assert!(
+        ci.contains(&format!("tool: cargo-nextest@{NEXTEST}")),
+        "ci.yml's `test` job installs nextest pinned"
+    );
+
+    let fixture = "      - uses: taiki-e/install-action@abc # v2\n        with:\n          tool: cargo-nextest\n          tool: cargo-mutants,cargo-nextest@0.9.153\n          tool: cargo-mutants\n";
+    let errors = unpinned_nextest("x.yml", fixture);
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(
+        errors[0].starts_with("x.yml:3: `cargo-nextest` is not"),
+        "{errors:?}"
+    );
+    assert!(
+        errors[1].starts_with("x.yml:4: `cargo-nextest@0.9.153`"),
+        "{errors:?}"
+    );
+    assert!(errors[1].contains("displayer/imp.rs"), "{errors:?}");
+}
+
+/// Each line of a script or workflow that fetches a job's log with `gh api`
+/// without `--allow-escape-sequences`, as `file:line`. CI's logs are
+/// coloured, and `gh` refuses to write their escape sequences without it:
+/// the log was lost, and with it every failed test the ledger reads
+/// (ticket 3958).
+fn colourless_log_fetches(file: &str, text: &str) -> Vec<String> {
+    text.lines()
+        .enumerate()
+        .filter(|(_, line)| line.contains("gh api") && line.contains("/logs"))
+        .filter(|(_, line)| !line.contains("--allow-escape-sequences"))
+        .map(|(n, _)| format!("{file}:{}", n + 1))
+        .collect()
+}
+
+#[test]
+fn every_log_fetch_keeps_the_logs_colours() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut errors = Vec::new();
+    let mut fetches = 0;
+    for folder in ["scripts", ".github/workflows"] {
+        for entry in std::fs::read_dir(root.join(folder)).unwrap() {
+            let path = entry.unwrap().path();
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let name = format!("{folder}/{}", path.file_name().unwrap().to_string_lossy());
+            fetches += text
+                .lines()
+                .filter(|l| l.contains("gh api") && l.contains("/logs"))
+                .count();
+            errors.extend(colourless_log_fetches(&name, &text));
+        }
+    }
+    assert_eq!(
+        errors,
+        Vec::<String>::new(),
+        "pass --allow-escape-sequences"
+    );
+    assert!(fetches >= 1, "scripts/flaky-failures.sh fetches the logs");
+    assert_eq!(
+        colourless_log_fetches(
+            "x.sh",
+            "ok\n  gh api \"repos/$r/actions/jobs/$id/logs\" > a\n"
+        ),
+        vec!["x.sh:2"]
+    );
+}
+
+/// The binary whose tests the `ci` profile's overrides may name, and where
+/// its modules live.
+const CLI_IT: (&str, &str) = ("shuyi-cli::it", "crates/cli/tests/it");
+
+/// What a nextest profile's override names that doesn't exist: each
+/// `test(=a::b)` a `fn b` in `<dir>/a.rs`, each `test(/^a::prefix/)` a `fn`
+/// starting with `prefix` there. A filter of another binary or another form
+/// asks for this test to be taught it.
+fn missing_override_tests(config: &str, read: &dyn Fn(&str) -> Option<String>) -> Vec<String> {
+    let value: toml::Table = toml::from_str(config).unwrap();
+    let mut errors = Vec::new();
+    let profiles = value.get("profile").and_then(toml::Value::as_table);
+    for (profile, table) in profiles.into_iter().flatten() {
+        let overrides = table.get("overrides").and_then(toml::Value::as_array);
+        for filter in overrides
+            .into_iter()
+            .flatten()
+            .filter_map(|o| o.get("filter")?.as_str())
+        {
+            let teach = |what: &str| {
+                format!("profile `{profile}`: `{filter}`: {what}: teach this test the filter")
+            };
+            let binaries = calls(filter, "binary_id(");
+            if binaries != [CLI_IT.0] {
+                errors.push(teach("a binary other than `shuyi-cli::it`"));
+                continue;
+            }
+            for test in calls(filter, "test(") {
+                let (path, prefix) = if let Some(exact) = test.strip_prefix('=') {
+                    (exact, false)
+                } else if let Some(prefix) =
+                    test.strip_prefix("/^").and_then(|t| t.strip_suffix('/'))
+                {
+                    (prefix, true)
+                } else {
+                    errors.push(teach(&format!("`test({test})`")));
+                    continue;
+                };
+                let Some((module, name)) = path.rsplit_once("::").filter(|(m, n)| {
+                    [*m, *n].iter().all(|w| {
+                        !w.is_empty()
+                            && w.split("::")
+                                .all(|s| s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric()))
+                    })
+                }) else {
+                    errors.push(teach(&format!("`test({test})`")));
+                    continue;
+                };
+                let file = format!("{}/{}.rs", CLI_IT.1, module.replace("::", "/"));
+                let found = read(&file).is_some_and(|text| {
+                    text.split("fn ").skip(1).any(|after| {
+                        let word: String = after
+                            .chars()
+                            .take_while(|c| *c == '_' || c.is_ascii_alphanumeric())
+                            .collect();
+                        if prefix {
+                            word.starts_with(name)
+                        } else {
+                            word == name
+                        }
+                    })
+                });
+                if !found {
+                    errors.push(format!(
+                        "profile `{profile}`: `test({test})` names no test in `{file}`: \
+                         a renamed test leaves the override's group silently"
+                    ));
+                }
+            }
+        }
+    }
+    errors
+}
+
+/// The arguments of each `<call>…)` in a filter.
+fn calls<'a>(filter: &'a str, call: &str) -> Vec<&'a str> {
+    filter
+        .match_indices(call)
+        .filter(|(at, _)| !filter[..*at].ends_with(|c: char| c == '_' || c.is_ascii_alphanumeric()))
+        .filter_map(|(at, _)| {
+            let rest = &filter[at + call.len()..];
+            rest.find(')').map(|end| &rest[..end])
+        })
+        .collect()
+}
+
+#[test]
+fn the_ci_profiles_overrides_name_tests_that_exist() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let read = |file: &str| std::fs::read_to_string(root.join(file)).ok();
+    let config = std::fs::read_to_string(root.join(".config/nextest.toml")).unwrap();
+    assert_eq!(missing_override_tests(&config, &read), Vec::<String>::new());
+    assert!(config.contains("[[profile.ci.overrides]]"));
+
+    let fixture = r"
+[[profile.ci.overrides]]
+filter = 'binary_id(shuyi-cli::it) & (test(=mcp::renamed) | test(/^preview::a_visitor_plays_hello_grid_/) | test(/^preview::gone_/))'
+[[profile.ci.overrides]]
+filter = 'binary_id(shuyi-core) & test(=a::b)'
+[[profile.mutants.overrides]]
+filter = 'binary_id(shuyi-cli::it) & test(~hello)'
+";
+    let errors = missing_override_tests(fixture, &read);
+    assert_eq!(errors.len(), 4, "{errors:?}");
+    assert!(
+        errors[0].contains("`test(=mcp::renamed)` names no test in `crates/cli/tests/it/mcp.rs`"),
+        "{errors:?}"
+    );
+    assert!(
+        errors[1].contains("`test(/^preview::gone_/)` names no test"),
+        "{errors:?}"
+    );
+    assert!(errors[2].contains("a binary other than"), "{errors:?}");
+    assert!(
+        errors[3].contains("`test(~hello)`: teach this test the filter"),
+        "{errors:?}"
+    );
+}
+
+/// The calibration table reads the jobs API's jobs as they come, steps and
+/// all (`scripts/flaky-failures.sh` keeps the steps too).
+#[test]
+fn a_calibration_reads_jobs_with_their_steps() {
+    let jobs: Vec<CalibrationJob> = serde_json::from_value(serde_json::json!([
+        {"name": "gate (1) / judge", "conclusion": "success", "id": 3, "steps": [{"name": "Set up", "conclusion": "success"}]},
+    ]))
+    .unwrap();
+    let table = calibration("gate", &jobs, Path::new("."), "abc").unwrap();
+    assert!(table.contains("1 of 1 runs passed every job."), "{table}");
 }
 
 #[test]

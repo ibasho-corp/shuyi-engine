@@ -13,10 +13,14 @@
 //! - `flaky calibration` writes the table of a calibration run
 //!   (`.github/workflows/calibrate.yml`): each run's jobs and failed cells,
 //!   and each cell's rate.
+//! - `flaky sightings` finds a flake's second sighting (ticket 3958): over
+//!   CI's runs whose first attempt failed and whose last passed, the cells
+//!   seen in two runs or more that no entry lists
+//!   (`.github/workflows/flaky-sightings.yml` keeps an issue of them).
 //!
 //! A failed job's facts come from `scripts/flaky-failures.sh`, as JSON: every
-//! job of the attempt with its conclusion, and for a failed one its log and,
-//! for a job the ledger's `matrices` name, its `matrix.json`.
+//! job of the attempt with its conclusion and steps, and for a failed one its
+//! log and, for a job the ledger's `matrices` name, its `matrix.json`.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt::{self, Write as _};
@@ -85,9 +89,9 @@ pub struct Entry {
     pub runs: Vec<String>,
 }
 
-/// What fails: a whole job, one test of a job, or a cell of a matrix job's
-/// `matrix.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// What fails: a whole job, one test of a job, a line of a job's log, a step
+/// of a job, or a cell of a matrix job's `matrix.json`.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 pub enum Cell {
     /// Any failure of the job of that name (as the jobs API names it).
     Job(String),
@@ -97,6 +101,13 @@ pub enum Cell {
     Test { job: String, name: String },
     /// A mandatory cell of a matrix job's `matrix.json` that didn't pass.
     Matrix { platform: String, check: String },
+    /// A failure of that job whose log holds a line containing `text` and
+    /// names no failed test.
+    Log { job: String, text: String },
+    /// A failure of that job in that step: its first step that concluded
+    /// `failure`, or, with none, its first step with no conclusion (the
+    /// runner was lost, or the job was cancelled in it).
+    Step { job: String, step: String },
 }
 
 impl fmt::Display for Cell {
@@ -105,6 +116,8 @@ impl fmt::Display for Cell {
             Cell::Job(job) => write!(f, "job `{job}`"),
             Cell::Test { job, name } => write!(f, "test `{name}` of `{job}`"),
             Cell::Matrix { platform, check } => write!(f, "cell `{platform} {check}`"),
+            Cell::Log { job, text } => write!(f, "log line `{text}` of `{job}`"),
+            Cell::Step { job, step } => write!(f, "step `{step}` of `{job}`"),
         }
     }
 }
@@ -128,13 +141,24 @@ impl fmt::Display for Entry {
 }
 
 /// The ledger's text, read and checked: four-digit tickets, dates, a rate of
-/// at least one failure in no more runs than measured, the runs named, and no
-/// cell twice.
+/// at least one failure in no more runs than measured, the runs named, a
+/// `Log` cell's text and a `Step` cell's step not empty, and no cell twice.
 pub fn parse(text: &str) -> Result<Ledger, Vec<String>> {
     let ledger: Ledger = ron::from_str(text).map_err(|e| vec![format!("{LEDGER}: {e}")])?;
     let mut errors = Vec::new();
     for (i, entry) in ledger.entries.iter().enumerate() {
         let at = format!("{LEDGER}: {}", entry.cell);
+        match &entry.cell {
+            Cell::Log { text, .. } if text.trim().is_empty() => {
+                errors.push(format!(
+                    "{at}: a log line's text is empty: it would match any log"
+                ));
+            }
+            Cell::Step { step, .. } if step.trim().is_empty() => {
+                errors.push(format!("{at}: the step is empty"));
+            }
+            _ => {}
+        }
         if entry.ticket.len() != 4 || !entry.ticket.bytes().all(|b| b.is_ascii_digit()) {
             errors.push(format!(
                 "{at}: ticket `{}` is not a four-digit id",
@@ -223,9 +247,21 @@ pub struct JobRecord {
     /// A matrix job's `matrix.json`, when it failed and left one.
     #[serde(default)]
     pub matrix: Option<PathBuf>,
+    /// Its steps, in order, as the jobs API lists them.
+    #[serde(default)]
+    pub steps: Vec<StepRecord>,
 }
 
-/// What a job's failure was, read from its log and matrix.
+/// One step of a job, as the jobs API lists it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StepRecord {
+    pub name: String,
+    /// `success`, `failure`, `skipped`… or null when it never finished.
+    pub conclusion: Option<String>,
+}
+
+/// What a job's failure was, read from its log, steps and matrix.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Job {
     pub name: String,
@@ -236,6 +272,21 @@ pub struct Job {
     /// A matrix job's mandatory cells that didn't pass, when it left a
     /// matrix: `(platform, check)`.
     pub matrix_cells: Option<Vec<(String, String)>>,
+    /// Its log, empty without one.
+    pub log: String,
+    /// The step it failed in ([`failed_step`]), when its steps say one.
+    pub failed_step: Option<String>,
+}
+
+/// The step a job failed in: its first step that concluded `failure`, else
+/// its first step with no conclusion (a lost runner, a cancel). A `skipped`
+/// step is neither.
+pub fn failed_step(steps: &[StepRecord]) -> Option<String> {
+    steps
+        .iter()
+        .find(|s| s.conclusion.as_deref() == Some("failure"))
+        .or_else(|| steps.iter().find(|s| s.conclusion.is_none()))
+        .map(|s| s.name.clone())
 }
 
 /// Reads `scripts/flaky-failures.sh`'s JSON and each failed job's files.
@@ -247,11 +298,11 @@ pub fn load_jobs(failures: &Path) -> Result<Vec<Job>, String> {
     records
         .into_iter()
         .map(|r| {
-            let failed_tests = match &r.log {
-                Some(log) => failed_tests(
-                    &std::fs::read_to_string(log).map_err(|e| format!("{}: {e}", log.display()))?,
-                ),
-                None => Vec::new(),
+            let log = match &r.log {
+                Some(log) => {
+                    std::fs::read_to_string(log).map_err(|e| format!("{}: {e}", log.display()))?
+                }
+                None => String::new(),
             };
             let matrix_cells = match &r.matrix {
                 Some(matrix) => Some(matrix_cells(
@@ -262,10 +313,12 @@ pub fn load_jobs(failures: &Path) -> Result<Vec<Job>, String> {
             };
             Ok(Job {
                 failed: r.conclusion.as_deref() == Some("failure"),
+                failed_step: failed_step(&r.steps),
+                failed_tests: failed_tests(&log),
                 name: r.name,
                 id: r.id,
-                failed_tests,
                 matrix_cells,
+                log,
             })
         })
         .collect()
@@ -311,7 +364,16 @@ fn cargo_test_failure(line: &str) -> Option<&str> {
     (!name.contains(char::is_whitespace) || name.contains(" - ")).then_some(name)
 }
 
-/// The statuses nextest 0.9.152 gives a test that didn't pass, as
+/// The nextest every workflow installs (`cargo-nextest@<this>` on each
+/// `tool:` line of `taiki-e/install-action`, which a test holds them to):
+/// the version whose status words [`NEXTEST_FAILURES`] and [`SIGNALS`] were
+/// read from. Before moving it, read nextest's
+/// `nextest-runner/src/reporter/displayer/imp.rs` at the new version
+/// against those two lists (ticket 3958). Only that test reads it.
+#[cfg(test)]
+const NEXTEST: &str = "0.9.152";
+
+/// The statuses nextest `NEXTEST` (0.9.152) gives a test that didn't pass, as
 /// `status_str` and, after `TRY <n>`, `short_status_str` write them
 /// (`nextest-runner/src/reporter/displayer/imp.rs`): a failure, one that
 /// also leaked, a binary that couldn't run, a leak counted as a failure, a
@@ -505,7 +567,7 @@ fn explain<'a>(ledger: &'a Ledger, job: &Job) -> Result<Vec<&'a Entry>, String> 
         );
     }
     if job.failed_tests.is_empty() {
-        return Err("no failed test in its log".to_string());
+        return explain_untested(ledger, job);
     }
     listed(
         job.failed_tests.iter().map(|name| Cell::Test {
@@ -514,6 +576,30 @@ fn explain<'a>(ledger: &'a Ledger, job: &Job) -> Result<Vec<&'a Entry>, String> 
         }),
         ledger,
     )
+}
+
+/// A failed job whose log names no failed test: a `Log` entry of the job
+/// whose text a line of its log holds, else a `Step` entry of the job naming
+/// the step it failed in.
+fn explain_untested<'a>(ledger: &'a Ledger, job: &Job) -> Result<Vec<&'a Entry>, String> {
+    let by_log = ledger.entries.iter().find(|e| {
+        matches!(&e.cell, Cell::Log { job: name, text }
+            if *name == job.name && job.log.lines().any(|line| line.contains(text.as_str())))
+    });
+    let by_step = || {
+        let step = job.failed_step.as_deref()?;
+        ledger.entries.iter().find(|e| {
+            matches!(&e.cell, Cell::Step { job: name, step: listed }
+                if *name == job.name && listed == step)
+        })
+    };
+    match (by_log.or_else(by_step), &job.failed_step) {
+        (Some(entry), _) => Ok(vec![entry]),
+        (None, Some(step)) => Err(format!(
+            "no failed test in its log, and no entry for its step `{step}`"
+        )),
+        (None, None) => Err("no failed test in its log".to_string()),
+    }
 }
 
 /// The entry of each cell, or the cells none lists.
@@ -627,6 +713,141 @@ fn describe(matched: &[(String, Vec<&Entry>)]) -> String {
         })
         .collect::<Vec<_>>()
         .join("; ")
+}
+
+/// The cells a failed job failed on, for `flaky sightings`: a matrix job's
+/// failed cells, else its failed tests, else the step it failed in, else the
+/// job (no step facts).
+fn cells_of(ledger: &Ledger, job: &Job) -> Vec<Cell> {
+    let matrix = ledger
+        .matrices
+        .iter()
+        .any(|m| m.job == job.name)
+        .then_some(job.matrix_cells.as_deref())
+        .flatten()
+        .filter(|cells| !cells.is_empty());
+    if let Some(cells) = matrix {
+        return cells
+            .iter()
+            .map(|(platform, check)| Cell::Matrix {
+                platform: platform.clone(),
+                check: check.clone(),
+            })
+            .collect();
+    }
+    if !job.failed_tests.is_empty() {
+        return job
+            .failed_tests
+            .iter()
+            .map(|name| Cell::Test {
+                job: job.name.clone(),
+                name: name.clone(),
+            })
+            .collect();
+    }
+    vec![match &job.failed_step {
+        Some(step) => Cell::Step {
+            job: job.name.clone(),
+            step: step.clone(),
+        },
+        None => Cell::Job(job.name.clone()),
+    }]
+}
+
+/// CI's jobs that read the pull request as they run (its title through
+/// `scripts/pr-title.sh`, its body, its tickets' reserved numbers; ADR-0208):
+/// one fails on what a retitle, an edit or a reservation fixes with no
+/// commit, and is re-run by design, so its re-run that passes is no flake.
+const READS_THE_PR: [&str; 2] = ["api", "tickets"];
+
+/// The cells no entry lists, each with the runs whose first attempt failed
+/// on it: of each run's failed jobs but the aggregator and
+/// [`READS_THE_PR`], the cells [`cells_of`] gives. A job an entry explains
+/// ([`explain`]) has all its cells listed; otherwise each cell is listed
+/// when an entry names it.
+pub fn sightings(ledger: &Ledger, runs: &[(u64, Vec<Job>)]) -> BTreeMap<Cell, BTreeSet<u64>> {
+    let mut unlisted: BTreeMap<Cell, BTreeSet<u64>> = BTreeMap::new();
+    for (run, jobs) in runs {
+        let flaky =
+            |j: &&Job| j.failed && j.name != AGGREGATOR && !READS_THE_PR.contains(&j.name.as_str());
+        for job in jobs.iter().filter(flaky) {
+            if explain(ledger, job).is_ok() {
+                continue;
+            }
+            for cell in cells_of(ledger, job) {
+                if !ledger.entries.iter().any(|e| e.cell == cell) {
+                    unlisted.entry(cell).or_default().insert(*run);
+                }
+            }
+        }
+    }
+    unlisted
+}
+
+/// What ends the `flaky` issue's body: how a session works it.
+const SIGHTINGS_WORK: &str = "Work it with a ticket-only PR: a fix ticket for each cause and its entry in `tools/flaky.ron` (the run-gates skill, *When CI fails but local passes*).";
+
+/// `flaky sightings`' Markdown: each unlisted cell seen in two runs or more,
+/// with its runs' links, then those seen once. The weekly workflow makes it
+/// the `flaky` issue's body.
+pub fn sightings_summary(
+    unlisted: &BTreeMap<Cell, BTreeSet<u64>>,
+    runs: usize,
+    repo: &str,
+    days: u32,
+) -> String {
+    let line = |cell: &Cell, seen: &BTreeSet<u64>| {
+        let links: Vec<String> = seen
+            .iter()
+            .map(|run| format!("[{run}](https://github.com/{repo}/actions/runs/{run})"))
+            .collect();
+        format!("- {cell}: {}\n", links.join(", "))
+    };
+    let (twice, once): (Vec<_>, Vec<_>) = unlisted.iter().partition(|(_, seen)| seen.len() > 1);
+    let mut out = format!(
+        "## Flakes seen twice, not in the ledger\n\n\
+         CI's runs of the last {days} days whose first attempt failed and whose last attempt passed: {runs}. \
+         Each cell below failed the first attempt of two of them or more, and `{LEDGER}` doesn't list it.\n\n"
+    );
+    if twice.is_empty() {
+        out.push_str("None.\n");
+    }
+    for (cell, seen) in &twice {
+        out.push_str(&line(cell, seen));
+    }
+    if !once.is_empty() {
+        out.push_str("\n## Seen once\n\n");
+        for (cell, seen) in &once {
+            out.push_str(&line(cell, seen));
+        }
+    }
+    if !twice.is_empty() {
+        let _ = write!(out, "\n{SIGHTINGS_WORK}\n");
+    }
+    out
+}
+
+/// Each `<dir>/<run id>/jobs.json`, as `scripts/flaky-failures.sh` writes
+/// them, with its run.
+fn load_runs(dir: &Path) -> Result<Vec<(u64, Vec<Job>)>, String> {
+    let entries = std::fs::read_dir(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut runs = Vec::new();
+    for entry in entries {
+        let path = entry.map_err(|e| format!("{}: {e}", dir.display()))?.path();
+        let run = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.parse::<u64>().ok())
+            .ok_or_else(|| {
+                format!(
+                    "{}: not a run's folder (its name is the run's id)",
+                    path.display()
+                )
+            })?;
+        runs.push((run, load_jobs(&path.join("jobs.json"))?));
+    }
+    runs.sort_by_key(|(run, _)| *run);
+    Ok(runs)
 }
 
 /// One job of a calibration run, as the jobs API lists it.
@@ -759,6 +980,7 @@ pub(crate) fn unreadable(args: &[String]) -> Option<String> {
         "rerun" => &["failures", "attempt", "decision"],
         "report" => &["failures", "attempt"],
         "calibration" => &["job", "jobs", "dir", "revision", "summary"],
+        "sightings" => &["runs", "days", "repo", "summary"],
         _ => return Some(format!("unknown subcommand `{sub}`")),
     };
     let options = match options(rest) {
@@ -768,10 +990,12 @@ pub(crate) fn unreadable(args: &[String]) -> Option<String> {
     if let Some(key) = required.iter().find(|key| !options.contains_key(**key)) {
         return Some(format!("needs --{key}"));
     }
-    options
-        .get("attempt")
-        .filter(|n| n.parse::<u32>().is_err())
-        .map(|n| format!("--attempt takes a number, not `{n}`"))
+    ["attempt", "days"].into_iter().find_map(|key| {
+        options
+            .get(key)
+            .filter(|n| n.parse::<u32>().is_err())
+            .map(|n| format!("--{key} takes a number, not `{n}`"))
+    })
 }
 
 fn command(repo_root: &Path, args: &[String]) -> Result<Vec<String>, Vec<String>> {
@@ -817,6 +1041,27 @@ fn command(repo_root: &Path, args: &[String]) -> Result<Vec<String>, Vec<String>
             let table = calibration(&job, &jobs, Path::new(&get("dir")?), &get("revision")?)
                 .map_err(|e| vec![e])?;
             std::fs::write(get("summary")?, table).map_err(|e| vec![format!("--summary: {e}")])?;
+            Ok(Vec::new())
+        }
+        "sightings" => {
+            let days: u32 = get("days")?
+                .parse()
+                .map_err(|e| vec![format!("--days: {e}")])?;
+            let ledger = read_ledger(repo_root)?;
+            let runs = load_runs(Path::new(&get("runs")?)).map_err(|e| vec![e])?;
+            let unlisted = sightings(&ledger, &runs);
+            let summary = get("summary")?;
+            std::fs::write(
+                &summary,
+                sightings_summary(&unlisted, runs.len(), &get("repo")?, days),
+            )
+            .map_err(|e| vec![format!("--summary: {e}")])?;
+            let twice = unlisted.values().filter(|seen| seen.len() > 1).count();
+            if twice > 0 {
+                return Err(vec![format!(
+                    "{twice} cells failed in two runs or more and aren't in {LEDGER}: {summary} lists them"
+                )]);
+            }
             Ok(Vec::new())
         }
         _ => Err(vec![format!("flaky: unknown subcommand `{sub}`")]),

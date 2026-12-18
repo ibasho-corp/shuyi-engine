@@ -1,6 +1,8 @@
 # ADR-0058: Export packages carry nothing of the build machine: paths remapped and searched, the Linux floor in the sniper SDK, and a checked package per target
 
-- **Status:** Accepted
+- **Status:** Accepted. Since ticket 3359 (Nick's decision of
+  2026-11-29), `macos` is one `aarch64-apple-darwin` program, no `lipo`,
+  for Apple silicon from macOS 14.2
 - **Date:** 2026-10-29
 - **Related tickets:** 3004 (this), 2520 (crash reports from the debug
   file), 3008 (the bench reads the report), 3010, 3012 and 3015 (the
