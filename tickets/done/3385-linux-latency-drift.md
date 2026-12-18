@@ -219,6 +219,8 @@ Deviations:
   the Linux job alone. A second at 3370's parent was not pushed: the pre-push hook calls
   `cargo xtask-process`, which that commit predates, and the hook is not gone around.
 - No fix in `crates/sound-out` (step 3): what moved is the probe's phase, not the sound.
+- 3079 was its last open blocker: its `status` is now `todo` (the ticket lint's rule for a
+  ticket not parked whose blockers are done), and its *From 3385* line says what holds.
 - Beside the limit, the ticket's keep branch gains a guard of its own, `path_ms`, and
   an ADR (ADR-0240), as a limit raised alone would tell the next drift from a phase
   move no better.

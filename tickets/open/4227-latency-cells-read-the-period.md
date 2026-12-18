@@ -1,7 +1,7 @@
 ---
 id: "4227"
 title: "The sound gate's latency is a mean over the output's period, and Windows' and macOS's in-house paths are held apart as Linux's is"
-type: chore
+type: infra
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
