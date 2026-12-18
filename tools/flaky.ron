@@ -124,10 +124,10 @@
             ticket: "4223", seen: "2026-12-14", rate: (failed: 2, runs: 171),
             runs: ["49198236046", "calibration run 50160650942, run 1 of 20"],
         ),
-        // Linux's in-house latency sits on its limit against quad-snd's (4225).
+        // Linux's in-house latency sits on its limit against quad-snd's (3385).
         (
             cell: Matrix(platform: "linux-in-house", check: "old-new:latency_ms"),
-            ticket: "4225", seen: "2026-12-14", rate: (failed: 9, runs: 177),
+            ticket: "3385", seen: "2026-12-14", rate: (failed: 9, runs: 177),
             runs: [
                 "49174838642", "49235850750", "49468967266",
                 "calibration run 49726412012, run 1 of 17",

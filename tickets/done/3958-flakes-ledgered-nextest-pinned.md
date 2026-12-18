@@ -41,7 +41,7 @@ on 2026-12-14 at `18d91cffd`.
   | The Windows sound gate's runner is lost: the job hangs in `Move the default endpoint while music streams` until "The hosted runner lost communication with the server", about 72 minutes after it started | `sound-parity / sound-parity-windows` | `main` 49006521848; PRs 49143118047, 48887649850 | 4009 (done) |
   | `audio::in_house::tests::a_track_run_dry_by_a_burst_of_the_mix_is_heard_again` panics at `crates/app/src/audio/in_house/tests.rs:233`, "the burst ran its ring dry: the case is the one meant" | `sound-parity / sound-macos (macos-15-intel)`, step `The output and the backend, on this architecture` | `main` 49006521848 | none |
   | `contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets`: its second `attach` reached the bridge before the test's page dialed back in (`SH3006`), as #929's body says | `test (windows-latest)` | 49186178773 | none |
-  | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | none |
+  | The judge's cell `linux-in-house old-new:latency_ms`, "median ratio 0.640, spread 0.055, 9 pairs"; 0.643 to 0.654 in 3999's calibrations, against 0.64 (Linux's sound unchanged by 3999) | `sound-parity / sound-parity`, step `The gate` | 49174838642; calibration runs 49726412012 (job 1 of 17) and 49859477896 (jobs 1, 4, 6 and 10 of 20) | 3385 |
 
   The other re-run failures (`skills (1/3)`, `tutorial (2/2)`, `bench`,
   `test (ubuntu-latest)`, `tickets`, `export (macos)`, a second
@@ -109,7 +109,7 @@ None.
 - Q4 [fact] Which Windows leg runs the attach test? | default: 1/2 | settled by doc: job 154101452359's log (run 49993145551, `test (windows-latest, 1/2)`) lists it as PASS
 - Q5 [fact] Does `calibrate.yml` read `flaky-failures.sh`'s `jobs.json`? | default: no |
   settled by doc: .github/workflows/calibrate.yml:126 writes its own `{name, conclusion}` list; a test reads it with steps beside
-- Q6 [fact] Is block 39 free for the fix tickets? | default: no | settled by doc: tickets/README.md:54 (`39xx` filled on 2026-12-16, `42xx` continues it): 4223, 4224 and 4225
+- Q6 [fact] Is block 39 free for the fix tickets? | default: no | settled by doc: tickets/README.md:54 (`39xx` filled on 2026-12-16, `42xx` continues it): 4223, 4224 and 4226
 - Q7 [technical] How do the summary's run links name the repository? | default: a `--repo` flag |
   settled by agent: step 5, `flaky sightings --repo`, which the workflow passes `$GITHUB_REPOSITORY`
 - Q8 [technical] Where does `NEXTEST` live, read by a test alone? | default: `#[cfg(test)]` in flaky.rs |
@@ -257,7 +257,7 @@ check and its workflow) into a new ticket.
      "contract::attach::serve::tests::through_the_bridge_attach_gets_what_a_direct_link_gets")`
      (Q4): ticket 4224;
    - `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")`:
-     ticket 4225;
+     ticket 3385 (PR #1041), which explains the Linux latency's drift;
    - and each cell step 6's run lists as seen twice.
 
    The tests' and the cell's rows, and any from step 6, name fix tickets
@@ -343,12 +343,13 @@ check and its workflow) into a new ticket.
   runs it each Monday through `scripts/flaky-sightings.sh` and keeps one
   issue labelled `flaky`; a PR that changes it runs it as a dry run, with
   a token that can't write an issue.
-- Fourteen entries in `tools/flaky.ron` (below), with four fix tickets:
-  4223 (the in-house dry-ring test, in three jobs), 4224 (the attach
-  bridge's test), 4225 (the Linux in-house latency ratio, which drifted
-  from 0.42–0.51 at 3032 to 0.640–0.654 against its 0.64), 4226 (CI's
-  downloads of crates and of Rust on a runner's network blip). 3079 gains
-  the other side of 4225's clause.
+- Fourteen entries in `tools/flaky.ron` (below), with three fix tickets
+  written here: 4223 (the in-house dry-ring test, in three jobs), 4224
+  (the attach bridge's test), 4226 (CI's downloads of crates and of Rust
+  on a runner's network blip). The Linux in-house latency cell names
+  3385, written in #1041, which explains its drift from 0.42–0.51 at 3032
+  to 0.640–0.654 against its 0.64. This PR merges after #1041: the ledger
+  lint needs 3385 open on `main`.
 - `tools/flaky.ron` is a ticket-only path (`TICKET_ONLY_PATHS`), with the
   docs: the ledger's header, run-gates' *When CI fails but local passes*,
   `tickets/README.md`'s *Pull requests*, `write-ticket`'s *A ticket-only
@@ -425,10 +426,14 @@ Skills: none, no schema, template, format or problem code changed.
 
 Nick input: none.
 
-Coordinated: local_14041a82-4b67-42bb-9d76-88c22ba33ae7 (3385, quad-snd's
-removal) told of the files and of 3079's new clause for 4225; no answer.
-Coordinated: local_995f4196-5af5-4cb2-9f75-f2ff470f5ea8 (3359) and
-local_9a675701-86d8-4ba8-8014-f91efcd33a94 (3363) told of the files; no
-answer.
+Coordinated: 3385 (#1041 writes 3385 for the Linux latency cell; this PR
+drops its own 4225 and 3079's clause for it, names 3385 in the entry, and
+lands after #1041).
+Coordinated: 3359 (#1042 renames `sound-parity / sound-macos
+(macos-15-intel)` to `sound-parity / sound-macos`: whichever PR lands
+second renames the job in the two `tools/flaky.ron` entries that name it
+and in 4223's and 4226's text).
+Coordinated: 3363 (its PR adds and removes its own `tools/flaky.ron`
+entry, a nil diff to the file; 4223 doesn't touch `capture.py`).
 
-Follow-ups: 4223, 4224, 4225, 4226
+Follow-ups: 4223, 4224, 4226
