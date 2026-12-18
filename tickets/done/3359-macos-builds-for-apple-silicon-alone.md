@@ -140,3 +140,4 @@ Skills: `skills/shuyi-ship/SKILL.md` updated.
 Behaviour: shuyi-cli: `shuyi export macos` makes an `arm64`-only `.app` that needs macOS 14.2 (`LSMinimumSystemVersion`, the program's `minos`); Intel Macs can't run it. A missing target names `aarch64-apple-darwin` alone.
 Game: nothing to adopt, the game exports with the engine's `shuyi export`; its next pin move gets the arm64-only package.
 Follow-ups: none
+Coordinated: told 4202, 3958, 3385 and 3363 (`[shuyi-intent]`, sent after the edits began); no overlap agreement yet
