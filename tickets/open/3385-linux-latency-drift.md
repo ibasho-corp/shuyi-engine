@@ -5,7 +5,7 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: todo
+status: in-progress
 blocked_by: []
 nick_input: none
 completed:
@@ -156,6 +156,10 @@ None.
 - Unit: if the cause is fixed in code, a test in that crate holding the
   latency it restores (an output's buffer or period, as 3999's test does).
 - Integration: the 20-run calibration.
+
+## Progress
+
+- Step 1–2 (cause), from the sound gate's artifacts of main's and the PRs' CI runs, 2026-11-30 to 2026-12-18, no bisection run needed: every run before 3370's PR run (49155368669, 2026-12-13) has the in-house Linux latency spread 14–18 ms; every run on a main with 3370 (`558a68ee1`) has it in two clusters, 11–13 and 19–22.8 ms. Same runner image (ubuntu24 20261129.29.1), kernel, PulseAudio 16.1, device (F32, Fixed(882)) and output ahead (26.6 ms) on both sides. Next: scratch calibration 50244476122 logs `taken_ms` (play to the callback that took it) beside `latency_ms`, to split the wait for the callback from the output's path.
 
 ## Completion notes
 
