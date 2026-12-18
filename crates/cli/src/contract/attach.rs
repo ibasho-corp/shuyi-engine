@@ -433,6 +433,10 @@ impl Connection {
                 Err(lost(format!("the link to {} broke: {e}", self.address)))
             };
         }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a read past `wait` loses the link: none is read again after it times out (4224)"
+        )]
         let _ = self.reader.get_ref().set_read_timeout(Some(wait));
         let mut answer = String::new();
         match self.reader.read_line(&mut answer) {

@@ -31,6 +31,11 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download.
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
   CARGO_TERM_COLOR: always
 
 jobs:

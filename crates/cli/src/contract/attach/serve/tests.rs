@@ -128,14 +128,11 @@ fn run_page(mut ws: WebSocket<TcpStream>, stop: &AtomicBool) {
         .with_fake_memory();
     let new_server = || Server::new(TOKEN.to_owned(), GAME.to_owned());
     let mut server = new_server();
-    ws.get_ref()
-        .set_read_timeout(Some(Duration::from_millis(1)))
-        .unwrap();
     let mut out = Vec::new();
     while !stop.load(Ordering::Relaxed) {
         loop {
-            match ws.read() {
-                Ok(Message::Text(text)) => match server.handle(&text, &app) {
+            match read_now(&mut ws) {
+                Ok(Some(Message::Text(text))) => match server.handle(&text, &app) {
                     Handled::Answer(answer) => out.push(answer),
                     Handled::Close(last) => {
                         out.extend(last);
@@ -145,8 +142,8 @@ fn run_page(mut ws: WebSocket<TcpStream>, stop: &AtomicBool) {
                     Handled::Detached => out.push(Page::Detached.to_line()),
                     _ => {}
                 },
-                Ok(_) => {}
-                Err(tungstenite::Error::Io(_)) => break,
+                Ok(Some(_)) => {}
+                Ok(None) => break,
                 Err(_) => return,
             }
         }
@@ -170,6 +167,18 @@ fn run_page(mut ws: WebSocket<TcpStream>, stop: &AtomicBool) {
         thread::sleep(Duration::from_millis(1));
     }
     let _ = ws.close(None);
+}
+
+/// Makes a read of `stream` fail past `wait`, so a test that waits for
+/// what never comes fails, not hangs. Never for a socket read again after
+/// a timeout: on Windows, a read that times out can lose what arrives as
+/// it ends (4224).
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test's read that times out fails the test: none is read again after it"
+)]
+fn give_up_after(stream: &TcpStream, wait: Duration) {
+    stream.set_read_timeout(Some(wait)).unwrap();
 }
 
 /// A client attached by hand: its hello said and answered.
@@ -424,9 +433,7 @@ fn hello_line() -> String {
 fn a_late_message_for_a_client_that_went_never_reaches_the_next() {
     let bridge = bridge();
     let mut page = dial(bridge.address(), PAGE_ORIGIN).unwrap();
-    page.get_ref()
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
+    give_up_after(page.get_ref(), Duration::from_secs(10));
     page.send(page_hello(TOKEN)).unwrap();
     wait_for(&bridge, "page attached: Toy");
     let answer = Answer::Hello {
@@ -459,7 +466,7 @@ fn a_late_message_for_a_client_that_went_never_reaches_the_next() {
     assert_eq!(page_reads(&mut page), hello_line().trim_end());
     page.send(Message::text(answer.clone())).unwrap();
     let mut b_reader = BufReader::new(b.try_clone().unwrap());
-    b.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    give_up_after(&b, Duration::from_secs(10));
     let mut line = String::new();
     b_reader.read_line(&mut line).unwrap();
     assert_eq!(line.trim_end(), answer);
@@ -475,7 +482,7 @@ fn connections_that_say_nothing_are_capped() {
         .collect();
     thread::sleep(Duration::from_millis(300));
     let mut over = TcpStream::connect(bridge.address()).unwrap();
-    over.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    give_up_after(&over, Duration::from_secs(5));
     match over.read(&mut [0; 1]) {
         Ok(0) => {}
         Err(e)
@@ -574,9 +581,7 @@ fn a_client_of_another_link_version_hears_the_bridges() {
 fn a_client_that_sends_the_bridges_detached_is_let_go() {
     let bridge = bridge();
     let mut page = dial(bridge.address(), PAGE_ORIGIN).unwrap();
-    page.get_ref()
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
+    give_up_after(page.get_ref(), Duration::from_secs(10));
     page.send(page_hello(TOKEN)).unwrap();
     wait_for(&bridge, "page attached: Toy");
     let mut a = TcpStream::connect(bridge.address()).unwrap();
@@ -590,11 +595,9 @@ fn a_client_that_sends_the_bridges_detached_is_let_go() {
     );
     // The bridge's own, then nothing more from the client.
     assert_eq!(page_reads(&mut page), Request::Detached.to_line());
-    page.get_ref()
-        .set_read_timeout(Some(Duration::from_millis(200)))
-        .unwrap();
+    give_up_after(page.get_ref(), Duration::from_millis(200));
     assert!(page.read().is_err(), "the page heard more");
-    a.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    give_up_after(&a, Duration::from_secs(5));
     match a.read(&mut [0; 1]) {
         Ok(0) => {}
         Err(e) if !matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
@@ -609,9 +612,7 @@ fn a_client_that_sends_the_bridges_detached_is_let_go() {
 fn after_the_page_closes_a_client_a_stale_close_never_reaches_the_next() {
     let bridge = bridge();
     let mut page = dial(bridge.address(), PAGE_ORIGIN).unwrap();
-    page.get_ref()
-        .set_read_timeout(Some(Duration::from_secs(10)))
-        .unwrap();
+    give_up_after(page.get_ref(), Duration::from_secs(10));
     page.send(page_hello(TOKEN)).unwrap();
     wait_for(&bridge, "page attached: Toy");
     let mut a = TcpStream::connect(bridge.address()).unwrap();
@@ -632,7 +633,7 @@ fn after_the_page_closes_a_client_a_stale_close_never_reaches_the_next() {
     }
     .to_line();
     page.send(Message::text(answer.clone())).unwrap();
-    b.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    give_up_after(&b, Duration::from_secs(10));
     let mut line = String::new();
     BufReader::new(b.try_clone().unwrap())
         .read_line(&mut line)

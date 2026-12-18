@@ -12,6 +12,12 @@ allow-expect-in-tests = true
 # its config says, and starts from `shuyi_assets::ron::pretty_config`
 # (ticket 3575). `PrettyConfig::default` is a trait's method, which no entry
 # can name: the writer pins the line end of any config, default or not.
+#
+# On Windows, a socket's read that times out can lose what arrives as it
+# ends, and the next read goes on without it: the web bridge's page lost a
+# `play` that way (ticket 4224). A socket polled is read without waiting
+# (non-blocking for the read); a timeout is set only where the read that
+# times out is the last, each such place saying why in its `expect`.
 disallowed-methods = [
     { path = "miniquad::date::now", reason = "the system's time can jump: read the loop's clock, `pacing::seconds()`, or `std::time::Instant` outside `shuyi-app`" },
     { path = "macroquad::time::get_time", reason = "it reads the system's time, which can jump: read the loop's clock, `pacing::seconds()`" },
@@ -21,4 +27,6 @@ disallowed-methods = [
     { path = "ron::options::Options::to_string_pretty", reason = "a default config ends lines with CRLF on Windows: use `shuyi_assets::ron::to_string_pretty` (ticket 3575)" },
     { path = "ron::options::Options::to_writer_pretty", reason = "a default config ends lines with CRLF on Windows: use `shuyi_assets::ron::to_string_pretty` (ticket 3575)" },
     { path = "ron::options::Options::to_io_writer_pretty", reason = "a default config ends lines with CRLF on Windows: use `shuyi_assets::ron::to_string_pretty` (ticket 3575)" },
+    { path = "std::net::TcpStream::set_read_timeout", reason = "on Windows a read that times out can lose what arrives as it ends: poll a socket with a non-blocking read, and time out only a read that is the last (ticket 4224)" },
+    { path = "std::net::UdpSocket::set_read_timeout", reason = "on Windows a read that times out can lose what arrives as it ends: poll a socket with a non-blocking read, and time out only a read that is the last (ticket 4224)" },
 ]
