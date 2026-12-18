@@ -42,8 +42,8 @@ use tungstenite::{Message, WebSocket};
 /// a page's handshake and hello, a client's hello.
 const HELLO: Duration = Duration::from_secs(10);
 
-/// How long the page's thread waits for a message before it sends what
-/// the client sent.
+/// How long the page's thread sleeps when the page has sent nothing,
+/// before it sends what the client sent and reads the page again.
 const POLL: Duration = Duration::from_millis(5);
 
 /// How long the accepting loop sleeps when no one connects.
@@ -413,6 +413,10 @@ fn admit(stream: TcpStream, shared: &Arc<Shared>) {
 /// A connection: the page if it starts as an HTTP `GET`, else a client.
 /// One that hasn't sent its first four bytes within [`HELLO`], or by the
 /// time the bridge stops, is closed.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a read past `HELLO` closes the connection: none is read again after it times out (4224)"
+)]
 fn connection(stream: TcpStream, shared: &Shared, pending: Pending<'_>) {
     if stream.set_nonblocking(false).is_err() || stream.set_read_timeout(Some(HELLO)).is_err() {
         return;
@@ -536,9 +540,7 @@ fn page(stream: TcpStream, shared: &Shared, pending: Pending<'_>) {
 /// Passes the client's lines to the page and the page's messages to the
 /// client, until the page goes or the bridge stops.
 fn pump(ws: &mut WebSocket<TcpStream>, lines: &Receiver<String>, shared: &Shared, page: u64) {
-    if ws.get_ref().set_read_timeout(Some(POLL)).is_err()
-        || ws.get_ref().set_write_timeout(Some(WRITE)).is_err()
-    {
+    if ws.get_ref().set_write_timeout(Some(WRITE)).is_err() {
         return;
     }
     let stuck = || {
@@ -563,15 +565,29 @@ fn pump(ws: &mut WebSocket<TcpStream>, lines: &Receiver<String>, shared: &Shared
                 return;
             }
         }
-        match ws.read() {
-            Ok(Message::Text(text)) => from_page(&text, shared, page),
-            Ok(_) => {}
-            Err(tungstenite::Error::Io(e))
-                if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {}
+        match read_now(ws) {
+            Ok(Some(Message::Text(text))) => from_page(&text, shared, page),
+            Ok(Some(_)) => {}
+            Ok(None) => thread::sleep(POLL),
             Err(_) => return,
         }
     }
     let _ = ws.close(None);
+}
+
+/// The next message `ws` has read, without waiting: `None` if none has
+/// come. The socket is non-blocking for the read alone, and never read with
+/// a timeout: on Windows, a read that times out can lose what arrives as it
+/// ends, and the next read goes on without it (4224).
+fn read_now(ws: &mut WebSocket<TcpStream>) -> tungstenite::Result<Option<Message>> {
+    ws.get_ref().set_nonblocking(true)?;
+    let read = ws.read();
+    ws.get_ref().set_nonblocking(false)?;
+    match read {
+        Ok(message) => Ok(Some(message)),
+        Err(tungstenite::Error::Io(e)) if e.kind() == ErrorKind::WouldBlock => Ok(None),
+        Err(e) => Err(e),
+    }
 }
 
 /// A message from the page `page`: its own [`Page::Close`] or
@@ -681,6 +697,10 @@ fn client(stream: TcpStream, shared: &Shared, pending: Pending<'_>) {
         }
     };
     shared.say("client attached");
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "takes the hello's timeout off: the client's lines are read with none (4224)"
+    )]
     let _ = reader.get_ref().set_read_timeout(None);
     loop {
         let text = line.trim_end_matches(['\n', '\r']);
@@ -762,6 +782,10 @@ fn refuse(stream: &TcpStream, answer: &Answer) {
     let mut writer = stream;
     let _ = writer.write_all(format!("{}\n", answer.to_line()).as_bytes());
     let _ = stream.shutdown(Shutdown::Write);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "what a refused client sends is thrown away, and a read that times out ends the loop (4224)"
+    )]
     let _ = stream.set_read_timeout(Some(REFUSED));
     let deadline = Instant::now() + REFUSED;
     let mut sink = [0; 4096];

@@ -629,6 +629,10 @@ impl Server {
 
     /// Reads one request from `stream` and writes its answer.
     fn handle(&self, mut stream: TcpStream) {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a request's read that times out refuses it: none is read again after it (4224)"
+        )]
         let _ = stream.set_read_timeout(Some(SOCKET_WAIT));
         let _ = stream.set_write_timeout(Some(SOCKET_WAIT));
         let address = stream

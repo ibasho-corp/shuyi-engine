@@ -101,6 +101,10 @@ fn a_visitor_plays_hello_grid_in_a_worker_of_its_own() {
 /// with `body`, from the server at `address`.
 fn http(address: &str, method: &str, path: &str, body: &str) -> (u16, Value) {
     let mut stream = TcpStream::connect(address).unwrap_or_else(|e| panic!("{address}: {e}"));
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test's read that times out fails the test: none is read again after it (4224)"
+    )]
     let waits = stream.set_read_timeout(Some(Duration::from_secs(120)));
     waits.unwrap_or_else(|e| panic!("{e}"));
     let length = body.len();

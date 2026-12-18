@@ -68,7 +68,12 @@ impl Host {
     }
 }
 
-/// A connected client's two ends.
+/// A connected client's two ends: a read that waits past ten seconds
+/// fails the test.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test's read that times out fails the test: none is read again after it (4224)"
+)]
 fn connect(port: u16) -> (BufReader<TcpStream>, TcpStream) {
     let stream = TcpStream::connect((Ipv4Addr::LOCALHOST, port)).unwrap();
     stream

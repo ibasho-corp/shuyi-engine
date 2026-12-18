@@ -768,6 +768,10 @@ impl Server {
 
     /// Reads one request from `stream` and answers it.
     fn serve(&self, stream: TcpStream) {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "a request's read that times out refuses it: none is read again after it (4224)"
+        )]
         let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
         let Ok(mut writer) = stream.try_clone() else {
             return;
