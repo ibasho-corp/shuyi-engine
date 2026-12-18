@@ -109,15 +109,15 @@ None.
   (`.github/actions/*/action.yml`), as the new action downloads there;
   and it fails a downloading `wget` and a `cargo deny … check` without
   `--offline`, so the cargo-deny fix holds too. There is no rule 6 in
-  `workflows.rs` on `main`: #1043 (4202) adds rule 6, this one is 8,
-  and #1052 (4231) adds rule 9.
+  `workflows.rs` on `main`: #1043 (4202) adds rule 6, and this one and
+  #1052 (4231) are both 8 until one merges (Coordinated, below).
 - **Left:** a `curl` in a script a workflow runs (`scripts/setup-zola.sh`,
   `site/fetch-changes.sh`, …) is outside what rule 8 reads, and
   `taiki-e/install-action` retries a download for about 55 seconds: 4233.
 - No ADR: a CI step's form, under ADR-0037's dependency upkeep; the
   composite action's header says why it exists.
 
-Coordinated: 4231 (#1052 adds rule 9, this ticket keeps 8; whichever merges second keeps both rules and both tickets.md clauses; once #1052 is on `main`, this branch puts `bash scripts/install-rust.sh` before the cargo-deny action in security.yml, which now reaches rustup through cargo on the host)
+Coordinated: 4231 (both PRs number their rule 8; whichever merges second renumbers its own rule 9 in its merge, and keeps both rules and both tickets.md clauses; once #1052 is on `main`, this branch puts `bash scripts/install-rust.sh` before the cargo-deny action in security.yml, which now reaches rustup through cargo on the host)
 Coordinated: 4202 (#1043 adds rule 6; this one is numbered past it)
 Coordinated: 3385, 4223, 3363 told, no overlap
 
