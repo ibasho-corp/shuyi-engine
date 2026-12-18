@@ -1,0 +1,65 @@
+name: Set up cargo-deny
+description: >-
+  Installs cargo-deny from its GitHub release, checked against its SHA-256,
+  and fetches what its checks read (the advisory database, and each
+  manifest's crates and index entries), retrying for seven minutes so a
+  runner's network blip doesn't fail the job (ticket 4232). The checks then
+  run `cargo deny --offline … check`, which fetches nothing:
+  `cargo xtask check-workflows` (rule 8) fails a `cargo deny … check`
+  without `--offline`, and EmbarkStudios/cargo-deny-action, whose fetch of
+  the advisory database is tried once.
+
+inputs:
+  manifests:
+    description: >-
+      The manifests the job checks, one a line, relative to the
+      repository's root; a line may be a glob (`site/tutorial/*/Cargo.toml`).
+    required: false
+    default: Cargo.toml
+
+runs:
+  using: composite
+  steps:
+    # cargo-deny 0.22.2 (MIT OR Apache-2.0): a tool, not a dependency.
+    # The SHA-256 is the release's own `.sha256` file's.
+    - name: Install cargo-deny
+      shell: bash
+      env:
+        DENY_VERSION: 0.22.2
+        DENY_SHA256: 9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf
+      run: |
+        set -euo pipefail
+        tarball="cargo-deny-$DENY_VERSION-x86_64-unknown-linux-musl.tar.gz"
+        curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/$tarball" \
+          "https://github.com/EmbarkStudios/cargo-deny/releases/download/$DENY_VERSION/$tarball"
+        echo "$DENY_SHA256  $RUNNER_TEMP/$tarball" | sha256sum -c -
+        mkdir -p "$RUNNER_TEMP/cargo-deny"
+        tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP/cargo-deny" --strip-components=1
+        echo "$RUNNER_TEMP/cargo-deny" >> "$GITHUB_PATH"
+    # cargo-deny 0.22 tries a fetch of the advisory database once, and has
+    # no setting to retry it: a clone that can't reach github.com fails
+    # the check (#1049's fuzz run, 2026-12-18). Fetched here, each try 15
+    # seconds after the last failed one, until seven minutes have passed.
+    - name: Fetch the advisory database and the crates
+      shell: bash
+      env:
+        MANIFESTS: ${{ inputs.manifests }}
+      run: |
+        set -uo pipefail
+        deadline=$((SECONDS + 420))
+        fetch() {
+          until "$RUNNER_TEMP/cargo-deny/cargo-deny" "$@"; do
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::cargo deny $* failed for seven minutes"
+              exit 1
+            fi
+            sleep 15
+          done
+        }
+        fetch --config deny.toml fetch db
+        while IFS= read -r line; do
+          [ -n "$line" ] || continue
+          for manifest in $line; do
+            fetch --manifest-path "$manifest" fetch index
+          done
+        done <<< "$MANIFESTS"

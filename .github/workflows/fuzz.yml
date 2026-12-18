@@ -104,9 +104,12 @@ jobs:
       # The workspace's own `cargo deny` never sees the fuzz crate: its
       # dependencies against the root deny.toml (libfuzzer-sys's NCSA
       # exception says why it may).
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+      # Fetched with retries, then checked offline (ticket 4232).
+      - uses: ./.github/actions/cargo-deny
         with:
-          manifest-path: fuzz/Cargo.toml
+          manifests: fuzz/Cargo.toml
+      - name: Check the fuzz crate's dependencies
+        run: cargo deny --offline --all-features --manifest-path fuzz/Cargo.toml check
       - name: Restore the corpus
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
