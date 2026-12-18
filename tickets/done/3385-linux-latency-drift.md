@@ -5,10 +5,10 @@ type: bug
 milestone: "Engine: in-house platform"
 model: opus-5.5 / gpt-6.2-sol
 effort: high
-status: in-progress
+status: done
 blocked_by: []
 nick_input: none
-completed:
+completed: 2026-12-18
 ---
 
 # 3385 — The in-house sound's Linux latency drift
@@ -146,13 +146,13 @@ None.
 
 ## Acceptance criteria
 
-- [ ] The notes name the cause: a commit, or the runner change with its image versions, and what part of the latency it moved.
-- [ ] A 20-run calibration where `linux-in-house old-new:latency_ms` passes in every run (its run in the notes).
-- [ ] No limit raised without a `raises` entry holding two sightings and this ticket (`cargo xtask sound-parity budget --base origin/main` passes).
-- [ ] The notes have a `Guard:` line.
-- [ ] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
-- [ ] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
-- [ ] `gates --fast` and the touched crates' clippy and tests pass locally.
+- [x] The notes name the cause: a commit, or the runner change with its image versions, and what part of the latency it moved.
+- [x] A 20-run calibration where `linux-in-house old-new:latency_ms` passes in every run (its run in the notes).
+- [x] No limit raised without a `raises` entry holding two sightings and this ticket (`cargo xtask sound-parity budget --base origin/main` passes).
+- [x] The notes have a `Guard:` line.
+- [x] The book's chapter is updated (2802), or the completion notes have a `Book:` line saying why not.
+- [x] The skill pack (`skills/`) is updated for a changed schema, template, format or problem code, or the completion notes have a `Skills:` line saying why not (`cargo xtask docs-rules`, 3534).
+- [x] `gates --fast` and the touched crates' clippy and tests pass locally.
 
 ## Tests required
 
@@ -160,14 +160,85 @@ None.
   latency it restores (an output's buffer or period, as 3999's test does).
 - Integration: the 20-run calibration.
 
-## Progress
-
-- Step 1–2 (cause), from the sound gate's artifacts of main's and the PRs' CI runs, 2026-11-30 to 2026-12-18, no bisection run needed: every run before 3370's PR run (49155368669, 2026-12-13) has the in-house Linux latency spread 14–18 ms; every run on a main with 3370 (`558a68ee1`) has it in two clusters, 11–13 and 19–22.8 ms. Same runner image (ubuntu24 20261129.29.1), kernel, PulseAudio 16.1, device (F32, Fixed(882)) and output ahead (26.6 ms) on both sides. Scratch calibration 50244476122 (4 Linux-only runs of main plus `taken_ms`): latency less `taken_ms` is 9.30–9.57 ms in 107 of 108 samples (11.23 once); `taken_ms` alone moves, 0.05 to 13.0 ms, the output's period of 588 frames (13.3 ms). So 3370 moved the marker's moment within the period, not the output's path.
-- Step 3 (keep): the probe says `taken_ms`, `capture.py` writes `path_ms`; probe clippy (native both ways, wasm32) and `capture_test.py` pass. Next: the 20-run calibration on this branch, then `budget.ron`'s limits, the ADR and the follow-up ticket.
-
 ## Completion notes
 
-*(Filled in by the session that completes the ticket: what was done,
-deviations, notes for Nick, and always a `Follow-ups:` line naming the
-tickets it leaves or saying `Follow-ups: none`. A `bug` adds a `Guard:`
-line: what now fails if the problem comes back, or `Guard: none, <why>`.)*
+**The cause: ticket 3370 (#915, `558a68ee1`), and not the runner.** The sound gate's
+artifacts from main's and the PRs' CI runs, 2026-11-30 to 2026-12-18, give each commit's
+Linux in-house latency, so no bisection run was needed. Every run before 3370's PR run
+49155368669 (2026-12-13) had it spread over 14 to 18 ms; every run on a main with 3370 has
+it in two clusters, 11 to 13 ms and 19 to 23 ms. The runner image (ubuntu24
+20261129.29.1), its kernel (7.0.0-1018-aws and 7.0.0-1020-azure, on both sides),
+PulseAudio 16.1 and the device (F32, 2 channels at 44,100 Hz, `Fixed(882)`, at most 26.6
+ms ahead) are the same on both sides.
+
+**What part moved: the marker's wait for the callback, not the output's path.** A
+scratch calibration (run 50244476122, four Linux-only runs of main) had the probe say how
+long the marker's play waited for the callback that took it (`taken_ms`). Latency less
+that wait was 9.30 to 9.57 ms in 107 of 108 runs (11.23 once); the wait alone moved, 0.05
+to 13.0 ms, one period of the output's callbacks (588 frames, 13.3 ms). The probe plays
+the marker a fixed 1.5 s after the play that opened the output, 4 ms ticks at a time, so
+in a job every run lands at about one moment of the period. 3370 builds the stream on the
+output's thread after the open answers (its first callback 5 to 9 ms after the open), so
+that moment moved: the marker now waits nearly a whole period on most jobs (about 21 ms)
+and none on some (about 11 ms), where before 3370 it waited about half one (14 to 18
+ms). A game's plays fall anywhere in the period: on average 9.45 ms and half a period,
+about 16 ms, as before 3370. The sound did not get later.
+
+**Kept, with the path held apart** (Q6, ADR-0240). 3370 took the output's open off the
+game's thread, which held a frame 0.6 to 3.3 s on a cold Windows device; a phase put back would be the gate's
+luck. So:
+
+- The in-house probe says `taken_ms` after its marker natively (`play_marker`,
+  `InHouse::taken_ms_since`), and `capture.py` writes `path_ms`, the latency less it
+  (`output_path`, tested in `capture_test.py`).
+- `own."linux-in-house".path_ms` is `(max: 12, max_spread: 0.37)`: medians 9.41 to 9.57
+  ms over the 20 jobs of calibration run 50252358943, spread at most 0.182, by
+  ADR-0229's rule.
+- `old_new."linux-in-house".latency_ms.max_ratio` 0.64 → 0.81: 0.499 to 0.646 over the
+  same 20 jobs, a quarter past the worst; its spread, at most 0.261, stays 0.29.
+- `own."linux-in-house".latency_ms.max_spread` 0.29 → 1.02: at most 0.507, in job 1,
+  whose runs fell on both sides of a callback (the cell was inconclusive in all three
+  attempts there, and on #1043's run 50228348931), twice which by the rule. Its `max`
+  of 28 holds (19.4 to 22.0 ms), so it stays.
+- Each raise has its `raises` entry with two sightings and this ticket, and `version` is
+  15. The comments above the rows say what the latency is now and why, keeping 3032's
+  12 to 19 ms in one clause.
+
+**The calibration** (run 50252358943, 20 runs of `6246779b9`, which has this PR's probe
+and capture but ran under the old limits): `linux-in-house old-new:latency_ms` was
+0.499 to 0.646, inside the new 0.81 in every run. Under the old 0.64 it failed jobs 13
+(0.642) and 17 (0.646), and `own:latency_ms` was inconclusive in job 1 (spread 0.429).
+`cargo xtask sound-parity gate`, run here with the new budget on jobs 1, 13 and 17's
+artifacts, passes all four Linux latency cells, `own:path_ms` included. The calibration's
+other failure, `macos perf:underruns` in job 3, is not this ticket's.
+
+Deviations:
+
+- No bisection run (step 2): CI's artifacts held each commit's latency (Q5). The
+  experiment run instead (scratch branch `scratch-3385-new`, deleted after) ran
+  the Linux job alone. A second at 3370's parent was not pushed: the pre-push hook calls
+  `cargo xtask-process`, which that commit predates, and the hook is not gone around.
+- No fix in `crates/sound-out` (step 3): what moved is the probe's phase, not the sound.
+- Beside the limit, the ticket's keep branch gains a guard of its own, `path_ms`, and
+  an ADR (ADR-0240), as a limit raised alone would tell the next drift from a phase
+  move no better.
+
+Guard: `own:path_ms` (`own."linux-in-house".path_ms` in `budget.ron`, judged by
+`own_cells` on every sound-gate run) fails when the output's path itself grows, however
+the marker's moment lands, and `capture_test.py`'s `OutputPath` holds how it is worked
+out. The phase-bound class on every other platform and backend is 4227's.
+Book: none, the change is the sound gate's probe, capture and budget, and an `InHouse`
+method behind the `sound-probe` feature only the probe turns on; no game-facing chapter
+names any of them.
+Skills: none, no schema, template, format or problem code changed.
+Behaviour: none a game sees: `taken_ms_since` is behind `sound-probe`, and the probe's
+marker waits at most a period after its step for its callback.
+No break. Nothing in the game changes: `gh search code --repo ibasho-corp/visions-of-shuyi
+'sound-probe'` finds only its done ticket 1241, and `taken_ms_since` nothing.
+Game: nothing to adopt, the game neither builds the probe nor reads the gate.
+Coordinated: 3958 (#1044 adds this cell's `tools/flaky.ron` entry naming 3385: whichever
+lands second drops it, keeping the Cut's two bounding comments); 3363 (lands first on
+`tools/sound-parity/capture.py`; this ticket's one line there, `output_path`, is written
+against its `read_probe` shape); 4202 (no overlap; its run 50228348931 is a sighting
+here); 3359 (no answer, no overlap).
+Follow-ups: 4227
