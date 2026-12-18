@@ -757,7 +757,7 @@ and the amendments to open tickets its PR lists:
 | 3957 | `crew-status` is seen setting the pinned Shuyi Crew commit's status on `main` once 3905 lands, and a PR never ticks a criterion only a run on `main` can check |
 | 3961 | The `crew` CI job runs on a PR only when the ticket commands, the Crew profile or pin, or the job change, and `tickets ready`'s text answer is a promised one |
 | 3970 | `check-siblings` reads everything the `shuyi` binary and the shipped crates embed, from `build.rs`'s own list |
-| 3958 | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
+| 3958 (done) | A failure that passes on a plain re-run is in the flaky ledger with its fix ticket, and CI's nextest is pinned at the version the ledger's parser reads |
 | 3965 | `main`'s caches fit in 8 GB, so the weekly jobs' caches survive a week |
 | 3968 | `compile-times` fails only past its own noise, and a weekly job that missed its week is noticed |
 | 3990 (done) | CodeQL analyses each piece of the engine's Rust once, and the Windows tests run in two legs |

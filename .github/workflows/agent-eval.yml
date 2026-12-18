@@ -31,6 +31,13 @@ concurrency:
 
 permissions: {}
 
+env:
+  # Downloads outlast a runner's network blip of a few minutes: cargo's
+  # 40 retries wait at least 380 seconds, rustup retries a component's
+  # download (ticket 4226, `cargo xtask check-workflows`).
+  CARGO_NET_RETRY: 40
+  RUSTUP_MAX_RETRIES: 10
+
 jobs:
   plan:
     name: plan
