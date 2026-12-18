@@ -673,6 +673,7 @@ tickets above and the amendments to open tickets its PR lists:
 | 3910 | A corrupt `.profraw` or a SonarCloud outage no longer fails coverage |
 | 3915 | The ECS research harness builds with `--locked`, and only when what it builds changed |
 | 3363 | The macOS in-house sound's unowned gap is found, fixed and guarded |
+| 3385 | The in-house sound's Linux latency drift is explained, and its old-new cell holds at its rule |
 | 3364 (done) | A sound gate limit rises only with two sightings and a ticket, checked on every PR |
 | 3376 (done) | The in-house sound on Windows costs at most twice quad-snd's CPU |
 | 3370 (done) | The in-house sound's output opens without holding the game's thread while its device wakes |

@@ -90,6 +90,8 @@ removes the entry.
 past its own noise: write no `compile-times` entry. If not, add the two
 legs' entries naming 3968, and 3968's PR removes them.
 
+**Either order with 3385:** if 3385 is done, the Linux in-house latency cell passes at its rule: write no entry for it. If not, add its `Matrix(platform: "linux-in-house", check: "old-new:latency_ms")` entry naming 3385, and 3385's PR removes it.
+
 **From 3990 (done):** the Windows tests run in two legs, `test
 (windows-latest, 1/2)` and `test (windows-latest, 2/2)`: write the
 `Test` row with the leg its test runs in (`cargo nextest list
