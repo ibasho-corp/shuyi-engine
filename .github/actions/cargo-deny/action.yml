@@ -5,7 +5,7 @@ description: >-
   manifest's crates and index entries), retrying for seven minutes so a
   runner's network blip doesn't fail the job (ticket 4232). The checks then
   run `cargo deny --offline … check`, which fetches nothing:
-  `cargo xtask check-workflows` (rule 9) fails a `cargo deny … check`
+  `cargo xtask check-workflows` (rule 8) fails a `cargo deny … check`
   without `--offline`, and EmbarkStudios/cargo-deny-action, whose fetch of
   the advisory database is tried once.
 
