@@ -18,7 +18,7 @@ completed:
 4232 made every downloading `curl` in a workflow's or a composite
 action's `run:` retry for at least six minutes after any error (`curl
 --retry 40 --retry-delay 10 --retry-all-errors`), and `cargo xtask
-check-workflows` rule 9 (`crates/xtask/src/workflows/downloads.rs`)
+check-workflows` rule 8 (`crates/xtask/src/workflows/downloads.rs`)
 holds it. The rule reads only the YAML. Two more paths of the same class
 download in CI and aren't covered:
 
@@ -51,11 +51,11 @@ None.
   composite action runs by path (`bash scripts/x.sh`, `bash
   "$GITHUB_WORKSPACE/scripts/x.sh"`, resolved against the folder that
   holds the workflow's `.github`) carries 4232's retry form, or one
-  rule 9 accepts.
-- Rule 9 follows those paths and checks the scripts' commands as it
+  rule 8 accepts.
+- Rule 8 follows those paths and checks the scripts' commands as it
   checks a `run:`, with failing fixtures.
 - `taiki-e/install-action`'s tools: either installed another way whose
-  downloads rule 9 or rule 7 sees (a pinned release by `curl` with the
+  downloads rule 8 or rule 7 sees (a pinned release by `curl` with the
   form, checked by SHA-256, as `.github/actions/cargo-deny` does; or
   `cargo install --locked`, under `CARGO_NET_RETRY`), or the action
   kept with its retry measured and written down as enough. Choose after
@@ -89,7 +89,7 @@ None.
 
 ## Tests required
 
-- Unit: rule 9 over a script a fixture workflow runs, and over the
+- Unit: rule 8 over a script a fixture workflow runs, and over the
   repository.
 
 ## Completion notes

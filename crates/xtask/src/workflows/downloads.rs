@@ -1,4 +1,4 @@
-//! Rule 9 of `check-workflows` (ticket 4232): CI's downloads by `curl` and
+//! Rule 8 of `check-workflows` (ticket 4232): CI's downloads by `curl` and
 //! cargo-deny's fetch outlast a runner that loses its network for a few
 //! minutes, as rule 7 makes cargo's and rustup's.
 //!
@@ -51,7 +51,7 @@ const PREFIXES: [&str; 13] = [
     "command",
 ];
 
-/// Rule 9 over a workflow's jobs, `display` its path.
+/// Rule 8 over a workflow's jobs, `display` its path.
 pub fn check(display: &str, jobs: &Mapping) -> Vec<String> {
     let mut errors = Vec::new();
     for (job_id, job) in jobs {
@@ -63,7 +63,7 @@ pub fn check(display: &str, jobs: &Mapping) -> Vec<String> {
     errors
 }
 
-/// Rule 9 over a composite action's file (`text`), `display` its path.
+/// Rule 8 over a composite action's file (`text`), `display` its path.
 pub fn check_action(display: &str, text: &str) -> Vec<String> {
     let yaml: Value = match serde_norway::from_str(text) {
         Ok(yaml) => yaml,
@@ -76,7 +76,7 @@ pub fn check_action(display: &str, text: &str) -> Vec<String> {
     steps.map_or_else(Vec::new, |steps| check_steps(display, "the action", steps))
 }
 
-/// Rule 9 over one list of steps, `owner` the job or the action.
+/// Rule 8 over one list of steps, `owner` the job or the action.
 fn check_steps(display: &str, owner: &str, steps: &[Value]) -> Vec<String> {
     let mut errors = Vec::new();
     for (index, step) in steps.iter().enumerate() {
